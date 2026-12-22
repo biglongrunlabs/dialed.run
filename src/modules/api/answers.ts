@@ -21,7 +21,21 @@ export type ForwardRefusal = Extract<
  * sign-in's, or a module's, thrown (`./thrown`) or returned as a value.
  */
 export type RowRefusal =
-  ForwardRefusal | Extract<ApiProblemCode, "CONFLICT" | "LINK_DENIED">;
+  ForwardRefusal | PhotoProblem | Extract<ApiProblemCode, "LINK_DENIED">;
+
+/**
+What a photo's row can come back with (design 393, `./photo-refusals`).
+*/
+export type PhotoProblem = Extract<
+  ApiProblemCode,
+  | "CONFLICT"
+  | "KIT_PHOTOS_FULL"
+  | "PAYLOAD_TOO_LARGE"
+  | "PHOTOS_BEING_CHECKED"
+  | "PHOTO_TYPE_UNSUPPORTED"
+  | "PHOTO_UNREADABLE"
+  | "RATE_LIMITED"
+>;
 
 /**
  * What a row's `run` answers for a refusal it was handed by what it

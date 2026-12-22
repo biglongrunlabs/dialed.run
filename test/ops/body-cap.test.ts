@@ -4,10 +4,12 @@ import serverSource from "../../src/server.ts?raw";
 import { maxPhotoBytes } from "../../src/lib/photo-constraints";
 import { isFromBlockedRegion } from "../../src/lib/contracts/access";
 import {
+  API_PHOTO_BODY_LIMIT,
   AUTH_BODY_LIMIT,
   MULTIPART_BODY_LIMIT,
   OTHER_BODY_LIMIT,
   apiBodyLimitFor,
+  apiPhotoBody,
   apiRequestBody,
   bodyLimitFor,
   boundedRequest,
@@ -249,6 +251,17 @@ describe("the API side's ceilings", () => {
         "multipart/form-data; boundary=x",
       ),
     ).toBeUndefined();
+  });
+
+  it("gives a row that takes a photo room for the largest one and its form, and no more", async () => {
+    expect(API_PHOTO_BODY_LIMIT).toBe(11 * 1024 * 1024);
+    const [atLimit, over] = await Promise.all(
+      [API_PHOTO_BODY_LIMIT, API_PHOTO_BODY_LIMIT + 1].map((bytes) =>
+        apiPhotoBody(apiPosting("/v1/things", streamOf(bytes))),
+      ),
+    );
+    expect(atLimit?.byteLength).toBe(API_PHOTO_BODY_LIMIT);
+    expect(over).toBeUndefined();
   });
 
   it("refuses a body that declares more than its ceiling, and one longer than it declares", async () => {

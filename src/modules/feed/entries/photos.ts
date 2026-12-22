@@ -23,8 +23,19 @@ import {
   PHOTO_LIMIT_REACHED,
   PHOTOS_STILL_HELD,
   isAllowedPhotoType,
+  maxPhotoBytes,
+  maxPhotosPerEntry,
 } from "../../../lib/photo-constraints";
-import { photoRefusal, withReleased } from "../../../lib/photo-pipeline";
+import {
+  decodedOr,
+  unreadablePhotoRefusal,
+  withReleased,
+} from "../../../lib/photo-pipeline";
+import {
+  headerRefusal,
+  PhotoRefusedError,
+  type UploadRefusal,
+} from "../../../lib/photo-refusal";
 import { fingerprintOf } from "../../../lib/photo-fingerprint";
 import type { z } from "zod";
 
@@ -62,18 +73,19 @@ import {
   type Classify,
 } from "../../safety/screening";
 
-export const MAX_PHOTOS_PER_ENTRY = 4;
-export const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
+export const MAX_PHOTOS_PER_ENTRY = maxPhotosPerEntry;
+export const MAX_PHOTO_BYTES = maxPhotoBytes;
 
 function db() {
   return coreDb();
 }
 
-export class InvalidPhotoError extends Error {}
+export class InvalidPhotoError extends PhotoRefusedError {}
 
 function kitIsFull(): InvalidPhotoError {
   return new InvalidPhotoError(
     `at most ${String(MAX_PHOTOS_PER_ENTRY)} photos per entry`,
+    { reason: "kit-full" },
   );
 }
 
@@ -107,17 +119,17 @@ export async function uploadPhoto(
   { classify, publish }: UploadPhotoOptions = {},
 ): Promise<string> {
   if (!isAllowedPhotoType(input.contentType)) {
-    throw new InvalidPhotoError("unsupported photo type");
+    throw new InvalidPhotoError("unsupported photo type", { reason: "type" });
   }
   if (input.bytes.byteLength > MAX_PHOTO_BYTES) {
-    throw new InvalidPhotoError("photo too large");
+    throw new InvalidPhotoError("photo too large", { reason: "too-large" });
   }
   // Read from the header, before anything decodes it (task 128 · SAF-2,
   // register R-3): a 10 MB file can decode to ~96 MB, and the isolate has
   // 128.
   const uploaded = new Uint8Array(input.bytes);
-  const refusal = photoRefusal(uploaded);
-  if (refusal !== undefined) throw new InvalidPhotoError(refusal);
+  const refusal = headerRefusal(uploaded);
+  if (refusal !== undefined) throw new InvalidPhotoError(...refusal);
 
   // A repeat of a submission we already stored returns the key it made
   // (law 8b), even once that photo is deleted: its key's row outlives it
@@ -149,13 +161,18 @@ export async function uploadPhoto(
   // Refused while the classifier's holds on the runner's photos are at
   // their limit, before the day's count, so the refusal spends none of it.
   if (!(await hasHeldPhotoRoom(input.userId))) {
-    throw new InvalidPhotoError(PHOTOS_STILL_HELD);
+    throw new InvalidPhotoError(PHOTOS_STILL_HELD, { reason: "held" });
   }
   // One of the runner's day's photo uploads (SA-M14): after the repeat
   // check, so a retry of one submission is not counted again, and before
   // anything is decoded or stored.
   const claim = await claimLimit(database, "photo-runner", input.userId);
-  if (!claim.isAllowed) throw new InvalidPhotoError(PHOTO_LIMIT_REACHED);
+  if (!claim.isAllowed) {
+    throw new InvalidPhotoError(PHOTO_LIMIT_REACHED, {
+      reason: "day-limit",
+      until: claim.until,
+    });
+  }
 
   // R2 then the row, which cannot be atomic (law 8c). Deliberately left as
   // two writes: a failure between them is visible — the upload errors and
@@ -226,31 +243,33 @@ export async function uploadPhoto(
  * for a runner whose day's photo uploads are used up (SA-M14), or whose
  * last photos are still being checked, which the photo row shows in
  * place of "Not sent", as the garment's photo does. Anything else still
- * throws.
+ * throws. `refused` is why, for the app's API (design 393), which answers
+ * through this too.
  */
-export async function uploadPhotoAnswer(
-  input: UploadPhotoInput,
-): Promise<{ key: string } | { refusal: string }> {
+export async function uploadPhotoAnswer({
+  file,
+  ...input
+}: Omit<UploadPhotoInput, "bytes"> & { readonly file: File }): Promise<
+  { key: string } | { refusal: string; refused: UploadRefusal }
+> {
   try {
-    return { key: await uploadPhoto(input) };
+    return {
+      key: await uploadPhoto({ ...input, bytes: await file.arrayBuffer() }),
+    };
   } catch (error: unknown) {
-    if (
-      error instanceof InvalidPhotoError &&
-      UPLOAD_REFUSALS.has(error.message)
-    ) {
-      return { refusal: error.message };
+    if (error instanceof InvalidPhotoError && isSaidInTheRow(error.refusal)) {
+      return { refusal: error.message, refused: error.refusal };
     }
     throw error;
   }
 }
 
 /**
-The refusals the photo row says in its own words.
+Whether the photo row says this refusal in its own words.
 */
-const UPLOAD_REFUSALS: ReadonlySet<string> = new Set([
-  PHOTO_LIMIT_REACHED,
-  PHOTOS_STILL_HELD,
-]);
+function isSaidInTheRow({ reason }: UploadRefusal): boolean {
+  return reason === "day-limit" || reason === "held";
+}
 
 /**
  * The photo's row, written only while the kit has room (SA-M14) and the
@@ -414,7 +433,7 @@ function refusalOf(refused: Refused): Error {
   if (refused === "gone") return new NotFoundError("entry not found");
   return refused === "full"
     ? kitIsFull()
-    : new InvalidPhotoError(PHOTOS_STILL_HELD);
+    : new InvalidPhotoError(PHOTOS_STILL_HELD, { reason: "held" });
 }
 
 /**
@@ -456,7 +475,13 @@ async function reencoded(
   // at worker startup, for every request, photo or not.
   const photon = await import("@cf-wasm/photon/workerd");
   return withReleased(
-    photon.PhotonImage.new_from_byteslice(bytes),
+    decodedOr(
+      () => photon.PhotonImage.new_from_byteslice(bytes),
+      () =>
+        new InvalidPhotoError(unreadablePhotoRefusal, {
+          reason: "unreadable",
+        }),
+    ),
     async (image) => ({
       // From the upload as decoded, before the encode below (D-142): the
       // hash describes what the runner sent, not our copy of it.
@@ -528,13 +553,18 @@ export async function getPhotoObject(
 }
 
 /**
-The sentences this screen uses for each refusal.
+This screen's sentence for each refusal, and why it was refused.
 */
-const PHOTO_REFUSALS: Readonly<Record<FilePartProblem, string>> = {
-  "not-form-data": "expected multipart form data",
-  missing: "no photo in upload",
-  "too-large": "photo too large",
-};
+function partRefusal(problem: FilePartProblem): InvalidPhotoError {
+  const refusals: Readonly<
+    Record<FilePartProblem, readonly [sentence: string, refusal: UploadRefusal]>
+  > = {
+    "not-form-data": ["expected multipart form data", { reason: "unreadable" }],
+    missing: ["no photo in upload", { reason: "unreadable" }],
+    "too-large": ["photo too large", { reason: "too-large" }],
+  };
+  return new InvalidPhotoError(...refusals[problem]);
+}
 
 /**
  * Pulls a photo upload out of a multipart body, refusing anything the
@@ -550,7 +580,7 @@ export function photoUploadFrom(
   input: unknown,
 ): z.infer<typeof uploadPhotoFields> & { file: File } {
   const part = filePartFrom(input, "photo", MAX_PHOTO_BYTES);
-  if (!part.ok) throw new InvalidPhotoError(PHOTO_REFUSALS[part.problem]);
+  if (!part.ok) throw partRefusal(part.problem);
   const { file, form } = part;
   const fields = uploadPhotoFields.parse({
     entryId: form.get("entryId"),

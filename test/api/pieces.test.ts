@@ -314,6 +314,7 @@ describe("/v1/pieces/{pieceId}", () => {
       row?.scheme === "apiToken"
         ? await row.handle({
             readBody: UNREAD,
+            readPhotoForm: UNREAD,
             bodyType: undefined,
             connectingIp: undefined,
             ifNoneMatch: undefined,

@@ -1206,6 +1206,7 @@ describe("uploadPhotoFromForm", () => {
     expect(result).toStrictEqual({
       ok: false,
       error: "Photo must be JPEG, PNG, or WEBP.",
+      refused: { reason: "type" },
     });
   });
 
@@ -1226,7 +1227,51 @@ describe("uploadPhotoFromForm", () => {
 
     const result = await uploadPhotoFromForm(client, userId, form);
 
-    expect(result).toStrictEqual({ ok: false, error: "Photo file is empty." });
+    expect(result).toStrictEqual({
+      ok: false,
+      error: "Photo file is empty.",
+      refused: { reason: "unreadable" },
+    });
+  });
+});
+
+describe("why a garment photo's upload failed (design 393)", () => {
+  it("names a piece that is not the runner's, and reports nothing", async () => {
+    const report = vi.fn();
+
+    const result = await uploadPhotoFromForm(
+      db(),
+      newUlid(),
+      formFor(newUlid(), pixelFile()),
+      report,
+    );
+
+    expect(result).toStrictEqual({
+      ok: false,
+      error: "Item not found.",
+      refused: { reason: "not-found" },
+    });
+    expect(report).not.toHaveBeenCalled();
+  });
+
+  it("names none for a failure that is ours, and reports it", async () => {
+    const userId = newUlid();
+    const item = await pieceFor(userId);
+    const report = vi.fn();
+    const down = new Error("bucket is down");
+    vi.spyOn(env.MEDIA, "put").mockRejectedValue(down);
+
+    const result = await uploadPhotoFromForm(
+      db(),
+      userId,
+      formFor(item.id, pixelFile()),
+      report,
+    );
+
+    expect(result).toStrictEqual({ ok: false, error: "bucket is down" });
+    expect(report.mock.calls).toStrictEqual([
+      [down, { surface: "garment-photo", userId, itemId: item.id }],
+    ]);
   });
 });
 
@@ -1234,9 +1279,13 @@ describe("reasonFrom", () => {
   it("shows the runner what the rule was", () => {
     // Everything this file throws is a PhotoValidationError, and every one
     // of those says what to do about it.
-    expect(reasonFrom(new PhotoValidationError("Photo file is empty."))).toBe(
-      "Photo file is empty.",
-    );
+    expect(
+      reasonFrom(
+        new PhotoValidationError("Photo file is empty.", {
+          reason: "unreadable",
+        }),
+      ),
+    ).toBe("Photo file is empty.");
   });
 
   it("has something to say when the failure is not an Error", () => {
@@ -1269,7 +1318,7 @@ describe("the runner's day's photo uploads (SA-M14)", () => {
         new Uint8Array(samplePhotoBytes),
         "image/jpeg",
       ),
-    ).rejects.toThrow(new PhotoValidationError(PHOTO_LIMIT_REACHED));
+    ).rejects.toThrow(PHOTO_LIMIT_REACHED);
     expect(await storedKeys(photoKeyFor(userId, item.id))).toStrictEqual([]);
   });
 
@@ -1290,7 +1339,9 @@ describe("the runner's day's photo uploads (SA-M14)", () => {
         new Uint8Array(samplePhotoBytes),
         "image/jpeg",
       ),
-    ).rejects.toThrow(new PhotoValidationError(PHOTOS_STILL_HELD));
+    ).rejects.toThrow(
+      new PhotoValidationError(PHOTOS_STILL_HELD, { reason: "held" }),
+    );
     expect(await storedKeys(photoKeyFor(userId, item.id))).toStrictEqual([]);
     const [row] = await client
       .select({ photoKey: wardrobeItems.photoKey })
@@ -1349,7 +1400,7 @@ describe("the runner's day's photo uploads (SA-M14)", () => {
     const refusedAt = outcomes.indexOf("rejected");
     const refused = attempts[refusedAt];
     expect(refused?.status === "rejected" && refused.reason).toStrictEqual(
-      new PhotoValidationError(PHOTOS_STILL_HELD),
+      new PhotoValidationError(PHOTOS_STILL_HELD, { reason: "held" }),
     );
     const refusedItem = items[refusedAt]?.id ?? "";
     expect(await storedKeys(photoKeyFor(userId, refusedItem))).toStrictEqual(
@@ -1423,9 +1474,11 @@ describe("the runner's day's photo uploads (SA-M14)", () => {
       }),
     );
 
+    const until: unknown = expect.any(Number);
     expect(await uploadPhotoFromForm(client, userId, form)).toStrictEqual({
       ok: false,
       error: "That's 50 photos today. You can add more tomorrow.",
+      refused: { reason: "day-limit", until },
     });
   });
 });

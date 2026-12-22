@@ -753,7 +753,7 @@ describe("bounds on what one runner stores (SA-M14)", () => {
         contentType: "image/jpeg",
         bytes: JPEG_BYTES,
       }),
-    ).rejects.toThrow(new InvalidPhotoError(PHOTO_LIMIT_REACHED));
+    ).rejects.toThrow(PHOTO_LIMIT_REACHED);
     const listed = await env.MEDIA.list({
       prefix: entryPhotoPrefix(userId, entryId),
     });
@@ -774,7 +774,9 @@ describe("bounds on what one runner stores (SA-M14)", () => {
         contentType: "image/jpeg",
         bytes: JPEG_BYTES,
       }),
-    ).rejects.toThrow(new InvalidPhotoError(PHOTOS_STILL_HELD));
+    ).rejects.toThrow(
+      new InvalidPhotoError(PHOTOS_STILL_HELD, { reason: "held" }),
+    );
     const listed = await env.MEDIA.list({
       prefix: entryPhotoPrefix(userId, entryId),
     });
@@ -822,7 +824,9 @@ describe("bounds on what one runner stores (SA-M14)", () => {
     await uploadPhoto({ ...upload, idempotencyKey: newUlid() });
     await expect(
       uploadPhoto({ ...upload, idempotencyKey: newUlid() }),
-    ).rejects.toThrow(new InvalidPhotoError(PHOTOS_STILL_HELD));
+    ).rejects.toThrow(
+      new InvalidPhotoError(PHOTOS_STILL_HELD, { reason: "held" }),
+    );
   });
 
   it("takes one of two uploads sent at once for the runner's last held place, and keeps no object for the other", async () => {
@@ -847,7 +851,7 @@ describe("bounds on what one runner stores (SA-M14)", () => {
     expect(taken).toHaveLength(1);
     expect(refused).toHaveLength(1);
     expect(refused[0]?.reason).toStrictEqual(
-      new InvalidPhotoError(PHOTOS_STILL_HELD),
+      new InvalidPhotoError(PHOTOS_STILL_HELD, { reason: "held" }),
     );
     const rows = await drizzle(env.DIALED_CORE)
       .select({ key: entryPhotos.photoKey })
@@ -951,7 +955,7 @@ describe("bounds on what one runner stores (SA-M14)", () => {
       userId,
       entryId,
       contentType: "image/jpeg",
-      bytes: JPEG_BYTES,
+      file: new File([JPEG_BYTES], "run.jpg"),
     };
     const first = await uploadPhotoAnswer({
       ...upload,
@@ -963,10 +967,12 @@ describe("bounds on what one runner stores (SA-M14)", () => {
       .update(rateLimits)
       .set({ count: PHOTO_UPLOADS_PER_DAY })
       .where(eq(rateLimits.subject, userId));
+    const until: unknown = expect.any(Number);
     expect(
       await uploadPhotoAnswer({ ...upload, idempotencyKey: newUlid() }),
     ).toStrictEqual({
       refusal: "That's 50 photos today. You can add more tomorrow.",
+      refused: { reason: "day-limit", until },
     });
   });
 
@@ -982,11 +988,12 @@ describe("bounds on what one runner stores (SA-M14)", () => {
         userId,
         entryId,
         contentType: "image/jpeg",
-        bytes: JPEG_BYTES,
+        file: new File([JPEG_BYTES], "run.jpg"),
       }),
     ).toStrictEqual({
       refusal:
         "Your last 10 photos are still being checked. You can add more once they're through.",
+      refused: { reason: "held" },
     });
   });
 
@@ -998,7 +1005,7 @@ describe("bounds on what one runner stores (SA-M14)", () => {
         userId,
         entryId: newUlid(),
         contentType: "image/jpeg",
-        bytes: JPEG_BYTES,
+        file: new File([JPEG_BYTES], "run.jpg"),
       }),
     ).rejects.toThrow("entry not found");
     await expect(
@@ -1007,7 +1014,7 @@ describe("bounds on what one runner stores (SA-M14)", () => {
         userId,
         entryId: newUlid(),
         contentType: "image/gif",
-        bytes: JPEG_BYTES,
+        file: new File([JPEG_BYTES], "run.jpg"),
       }),
     ).rejects.toBeInstanceOf(InvalidPhotoError);
   });
