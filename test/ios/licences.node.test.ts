@@ -146,6 +146,39 @@ describe("a Swift package", () => {
   });
 });
 
+describe("a package declared where no pin is read", () => {
+  it("fails when the manifest declares one and nothing is resolved", () => {
+    write(
+      `${DEPENDENCIES}/Package.swift`,
+      'dependencies: [\n    .package(url: "https://github.com/a/b", exact: "1.0.0")\n]',
+    );
+    expect(() => iosPart(app.root, webFonts)).toThrow(
+      /declares packages with no Package\.resolved/u,
+    );
+  });
+
+  it.each(["url: https://github.com/a/b", "github: a/b"])(
+    "fails when the project declares one by %s",
+    (source) => {
+      write(
+        "ios/project.yml",
+        `packages:\n  Mine:\n    path: Packages/Mine\n  B:\n    ${source}\n`,
+      );
+      expect(() => iosPart(app.root, webFonts)).toThrow(
+        /project\.yml declares a package from elsewhere/u,
+      );
+    },
+  );
+
+  it("passes a project of local packages, and a comment that names one", () => {
+    write(
+      "ios/project.yml",
+      "# url: https://github.com/a/b\npackages:\n  Mine:\n    path: Packages/Mine\n",
+    );
+    expect(iosPart(app.root, webFonts).packages).toEqual([]);
+  });
+});
+
 describe("a font", () => {
   it("keeps its own words where they differ from the other fonts'", () => {
     write(

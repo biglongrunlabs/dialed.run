@@ -62,11 +62,32 @@ function licenceIdOf(name: string, text: string): string {
   );
 }
 
+/**
+Whether a line of `file`, comments aside, matches; false with no file.
+*/
+function hasLine(file: string, pattern: RegExp, comment: string): boolean {
+  return (readIfPresent(file) ?? "")
+    .split("\n")
+    .some((line) => pattern.test(line.split(comment, 1)[0] ?? ""));
+}
+
 function bundledPins(root: string): Bundled[] {
+  const project = path.join("ios", "project.yml");
+  if (hasLine(path.join(root, project), /\b(?:url|github):/u, "#")) {
+    throw new Error(
+      `${project} declares a package from elsewhere. Declare it in ${DEPENDENCIES}, where its pin and its licence are read.`,
+    );
+  }
   const resolved = readIfPresent(
     path.join(root, DEPENDENCIES, "Package.resolved"),
   );
-  if (resolved === undefined) return [];
+  if (resolved === undefined) {
+    const manifest = path.join(DEPENDENCIES, "Package.swift");
+    if (hasLine(path.join(root, manifest), /\.package\(/u, "//")) {
+      throw new Error(`${manifest} declares packages with no Package.resolved`);
+    }
+    return [];
+  }
   const { pins } = resolvedSchema.parse(JSON.parse(resolved));
   const missing: string[] = [];
   const bundled: Bundled[] = [];

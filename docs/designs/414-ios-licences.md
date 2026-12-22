@@ -27,6 +27,8 @@ stays as it is. It reads:
   read them from. `ios/Tools` only builds the app, so it is not read.
 - **A pin with no text throws**, naming every pin that lacks one. So does a
   font with no licence beside it, and a licence the generator does not know.
+- **A package that bypasses the pins throws:** one declared in `ios/project.yml`,
+  or in the manifest with no resolved file.
 - **Every pin counts, linked or not.** A resolved file can pin a package that
   only supports a build or a test. The first one that does gets an exclusion by
   name, with its reason.
