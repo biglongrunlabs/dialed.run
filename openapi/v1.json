@@ -6317,10 +6317,34 @@
             "maximum": 31622400
           },
           "movingS": {
-            "type": "null"
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 31622400
           },
           "elevation": {
-            "type": "null"
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "m": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000
+              },
+              "ft": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 3280840
+              }
+            },
+            "required": [
+              "m",
+              "ft"
+            ]
           },
           "indoor": {
             "type": "boolean"
