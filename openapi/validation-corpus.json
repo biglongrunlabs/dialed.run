@@ -1,0 +1,718 @@
+{
+  "operations": {
+    "sign-in": [
+      {
+        "name": "an address and a password",
+        "part": "body",
+        "input": {
+          "email": "runner@example.com",
+          "password": "correct horse"
+        },
+        "issues": []
+      },
+      {
+        "name": "no address",
+        "part": "body",
+        "input": {
+          "password": "correct horse"
+        },
+        "issues": [
+          {
+            "path": [
+              "email"
+            ],
+            "code": "invalid_type"
+          }
+        ]
+      },
+      {
+        "name": "no password",
+        "part": "body",
+        "input": {
+          "email": "runner@example.com"
+        },
+        "issues": [
+          {
+            "path": [
+              "password"
+            ],
+            "code": "invalid_type"
+          }
+        ]
+      },
+      {
+        "name": "nothing",
+        "part": "body",
+        "input": {},
+        "issues": [
+          {
+            "path": [
+              "email"
+            ],
+            "code": "invalid_type"
+          },
+          {
+            "path": [
+              "password"
+            ],
+            "code": "invalid_type"
+          }
+        ]
+      },
+      {
+        "name": "a member the row does not name",
+        "part": "body",
+        "input": {
+          "email": "runner@example.com",
+          "password": "correct horse",
+          "rememberMe": true
+        },
+        "issues": [
+          {
+            "path": [],
+            "code": "unrecognized_keys"
+          }
+        ]
+      },
+      {
+        "name": "an address with a tag",
+        "part": "body",
+        "input": {
+          "password": "correct horse",
+          "email": "runner+dialed@example.com"
+        },
+        "issues": []
+      },
+      {
+        "name": "the longest address",
+        "part": "body",
+        "input": {
+          "password": "correct horse",
+          "email": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd.dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd.dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd.example.com"
+        },
+        "issues": []
+      },
+      {
+        "name": "an address one character too long",
+        "part": "body",
+        "input": {
+          "password": "correct horse",
+          "email": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd.dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd.dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd.example.com"
+        },
+        "issues": [
+          {
+            "path": [
+              "email"
+            ],
+            "code": "too_big"
+          }
+        ]
+      },
+      {
+        "name": "an empty address",
+        "part": "body",
+        "input": {
+          "password": "correct horse",
+          "email": ""
+        },
+        "issues": [
+          {
+            "path": [
+              "email"
+            ],
+            "code": "too_small"
+          },
+          {
+            "path": [
+              "email"
+            ],
+            "code": "invalid_format"
+          }
+        ]
+      },
+      {
+        "name": "an address with no domain",
+        "part": "body",
+        "input": {
+          "password": "correct horse",
+          "email": "runner"
+        },
+        "issues": [
+          {
+            "path": [
+              "email"
+            ],
+            "code": "invalid_format"
+          }
+        ]
+      },
+      {
+        "name": "an address with no top-level domain",
+        "part": "body",
+        "input": {
+          "password": "correct horse",
+          "email": "runner@example"
+        },
+        "issues": [
+          {
+            "path": [
+              "email"
+            ],
+            "code": "invalid_format"
+          }
+        ]
+      },
+      {
+        "name": "an address with a space before it",
+        "part": "body",
+        "input": {
+          "password": "correct horse",
+          "email": " runner@example.com"
+        },
+        "issues": [
+          {
+            "path": [
+              "email"
+            ],
+            "code": "invalid_format"
+          }
+        ]
+      },
+      {
+        "name": "an address with two dots together",
+        "part": "body",
+        "input": {
+          "password": "correct horse",
+          "email": "run..ner@example.com"
+        },
+        "issues": [
+          {
+            "path": [
+              "email"
+            ],
+            "code": "invalid_format"
+          }
+        ]
+      },
+      {
+        "name": "an address with an accented letter",
+        "part": "body",
+        "input": {
+          "password": "correct horse",
+          "email": "rünner@example.com"
+        },
+        "issues": [
+          {
+            "path": [
+              "email"
+            ],
+            "code": "invalid_format"
+          }
+        ]
+      },
+      {
+        "name": "an address that is a number",
+        "part": "body",
+        "input": {
+          "password": "correct horse",
+          "email": 7
+        },
+        "issues": [
+          {
+            "path": [
+              "email"
+            ],
+            "code": "invalid_type"
+          }
+        ]
+      },
+      {
+        "name": "a password of one character",
+        "part": "body",
+        "input": {
+          "email": "runner@example.com",
+          "password": "x"
+        },
+        "issues": []
+      },
+      {
+        "name": "a password of a space",
+        "part": "body",
+        "input": {
+          "email": "runner@example.com",
+          "password": " "
+        },
+        "issues": []
+      },
+      {
+        "name": "the longest password",
+        "part": "body",
+        "input": {
+          "email": "runner@example.com",
+          "password": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        },
+        "issues": []
+      },
+      {
+        "name": "a password one character too long",
+        "part": "body",
+        "input": {
+          "email": "runner@example.com",
+          "password": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        },
+        "issues": [
+          {
+            "path": [
+              "password"
+            ],
+            "code": "too_big"
+          }
+        ]
+      },
+      {
+        "name": "the longest password in emoji",
+        "part": "body",
+        "input": {
+          "email": "runner@example.com",
+          "password": "🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃"
+        },
+        "issues": []
+      },
+      {
+        "name": "a password one emoji too long",
+        "part": "body",
+        "input": {
+          "email": "runner@example.com",
+          "password": "🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃"
+        },
+        "issues": [
+          {
+            "path": [
+              "password"
+            ],
+            "code": "too_big"
+          }
+        ]
+      },
+      {
+        "name": "the longest password in flags",
+        "part": "body",
+        "input": {
+          "email": "runner@example.com",
+          "password": "🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷"
+        },
+        "issues": []
+      },
+      {
+        "name": "a password one flag too long",
+        "part": "body",
+        "input": {
+          "email": "runner@example.com",
+          "password": "🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷"
+        },
+        "issues": [
+          {
+            "path": [
+              "password"
+            ],
+            "code": "too_big"
+          }
+        ]
+      },
+      {
+        "name": "an empty password",
+        "part": "body",
+        "input": {
+          "email": "runner@example.com",
+          "password": ""
+        },
+        "issues": [
+          {
+            "path": [
+              "password"
+            ],
+            "code": "too_small"
+          }
+        ]
+      },
+      {
+        "name": "a password that is a number",
+        "part": "body",
+        "input": {
+          "email": "runner@example.com",
+          "password": 7
+        },
+        "issues": [
+          {
+            "path": [
+              "password"
+            ],
+            "code": "invalid_type"
+          }
+        ]
+      }
+    ],
+    "closet": [
+      {
+        "name": "no filter",
+        "part": "query",
+        "input": {},
+        "issues": []
+      },
+      {
+        "name": "every filter",
+        "part": "query",
+        "input": {
+          "category": "top",
+          "minTempC": "-5",
+          "maxTempC": "12.5",
+          "windResistant": "true",
+          "waterResistant": "false",
+          "performance": "most_dialed",
+          "includeRetired": "true"
+        },
+        "issues": []
+      },
+      {
+        "name": "the coldest above the warmest",
+        "part": "query",
+        "input": {
+          "minTempC": "20",
+          "maxTempC": "5"
+        },
+        "issues": []
+      },
+      {
+        "name": "two refused at once",
+        "part": "query",
+        "input": {
+          "category": "hat",
+          "performance": "best"
+        },
+        "issues": [
+          {
+            "path": [
+              "category"
+            ],
+            "code": "invalid_value"
+          },
+          {
+            "path": [
+              "performance"
+            ],
+            "code": "invalid_value"
+          }
+        ]
+      },
+      {
+        "name": "a parameter the row does not name",
+        "part": "query",
+        "input": {
+          "color": "blue"
+        },
+        "issues": [
+          {
+            "path": [],
+            "code": "unrecognized_keys"
+          }
+        ]
+      },
+      {
+        "name": "a flag written as a number",
+        "part": "query",
+        "input": {
+          "windResistant": "1"
+        },
+        "issues": [
+          {
+            "path": [
+              "windResistant"
+            ],
+            "code": "invalid_value"
+          }
+        ]
+      },
+      {
+        "name": "a flag in capitals",
+        "part": "query",
+        "input": {
+          "waterResistant": "TRUE"
+        },
+        "issues": [
+          {
+            "path": [
+              "waterResistant"
+            ],
+            "code": "invalid_value"
+          }
+        ]
+      },
+      {
+        "name": "an empty flag",
+        "part": "query",
+        "input": {
+          "includeRetired": ""
+        },
+        "issues": [
+          {
+            "path": [
+              "includeRetired"
+            ],
+            "code": "invalid_value"
+          }
+        ]
+      },
+      {
+        "name": "a bucket that is not one",
+        "part": "query",
+        "input": {
+          "performance": "best"
+        },
+        "issues": [
+          {
+            "path": [
+              "performance"
+            ],
+            "code": "invalid_value"
+          }
+        ]
+      },
+      {
+        "name": "the warmest it takes",
+        "part": "query",
+        "input": {
+          "maxTempC": "150"
+        },
+        "issues": []
+      },
+      {
+        "name": "warmer than it takes",
+        "part": "query",
+        "input": {
+          "maxTempC": "150.01"
+        },
+        "issues": [
+          {
+            "path": [
+              "maxTempC"
+            ],
+            "code": "too_big"
+          }
+        ]
+      },
+      {
+        "name": "a category that is not one",
+        "part": "query",
+        "input": {
+          "category": "hat"
+        },
+        "issues": [
+          {
+            "path": [
+              "category"
+            ],
+            "code": "invalid_value"
+          }
+        ]
+      },
+      {
+        "name": "a category in capitals",
+        "part": "query",
+        "input": {
+          "category": "Top"
+        },
+        "issues": [
+          {
+            "path": [
+              "category"
+            ],
+            "code": "invalid_value"
+          }
+        ]
+      },
+      {
+        "name": "an empty category",
+        "part": "query",
+        "input": {
+          "category": ""
+        },
+        "issues": [
+          {
+            "path": [
+              "category"
+            ],
+            "code": "invalid_value"
+          }
+        ]
+      },
+      {
+        "name": "a parameter given twice",
+        "part": "query",
+        "input": {
+          "category": [
+            "top",
+            "bottom"
+          ]
+        },
+        "issues": [
+          {
+            "path": [
+              "category"
+            ],
+            "code": "invalid_value"
+          }
+        ]
+      },
+      {
+        "name": "the coldest it takes",
+        "part": "query",
+        "input": {
+          "minTempC": "-150"
+        },
+        "issues": []
+      },
+      {
+        "name": "colder than it takes",
+        "part": "query",
+        "input": {
+          "minTempC": "-150.01"
+        },
+        "issues": [
+          {
+            "path": [
+              "minTempC"
+            ],
+            "code": "too_small"
+          }
+        ]
+      },
+      {
+        "name": "a temperature to the hundredth",
+        "part": "query",
+        "input": {
+          "minTempC": "4.25"
+        },
+        "issues": []
+      },
+      {
+        "name": "a temperature to the thousandth",
+        "part": "query",
+        "input": {
+          "minTempC": "4.255"
+        },
+        "issues": [
+          {
+            "path": [
+              "minTempC"
+            ],
+            "code": "invalid_format"
+          }
+        ]
+      },
+      {
+        "name": "a temperature with a decimal comma",
+        "part": "query",
+        "input": {
+          "minTempC": "4,5"
+        },
+        "issues": [
+          {
+            "path": [
+              "minTempC"
+            ],
+            "code": "invalid_format"
+          }
+        ]
+      },
+      {
+        "name": "a temperature with a plus sign",
+        "part": "query",
+        "input": {
+          "minTempC": "+4"
+        },
+        "issues": [
+          {
+            "path": [
+              "minTempC"
+            ],
+            "code": "invalid_format"
+          }
+        ]
+      },
+      {
+        "name": "a temperature with an exponent",
+        "part": "query",
+        "input": {
+          "minTempC": "1e1"
+        },
+        "issues": [
+          {
+            "path": [
+              "minTempC"
+            ],
+            "code": "invalid_format"
+          }
+        ]
+      },
+      {
+        "name": "an empty temperature",
+        "part": "query",
+        "input": {
+          "minTempC": ""
+        },
+        "issues": [
+          {
+            "path": [
+              "minTempC"
+            ],
+            "code": "invalid_format"
+          }
+        ]
+      }
+    ],
+    "closetPhoto": [
+      {
+        "name": "no version",
+        "part": "query",
+        "input": {},
+        "issues": []
+      },
+      {
+        "name": "the longest version",
+        "part": "query",
+        "input": {
+          "v": "vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv"
+        },
+        "issues": []
+      },
+      {
+        "name": "a version one character too long",
+        "part": "query",
+        "input": {
+          "v": "vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv"
+        },
+        "issues": [
+          {
+            "path": [
+              "v"
+            ],
+            "code": "too_big"
+          }
+        ]
+      },
+      {
+        "name": "a parameter the row does not name",
+        "part": "query",
+        "input": {
+          "size": "card"
+        },
+        "issues": [
+          {
+            "path": [],
+            "code": "unrecognized_keys"
+          }
+        ]
+      }
+    ]
+  }
+}
