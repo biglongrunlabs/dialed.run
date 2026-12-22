@@ -1104,6 +1104,59 @@
         }
       }
     },
+    "/v1/auth/sign-out-everywhere": {
+      "post": {
+        "operationId": "signOutEverywhere",
+        "parameters": [],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignOutEverywhere"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_REQUEST",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_REQUIRED",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/session": {
       "get": {
         "operationId": "session",
@@ -6747,6 +6800,18 @@
           "signedOut"
         ]
       },
+      "SignOutEverywhere": {
+        "type": "object",
+        "properties": {
+          "signedOut": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": [
+          "signedOut"
+        ]
+      },
       "Session": {
         "type": "object",
         "properties": {
@@ -6792,6 +6857,11 @@
           },
           "emailConfirmed": {
             "type": "boolean"
+          },
+          "handle": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 20
           }
         },
         "required": [

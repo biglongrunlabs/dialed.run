@@ -85,7 +85,6 @@ export const PLACES: Readonly<Record<string, Place>> = {
   "account/functions.ts signUpPlaceQuery": "pending",
   "account/functions.ts termsPromptQuery": "pending",
   "account/functions.ts turnstileSiteKeyQuery": { replaced: APP_ATTEST },
-  "account/functions.ts usernameQuery": "pending",
   // ---- auth
   "auth/functions.ts apiTokensQuery": { webOnly: TOKENS },
   "auth/functions.ts changeCredentialFn": "pending",
@@ -284,8 +283,14 @@ export const OPERATION_MIRRORS: Readonly<Record<string, Mirror>> = {
   bands: { mirrorsNone: TOKEN_READ },
   "sign-in": { mirrorsNone: BETTER_AUTH_DIRECT },
   "sign-out": { mirrorsNone: BETTER_AUTH_DIRECT },
+  signOutEverywhere: { mirrorsNone: BETTER_AUTH_DIRECT },
   // What the app asks at launch (design 378).
-  account: { mirrors: ["account/functions.ts ownAccountQuery"] },
+  account: {
+    mirrors: [
+      "account/functions.ts ownAccountQuery",
+      "account/functions.ts usernameQuery",
+    ],
+  },
   accountGate: { mirrors: ["account/functions.ts handleGateQuery"] },
   accountOnboarding: {
     mirrors: ["onboarding/functions.ts requiresOnboardingQuery"],

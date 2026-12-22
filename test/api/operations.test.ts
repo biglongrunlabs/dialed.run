@@ -38,6 +38,7 @@ describe("the operation table", () => {
     ).toStrictEqual([
       ["sign-in", "creates-nothing"],
       ["sign-out", "creates-nothing"],
+      ["signOutEverywhere", "creates-nothing"],
       ["startLinkRead", "natural-key"],
       ["addClosetPiece", "header-key"],
       ["attachKit", "header-key"],
@@ -60,6 +61,7 @@ describe("the operation table", () => {
       ["bands", "/v1/bands", "apiToken"],
       ["sign-in", "/v1/auth/sign-in/email", "none"],
       ["sign-out", "/v1/auth/sign-out", "session"],
+      ["signOutEverywhere", "/v1/auth/sign-out-everywhere", "session"],
       ["session", "/v1/session", "session"],
       ["account", "/v1/account", "session"],
       ["accountGate", "/v1/account/gate", "session"],
@@ -113,6 +115,7 @@ describe("the operation table", () => {
         ["CREDENTIALS_REFUSED", "RATE_LIMITED", "ACCOUNT_UNAVAILABLE"],
       ],
       ["sign-out", []],
+      ["signOutEverywhere", []],
       ["session", []],
       ["account", []],
       ["accountGate", []],

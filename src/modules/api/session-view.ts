@@ -2,7 +2,7 @@
  * `GET /v1/session` and sign-out (design 370 §A3), behind the session
  * gate: who the bearer is for, as the web's `getSession`,
  * `signedInQuery` and `optionalAccountQuery` say it, and the ending of
- * the bearer's session.
+ * the bearer's session, or of every session its runner has.
  */
 import { eq } from "drizzle-orm";
 import type { z } from "zod";
@@ -16,7 +16,7 @@ import type {
 import type { ApiSession } from "../../lib/contracts/api-v1/sessions";
 import { firstRowWhere } from "../../lib/sql/keyed-read";
 import { hasPasswordCredential } from "../account/data";
-import { endApiSession } from "../auth/api-sessions";
+import { endApiSession, endEverySession } from "../auth/api-sessions";
 
 /**
 What a session row's `run` is handed, of which these read the session alone.
@@ -57,5 +57,16 @@ export async function signOut({
   session,
 }: InSession): Promise<z.input<ReturnType<typeof apiSignedOutSchema>>> {
   await endApiSession(session.sessionId);
+  return { signedOut: true };
+}
+
+/**
+ * Ends every session of the runner's, `session` among them (design 403).
+ * Their read tokens keep working, as they do on the web.
+ */
+export async function signOutEverywhere({
+  session,
+}: InSession): Promise<z.input<ReturnType<typeof apiSignedOutSchema>>> {
+  await endEverySession(session.userId);
   return { signedOut: true };
 }

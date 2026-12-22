@@ -274,6 +274,7 @@ model {
   cf.app.auth -[wiring]-> cf.app.ops.owedEmail
   cf.app.auth -[imports]-> cf.app.ops.sentry
   cf.app.auth -[imports]-> cf.app.safety.runners
+  cf.app.auth.apiSessions -[imports]-> cf.app.account.verification
   cf.app.auth.apiTokens -[imports]-> cf.app.account.data
   cf.app.auth.apiTokens -[imports]-> cf.app.account.verification
   cf.app.auth.apiTokens -[imports]-> cf.app.email

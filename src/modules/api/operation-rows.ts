@@ -125,7 +125,7 @@ import {
 import { onePiece, piecesPage } from "./pieces";
 import { addHealthRun, oneRun } from "./run";
 import { pieceRunsPage, runDeps, runsPage } from "./runs";
-import { sessionView, signOut } from "./session-view";
+import { sessionView, signOut, signOutEverywhere } from "./session-view";
 import {
   noInput,
   NOT_FOUND,
@@ -240,6 +240,18 @@ export function operationRows(
       ...noInput(),
       response: apiSignedOutSchema(),
       run: signOut,
+    }),
+    // Its gate is sign-out's: a runner who is leaving, or behind on the
+    // terms, may still end their sessions (design 403).
+    sessionOperation({
+      id: "signOutEverywhere",
+      method: "POST",
+      repeats: "creates-nothing",
+      path: "/v1/auth/sign-out-everywhere",
+      gate: "requireUserIdWhileLeaving",
+      ...noInput(),
+      response: apiSignedOutSchema(),
+      run: signOutEverywhere,
     }),
     // A runner behind on the terms is told who they are; the next row
     // that needs the terms says so.

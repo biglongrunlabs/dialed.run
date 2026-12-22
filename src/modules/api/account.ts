@@ -13,7 +13,7 @@ import type {
 } from "../../lib/contracts/api-v1/account";
 import type { apiAccountTotalsSchema } from "../../lib/contracts/api-v1/kits";
 import type { ApiSession } from "../../lib/contracts/api-v1/sessions";
-import { handleGate, ownAddressView } from "../account/ops";
+import { handleGate, ownAddressView, usernameOf } from "../account/ops";
 import { unitsFor } from "../feed/ops";
 import { viewerZone } from "../notifications/ops";
 import { countsInTotals, requiresOnboarding } from "../onboarding/ops";
@@ -28,8 +28,11 @@ interface InSession {
 export async function accountAnswer({
   session,
 }: InSession): Promise<z.input<ReturnType<typeof apiAccountSchema>>> {
-  const { email, isVerified } = await ownAddressView(coreDb(), session.userId);
-  return { email, emailConfirmed: isVerified };
+  const [{ email, isVerified }, handle] = await Promise.all([
+    ownAddressView(coreDb(), session.userId),
+    usernameOf(coreDb(), session.userId),
+  ]);
+  return { email, emailConfirmed: isVerified, handle };
 }
 
 /**

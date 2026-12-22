@@ -20,6 +20,7 @@ import type {
   SessionAnswer,
   SessionGateName,
 } from "../../../lib/contracts/api-v1/sessions";
+import { changeLinkWithdrawal } from "../../account/verification";
 import { gatesFor, type GateSide } from "../request-gates";
 import { API_SESSION, capOf } from "../session-life";
 import { sessionReader } from "../session-once";
@@ -119,6 +120,22 @@ export function sessionGateOver(side: () => GateSide) {
  */
 export async function endApiSession(sessionId: string): Promise<void> {
   await primaryCoreDb().delete(sessions).where(eq(sessions.id, sessionId));
+}
+
+/**
+ * Sign out everywhere, from the app: every session `userId` has, on the
+ * web and in the app, and their open change-email link with them, as the
+ * web's withdraws it (`../create-auth`). In one batch, so a link never
+ * outlives the sessions.
+ */
+export async function endEverySession(userId: string): Promise<void> {
+  const db = primaryCoreDb();
+  await db.batch([
+    changeLinkWithdrawal(db, userId),
+    // batch-unguarded -- another device may have ended them all first, which
+    // is what was asked for
+    db.delete(sessions).where(eq(sessions.userId, userId)),
+  ]);
 }
 
 /**

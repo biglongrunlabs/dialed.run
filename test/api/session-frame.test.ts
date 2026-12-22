@@ -295,6 +295,7 @@ describe("a row's method", () => {
       ["bands", "GET"],
       ["sign-in", "POST"],
       ["sign-out", "POST"],
+      ["signOutEverywhere", "POST"],
       ["session", "GET"],
       ["account", "GET"],
       ["accountGate", "GET"],
