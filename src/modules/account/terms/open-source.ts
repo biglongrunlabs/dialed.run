@@ -19,7 +19,9 @@ import notices from "../../../../docs/legal/third-party-notices.md?raw";
 import type { BellState } from "../../notifications";
 import { readerBellState } from "./legal";
 import { headingId, parseLegalDoc, type LegalDoc } from "./legal-markdown";
+import iosSource from "../open-source-ios.json?raw";
 import listSource from "../open-source-list.json?raw";
+import { sameWords } from "./licence-text";
 import type { LicenceGroup } from "./open-source-search";
 
 type Db = Parameters<typeof readerBellState>[0];
@@ -34,21 +36,94 @@ const pieceSchema = z.object({
   text: z.string().min(1).optional(),
 });
 
-const listSchema = z.object({
+const shippedSchema = z.object({
   type: z.array(pieceSchema),
   packages: z.array(pieceSchema),
-  tools: z.array(pieceSchema),
   licences: z.record(z.string(), z.string()),
 });
 
+const listSchema = shippedSchema.extend({
+  tools: z.array(pieceSchema),
+});
+
 export type OpenSourceList = z.infer<typeof listSchema>;
+/**
+What the iOS app bundles (#2141, design 414).
+*/
+export type IosList = z.infer<typeof shippedSchema>;
 type Piece = z.infer<typeof pieceSchema>;
+
+/**
+ * Whether a build of the iOS app has gone to anyone outside the team. The
+ * page says what the app ships, so it leaves the iOS part out until then.
+ * Turn it on, and deploy, before that build is sent (#2141).
+ */
+const IS_IOS_APP_OUT = false;
 
 /**
 The list as the build wrote it.
 */
 export function openSourceList(source: string = listSource): OpenSourceList {
   return listSchema.parse(JSON.parse(source));
+}
+
+/**
+The iOS app's list as the build wrote it.
+*/
+export function iosList(source: string = iosSource): IosList {
+  return shippedSchema.parse(JSON.parse(source));
+}
+
+/**
+ * An iOS row in the web's group: with its licence's words only where they
+ * differ from the ones that group shows.
+ */
+function besideTheWeb(piece: Piece, web: OpenSourceList, ios: IosList): Piece {
+  const { text, ...row } = piece;
+  const shown = web.licences[piece.licence];
+  const words = text ?? ios.licences[piece.licence];
+  const isSaid =
+    shown === undefined
+      ? text === undefined
+      : words === undefined || sameWords(words) === sameWords(shown);
+  return isSaid ? row : { ...row, text: words };
+}
+
+/**
+ * One font as both apps ship it: each notice, where the two differ. The
+ * app takes its files from upstream and the web takes Google Fonts', and
+ * Archivo Black's two sources name different holders.
+ */
+function withBothNotices(web: Piece, ios: Piece | undefined): Piece {
+  return ios === undefined || ios.copyright === web.copyright
+    ? { ...web, ...ios }
+    : {
+        ...web,
+        ...ios,
+        copyright: `${String(web.copyright)}; ${String(ios.copyright)}`,
+      };
+}
+
+/**
+ * The list with what the iOS app bundles among the rest, unlabelled. Every
+ * font in it is one the web serves too: the generator throws on another.
+ */
+export function withIosPart(
+  list: OpenSourceList,
+  ios: IosList,
+): OpenSourceList {
+  const rows = (pieces: readonly Piece[]) =>
+    pieces.map((piece) => besideTheWeb(piece, list, ios));
+  const fonts = new Map(rows(ios.type).map((font) => [font.name, font]));
+  return {
+    ...list,
+    type: list.type.map((font) => withBothNotices(font, fonts.get(font.name))),
+    packages: [...list.packages, ...rows(ios.packages)].toSorted((a, b) =>
+      a.name.localeCompare(b.name),
+    ),
+    // The web's words stand for a group both ship under.
+    licences: { ...ios.licences, ...list.licences },
+  };
 }
 
 /**
@@ -160,9 +235,18 @@ export interface OpenSourcePage {
 export async function openSourcePage(
   db: Db,
   userId: string | undefined,
-  source: { readonly list?: string; readonly notices?: string } = {},
+  source: {
+    readonly list?: string;
+    readonly ios?: string;
+    readonly notices?: string;
+    readonly isIosAppOut?: boolean;
+  } = {},
 ): Promise<OpenSourcePage> {
-  const list = openSourceList(source.list);
+  const written = openSourceList(source.list);
+  const list =
+    (source.isIosAppOut ?? IS_IOS_APP_OUT)
+      ? withIosPart(written, iosList(source.ios))
+      : written;
   return {
     groups: licenceGroups(list),
     tools: toolsGroup(list),
