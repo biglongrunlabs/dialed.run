@@ -899,6 +899,8 @@ show in a schema.
 - **Paging** is by cursor: `next` is the sort key of the following page's
   first row, absent on the last page. A cursor is opaque to a caller and
   good only for the query it came from.
+- **Example answers** for both scopes, and each 401, are in
+  `openapi/examples/`, made up and parsed by a test.
 - **Conditional reads.** A token row's 200 carries an `ETag` of its body,
   and a request whose `If-None-Match` names it is answered 304. The gate
   runs first: a refused token is a 401 whatever tag it sends.
