@@ -16,6 +16,8 @@ on:
       - "openapi/**"
       - "scripts/api-contract.sh"
       - "scripts/api-contract/**"
+      - "scripts/api-compat.sh"
+      - "scripts/api-compat/**"
       - "package-lock.json"
       - ".github/workflows/api-contract.yml"
   push:
@@ -25,6 +27,8 @@ on:
       - "openapi/**"
       - "scripts/api-contract.sh"
       - "scripts/api-contract/**"
+      - "scripts/api-compat.sh"
+      - "scripts/api-compat/**"
       - "package-lock.json"
       - ".github/workflows/api-contract.yml"
 
@@ -36,6 +40,37 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
+  # Design 385: refuses a change an app built against the last contract
+  # would fail on. The checkout's first parent is main as it was: of the
+  # merge GitHub tests for a pull request, and of the merge main is at.
+  compat:
+    name: No breaking change to /v1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      OASDIFF_VERSION: 1.43.0
+      OASDIFF_SHA256: bbea2c3c731e5f68fca65d459a239cc8cd55b2e9a0b67322c001c0c2d1ffb4c5
+    steps:
+      - uses: step-security/harden-runner@v2.23.0
+        with:
+          egress-policy: audit
+
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Install oasdiff
+        run: |
+          tarball="oasdiff_${OASDIFF_VERSION}_linux_amd64.tar.gz"
+          curl -fsSL -o "$RUNNER_TEMP/$tarball" \
+            "https://github.com/oasdiff/oasdiff/releases/download/v${OASDIFF_VERSION}/$tarball"
+          echo "$OASDIFF_SHA256  $RUNNER_TEMP/$tarball" | sha256sum -c -
+          tar xzf "$RUNNER_TEMP/$tarball" -C "$RUNNER_TEMP" oasdiff
+      - name: Compare the contract with main's
+        run: npm run api:compat -- HEAD^1
+        env:
+          OASDIFF: ${{ runner.temp }}/oasdiff
+
   schemathesis:
     name: Schemathesis over /v1
     runs-on: ubuntu-24.04

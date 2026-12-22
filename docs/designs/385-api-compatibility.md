@@ -41,78 +41,22 @@ never calls them. PLAT-13 replays it. zod counts a length in code points, and
 Swift's `String.count` does not, so the corpus has a password of flags at the
 limit and one past it.
 
-## The job (the owner's to apply)
+## The job (granted by the owner, 2026-12-22)
 
 A second job in `api-contract.yml`, which already runs on these paths. It adds
 no action, so `actions.lock` stays as it is. The binary is pinned by checksum,
 as actionlint's is, at a release eleven days old.
 
-```diff
---- a/.github/workflows/api-contract.yml
-+++ b/.github/workflows/api-contract.yml
-@@ -16,6 +16,8 @@
-       - "openapi/**"
-       - "scripts/api-contract.sh"
-       - "scripts/api-contract/**"
-+      - "scripts/api-compat.sh"
-+      - "scripts/api-compat/**"
-       - "package-lock.json"
-       - ".github/workflows/api-contract.yml"
-   push:
-@@ -25,6 +27,8 @@
-       - "openapi/**"
-       - "scripts/api-contract.sh"
-       - "scripts/api-contract/**"
-+      - "scripts/api-compat.sh"
-+      - "scripts/api-compat/**"
-       - "package-lock.json"
-       - ".github/workflows/api-contract.yml"
+It compares the checkout with its first parent, which is `main` as it was: of the
+merge GitHub tests for a pull request, and of the merge `main` is at.
 
-@@ -36,6 +40,37 @@
-   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+**It fails from the start** (owner, 2026-12-22), before the App Store release
+too: TestFlight builds lag a deploy, and a warning on a green job goes unread. A
+break that is meant is one line in `openapi/accepted-breaks.md`.
 
- jobs:
-+  # Design 385: refuses a change an app built against the last contract
-+  # would fail on. The checkout's first parent is main as it was: of the
-+  # merge GitHub tests for a pull request, and of the merge main is at.
-+  compat:
-+    name: No breaking change to /v1
-+    runs-on: ubuntu-24.04
-+    timeout-minutes: 5
-+    env:
-+      OASDIFF_VERSION: 1.43.0
-+      OASDIFF_SHA256: bbea2c3c731e5f68fca65d459a239cc8cd55b2e9a0b67322c001c0c2d1ffb4c5
-+    steps:
-+      - uses: step-security/harden-runner@v2.23.0
-+        with:
-+          egress-policy: audit
-+
-+      - uses: actions/checkout@v7.0.1
-+        with:
-+          persist-credentials: false
-+          fetch-depth: 2
-+      - name: Install oasdiff
-+        run: |
-+          tarball="oasdiff_${OASDIFF_VERSION}_linux_amd64.tar.gz"
-+          curl -fsSL -o "$RUNNER_TEMP/$tarball" \
-+            "https://github.com/oasdiff/oasdiff/releases/download/v${OASDIFF_VERSION}/$tarball"
-+          echo "$OASDIFF_SHA256  $RUNNER_TEMP/$tarball" | sha256sum -c -
-+          tar xzf "$RUNNER_TEMP/$tarball" -C "$RUNNER_TEMP" oasdiff
-+      - name: Compare the contract with main's
-+        run: npm run api:compat -- HEAD^1
-+        env:
-+          OASDIFF: ${{ runner.temp }}/oasdiff
-+
-   schemathesis:
-     name: Schemathesis over /v1
-     runs-on: ubuntu-24.04
-```
-
-**Fail or warn before the App Store release: I recommend fail, from the
-start.** TestFlight builds lag a deploy too, a warning on a green job goes
-unread, and it costs little: the wave's largest contract change (#1911's
-branch, 3,662 lines added) and the new link outcomes both pass. To warn instead, add
-`continue-on-error: true` to the last step.
+**A red job does not stop a merge by itself.** `main`'s ruleset requires nine
+checks and this is not one. It cannot be added as it is: the workflow runs only on
+these paths, so a pull request that touches none of them would wait for it forever.
 
 ## Contract touches
 
@@ -130,7 +74,7 @@ changes.
 
 ## Issues
 
-- #1908 closes once the job is applied and green on `main`.
+- Closes #1908.
 
 ## Open questions
 
