@@ -29,6 +29,11 @@ export const maxPhotoBytes = 10 * 1024 * 1024;
 export const maxPhotosPerEntry = 4;
 
 /**
+The most of a photo's form the app's API reads: the largest photo, and a megabyte for the form round it.
+*/
+export const maxPhotoFormBytes = maxPhotoBytes + 1024 * 1024;
+
+/**
 Widened once so the guard can test an arbitrary string against the tuple.
 */
 const allowedPhotoTypeStrings: readonly string[] = allowedPhotoTypes;

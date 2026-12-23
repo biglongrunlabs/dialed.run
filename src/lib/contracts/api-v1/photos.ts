@@ -4,12 +4,17 @@
  * are written on the part, each read from the constant the web reads, so
  * the committed contract changes when a limit does.
  *
- * The schema takes any file. The pipeline refuses a wrong one, with a
+ * The schema takes any file the API reads: its size is the form's ceiling,
+ * which the reader holds first. The pipeline refuses a wrong one, with a
  * reason the app can tell apart, where a schema would only say "invalid".
  */
 import { z } from "zod";
 
-import { maxPhotoBytes, maxPhotosPerEntry } from "../../photo-constraints";
+import {
+  maxPhotoBytes,
+  maxPhotoFormBytes,
+  maxPhotosPerEntry,
+} from "../../photo-constraints";
 import { photoLongEdge } from "../../photo-pipeline";
 
 /**
@@ -18,11 +23,14 @@ import { photoLongEdge } from "../../photo-pipeline";
  */
 function photoForm(limits: Readonly<Record<string, number>>) {
   return z.strictObject({
-    photo: z.file().meta({
-      maxLength: maxPhotoBytes,
-      "x-long-edge": photoLongEdge,
-      ...limits,
-    }),
+    photo: z
+      .file()
+      .max(maxPhotoFormBytes)
+      .meta({
+        maxLength: maxPhotoBytes,
+        "x-long-edge": photoLongEdge,
+        ...limits,
+      }),
   });
 }
 

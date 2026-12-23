@@ -549,8 +549,7 @@ export type UploadPhotoResult =
   | { ok: true; result: PhotoUploadResult }
   | { ok: false; error: string; refused?: GarmentPhotoRefusal };
 
-export type GarmentPhotoRefusal =
-  UploadRefusal | { readonly reason: "not-found" };
+type GarmentPhotoRefusal = UploadRefusal | { readonly reason: "not-found" };
 
 /**
 Why the upload was refused; nothing for a failure that is ours.

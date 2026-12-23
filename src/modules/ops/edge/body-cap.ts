@@ -20,7 +20,10 @@
  * itself.
  */
 import { readCappedBytes } from "../../../lib/read-capped";
-import { maxPhotoBytes } from "../../../lib/photo-constraints";
+import {
+  maxPhotoBytes,
+  maxPhotoFormBytes,
+} from "../../../lib/photo-constraints";
 import { MAX_IMPORT_BYTES } from "../../runs";
 
 const MEGABYTE = 1024 * 1024;
@@ -29,11 +32,6 @@ export const MULTIPART_BODY_LIMIT =
   Math.max(MAX_IMPORT_BYTES, maxPhotoBytes) + MEGABYTE;
 
 export const OTHER_BODY_LIMIT = MEGABYTE;
-
-/**
-The API's ceiling for a photo's form: the largest photo, and its form.
-*/
-export const API_PHOTO_BODY_LIMIT = maxPhotoBytes + MEGABYTE;
 
 /**
  * Auth's ceiling (owner, 2026-11-21): 8 KiB, several times the largest
@@ -124,5 +122,5 @@ export function apiRequestBody(
 export function apiPhotoBody(
   request: Request,
 ): Promise<Uint8Array<ArrayBuffer> | undefined> {
-  return cappedBody(request, API_PHOTO_BODY_LIMIT);
+  return cappedBody(request, maxPhotoFormBytes);
 }
