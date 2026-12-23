@@ -1,16 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
-import {
-  operationRows,
-  type Operation,
-} from "../../src/modules/api/operations";
+import { operationRows } from "../../src/modules/api/operation-rows";
+import type { Operation } from "../../src/modules/api/operations";
 
-import {
-  corpusInputs,
-  type CorpusInput,
-  type CorpusPart,
-} from "./validation-corpus/cases";
+import { corpusInputs } from "./validation-corpus/cases";
+import type { CorpusInput, CorpusPart } from "./validation-corpus/input";
 
 /**
  * `openapi/validation-corpus.json` (design 385, the iOS plan's S-26): each

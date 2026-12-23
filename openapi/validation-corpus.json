@@ -713,6 +713,2526 @@
           }
         ]
       }
+    ],
+    "call": [
+      {
+        "name": "no hour asked for",
+        "part": "query",
+        "input": {},
+        "issues": []
+      },
+      {
+        "name": "a day, a quarter hour and an effort",
+        "part": "query",
+        "input": {
+          "day": "tomorrow",
+          "at": "06:15",
+          "effort": "workout"
+        },
+        "issues": []
+      },
+      {
+        "name": "a parameter the row does not name",
+        "part": "query",
+        "input": {
+          "color": "blue"
+        },
+        "issues": [
+          {
+            "path": [],
+            "code": "unrecognized_keys"
+          }
+        ]
+      },
+      {
+        "name": "a day further on",
+        "part": "query",
+        "input": {
+          "day": "saturday"
+        },
+        "issues": [
+          {
+            "path": [
+              "day"
+            ],
+            "code": "invalid_value"
+          }
+        ]
+      },
+      {
+        "name": "a day in capitals",
+        "part": "query",
+        "input": {
+          "day": "Today"
+        },
+        "issues": [
+          {
+            "path": [
+              "day"
+            ],
+            "code": "invalid_value"
+          }
+        ]
+      },
+      {
+        "name": "an empty day",
+        "part": "query",
+        "input": {
+          "day": ""
+        },
+        "issues": [
+          {
+            "path": [
+              "day"
+            ],
+            "code": "invalid_value"
+          }
+        ]
+      },
+      {
+        "name": "now",
+        "part": "query",
+        "input": {
+          "at": "now"
+        },
+        "issues": []
+      },
+      {
+        "name": "the first quarter hour",
+        "part": "query",
+        "input": {
+          "at": "00:00"
+        },
+        "issues": []
+      },
+      {
+        "name": "the last quarter hour",
+        "part": "query",
+        "input": {
+          "at": "23:45"
+        },
+        "issues": []
+      },
+      {
+        "name": "a time between quarter hours",
+        "part": "query",
+        "input": {
+          "at": "06:20"
+        },
+        "issues": [
+          {
+            "path": [
+              "at"
+            ],
+            "code": "invalid_format"
+          }
+        ]
+      },
+      {
+        "name": "an hour of one digit",
+        "part": "query",
+        "input": {
+          "at": "6:15"
+        },
+        "issues": [
+          {
+            "path": [
+              "at"
+            ],
+            "code": "invalid_format"
+          }
+        ]
+      },
+      {
+        "name": "midnight as 24:00",
+        "part": "query",
+        "input": {
+          "at": "24:00"
+        },
+        "issues": [
+          {
+            "path": [
+              "at"
+            ],
+            "code": "invalid_format"
+          }
+        ]
+      },
+      {
+        "name": "a time with seconds",
+        "part": "query",
+        "input": {
+          "at": "06:15:00"
+        },
+        "issues": [
+          {
+            "path": [
+              "at"
+            ],
+            "code": "too_big"
+          },
+          {
+            "path": [
+              "at"
+            ],
+            "code": "invalid_format"
+          }
+        ]
+      },
+      {
+        "name": "an empty time",
+        "part": "query",
+        "input": {
+          "at": ""
+        },
+        "issues": [
+          {
+            "path": [
+              "at"
+            ],
+            "code": "invalid_format"
+          }
+        ]
+      },
+      {
+        "name": "an effort that is not one",
+        "part": "query",
+        "input": {
+          "effort": "tempo"
+        },
+        "issues": [
+          {
+            "path": [
+              "effort"
+            ],
+            "code": "invalid_value"
+          }
+        ]
+      },
+      {
+        "name": "an empty effort",
+        "part": "query",
+        "input": {
+          "effort": ""
+        },
+        "issues": [
+          {
+            "path": [
+              "effort"
+            ],
+            "code": "invalid_value"
+          }
+        ]
+      }
+    ],
+    "runRemovals": [
+      {
+        "name": "every removal",
+        "part": "query",
+        "input": {},
+        "issues": []
+      },
+      {
+        "name": "a parameter the row does not name",
+        "part": "query",
+        "input": {
+          "color": "blue"
+        },
+        "issues": [
+          {
+            "path": [],
+            "code": "unrecognized_keys"
+          }
+        ]
+      },
+      {
+        "name": "an instant",
+        "part": "query",
+        "input": {
+          "since": "2026-11-02T07:00:00Z"
+        },
+        "issues": []
+      },
+      {
+        "name": "an instant with an offset",
+        "part": "query",
+        "input": {
+          "since": "2026-11-02T07:00:00-06:00"
+        },
+        "issues": []
+      },
+      {
+        "name": "an instant with a fraction",
+        "part": "query",
+        "input": {
+          "since": "2026-11-02T07:00:00.250Z"
+        },
+        "issues": []
+      },
+      {
+        "name": "a date",
+        "part": "query",
+        "input": {
+          "since": "2026-11-02"
+        },
+        "issues": []
+      },
+      {
+        "name": "an instant with no zone",
+        "part": "query",
+        "input": {
+          "since": "2026-11-02T07:00:00"
+        },
+        "issues": [
+          {
+            "path": [
+              "since"
+            ],
+            "code": "invalid_union"
+          }
+        ]
+      },
+      {
+        "name": "a date no month has",
+        "part": "query",
+        "input": {
+          "since": "2026-02-30"
+        },
+        "issues": [
+          {
+            "path": [
+              "since"
+            ],
+            "code": "invalid_union"
+          }
+        ]
+      },
+      {
+        "name": "seconds since 1970",
+        "part": "query",
+        "input": {
+          "since": "1794294000"
+        },
+        "issues": [
+          {
+            "path": [
+              "since"
+            ],
+            "code": "invalid_union"
+          }
+        ]
+      },
+      {
+        "name": "an empty instant",
+        "part": "query",
+        "input": {
+          "since": ""
+        },
+        "issues": [
+          {
+            "path": [
+              "since"
+            ],
+            "code": "invalid_union"
+          }
+        ]
+      }
+    ],
+    "kitSignals": [
+      {
+        "name": "no band",
+        "part": "query",
+        "input": {},
+        "issues": [
+          {
+            "path": [
+              "bandFloorC"
+            ],
+            "code": "invalid_type"
+          }
+        ]
+      },
+      {
+        "name": "a parameter the row does not name",
+        "part": "query",
+        "input": {
+          "bandFloorC": "5",
+          "color": "blue"
+        },
+        "issues": [
+          {
+            "path": [],
+            "code": "unrecognized_keys"
+          }
+        ]
+      },
+      {
+        "name": "a band",
+        "part": "query",
+        "input": {
+          "bandFloorC": "5"
+        },
+        "issues": []
+      },
+      {
+        "name": "a band below zero",
+        "part": "query",
+        "input": {
+          "bandFloorC": "-10"
+        },
+        "issues": []
+      },
+      {
+        "name": "a band's floor to the hundredth",
+        "part": "query",
+        "input": {
+          "bandFloorC": "4.44"
+        },
+        "issues": []
+      },
+      {
+        "name": "a band's floor to the thousandth",
+        "part": "query",
+        "input": {
+          "bandFloorC": "4.444"
+        },
+        "issues": [
+          {
+            "path": [
+              "bandFloorC"
+            ],
+            "code": "invalid_format"
+          }
+        ]
+      },
+      {
+        "name": "a band colder than it takes",
+        "part": "query",
+        "input": {
+          "bandFloorC": "-155"
+        },
+        "issues": [
+          {
+            "path": [
+              "bandFloorC"
+            ],
+            "code": "too_small"
+          }
+        ]
+      },
+      {
+        "name": "a band with a unit",
+        "part": "query",
+        "input": {
+          "bandFloorC": "5C"
+        },
+        "issues": [
+          {
+            "path": [
+              "bandFloorC"
+            ],
+            "code": "invalid_format"
+          }
+        ]
+      },
+      {
+        "name": "an empty band",
+        "part": "query",
+        "input": {
+          "bandFloorC": ""
+        },
+        "issues": [
+          {
+            "path": [
+              "bandFloorC"
+            ],
+            "code": "invalid_format"
+          }
+        ]
+      }
+    ],
+    "bandRuns": [
+      {
+        "name": "no band",
+        "part": "query",
+        "input": {},
+        "issues": [
+          {
+            "path": [
+              "bandFloorC"
+            ],
+            "code": "invalid_type"
+          }
+        ]
+      },
+      {
+        "name": "a parameter the row does not name",
+        "part": "query",
+        "input": {
+          "bandFloorC": "5",
+          "color": "blue"
+        },
+        "issues": [
+          {
+            "path": [],
+            "code": "unrecognized_keys"
+          }
+        ]
+      },
+      {
+        "name": "a band",
+        "part": "query",
+        "input": {
+          "bandFloorC": "5"
+        },
+        "issues": []
+      },
+      {
+        "name": "a band below zero",
+        "part": "query",
+        "input": {
+          "bandFloorC": "-10"
+        },
+        "issues": []
+      },
+      {
+        "name": "a band's floor to the hundredth",
+        "part": "query",
+        "input": {
+          "bandFloorC": "4.44"
+        },
+        "issues": []
+      },
+      {
+        "name": "a band's floor to the thousandth",
+        "part": "query",
+        "input": {
+          "bandFloorC": "4.444"
+        },
+        "issues": [
+          {
+            "path": [
+              "bandFloorC"
+            ],
+            "code": "invalid_format"
+          }
+        ]
+      },
+      {
+        "name": "a band colder than it takes",
+        "part": "query",
+        "input": {
+          "bandFloorC": "-155"
+        },
+        "issues": [
+          {
+            "path": [
+              "bandFloorC"
+            ],
+            "code": "too_small"
+          }
+        ]
+      },
+      {
+        "name": "a band with a unit",
+        "part": "query",
+        "input": {
+          "bandFloorC": "5C"
+        },
+        "issues": [
+          {
+            "path": [
+              "bandFloorC"
+            ],
+            "code": "invalid_format"
+          }
+        ]
+      },
+      {
+        "name": "an empty band",
+        "part": "query",
+        "input": {
+          "bandFloorC": ""
+        },
+        "issues": [
+          {
+            "path": [
+              "bandFloorC"
+            ],
+            "code": "invalid_format"
+          }
+        ]
+      },
+      {
+        "name": "a kit to leave out",
+        "part": "query",
+        "input": {
+          "bandFloorC": "5",
+          "excludeKitId": "01KB3WZ5R0A1B2C3D4E5F6G7H8"
+        },
+        "issues": []
+      },
+      {
+        "name": "a kit's id in lower case",
+        "part": "query",
+        "input": {
+          "bandFloorC": "5",
+          "excludeKitId": "01kb3wz5r0a1b2c3d4e5f6g7h8"
+        },
+        "issues": [
+          {
+            "path": [
+              "excludeKitId"
+            ],
+            "code": "invalid_format"
+          }
+        ]
+      },
+      {
+        "name": "a kit's id one character short",
+        "part": "query",
+        "input": {
+          "bandFloorC": "5",
+          "excludeKitId": "1KB3WZ5R0A1B2C3D4E5F6G7H8"
+        },
+        "issues": [
+          {
+            "path": [
+              "excludeKitId"
+            ],
+            "code": "too_small"
+          }
+        ]
+      },
+      {
+        "name": "a kit's id one character long",
+        "part": "query",
+        "input": {
+          "bandFloorC": "5",
+          "excludeKitId": "01KB3WZ5R0A1B2C3D4E5F6G7H80"
+        },
+        "issues": [
+          {
+            "path": [
+              "excludeKitId"
+            ],
+            "code": "too_big"
+          }
+        ]
+      },
+      {
+        "name": "a kit's id with a letter no id has",
+        "part": "query",
+        "input": {
+          "bandFloorC": "5",
+          "excludeKitId": "1KB3WZ5R0A1B2C3D4E5F6G7H8U"
+        },
+        "issues": [
+          {
+            "path": [
+              "excludeKitId"
+            ],
+            "code": "invalid_format"
+          }
+        ]
+      },
+      {
+        "name": "an empty kit's id",
+        "part": "query",
+        "input": {
+          "bandFloorC": "5",
+          "excludeKitId": ""
+        },
+        "issues": [
+          {
+            "path": [
+              "excludeKitId"
+            ],
+            "code": "too_small"
+          },
+          {
+            "path": [
+              "excludeKitId"
+            ],
+            "code": "invalid_format"
+          }
+        ]
+      }
+    ],
+    "bandVerdicts": [
+      {
+        "name": "no band",
+        "part": "query",
+        "input": {},
+        "issues": [
+          {
+            "path": [
+              "bandFloorC"
+            ],
+            "code": "invalid_type"
+          }
+        ]
+      },
+      {
+        "name": "a parameter the row does not name",
+        "part": "query",
+        "input": {
+          "bandFloorC": "5",
+          "color": "blue"
+        },
+        "issues": [
+          {
+            "path": [],
+            "code": "unrecognized_keys"
+          }
+        ]
+      },
+      {
+        "name": "a band",
+        "part": "query",
+        "input": {
+          "bandFloorC": "5"
+        },
+        "issues": []
+      },
+      {
+        "name": "a band below zero",
+        "part": "query",
+        "input": {
+          "bandFloorC": "-10"
+        },
+        "issues": []
+      },
+      {
+        "name": "a band's floor to the hundredth",
+        "part": "query",
+        "input": {
+          "bandFloorC": "4.44"
+        },
+        "issues": []
+      },
+      {
+        "name": "a band's floor to the thousandth",
+        "part": "query",
+        "input": {
+          "bandFloorC": "4.444"
+        },
+        "issues": [
+          {
+            "path": [
+              "bandFloorC"
+            ],
+            "code": "invalid_format"
+          }
+        ]
+      },
+      {
+        "name": "a band colder than it takes",
+        "part": "query",
+        "input": {
+          "bandFloorC": "-155"
+        },
+        "issues": [
+          {
+            "path": [
+              "bandFloorC"
+            ],
+            "code": "too_small"
+          }
+        ]
+      },
+      {
+        "name": "a band with a unit",
+        "part": "query",
+        "input": {
+          "bandFloorC": "5C"
+        },
+        "issues": [
+          {
+            "path": [
+              "bandFloorC"
+            ],
+            "code": "invalid_format"
+          }
+        ]
+      },
+      {
+        "name": "an empty band",
+        "part": "query",
+        "input": {
+          "bandFloorC": ""
+        },
+        "issues": [
+          {
+            "path": [
+              "bandFloorC"
+            ],
+            "code": "invalid_format"
+          }
+        ]
+      },
+      {
+        "name": "a kit to leave out",
+        "part": "query",
+        "input": {
+          "bandFloorC": "5",
+          "excludeKitId": "01KB3WZ5R0A1B2C3D4E5F6G7H8"
+        },
+        "issues": []
+      },
+      {
+        "name": "a kit's id in lower case",
+        "part": "query",
+        "input": {
+          "bandFloorC": "5",
+          "excludeKitId": "01kb3wz5r0a1b2c3d4e5f6g7h8"
+        },
+        "issues": [
+          {
+            "path": [
+              "excludeKitId"
+            ],
+            "code": "invalid_format"
+          }
+        ]
+      },
+      {
+        "name": "a kit's id one character short",
+        "part": "query",
+        "input": {
+          "bandFloorC": "5",
+          "excludeKitId": "1KB3WZ5R0A1B2C3D4E5F6G7H8"
+        },
+        "issues": [
+          {
+            "path": [
+              "excludeKitId"
+            ],
+            "code": "too_small"
+          }
+        ]
+      },
+      {
+        "name": "a kit's id one character long",
+        "part": "query",
+        "input": {
+          "bandFloorC": "5",
+          "excludeKitId": "01KB3WZ5R0A1B2C3D4E5F6G7H80"
+        },
+        "issues": [
+          {
+            "path": [
+              "excludeKitId"
+            ],
+            "code": "too_big"
+          }
+        ]
+      },
+      {
+        "name": "a kit's id with a letter no id has",
+        "part": "query",
+        "input": {
+          "bandFloorC": "5",
+          "excludeKitId": "1KB3WZ5R0A1B2C3D4E5F6G7H8U"
+        },
+        "issues": [
+          {
+            "path": [
+              "excludeKitId"
+            ],
+            "code": "invalid_format"
+          }
+        ]
+      },
+      {
+        "name": "an empty kit's id",
+        "part": "query",
+        "input": {
+          "bandFloorC": "5",
+          "excludeKitId": ""
+        },
+        "issues": [
+          {
+            "path": [
+              "excludeKitId"
+            ],
+            "code": "too_small"
+          },
+          {
+            "path": [
+              "excludeKitId"
+            ],
+            "code": "invalid_format"
+          }
+        ]
+      }
+    ],
+    "closetPieceWear": [
+      {
+        "name": "no band",
+        "part": "query",
+        "input": {},
+        "issues": [
+          {
+            "path": [
+              "bandFloorC"
+            ],
+            "code": "invalid_type"
+          }
+        ]
+      },
+      {
+        "name": "a parameter the row does not name",
+        "part": "query",
+        "input": {
+          "bandFloorC": "5",
+          "color": "blue"
+        },
+        "issues": [
+          {
+            "path": [],
+            "code": "unrecognized_keys"
+          }
+        ]
+      },
+      {
+        "name": "a band",
+        "part": "query",
+        "input": {
+          "bandFloorC": "5"
+        },
+        "issues": []
+      },
+      {
+        "name": "a band below zero",
+        "part": "query",
+        "input": {
+          "bandFloorC": "-10"
+        },
+        "issues": []
+      },
+      {
+        "name": "a band's floor to the hundredth",
+        "part": "query",
+        "input": {
+          "bandFloorC": "4.44"
+        },
+        "issues": []
+      },
+      {
+        "name": "a band's floor to the thousandth",
+        "part": "query",
+        "input": {
+          "bandFloorC": "4.444"
+        },
+        "issues": [
+          {
+            "path": [
+              "bandFloorC"
+            ],
+            "code": "invalid_format"
+          }
+        ]
+      },
+      {
+        "name": "a band colder than it takes",
+        "part": "query",
+        "input": {
+          "bandFloorC": "-155"
+        },
+        "issues": [
+          {
+            "path": [
+              "bandFloorC"
+            ],
+            "code": "too_small"
+          }
+        ]
+      },
+      {
+        "name": "a band with a unit",
+        "part": "query",
+        "input": {
+          "bandFloorC": "5C"
+        },
+        "issues": [
+          {
+            "path": [
+              "bandFloorC"
+            ],
+            "code": "invalid_format"
+          }
+        ]
+      },
+      {
+        "name": "an empty band",
+        "part": "query",
+        "input": {
+          "bandFloorC": ""
+        },
+        "issues": [
+          {
+            "path": [
+              "bandFloorC"
+            ],
+            "code": "invalid_format"
+          }
+        ]
+      }
+    ],
+    "feed": [
+      {
+        "name": "the first page",
+        "part": "query",
+        "input": {},
+        "issues": []
+      },
+      {
+        "name": "a parameter the row does not name",
+        "part": "query",
+        "input": {
+          "color": "blue"
+        },
+        "issues": [
+          {
+            "path": [],
+            "code": "unrecognized_keys"
+          }
+        ]
+      },
+      {
+        "name": "a cursor the API wrote",
+        "part": "query",
+        "input": {
+          "cursor": "MTc5NDI5NDAwMC4wMUtCM1daNVIwQTFCMkMzRDRFNUY2RzdIOA"
+        },
+        "issues": []
+      },
+      {
+        "name": "a cursor cut short",
+        "part": "query",
+        "input": {
+          "cursor": "MTc5NDI5NDAwMC4wMUtCM1daNVIwQTFCMkMzRDRFNUY2RzdI"
+        },
+        "issues": [
+          {
+            "path": [
+              "cursor"
+            ],
+            "code": "too_small"
+          }
+        ]
+      },
+      {
+        "name": "an id in place of a cursor",
+        "part": "query",
+        "input": {
+          "cursor": "01KB3WZ5R0A1B2C3D4E5F6G7H8"
+        },
+        "issues": [
+          {
+            "path": [
+              "cursor"
+            ],
+            "code": "too_small"
+          }
+        ]
+      },
+      {
+        "name": "an empty cursor",
+        "part": "query",
+        "input": {
+          "cursor": ""
+        },
+        "issues": [
+          {
+            "path": [
+              "cursor"
+            ],
+            "code": "too_small"
+          },
+          {
+            "path": [
+              "cursor"
+            ],
+            "code": "invalid_format"
+          }
+        ]
+      }
+    ],
+    "feedConditions": [
+      {
+        "name": "a place",
+        "part": "query",
+        "input": {
+          "lat": "41.88",
+          "lng": "-87.63"
+        },
+        "issues": []
+      },
+      {
+        "name": "no place",
+        "part": "query",
+        "input": {},
+        "issues": [
+          {
+            "path": [
+              "lat"
+            ],
+            "code": "invalid_type"
+          },
+          {
+            "path": [
+              "lng"
+            ],
+            "code": "invalid_type"
+          }
+        ]
+      },
+      {
+        "name": "half a place",
+        "part": "query",
+        "input": {
+          "lat": "41.88"
+        },
+        "issues": [
+          {
+            "path": [
+              "lng"
+            ],
+            "code": "invalid_type"
+          }
+        ]
+      },
+      {
+        "name": "the place furthest north and east",
+        "part": "query",
+        "input": {
+          "lat": "90",
+          "lng": "180"
+        },
+        "issues": []
+      },
+      {
+        "name": "a parameter the row does not name",
+        "part": "query",
+        "input": {
+          "lat": "41.88",
+          "lng": "-87.63",
+          "color": "blue"
+        },
+        "issues": [
+          {
+            "path": [],
+            "code": "unrecognized_keys"
+          }
+        ]
+      },
+      {
+        "name": "further north than it goes",
+        "part": "query",
+        "input": {
+          "lng": "-87.63",
+          "lat": "90.01"
+        },
+        "issues": [
+          {
+            "path": [
+              "lat"
+            ],
+            "code": "too_big"
+          }
+        ]
+      },
+      {
+        "name": "a latitude finer than the hundredth",
+        "part": "query",
+        "input": {
+          "lng": "-87.63",
+          "lat": "41.881"
+        },
+        "issues": [
+          {
+            "path": [
+              "lat"
+            ],
+            "code": "invalid_format"
+          }
+        ]
+      },
+      {
+        "name": "an empty latitude",
+        "part": "query",
+        "input": {
+          "lng": "-87.63",
+          "lat": ""
+        },
+        "issues": [
+          {
+            "path": [
+              "lat"
+            ],
+            "code": "invalid_format"
+          }
+        ]
+      },
+      {
+        "name": "further west than it goes",
+        "part": "query",
+        "input": {
+          "lat": "41.88",
+          "lng": "-180.01"
+        },
+        "issues": [
+          {
+            "path": [
+              "lng"
+            ],
+            "code": "too_small"
+          }
+        ]
+      },
+      {
+        "name": "a longitude finer than the hundredth",
+        "part": "query",
+        "input": {
+          "lat": "41.88",
+          "lng": "-87.629"
+        },
+        "issues": [
+          {
+            "path": [
+              "lng"
+            ],
+            "code": "invalid_format"
+          }
+        ]
+      },
+      {
+        "name": "an empty longitude",
+        "part": "query",
+        "input": {
+          "lat": "41.88",
+          "lng": ""
+        },
+        "issues": [
+          {
+            "path": [
+              "lng"
+            ],
+            "code": "invalid_format"
+          }
+        ]
+      }
+    ],
+    "startLinkRead": [
+      {
+        "name": "a link",
+        "part": "body",
+        "input": {
+          "url": "https://shop.example.com/tee"
+        },
+        "issues": []
+      },
+      {
+        "name": "nothing",
+        "part": "body",
+        "input": {},
+        "issues": [
+          {
+            "path": [
+              "url"
+            ],
+            "code": "invalid_type"
+          }
+        ]
+      },
+      {
+        "name": "a member the row does not name",
+        "part": "body",
+        "input": {
+          "url": "https://shop.example.com/tee",
+          "title": "Tee"
+        },
+        "issues": [
+          {
+            "path": [],
+            "code": "unrecognized_keys"
+          }
+        ]
+      },
+      {
+        "name": "words that are no link",
+        "part": "body",
+        "input": {
+          "url": "merino tee"
+        },
+        "issues": []
+      },
+      {
+        "name": "an empty link",
+        "part": "body",
+        "input": {
+          "url": ""
+        },
+        "issues": []
+      },
+      {
+        "name": "the longest link",
+        "part": "body",
+        "input": {
+          "url": "https://shop.example.com/teeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+        },
+        "issues": []
+      },
+      {
+        "name": "a link one character too long",
+        "part": "body",
+        "input": {
+          "url": "https://shop.example.com/teeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+        },
+        "issues": [
+          {
+            "path": [
+              "url"
+            ],
+            "code": "too_big"
+          }
+        ]
+      },
+      {
+        "name": "a link that is a number",
+        "part": "body",
+        "input": {
+          "url": 7
+        },
+        "issues": [
+          {
+            "path": [
+              "url"
+            ],
+            "code": "invalid_type"
+          }
+        ]
+      }
+    ],
+    "addClosetPiece": [
+      {
+        "name": "a name and a category",
+        "part": "body",
+        "input": {
+          "garment": {
+            "category": "shoes",
+            "name": "Daily trainers"
+          }
+        },
+        "issues": []
+      },
+      {
+        "name": "everything a top takes",
+        "part": "body",
+        "input": {
+          "garment": {
+            "category": "top",
+            "name": "Merino tee",
+            "brand": "Example",
+            "size": "M",
+            "color": "Obsidian",
+            "colorName": "black",
+            "colorHex": "#1f2a44",
+            "visibilityLevel": "reflective",
+            "productUrl": "https://shop.example.com/tee",
+            "gender": "unisex",
+            "estTempLowC": -5,
+            "estTempHighC": 12.5,
+            "type": "tee",
+            "layer": "base",
+            "weight": "light",
+            "fabric": "merino",
+            "windResistant": false,
+            "waterResistant": false
+          }
+        },
+        "issues": []
+      },
+      {
+        "name": "nothing",
+        "part": "body",
+        "input": {},
+        "issues": [
+          {
+            "path": [
+              "garment"
+            ],
+            "code": "invalid_type"
+          }
+        ]
+      },
+      {
+        "name": "a member the row does not name",
+        "part": "body",
+        "input": {
+          "garment": {
+            "category": "shoes",
+            "name": "Daily trainers"
+          },
+          "idempotencyKey": "01KB3WZ5R0A1B2C3D4E5F6G7H8"
+        },
+        "issues": [
+          {
+            "path": [],
+            "code": "unrecognized_keys"
+          }
+        ]
+      },
+      {
+        "name": "a garment with no category",
+        "part": "body",
+        "input": {
+          "garment": {
+            "name": "Merino tee"
+          }
+        },
+        "issues": [
+          {
+            "path": [
+              "garment",
+              "category"
+            ],
+            "code": "invalid_union"
+          }
+        ]
+      },
+      {
+        "name": "a category that is not one",
+        "part": "body",
+        "input": {
+          "garment": {
+            "category": "hat",
+            "name": "Beanie"
+          }
+        },
+        "issues": [
+          {
+            "path": [
+              "garment",
+              "category"
+            ],
+            "code": "invalid_union"
+          }
+        ]
+      },
+      {
+        "name": "a garment with no name",
+        "part": "body",
+        "input": {
+          "garment": {
+            "category": "top"
+          }
+        },
+        "issues": [
+          {
+            "path": [
+              "garment",
+              "name"
+            ],
+            "code": "invalid_type"
+          }
+        ]
+      },
+      {
+        "name": "a member another category has",
+        "part": "body",
+        "input": {
+          "garment": {
+            "category": "shoes",
+            "name": "Daily trainers",
+            "layer": "base"
+          }
+        },
+        "issues": [
+          {
+            "path": [
+              "garment"
+            ],
+            "code": "unrecognized_keys"
+          }
+        ]
+      },
+      {
+        "name": "a type another category has",
+        "part": "body",
+        "input": {
+          "garment": {
+            "category": "bottom",
+            "name": "Shorts",
+            "type": "tee"
+          }
+        },
+        "issues": [
+          {
+            "path": [
+              "garment",
+              "type"
+            ],
+            "code": "invalid_value"
+          }
+        ]
+      },
+      {
+        "name": "an empty name",
+        "part": "body",
+        "input": {
+          "garment": {
+            "category": "top",
+            "name": ""
+          }
+        },
+        "issues": [
+          {
+            "path": [
+              "garment",
+              "name"
+            ],
+            "code": "too_small"
+          }
+        ]
+      },
+      {
+        "name": "the longest name",
+        "part": "body",
+        "input": {
+          "garment": {
+            "category": "top",
+            "name": "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn"
+          }
+        },
+        "issues": []
+      },
+      {
+        "name": "a name one character too long",
+        "part": "body",
+        "input": {
+          "garment": {
+            "category": "top",
+            "name": "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn"
+          }
+        },
+        "issues": [
+          {
+            "path": [
+              "garment",
+              "name"
+            ],
+            "code": "too_big"
+          }
+        ]
+      },
+      {
+        "name": "the longest name in flags",
+        "part": "body",
+        "input": {
+          "garment": {
+            "category": "top",
+            "name": "🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷"
+          }
+        },
+        "issues": []
+      },
+      {
+        "name": "a name one flag too long",
+        "part": "body",
+        "input": {
+          "garment": {
+            "category": "top",
+            "name": "🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷🇫🇷"
+          }
+        },
+        "issues": [
+          {
+            "path": [
+              "garment",
+              "name"
+            ],
+            "code": "too_big"
+          }
+        ]
+      },
+      {
+        "name": "an empty brand",
+        "part": "body",
+        "input": {
+          "garment": {
+            "category": "top",
+            "name": "Merino tee",
+            "brand": ""
+          }
+        },
+        "issues": []
+      },
+      {
+        "name": "the longest brand",
+        "part": "body",
+        "input": {
+          "garment": {
+            "category": "top",
+            "name": "Merino tee",
+            "brand": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          }
+        },
+        "issues": []
+      },
+      {
+        "name": "a brand one character too long",
+        "part": "body",
+        "input": {
+          "garment": {
+            "category": "top",
+            "name": "Merino tee",
+            "brand": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          }
+        },
+        "issues": [
+          {
+            "path": [
+              "garment",
+              "brand"
+            ],
+            "code": "too_big"
+          }
+        ]
+      },
+      {
+        "name": "the longest size",
+        "part": "body",
+        "input": {
+          "garment": {
+            "category": "top",
+            "name": "Merino tee",
+            "size": "ssssssssssssssssssss"
+          }
+        },
+        "issues": []
+      },
+      {
+        "name": "a size one character too long",
+        "part": "body",
+        "input": {
+          "garment": {
+            "category": "top",
+            "name": "Merino tee",
+            "size": "sssssssssssssssssssss"
+          }
+        },
+        "issues": [
+          {
+            "path": [
+              "garment",
+              "size"
+            ],
+            "code": "too_big"
+          }
+        ]
+      },
+      {
+        "name": "the longest color",
+        "part": "body",
+        "input": {
+          "garment": {
+            "category": "top",
+            "name": "Merino tee",
+            "color": "cccccccccccccccccccccccccccccc"
+          }
+        },
+        "issues": []
+      },
+      {
+        "name": "a color one character too long",
+        "part": "body",
+        "input": {
+          "garment": {
+            "category": "top",
+            "name": "Merino tee",
+            "color": "ccccccccccccccccccccccccccccccc"
+          }
+        },
+        "issues": [
+          {
+            "path": [
+              "garment",
+              "color"
+            ],
+            "code": "too_big"
+          }
+        ]
+      },
+      {
+        "name": "a hex in capitals",
+        "part": "body",
+        "input": {
+          "garment": {
+            "category": "top",
+            "name": "Merino tee",
+            "colorHex": "#1F2A44"
+          }
+        },
+        "issues": [
+          {
+            "path": [
+              "garment",
+              "colorHex"
+            ],
+            "code": "invalid_format"
+          }
+        ]
+      },
+      {
+        "name": "a hex of three digits",
+        "part": "body",
+        "input": {
+          "garment": {
+            "category": "top",
+            "name": "Merino tee",
+            "colorHex": "#abc"
+          }
+        },
+        "issues": [
+          {
+            "path": [
+              "garment",
+              "colorHex"
+            ],
+            "code": "invalid_format"
+          }
+        ]
+      },
+      {
+        "name": "a hex with no mark",
+        "part": "body",
+        "input": {
+          "garment": {
+            "category": "top",
+            "name": "Merino tee",
+            "colorHex": "1f2a44"
+          }
+        },
+        "issues": [
+          {
+            "path": [
+              "garment",
+              "colorHex"
+            ],
+            "code": "invalid_format"
+          }
+        ]
+      },
+      {
+        "name": "a link with no scheme",
+        "part": "body",
+        "input": {
+          "garment": {
+            "category": "top",
+            "name": "Merino tee",
+            "productUrl": "shop.example.com/tee"
+          }
+        },
+        "issues": [
+          {
+            "path": [
+              "garment",
+              "productUrl"
+            ],
+            "code": "custom"
+          }
+        ]
+      },
+      {
+        "name": "a link on http",
+        "part": "body",
+        "input": {
+          "garment": {
+            "category": "top",
+            "name": "Merino tee",
+            "productUrl": "http://shop.example.com/tee"
+          }
+        },
+        "issues": []
+      },
+      {
+        "name": "a link to an app",
+        "part": "body",
+        "input": {
+          "garment": {
+            "category": "top",
+            "name": "Merino tee",
+            "productUrl": "javascript:alert(1)"
+          }
+        },
+        "issues": [
+          {
+            "path": [
+              "garment",
+              "productUrl"
+            ],
+            "code": "custom"
+          }
+        ]
+      },
+      {
+        "name": "a link as long as one may be",
+        "part": "body",
+        "input": {
+          "garment": {
+            "category": "top",
+            "name": "Merino tee",
+            "productUrl": "https://shop.example.com/teeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+          }
+        },
+        "issues": []
+      },
+      {
+        "name": "a link longer than one may be",
+        "part": "body",
+        "input": {
+          "garment": {
+            "category": "top",
+            "name": "Merino tee",
+            "productUrl": "https://shop.example.com/teeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+          }
+        },
+        "issues": [
+          {
+            "path": [
+              "garment",
+              "productUrl"
+            ],
+            "code": "too_big"
+          }
+        ]
+      },
+      {
+        "name": "the coldest it is for",
+        "part": "body",
+        "input": {
+          "garment": {
+            "category": "top",
+            "name": "Merino tee",
+            "estTempLowC": -150
+          }
+        },
+        "issues": []
+      },
+      {
+        "name": "colder than it can be for",
+        "part": "body",
+        "input": {
+          "garment": {
+            "category": "top",
+            "name": "Merino tee",
+            "estTempLowC": -150.5
+          }
+        },
+        "issues": [
+          {
+            "path": [
+              "garment",
+              "estTempLowC"
+            ],
+            "code": "too_small"
+          }
+        ]
+      },
+      {
+        "name": "a temperature that is text",
+        "part": "body",
+        "input": {
+          "garment": {
+            "category": "top",
+            "name": "Merino tee",
+            "estTempLowC": "5"
+          }
+        },
+        "issues": [
+          {
+            "path": [
+              "garment",
+              "estTempLowC"
+            ],
+            "code": "invalid_type"
+          }
+        ]
+      }
+    ],
+    "attachKit": [
+      {
+        "name": "a run and a piece",
+        "part": "body",
+        "input": {
+          "runId": "01KB3WZ5R0A1B2C3D4E5F6G7H8",
+          "pieceIds": [
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9"
+          ]
+        },
+        "issues": []
+      },
+      {
+        "name": "a run and nothing worn",
+        "part": "body",
+        "input": {
+          "runId": "01KB3WZ5R0A1B2C3D4E5F6G7H8",
+          "pieceIds": []
+        },
+        "issues": []
+      },
+      {
+        "name": "nothing",
+        "part": "body",
+        "input": {},
+        "issues": [
+          {
+            "path": [
+              "runId"
+            ],
+            "code": "invalid_type"
+          },
+          {
+            "path": [
+              "pieceIds"
+            ],
+            "code": "invalid_type"
+          }
+        ]
+      },
+      {
+        "name": "a member the row does not name",
+        "part": "body",
+        "input": {
+          "runId": "01KB3WZ5R0A1B2C3D4E5F6G7H8",
+          "pieceIds": [
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9"
+          ],
+          "note": "windy"
+        },
+        "issues": [
+          {
+            "path": [],
+            "code": "unrecognized_keys"
+          }
+        ]
+      },
+      {
+        "name": "a run's id in lower case",
+        "part": "body",
+        "input": {
+          "pieceIds": [
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9"
+          ],
+          "runId": "01kb3wz5r0a1b2c3d4e5f6g7h8"
+        },
+        "issues": [
+          {
+            "path": [
+              "runId"
+            ],
+            "code": "invalid_format"
+          }
+        ]
+      },
+      {
+        "name": "a run's id one character short",
+        "part": "body",
+        "input": {
+          "pieceIds": [
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9"
+          ],
+          "runId": "1KB3WZ5R0A1B2C3D4E5F6G7H8"
+        },
+        "issues": [
+          {
+            "path": [
+              "runId"
+            ],
+            "code": "too_small"
+          }
+        ]
+      },
+      {
+        "name": "an empty run's id",
+        "part": "body",
+        "input": {
+          "pieceIds": [
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9"
+          ],
+          "runId": ""
+        },
+        "issues": [
+          {
+            "path": [
+              "runId"
+            ],
+            "code": "too_small"
+          },
+          {
+            "path": [
+              "runId"
+            ],
+            "code": "invalid_format"
+          }
+        ]
+      },
+      {
+        "name": "the most pieces",
+        "part": "body",
+        "input": {
+          "runId": "01KB3WZ5R0A1B2C3D4E5F6G7H8",
+          "pieceIds": [
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9"
+          ]
+        },
+        "issues": []
+      },
+      {
+        "name": "one piece too many",
+        "part": "body",
+        "input": {
+          "runId": "01KB3WZ5R0A1B2C3D4E5F6G7H8",
+          "pieceIds": [
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9"
+          ]
+        },
+        "issues": [
+          {
+            "path": [
+              "pieceIds"
+            ],
+            "code": "too_big"
+          }
+        ]
+      },
+      {
+        "name": "one id that is not one",
+        "part": "body",
+        "input": {
+          "runId": "01KB3WZ5R0A1B2C3D4E5F6G7H8",
+          "pieceIds": [
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "tee"
+          ]
+        },
+        "issues": [
+          {
+            "path": [
+              "pieceIds",
+              "1"
+            ],
+            "code": "too_small"
+          },
+          {
+            "path": [
+              "pieceIds",
+              "1"
+            ],
+            "code": "invalid_format"
+          }
+        ]
+      },
+      {
+        "name": "a piece that is not in a list",
+        "part": "body",
+        "input": {
+          "runId": "01KB3WZ5R0A1B2C3D4E5F6G7H8",
+          "pieceIds": "01KB3WZ5R0A1B2C3D4E5F6G7J9"
+        },
+        "issues": [
+          {
+            "path": [
+              "pieceIds"
+            ],
+            "code": "invalid_type"
+          }
+        ]
+      }
+    ],
+    "submitVerdict": [
+      {
+        "name": "a verdict alone",
+        "part": "body",
+        "input": {
+          "verdict": "dialed",
+          "visibility": "shared",
+          "tags": [],
+          "flags": [],
+          "revision": 0
+        },
+        "issues": []
+      },
+      {
+        "name": "a verdict with all of it",
+        "part": "body",
+        "input": {
+          "verdict": "a_bit_warm",
+          "visibility": "private",
+          "tags": [
+            "overheated_late",
+            "hands_sweaty"
+          ],
+          "flags": [
+            {
+              "pieceId": "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+              "flag": "too_much"
+            }
+          ],
+          "effort": "steady",
+          "revision": 3
+        },
+        "issues": []
+      },
+      {
+        "name": "nothing",
+        "part": "body",
+        "input": {},
+        "issues": [
+          {
+            "path": [
+              "verdict"
+            ],
+            "code": "invalid_value"
+          },
+          {
+            "path": [
+              "visibility"
+            ],
+            "code": "invalid_value"
+          },
+          {
+            "path": [
+              "tags"
+            ],
+            "code": "invalid_type"
+          },
+          {
+            "path": [
+              "flags"
+            ],
+            "code": "invalid_type"
+          },
+          {
+            "path": [
+              "revision"
+            ],
+            "code": "invalid_type"
+          }
+        ]
+      },
+      {
+        "name": "a member the row does not name",
+        "part": "body",
+        "input": {
+          "verdict": "dialed",
+          "visibility": "shared",
+          "tags": [],
+          "flags": [],
+          "revision": 0,
+          "note": "windy"
+        },
+        "issues": [
+          {
+            "path": [],
+            "code": "unrecognized_keys"
+          }
+        ]
+      },
+      {
+        "name": "a verdict that is not one",
+        "part": "body",
+        "input": {
+          "verdict": "perfect",
+          "visibility": "shared",
+          "tags": [],
+          "flags": [],
+          "revision": 0
+        },
+        "issues": [
+          {
+            "path": [
+              "verdict"
+            ],
+            "code": "invalid_value"
+          }
+        ]
+      },
+      {
+        "name": "a verdict as its number",
+        "part": "body",
+        "input": {
+          "verdict": 0,
+          "visibility": "shared",
+          "tags": [],
+          "flags": [],
+          "revision": 0
+        },
+        "issues": [
+          {
+            "path": [
+              "verdict"
+            ],
+            "code": "invalid_value"
+          }
+        ]
+      },
+      {
+        "name": "a kit for the open web",
+        "part": "body",
+        "input": {
+          "verdict": "dialed",
+          "visibility": "public",
+          "tags": [],
+          "flags": [],
+          "revision": 0
+        },
+        "issues": []
+      },
+      {
+        "name": "an audience by its stored name",
+        "part": "body",
+        "input": {
+          "verdict": "dialed",
+          "visibility": "runners",
+          "tags": [],
+          "flags": [],
+          "revision": 0
+        },
+        "issues": [
+          {
+            "path": [
+              "visibility"
+            ],
+            "code": "invalid_value"
+          }
+        ]
+      },
+      {
+        "name": "a tag that is not one",
+        "part": "body",
+        "input": {
+          "verdict": "dialed",
+          "visibility": "shared",
+          "tags": [
+            "windy"
+          ],
+          "flags": [],
+          "revision": 0
+        },
+        "issues": [
+          {
+            "path": [
+              "tags",
+              "0"
+            ],
+            "code": "invalid_value"
+          }
+        ]
+      },
+      {
+        "name": "as many tags as there are",
+        "part": "body",
+        "input": {
+          "verdict": "dialed",
+          "visibility": "shared",
+          "tags": [
+            "chafed",
+            "chafed",
+            "chafed",
+            "chafed",
+            "chafed",
+            "chafed",
+            "chafed",
+            "chafed",
+            "chafed"
+          ],
+          "flags": [],
+          "revision": 0
+        },
+        "issues": []
+      },
+      {
+        "name": "more tags than there are",
+        "part": "body",
+        "input": {
+          "verdict": "dialed",
+          "visibility": "shared",
+          "tags": [
+            "chafed",
+            "chafed",
+            "chafed",
+            "chafed",
+            "chafed",
+            "chafed",
+            "chafed",
+            "chafed",
+            "chafed",
+            "chafed"
+          ],
+          "flags": [],
+          "revision": 0
+        },
+        "issues": [
+          {
+            "path": [
+              "tags"
+            ],
+            "code": "too_big"
+          }
+        ]
+      },
+      {
+        "name": "a flag taken off",
+        "part": "body",
+        "input": {
+          "verdict": "dialed",
+          "visibility": "shared",
+          "tags": [],
+          "flags": [
+            {
+              "pieceId": "01KB3WZ5R0A1B2C3D4E5F6G7J9"
+            }
+          ],
+          "revision": 0
+        },
+        "issues": []
+      },
+      {
+        "name": "a flag that is not one",
+        "part": "body",
+        "input": {
+          "verdict": "dialed",
+          "visibility": "shared",
+          "tags": [],
+          "flags": [
+            {
+              "pieceId": "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+              "flag": "itchy"
+            }
+          ],
+          "revision": 0
+        },
+        "issues": [
+          {
+            "path": [
+              "flags",
+              "0",
+              "flag"
+            ],
+            "code": "invalid_value"
+          }
+        ]
+      },
+      {
+        "name": "a flag on no piece",
+        "part": "body",
+        "input": {
+          "verdict": "dialed",
+          "visibility": "shared",
+          "tags": [],
+          "flags": [
+            {
+              "flag": "too_much"
+            }
+          ],
+          "revision": 0
+        },
+        "issues": [
+          {
+            "path": [
+              "flags",
+              "0",
+              "pieceId"
+            ],
+            "code": "invalid_type"
+          }
+        ]
+      },
+      {
+        "name": "a flag's member the row does not name",
+        "part": "body",
+        "input": {
+          "verdict": "dialed",
+          "visibility": "shared",
+          "tags": [],
+          "flags": [
+            {
+              "pieceId": "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+              "note": "itchy"
+            }
+          ],
+          "revision": 0
+        },
+        "issues": [
+          {
+            "path": [
+              "flags",
+              "0"
+            ],
+            "code": "unrecognized_keys"
+          }
+        ]
+      },
+      {
+        "name": "an effort that is not one",
+        "part": "body",
+        "input": {
+          "verdict": "dialed",
+          "visibility": "shared",
+          "tags": [],
+          "flags": [],
+          "revision": 0,
+          "effort": "tempo"
+        },
+        "issues": [
+          {
+            "path": [
+              "effort"
+            ],
+            "code": "invalid_value"
+          }
+        ]
+      },
+      {
+        "name": "a revision below zero",
+        "part": "body",
+        "input": {
+          "verdict": "dialed",
+          "visibility": "shared",
+          "tags": [],
+          "flags": [],
+          "revision": -1
+        },
+        "issues": [
+          {
+            "path": [
+              "revision"
+            ],
+            "code": "too_small"
+          }
+        ]
+      },
+      {
+        "name": "half a revision",
+        "part": "body",
+        "input": {
+          "verdict": "dialed",
+          "visibility": "shared",
+          "tags": [],
+          "flags": [],
+          "revision": 1.5
+        },
+        "issues": [
+          {
+            "path": [
+              "revision"
+            ],
+            "code": "invalid_type"
+          }
+        ]
+      },
+      {
+        "name": "a revision that is text",
+        "part": "body",
+        "input": {
+          "verdict": "dialed",
+          "visibility": "shared",
+          "tags": [],
+          "flags": [],
+          "revision": "3"
+        },
+        "issues": [
+          {
+            "path": [
+              "revision"
+            ],
+            "code": "invalid_type"
+          }
+        ]
+      }
     ]
   }
 }

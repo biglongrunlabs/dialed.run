@@ -10,16 +10,9 @@
  * and one there: Swift has to count `unicodeScalars`.
  */
 
-/**
-Which of a request's parts an input is.
-*/
-export type CorpusPart = "query" | "body";
-
-export interface CorpusInput {
-  readonly name: string;
-  readonly part: CorpusPart;
-  readonly input: Readonly<Record<string, unknown>>;
-}
+import { type CorpusInput, valuesOf, whole } from "./input";
+import { readInputs } from "./reads";
+import { writeInputs } from "./writes";
 
 const EMAIL = "runner@example.com";
 const PASSWORD = "correct horse";
@@ -30,33 +23,6 @@ An address of `length` characters, its domain in labels a host may have.
 function emailOf(length: number): string {
   const domain = `@${"d".repeat(60)}.${"d".repeat(60)}.${"d".repeat(60)}.example.com`;
   return `${"a".repeat(length - domain.length)}${domain}`;
-}
-
-/**
- * Whole inputs, by name.
- */
-function whole(
-  part: CorpusPart,
-  inputs: Readonly<Record<string, CorpusInput["input"]>>,
-): readonly CorpusInput[] {
-  return Object.entries(inputs).map(([name, input]) => ({ name, part, input }));
-}
-
-/**
- * One member's values, by name, each sent beside the rest of an input the
- * row accepts.
- */
-function valuesOf(
-  part: CorpusPart,
-  member: string,
-  rest: CorpusInput["input"],
-  values: Readonly<Record<string, unknown>>,
-): readonly CorpusInput[] {
-  return Object.entries(values).map(([name, value]) => ({
-    name,
-    part,
-    input: { ...rest, [member]: value },
-  }));
 }
 
 const signInInputs = [
@@ -171,4 +137,6 @@ export const corpusInputs: Readonly<Record<string, readonly CorpusInput[]>> = {
   "sign-in": signInInputs,
   closet: closetInputs,
   closetPhoto: photoInputs,
+  ...readInputs,
+  ...writeInputs,
 };

@@ -33,7 +33,7 @@ Not caught, and harmless to an installed app: a renamed `operationId`, an
 optional member removed, a new problem code on a status it already answers.
 
 **The corpus** is `openapi/validation-corpus.json`: inputs written by hand in
-`test/api/validation-corpus/cases.ts`, each with the verdict of the operation's
+`test/api/validation-corpus/`, each with the verdict of the operation's
 own schema (no issues, or each issue's path and code). `npm run openapi`
 writes it beside the contract. A test fails while an operation the app calls
 takes a member with no refused input. The token's rows are left out: the app
@@ -81,6 +81,6 @@ changes.
 - **Later:** the `api-floor/<appVersion>` tags do not exist until a build ships
   and `minimumAppVersion` is served. The script already takes any number of
   refs, so the job then lists the tags still supported.
-- The branch that adds `POST /v1/closet/pieces`, `/v1/link-reads` and
-  `/v1/call` adds operations the corpus has no inputs for. Whichever merges
-  second writes them.
+- The branch that uploads photos (#2146) adds rows whose body is a form with a
+  file, which JSON cannot hold. Whichever merges second leaves a file's row out of
+  the corpus' body check, and writes the inputs of the rest.
