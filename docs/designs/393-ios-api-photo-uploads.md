@@ -57,10 +57,12 @@ The two photo errors now carry a reason beside their sentence
 
 The four new titles are placeholders (#1879).
 
-Two changes the web sees. A file whose header reads and whose picture does not
-decode now says "Photo must be a JPG, PNG or WebP." on a piece, where it showed the
-decoder's own error. And a piece's upload that fails for no reason we name is now
-reported to Sentry: the web showed it and told nobody.
+Two changes to the upload the web shares. A file whose header reads and whose picture
+does not decode is now refused with "Photo must be a JPG, PNG or WebP." on a piece,
+where it gave the decoder's own error. No screen shows it: the browser decodes and
+redraws every picked photo first, and stops at one it cannot. And a piece's upload
+that fails for no reason we name is now reported to Sentry: the web showed it and
+told nobody.
 
 ## Limits
 
