@@ -7,7 +7,7 @@
 export { apiAuth } from "./instance";
 export {
   apiSessionGate,
+  didEndEverySession,
   endApiSession,
   endApiSessionOf,
-  endEverySession,
 } from "./gate";

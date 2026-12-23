@@ -130,11 +130,12 @@ function responseOf(result: OperationResult): Response {
     }
     case "refused": {
       // Sign-in's refusals refused no bearer, so its 401's challenge is a
-      // bare one. Only a 401 carries a challenge: the 403 none.
+      // bare one; `AUTH_REQUIRED` refused the session that came. Only a
+      // 401 carries a challenge: the 403 none.
       const { code, retryAfterS, limit } = result;
       return code === "RATE_LIMITED" || code === "DAILY_LIMIT"
         ? limited(code, retryAfterS, limit)
-        : problemResponse(code, { hasCredentials: false });
+        : problemResponse(code, { hasCredentials: code === "AUTH_REQUIRED" });
     }
     case "invalid": {
       return problemResponse("INVALID_REQUEST", {

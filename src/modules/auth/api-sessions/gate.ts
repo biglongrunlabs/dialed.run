@@ -20,6 +20,7 @@ import type {
   SessionAnswer,
   SessionGateName,
 } from "../../../lib/contracts/api-v1/sessions";
+import { guarded, runGuarded } from "../../../lib/sql/batch-guard";
 import { changeLinkWithdrawal } from "../../account/verification";
 import { gatesFor, type GateSide } from "../request-gates";
 import { API_SESSION, capOf } from "../session-life";
@@ -127,15 +128,29 @@ export async function endApiSession(sessionId: string): Promise<void> {
  * web and in the app, and their open change-email link with them, as the
  * web's withdraws it (`../create-auth`). In one batch, so a link never
  * outlives the sessions.
+ *
+ * Held to `sessionId`, the session that asked, still being there as the
+ * batch runs: a copy of the request that lands late would otherwise end a
+ * sign-in made since. Answers whether it was; when not, nothing is
+ * written.
  */
-export async function endEverySession(userId: string): Promise<void> {
+export async function didEndEverySession({
+  userId,
+  sessionId,
+}: {
+  readonly userId: string;
+  readonly sessionId: string;
+}): Promise<boolean> {
   const db = primaryCoreDb();
-  await db.batch([
+  const asking = db.delete(sessions).where(eq(sessions.id, sessionId));
+  const { ok } = await runGuarded(db, [
+    ...guarded(db, asking, "asking-session"),
     changeLinkWithdrawal(db, userId),
-    // batch-unguarded -- another device may have ended them all first, which
-    // is what was asked for
+    // batch-unguarded -- the runner may have no session but the one that
+    // asked, which the statement above ended
     db.delete(sessions).where(eq(sessions.userId, userId)),
   ]);
+  return ok;
 }
 
 /**

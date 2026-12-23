@@ -115,7 +115,7 @@ describe("the operation table", () => {
         ["CREDENTIALS_REFUSED", "RATE_LIMITED", "ACCOUNT_UNAVAILABLE"],
       ],
       ["sign-out", []],
-      ["signOutEverywhere", []],
+      ["signOutEverywhere", ["AUTH_REQUIRED"]],
       ["session", []],
       ["account", []],
       ["accountGate", []],

@@ -25,7 +25,9 @@ not the handle, which the app's "Signed in as @…" row shows.
   the terms, or inside their deletion's week, may still end their sessions, as
   on the web.
 - It creates nothing. A repeat finds no session and is refused `AUTH_REQUIRED`,
-  which an app that lost the first answer reads as signed out.
+  which an app that lost the first answer reads as signed out. The batch is held
+  to the session that asked still being there, so a copy of the request that
+  lands late is refused the same way and never ends a sign-in made since.
 - **Read tokens keep working**, as design 346 rules for the web. The web lists
   the live ones beside the button. The app has no read of them, so its screen
   should say they are managed on the web.

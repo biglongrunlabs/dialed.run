@@ -250,6 +250,7 @@ export function operationRows(
       path: "/v1/auth/sign-out-everywhere",
       gate: "requireUserIdWhileLeaving",
       ...noInput(),
+      problems: ["AUTH_REQUIRED"],
       response: apiSignedOutSchema(),
       run: signOutEverywhere,
     }),

@@ -77,6 +77,33 @@ describe("POST /v1/auth/sign-out-everywhere", () => {
     expect(await again.json()).toMatchObject({ code: "AUTH_REQUIRED" });
   });
 
+  it("ends nothing when the session that asked has ended since its gate read it", async () => {
+    const link = await openChange(runner.userId);
+    // A late copy of the request: its gate read a session that is gone by
+    // the time it ends anything.
+    const late = await serveApi(
+      new Request(`${API_ORIGIN}/v1/auth/sign-out-everywhere`, {
+        method: "POST",
+      }),
+      {
+        ...apiDeps(),
+        sessionGate: () =>
+          Promise.resolve({
+            held: true,
+            session: { userId: runner.userId, sessionId: newUlid() },
+          }),
+      },
+    );
+    expect(late.status).toBe(401);
+    expect(late.headers.get("www-authenticate")).toBe(
+      'Bearer error="invalid_token"',
+    );
+    expect(await late.json()).toMatchObject({ code: "AUTH_REQUIRED" });
+    const still = await send("GET", "/v1/session", bearer);
+    expect(still.status).toBe(200);
+    expect(await confirmEmail(db, link)).toMatchObject({ state: "confirmed" });
+  });
+
   it("withdraws the runner's open change-email link, and nobody else's", async () => {
     const link = await openChange(runner.userId);
     const theirs = await openChange(bystander.userId);

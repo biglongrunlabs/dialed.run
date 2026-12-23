@@ -16,7 +16,8 @@ import type {
 import type { ApiSession } from "../../lib/contracts/api-v1/sessions";
 import { firstRowWhere } from "../../lib/sql/keyed-read";
 import { hasPasswordCredential } from "../account/data";
-import { endApiSession, endEverySession } from "../auth/api-sessions";
+import { didEndEverySession, endApiSession } from "../auth/api-sessions";
+import { Refused } from "./answers";
 
 /**
 What a session row's `run` is handed, of which these read the session alone.
@@ -62,11 +63,15 @@ export async function signOut({
 
 /**
  * Ends every session of the runner's, `session` among them (design 403).
- * Their read tokens keep working, as they do on the web.
+ * Their read tokens keep working, as they do on the web. A session that
+ * ended after the gate read it is refused as the gate refuses one.
  */
 export async function signOutEverywhere({
   session,
-}: InSession): Promise<z.input<ReturnType<typeof apiSignedOutSchema>>> {
-  await endEverySession(session.userId);
-  return { signedOut: true };
+}: InSession): Promise<
+  z.input<ReturnType<typeof apiSignedOutSchema>> | Refused
+> {
+  return (await didEndEverySession(session))
+    ? { signedOut: true }
+    : new Refused("AUTH_REQUIRED");
 }
