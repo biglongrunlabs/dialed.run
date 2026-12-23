@@ -22,16 +22,17 @@ appearances, in three layers, and a launch screen that is `--ground` alone.
   draws the document in all six appearances, and `actool` compiles it.
 - **The ground is named for dark as well.** With one fill, iOS puts a grey
   gradient behind the mark in dark, and the ruling says ink in both.
-- **Flat.** Apple's default bevels the mark, shades it and mutes the pink. The
-  website's mark has none of that. The system still lights the icon's edge.
+- **Flat** (owner, 2026-12-23, from pictures of both). Apple's default bevels
+  the mark, shades it and mutes the pink. The website's mark has none of that.
+  The system still lights the icon's edge.
 - **Clear and tinted are iOS's own**, as ruled. The brackets come out fainter
   than the letter there, because pink is darker than paper.
 
 ## Contract touches
 
 - Schema, routes, bindings, queues, crons: **none**.
-- `ios/project.yml` (the owner's): the two lines that say there is no icon yet
-  go. Xcode's default name is `AppIcon`.
+- `ios/project.yml` (the owner's): the two lines that said there is no icon yet
+  are gone (owner, 2026-12-23). Xcode's default name is `AppIcon`.
 - Protected path, for the owner's label: `scripts/`.
 
 ## Test plan
@@ -48,4 +49,4 @@ appearances, in three layers, and a launch screen that is `--ground` alone.
 
 ## Open questions
 
-- Flat or glass, and the `project.yml` lines: asked of the owner.
+None.
