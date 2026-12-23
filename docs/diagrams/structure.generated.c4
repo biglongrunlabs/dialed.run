@@ -258,6 +258,7 @@ model {
   cf.app.api -[imports]-> cf.app.notifications.ops
   cf.app.api -[imports]-> cf.app.onboarding.ops
   cf.app.api -[imports]-> cf.app.ops.edge
+  cf.app.api -[imports]-> cf.app.ops.limits
   cf.app.api -[imports]-> cf.app.ops.sentry
   cf.app.api -[imports]-> cf.app.runs.garmin
   cf.app.api -[imports]-> cf.app.runs.ops

@@ -329,6 +329,7 @@ function frameProblems(row: DocumentedRow): readonly ApiProblemCode[] {
       return [
         "INVALID_REQUEST",
         ...sessionGateRefusals()[row.gate],
+        "RATE_LIMITED",
         "INTERNAL",
       ];
     }

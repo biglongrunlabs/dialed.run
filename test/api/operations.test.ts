@@ -100,6 +100,21 @@ describe("the operation table", () => {
     ]);
   });
 
+  it("says what limits each row that takes no credential, which has no limiter here", () => {
+    // The owner kept a limiter by address out (2026-12-23, design 420). A
+    // new row fails here until it says what bounds it; one that reads the
+    // database and has no limit of its own is a question for the owner.
+    const limitedBy = {
+      meta: "the zone's rule by address: a constant, with no read behind it",
+      "sign-in": "auth's own limits, by address and by account",
+    };
+    expect(
+      operationRows()
+        .filter(({ scheme }) => scheme === "none")
+        .map(({ id }) => id),
+    ).toStrictEqual(Object.keys(limitedBy));
+  });
+
   it("names each row's own problems: not found where its path names a thing, upstream where it reads weather, sign-in's refusals", () => {
     expect(
       operationRows().map(({ id, problems }) => [id, problems]),

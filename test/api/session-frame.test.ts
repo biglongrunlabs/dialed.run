@@ -167,6 +167,7 @@ function depsWith(overrides: Partial<ApiDeps> = {}): ApiDeps {
     report: vi.fn(),
     gate: vi.fn(() => Promise.reject(new Error("the token gate was asked"))),
     withinLimit: vi.fn(() => Promise.resolve(true)),
+    withinSessionLimit: vi.fn(() => Promise.resolve(true)),
     touch: vi.fn(() => Promise.resolve()),
     keepAlive: vi.fn(),
     sessionGate: vi.fn<ApiDeps["sessionGate"]>(() => Promise.resolve(HELD)),
@@ -487,6 +488,32 @@ describe("a session row", () => {
     expect(headers?.get("authorization")).toBe("Bearer s");
     expect(gate).toBe<SessionGateName>("verifiedUserId");
     expect(deps.gate).not.toHaveBeenCalled();
+    expect(deps.withinSessionLimit).toHaveBeenCalledExactlyOnceWith(
+      "session-1",
+    );
+    expect(deps.withinLimit).not.toHaveBeenCalled();
+  });
+
+  it("refuses a session past its limit with a 429 and Retry-After, its body never read", async () => {
+    const watched = watchedBody(JSON.stringify({ text: "hi" }));
+    const response = await serveApi(
+      post("/v1/mine/abc", watched.body, "Bearer s"),
+      depsWith({ withinSessionLimit: () => Promise.resolve(false) }),
+    );
+    await problemOf(response, "RATE_LIMITED");
+    expect(response.headers.get("retry-after")).toBe("60");
+    expect(watched.pulls()).toBe(0);
+  });
+
+  it("counts nothing for a bearer the gate refuses", async () => {
+    const deps = depsWith({
+      sessionGate: () => Promise.resolve(refused("AUTH_REQUIRED")),
+    });
+    await problemOf(
+      await serveApi(request("/v1/me", { bearer: "Bearer s" }), deps),
+      "AUTH_REQUIRED",
+    );
+    expect(deps.withinSessionLimit).not.toHaveBeenCalled();
   });
 
   it("answers each refusal with its code, asking for a bearer on the 401 alone", async () => {

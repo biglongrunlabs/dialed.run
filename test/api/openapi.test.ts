@@ -652,18 +652,20 @@ describe("a session's row", () => {
     });
   });
 
-  it("answers what its gate can refuse, by status", () => {
+  it("answers what its gate and its limiter can refuse, by status", () => {
     expect(statusesOf(sessionRow("requireUserId"))).toStrictEqual([
       ["200", "OK"],
       ["400", "INVALID_REQUEST"],
       ["401", "AUTH_REQUIRED"],
       ["403", "ACCOUNT_LEAVING, TERMS_NOT_ACCEPTED"],
+      ["429", "RATE_LIMITED"],
       ["500", "INTERNAL"],
     ]);
     expect(statusesOf(sessionRow("requireUserIdWhileLeaving"))).toStrictEqual([
       ["200", "OK"],
       ["400", "INVALID_REQUEST"],
       ["401", "AUTH_REQUIRED"],
+      ["429", "RATE_LIMITED"],
       ["500", "INTERNAL"],
     ]);
   });
