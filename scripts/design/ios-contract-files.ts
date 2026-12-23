@@ -98,6 +98,12 @@ function filesIn(folder: string): readonly string[] {
 export const COLOR_ASSETS = "ios/App/Resources/Colors.xcassets";
 
 /**
+ * The app icon, and the drawing its shapes come from.
+ */
+export const APP_ICON = "ios/App/Resources/AppIcon.icon";
+export const FAVICON = "public/favicon.svg";
+
+/**
  * Each generated file that is not what the contract gives now: changed,
  * missing, or in the folder with nothing that writes it.
  */
