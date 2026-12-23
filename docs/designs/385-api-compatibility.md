@@ -81,6 +81,5 @@ changes.
 - **Later:** the `api-floor/<appVersion>` tags do not exist until a build ships
   and `minimumAppVersion` is served. The script already takes any number of
   refs, so the job then lists the tags still supported.
-- The branch that uploads photos (#2146) adds rows whose body is a form with a
-  file, which JSON cannot hold. Whichever merges second leaves a file's row out of
-  the corpus' body check, and writes the inputs of the rest.
+- **A photo's form is not in the corpus.** Its body is a file, which JSON cannot
+  hold (#2146). Its limits are in the contract itself, on the form's `photo` part.

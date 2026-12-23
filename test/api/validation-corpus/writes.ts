@@ -1,5 +1,7 @@
 /**
- * The corpus' inputs for the app's writes: each a JSON body.
+ * The corpus' inputs for the app's writes: each a JSON body, or the query
+ * of a row that takes no body. A photo's form is a file, which JSON cannot
+ * hold, so it has none here.
  */
 import { type CorpusInput, valuesOf, whole } from "./input";
 
@@ -235,11 +237,35 @@ const verdictInputs = [
 ];
 
 /**
+The photo to take off, by its version.
+*/
+const photoRemovalInputs = [
+  ...whole("query", {
+    "a photo's version": { v: PIECE_ID },
+    "no version": {},
+    "a parameter the row does not name": { v: PIECE_ID, size: "card" },
+  }),
+  ...valuesOf(
+    "query",
+    "v",
+    {},
+    {
+      "a version in lower case": PIECE_ID.toLowerCase(),
+      "a version one character short": PIECE_ID.slice(1),
+      "a version one character long": `${PIECE_ID}0`,
+      "a version with a letter no id has": `${PIECE_ID.slice(1)}U`,
+      "an empty version": "",
+    },
+  ),
+];
+
+/**
 Each write's inputs, by its `operationId`.
 */
 export const writeInputs: Readonly<Record<string, readonly CorpusInput[]>> = {
   startLinkRead: linkInputs,
   addClosetPiece: pieceInputs,
+  removePiecePhoto: photoRemovalInputs,
   attachKit: kitInputs,
   submitVerdict: verdictInputs,
 };

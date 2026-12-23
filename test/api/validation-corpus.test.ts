@@ -16,7 +16,8 @@ import type { CorpusInput, CorpusPart } from "./validation-corpus/input";
  *
  * A schema whose rule moves fails here until `npm run openapi` writes the
  * file again, so the new verdict is in the diff. A row the app can call
- * fails here until every member it takes has an input that is refused.
+ * fails here until every member it takes has an input that is refused, a
+ * photo's form aside.
  */
 
 const PARTS = ["query", "body"] as const satisfies readonly CorpusPart[];
@@ -30,9 +31,11 @@ function appRows(): readonly Operation[] {
 }
 
 /**
-The members a part of a row takes: none for a part it does not read.
-*/
+ * The members a part of a row takes: none for a part it does not read, and
+ * none for a form, whose file JSON cannot hold.
+ */
 function membersOf(row: Operation, part: CorpusPart): readonly string[] {
+  if (part === "body" && row.files !== undefined) return [];
   const schema = row[part];
   return schema instanceof z.ZodObject ? Object.keys(schema.shape) : [];
 }
