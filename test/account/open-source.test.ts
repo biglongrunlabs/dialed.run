@@ -284,9 +284,8 @@ describe("iosList", () => {
 });
 
 describe("withIosPart", () => {
-  const list = withIosPart(WEB, IOS);
-
   it("lists a font both ship once, with each notice where they differ", () => {
+    const list = withIosPart(WEB, IOS);
     expect(list.type).toEqual([
       {
         name: "Plex",
@@ -314,6 +313,7 @@ describe("withIosPart", () => {
   });
 
   it("puts the app's packages among the rest by name, each with its own words only where its group's differ", () => {
+    const list = withIosPart(WEB, IOS);
     expect(list.packages.map((piece) => [piece.name, piece.text])).toEqual([
       ["argparse", undefined],
       ["caniuse-lite", undefined],
@@ -333,6 +333,7 @@ describe("withIosPart", () => {
   });
 
   it("keeps the web's words for a licence both ship under, and brings the text of one it has none for", () => {
+    const list = withIosPart(WEB, IOS);
     expect(list.licences).toEqual({
       ...LIST.licences,
       Zlib: "This software is provided as-is",
