@@ -8,11 +8,23 @@
  *   §Cost controls, design 346 gate step 7).
  * - `API_LIMITER`: a session's, 600 a minute, since every photo the app
  *   draws is a request (design 420).
+ *
+ * A deployment that is not on https has neither, as it has none of auth's
+ * limits: the contract job sends thousands of requests on one token and
+ * one session, and a 429 to most of them would leave it checking nothing.
  */
 import { env } from "../../env";
 import { LimitsPosture } from "../ops/limits";
 
-async function doesAllow(limiter: RateLimit, key: string): Promise<boolean> {
+/**
+Whether `limiter` allows `key` one more request, where limits are on.
+*/
+async function doesAllow(
+  limiter: RateLimit,
+  key: string,
+  origin: string | undefined,
+): Promise<boolean> {
+  if (!LimitsPosture.ofOrigin(origin).isLimited) return true;
   const { success } = await limiter.limit({ key });
   return success;
 }
@@ -23,22 +35,18 @@ Whether `tokenId` may make one more request this minute.
 export async function isWithinReadLimit(
   tokenId: string,
   limiter: RateLimit = env.READ_API_LIMITER,
+  origin = env.BETTER_AUTH_URL,
 ): Promise<boolean> {
-  return doesAllow(limiter, tokenId);
+  return doesAllow(limiter, tokenId, origin);
 }
 
 /**
- * Whether `sessionId` may make one more request this minute. A deployment
- * that is not on https has no such limit, as it has none of auth's: the
- * contract job sends thousands of requests on one session, and a 429 to
- * most of them would leave it checking nothing.
- */
+Whether `sessionId` may make one more request this minute.
+*/
 export async function isWithinSessionLimit(
   sessionId: string,
   limiter: RateLimit = env.API_LIMITER,
   origin = env.BETTER_AUTH_URL,
 ): Promise<boolean> {
-  return (
-    !LimitsPosture.ofOrigin(origin).isLimited || doesAllow(limiter, sessionId)
-  );
+  return doesAllow(limiter, sessionId, origin);
 }

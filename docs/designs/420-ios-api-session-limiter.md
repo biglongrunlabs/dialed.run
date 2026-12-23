@@ -25,7 +25,8 @@ requests a minute, keyed by the session's id.
 - **On an https origin alone**, by `LimitsPosture`, as Better Auth's limiter is.
   The contract job sends about 4,700 requests in five minutes on one session,
   against a local Worker that enforces bindings: most would be 429s, which the
-  document allows, so the job would pass having checked little.
+  document allows, so the job would pass having checked little. The token's
+  limiter takes the same rule: its three busiest reads were mostly 429s there.
 
 ### No anonymous limiter (owner, 2026-12-23)
 

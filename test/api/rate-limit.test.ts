@@ -28,8 +28,19 @@ describe("isWithinReadLimit", () => {
     await expect(isWithinReadLimit("t1", limiter(false))).resolves.toBe(false);
   });
 
-  it("reads the Worker's own binding by default", async () => {
-    await expect(isWithinReadLimit("a-fresh-token-id")).resolves.toBe(true);
+  it("asks nothing where the app is not on https, and allows", async () => {
+    const refusing = limiter(false);
+    await expect(
+      isWithinReadLimit("t1", refusing, "http://localhost:3000"),
+    ).resolves.toBe(true);
+    expect(refusing.limit).not.toHaveBeenCalled();
+  });
+
+  it("reads the Worker's own binding by default: the 61st in a minute is refused", async () => {
+    const answers = await Promise.all(
+      Array.from({ length: 61 }, () => isWithinReadLimit("a-busy-token")),
+    );
+    expect(answers.filter(Boolean)).toHaveLength(60);
   });
 });
 
