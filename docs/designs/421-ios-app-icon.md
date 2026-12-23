@@ -25,8 +25,10 @@ appearances, in three layers, and a launch screen that is `--ground` alone.
 - **Flat** (owner, 2026-12-23, from pictures of both). Apple's default bevels
   the mark, shades it and mutes the pink. The website's mark has none of that.
   The system still lights the icon's edge.
-- **Clear and tinted are iOS's own**, as ruled. The brackets come out fainter
-  than the letter there, because pink is darker than paper.
+- **Clear and tinted are iOS's own**, as ruled, but for the brackets' grey. iOS
+  draws both from brightness alone, and pink came out too faint to see beside
+  the letter. The brackets take the contract's `hairline-2` there: easy to see,
+  and still quieter than the letter (owner, 2026-12-23, from pictures).
 
 ## Contract touches
 

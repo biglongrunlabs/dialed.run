@@ -252,13 +252,25 @@ describe("the generated Swift", () => {
     expect(generatedDifferences(".", APP_ICON, icon)).toStrictEqual([]);
     // Pinned once by hand, as the launch colour is: ink, for dark too.
     const ink = { solid: "srgb:0.04314,0.04314,0.05490,1.00000" };
-    expect(JSON.parse(icon.get("icon.json") ?? "")).toMatchObject({
+    const grey = { solid: "srgb:0.78824,0.78431,0.74510,1.00000" };
+    const document: unknown = JSON.parse(icon.get("icon.json") ?? "");
+    expect(document).toMatchObject({
       "fill-specializations": [{ value: ink }, { appearance: "dark", value: ink }],
       groups: [
         { layers: [{ "image-name": "letter.svg" }] },
-        { layers: [{ "image-name": "brackets.svg" }] },
+        {
+          layers: [
+            {
+              "image-name": "brackets.svg",
+              "fill-specializations": [{ appearance: "tinted", value: grey }],
+            },
+          ],
+        },
       ],
     });
+    expect(document).not.toHaveProperty(
+      ["groups", 0, "layers", 0, "fill-specializations"],
+    );
     const fills = (layer: string): readonly (string | undefined)[] =>
       Array.from(
         (icon.get(`Assets/${layer}.svg`) ?? "").matchAll(/fill="([^"]+)"/gu),
@@ -286,6 +298,15 @@ describe("the generated Swift", () => {
     expect(drawnFrom("<path", "<line")).toThrow(shape);
     expect(() => appIcon(contractWith({ palette: {} }), favicon)).toThrow(
       "the favicon's #0B0B0E is not the contract's ink",
+    );
+    const { palette } = z
+      .object({ palette: z.record(z.string(), z.unknown()) })
+      .parse(readJson(CONTRACT));
+    const rest = Object.fromEntries(
+      Object.entries(palette).filter(([role]) => role !== "hairline-2"),
+    );
+    expect(() => appIcon(contractWith({ palette: rest }), favicon)).toThrow(
+      "the contract has no hairline-2",
     );
   });
 

@@ -25,6 +25,12 @@ const SHAPES = [
 const LAYERS = ["letter", "brackets"];
 
 /**
+ * The brackets in the clear and tinted looks, which iOS draws from brightness
+ * alone: pink is too dark there to see beside the letter (owner, 2026-12-23).
+ */
+const COLORLESS = { layer: "brackets", role: "hairline-2" };
+
+/**
  * The favicon's own square, drawn at the 1024 points an icon is made at.
  */
 const FRAME =
@@ -80,6 +86,10 @@ export function appIcon(
     ] as const;
   });
 
+  const colorless = palette[COLORLESS.role]?.light;
+  if (colorless === undefined)
+    throw new Error(`the contract has no ${COLORLESS.role}`);
+
   const fill = { solid: iconColor(ground) };
   const document = {
     // Named for dark too, where iOS would put its own grey in place of ink.
@@ -89,7 +99,19 @@ export function appIcon(
     ],
     // Flat: no bevel, shadow or see-through on the mark.
     groups: LAYERS.map((layer) => ({
-      layers: [{ glass: false, "image-name": `${layer}.svg`, name: layer }],
+      layers: [
+        {
+          // The icon format calls both looks "tinted".
+          ...(layer === COLORLESS.layer && {
+            "fill-specializations": [
+              { appearance: "tinted", value: { solid: iconColor(colorless) } },
+            ],
+          }),
+          glass: false,
+          "image-name": `${layer}.svg`,
+          name: layer,
+        },
+      ],
       shadow: { kind: "none", opacity: 0 },
       specular: false,
       translucency: { enabled: false, value: 0 },

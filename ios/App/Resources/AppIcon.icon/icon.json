@@ -34,6 +34,14 @@
     {
       "layers": [
         {
+          "fill-specializations": [
+            {
+              "appearance": "tinted",
+              "value": {
+                "solid": "srgb:0.78824,0.78431,0.74510,1.00000"
+              }
+            }
+          ],
           "glass": false,
           "image-name": "brackets.svg",
           "name": "brackets"
