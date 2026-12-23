@@ -1,6 +1,6 @@
 # Design: 414 the licences of what the iOS app bundles
 
-#2141. Built on `feat/w33-swift-measures`, which carries the app's fonts.
+#2141. The app's fonts came with #2194.
 
 ## Problem
 
