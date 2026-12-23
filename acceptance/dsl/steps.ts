@@ -1,6 +1,6 @@
-import type { PieceFlag, Runner } from "./ports";
-import { ok } from "./result";
-import type { PieceCategory, Verdict } from "./vocabulary";
+import type { PieceFlag, Runner, WorldPort } from "./ports";
+import { ok, type Result } from "./result";
+import type { Audience, PieceCategory, Verdict } from "./vocabulary";
 
 /**
  * Givens many specs share, composed from the ports so every surface runs
@@ -31,6 +31,67 @@ export async function ranIn(
   const { runId } = ok(await runner.runs.logRun(run));
   const { kitId } = ok(await runner.runs.wear(runId, pieceIds));
   return { runId, kitId };
+}
+
+/**
+Trainers in the runner's closet, worn on one run of 10 km that was judged and shown to `audience`: their id and the kit's.
+*/
+export async function trainersJudged(
+  runner: Runner,
+  audience: Audience,
+): Promise<{ readonly trainers: string; readonly kitId: string }> {
+  const trainers = await pieceIn(runner, "Daily trainers", "shoes");
+  const { kitId } = await ranIn(runner, [trainers], {
+    distanceKm: 10,
+    minutes: 55,
+    startedAt: "2026-11-01T07:00:00Z",
+  });
+  ok(await runner.runs.giveVerdict(kitId, 0, audience));
+  return { trainers, kitId };
+}
+
+/**
+Trainers in the runner's closet with one judged run of 10 km, by their id.
+*/
+export async function trainersWornOnce(runner: Runner): Promise<string> {
+  const { trainers } = await trainersJudged(runner, "private");
+  return trainers;
+}
+
+/**
+Whether a photo opens for its runner, and for another.
+*/
+interface PhotoOpens {
+  readonly forItsRunner: boolean;
+  readonly forAnother: boolean;
+}
+
+/**
+What `whoOpensPhoto` finds of a photo only its runner may see.
+*/
+export const ITS_RUNNER_ALONE: {
+  readonly there: PhotoOpens;
+  readonly takenOff: PhotoOpens;
+} = {
+  there: { forItsRunner: true, forAnother: false },
+  takenOff: { forItsRunner: false, forAnother: false },
+};
+
+/**
+Who a photo opens for while it is there, and once `takeOff` has taken it off.
+*/
+export async function whoOpensPhoto(
+  runners: { readonly itsRunner: Runner; readonly another: Runner },
+  canOpen: (viewer: Runner) => Promise<boolean>,
+  takeOff: () => Promise<Result<void>>,
+): Promise<typeof ITS_RUNNER_ALONE> {
+  const asked = async () => ({
+    forItsRunner: await canOpen(runners.itsRunner),
+    forAnother: await canOpen(runners.another),
+  });
+  const there = await asked();
+  ok(await takeOff());
+  return { there, takenOff: await asked() };
 }
 
 const DAY_MS = 86_400_000;
@@ -66,6 +127,61 @@ export async function judgedRuns(
       ),
     );
   }
+}
+
+/**
+ * `judgedRuns` in dry weather that feels like `feelsLikeC`, from `from` (an
+ * ISO date): a history in the band that feel is in. The weather holds on
+ * after it.
+ */
+export async function judgedAt(
+  world: WorldPort,
+  runner: Runner,
+  {
+    feelsLikeC,
+    count,
+    from,
+    ...kit
+  }: Readonly<{ feelsLikeC: number; count: number; from: string }> &
+    Parameters<typeof judgedRuns>[2],
+): Promise<void> {
+  await world.weatherHolds({ feelsLikeC, precip: "dry" });
+  await judgedRuns(runner, count, kit, from);
+}
+
+/**
+One top's history: how often it was judged, at which feel, how, and from which day.
+*/
+interface TopHistory {
+  readonly feelsLikeC: number;
+  readonly count: number;
+  readonly from: string;
+  readonly verdict: Verdict;
+  readonly flag?: PieceFlag["flag"];
+}
+
+/**
+ * Two tops in the runner's closet, by their ids, each judged on runs of
+ * its own: the warm one's first. The weather holds at the light one's
+ * feel after it.
+ */
+export async function topsJudged(
+  world: WorldPort,
+  runner: Runner,
+  tops: Readonly<{ warm: TopHistory; light: TopHistory }>,
+): Promise<{ readonly warm: string; readonly light: string }> {
+  const judged = async (name: string, { flag, ...history }: TopHistory) => {
+    const pieceId = await pieceIn(runner, name, "top");
+    await judgedAt(world, runner, {
+      ...history,
+      pieceIds: [pieceId],
+      flags: flag === undefined ? [] : [{ pieceId, flag }],
+    });
+    return pieceId;
+  };
+  const warm = await judged("Long sleeve", tops.warm);
+  const light = await judged("Race singlet", tops.light);
+  return { warm, light };
 }
 
 /**

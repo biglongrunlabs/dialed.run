@@ -105,11 +105,9 @@ export const PLACES: Readonly<Record<string, Place>> = {
   "closet/functions.ts pasteDraftsFn": "pending",
   "closet/functions.ts readWaitingDraftsFn": "pending",
   "closet/functions.ts removeDraftFn": "pending",
-  "closet/functions.ts removePhotoFn": "pending",
   "closet/functions.ts retireItemFn": "pending",
   "closet/functions.ts unretireItemFn": "pending",
   "closet/functions.ts updateItemFn": "pending",
-  "closet/functions.ts uploadPhotoFn": "pending",
   // ---- email
   "email/functions.ts notificationSettingsQuery": "pending",
   "email/functions.ts resubscribeFn": { webOnly: EMAIL_LINK },
@@ -123,7 +121,6 @@ export const PLACES: Readonly<Record<string, Place>> = {
   "feed/functions.ts decideGarmentMatchAction": "desk",
   "feed/functions.ts decideRemovalRequestAction": "desk",
   "feed/functions.ts decideReviewAction": "desk",
-  "feed/functions.ts deleteEntryPhotoAction": "pending",
   "feed/functions.ts followAction": "pending",
   "feed/functions.ts judgeBacklogKitAction": "pending",
   "feed/functions.ts ownProfileQuery": "pending",
@@ -141,7 +138,6 @@ export const PLACES: Readonly<Record<string, Place>> = {
   "feed/functions.ts takedownAction": "desk",
   "feed/functions.ts unfollowAction": "pending",
   "feed/functions.ts unjudgedRunCountQuery": "pending",
-  "feed/functions.ts uploadPhotoAction": "pending",
   "feed/functions.ts verdictBacklogQuery": "pending",
   // ---- notifications
   "notifications/functions.ts bellStateFn": "pending",
@@ -328,6 +324,11 @@ export const OPERATION_MIRRORS: Readonly<Record<string, Mirror>> = {
   feedConditions: { mirrors: ["feed/functions.ts yourConditionsQuery"] },
   savedConditions: { mirrors: ["feed/functions.ts compactConditionsQuery"] },
   kitPhoto: { mirrors: ["routes/feed/photo.$.tsx GET"] },
+  // A piece's photo and a kit's, added and taken off (design 393).
+  setPiecePhoto: { mirrors: ["closet/functions.ts uploadPhotoFn"] },
+  removePiecePhoto: { mirrors: ["closet/functions.ts removePhotoFn"] },
+  addKitPhoto: { mirrors: ["feed/functions.ts uploadPhotoAction"] },
+  removeKitPhoto: { mirrors: ["feed/functions.ts deleteEntryPhotoAction"] },
   session: {
     mirrors: [
       "auth/functions.ts getSession",

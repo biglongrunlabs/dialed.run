@@ -13,11 +13,17 @@
  *
  * The API side (design 370 §A2) reads a body only for a row that takes
  * one, after its gate, under two ceilings: auth's under `/v1/auth/`, and
- * the non-multipart one elsewhere, since nothing there is multipart. Its
- * 413 is the API's problem, so it is told "too large" and answers itself.
+ * the non-multipart one elsewhere. A row that takes a photo asks for its
+ * body under a third (`apiPhotoBody`, design 393): the row says so, never
+ * the request, so a multipart body sent to any other row has no more room.
+ * Its 413 is the API's problem, so it is told "too large" and answers
+ * itself.
  */
 import { readCappedBytes } from "../../../lib/read-capped";
-import { maxPhotoBytes } from "../../../lib/photo-constraints";
+import {
+  maxPhotoBytes,
+  maxPhotoFormBytes,
+} from "../../../lib/photo-constraints";
 import { MAX_IMPORT_BYTES } from "../../runs";
 
 const MEGABYTE = 1024 * 1024;
@@ -107,4 +113,14 @@ export function apiRequestBody(
   request: Request,
 ): Promise<Uint8Array<ArrayBuffer> | undefined> {
   return cappedBody(request, apiBodyLimitFor(new URL(request.url).pathname));
+}
+
+/**
+ * An API request's body for a row that takes a photo, read under the
+ * photo's ceiling; or `undefined` once it passes it.
+ */
+export function apiPhotoBody(
+  request: Request,
+): Promise<Uint8Array<ArrayBuffer> | undefined> {
+  return cappedBody(request, maxPhotoFormBytes);
 }

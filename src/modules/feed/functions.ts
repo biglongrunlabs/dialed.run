@@ -44,8 +44,6 @@ import {
   shouldPromptForVerdict,
   bandRunsInput,
   photoUploadFrom,
-  uploadPhotoAnswer,
-  deleteEntryPhoto,
   photoIdInput,
   retractEntry,
   setUsefulReaction,
@@ -80,6 +78,7 @@ import {
   compactConditions,
   conditionsHome,
   consensusAt,
+  deleteKitPhoto,
   entryDetailForViewer,
   followingFeed,
   garmentBandCountOrNone,
@@ -88,6 +87,7 @@ import {
   recentRunsInBand,
   saveVerdict,
   unitsFor,
+  uploadPhotoAnswer,
   verdictBandCounts,
 } from "./ops";
 import { publicKitForPage, publicProfileForPage } from "./public-web";
@@ -383,13 +383,7 @@ export const uploadPhotoAction = createServerFn({ method: "POST" })
   .validator(photoUploadFrom)
   .handler(async ({ data }) => {
     const userId = await requireUserId();
-    return uploadPhotoAnswer({
-      userId,
-      entryId: data.entryId,
-      contentType: data.contentType,
-      bytes: await data.file.arrayBuffer(),
-      idempotencyKey: data.idempotencyKey,
-    });
+    return uploadPhotoAnswer({ userId, ...data });
   });
 
 // ---- Taking it back (task 128 · SAF-3) ---------------------------------------
@@ -411,13 +405,7 @@ export const deleteEntryPhotoAction = createServerFn({ method: "POST" })
   .validator((input: unknown) => photoIdInput.parse(input))
   .handler(async ({ data }) => {
     const userId = await requireUserId();
-    await deleteEntryPhoto(
-      primaryCoreDb(),
-      userId,
-      data.photoId,
-      captureException,
-      purgePublicPagesFor(userId),
-    );
+    await deleteKitPhoto(userId, data.photoId);
   });
 
 /**

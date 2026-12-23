@@ -13,9 +13,20 @@
  * `submitVerdictInput` (`src/modules/feed/inputs.ts`). They clear at
  * P1's `ops.ts`.
  */
-import { type Audience, attempt, type RunsPort, type RunView } from "../../dsl";
+import {
+  type Audience,
+  attempt,
+  type KitView,
+  type RunsPort,
+  type RunView,
+} from "../../dsl";
 import { coreDb, primaryCoreDb } from "../../../src/env";
-import type { WritableAudience } from "../../../src/lib/contracts";
+import {
+  type Audience as StoredAudience,
+  type WritableAudience,
+  writableAudienceOf,
+} from "../../../src/lib/contracts";
+import { entryPhotoIdOf } from "../../../src/lib/entry-photo-key";
 import { newUlid } from "../../../src/lib/ids";
 import {
   attachKit,
@@ -26,6 +37,14 @@ import {
   attachKitInput,
   submitVerdictInput,
 } from "../../../src/modules/feed/inputs";
+import {
+  attachContext,
+  deleteKitPhoto,
+  kitPhotoKey,
+  photoResponse,
+  prefillForRun,
+  uploadPhotoAnswer,
+} from "../../../src/modules/feed/ops";
 import { purgePublicPagesFor } from "../../../src/modules/ops/public-web";
 import { captureException } from "../../../src/modules/ops/sentry";
 import { manualRunInput, runListInput } from "../../../src/modules/runs/inputs";
@@ -36,6 +55,7 @@ import {
   saveManualRun,
 } from "../../../src/modules/runs/service";
 import { attachObservation } from "../../../src/modules/weather";
+import { aPhoto } from "../../a-photo";
 import { refusalOf } from "./refusals";
 import { verdictOf } from "./verdicts";
 
@@ -49,6 +69,18 @@ export const AUDIENCE_OF = {
   shared: "runners",
   public: "world",
 } as const satisfies Record<Audience, WritableAudience>;
+
+/**
+A stored audience in the DSL's words, as D draws it.
+*/
+function audienceOf(stored: StoredAudience): Audience {
+  const words = {
+    private: "private",
+    runners: "shared",
+    world: "public",
+  } as const satisfies Record<WritableAudience, Audience>;
+  return words[writableAudienceOf(stored)];
+}
 
 /**
 What R1's form always sends, since the DSL's run has no title.
@@ -66,6 +98,23 @@ function runOf(summary: RunSummary): RunView {
     minutes: summary.durationS / SECONDS_PER_MINUTE,
     verdict: verdictOf(summary.verdict),
   };
+}
+
+async function kitFor(
+  kitId: string,
+  viewerId: string,
+): Promise<KitView | undefined> {
+  const kit = await entryDetailForViewer(kitId, viewerId);
+  return (
+    kit && {
+      kitId: kit.id,
+      runId: kit.runId,
+      handle: kit.authorUsername,
+      audience: audienceOf(kit.audience),
+      verdict: verdictOf(kit.verdict),
+      pieceIds: kit.items.map(({ itemId }) => itemId),
+    }
+  );
 }
 
 export function runsPort(userId: string): RunsPort {
@@ -102,6 +151,22 @@ export function runsPort(userId: string): RunsPort {
         await Promise.all(attaching);
         return { runId: created.id };
       }, refusalOf),
+    picker: async (runId) => {
+      const context = await attachContext(userId, runId);
+      return (
+        context && {
+          pieceIds: context.groups.flatMap(({ items }) =>
+            items.map(({ id }) => id),
+          ),
+          kitId: context.entryId,
+        }
+      );
+    },
+    suggested: async (runId) => {
+      const near = await prefillForRun(userId, runId);
+      return near?.itemIds;
+    },
+    openKit: (kitId) => kitFor(kitId, userId),
     wear: (runId, pieceIds) =>
       attempt(async () => {
         // A2 mints its key as it mounts (design 321).
@@ -130,6 +195,27 @@ export function runsPort(userId: string): RunsPort {
         });
         await submitVerdict({ userId, ...data }, purgePublicPagesFor(userId));
       }, refusalOf),
+    addPhotoTo: (kitId) =>
+      attempt(async () => {
+        const photo = aPhoto();
+        // uploadPhotoAction's handler, as it reads. A key per press.
+        const saved = await uploadPhotoAnswer({
+          userId,
+          entryId: kitId,
+          contentType: photo.type,
+          file: photo,
+          idempotencyKey: newUlid(),
+        });
+        if ("refused" in saved) throw new Error(saved.refusal);
+        return { photoId: entryPhotoIdOf(saved.key) };
+      }, refusalOf),
+    takePhotoOff: ({ photoId }) =>
+      attempt(() => deleteKitPhoto(userId, photoId), refusalOf),
+    photoOpens: async ({ kitId, photoId }) => {
+      const key = await kitPhotoKey(kitId, photoId);
+      const response = await photoResponse(key, userId);
+      return response.ok;
+    },
     history: async () => {
       const data = runListInput.parse({ show: RUNS_LISTED });
       const page = await listRunPage(coreDb(), userId, data.show);

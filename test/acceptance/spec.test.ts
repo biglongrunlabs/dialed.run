@@ -181,14 +181,34 @@ A runner that does nothing, told apart by its handle.
 function runnerNamed(handle: string): Runner {
   return {
     handle,
-    closet: { addPiece: vi.fn(), retirePiece: vi.fn(), pieces: vi.fn() },
+    session: { signIn: vi.fn(), signOut: vi.fn(), signedInAs: vi.fn() },
+    launch: { open: vi.fn() },
+    closet: {
+      addPiece: vi.fn(),
+      retirePiece: vi.fn(),
+      pieces: vi.fn(),
+      openPiece: vi.fn(),
+      pasteLink: vi.fn(),
+      linkRead: vi.fn(),
+      bandsWorn: vi.fn(),
+      putPhotoOn: vi.fn(),
+      takePhotoOff: vi.fn(),
+      photoOpens: vi.fn(),
+    },
     runs: {
       logRun: vi.fn(),
+      picker: vi.fn(),
+      suggested: vi.fn(),
+      openKit: vi.fn(),
+      addPhotoTo: vi.fn(),
+      takePhotoOff: vi.fn(),
+      photoOpens: vi.fn(),
       wear: vi.fn(),
       giveVerdict: vi.fn(),
       history: vi.fn(),
     },
+    record: { inBand: vi.fn(), ofKit: vi.fn(), wearOf: vi.fn() },
     feed: { follow: vi.fn(), following: vi.fn() },
-    call: { forHour: vi.fn() },
+    call: { forHour: vi.fn(), verdictsToGo: vi.fn() },
   };
 }

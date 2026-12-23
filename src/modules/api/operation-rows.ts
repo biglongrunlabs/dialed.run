@@ -42,6 +42,10 @@ import {
   verdictBodySchema,
 } from "../../lib/contracts/api-v1/kits";
 import {
+  kitPhotoFormSchema,
+  piecePhotoFormSchema,
+} from "../../lib/contracts/api-v1/photos";
+import {
   feedPlaceSchema,
   feedQueryShape,
   placeQueryShape,
@@ -49,6 +53,7 @@ import {
 } from "../../lib/contracts/api-v1/feed";
 import { apiMetaSchema } from "../../lib/contracts/api-v1/meta";
 import {
+  addedPiecePhotoSchema,
   addedPieceSchema,
   closetPieceBandsSchema,
   closetQueryShape,
@@ -72,6 +77,7 @@ import {
   runsPageSchemas,
   runsQueryShape,
 } from "../../lib/contracts/api-v1/runs";
+import { allowedPhotoTypes } from "../../lib/photo-constraints";
 import { apiAuth, endApiSessionOf } from "../auth/api-sessions";
 import {
   accountAnswer,
@@ -105,6 +111,12 @@ import {
   closetPieceBands,
   closetPieces,
 } from "./closet";
+import {
+  addKitPhoto,
+  removeKitPhoto,
+  removePiecePhoto,
+  setPiecePhoto,
+} from "./photos";
 import { onePiece, piecesPage } from "./pieces";
 import { pieceRunsPage, runDeps, runsPage } from "./runs";
 import { sessionView, signOut } from "./session-view";
@@ -477,6 +489,77 @@ export function operationRows(
       problems: ["NOT_FOUND"],
       response: photoBytesSchema("image/jpeg"),
       run: async (input) => (await kitPhoto(input)) ?? NOT_FOUND,
+    }),
+    // A piece's photo and a kit's (design 393), through the web's pipeline.
+    sessionOperation({
+      id: "setPiecePhoto",
+      method: "POST",
+      path: "/v1/closet/pieces/:pieceId/photo",
+      gate: "requireUserId",
+      repeats: "header-key",
+      params: z.strictObject({ pieceId: apiIdSchema() }),
+      query: z.strictObject({}),
+      files: allowedPhotoTypes,
+      body: piecePhotoFormSchema(),
+      response: addedPiecePhotoSchema(),
+      problems: [
+        "NOT_FOUND",
+        "CONFLICT",
+        "PHOTOS_BEING_CHECKED",
+        "PAYLOAD_TOO_LARGE",
+        "PHOTO_TYPE_UNSUPPORTED",
+        "PHOTO_UNREADABLE",
+        "RATE_LIMITED",
+      ],
+      run: async (input) => (await setPiecePhoto(input)) ?? NOT_FOUND,
+    }),
+    sessionOperation({
+      id: "removePiecePhoto",
+      method: "DELETE",
+      path: "/v1/closet/pieces/:pieceId/photo",
+      gate: "requireUserId",
+      params: z.strictObject({ pieceId: apiIdSchema() }),
+      query: z.strictObject({ v: apiIdSchema() }),
+      response: addedPieceSchema(),
+      problems: ["NOT_FOUND", "CONFLICT"],
+      run: async (input) => (await removePiecePhoto(input)) ?? NOT_FOUND,
+    }),
+    sessionOperation({
+      id: "addKitPhoto",
+      method: "POST",
+      path: "/v1/kits/:kitId/photos",
+      gate: "requireUserId",
+      repeats: "header-key",
+      params: z.strictObject({ kitId: apiIdSchema() }),
+      query: z.strictObject({}),
+      files: allowedPhotoTypes,
+      body: kitPhotoFormSchema(),
+      response: kitIdSchema(),
+      problems: [
+        "NOT_FOUND",
+        "CONFLICT",
+        "PHOTOS_BEING_CHECKED",
+        "KIT_PHOTOS_FULL",
+        "PAYLOAD_TOO_LARGE",
+        "PHOTO_TYPE_UNSUPPORTED",
+        "PHOTO_UNREADABLE",
+        "RATE_LIMITED",
+      ],
+      run: async (input) => (await addKitPhoto(input)) ?? NOT_FOUND,
+    }),
+    sessionOperation({
+      id: "removeKitPhoto",
+      method: "DELETE",
+      path: "/v1/kits/:kitId/photos/:photoId",
+      gate: "requireUserId",
+      params: z.strictObject({
+        kitId: apiIdSchema(),
+        photoId: apiIdSchema(),
+      }),
+      query: z.strictObject({}),
+      response: kitIdSchema(),
+      problems: ["NOT_FOUND", "CONFLICT"],
+      run: async (input) => (await removeKitPhoto(input)) ?? NOT_FOUND,
     }),
   ];
 }
