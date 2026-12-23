@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import {
   accepted,
+  ITS_RUNNER_ALONE,
   judgedAt,
   judgedRuns,
   pieceIn,
@@ -11,7 +12,9 @@ import {
   runnersWhoJudged,
   type Runner,
   topsJudged,
+  trainersJudged,
   trainersWornOnce,
+  whoOpensPhoto,
   type WorldPort,
 } from "../../acceptance/dsl";
 
@@ -37,11 +40,17 @@ function fakeRunner() {
       pasteLink: vi.fn(),
       linkRead: vi.fn(),
       bandsWorn: vi.fn(),
+      putPhotoOn: vi.fn(),
+      takePhotoOff: vi.fn(),
+      photoOpens: vi.fn(),
     },
     runs: {
       picker: vi.fn(),
       suggested: vi.fn(),
       openKit: vi.fn(),
+      addPhotoTo: vi.fn(),
+      takePhotoOff: vi.fn(),
+      photoOpens: vi.fn(),
       logRun,
       wear,
       giveVerdict,
@@ -206,6 +215,67 @@ describe("trainersWornOnce()", () => {
     await expect(trainersWornOnce(runner)).rejects.toThrow(
       "refused: invalid at verdict",
     );
+  });
+});
+
+describe("trainersJudged()", () => {
+  it("shows the verdict to the audience asked for, and gives the kit's id", async () => {
+    const { runner, giveVerdict } = willingRunner();
+
+    expect(await trainersJudged(runner, "shared")).toStrictEqual({
+      trainers: "sam-piece",
+      kitId: "sam-kit-1",
+    });
+
+    expect(giveVerdict.mock.calls).toStrictEqual([["sam-kit-1", 0, "shared"]]);
+  });
+});
+
+describe("whoOpensPhoto()", () => {
+  it("asks both runners while the photo is there, and again once it is off", async () => {
+    const { runner: itsRunner } = willingRunner();
+    const { runner: another } = willingRunner();
+    let isThere = true;
+
+    const opened = await whoOpensPhoto(
+      { itsRunner, another },
+      (viewer) => Promise.resolve(isThere && viewer === itsRunner),
+      () => {
+        isThere = false;
+        return Promise.resolve(accepted(undefined));
+      },
+    );
+
+    expect(opened).toStrictEqual(ITS_RUNNER_ALONE);
+  });
+
+  it("says so when another runner can open it, and when it stays", async () => {
+    const { runner: itsRunner } = willingRunner();
+    const { runner: another } = willingRunner();
+
+    const opened = await whoOpensPhoto(
+      { itsRunner, another },
+      () => Promise.resolve(true),
+      () => Promise.resolve(accepted(undefined)),
+    );
+
+    expect(opened).toStrictEqual({
+      there: { forItsRunner: true, forAnother: true },
+      takenOff: { forItsRunner: true, forAnother: true },
+    });
+  });
+
+  it("fails where the photo cannot be taken off", async () => {
+    const { runner: itsRunner } = willingRunner();
+    const { runner: another } = willingRunner();
+
+    await expect(
+      whoOpensPhoto(
+        { itsRunner, another },
+        () => Promise.resolve(true),
+        () => Promise.resolve(refused("forbidden")),
+      ),
+    ).rejects.toThrow("refused: forbidden");
   });
 });
 

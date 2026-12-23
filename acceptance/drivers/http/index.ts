@@ -9,6 +9,7 @@ import { type Credentials, httpSession } from "./session";
 import { readToken } from "./token";
 import {
   inProcess,
+  photosOver,
   reader,
   signInOver,
   type Transport,
@@ -80,12 +81,13 @@ export function httpDriver(
       const bearer = await signInOver(inProcess, signsIn);
       const read = reader(transport, bearer);
       const write = writer(transport, bearer);
+      const photos = photosOver(transport, bearer);
       return {
         ...runner,
         session,
         launch: appLaunch(read),
-        closet: appCloset(read, write, runner.closet),
-        runs: appRuns(read, write, runner.runs),
+        closet: appCloset(read, write, photos, runner.closet),
+        runs: appRuns(read, write, photos, runner.runs),
         record: appRecord(read),
         feed: appFeed(read, runner.feed),
         call: appCall(read, runner.call),

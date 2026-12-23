@@ -22,14 +22,6 @@ export const operationsNotCovered: Readonly<Record<string, NotCovered>> = {
     fixed:
       "the table of bands, the same for every caller: test/api/bands.test.ts reads it",
   },
-  closetPhoto: {
-    waits: "a piece with a photo, which /v1 cannot upload yet",
-    issue: 2146,
-  },
-  kitPhoto: {
-    waits: "a kit with a photo, which /v1 cannot upload yet",
-    issue: 2146,
-  },
   feedPlace: {
     waits: "the feed's conditions, which are read at this place",
     issue: 2183,
