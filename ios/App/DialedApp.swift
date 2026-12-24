@@ -1,4 +1,5 @@
 import AuthFeatureUI
+import CallFeatureUI
 import ClosetFeatureUI
 import DialedDebugHooks
 import DialedDesignSystem
@@ -37,7 +38,7 @@ struct DialedApp: App {
                 root.entryModel(run, root: model)
               }
             case .closet: ClosetView(model: root.closetModel(root: model))
-            case .call: UnbuiltTabView(.call, model: home)
+            case .call: CallScreen(model: root.callModel(root: model), logRun: home.logRun)
             case .you: YouView(model: home)
             }
           }

@@ -36,10 +36,9 @@ public struct RunDay: Equatable, Sendable {
 
   /// "6:04 AM".
   public var clock: String {
-    let hour = calendar.component(.hour, from: startedAt)
-    let minute = calendar.component(.minute, from: startedAt)
-    let half = hour < 12 ? "AM" : "PM"
-    return "\((hour + 11) % 12 + 1):\(Wording.padded(minute)) \(half)"
+    Wording.clock(
+      calendar.component(.hour, from: startedAt), calendar.component(.minute, from: startedAt)
+    )
   }
 
   var weekday: String {

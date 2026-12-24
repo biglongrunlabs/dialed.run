@@ -61,6 +61,10 @@ struct LiveServices: AppServices {
     try await client.units()
   }
 
+  func call(_ ask: CallAsk) async throws -> CallAnswer {
+    try await client.call(ask)
+  }
+
   func bytes(of address: PhotoAddress) async throws -> Data {
     switch address {
     case let .piece(id, size, version):

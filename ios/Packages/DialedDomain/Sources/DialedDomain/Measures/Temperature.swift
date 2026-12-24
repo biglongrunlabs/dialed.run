@@ -29,6 +29,13 @@ public struct Temperature: Equatable, Sendable {
   public func label(in unit: TempUnit) -> String {
     "\(Wording.drawn(whole(in: unit)))°"
   }
+
+  /// How much warmer one temperature is than another, so Fahrenheit adds no 32:
+  /// "9°" drawn, "9 degrees" said.
+  static func difference(ofCelsius celsius: Double, in unit: TempUnit) -> Forms {
+    let value = Rounding.whole(unit == .fahrenheit ? celsius * 9 / 5 : celsius)
+    return Forms(shown: "\(Wording.drawn(value))°", said: Wording.degrees(value))
+  }
 }
 
 /// One of the 5 °C bands runs are compared in.

@@ -48,6 +48,7 @@ import {
   distanceUnitSchema,
   tempUnitSchema,
 } from "../../src/lib/contracts/profile";
+import { effortSchema, effortWords } from "../../src/lib/contracts/runs";
 import {
   bandFloorC,
   bandFloorOf,
@@ -68,6 +69,18 @@ import {
   runZoneOf,
 } from "../../src/lib/dates";
 import { chipPlaceName, regionsAbbreviatedAs } from "../../src/lib/place-name";
+import { CALL_DAYS } from "../../src/modules/call/ask";
+import {
+  clockWords,
+  countedWords,
+  DAY_WORDS,
+  effortLineWords,
+  moreWords,
+  pillWords,
+  runnersWords,
+  SCREEN_WORDS,
+  whenWords,
+} from "../../src/modules/call/screen/words";
 import { garmentTypeLabels } from "../../src/modules/closet/type-labels";
 import { SHARE_WORDS } from "../../src/modules/feed/consensus/bar-share";
 import {
@@ -216,7 +229,8 @@ function answered(answer: Value | Forms): Vector {
  */
 function roleIn(classes: string, prefix: "bg-" | "text-"): string {
   const role = classes.split(" ").find((name) => name.startsWith(prefix));
-  if (role === undefined) throw new Error(`no ${prefix}… class in "${classes}"`);
+  if (role === undefined)
+    throw new Error(`no ${prefix}… class in "${classes}"`);
   return role.slice(prefix.length);
 }
 
@@ -393,6 +407,59 @@ function closet(): Readonly<Record<string, readonly Vector[]>> {
 }
 
 /**
+ * What the Call's screen words for itself. The rest of a Call is sentences
+ * the API sends. `logRun` is the shell's word, and `pick` has no use where
+ * the time picker is the system's.
+ */
+function call(): Readonly<Record<string, readonly Vector[]>> {
+  const elsewhere = new Set(["logRun", "pick"]);
+  const times = ["00:00", "04:00", "06:15", "11:45", "12:00", "13:05", "22:00"];
+  const inUtc = [false, true];
+  return {
+    words: Object.entries(SCREEN_WORDS)
+      .filter(([key]) => !elsewhere.has(key))
+      .map(([key, out]) => ({ key, out })),
+    dayWords: CALL_DAYS.map((day) => ({ day, out: DAY_WORDS[day] })),
+    effortWords: effortSchema.options.map((effort) => ({
+      effort,
+      out: effortWords[effort],
+    })),
+    clockWords: times.flatMap((at) =>
+      inUtc.map((isUtc) => ({ time: at, isUtc, out: clockWords(at, isUtc) })),
+    ),
+    pillWords: CALL_DAYS.flatMap((day) =>
+      inUtc.map((isUtc) => ({
+        day,
+        time: "06:15",
+        isUtc,
+        ...pillWords(day, "06:15", isUtc),
+      })),
+    ),
+    whenWords: effortSchema.options.map((effort) => ({
+      day: "tomorrow",
+      time: "06:15",
+      isUtc: false,
+      effort,
+      ...whenWords("tomorrow", "06:15", false, effort),
+    })),
+    effortLineWords: TEMP_UNITS.map((unit) => ({
+      unit,
+      ...effortLineWords(unit),
+    })),
+    moreWords: [1, 2, 7].map((count) => ({ count, ...moreWords(count) })),
+    countedWords: [0, 4, 14].map((counted) => ({
+      counted,
+      threshold: 15,
+      out: countedWords(counted, 15),
+    })),
+    runnersWords: ([3, 14] as const).map((windowDays) => {
+      const runners = { runners: 7, dialed: 4, windowDays };
+      return { ...runners, ...runnersWords(runners) };
+    }),
+  };
+}
+
+/**
  * How long before it is read a run was: inside a minute, either side of an
  * hour, the days a name changes on, and a phone's clock that is behind.
  */
@@ -526,6 +593,7 @@ export const GOLDEN_FOLDER =
 export function goldenFiles(): ReadonlyMap<string, string> {
   const subjects = {
     audience,
+    call,
     closet,
     conditions,
     days,

@@ -47,12 +47,6 @@ struct HomeModelTests {
     #expect(model.page == page)
   }
 
-  @Test(arguments: zip(UnbuiltTab.allCases, [WebPage.call]))
-  func `a tab with no screen opens the website's`(tab: UnbuiltTab, page: WebPage) {
-    model.open(tab)
-    #expect(model.page == page)
-  }
-
   @Test func `a page that closed has the account asked about again`() async {
     await model.pageClosed()
     #expect(asked.calls == ["refresh"])
@@ -94,9 +88,5 @@ struct HomeModelTests {
       "Privacy policy: What we keep, and who sees it"
     ])
     #expect(WebsiteRow.allCases.map(\.id) == WebsiteRow.allCases)
-  }
-
-  @Test func `a tab with no screen has its own name`() {
-    #expect(UnbuiltTab.allCases.map(\.name.text) == ["Call"])
   }
 }

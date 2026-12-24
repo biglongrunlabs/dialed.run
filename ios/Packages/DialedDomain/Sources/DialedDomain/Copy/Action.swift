@@ -10,6 +10,9 @@ public enum ActionCopy: String, CaseIterable, Sendable {
   case discardQuestion = "Discard what you typed?"
   case keepEditing = "Keep editing"
   case logARun = "Log a run"
+  /// Said after a question that shows its answer, in the system's own words.
+  case expanded = "Expanded"
+  case collapsed = "Collapsed"
   /// Said after the name of whatever opens the website.
   case opensTheWeb = "opens the web"
 }

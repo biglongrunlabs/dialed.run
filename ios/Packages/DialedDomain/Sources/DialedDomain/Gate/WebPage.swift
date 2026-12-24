@@ -12,7 +12,6 @@ public enum WebPage: String, CaseIterable, Identifiable, Sendable {
   case leaving = "/account/leaving"
   case addPiece = "/closet/new"
   case logRun = "/runs/new"
-  case call = "/call"
   case runs = "/runs"
   case profile = "/feed/me"
   case settings = "/onboarding/settings"
@@ -35,8 +34,8 @@ public enum WebPage: String, CaseIterable, Identifiable, Sendable {
     case .leaving, .logRun, .runs, .setUp, .terms:
       website.appending(path: "/auth/login")
         .appending(queryItems: [URLQueryItem(name: "redirect", value: rawValue)])
-    case .addPiece, .call, .findARunner, .forgotPassword, .howYouRun, .privacy, .profile, .rules,
-         .settings, .signUp, .username:
+    case .addPiece, .findARunner, .forgotPassword, .howYouRun, .privacy, .profile, .rules, .settings,
+         .signUp, .username:
       website.appending(path: rawValue)
     }
   }

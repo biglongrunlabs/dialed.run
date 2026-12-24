@@ -3,8 +3,6 @@
 Role.placeholder
 Role.dialedText
 Role.unread
-Role.hivizText
-TypeStep.display
 Glyph.log
 Glyph.singlet
 Glyph.tee

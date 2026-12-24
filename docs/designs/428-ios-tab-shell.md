@@ -18,14 +18,13 @@ in four PRs, so there is something to use after the first.
 **1. The tabs.** Home becomes `AppShell`. A tab's page comes from one table in
 `App/`, which each feature adds its screen to.
 
-- Closet is 415's screen. The app opens on it until the Feed has a screen (#1975).
+- Feed is 429's screen, and the app opens on it. Closet is 415's, and Call is
+  430's.
 - You is item 11's list: five rows that open the website, then Sign out, for
   this iPhone or every device. Signing out every device needs
   `/v1/auth/sign-out-everywhere`, and "Signed in as" needs the username; both
   are on 33a's branch. Until they merge, the list has the first Sign out only.
-- **Feed, Call and Log a run, until their screens are built,** open the
-  website: the tab shows its title and one row with its own name and the
-  arrow. That is scaffolding, in words the app already has.
+- **Log a run, until its screen is built,** opens the website.
 
 **2. Whose runs, and a build too old.** The root tells `RunOwnership` (416)
 what happened, as the table in #1970 says. It is an argument of its own, apart

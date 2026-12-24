@@ -6,6 +6,7 @@ struct CopyKeyTests {
   static let sets: [[CopyKey]] = [
     ActionCopy.allCases.map(CopyKey.action),
     AuthCopy.allCases.map(CopyKey.auth),
+    CallCopy.allCases.map(CopyKey.call),
     ClosetCopy.allCases.map(CopyKey.closet),
     ClosetGroupCopy.allCases.map(CopyKey.closetGroup),
     ConditionsCopy.allCases.map(CopyKey.conditions),

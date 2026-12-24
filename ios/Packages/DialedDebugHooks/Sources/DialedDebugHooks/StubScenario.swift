@@ -52,6 +52,17 @@
     case conditionsTooFew
     case conditionsMatched
     case conditionsWidened
+    case callLearning
+    /// Verdicts given, and none on a run with conditions.
+    case callNoneCounted
+    /// Everything a Call can have.
+    case callConfident
+    case callBorrowed
+    case callNoForecast
+    case callLoading
+    case callOffline
+    /// A Call, and then no signal for the next ask.
+    case callThenOffline
 
     var startsSignedIn: Bool {
       switch self {

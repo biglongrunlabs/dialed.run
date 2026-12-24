@@ -52,8 +52,8 @@ public struct ChoiceChips<Field: FormFieldName, Value: Hashable>: View {
   }
 }
 
-/// Two or three short answers in one track, for a setting that saves as it
-/// changes.
+/// Two to four short answers in one track, for a choice that acts as it changes.
+/// Where they don't fit side by side they are in two rows.
 public struct Segmented<Value: Hashable>: View {
   private let label: CopyKey
   private let choices: [Choice<Value>]
@@ -66,6 +66,25 @@ public struct Segmented<Value: Hashable>: View {
   }
 
   public var body: some View {
+    ViewThatFits(in: .horizontal) {
+      row(choices)
+      VStack(spacing: Space.step1) {
+        ForEach(pairs, id: \.first?.id) { pair in row(pair) }
+      }
+    }
+    .padding(Space.step1)
+    .background(.role(Role.tint), in: .rect(cornerRadius: Height.target / 2 + Space.step1))
+    .accessibilityElement(children: .contain)
+    .accessibilityLabel(label.text)
+  }
+
+  private var pairs: [[Choice<Value>]] {
+    stride(from: 0, to: choices.count, by: 2).map { start in
+      Array(choices[start ..< min(start + 2, choices.count)])
+    }
+  }
+
+  private func row(_ choices: [Choice<Value>]) -> some View {
     HStack(spacing: Space.step1) {
       ForEach(choices) { choice in
         ChoiceButton(choice: choice, isPicked: picked == choice.id, hasEdge: false) {
@@ -73,10 +92,6 @@ public struct Segmented<Value: Hashable>: View {
         }
       }
     }
-    .padding(Space.step1)
-    .background(.role(Role.tint), in: .capsule)
-    .accessibilityElement(children: .contain)
-    .accessibilityLabel(label.text)
   }
 }
 
@@ -111,6 +126,8 @@ private struct ChoiceButton<Value: Hashable>: View {
       Text(verbatim: choice.words.shown).lettered(TypeStep.body, isPicked ? .ground : .ink)
     } else {
       MonoText(choice.words, .small, in: isPicked ? .ground : Role.quiet)
+        // It never breaks in a word, so the track knows when it has no room.
+        .fixedSize(horizontal: true, vertical: false)
     }
   }
 }

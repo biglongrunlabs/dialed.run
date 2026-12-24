@@ -34,11 +34,6 @@ public final class HomeModel {
     page = row.page
   }
 
-  /// A tab that has no screen in the app yet.
-  public func open(_ tab: UnbuiltTab) {
-    page = tab.page
-  }
-
   public func pageClosed() async {
     await refresh()
   }
@@ -50,25 +45,6 @@ public final class HomeModel {
       signingOut.finish()
     } catch {
       signingOut.fail(because: CopyKey.auth(.ourEndFailed).text)
-    }
-  }
-}
-
-/// A tab the website stands in for, until the app has its screen. Each goes
-/// away with the screen that replaces it.
-public enum UnbuiltTab: CaseIterable, Sendable {
-  /// #1976.
-  case call
-
-  public var name: CopyKey {
-    switch self {
-    case .call: AppTab.call.name
-    }
-  }
-
-  var page: WebPage {
-    switch self {
-    case .call: .call
     }
   }
 }

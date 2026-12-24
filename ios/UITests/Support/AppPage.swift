@@ -35,6 +35,35 @@ struct AppPage {
     app.tabBars.buttons[name].firstMatch
   }
 
+  /// A button by the start of what it says, where the rest may change.
+  func button(beginning words: String) -> XCUIElement {
+    app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", words)).firstMatch
+  }
+
+  /// The Call's hour, whichever day it is for.
+  var hourButton: XCUIElement {
+    let words = NSPredicate(format: "label BEGINSWITH 'Today, ' OR label BEGINSWITH 'Tomorrow, '")
+    return app.buttons.matching(words).firstMatch
+  }
+
+  /// The system's time picker, closed.
+  var timePicker: XCUIElement {
+    app.datePickers.firstMatch
+  }
+
+  /// Scrolls until the element can be pressed clear of the screen's edges.
+  func bringToTheMiddle(_ element: XCUIElement) {
+    let middle = app.frame.insetBy(dx: 0, dy: app.frame.height / 6)
+    for _ in 0 ..< 12 where !element.exists || !middle.contains(element.frame) {
+      let isBelow = !element.exists || element.frame.midY > app.frame.midY
+      if isBelow {
+        app.swipeUp(velocity: .slow)
+      } else {
+        app.swipeDown(velocity: .slow)
+      }
+    }
+  }
+
   func field(_ label: String) -> XCUIElement {
     app.textFields[label].firstMatch
   }

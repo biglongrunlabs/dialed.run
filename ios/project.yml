@@ -76,6 +76,10 @@ packages:
     path: Packages/Features/Closet
   ClosetFeatureUI:
     path: Packages/FeatureUI/ClosetFeatureUI
+  Call:
+    path: Packages/Features/Call
+  CallFeatureUI:
+    path: Packages/FeatureUI/CallFeatureUI
   Feed:
     path: Packages/Features/Feed
   FeedFeatureUI:
@@ -108,6 +112,8 @@ targets:
       - package: GatesFeatureUI
       - package: Closet
       - package: ClosetFeatureUI
+      - package: Call
+      - package: CallFeatureUI
       - package: Feed
       - package: FeedFeatureUI
     info:

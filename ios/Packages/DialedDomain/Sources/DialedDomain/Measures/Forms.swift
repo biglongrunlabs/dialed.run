@@ -45,6 +45,12 @@ enum Wording {
     "\(count) \(noun)\(count == 1 ? "" : "s")"
   }
 
+  /// "6:04 AM", whatever the phone's own clock is set to.
+  static func clock(_ hour: Int, _ minute: Int) -> String {
+    let half = hour < 12 ? "AM" : "PM"
+    return "\((hour + 11) % 12 + 1):\(padded(minute)) \(half)"
+  }
+
   /// "05": two digits, for a clock's minutes and seconds.
   static func padded(_ value: Int) -> String {
     value < 10 ? "0\(value)" : "\(value)"

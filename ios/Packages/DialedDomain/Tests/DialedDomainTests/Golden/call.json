@@ -1,0 +1,79 @@
+{
+  "words": [
+    {"key":"noForecast","out":"No forecast"},
+    {"key":"noForecastBody","out":"There's no forecast for this hour, so this Call comes from all your runs."},
+    {"key":"whyNot","out":"Why not"},
+    {"key":"noneCounted","out":"Verdicts count on runs with conditions. Yours so far have none."},
+    {"key":"whyNotOne","out":"why-not"},
+    {"key":"whyNotMany","out":"why-nots"},
+    {"key":"coverage","out":"Your coverage"},
+    {"key":"noneYet","out":"None yet"},
+    {"key":"runnersTitle","out":"Runners in these conditions"},
+    {"key":"title","out":"The Call"},
+    {"key":"effort","out":"Effort"},
+    {"key":"sheetTitle","out":"When"},
+    {"key":"day","out":"Day"},
+    {"key":"time","out":"Time"},
+    {"key":"now","out":"Now"},
+    {"key":"usual","out":"Usual"},
+    {"key":"otherTime","out":"Other time"},
+    {"key":"todayOnly","out":"Today only"},
+    {"key":"showHour","out":"Show this hour"}
+  ],
+  "dayWords": [
+    {"day":"today","out":"Today"},
+    {"day":"tomorrow","out":"Tomorrow"}
+  ],
+  "effortWords": [
+    {"effort":"easy","out":"Easy"},
+    {"effort":"steady","out":"Steady"},
+    {"effort":"workout","out":"Workout"},
+    {"effort":"race","out":"Race"}
+  ],
+  "clockWords": [
+    {"time":"00:00","isUtc":false,"out":"12:00 AM"},
+    {"time":"00:00","isUtc":true,"out":"12:00 AM UTC"},
+    {"time":"04:00","isUtc":false,"out":"4:00 AM"},
+    {"time":"04:00","isUtc":true,"out":"4:00 AM UTC"},
+    {"time":"06:15","isUtc":false,"out":"6:15 AM"},
+    {"time":"06:15","isUtc":true,"out":"6:15 AM UTC"},
+    {"time":"11:45","isUtc":false,"out":"11:45 AM"},
+    {"time":"11:45","isUtc":true,"out":"11:45 AM UTC"},
+    {"time":"12:00","isUtc":false,"out":"12:00 PM"},
+    {"time":"12:00","isUtc":true,"out":"12:00 PM UTC"},
+    {"time":"13:05","isUtc":false,"out":"1:05 PM"},
+    {"time":"13:05","isUtc":true,"out":"1:05 PM UTC"},
+    {"time":"22:00","isUtc":false,"out":"10:00 PM"},
+    {"time":"22:00","isUtc":true,"out":"10:00 PM UTC"}
+  ],
+  "pillWords": [
+    {"day":"today","time":"06:15","isUtc":false,"shown":"Today · 6:15 AM","said":"Today, 6:15 AM"},
+    {"day":"today","time":"06:15","isUtc":true,"shown":"Today · 6:15 AM UTC","said":"Today, 6:15 AM UTC"},
+    {"day":"tomorrow","time":"06:15","isUtc":false,"shown":"Tomorrow · 6:15 AM","said":"Tomorrow, 6:15 AM"},
+    {"day":"tomorrow","time":"06:15","isUtc":true,"shown":"Tomorrow · 6:15 AM UTC","said":"Tomorrow, 6:15 AM UTC"}
+  ],
+  "whenWords": [
+    {"day":"tomorrow","time":"06:15","isUtc":false,"effort":"easy","shown":"Tomorrow · 6:15 AM · Easy","said":"Tomorrow, 6:15 AM, easy"},
+    {"day":"tomorrow","time":"06:15","isUtc":false,"effort":"steady","shown":"Tomorrow · 6:15 AM · Steady","said":"Tomorrow, 6:15 AM, steady"},
+    {"day":"tomorrow","time":"06:15","isUtc":false,"effort":"workout","shown":"Tomorrow · 6:15 AM · Workout","said":"Tomorrow, 6:15 AM, workout"},
+    {"day":"tomorrow","time":"06:15","isUtc":false,"effort":"race","shown":"Tomorrow · 6:15 AM · Race","said":"Tomorrow, 6:15 AM, race"}
+  ],
+  "effortLineWords": [
+    {"unit":"f","shown":"Harder runs dress lighter: a workout reads about 9° warmer.","said":"Harder runs dress lighter: a workout reads about 9 degrees warmer."},
+    {"unit":"c","shown":"Harder runs dress lighter: a workout reads about 5° warmer.","said":"Harder runs dress lighter: a workout reads about 5 degrees warmer."}
+  ],
+  "moreWords": [
+    {"count":1,"shown":"1 more","said":"1 more why-not"},
+    {"count":2,"shown":"2 more","said":"2 more why-nots"},
+    {"count":7,"shown":"7 more","said":"7 more why-nots"}
+  ],
+  "countedWords": [
+    {"counted":0,"threshold":15,"out":"0 of 15 verdicts counted"},
+    {"counted":4,"threshold":15,"out":"4 of 15 verdicts counted"},
+    {"counted":14,"threshold":15,"out":"14 of 15 verdicts counted"}
+  ],
+  "runnersWords": [
+    {"runners":7,"dialed":4,"windowDays":3,"shown":"4 of 7 dialed · Last 3 days","said":"4 of 7 dialed, last 3 days"},
+    {"runners":7,"dialed":4,"windowDays":14,"shown":"4 of 7 dialed · Last 2 weeks","said":"4 of 7 dialed, last 2 weeks"}
+  ]
+}
