@@ -49,13 +49,20 @@ export function photoLimits(
 /// The limits the server holds a photo to.
 public enum PhotoLimits {
   /// The most bytes a photo may be sent as.
-  public static let maxBytes = ${String(kit.maxLength)}
+  public static let maxBytes = ${grouped(kit.maxLength)}
   /// The longest edge, in pixels, a photo is scaled down to before it is sent.
   public static let longEdge = ${String(kit["x-long-edge"])}
   /// How many photos a kit holds.
   public static let perKit = ${String(kit["x-max-per-kit"])}
 }
 `;
+}
+
+/**
+ * As SwiftFormat groups a number of six digits or more: 10_485_760.
+ */
+function grouped(value: number): string {
+  return value.toLocaleString("en-US").replaceAll(",", "_");
 }
 
 function photoOf<Photo>(row: {

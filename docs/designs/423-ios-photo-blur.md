@@ -21,6 +21,12 @@ flowchart LR
   the blocks each is reduced to are the web's rules, replayed from
   `Golden/photo.json`. One difference: areas are whole pixels taken outwards,
   so no edge of a face is half covered.
+- **Faces are looked for on the whole photo, then on tiles** of 512 px that share
+  a quarter (`FaceLook`). A detector shrinks what it is given, so one look misses
+  a face that is not close up. Boxes that mostly overlap are joined into the box
+  round both, so joining never uncovers a face. On a Mac it adds 0.2 s a photo,
+  0.5 s at worst. When a look fails, what was found so far stays covered and the
+  photo is `unchecked`.
 - **Blocks, not a soft blur**, as on the web: what is thrown away can't be
   brought back.
 - **The type gate** (`DialedPlatform/Photo/`). `PhotoDraft` is an open photo. Its
@@ -49,7 +55,8 @@ one package and show it to another.
 - `src/modules/safety/blur/paint.ts`: the block count is its own function, so the
   vectors call the web's rule instead of copying it. No change on the web.
 - `ios/project.yml`: `NSCameraUsageDescription`, in the approved words. The
-  owner's file, so asked first.
+  owner's file, and approved
+  (2026-12-23), with the app tests linking the adapters.
 
 ## Test plan
 
@@ -60,9 +67,12 @@ one package and show it to another.
   nothing in the photo code touches a file.
 - Hosted: a HEIC and a very large photo come out under the limits, with no
   metadata.
-- **Recall**: Vision and the web's detector over the same openly licensed
-  photos. The photos stay out of the repo; `SOURCES.md` lists each one's page
-  and licence.
+- **Recall** (2026-12-23, macOS): 78 openly licensed photos of runners, selfies
+  and groups at 2048 px. One look at the whole photo found 123 boxes. The tiles
+  added 112, and nearly all were faces, by eye. It still misses some, so covering
+  a face by hand has to stay easy (FEAT-05c). The photos and their sources stay
+  out of the repo, since their titles name people.
+- Images in the tests are drawn in code. None is of a person.
 
 ## Issues
 
@@ -70,4 +80,5 @@ one package and show it to another.
 
 ## Open questions
 
-- Vision's recall against the web's. A clearly worse result goes to the owner.
+- None. Left for a real iPhone, on a signed build: the camera, and the time a
+  photo takes.
