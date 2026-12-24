@@ -52,10 +52,10 @@ The kit's row is 32c's screen: it gets the step and the queue.
 
 - Schema, routes, bindings, `/v1`: **none**. No third-party package.
 - `ios/project.yml`: the two packages, under `packages:` and the app's
-  `dependencies:`. **The owner's grant.**
+  `dependencies:`. Granted (owner, 2026-12-24).
 - `PrivacyInfo.xcprivacy`: the blur switch is kept in `UserDefaults`, which Apple
   wants declared: `NSPrivacyAccessedAPICategoryUserDefaults`, reason `CA92.1`.
-  **The owner's grant.**
+  Granted (owner, 2026-12-24).
 
 ## Test plan
 
@@ -74,5 +74,6 @@ The kit's row is 32c's screen: it gets the step and the queue.
 
 ## Open questions
 
-- A photo that can't be prepared says "Pick another photo, or cancel." on the
-  website. This sheet has Close and no Cancel, so the last words need a ruling.
+- None. A photo that can't be prepared says "This photo couldn't be prepared. Pick
+  another photo." (owner, 2026-12-24): the website's ends "or cancel", and this sheet has
+  no Cancel.
