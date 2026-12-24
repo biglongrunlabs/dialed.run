@@ -37,6 +37,22 @@ struct AppPage {
     return element.isHittable
   }
 
+  func image(_ label: String) -> XCUIElement {
+    app.images[label].firstMatch
+  }
+
+  /// The first photo of the library, in Apple's picker.
+  var firstLibraryPhoto: XCUIElement {
+    app.images.matching(NSPredicate(format: "label BEGINSWITH 'Photo'")).firstMatch
+  }
+
+  /// Closes the sheet on top. The screen under it may have a Close too, which
+  /// can't be pressed.
+  func closeTopSheet() {
+    app.buttons.matching(identifier: "Close").allElementsBoundByIndex
+      .last { $0.isHittable }?.tap()
+  }
+
   func tab(_ name: String) -> XCUIElement {
     app.tabBars.buttons[name].firstMatch
   }
@@ -233,10 +249,11 @@ extension XCTestCase {
   /// names one, or it would open the real one.
   func launchStubbed(
     _ scenario: String, on screen: String, _ theme: XCUIDevice.Appearance? = nil,
-    size: String? = nil, website: String? = nil
+    size: String? = nil, website: String? = nil, arguments: [String] = []
   ) -> AppPage {
     let app = XCUIApplication()
     let theme = RunOptions.current.prepare(app, theme, size: size)
+    app.launchArguments += arguments
     app.launchEnvironment["DIALED_STUB_SCENARIO"] = scenario
     app.launchEnvironment["API_BASE_URL"] = website
     app.launch()

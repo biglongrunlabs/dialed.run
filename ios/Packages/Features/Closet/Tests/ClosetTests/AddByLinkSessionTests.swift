@@ -27,7 +27,8 @@ final class AddByLinkSessionTests {
     AddByLinkModel(
       key: "KEY", units: Units(temperature: .celsius, distance: .kilometres), pieces: [],
       service: service, clock: FixedClock(.distantPast), zone: .gmt,
-      wait: { [weak self] _ in self?.waits.withLock { $0 += 1 } }, drafts: drafts, askGate: {}
+      wait: { [weak self] _ in self?.waits.withLock { $0 += 1 } }, drafts: drafts, askGate: {},
+      sendPhoto: { _ in true }
     )
   }
 

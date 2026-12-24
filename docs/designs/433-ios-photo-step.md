@@ -22,13 +22,15 @@ flowchart LR
   features use them and may not import each other or this one, so the app's
   composition hands each host the step: ask for a photo, get a `BlurredPhoto` or
   nothing.
-- **`PhotoSource`**: the library, the camera, or access off. The library is
-  Apple's picker, which runs outside the app, so the app never asks for access to
-  the photo library. Camera access is asked for at the first Take Photo.
+- **`PhotoStepModel`**: the library, the camera, or access off, then the check. The
+  library is Apple's picker, which runs outside the app, so the app never asks for
+  access to the photo library. Camera access is asked for at the first Take Photo.
 - **`BlurCheckModel`**: looking, ready, or failed; the switch, taps, cells, the
   sentence, and whether anything has changed. A changed blur makes Close and a
   swipe ask "Discard this photo?". What it shows is `PhotoDraft.finished()`, the
   bytes that would be sent. A look or a paint that a newer one replaces is dropped.
+  A photo that can't be prepared has no Try again, which could only fail the same
+  way: Pick another is the way on.
 - **The tap rule** is the website's, by shared vectors from #1992: a tap takes off
   the smallest blur under it, a face's included, or adds one. The nine cells do
   the same for VoiceOver, Voice Control and a keyboard, and are drawn for all.
@@ -39,10 +41,16 @@ flowchart LR
   leaves; one that failed stays, to send again or take off. It is asked to send
   only after the kit or the piece is saved, so a failure loses neither.
 - **`PhotoUploads`** in `DialedOutbox` takes a `BlurredPhoto` and never `Data`: to a
-  piece, or to a kit. A fake stands in until #2146 lands.
+  piece, or to a kit. `DialedClient` sends it to #2146's operations. The
+  contract takes three kinds of picture, so the generated client labels the file as
+  plain bytes, which the server refuses; `PhotoTypeMiddleware` says it is a JPEG.
+- **A piece saved without its photo** leaves the form for "Garment saved, photo
+  didn't.": Try again if that could work, Pick another, or Done. The piece is never
+  sent twice.
 - **Refusals** in the website's words: over 10 MB, 50 in a day, ten still being
   checked. A dropped connection can be tried again; a refused photo can't.
-- **`-fakeCamera`** in `DialedDebugHooks` answers with a drawing, for the simulator.
+- **`-FakeCamera`** and **`-FakeFaces`** in `DialedDebugHooks` answer for the camera
+  and the look for faces, for the simulator.
 
 Order: (1) the interfaces and fakes; (2) queue and models; (3) the sheet, menu
 and camera-off alert; (4) the piece's form, #1971's last step; (5) #2146's client.
@@ -61,10 +69,11 @@ The kit's row is 32c's screen: it gets the step and the queue.
 
 - macOS, at 100%: `BlurCheckModelTests` (each sentence, changed or not, a stale
   paint, a face taken off), `PhotoQueueTests` (order, keys kept on retry, each
-  refusal, one of several failing), `PhotoSourceTests`.
+  refusal, one of several failing), `PhotoStepModelTests`,
+  `PhotoUploadTests` (the form that is sent, its key, a refusal's code).
 - `PhotoScreenTests`: found, nothing found, couldn't look, blur off, failed, camera
   off, discard; dark and the largest text; the accessibility audit.
-- `PhotoJourneyTests`: one from the library and one from `-fakeCamera`, each to a
+- `PhotoJourneyTests`: one from the library and one from `-FakeCamera`, each to a
   piece; a retry after a dropped answer stores one. It crosses the app and Worker.
 - By hand on an iPhone: the real camera's photo arrives blurred.
 

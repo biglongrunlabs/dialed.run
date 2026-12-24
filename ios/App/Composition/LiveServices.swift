@@ -2,6 +2,8 @@ import DialedAPI
 import DialedDebugHooks
 import DialedDomain
 import DialedMedia
+import DialedOutbox
+import DialedPlatform
 import Foundation
 
 /// The server's part, over the real API: what each screen asks for, as one
@@ -79,6 +81,13 @@ struct LiveServices: AppServices {
 
   func call(_ ask: CallAsk) async throws -> CallAnswer {
     try await client.call(ask)
+  }
+
+  func send(_ photo: BlurredPhoto, to target: PhotoTarget, key: String) async throws {
+    switch target {
+    case let .piece(id): try await client.addPhoto(photo, toPiece: id, key: key)
+    case let .kit(id): try await client.addPhoto(photo, toKit: id, key: key)
+    }
   }
 
   func bytes(of address: PhotoAddress) async throws -> Data {

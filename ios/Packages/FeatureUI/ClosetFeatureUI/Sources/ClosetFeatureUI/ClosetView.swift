@@ -1,22 +1,26 @@
 public import Closet
+public import DialedDesignSystem
 public import DialedDomain
 public import SwiftUI
 import DialedDesignCore
-import DialedDesignSystem
+
+/// The photo of a piece that a list names, if it has one.
+public typealias ListedPhoto = @MainActor (AlreadyThere.Row) -> PhotoItem?
 
 /// The closet's grid (iOS-2 items 2 and 15).
-public struct ClosetView: View {
+public struct ClosetView<Adding: View>: View {
   @Environment(\.scenePhase) private var phase
   @State private var model: ClosetModel
   @State private var isFiltering = false
   private let piece: @MainActor (ClosetPiece, Units) -> PieceModel
-  private let addPiece: @MainActor ([ClosetPiece], Units) -> AddByLinkModel
+  private let addPiece: @MainActor (ClosetModel.Adding, @escaping ListedPhoto) -> Adding
 
   /// It keeps the first model it is given for as long as it is on screen.
-  /// `piece` and `adding` make the models of the screens it opens.
+  /// `piece` makes the model of the page it opens, and `adding` the screen that
+  /// adds a piece, which is handed the photos of the pieces it lists.
   public init(
     model: ClosetModel, piece: @escaping @MainActor (ClosetPiece, Units) -> PieceModel,
-    adding: @escaping @MainActor ([ClosetPiece], Units) -> AddByLinkModel
+    @ViewBuilder adding: @escaping @MainActor (ClosetModel.Adding, @escaping ListedPhoto) -> Adding
   ) {
     _model = State(initialValue: model)
     self.piece = piece
@@ -69,11 +73,7 @@ public struct ClosetView: View {
       PieceView(model: piece(opened.piece, opened.units)).onDisappear(perform: refresh)
     }
     .fullScreenCover(item: $model.adding, onDismiss: refresh) { adding in
-      AddByLinkView(model: addPiece(adding.pieces, adding.units)) { row in
-        row.photo.map { address in
-          PhotoItem(id: "\(address)", read: model.reads) { try await model.photo(address) }
-        }
-      }
+      addPiece(adding, model.photo(of:))
     }
   }
 
@@ -83,6 +83,14 @@ public struct ClosetView: View {
 
   private func refresh() {
     Task { await model.refresh() }
+  }
+}
+
+private extension ClosetModel {
+  func photo(of row: AlreadyThere.Row) -> PhotoItem? {
+    row.photo.map { address in
+      PhotoItem(id: "\(address)", read: reads) { try await self.photo(address) }
+    }
   }
 }
 

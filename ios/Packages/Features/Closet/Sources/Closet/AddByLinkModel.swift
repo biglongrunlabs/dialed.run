@@ -48,6 +48,8 @@ public final class AddByLinkModel {
   public var form = FormModel<GarmentField>()
   /// The piece was added, by its id, and there is nothing left to do here.
   public private(set) var added: String?
+  /// The piece was added, by its id, and its photo did not go up.
+  public private(set) var owed: String?
   public private(set) var miss: Miss?
   /// The page of the website that is open over this screen.
   public var page: WebPage?
@@ -64,16 +66,19 @@ public final class AddByLinkModel {
   private let wait: @Sendable (Duration) async throws -> Void
   private let drafts: Drafts
   private let askGate: @MainActor () async -> Void
+  private let sendPhoto: @MainActor (String) async -> Bool
 
   /// `pieces` are the closet as it is known, in the order they were added.
   /// `wait` is a sleep. What is sent goes through `drafts`, so that a session
   /// that ends loses nothing. `askGate` asks the app's root what is unfinished, for a refusal that
-  /// says something is.
+  /// says something is. `sendPhoto` sends the photo chosen, if there is one, to
+  /// the piece of an id, and says whether none is left to send.
   public init(
     key: String, units: Units, pieces: [ClosetPiece], service: any AddPieceService,
     clock: any DialedPlatform.Clock, zone: TimeZone,
     wait: @escaping @Sendable (Duration) async throws -> Void, drafts: Drafts,
-    askGate: @escaping @MainActor () async -> Void
+    askGate: @escaping @MainActor () async -> Void,
+    sendPhoto: @escaping @MainActor (String) async -> Bool
   ) {
     self.key = key
     self.units = units
@@ -84,6 +89,7 @@ public final class AddByLinkModel {
     self.wait = wait
     self.drafts = drafts
     self.askGate = askGate
+    self.sendPhoto = sendPhoto
   }
 
   public var draft: GarmentDraft {
@@ -102,7 +108,7 @@ public final class AddByLinkModel {
 
   /// Whether there is anything to lose by leaving.
   public var hasWork: Bool {
-    added == nil && (isFormOpen || !pasted.isEmpty)
+    added == nil && owed == nil && (isFormOpen || !pasted.isEmpty)
   }
 
   /// An answer in the form. Setting one makes it the runner's.
@@ -176,13 +182,33 @@ public final class AddByLinkModel {
     do {
       let piece = fill.draft.piece(unanswered: unanswered)
       let id = try await drafts.sending { try await service.addPiece(piece, key: key) }
-      form.succeed(saying: CopyKey.addPiece(.added).text)
-      added = id
+      // The piece is there whatever comes of its photo.
+      if await sendPhoto(id) {
+        form.succeed(saying: CopyKey.addPiece(.added).text)
+        added = id
+      } else {
+        form.setAside()
+        owed = id
+      }
     } catch let failure as APIFailure {
       await show(failure)
     } catch {
       form.setAside()
     }
+  }
+
+  /// Sends the photo of a piece that was added without it: Try again was
+  /// pressed, or another photo was chosen. Before then there is no piece to
+  /// send one to.
+  public func sendOwed() async {
+    if let owed, await sendPhoto(owed) {
+      added = owed
+    }
+  }
+
+  /// Done was pressed: the piece stays without its photo.
+  public func leavePhoto() {
+    added = owed
   }
 
   private func open(_ link: String, missing miss: Miss?) {

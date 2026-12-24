@@ -45,8 +45,8 @@ struct DialedApp: App {
             case .closet:
               ClosetView(model: root.closetModel(root: model)) { piece, units in
                 root.pieceModel(piece, in: units, root: model)
-              } adding: { pieces, units in
-                root.addByLinkModel(beside: pieces, in: units, root: model)
+              } adding: { adding, photo in
+                AddPieceScreen(root.addingPiece(adding, root: model), photo: photo)
               }
             case .call:
               CallScreen(model: root.callModel(root: model), pagesClosed: home.pagesClosed)

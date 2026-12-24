@@ -27,6 +27,16 @@ struct CompositionRootTests {
     #expect(DialedDebugHooks.configure([:], arguments: ["Dialed", "-reduceMotion"]).isMotionReduced)
   }
 
+  @Test func `a run can play the camera and the look for faces`() {
+    let plain = DialedDebugHooks.configure([:], arguments: ["Dialed"])
+    #expect(plain.camera() == nil && plain.faceDetector() == nil)
+    let played = DialedDebugHooks.configure(
+      [:], arguments: ["Dialed", "-FakeCamera", "photo", "-FakeFaces", "one"]
+    )
+    #expect(played.camera()?.isPresent == true)
+    #expect(played.faceDetector() != nil)
+  }
+
   @Test func `a journey starts signed in, on its own Worker`() async throws {
     let root = CompositionRoot(
       environment: ["DIALED_TEST_SESSION": "seeded", "API_BASE_URL": "http://localhost:8787"]
@@ -45,10 +55,21 @@ struct CompositionRootTests {
     let account = Account(id: "stub", email: "dana@example.com", isEmailConfirmed: false)
     #expect(root.logInAgainModel(account, root: model).screen == .logInAgain)
     #expect(root.closetModel(root: model).screen == .closet)
-    let units = Units(temperature: .celsius, distance: .kilometres)
-    #expect(root.addByLinkModel(beside: [], in: units, root: model).units == units)
     #expect(root.feedModel(root: model) {}.screen == .feed)
     #expect(root.homeModel(root: model).tab == .feed)
+  }
+
+  @MainActor
+  @Test func `a piece is added in the units of the closet`() async throws {
+    let root = CompositionRoot(environment: ["DIALED_STUB_SCENARIO": "closetEmpty"])
+    let model = root.rootModel()
+    let closet = root.closetModel(root: model)
+    await closet.load()
+    closet.add()
+    let opened = try #require(closet.adding)
+    let adding = root.addingPiece(opened, root: model)
+    #expect(adding.form.units == opened.units)
+    #expect(!adding.form.hasWork)
   }
 
   @MainActor

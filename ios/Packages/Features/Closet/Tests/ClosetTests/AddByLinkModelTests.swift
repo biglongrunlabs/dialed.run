@@ -20,7 +20,7 @@ final class AddByLinkModelTests {
       key: "KEY", units: units, pieces: [], service: service,
       clock: FixedClock(Date(timeIntervalSince1970: 82800)), zone: .gmt,
       wait: { [weak self] time in self?.waits.withLock { $0.append(time) } },
-      drafts: Drafts { false }, askGate: { [weak self] in self?.gates += 1 }
+      drafts: Drafts { false }, askGate: { [weak self] in self?.gates += 1 }, sendPhoto: { _ in true }
     )
   }
 
@@ -123,7 +123,7 @@ final class AddByLinkModelTests {
   @Test func `the wait ends with the screen`() async {
     let model = AddByLinkModel(
       key: "KEY", units: units, pieces: [], service: service, clock: FixedClock(.distantPast), zone: .gmt,
-      wait: { _ in throw CancellationError() }, drafts: Drafts { false }, askGate: {}
+      wait: { _ in throw CancellationError() }, drafts: Drafts { false }, askGate: {}, sendPhoto: { _ in true }
     )
     service.tell { $0.start = .success(LinkRead(id: "R1", state: .pending)) }
     await model.submitLink()

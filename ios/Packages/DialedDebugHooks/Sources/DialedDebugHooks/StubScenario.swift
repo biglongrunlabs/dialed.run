@@ -81,6 +81,9 @@
     /// The terms changed before the piece is added. They are agreed to once the
     /// website has been open.
     case linkNewTerms
+    /// The piece is added, and its photo does not go up.
+    case photoOffline
+    case photoDayLimit
 
     var startsSignedIn: Bool {
       switch self {

@@ -5,18 +5,25 @@ import DialedDesignCore
 import DialedDomain
 
 /// Add a piece by its link (iOS-2 item 4): full screen, with Close.
-public struct AddByLinkView: View {
+public struct AddByLinkView<PhotoField: View, OwedPhoto: View>: View {
   @Environment(\.dismiss) private var dismiss
   @State private var model: AddByLinkModel
   @State private var isAsking = false
   private let photo: @MainActor (AlreadyThere.Row) -> PhotoItem?
+  private let photoField: PhotoField
+  private let owedPhoto: OwedPhoto
 
   /// It keeps the first model it is given for as long as it is on screen.
+  /// `photoField` is where the piece's photo is chosen, and `owedPhoto` stands
+  /// in place of the form once the piece is saved and its photo is not.
   public init(
-    model: AddByLinkModel, photo: @escaping @MainActor (AlreadyThere.Row) -> PhotoItem?
+    model: AddByLinkModel, photo: @escaping @MainActor (AlreadyThere.Row) -> PhotoItem?,
+    @ViewBuilder photoField: () -> PhotoField, @ViewBuilder owedPhoto: () -> OwedPhoto
   ) {
     _model = State(initialValue: model)
     self.photo = photo
+    self.photoField = photoField()
+    self.owedPhoto = owedPhoto()
   }
 
   public var body: some View {
@@ -27,8 +34,10 @@ public struct AddByLinkView: View {
         IconButton(.close, label: .action(.close), action: close)
           .asksToDiscard(isPresented: $isAsking) { dismiss() }
       }
-      if model.isFormOpen {
-        PieceForm(model: model, photo: photo)
+      if model.owed != nil {
+        owedPhoto
+      } else if model.isFormOpen {
+        PieceForm(model: model, photo: photo, photoField: photoField)
       } else {
         PasteForm(model: model)
       }
@@ -74,9 +83,10 @@ private struct PasteForm: View {
   }
 }
 
-private struct PieceForm: View {
+private struct PieceForm<PhotoField: View>: View {
   @Bindable var model: AddByLinkModel
   let photo: @MainActor (AlreadyThere.Row) -> PhotoItem?
+  let photoField: PhotoField
 
   var body: some View {
     if let miss = model.miss {
@@ -89,6 +99,7 @@ private struct PieceForm: View {
       NameFields(model: model, scope: scope)
       MakingFields(model: model, scope: scope)
       LooksFields(model: model, scope: scope)
+      photoField
     }
     .task { await model.waitForPage() }
     AlreadyList(already: model.already, photo: photo)

@@ -26,7 +26,7 @@ public struct PhotoRefusal: Equatable, Sendable {
   init(_ failure: APIFailure) {
     guard case let .refused(problem) = failure else {
       let words: CopyKey =
-        failure == .unreachable ? .closet(.connectionDropped) : .photo(.ourEndFailed)
+        failure == .unreachable ? .failure(.connectionDropped) : .photo(.ourEndFailed)
       self.init(words, canRetry: true)
       return
     }

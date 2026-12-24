@@ -32,6 +32,7 @@
         "IconSpecimenTests",
         "MotionSpecimenTests",
         "PhotoSpecimenTests",
+        "PhotoScreenTests",
         "PieceScreenTests",
         "PlantedFailureScreenTests",
         "PrimitiveSpecimenTests",

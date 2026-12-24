@@ -4,6 +4,7 @@
   public import Closet
   public import DialedClosetStore
   public import DialedMedia
+  public import DialedOutbox
   public import DialedPlatform
   public import Feed
   public import Foundation
@@ -14,7 +15,7 @@
   /// Everything the app's screens ask of the server. The API client is it, and
   /// a screen test's stub.
   public typealias AppServices = AddPieceService & CallSource & ClosetSource & ConditionsSource
-    & EntrySource & FeedSource & GateService & PhotoSource & PieceSource & SignInService
+    & EntrySource & FeedSource & GateService & PhotoSource & PhotoUploads & PieceSource & SignInService
 
   /// What a test run asked of a Debug build through its launch environment
   /// and arguments (docs/ios/workplan/05-testing.md, section 4).
@@ -31,8 +32,15 @@
         defect: environment["DIALED_STUB_SCENARIO"].flatMap(A11yDefect.init(scenario:)),
         specimen: environment["DIALED_SPECIMEN"].flatMap(Specimen.init),
         isMotionReduced: arguments.contains("-reduceMotion"),
-        testSession: environment["DIALED_TEST_SESSION"]
+        testSession: environment["DIALED_TEST_SESSION"],
+        cameraFixture: value(after: "-FakeCamera", in: arguments).flatMap { StubCamera.Fixture($0) },
+        facesFound: value(after: "-FakeFaces", in: arguments).flatMap { StubFaces(rawValue: $0) }
       )
+    }
+
+    private static func value(after name: String, in arguments: [String]) -> String? {
+      arguments.firstIndex(of: name).map { $0 + 1 }
+        .flatMap { arguments.indices.contains($0) ? arguments[$0] : nil }
     }
   }
 
@@ -48,6 +56,18 @@
     /// A bearer token a journey starts signed in with. It is held in memory
     /// and never reaches the Keychain.
     public let testSession: String?
+    let cameraFixture: StubCamera.Fixture?
+    let facesFound: StubFaces?
+
+    /// What stands in for the camera, which a simulator does not have.
+    public func camera() -> (any Camera)? {
+      cameraFixture.map(StubCamera.init)
+    }
+
+    /// What stands in for the look for faces, on a photo with nobody in it.
+    public func faceDetector() -> (any FaceDetector)? {
+      facesFound
+    }
 
     private static let runner = Account(
       id: "stub", email: "dana@example.com", isEmailConfirmed: false
@@ -104,6 +124,7 @@
   public import Closet
   public import DialedClosetStore
   public import DialedMedia
+  public import DialedOutbox
   public import DialedPlatform
   public import Feed
   public import Foundation
@@ -112,7 +133,7 @@
   /// Everything the app's screens ask of the server. The API client is it, and
   /// a screen test's stub.
   public typealias AppServices = AddPieceService & CallSource & ClosetSource & ConditionsSource
-    & EntrySource & FeedSource & GateService & PhotoSource & PieceSource & SignInService
+    & EntrySource & FeedSource & GateService & PhotoSource & PhotoUploads & PieceSource & SignInService
 
   public enum DialedDebugHooks {
     public static func configure(_: [String: String]) -> DebugSettings {
@@ -132,6 +153,14 @@
     }
 
     public func services(_: SessionStore) -> (any AppServices)? {
+      nil
+    }
+
+    public func camera() -> (any Camera)? {
+      nil
+    }
+
+    public func faceDetector() -> (any FaceDetector)? {
       nil
     }
   }
