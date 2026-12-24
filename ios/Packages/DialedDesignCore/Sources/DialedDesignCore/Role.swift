@@ -20,6 +20,13 @@ public struct HexColor: Equatable, Sendable {
     self.rgb = rgb
   }
 
+  /// A shade somebody chose, as "#1f2a44". Nothing for any other text.
+  public init?(hex: String) {
+    let digits = hex.dropFirst()
+    guard hex.first == "#", digits.count == 6, digits.allSatisfy(\.isHexDigit) else { return nil }
+    rgb = digits.compactMap(\.hexDigitValue).reduce(0) { $0 << 4 | UInt32($1) }
+  }
+
   public var red: Double {
     part(at: 16)
   }

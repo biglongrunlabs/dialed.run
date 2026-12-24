@@ -40,7 +40,10 @@ import {
 import {
   garmentCategories,
   garmentCategoryLabels,
+  layerSchema,
+  uiGroupFor,
   uiGroups,
+  weightSchema,
 } from "../../src/lib/contracts/garments";
 import {
   distanceUnitSchema,
@@ -56,15 +59,27 @@ import {
   thermalOffsetLabel,
   unitToC,
 } from "../../src/lib/contracts/temperature";
+import {
+  garmentFieldSpec,
+  garmentTypesFor,
+} from "../../src/lib/contracts/garment-fields";
+import { genderOfName } from "../../src/lib/contracts/product-genders";
+import { estimateTempRange } from "../../src/lib/contracts/thermal";
 import { verdictScale } from "../../src/lib/contracts/verdicts";
 import {
   clockLabel,
   dayLabel,
+  monthDayLabel,
   proseDayLabel,
   runDayOf,
   runZoneOf,
 } from "../../src/lib/dates";
-import { garmentTypeLabels } from "../../src/modules/closet/type-labels";
+import { linkDomainOf } from "../../src/lib/domain";
+import { saidGarmentWords } from "../../src/lib/garment-words";
+import {
+  garmentTypeLabels,
+  kindLabel,
+} from "../../src/modules/closet/type-labels";
 import { verdictHue, verdictTextHue } from "../../src/ui/verdict-hue";
 
 type Value = string | number | boolean;
@@ -74,7 +89,7 @@ type Value = string | number | boolean;
  * that is "nothing" is `undefined` here and left out of the file, which
  * Swift reads as `nil`.
  */
-type Vector = Readonly<Record<string, Value | undefined>>;
+type Vector = Readonly<Record<string, Value | readonly string[] | undefined>>;
 
 const TEMP_UNITS = tempUnitSchema.options;
 const DISTANCE_UNITS = distanceUnitSchema.options;
@@ -322,6 +337,7 @@ function days(): Readonly<Record<string, readonly Vector[]>> {
     );
   return {
     dayLabel: inZones(dayLabel),
+    monthDayLabel: inZones(monthDayLabel),
     proseDayLabel: inZones(proseDayLabel),
     clockLabel: inZones(clockLabel),
     runZoneOf: RUN_ZONES.map(({ observed, runner }) => ({
@@ -365,6 +381,92 @@ function verdicts(): Readonly<Record<string, readonly Vector[]>> {
 }
 
 /**
+ * A garment's drawn words, and as they are said where that differs.
+ */
+function wordForms(shown: string): Forms {
+  return { shown, said: saidGarmentWords(shown) ?? shown };
+}
+
+/**
+ * Links a piece may hold: the ones that name a site, in each way a host is
+ * written, and the ones that name none.
+ */
+const LINKS = [
+  "https://janji.com/rover",
+  "https://www.Janji.com/rover?size=m#top",
+  "https://shop.example.com.",
+  "HTTPS://www.example.com",
+  "https://www.dialed.run/k/1",
+  "https://dialed.run",
+  "https://notdialed.run/rover",
+  ...["http", "ftp"].map((scheme) => `${scheme}://janji.com/rover`),
+  "janji.com/rover",
+  "",
+];
+
+/**
+ * Names that say a cut and names that only seem to, with the marks and
+ * spaces a page's title has.
+ */
+const NAMES = [
+  "Men's Rover Tee",
+  "Women\u{2019}s Day Tee",
+  "mens rover",
+  "LADIES Rover",
+  "Kids' Tee",
+  "Youth - Rover",
+  "Men's | Rover Tee",
+  "Rover Tee | Men's",
+  "Rover Tee - Women's",
+  "Rover Tee \u{2013} Unisex",
+  "Rover Tee \u{2014} Junior",
+  "Rover Tee Men's",
+  "Rover for Women",
+  "Mensa Tee",
+  "Rover-Men's",
+  "Men's",
+  "Men's | ",
+  "| Men's",
+  "Men's !",
+  "Men's | Women's",
+  "Women's Rover | Men's",
+  "  W's   Rover ",
+  "Rover Tee",
+  "",
+];
+
+/**
+ * Each category's types, attributes and groups, and the range every
+ * answer the form can hold is estimated to work at.
+ */
+function garments(): Readonly<Record<string, readonly Vector[]>> {
+  const layers = [undefined, ...layerSchema.options];
+  return {
+    categories: garmentCategories.map((category) => ({
+      category,
+      types: garmentTypesFor(category),
+      attributes: [...(garmentFieldSpec.get(category) ?? [])],
+      group: uiGroupFor(category, undefined),
+      outerGroup: uiGroupFor(category, "outer"),
+    })),
+    estimates: garmentCategories.flatMap((category) =>
+      layers.flatMap((layer) =>
+        [undefined, ...weightSchema.options].flatMap((weight) =>
+          [false, true].map((windResistant) => ({
+            category,
+            layer,
+            weight,
+            windResistant,
+            ...estimateTempRange({ category, layer, weight, windResistant }),
+          })),
+        ),
+      ),
+    ),
+    genders: NAMES.map((name) => ({ name, out: genderOfName(name).gender })),
+  };
+}
+
+/**
  * The closet's words and its order.
  */
 function closet(): Readonly<Record<string, readonly Vector[]>> {
@@ -378,6 +480,17 @@ function closet(): Readonly<Record<string, readonly Vector[]>> {
       out: garmentCategoryLabels[category],
     })),
     groups: uiGroups.map((group) => ({ group })),
+    kinds: garmentCategories.flatMap((category) =>
+      [undefined, ...garmentTypesFor(category)].map((type) => ({
+        category,
+        type,
+        ...wordForms(kindLabel(category, type)),
+      })),
+    ),
+    saidWords: ['5" shorts', '10" L/S', "Rain jacket"].map((shown) => ({
+      ...wordForms(shown),
+    })),
+    linkDomains: LINKS.map((link) => ({ link, out: linkDomainOf(link) })),
   };
 }
 
@@ -391,7 +504,15 @@ export const GOLDEN_FOLDER =
  * Every file's name and its text.
  */
 export function goldenFiles(): ReadonlyMap<string, string> {
-  const subjects = { audience, closet, days, measures, temperature, verdicts };
+  const subjects = {
+    audience,
+    closet,
+    days,
+    garments,
+    measures,
+    temperature,
+    verdicts,
+  };
   return new Map(
     Object.entries(subjects).map(([name, vectors]) => [
       `${name}.json`,

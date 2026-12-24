@@ -12,14 +12,16 @@ public extension View {
   /// Opens a page of the website over this screen, in the system's browser
   /// sheet. `closed` runs when it is put away, because what the runner did
   /// there may have changed what is shown here.
-  func webPage(_ page: Binding<WebPage?>, closed: @escaping () -> Void) -> some View {
+  func webPage(
+    _ page: Binding<(some WebsitePage)?>, closed: @escaping () -> Void
+  ) -> some View {
     modifier(WebSheet(page: page, closed: closed))
   }
 }
 
-private struct WebSheet: ViewModifier {
+private struct WebSheet<Page: WebsitePage>: ViewModifier {
   @Environment(\.website) private var website
-  @Binding var page: WebPage?
+  @Binding var page: Page?
   let closed: () -> Void
 
   func body(content: Content) -> some View {

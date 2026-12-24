@@ -46,7 +46,8 @@ public struct RunDay: Equatable, Sendable {
     Self.weekdays[calendar.component(.weekday, from: startedAt) - 1]
   }
 
-  private var monthDay: String {
+  /// "Aug 29".
+  public var monthDay: String {
     let month = Self.months[calendar.component(.month, from: startedAt) - 1]
     return "\(month) \(calendar.component(.day, from: startedAt))"
   }

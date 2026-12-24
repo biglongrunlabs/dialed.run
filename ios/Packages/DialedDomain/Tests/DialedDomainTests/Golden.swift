@@ -54,10 +54,16 @@ struct ClosetFile: Decodable {
   struct TypeWord: Decodable { let type: String, out: String }
   struct CategoryWord: Decodable { let category: String, out: String }
   struct Group: Decodable { let group: String }
+  struct Kind: Decodable { let category: String, type: String?, shown: String, said: String }
+  struct Said: Decodable { let shown: String, said: String }
+  struct Domain: Decodable { let link: String, out: String? }
 
   let typeWords: [TypeWord]
   let categoryWords: [CategoryWord]
   let groups: [Group]
+  let kinds: [Kind]
+  let saidWords: [Said]
+  let linkDomains: [Domain]
 }
 
 struct TemperatureFile: Decodable {
@@ -88,12 +94,30 @@ struct TemperatureFile: Decodable {
   let thermalOffsetSaid: [Offset]
 }
 
+struct GarmentsFile: Decodable {
+  struct Category: Decodable {
+    let category: String, types: [String], attributes: [String], group: String, outerGroup: String
+  }
+
+  struct Estimate: Decodable {
+    let category: String, layer: String?, weight: String?, windResistant: Bool
+    let lowC: Double?, highC: Double?
+  }
+
+  struct Gender: Decodable { let name: String, out: String? }
+
+  let categories: [Category]
+  let estimates: [Estimate]
+  let genders: [Gender]
+}
+
 struct DaysFile: Decodable {
   struct Label: Decodable { let epochSeconds: Double, timeZone: String, out: String }
   struct Zone: Decodable { let observed: String?, runner: String?, out: String? }
   struct Day: Decodable { let epochSeconds: Double, observed: String?, runner: String?, out: String }
 
   let dayLabel: [Label]
+  let monthDayLabel: [Label]
   let proseDayLabel: [Label]
   let clockLabel: [Label]
   let runZoneOf: [Zone]

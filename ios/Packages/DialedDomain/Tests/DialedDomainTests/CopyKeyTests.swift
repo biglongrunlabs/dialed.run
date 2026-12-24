@@ -11,6 +11,7 @@ struct CopyKeyTests {
     GarmentCopy.allCases.map(CopyKey.garment),
     GateCopy.allCases.map(CopyKey.gate),
     PhotoCopy.allCases.map(CopyKey.photo),
+    PieceCopy.allCases.map(CopyKey.piece),
     RunsCopy.allCases.map(CopyKey.runs),
     ShellCopy.allCases.map(CopyKey.shell),
     YouCopy.allCases.map(CopyKey.you)
@@ -32,7 +33,8 @@ struct CopyKeyTests {
 
   @Test func `screens are named by stable ids`() {
     #expect(ScreenID.allCases.map(\.rawValue) == [
-      "placeholder", "update", "logIn", "logInAgain", "finishFirst", "closet", "feed", "call", "you"
+      "placeholder", "update", "logIn", "logInAgain", "finishFirst", "closet", "feed", "call", "you",
+      "pieceDetail"
     ])
   }
 

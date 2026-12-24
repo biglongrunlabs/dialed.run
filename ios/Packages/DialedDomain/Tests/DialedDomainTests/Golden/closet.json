@@ -37,5 +37,52 @@
     {"group":"hands_head"},
     {"group":"shoes"},
     {"group":"socks_extras"}
+  ],
+  "kinds": [
+    {"category":"top","shown":"Top","said":"Top"},
+    {"category":"top","type":"singlet","shown":"Top · Singlet","said":"Top, Singlet"},
+    {"category":"top","type":"tee","shown":"Top · Tee","said":"Top, Tee"},
+    {"category":"top","type":"longSleeve","shown":"Top · L/S crew","said":"Top, long-sleeve crew"},
+    {"category":"top","type":"halfZip","shown":"Top · Half-zip","said":"Top, Half-zip"},
+    {"category":"top","type":"jacket","shown":"Top · Jacket","said":"Top, Jacket"},
+    {"category":"top","type":"vest","shown":"Top · Vest","said":"Top, Vest"},
+    {"category":"top","type":"sportsBra","shown":"Top · Sports bra","said":"Top, Sports bra"},
+    {"category":"bottom","shown":"Bottom","said":"Bottom"},
+    {"category":"bottom","type":"shorts","shown":"Bottom · Shorts","said":"Bottom, Shorts"},
+    {"category":"bottom","type":"halfTights","shown":"Bottom · Half tights","said":"Bottom, Half tights"},
+    {"category":"bottom","type":"tights","shown":"Bottom · Tights","said":"Bottom, Tights"},
+    {"category":"headwear","shown":"Headwear","said":"Headwear"},
+    {"category":"headwear","type":"cap","shown":"Headwear · Cap","said":"Headwear, Cap"},
+    {"category":"headwear","type":"beanie","shown":"Headwear · Beanie","said":"Headwear, Beanie"},
+    {"category":"headwear","type":"headband","shown":"Headwear · Headband","said":"Headwear, Headband"},
+    {"category":"neckwear","shown":"Neckwear","said":"Neckwear"},
+    {"category":"neckwear","type":"neckGaiter","shown":"Neckwear · Neck gaiter","said":"Neckwear, Neck gaiter"},
+    {"category":"gloves","shown":"Gloves","said":"Gloves"},
+    {"category":"gloves","type":"gloves","shown":"Gloves","said":"Gloves"},
+    {"category":"socks","shown":"Socks","said":"Socks"},
+    {"category":"socks","type":"socks","shown":"Socks","said":"Socks"},
+    {"category":"shoes","shown":"Shoes","said":"Shoes"},
+    {"category":"shoes","type":"shoes","shown":"Shoes","said":"Shoes"},
+    {"category":"accessory","shown":"Accessory","said":"Accessory"},
+    {"category":"accessory","type":"sunglasses","shown":"Accessory · Sunglasses","said":"Accessory, Sunglasses"},
+    {"category":"accessory","type":"armSleeves","shown":"Accessory · Arm sleeves","said":"Accessory, Arm sleeves"}
+  ],
+  "saidWords": [
+    {"shown":"5\" shorts","said":"5-inch shorts"},
+    {"shown":"10\" L/S","said":"10-inch long-sleeve"},
+    {"shown":"Rain jacket","said":"Rain jacket"}
+  ],
+  "linkDomains": [
+    {"link":"https://janji.com/rover","out":"janji.com"},
+    {"link":"https://www.Janji.com/rover?size=m#top","out":"janji.com"},
+    {"link":"https://shop.example.com.","out":"shop.example.com"},
+    {"link":"HTTPS://www.example.com","out":"example.com"},
+    {"link":"https://www.dialed.run/k/1"},
+    {"link":"https://dialed.run"},
+    {"link":"https://notdialed.run/rover","out":"notdialed.run"},
+    {"link":"http://janji.com/rover"},
+    {"link":"ftp://janji.com/rover"},
+    {"link":"janji.com/rover"},
+    {"link":""}
   ]
 }

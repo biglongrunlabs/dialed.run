@@ -13,6 +13,9 @@ struct RunDayTests {
     for row in web.dayLabel {
       #expect(day(row).label == row.out)
     }
+    for row in web.monthDayLabel {
+      #expect(day(row).monthDay == row.out)
+    }
     for row in web.proseDayLabel {
       #expect(day(row).prose == row.out)
     }

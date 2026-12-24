@@ -78,7 +78,10 @@ private struct Lifted<Outline: InsettableShape>: ViewModifier {
 
 private nonisolated extension EnvironmentValues {
   @Entry var ground = Ground.page
+}
 
+nonisolated extension EnvironmentValues {
+  /// What the ground a view sits on gives each role, in the page's theme.
   var surface: Surface {
     ground.surface(on: Theme(colorScheme))
   }
@@ -90,7 +93,7 @@ private nonisolated extension Theme {
   }
 }
 
-private nonisolated extension HexColor {
+nonisolated extension HexColor {
   var resolved: Color.Resolved {
     Color.Resolved(red: Float(red), green: Float(green), blue: Float(blue))
   }

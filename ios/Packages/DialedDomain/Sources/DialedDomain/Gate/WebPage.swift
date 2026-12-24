@@ -31,8 +31,7 @@ public enum WebPage: String, CaseIterable, Identifiable, Sendable {
   public func address(on website: URL) -> URL {
     switch self {
     case .leaving, .logRun, .runs, .setUp, .terms:
-      website.appending(path: "/auth/login")
-        .appending(queryItems: [URLQueryItem(name: "redirect", value: rawValue)])
+      website.throughLogIn(to: rawValue)
     case .addPiece, .call, .feed, .forgotPassword, .privacy, .profile, .rules, .settings, .signUp,
          .username:
       website.appending(path: rawValue)
