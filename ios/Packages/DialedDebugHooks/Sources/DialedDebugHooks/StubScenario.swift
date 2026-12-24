@@ -79,7 +79,7 @@
       ClosetPiece(
         id: "3", name: "Houdini Jacket", brand: "Patagonia", category: "top", type: "jacket",
         group: "outer", isRetired: false, isGeneric: false, isReading: true, worksAt: nil,
-        record: .init(runs: 1, judged: 0, dialed: 0, warm: 0, cold: 0, metres: 0),
+        record: .init(runs: 2, judged: 1, dialed: 1, warm: 0, cold: 0, metres: 12070),
         photo: .init(version: "1", isChecking: true)
       ),
       ClosetPiece(

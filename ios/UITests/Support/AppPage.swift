@@ -159,6 +159,11 @@ struct AppPage {
     return Array(bytes.prefix(4))
   }
 
+  /// A control that is not a button to the tests, such as a switch or a thumb.
+  func control(_ label: String) -> XCUIElement {
+    app.descendants(matching: .any)[label].firstMatch
+  }
+
   /// A closet piece, by what is said first: its name.
   func piece(_ name: String) -> XCUIElement {
     app.descendants(matching: .any)

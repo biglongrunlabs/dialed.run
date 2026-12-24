@@ -199,11 +199,16 @@ struct FieldFrame<Field: FormFieldName, Input: View>: View {
 }
 
 struct FieldCaption: View {
+  @Environment(\.dynamicTypeSize) private var size
   let label: String
   var notes = FieldNotes()
 
   var body: some View {
-    HStack(alignment: .firstTextBaseline, spacing: Space.step2) {
+    // At an accessibility size there is no room for both on one line.
+    let layout = size.isAccessibilitySize
+      ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.step1))
+      : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Space.step2))
+    layout {
       MonoText(words, .small, in: Role.label).frame(maxWidth: .infinity, alignment: .leading)
       if let source = notes.source {
         MonoText(Forms(source.text), .extraSmall, in: .dialedText)

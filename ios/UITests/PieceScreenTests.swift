@@ -25,7 +25,7 @@ final class PieceScreenTests: XCTestCase {
   @MainActor
   func testAPhotoBeingCheckedSaysSo() {
     let page = open("Patagonia Houdini Jacket", in: "closetFull")
-    expect(page.text(containing: "Checking"), "the check")
+    expect(page.text(containing: "Being checked"), "the check")
     keepScreenshot(of: page.app, "piece, its photo being checked")
   }
 

@@ -27,12 +27,58 @@ final class ClosetScreenTests: XCTestCase {
     expect(page.heading("Closet, 1, Tops"), "one of the tops")
     keepScreenshot(of: page.app, "closet, filtered")
     page.button("Filter, 2").tap()
-    page.button("Partial, 0").tap()
+    page.button("Partial, 1").tap()
     page.button("Close").tap()
     expect(page.text(containing: "Nothing in your closet matches these filters."), "no match")
     keepScreenshot(of: page.app, "closet, no match")
     page.button("Clear filters").tap()
     expect(page.heading("Closet, 3 pieces"), "all of them")
+  }
+
+  @MainActor
+  func testTheTemperatureBarLeavesOutWhatIsNotKnownToWorkThere() {
+    let page = launchStubbed("closetFull", on: "closet")
+    page.button("Filter").tap()
+    let lowest = page.control("Lowest")
+    expect(lowest, "the lower thumb")
+    let before = lowest.value as? String
+    let start = lowest.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+    let end = start.withOffset(CGVector(dx: page.app.frame.width * 0.4, dy: 0))
+    start.press(forDuration: 0.1, thenDragTo: end)
+    XCTAssertNotEqual(lowest.value as? String, before, "the drag moves the thumb")
+    keepScreenshot(of: page.app, "closet filters, a range")
+    page.button("Close").tap()
+    expect(page.heading("Closet, 1 piece"), "the one piece that says where it works")
+    expect(page.button("Filter, 1"), "one filter")
+  }
+
+  @MainActor
+  func testSortedByMostDialedAWornPieceComesBeforeAnUnwornOne() {
+    let page = launchStubbed("closetFull", on: "closet")
+    let jacket = page.piece("Patagonia Houdini Jacket")
+    let tee = page.piece("Tee")
+    expect(jacket, "the jacket")
+    XCTAssertGreaterThan(jacket.frame.minY, tee.frame.minY, "by group, tops are first")
+    page.button("Sort").tap()
+    expect(page.button("Most dialed"), "the other order")
+    page.button("Most dialed").tap()
+    let isPicked = NSPredicate(format: "value == %@", "Most dialed")
+    wait(for: [expectation(for: isPicked, evaluatedWith: page.button("Sort"))], timeout: 5)
+    XCTAssertLessThan(jacket.frame.minY, tee.frame.minY, "the worn one is first")
+    keepScreenshot(of: page.app, "closet, most dialed first")
+  }
+
+  @MainActor
+  func testRetiredPiecesAreShownWhenAskedFor() {
+    let page = launchStubbed("closetFull", on: "closet")
+    page.button("Filter").tap()
+    let retired = page.control("Show retired (1)")
+    expect(retired, "the switch")
+    retired.tap()
+    keepScreenshot(of: page.app, "closet filters, retired")
+    page.button("Close").tap()
+    expect(page.heading("Closet, 4 pieces"), "the retired one too")
+    expect(page.button("Filter"), "it is not counted as a filter")
   }
 
   @MainActor

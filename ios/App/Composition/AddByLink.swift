@@ -1,4 +1,5 @@
 import Closet
+import DialedAdapters
 import DialedDomain
 import Foundation
 import Gates
