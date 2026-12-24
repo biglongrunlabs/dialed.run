@@ -97,12 +97,15 @@ public struct PostCard<Credit: View>: View {
         }
       }
       .accessibilityHidden(true)
+      .allowsHitTesting(false)
       credit.frame(maxWidth: .infinity, alignment: size.isAccessibilitySize ? .leading : .trailing)
     }
     .frame(maxWidth: .infinity, minHeight: Height.target, alignment: .leading)
-    // The rest of the card opens the run too, though not the credit in it.
-    .contentShape(.rect)
-    .onTapGesture(perform: open)
+    // The rest of the card opens the run too. The tap is behind the row: on the
+    // row itself, it makes the credit's own target as wide as the row.
+    .background {
+      Color.clear.contentShape(.rect).onTapGesture(perform: open).accessibilityHidden(true)
+    }
     .overlay(alignment: .top) { rule }
     .overlay(alignment: .bottom) { rule }
   }

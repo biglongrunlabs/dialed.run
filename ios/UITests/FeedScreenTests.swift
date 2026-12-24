@@ -100,7 +100,12 @@ final class FeedScreenTests: XCTestCase {
     let post = page.piece("@dana_k")
     expect(post, "the first post")
     let credit = page.button("Weather data provided by Visual Crossing, opens the web")
-    scroll(page, to: credit)
+    let logRun = page.button("Log a run")
+    for _ in 0 ..< 8 where credit.frame.maxY > logRun.frame.minY {
+      page.app.swipeUp(velocity: .slow)
+    }
+    XCTAssertLessThanOrEqual(credit.frame.maxY, logRun.frame.minY, "the credit, in the clear")
+    XCTAssertLessThan(credit.frame.width, page.app.frame.width / 2, "no wider than its words")
     credit.tap()
     XCTAssertTrue(post.wait(for: \.isHittable, toEqual: false, timeout: 5), "a page over the feed")
     XCTAssertFalse(page.screen("entry").exists, "the run")
