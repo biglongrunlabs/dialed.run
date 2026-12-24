@@ -57,16 +57,22 @@ import {
   runDayOf,
   runZoneOf,
 } from "../../src/lib/dates";
+import { photoVectors } from "./photo-vectors";
 import { verdictHue, verdictTextHue } from "../../src/ui/verdict-hue";
 
 type Value = string | number | boolean;
+
+/**
+ * What a vector's field may hold: a value, or a shape made of them.
+ */
+type Field = Value | readonly Field[] | { readonly [name: string]: Field };
 
 /**
  * One call: its inputs by name, and `out`, the answer. An input or an answer
  * that is "nothing" is `undefined` here and left out of the file, which
  * Swift reads as `nil`.
  */
-type Vector = Readonly<Record<string, Value | undefined>>;
+type Vector = Readonly<Record<string, Field | undefined>>;
 
 const TEMP_UNITS = tempUnitSchema.options;
 const DISTANCE_UNITS = distanceUnitSchema.options;
@@ -340,7 +346,14 @@ export const GOLDEN_FOLDER =
  * Every file's name and its text.
  */
 export function goldenFiles(): ReadonlyMap<string, string> {
-  const subjects = { audience, days, measures, temperature, verdicts };
+  const subjects = {
+    audience,
+    days,
+    measures,
+    photo: photoVectors,
+    temperature,
+    verdicts,
+  };
   return new Map(
     Object.entries(subjects).map(([name, vectors]) => [
       `${name}.json`,

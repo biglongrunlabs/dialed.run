@@ -9,6 +9,7 @@ struct GoldenFilesTests {
     try expectAllRead(Golden<DaysFile>("days"))
     try expectAllRead(Golden<AudienceFile>("audience"))
     try expectAllRead(Golden<VerdictsFile>("verdicts"))
+    try expectAllRead(Golden<PhotoFile>("photo"))
   }
 
   @Test func `there is no file these tests do not name`() throws {
@@ -17,7 +18,7 @@ struct GoldenFilesTests {
     )
     #expect(
       Set(files.map(\.lastPathComponent))
-        == ["measures.json", "temperature.json", "days.json", "audience.json", "verdicts.json"]
+        == ["measures.json", "temperature.json", "days.json", "audience.json", "verdicts.json", "photo.json"]
     )
   }
 
