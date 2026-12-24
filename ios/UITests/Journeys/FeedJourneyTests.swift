@@ -48,13 +48,20 @@ final class FeedJourneyTests: XCTestCase {
     let posts = page.posts(saying: "Verdict: Dialed")
     XCTAssertTrue(posts.firstMatch.waitForExistence(timeout: 30), "a run")
 
+    // A post is said as one stop that ends above its last row, whose credit is
+    // said on the first post alone. So the row is measured there.
+    let credit = page.button("Weather data provided by Visual Crossing, opens the web")
+    XCTAssertTrue(credit.waitForExistence(timeout: 5), "the first post's credit")
+    let lastRow = credit.frame.maxY - posts.firstMatch.frame.maxY
+    XCTAssertGreaterThan(lastRow, 0, "the credit is under its post")
+
     // The end is where a swipe moves nothing.
     var seen: Set<String> = []
     var lowest = CGRect.null
     for step in 1 ... 40 {
       keepScreenshot(of: app, "photos, \(step)")
       let shown = posts.allElementsBoundByIndex
-      seen.formUnion(shown.map(\.label))
+      seen.formUnion(shown.map { String($0.label.prefix { $0 != "," }) })
       let last = shown.last?.frame ?? .null
       if seen.count == 5, last == lowest {
         break
@@ -62,10 +69,12 @@ final class FeedJourneyTests: XCTestCase {
       lowest = last
       app.swipeUp(velocity: .slow)
     }
-    XCTAssertEqual(seen.count, 5, "every run")
+    XCTAssertEqual(seen.count, 5, "the runners seen: \(seen.sorted())")
     let logRun = page.button("Log a run")
     XCTAssertTrue(logRun.isHittable, "Log a run")
     XCTAssertEqual(posts.allElementsBoundByIndex.last?.frame, lowest, "the end of the feed")
-    XCTAssertLessThanOrEqual(lowest.maxY, logRun.frame.minY, "the last run, clear of Log a run")
+    XCTAssertLessThanOrEqual(
+      lowest.maxY + lastRow, logRun.frame.minY, "the last run, clear of Log a run"
+    )
   }
 }
