@@ -63,6 +63,13 @@ struct ClosetFilters: View {
           high: .init(.closet(.highest), said: WorksAt.said(degrees.upperBound))
         )
       )
+    } else {
+      // No piece says where it works, so there is nothing to set.
+      VStack(alignment: .leading, spacing: Space.step2) {
+        MonoText(Forms(CopyKey.closet(.worksAt).text), .small, in: Role.label)
+          .accessibilityAddTraits(.isHeader)
+        Bracketed(Forms(CopyKey.closet(.untested).text), in: .muted)
+      }
     }
     FilterChips(.closet(.coverage), shelf.coverages.map(Choice.init), picked: $model.filter.coverage)
     if let retired = shelf.retired {

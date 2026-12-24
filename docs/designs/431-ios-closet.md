@@ -55,7 +55,8 @@ are worked out on the phone from the copy, so they work with no connection.
   the website's rule and held by the same vectors.
 - Works at is one bar with two thumbs (`RangeBar`). An end put back at the
   closet's own is open. The thumbs never cover each other, and each is
-  adjustable with VoiceOver.
+  adjustable with VoiceOver. Where no piece has a range it says Untested, as on
+  the website.
 - Press and hold offers the rows of the piece's own page. They open the website,
   so its confirm sheet is the one that asks.
 

@@ -23,6 +23,8 @@
     case closetOnePiece
     /// Pieces of each kind, with every tag and record a tile can have.
     case closetFull
+    /// A piece that has not been worn, and says nothing of where it works.
+    case closetUntested
     case closetLoading
     case closetOffline
     /// No signal, over a copy from an earlier start.
@@ -51,6 +53,7 @@
       switch self {
       case .closetComesBack, .closetFull: Self.full
       case .closetEmpty: []
+      case .closetUntested: Self.full.filter(\.isGeneric)
       default: Array(Self.full.prefix(1))
       }
     }

@@ -53,6 +53,16 @@ final class ClosetScreenTests: XCTestCase {
   }
 
   @MainActor
+  func testWithNoRangesTheTemperatureFilterSaysUntested() {
+    let page = launchStubbed("closetUntested", on: "closet")
+    page.button("Filter").tap()
+    expect(page.heading("Works at"), "the filter's name")
+    XCTAssertTrue(page.heading("Untested").exists, "why there is no bar")
+    XCTAssertFalse(page.control("Lowest").exists)
+    keepScreenshot(of: page.app, "closet filters, no ranges")
+  }
+
+  @MainActor
   func testSortedByMostDialedAWornPieceComesBeforeAnUnwornOne() {
     let page = launchStubbed("closetFull", on: "closet")
     let jacket = page.piece("Patagonia Houdini Jacket")
