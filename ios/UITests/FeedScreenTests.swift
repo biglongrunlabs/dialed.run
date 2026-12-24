@@ -93,6 +93,19 @@ final class FeedScreenTests: XCTestCase {
     keepScreenshot(of: page.app, "run, its end")
   }
 
+  /// The whole post opens its run, but for the credit in it.
+  @MainActor
+  func testTheWeatherCreditOpensItsOwnPage() {
+    let page = openFeed("feedFull")
+    let post = page.piece("@dana_k")
+    expect(post, "the first post")
+    let credit = page.button("Weather data provided by Visual Crossing, opens the web")
+    scroll(page, to: credit)
+    credit.tap()
+    XCTAssertTrue(post.wait(for: \.isHittable, toEqual: false, timeout: 5), "a page over the feed")
+    XCTAssertFalse(page.screen("entry").exists, "the run")
+  }
+
   @MainActor
   func testTheRunnersOwnRunAsksForItsVerdict() {
     let page = openFeed("feedFull", .dark)
