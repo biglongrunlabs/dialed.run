@@ -1,0 +1,75 @@
+# Design: 433 picking, taking and blurring a photo (FEAT-05c, #2147)
+
+## Problem
+
+A friend adds a photo to a piece or a kit: from the library or the camera, with
+its faces covered on the phone first. The blur itself is #1992's (design 423).
+This is the menu, the "Check the blur" sheet and the sending. The rulings are
+round 73, items 10, 24 and 25, and the owner's of 2026-12-23 on #2147.
+
+## Approach
+
+```mermaid
+flowchart LR
+  A["Add photo menu"] --> L["Apple's picker"] & C["Apple's camera"]
+  C -->|access off| O["Camera access is off"]
+  L & C --> D["PhotoDraft: faces found"] --> S["Check the blur"]
+  S -->|Use this photo| B["BlurredPhoto"] --> P["host's photos"] --> U["PhotoUploads"]
+  S -->|Pick another| L
+```
+
+- **Packages.** `Features/Media` (logic) and `FeatureUI/MediaFeatureUI`. Two
+  features use them and may not import each other or this one, so the app's
+  composition hands each host the step: ask for a photo, get a `BlurredPhoto` or
+  nothing.
+- **`PhotoSource`**: the library, the camera, or access off. The library is
+  Apple's picker, which runs outside the app, so the app never asks for access to
+  the photo library. Camera access is asked for at the first Take Photo.
+- **`BlurCheckModel`**: looking, ready, or failed; the switch, taps, cells, the
+  sentence, and whether anything has changed. A changed blur makes Close and a
+  swipe ask "Discard this photo?". What it shows is `PhotoDraft.finished()`, the
+  bytes that would be sent. A look or a paint that a newer one replaces is dropped.
+- **The tap rule** is the website's, by shared vectors from #1992: a tap takes off
+  the smallest blur under it, a face's included, or adds one. The nine cells do
+  the same for VoiceOver, Voice Control and a keyboard, and are drawn for all.
+- **Blur faces** is remembered on the phone when off, as on the website. Anything
+  that can't be read means on.
+- **`PhotoQueue`**: the photos of one form. Each gets its key when it is chosen
+  and keeps it on every retry. They go one at a time, in order. One that went
+  leaves; one that failed stays, to send again or take off. It is asked to send
+  only after the kit or the piece is saved, so a failure loses neither.
+- **`PhotoUploads`** in `DialedOutbox` takes a `BlurredPhoto` and never `Data`: to a
+  piece, or to a kit. A fake stands in until #2146 lands.
+- **Refusals** in the website's words: over 10 MB, 50 in a day, ten still being
+  checked. A dropped connection can be tried again; a refused photo can't.
+- **`-fakeCamera`** in `DialedDebugHooks` answers with a drawing, for the simulator.
+
+Order: (1) the interfaces and fakes; (2) queue and models; (3) the sheet, menu
+and camera-off alert; (4) the piece's form, #1971's last step; (5) #2146's client.
+The kit's row is 32c's screen: it gets the step and the queue.
+
+## Contract touches
+
+- Schema, routes, bindings, `/v1`: **none**. No third-party package.
+- `ios/project.yml`: the two packages, under `packages:` and the app's
+  `dependencies:`. **The owner's grant.**
+
+## Test plan
+
+- macOS, at 100%: `BlurCheckModelTests` (each sentence, changed or not, a stale
+  paint, a face taken off), `PhotoQueueTests` (order, keys kept on retry, each
+  refusal, one of several failing), `PhotoSourceTests`.
+- `PhotoScreenTests`: found, nothing found, couldn't look, blur off, failed, camera
+  off, discard; dark and the largest text; the accessibility audit.
+- `PhotoJourneyTests`: one from the library and one from `-fakeCamera`, each to a
+  piece; a retry after a dropped answer stores one. It crosses the app and Worker.
+- By hand on an iPhone: the real camera's photo arrives blurred.
+
+## Issues
+
+- Closes #2147. The kit's photos close with 32c's screen.
+
+## Open questions
+
+- A photo that can't be prepared says "Pick another photo, or cancel." on the
+  website. This sheet has Close and no Cancel, so the last words need a ruling.
