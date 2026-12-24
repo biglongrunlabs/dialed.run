@@ -1,0 +1,194 @@
+import DialedAPI
+import DialedDomain
+import DialedOutbox
+import DialedPlatform
+import Foundation
+@testable import Media
+import Synchronization
+import Testing
+
+/// Answers each try as told, in order, and then takes everything.
+private final class ToldUploads: PhotoUploads {
+  struct State {
+    var answers: [(any Error)?] = []
+    var sent: [String] = []
+    var targets: [PhotoTarget] = []
+    var during: (@Sendable () async -> Void)?
+  }
+
+  let state = Mutex(State())
+
+  func send(_ photo: BlurredPhoto, to target: PhotoTarget, key: String) async throws {
+    await state.withLock(\.during)?()
+    let failure: (any Error)? = state.withLock { state in
+      state.sent.append("\(key):\(photo.covered)")
+      state.targets.append(target)
+      return state.answers.isEmpty ? nil : state.answers.removeFirst()
+    }
+    if let failure {
+      throw failure
+    }
+  }
+}
+
+@MainActor
+final class PhotoQueueTests {
+  private let uploads = ToldUploads()
+  private var keys = 0
+  private var gates = 0
+
+  private func make(limit: Int = 4) -> PhotoQueue {
+    PhotoQueue(
+      limit: limit, uploads: uploads,
+      newKey: { [weak self] in
+        self?.keys += 1
+        return "K\(self?.keys ?? 0)"
+      },
+      askGate: { [weak self] in self?.gates += 1 }
+    )
+  }
+
+  /// A queue of photos told apart by how many places are covered.
+  private func filled(_ count: Int, limit: Int = 4) async throws -> PhotoQueue {
+    let queue = make(limit: limit)
+    for spots in 1 ... count {
+      try await queue.add(PhotoLab().blurred(spots))
+    }
+    return queue
+  }
+
+  private func answer(_ failures: (any Error)?...) {
+    uploads.state.withLock { $0.answers = failures }
+  }
+
+  private var sent: [String] {
+    uploads.state.withLock(\.sent)
+  }
+
+  @Test func `they go one by one, in order, and leave`() async throws {
+    let queue = try await filled(3)
+    #expect(await queue.send(to: .kit(id: "E1")))
+    #expect(sent == ["K1:1", "K2:2", "K3:3"])
+    #expect(uploads.state.withLock(\.targets) == [.kit(id: "E1"), .kit(id: "E1"), .kit(id: "E1")])
+    #expect(queue.photos.isEmpty)
+    #expect(queue.refusal == nil)
+  }
+
+  @Test func `with none there is nothing to wait for`() async {
+    #expect(await make().send(to: .piece(id: "P1")))
+    #expect(sent.isEmpty)
+  }
+
+  @Test func `over the limit a photo takes the last one's place, with a key of its own`() async throws {
+    let one = try await filled(2, limit: 1)
+    #expect(one.photos.map(\.id) == ["K2"])
+    #expect(one.photos.map(\.photo.covered) == [2])
+    #expect(one.photos.map(\.jpeg) == [PhotoLab.start + Data(count: 2)], "the form shows what is sent")
+    let kit = try await filled(3, limit: 2)
+    #expect(kit.photos.map(\.photo.covered) == [1, 3])
+  }
+
+  @Test func `one the server will not have stays, and the others go`() async throws {
+    let queue = try await filled(3)
+    answer(nil, refused("PHOTO_UNREADABLE"), nil)
+    #expect(await !queue.send(to: .kit(id: "E1")))
+    #expect(sent == ["K1:1", "K2:2", "K3:3"])
+    #expect(queue.photos.map(\.id) == ["K2"])
+    #expect(queue.refusal?.cause?.text == "This photo couldn't be prepared. Pick another photo.")
+    #expect(queue.refusal?.canRetry == false)
+    queue.remove("K2")
+    #expect(queue.photos.isEmpty)
+    #expect(queue.refusal == nil)
+  }
+
+  @Test func `with no signal it stops, and sends the same keys again`() async throws {
+    let queue = try await filled(3)
+    answer(nil, APIFailure.unreachable)
+    #expect(await !queue.send(to: .kit(id: "E1")))
+    #expect(queue.photos.map(\.id) == ["K2", "K3"])
+    #expect(queue.refusal?.cause?.text == "Your connection dropped.")
+    #expect(queue.refusal?.canRetry == true)
+    #expect(!queue.isSending)
+
+    #expect(await queue.send(to: .kit(id: "E1")))
+    #expect(sent == ["K1:1", "K2:2", "K2:2", "K3:3"])
+    #expect(queue.refusal == nil)
+  }
+
+  @Test func `another photo clears why the last one failed`() async throws {
+    let queue = try await filled(1, limit: 1)
+    answer(refused("PAYLOAD_TOO_LARGE"))
+    _ = await queue.send(to: .piece(id: "P1"))
+    #expect(queue.refusal != nil)
+    try await queue.add(PhotoLab().blurred())
+    #expect(queue.refusal == nil)
+    #expect(queue.photos.map(\.id) == ["K2"])
+  }
+
+  @Test func `a second press sends nothing`() async throws {
+    let queue = try await filled(1)
+    let again = Mutex<[Bool]>([])
+    uploads.state.withLock {
+      $0.during = { @MainActor in
+        #expect(queue.isSending)
+        let sent = await queue.send(to: .kit(id: "E1"))
+        again.withLock { $0.append(sent) }
+      }
+    }
+    #expect(await queue.send(to: .kit(id: "E1")))
+    #expect(again.withLock(\.self) == [false])
+    #expect(sent == ["K1:1"])
+  }
+
+  @Test func `one called off stays, with nothing said`() async throws {
+    let queue = try await filled(2)
+    answer(CancellationError())
+    #expect(await !queue.send(to: .kit(id: "E1")))
+    #expect(sent == ["K1:1"])
+    #expect(queue.photos.count == 2)
+    #expect(queue.refusal == nil)
+  }
+
+  @Test(arguments: [("TERMS_NOT_ACCEPTED", 1), ("ACCOUNT_LEAVING", 1), ("AUTH_REQUIRED", 0)])
+  func `what the root answers has no words here`(code: String, asked: Int) async throws {
+    let queue = try await filled(2)
+    answer(refused(code))
+    #expect(await !queue.send(to: .kit(id: "E1")))
+    #expect(sent == ["K1:1"])
+    #expect(queue.refusal != nil)
+    #expect(queue.refusal?.cause == nil)
+    #expect(queue.refusal?.canRetry == true)
+    #expect(gates == asked)
+  }
+
+  @Test(arguments: [
+    (refused("PAYLOAD_TOO_LARGE"), "That photo is over 10 MB. Pick a smaller one.", false, true),
+    (
+      refused("PHOTO_TYPE_UNSUPPORTED"), "This photo couldn't be prepared. Pick another photo.",
+      false, true
+    ),
+    (
+      refused("PHOTOS_BEING_CHECKED"),
+      "Your last 10 photos are still being checked. You can add more once they're through.", false,
+      false
+    ),
+    (refused("KIT_PHOTOS_FULL"), "That kit has all the photos it can hold.", false, false),
+    (
+      refused("RATE_LIMITED", retryAfter: "61"),
+      "That's 50 photos today. You can add more tomorrow.", false, false
+    ),
+    (refused("RATE_LIMITED", retryAfter: "60"), "Our end failed.", true, false),
+    (refused("RATE_LIMITED"), "Our end failed.", true, false),
+    (refused("INTERNAL"), "Our end failed.", true, false),
+    (APIFailure.unreadable(status: 502), "Our end failed.", true, false)
+  ])
+  func `each refusal says what to do`(
+    failure: APIFailure, sentence: String, canRetry: Bool, isThisPhotos: Bool
+  ) {
+    let refusal = PhotoRefusal(failure)
+    #expect(refusal.cause?.text == sentence)
+    #expect(refusal.canRetry == canRetry)
+    #expect(refusal.isThisPhotos == isThisPhotos)
+    #expect(!refusal.isUnfinished)
+  }
+}
