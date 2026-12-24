@@ -1,0 +1,71 @@
+# Design: 429 the iOS feed, read-only
+
+> Wave 34, #1975 (FEAT-07a), stacked on 415's slice (#1966). Plan:
+> `docs/ios/workplan/08-screens.md`. Words: `docs/design-deltas/round-72.md` and
+> `round-73.md`, items 8, 9, 10g, 15, 19, 20 and 23.
+
+## Problem
+
+A friend who opens the app can see their closet and nobody else's runs. This
+lane brings the website's feed to the app to read: who you follow, one entry,
+and what people wore in your weather.
+
+## Approach
+
+It keeps 415's shape: a `Feed` logic package, a `FeedFeatureUI` package of
+views, and one `FeedScreen` that 428's tab table takes. Four steps, each usable.
+
+**1. Following.** `FeedModel` over `FeedSource`, which the API client becomes.
+
+- It opens on Your conditions when the runner follows nobody, else on Following.
+  Once they pick a tab, their pick holds.
+- States: loading, nobody yet, posts, more posts, the end, a failed first page,
+  a failed next page. A failed next page keeps the posts above it.
+- Pull to refresh, and a reload on coming back after `FeedTiming.staleMinutes`.
+  Both put the first page in place of every page; a failure keeps what is shown.
+- **No copy on the phone** (item 15). With no signal it says so, with Try again.
+- No Useful button. "Find a runner" opens the website.
+- The waiting run's line (10g) asks a one-method `WaitingRunSource`. The app
+  makes it from 416's `RunStore` when both are on main, so neither lane waits.
+
+**2. An entry.** `EntryModel` reads `GET /v1/kits/{id}`. Photos open full screen
+in the design system's viewer. On the runner's own run the last row is "Change
+or delete this entry", and it asks for a verdict when there is none.
+
+**3. Your conditions.** `ConditionsModel` reads the saved city's answer. A place
+is rounded to two decimals before it is sent, and a test holds that.
+
+**4. Report**, a row that opens the website at #2164's address. **Delete photo**
+is its own PR, after #2146.
+
+**Words and measures are the website's.** The posted line, the temperature
+range, the shares and the summary are golden vectors. A verdict or a sky this
+build does not know draws nothing; it never fails the page.
+
+## Contract touches
+
+- Schema, routes, bindings, queues, crons, `/v1`: **none**. No third-party package.
+- `ios/project.yml` (the owner's): the two new packages. Not added until the owner says yes.
+- `scripts/ios/golden-vectors.ts` and its test's file list (protected paths).
+- Screens: E1, E2 and D, as `following`, `your-conditions`, `entry` and
+  `entry-photo-delete` in `ios/parity/screens.json`.
+
+## Test plan
+
+- `swift test` at 100%: `FeedModelTests`, `EntryModelTests`,
+  `ConditionsModelTests`, `PostTests`, `PostedLineTests`, and `FeedTests` in
+  `DialedAPI` behind the stub server.
+- Simulator, against stubs: `FeedScreenTests`, every state above, with the audit,
+  the largest text and dark.
+- Journey, against the local Worker: `FeedJourneyTests` on the `following-feed`
+  scenario, from the feed to an entry. It is new because no journey reaches the
+  feed; only a real server proves the page, the photo and the cursor agree.
+
+## Issues
+
+- Closes: #1975, with the last step.
+
+## Open questions
+
+- **Guess:** the website's "runs still need a verdict" line is left out. The
+  backlog is `ios-v1`, and the plan does not list it for this build.
