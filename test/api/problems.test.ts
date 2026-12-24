@@ -69,7 +69,7 @@ describe("the problem codes", () => {
       CONFLICT: "This changed since you loaded it.",
       PAYLOAD_TOO_LARGE: "That request is too large.",
       PHOTOS_BEING_CHECKED: "Your last photos are still being checked.",
-      KIT_PHOTOS_FULL: "That kit has all the photos it can hold.",
+      KIT_PHOTOS_FULL: "This kit already has 4 photos, the most it can hold.",
       PHOTO_TYPE_UNSUPPORTED: "Photos must be JPG, PNG or WebP.",
       PHOTO_UNREADABLE: "We couldn’t read that photo.",
       LINK_DENIED: "That link isn’t allowed here.",

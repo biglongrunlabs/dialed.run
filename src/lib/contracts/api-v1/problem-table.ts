@@ -5,6 +5,7 @@
  * every other, are out of the duplication check while the code that reads
  * them is in it (owner, 2026-12-13).
  */
+import { maxPhotosPerEntry } from "../../photo-constraints";
 
 /**
  * Every code. The table below must hold each one and nothing else, which
@@ -74,14 +75,15 @@ export const API_PROBLEMS = {
   // Placeholders too (designs 370 and 378, #1879): this, the ceiling and the link.
   CONFLICT: { status: 409, title: "This changed since you loaded it." },
   // A photo upload's (design 393), placeholders as well (#1879), as are
-  // its type and its picture below.
+  // its type and its picture below. The full kit's is the owner's wording
+  // (2026-12-24, #2147), and the app says the same.
   PHOTOS_BEING_CHECKED: {
     status: 409,
     title: "Your last photos are still being checked.",
   },
   KIT_PHOTOS_FULL: {
     status: 409,
-    title: "That kit has all the photos it can hold.",
+    title: `This kit already has ${String(maxPhotosPerEntry)} photos, the most it can hold.`,
   },
   PAYLOAD_TOO_LARGE: { status: 413, title: "That request is too large." },
   PHOTO_TYPE_UNSUPPORTED: {
