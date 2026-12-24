@@ -80,6 +80,63 @@ final class FeedScreenTests: XCTestCase {
   }
 
   @MainActor
+  func testAPostOpensItsRun() {
+    let page = openFeed("feedFull")
+    open("@dana_k", on: page)
+    expect(page.heading("@dana_k’s run"), "whose run it is")
+    keepScreenshot(of: page.app, "run")
+    let last = page.button("Report this entry, opens the web")
+    scroll(page, to: last)
+    expect(last, "the last row")
+    expect(page.text(containing: "Janji Rover Half-zip"), "a piece")
+    XCTAssertFalse(page.button("Did it work?, opens the web").exists)
+    keepScreenshot(of: page.app, "run, its end")
+  }
+
+  @MainActor
+  func testTheRunnersOwnRunAsksForItsVerdict() {
+    let page = openFeed("feedFull", .dark)
+    press("Show more", on: page)
+    let own = page.piece("@stub")
+    scroll(page, to: own)
+    own.tap()
+    expect(page.heading("Your run"), "Your run")
+    expect(page.text(containing: "Hidden while we check"), "the review")
+    expect(page.button("Did it work?, opens the web"), "the verdict")
+    keepScreenshot(of: page.app, "run, own")
+    let last = page.button("Change or delete this entry, opens the web")
+    scroll(page, to: last)
+    expect(last, "the last row")
+  }
+
+  @MainActor
+  func testARunThatIsGoneGoesBackToTheFeed() {
+    let page = openFeed("feedRunGone")
+    open("@dana_k", on: page)
+    expect(page.button("Find a runner, opens the web"), "the feed")
+    expect(page.piece("@dana_k"), "its posts")
+  }
+
+  @MainActor
+  func testAtTheLargestTextARunStillFits() {
+    let page = openFeed("feedFull", size: "UICTContentSizeCategoryAccessibilityXXXL")
+    open("@dana_k", on: page)
+    let last = page.button("Report this entry, opens the web")
+    keepScreenshot(of: page.app, "run, largest text")
+    scroll(page, to: last)
+    expect(last, "the last row")
+    XCTAssertLessThanOrEqual(last.frame.maxX, page.app.frame.maxX)
+    keepScreenshot(of: page.app, "run, largest text, its end")
+  }
+
+  @MainActor
+  private func open(_ runner: String, on page: AppPage) {
+    let post = page.piece(runner)
+    expect(post, runner)
+    post.tap()
+  }
+
+  @MainActor
   private func openFeed(
     _ scenario: String, _ theme: XCUIDevice.Appearance = .light,
     size: String = "UICTContentSizeCategoryL"

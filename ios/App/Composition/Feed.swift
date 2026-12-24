@@ -13,6 +13,11 @@ extension CompositionRoot {
       exits: .init { await root.askAgain() } log: { log($0) }
     )
   }
+
+  /// The run whose kit has this id.
+  func entryModel(_ id: String, root: RootModel) -> EntryModel {
+    EntryModel(id, source: services, photos: photos) { await root.askAgain() }
+  }
 }
 
 /// Until the app reads Health's runs, none is ready to log.

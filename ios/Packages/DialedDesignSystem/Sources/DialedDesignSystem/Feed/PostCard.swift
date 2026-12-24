@@ -46,31 +46,40 @@ public struct PostCard<Credit: View>: View {
   private let place: PhotoPlace?
   private let strip: PostStrip
   private let said: String
+  private let open: () -> Void
   private let credit: Credit
 
-  /// `said` is the whole card as one stop. `credit` is a stop of its own.
+  /// `said` is the whole card as one stop, which opens the run. `credit` is a
+  /// stop of its own.
   public init(
     _ author: PostAuthor, photo: PhotoItem?, place: PhotoPlace?, strip: PostStrip, said: String,
-    @ViewBuilder credit: () -> Credit
+    open: @escaping () -> Void, @ViewBuilder credit: () -> Credit
   ) {
     self.author = author
     self.photo = photo
     self.place = place
     self.strip = strip
     self.said = said
+    self.open = open
     self.credit = credit()
   }
 
   public var body: some View {
     VStack(alignment: .leading, spacing: Space.step3) {
-      VStack(alignment: .leading, spacing: Space.step3) {
-        AuthorRow(author: author)
-        if let photo {
-          PhotoSlot(photo, .portrait, place: place)
+      Button(action: open) {
+        VStack(alignment: .leading, spacing: Space.step3) {
+          AuthorRow(author: author)
+          if let photo {
+            PhotoSlot(photo, .portrait, place: place)
+          }
         }
+        .contentShape(.rect)
       }
+      .buttonStyle(.plain)
       .accessibilityElement(children: .ignore)
       .accessibilityLabel(said)
+      .accessibilityAddTraits(.isButton)
+      .accessibilityAction(.default, open)
       measures
     }
     .padding(.vertical, Space.step4)
@@ -91,6 +100,9 @@ public struct PostCard<Credit: View>: View {
       credit.frame(maxWidth: .infinity, alignment: size.isAccessibilitySize ? .leading : .trailing)
     }
     .frame(maxWidth: .infinity, minHeight: Height.target, alignment: .leading)
+    // The rest of the card opens the run too, though not the credit in it.
+    .contentShape(.rect)
+    .onTapGesture(perform: open)
     .overlay(alignment: .top) { rule }
     .overlay(alignment: .bottom) { rule }
   }

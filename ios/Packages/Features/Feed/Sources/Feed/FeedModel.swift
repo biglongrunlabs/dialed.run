@@ -67,6 +67,8 @@ public final class FeedModel {
   public private(set) var isLoading = false
   /// Show more, which is one attempt at a time.
   public private(set) var paging = ControlModel()
+  /// The run whose own page is open.
+  public var opened: String?
   /// The page of the website that is open over this screen.
   public var page: WebPage?
 

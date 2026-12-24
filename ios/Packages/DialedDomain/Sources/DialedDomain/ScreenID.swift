@@ -7,6 +7,7 @@ public enum ScreenID: String, CaseIterable, Sendable {
   case finishFirst
   case closet
   case feed
+  case entry
   case call
   case you
 }

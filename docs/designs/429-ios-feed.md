@@ -30,15 +30,23 @@ views, and one `FeedScreen` that 428's tab table takes. Four steps, each usable.
 - The waiting run's line (10g) asks a one-method `WaitingRunSource`. The app
   makes it from 416's `RunStore` when both are on main, so neither lane waits.
 
-**2. An entry.** `EntryModel` reads `GET /v1/kits/{id}`. Photos open full screen
-in the design system's viewer. On the runner's own run the last row is "Change
-or delete this entry", and it asks for a verdict when there is none.
+**2. An entry.** `EntryModel` reads `GET /v1/kits/{id}`. A post is one button that
+opens it. Photos open full screen in the design system's viewer.
+
+- The order is the website's. A band says when a run is hidden for a check.
+- The last row opens the website: "Change or delete this entry" on the runner's
+  own run, "Report this entry" on another's (step 4's address).
+- "Did it work?" opens the website's verdict page until the app's own is on main.
+- A run that is gone goes back to the feed, as the website does. A later read
+  that fails keeps the run on screen, with Try again.
+- A piece with a link shows its shop's site, which opens in the browser sheet.
+- `WebsitePage`, `ShopSite` and `Forms(joining:)` are 32a's (#1971), copied as
+  they are. Whichever lands second drops its copy.
 
 **3. Your conditions.** `ConditionsModel` reads the saved city's answer. A place
 is rounded to two decimals before it is sent, and a test holds that.
 
-**4. Report**, a row that opens the website at #2164's address. **Delete photo**
-is its own PR, after #2146.
+**4. Report** came with step 2. **Delete photo** is its own PR, after #2146.
 
 **Words and measures are the website's.** The posted line, the temperature
 range, the shares and the summary are golden vectors. A verdict or a sky this

@@ -33,7 +33,9 @@ struct DialedApp: App {
         } home: {
           HomeView(model: root.homeModel(root: model)) { tab, home in
             switch tab {
-            case .feed: FeedView(model: root.feedModel(root: model))
+            case .feed: FeedView(model: root.feedModel(root: model)) { run in
+                root.entryModel(run, root: model)
+              }
             case .closet: ClosetView(model: root.closetModel(root: model))
             case .call: UnbuiltTabView(.call, model: home)
             case .you: YouView(model: home)

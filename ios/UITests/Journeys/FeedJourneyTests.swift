@@ -32,6 +32,11 @@ final class FeedJourneyTests: XCTestCase {
     app.swipeDown()
     XCTAssertTrue(latest.waitForExistence(timeout: 20), "the run, read again")
     XCTAssertFalse(page.button("Try again").exists, "a read that failed")
+
+    latest.tap()
+    XCTAssertTrue(page.heading("\(name)’s run").waitForExistence(timeout: 20), "the run's page")
+    XCTAssertTrue(page.text(containing: "Race tee").waitForExistence(timeout: 5), "what they wore")
+    keepScreenshot(of: app, "one run, from the server")
   }
 
   /// What floats over the feed stays readable over any photo (#1970).

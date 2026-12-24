@@ -115,7 +115,8 @@ private struct ChoiceButton<Value: Hashable>: View {
   }
 }
 
-private struct WrappingRows: Layout {
+/// Items side by side, on as many rows as they need.
+struct WrappingRows: Layout {
   let gap: Double
 
   func sizeThatFits(

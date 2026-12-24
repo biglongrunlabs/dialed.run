@@ -39,6 +39,8 @@
     case feedOffline
     /// The first page comes, and the one after it does not.
     case feedNoMore
+    /// The feed is there, and none of its runs is any more.
+    case feedRunGone
 
     var startsSignedIn: Bool {
       switch self {

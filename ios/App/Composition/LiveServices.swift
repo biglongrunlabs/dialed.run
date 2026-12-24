@@ -41,6 +41,10 @@ struct LiveServices: AppServices {
     try await client.feed(after: cursor)
   }
 
+  func entry(_ id: String) async throws -> Entry {
+    try await client.entry(id)
+  }
+
   func units() async throws -> Units {
     try await client.units()
   }

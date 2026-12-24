@@ -13,6 +13,14 @@ public struct Forms: Equatable, Sendable {
   public init(_ words: String) {
     self.init(shown: words, said: words)
   }
+
+  /// Several on one line: a dot is drawn between them, and a comma said.
+  public init(joining parts: [Forms]) {
+    self.init(
+      shown: parts.map(\.shown).joined(separator: " · "),
+      said: parts.map(\.said).joined(separator: ", ")
+    )
+  }
 }
 
 /// The words and signs every measure shares.

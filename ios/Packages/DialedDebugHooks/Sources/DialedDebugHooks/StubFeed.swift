@@ -1,4 +1,5 @@
 #if DEBUG
+  import DialedAPI
   import DialedDomain
   import Foundation
 
@@ -8,7 +9,7 @@
     /// The runs a scenario's feed has, ending a while before `now`.
     func feed(after cursor: String?, at now: Date) -> FeedPage {
       switch self {
-      case .feedFull, .feedNoMore:
+      case .feedFull, .feedNoMore, .feedRunGone:
         if cursor == nil {
           FeedPage(posts: Self.latest(now), next: Self.secondPage, following: 3)
         } else {
@@ -18,6 +19,39 @@
       default: FeedPage(posts: [], next: nil, following: 0)
       }
     }
+
+    /// A run with everything its page can have, or the runner's own with no
+    /// verdict yet.
+    func entry(_ id: String, at now: Date) throws -> Entry {
+      let post = id == "3" ? Self.unjudged(now) : (Self.latest(now) + Self.older(now)).first { $0.id == id }
+      guard let post, self != .feedRunGone else {
+        throw APIFailure(
+          status: 404, contentType: "application/problem+json",
+          body: Data(#"{"code":"NOT_FOUND","status":404,"title":"No"}"#.utf8)
+        )
+      }
+      return Entry(
+        post: post, duration: RunDuration(seconds: 4212), isJudged: !post.isOwn,
+        tags: post.isOwn ? [] : [.coldFirstMile, .sleevesDamp, .windCutThrough],
+        pieces: Self.worn
+      )
+    }
+
+    private static func unjudged(_ now: Date) -> Post {
+      post(
+        "3", by: "stub", hoursBefore: 50, now, miles: 3.1, weather(-4, -1, "Snow"), isOwn: true,
+        isUnderReview: true
+      )
+    }
+
+    private static let worn = [
+      WornPiece(
+        id: "1", name: "Rover Half-zip", brand: "Janji", kind: "Half-zip", flag: .tooMuch,
+        shop: ShopSite("https://www.janji.com/rover")
+      ),
+      WornPiece(id: "2", name: "L/S crew", brand: nil, kind: nil, flag: nil),
+      WornPiece(id: "3", name: "Pegasus 41", brand: "Nike", kind: "Shoes", flag: nil)
+    ]
 
     private static func latest(_ now: Date) -> [Post] {
       [

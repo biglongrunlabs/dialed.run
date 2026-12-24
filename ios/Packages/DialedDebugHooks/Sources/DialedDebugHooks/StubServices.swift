@@ -89,6 +89,10 @@
       return scenario.feed(after: cursor, at: .now)
     }
 
+    func entry(_ id: String) async throws -> Entry {
+      try scenario.entry(id, at: .now)
+    }
+
     func units() async throws -> Units {
       StubScenario.units
     }

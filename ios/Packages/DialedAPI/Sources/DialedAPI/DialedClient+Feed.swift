@@ -26,15 +26,21 @@ private extension Post {
       day: RunDay(startedAt: post.startedAt, observedZone: post.timeZone, runnerZone: nil),
       distance: Distance(metres: post.distanceM), isIndoor: post.indoor, device: post.device,
       conditions: post.conditions.map(Conditions.init(sent:)),
-      verdict: post.verdict?.value1.map(Verdict.init(sent:)),
-      // The server sends each photo's address, whose last part is its id.
-      photos: post.photos.compactMap { $0.split(separator: "/").last.map(String.init) },
+      verdict: Verdict(sent: post.verdict?.value1?.rawValue),
+      photos: Post.photoIDs(sent: post.photos),
       isUnderReview: post.underReview
     )
   }
 }
 
-private extension Post.Conditions {
+extension Post {
+  /// The server sends each photo's address, whose last part is its id.
+  static func photoIDs(sent addresses: [String]) -> [String] {
+    addresses.compactMap { $0.split(separator: "/").last.map(String.init) }
+  }
+}
+
+extension Post.Conditions {
   init(sent conditions: Components.Schemas.RunConditions) {
     self.init(
       range: TemperatureRange(
@@ -46,14 +52,15 @@ private extension Post.Conditions {
   }
 }
 
-private extension Verdict {
-  init(sent verdict: Components.Schemas.Feed.DataPayloadPayload.VerdictPayload.Value1Payload) {
-    self = switch verdict {
-    case .wayCold: .wayCold
-    case .aBitCold: .bitCold
-    case .dialed: .dialed
-    case .aBitWarm: .bitWarm
-    case .wayWarm: .wayWarm
-    }
+extension Verdict {
+  private static let sent: [String: Verdict] = [
+    "way_cold": .wayCold, "a_bit_cold": .bitCold, "dialed": .dialed, "a_bit_warm": .bitWarm,
+    "way_warm": .wayWarm
+  ]
+
+  /// Nothing for one this build does not know.
+  init?(sent word: String?) {
+    guard let verdict = word.flatMap({ Self.sent[$0] }) else { return nil }
+    self = verdict
   }
 }

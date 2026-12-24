@@ -8,10 +8,13 @@ import DialedDomain
 public struct FeedView: View {
   @Environment(\.scenePhase) private var phase
   @State private var model: FeedModel
+  private let entry: @MainActor (String) -> EntryModel
 
   /// It keeps the first model it is given for as long as it is on screen.
-  public init(model: FeedModel) {
+  /// `entry` makes the model of a run's own page, from the run's id.
+  public init(model: FeedModel, entry: @escaping @MainActor (String) -> EntryModel) {
     _model = State(initialValue: model)
+    self.entry = entry
   }
 
   public var body: some View {
@@ -42,6 +45,9 @@ public struct FeedView: View {
       }
     }
     .webPage($model.page, closed: refresh)
+    .navigationDestination(item: $model.opened) { id in
+      EntryView(model: entry(id), changed: refresh)
+    }
   }
 
   private func refresh() {
@@ -137,6 +143,8 @@ private extension PostCard where Credit == WeatherCredit? {
       strip: PostStrip(tile.distance, conditions: tile.conditions, indoor: tile.indoor),
       said: tile.said
     ) {
+      model.opened = tile.id
+    } credit: {
       if tile.isCredited {
         WeatherCredit(.label, isRepeat: !isCreditHeard)
       }
