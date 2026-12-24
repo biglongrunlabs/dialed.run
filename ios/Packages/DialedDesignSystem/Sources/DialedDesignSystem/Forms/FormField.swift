@@ -1,28 +1,51 @@
 public import DialedDesignCore
+public import DialedDomain
 public import SwiftUI
-import DialedDomain
+
+/// What is said beside a field's label and in its empty box.
+public struct FieldNotes: Sendable {
+  let aside: CopyKey?
+  let source: CopyKey?
+  let prompt: CopyKey?
+
+  /// `aside` follows the label, such as "optional". `source` is where the
+  /// answer came from, when it is not from the runner. `prompt` fills an empty
+  /// box.
+  public init(aside: CopyKey? = nil, source: CopyKey? = nil, prompt: CopyKey? = nil) {
+    self.aside = aside
+    self.source = source
+    self.prompt = prompt
+  }
+}
 
 /// A line of text in a form: its label, its box, and its hint or its message.
 public struct FormField<Field: FormFieldName>: View {
   private let scope: FormScope<Field>
   private let field: Field
   private let hint: String?
+  private let notes: FieldNotes
   @Binding private var text: String
 
   public init(
-    _ field: Field, in scope: FormScope<Field>, text: Binding<String>, hint: String? = nil
+    _ field: Field, in scope: FormScope<Field>, text: Binding<String>, hint: String? = nil,
+    notes: FieldNotes = FieldNotes()
   ) {
     self.field = field
     self.scope = scope
     self.hint = hint
+    self.notes = notes
     _text = text
   }
 
   public var body: some View {
-    FieldFrame(field: field, scope: scope, hint: hint) {
-      Drafted(field: field, scope: scope, text: $text) { TextField(text: $0) { EmptyView() } }
-        .modifier(Typed(field: field, scope: scope, hint: hint))
+    FieldFrame(field: field, scope: scope, hint: hint, notes: notes) {
+      Drafted(field: field, scope: scope, text: $text) { TextField(text: $0, prompt: prompt) { EmptyView() } }
+        .modifier(Typed(field: field, scope: scope, hint: hint, notes: notes))
     }
+  }
+
+  private var prompt: Text? {
+    notes.prompt.map { Text(verbatim: $0.text).foregroundStyle(.role(.muted)) }
   }
 }
 
@@ -111,6 +134,7 @@ private struct Typed<Field: FormFieldName>: ViewModifier {
   let field: Field
   let scope: FormScope<Field>
   let hint: String?
+  var notes = FieldNotes()
 
   func body(content: Content) -> some View {
     content
@@ -124,8 +148,8 @@ private struct Typed<Field: FormFieldName>: ViewModifier {
           scope.submit()
         }
       }
-      .accessibilityLabel(field.label)
-      .accessibilityHint(scope.form.messages[field] ?? hint ?? "")
+      .accessibilityLabel(notes.said(after: field.label))
+      .accessibilityHint(scope.form.messages[field] ?? notes.source?.text ?? hint ?? "")
       .accessibilityFocused(scope.reading, equals: .field(field))
       // The field is as tall as its text; the box is what is aimed at.
       .frame(minHeight: Height.field)
@@ -134,16 +158,17 @@ private struct Typed<Field: FormFieldName>: ViewModifier {
 }
 
 /// A field's label over its box, and its hint or its message under it.
-private struct FieldFrame<Field: FormFieldName, Input: View>: View {
+struct FieldFrame<Field: FormFieldName, Input: View>: View {
   let field: Field
   let scope: FormScope<Field>
   let hint: String?
+  var notes = FieldNotes()
   @ViewBuilder let input: Input
 
   var body: some View {
     VStack(alignment: .leading, spacing: Space.step2) {
       // Said by the input, which it names.
-      FieldCaption(label: field.label).accessibilityHidden(true)
+      FieldCaption(label: field.label, notes: notes).accessibilityHidden(true)
       HStack(spacing: Space.step3) { input }
         .padding(.horizontal, Space.step4)
         .frame(maxWidth: .infinity, minHeight: Height.field)
@@ -162,20 +187,38 @@ private struct FieldFrame<Field: FormFieldName, Input: View>: View {
   }
 
   @ViewBuilder private var edge: some View {
-    if scope.form.messages[field] == nil {
-      ControlEdge(shape: box)
-    } else {
+    if scope.form.messages[field] != nil {
       // Weight is the mark. It is drawn inwards, so the box does not grow.
       box.strokeBorder(.role(.ink), lineWidth: 2).allowsHitTesting(false)
+    } else if notes.source != nil {
+      box.strokeBorder(.role(.dialedText)).allowsHitTesting(false)
+    } else {
+      ControlEdge(shape: box)
     }
   }
 }
 
 struct FieldCaption: View {
   let label: String
+  var notes = FieldNotes()
 
   var body: some View {
-    MonoText(Forms(label), .small, in: Role.label)
+    HStack(alignment: .firstTextBaseline, spacing: Space.step2) {
+      MonoText(words, .small, in: Role.label).frame(maxWidth: .infinity, alignment: .leading)
+      if let source = notes.source {
+        MonoText(Forms(source.text), .extraSmall, in: .dialedText)
+      }
+    }
+  }
+
+  private var words: Forms {
+    Forms(joining: [Forms(label), notes.aside.map { Forms($0.text) }].compactMap(\.self))
+  }
+}
+
+extension FieldNotes {
+  func said(after label: String) -> String {
+    [label, aside?.text].compactMap(\.self).joined(separator: ", ")
   }
 }
 

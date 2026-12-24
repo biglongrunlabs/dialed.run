@@ -11,6 +11,8 @@ public enum WebPage: String, CaseIterable, Identifiable, Sendable {
   case setUp = "/"
   case leaving = "/account/leaving"
   case addPiece = "/closet/new"
+  /// Several links at once, which are added there as drafts.
+  case addSeveral = "/closet/drafts"
   case logRun = "/runs/new"
   case feed = "/feed"
   case call = "/call"
@@ -32,8 +34,8 @@ public enum WebPage: String, CaseIterable, Identifiable, Sendable {
     switch self {
     case .leaving, .logRun, .runs, .setUp, .terms:
       website.throughLogIn(to: rawValue)
-    case .addPiece, .call, .feed, .forgotPassword, .privacy, .profile, .rules, .settings, .signUp,
-         .username:
+    case .addPiece, .addSeveral, .call, .feed, .forgotPassword, .privacy, .profile, .rules,
+         .settings, .signUp, .username:
       website.appending(path: rawValue)
     }
   }

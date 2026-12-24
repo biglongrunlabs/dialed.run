@@ -163,3 +163,18 @@ public struct TileGrid<Content: View>: View {
     return Array(repeating: column, count: size.isAccessibilitySize ? 1 : 2)
   }
 }
+
+/// A tile that opens its piece.
+public struct PieceTileButton: View {
+  private let tile: PieceTile
+  private let action: () -> Void
+
+  public init(_ tile: PieceTile, action: @escaping () -> Void) {
+    self.tile = tile
+    self.action = action
+  }
+
+  public var body: some View {
+    Button(action: action) { tile }.buttonStyle(.plain)
+  }
+}

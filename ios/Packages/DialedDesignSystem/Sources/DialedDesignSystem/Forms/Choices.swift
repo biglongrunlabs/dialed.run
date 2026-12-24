@@ -20,22 +20,25 @@ public struct ChoiceChips<Field: FormFieldName, Value: Hashable>: View {
   private let scope: FormScope<Field>
   private let choices: [Choice<Value>]
   private let hint: String?
+  private let notes: FieldNotes
   @Binding private var picked: Value?
 
   public init(
     _ field: Field, in scope: FormScope<Field>, _ choices: [Choice<Value>],
-    picked: Binding<Value?>, hint: String? = nil
+    picked: Binding<Value?>, hint: String? = nil, notes: FieldNotes = FieldNotes()
   ) {
     self.field = field
     self.scope = scope
     self.choices = choices
     self.hint = hint
+    self.notes = notes
     _picked = picked
   }
 
   public var body: some View {
     VStack(alignment: .leading, spacing: Space.step2) {
-      FieldCaption(label: field.label)
+      FieldCaption(label: field.label, notes: notes)
+        .accessibilityElement(children: .combine)
         .accessibilityHint(scope.form.messages[field] ?? hint ?? "")
         .accessibilityFocused(scope.reading, equals: .field(field))
       WrappingRows(gap: Space.step2) {
