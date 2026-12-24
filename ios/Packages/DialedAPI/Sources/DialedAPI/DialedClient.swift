@@ -8,7 +8,7 @@ import OpenAPIURLSession
 /// `CancellationError` when its task was cancelled.
 public struct DialedClient: Sendable {
   /// The contract's own limit, in bytes.
-  private static let largestPhoto = 10_485_760
+  static let largestPhoto = 10_485_760
 
   /// Where the contract says the API is.
   public static let contractServer = try? Servers.Server1.url()

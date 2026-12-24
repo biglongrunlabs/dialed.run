@@ -7,12 +7,15 @@ struct CopyKeyTests {
     ActionCopy.allCases.map(CopyKey.action),
     AuthCopy.allCases.map(CopyKey.auth),
     ClosetCopy.allCases.map(CopyKey.closet),
+    FailureCopy.allCases.map(CopyKey.failure),
+    FeedCopy.allCases.map(CopyKey.feed),
     FormCopy.allCases.map(CopyKey.form),
     GarmentCopy.allCases.map(CopyKey.garment),
     GateCopy.allCases.map(CopyKey.gate),
     PhotoCopy.allCases.map(CopyKey.photo),
     RunsCopy.allCases.map(CopyKey.runs),
     ShellCopy.allCases.map(CopyKey.shell),
+    WeatherCopy.allCases.map(CopyKey.weather),
     YouCopy.allCases.map(CopyKey.you)
   ]
 

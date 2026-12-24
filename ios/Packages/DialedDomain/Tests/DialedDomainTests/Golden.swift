@@ -60,6 +60,19 @@ struct ClosetFile: Decodable {
   let groups: [Group]
 }
 
+struct FeedFile: Decodable {
+  struct Posted: Decodable {
+    let epochSeconds: Double, nowEpochSeconds: Double, timeZone: String, shown: String, said: String
+  }
+
+  struct Range: Decodable { let minC: Double, maxC: Double, unit: TempUnit, shown: String, said: String }
+  struct Precip: Decodable { let precip: String, out: String }
+
+  let postedLabel: [Posted]
+  let rangeForms: [Range]
+  let precipWords: [Precip]
+}
+
 struct TemperatureFile: Decodable {
   struct WorksAtForms: Decodable {
     let lowC: Double?, highC: Double?, unit: TempUnit, shown: String?, said: String?

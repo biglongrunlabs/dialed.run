@@ -32,6 +32,7 @@ import {
   formatWind,
   paceForms,
   paceUnit,
+  rangeForms,
   spokenDuration,
   thermalOffsetSaid,
   wholeDistanceForms,
@@ -52,6 +53,7 @@ import {
   bandLabel,
   bandMiddleC,
   formatTemp,
+  PRECIP_WORD,
   tempInUnit,
   thermalOffsetLabel,
   unitToC,
@@ -65,6 +67,7 @@ import {
   runZoneOf,
 } from "../../src/lib/dates";
 import { garmentTypeLabels } from "../../src/modules/closet/type-labels";
+import { postedLabel } from "../../src/modules/feed/posted";
 import { verdictHue, verdictTextHue } from "../../src/ui/verdict-hue";
 
 type Value = string | number | boolean;
@@ -382,6 +385,56 @@ function closet(): Readonly<Record<string, readonly Vector[]>> {
 }
 
 /**
+ * How long before it is read a run was: inside a minute, either side of an
+ * hour, the days a name changes on, and a phone's clock that is behind.
+ */
+const AGES_S = [
+  -90, 0, 59, 60, 119, 3599, 3600, 7199, 43_200, 86_400, 172_800, 518_400,
+  604_800, 2_592_000,
+];
+
+/**
+ * A run inside one hour, one that reads as a single temperature in one unit
+ * alone, one across zero, and one below it.
+ */
+const RANGES = [
+  { minC: 5, maxC: 5 },
+  { minC: 4.6, maxC: 5.4 },
+  { minC: 3.3, maxC: 7.8 },
+  { minC: -2.5, maxC: 1 },
+  { minC: -20, maxC: -17.8 },
+];
+
+/**
+ * A post's posted line and its weather.
+ */
+function feed(): Readonly<Record<string, readonly Vector[]>> {
+  return {
+    postedLabel: INSTANTS.flatMap((nowEpochSeconds) =>
+      AGES_S.flatMap((age) =>
+        ["America/Chicago", "Asia/Kathmandu"].map((timeZone) => ({
+          epochSeconds: nowEpochSeconds - age,
+          nowEpochSeconds,
+          timeZone,
+          ...postedLabel(nowEpochSeconds - age, nowEpochSeconds, timeZone),
+        })),
+      ),
+    ),
+    rangeForms: RANGES.flatMap((range) =>
+      TEMP_UNITS.map((unit) => ({
+        ...range,
+        unit,
+        ...rangeForms(range.minC, range.maxC, unit),
+      })),
+    ),
+    precipWords: Object.entries(PRECIP_WORD).map(([precip, out]) => ({
+      precip,
+      out,
+    })),
+  };
+}
+
+/**
  * Where the files go, from the repo's root.
  */
 export const GOLDEN_FOLDER =
@@ -391,7 +444,15 @@ export const GOLDEN_FOLDER =
  * Every file's name and its text.
  */
 export function goldenFiles(): ReadonlyMap<string, string> {
-  const subjects = { audience, closet, days, measures, temperature, verdicts };
+  const subjects = {
+    audience,
+    closet,
+    days,
+    feed,
+    measures,
+    temperature,
+    verdicts,
+  };
   return new Map(
     Object.entries(subjects).map(([name, vectors]) => [
       `${name}.json`,

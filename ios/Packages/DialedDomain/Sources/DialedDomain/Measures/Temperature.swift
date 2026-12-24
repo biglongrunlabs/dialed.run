@@ -51,12 +51,9 @@ public struct Band: Equatable, Sendable {
 
   /// "38–46°" drawn, "38 to 46 degrees" said.
   public func forms(in unit: TempUnit) -> Forms {
-    let low = Temperature(celsius: Double(floorC)).whole(in: unit)
-    let high = Temperature(celsius: Double(floorC + Self.width)).whole(in: unit)
-    return Forms(
-      shown: "\(Wording.drawn(low))–\(Wording.drawn(high))°",
-      said: "\(Wording.signed(low)) to \(Wording.degrees(high))"
-    )
+    let low = Temperature(celsius: Double(floorC))
+    let high = Temperature(celsius: Double(floorC + Self.width))
+    return TemperatureRange(low: low, high: high).forms(in: unit)
   }
 }
 
