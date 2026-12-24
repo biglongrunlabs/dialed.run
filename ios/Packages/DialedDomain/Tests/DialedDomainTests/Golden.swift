@@ -73,6 +73,22 @@ struct FeedFile: Decodable {
   let precipWords: [Precip]
 }
 
+struct ConditionsFile: Decodable {
+  struct Words: Decodable {
+    let feelsC: Double, minC: Double, maxC: Double, precip: String, unit: TempUnit
+    let matched: String, feels: String, sameSaid: String, sameInWindowSaid: String
+  }
+
+  struct Share: Decodable { let share: String, out: String }
+  struct Group: Decodable { let group: String, out: String }
+  struct Place: Decodable { let address: String, out: String }
+
+  let words: [Words]
+  let shareWords: [Share]
+  let groupLabels: [Group]
+  let placeNames: [Place]
+}
+
 struct TemperatureFile: Decodable {
   struct WorksAtForms: Decodable {
     let lowC: Double?, highC: Double?, unit: TempUnit, shown: String?, said: String?

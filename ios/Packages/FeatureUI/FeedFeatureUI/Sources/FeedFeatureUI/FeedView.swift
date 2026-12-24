@@ -21,23 +21,21 @@ public struct FeedView: View {
 
   public var body: some View {
     Screen(.feed, .tabRoot(Forms(CopyKey.feed(.title).text))) {
-      if let notice = model.notice {
-        StaleNotice(notice, age: nil, failures: model.failures, retry: reload)
-      }
+      WebLink(.feed(.findARunner), action: model.findARunner)
+        .frame(maxWidth: .infinity, alignment: .trailing)
+      ViewTabs(
+        FeedTab.allCases.map { .init($0, $0.name, edge: $0 == .following ? .action : .teal) },
+        picked: $model.tab
+      )
       if let words = model.readyToLog {
         ReadyRow(words, action: model.logWaitingRun)
       }
-      switch model.content {
-      case .loading:
-        ForEach(0 ..< 2, id: \.self) { _ in PostSkeleton() }
-      case .nothing:
-        EmptyView()
-      case let .nobody(followsSomeone):
-        NobodyYet(followsSomeone: followsSomeone, findARunner: model.findARunner)
-      case let .posts(tiles):
-        WebLink(.feed(.findARunner), action: model.findARunner)
-          .frame(maxWidth: .infinity, alignment: .trailing)
-        Posts(tiles: tiles, model: model)
+      switch model.tab {
+      case .following: Following(model: model, reload: reload)
+      case .conditions:
+        ConditionsView(
+          model: model.conditions, setCity: model.setCity, openTheCall: model.openTheCall
+        )
       }
     }
     .onScrollGeometryChange(for: Bool.self) { scroll in
@@ -70,17 +68,55 @@ public struct FeedView: View {
   }
 }
 
+/// The runs of everyone the runner follows.
+private struct Following: View {
+  let model: FeedModel
+  let reload: () -> Void
+
+  var body: some View {
+    if let notice = model.notice {
+      StaleNotice(notice, age: nil, failures: model.failures, retry: reload)
+    }
+    if let line = model.line {
+      VStack(alignment: .leading, spacing: Space.step2) {
+        MatchBlock(line.same, headline: nil, sentence: line.sentence, isMatched: true)
+        WeatherCredit(isRepeat: isCreditOnAPost)
+      }
+    }
+    switch model.content {
+    case .loading:
+      ForEach(0 ..< 2, id: \.self) { _ in PostSkeleton() }
+    case .nothing:
+      EmptyView()
+    case let .nobody(followsSomeone):
+      NobodyYet(followsSomeone: followsSomeone, findARunner: model.findARunner) {
+        model.tab = .conditions
+      }
+    case let .posts(tiles):
+      Posts(tiles: tiles, model: model)
+    }
+  }
+
+  /// A post says the credit, so the line only draws it.
+  private var isCreditOnAPost: Bool {
+    guard case let .posts(tiles) = model.content else { return false }
+    return tiles.contains(where: \.isCredited)
+  }
+}
+
 private struct NobodyYet: View {
   let followsSomeone: Bool
   let findARunner: () -> Void
+  let seeConditions: () -> Void
 
   var body: some View {
     Heading(Forms(
       shown: "[\(CopyKey.feed(.nobodyYet).text)]", said: CopyKey.feed(.nobodyYet).text
-    ))
+    ), .state)
     Words(.feed(.nobodyPosted), TypeStep.lead)
     Words(.feed(followsSomeone ? .noneShared : .followSomeone), in: .quiet)
     WebButton(.feed(.findARunner), .ink, action: findARunner)
+    TextButton(.conditions(.meanwhile), action: seeConditions)
   }
 }
 

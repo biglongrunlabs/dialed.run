@@ -44,6 +44,14 @@
     /// The first photo does not come. Each time the feed is read again there
     /// are three more runs on top, and photos come.
     case feedGrows
+    /// Your conditions, which a runner who follows nobody opens on.
+    case conditionsLoading
+    case conditionsOffline
+    case conditionsNoCity
+    case conditionsNoWeather
+    case conditionsTooFew
+    case conditionsMatched
+    case conditionsWidened
 
     var startsSignedIn: Bool {
       switch self {

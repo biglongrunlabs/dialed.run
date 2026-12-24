@@ -16,6 +16,8 @@ public enum WebPage: String, CaseIterable, Identifiable, Sendable {
   case runs = "/runs"
   case profile = "/feed/me"
   case settings = "/onboarding/settings"
+  /// How you run, where the city is set.
+  case howYouRun = "/onboarding/settings/calibration"
   /// The terms to read. `terms` is where changed ones are accepted.
   case rules = "/terms"
   case findARunner = "/feed/search"
@@ -33,8 +35,8 @@ public enum WebPage: String, CaseIterable, Identifiable, Sendable {
     case .leaving, .logRun, .runs, .setUp, .terms:
       website.appending(path: "/auth/login")
         .appending(queryItems: [URLQueryItem(name: "redirect", value: rawValue)])
-    case .addPiece, .call, .findARunner, .forgotPassword, .privacy, .profile, .rules, .settings,
-         .signUp, .username:
+    case .addPiece, .call, .findARunner, .forgotPassword, .howYouRun, .privacy, .profile, .rules,
+         .settings, .signUp, .username:
       website.appending(path: rawValue)
     }
   }

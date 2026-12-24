@@ -20,7 +20,7 @@ final class FeedReloadTests {
     FeedModel(
       source: source, waitingRuns: source,
       photos: PhotoLoader(source: source, folder: folder, clock: clock), clock: clock, stale: 300,
-      exits: .init {} log: { _ in }
+      exits: .init {} log: { _ in } openTheCall: {}
     )
   }
 

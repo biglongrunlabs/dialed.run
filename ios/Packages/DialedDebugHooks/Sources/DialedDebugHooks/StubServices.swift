@@ -97,6 +97,23 @@
       try scenario.entry(id, at: .now)
     }
 
+    func feedPlace() async throws -> FeedPlace {
+      switch scenario {
+      case .conditionsLoading: try await Task.sleep(for: .seconds(600))
+      case .conditionsOffline: throw APIFailure.unreachable
+      default: break
+      }
+      return scenario.place
+    }
+
+    func wornNow(at _: Spot) async throws -> WornNow? {
+      scenario.worn
+    }
+
+    func savedWornNow() async throws -> WornNow? {
+      scenario == .feedFull ? StubScenario.matched(days: 3) : nil
+    }
+
     func units() async throws -> Units {
       StubScenario.units
     }

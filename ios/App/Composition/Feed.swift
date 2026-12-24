@@ -6,11 +6,14 @@ import Gates
 
 extension CompositionRoot {
   /// `log` opens a run that is ready to log.
-  func feedModel(root: RootModel, log: @escaping @MainActor (UUID) -> Void = { _ in }) -> FeedModel {
+  func feedModel(
+    root: RootModel, log: @escaping @MainActor (UUID) -> Void = { _ in },
+    openTheCall: @escaping @MainActor () -> Void
+  ) -> FeedModel {
     FeedModel(
       source: services, waitingRuns: NoRunsWaiting(), photos: photos, clock: clock,
       stale: FeedTiming.staleMinutes * 60,
-      exits: .init { await root.askAgain() } log: { log($0) }
+      exits: .init { await root.askAgain() } log: { log($0) } openTheCall: { openTheCall() }
     )
   }
 

@@ -45,11 +45,22 @@ opens it. Photos open full screen in the design system's viewer.
 - A run that is gone goes back to the feed, as the website does. A later read
   that fails keeps the run on screen, with Try again.
 - A piece with a link shows its shop's site, which opens in the browser sheet.
-- `WebsitePage`, `ShopSite` and `Forms(joining:)` are 32a's (#1971), copied as
-  they are. Whichever lands second drops its copy.
+- `WebsitePage`, `ShopSite`, `Forms(joining:)`, `TextButton` and the group names
+  are 32a's (#1971), copied as they are. Whichever lands second drops its copy.
 
-**3. Your conditions.** `ConditionsModel` reads the saved city's answer. A place
-is rounded to two decimals before it is sent, and a test holds that.
+**3. Your conditions.** `ConditionsModel` reads where the runner's profile says
+they run, then the weather there. The app never asks for the phone's location.
+
+- `Spot` keeps no more than two decimals of a degree, so nothing finer can be
+  sent. A test holds the address that leaves the phone.
+- Two tabs sit under the title, underlined in pink and teal as on the website.
+- "Set your city" opens "How you run" in the website's settings, and the weather
+  is read again when that closes. "Open the Call" goes to the Call tab.
+- Following has the website's one line about the runner's saved city. It is left
+  out when it comes while the feed is scrolled, and a failure is not said.
+- A place's short name, the groups and the weather's words are golden vectors.
+  For those, three functions of the website moved from `ConditionsTab.tsx` to
+  `consensus/conditions-words.ts`, unchanged.
 
 **4. Report** came with step 2. **Delete photo** is its own PR, after #2146.
 

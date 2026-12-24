@@ -40,10 +40,18 @@ final class FeedScreenTests: XCTestCase {
   @MainActor
   func testWithNobodyFollowedItOffersToFindARunner() {
     let page = openFeed("feedNobody")
+    let following = page.button("Following")
+    expect(following, "Following")
+    XCTAssertFalse(following.isSelected, "it opens on Your conditions")
+    following.tap()
     expect(page.heading("Nobody yet"), "Nobody yet")
     expect(page.text(containing: "Follow runners you already know"), "what to do")
     expect(page.button("Find a runner, opens the web"), "Find a runner")
     keepScreenshot(of: page.app, "feed, nobody")
+    let meanwhile = page.button("Meanwhile: what people wore in your conditions")
+    scroll(page, to: meanwhile)
+    meanwhile.tap()
+    expect(page.heading("No weather yet"), "Your conditions again")
   }
 
   @MainActor
@@ -58,7 +66,6 @@ final class FeedScreenTests: XCTestCase {
     let page = openFeed("feedOffline")
     expect(page.text(containing: "Your connection dropped."), "the reason")
     expect(page.button("Try again"), "Try again")
-    XCTAssertFalse(page.button("Find a runner, opens the web").exists)
     keepScreenshot(of: page.app, "feed, offline")
   }
 

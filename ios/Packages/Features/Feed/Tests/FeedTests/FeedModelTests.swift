@@ -26,7 +26,9 @@ final class FeedModelTests {
       source: source, waitingRuns: source,
       photos: PhotoLoader(source: source, folder: folder, clock: clock), clock: clock,
       stale: Self.fiveMinutes,
-      exits: .init { [weak self] in self?.gates += 1 } log: { [weak self] in self?.logged.append($0) }
+      exits: .init { [weak self] in self?.gates += 1 } log: { [weak self] in
+        self?.logged.append($0)
+      } openTheCall: {}
     )
   }
 

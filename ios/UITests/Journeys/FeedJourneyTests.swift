@@ -39,6 +39,24 @@ final class FeedJourneyTests: XCTestCase {
     keepScreenshot(of: app, "one run, from the server")
   }
 
+  /// The runner has a saved city, and enough others ran in its weather.
+  @MainActor
+  func testARunnerReadsWhatOthersWoreInTheirWeather() async throws {
+    let seed = try SeedClient()
+    let account = try await seed.account(journey: "conditions")
+    _ = try await seed.seed("your-conditions", for: account)
+
+    let app = XCUIApplication()
+    try app.launch(as: account)
+    let page = AppPage(app: app)
+    XCTAssertTrue(page.screen("feed").waitForExistence(timeout: 30), "the feed")
+    let matched = page.text(containing: "runners logged this")
+    XCTAssertTrue(matched.waitForExistence(timeout: 30), "the match")
+    XCTAssertTrue(page.text(containing: "Weather for ").exists, "the place")
+    XCTAssertTrue(page.text(containing: "Tops, ").exists, "what they wore")
+    keepScreenshot(of: app, "your conditions, from the server")
+  }
+
   /// What floats over the feed stays readable over any photo (#1970).
   @MainActor
   func testPhotosScrollPastWhatFloatsOverThem() async throws {

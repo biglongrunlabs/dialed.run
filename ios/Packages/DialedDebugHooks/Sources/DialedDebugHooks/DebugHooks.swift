@@ -10,7 +10,8 @@
 
   /// Everything the app's screens ask of the server. The API client is it, and
   /// a screen test's stub.
-  public typealias AppServices = ClosetSource & EntrySource & FeedSource & GateService & PhotoSource & SignInService
+  public typealias AppServices = ClosetSource & ConditionsSource & EntrySource & FeedSource & GateService
+    & PhotoSource & SignInService
 
   /// What a test run asked of a Debug build through its launch environment
   /// and arguments (docs/ios/workplan/05-testing.md, section 4).
@@ -94,7 +95,8 @@
 
   /// Everything the app's screens ask of the server. The API client is it, and
   /// a screen test's stub.
-  public typealias AppServices = ClosetSource & EntrySource & FeedSource & GateService & PhotoSource & SignInService
+  public typealias AppServices = ClosetSource & ConditionsSource & EntrySource & FeedSource & GateService
+    & PhotoSource & SignInService
 
   public enum DialedDebugHooks {
     public static func configure(_: [String: String]) -> DebugSettings {

@@ -32,14 +32,17 @@ public final class FeedModel {
   public struct Exits {
     let askGate: @MainActor () async -> Void
     let log: @MainActor (UUID) -> Void
+    let openTheCall: @MainActor () -> Void
 
-    /// `askGate` asks the app's root what is unfinished, and `log` opens a run
-    /// that is ready to log.
+    /// `askGate` asks the app's root what is unfinished, `log` opens a run that
+    /// is ready to log, and `openTheCall` goes to its tab.
     public init(
-      askGate: @escaping @MainActor () async -> Void, log: @escaping @MainActor (UUID) -> Void
+      askGate: @escaping @MainActor () async -> Void, log: @escaping @MainActor (UUID) -> Void,
+      openTheCall: @escaping @MainActor () -> Void
     ) {
       self.askGate = askGate
       self.log = log
+      self.openTheCall = openTheCall
     }
   }
 
@@ -77,8 +80,12 @@ public final class FeedModel {
   public private(set) var reads = 0
   /// Show more, which is one attempt at a time.
   public private(set) var paging = ControlModel()
+  public let conditions: ConditionsModel
+  /// How many ran in the weather at the runner's saved place, over the posts.
+  public private(set) var line: ConditionsLine?
   /// Whether the feed is scrolled to its top, where new runs are shown. Below
-  /// it, they go in over what the runner is reading.
+  /// it, they go in over what the runner is reading, and a line that comes is
+  /// dropped.
   public var isAtTop = true
   /// The run whose own page is open.
   public var opened: String?
@@ -87,6 +94,7 @@ public final class FeedModel {
   /// The page of the website that is open for one run.
   public var runPage: RunWebPage?
 
+  private var picked: FeedTab?
   private var shown: Shown?
   private var isOutdated = false
   private var waiting: ReadyRun?
@@ -102,7 +110,7 @@ public final class FeedModel {
 
   /// A feed older than `stale` is read again when the runner comes back to it.
   public init(
-    source: any FeedSource, waitingRuns: any WaitingRunSource, photos: PhotoLoader,
+    source: any FeedSource & ConditionsSource, waitingRuns: any WaitingRunSource, photos: PhotoLoader,
     clock: any Clock, stale: TimeInterval, exits: Exits
   ) {
     self.source = source
@@ -111,6 +119,14 @@ public final class FeedModel {
     self.clock = clock
     self.stale = stale
     self.exits = exits
+    conditions = ConditionsModel(source: source, clock: clock, stale: stale, askGate: exits.askGate)
+  }
+
+  /// A runner who follows nobody starts on Your conditions. Once they have
+  /// picked, their pick holds.
+  public var tab: FeedTab {
+    get { picked ?? (shown?.following == 0 ? .conditions : .following) }
+    set { picked = newValue }
   }
 
   public var content: Content {
@@ -144,6 +160,7 @@ public final class FeedModel {
       return
     }
     await read(.asShown)
+    await readLine()
   }
 
   /// The runner pressed Try again, or closed a page of the website. A read
@@ -152,12 +169,14 @@ public final class FeedModel {
     waiting = await waitingRuns.waitingRun()
     isOutdated = isLoading
     await read(.asShown)
+    await readBeside()
   }
 
   /// The runner pulled the feed down.
   public func refresh() async {
     waiting = await waitingRuns.waitingRun()
     await read(.first)
+    await readBeside()
   }
 
   public func showMore() async {
@@ -186,6 +205,15 @@ public final class FeedModel {
   /// Another runner's run, reported from the feed.
   public func report(_ tile: PostTile) {
     runPage = .report(id: tile.id)
+  }
+
+  /// The website saves a city until the app does.
+  public func setCity() {
+    page = .howYouRun
+  }
+
+  public func openTheCall() {
+    exits.openTheCall()
   }
 
   public func logWaitingRun() {
@@ -228,6 +256,27 @@ public final class FeedModel {
       notice = failure.cause
       failures += 1
       await finish(failure)
+    }
+  }
+
+  /// What is read with the posts, once the runner asked for all of it.
+  private func readBeside() async {
+    if tab == .conditions {
+      await conditions.refresh()
+    }
+    await readLine()
+  }
+
+  /// It is extra, so a failure leaves the feed as it is and is not said.
+  private func readLine() async {
+    guard let unit = shown?.units.temperature, notice == nil else { return }
+    do {
+      let worn = try await source.savedWornNow()
+      if isAtTop {
+        line = worn.flatMap { ConditionsLine($0, in: unit) }
+      }
+    } catch {
+      return
     }
   }
 

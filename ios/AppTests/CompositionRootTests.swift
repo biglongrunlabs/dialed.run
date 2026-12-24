@@ -43,7 +43,7 @@ struct CompositionRootTests {
     #expect(model.screen == .starting)
     #expect(root.signInModel().screen == .logIn)
     #expect(root.closetModel(root: model).screen == .closet)
-    #expect(root.feedModel(root: model).screen == .feed)
+    #expect(root.feedModel(root: model) {}.screen == .feed)
     #expect(root.homeModel(root: model).tab == .feed)
   }
 

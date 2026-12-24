@@ -20,7 +20,7 @@ struct GoldenFilesTests {
     #expect(
       Set(files.map(\.lastPathComponent))
         == [
-          "audience.json", "closet.json", "days.json", "feed.json", "measures.json",
+          "audience.json", "closet.json", "conditions.json", "days.json", "feed.json", "measures.json",
           "temperature.json", "verdicts.json"
         ]
     )

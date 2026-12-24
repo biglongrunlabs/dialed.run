@@ -6,6 +6,17 @@ public protocol FeedSource: Sendable {
   /// The first page with no cursor, else the page after it.
   func feed(after cursor: String?) async throws -> FeedPage
   func units() async throws -> Units
+  /// What other runners wore in the weather at the runner's saved place, for
+  /// the line over the feed.
+  func savedWornNow() async throws -> WornNow?
+}
+
+/// The server's part of Your conditions.
+public protocol ConditionsSource: Sendable {
+  func feedPlace() async throws -> FeedPlace
+  /// Nothing before there is a reading for the place.
+  func wornNow(at spot: Spot) async throws -> WornNow?
+  func units() async throws -> Units
 }
 
 /// The runs on this phone that are not logged yet.

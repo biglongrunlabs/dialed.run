@@ -45,6 +45,18 @@ struct LiveServices: AppServices {
     try await client.entry(id)
   }
 
+  func feedPlace() async throws -> FeedPlace {
+    try await client.feedPlace()
+  }
+
+  func wornNow(at spot: Spot) async throws -> WornNow? {
+    try await client.wornNow(at: spot)
+  }
+
+  func savedWornNow() async throws -> WornNow? {
+    try await client.savedWornNow()
+  }
+
   func units() async throws -> Units {
     try await client.units()
   }

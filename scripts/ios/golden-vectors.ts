@@ -41,6 +41,7 @@ import {
 import {
   garmentCategories,
   garmentCategoryLabels,
+  uiGroupLabels,
   uiGroups,
 } from "../../src/lib/contracts/garments";
 import {
@@ -66,7 +67,14 @@ import {
   runDayOf,
   runZoneOf,
 } from "../../src/lib/dates";
+import { chipPlaceName, regionsAbbreviatedAs } from "../../src/lib/place-name";
 import { garmentTypeLabels } from "../../src/modules/closet/type-labels";
+import { SHARE_WORDS } from "../../src/modules/feed/consensus/bar-share";
+import {
+  feelsConditions,
+  matchedConditions,
+  sameConditionsSaid,
+} from "../../src/modules/feed/consensus/conditions-words";
 import { postedLabel } from "../../src/modules/feed/posted";
 import { verdictHue, verdictTextHue } from "../../src/ui/verdict-hue";
 
@@ -434,6 +442,78 @@ function feed(): Readonly<Record<string, readonly Vector[]>> {
   };
 }
 
+const PRECIPS = ["dry", "damp", "wet"] as const;
+
+const LETTERS = Array.from({ length: 26 }, (_, index) =>
+  String.fromCodePoint(65 + index),
+);
+
+/**
+ * Every region the web abbreviates, found by asking for each code of two or
+ * three letters, so none is listed twice.
+ */
+function abbreviatedRegions(): readonly string[] {
+  const pairs = LETTERS.flatMap((a) => LETTERS.map((b) => `${a}${b}`));
+  const codes = [
+    ...pairs,
+    ...pairs.flatMap((pair) => LETTERS.map((c) => `${pair}${c}`)),
+  ];
+  return codes.flatMap((code) => regionsAbbreviatedAs(code));
+}
+
+/**
+ * Names whose parts are few, blank, or a county or district.
+ */
+const PLACES = [
+  "Portland",
+  "Singapore, Singapore",
+  "Oslo, Oslo, Norway",
+  "Minneapolis, MN, United States",
+  "Minneapolis, Hennepin County, Minnesota, United States",
+  "Portland, , Oregon , USA",
+  "Washington, District of Columbia, United States",
+  "Countyline, Ohio, United States of America",
+  "",
+];
+
+/**
+ * What Your conditions says, and how it names a place.
+ */
+function conditions(): Readonly<Record<string, readonly Vector[]>> {
+  return {
+    words: RANGES.flatMap((range) =>
+      TEMP_UNITS.flatMap((temp) =>
+        PRECIPS.map((precip) => {
+          const band = { ...range, feelsC: range.minC, precip };
+          const units = { temp, distance: "mi" } as const;
+          return {
+            ...band,
+            unit: temp,
+            matched: matchedConditions(band, units),
+            feels: feelsConditions(band, units),
+            sameSaid: sameConditionsSaid(band, undefined, units),
+            sameInWindowSaid: sameConditionsSaid(band, 14, units),
+          };
+        }),
+      ),
+    ),
+    shareWords: Object.entries(SHARE_WORDS).map(([share, out]) => ({
+      share,
+      out,
+    })),
+    groupLabels: Object.entries(uiGroupLabels()).map(([group, out]) => ({
+      group,
+      out,
+    })),
+    placeNames: [
+      ...PLACES,
+      ...["United States", "Canada", "Australia", "France"].flatMap((country) =>
+        abbreviatedRegions().map((region) => `Springfield, ${region}, ${country}`),
+      ),
+    ].map((address) => ({ address, out: chipPlaceName(address) })),
+  };
+}
+
 /**
  * Where the files go, from the repo's root.
  */
@@ -447,6 +527,7 @@ export function goldenFiles(): ReadonlyMap<string, string> {
   const subjects = {
     audience,
     closet,
+    conditions,
     days,
     feed,
     measures,
