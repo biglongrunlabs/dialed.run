@@ -164,15 +164,17 @@ describe("the sentence above the photo", () => {
   it("uses the artboard's wording when nothing was found", () => {
     // Round 28 #5: "found nothing", never "no faces". The app does not
     // claim certainty it has not got.
-    expect(blurSummary({ detector: "ran", detected: 0, tapped: 0 })).toBe(
+    expect(
+      blurSummary({ detector: "ran", detected: 0, tapped: 0, found: 0 }),
+    ).toBe(
       "Auto-blur found nothing to cover. Tap the photo or a cell to blur an area.",
     );
   });
 
   it("reports what it blurred and invites a correction", () => {
-    expect(blurSummary({ detector: "ran", detected: 1, tapped: 0 })).toBe(
-      "Auto-blur covered 1 area. Tap the photo or a cell to change it.",
-    );
+    expect(
+      blurSummary({ detector: "ran", detected: 1, tapped: 0, found: 1 }),
+    ).toBe("Auto-blur covered 1 area. Tap the photo or a cell to change it.");
   });
 
   it.each([
@@ -181,9 +183,9 @@ describe("the sentence above the photo", () => {
     [5, "5 areas."],
     [6, "6 areas."],
   ])("writes %i in digits, always (round 26 #18)", (detected, expected) => {
-    expect(blurSummary({ detector: "ran", detected, tapped: 0 })).toContain(
-      `Auto-blur covered ${expected}`,
-    );
+    expect(
+      blurSummary({ detector: "ran", detected, tapped: 0, found: detected }),
+    ).toContain(`Auto-blur covered ${expected}`);
   });
 
   it("never claims a clean sweep it did not make", () => {
@@ -191,8 +193,14 @@ describe("the sentence above the photo", () => {
       detector: "unavailable",
       detected: 0,
       tapped: 0,
+      found: 0,
     });
-    const looked = blurSummary({ detector: "ran", detected: 0, tapped: 0 });
+    const looked = blurSummary({
+      detector: "ran",
+      detected: 0,
+      tapped: 0,
+      found: 0,
+    });
 
     // The distinction the whole design rests on: "no face found" after
     // looking and after NOT looking are the same words describing very
@@ -207,11 +215,16 @@ describe("the sentence above the photo", () => {
     // Whether the detector found nothing or never ran, in Auto-blur's
     // grammar (round 35 #51c): with no claim before it, the count names
     // its noun.
-    expect(blurSummary({ detector: "ran", detected: 0, tapped: 1 })).toBe(
-      "You covered 1 area. Tap one to undo.",
-    );
     expect(
-      blurSummary({ detector: "unavailable", detected: 0, tapped: 2 }),
+      blurSummary({ detector: "ran", detected: 0, tapped: 1, found: 0 }),
+    ).toBe("You covered 1 area. Tap one to undo.");
+    expect(
+      blurSummary({
+        detector: "unavailable",
+        detected: 0,
+        tapped: 2,
+        found: 0,
+      }),
     ).toBe("You covered 2 areas. Tap one to undo.");
   });
 
@@ -219,25 +232,45 @@ describe("the sentence above the photo", () => {
     // "Auto-blur covered" is a claim about detection; a runner's own tap
     // is not, and crediting the model for it would overstate what it
     // found. Round 35 #51c's words.
-    expect(blurSummary({ detector: "ran", detected: 2, tapped: 1 })).toBe(
-      "Auto-blur covered 2 areas. You covered 1 more. Tap one to undo.",
-    );
-    expect(blurSummary({ detector: "ran", detected: 1, tapped: 3 })).toBe(
-      "Auto-blur covered 1 area. You covered 3 more. Tap one to undo.",
-    );
+    expect(
+      blurSummary({ detector: "ran", detected: 2, tapped: 1, found: 2 }),
+    ).toBe("Auto-blur covered 2 areas. You covered 1 more. Tap one to undo.");
+    expect(
+      blurSummary({ detector: "ran", detected: 1, tapped: 3, found: 1 }),
+    ).toBe("Auto-blur covered 1 area. You covered 3 more. Tap one to undo.");
   });
 
   it("says each resting outcome in its own words", () => {
-    expect(blurSummary({ detector: "ran", detected: 1, tapped: 0 })).toBe(
-      "Auto-blur covered 1 area. Tap the photo or a cell to change it.",
-    );
-    expect(blurSummary({ detector: "ran", detected: 0, tapped: 0 })).toBe(
+    expect(
+      blurSummary({ detector: "ran", detected: 1, tapped: 0, found: 1 }),
+    ).toBe("Auto-blur covered 1 area. Tap the photo or a cell to change it.");
+    expect(
+      blurSummary({ detector: "ran", detected: 0, tapped: 0, found: 0 }),
+    ).toBe(
       "Auto-blur found nothing to cover. Tap the photo or a cell to blur an area.",
     );
     expect(
-      blurSummary({ detector: "unavailable", detected: 0, tapped: 0 }),
+      blurSummary({
+        detector: "unavailable",
+        detected: 0,
+        tapped: 0,
+        found: 0,
+      }),
     ).toBe(
       "Auto-blur couldn't check this photo. Tap anything you want covered.",
+    );
+  });
+
+  it("says nothing is covered once the runner has uncovered every face", () => {
+    const ran = { detector: "ran", found: 2 } as const;
+    expect(blurSummary({ ...ran, detected: 0, tapped: 0 })).toBe(
+      "Nothing is covered now. Tap the photo or a cell to blur an area.",
+    );
+    expect(blurSummary({ ...ran, detected: 1, tapped: 0 })).toBe(
+      "Auto-blur covered 1 area. Tap the photo or a cell to change it.",
+    );
+    expect(blurSummary({ ...ran, detected: 0, tapped: 1 })).toBe(
+      "You covered 1 area. Tap one to undo.",
     );
   });
 
@@ -291,17 +324,78 @@ describe("a tap on the photo", () => {
     }
   });
 
-  it("never undoes a detected face — that is the toggle's job", () => {
-    const tapped = afterTap([face], 50, 50, 1000, 500);
-    expect(tapped).toHaveLength(2);
-    expect(tapped[0]).toBe(face);
-    expect(tapped[1]).toMatchObject({ source: "tapped", x: 25, y: 25 });
+  it("uncovers a detected face, anywhere it is drawn covered", () => {
+    // 100 square, grown by 35%: 117.5 on the photo each way.
+    const other: BlurRegion = { ...face, x: 600 };
+    for (const [x, y] of [
+      [50, 50],
+      [0, 0],
+      [117.5, 117.5],
+    ] as const) {
+      expect([x, y, afterTap([face, other], x, y, 1000, 500)]).toEqual([
+        x,
+        y,
+        [other],
+      ]);
+    }
+    expect(afterTap([face], 118, 50, 1000, 500)).toHaveLength(2);
+  });
+
+  it("covers the bare spot again on the next tap, as the runner's", () => {
+    const bare = afterTap([face], 50, 50, 1000, 500);
+    expect(afterTap(bare, 50, 50, 1000, 500)).toEqual([
+      { x: 25, y: 25, width: 50, height: 50, source: "tapped" },
+    ]);
+  });
+
+  it("takes the smallest of the blurs under the finger, one a tap", () => {
+    const small: BlurRegion = {
+      x: 40,
+      y: 40,
+      width: 20,
+      height: 20,
+      source: "detected",
+    };
+    // Whichever was marked first, and whoever marked it.
+    expect(afterTap([small, face], 50, 50, 1000, 500)).toEqual([face]);
+    expect(afterTap([face, small], 50, 50, 1000, 500)).toEqual([face]);
+    // Shorter but wider is still the larger.
+    const wide: BlurRegion = {
+      x: 0,
+      y: 45,
+      width: 1000,
+      height: 30,
+      source: "tapped",
+    };
+    expect(afterTap([face, wide], 50, 50, 1000, 500)).toEqual([wide]);
+  });
+
+  it("takes one of two faces found in the very same place", () => {
+    expect(afterTap([face, face], 50, 50, 1000, 500)).toEqual([face]);
+  });
+
+  it("sizes a face by what is covered, not by the detector's crop", () => {
+    // 100 square as found, 135 as covered; the spot is 110.
+    const middle: BlurRegion = { ...face, x: 300, y: 200 };
+    const spot: BlurRegion = {
+      x: 295,
+      y: 195,
+      width: 110,
+      height: 110,
+      source: "tapped",
+    };
+    expect(afterTap([spot, middle], 350, 250, 1000, 500)).toEqual([middle]);
+  });
+
+  it("passes over a region that is nowhere on the photo", () => {
+    const off: BlurRegion = { ...face, x: 2000 };
+    expect(afterTap([off], 2050, 50, 1000, 500)).toHaveLength(2);
   });
 
   it("undoes the latest of two overlapping spots, and only that one", () => {
     const first = afterTap([], 300, 200, 1000, 500);
     const both = afterTap(first, 330, 200, 1000, 500);
-    // (310, 200) is inside both; the undo takes the newer.
+    // (310, 200) is inside both, the same size; the undo takes the newer.
     expect(afterTap(both, 310, 200, 1000, 500)).toEqual(first);
   });
 });
@@ -328,6 +422,22 @@ describe("the detector's answer as regions", () => {
     expect(detectedRegions({ status: "ran", faces: [] })).toEqual([]);
   });
 });
+
+/**
+A detected face with its middle at (x, y).
+*/
+function faceAt(x: number, y: number): BlurRegion {
+  return { x: x - 10, y: y - 20, width: 20, height: 40, source: "detected" };
+}
+
+/**
+The cells of a 300 by 600 photo that hold `region`.
+*/
+function cellsHolding(region: BlurRegion): string[] {
+  return BLUR_CELLS.filter((_name, cell) =>
+    isCellBlurred([region], cell, 300, 600),
+  );
+}
 
 describe("the keyboard's cells (R-84(b))", () => {
   it("names nine cells by position, in reading order", () => {
@@ -375,26 +485,48 @@ describe("the keyboard's cells (R-84(b))", () => {
     expect(afterCell(once, 4, 300, 300)).toStrictEqual([]);
   });
 
-  it("leaves detected faces and taps alone when a cell is undone", () => {
-    const face: BlurRegion = {
-      x: 100,
-      y: 100,
-      width: 100,
-      height: 100,
-      source: "detected",
-    };
+  it("holds a face in the one cell its middle is in", () => {
+    // 300x600: cells 100 across and 200 down.
+    expect(cellsHolding(faceAt(50, 100))).toStrictEqual(["top-left"]);
+    expect(cellsHolding(faceAt(150, 100))).toStrictEqual(["top"]);
+    expect(cellsHolding(faceAt(50, 300))).toStrictEqual(["left"]);
+    expect(cellsHolding(faceAt(299, 599))).toStrictEqual(["bottom-right"]);
+    // Over a line, it is in the cell with its middle.
+    expect(cellsHolding(faceAt(99, 199))).toStrictEqual(["top-left"]);
+    expect(cellsHolding(faceAt(101, 201))).toStrictEqual(["middle"]);
+    // Off the edge, by the middle of what is on the photo.
+    expect(cellsHolding(faceAt(-5, 100))).toStrictEqual(["top-left"]);
+    expect(cellsHolding(faceAt(900, 100))).toStrictEqual([]);
+  });
+
+  it("clears the faces a cell holds, and blurs it pressed again", () => {
+    const elsewhere = faceAt(250, 100);
+    const cleared = afterCell(
+      [faceAt(40, 100), elsewhere, faceAt(60, 100)],
+      0,
+      300,
+      600,
+    );
+    expect(cleared).toStrictEqual([elsewhere]);
+    expect(isCellBlurred(cleared, 0, 300, 600)).toBe(false);
+    expect(afterCell(cleared, 0, 300, 600)).toStrictEqual([
+      elsewhere,
+      { x: 0, y: 0, width: 100, height: 200, source: "tapped" },
+    ]);
+  });
+
+  it("leaves the runner's taps and other cells' faces alone", () => {
     const tap: BlurRegion = {
-      x: 0,
-      y: 0,
+      x: 110,
+      y: 110,
       width: 10,
       height: 10,
       source: "tapped",
     };
-    // A detected box the size of the cell is not the runner's cell.
-    expect(isCellBlurred([face], 4, 300, 300)).toBe(false);
-    const pressed = afterCell([face, tap], 4, 300, 300);
+    const others = [faceAt(50, 50), tap];
+    const pressed = afterCell(others, 4, 300, 300);
     expect(pressed).toHaveLength(3);
-    expect(afterCell(pressed, 4, 300, 300)).toStrictEqual([face, tap]);
+    expect(afterCell(pressed, 4, 300, 300)).toStrictEqual(others);
   });
 
   it("matches a cell only on all four edges", () => {

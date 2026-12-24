@@ -135,7 +135,11 @@ struct PhotoFile: Decodable {
   struct Clamp: Decodable { let photo: Size, box: Region, out: Region? }
   struct TapRegion: Decodable { let photo: Size, point: Point, out: Region }
   struct Tap: Decodable { let photo: Size, before: [Mark], point: Point, out: [Mark] }
-  struct Cell: Decodable { let photo: Size, index: Int, region: Region, once: [Mark], twice: [Mark] }
+  struct Cell: Decodable { let photo: Size, index: Int, region: Region }
+  struct Press: Decodable {
+    let photo: Size, before: [Mark], index: Int, isCovered: Bool, out: [Mark]
+  }
+
   struct Blocks: Decodable {
     let photo: Size, box: Region, source: String, out: Region?, columns: Int?, rows: Int?
   }
@@ -146,6 +150,7 @@ struct PhotoFile: Decodable {
   let tapRegion: [TapRegion]
   let afterTap: [Tap]
   let cells: [Cell]
+  let afterCell: [Press]
   let coveredBlocks: [Blocks]
 }
 

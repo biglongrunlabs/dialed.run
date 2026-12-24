@@ -2136,3 +2136,104 @@ function picker(): HTMLInputElement {
   if (found === null) throw new Error("no picker");
   return found;
 }
+
+describe("uncovering a face the detector found", () => {
+  const FACES = [
+    { x: 100, y: 100, width: 50, height: 50 },
+    { x: 800, y: 800, width: 50, height: 50 },
+  ];
+
+  function renderWithFaces(overrides: Partial<BlurPipeline> = {}): {
+    painted: BlurRegion[][];
+    detect: ReturnType<typeof vi.fn<BlurPipeline["detect"]>>;
+  } {
+    const detect = vi
+      .fn<BlurPipeline["detect"]>()
+      .mockResolvedValue({ status: "ran", faces: FACES });
+    const { pipeline, painted } = fakePipeline({ detect, ...overrides });
+    render(
+      <PhotoBlur
+        file={PHOTO}
+        onReady={vi.fn()}
+        onCancel={noop}
+        pipeline={pipeline}
+        storage={emptyStorage()}
+      />,
+    );
+    return { painted, detect };
+  }
+
+  it("clears it from the keyboard, and counts what is left", async () => {
+    const user = userEvent.setup();
+    const { painted } = renderWithFaces();
+    await screen.findByText(/^Auto-blur covered 2 areas\./);
+    const cell = screen.getByRole("button", { name: "Blur top-left" });
+    expect(cell).toHaveAttribute("aria-pressed", "true");
+
+    cell.focus();
+    await user.keyboard("{Enter}");
+
+    await screen.findByText(/^Auto-blur covered 1 area\./);
+    expect(cell).toHaveAttribute("aria-pressed", "false");
+    expect(painted.at(-1)).toStrictEqual([{ ...FACES[1], source: "detected" }]);
+  });
+
+  it("leaves Blur faces on when the last one goes, and does not look again", async () => {
+    const user = userEvent.setup();
+    const { painted, detect } = renderWithFaces();
+    await screen.findByText(/^Auto-blur covered 2 areas\./);
+    await user.click(screen.getByRole("button", { name: "Blur top-left" }));
+    await user.click(screen.getByRole("button", { name: "Blur bottom-right" }));
+
+    await waitFor(() => {
+      expect(painted.at(-1)).toStrictEqual([]);
+    });
+    expect(
+      screen.getByText(
+        "Nothing is covered now. Tap the photo or a cell to blur an area.",
+      ),
+    ).toBeVisible();
+    expect(screen.getByRole("switch", { name: "Blur faces" })).toBeChecked();
+    expect(detect).toHaveBeenCalledOnce();
+  });
+
+  it("brings them back when Blur faces is turned off and on", async () => {
+    const user = userEvent.setup();
+    const { painted } = renderWithFaces();
+    await screen.findByText(/^Auto-blur covered 2 areas\./);
+    await user.click(screen.getByRole("button", { name: "Blur top-left" }));
+    await screen.findByText(/^Auto-blur covered 1 area\./);
+
+    const toggle = screen.getByRole("switch", { name: "Blur faces" });
+    await user.click(toggle);
+    await user.click(toggle);
+
+    await screen.findByText(/^Auto-blur covered 2 areas\./);
+    expect(painted.at(-1)).toHaveLength(2);
+  });
+
+  it("keeps it uncovered when Try again paints the photo again", async () => {
+    const user = userEvent.setup();
+    const toFile = vi
+      .fn<BlurPipeline["toFile"]>()
+      .mockResolvedValueOnce(BLURRED)
+      .mockResolvedValueOnce(undefined)
+      .mockResolvedValue(BLURRED);
+    const { painted, detect } = renderWithFaces({ toFile });
+    await waitFor(() => {
+      expect(toFile).toHaveBeenCalledOnce();
+    });
+    await user.click(screen.getByRole("button", { name: "Blur top-left" }));
+
+    await user.click(await screen.findByRole("button", { name: "Try again" }));
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole("button", { name: "Use this photo" }),
+      ).not.toHaveAttribute("aria-disabled");
+    });
+    expect(toFile).toHaveBeenCalledTimes(3);
+    expect(detect).toHaveBeenCalledOnce();
+    expect(painted.at(-1)).toStrictEqual([{ ...FACES[1], source: "detected" }]);
+  });
+});

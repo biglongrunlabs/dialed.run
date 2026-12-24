@@ -15,6 +15,7 @@ import {
   BLUR_CELLS,
   cellRegion,
   clamped,
+  isCellBlurred,
   padded,
   tapRegion,
   type BlurRegion,
@@ -75,9 +76,18 @@ const FACE: BlurRegion = {
   source: "detected",
 };
 
+const face = (x: number, y: number, size = 100): BlurRegion => ({
+  x,
+  y,
+  width: size,
+  height: size,
+  source: "detected",
+});
+
 /**
  * Each tap, on what is already there: none, a face, a spot at each edge and
- * just past it, and the later of two that overlap.
+ * just past it, a face's grown edge and just past it, a face hanging off the
+ * photo, and the smallest of those that overlap, or the later of two alike.
  */
 const TAPS: readonly {
   readonly before: readonly BlurRegion[];
@@ -95,6 +105,39 @@ const TAPS: readonly {
   { before: [spot(100, 100)], x: 150, y: 200.5 },
   { before: [spot(100, 100), FACE, spot(150, 150)], x: 175, y: 175 },
   { before: [spot(150, 150), spot(100, 100), FACE], x: 225, y: 225 },
+  { before: [FACE], x: 417.5, y: 282.5 },
+  { before: [FACE], x: 418, y: 350 },
+  // A small face in a large one, marked first and last.
+  { before: [face(330, 330, 20), FACE], x: 340, y: 340 },
+  { before: [FACE, face(330, 330, 20)], x: 340, y: 340 },
+  // The spot is larger than the face was found, and smaller than it is drawn.
+  { before: [FACE, { ...spot(290, 290), width: 120, height: 120 }], x: 350, y: 350 },
+  // Most of the face is off the photo, so what shows of it is the smaller.
+  { before: [face(-80, 0), spot(0, 0)], x: 10, y: 50 },
+  { before: [face(5000, 5000)], x: 5050, y: 5050 },
+  { before: [FACE, FACE, spot(350, 350)], x: 310, y: 310 },
+];
+
+/**
+ * What a cell may hold, on a photo whose thirds are whole: a face, one whose
+ * middle is exactly on two lines, two faces in one cell, one over the edge,
+ * one off the photo, the runner's taps, and a blur of the whole cell.
+ */
+const NINTHS = { width: 900, height: 600 };
+const HELD: readonly (readonly BlurRegion[])[] = [
+  [],
+  [face(100, 50)],
+  [face(250, 150)],
+  [face(20, 20, 60), face(120, 60, 60), face(700, 450)],
+  [face(-60, 20)],
+  [face(850, 560)],
+  [face(5000, 5000)],
+  [spot(300, 200)],
+  [
+    face(400, 250),
+    { ...cellRegion(4, NINTHS.width, NINTHS.height), source: "tapped" },
+    spot(410, 260),
+  ],
 ];
 
 /**
@@ -144,16 +187,22 @@ export function photoVectors(): Readonly<Record<string, readonly Vector[]>> {
       })),
     ),
     cells: inEachPhoto((width, height) =>
-      BLUR_CELLS.map((name, index) => {
-        const once = afterCell([FACE], index, width, height);
-        return {
-          name,
+      BLUR_CELLS.map((name, index) => ({
+        name,
+        index,
+        region: shape(cellRegion(index, width, height)),
+      })),
+    ),
+    afterCell: [NINTHS, ...PHOTOS].flatMap(({ width, height }) =>
+      HELD.flatMap((before) =>
+        BLUR_CELLS.map((_name, index) => ({
+          photo: { width, height },
+          before: marks(before),
           index,
-          region: shape(cellRegion(index, width, height)),
-          once: marks(once),
-          twice: marks(afterCell(once, index, width, height)),
-        };
-      }),
+          isCovered: isCellBlurred(before, index, width, height),
+          out: marks(afterCell(before, index, width, height)),
+        })),
+      ),
     ),
     coveredBlocks: inEachPhoto((width, height) =>
       BOXES.flatMap((box) =>

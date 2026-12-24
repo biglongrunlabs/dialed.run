@@ -35,7 +35,7 @@ struct PhotoTests {
     }
   }
 
-  @Test func `a tap on the runner's own spot takes away the last one there`() {
+  @Test func `a tap takes away the smallest blur under it, or covers a bare spot`() {
     for row in web.afterTap {
       var marks = BlurMarks(on: row.photo.size, row.before.map(\.mark))
       marks.tap(left: row.point.left, top: row.point.top)
@@ -43,19 +43,23 @@ struct PhotoTests {
     }
   }
 
-  @Test func `a cell is covered, then uncovered`() throws {
+  @Test func `a cell is a ninth of the photo`() throws {
     for row in web.cells {
       let cell = try #require(BlurCell(rawValue: row.index))
       #expect(cell.region(in: row.photo.size) == row.region.region)
-      var marks = BlurMarks(on: row.photo.size, row.twice.map(\.mark))
-      #expect(!marks.isCovered(cell))
-      marks.toggle(cell)
-      #expect(marks.marks == row.once.map(\.mark))
-      #expect(marks.isCovered(cell))
-      marks.toggle(cell)
-      #expect(marks.marks == row.twice.map(\.mark))
     }
     #expect(BlurCell.allCases.map(\.rawValue) == Array(0 ..< 9))
+  }
+
+  @Test func `pressing a cell uncovers what it holds, or covers it whole`() throws {
+    for row in web.afterCell {
+      let cell = try #require(BlurCell(rawValue: row.index))
+      var marks = BlurMarks(on: row.photo.size, row.before.map(\.mark))
+      #expect(marks.isCovered(cell) == row.isCovered)
+      marks.toggle(cell)
+      #expect(marks.marks == row.out.map(\.mark))
+      #expect(marks.isCovered(cell) == !row.isCovered)
+    }
   }
 
   @Test func `a mark is reduced to the web's blocks, in whole pixels outwards`() throws {

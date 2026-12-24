@@ -15,8 +15,7 @@ public struct BlurBlocks: Hashable, Sendable {
 
   /// Nil for a mark that is not on the photo.
   init?(_ mark: BlurMark, on size: PhotoSize) {
-    let region = mark.source == .detected ? mark.region.padded() : mark.region
-    guard let shape = region.clamped(to: size) else { return nil }
+    guard let shape = mark.covered(on: size) else { return nil }
     left = Int(shape.left.rounded(.down))
     top = Int(shape.top.rounded(.down))
     width = Int((shape.left + shape.width).rounded(.up)) - left

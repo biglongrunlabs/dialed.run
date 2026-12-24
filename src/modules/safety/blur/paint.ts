@@ -5,7 +5,7 @@
  * model, no drawing) so each is testable on its own terms: this one needs
  * a canvas, and only this one does.
  */
-import { clamped, padded, type BlurRegion, type Region } from "./regions";
+import { coveredRegion, type BlurRegion, type Region } from "./regions";
 
 /**
  * How far down a region is scaled before being drawn back up.
@@ -86,14 +86,7 @@ export function coveredBlocks(
   imageWidth: number,
   imageHeight: number,
 ): (Region & { columns: number; rows: number }) | undefined {
-  const shape = clamped(
-    // Detected boxes are padded; a tap is not. A runner tapping has
-    // already chosen the spot, and growing it would move the blur away
-    // from where they pointed.
-    region.source === "detected" ? padded(region) : region,
-    imageWidth,
-    imageHeight,
-  );
+  const shape = coveredRegion(region, imageWidth, imageHeight);
   return (
     shape && {
       ...shape,

@@ -12,6 +12,13 @@ public struct BlurMark: Hashable, Sendable {
     self.region = region
     self.source = source
   }
+
+  /// What it covers: a face grown to the head, a runner's own spot as they put
+  /// it, and only the part that is on the photo.
+  func covered(on size: PhotoSize) -> PhotoRegion? {
+    let whole = source == .detected ? region.padded() : region
+    return whole.clamped(to: size)
+  }
 }
 
 /// The ninths of a photo, which a runner who does not point can cover.
@@ -40,12 +47,19 @@ public struct BlurMarks: Hashable, Sendable {
   /// A tap covers about a head, whatever the photo's size.
   static let tapRatio = 0.1
 
-  /// Covers a spot round the tap, or takes away the last spot of the runner's
-  /// own that is under it. A tap on a face the detector found covers it again.
+  /// Takes away the blur under the tap, the detector's too: the smallest, and
+  /// the last of two the same size. On a bare spot, it covers one.
   public mutating func tap(left: Double, top: Double) {
-    let isUnder = { (mark: BlurMark) in mark.source == .tapped && mark.region.contains(left: left, top: top) }
-    if let last = marks.lastIndex(where: isUnder) {
-      marks.remove(at: last)
+    var hit: (index: Int, area: Double)?
+    for (index, mark) in marks.enumerated() {
+      guard let shape = mark.covered(on: size), shape.contains(left: left, top: top) else { continue }
+      let area = shape.width * shape.height
+      if area <= hit?.area ?? .infinity {
+        hit = (index, area)
+      }
+    }
+    if let hit {
+      marks.remove(at: hit.index)
       return
     }
     let side = Double(min(size.width, size.height)) * Self.tapRatio
@@ -54,18 +68,29 @@ public struct BlurMarks: Hashable, Sendable {
     )
   }
 
-  /// Covers the cell, or uncovers it.
+  /// Uncovers what the cell holds, faces included, or covers the whole cell
+  /// when it holds nothing.
   public mutating func toggle(_ cell: BlurCell) {
-    let mark = BlurMark(cell.region(in: size), .tapped)
-    if let covered = marks.firstIndex(of: mark) {
-      marks.remove(at: covered)
+    if isCovered(cell) {
+      marks = marks.filter { !isHeld($0, in: cell) }
     } else {
-      marks.append(mark)
+      marks.append(BlurMark(cell.region(in: size), .tapped))
     }
   }
 
   public func isCovered(_ cell: BlurCell) -> Bool {
-    marks.contains(BlurMark(cell.region(in: size), .tapped))
+    marks.contains { isHeld($0, in: cell) }
+  }
+
+  /// A cell holds the runner's own blur of exactly the cell, and each face
+  /// whose covered part has its middle there. So each face is in one cell, and
+  /// a runner who does not point can reach every one.
+  private func isHeld(_ mark: BlurMark, in cell: BlurCell) -> Bool {
+    guard mark.source == .detected else { return mark.region == cell.region(in: size) }
+    guard let shape = mark.covered(on: size) else { return false }
+    let column = Int((shape.left + shape.width / 2) * 3 / Double(size.width))
+    let row = Int((shape.top + shape.height / 2) * 3 / Double(size.height))
+    return row * 3 + column == cell.rawValue
   }
 
   /// What to draw over the photo, in order.
