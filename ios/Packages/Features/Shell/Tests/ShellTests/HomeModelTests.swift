@@ -28,8 +28,8 @@ struct HomeModelTests {
     }
   }
 
-  @Test func `it starts on the closet with no page open`() {
-    #expect(model.tab == .closet)
+  @Test func `it starts on the feed with no page open`() {
+    #expect(model.tab == .feed)
     #expect(model.page == nil)
   }
 
@@ -47,7 +47,7 @@ struct HomeModelTests {
     #expect(model.page == page)
   }
 
-  @Test(arguments: zip(UnbuiltTab.allCases, [WebPage.feed, .call]))
+  @Test(arguments: zip(UnbuiltTab.allCases, [WebPage.call]))
   func `a tab with no screen opens the website's`(tab: UnbuiltTab, page: WebPage) {
     model.open(tab)
     #expect(model.page == page)
@@ -97,6 +97,6 @@ struct HomeModelTests {
   }
 
   @Test func `a tab with no screen has its own name`() {
-    #expect(UnbuiltTab.allCases.map(\.name.text) == ["Feed", "Call"])
+    #expect(UnbuiltTab.allCases.map(\.name.text) == ["Call"])
   }
 }

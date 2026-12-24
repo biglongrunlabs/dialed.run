@@ -145,12 +145,17 @@ struct AppPage {
     app.descendants(matching: .any)
       .matching(NSPredicate(format: "label BEGINSWITH %@", "\(name), ")).firstMatch
   }
+
+  /// The feed's posts that say `words` somewhere in them, in its own order.
+  func posts(saying words: String) -> XCUIElementQuery {
+    app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", words))
+  }
 }
 
 @MainActor
 extension XCTestCase {
-  /// Launches the app in a state its debug hooks play, with no server, and
-  /// waits for `screen`.
+  /// Launches the app in a state its debug hooks play, with no server, goes to
+  /// `screen` where it is a tab of its own, and waits for it.
   func launchStubbed(
     _ scenario: String, on screen: String, _ theme: XCUIDevice.Appearance = .light,
     size: String = "UICTContentSizeCategoryL"
@@ -161,6 +166,10 @@ extension XCTestCase {
     app.launchEnvironment["DIALED_STUB_SCENARIO"] = scenario
     app.launch()
     let page = AppPage(app: app)
+    if screen == "closet" {
+      expect(page.tab("Closet"), "the Closet tab")
+      page.tab("Closet").tap()
+    }
     XCTAssertTrue(page.screen(screen).waitForExistence(timeout: 10), screen)
     XCTAssertTrue(page.isDrawn(in: theme), "\(screen) is not drawn \(theme == .dark ? "dark" : "light")")
     return page

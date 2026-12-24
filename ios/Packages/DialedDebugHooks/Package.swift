@@ -32,6 +32,7 @@ let package = Package(
     .package(path: "../DialedMedia"),
     .package(path: "../DialedPlatform"),
     .package(path: "../DialedTestSupport"),
+    .package(path: "../Features/Feed"),
     .package(path: "../Features/Gates")
   ],
   targets: [
@@ -47,6 +48,7 @@ let package = Package(
         .product(name: "DialedMedia", package: "DialedMedia"),
         .product(name: "DialedPlatform", package: "DialedPlatform"),
         .product(name: "DialedTestSupport", package: "DialedTestSupport"),
+        .product(name: "Feed", package: "Feed"),
         .product(name: "Gates", package: "Gates")
       ],
       swiftSettings: strict

@@ -7,8 +7,7 @@ public import Observation
 @MainActor
 @Observable
 public final class HomeModel {
-  /// The closet comes first until the Feed has a screen (#1975).
-  public var tab = AppTab.closet
+  public var tab = AppTab.feed
   public var page: WebPage?
   public private(set) var signingOut = ControlModel()
 
@@ -58,21 +57,17 @@ public final class HomeModel {
 /// A tab the website stands in for, until the app has its screen. Each goes
 /// away with the screen that replaces it.
 public enum UnbuiltTab: CaseIterable, Sendable {
-  /// #1975.
-  case feed
   /// #1976.
   case call
 
   public var name: CopyKey {
     switch self {
-    case .feed: AppTab.feed.name
     case .call: AppTab.call.name
     }
   }
 
   var page: WebPage {
     switch self {
-    case .feed: .feed
     case .call: .call
     }
   }

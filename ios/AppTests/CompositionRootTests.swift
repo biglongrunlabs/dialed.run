@@ -4,6 +4,7 @@ import Closet
 import DialedDebugHooks
 import DialedDomain
 import DialedPlatform
+import Feed
 import Foundation
 import Gates
 import Shell
@@ -42,7 +43,8 @@ struct CompositionRootTests {
     #expect(model.screen == .starting)
     #expect(root.signInModel().screen == .logIn)
     #expect(root.closetModel(root: model).screen == .closet)
-    #expect(root.homeModel(root: model).tab == .closet)
+    #expect(root.feedModel(root: model).screen == .feed)
+    #expect(root.homeModel(root: model).tab == .feed)
   }
 
   @MainActor

@@ -22,7 +22,9 @@ views, and one `FeedScreen` that 428's tab table takes. Four steps, each usable.
 - States: loading, nobody yet, posts, more posts, the end, a failed first page,
   a failed next page. A failed next page keeps the posts above it.
 - Pull to refresh, and a reload on coming back after `FeedTiming.staleMinutes`.
-  Both put the first page in place of every page; a failure keeps what is shown.
+  Pulling down reads the first page. Coming back reads as many pages as were
+  shown, so the runner keeps their place. A failure keeps what is shown.
+- When Show more fails, the reason scrolls clear of Log a run.
 - **No copy on the phone** (item 15). With no signal it says so, with Try again.
 - No Useful button. "Find a runner" opens the website.
 - The waiting run's line (10g) asks a one-method `WaitingRunSource`. The app
@@ -45,7 +47,7 @@ build does not know draws nothing; it never fails the page.
 ## Contract touches
 
 - Schema, routes, bindings, queues, crons, `/v1`: **none**. No third-party package.
-- `ios/project.yml` (the owner's): the two new packages. Not added until the owner says yes.
+- `ios/project.yml` (the owner's): the two new packages. Approved by the owner, 2026-12-23.
 - `scripts/ios/golden-vectors.ts` and its test's file list (protected paths).
 - Screens: E1, E2 and D, as `following`, `your-conditions`, `entry` and
   `entry-photo-delete` in `ios/parity/screens.json`.
@@ -59,7 +61,9 @@ build does not know draws nothing; it never fails the page.
   the largest text and dark.
 - Journey, against the local Worker: `FeedJourneyTests` on the `following-feed`
   scenario, from the feed to an entry. It is new because no journey reaches the
-  feed; only a real server proves the page, the photo and the cursor agree.
+  feed; only a real server proves the page, the photo and the cursor agree. Its
+  second test scrolls `photo-feed`, a bright, a dark and a busy photo, past what
+  floats over them.
 
 ## Issues
 

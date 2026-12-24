@@ -30,6 +30,15 @@
     /// The same, until the closet is asked for a second time. Its photos wait
     /// for that too.
     case closetComesBack
+    /// Two pages of posts, with each part a card can have and lack.
+    case feedFull
+    case feedNobody
+    /// The runner follows people, and none has shared a run.
+    case feedQuiet
+    case feedLoading
+    case feedOffline
+    /// The first page comes, and the one after it does not.
+    case feedNoMore
 
     var startsSignedIn: Bool {
       switch self {

@@ -5,6 +5,7 @@
   import DialedDomain
   import DialedMedia
   import DialedPlatform
+  import Feed
   import Foundation
   import Gates
   import Synchronization
@@ -76,6 +77,16 @@
       default: break
       }
       return scenario.pieces
+    }
+
+    func feed(after cursor: String?) async throws -> FeedPage {
+      switch scenario {
+      case .feedLoading: try await Task.sleep(for: .seconds(600))
+      case .feedOffline: throw APIFailure.unreachable
+      case .feedNoMore where cursor != nil: throw APIFailure.unreachable
+      default: break
+      }
+      return scenario.feed(after: cursor, at: .now)
     }
 
     func units() async throws -> Units {

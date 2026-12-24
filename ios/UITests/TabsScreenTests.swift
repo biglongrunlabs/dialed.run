@@ -17,8 +17,6 @@ final class TabsScreenTests: XCTestCase {
   @MainActor
   func testATabWithNoScreenYetOffersTheWebsites() {
     let page = launchStubbed("closetFull", on: "closet")
-    page.tab("Feed").tap()
-    expect(page.button("Feed, opens the web"), "the Feed's button")
     page.tab("Call").tap()
     expect(page.button("Call, opens the web"), "the Call's button")
   }

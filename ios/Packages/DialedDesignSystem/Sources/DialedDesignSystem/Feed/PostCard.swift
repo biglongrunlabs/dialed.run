@@ -1,0 +1,196 @@
+public import DialedDomain
+public import SwiftUI
+import DialedDesignCore
+
+/// Who ran, when, and what they made of the kit.
+public struct PostAuthor {
+  let name: String
+  let initial: String
+  let posted: Forms
+  let device: String?
+  let tag: Forms?
+  let verdict: Verdict?
+
+  public init(
+    _ name: String, initial: String, posted: Forms, device: String?, tag: Forms?,
+    verdict: Verdict?
+  ) {
+    self.name = name
+    self.initial = initial
+    self.posted = posted
+    self.device = device
+    self.tag = tag
+    self.verdict = verdict
+  }
+}
+
+/// How far it was, and the weather, or a word in the weather's place.
+public struct PostStrip {
+  let distance: Forms
+  let conditions: Forms?
+  let indoor: CopyKey?
+
+  public init(_ distance: Forms, conditions: Forms?, indoor: CopyKey?) {
+    self.distance = distance
+    self.conditions = conditions
+    self.indoor = indoor
+  }
+}
+
+/// One shared run: whose and when, its first photo, then how far and in what
+/// weather (iOS-2 item 8). What a run does not have is left out.
+public struct PostCard<Credit: View>: View {
+  @Environment(\.dynamicTypeSize) private var size
+  private let author: PostAuthor
+  private let photo: PhotoItem?
+  private let place: PhotoPlace?
+  private let strip: PostStrip
+  private let said: String
+  private let credit: Credit
+
+  /// `said` is the whole card as one stop. `credit` is a stop of its own.
+  public init(
+    _ author: PostAuthor, photo: PhotoItem?, place: PhotoPlace?, strip: PostStrip, said: String,
+    @ViewBuilder credit: () -> Credit
+  ) {
+    self.author = author
+    self.photo = photo
+    self.place = place
+    self.strip = strip
+    self.said = said
+    self.credit = credit()
+  }
+
+  public var body: some View {
+    VStack(alignment: .leading, spacing: Space.step3) {
+      VStack(alignment: .leading, spacing: Space.step3) {
+        AuthorRow(author: author)
+        if let photo {
+          PhotoSlot(photo, .portrait, place: place)
+        }
+      }
+      .accessibilityElement(children: .ignore)
+      .accessibilityLabel(said)
+      measures
+    }
+    .padding(.vertical, Space.step4)
+  }
+
+  private var measures: some View {
+    row(spacing: Space.step3) {
+      Group {
+        MonoText(strip.distance)
+        if let conditions = strip.conditions {
+          MonoText(conditions, in: .dialedText)
+        }
+        if let indoor = strip.indoor {
+          MonoText(Forms(indoor.text), in: .muted)
+        }
+      }
+      .accessibilityHidden(true)
+      credit.frame(maxWidth: .infinity, alignment: size.isAccessibilitySize ? .leading : .trailing)
+    }
+    .frame(maxWidth: .infinity, minHeight: Height.target, alignment: .leading)
+    .overlay(alignment: .top) { rule }
+    .overlay(alignment: .bottom) { rule }
+  }
+
+  private var rule: some View {
+    Rectangle().fill(.role(.hairline)).frame(height: 1)
+  }
+
+  /// One line, or one under another once text is at an accessibility size.
+  private func row(spacing: Double, @ViewBuilder content: () -> some View) -> some View {
+    let layout = size.isAccessibilitySize
+      ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.step1))
+      : AnyLayout(HStackLayout(spacing: spacing))
+    return layout(content)
+  }
+}
+
+private struct AuthorRow: View {
+  @Environment(\.dynamicTypeSize) private var size
+  let author: PostAuthor
+
+  var body: some View {
+    HStack(alignment: .top, spacing: Space.step3) {
+      Monogram(author.initial)
+      VStack(alignment: .leading, spacing: Space.step1) {
+        Text(verbatim: author.name)
+          .lettered(TypeStep.body, .ink, .semibold)
+          .multilineTextAlignment(.leading)
+        MonoText(author.posted, .extraSmall, in: .muted)
+        if let device = author.device {
+          Text(verbatim: device).lettered(TypeStep.small, .quiet)
+        }
+        if size.isAccessibilitySize {
+          marks
+        }
+      }
+      .frame(maxWidth: .infinity, alignment: .leading)
+      if !size.isAccessibilitySize {
+        marks
+      }
+    }
+  }
+
+  private var marks: some View {
+    VStack(alignment: size.isAccessibilitySize ? .leading : .trailing, spacing: Space.step1) {
+      if let verdict = author.verdict {
+        VerdictChip(verdict)
+      }
+      if let tag = author.tag {
+        Bracketed(tag, .extraSmall)
+      }
+    }
+  }
+}
+
+/// A runner's first letter, where a picture of them would be.
+struct Monogram: View {
+  @ScaledMetric(relativeTo: .body) private var side = Space.step8 + Space.step1
+  private let letter: String
+
+  init(_ letter: String) {
+    self.letter = letter
+  }
+
+  var body: some View {
+    Text(verbatim: letter)
+      .lettered(TypeStep.body.inDisplayCapitals, .ink)
+      .frame(width: side, height: side)
+      .background(.role(.hairline), in: .circle)
+      .accessibilityHidden(true)
+  }
+}
+
+/// The shape of a post that has not come yet.
+public struct PostSkeleton: View {
+  public init() {}
+
+  public var body: some View {
+    VStack(alignment: .leading, spacing: Space.step3) {
+      Skeleton(TypeStep.body, width: 120)
+      Skeleton(TypeStep.monoXs, width: 72)
+      Rectangle().fill(.role(.hairline)).aspectRatio(4 / 5, contentMode: .fit).breathes()
+        .clipShape(.rect(cornerRadius: Radius.card))
+      Skeleton(TypeStep.monoSm)
+    }
+    .padding(.vertical, Space.step4)
+    .accessibilityHidden(true)
+  }
+}
+
+/// The band between two posts, which is stronger than any rule inside one. It
+/// runs to the edges of the screen, past the page's gutters.
+public struct PostBand: View {
+  public init() {}
+
+  public var body: some View {
+    Rectangle()
+      .fill(.role(.tint))
+      .frame(height: Space.step2)
+      .padding(.horizontal, -Space.step5)
+      .accessibilityHidden(true)
+  }
+}

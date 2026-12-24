@@ -15,7 +15,6 @@ public struct UnbuiltTabView: View {
 
   public var body: some View {
     switch tab {
-    case .feed: Screen(.feed, title) { button }
     case .call: Screen(.call, title) { button }
     }
   }

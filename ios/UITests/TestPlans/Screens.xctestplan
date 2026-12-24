@@ -19,6 +19,7 @@
   "testTargets": [
     {
       "skippedTests": [
+        "FeedJourneyTests",
         "HarnessJourneyTests",
         "ProbeTests",
         "SignInJourneyTests",

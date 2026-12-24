@@ -3,6 +3,7 @@ import ClosetFeatureUI
 import DialedDebugHooks
 import DialedDesignSystem
 import DialedDomain
+import FeedFeatureUI
 import Gates
 import GatesFeatureUI
 import Shell
@@ -32,7 +33,7 @@ struct DialedApp: App {
         } home: {
           HomeView(model: root.homeModel(root: model)) { tab, home in
             switch tab {
-            case .feed: UnbuiltTabView(.feed, model: home)
+            case .feed: FeedView(model: root.feedModel(root: model))
             case .closet: ClosetView(model: root.closetModel(root: model))
             case .call: UnbuiltTabView(.call, model: home)
             case .you: YouView(model: home)

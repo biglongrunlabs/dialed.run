@@ -21,6 +21,7 @@
       "skippedTests": [
         "ClosetScreenTests",
         "ColorSpecimenTests",
+        "FeedScreenTests",
         "FinishFirstScreenTests",
         "FormSpecimenTests",
         "IconSpecimenTests",

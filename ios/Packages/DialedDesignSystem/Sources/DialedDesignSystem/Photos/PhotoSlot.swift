@@ -50,7 +50,7 @@ public struct PhotoSlot: View {
   @ViewBuilder private var picture: some View {
     switch phase {
     case .loading: EmptyView()
-    case let .shown(image): Image(uiImage: image).resizable().scaledToFill()
+    case let .shown(image): CroppedPhoto(image: image)
     case .failed: FailedPhoto()
     }
   }
@@ -68,5 +68,23 @@ public struct PhotoSlot: View {
   private var label: String {
     let said = phase.isFailed ? place?.failed : place?.words
     return said ?? CopyKey.photo(.all).text
+  }
+}
+
+/// The photo, filling its slot from the middle. It is drawn and not laid out:
+/// a larger view that is clipped still counts at its full size to VoiceOver,
+/// whose outline would then run off the screen.
+private struct CroppedPhoto: View {
+  let image: UIImage
+
+  var body: some View {
+    Canvas { context, size in
+      let scale = max(size.width / image.size.width, size.height / image.size.height)
+      let width = image.size.width * scale
+      let height = image.size.height * scale
+      context.draw(Image(uiImage: image), in: CGRect(
+        x: (size.width - width) / 2, y: (size.height - height) / 2, width: width, height: height
+      ))
+    }
   }
 }

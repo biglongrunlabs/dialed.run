@@ -76,6 +76,10 @@ packages:
     path: Packages/Features/Closet
   ClosetFeatureUI:
     path: Packages/FeatureUI/ClosetFeatureUI
+  Feed:
+    path: Packages/Features/Feed
+  FeedFeatureUI:
+    path: Packages/FeatureUI/FeedFeatureUI
 targets:
   Dialed:
     type: application
@@ -104,6 +108,8 @@ targets:
       - package: GatesFeatureUI
       - package: Closet
       - package: ClosetFeatureUI
+      - package: Feed
+      - package: FeedFeatureUI
     info:
       path: App/Info.plist
       properties:
