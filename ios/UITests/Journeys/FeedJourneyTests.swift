@@ -45,13 +45,27 @@ final class FeedJourneyTests: XCTestCase {
     try app.launch(as: account)
     let page = AppPage(app: app)
     XCTAssertTrue(page.screen("feed").waitForExistence(timeout: 30), "the feed")
-    XCTAssertTrue(
-      page.posts(saying: "Verdict: Dialed").firstMatch.waitForExistence(timeout: 30), "a run"
-    )
-    for step in 1 ... 7 {
+    let posts = page.posts(saying: "Verdict: Dialed")
+    XCTAssertTrue(posts.firstMatch.waitForExistence(timeout: 30), "a run")
+
+    // The end is where a swipe moves nothing.
+    var seen: Set<String> = []
+    var lowest = CGRect.null
+    for step in 1 ... 40 {
       keepScreenshot(of: app, "photos, \(step)")
+      let shown = posts.allElementsBoundByIndex
+      seen.formUnion(shown.map(\.label))
+      let last = shown.last?.frame ?? .null
+      if seen.count == 5, last == lowest {
+        break
+      }
+      lowest = last
       app.swipeUp(velocity: .slow)
     }
-    XCTAssertTrue(page.button("Log a run").isHittable, "Log a run")
+    XCTAssertEqual(seen.count, 5, "every run")
+    let logRun = page.button("Log a run")
+    XCTAssertTrue(logRun.isHittable, "Log a run")
+    XCTAssertEqual(posts.allElementsBoundByIndex.last?.frame, lowest, "the end of the feed")
+    XCTAssertLessThanOrEqual(lowest.maxY, logRun.frame.minY, "the last run, clear of Log a run")
   }
 }
