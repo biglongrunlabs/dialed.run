@@ -30,6 +30,15 @@
     /// The same, until the closet is asked for a second time. Its photos wait
     /// for that too.
     case closetComesBack
+    /// The closet can be read, but no piece in it can be opened.
+    case pieceLoading
+    case pieceOffline
+    /// What comes of a pasted link. In every other scenario it is read at once.
+    case linkReading
+    case linkMissed
+    case linkNoReads
+    case linkRefused
+    case linkOffline
 
     var startsSignedIn: Bool {
       switch self {
@@ -61,7 +70,7 @@
         id: "1", name: "Rover Half-zip", brand: "Janji", category: "top", type: "halfZip",
         group: "tops", isRetired: false, isGeneric: false, isReading: false,
         worksAt: WorksAt(lowC: 3.3, highC: 7.8),
-        record: .init(runs: 9, judged: 9, dialed: 8, metres: 82076), photo: nil
+        record: .init(runs: 9, judged: 9, dialed: 8, warm: 0, cold: 0, metres: 82076), photo: nil
       ),
       ClosetPiece(
         id: "2", name: "Tee", brand: nil, category: "top", type: nil, group: "tops",
@@ -70,7 +79,7 @@
       ClosetPiece(
         id: "3", name: "Houdini Jacket", brand: "Patagonia", category: "top", type: "jacket",
         group: "outer", isRetired: false, isGeneric: false, isReading: true, worksAt: nil,
-        record: .init(runs: 1, judged: 0, dialed: 0, metres: 0),
+        record: .init(runs: 1, judged: 0, dialed: 0, warm: 0, cold: 0, metres: 0),
         photo: .init(version: "1", isChecking: true)
       ),
       ClosetPiece(

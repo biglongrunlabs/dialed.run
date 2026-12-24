@@ -9,8 +9,41 @@ final class ClosetScreenTests: XCTestCase {
     let halfZip = page.piece("Janji Rover Half-zip")
     expect(halfZip, "the half-zip")
     XCTAssertTrue(halfZip.label.contains("8 of 9 runs dialed"), halfZip.label)
+    XCTAssertTrue(halfZip.label.contains("Most dialed"), halfZip.label)
     XCTAssertFalse(page.piece("Nike Pegasus 41").exists, "a retired piece")
     keepScreenshot(of: page.app, "closet")
+  }
+
+  @MainActor
+  func testTheFiltersNarrowTheClosetAndLetItGo() {
+    let page = launchStubbed("closetFull", on: "closet")
+    expect(page.button("Filter"), "Filter")
+    page.button("Filter").tap()
+    expect(page.button("Tops, 2"), "Tops")
+    keepScreenshot(of: page.app, "closet filters")
+    page.button("Tops, 2").tap()
+    page.button("Covered, 1").tap()
+    page.button("Close").tap()
+    expect(page.heading("Closet, 1, Tops"), "one of the tops")
+    keepScreenshot(of: page.app, "closet, filtered")
+    page.button("Filter, 2").tap()
+    page.button("Partial, 0").tap()
+    page.button("Close").tap()
+    expect(page.text(containing: "Nothing in your closet matches these filters."), "no match")
+    keepScreenshot(of: page.app, "closet, no match")
+    page.button("Clear filters").tap()
+    expect(page.heading("Closet, 3 pieces"), "all of them")
+  }
+
+  @MainActor
+  func testAPressAndHoldOffersThePiecesOwnActions() {
+    let page = launchStubbed("closetFull", on: "closet")
+    let tile = page.piece("Janji Rover Half-zip")
+    expect(tile, "the half-zip")
+    tile.press(forDuration: 1)
+    expect(page.button("Edit, opens the web"), "Edit")
+    XCTAssertTrue(page.button("Delete, opens the web").exists)
+    keepScreenshot(of: page.app, "closet, press and hold")
   }
 
   @MainActor
@@ -28,7 +61,7 @@ final class ClosetScreenTests: XCTestCase {
   func testAnEmptyClosetOffersTheFirstPiece() {
     let page = launchStubbed("closetEmpty", on: "closet")
     expect(page.heading("Closet, Nothing in here yet"), "the empty title")
-    expect(page.button("Add a piece, opens the web"), "Add a piece")
+    expect(page.button("Add a piece"), "Add a piece")
     keepScreenshot(of: page.app, "empty closet")
   }
 
@@ -36,7 +69,7 @@ final class ClosetScreenTests: XCTestCase {
   func testWithNoConnectionAndNoCopyThereIsOnlyTheReason() {
     let page = launchStubbed("closetOffline", on: "closet")
     expect(page.text(containing: "Your connection dropped."), "the reason")
-    XCTAssertFalse(page.button("Add a piece, opens the web").exists)
+    XCTAssertFalse(page.button("Add a piece").exists)
     keepScreenshot(of: page.app, "closet, offline")
   }
 

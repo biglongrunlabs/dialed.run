@@ -46,6 +46,7 @@ import {
   weightSchema,
 } from "../../src/lib/contracts/garments";
 import {
+  coverageOfVerdicts,
   distanceUnitSchema,
   tempUnitSchema,
 } from "../../src/lib/contracts/profile";
@@ -76,6 +77,14 @@ import {
 } from "../../src/lib/dates";
 import { linkDomainOf } from "../../src/lib/domain";
 import { saidGarmentWords } from "../../src/lib/garment-words";
+import {
+  compareMostDialed,
+  tileBadges,
+  type TileBadge,
+} from "../../src/modules/closet/badges";
+import { coverageWords } from "../../src/modules/closet/components/ClosetFilters";
+import { shouldIncludeByTempFilter } from "../../src/modules/closet/filters";
+import type { PerformanceSummary } from "../../src/modules/closet/service";
 import {
   garmentTypeLabels,
   kindLabel,
@@ -467,6 +476,122 @@ function garments(): Readonly<Record<string, readonly Vector[]>> {
 }
 
 /**
+ * What a runner may ask for against each range: both ends, one, none, and one
+ * that only touches it.
+ */
+const ASKED = [
+  { fromC: undefined, toC: undefined },
+  { fromC: 7.8, toC: undefined },
+  { fromC: 7.9, toC: undefined },
+  { fromC: undefined, toC: 3.3 },
+  { fromC: undefined, toC: 3.2 },
+  { fromC: 0, toC: 5 },
+  { fromC: 15, toC: 20 },
+];
+
+/**
+ * Pieces in the order they were added, on both sides of the five runs a share
+ * is read from, with a tie, one never judged and two retired.
+ */
+const JUDGED = [
+  { id: "1", retired: true, judged: 9, dialed: 9 },
+  { id: "2", retired: false, judged: 0, dialed: 0 },
+  { id: "3", retired: false, judged: 1, dialed: 1 },
+  { id: "4", retired: false, judged: 10, dialed: 9 },
+  { id: "5", retired: false, judged: 5, dialed: 1 },
+  { id: "6", retired: false, judged: 4, dialed: 4 },
+  { id: "7", retired: false, judged: 20, dialed: 18 },
+  { id: "8", retired: false, judged: 10, dialed: 9 },
+  { id: "9", retired: true, judged: 0, dialed: 0 },
+];
+
+type Judged = Readonly<{
+  id: string;
+  retired: boolean;
+  judged: number;
+  dialed: number;
+  warm?: number;
+  cold?: number;
+}>;
+
+function summaryOf(row: Judged): PerformanceSummary {
+  return {
+    runCount: row.judged,
+    verdictCount: row.judged,
+    dialedCount: row.dialed,
+    warmCount: row.warm ?? 0,
+    coldCount: row.cold ?? 0,
+    lastWornAt: undefined,
+    mileageM: 0,
+  };
+}
+
+function mostDialed(): readonly Vector[] {
+  return JUDGED.toSorted(
+    (a, b) =>
+      Number(a.retired) - Number(b.retired) ||
+      compareMostDialed(summaryOf(a), summaryOf(b)),
+  );
+}
+
+/**
+ * Pieces in view together, on both sides of each of the badges' limits.
+ */
+const IN_VIEW: Readonly<Record<string, readonly Judged[]>> = {
+  "one leads": [
+    { id: "1", retired: false, judged: 5, dialed: 4 },
+    { id: "2", retired: false, judged: 4, dialed: 4 },
+    { id: "3", retired: true, judged: 9, dialed: 9 },
+    { id: "4", retired: false, judged: 9, dialed: 6 },
+  ],
+  "a tie": [
+    { id: "1", retired: false, judged: 5, dialed: 4 },
+    { id: "2", retired: false, judged: 10, dialed: 8 },
+    { id: "3", retired: false, judged: 9, dialed: 6 },
+  ],
+  "off one way": [
+    { id: "1", retired: false, judged: 8, dialed: 2, warm: 3, cold: 3 },
+    { id: "2", retired: false, judged: 5, dialed: 1, warm: 2, cold: 2 },
+    { id: "3", retired: false, judged: 5, dialed: 0, warm: 0, cold: 5 },
+    { id: "4", retired: false, judged: 7, dialed: 2, warm: 5, cold: 0 },
+    { id: "5", retired: false, judged: 4, dialed: 0, warm: 4, cold: 0 },
+    { id: "6", retired: true, judged: 9, dialed: 0, warm: 9, cold: 0 },
+  ],
+  "the best asks to be retired": [
+    { id: "1", retired: false, judged: 8, dialed: 2, warm: 6, cold: 0 },
+    { id: "2", retired: false, judged: 5, dialed: 0, warm: 1, cold: 1 },
+  ],
+  "never dialed": [{ id: "1", retired: false, judged: 5, dialed: 0 }],
+};
+
+const BADGE_WORDS = {
+  mostDialed: "Most dialed",
+  retire: "Retire?",
+} as const satisfies Record<TileBadge, string>;
+
+function badges(): readonly Vector[] {
+  return Object.entries(IN_VIEW).flatMap(([view, pieces]) => {
+    const worn = tileBadges(
+      pieces.map((row) => ({
+        id: row.id,
+        retired: row.retired,
+        summary: summaryOf(row),
+      })),
+    );
+    return pieces.map((row) => {
+      const badge = worn.get(row.id);
+      return {
+        view,
+        ...row,
+        warm: row.warm ?? 0,
+        cold: row.cold ?? 0,
+        out: badge === undefined ? undefined : BADGE_WORDS[badge],
+      };
+    });
+  });
+}
+
+/**
  * The closet's words and its order.
  */
 function closet(): Readonly<Record<string, readonly Vector[]>> {
@@ -491,6 +616,24 @@ function closet(): Readonly<Record<string, readonly Vector[]>> {
       ...wordForms(shown),
     })),
     linkDomains: LINKS.map((link) => ({ link, out: linkDomainOf(link) })),
+    coverage: [0, 1, 2, 3, 4, 17].map((judged) => ({
+      judged,
+      out: coverageWords[coverageOfVerdicts(judged)],
+    })),
+    overlaps: WORKS_AT.flatMap((range) =>
+      ASKED.map((asked) => ({
+        ...range,
+        ...asked,
+        out: shouldIncludeByTempFilter(
+          range.lowC === undefined && range.highC === undefined
+            ? undefined
+            : range,
+          { minTempC: asked.fromC, maxTempC: asked.toC },
+        ),
+      })),
+    ),
+    mostDialed: mostDialed(),
+    badges: badges(),
   };
 }
 

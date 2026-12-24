@@ -1,5 +1,6 @@
 #if DEBUG
   import Auth
+  import Closet
   import DialedAPI
   import DialedClosetStore
   import DialedDomain
@@ -83,6 +84,13 @@
       StubScenario.units
     }
 
+    func piece(_ id: String) async throws -> PieceDetail {
+      guard let piece = scenario.pieces.first(where: { $0.id == id }) else {
+        throw refusal("NOT_FOUND")
+      }
+      return try await scenario.detail(of: piece)
+    }
+
     func bytes(of _: PhotoAddress) async throws -> Data {
       if scenario == .closetComesBack, reads.count < 2 {
         throw APIFailure.unreachable
@@ -94,13 +102,16 @@
       }
     }
 
-    private func refusal(_ code: String, blank fields: [String] = []) -> APIFailure {
+    func refusal(
+      _ code: String, blank fields: [String] = [], retryAfter: String? = nil
+    ) -> APIFailure {
       let issues = fields.map { #"{"path":["\#($0)"],"code":"too_small"}"# }
       let body = #"""
       {"code":"\#(code)","status":400,"title":"No","issues":[\#(issues.joined(separator: ","))]}
       """#
       return APIFailure(
-        status: 400, contentType: "application/problem+json", body: Data(body.utf8)
+        status: 400, contentType: "application/problem+json", retryAfter: retryAfter,
+        body: Data(body.utf8)
       )
     }
   }

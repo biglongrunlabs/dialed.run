@@ -24,6 +24,7 @@ let package = Package(
   products: [.library(name: "DialedDebugHooks", targets: ["DialedDebugHooks"])],
   dependencies: [
     .package(path: "../Features/Auth"),
+    .package(path: "../Features/Closet"),
     .package(path: "../DialedAPI"),
     .package(path: "../DialedClosetStore"),
     .package(path: "../DialedDesignCore"),
@@ -39,6 +40,7 @@ let package = Package(
       name: "DialedDebugHooks",
       dependencies: [
         .product(name: "Auth", package: "Auth"),
+        .product(name: "Closet", package: "Closet"),
         .product(name: "DialedAPI", package: "DialedAPI"),
         .product(name: "DialedClosetStore", package: "DialedClosetStore"),
         .product(name: "DialedDesignCore", package: "DialedDesignCore"),

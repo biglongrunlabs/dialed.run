@@ -44,6 +44,8 @@ struct CompositionRootTests {
     let account = Account(id: "stub", email: "dana@example.com", isEmailConfirmed: false)
     #expect(root.logInAgainModel(account, root: model).screen == .logInAgain)
     #expect(root.closetModel(root: model).screen == .closet)
+    let units = Units(temperature: .celsius, distance: .kilometres)
+    #expect(root.addByLinkModel(beside: [], in: units, root: model).units == units)
     #expect(root.homeModel(root: model).tab == .closet)
   }
 

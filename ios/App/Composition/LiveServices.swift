@@ -41,6 +41,22 @@ struct LiveServices: AppServices {
     try await client.units()
   }
 
+  func piece(_ id: String) async throws -> PieceDetail {
+    try await client.piece(id)
+  }
+
+  func startLinkRead(_ link: String) async throws -> LinkRead {
+    try await client.startLinkRead(link)
+  }
+
+  func linkRead(_ id: String) async throws -> LinkRead {
+    try await client.linkRead(id)
+  }
+
+  func addPiece(_ piece: NewPiece, key: String) async throws -> String {
+    try await client.addPiece(piece, key: key)
+  }
+
   func bytes(of address: PhotoAddress) async throws -> Data {
     switch address {
     case let .piece(id, size, version):

@@ -6,10 +6,17 @@ public import SwiftUI
 public struct Choice<Value: Hashable>: Identifiable {
   public let id: Value
   let words: Forms
+  let count: Int?
 
-  public init(_ value: Value, _ words: Forms) {
+  /// `count` is how many there are of it, for a filter.
+  public init(_ value: Value, _ words: Forms, count: Int? = nil) {
     id = value
     self.words = words
+    self.count = count
+  }
+
+  var said: String {
+    Forms(joining: [words, count.map { Forms("\($0)") }].compactMap(\.self)).said
   }
 }
 
@@ -52,6 +59,35 @@ public struct ChoiceChips<Field: FormFieldName, Value: Hashable>: View {
     }
     .accessibilityElement(children: .contain)
     .accessibilityLabel(field.label)
+  }
+}
+
+/// The answers of one filter, each with how many it leaves. It changes what is
+/// in view at once, so it is not a form's field.
+public struct FilterChips<Value: Hashable>: View {
+  private let label: CopyKey
+  private let choices: [Choice<Value>]
+  @Binding private var picked: Value
+
+  public init(_ label: CopyKey, _ choices: [Choice<Value>], picked: Binding<Value>) {
+    self.label = label
+    self.choices = choices
+    _picked = picked
+  }
+
+  public var body: some View {
+    VStack(alignment: .leading, spacing: Space.step2) {
+      MonoText(Forms(label.text), .small, in: Role.label).accessibilityAddTraits(.isHeader)
+      WrappingRows(gap: Space.step2) {
+        ForEach(choices) { choice in
+          ChoiceButton(choice: choice, isPicked: picked == choice.id, hasEdge: true) {
+            picked = choice.id
+          }
+        }
+      }
+    }
+    .accessibilityElement(children: .contain)
+    .accessibilityLabel(label.text)
   }
 }
 
@@ -105,13 +141,18 @@ private struct ChoiceButton<Value: Hashable>: View {
     }
     .buttonStyle(.plain)
     .flips(with: isPicked)
-    .accessibilityLabel(choice.words.said)
+    .accessibilityLabel(choice.said)
     .accessibilityAddTraits(isPicked ? .isSelected : [])
   }
 
   @ViewBuilder private var words: some View {
     if hasEdge {
-      Text(verbatim: choice.words.shown).lettered(TypeStep.body, isPicked ? .ground : .ink)
+      HStack(alignment: .firstTextBaseline, spacing: Space.step2) {
+        Text(verbatim: choice.words.shown).lettered(TypeStep.body, isPicked ? .ground : .ink)
+        if let count = choice.count {
+          MonoText(Forms("\(count)"), .extraSmall, in: isPicked ? .ground : Role.label)
+        }
+      }
     } else {
       MonoText(choice.words, .small, in: isPicked ? .ground : Role.quiet)
     }

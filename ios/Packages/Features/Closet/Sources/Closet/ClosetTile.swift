@@ -8,22 +8,28 @@ public struct ClosetTile: Equatable, Identifiable, Sendable {
   /// Drawn where there is no photo.
   public let word: CopyKey?
   public let photo: PhotoAddress?
+  /// What stands out among the pieces in view.
+  public let badge: PieceBadge?
   public let tags: [Forms]
   /// How often it was dialed, then how far it has run once that is anything.
   public let record: [Forms]
   /// The temperatures it works at, once they are known.
   public let range: Forms?
+  /// What a press and hold offers: what its own page does.
+  public let actions: [PiecePage.Action]
 
-  init(_ piece: ClosetPiece, in units: Units) {
+  init(_ piece: ClosetPiece, _ badge: PieceBadge?, in units: Units) {
     id = piece.id
     name = piece.label
     word = piece.word
     photo = piece.photo.map { .piece(id: piece.id, size: .card, version: $0.version) }
+    self.badge = badge
     tags = Self.tags(of: piece)
     let metres = piece.record?.metres ?? 0
     let distance = metres > 0 ? Distance(metres: metres).wholeForms(in: units.distance) : nil
     record = [piece.dialed, distance].compactMap(\.self)
     range = piece.worksAt?.forms(in: units.temperature)
+    actions = PiecePage.actions(of: piece)
   }
 
   private static func tags(of piece: ClosetPiece) -> [Forms] {
@@ -32,6 +38,7 @@ public struct ClosetTile: Equatable, Identifiable, Sendable {
     )
     return [
       piece.isGeneric ? Forms(CopyKey.closet(.generic).text) : nil,
+      piece.isRetired ? Forms(CopyKey.closet(.retired).text) : nil,
       piece.isReading ? Forms(CopyKey.closet(.reading).text) : nil,
       piece.photo?.isChecking == true ? checking : nil
     ].compactMap(\.self)

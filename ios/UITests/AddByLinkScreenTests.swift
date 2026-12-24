@@ -1,0 +1,110 @@
+import XCTest
+
+/// Adding a piece by its link, in each of its states (iOS-2 item 4; design
+/// 431).
+final class AddByLinkScreenTests: XCTestCase {
+  private let missed = "We couldn't read that page. Fill in what you know."
+
+  @MainActor
+  func testAReadPageFillsTheFormAndItIsAdded() {
+    let page = paste(in: "closetFull")
+    XCTAssertEqual(page.field("Model / name").value as? String, "Rover Half-zip")
+    expect(page.heading("Already in your closet, Tops"), "the pieces like it")
+    keepScreenshot(of: page.app, "add by link, filled")
+    page.button("Add to closet").tap()
+    XCTAssertTrue(page.screen("addByLink").waitForNonExistence(timeout: 5), "it closes")
+  }
+
+  @MainActor
+  func testWhileThePageIsReadTheEmptyFieldsWait() {
+    let page = paste(in: "linkReading")
+    expect(page.text(containing: "Reading"), "the wait")
+    XCTAssertEqual(page.field("Brand").value as? String, "Janji")
+    keepScreenshot(of: page.app, "add by link, reading")
+  }
+
+  @MainActor
+  func testAPageThatCannotBeReadKeepsTheLink() {
+    let page = paste(in: "linkMissed")
+    expect(page.text(containing: missed), "why it is empty")
+    XCTAssertEqual(
+      page.field("Product link, optional").value as? String, "https://janji.com/rover"
+    )
+    keepScreenshot(of: page.app, "add by link, missed")
+    page.button("Add to closet").tap()
+    expect(page.text(containing: "Give it a name."), "the field to fix")
+  }
+
+  @MainActor
+  func testOutOfReadsItSaysWhenTheyAreBack() {
+    let page = paste(in: "linkNoReads")
+    expect(page.text(containing: "No reads left"), "the reason")
+    keepScreenshot(of: page.app, "add by link, no reads left")
+  }
+
+  @MainActor
+  func testARefusedLinkStaysOnTheFirstStep() {
+    let page = paste(in: "linkRefused", opensTheForm: false)
+    expect(page.text(containing: "That link isn't allowed here."), "the reason")
+    XCTAssertFalse(page.button("Add to closet").exists)
+    keepScreenshot(of: page.app, "add by link, refused")
+  }
+
+  @MainActor
+  func testWithNoConnectionTheLinkIsKept() {
+    let page = paste(in: "linkOffline", opensTheForm: false)
+    expect(page.text(containing: "Your connection dropped."), "the reason")
+    XCTAssertEqual(page.field("Paste a product link").value as? String, "janji.com/rover")
+    keepScreenshot(of: page.app, "add by link, offline")
+  }
+
+  @MainActor
+  func testCloseAsksOnceSomethingIsTyped() {
+    let page = open(in: "closetFull")
+    page.button("Close").tap()
+    XCTAssertTrue(page.screen("addByLink").waitForNonExistence(timeout: 5), "nothing to lose")
+    page.button("Add a piece").tap()
+    page.field("Paste a product link").tap()
+    page.app.typeText("janji.com")
+    page.button("Close").tap()
+    page.button("Keep editing").tap()
+    XCTAssertEqual(page.field("Paste a product link").value as? String, "janji.com")
+    page.button("Close").tap()
+    page.button("Discard").tap()
+    XCTAssertTrue(page.screen("addByLink").waitForNonExistence(timeout: 5), "it closes")
+  }
+
+  @MainActor
+  func testAtTheLargestTextInDark() {
+    let page = paste(
+      in: "closetFull", .dark, size: "UICTContentSizeCategoryAccessibilityXXXL"
+    )
+    keepScreenshot(of: page.app, "add by link, largest text")
+  }
+
+  @MainActor
+  private func open(
+    in scenario: String, _ theme: XCUIDevice.Appearance = .light,
+    size: String = "UICTContentSizeCategoryL"
+  ) -> AppPage {
+    let page = launchStubbed(scenario, on: "closet", theme, size: size)
+    page.button("Add a piece").tap()
+    expect(page.screen("addByLink"), "add by link")
+    return page
+  }
+
+  @MainActor
+  private func paste(
+    in scenario: String, _ theme: XCUIDevice.Appearance = .light,
+    size: String = "UICTContentSizeCategoryL", opensTheForm: Bool = true
+  ) -> AppPage {
+    let page = open(in: scenario, theme, size: size)
+    page.field("Paste a product link").tap()
+    page.app.typeText("janji.com/rover")
+    page.button("Continue").tap()
+    if opensTheForm {
+      expect(page.button("Add to closet"), "the form")
+    }
+    return page
+  }
+}

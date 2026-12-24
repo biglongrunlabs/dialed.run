@@ -11,17 +11,19 @@ public struct PieceTile: View {
   private let name: String
   private let word: CopyKey?
   private let photo: PhotoItem?
+  private let badge: PieceBadge?
   private let tags: [Forms]
   private let record: [Forms]
   private let range: Forms?
 
   public init(
-    _ name: String, word: CopyKey?, photo: PhotoItem?, tags: [Forms], record: [Forms],
-    range: Forms?
+    _ name: String, word: CopyKey?, photo: PhotoItem?, badge: PieceBadge? = nil,
+    tags: [Forms], record: [Forms], range: Forms?
   ) {
     self.name = name
     self.word = word
     self.photo = photo
+    self.badge = badge
     self.tags = tags
     self.record = record
     self.range = range
@@ -78,6 +80,13 @@ public struct PieceTile: View {
 
   private var pills: some View {
     VStack(alignment: .leading, spacing: Space.step1) {
+      if let badge {
+        MonoText(Forms(CopyKey.closet(badge.label).text), .extraSmall, in: .accentInk)
+          .padding(.horizontal, Space.step2)
+          .padding(.vertical, Space.step1)
+          // `failure` is hi-viz, which has no other role in the contract.
+          .background(.role(badge == .retire ? .action : .failure), in: .capsule)
+      }
       ForEach(tags, id: \.shown) { tag in
         Bracketed(tag, .extraSmall, in: .muted)
           .padding(.horizontal, Space.step2)
@@ -89,7 +98,9 @@ public struct PieceTile: View {
   }
 
   private var said: String {
-    ([name] + (record + [range].compactMap(\.self) + tags).map(\.said)).joined(separator: ", ")
+    let badge = badge.map { Forms(CopyKey.closet($0.label).text) }
+    let rest = record + [range, badge].compactMap(\.self) + tags
+    return ([name] + rest.map(\.said)).joined(separator: ", ")
   }
 
   private func line(_ parts: [Forms]) -> Forms {
@@ -167,14 +178,27 @@ public struct TileGrid<Content: View>: View {
 /// A tile that opens its piece.
 public struct PieceTileButton: View {
   private let tile: PieceTile
+  private let menu: [WebAction]
   private let action: () -> Void
 
-  public init(_ tile: PieceTile, action: @escaping () -> Void) {
+  /// `menu` is what a press and hold offers: the actions of its own page.
+  public init(_ tile: PieceTile, menu: [WebAction], action: @escaping () -> Void) {
     self.tile = tile
+    self.menu = menu
     self.action = action
   }
 
   public var body: some View {
-    Button(action: action) { tile }.buttonStyle(.plain)
+    Button(action: action) { tile }
+      .buttonStyle(.plain)
+      .contextMenu {
+        ForEach(menu, id: \.words.text) { item in
+          Button(action: item.action) {
+            // The system draws this menu, so the arrow is the system's.
+            Label { Text(verbatim: item.words.text) } icon: { Image(systemName: "arrow.up.right") }
+          }
+          .accessibilityLabel(item.words.openingTheWeb)
+        }
+      }
   }
 }

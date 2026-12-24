@@ -46,7 +46,7 @@ struct PieceTests {
 
   @Test func `its record is how far it ran, then how it did`() {
     func line(_ judged: Int, _ metres: Double) -> Forms {
-      piece(record: .init(runs: 9, judged: judged, dialed: 1, metres: metres)).line(in: .miles)
+      piece(record: .init(runs: 9, judged: judged, dialed: 1, warm: 0, cold: 0, metres: metres)).line(in: .miles)
     }
     #expect(line(2, 82076) == Forms(
       shown: "51 mi logged · 1/2 dialed", said: "51 miles logged, 1 of 2 runs dialed"

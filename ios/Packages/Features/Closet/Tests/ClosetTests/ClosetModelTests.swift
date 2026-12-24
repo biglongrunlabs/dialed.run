@@ -59,11 +59,11 @@ final class ClosetModelTests {
     await store.answer(pieces)
     let model = try model()
     await model.load()
-    guard case let .pieces(tiles) = model.content else {
+    guard case let .pieces(shelf) = model.content else {
       Issue.record("no tiles: \(model.content)")
       return []
     }
-    return tiles
+    return shelf.tiles
   }
 
   @Test func `nothing is known before the first read`() throws {
@@ -71,7 +71,7 @@ final class ClosetModelTests {
     #expect(model.screen == .closet)
     #expect(model.content == .loading)
     #expect(model.title == Forms("Closet"))
-    #expect(model.page == nil)
+    #expect(model.opened == nil && model.adding == nil)
   }
 
   @Test func `a closet with nothing in it says so`() async throws {
@@ -88,7 +88,11 @@ final class ClosetModelTests {
     let model = try model()
     await store.answer([piece(isRetired: true)])
     await model.load()
-    #expect(model.content == .pieces([]))
+    guard case let .pieces(shelf) = model.content else {
+      Issue.record("\(model.content)")
+      return
+    }
+    #expect(shelf.tiles.isEmpty && !shelf.isNoMatch)
     #expect(model.title.shown == "0 pieces")
     await store.answer([piece("1"), piece("2", isRetired: true)])
     await model.load()
@@ -110,10 +114,10 @@ final class ClosetModelTests {
     let tiles = try await tiles(
       piece(
         "1", worksAt: WorksAt(lowC: 3.3, highC: 7.8),
-        record: .init(runs: 20, judged: 17, dialed: 3, metres: 175_000)
+        record: .init(runs: 20, judged: 17, dialed: 3, warm: 0, cold: 0, metres: 175_000)
       ),
-      piece("2", record: .init(runs: 1, judged: 1, dialed: 1, metres: 1609.34)),
-      piece("3", record: .init(runs: 1, judged: 0, dialed: 0, metres: 0))
+      piece("2", record: .init(runs: 1, judged: 1, dialed: 1, warm: 0, cold: 0, metres: 1609.34)),
+      piece("3", record: .init(runs: 1, judged: 0, dialed: 0, warm: 0, cold: 0, metres: 0))
     )
     #expect(tiles.map(\.record) == [
       [
@@ -141,6 +145,26 @@ final class ClosetModelTests {
     #expect(tiles.map(\.photo) == [
       .piece(id: "1", size: .card, version: "v1"), .piece(id: "2", size: .card, version: nil)
     ])
+  }
+
+  @Test func `what is asked for narrows the list, in the runner's units`() async throws {
+    let model = try model()
+    model.ask(for: 40 ... 50)
+    #expect(model.filter == ClosetFilter(), "nothing is known yet")
+    await store.answer([
+      piece("1", worksAt: WorksAt(lowC: 0, highC: 10)), piece("2", worksAt: WorksAt(lowC: 20, highC: 30))
+    ])
+    await model.load()
+    model.ask(for: 32 ... 60)
+    #expect(model.title.shown == "1 piece")
+    #expect(model.filter.worksAt?.forms(in: .fahrenheit).shown == "under 60°")
+    model.filter.group = "tops"
+    #expect(model.title == Forms(shown: "1 · Tops", said: "Closet, 1, Tops"))
+    model.filter.clear()
+    await store.answer([piece()])
+    await model.load()
+    model.ask(for: 32 ... 60)
+    #expect(model.filter == ClosetFilter(), "no piece says where it works")
   }
 
   @Test func `a photo is the loader's`() async throws {
@@ -244,9 +268,32 @@ final class ClosetModelTests {
     #expect(model.failures == 0)
   }
 
-  @Test func `a piece is added on the website`() throws {
+  @Test func `a tile opens its piece, in the runner's units`() async throws {
+    await store.answer([piece("1"), piece("2")])
     let model = try model()
-    model.addPiece()
-    #expect(model.page == .addPiece)
+    model.open("2")
+    #expect(model.opened == nil, "nothing is known yet")
+    await model.load()
+    model.open("3")
+    #expect(model.opened == nil, "no such piece")
+    model.open("2")
+    #expect(model.opened?.piece == piece("2"))
+    #expect(model.opened?.units.temperature == .fahrenheit)
+    let first = try #require(model.opened)
+    model.open("1")
+    #expect(model.opened != first)
+    #expect(Set([first, model.opened]).count == 2)
+  }
+
+  @Test func `a piece is added beside every piece there is, retired ones too`() async throws {
+    let model = try model()
+    model.add()
+    #expect(model.adding == nil, "nothing is known yet")
+    await store.answer([piece("1"), piece("2", isRetired: true)])
+    await model.load()
+    model.add()
+    #expect(model.adding?.pieces.map(\.id) == ["1", "2"])
+    #expect(model.adding?.units.distance == .miles)
+    #expect(model.adding?.id == .addByLink)
   }
 }

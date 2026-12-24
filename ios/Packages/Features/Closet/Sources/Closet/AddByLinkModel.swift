@@ -1,0 +1,280 @@
+public import DialedDesignCore
+public import DialedDomain
+public import DialedPlatform
+public import Foundation
+public import Observation
+import DialedAPI
+
+/// What adding a piece asks of the server.
+public protocol AddPieceService: Sendable {
+  /// Each throws an `APIFailure`, or a `CancellationError`.
+  func startLinkRead(_ link: String) async throws -> LinkRead
+  func linkRead(_ id: String) async throws -> LinkRead
+  func addPiece(_ piece: NewPiece, key: String) async throws -> String
+}
+
+/// The first step's one field.
+public enum PasteField: String, FormFieldName {
+  case link = "url"
+
+  public var label: String {
+    CopyKey.addPiece(.pasteLink).text
+  }
+}
+
+/// Add a piece by its link (iOS-2 item 4): paste, then the form, which fills
+/// as the page is read. Nothing is checked here first: every refusal is the
+/// server's, so the two cannot disagree.
+@MainActor
+@Observable
+public final class AddByLinkModel {
+  /// Why the page filled nothing.
+  public enum Miss: Equatable, Sendable {
+    case unread
+    /// The runner is out of reads until then, "8:00 PM tomorrow".
+    case noReads(until: String)
+  }
+
+  /// How often a read that is still running is asked after, and how many times:
+  /// two minutes in all, which is as long as the server takes.
+  static let interval = Duration.seconds(2)
+  static let asks = 60
+
+  public let screen = ScreenID.addByLink
+  public var paste = FormModel<PasteField>()
+  public var pasted = ""
+  /// Whether the link was taken, and the form is open.
+  public private(set) var isFormOpen = false
+  public var form = FormModel<GarmentField>()
+  /// The piece was added, by its id, and there is nothing left to do here.
+  public private(set) var added: String?
+  public private(set) var miss: Miss?
+  /// The page of the website that is open over this screen.
+  public var page: WebPage?
+  public let units: Units
+
+  private var fill = LinkFill(GarmentDraft())
+  private var read: LinkRead?
+  /// One for each add, sent again with every try, so that none is added twice.
+  private let key: String
+  private let pieces: [ClosetPiece]
+  private let service: any AddPieceService
+  private let clock: any DialedPlatform.Clock
+  private let zone: TimeZone
+  private let wait: @Sendable (Duration) async throws -> Void
+  private let askGate: @MainActor () async -> Void
+
+  /// `pieces` are the closet as it is known, in the order they were added.
+  /// `wait` is a sleep. `askGate` asks the app's root what is unfinished, for a refusal that
+  /// says something is.
+  public init(
+    key: String, units: Units, pieces: [ClosetPiece], service: any AddPieceService,
+    clock: any DialedPlatform.Clock, zone: TimeZone,
+    wait: @escaping @Sendable (Duration) async throws -> Void,
+    askGate: @escaping @MainActor () async -> Void
+  ) {
+    self.key = key
+    self.units = units
+    self.pieces = pieces
+    self.service = service
+    self.clock = clock
+    self.zone = zone
+    self.wait = wait
+    self.askGate = askGate
+  }
+
+  public var draft: GarmentDraft {
+    fill.draft
+  }
+
+  /// The pieces of the closet most like this one.
+  public var already: AlreadyThere {
+    AlreadyThere(pieces, like: fill.draft, in: units)
+  }
+
+  /// Whether the page is still being read, for the link the form opened with.
+  public var isReading: Bool {
+    read?.state == .pending && !fill.isRelinked
+  }
+
+  /// Whether there is anything to lose by leaving.
+  public var hasWork: Bool {
+    added == nil && (isFormOpen || !pasted.isEmpty)
+  }
+
+  /// An answer in the form. Setting one makes it the runner's.
+  public subscript<Value: Equatable>(
+    _ field: GarmentField, _ place: WritableKeyPath<GarmentDraft, Value>
+  ) -> Value {
+    get { fill.draft[keyPath: place] }
+    set {
+      // A field may write back what it was given.
+      if newValue != fill.draft[keyPath: place] {
+        fill.edit(field, place, newValue)
+        form.edited(field)
+      }
+    }
+  }
+
+  /// Whether what a field holds is what the page said.
+  public func isFromLink(_ field: GarmentField) -> Bool {
+    fill.filled.contains(field)
+  }
+
+  /// Whether a field is empty until the page answers.
+  public func isWaiting(_ field: GarmentField) -> Bool {
+    isReading && fill.isOpen(field)
+  }
+
+  /// Continue was pressed.
+  public func submitLink() async {
+    guard paste.begin() else { return }
+    let link = GarmentDraft.address(pasted) ?? ""
+    do {
+      let read = try await service.startLinkRead(link)
+      self.read = read
+      open(link, missing: read.state == .missed ? .unread : nil)
+      fill.fill(read.values)
+      clearMissIfFilled()
+    } catch let failure as APIFailure {
+      await show(failure, for: link)
+    } catch {
+      paste.setAside()
+    }
+  }
+
+  /// Asks after the page until it is read. It ends with the screen.
+  public func waitForPage() async {
+    for _ in 0 ..< Self.asks {
+      guard isReading, let id = read?.id, await (try? wait(Self.interval)) != nil else { return }
+      // One ask that fails is only that: the next is two seconds away.
+      guard let latest = try? await service.linkRead(id) else { continue }
+      fill.fill(latest.values)
+      read = latest
+      if latest.state == .missed {
+        miss = .unread
+        clearMissIfFilled()
+      }
+    }
+    if isReading {
+      giveUp()
+    }
+  }
+
+  /// Add to closet was pressed.
+  public func submit() async {
+    guard form.begin() else { return }
+    // What the page may still answer is left unsaid, so that its answer shows
+    // on the piece when it comes.
+    let unanswered = Set(GarmentField.allCases.filter(isWaiting))
+    do {
+      let id = try await service.addPiece(fill.draft.piece(unanswered: unanswered), key: key)
+      form.succeed(saying: CopyKey.addPiece(.added).text)
+      added = id
+    } catch let failure as APIFailure {
+      await show(failure)
+    } catch {
+      form.setAside()
+    }
+  }
+
+  private func open(_ link: String, missing miss: Miss?) {
+    var draft = GarmentDraft()
+    draft.link = link
+    fill = LinkFill(draft)
+    self.miss = miss
+    paste.setAside()
+    isFormOpen = true
+  }
+
+  /// A page that said something was not missed.
+  private func clearMissIfFilled() {
+    if fill.hasFilled {
+      miss = nil
+    }
+  }
+
+  private func giveUp() {
+    read = nil
+    miss = .unread
+    clearMissIfFilled()
+  }
+
+  /// A page that cannot be read is no reason to stop: the form opens with the
+  /// link kept. Only a link the server will not have stays on this step.
+  private func show(_ failure: APIFailure, for link: String) async {
+    guard case let .refused(problem) = failure else {
+      if failure == .unreachable {
+        paste.fail(saying: sentence(for: failure))
+      } else {
+        open(link, missing: .unread)
+      }
+      return
+    }
+    switch problem.code {
+    case .rateLimited:
+      open(link, missing: .noReads(until: end(of: problem.retryAfter)))
+    case .linkDenied:
+      refuseLink(GarmentField.denied)
+    case .invalidRequest:
+      refuseLink(problem.issues.first?.code ?? "")
+    case .accountLeaving, .termsNotAccepted:
+      paste.setAside()
+      await askGate()
+    case .authRequired:
+      paste.setAside()
+    default:
+      open(link, missing: .unread)
+    }
+  }
+
+  private func refuseLink(_ code: String) {
+    paste.refuse(
+      [FormIssue(path: [PasteField.link.rawValue], code: code)], otherwise: ""
+    ) { _, code in CopyKey.addPiece(GarmentField.whyNot(code)).text }
+  }
+
+  private func show(_ failure: APIFailure) async {
+    guard case let .refused(problem) = failure else {
+      form.fail(saying: sentence(for: failure))
+      return
+    }
+    switch problem.code {
+    case .linkDenied:
+      refuse([FormIssue(path: [GarmentField.link.rawValue], code: GarmentField.denied)])
+    case .invalidRequest:
+      refuse(problem.issues.map { FormIssue(path: $0.path, code: $0.code) })
+    case .accountLeaving, .termsNotAccepted:
+      form.setAside()
+      await askGate()
+    case .authRequired:
+      form.setAside()
+    default:
+      form.fail(saying: sentence(for: failure))
+    }
+  }
+
+  private func refuse(_ issues: [FormIssue]) {
+    let sentence = CopyKey.addPiece(.ourEndFailed).text
+    form.refuse(issues, otherwise: sentence) { field, code in field.fix(code) ?? sentence }
+  }
+
+  private func sentence(for failure: APIFailure) -> String {
+    let words: CopyKey =
+      failure == .unreachable ? .closet(.connectionDropped) : .addPiece(.ourEndFailed)
+    return words.text
+  }
+
+  /// "8:00 PM", or "8:00 PM tomorrow". The wait is a day at most.
+  private func end(of wait: Duration?) -> String {
+    let now = clock.now()
+    let end = now.addingTimeInterval(TimeInterval(wait?.components.seconds ?? 0))
+    let (today, day) = (day(now), day(end))
+    return today.prose == day.prose
+      ? day.clock : CopyKey.addPiece(.tomorrow).text.replacing("{at}", with: day.clock)
+  }
+
+  private func day(_ time: Date) -> RunDay {
+    RunDay(startedAt: time, observedZone: nil, runnerZone: zone.identifier)
+  }
+}

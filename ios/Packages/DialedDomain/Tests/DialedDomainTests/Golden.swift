@@ -57,6 +57,18 @@ struct ClosetFile: Decodable {
   struct Kind: Decodable { let category: String, type: String?, shown: String, said: String }
   struct Said: Decodable { let shown: String, said: String }
   struct Domain: Decodable { let link: String, out: String? }
+  struct Coverage: Decodable { let judged: Int, out: String }
+  struct Overlap: Decodable {
+    let lowC: Double?, highC: Double?, fromC: Double?, toC: Double?, out: Bool
+  }
+
+  /// One of the pieces that are in view together, and its badge.
+  struct Badge: Decodable {
+    let view: String, id: String, retired: Bool, judged: Int, dialed: Int, warm: Int, cold: Int
+    let out: String?
+  }
+
+  struct Dialed: Decodable { let id: String, retired: Bool, judged: Int, dialed: Int }
 
   let typeWords: [TypeWord]
   let categoryWords: [CategoryWord]
@@ -64,6 +76,10 @@ struct ClosetFile: Decodable {
   let kinds: [Kind]
   let saidWords: [Said]
   let linkDomains: [Domain]
+  let coverage: [Coverage]
+  let overlaps: [Overlap]
+  let mostDialed: [Dialed]
+  let badges: [Badge]
 }
 
 struct TemperatureFile: Decodable {

@@ -46,6 +46,19 @@ screen with Close. Paste, then the form, filled as the read answers.
 piece, and a menu on press and hold with that piece's own actions. The filters
 are worked out on the phone from the copy, so they work with no connection.
 
+- The rules are the website's, held by golden vectors: which pieces overlap a
+  range, how well a piece is known, and the most dialed order. A filter's counts
+  are of the closet, not of what the other filters leave.
+- The website's Type filter, under a chosen group, is left out: round 73 lists
+  what the sheet has, and it is not there.
+- "Most dialed" and "Retire?" are worked out here too, over the pieces in view, by
+  the website's rule and held by the same vectors.
+- Works at is one bar with two thumbs (`RangeBar`). An end put back at the
+  closet's own is open. The thumbs never cover each other, and each is
+  adjustable with VoiceOver.
+- Press and hold offers the rows of the piece's own page. They open the website,
+  so its confirm sheet is the one that asks.
+
 **4. The photo**, in its own PR, after #2146 and #1992.
 
 ## Contract touches
@@ -70,4 +83,4 @@ are worked out on the phone from the copy, so they work with no connection.
 
 ## Open questions
 
-- None yet. New wording goes to the owner before it is built.
+- None. New wording goes to the owner before it is built.

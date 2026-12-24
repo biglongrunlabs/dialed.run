@@ -15,6 +15,8 @@ public enum ProblemCode: Hashable, Sendable {
   case methodNotAllowed
   case payloadTooLarge
   case rateLimited
+  /// A shop link that may not be kept, or read.
+  case linkDenied
   case internalError
   case upstreamUnavailable
   case other(String)
@@ -32,6 +34,7 @@ public enum ProblemCode: Hashable, Sendable {
     "METHOD_NOT_ALLOWED": .methodNotAllowed,
     "PAYLOAD_TOO_LARGE": .payloadTooLarge,
     "RATE_LIMITED": .rateLimited,
+    "LINK_DENIED": .linkDenied,
     "INTERNAL": .internalError,
     "UPSTREAM_UNAVAILABLE": .upstreamUnavailable
   ]
