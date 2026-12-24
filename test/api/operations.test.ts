@@ -30,10 +30,10 @@ describe("the operation table", () => {
     expect(new Set(paths).size).toBe(paths.length);
   });
 
-  it("says for every POST what makes its repeat safe, and for no other row", () => {
+  it("says for every write what makes its repeat safe, and for no other row", () => {
     expect(
       operationRows().flatMap(({ id, method, repeats }) =>
-        method === "POST" || repeats !== undefined ? [[id, repeats]] : [],
+        method === "GET" && repeats === undefined ? [] : [[id, repeats]],
       ),
     ).toStrictEqual([
       ["sign-in", "creates-nothing"],
@@ -42,10 +42,13 @@ describe("the operation table", () => {
       ["startLinkRead", "natural-key"],
       ["addClosetPiece", "header-key"],
       ["attachKit", "header-key"],
+      ["changeKitPieces", "natural-key"],
       ["submitVerdict", "natural-key"],
       ["healthRun", "header-key"],
       ["setPiecePhoto", "header-key"],
+      ["removePiecePhoto", "creates-nothing"],
       ["addKitPhoto", "header-key"],
+      ["removeKitPhoto", "creates-nothing"],
     ]);
   });
 
@@ -80,6 +83,7 @@ describe("the operation table", () => {
       ["runRemovals", "/v1/runs/:runId/removals", "session"],
       ["attachKit", "/v1/kits", "session"],
       ["kit", "/v1/kits/:kitId", "session"],
+      ["changeKitPieces", "/v1/kits/:kitId/pieces", "session"],
       ["submitVerdict", "/v1/kits/:kitId/verdict", "session"],
       ["kitSignals", "/v1/kits/:kitId/signals", "session"],
       ["bandRuns", "/v1/band-runs", "session"],
@@ -157,6 +161,7 @@ describe("the operation table", () => {
       ["runRemovals", []],
       ["attachKit", ["NOT_FOUND", "CONFLICT"]],
       ["kit", ["NOT_FOUND"]],
+      ["changeKitPieces", ["NOT_FOUND", "CONFLICT"]],
       ["submitVerdict", ["NOT_FOUND", "CONFLICT"]],
       ["kitSignals", []],
       ["bandRuns", []],

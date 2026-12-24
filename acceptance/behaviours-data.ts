@@ -37,6 +37,8 @@ export const behaviours = {
     "The picker for a run offers every piece in the closet but a retired one, and says which kit the run already has (A2).",
   "kit.suggested":
     "A run in weather like one before is offered the kit worn then (A2).",
+  "kit.change-pieces":
+    "A kit already on a run is changed to hold other pieces, and only by its own runner (A2).",
   "kit.open":
     "A kit opens with its pieces and its verdict, for its own runner always and for another only once it is shared (D, D-109).",
   "kit.photo":

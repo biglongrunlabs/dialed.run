@@ -214,6 +214,13 @@ export interface RunsPort {
     pieceIds: readonly string[],
   ): Promise<Result<{ readonly kitId: string }>>;
   /**
+  Change a kit to hold these pieces, whole (A2 over a logged kit).
+  */
+  changePieces(
+    kitId: string,
+    pieceIds: readonly string[],
+  ): Promise<Result<void>>;
+  /**
   The verdict on the run a kit was worn on (A3), who sees it, and any piece flagged (A3b).
   */
   giveVerdict(

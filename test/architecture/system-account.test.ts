@@ -74,6 +74,7 @@ const READERS: Readonly<Record<string, Reason>> = {
   // `/out` (#1680): the kit check reads through the entry rules.
   "src/modules/closet/out/out.ts": "floor",
   "src/modules/closet/service.ts": "own",
+  "src/modules/feed/attach/attach-context.ts": "own",
   "src/modules/feed/attach/backlog.ts": "own",
   "src/modules/feed/attach/pieces.ts": "own",
   "src/modules/feed/entries/band-runs.ts": "own",

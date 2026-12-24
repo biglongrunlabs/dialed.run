@@ -62,12 +62,16 @@ function copiedWrites(): Map<string, number> {
 
 describe("writes of an entry's audience or verdict", () => {
   it("are where the copy's writer is, and no further afield", () => {
-    // The scan reached the one file that writes them, so an empty answer
+    // The scan reached the files that write them, so an empty answer
     // elsewhere is not an empty scan. A new writer joins this list in the
     // PR that adds it, beside its `entryHalfStatement`.
-    // Three: the kit's insert, the replayed verdict and the save.
+    // Three in the first: the kit's insert, the replayed verdict and the
+    // save. One in the second: who sees a kit, chosen with its pieces.
     expect(copiedWrites()).toStrictEqual(
-      new Map([["src/modules/feed/entries/entries.ts", 3]]),
+      new Map([
+        ["src/modules/feed/attach/pieces.ts", 1],
+        ["src/modules/feed/entries/entries.ts", 3],
+      ]),
     );
   });
 

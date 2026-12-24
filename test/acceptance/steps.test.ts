@@ -61,6 +61,7 @@ function fakeRunner() {
       photoOpens: vi.fn(),
       logRun,
       wear,
+      changePieces: vi.fn(),
       giveVerdict,
       history: vi.fn(),
     },

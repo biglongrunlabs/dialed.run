@@ -53,7 +53,7 @@ place in `acceptance/`:
   one for an outcome a runner sees across modules: one module's rule is a
   unit test, and what only a screen shows is a journey. A spec lives in
   `acceptance/specs/<feature>/`, speaks only `acceptance/dsl`, and cites
-  `acceptance/behaviours.ts` ids in its `Covers:` line.
+  `acceptance/behaviours-data.ts` ids in its `Covers:` line.
 
 `vitest run ""` runs the whole suite including Chromium — use `--project`
 and real paths.

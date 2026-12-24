@@ -212,6 +212,7 @@ function runnerNamed(handle: string): Runner {
       takePhotoOff: vi.fn(),
       photoOpens: vi.fn(),
       wear: vi.fn(),
+      changePieces: vi.fn(),
       giveVerdict: vi.fn(),
       history: vi.fn(),
     },

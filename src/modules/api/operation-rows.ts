@@ -34,6 +34,7 @@ import {
   bandVerdictsSchema,
   closetPieceWearSchema,
   kitIdSchema,
+  kitPiecesBodySchema,
   kitSchemas,
   kitSignalsSchema,
   newKitBodySchema,
@@ -96,6 +97,7 @@ import {
   addKit,
   bandRuns,
   bandVerdicts,
+  changeKitPieces,
   closetPieceWear,
   kitOptions,
   kitPhoto,
@@ -428,6 +430,19 @@ export function operationRows(
       run: async (input) => (await oneKit(input)) ?? NOT_FOUND,
     }),
     sessionOperation({
+      id: "changeKitPieces",
+      method: "PUT",
+      path: "/v1/kits/:kitId/pieces",
+      gate: "requireUserId",
+      repeats: "natural-key",
+      body: kitPiecesBodySchema(),
+      params: z.strictObject({ kitId: apiIdSchema() }),
+      query: z.strictObject({}),
+      problems: ["NOT_FOUND", "CONFLICT"],
+      response: kitIdSchema(),
+      run: async (input) => (await changeKitPieces(input)) ?? NOT_FOUND,
+    }),
+    sessionOperation({
       id: "submitVerdict",
       method: "POST",
       path: "/v1/kits/:kitId/verdict",
@@ -559,6 +574,7 @@ export function operationRows(
     sessionOperation({
       id: "removePiecePhoto",
       method: "DELETE",
+      repeats: "creates-nothing",
       path: "/v1/closet/pieces/:pieceId/photo",
       gate: "requireUserId",
       params: z.strictObject({ pieceId: apiIdSchema() }),
@@ -593,6 +609,7 @@ export function operationRows(
     sessionOperation({
       id: "removeKitPhoto",
       method: "DELETE",
+      repeats: "creates-nothing",
       path: "/v1/kits/:kitId/photos/:photoId",
       gate: "requireUserId",
       params: z.strictObject({

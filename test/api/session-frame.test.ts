@@ -327,6 +327,7 @@ describe("a row's method", () => {
       ["runRemovals", "GET"],
       ["attachKit", "POST"],
       ["kit", "GET"],
+      ["changeKitPieces", "PUT"],
       ["submitVerdict", "POST"],
       ["kitSignals", "GET"],
       ["bandRuns", "GET"],

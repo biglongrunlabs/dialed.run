@@ -116,7 +116,6 @@ export const PLACES: Readonly<Record<string, Place>> = {
   // ---- enrichment
   // ---- feed
   "feed/functions.ts caseOverDeleteAction": "desk",
-  "feed/functions.ts changePiecesAction": "pending",
   "feed/functions.ts decideGarmentMatchAction": "desk",
   "feed/functions.ts decideRemovalRequestAction": "desk",
   "feed/functions.ts decideReviewAction": "desk",
@@ -317,6 +316,8 @@ export const OPERATION_MIRRORS: Readonly<Record<string, Mirror>> = {
   runRemovals: { mirrors: ["safety/functions.ts runRemovalsQuery"] },
   attachKit: { mirrors: ["feed/functions.ts attachKitAction"] },
   kit: { mirrors: ["feed/functions.ts entryDetailQuery"] },
+  // Design 434.
+  changeKitPieces: { mirrors: ["feed/functions.ts changePiecesAction"] },
   submitVerdict: { mirrors: ["feed/functions.ts submitVerdictAction"] },
   kitSignals: { mirrors: ["feed/functions.ts bandSignalsQuery"] },
   bandRuns: { mirrors: ["feed/functions.ts bandRunsQuery"] },

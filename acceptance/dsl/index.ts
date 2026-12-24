@@ -39,6 +39,7 @@ export {
   judgedRuns,
   pieceIn,
   ranIn,
+  ranInTeeAndShorts,
   runnersWhoJudged,
   topsJudged,
   trainersJudged,

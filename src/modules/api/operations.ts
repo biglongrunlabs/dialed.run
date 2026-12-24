@@ -75,16 +75,16 @@ export type RawQuery = Readonly<Record<string, string | readonly string[]>>;
 /**
 The methods a row may answer.
 */
-export type Method = "GET" | "POST" | "DELETE";
+export type Method = "GET" | "POST" | "PUT" | "DELETE";
 
 /**
- * What makes a repeat of a `POST` safe (law 8b), which every one says:
+ * What makes a repeat of a write safe (law 8b), which every one says:
  *
  * - `header-key`: it creates a row, once per runner and `Idempotency-Key`.
  *   Its `run` is handed the key, and it answers 201 with `Location`, a
  *   repeat as the first did;
- * - `natural-key`: what it makes is one per value its body names, so a
- *   repeat finds it;
+ * - `natural-key`: what it makes is one per value its body names, or it
+ *   sets what its body says, so a repeat finds it;
  * - `creates-nothing`: a repeat makes nothing a runner would see twice.
  */
 export type Repeats = "header-key" | "natural-key" | "creates-nothing";
@@ -313,7 +313,7 @@ interface RowSpec<
   */
   readonly files?: readonly string[];
   /**
-  What makes a repeat safe, which a `POST` must say.
+  What makes a repeat safe, which a write must say.
   */
   readonly repeats?: Repeats;
 }

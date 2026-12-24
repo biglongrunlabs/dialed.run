@@ -123,8 +123,9 @@ function optionSchema() {
 
 /**
  * What the runner can put on a run. `kitId` is the kit the run already
- * has, which an attach never replaces; `weatherPending`, that its weather
- * is on its way and the suggestion with it.
+ * has, which an attach never replaces; `visibility`, who sees that kit, or
+ * who would see one attached now; `weatherPending`, that its weather is on
+ * its way and the suggestion with it.
  */
 function kitOptionsSchema(conditions: ConditionsSchema) {
   const group = z.strictObject({
@@ -138,6 +139,7 @@ function kitOptionsSchema(conditions: ConditionsSchema) {
     conditions: conditions.optional(),
     weatherPending: z.boolean(),
     kitId: apiIdSchema().optional(),
+    visibility: z.enum(kitVisibilities),
     groups: listUpTo(group, uiGroups.length),
   });
 }
@@ -199,7 +201,8 @@ function kitCardShape(conditions: ConditionsSchema) {
 /**
  * A kit as this runner may see it. `effort`, `revision` and each piece's
  * `flag` are its own runner's alone, and left out for anyone else.
- * `revision` is what a verdict sends back as the state it saw.
+ * `revision` is what a verdict or a change of pieces sends back as the
+ * state it saw.
  */
 function kitSchema(conditions: ConditionsSchema) {
   const piece = z.strictObject({
@@ -300,17 +303,32 @@ export function runRemovalsQueryShape() {
 }
 
 /**
-`POST /v1/kits`' body: the run, and what was worn on it.
-*/
+ * `POST /v1/kits`' body: the run, what was worn on it, and who sees it,
+ * which is the runner's default when left out.
+ */
 export function newKitBodySchema() {
   return z.strictObject({
     runId: apiIdSchema(),
     pieceIds: listUpTo(apiIdSchema(), KIT_MAX),
+    visibility: z.enum(kitVisibilities).optional(),
   });
 }
 
 /**
-The kit an attach made or a verdict was saved on.
+ * `PUT /v1/kits/{kitId}/pieces`' body: the kit as it is to be, whole, so a
+ * piece left out comes off, and who sees it, which stays as it is when
+ * left out. `revision` is the kit's as the app read it.
+ */
+export function kitPiecesBodySchema() {
+  return z.strictObject({
+    pieceIds: listUpTo(apiIdSchema(), KIT_MAX).min(1),
+    visibility: z.enum(kitVisibilities).optional(),
+    revision: seenRevisionSchema,
+  });
+}
+
+/**
+The kit an attach made, or a verdict or a change of pieces was saved on.
 */
 export function kitIdSchema() {
   return dataOf(z.strictObject({ id: apiIdSchema() }));

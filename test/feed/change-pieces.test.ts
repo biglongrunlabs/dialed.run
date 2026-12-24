@@ -5,6 +5,7 @@ import {
   entryTags,
   outfitEntries,
   outfitEntryItems,
+  runConditions,
   runs,
   wardrobeItems,
 } from "../../src/db/schema-core";
@@ -13,7 +14,11 @@ import {
   changePieces,
   piecesContext,
 } from "../../src/modules/feed/attach/pieces";
-import { attachKit, submitVerdict } from "../../src/modules/feed/entries";
+import {
+  attachKit,
+  submitVerdict,
+  UnusablePieceError,
+} from "../../src/modules/feed/entries";
 import {
   changePiecesInput,
   piecesEntryInput,
@@ -22,6 +27,7 @@ import { ForbiddenError, NotFoundError } from "../../src/lib/errors";
 import { newUlid } from "../../src/lib/ids";
 import { changedSinceLoaded } from "../../src/lib/seen-revision";
 import {
+  addAccount,
   makeItem,
   makeObservation,
   makeRun,
@@ -29,6 +35,7 @@ import {
   NOW,
   resetTables,
 } from "./helpers";
+import { beforeNextWriteBatch } from "../before-write-batch";
 import { revisionOf } from "./helpers";
 
 /**
@@ -396,7 +403,7 @@ describe("changePieces", () => {
         },
         noPurge(),
       );
-      await expect(attempt).rejects.toThrow(ForbiddenError);
+      await expect(attempt).rejects.toThrow(UnusablePieceError);
       await expect(attempt).rejects.toThrow(
         /^a kit may take only the runner's own pieces still in the closet$/u,
       );
@@ -477,6 +484,83 @@ describe("changePieces", () => {
   });
 });
 
+/**
+Whether the run's copy of its kit says it is shared (D-175).
+*/
+function sharedInCopy(runId: string) {
+  return coreDb()
+    .select({ isShared: runConditions.entryShared })
+    .from(runConditions)
+    .where(eq(runConditions.runId, runId));
+}
+
+describe("changePieces and who sees the kit (design 434)", () => {
+  it("writes who sees the kit into its run's copy, in the same press", async () => {
+    const kit = await judgedKit("runners");
+    await addAccount(kit.userId, true);
+    expect(await sharedInCopy(kit.runId)).toStrictEqual([{ isShared: true }]);
+
+    await changePieces(
+      {
+        userId: kit.userId,
+        entryId: kit.entryId,
+        seenRevision: await revisionOf(kit.entryId),
+        itemIds: [kit.shell],
+        audience: "private",
+      },
+      noPurge(),
+    );
+
+    expect(await sharedInCopy(kit.runId)).toStrictEqual([{ isShared: false }]);
+  });
+
+  it("does not write the copy when only the pieces change", async () => {
+    const kit = await judgedKit("runners");
+    // A copy no press of this runner's left, to see it left alone.
+    await coreDb()
+      .update(runConditions)
+      .set({ entryShared: false })
+      .where(eq(runConditions.runId, kit.runId));
+
+    await changePieces(
+      {
+        userId: kit.userId,
+        entryId: kit.entryId,
+        seenRevision: await revisionOf(kit.entryId),
+        itemIds: [kit.shell],
+      },
+      noPurge(),
+    );
+
+    expect(await sharedInCopy(kit.runId)).toStrictEqual([{ isShared: false }]);
+  });
+
+  it("purges the public page of a kit leaving PUBLIC, and of one coming to it", async () => {
+    for (const [from, to, calls] of [
+      ["world", "private", 1],
+      ["private", "world", 1],
+      ["private", "runners", 0],
+    ] as const) {
+      const kit = await judgedKit(from);
+      await addAccount(kit.userId, true);
+      const purge = noPurge();
+
+      await changePieces(
+        {
+          userId: kit.userId,
+          entryId: kit.entryId,
+          seenRevision: await revisionOf(kit.entryId),
+          itemIds: [kit.halfZip, kit.tights, kit.socks],
+          audience: to,
+        },
+        purge,
+      );
+
+      expect(purge, `${from} to ${to}`).toHaveBeenCalledTimes(calls);
+    }
+  });
+});
+
 describe("changePieces and the entry's revision (design 321)", () => {
   it("refuses a late duplicate of an older press after the kit changed back, and writes nothing", async () => {
     // Off and on again: the first press's list is not the kit now, and
@@ -549,6 +633,58 @@ describe("changePieces and the entry's revision (design 321)", () => {
       byItem([{ itemId: kit.shell, flag: undefined }]),
     );
     expect(await revisionOf(kit.entryId)).toBe(opened + 1);
+  });
+
+  it("answers a copy of a press still landing as saved, and changes the kit once", async () => {
+    const kit = await judgedKit("world");
+    const opened = await revisionOf(kit.entryId);
+    const press = {
+      userId: kit.userId,
+      entryId: kit.entryId,
+      seenRevision: opened,
+      itemIds: [kit.halfZip, kit.shell],
+    };
+    const purge = noPurge();
+    onTestFinished(() => {
+      vi.restoreAllMocks();
+    });
+    const landing = beforeNextWriteBatch(() => changePieces(press, purge));
+
+    await changePieces(press, purge);
+
+    expect(landing.fired()).toBe(true);
+    expect(await kitOf(kit.entryId)).toStrictEqual(
+      byItem([
+        { itemId: kit.halfZip, flag: "too_much" },
+        { itemId: kit.shell, flag: undefined },
+      ]),
+    );
+    expect(await revisionOf(kit.entryId)).toBe(opened + 1);
+    expect(purge).toHaveBeenCalledTimes(1);
+  });
+
+  it("refuses a press another one lands before, when that one left other pieces", async () => {
+    const kit = await judgedKit();
+    const seen = {
+      userId: kit.userId,
+      entryId: kit.entryId,
+      seenRevision: await revisionOf(kit.entryId),
+    };
+    onTestFinished(() => {
+      vi.restoreAllMocks();
+    });
+    beforeNextWriteBatch(() =>
+      changePieces({ ...seen, itemIds: [kit.socks] }, noPurge()),
+    );
+
+    // One piece to add and one to take off, against what landed.
+    await expect(
+      changePieces({ ...seen, itemIds: [kit.shell] }, noPurge()),
+    ).rejects.toThrow(changedSinceLoaded());
+
+    expect(await kitOf(kit.entryId)).toStrictEqual([
+      { itemId: kit.socks, flag: undefined },
+    ]);
   });
 
   it("bumps the revision of a kit whose pieces changed, and of no other kit", async () => {

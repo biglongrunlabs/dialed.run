@@ -3,11 +3,14 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod";
 
 import {
+  follows,
   outfitEntries,
   outfitEntryItems,
+  userProfiles,
   wardrobeItems,
 } from "../../src/db/schema-core";
 import { primaryCoreDb } from "../../src/env";
+import { kitSchemas } from "../../src/lib/contracts/api-v1/kits";
 import { newUlid } from "../../src/lib/ids";
 import { addKit } from "../../src/modules/api/kits";
 import { signedIn } from "../auth/app-sessions";
@@ -20,7 +23,7 @@ import {
   NOW,
   resetTables,
 } from "../feed/helpers";
-import { answeredBy, bodyOf, call } from "./helpers";
+import { answeredBy, bodyOf, call, confirm } from "./helpers";
 
 /**
  * Putting a kit on a run (design 383 §A), through the real frame: what
@@ -77,6 +80,14 @@ function piecesOn(kitId: string) {
     .where(eq(outfitEntryItems.entryId, kitId));
 }
 
+async function audiencesOn(runId: string) {
+  const rows = await db
+    .select({ audience: outfitEntries.audience })
+    .from(outfitEntries)
+    .where(eq(outfitEntries.runId, runId));
+  return rows.map(({ audience }) => audience);
+}
+
 function attach(bearer: string, body: unknown, key = newUlid()) {
   return call("/v1/kits", bearer, { body, key });
 }
@@ -117,6 +128,7 @@ describe("GET /v1/runs/{runId}/kit-options", () => {
           conditions: READING,
           weatherPending: false,
           kitId,
+          visibility: "shared",
           groups: [
             {
               group: "outer",
@@ -166,7 +178,12 @@ describe("GET /v1/runs/{runId}/kit-options", () => {
       expect(
         await bodyOf(`/v1/runs/${runId}/kit-options`, bearer),
       ).toStrictEqual({
-        data: { distanceM: 5000, weatherPending, groups: [] },
+        data: {
+          distanceM: 5000,
+          weatherPending,
+          visibility: "private",
+          groups: [],
+        },
       });
     }
   });
@@ -183,6 +200,30 @@ describe("GET /v1/runs/{runId}/kit-options", () => {
       expect(status).toBe(404);
       expect(body).toMatchObject({ code: "NOT_FOUND" });
     }
+  });
+});
+
+describe("who sees a kit, on the picker", () => {
+  it("is what a new kit would start at, and then what the run's kit is", async () => {
+    const { userId, bearer } = await signedIn();
+    const runId = await makeRun({ userId });
+    const seen = async () => {
+      const body = await bodyOf(`/v1/runs/${runId}/kit-options`, bearer);
+      return kitSchemas().options.parse(body).data.visibility;
+    };
+    // An unconfirmed runner's starts private, whatever their default.
+    await db
+      .insert(userProfiles)
+      .values({ userId, defaultAudience: "world" })
+      .onConflictDoUpdate({
+        target: userProfiles.userId,
+        set: { defaultAudience: "world" },
+      });
+    expect(await seen()).toBe("private");
+    await confirm(userId);
+    expect(await seen()).toBe("public");
+    await makeEntry({ userId, runId, audience: "runners" });
+    expect(await seen()).toBe("shared");
   });
 });
 
@@ -267,6 +308,81 @@ describe("POST /v1/kits", () => {
     expect(again.status).toBe(201);
     expect(again.body).toStrictEqual({ data: { id: kitId } });
     expect(await piecesOn(kitId)).toStrictEqual([{ id: tee }]);
+  });
+
+  it("starts at the runner's default, or at who they chose to see it", async () => {
+    const { userId, bearer } = await signedIn();
+    await confirm(userId);
+    for (const [visibility, audience] of [
+      [undefined, "runners"],
+      ["private", "private"],
+      ["shared", "runners"],
+      ["public", "world"],
+    ] as const) {
+      const runId = await makeRun({ userId });
+      const made = await attach(bearer, {
+        runId,
+        pieceIds: [],
+        ...(visibility !== undefined && { visibility }),
+      });
+      expect(made.status).toBe(201);
+      expect(await audiencesOn(runId), visibility).toStrictEqual([audience]);
+    }
+  });
+
+  it("keeps an unconfirmed runner's kit private, whatever they chose", async () => {
+    const { userId, bearer } = await signedIn();
+    for (const visibility of ["shared", "public"]) {
+      const runId = await makeRun({ userId });
+      const made = await attach(bearer, { runId, pieceIds: [], visibility });
+      expect(made.status).toBe(201);
+      expect(await audiencesOn(runId)).toStrictEqual(["private"]);
+    }
+  });
+
+  it("never changes who sees a kit already there, by its own key or a newer one", async () => {
+    const { userId, bearer } = await signedIn();
+    await confirm(userId);
+    const runId = await makeRun({ userId });
+    const key = newUlid();
+    const body = { runId, pieceIds: [] };
+    const made = await attach(bearer, { ...body, visibility: "private" }, key);
+    for (const again of [key, newUlid()]) {
+      const wider = { ...body, visibility: "public" };
+      const repeat = await attach(bearer, wider, again);
+      expect(repeat.body).toStrictEqual(made.body);
+      expect(await audiencesOn(runId)).toStrictEqual(["private"]);
+    }
+  });
+
+  it("puts a kit attached as private in nobody else's feed, from the first moment", async () => {
+    const { userId, bearer } = await signedIn();
+    const other = await signedIn();
+    await confirm(userId);
+    await db.insert(follows).values({
+      followerId: other.userId,
+      followeeId: userId,
+      createdAt: NOW,
+    });
+    const idsIn = async () => {
+      const body = await bodyOf("/v1/feed", other.bearer);
+      const kits = z.array(z.object({ id: z.string().max(26) })).max(50);
+      return z
+        .object({ data: kits })
+        .parse(body)
+        .data.map(({ id }) => id);
+    };
+    const attached = async (visibility: string) => {
+      const runId = await makeRun({ userId });
+      const made = await attach(bearer, { runId, pieceIds: [], visibility });
+      return madeSchema.parse(made.body).data.id;
+    };
+    const hidden = await attached("private");
+    expect(await idsIn()).toStrictEqual([]);
+    const read = await call(`/v1/kits/${hidden}`, other.bearer);
+    expect(read.status).toBe(404);
+    const shared = await attached("shared");
+    expect(await idsIn()).toStrictEqual([shared]);
   });
 
   it("makes nothing for a repeat that arrives after the kit was taken back", async () => {

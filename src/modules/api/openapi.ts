@@ -89,7 +89,7 @@ interface Documented {
   /**
   `GET` when left out.
   */
-  readonly method?: "GET" | "POST" | "DELETE";
+  readonly method?: "GET" | "POST" | "PUT" | "DELETE";
   readonly path: string;
   readonly params: z.ZodType;
   readonly query: z.ZodType;

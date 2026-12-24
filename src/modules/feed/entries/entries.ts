@@ -114,6 +114,11 @@ export interface AttachKitInput {
    * with a half-state between them.
    */
   verdict?: number | undefined;
+  /**
+   * Who sees the entry, where the runner chose as they picked the kit (the
+   * app); left out, it starts at their default.
+   */
+  audience?: WritableAudience | undefined;
 }
 
 /**
@@ -206,7 +211,10 @@ export async function attachKit(input: AttachKitInput): Promise<string> {
     await requireUsableItems(database, input.userId, input.itemIds);
   }
 
-  const audience = await defaultAudienceFor(database, input.userId);
+  const audience =
+    input.audience === undefined
+      ? await defaultAudienceFor(database, input.userId)
+      : await audienceAsChosen(database, input.userId, input.audience);
 
   const entryId = newUlid();
   // One batch, not two awaits: the entry and the items it contains are the
@@ -238,7 +246,8 @@ export async function attachKit(input: AttachKitInput): Promise<string> {
         id: entryId,
         runId: input.runId,
         userId: input.userId,
-        // **The runner's default, seeding this entry's own column.** Asked on
+        // **The runner's default, seeding this entry's own column**, unless
+        // they chose as they picked the kit. Asked on
         // review, and the distinction is the product rule: sharing is
         // per-entry (`outfit_entries.audience`, which A3's toggle writes and
         // `submitVerdict` carries on every save) *with* a per-user default
