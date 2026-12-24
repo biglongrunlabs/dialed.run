@@ -53,6 +53,9 @@ The kit's row is 32c's screen: it gets the step and the queue.
 - Schema, routes, bindings, `/v1`: **none**. No third-party package.
 - `ios/project.yml`: the two packages, under `packages:` and the app's
   `dependencies:`. **The owner's grant.**
+- `PrivacyInfo.xcprivacy`: the blur switch is kept in `UserDefaults`, which Apple
+  wants declared: `NSPrivacyAccessedAPICategoryUserDefaults`, reason `CA92.1`.
+  **The owner's grant.**
 
 ## Test plan
 
