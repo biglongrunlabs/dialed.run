@@ -35,7 +35,7 @@ final class FeedJourneyTests: XCTestCase {
 
     latest.tap()
     XCTAssertTrue(page.heading("\(name)’s run").waitForExistence(timeout: 20), "the run's page")
-    XCTAssertTrue(page.text(containing: "Race tee").waitForExistence(timeout: 5), "what they wore")
+    XCTAssertTrue(page.text(containing: "Trail tee").waitForExistence(timeout: 5), "what they wore")
     keepScreenshot(of: app, "one run, from the server")
   }
 
