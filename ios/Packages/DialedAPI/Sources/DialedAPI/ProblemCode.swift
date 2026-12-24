@@ -17,6 +17,11 @@ public enum ProblemCode: Hashable, Sendable {
   case rateLimited
   /// A shop link that may not be kept, or read.
   case linkDenied
+  /// As many of the runner's photos as may wait are being checked.
+  case photosBeingChecked
+  case kitPhotosFull
+  case photoTypeUnsupported
+  case photoUnreadable
   case internalError
   case upstreamUnavailable
   case other(String)
@@ -35,6 +40,10 @@ public enum ProblemCode: Hashable, Sendable {
     "PAYLOAD_TOO_LARGE": .payloadTooLarge,
     "RATE_LIMITED": .rateLimited,
     "LINK_DENIED": .linkDenied,
+    "PHOTOS_BEING_CHECKED": .photosBeingChecked,
+    "KIT_PHOTOS_FULL": .kitPhotosFull,
+    "PHOTO_TYPE_UNSUPPORTED": .photoTypeUnsupported,
+    "PHOTO_UNREADABLE": .photoUnreadable,
     "INTERNAL": .internalError,
     "UPSTREAM_UNAVAILABLE": .upstreamUnavailable
   ]

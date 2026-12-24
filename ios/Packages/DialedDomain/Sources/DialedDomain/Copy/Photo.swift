@@ -1,7 +1,28 @@
-/// The words round a photo, wherever one is shown.
+/// The words round a photo, wherever one is shown or added.
 public enum PhotoCopy: String, CaseIterable, Sendable {
   case all = "Photos"
   case failed = "Photo didn't load"
+
+  // Adding one, and taking it off again.
+  case one = "Photo"
+  case add = "Add a photo"
+  case hint = "Flat on the floor works best."
+  case take = "Take Photo"
+  case choose = "Choose from Library"
+  case replace = "Replace"
+  case remove = "Remove"
+
+  case cameraOff = "Camera access is off"
+  case cameraOffWhy = "Turn it on in Settings, or choose a photo from your library."
+
+  // Why one did not go up.
+  case notAdded = "Photo not added"
+  case pieceSaved = "Garment saved, photo didn't. Try again?"
+  case tooBig = "That photo is over 10 MB. Pick a smaller one."
+  case dayLimit = "That's 50 photos today. You can add more tomorrow."
+  case beingChecked = "Your last 10 photos are still being checked. You can add more once they're through."
+  case kitFull = "That kit has all the photos it can hold."
+  case ourEndFailed = "Our end failed."
 }
 
 public extension CopyKey {

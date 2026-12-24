@@ -7,6 +7,7 @@ struct CopyKeyTests {
     ActionCopy.allCases.map(CopyKey.action),
     AddPieceCopy.allCases.map(CopyKey.addPiece),
     AuthCopy.allCases.map(CopyKey.auth),
+    BlurCopy.allCases.map(CopyKey.blur),
     CallCopy.allCases.map(CopyKey.call),
     ClosetCopy.allCases.map(CopyKey.closet),
     ClosetGroupCopy.allCases.map(CopyKey.closetGroup),
