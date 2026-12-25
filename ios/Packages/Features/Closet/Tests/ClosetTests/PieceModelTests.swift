@@ -105,6 +105,7 @@ final class PieceModelTests {
     #expect(source.asked == ["P1"])
     #expect(try page(of: model).kind.shown == "Top · Half-zip · M")
     #expect(!model.isPartial)
+    #expect(model.reads == 1)
   }
 
   @Test func `with no connection what is known stays, with the reason`() async throws {
@@ -174,6 +175,33 @@ final class PieceModelTests {
     source.during { await model.load() }
     await model.load()
     #expect(source.asked.count == 1)
+  }
+
+  @Test func `one deleted while a read is on its way is read again`() async {
+    let model = model()
+    source.during { @MainActor [source] in
+      if source.asked.count == 1 {
+        await model.pageClosed()
+      } else {
+        source.fail(refused("NOT_FOUND"))
+      }
+    }
+    await model.load()
+    #expect(source.asked.count == 2)
+    #expect(model.content == .gone && model.isDone)
+  }
+
+  @Test func `a read that failed says nothing where another follows`() async {
+    let model = model()
+    source.fail(APIFailure.unreachable)
+    source.during { @MainActor [source] in
+      if source.asked.count == 1 {
+        await model.pageClosed()
+      }
+    }
+    await model.load()
+    #expect(source.asked.count == 2)
+    #expect(model.failures == 1)
   }
 
   @Test func `its photo comes from the loader`() async throws {

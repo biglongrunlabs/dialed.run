@@ -30,12 +30,19 @@ public final class PieceModel {
   /// Counts the reads that failed, so that each is said, even one like the
   /// last.
   public private(set) var failures = 0
+  /// Counts the reads that did not, so that its photo is asked for again.
+  public private(set) var reads = 0
   /// It was deleted from here, so there is nothing to stay for.
   public private(set) var isDone = false
   /// The page of the website that is open over this screen.
   public var page: PieceWebPage?
 
   private var isLoading = false
+  /// Whether something may have changed since the read on its way left.
+  private var isOutdated = false
+  /// Whether the runner has been on the website from here, where a piece can be
+  /// deleted.
+  private var wasOnWebsite = false
   private let id: String
   private let units: Units
   private let source: any PieceSource
@@ -65,30 +72,43 @@ public final class PieceModel {
     }
     isLoading = true
     defer { isLoading = false }
+    repeat {
+      isOutdated = false
+      await read()
+    } while isOutdated
+  }
+
+  /// What the runner did on the website may have changed the piece, or deleted
+  /// it. A read on its way may have missed that, and is followed by another.
+  public func pageClosed() async {
+    wasOnWebsite = true
+    isOutdated = isLoading
+    await load()
+  }
+
+  private func read() async {
     do {
       content = try await .piece(PiecePage(source.piece(id), in: units, zone: zone))
       isPartial = false
       cause = nil
+      reads += 1
     } catch is CancellationError {
       // The screen went away, or the runner did.
     } catch where error.isNotFound {
       content = .gone
       isPartial = false
       cause = nil
+      isDone = wasOnWebsite
     } catch {
+      if isOutdated {
+        return
+      }
       cause = error.closetCause
       failures += 1
       if error.isUnfinished {
         await askGate()
       }
     }
-  }
-
-  /// What the runner did on the website may have changed the piece, or deleted
-  /// it.
-  public func pageClosed() async {
-    await load()
-    isDone = content == .gone
   }
 
   public func photo(_ address: PhotoAddress) async throws -> Data {

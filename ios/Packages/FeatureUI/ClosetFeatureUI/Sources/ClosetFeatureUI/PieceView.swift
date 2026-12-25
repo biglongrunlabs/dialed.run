@@ -100,7 +100,7 @@ private struct PiecePhoto: View {
     if let address = page.photo {
       VStack(alignment: .leading, spacing: Space.step2) {
         PhotoSlot(
-          PhotoItem(id: "\(address)") { try await model.photo(address) }, .square,
+          PhotoItem(id: "\(address)", read: model.reads) { try await model.photo(address) }, .square,
           place: PhotoPlace(0, of: 1)
         )
         if page.isChecking {
