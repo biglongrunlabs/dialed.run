@@ -92,7 +92,7 @@ public final class CallModel {
     }
   }
 
-  /// Try again, or a pull to refresh. An ask that failed is sent again.
+  /// Try again: the ask that failed is sent again.
   public func reload() async {
     await send(failed ?? answered)
   }

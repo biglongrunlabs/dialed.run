@@ -45,7 +45,8 @@ Three steps, each usable:
   out, and the server takes the next time that hour comes. The API does not send
   the runner's zone, so midnight is the phone's.
 - **No copy on the phone** (item 15): a Call is for an hour that passes. Coming
-  back after `FeedTiming.staleMinutes` reads it again.
+  back after `FeedTiming.staleMinutes` reads it again. There is no pull to refresh:
+  that is the feed's alone (iOS-1 item 7e).
 - **The credit** is a link with an underline and no arrow; VoiceOver says it opens
   the web (iOS-1 item 10e).
 - **One heading**: the verb, or the count. "The Call" is a plain title, as on the

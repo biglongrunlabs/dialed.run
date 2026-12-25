@@ -38,7 +38,6 @@ public struct CallScreen: View {
         CallAnswerView(call: call)
       }
     }
-    .refreshable { await model.reload() }
     .task(id: Visit(phase: phase, pagesClosed: pagesClosed)) {
       if phase == .active {
         await model.appear(pagesClosed: pagesClosed)
