@@ -13,7 +13,7 @@ and `GET /v1/call` already carries its sentences. This lane draws the answer.
 
 415's shape: a `Call` logic package over a one-method `CallSource`, a
 `CallFeatureUI` package of views, and one `CallScreen` for 428's tab table. It
-takes a model and what "Log a run" does.
+takes a model and how many of the website's pages were put away.
 
 **The server words the Call; the app draws it.** Each sentence comes from the
 API. What the website words in the browser (the hour, the effort line, the count
@@ -22,19 +22,22 @@ golden vectors, so a change there fails here.
 
 Three steps, each usable:
 
-1. **Before 15 verdicts**: the count, the coverage, and Log a run.
+1. **Before 15 verdicts**: the count and the coverage. Log a run is the shell's
+   button, over the tab bar on every tab; the page has none of its own (owner,
+   2026-12-25).
 2. **The Call**: confident, borrowed, and no forecast, with the kit, the
    paragraph, the runners, why-nots and coverage, in the website's order.
 3. **When**: the day, then Usual, Now or Other time, then "Show this hour".
    Other time is the system's time picker on quarter hours from 4:00 AM to
    10:00 PM, the website's range. The effort asks at once.
 
-| state                 | drawn                                                       |
-| --------------------- | ----------------------------------------------------------- |
-| nothing read yet      | skeletons where the Call will be                            |
-| the first read failed | why, and Try again (item 15)                                |
-| a later ask failed    | why and Try again, over the Call it had; the pick goes back |
-| a gate in the way     | the root asks what is unfinished, as the closet does        |
+| state                      | drawn                                                                          |
+| -------------------------- | ------------------------------------------------------------------------------ |
+| nothing read yet           | skeletons where the Call will be                                               |
+| the first read failed      | why, and Try again (item 15)                                                   |
+| a later ask failed         | why and Try again, over the Call it had; the pick goes back                    |
+| another Call is on its way | after 300 ms, brackets breathe round the hour and effort over the verb (#2294) |
+| a gate in the way          | the root asks what is unfinished, as the closet does                           |
 
 - **The newest ask wins.** Picking twice drops the first answer when it lands late,
   and so does asking the same thing twice: each send has a number.
@@ -44,6 +47,10 @@ Three steps, each usable:
 - **A picked day ends at midnight.** Asked again on a later day, "Tomorrow" is left
   out, and the server takes the next time that hour comes. The API does not send
   the runner's zone, so midnight is the phone's.
+- **A new Call is heard.** Once a pick's Call is on screen, VoiceOver says its hour,
+  its effort and its verb. One the app read again by itself is not said.
+- **The hour line's brackets hang** in the margins, so the line starts where the verb
+  does.
 - **No copy on the phone** (item 15): a Call is for an hour that passes. Coming
   back after `FeedTiming.staleMinutes` reads it again. There is no pull to refresh:
   that is the feed's alone (iOS-1 item 7e).
@@ -58,7 +65,7 @@ Three steps, each usable:
 - **The hour's sheet** closes by a flag of its own, and the hour stays: the sheet
   still draws it on its way out, and an emptied binding stops the app.
 - **Its tab** is a row of `DialedApp`'s table, in place of the website's stand-in
-  (design 428). Its Log a run is the shell's.
+  (design 428).
 
 ## Contract touches
 

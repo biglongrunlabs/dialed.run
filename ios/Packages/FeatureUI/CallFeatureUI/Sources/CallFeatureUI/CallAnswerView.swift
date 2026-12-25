@@ -6,17 +6,23 @@ import SwiftUI
 /// The Call itself, in the website's order. A part the server sent nothing for
 /// is absent.
 struct CallAnswerView: View {
+  @Environment(\.announcer) private var announcer
   let call: TheCall
+  /// Whether another Call is on its way.
+  let isLoading: Bool
+  /// Counts the Calls that came for a pick, so that each is said.
+  let picksAnswered: Int
 
   var body: some View {
     VStack(alignment: .leading, spacing: Space.step2) {
-      MonoText(call.hour.forms(at: call.effort), .extraSmall, in: .label)
+      HourLine(call.hour.forms(at: call.effort), isLoading: isLoading)
       Headline(call.headline.verb, tag: tag, said: call.headline.said)
       basis
       if let reading = call.reading {
         ReadingLine(reading.feels, reading.air)
       }
     }
+    .onChange(of: picksAnswered) { announcer.say(call.said) }
     KitLines(call.pieces.map { KitLine(id: $0.id, $0.name, line: $0.line) })
     if let paragraph = call.paragraph {
       Statement(Forms(paragraph), .bright)

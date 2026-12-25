@@ -153,6 +153,10 @@ struct CallWordsTests {
     #expect(try call != whole(verdicts: 4))
   }
 
+  @Test func `a new Call is said by its hour, its effort and its verb`() throws {
+    #expect(try whole(verdicts: 3).said == "Today, 6:15 AM, easy. Wear this")
+  }
+
   private func whole(verdicts: Int) throws -> TheCall {
     try TheCall(
       hour: hour("today", "06:15", isUTC: false), usual: nil, effort: .easy, unit: .celsius,

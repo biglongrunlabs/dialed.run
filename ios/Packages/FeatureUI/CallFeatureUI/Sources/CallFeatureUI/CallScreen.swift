@@ -10,15 +10,12 @@ public struct CallScreen: View {
   @Environment(\.scenePhase) private var phase
   @State private var model: CallModel
   private let pagesClosed: Int
-  private let logRun: () -> Void
 
   /// It keeps the first model it is given for as long as it is on screen.
-  /// `pagesClosed` counts the website's pages put away, and `logRun` starts a
-  /// run's log.
-  public init(model: CallModel, pagesClosed: Int, logRun: @escaping () -> Void) {
+  /// `pagesClosed` counts the website's pages put away.
+  public init(model: CallModel, pagesClosed: Int) {
     _model = State(initialValue: model)
     self.pagesClosed = pagesClosed
-    self.logRun = logRun
   }
 
   public var body: some View {
@@ -32,10 +29,12 @@ public struct CallScreen: View {
       switch model.content {
       case .loading: CallSkeleton()
       case .nothing: EmptyView()
-      case let .count(count): CountView(count: count, logRun: logRun)
+      case let .count(count): CountView(count: count)
       case let .call(call):
         CallHeader(model: model, call: call)
-        CallAnswerView(call: call)
+        CallAnswerView(
+          call: call, isLoading: model.isLoading, picksAnswered: model.picksAnswered
+        )
       }
     }
     .task(id: Visit(phase: phase, pagesClosed: pagesClosed)) {

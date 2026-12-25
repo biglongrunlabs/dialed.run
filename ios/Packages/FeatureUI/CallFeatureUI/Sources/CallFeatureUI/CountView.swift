@@ -3,10 +3,9 @@ import DialedDomain
 import SwiftUI
 
 /// Before there is a Call: the verdicts still to give, and the bands the runner
-/// has run in.
+/// has run in. Log a run is the button over the tab bar, as on every tab.
 struct CountView: View {
   let count: CallCount
-  let logRun: () -> Void
 
   var body: some View {
     CountCard(
@@ -14,7 +13,6 @@ struct CountView: View {
       note: count.isNoneCounted ? .call(.noneCounted) : nil
     )
     CoverageView(coverage: count.coverage)
-    ActionButton(.action(.logARun), .action, action: logRun)
   }
 }
 

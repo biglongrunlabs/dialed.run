@@ -128,6 +128,14 @@ public struct TheCall: Equatable, Sendable {
   }
 }
 
+public extension TheCall {
+  /// "Today, 6:15 AM, easy. Wear this": a new Call, to someone who can't see it
+  /// change.
+  var said: String {
+    "\(hour.forms(at: effort).said). \(headline.said)"
+  }
+}
+
 /// The verb over the kit, with what it rests on.
 public struct CallHeadline: Equatable, Sendable {
   public enum Basis: Equatable, Sendable {

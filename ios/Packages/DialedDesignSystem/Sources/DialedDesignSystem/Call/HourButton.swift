@@ -37,3 +37,21 @@ public struct HourButton: View {
     RoundedRectangle(cornerRadius: Height.target / 2)
   }
 }
+
+/// The hour and the effort a Call is for, over its verb. While another Call is
+/// on its way this is the part that is out of date, so it is what breathes.
+public struct HourLine: View {
+  private let hour: Forms
+  private let isLoading: Bool
+
+  public init(_ hour: Forms, isLoading: Bool) {
+    self.hour = hour
+    self.isLoading = isLoading
+  }
+
+  public var body: some View {
+    SlowLabel(hour, isLoading: isLoading, hangs: true)
+      .lettered(TypeStep.monoXs, .label)
+      .multilineTextAlignment(.leading)
+  }
+}

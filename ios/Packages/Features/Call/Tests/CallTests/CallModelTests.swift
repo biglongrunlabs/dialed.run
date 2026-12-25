@@ -348,3 +348,43 @@ final class CallModelTests {
     #expect(source.asks.count == 2)
   }
 }
+
+/// Which new Calls are said: the ones the runner asked for.
+@MainActor
+struct CallPickTests {
+  private let source = ToldCalls()
+  private let time = MovingClock()
+
+  private func called() async -> CallModel {
+    source.answer(.success(.call(theCall())))
+    let model = CallModel(source: source, clock: time, zone: .gmt) {}
+    await model.appear(pagesClosed: 0)
+    return model
+  }
+
+  @Test func `a Call that came for a pick is counted, and one read again is not`() async {
+    let model = await called()
+    #expect(model.picksAnswered == 0)
+    await model.pick(.race)
+    #expect(model.picksAnswered == 1)
+    await model.reload()
+    #expect(model.picksAnswered == 1)
+    model.chooseHour()
+    await model.showHour()
+    #expect(model.picksAnswered == 2)
+    time.move(300)
+    await model.appear(pagesClosed: 0)
+    #expect(source.asks.count == 5)
+    #expect(model.picksAnswered == 2)
+  }
+
+  @Test func `a pick that failed is counted once Try again brings its Call`() async {
+    let model = await called()
+    source.answer(.failure(APIFailure.unreachable), .success(.call(theCall(effort: .race))))
+    await model.pick(.race)
+    #expect(model.picksAnswered == 0)
+    await model.reload()
+    #expect(model.content == .call(theCall(effort: .race)))
+    #expect(model.picksAnswered == 1)
+  }
+}

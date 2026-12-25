@@ -25,6 +25,9 @@ public final class CallModel {
   /// Counts the asks that failed, so that each is said, even one like the
   /// last.
   public private(set) var failures = 0
+  /// Counts the Calls that came because the runner picked an hour or an effort,
+  /// or tried one again. One read again by itself is not counted.
+  public private(set) var picksAnswered = 0
   /// Whether the hour's sheet is open.
   public var isChoosingHour = false
   /// The hour being chosen. It stays once the sheet is told to close, which
@@ -101,6 +104,7 @@ public final class CallModel {
     guard effort != self.effort else { return }
     var next = asking ?? answered
     next.ask.effort = effort
+    next.isPicked = true
     await send(next)
   }
 
@@ -118,6 +122,7 @@ public final class CallModel {
     next.ask.day = pick.day
     next.ask.time = pick.time
     next.dayPickedAt = clock.now()
+    next.isPicked = true
     await send(next)
   }
 
@@ -139,6 +144,10 @@ public final class CallModel {
       guard asking?.number == next.number else { return }
       self.answer = answer
       answeredAt = clock.now()
+      if next.isPicked {
+        picksAnswered += 1
+        next.isPicked = false
+      }
       answered = next
       failed = nil
       notice = nil
@@ -163,6 +172,8 @@ private struct Sent {
   var ask = CallAsk()
   /// When the runner picked its day.
   var dayPickedAt = Date.distantPast
+  /// Whether the runner picked something in it, and has had no answer yet.
+  var isPicked = false
   /// Tells two that ask the same apart.
   var number = 0
   /// How many pages of the website had been put away.
