@@ -81,8 +81,6 @@ public final class FeedModel {
   /// Show more, which is one attempt at a time.
   public private(set) var paging = ControlModel()
   public let conditions: ConditionsModel
-  /// How many ran in the weather at the runner's saved place, over the posts.
-  public private(set) var line: ConditionsLine?
   /// Whether the feed is scrolled to its top, where new runs are shown. Below
   /// it, they go in over what the runner is reading, and a line that comes is
   /// dropped.
@@ -94,6 +92,7 @@ public final class FeedModel {
   /// The page of the website that is open for one run.
   public var runPage: RunWebPage?
 
+  private var foundLine: ConditionsLine?
   private var picked: FeedTab?
   private var shown: Shown?
   private var isOutdated = false
@@ -127,6 +126,12 @@ public final class FeedModel {
   public var tab: FeedTab {
     get { picked ?? (shown?.following == 0 ? .conditions : .following) }
     set { picked = newValue }
+  }
+
+  /// How many ran in the weather at the runner's saved place. It is over the
+  /// posts, and not there without any.
+  public var line: ConditionsLine? {
+    shown?.posts.isEmpty == false ? foundLine : nil
   }
 
   public var content: Content {
@@ -273,7 +278,7 @@ public final class FeedModel {
     do {
       let worn = try await source.savedWornNow()
       if isAtTop {
-        line = worn.flatMap { ConditionsLine($0, in: unit) }
+        foundLine = worn.flatMap { ConditionsLine($0, in: unit) }
       }
     } catch {
       return

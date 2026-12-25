@@ -106,7 +106,38 @@ final class ConditionsModelTests {
       == "In 44° and damp, wherever they were. Too few in three days, so this looks back two weeks.")
   }
 
+  @Test func `a city set since is seen at once`() async {
+    let model = model()
+    await model.appear()
+    #expect(model.content == .noCity)
+    source.place(.success(portland))
+    source.during { await #expect(model.content == .finding) }
+    await model.appear()
+    #expect(model.place == Forms("Weather for Portland, OR, United States"))
+    #expect(source.places == 2)
+  }
+
+  @Test func `a place's name comes only with its answer`() async {
+    let model = model()
+    await model.appear()
+    source.place(.success(portland))
+    source.worn(.failure(APIFailure.unreachable))
+    await model.refresh()
+    #expect(model.place == nil)
+    #expect(model.content == .nothing)
+
+    source.worn(.success(worn()))
+    await model.refresh()
+    source.place(.success(FeedPlace(spot: portland.spot, city: "Oslo, Norway")))
+    source.worn(.failure(APIFailure.unreachable))
+    await model.refresh()
+    #expect(model.place == Forms("Weather for Portland, OR, United States"))
+    #expect(page(model) != nil)
+    #expect(model.notice == .failure(.connectionDropped))
+  }
+
   @Test func `coming back reads again only once it is old`() async {
+    source.place(.success(portland))
     let model = model()
     await model.appear()
     clock.time += 300

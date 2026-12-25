@@ -60,6 +60,19 @@ final class FeedTabTests {
     #expect(model.conditions.content == .noCity)
   }
 
+  @Test func `a page of the website that closes has the weather and the line read again`() async {
+    source.answer(page("1"))
+    let model = model()
+    await model.appear()
+    #expect(source.places == 0)
+    #expect(model.line == nil)
+    model.tab = .conditions
+    source.saved(.success(worn(matched: .init(runners: 6, groups: [], summary: nil))))
+    await model.reload()
+    #expect(source.places == 1)
+    #expect(model.line != nil)
+  }
+
   @Test func `the line says how many ran in the runner's weather, once enough did`() async {
     source.answer(page("1"))
     source.saved(.success(worn(matched: .init(runners: 6, groups: [], summary: nil))))
@@ -96,6 +109,15 @@ final class FeedTabTests {
     #expect(model.line != nil)
     source.saved(.success(nil))
     await model.refresh()
+    #expect(model.line == nil)
+  }
+
+  @Test func `with no posts there is no line to go over them`() async {
+    source.answer(page(following: 2))
+    source.saved(.success(worn(matched: .init(runners: 6, groups: [], summary: nil))))
+    let model = model()
+    await model.appear()
+    #expect(model.content == .nobody(followsSomeone: true))
     #expect(model.line == nil)
   }
 
