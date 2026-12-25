@@ -119,7 +119,7 @@ A page no other links to: a runner is sent its address, and it opens in the brow
 const SHARED_LINK = "a shared link";
 
 /**
-Where a runner gets to a page the app does not open by itself: the page of the website that links to it, which the app does open. A page the app opens is not listed.
+Where a runner gets to a page the app does not open by itself: a page of the website that leads to it, by a link or by the bars around it, and that the app does open. A page the app opens is not listed.
 */
 const REACHED_FROM: Readonly<Record<string, string>> = {
   "/join": "/",
@@ -132,10 +132,10 @@ const REACHED_FROM: Readonly<Record<string, string>> = {
   "/onboarding/done": "/",
   "/runs/manual": "/runs/new",
   "/runs/$runId": "/runs",
-  "/runs/backlog": "/feed",
-  "/feed/pieces/$entryId": "/feed",
-  "/feed/entry/$entryId": "/feed",
-  "/feed/u/$handle": "/feed",
+  "/runs/backlog": "/runs",
+  "/feed/pieces/$entryId": "/runs",
+  "/feed/entry/$entryId": "/runs",
+  "/feed/u/$handle": "/feed/search",
   "/@{$handle}": SHARED_LINK,
   "/kit/$entryId": SHARED_LINK,
   "/closet/$itemId": "/closet/new",
@@ -143,7 +143,7 @@ const REACHED_FROM: Readonly<Record<string, string>> = {
   "/closet/drafts": "/closet/new",
   "/closet/drafts/$draftId": "/closet/new",
   "/safety/blocked": "/onboarding/settings",
-  "/notifications": "/feed",
+  "/notifications": "/runs",
   "/onboarding/settings/units": "/onboarding/settings",
   "/onboarding/settings/sharing": "/onboarding/settings",
   "/account/sign-in": "/onboarding/settings",
