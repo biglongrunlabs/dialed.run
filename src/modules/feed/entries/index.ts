@@ -37,4 +37,5 @@ export {
   type Report,
   type Statements,
 } from "./retract";
+export { audienceAsChosen, defaultAudienceFor } from "./share-default";
 export { kitPhotoKey, photoResponse, reviewerPhotoResponse } from "./photos";

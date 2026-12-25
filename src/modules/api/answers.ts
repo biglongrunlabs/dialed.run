@@ -21,7 +21,12 @@ export type ForwardRefusal = Extract<
  * sign-in's, or a module's, thrown (`./thrown`) or returned as a value.
  */
 export type RowRefusal =
-  ForwardRefusal | PhotoProblem | Extract<ApiProblemCode, "LINK_DENIED">;
+  | ForwardRefusal
+  | PhotoProblem
+  | Extract<
+      ApiProblemCode,
+      "AUTH_REQUIRED" | "CONFLICT" | "DAILY_LIMIT" | "LINK_DENIED"
+    >;
 
 /**
 What a photo's row can come back with (design 393, `./photo-refusals`).
@@ -38,6 +43,11 @@ export type PhotoProblem = Extract<
 >;
 
 /**
+The header a create's key arrives in, and what a 400 about it names.
+*/
+export const KEY_HEADER = "Idempotency-Key";
+
+/**
  * What a row's `run` answers for a refusal it was handed by what it
  * called: the catalog's code, never the far side's words.
  */
@@ -47,10 +57,15 @@ export class Refused {
   How many seconds until a limit lets the caller try again, when it said.
   */
   readonly retryAfterS: number | undefined;
+  /**
+  How many a day the limit allows, on a `DAILY_LIMIT`.
+  */
+  readonly limit: number | undefined;
 
-  constructor(code: RowRefusal, retryAfterS?: number) {
+  constructor(code: RowRefusal, retryAfterS?: number, limit?: number) {
     this.code = code;
     this.retryAfterS = retryAfterS;
+    this.limit = limit;
   }
 }
 

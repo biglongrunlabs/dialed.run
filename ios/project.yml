@@ -7,6 +7,9 @@ options:
   bundleIdPrefix: run.dialed
   createIntermediateGroups: true
   developmentLanguage: en
+  # A build may not choose package versions itself, and Xcode reads them from
+  # a file inside the generated project. This puts the committed one there.
+  postGenCommand: mkdir -p Dialed.xcodeproj/project.xcworkspace/xcshareddata/swiftpm && cp Packages/Dependencies/Package.resolved Dialed.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/
   # iPhone only, iOS 26 and later, portrait only (S-17), set here once.
   deploymentTarget:
     iOS: "26.0"
@@ -35,6 +38,8 @@ packages:
     path: Packages/DialedPlatform
   DialedDesignSystem:
     path: Packages/DialedDesignSystem
+  DialedDesignCore:
+    path: Packages/DialedDesignCore
   Shell:
     path: Packages/Features/Shell
   ShellFeatureUI:
@@ -45,6 +50,28 @@ packages:
     path: Packages/DialedDebugHooks
   DialedDomain:
     path: Packages/DialedDomain
+  DialedAPI:
+    path: Packages/DialedAPI
+  DialedOutbox:
+    path: Packages/DialedOutbox
+  Dependencies:
+    path: Packages/Dependencies
+  DialedClosetStore:
+    path: Packages/DialedClosetStore
+  DialedMedia:
+    path: Packages/DialedMedia
+  Auth:
+    path: Packages/Features/Auth
+  AuthFeatureUI:
+    path: Packages/FeatureUI/AuthFeatureUI
+  Gates:
+    path: Packages/Features/Gates
+  GatesFeatureUI:
+    path: Packages/FeatureUI/GatesFeatureUI
+  Closet:
+    path: Packages/Features/Closet
+  ClosetFeatureUI:
+    path: Packages/FeatureUI/ClosetFeatureUI
 targets:
   Dialed:
     type: application
@@ -61,6 +88,16 @@ targets:
       - package: ShellFeatureUI
       - package: DialedAdapters
       - package: DialedDebugHooks
+      - package: DialedAPI
+      - package: DialedOutbox
+      - package: DialedClosetStore
+      - package: DialedMedia
+      - package: Auth
+      - package: AuthFeatureUI
+      - package: Gates
+      - package: GatesFeatureUI
+      - package: Closet
+      - package: ClosetFeatureUI
     info:
       path: App/Info.plist
       properties:
@@ -69,9 +106,21 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         ITSAppUsesNonExemptEncryption: false
         LSRequiresIPhoneOS: true
+        NSCameraUsageDescription: Take photos of your kit and your closet pieces.
         NSHealthShareUsageDescription: dialed.run reads your finished runs from Health so it can ask what you wore and match the run to its weather.
+        # The files in App/Resources/Fonts (DES-06).
+        UIAppFonts:
+          - Archivo-Regular.ttf
+          - Archivo-SemiBold.ttf
+          - Archivo-Bold.ttf
+          - Archivo-ExtraBold.ttf
+          - ArchivoBlack-Regular.ttf
+          - IBMPlexMono-Regular.ttf
+          - IBMPlexMono-Medium.ttf
         UIBackgroundModes: [fetch, processing]
-        UILaunchScreen: {}
+        # Colors.xcassets, written by design-gen (DES-07).
+        UILaunchScreen:
+          UIColorName: LaunchBackground
         UIRequiredDeviceCapabilities: [arm64]
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
     entitlements:
@@ -87,6 +136,9 @@ targets:
         # place, which a sandboxed script cannot: Xcode refuses an output that
         # is also an input. Off for this target only.
         ENABLE_USER_SCRIPT_SANDBOXING: NO
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        # There is no icon yet. Remove this line when it lands (#1968).
+        ASSETCATALOG_COMPILER_APPICON_NAME: ""
         MARKETING_VERSION: "0.1.0"
         CURRENT_PROJECT_VERSION: "1"
     postBuildScripts:
@@ -94,8 +146,11 @@ targets:
       # lane's Worker) into the built Info.plist. Release never gets it.
       - name: Debug-only Info.plist keys
         basedOnDependencyAnalysis: false
+        # The built Info.plist is named so that this runs after Xcode writes
+        # it: on a rebuild it otherwise ran first, and was undone (#2216).
         inputFiles:
           - $(SRCROOT)/Config/Debug-Info.plist
+          - $(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)
         script: |
           if [ "$CONFIGURATION" = "Debug" ]; then
             /usr/libexec/PlistBuddy -c "Merge $SRCROOT/Config/Debug-Info.plist" "$TARGET_BUILD_DIR/$INFOPLIST_PATH"
@@ -110,9 +165,16 @@ targets:
     sources: [AppTests]
     dependencies:
       - target: Dialed
+      - package: DialedAdapters
       - package: DialedDebugHooks
+      - package: DialedDesignCore
+      - package: DialedDesignSystem
       - package: DialedDomain
+      - package: DialedPlatform
       - package: Shell
+      - package: Auth
+      - package: Gates
+      - package: Closet
   DialedUITests:
     type: bundle.ui-testing
     platform: iOS
@@ -126,8 +188,11 @@ targets:
       - path: UITests
         excludes:
           - TestPlans
+          - Transcripts
+          - "*.json"
     dependencies:
       - target: Dialed
+      - package: DialedDomain
 schemes:
   Dialed:
     build:
@@ -140,3 +205,4 @@ schemes:
         - path: UITests/TestPlans/Screens.xctestplan
         - path: UITests/TestPlans/Journeys.xctestplan
         - path: UITests/TestPlans/Nightly.xctestplan
+        - path: UITests/TestPlans/Probe.xctestplan

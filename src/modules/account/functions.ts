@@ -78,13 +78,12 @@ import {
   leavingSearch,
 } from "./route-decisions";
 import { acceptTerms, termsPromptView } from "./terms/terms-acceptance";
-import { handleGate, ownAddressView } from "./ops";
+import { handleGate, ownAddressView, usernameOf } from "./ops";
 import { ownTheme, setOwnTheme } from "./theme";
 import {
   claimUsername,
   keepPlaceholder,
   renameNoticeOf,
-  usernameOf,
 } from "./handles/username";
 import {
   confirmEmail,
@@ -260,6 +259,7 @@ export const requestEmailChangeFn = createServerFn({ method: "POST" })
       {
         // Trusts the address, so it waits for a confirmed one (D-113).
         userId: await verifiedUserId(),
+        sessionId: await currentSessionId(),
         newEmail: data.email,
         currentPassword: data.currentPassword,
         idempotencyKey: data.idempotencyKey,

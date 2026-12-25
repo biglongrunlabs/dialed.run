@@ -221,6 +221,9 @@ function depsWith(
     report: vi.fn(),
     gate: vi.fn(() => Promise.resolve({ held: true as const, holder: HOLDER })),
     withinLimit: vi.fn(() => Promise.resolve(true)),
+    withinSessionLimit: vi.fn(() =>
+      Promise.reject(new Error("a row with no session asked its limiter")),
+    ),
     touch: vi.fn(() => Promise.resolve()),
     keepAlive: (promise) => {
       kept.push(promise);
@@ -439,6 +442,7 @@ describe("serveApi", () => {
               held: true,
               session: { userId: "u1", sessionId: "session-1" },
             }),
+          withinSessionLimit: () => Promise.resolve(true),
         }),
       });
       const text = await response.clone().text();

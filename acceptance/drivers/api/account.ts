@@ -30,6 +30,7 @@ import { confirmEmail } from "../../../src/modules/account/verification/verifica
 import { stillWorkingTokens } from "../../../src/modules/auth/api-tokens/recovery";
 import { createAuth } from "../../../src/modules/auth/create-auth";
 import { purgePublicPagesFor } from "../../../src/modules/ops/public-web";
+import { madeUpHandle } from "./handle";
 
 export interface Account {
   readonly userId: string;
@@ -120,7 +121,7 @@ export async function signUp(): Promise<Account> {
     maxUses: 1,
     idempotencyKey: newUlid(),
   });
-  const handle = `runner${newUlid().slice(-8).toLowerCase()}`;
+  const handle = madeUpHandle();
 
   const email = `${handle}@example.test`;
 

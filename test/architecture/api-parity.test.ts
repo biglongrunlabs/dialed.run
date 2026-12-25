@@ -59,7 +59,7 @@ const routeSources: Record<string, string> = import.meta.glob(
 /**
 How many rows are `pending`. Lower it as operations land.
 */
-const PENDING_PIN = 86;
+const PENDING_PIN = 83;
 
 interface ServerFunction {
   readonly name: string;

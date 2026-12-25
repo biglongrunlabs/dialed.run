@@ -99,6 +99,14 @@ export interface SessionPort {
   */
   signOut(): Promise<Result<void>>;
   /**
+  Ends every session of the runner's, on any device: this one too, and it keeps what it held as `signOut` does.
+  */
+  signOutEverywhere(): Promise<Result<void>>;
+  /**
+  The same runner on a device they have not signed in on yet.
+  */
+  onAnotherDevice(): SessionPort;
+  /**
   Whose session it is, by handle: none when signed out.
   */
   signedInAs(): Promise<string | undefined>;
@@ -109,6 +117,28 @@ export interface RunView {
   readonly distanceKm: number;
   readonly minutes: number;
   readonly verdict: Verdict | undefined;
+}
+
+/**
+A run, opened by its runner.
+*/
+interface OpenedRun extends RunView {
+  readonly indoor: boolean;
+  /**
+  Whether it came from Apple Health.
+  */
+  readonly fromHealth: boolean;
+}
+
+/**
+A workout as the runner's phone has it. `workoutId` is Health's own, a UUID.
+*/
+interface Workout {
+  readonly workoutId: string;
+  readonly distanceKm: number;
+  readonly minutes: number;
+  readonly startedAt: string;
+  readonly indoor: boolean;
 }
 
 export interface PieceFlag {
@@ -155,6 +185,16 @@ export interface RunsPort {
     input: Readonly<{ distanceKm: number; minutes: number; startedAt: string }>,
   ): Promise<Result<{ readonly runId: string }>>;
   /**
+  A workout sent from Apple Health: the run it made, or the run it already is.
+  */
+  sendWorkout(
+    workout: Workout,
+  ): Promise<Result<{ readonly runId: string; readonly wasThere: boolean }>>;
+  /**
+  One run, opened by its id: none for a run that is not the runner's.
+  */
+  openRun(runId: string): Promise<OpenedRun | undefined>;
+  /**
   What can be worn on a run: none for a run that is not the runner's.
   */
   picker(runId: string): Promise<PickerView | undefined>;
@@ -173,6 +213,13 @@ export interface RunsPort {
     runId: string,
     pieceIds: readonly string[],
   ): Promise<Result<{ readonly kitId: string }>>;
+  /**
+  Change a kit to hold these pieces, whole (A2 over a logged kit).
+  */
+  changePieces(
+    kitId: string,
+    pieceIds: readonly string[],
+  ): Promise<Result<void>>;
   /**
   The verdict on the run a kit was worn on (A3), who sees it, and any piece flagged (A3b).
   */

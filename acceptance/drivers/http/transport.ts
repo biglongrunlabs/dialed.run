@@ -81,15 +81,20 @@ export function reader(transport: Transport, token: string): Read {
 }
 
 /**
- * A `POST` to a `/v1` path as `bearer`'s holder, with a key of its own
- * for a row that takes one: its body, or the problem it answered.
+ * A write to a `/v1` path as `bearer`'s holder, a `POST` unless `method`
+ * says otherwise, with a key of its own for a row that takes one: its
+ * body, or the problem it answered.
  */
-export type Write = (path: string, body?: object) => Promise<unknown>;
+export type Write = (
+  path: string,
+  body?: object,
+  method?: "PUT",
+) => Promise<unknown>;
 
 export function writer(transport: Transport, bearer: string): Write {
-  return async (path, body) => {
+  return async (path, body, method) => {
     const request = new Request(`${API_ORIGIN}${path}`, {
-      method: "POST",
+      method: method ?? "POST",
       headers: {
         authorization: `Bearer ${bearer}`,
         "content-type": "application/json",

@@ -30,7 +30,13 @@ function fakeRunner() {
   const giveVerdict = vi.fn<Runner["runs"]["giveVerdict"]>();
   const runner: Runner = {
     handle: "sam",
-    session: { signIn: vi.fn(), signOut: vi.fn(), signedInAs: vi.fn() },
+    session: {
+      signIn: vi.fn(),
+      signOut: vi.fn(),
+      signOutEverywhere: vi.fn(),
+      onAnotherDevice: vi.fn(),
+      signedInAs: vi.fn(),
+    },
     launch: { open: vi.fn() },
     closet: {
       addPiece,
@@ -45,6 +51,8 @@ function fakeRunner() {
       photoOpens: vi.fn(),
     },
     runs: {
+      sendWorkout: vi.fn(),
+      openRun: vi.fn(),
       picker: vi.fn(),
       suggested: vi.fn(),
       openKit: vi.fn(),
@@ -53,6 +61,7 @@ function fakeRunner() {
       photoOpens: vi.fn(),
       logRun,
       wear,
+      changePieces: vi.fn(),
       giveVerdict,
       history: vi.fn(),
     },

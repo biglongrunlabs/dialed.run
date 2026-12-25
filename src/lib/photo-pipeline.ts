@@ -58,15 +58,21 @@ export async function withReleased<Image extends { free: () => void }, Result>(
 /**
  * What `decode` makes of a photo's bytes, or `refused`'s error for bytes
  * the decoder will not take: a file whose header reads and whose picture
- * does not is the runner's file to replace, not our failure.
+ * does not is the runner's file to replace.
+ *
+ * The decoder fails the same way when the fault is its own, so `report`
+ * hears of each one: the error's class, never what it carries (law 7).
  */
 export function decodedOr<Image>(
   decode: () => Image,
   refused: () => Error,
+  report: (error: Error) => void,
 ): Image {
   try {
     return decode();
-  } catch {
+  } catch (error: unknown) {
+    const kind = error instanceof Error ? error.name : typeof error;
+    report(new Error(`${kind} from the photo decoder`));
     throw refused();
   }
 }

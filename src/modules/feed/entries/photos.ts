@@ -53,6 +53,7 @@ import { GARMENT_PHOTO_ROOT } from "../../../lib/garment-photo-key";
 import type { TaggedScope } from "../../../lib/cache-tags";
 import { claimLimit } from "../../ops/limits";
 import { syncPublicPhotosLater } from "../../ops/public-web";
+import { captureException } from "../../ops/sentry";
 import { filePartFrom } from "../../../lib/file-part";
 import type { FilePartProblem } from "../../../lib/file-part";
 import {
@@ -112,11 +113,15 @@ export interface UploadPhotoOptions {
   The public photo reconcile; production's is `syncPublicPhotosLater`.
   */
   publish?: ((scope: TaggedScope) => void) | undefined;
+  /**
+  Where a photo that did not decode is reported.
+  */
+  report?: typeof captureException;
 }
 
 export async function uploadPhoto(
   input: UploadPhotoInput,
-  { classify, publish }: UploadPhotoOptions = {},
+  { classify, publish, report = captureException }: UploadPhotoOptions = {},
 ): Promise<string> {
   if (!isAllowedPhotoType(input.contentType)) {
     throw new InvalidPhotoError("unsupported photo type", { reason: "type" });
@@ -182,7 +187,13 @@ export async function uploadPhoto(
   // between two calls and the cost is storage, not correctness.
   const photoId = newUlid();
   const key = entryPhotoKeyFor(input.userId, input.entryId, photoId);
-  const { stored, fingerprint } = await reencoded(uploaded);
+  const { stored, fingerprint } = await reencoded(uploaded, (error) => {
+    report(error, {
+      surface: "entry-photo",
+      userId: input.userId,
+      entryId: input.entryId,
+    });
+  });
   await env.MEDIA.put(key, stored, {
     httpMetadata: { contentType: "image/jpeg" },
   });
@@ -470,6 +481,7 @@ async function whyRefused(
  */
 async function reencoded(
   bytes: Uint8Array,
+  report: (error: Error) => void,
 ): Promise<{ stored: Uint8Array; fingerprint: string }> {
   // Lazily, as the closet does: a static import would instantiate the WASM
   // at worker startup, for every request, photo or not.
@@ -481,6 +493,7 @@ async function reencoded(
         new InvalidPhotoError(unreadablePhotoRefusal, {
           reason: "unreadable",
         }),
+      report,
     ),
     async (image) => ({
       // From the upload as decoded, before the encode below (D-142): the

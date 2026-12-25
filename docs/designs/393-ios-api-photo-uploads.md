@@ -55,7 +55,8 @@ The two photo errors now carry a reason beside their sentence
 | the kit has its four                   | `KIT_PHOTOS_FULL`, 409        |
 | the day's uploads are used up          | `RATE_LIMITED`, `Retry-After` |
 
-The four new titles are placeholders (#1879).
+Three of the four new titles are placeholders (#1879); the full kit's is
+the owner's (2026-12-24, #2147).
 
 Two changes to the upload the web shares. A file whose header reads and whose picture
 does not decode is now refused with "Photo must be a JPG, PNG or WebP." on a piece,

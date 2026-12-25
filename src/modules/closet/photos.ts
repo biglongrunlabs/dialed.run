@@ -148,13 +148,16 @@ export async function uploadItemPhoto(
   */
   classify?: Classify,
   /**
-  Where a failed cleanup of the replaced photo, or a failed screening, is
-  reported. Injectable for the same reason as `classify`.
+  Where a failed cleanup of the replaced photo, a failed screening, or a
+  photo that did not decode, is reported. Injectable for the same reason as `classify`.
   */
   report: typeof captureException = captureException,
   /**
    * The press's key (law 8b; #1407, design 325), which every upload from
-   * a form sends (`garmentPhotoFields`).
+   * a form sends (`garmentPhotoFields`). Its row is also what tells this
+   * photo, once replaced or removed, from one still uploading (#2161): a
+   * photo stored with no key, taken off within the hour, stays in storage
+   * until a later daily drain.
    */
   idempotencyKey?: string,
 ): Promise<PhotoUploadResult> {
@@ -214,6 +217,9 @@ export async function uploadItemPhoto(
         new PhotoValidationError(unreadablePhotoRefusal, {
           reason: "unreadable",
         }),
+      (error) => {
+        report(error, { surface: "garment-photo", userId, itemId });
+      },
     ),
     async (input) => {
       // Before the re-encode (D-142, design 146): the hash describes what

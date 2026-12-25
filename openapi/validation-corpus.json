@@ -2948,6 +2948,1053 @@
             "code": "invalid_type"
           }
         ]
+      },
+      {
+        "name": "a kit for its runner alone",
+        "part": "body",
+        "input": {
+          "runId": "01KB3WZ5R0A1B2C3D4E5F6G7H8",
+          "pieceIds": [
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9"
+          ],
+          "visibility": "private"
+        },
+        "issues": []
+      },
+      {
+        "name": "a kit for signed-in runners",
+        "part": "body",
+        "input": {
+          "runId": "01KB3WZ5R0A1B2C3D4E5F6G7H8",
+          "pieceIds": [
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9"
+          ],
+          "visibility": "shared"
+        },
+        "issues": []
+      },
+      {
+        "name": "a kit for the open web",
+        "part": "body",
+        "input": {
+          "runId": "01KB3WZ5R0A1B2C3D4E5F6G7H8",
+          "pieceIds": [
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9"
+          ],
+          "visibility": "public"
+        },
+        "issues": []
+      },
+      {
+        "name": "an audience by its stored name",
+        "part": "body",
+        "input": {
+          "runId": "01KB3WZ5R0A1B2C3D4E5F6G7H8",
+          "pieceIds": [
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9"
+          ],
+          "visibility": "runners"
+        },
+        "issues": [
+          {
+            "path": [
+              "visibility"
+            ],
+            "code": "invalid_value"
+          }
+        ]
+      }
+    ],
+    "changeKitPieces": [
+      {
+        "name": "a kit's pieces and its revision",
+        "part": "body",
+        "input": {
+          "pieceIds": [
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9"
+          ],
+          "revision": 3
+        },
+        "issues": []
+      },
+      {
+        "name": "nothing",
+        "part": "body",
+        "input": {},
+        "issues": [
+          {
+            "path": [
+              "pieceIds"
+            ],
+            "code": "invalid_type"
+          },
+          {
+            "path": [
+              "revision"
+            ],
+            "code": "invalid_type"
+          }
+        ]
+      },
+      {
+        "name": "a member the row does not name",
+        "part": "body",
+        "input": {
+          "pieceIds": [
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9"
+          ],
+          "revision": 3,
+          "note": "windy"
+        },
+        "issues": [
+          {
+            "path": [],
+            "code": "unrecognized_keys"
+          }
+        ]
+      },
+      {
+        "name": "no piece left",
+        "part": "body",
+        "input": {
+          "pieceIds": [],
+          "revision": 3
+        },
+        "issues": [
+          {
+            "path": [
+              "pieceIds"
+            ],
+            "code": "too_small"
+          }
+        ]
+      },
+      {
+        "name": "the most pieces",
+        "part": "body",
+        "input": {
+          "pieceIds": [
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9"
+          ],
+          "revision": 3
+        },
+        "issues": []
+      },
+      {
+        "name": "one piece too many",
+        "part": "body",
+        "input": {
+          "pieceIds": [
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9"
+          ],
+          "revision": 3
+        },
+        "issues": [
+          {
+            "path": [
+              "pieceIds"
+            ],
+            "code": "too_big"
+          }
+        ]
+      },
+      {
+        "name": "one id that is not one",
+        "part": "body",
+        "input": {
+          "pieceIds": [
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+            "tee"
+          ],
+          "revision": 3
+        },
+        "issues": [
+          {
+            "path": [
+              "pieceIds",
+              "1"
+            ],
+            "code": "too_small"
+          },
+          {
+            "path": [
+              "pieceIds",
+              "1"
+            ],
+            "code": "invalid_format"
+          }
+        ]
+      },
+      {
+        "name": "a piece that is not in a list",
+        "part": "body",
+        "input": {
+          "pieceIds": "01KB3WZ5R0A1B2C3D4E5F6G7J9",
+          "revision": 3
+        },
+        "issues": [
+          {
+            "path": [
+              "pieceIds"
+            ],
+            "code": "invalid_type"
+          }
+        ]
+      },
+      {
+        "name": "a revision below zero",
+        "part": "body",
+        "input": {
+          "pieceIds": [
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9"
+          ],
+          "revision": -1
+        },
+        "issues": [
+          {
+            "path": [
+              "revision"
+            ],
+            "code": "too_small"
+          }
+        ]
+      },
+      {
+        "name": "half a revision",
+        "part": "body",
+        "input": {
+          "pieceIds": [
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9"
+          ],
+          "revision": 1.5
+        },
+        "issues": [
+          {
+            "path": [
+              "revision"
+            ],
+            "code": "invalid_type"
+          }
+        ]
+      },
+      {
+        "name": "a revision that is text",
+        "part": "body",
+        "input": {
+          "pieceIds": [
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9"
+          ],
+          "revision": "3"
+        },
+        "issues": [
+          {
+            "path": [
+              "revision"
+            ],
+            "code": "invalid_type"
+          }
+        ]
+      },
+      {
+        "name": "a kit for its runner alone",
+        "part": "body",
+        "input": {
+          "pieceIds": [
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9"
+          ],
+          "revision": 3,
+          "visibility": "private"
+        },
+        "issues": []
+      },
+      {
+        "name": "a kit for signed-in runners",
+        "part": "body",
+        "input": {
+          "pieceIds": [
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9"
+          ],
+          "revision": 3,
+          "visibility": "shared"
+        },
+        "issues": []
+      },
+      {
+        "name": "a kit for the open web",
+        "part": "body",
+        "input": {
+          "pieceIds": [
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9"
+          ],
+          "revision": 3,
+          "visibility": "public"
+        },
+        "issues": []
+      },
+      {
+        "name": "an audience by its stored name",
+        "part": "body",
+        "input": {
+          "pieceIds": [
+            "01KB3WZ5R0A1B2C3D4E5F6G7J9"
+          ],
+          "revision": 3,
+          "visibility": "runners"
+        },
+        "issues": [
+          {
+            "path": [
+              "visibility"
+            ],
+            "code": "invalid_value"
+          }
+        ]
+      }
+    ],
+    "healthRun": [
+      {
+        "name": "what a workout needs",
+        "part": "body",
+        "input": {
+          "startedAt": "2026-03-03T06:42:00-05:00",
+          "durationS": 1800,
+          "distanceM": 5000,
+          "externalId": "0f8fad5b-d9cb-469f-a165-70867728950e"
+        },
+        "issues": []
+      },
+      {
+        "name": "everything a workout takes",
+        "part": "body",
+        "input": {
+          "startedAt": "2026-03-03T06:42:00-05:00",
+          "durationS": 1800,
+          "distanceM": 5000,
+          "externalId": "0f8fad5b-d9cb-469f-a165-70867728950e",
+          "indoor": false,
+          "rpe": 7,
+          "lat": 44.98,
+          "lng": -93.27
+        },
+        "issues": []
+      },
+      {
+        "name": "nothing",
+        "part": "body",
+        "input": {},
+        "issues": [
+          {
+            "path": [
+              "startedAt"
+            ],
+            "code": "invalid_type"
+          },
+          {
+            "path": [
+              "durationS"
+            ],
+            "code": "invalid_type"
+          },
+          {
+            "path": [
+              "distanceM"
+            ],
+            "code": "invalid_type"
+          },
+          {
+            "path": [
+              "externalId"
+            ],
+            "code": "invalid_type"
+          }
+        ]
+      },
+      {
+        "name": "a member the row does not name",
+        "part": "body",
+        "input": {
+          "startedAt": "2026-03-03T06:42:00-05:00",
+          "durationS": 1800,
+          "distanceM": 5000,
+          "externalId": "0f8fad5b-d9cb-469f-a165-70867728950e",
+          "heartRate": 150
+        },
+        "issues": [
+          {
+            "path": [],
+            "code": "unrecognized_keys"
+          }
+        ]
+      },
+      {
+        "name": "a start in UTC",
+        "part": "body",
+        "input": {
+          "startedAt": "2026-03-03T11:42:00Z",
+          "durationS": 1800,
+          "distanceM": 5000,
+          "externalId": "0f8fad5b-d9cb-469f-a165-70867728950e"
+        },
+        "issues": []
+      },
+      {
+        "name": "a start with a fraction of a second",
+        "part": "body",
+        "input": {
+          "startedAt": "2026-03-03T06:42:00.123-05:00",
+          "durationS": 1800,
+          "distanceM": 5000,
+          "externalId": "0f8fad5b-d9cb-469f-a165-70867728950e"
+        },
+        "issues": []
+      },
+      {
+        "name": "a start with no offset",
+        "part": "body",
+        "input": {
+          "startedAt": "2026-03-03T06:42:00",
+          "durationS": 1800,
+          "distanceM": 5000,
+          "externalId": "0f8fad5b-d9cb-469f-a165-70867728950e"
+        },
+        "issues": [
+          {
+            "path": [
+              "startedAt"
+            ],
+            "code": "invalid_format"
+          }
+        ]
+      },
+      {
+        "name": "a start with no time",
+        "part": "body",
+        "input": {
+          "startedAt": "2026-03-03",
+          "durationS": 1800,
+          "distanceM": 5000,
+          "externalId": "0f8fad5b-d9cb-469f-a165-70867728950e"
+        },
+        "issues": [
+          {
+            "path": [
+              "startedAt"
+            ],
+            "code": "invalid_format"
+          }
+        ]
+      },
+      {
+        "name": "a start on a day no month has",
+        "part": "body",
+        "input": {
+          "startedAt": "2026-02-30T06:42:00Z",
+          "durationS": 1800,
+          "distanceM": 5000,
+          "externalId": "0f8fad5b-d9cb-469f-a165-70867728950e"
+        },
+        "issues": [
+          {
+            "path": [
+              "startedAt"
+            ],
+            "code": "invalid_format"
+          }
+        ]
+      },
+      {
+        "name": "a start in seconds",
+        "part": "body",
+        "input": {
+          "startedAt": 1772538120,
+          "durationS": 1800,
+          "distanceM": 5000,
+          "externalId": "0f8fad5b-d9cb-469f-a165-70867728950e"
+        },
+        "issues": [
+          {
+            "path": [
+              "startedAt"
+            ],
+            "code": "invalid_type"
+          }
+        ]
+      },
+      {
+        "name": "a run of one second",
+        "part": "body",
+        "input": {
+          "startedAt": "2026-03-03T06:42:00-05:00",
+          "durationS": 1,
+          "distanceM": 5000,
+          "externalId": "0f8fad5b-d9cb-469f-a165-70867728950e"
+        },
+        "issues": []
+      },
+      {
+        "name": "a run of no time",
+        "part": "body",
+        "input": {
+          "startedAt": "2026-03-03T06:42:00-05:00",
+          "durationS": 0,
+          "distanceM": 5000,
+          "externalId": "0f8fad5b-d9cb-469f-a165-70867728950e"
+        },
+        "issues": [
+          {
+            "path": [
+              "durationS"
+            ],
+            "code": "too_small"
+          }
+        ]
+      },
+      {
+        "name": "the longest run",
+        "part": "body",
+        "input": {
+          "startedAt": "2026-03-03T06:42:00-05:00",
+          "durationS": 31622400,
+          "distanceM": 5000,
+          "externalId": "0f8fad5b-d9cb-469f-a165-70867728950e"
+        },
+        "issues": []
+      },
+      {
+        "name": "a run one second too long",
+        "part": "body",
+        "input": {
+          "startedAt": "2026-03-03T06:42:00-05:00",
+          "durationS": 31622401,
+          "distanceM": 5000,
+          "externalId": "0f8fad5b-d9cb-469f-a165-70867728950e"
+        },
+        "issues": [
+          {
+            "path": [
+              "durationS"
+            ],
+            "code": "too_big"
+          }
+        ]
+      },
+      {
+        "name": "a part of a second",
+        "part": "body",
+        "input": {
+          "startedAt": "2026-03-03T06:42:00-05:00",
+          "durationS": 1800.5,
+          "distanceM": 5000,
+          "externalId": "0f8fad5b-d9cb-469f-a165-70867728950e"
+        },
+        "issues": [
+          {
+            "path": [
+              "durationS"
+            ],
+            "code": "invalid_type"
+          }
+        ]
+      },
+      {
+        "name": "a duration in words",
+        "part": "body",
+        "input": {
+          "startedAt": "2026-03-03T06:42:00-05:00",
+          "durationS": "1800",
+          "distanceM": 5000,
+          "externalId": "0f8fad5b-d9cb-469f-a165-70867728950e"
+        },
+        "issues": [
+          {
+            "path": [
+              "durationS"
+            ],
+            "code": "invalid_type"
+          }
+        ]
+      },
+      {
+        "name": "a part of a metre",
+        "part": "body",
+        "input": {
+          "startedAt": "2026-03-03T06:42:00-05:00",
+          "durationS": 1800,
+          "distanceM": 0.5,
+          "externalId": "0f8fad5b-d9cb-469f-a165-70867728950e"
+        },
+        "issues": []
+      },
+      {
+        "name": "no distance",
+        "part": "body",
+        "input": {
+          "startedAt": "2026-03-03T06:42:00-05:00",
+          "durationS": 1800,
+          "distanceM": 0,
+          "externalId": "0f8fad5b-d9cb-469f-a165-70867728950e"
+        },
+        "issues": [
+          {
+            "path": [
+              "distanceM"
+            ],
+            "code": "too_small"
+          }
+        ]
+      },
+      {
+        "name": "a distance below none",
+        "part": "body",
+        "input": {
+          "startedAt": "2026-03-03T06:42:00-05:00",
+          "durationS": 1800,
+          "distanceM": -1,
+          "externalId": "0f8fad5b-d9cb-469f-a165-70867728950e"
+        },
+        "issues": [
+          {
+            "path": [
+              "distanceM"
+            ],
+            "code": "too_small"
+          }
+        ]
+      },
+      {
+        "name": "the farthest run",
+        "part": "body",
+        "input": {
+          "startedAt": "2026-03-03T06:42:00-05:00",
+          "durationS": 1800,
+          "distanceM": 100000000,
+          "externalId": "0f8fad5b-d9cb-469f-a165-70867728950e"
+        },
+        "issues": []
+      },
+      {
+        "name": "a run one metre too far",
+        "part": "body",
+        "input": {
+          "startedAt": "2026-03-03T06:42:00-05:00",
+          "durationS": 1800,
+          "distanceM": 100000001,
+          "externalId": "0f8fad5b-d9cb-469f-a165-70867728950e"
+        },
+        "issues": [
+          {
+            "path": [
+              "distanceM"
+            ],
+            "code": "too_big"
+          }
+        ]
+      },
+      {
+        "name": "a distance in words",
+        "part": "body",
+        "input": {
+          "startedAt": "2026-03-03T06:42:00-05:00",
+          "durationS": 1800,
+          "distanceM": "5000",
+          "externalId": "0f8fad5b-d9cb-469f-a165-70867728950e"
+        },
+        "issues": [
+          {
+            "path": [
+              "distanceM"
+            ],
+            "code": "invalid_type"
+          }
+        ]
+      },
+      {
+        "name": "a run indoors",
+        "part": "body",
+        "input": {
+          "startedAt": "2026-03-03T06:42:00-05:00",
+          "durationS": 1800,
+          "distanceM": 5000,
+          "externalId": "0f8fad5b-d9cb-469f-a165-70867728950e",
+          "indoor": true
+        },
+        "issues": []
+      },
+      {
+        "name": "indoors in words",
+        "part": "body",
+        "input": {
+          "startedAt": "2026-03-03T06:42:00-05:00",
+          "durationS": 1800,
+          "distanceM": 5000,
+          "externalId": "0f8fad5b-d9cb-469f-a165-70867728950e",
+          "indoor": "true"
+        },
+        "issues": [
+          {
+            "path": [
+              "indoor"
+            ],
+            "code": "invalid_type"
+          }
+        ]
+      },
+      {
+        "name": "the least effort",
+        "part": "body",
+        "input": {
+          "startedAt": "2026-03-03T06:42:00-05:00",
+          "durationS": 1800,
+          "distanceM": 5000,
+          "externalId": "0f8fad5b-d9cb-469f-a165-70867728950e",
+          "rpe": 1
+        },
+        "issues": []
+      },
+      {
+        "name": "less than the least effort",
+        "part": "body",
+        "input": {
+          "startedAt": "2026-03-03T06:42:00-05:00",
+          "durationS": 1800,
+          "distanceM": 5000,
+          "externalId": "0f8fad5b-d9cb-469f-a165-70867728950e",
+          "rpe": 0
+        },
+        "issues": [
+          {
+            "path": [
+              "rpe"
+            ],
+            "code": "too_small"
+          }
+        ]
+      },
+      {
+        "name": "the most effort",
+        "part": "body",
+        "input": {
+          "startedAt": "2026-03-03T06:42:00-05:00",
+          "durationS": 1800,
+          "distanceM": 5000,
+          "externalId": "0f8fad5b-d9cb-469f-a165-70867728950e",
+          "rpe": 10
+        },
+        "issues": []
+      },
+      {
+        "name": "more than the most effort",
+        "part": "body",
+        "input": {
+          "startedAt": "2026-03-03T06:42:00-05:00",
+          "durationS": 1800,
+          "distanceM": 5000,
+          "externalId": "0f8fad5b-d9cb-469f-a165-70867728950e",
+          "rpe": 11
+        },
+        "issues": [
+          {
+            "path": [
+              "rpe"
+            ],
+            "code": "too_big"
+          }
+        ]
+      },
+      {
+        "name": "a part of an effort",
+        "part": "body",
+        "input": {
+          "startedAt": "2026-03-03T06:42:00-05:00",
+          "durationS": 1800,
+          "distanceM": 5000,
+          "externalId": "0f8fad5b-d9cb-469f-a165-70867728950e",
+          "rpe": 6.5
+        },
+        "issues": [
+          {
+            "path": [
+              "rpe"
+            ],
+            "code": "invalid_type"
+          }
+        ]
+      },
+      {
+        "name": "the north pole",
+        "part": "body",
+        "input": {
+          "startedAt": "2026-03-03T06:42:00-05:00",
+          "durationS": 1800,
+          "distanceM": 5000,
+          "externalId": "0f8fad5b-d9cb-469f-a165-70867728950e",
+          "lng": 0,
+          "lat": 90
+        },
+        "issues": []
+      },
+      {
+        "name": "north of the pole",
+        "part": "body",
+        "input": {
+          "startedAt": "2026-03-03T06:42:00-05:00",
+          "durationS": 1800,
+          "distanceM": 5000,
+          "externalId": "0f8fad5b-d9cb-469f-a165-70867728950e",
+          "lng": 0,
+          "lat": 90.01
+        },
+        "issues": [
+          {
+            "path": [
+              "lat"
+            ],
+            "code": "too_big"
+          }
+        ]
+      },
+      {
+        "name": "the south pole",
+        "part": "body",
+        "input": {
+          "startedAt": "2026-03-03T06:42:00-05:00",
+          "durationS": 1800,
+          "distanceM": 5000,
+          "externalId": "0f8fad5b-d9cb-469f-a165-70867728950e",
+          "lng": 0,
+          "lat": -90
+        },
+        "issues": []
+      },
+      {
+        "name": "south of the pole",
+        "part": "body",
+        "input": {
+          "startedAt": "2026-03-03T06:42:00-05:00",
+          "durationS": 1800,
+          "distanceM": 5000,
+          "externalId": "0f8fad5b-d9cb-469f-a165-70867728950e",
+          "lng": 0,
+          "lat": -90.01
+        },
+        "issues": [
+          {
+            "path": [
+              "lat"
+            ],
+            "code": "too_small"
+          }
+        ]
+      },
+      {
+        "name": "the farthest east",
+        "part": "body",
+        "input": {
+          "startedAt": "2026-03-03T06:42:00-05:00",
+          "durationS": 1800,
+          "distanceM": 5000,
+          "externalId": "0f8fad5b-d9cb-469f-a165-70867728950e",
+          "lat": 0,
+          "lng": 180
+        },
+        "issues": []
+      },
+      {
+        "name": "farther east than that",
+        "part": "body",
+        "input": {
+          "startedAt": "2026-03-03T06:42:00-05:00",
+          "durationS": 1800,
+          "distanceM": 5000,
+          "externalId": "0f8fad5b-d9cb-469f-a165-70867728950e",
+          "lat": 0,
+          "lng": 180.01
+        },
+        "issues": [
+          {
+            "path": [
+              "lng"
+            ],
+            "code": "too_big"
+          }
+        ]
+      },
+      {
+        "name": "the farthest west",
+        "part": "body",
+        "input": {
+          "startedAt": "2026-03-03T06:42:00-05:00",
+          "durationS": 1800,
+          "distanceM": 5000,
+          "externalId": "0f8fad5b-d9cb-469f-a165-70867728950e",
+          "lat": 0,
+          "lng": -180
+        },
+        "issues": []
+      },
+      {
+        "name": "farther west than that",
+        "part": "body",
+        "input": {
+          "startedAt": "2026-03-03T06:42:00-05:00",
+          "durationS": 1800,
+          "distanceM": 5000,
+          "externalId": "0f8fad5b-d9cb-469f-a165-70867728950e",
+          "lat": 0,
+          "lng": -180.01
+        },
+        "issues": [
+          {
+            "path": [
+              "lng"
+            ],
+            "code": "too_small"
+          }
+        ]
+      },
+      {
+        "name": "a workout's id in capitals",
+        "part": "body",
+        "input": {
+          "startedAt": "2026-03-03T06:42:00-05:00",
+          "durationS": 1800,
+          "distanceM": 5000,
+          "externalId": "0F8FAD5B-D9CB-469F-A165-70867728950E"
+        },
+        "issues": []
+      },
+      {
+        "name": "a workout's id with no hyphens",
+        "part": "body",
+        "input": {
+          "startedAt": "2026-03-03T06:42:00-05:00",
+          "durationS": 1800,
+          "distanceM": 5000,
+          "externalId": "0f8fad5bd9cb469fa16570867728950e"
+        },
+        "issues": [
+          {
+            "path": [
+              "externalId"
+            ],
+            "code": "invalid_format"
+          }
+        ]
+      },
+      {
+        "name": "a run's own id in its place",
+        "part": "body",
+        "input": {
+          "startedAt": "2026-03-03T06:42:00-05:00",
+          "durationS": 1800,
+          "distanceM": 5000,
+          "externalId": "01KB3WZ5R0A1B2C3D4E5F6G7H8"
+        },
+        "issues": [
+          {
+            "path": [
+              "externalId"
+            ],
+            "code": "invalid_format"
+          }
+        ]
+      },
+      {
+        "name": "an empty id",
+        "part": "body",
+        "input": {
+          "startedAt": "2026-03-03T06:42:00-05:00",
+          "durationS": 1800,
+          "distanceM": 5000,
+          "externalId": ""
+        },
+        "issues": [
+          {
+            "path": [
+              "externalId"
+            ],
+            "code": "invalid_format"
+          }
+        ]
       }
     ],
     "submitVerdict": [
@@ -3076,6 +4123,30 @@
             "code": "invalid_value"
           }
         ]
+      },
+      {
+        "name": "a kit for its runner alone",
+        "part": "body",
+        "input": {
+          "verdict": "dialed",
+          "visibility": "private",
+          "tags": [],
+          "flags": [],
+          "revision": 0
+        },
+        "issues": []
+      },
+      {
+        "name": "a kit for signed-in runners",
+        "part": "body",
+        "input": {
+          "verdict": "dialed",
+          "visibility": "shared",
+          "tags": [],
+          "flags": [],
+          "revision": 0
+        },
+        "issues": []
       },
       {
         "name": "a kit for the open web",

@@ -7,6 +7,7 @@
  * the dev server. Locks, processes, signals and git are real.
  */
 import { spawnSync } from "node:child_process";
+import { randomInt } from "node:crypto";
 import {
   appendFileSync,
   chmodSync,
@@ -63,7 +64,14 @@ case "$1 $2" in
   recordVideo)
     [ ! -e "$MACHINE/no-record" ] || exit 1
     trap 'echo finished >"$last"; exit 0' INT
-    echo "Recording started" >&2
+    if [ -e "$MACHINE/late-log" ]; then
+      log="$(dirname "$last")/simctl.log"
+      rm "$log"
+      sleep 0.3
+      echo "Recording started" >"$log"
+    else
+      echo "Recording started" >&2
+    fi
     while :; do sleep 0.05; done ;;
   esac ;;
 "xcresulttool get") cat "$6/$4.json" 2>/dev/null || cat "$5/$3.json" ;;
@@ -73,9 +81,19 @@ esac
 `;
 
 /**
+ * macOS's own reader of a recording's length.
+ */
+const AVMEDIAINFO = `#!/bin/sh
+echo "Asset: $1"
+if [ -e "$MACHINE/short-video" ]; then echo "Duration: 0.070 seconds (42/600)"; else echo "Duration: 12.197 seconds (7318/600)"; fi
+echo "	Duration: 99.000 seconds"
+`;
+
+/**
  * Answers `-version` with the pinned Xcode. Any other call leaves a result
  * bundle holding what the test put in `bundle/`, prints `xcode-log`, and
- * exits with the number in `xcode-exit`. It records the test runner's
+ * exits with the number in `xcode-exit`. The app it builds has the Debug-only
+ * keys, or the plist in `built-plist`. It records the test runner's
  * environment.
  */
 const XCODEBUILD = `#!/bin/sh
@@ -88,7 +106,13 @@ while [ "$#" -gt 0 ]; do
 done
 cat "$MACHINE/xcode-log" 2>/dev/null
 [ ! -d "$MACHINE/bundle" ] || cp -R "$MACHINE/bundle" "$bundle"
-mkdir -p "$IOS_DIR/.derived/dd/Build/Products"
+app="$IOS_DIR/.derived/dd/Build/Products/Debug-iphonesimulator/Dialed.app"
+mkdir -p "$app"
+cat "$MACHINE/built-plist" >"$app/Info.plist" 2>/dev/null || cp "$IOS_DIR/Config/Debug-Info.plist" "$app/Info.plist"
+# The picture a probe's "open" check takes.
+if [ -e "$MACHINE/probe-shots" ] && [ -n "\${TEST_RUNNER_DIALED_CHECKS_DIR:-}" ]; then
+  echo "SHOT $TEST_RUNNER_DIALED_CHECKS_DIR/open.png" >"$TEST_RUNNER_DIALED_CHECKS_DIR/probe.txt"
+fi
 exit "$(cat "$MACHINE/xcode-exit" 2>/dev/null || echo 0)"
 `;
 
@@ -96,10 +120,20 @@ exit "$(cat "$MACHINE/xcode-exit" 2>/dev/null || echo 0)"
  * `swift test` in a package: writes the test's `<package>.events` as the
  * event stream, prints its `<package>.log`, and exits with the number in its
  * `<package>.exit`.
+ *
+ * `swift build` is the client generator's: it prints `generator.log` and
+ * exits with `generator.exit`, and the tool it built is `GENERATOR`.
  */
 const SWIFT = `#!/bin/sh
+if [ "$1" = build ]; then
+  case "$*" in *--show-bin-path*) echo "$MACHINE/generator"; exit 0 ;; esac
+  echo "swift $*" >>"$MACHINE/calls"
+  cat "$MACHINE/generator.log" 2>/dev/null
+  exit "$(cat "$MACHINE/generator.exit" 2>/dev/null || echo 0)"
+fi
 name=$(basename "$PWD")
 echo "swift $1 $name PLANT_FAIL=\${PLANT_FAIL:-}" >>"$MACHINE/calls"
+[ -z "\${DIALED_API_URL:-}" ] || echo "api DIALED_API_URL=$DIALED_API_URL SEED_URL=$SEED_URL" >>"$MACHINE/calls"
 while [ "$#" -gt 0 ]; do
   [ "$1" != --event-stream-output-path ] || events=$2
   shift
@@ -109,6 +143,25 @@ cat "$MACHINE/$name.log" 2>/dev/null
 exit "$(cat "$MACHINE/$name.exit" 2>/dev/null || echo 0)"
 `;
 
+/**
+ * `plutil -convert json -o - -- <file>`: a plist here is JSON already.
+ */
+const PLUTIL = `#!/bin/sh
+exec cat "$6"
+`;
+
+/**
+ * Prints `generate.log`, writes what the test put in `generated/`, and
+ * exits with the number in `generate.exit`.
+ */
+const GENERATOR = `#!/bin/sh
+echo "generator $*" >>"$MACHINE/calls"
+for last; do :; done
+cat "$MACHINE/generate.log" 2>/dev/null
+[ ! -d "$MACHINE/generated" ] || cp -R "$MACHINE/generated/." "$last"
+exit "$(cat "$MACHINE/generate.exit" 2>/dev/null || echo 0)"
+`;
+
 const XCODEGEN = `#!/bin/sh
 echo xcodegen >>"$MACHINE/calls"
 [ ! -e "$MACHINE/no-xcodegen" ] || { echo "Spec validation error"; exit 1; }
@@ -116,8 +169,8 @@ echo xcodegen >>"$MACHINE/calls"
 
 /**
  * `wrangler` records its call. `vite` becomes a server on the port it was
- * given, with a child of its own as vite has workerd, unless the test asks
- * for one that exits.
+ * given, with a child of its own as vite has workerd, and `tsx` the seed
+ * server for that port, unless the test asks for one that exits.
  */
 const NPX = `#!/bin/sh
 echo "npx $*" >>"$MACHINE/calls"
@@ -129,6 +182,9 @@ vite)
   sleep 300 &
   echo $! >"$MACHINE/grandchild"
   exec "$NODE" "$MACHINE/server.cjs" "$5" ;;
+tsx)
+  if [ -e "$MACHINE/no-seed" ]; then echo "seed: broken"; exit 1; fi
+  exec "$NODE" "$MACHINE/seed-server.cjs" "$DIALED_E2E_PORT" ;;
 esac
 `;
 
@@ -139,6 +195,19 @@ require("node:http")
     response.end();
   })
   .listen(Number(process.argv[2]));
+`;
+
+/**
+ * The seed server's `/health` and its port, the Worker's + 100
+ * (`e2e/support/seed-server.ts`).
+ */
+const SEED_SERVER = `
+require("node:http")
+  .createServer((request, response) => {
+    response.statusCode = request.url === "/health" ? 200 : 404;
+    response.end();
+  })
+  .listen(Number(process.argv[2]) + 100, "127.0.0.1");
 `;
 
 const PREFLIGHT = `#!/bin/sh
@@ -179,6 +248,11 @@ export interface Machine {
   */
   readonly repo: string;
   readonly env: NodeJS.ProcessEnv;
+  /**
+  What a lane's number is added to for its port. Its own for each machine:
+  two pushes run these tests at once, and a real lane may be on 3201.
+  */
+  readonly portBase: number;
   readonly run: (command: string, args?: readonly string[]) => Run;
   readonly git: (cwd: string, ...args: readonly string[]) => string;
   readonly addWorktree: (branch: string) => string;
@@ -212,6 +286,11 @@ function fillRepo(repo: string): void {
     "scripts/worktrees-prune.sh",
     path.join(repo, "scripts/worktrees-prune.sh"),
   );
+  mkdirSync(path.join(repo, "ios/Config"), { recursive: true });
+  writeFileSync(
+    path.join(repo, "ios/Config/Debug-Info.plist"),
+    JSON.stringify({ NSAppTransportSecurity: {}, OnlyInDebug: "why" }),
+  );
   executable(path.join(repo, "ios/scripts/preflight"), PREFLIGHT);
   writeFileSync(
     path.join(repo, ".gitignore"),
@@ -233,15 +312,25 @@ export function newMachine(): Machine {
   const bin = path.join(directory, "bin");
   const state = path.join(directory, "devices.json");
   const callLog = path.join(directory, "calls");
+  // Below the ports the system hands out, on macOS and on Linux.
+  const portBase = randomInt(1000, 3200) * 10;
   mkdirSync(bin);
   mkdirSync(path.join(directory, "home"));
   executable(path.join(bin, "xcrun"), XCRUN);
   executable(path.join(bin, "npx"), NPX);
+  executable(path.join(bin, "avmediainfo"), AVMEDIAINFO);
   executable(path.join(bin, "xcodebuild"), XCODEBUILD);
   executable(path.join(bin, "xcodegen"), XCODEGEN);
+  executable(path.join(bin, "plutil"), PLUTIL);
   executable(path.join(bin, "swift"), SWIFT);
+  mkdirSync(path.join(directory, "generator"));
+  executable(
+    path.join(directory, "generator/swift-openapi-generator"),
+    GENERATOR,
+  );
   if (!existsSync("/usr/bin/lockf")) executable(path.join(bin, "lockf"), LOCKF);
   writeFileSync(path.join(directory, "server.cjs"), SERVER);
+  writeFileSync(path.join(directory, "seed-server.cjs"), SEED_SERVER);
   writeFileSync(callLog, "");
   writeFileSync(state, JSON.stringify({ devices: {} }));
   fillRepo(repo);
@@ -252,6 +341,8 @@ export function newMachine(): Machine {
     HOME: path.join(directory, "home"),
     MACHINE: directory,
     NODE: process.execPath,
+    APPEARANCE_WAIT_S: "0",
+    LANE_PORT_BASE: String(portBase),
     GIT_AUTHOR_NAME: "test",
     GIT_AUTHOR_EMAIL: "test@example.test",
     GIT_COMMITTER_NAME: "test",
@@ -303,6 +394,7 @@ export function newMachine(): Machine {
     directory,
     repo,
     env,
+    portBase,
     run,
     script,
     git,

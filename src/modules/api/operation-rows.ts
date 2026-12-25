@@ -34,6 +34,7 @@ import {
   bandVerdictsSchema,
   closetPieceWearSchema,
   kitIdSchema,
+  kitPiecesBodySchema,
   kitSchemas,
   kitSignalsSchema,
   newKitBodySchema,
@@ -51,6 +52,11 @@ import {
   placeQueryShape,
   wornNowSchema,
 } from "../../lib/contracts/api-v1/feed";
+import {
+  healthRunBodySchema,
+  oneRunSchema,
+  savedHealthRunSchema,
+} from "../../lib/contracts/api-v1/run";
 import { apiMetaSchema } from "../../lib/contracts/api-v1/meta";
 import {
   addedPiecePhotoSchema,
@@ -91,6 +97,7 @@ import {
   addKit,
   bandRuns,
   bandVerdicts,
+  changeKitPieces,
   closetPieceWear,
   kitOptions,
   kitPhoto,
@@ -118,8 +125,9 @@ import {
   setPiecePhoto,
 } from "./photos";
 import { onePiece, piecesPage } from "./pieces";
+import { addHealthRun, oneRun } from "./run";
 import { pieceRunsPage, runDeps, runsPage } from "./runs";
-import { sessionView, signOut } from "./session-view";
+import { sessionView, signOut, signOutEverywhere } from "./session-view";
 import {
   noInput,
   NOT_FOUND,
@@ -224,16 +232,32 @@ export function operationRows(
       run: ({ body, connectingIp }) =>
         forwardSignIn(apiAuth(), body, connectingIp, endApiSessionOf),
     }),
-    // Any session a purge has not reached may end, as on the web.
+    // Any session a purge has not reached may end, as on the web, and one
+    // past its limit too (design 420).
     sessionOperation({
       id: "sign-out",
       method: "POST",
       repeats: "creates-nothing",
       path: "/v1/auth/sign-out",
       gate: "requireUserIdWhileLeaving",
+      skipsLimit: true,
       ...noInput(),
       response: apiSignedOutSchema(),
       run: signOut,
+    }),
+    // Its gate is sign-out's: a runner who is leaving, or behind on the
+    // terms, may still end their sessions (design 403).
+    sessionOperation({
+      id: "signOutEverywhere",
+      method: "POST",
+      repeats: "creates-nothing",
+      path: "/v1/auth/sign-out-everywhere",
+      gate: "requireUserIdWhileLeaving",
+      skipsLimit: true,
+      ...noInput(),
+      problems: ["AUTH_REQUIRED"],
+      response: apiSignedOutSchema(),
+      run: signOutEverywhere,
     }),
     // A runner behind on the terms is told who they are; the next row
     // that needs the terms says so.
@@ -406,6 +430,19 @@ export function operationRows(
       run: async (input) => (await oneKit(input)) ?? NOT_FOUND,
     }),
     sessionOperation({
+      id: "changeKitPieces",
+      method: "PUT",
+      path: "/v1/kits/:kitId/pieces",
+      gate: "requireUserId",
+      repeats: "natural-key",
+      body: kitPiecesBodySchema(),
+      params: z.strictObject({ kitId: apiIdSchema() }),
+      query: z.strictObject({}),
+      problems: ["NOT_FOUND", "CONFLICT"],
+      response: kitIdSchema(),
+      run: async (input) => (await changeKitPieces(input)) ?? NOT_FOUND,
+    }),
+    sessionOperation({
       id: "submitVerdict",
       method: "POST",
       path: "/v1/kits/:kitId/verdict",
@@ -490,6 +527,27 @@ export function operationRows(
       response: photoBytesSchema("image/jpeg"),
       run: async (input) => (await kitPhoto(input)) ?? NOT_FOUND,
     }),
+    // One run, and a run from Apple Health (design 379).
+    sessionOperation({
+      id: "run",
+      path: "/v1/runs/:runId",
+      ...signedInRead({ runId: apiIdSchema() }, {}),
+      problems: ["NOT_FOUND"],
+      response: oneRunSchema(),
+      run: async (input) => (await oneRun(input)) ?? NOT_FOUND,
+    }),
+    sessionOperation({
+      id: "healthRun",
+      method: "POST",
+      path: "/v1/runs/health",
+      gate: "requireUserId",
+      repeats: "header-key",
+      ...noInput(),
+      body: healthRunBodySchema(),
+      response: savedHealthRunSchema(),
+      problems: ["CONFLICT", "DAILY_LIMIT"],
+      run: addHealthRun,
+    }),
     // A piece's photo and a kit's (design 393), through the web's pipeline.
     sessionOperation({
       id: "setPiecePhoto",
@@ -516,6 +574,7 @@ export function operationRows(
     sessionOperation({
       id: "removePiecePhoto",
       method: "DELETE",
+      repeats: "creates-nothing",
       path: "/v1/closet/pieces/:pieceId/photo",
       gate: "requireUserId",
       params: z.strictObject({ pieceId: apiIdSchema() }),
@@ -550,6 +609,7 @@ export function operationRows(
     sessionOperation({
       id: "removeKitPhoto",
       method: "DELETE",
+      repeats: "creates-nothing",
       path: "/v1/kits/:kitId/photos/:photoId",
       gate: "requireUserId",
       params: z.strictObject({

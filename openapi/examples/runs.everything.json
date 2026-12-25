@@ -1,0 +1,138 @@
+{
+  "data": [
+    {
+      "id": "01KDXMPRN10000000000000000",
+      "startedAt": "2026-03-08T07:10:00-04:00",
+      "timeZone": "America/New_York",
+      "title": "Sunday loop",
+      "distance": {
+        "mi": 6.21,
+        "km": 10
+      },
+      "durationS": 3120,
+      "movingS": 3045,
+      "elevation": {
+        "m": 48,
+        "ft": 157
+      },
+      "indoor": false,
+      "effort": "easy",
+      "band": {
+        "id": "0-5c",
+        "source": "observed"
+      },
+      "verdict": "dialed",
+      "kit": [
+        {
+          "id": "01KDXMPPC10000000000000000",
+          "name": "Example half-zip",
+          "flag": null
+        },
+        {
+          "id": "01KDXMPPC20000000000000000",
+          "name": "Example tights",
+          "flag": null
+        }
+      ],
+      "visibility": "public",
+      "entryUrl": "https://app.dialed.run/kit/01KDXMPKT10000000000000000",
+      "source": "garmin",
+      "device": "Garmin Forerunner 265"
+    },
+    {
+      "id": "01KDXMPRN20000000000000000",
+      "startedAt": "2026-03-05T06:42:00-05:00",
+      "timeZone": "America/New_York",
+      "title": "Before work",
+      "distance": {
+        "mi": 4.97,
+        "km": 8
+      },
+      "durationS": 2580,
+      "movingS": 2561,
+      "elevation": {
+        "m": 22,
+        "ft": 72
+      },
+      "indoor": false,
+      "effort": "easy",
+      "band": {
+        "id": "0-5c",
+        "source": "observed"
+      },
+      "verdict": "a_bit_warm",
+      "kit": [
+        {
+          "id": "01KDXMPPC10000000000000000",
+          "name": "Example half-zip",
+          "flag": "too_much"
+        },
+        {
+          "id": "01KDXMPPC20000000000000000",
+          "name": "Example tights",
+          "flag": null
+        }
+      ],
+      "visibility": "shared",
+      "source": "file",
+      "device": null
+    },
+    {
+      "id": "01KDXMPRN30000000000000000",
+      "startedAt": "2026-03-03T18:05:00-05:00",
+      "timeZone": "America/New_York",
+      "title": "Evening shakeout",
+      "distance": {
+        "mi": 3.11,
+        "km": 5
+      },
+      "durationS": 1710,
+      "movingS": null,
+      "elevation": null,
+      "indoor": false,
+      "effort": null,
+      "band": null,
+      "verdict": null,
+      "kit": [
+        {
+          "id": "01KDXMPPC30000000000000000",
+          "name": "Example singlet",
+          "flag": null
+        }
+      ],
+      "visibility": "public",
+      "entryUrl": "https://app.dialed.run/kit/01KDXMPKT30000000000000000",
+      "source": "manual",
+      "device": null
+    },
+    {
+      "id": "01KDXMPRN40000000000000000",
+      "startedAt": "2026-03-02T06:30:00-05:00",
+      "timeZone": "America/New_York",
+      "title": "Easy miles",
+      "distance": {
+        "mi": 5.59,
+        "km": 9
+      },
+      "durationS": 2880,
+      "movingS": 2844,
+      "elevation": {
+        "m": 35,
+        "ft": 115
+      },
+      "indoor": false,
+      "effort": "easy",
+      "band": {
+        "id": "5-10c",
+        "source": "manual"
+      },
+      "verdict": null,
+      "kit": [],
+      "visibility": "private",
+      "source": "file",
+      "device": null
+    }
+  ],
+  "next": "MTc3MjM3MDAwMC4wMUtEWE1QUk41MDAwMDAwMDAwMDAwMDAwMA",
+  "scope": "everything"
+}

@@ -31,7 +31,6 @@ import {
 } from "./inputs";
 import {
   attachRunInput,
-  changePieces,
   piecesContext,
   saveBacklogRow,
   unjudgedRunCount,
@@ -85,6 +84,7 @@ import {
   itemBandWearStat,
   prefillForRun,
   recentRunsInBand,
+  savePieces,
   saveVerdict,
   unitsFor,
   uploadPhotoAnswer,
@@ -144,7 +144,7 @@ export const changePiecesAction = createServerFn({ method: "POST" })
   .validator((input: unknown) => changePiecesInput.parse(input))
   .handler(async ({ data }) => {
     const userId = await requireUserId();
-    await changePieces({ userId, ...data }, purgePublicPagesFor(userId));
+    await savePieces({ userId, ...data });
   });
 
 // ---- The verdict backlog (DS2) ----------------------------------------------

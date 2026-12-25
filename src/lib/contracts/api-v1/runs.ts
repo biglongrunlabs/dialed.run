@@ -246,8 +246,8 @@ function pieceShape() {
  * A run's members under every scope (design 346 §Endpoints), its kit
  * made of `piece`. `startedAt` is written in `timeZone` with its offset,
  * or in UTC when there is none or that offset has seconds; `entryUrl` is
- * present on a `public` run alone. `shared_and_public` narrows three of
- * them (`sharedShape`).
+ * present on a `public` run alone. `shared_and_public` narrows its band
+ * (`sharedShape`).
  */
 function runShape<Piece extends z.ZodType>(piece: Piece) {
   const { mi, km } = distanceUnitSchema.enum;
@@ -303,18 +303,30 @@ function ownShape() {
 /**
  * A run under `shared_and_public`: what another signed-in runner sees of
  * a shared kit in the app (owner, 2026-12-18 and 2026-12-19). It has no
- * `title` (D-197), no `effort` and no piece's `flag`. Its `movingS` and
- * `elevation` are always `null`, and its `band` is the weather's at the
- * run or none, never the runner's own pick: the app shows another runner
- * none of the three on a shared kit.
+ * `title` (D-197), no `effort` and no piece's `flag`. Its `band` is the
+ * weather's at the run or none, never the runner's own pick. Its
+ * `movingS` and `elevation` are a `public` run's alone (`isAsShown`).
  */
 function sharedShape() {
   return {
     ...runShape(z.strictObject(pieceShape())),
-    movingS: z.null(),
-    elevation: z.null(),
     band: bandShape(z.literal("observed")),
   };
+}
+
+/**
+ * Whether a run says no more than another runner sees of it: its moving
+ * time and climb are on the open web's kit page, so a `public` run may
+ * answer them (owner, 2026-12-21), and on no shared kit, so any other
+ * answers `null` for both.
+ */
+function isAsShown(
+  run: z.infer<z.ZodObject<ReturnType<typeof sharedShape>>>,
+): boolean {
+  return (
+    run.visibility === "public" ||
+    (run.movingS === null && run.elevation === null)
+  );
 }
 
 /**
@@ -324,7 +336,7 @@ function sharedShape() {
 export function runSchemas(names: ApiSchemaNames = apiSchemaNames()) {
   return namedByScope(names, "RunRecord", {
     everything: z.strictObject(ownShape()),
-    shared_and_public: z.strictObject(sharedShape()),
+    shared_and_public: z.strictObject(sharedShape()).refine(isAsShown),
   });
 }
 
@@ -338,7 +350,7 @@ export type ApiRun = z.infer<RunSchemas["everything"]>;
 /**
  * A run as the API builds it under `shared_and_public`: without its
  * title, its effort and its pieces' flags, its moving time and climb
- * `null`, and its band the weather's alone.
+ * `null` unless it is `public`, and its band the weather's alone.
  */
 export type ApiSharedRun = z.infer<RunSchemas["shared_and_public"]>;
 

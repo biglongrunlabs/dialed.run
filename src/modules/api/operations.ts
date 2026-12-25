@@ -58,6 +58,7 @@ import type { TokenHolder } from "../auth/api-tokens";
 import { byName } from "./by-name";
 import {
   Created,
+  KEY_HEADER,
   Refused,
   Served,
   Unreadable,
@@ -74,16 +75,16 @@ export type RawQuery = Readonly<Record<string, string | readonly string[]>>;
 /**
 The methods a row may answer.
 */
-export type Method = "GET" | "POST" | "DELETE";
+export type Method = "GET" | "POST" | "PUT" | "DELETE";
 
 /**
- * What makes a repeat of a `POST` safe (law 8b), which every one says:
+ * What makes a repeat of a write safe (law 8b), which every one says:
  *
  * - `header-key`: it creates a row, once per runner and `Idempotency-Key`.
  *   Its `run` is handed the key, and it answers 201 with `Location`, a
  *   repeat as the first did;
- * - `natural-key`: what it makes is one per value its body names, so a
- *   repeat finds it;
+ * - `natural-key`: what it makes is one per value its body names, or it
+ *   sets what its body says, so a repeat finds it;
  * - `creates-nothing`: a repeat makes nothing a runner would see twice.
  */
 export type Repeats = "header-key" | "natural-key" | "creates-nothing";
@@ -176,6 +177,7 @@ export type OperationResult =
       readonly answer: "refused";
       readonly code: RowRefusal;
       readonly retryAfterS: number | undefined;
+      readonly limit: number | undefined;
     }
   | { readonly answer: "served"; readonly response: Response };
 
@@ -246,6 +248,10 @@ A row behind a request gate, over the session a bearer holds.
 export interface SessionOperation extends Row {
   readonly scheme: "session";
   readonly gate: SessionGateName;
+  /**
+  Whether the row counts against its session's limit (design 420).
+  */
+  readonly isLimited: boolean;
   readonly response: z.ZodType;
   readonly handle: (
     input: OperationInput & InSession,
@@ -307,7 +313,7 @@ interface RowSpec<
   */
   readonly files?: readonly string[];
   /**
-  What makes a repeat safe, which a `POST` must say.
+  What makes a repeat safe, which a write must say.
   */
   readonly repeats?: Repeats;
 }
@@ -435,6 +441,10 @@ What a session row names besides its spec.
 */
 interface SessionSpec extends OpenSpec {
   readonly gate: SessionGateName;
+  /**
+  A session past its limit may still make this request: for a row that ends one.
+  */
+  readonly skipsLimit?: true;
 }
 
 /**
@@ -556,11 +566,6 @@ function bodyStep<Body extends z.core.$ZodLooseShape>(
 }
 
 /**
-The header a creating row's key comes in, as a 400 names it.
-*/
-const KEY_HEADER = "Idempotency-Key";
-
-/**
  * The press's key, then the body: a key that is missing or no ULID is
  * `invalid` before the body is read.
  */
@@ -663,8 +668,8 @@ function resultOf(
 ): OperationResult {
   if (body === NOT_FOUND) return namedBy(spec, "NOT_FOUND", NOT_FOUND);
   if (body instanceof Refused) {
-    const { code, retryAfterS } = body;
-    return namedBy(spec, code, { answer: "refused", code, retryAfterS });
+    const { code, retryAfterS, limit } = body;
+    return namedBy(spec, code, { answer: "refused", code, retryAfterS, limit });
   }
   if (body instanceof Unreadable) {
     return {
@@ -876,6 +881,7 @@ export const sessionOperation = builderOf<
 >((row, common, handle) => ({
   ...common,
   gate: row.gate,
+  isLimited: row.skipsLimit !== true,
   scheme: "session",
   handle: ({ session, ...input }) => handle(input, { session }),
 }));
