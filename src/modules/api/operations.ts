@@ -58,6 +58,7 @@ import type { TokenHolder } from "../auth/api-tokens";
 import { byName } from "./by-name";
 import {
   Created,
+  KEY_HEADER,
   Refused,
   Served,
   Unreadable,
@@ -176,6 +177,7 @@ export type OperationResult =
       readonly answer: "refused";
       readonly code: RowRefusal;
       readonly retryAfterS: number | undefined;
+      readonly limit: number | undefined;
     }
   | { readonly answer: "served"; readonly response: Response };
 
@@ -556,11 +558,6 @@ function bodyStep<Body extends z.core.$ZodLooseShape>(
 }
 
 /**
-The header a creating row's key comes in, as a 400 names it.
-*/
-const KEY_HEADER = "Idempotency-Key";
-
-/**
  * The press's key, then the body: a key that is missing or no ULID is
  * `invalid` before the body is read.
  */
@@ -663,8 +660,8 @@ function resultOf(
 ): OperationResult {
   if (body === NOT_FOUND) return namedBy(spec, "NOT_FOUND", NOT_FOUND);
   if (body instanceof Refused) {
-    const { code, retryAfterS } = body;
-    return namedBy(spec, code, { answer: "refused", code, retryAfterS });
+    const { code, retryAfterS, limit } = body;
+    return namedBy(spec, code, { answer: "refused", code, retryAfterS, limit });
   }
   if (body instanceof Unreadable) {
     return {

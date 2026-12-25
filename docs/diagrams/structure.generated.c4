@@ -135,6 +135,7 @@ model {
     runs = module 'runs' {
       garmin = module 'runs/garmin'
       imports = module 'runs/imports'
+      ops = module 'runs/ops'
       parsers = module 'runs/parsers'
       strava = module 'runs/strava'
       writes = module 'runs/writes'
@@ -259,6 +260,7 @@ model {
   cf.app.api -[imports]-> cf.app.ops.edge
   cf.app.api -[imports]-> cf.app.ops.sentry
   cf.app.api -[imports]-> cf.app.runs.garmin
+  cf.app.api -[imports]-> cf.app.runs.ops
   cf.app.api -[imports]-> cf.app.safety.ops
   cf.app.api -[imports]-> cf.app.safety.rules
   cf.app.api -[imports]-> cf.app.weather
@@ -317,6 +319,7 @@ model {
   cf.app.closet -[imports]-> cf.app.ops.outbox
   cf.app.closet -[imports]-> cf.app.ops.sentry
   cf.app.closet -[imports]-> cf.app.products
+  cf.app.closet -[imports]-> cf.app.products.links
   cf.app.closet -[imports]-> cf.app.products.matching
   cf.app.closet -[imports]-> cf.app.safety.review
   cf.app.closet -[imports]-> cf.app.safety.rules
@@ -484,6 +487,7 @@ model {
   cf.app.ops.edge -[imports]-> cf.app.ops.publicWeb
   cf.app.ops.edge -[imports]-> cf.app.ops.sentry
   cf.app.ops.edge -[imports]-> cf.app.runs
+  cf.app.ops.outbox -[imports]-> cf.app.ops.createKeys
   cf.app.ops.outbox -[imports]-> cf.app.ops.limits
   cf.app.ops.outbox -[imports]-> cf.app.ops.sentry
   cf.app.ops.owedEmail -[imports]-> cf.app.email

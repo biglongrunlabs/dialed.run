@@ -82,6 +82,7 @@ const NO_KITS = {
   openKit: NONE,
   photoOpens: () => Promise.resolve(false),
   history: NOTHING,
+  openRun: NONE,
 };
 const NO_RECORD = {
   inBand: () => Promise.resolve({ verdicts: [], kitIds: [] }),
@@ -109,6 +110,7 @@ const nullRunner: Runner = {
   },
   runs: {
     logRun: yes({ runId: "null-run" }),
+    sendWorkout: yes({ runId: "null-run", wasThere: false }),
     wear: yes({ kitId: "null-kit" }),
     giveVerdict: yes(undefined),
     addPhotoTo: yes({ photoId: "null-photo" }),
@@ -138,6 +140,7 @@ const refusingRunner: Runner = {
   },
   runs: {
     logRun: REFUSED,
+    sendWorkout: REFUSED,
     wear: REFUSED,
     giveVerdict: REFUSED,
     addPhotoTo: REFUSED,

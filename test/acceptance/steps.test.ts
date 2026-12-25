@@ -45,6 +45,8 @@ function fakeRunner() {
       photoOpens: vi.fn(),
     },
     runs: {
+      sendWorkout: vi.fn(),
+      openRun: vi.fn(),
       picker: vi.fn(),
       suggested: vi.fn(),
       openKit: vi.fn(),

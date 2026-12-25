@@ -33,6 +33,7 @@ export const apiProblemCodes = [
   "PHOTO_UNREADABLE",
   "LINK_DENIED",
   "RATE_LIMITED",
+  "DAILY_LIMIT",
   "INTERNAL",
   "UPSTREAM_UNAVAILABLE",
 ] as const;
@@ -96,6 +97,10 @@ export const API_PROBLEMS = {
     status: 429,
     title: "Too many requests. Try again in a minute.",
   },
+  // Apart from `RATE_LIMITED`, whose wait is a minute (design 379). The app
+  // words its own sentence from the problem's `limit`; this title is a
+  // placeholder too (#1879).
+  DAILY_LIMIT: { status: 429, title: "That’s all for today." },
   INTERNAL: { status: 500, title: "Something broke on our side." },
   UPSTREAM_UNAVAILABLE: {
     status: 503,

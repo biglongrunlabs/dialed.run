@@ -112,6 +112,10 @@ jobs:
       # the branch changed.
       - name: Swift gate
         run: node ./node_modules/guardrails-core/dist/cli.mjs gate --mode=ci --stack=swift
+      # REPO-09: the committed client is what the generator makes of
+      # openapi/v1.json. It builds the generator first.
+      - name: The API client matches its contract
+        run: ios/scripts/regenerate-client --check
       - name: The entitlement check's own test
         run: ios/scripts/test-check-entitlements
 
@@ -164,6 +168,14 @@ jobs:
           set +a
           runtime="com.apple.CoreSimulator.SimRuntime.iOS-$(echo "$IOS_RUNTIME" | tr . -)"
           udid="$(xcrun simctl create ci-iphone com.apple.CoreSimulator.SimDeviceType.iPhone-17 "$runtime")"
+          # A new simulator ignores a test's switch to dark until simctl has
+          # switched it once (#2194). A restart alone does not fix it.
+          xcrun simctl boot "$udid"
+          xcrun simctl bootstatus "$udid" >/dev/null
+          xcrun simctl ui "$udid" appearance dark
+          sleep 2
+          xcrun simctl ui "$udid" appearance light
+          sleep 2
           status=0
           for plan in Hosted Screens; do
             xcodebuild test-without-building -project ios/Dialed.xcodeproj \
