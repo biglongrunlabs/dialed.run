@@ -5,6 +5,7 @@
   import DialedOutbox
   import DialedPlatform
   import DialedTestSupport
+  import Synchronization
   import UIKit
 
   /// The camera a test asked for with `-FakeCamera`.
@@ -67,11 +68,34 @@
     }
   }
 
+  /// Sends every photo, and loses the answer to the first, as a connection that
+  /// drops after the server has it.
+  final class LostAnswer: PhotoUploads {
+    private let uploads: any PhotoUploads
+    private let hasLostOne = Mutex(false)
+
+    init(uploads: any PhotoUploads) {
+      self.uploads = uploads
+    }
+
+    func send(_ photo: BlurredPhoto, to target: PhotoTarget, key: String) async throws {
+      try await uploads.send(photo, to: target, key: key)
+      let isFirst = hasLostOne.withLock { lost in
+        defer { lost = true }
+        return !lost
+      }
+      if isFirst {
+        throw APIFailure.unreachable
+      }
+    }
+  }
+
   extension StubServices {
     func send(_: BlurredPhoto, to _: PhotoTarget, key _: String) async throws {
       switch scenario {
       case .photoOffline: throw APIFailure.unreachable
       case .photoDayLimit: throw refusal("RATE_LIMITED", retryAfter: "7200")
+      case .photoSending: try await Task.sleep(for: .seconds(600))
       default: break
       }
     }

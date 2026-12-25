@@ -9,7 +9,9 @@ import Media
 extension CompositionRoot {
   /// The photos of one form, sent with keys of their own.
   func photoQueue(limit: Int, root: RootModel) -> PhotoQueue {
-    PhotoQueue(limit: limit, uploads: services, newKey: newKey) { await root.askAgain() }
+    PhotoQueue(limit: limit, uploads: debug.photoUploads(services), newKey: newKey) {
+      await root.askAgain()
+    }
   }
 
   func photoStep(use: @escaping @MainActor (BlurredPhoto) -> Void) -> PhotoStepModel {

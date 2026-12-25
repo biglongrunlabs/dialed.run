@@ -34,7 +34,8 @@
         isMotionReduced: arguments.contains("-reduceMotion"),
         testSession: environment["DIALED_TEST_SESSION"],
         cameraFixture: value(after: "-FakeCamera", in: arguments).flatMap { StubCamera.Fixture($0) },
-        facesFound: value(after: "-FakeFaces", in: arguments).flatMap { StubFaces(rawValue: $0) }
+        facesFound: value(after: "-FakeFaces", in: arguments).flatMap { StubFaces(rawValue: $0) },
+        losesPhotoAnswer: arguments.contains("-LosePhotoAnswer")
       )
     }
 
@@ -58,10 +59,16 @@
     public let testSession: String?
     let cameraFixture: StubCamera.Fixture?
     let facesFound: StubFaces?
+    let losesPhotoAnswer: Bool
 
     /// What stands in for the camera, which a simulator does not have.
     public func camera() -> (any Camera)? {
       cameraFixture.map(StubCamera.init)
+    }
+
+    /// Where photos are sent: `uploads`, unless a test asked to lose an answer.
+    public func photoUploads(_ uploads: any PhotoUploads) -> any PhotoUploads {
+      losesPhotoAnswer ? LostAnswer(uploads: uploads) : uploads
     }
 
     /// What stands in for the look for faces, on a photo with nobody in it.
@@ -162,6 +169,10 @@
 
     public func faceDetector() -> (any FaceDetector)? {
       nil
+    }
+
+    public func photoUploads(_ uploads: any PhotoUploads) -> any PhotoUploads {
+      uploads
     }
   }
 #endif

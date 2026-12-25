@@ -84,6 +84,8 @@
     /// The piece is added, and its photo does not go up.
     case photoOffline
     case photoDayLimit
+    /// The piece is added, and its photo is still on its way.
+    case photoSending
 
     var startsSignedIn: Bool {
       switch self {

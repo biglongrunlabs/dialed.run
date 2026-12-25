@@ -10,7 +10,7 @@ final class PhotoJourneyTests: XCTestCase {
   func testAPhotoFromTheCameraReachesThePiece() async throws {
     let page = try await form()
     page.button("Take Photo").tap()
-    try addThePiece(page)
+    addThePiece(page)
   }
 
   /// The simulator's own library has photos of flowers and water, and Apple's
@@ -22,18 +22,34 @@ final class PhotoJourneyTests: XCTestCase {
     let photo = page.firstLibraryPhoto
     XCTAssertTrue(photo.waitForExistence(timeout: 30), "the library")
     photo.tap()
-    try addThePiece(page)
+    addThePiece(page)
+  }
+
+  /// The server has the photo and the phone does not know it, so the same photo
+  /// is sent again, with the key it had.
+  @MainActor
+  func testAPhotoWhoseAnswerWasLostIsSentAgain() async throws {
+    let page = try await form("-LosePhotoAnswer")
+    page.button("Take Photo").tap()
+    useThePhoto(page)
+    page.button("Add to closet").tap()
+    XCTAssertTrue(
+      page.text(containing: "Garment saved, photo didn't.").waitForExistence(timeout: 60),
+      "the piece is saved"
+    )
+    page.button("Try again").tap()
+    openThePiece(page)
   }
 
   /// Add a piece, filled from its link, with the photo's menu open.
   @MainActor
-  private func form() async throws -> AppPage {
+  private func form(_ arguments: String...) async throws -> AppPage {
     let seed = try SeedClient()
     let account = try await seed.account(journey: "photo")
     let ids = try await seed.seed("full-closet", for: account)
     let link = try XCTUnwrap(ids["link"])
     let app = XCUIApplication()
-    app.launchArguments += ["-FakeCamera", "photo", "-dialed.blurFaces", "on"]
+    app.launchArguments += ["-FakeCamera", "photo", "-dialed.blurFaces", "on"] + arguments
     try app.launch(as: account)
     let page = AppPage(app: app)
     XCTAssertTrue(page.piece("Cotton tee").waitForExistence(timeout: 30), "the closet")
@@ -51,7 +67,14 @@ final class PhotoJourneyTests: XCTestCase {
   }
 
   @MainActor
-  private func addThePiece(_ page: AppPage) throws {
+  private func addThePiece(_ page: AppPage) {
+    useThePhoto(page)
+    page.button("Add to closet").tap()
+    openThePiece(page)
+  }
+
+  @MainActor
+  private func useThePhoto(_ page: AppPage) {
     let use = page.button("Use this photo")
     XCTAssertTrue(use.waitForExistence(timeout: 30), "check the blur")
     XCTAssertTrue(
@@ -60,7 +83,10 @@ final class PhotoJourneyTests: XCTestCase {
     )
     use.tap()
     XCTAssertTrue(page.button("Replace").waitForExistence(timeout: 10), "the photo on the form")
-    page.button("Add to closet").tap()
+  }
+
+  @MainActor
+  private func openThePiece(_ page: AppPage) {
     let piece = page.piece("Harrier Merino half-zip")
     XCTAssertTrue(piece.waitForExistence(timeout: 60), "the piece in the closet")
     piece.tap()
