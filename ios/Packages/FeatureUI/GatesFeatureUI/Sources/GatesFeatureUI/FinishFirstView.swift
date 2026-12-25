@@ -18,9 +18,9 @@ public struct FinishFirstView: View {
       Heading(model.unfinished.title, .screen)
       Words(model.unfinished.why)
       WebButton(model.unfinished.action, .ink, action: model.open)
-      ControlAction(model.signingOut, ifItFails: .you(.stillSignedIn), run: signOut) {
+      ControlAction(model.signingOut, ifItFails: .action(.stillSignedIn), run: signOut) {
         SubmitButton(
-          ButtonWords(.gate(.signOut), working: .you(.signingOut)), .secondary,
+          ButtonWords(.action(.signOut), working: .action(.signingOut)), .secondary,
           isSending: model.signingOut.isSending, action: signOut
         )
       }

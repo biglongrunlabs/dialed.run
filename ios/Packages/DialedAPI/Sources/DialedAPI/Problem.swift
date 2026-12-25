@@ -1,3 +1,4 @@
+public import DialedDomain
 public import Foundation
 
 /// The API's refusal, as `application/problem+json` carries it. Members this
@@ -35,7 +36,7 @@ extension Problem: Decodable {
 }
 
 /// Why a call gave no answer. Every call through this package throws one.
-public enum APIFailure: Error, Equatable, Sendable {
+public enum APIFailure: SessionEnding, Equatable, Sendable {
   /// The server answered, and refused.
   case refused(Problem)
   /// It answered with something this build cannot read, such as a gateway's

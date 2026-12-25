@@ -14,6 +14,8 @@ public protocol KeychainStore: Sendable {
 /// never changes.
 public enum KeychainItem: String, CaseIterable, Sendable {
   case session
+  /// Whose session it is, or was when the server ended it.
+  case account
 }
 
 /// The store refused, with the system's own number for why.

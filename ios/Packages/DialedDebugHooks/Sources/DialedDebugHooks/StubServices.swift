@@ -33,10 +33,11 @@
       if !blanks.isEmpty {
         throw refusal("INVALID_REQUEST", blank: blanks.map(\.0))
       }
+      let account = Account(id: "stub", email: email, isEmailConfirmed: false)
       if let token = SessionToken("stub") {
-        try await sessions.signIn(token)
+        try await sessions.signIn(token, as: account)
       }
-      return Account(id: "stub", email: email, isEmailConfirmed: false)
+      return account
     }
 
     func signOut() async throws {

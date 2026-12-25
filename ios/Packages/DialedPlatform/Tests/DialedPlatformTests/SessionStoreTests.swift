@@ -1,3 +1,4 @@
+import DialedDomain
 @testable import DialedPlatform
 import Foundation
 import Synchronization
@@ -8,6 +9,7 @@ struct SessionStoreTests {
   private let keychain = StubKeychain()
   private let first: SessionToken
   private let second: SessionToken
+  private let ana = Account(id: "ana", email: "ana@example.com", isEmailConfirmed: false)
 
   init() throws {
     first = try #require(SessionToken("first"))
@@ -15,7 +17,7 @@ struct SessionStoreTests {
   }
 
   private func stored() -> String? {
-    keychain.value.withLock { $0 }.flatMap { String(bytes: $0, encoding: .utf8) }
+    keychain.values.withLock { $0[.session] }.flatMap { String(bytes: $0, encoding: .utf8) }
   }
 
   @Test func `what sign-in answered is there after a relaunch`() async throws {
@@ -80,6 +82,42 @@ struct SessionStoreTests {
     #expect(await next(of: store) == .signedOut)
   }
 
+  @Test func `whose session it was outlives one the server ended, until it is forgotten`() async throws {
+    let store = SessionStore(keychain: keychain)
+    try await store.signIn(first, as: ana)
+    try await store.refused(first)
+    #expect(try await SessionStore(keychain: keychain).account() == ana)
+    try await store.forgetAccount()
+    #expect(try await store.account() == nil)
+  }
+
+  @Test func `signing out forgets whose session it was`() async throws {
+    let store = SessionStore(keychain: keychain)
+    try await store.signIn(first, as: ana)
+    try await store.signOut()
+    #expect(try await store.account() == nil)
+  }
+
+  @Test func `a sign-in that names nobody is not taken for the runner before`() async throws {
+    let store = SessionStore(keychain: keychain)
+    try await store.signIn(first, as: ana)
+    try await store.signIn(second)
+    #expect(try await store.account() == nil)
+  }
+
+  @Test func `only an answer about whoever is signed in changes the account`() async throws {
+    let store = SessionStore(keychain: keychain)
+    try await store.update(ana)
+    #expect(try await store.account() == nil)
+    try await store.signIn(first)
+    try await store.update(ana)
+    #expect(try await store.account() == ana)
+    let moved = Account(id: "ana", email: "new@example.com", isEmailConfirmed: true)
+    try await store.update(moved)
+    try await store.update(Account(id: "ben", email: "ben@example.com", isEmailConfirmed: true))
+    #expect(try await store.account() == moved)
+  }
+
   @Test func `a locked phone is not a signed-out one`() async throws {
     keychain.write(Data("first".utf8), to: .session)
     keychain.isLocked.withLock { $0 = true }
@@ -104,23 +142,23 @@ struct SessionStoreTests {
 
 /// This package's tests cannot link DialedTestSupport, which depends on it.
 private final class StubKeychain: KeychainStore {
-  let value = Mutex<Data?>(nil)
+  let values = Mutex<[KeychainItem: Data]>([:])
   let writes = Mutex(0)
   let isLocked = Mutex(false)
 
-  func read(_: KeychainItem) throws -> Data? {
+  func read(_ item: KeychainItem) throws -> Data? {
     if isLocked.withLock({ $0 }) {
       throw KeychainError(status: -25308)
     }
-    return value.withLock { $0 }
+    return values.withLock { $0[item] }
   }
 
-  func write(_ new: Data, to _: KeychainItem) {
-    value.withLock { $0 = new }
+  func write(_ new: Data, to item: KeychainItem) {
+    values.withLock { $0[item] = new }
     writes.withLock { $0 += 1 }
   }
 
-  func remove(_: KeychainItem) {
-    value.withLock { $0 = nil }
+  func remove(_ item: KeychainItem) {
+    values.withLock { $0[item] = nil }
   }
 }

@@ -1,3 +1,4 @@
+public import DialedDesignCore
 public import DialedDomain
 public import DialedPlatform
 public import DialedRunStore
@@ -27,6 +28,9 @@ public final class RootModel {
     /// The server no longer answers this version.
     case update
     case logIn
+    /// The session ended over something typed, which only the same runner can
+    /// carry on with (S-12).
+    case logInAgain(Account)
     case finishFirst(Unfinished)
     case home
   }
@@ -44,7 +48,22 @@ public final class RootModel {
     case said(String?)
   }
 
-  public private(set) var screen = Screen.starting
+  public private(set) var screen = Screen.starting {
+    didSet {
+      let cover = screen.cover(isHeld: keepsForm)
+      drafts.show(cover)
+      if cover != nil {
+        over = screen
+      }
+    }
+  }
+
+  /// What is laid over a form. It stays as it was while it goes away.
+  public private(set) var over = Screen.starting
+
+  /// What the forms on screen hold. While it is something, `screen` is laid
+  /// over them.
+  public let drafts: Drafts
 
   private let sessions: SessionStore
   private let service: any GateService
@@ -87,6 +106,12 @@ public final class RootModel {
     self.forget = forget
     self.runs = runs
     self.version = version
+    drafts = Drafts { await (try? sessions.token()) != nil }
+  }
+
+  /// What is drawn at the root: the app, while a form in it draws `screen`.
+  public var base: Screen {
+    drafts.isCovering ? .home : screen
   }
 
   /// Runs for as long as the app does. A change of who is signed in is acted on
@@ -113,7 +138,7 @@ public final class RootModel {
     }
     switch screen {
     case .starting: await start()
-    case .logIn, .update: await askVersion()
+    case .logIn, .logInAgain, .update: await askVersion()
     case .finishFirst, .home: await askGate()
     }
   }
@@ -179,14 +204,51 @@ public final class RootModel {
   }
 
   private func changed(to state: SessionState) async -> Question? {
+    if state == .expired, keepsForm, let account = try? await sessions.account() {
+      settled = asks
+      screen = .logInAgain(account)
+      return nil
+    }
+    if state == .signedIn, await isSameRunner() {
+      return carryOn()
+    }
+    let isSomeoneElse = state == .signedIn && screen.isLoggingInAgain
     era += 1
+    drafts.abandon()
     toldRunner = nil
     settled = asks
     isPageOpen = false
     screen = .starting
     memory.forget()
     await forget()
-    return state == .signedIn ? questionForRunner() : await showLogIn()
+    if isSomeoneElse, await (try? runs.hide()) == nil {
+      // The runs of the runner before are still in sight, so nobody goes in.
+      _ = try? await sessions.signOut()
+      return nil
+    }
+    if state == .signedIn {
+      return questionForRunner()
+    }
+    try? await sessions.forgetAccount()
+    return await showLogIn()
+  }
+
+  private func isSameRunner() async -> Bool {
+    guard case let .logInAgain(before) = screen else { return false }
+    return await (try? sessions.account())?.id == before.id
+  }
+
+  /// The runner logged in again over what they typed. Nothing of theirs was
+  /// removed, and what they had sent is sent again.
+  private func carryOn() -> Question {
+    screen = .home
+    let question = questionForRunner()
+    drafts.loggedInAgain()
+    return question
+  }
+
+  private var keepsForm: Bool {
+    drafts.isHeld || drafts.isCovering
   }
 
   private func questionForRunner() -> Question {
@@ -250,11 +312,12 @@ public final class RootModel {
     } catch {
       // What the server last said still holds.
     }
-    // An open page is not closed on the runner. It is asked again after it.
-    if isTooOld, !isPageOpen {
+    // An open page is not closed on the runner. It is asked again after it, and
+    // after logging in again.
+    if isTooOld, !isPageOpen, !screen.isLoggingInAgain {
       screen = .update
     } else if !isTooOld, screen == .update {
-      screen = .starting
+      screen = keepsForm ? .home : .starting
       await start()
     }
   }
@@ -299,6 +362,25 @@ public final class RootModel {
     case .needsTerms: .terms
     case .needsHandle, .renamed: .username
     case .open: try await service.needsOnboarding() ? .setUp : nil
+    }
+  }
+}
+
+private extension RootModel.Screen {
+  /// How it is laid over a form that holds something.
+  func cover(isHeld: Bool) -> Drafts.Cover? {
+    switch self {
+    case .logInAgain: .logIn
+    case .finishFirst, .update: isHeld ? .gate : nil
+    case .home, .logIn, .starting: nil
+    }
+  }
+
+  var isLoggingInAgain: Bool {
+    if case .logInAgain = self {
+      true
+    } else {
+      false
     }
   }
 }
