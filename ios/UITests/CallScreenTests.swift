@@ -4,8 +4,7 @@ import XCTest
 final class CallScreenTests: XCTestCase {
   @MainActor
   private func openCall(
-    _ scenario: String, _ theme: XCUIDevice.Appearance = .light,
-    size: String = "UICTContentSizeCategoryL"
+    _ scenario: String, _ theme: XCUIDevice.Appearance? = nil, size: String? = nil
   ) -> AppPage {
     let page = launchStubbed(scenario, on: "closet", theme, size: size)
     page.tab("Call").tap()

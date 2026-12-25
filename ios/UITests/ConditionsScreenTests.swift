@@ -90,8 +90,7 @@ final class ConditionsScreenTests: XCTestCase {
 
   @MainActor
   private func open(
-    _ scenario: String, _ theme: XCUIDevice.Appearance = .light,
-    size: String = "UICTContentSizeCategoryL"
+    _ scenario: String, _ theme: XCUIDevice.Appearance? = nil, size: String? = nil
   ) -> AppPage {
     launchStubbed(scenario, on: "feed", theme, size: size)
   }

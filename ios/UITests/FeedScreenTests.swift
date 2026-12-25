@@ -185,7 +185,8 @@ final class FeedScreenTests: XCTestCase {
 
   @MainActor
   func testPullingItDownBringsAPhotoThatFailed() {
-    let page = openFeed("feedGrows")
+    // In dark a post with no photo is as dark as one with it.
+    let page = openFeed("feedGrows", .light)
     let post = page.piece("@dana_k")
     expect(post, "the first post")
     XCTAssertFalse(page.isPhotoDrawn(in: post), "a photo that failed")
@@ -245,8 +246,7 @@ final class FeedScreenTests: XCTestCase {
 
   @MainActor
   private func openFeed(
-    _ scenario: String, _ theme: XCUIDevice.Appearance = .light,
-    size: String = "UICTContentSizeCategoryL"
+    _ scenario: String, _ theme: XCUIDevice.Appearance? = nil, size: String? = nil
   ) -> AppPage {
     launchStubbed(scenario, on: "feed", theme, size: size)
   }
