@@ -85,10 +85,16 @@ final class AddPiecePhotoTests {
   @Test func `leaving while the photo is on its way loses no piece`() async {
     let model = await opened()
     var hadWork: [Bool] = []
-    during = { [weak model] in hadWork.append(model?.hasWork ?? true) }
-    #expect(model.hasWork)
+    var wasSending: [Bool] = []
+    during = { [weak model] in
+      hadWork.append(model?.hasWork ?? true)
+      wasSending.append(model?.isSending ?? false)
+    }
+    #expect(model.hasWork && !model.isSending)
     await model.submit()
     #expect(hadWork == [false])
+    #expect(wasSending == [true])
+    #expect(!model.isSending)
   }
 
   @Test func `it can be left behind`() async {

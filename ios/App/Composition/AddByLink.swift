@@ -46,7 +46,7 @@ struct AddPieceScreen: View {
 
   var body: some View {
     AddByLinkView(model: adding.form, photo: photo) {
-      PiecePhotoField(adding.step, adding.photos, isSending: adding.form.form.isSending)
+      PiecePhotoField(adding.step, adding.photos, isSending: adding.form.isSending)
     } owedPhoto: {
       OwedPiecePhoto(adding.step, adding.photos) {
         Task { await adding.form.sendOwed() }

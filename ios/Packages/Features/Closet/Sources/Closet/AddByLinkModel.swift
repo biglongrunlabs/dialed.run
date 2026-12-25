@@ -108,6 +108,11 @@ public final class AddByLinkModel {
     read?.state == .pending && !fill.isRelinked
   }
 
+  /// Whether the piece, or its photo, is on its way.
+  public var isSending: Bool {
+    form.isSending
+  }
+
   /// Whether there is anything to lose by leaving.
   public var hasWork: Bool {
     !isSaved && (isFormOpen || !pasted.isEmpty)
