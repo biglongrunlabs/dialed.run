@@ -61,7 +61,11 @@ import {
   reportReasonSchema,
 } from "../rules";
 import type { ReportReason, ReportSubjectType } from "../rules";
-import { keptNotice, reporterNotices, screeningNotice } from "../notices";
+import {
+  subjectAuthorNotice,
+  reporterNotices,
+  screeningNotice,
+} from "../notices";
 import { otherPhotosOf, type OtherPhotos } from "./other-photos";
 import { photoMatchesOf, type PhotoMatches } from "./photo-matches";
 import { removedMatchesOf, type RemovedImage } from "./removed-fingerprints";
@@ -1384,8 +1388,10 @@ async function decide(
       settled.at,
       isRelease ? "release" : readAt,
     ).returning({ id: reviewQueue.id }),
-    ...subjectWritesFor(row, decision, isRelease, here),
+    // Before the subject's write: an author is told "left up" of what is
+    // still hidden when this runs.
     ...told,
+    ...subjectWritesFor(row, decision, isRelease, here),
     // Last: what it opens again, the statements above hold to settled.
     ...(isSubjectLeftUp(row, decision)
       ? [reopenForUnread(db(), row, { here, readAt })]
@@ -1521,7 +1527,13 @@ async function authorKeptNotice(
   onlyIf: SQL,
 ): Promise<BatchItem<"sqlite">[]> {
   if (source === "reports") {
-    return keptNotice(primaryCoreDb(), subjectType, subjectId, onlyIf);
+    return subjectAuthorNotice(
+      primaryCoreDb(),
+      "kept",
+      subjectType,
+      subjectId,
+      onlyIf,
+    );
   }
   return automaticSources.has(source)
     ? screeningNotice(primaryCoreDb(), subjectId, "kept", onlyIf)

@@ -75,7 +75,11 @@ import {
 import { blockWrites } from "./blocks";
 import { ceilingReading } from "../limits";
 import { subjectCacheTagsOf } from "../rules";
-import { hiddenNotice, lastToldOutcome, reporterIdsOf } from "../notices";
+import {
+  subjectAuthorNotice,
+  lastToldOutcome,
+  reporterIdsOf,
+} from "../notices";
 import {
   enqueueForReview,
   enqueueUnderBar,
@@ -895,8 +899,9 @@ async function hidePendingReview(
 
   // Read before the batch, which cannot branch: whose it is, for the
   // author's notice that it was hidden (C8, D-145).
-  const told = await hiddenNotice(
+  const told = await subjectAuthorNotice(
     primaryCoreDb(),
+    "report-hidden",
     subjectType,
     subjectId,
     heldTo,
@@ -905,12 +910,13 @@ async function hidePendingReview(
   // The operators' alerts ride in the same batch (design 136): a hide that
   // starts a 48-hour clock never lands without the email that says so. So
   // does the author's notice: a hide nobody was told of is the silent
-  // restriction DSA Art. 17 forbids.
+  // restriction DSA Art. 17 forbids. That notice asks whether the subject is
+  // still shown, so it goes before the hide.
   const [queued] = await primaryCoreDb().batch([
     queueWrite,
+    ...told,
     ...hideWritesFor[subjectType](subjectId, heldTo),
     ...alerts,
-    ...told,
   ]);
   if (queued.length === 0) return 0;
   // Design 163: a hidden kit leaves the edge now, not within the TTL, and
