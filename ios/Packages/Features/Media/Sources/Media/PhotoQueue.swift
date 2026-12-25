@@ -44,13 +44,20 @@ public final class PhotoQueue {
   }
 
   /// Adds a photo with a key of its own. Over the limit it takes the last one's
-  /// place, which is how the one photo of a piece is replaced.
+  /// place, which is how the one photo of a piece is replaced. While they are
+  /// being sent none is added or taken off.
   public func add(_ photo: BlurredPhoto) {
+    if isSending {
+      return
+    }
     photos = photos.prefix(limit - 1) + [QueuedPhoto(id: newKey(), photo: photo)]
     refusal = nil
   }
 
   public func remove(_ id: String) {
+    if isSending {
+      return
+    }
     photos.removeAll { $0.id == id }
     refusal = nil
   }

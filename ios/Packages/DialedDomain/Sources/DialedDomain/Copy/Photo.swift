@@ -21,7 +21,7 @@ public enum PhotoCopy: String, CaseIterable, Sendable {
   case tooBig = "That photo is over 10 MB. Pick a smaller one."
   case dayLimit = "That's 50 photos today. You can add more tomorrow."
   case beingChecked = "Your last 10 photos are still being checked. You can add more once they're through."
-  case kitFull = "That kit has all the photos it can hold."
+  case kitFull = "This kit already has {count} photos, the most it can hold."
   case ourEndFailed = "Our end failed."
 }
 
@@ -29,4 +29,7 @@ public extension CopyKey {
   static func photo(_ words: PhotoCopy) -> CopyKey {
     CopyKey(words.rawValue)
   }
+
+  /// A kit has as many photos as the server lets it hold.
+  static let kitPhotosFull = CopyKey(photo(.kitFull).text(PhotoLimits.perKit))
 }

@@ -140,6 +140,22 @@ final class PhotoQueueTests {
     #expect(sent == ["K1:1"])
   }
 
+  @Test func `none is added or taken off while they are being sent`() async throws {
+    let queue = try await filled(2)
+    let late = try await PhotoLab().blurred(3)
+    uploads.state.withLock {
+      $0.during = { @MainActor in
+        queue.remove("K2")
+        queue.add(late)
+        #expect(queue.photos.allSatisfy { ["K1", "K2"].contains($0.id) })
+        #expect(queue.photos.last?.id == "K2")
+      }
+    }
+    #expect(await queue.send(to: .kit(id: "E1")))
+    #expect(sent == ["K1:1", "K2:2"])
+    #expect(queue.photos.isEmpty)
+  }
+
   @Test func `one called off stays, with nothing said`() async throws {
     let queue = try await filled(2)
     answer(CancellationError())
@@ -172,7 +188,7 @@ final class PhotoQueueTests {
       "Your last 10 photos are still being checked. You can add more once they're through.", false,
       false
     ),
-    (refused("KIT_PHOTOS_FULL"), "That kit has all the photos it can hold.", false, false),
+    (refused("KIT_PHOTOS_FULL"), "This kit already has 4 photos, the most it can hold.", false, false),
     (
       refused("RATE_LIMITED", retryAfter: "61"),
       "That's 50 photos today. You can add more tomorrow.", false, false

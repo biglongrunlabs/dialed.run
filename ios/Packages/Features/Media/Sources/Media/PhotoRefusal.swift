@@ -38,7 +38,7 @@ public struct PhotoRefusal: Equatable, Sendable {
     case .photosBeingChecked:
       self.init(.photo(.beingChecked))
     case .kitPhotosFull:
-      self.init(.photo(.kitFull))
+      self.init(.kitPhotosFull)
     // The day's photos are used up. A limit on requests is over in a minute.
     case .rateLimited where problem.retryAfter ?? .zero > .seconds(60):
       self.init(.photo(.dayLimit))
