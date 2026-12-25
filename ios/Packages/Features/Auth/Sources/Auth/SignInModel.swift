@@ -51,7 +51,8 @@ public final class SignInModel {
 
   private func show(_ failure: APIFailure) {
     guard case let .refused(problem) = failure else {
-      form.fail(saying: sentence(failure == .unreachable ? .connectionDropped : .ourEndFailed))
+      let isOffline = failure == .unreachable
+      form.fail(saying: isOffline ? CopyKey.failure(.connectionDropped).text : sentence(.ourEndFailed))
       return
     }
     switch problem.code {

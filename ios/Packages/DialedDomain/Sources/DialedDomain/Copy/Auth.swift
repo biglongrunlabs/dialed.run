@@ -17,7 +17,6 @@ public enum AuthCopy: String, CaseIterable, Sendable {
   case passwordTooLong = "Use at most 128 characters."
   case wrongPassword = "That password doesn't match this email."
   case tooManyTries = "Too many tries. Wait a minute, then try again."
-  case connectionDropped = "Your connection dropped."
   case ourEndFailed = "Our end failed. Try again in a moment."
   case signedOut = "You were signed out"
   case stillHere = "Log in to continue. Your changes are still here."

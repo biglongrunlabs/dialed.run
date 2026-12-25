@@ -112,13 +112,15 @@ function whyNotSchema() {
 
 /**
  * Below the verdict threshold: how many are still to log before the first
- * Call.
+ * Call, and the threshold itself, so "4 of 15 verdicts counted" can be
+ * drawn with no copy of it.
  */
 function countStateSchema() {
   return z.strictObject({
     state: z.literal("count"),
     title: sentence(),
     remaining: countSchema(),
+    threshold: countSchema(),
     noun: sentence(),
     // Whether the runner has given any verdict, counted or not.
     hasVerdicts: z.boolean(),

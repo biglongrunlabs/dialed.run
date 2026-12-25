@@ -33,7 +33,7 @@ private struct WebSheet<Page: WebsitePage>: ViewModifier {
   }
 }
 
-private struct Browser: UIViewControllerRepresentable {
+struct Browser: UIViewControllerRepresentable {
   let address: URL
 
   func makeUIViewController(context _: Context) -> SFSafariViewController {

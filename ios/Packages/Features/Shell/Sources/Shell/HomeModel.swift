@@ -7,9 +7,11 @@ public import Observation
 @MainActor
 @Observable
 public final class HomeModel {
-  /// The closet comes first until the Feed has a screen (#1975).
-  public var tab = AppTab.closet
+  public var tab = AppTab.feed
   public var page: WebPage?
+  /// Counts the pages put away. What the runner did on one may have changed
+  /// what a tab shows, so a tab asks again when this moves on.
+  public private(set) var pagesClosed = 0
   public private(set) var signingOut = ControlModel()
 
   private let refresh: @MainActor () async -> Void
@@ -35,12 +37,8 @@ public final class HomeModel {
     page = row.page
   }
 
-  /// A tab that has no screen in the app yet.
-  public func open(_ tab: UnbuiltTab) {
-    page = tab.page
-  }
-
   public func pageClosed() async {
+    pagesClosed += 1
     await refresh()
   }
 
@@ -51,29 +49,6 @@ public final class HomeModel {
       signingOut.finish()
     } catch {
       signingOut.fail(because: CopyKey.auth(.ourEndFailed).text)
-    }
-  }
-}
-
-/// A tab the website stands in for, until the app has its screen. Each goes
-/// away with the screen that replaces it.
-public enum UnbuiltTab: CaseIterable, Sendable {
-  /// #1975.
-  case feed
-  /// #1976.
-  case call
-
-  public var name: CopyKey {
-    switch self {
-    case .feed: AppTab.feed.name
-    case .call: AppTab.call.name
-    }
-  }
-
-  var page: WebPage {
-    switch self {
-    case .feed: .feed
-    case .call: .call
     }
   }
 }

@@ -48,8 +48,8 @@ final class PieceScreenTests: XCTestCase {
 
   @MainActor
   private func open(
-    _ piece: String, in scenario: String, _ theme: XCUIDevice.Appearance = .light,
-    size: String = "UICTContentSizeCategoryL"
+    _ piece: String, in scenario: String, _ theme: XCUIDevice.Appearance? = nil,
+    size: String? = nil
   ) -> AppPage {
     let page = launchStubbed(scenario, on: "closet", theme, size: size)
     page.piece(piece).tap()

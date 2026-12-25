@@ -2,10 +2,6 @@
 # test/ios/design-use-sites.node.test.ts reads this: take a name out when you use it.
 Role.placeholder
 Role.unread
-Role.hivizText
-Role.dialedTint
-Role.teal
-TypeStep.display
 Glyph.log
 Glyph.singlet
 Glyph.tee

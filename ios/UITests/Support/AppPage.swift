@@ -41,6 +41,35 @@ struct AppPage {
     app.tabBars.buttons[name].firstMatch
   }
 
+  /// A button by the start of what it says, where the rest may change.
+  func button(beginning words: String) -> XCUIElement {
+    app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", words)).firstMatch
+  }
+
+  /// The Call's hour, whichever day it is for.
+  var hourButton: XCUIElement {
+    let words = NSPredicate(format: "label BEGINSWITH 'Today, ' OR label BEGINSWITH 'Tomorrow, '")
+    return app.buttons.matching(words).firstMatch
+  }
+
+  /// The system's time picker, closed.
+  var timePicker: XCUIElement {
+    app.datePickers.firstMatch
+  }
+
+  /// Scrolls until the element can be pressed clear of the screen's edges.
+  func bringToTheMiddle(_ element: XCUIElement) {
+    let middle = app.frame.insetBy(dx: 0, dy: app.frame.height / 6)
+    for _ in 0 ..< 12 where !element.exists || !middle.contains(element.frame) {
+      let isBelow = !element.exists || element.frame.midY > app.frame.midY
+      if isBelow {
+        app.swipeUp(velocity: .slow)
+      } else {
+        app.swipeDown(velocity: .slow)
+      }
+    }
+  }
+
   func field(_ label: String) -> XCUIElement {
     app.textFields[label].firstMatch
   }
@@ -152,6 +181,16 @@ struct AppPage {
     return false
   }
 
+  /// Whether a stub's photo is drawn in the middle of `element`, on a light
+  /// page. It is teal, which has next to no red; the hatch that stands in for a
+  /// photo is close to white.
+  func isPhotoDrawn(in element: XCUIElement) -> Bool {
+    let image = element.screenshot().image
+    let middle = CGPoint(x: image.size.width / 2, y: image.size.height / 2)
+    guard let least = pixel(of: image, at: middle)?.min() else { return false }
+    return least < 100
+  }
+
   /// The four bytes of a pixel, one of which is always 255.
   private func pixel(of image: UIImage, at point: CGPoint) -> [UInt8]? {
     let format = UIGraphicsImageRendererFormat()
@@ -175,24 +214,37 @@ struct AppPage {
     app.descendants(matching: .any)
       .matching(NSPredicate(format: "label BEGINSWITH %@", "\(name), ")).firstMatch
   }
+
+  /// The feed's posts that say `words` somewhere in them, in its own order. A
+  /// post starts with its runner's name; a part of one that XCTest finds inside
+  /// it, such as its verdict, does not.
+  func posts(saying words: String) -> XCUIElementQuery {
+    app.descendants(matching: .any).matching(
+      NSPredicate(format: "label BEGINSWITH '@' AND label CONTAINS %@", words)
+    )
+  }
 }
 
 @MainActor
 extension XCTestCase {
-  /// Launches the app in a state its debug hooks play, with no server, and
-  /// waits for `screen`. A test that opens a page of the website names one, or
-  /// it would open the real one.
+  /// Launches the app in a state its debug hooks play, with no server, goes to
+  /// `screen` where it is a tab of its own, and waits for it. The look and the
+  /// size are the run's, unless named. A test that opens a page of the website
+  /// names one, or it would open the real one.
   func launchStubbed(
-    _ scenario: String, on screen: String, _ theme: XCUIDevice.Appearance = .light,
-    size: String = "UICTContentSizeCategoryL", website: String? = nil
+    _ scenario: String, on screen: String, _ theme: XCUIDevice.Appearance? = nil,
+    size: String? = nil, website: String? = nil
   ) -> AppPage {
-    XCUIDevice.shared.appearance = theme
     let app = XCUIApplication()
-    app.launchArguments += ["-UIPreferredContentSizeCategoryName", size]
+    let theme = RunOptions.current.prepare(app, theme, size: size)
     app.launchEnvironment["DIALED_STUB_SCENARIO"] = scenario
     app.launchEnvironment["API_BASE_URL"] = website
     app.launch()
     let page = AppPage(app: app)
+    if screen == "closet" {
+      expect(page.tab("Closet"), "the Closet tab")
+      page.tab("Closet").tap()
+    }
     XCTAssertTrue(page.screen(screen).waitForExistence(timeout: 10), screen)
     XCTAssertTrue(page.isDrawn(in: theme), "\(screen) is not drawn \(theme == .dark ? "dark" : "light")")
     return page

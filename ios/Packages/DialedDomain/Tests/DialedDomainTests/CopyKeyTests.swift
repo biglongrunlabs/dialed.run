@@ -7,8 +7,13 @@ struct CopyKeyTests {
     ActionCopy.allCases.map(CopyKey.action),
     AddPieceCopy.allCases.map(CopyKey.addPiece),
     AuthCopy.allCases.map(CopyKey.auth),
+    CallCopy.allCases.map(CopyKey.call),
     ClosetCopy.allCases.map(CopyKey.closet),
     ClosetGroupCopy.allCases.map(CopyKey.closetGroup),
+    ConditionsCopy.allCases.map(CopyKey.conditions),
+    EntryCopy.allCases.map(CopyKey.entry),
+    FailureCopy.allCases.map(CopyKey.failure),
+    FeedCopy.allCases.map(CopyKey.feed),
     FormCopy.allCases.map(CopyKey.form),
     GarmentCopy.allCases.map(CopyKey.garment),
     GateCopy.allCases.map(CopyKey.gate),
@@ -17,6 +22,7 @@ struct CopyKeyTests {
     PluralCopy.allCases.map(CopyKey.plural),
     RunsCopy.allCases.map(CopyKey.runs),
     ShellCopy.allCases.map(CopyKey.shell),
+    WeatherCopy.allCases.map(CopyKey.weather),
     YouCopy.allCases.map(CopyKey.you)
   ]
 
@@ -36,8 +42,8 @@ struct CopyKeyTests {
 
   @Test func `screens are named by stable ids`() {
     #expect(ScreenID.allCases.map(\.rawValue) == [
-      "placeholder", "update", "logIn", "logInAgain", "finishFirst", "closet", "feed", "call", "you",
-      "pieceDetail", "addByLink"
+      "placeholder", "update", "logIn", "logInAgain", "finishFirst", "closet", "feed", "entry",
+      "call", "you", "pieceDetail", "addByLink"
     ])
   }
 

@@ -12,7 +12,6 @@ public enum ClosetCopy: String, CaseIterable, Sendable {
   case checkingSaid = "Being checked, other runners can't see this photo"
   case noRuns = "No runs yet"
   case noVerdict = "No verdict yet"
-  case connectionDropped = "Your connection dropped."
   case ourEndFailed = "Our end failed. Your closet is fine."
   // Finding a piece among many.
   case sort = "Sort"

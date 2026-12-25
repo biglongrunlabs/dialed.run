@@ -148,6 +148,21 @@ test("kit-without-verdict: the kit is saved and the verdict is asked for", async
   await expect(page.getByText("Did it work?").first()).toBeVisible();
 });
 
+/**
+A run's page shows its photo, and the file came.
+*/
+async function expectPhotoDrawn(page: Page): Promise<void> {
+  const photo = page.locator('img[src*="/feed/photo/"]').first();
+  await expect(photo).toBeVisible();
+  await expect
+    .poll(() =>
+      photo.evaluate((image) =>
+        image instanceof HTMLImageElement ? image.naturalWidth : 0,
+      ),
+    )
+    .toBeGreaterThan(0);
+}
+
 test("following-feed: two runners' shared runs, one with its photo", async ({
   page,
   baseURL,
@@ -163,15 +178,21 @@ test("following-feed: two runners' shared runs, one with its photo", async ({
     ).toBeVisible();
   }
   await page.goto(`/feed/entry/${id("photoEntryId")}`);
-  const photo = page.locator('img[src*="/feed/photo/"]').first();
-  await expect(photo).toBeVisible();
-  await expect
-    .poll(() =>
-      photo.evaluate((image) =>
-        image instanceof HTMLImageElement ? image.naturalWidth : 0,
-      ),
-    )
-    .toBeGreaterThan(0);
+  await expectPhotoDrawn(page);
+});
+
+test("photo-feed: a bright, a dark and a busy photo, each of which draws", async ({
+  page,
+  baseURL,
+  seeds,
+}) => {
+  const account = await seeds.newAccount();
+  const id = await seeds.seed("photo-feed", account);
+  await signIn(page, baseURL, account);
+  for (const entry of ["brightEntryId", "darkEntryId", "busyEntryId"]) {
+    await page.goto(`/feed/entry/${id(entry)}`);
+    await expectPhotoDrawn(page);
+  }
 });
 
 test("your-conditions: five runners, and five again for the next journey", async ({

@@ -8,8 +8,8 @@ import type {
   Place,
 } from "../../../../lib/contracts/city-lookup";
 import type { ResolvedPlace, Units } from "../../../../lib/contracts";
-import { measuredLine, rangeForms } from "../../../../lib/contracts/measures";
-import { formatTemp, PRECIP_WORD } from "../../../../lib/contracts/temperature";
+import { rangeForms } from "../../../../lib/contracts/measures";
+import { PRECIP_WORD } from "../../../../lib/contracts/temperature";
 import {
   Bracketed,
   BracketHeadline,
@@ -26,6 +26,7 @@ import {
 import type { ConsensusBand, ConsensusResult, WindowDays } from "../consensus";
 import { SHARE_WORDS, summarySentence, withShares } from "../bar-share";
 import type { BarShare } from "../bar-share";
+import { matchedConditions, sameConditionsSaid } from "../conditions-words";
 import { chipPlaceName } from "../../../../lib/place-name";
 import { uiGroupLabels } from "../../groups";
 import { BOUND_SEPARATOR } from "../../posted";
@@ -267,31 +268,6 @@ function Eyebrow({ children }: Readonly<{ children: ReactNode }>) {
 }
 
 /**
- * What was matched, in words: `44° and damp`. The viewer's own feels-like,
- * because the eyebrow already says FEELS and gives the band.
- */
-export function matchedConditions(band: ConsensusBand, units: Units): string {
-  return `${formatTemp(band.feelsC, units.temp)} and ${PRECIP_WORD[band.precip]}`;
-}
-
-/**
- * The same, in the app's drawn feels-like form: `feels 36° damp` (D-212),
- * as the kit picker's chip says it. E1's compact line speaks this way
- * (R65·383).
- */
-export function feelsConditions(band: ConsensusBand, units: Units): string {
-  return measuredLine(
-    [
-      [
-        { kind: "temp", tempC: band.feelsC, feels: "feels" },
-        { kind: "word", word: PRECIP_WORD[band.precip] },
-      ],
-    ],
-    units,
-  ).shown;
-}
-
-/**
  * Round 25: `SAME CONDITIONS · FEELS [41–47°] · DAMP · 3 DAYS`. Only the
  * two things matched are named — no wind, and no place, because the match
  * ignores where a run was (owner, 2026-09-24). The empty state draws it
@@ -304,17 +280,7 @@ export function SameConditionsEyebrow({
 }: Readonly<{ band: ConsensusBand; windowDays?: WindowDays; units: Units }>) {
   // Drawn with the range in brackets, said in words (round 53 #162.3):
   // "38–46°" is read as a dash, a minus or nothing.
-  const { said } = measuredLine(
-    [
-      [{ kind: "word", word: "Same conditions" }],
-      [{ kind: "range", minC: band.minC, maxC: band.maxC, feels: "feels" }],
-      [{ kind: "word", word: PRECIP_WORD[band.precip] }],
-      ...(windowDays === undefined
-        ? []
-        : [[{ kind: "word", word: `${String(windowDays)} days` } as const]]),
-    ],
-    units,
-  );
+  const said = sameConditionsSaid(band, windowDays, units);
   return (
     <Mono step="xs">
       {/* Each "·" bound to the words after it, and the window one phrase

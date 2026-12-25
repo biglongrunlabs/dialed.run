@@ -4,7 +4,7 @@ import DialedDomain
 /// What a failed read of the closet means to its screens.
 extension Error {
   var closetCause: CopyKey {
-    .closet(self as? APIFailure == .unreachable ? .connectionDropped : .ourEndFailed)
+    self as? APIFailure == .unreachable ? .failure(.connectionDropped) : .closet(.ourEndFailed)
   }
 
   var isNotFound: Bool {

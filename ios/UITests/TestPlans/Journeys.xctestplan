@@ -20,8 +20,11 @@
     {
       "skippedTests": [
         "AddByLinkScreenTests",
+        "CallScreenTests",
         "ClosetScreenTests",
         "ColorSpecimenTests",
+        "ConditionsScreenTests",
+        "FeedScreenTests",
         "FinishFirstScreenTests",
         "FormSpecimenTests",
         "HarnessRuleTests",

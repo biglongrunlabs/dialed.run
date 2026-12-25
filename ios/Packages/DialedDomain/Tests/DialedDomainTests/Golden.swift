@@ -82,6 +82,35 @@ struct ClosetFile: Decodable {
   let badges: [Badge]
 }
 
+struct FeedFile: Decodable {
+  struct Posted: Decodable {
+    let epochSeconds: Double, nowEpochSeconds: Double, timeZone: String, shown: String, said: String
+  }
+
+  struct Range: Decodable { let minC: Double, maxC: Double, unit: TempUnit, shown: String, said: String }
+  struct Precip: Decodable { let precip: String, out: String }
+
+  let postedLabel: [Posted]
+  let rangeForms: [Range]
+  let precipWords: [Precip]
+}
+
+struct ConditionsFile: Decodable {
+  struct Words: Decodable {
+    let feelsC: Double, minC: Double, maxC: Double, precip: String, unit: TempUnit
+    let matched: String, feels: String, sameSaid: String, sameInWindowSaid: String
+  }
+
+  struct Share: Decodable { let share: String, out: String }
+  struct Group: Decodable { let group: String, out: String }
+  struct Place: Decodable { let address: String, out: String }
+
+  let words: [Words]
+  let shareWords: [Share]
+  let groupLabels: [Group]
+  let placeNames: [Place]
+}
+
 struct TemperatureFile: Decodable {
   struct WorksAtForms: Decodable {
     let lowC: Double?, highC: Double?, unit: TempUnit, shown: String?, said: String?

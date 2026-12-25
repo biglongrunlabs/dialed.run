@@ -1,8 +1,10 @@
 import AuthFeatureUI
+import CallFeatureUI
 import ClosetFeatureUI
 import DialedDebugHooks
 import DialedDesignSystem
 import DialedDomain
+import FeedFeatureUI
 import Gates
 import GatesFeatureUI
 import Shell
@@ -34,14 +36,20 @@ struct DialedApp: App {
         } home: {
           HomeView(model: root.homeModel(root: model)) { tab, home in
             switch tab {
-            case .feed: UnbuiltTabView(.feed, model: home)
+            case .feed:
+              FeedView(
+                model: root.feedModel(root: model) { home.tab = .call }, pagesClosed: home.pagesClosed
+              ) { run in
+                root.entryModel(run, root: model)
+              }
             case .closet:
               ClosetView(model: root.closetModel(root: model)) { piece, units in
                 root.pieceModel(piece, in: units, root: model)
               } adding: { pieces, units in
                 root.addByLinkModel(beside: pieces, in: units, root: model)
               }
-            case .call: UnbuiltTabView(.call, model: home)
+            case .call:
+              CallScreen(model: root.callModel(root: model), pagesClosed: home.pagesClosed)
             case .you: YouView(model: home)
             }
           }

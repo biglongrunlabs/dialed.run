@@ -129,8 +129,8 @@ final class AddByLinkScreenTests: XCTestCase {
 
   @MainActor
   private func open(
-    in scenario: String, _ theme: XCUIDevice.Appearance = .light,
-    size: String = "UICTContentSizeCategoryL", website: String? = nil
+    in scenario: String, _ theme: XCUIDevice.Appearance? = nil,
+    size: String? = nil, website: String? = nil
   ) -> AppPage {
     let page = launchStubbed(scenario, on: "closet", theme, size: size, website: website)
     page.button("Add a piece").tap()
@@ -140,8 +140,8 @@ final class AddByLinkScreenTests: XCTestCase {
 
   @MainActor
   private func paste(
-    in scenario: String, _ theme: XCUIDevice.Appearance = .light,
-    size: String = "UICTContentSizeCategoryL", opensTheForm: Bool = true, website: String? = nil
+    in scenario: String, _ theme: XCUIDevice.Appearance? = nil,
+    size: String? = nil, opensTheForm: Bool = true, website: String? = nil
   ) -> AppPage {
     let page = open(in: scenario, theme, size: size, website: website)
     page.field("Paste a product link").tap()

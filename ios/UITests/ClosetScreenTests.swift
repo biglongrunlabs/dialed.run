@@ -139,7 +139,8 @@ final class ClosetScreenTests: XCTestCase {
 
   @MainActor
   func testTryAgainBringsThePhotosBackToo() {
-    let page = launchStubbed("closetComesBack", on: "closet")
+    // In dark a tile with no photo is as dark as one with it.
+    let page = launchStubbed("closetComesBack", on: "closet", .light)
     let jacket = page.piece("Patagonia Houdini Jacket")
     expect(page.text(containing: "Your connection dropped."), "the reason")
     expect(jacket, "the jacket, from the copy")

@@ -264,7 +264,7 @@ public final class AddByLinkModel {
 
   private func sentence(for failure: APIFailure) -> String {
     let words: CopyKey =
-      failure == .unreachable ? .closet(.connectionDropped) : .addPiece(.ourEndFailed)
+      failure == .unreachable ? .failure(.connectionDropped) : .addPiece(.ourEndFailed)
     return words.text
   }
 

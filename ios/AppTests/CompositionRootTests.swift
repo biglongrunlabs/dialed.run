@@ -4,6 +4,7 @@ import Closet
 import DialedDebugHooks
 import DialedDomain
 import DialedPlatform
+import Feed
 import Foundation
 import Gates
 import Shell
@@ -46,7 +47,8 @@ struct CompositionRootTests {
     #expect(root.closetModel(root: model).screen == .closet)
     let units = Units(temperature: .celsius, distance: .kilometres)
     #expect(root.addByLinkModel(beside: [], in: units, root: model).units == units)
-    #expect(root.homeModel(root: model).tab == .closet)
+    #expect(root.feedModel(root: model) {}.screen == .feed)
+    #expect(root.homeModel(root: model).tab == .feed)
   }
 
   @MainActor

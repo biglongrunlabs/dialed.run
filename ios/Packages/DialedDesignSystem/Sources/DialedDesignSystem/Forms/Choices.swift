@@ -91,8 +91,8 @@ public struct FilterChips<Value: Hashable>: View {
   }
 }
 
-/// Two or three short answers in one track, for a setting that saves as it
-/// changes.
+/// Two to four short answers in one track, for a choice that acts as it changes.
+/// Where they don't fit side by side they are in two rows.
 public struct Segmented<Value: Hashable>: View {
   private let label: CopyKey
   private let choices: [Choice<Value>]
@@ -105,6 +105,25 @@ public struct Segmented<Value: Hashable>: View {
   }
 
   public var body: some View {
+    ViewThatFits(in: .horizontal) {
+      row(choices)
+      VStack(spacing: Space.step1) {
+        ForEach(pairs, id: \.first?.id) { pair in row(pair) }
+      }
+    }
+    .padding(Space.step1)
+    .background(.role(Role.tint), in: .rect(cornerRadius: Height.target / 2 + Space.step1))
+    .accessibilityElement(children: .contain)
+    .accessibilityLabel(label.text)
+  }
+
+  private var pairs: [[Choice<Value>]] {
+    stride(from: 0, to: choices.count, by: 2).map { start in
+      Array(choices[start ..< min(start + 2, choices.count)])
+    }
+  }
+
+  private func row(_ choices: [Choice<Value>]) -> some View {
     HStack(spacing: Space.step1) {
       ForEach(choices) { choice in
         ChoiceButton(choice: choice, isPicked: picked == choice.id, hasEdge: false) {
@@ -112,10 +131,6 @@ public struct Segmented<Value: Hashable>: View {
         }
       }
     }
-    .padding(Space.step1)
-    .background(.role(Role.tint), in: .capsule)
-    .accessibilityElement(children: .contain)
-    .accessibilityLabel(label.text)
   }
 }
 
@@ -155,25 +170,26 @@ private struct ChoiceButton<Value: Hashable>: View {
       }
     } else {
       MonoText(choice.words, .small, in: isPicked ? .ground : Role.quiet)
+        // It never breaks in a word, so the track knows when it has no room.
+        .fixedSize(horizontal: true, vertical: false)
     }
   }
 }
 
-private struct WrappingRows: Layout {
+/// Items side by side on one baseline, on as many rows as they need.
+struct WrappingRows: Layout {
   let gap: Double
 
   func sizeThatFits(
     proposal: ProposedViewSize, subviews: Subviews, cache _: inout Void
   ) -> CGSize {
-    let width = proposal.width ?? .infinity
-    let sizes = sizes(of: subviews, in: width)
-    let rows = Wrap.rows(of: sizes.map { Double($0.width) }, in: width, gap: gap)
-    let heights = rows.map { row in sizes[row].map(\.height).max() ?? 0 }
-    let widest = rows.map { row in
-      sizes[row].map(\.width).reduce(0, +) + gap * Double(row.count - 1)
-    }.max()
+    let rows = rows(of: subviews, in: proposal.width ?? .infinity)
+    let heights = rows.map { $0.rise + $0.drop }
+    let widths = rows.map { row in
+      row.items.map(\.size.width).reduce(0, +) + gap * Double(row.items.count - 1)
+    }
     return CGSize(
-      width: widest ?? 0,
+      width: widths.max() ?? 0,
       height: heights.reduce(0, +) + gap * Double(max(rows.count - 1, 0))
     )
   }
@@ -181,22 +197,49 @@ private struct WrappingRows: Layout {
   func placeSubviews(
     in bounds: CGRect, proposal _: ProposedViewSize, subviews: Subviews, cache _: inout Void
   ) {
-    let sizes = sizes(of: subviews, in: bounds.width)
     var top = bounds.minY
-    for row in Wrap.rows(of: sizes.map { Double($0.width) }, in: bounds.width, gap: gap) {
+    for row in rows(of: subviews, in: bounds.width) {
       var leading = bounds.minX
-      for index in row {
-        subviews[index].place(
-          at: CGPoint(x: leading, y: top), proposal: ProposedViewSize(sizes[index])
+      for item in row.items {
+        item.view.place(
+          at: CGPoint(x: leading, y: top + row.rise - item.baseline),
+          proposal: ProposedViewSize(item.size)
         )
-        leading += sizes[index].width + gap
+        leading += item.size.width + gap
       }
-      top += (sizes[row].map(\.height).max() ?? 0) + gap
+      top += row.rise + row.drop + gap
     }
   }
 
   /// No item is wider than the row, so a long one wraps its own words.
-  private func sizes(of subviews: Subviews, in width: CGFloat) -> [CGSize] {
-    subviews.map { $0.sizeThatFits(ProposedViewSize(width: width, height: nil)) }
+  private func rows(of subviews: Subviews, in width: CGFloat) -> [Row] {
+    let items = subviews.map { view in
+      let size = view.dimensions(in: ProposedViewSize(width: width, height: nil))
+      return Item(
+        view: view, size: CGSize(width: size.width, height: size.height),
+        baseline: size[VerticalAlignment.firstTextBaseline]
+      )
+    }
+    return Wrap.rows(of: items.map { Double($0.size.width) }, in: width, gap: gap)
+      .map { Row(items: Array(items[$0])) }
+  }
+
+  private struct Item {
+    let view: LayoutSubview
+    let size: CGSize
+    let baseline: CGFloat
+  }
+
+  private struct Row {
+    let items: [Item]
+
+    /// How far the row reaches above its baseline, and under it.
+    var rise: CGFloat {
+      items.map(\.baseline).max() ?? 0
+    }
+
+    var drop: CGFloat {
+      items.map { $0.size.height - $0.baseline }.max() ?? 0
+    }
   }
 }

@@ -53,7 +53,9 @@ gain that door.
 ### C. The Call (#1912)
 
 `data` is the count or the Call, by `state`. The sentences are the engine's own.
-A query value the web would drop is a 400 here.
+A query value the web would drop is a 400 here. The count also says the
+`threshold` it runs to, from `CALL_VERDICT_THRESHOLD`, for the app's meter
+(#2223).
 
 ### D. The frame's part (API-05b's "Left")
 

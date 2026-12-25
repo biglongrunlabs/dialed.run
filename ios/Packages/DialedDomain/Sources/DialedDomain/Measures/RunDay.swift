@@ -36,13 +36,12 @@ public struct RunDay: Equatable, Sendable {
 
   /// "6:04 AM".
   public var clock: String {
-    let hour = calendar.component(.hour, from: startedAt)
-    let minute = calendar.component(.minute, from: startedAt)
-    let half = hour < 12 ? "AM" : "PM"
-    return "\((hour + 11) % 12 + 1):\(Wording.padded(minute)) \(half)"
+    Wording.clock(
+      calendar.component(.hour, from: startedAt), calendar.component(.minute, from: startedAt)
+    )
   }
 
-  private var weekday: String {
+  var weekday: String {
     Self.weekdays[calendar.component(.weekday, from: startedAt) - 1]
   }
 
@@ -52,7 +51,7 @@ public struct RunDay: Equatable, Sendable {
     return "\(month) \(calendar.component(.day, from: startedAt))"
   }
 
-  private var calendar: Calendar {
+  var calendar: Calendar {
     var calendar = Calendar(identifier: .gregorian)
     calendar.timeZone = zone
     return calendar

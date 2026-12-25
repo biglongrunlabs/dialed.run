@@ -42,7 +42,7 @@ public extension DialedClient {
   }
 
   /// A word of a list the server may add to, once it is one this build has.
-  private static func known<Word>(_ word: Word?) throws -> Word {
+  internal static func known<Word>(_ word: Word?) throws -> Word {
     guard let word else { throw APIFailure.unreadable(status: 200) }
     return word
   }

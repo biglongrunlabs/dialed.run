@@ -1,9 +1,11 @@
 #if DEBUG
   public import Auth
+  public import Call
   public import Closet
   public import DialedClosetStore
   public import DialedMedia
   public import DialedPlatform
+  public import Feed
   public import Foundation
   public import Gates
   import DialedDomain
@@ -11,8 +13,8 @@
 
   /// Everything the app's screens ask of the server. The API client is it, and
   /// a screen test's stub.
-  public typealias AppServices =
-    AddPieceService & ClosetSource & GateService & PhotoSource & PieceSource & SignInService
+  public typealias AppServices = AddPieceService & CallSource & ClosetSource & ConditionsSource
+    & EntrySource & FeedSource & GateService & PhotoSource & PieceSource & SignInService
 
   /// What a test run asked of a Debug build through its launch environment
   /// and arguments (docs/ios/workplan/05-testing.md, section 4).
@@ -98,17 +100,19 @@
   }
 #else
   public import Auth
+  public import Call
   public import Closet
   public import DialedClosetStore
   public import DialedMedia
   public import DialedPlatform
+  public import Feed
   public import Foundation
   public import Gates
 
   /// Everything the app's screens ask of the server. The API client is it, and
   /// a screen test's stub.
-  public typealias AppServices =
-    AddPieceService & ClosetSource & GateService & PhotoSource & PieceSource & SignInService
+  public typealias AppServices = AddPieceService & CallSource & ClosetSource & ConditionsSource
+    & EntrySource & FeedSource & GateService & PhotoSource & PieceSource & SignInService
 
   public enum DialedDebugHooks {
     public static func configure(_: [String: String]) -> DebugSettings {

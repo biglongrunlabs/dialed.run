@@ -14,13 +14,14 @@ public enum WebPage: String, CaseIterable, Identifiable, Sendable {
   /// Several links at once, which are added there as drafts.
   case addSeveral = "/closet/drafts"
   case logRun = "/runs/new"
-  case feed = "/feed"
-  case call = "/call"
   case runs = "/runs"
   case profile = "/feed/me"
   case settings = "/onboarding/settings"
+  /// How you run, where the city is set.
+  case howYouRun = "/onboarding/settings/calibration"
   /// The terms to read. `terms` is where changed ones are accepted.
   case rules = "/terms"
+  case findARunner = "/feed/search"
 
   public var id: String {
     rawValue
@@ -34,8 +35,8 @@ public enum WebPage: String, CaseIterable, Identifiable, Sendable {
     switch self {
     case .leaving, .logRun, .runs, .setUp, .terms:
       website.throughLogIn(to: rawValue)
-    case .addPiece, .addSeveral, .call, .feed, .forgotPassword, .privacy, .profile, .rules,
-         .settings, .signUp, .username:
+    case .addPiece, .addSeveral, .findARunner, .forgotPassword, .howYouRun, .privacy, .profile,
+         .rules, .settings, .signUp, .username:
       website.appending(path: rawValue)
     }
   }
