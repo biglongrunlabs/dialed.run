@@ -17,7 +17,7 @@ public struct RangeTrack: Equatable, Sendable {
     self.width = width
   }
 
-  /// Where the two thumbs' middles are.
+  /// Where the two thumbs' middles are. A number past an end sits at that end.
   public func places(of picked: ClosedRange<Int>) -> (low: Double, high: Double) {
     let low = place(of: picked.lowerBound)
     let high = place(of: picked.upperBound)
@@ -52,6 +52,7 @@ public struct RangeTrack: Equatable, Sendable {
 
   private func place(of value: Int) -> Double {
     let steps = Double(max(bounds.upperBound - bounds.lowerBound, 1))
-    return Double(value - bounds.lowerBound) / steps * width
+    let held = min(max(value, bounds.lowerBound), bounds.upperBound)
+    return Double(held - bounds.lowerBound) / steps * width
   }
 }

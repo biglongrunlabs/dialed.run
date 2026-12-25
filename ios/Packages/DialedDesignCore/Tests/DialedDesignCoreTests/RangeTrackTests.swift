@@ -24,6 +24,14 @@ struct RangeTrackTests {
     #expect(places.low == low && places.high == low + RangeTrack.gap)
   }
 
+  @Test(arguments: [(40 ... 80, 100.0, 300.0), (5 ... 20, 0, 28), (70 ... 80, 272, 300), (5 ... 80, 0, 300)])
+  func `a number the track no longer reaches sits at its end`(
+    picked: ClosedRange<Int>, low: Double, high: Double
+  ) {
+    let places = track.places(of: picked)
+    #expect(places.low == low && places.high == high)
+  }
+
   @Test func `a closet of one degree has both ends of the track`() {
     let one = RangeTrack(40 ... 40, width: 300)
     #expect(one.places(of: 40 ... 40).low == 0)
