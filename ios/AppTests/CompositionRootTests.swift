@@ -41,6 +41,8 @@ struct CompositionRootTests {
     let model = root.rootModel()
     #expect(model.screen == .starting)
     #expect(root.signInModel().screen == .logIn)
+    let account = Account(id: "stub", email: "dana@example.com", isEmailConfirmed: false)
+    #expect(root.logInAgainModel(account, root: model).screen == .logInAgain)
     #expect(root.closetModel(root: model).screen == .closet)
     #expect(root.homeModel(root: model).tab == .closet)
   }

@@ -11,9 +11,6 @@ public enum YouCopy: String, CaseIterable, Sendable {
   case termsWhat = "The rules for using dialed.run"
   case privacy = "Privacy policy"
   case privacyWhat = "What we keep, and who sees it"
-  case signOut = "Sign out"
-  case signingOut = "Signing out"
-  case stillSignedIn = "Still signed in"
   case thisPhone = "On this iPhone"
 }
 

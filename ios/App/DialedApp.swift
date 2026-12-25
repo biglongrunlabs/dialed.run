@@ -27,6 +27,8 @@ struct DialedApp: App {
       DebugScreen(root.debug) {
         RootView(model: model) {
           SignInView(model: root.signInModel())
+        } logInAgain: { account in
+          LogInAgainView(model: root.logInAgainModel(account, root: model))
         } finishFirst: { unfinished in
           FinishFirstView(model: FinishFirstModel(unfinished, root: model))
         } home: {

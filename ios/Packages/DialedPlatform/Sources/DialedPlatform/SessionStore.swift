@@ -1,3 +1,4 @@
+public import DialedDomain
 import Foundation
 
 /// What a request on the runner's behalf carries. It prints as a placeholder,
@@ -59,10 +60,33 @@ public actor SessionStore {
     return held
   }
 
+  /// Whose session this is. It outlives one the server ended, so that the same
+  /// runner can log in again over what they typed (S-12).
+  public func account() throws -> Account? {
+    try keychain.read(.account).flatMap { try? JSONDecoder().decode(Account.self, from: $0) }
+  }
+
   /// Keeps what sign-in answered.
-  public func signIn(_ token: SessionToken) throws {
+  public func signIn(_ token: SessionToken, as account: Account? = nil) throws {
+    // First, so that no session is ever beside another runner's account.
+    try keep(account)
     try keep(token)
     announce.yield(.signedIn)
+  }
+
+  /// Keeps what the server now says of whoever is signed in. A late answer
+  /// about someone before them changes nothing.
+  public func update(_ account: Account) throws {
+    guard try token() != nil else { return }
+    let known = try self.account()
+    if known == nil || known?.id == account.id {
+      try keep(account)
+    }
+  }
+
+  /// Nobody will log in again over what was typed.
+  public func forgetAccount() throws {
+    try keep(nil as Account?)
   }
 
   /// Forgets the session on this device, and gives the token it had, for
@@ -71,6 +95,7 @@ public actor SessionStore {
   public func signOut() throws -> SessionToken? {
     let ended = try token()
     try forget()
+    try forgetAccount()
     announce.yield(.signedOut)
     return ended
   }
@@ -93,6 +118,14 @@ public actor SessionStore {
   private func keep(_ token: SessionToken) throws {
     try keychain.write(Data(token.bearer.utf8), to: .session)
     held = token
+  }
+
+  private func keep(_ account: Account?) throws {
+    if let account {
+      try keychain.write(JSONEncoder().encode(account), to: .account)
+    } else {
+      try keychain.remove(.account)
+    }
   }
 
   private func forget() throws {
