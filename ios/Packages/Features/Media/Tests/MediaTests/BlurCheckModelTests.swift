@@ -121,6 +121,24 @@ struct BlurCheckModelTests {
     #expect(model.shown?.covered == 1)
   }
 
+  @Test func `what the runner covered is still covered once blur is back on`() async {
+    let model = await ready(faces: [Self.face])
+    model.tap(across: 0.1, down: 0.1)
+    model.toggle(.bottomRight)
+    await settle(model)
+    #expect(model.shown?.covered == 3)
+
+    model.setBlur(false)
+    await settle(model)
+    #expect(model.shown?.covered == 0)
+
+    model.setBlur(true)
+    await settle(model)
+    #expect(model.isCovered(.middle) && model.isCovered(.bottomRight))
+    #expect(model.sentence?.said == "Auto-blur covered 1 area. You covered 2 more. Tap one to undo.")
+    #expect(await model.finished()?.covered == 3)
+  }
+
   @Test func `blur that was off stays off for the next photo`() async {
     preference.remember(isBlurOn: false)
     let model = await ready(faces: [Self.face])
