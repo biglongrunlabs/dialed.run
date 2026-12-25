@@ -15,12 +15,14 @@
   struct StubServices: AppServices {
     let scenario: StubScenario
     let sessions: SessionStore
-    private let reads: Reads
+    private let reads = Asks()
+    /// The tries to add a piece, and the times the gate was asked after one.
+    let adds = Asks()
+    private let gates = Asks()
 
     init(scenario: StubScenario, sessions: SessionStore) {
       self.scenario = scenario
       self.sessions = sessions
-      reads = Reads()
     }
 
     func signIn(email: String, password: String) async throws -> Account {
@@ -53,6 +55,7 @@
       case .noUsername, .signOutFails: .needsHandle
       case .newTerms: .needsTerms
       case .leaving: .leaving
+      case .linkNewTerms: adds.count > 0 && gates.add() == 1 ? .needsTerms : .open
       default: .open
       }
     }
@@ -116,8 +119,8 @@
     }
   }
 
-  /// Counts the times the closet was asked for.
-  private final class Reads: Sendable {
+  /// Counts the times something was asked for.
+  final class Asks: Sendable {
     private let value = Mutex(0)
 
     var count: Int {

@@ -2,6 +2,7 @@
   import Closet
   import DialedAPI
   import DialedDomain
+  import DialedPlatform
   import Foundation
 
   extension StubServices {
@@ -21,6 +22,16 @@
     func addPiece(_ piece: NewPiece, key _: String) async throws -> String {
       if piece.name.isEmpty {
         throw refusal("INVALID_REQUEST", blank: ["garment.name"])
+      }
+      let isFirst = adds.add() == 1
+      switch scenario {
+      case .linkSessionEnds where isFirst:
+        if let token = try await sessions.token() {
+          try await sessions.refused(token)
+        }
+        throw refusal("AUTH_REQUIRED")
+      case .linkNewTerms where isFirst: throw refusal("TERMS_NOT_ACCEPTED")
+      default: break
       }
       return "added"
     }

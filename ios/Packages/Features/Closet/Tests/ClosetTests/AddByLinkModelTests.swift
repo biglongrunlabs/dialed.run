@@ -7,63 +7,6 @@ import Foundation
 import Synchronization
 import Testing
 
-/// Answers as told, and keeps what it was asked.
-private final class ToldAdd: AddPieceService {
-  struct State {
-    var start: Result<LinkRead, any Error> = .success(LinkRead(id: "R1", state: .filled))
-    /// One for each ask, and the last again after that.
-    var reads: [Result<LinkRead, any Error>] = []
-    var add: Result<String, any Error> = .success("P9")
-    var links: [String] = []
-    var asked: [String] = []
-    var added: [(NewPiece, String)] = []
-    var during: (@Sendable () async -> Void)?
-  }
-
-  let state = Mutex(State())
-
-  func tell(_ change: @Sendable (inout State) -> Void) {
-    state.withLock { change(&$0) }
-  }
-
-  func startLinkRead(_ link: String) async throws -> LinkRead {
-    await state.withLock(\.during)?()
-    return try state.withLock { state in
-      state.links.append(link)
-      return state.start
-    }.get()
-  }
-
-  func linkRead(_ id: String) async throws -> LinkRead {
-    try state.withLock { state in
-      state.asked.append(id)
-      return state.reads.count > 1 ? state.reads.removeFirst() : state.reads.first ?? state.start
-    }.get()
-  }
-
-  func addPiece(_ piece: NewPiece, key: String) async throws -> String {
-    await state.withLock(\.during)?()
-    return try state.withLock { state in
-      state.added.append((piece, key))
-      return state.add
-    }.get()
-  }
-}
-
-private func refused(
-  _ code: String, retryAfter: String? = nil, issues: [([String], String)] = []
-) -> APIFailure {
-  let listed = issues.map { path, code in
-    let names = path.map { #""\#($0)""# }.joined(separator: ",")
-    return #"{"path":[\#(names)],"code":"\#(code)"}"#
-  }
-  let body = #"{"code":"\#(code)","status":400,"title":"No","issues":[\#(listed.joined(separator: ","))]}"#
-  return APIFailure(
-    status: 400, contentType: "application/problem+json", retryAfter: retryAfter,
-    body: Data(body.utf8)
-  )
-}
-
 @MainActor
 final class AddByLinkModelTests {
   private let service = ToldAdd()
@@ -77,7 +20,7 @@ final class AddByLinkModelTests {
       key: "KEY", units: units, pieces: [], service: service,
       clock: FixedClock(Date(timeIntervalSince1970: 82800)), zone: .gmt,
       wait: { [weak self] time in self?.waits.withLock { $0.append(time) } },
-      askGate: { [weak self] in self?.gates += 1 }
+      drafts: Drafts { false }, askGate: { [weak self] in self?.gates += 1 }
     )
   }
 
@@ -180,7 +123,7 @@ final class AddByLinkModelTests {
   @Test func `the wait ends with the screen`() async {
     let model = AddByLinkModel(
       key: "KEY", units: units, pieces: [], service: service, clock: FixedClock(.distantPast), zone: .gmt,
-      wait: { _ in throw CancellationError() }, askGate: {}
+      wait: { _ in throw CancellationError() }, drafts: Drafts { false }, askGate: {}
     )
     service.tell { $0.start = .success(LinkRead(id: "R1", state: .pending)) }
     await model.submitLink()
@@ -190,7 +133,7 @@ final class AddByLinkModelTests {
   }
 
   @Test(arguments: [
-    refused("INTERNAL"), refused("NEW_CODE"), .unreadable(status: 502), .locked
+    refusedAdd("INTERNAL"), refusedAdd("NEW_CODE"), .unreadable(status: 502), .locked
   ])
   func `a page that can't be read opens the form empty, with the link kept`(
     failure: APIFailure
@@ -219,7 +162,7 @@ final class AddByLinkModelTests {
   func `out of reads, the form opens and says when they are back`(
     wait: String?, time: String
   ) async {
-    service.tell { $0.start = .failure(refused("RATE_LIMITED", retryAfter: wait)) }
+    service.tell { $0.start = .failure(refusedAdd("RATE_LIMITED", retryAfter: wait)) }
     let model = make()
     await model.submitLink()
     #expect(model.isFormOpen)
@@ -229,12 +172,12 @@ final class AddByLinkModelTests {
   @Test func `a link the server will not have stays on the first step`() async {
     let model = make()
     let cases: [(APIFailure, String)] = [
-      (refused("LINK_DENIED"), "That link isn't allowed here. Remove it to save the rest."),
+      (refusedAdd("LINK_DENIED"), "That link isn't allowed here. Remove it to save the rest."),
       (
-        refused("INVALID_REQUEST", issues: [(["url"], "too_big")]),
+        refusedAdd("INVALID_REQUEST", issues: [(["url"], "too_big")]),
         "That link is too long. Paste the shop page's address."
       ),
-      (refused("INVALID_REQUEST"), "That isn't a link. Paste the address of the shop's page.")
+      (refusedAdd("INVALID_REQUEST"), "That isn't a link. Paste the address of the shop's page.")
     ]
     for (failure, words) in cases {
       service.tell { $0.start = .failure(failure) }
@@ -255,8 +198,7 @@ final class AddByLinkModelTests {
   @Test func `what the root answers is said nowhere here`() async {
     let model = make()
     for failure: any Error in [
-      refused("TERMS_NOT_ACCEPTED"), refused("ACCOUNT_LEAVING"), refused("AUTH_REQUIRED"),
-      CancellationError()
+      refusedAdd("TERMS_NOT_ACCEPTED"), refusedAdd("ACCOUNT_LEAVING"), CancellationError()
     ] {
       service.tell {
         $0.start = .failure(failure)
@@ -309,7 +251,7 @@ final class AddByLinkModelTests {
   @Test func `a refused field is marked until it is changed`() async {
     let model = make()
     service.tell {
-      $0.add = .failure(refused("INVALID_REQUEST", issues: [
+      $0.add = .failure(refusedAdd("INVALID_REQUEST", issues: [
         (["garment", "name"], "too_small"), (["garment", "layer"], "invalid_value")
       ]))
     }
@@ -325,14 +267,14 @@ final class AddByLinkModelTests {
 
   @Test func `a link that may not be saved is marked on the form`() async {
     let model = make()
-    service.tell { $0.add = .failure(refused("LINK_DENIED")) }
+    service.tell { $0.add = .failure(refusedAdd("LINK_DENIED")) }
     await model.submit()
     #expect(model.form.messages == [
       .link: "That link isn't allowed here. Remove it to save the rest."
     ])
   }
 
-  @Test(arguments: [refused("CONFLICT"), refused("INVALID_REQUEST"), .unreadable(status: 502)])
+  @Test(arguments: [refusedAdd("CONFLICT"), refusedAdd("INVALID_REQUEST"), .unreadable(status: 502)])
   func `any other failure is ours`(failure: APIFailure) async {
     let model = make()
     service.tell { $0.add = .failure(failure) }

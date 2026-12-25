@@ -41,6 +41,9 @@ screen with Close. Paste, then the form, filled as the read answers.
 - One idempotency key for each add, kept across Try again.
 - "Already in your closet" is under the form, from the closet's own copy.
 - Close and a swipe down ask first once something is typed.
+- A session that ends here, or terms that changed, lies over the form, which
+  stays (design 428, part 3). The link, each ask after the page and the piece
+  are sent through `Drafts.sending`, so they go again after Log in.
 
 **3. The closet's list**: Sort and Filter, retired pieces, a tile that opens its
 piece, and a menu on press and hold with that piece's own actions. The filters

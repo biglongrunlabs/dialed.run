@@ -14,7 +14,7 @@ extension CompositionRoot {
     return AddByLinkModel(
       key: key, units: units, pieces: pieces, service: services, clock: clock, zone: .current,
       wait: { try await Task.sleep(for: $0) },
-      askGate: { await root.askAgain() }
+      drafts: root.drafts, askGate: { await root.askAgain() }
     )
   }
 }

@@ -39,6 +39,7 @@ public struct AddByLinkView: View {
         dismiss()
       }
     }
+    .holdsDraft(model.hasWork)
   }
 
   private func close() {

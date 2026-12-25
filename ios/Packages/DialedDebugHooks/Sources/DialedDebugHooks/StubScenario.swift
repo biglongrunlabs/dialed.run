@@ -41,6 +41,11 @@
     case linkNoReads
     case linkRefused
     case linkOffline
+    /// The session is over when the piece is added, and Log in brings it back.
+    case linkSessionEnds
+    /// The terms changed before the piece is added. They are agreed to once the
+    /// website has been open.
+    case linkNewTerms
 
     var startsSignedIn: Bool {
       switch self {

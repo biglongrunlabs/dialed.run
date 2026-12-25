@@ -23,6 +23,12 @@ struct AppPage {
     app.buttons[label].firstMatch
   }
 
+  /// An answer in the system's own action sheet. The button that asked may have
+  /// the same label.
+  func answer(_ label: String) -> XCUIElement {
+    app.sheets.buttons[label].firstMatch
+  }
+
   /// Scrolls down until `element` can be pressed, and says whether it can.
   func reach(_ element: XCUIElement) -> Bool {
     for _ in 0 ..< 6 where !element.isHittable {
@@ -174,15 +180,17 @@ struct AppPage {
 @MainActor
 extension XCTestCase {
   /// Launches the app in a state its debug hooks play, with no server, and
-  /// waits for `screen`.
+  /// waits for `screen`. A test that opens a page of the website names one, or
+  /// it would open the real one.
   func launchStubbed(
     _ scenario: String, on screen: String, _ theme: XCUIDevice.Appearance = .light,
-    size: String = "UICTContentSizeCategoryL"
+    size: String = "UICTContentSizeCategoryL", website: String? = nil
   ) -> AppPage {
     XCUIDevice.shared.appearance = theme
     let app = XCUIApplication()
     app.launchArguments += ["-UIPreferredContentSizeCategoryName", size]
     app.launchEnvironment["DIALED_STUB_SCENARIO"] = scenario
+    app.launchEnvironment["API_BASE_URL"] = website
     app.launch()
     let page = AppPage(app: app)
     XCTAssertTrue(page.screen(screen).waitForExistence(timeout: 10), screen)

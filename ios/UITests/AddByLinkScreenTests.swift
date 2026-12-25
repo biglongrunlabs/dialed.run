@@ -75,6 +75,51 @@ final class AddByLinkScreenTests: XCTestCase {
   }
 
   @MainActor
+  func testASessionThatEndsAsksForLogInOverTheFormAndAddsThePiece() {
+    let page = paste(in: "linkSessionEnds")
+    page.button("Add to closet").tap()
+    expect(page.screen("logInAgain"), "log in, over the form")
+    expect(page.text(containing: "Your changes are still here."), "nothing is lost")
+    XCTAssertEqual(page.field("Email").value as? String, "dana@example.com")
+    keepScreenshot(of: page.app, "add by link, signed out")
+    page.secureField("Password").tap()
+    page.app.typeText("password")
+    page.button("Log in").tap()
+    page.refuseTheOfferToSave()
+    XCTAssertTrue(page.screen("addByLink").waitForNonExistence(timeout: 10), "it is added")
+    expect(page.screen("closet"), "the closet")
+  }
+
+  @MainActor
+  func testSigningOutInsteadLeavesTheForm() {
+    let page = paste(in: "linkSessionEnds")
+    page.button("Add to closet").tap()
+    expect(page.screen("logInAgain"), "log in, over the form")
+    XCTAssertTrue(page.reach(page.button("Sign out")), "the way out")
+    page.button("Sign out").tap()
+    expect(page.text(containing: "Your changes will be lost."), "what it costs")
+    keepScreenshot(of: page.app, "add by link, sign out?")
+    page.answer("Sign out").tap()
+    expect(page.screen("logIn"), "log in")
+    XCTAssertFalse(page.screen("addByLink").exists)
+  }
+
+  @MainActor
+  func testNewTermsCoverTheFormAndGiveItBack() {
+    // Nothing answers there.
+    let page = paste(in: "linkNewTerms", website: "http://localhost:9")
+    page.button("Add to closet").tap()
+    expect(page.heading("Our terms changed"), "the terms, over the form")
+    keepScreenshot(of: page.app, "add by link, new terms")
+    page.button("Read the terms").tap()
+    page.closeTheWebsite()
+    expect(page.button("Add to closet"), "the form is back")
+    XCTAssertEqual(page.field("Model / name").value as? String, "Rover Half-zip")
+    page.button("Add to closet").tap()
+    XCTAssertTrue(page.screen("addByLink").waitForNonExistence(timeout: 5), "it is added")
+  }
+
+  @MainActor
   func testAtTheLargestTextInDark() {
     let page = paste(
       in: "closetFull", .dark, size: "UICTContentSizeCategoryAccessibilityXXXL"
@@ -85,9 +130,9 @@ final class AddByLinkScreenTests: XCTestCase {
   @MainActor
   private func open(
     in scenario: String, _ theme: XCUIDevice.Appearance = .light,
-    size: String = "UICTContentSizeCategoryL"
+    size: String = "UICTContentSizeCategoryL", website: String? = nil
   ) -> AppPage {
-    let page = launchStubbed(scenario, on: "closet", theme, size: size)
+    let page = launchStubbed(scenario, on: "closet", theme, size: size, website: website)
     page.button("Add a piece").tap()
     expect(page.screen("addByLink"), "add by link")
     return page
@@ -96,9 +141,9 @@ final class AddByLinkScreenTests: XCTestCase {
   @MainActor
   private func paste(
     in scenario: String, _ theme: XCUIDevice.Appearance = .light,
-    size: String = "UICTContentSizeCategoryL", opensTheForm: Bool = true
+    size: String = "UICTContentSizeCategoryL", opensTheForm: Bool = true, website: String? = nil
   ) -> AppPage {
-    let page = open(in: scenario, theme, size: size)
+    let page = open(in: scenario, theme, size: size, website: website)
     page.field("Paste a product link").tap()
     page.app.typeText("janji.com/rover")
     page.button("Continue").tap()

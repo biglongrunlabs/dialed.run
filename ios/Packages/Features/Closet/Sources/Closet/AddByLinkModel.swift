@@ -62,15 +62,17 @@ public final class AddByLinkModel {
   private let clock: any DialedPlatform.Clock
   private let zone: TimeZone
   private let wait: @Sendable (Duration) async throws -> Void
+  private let drafts: Drafts
   private let askGate: @MainActor () async -> Void
 
   /// `pieces` are the closet as it is known, in the order they were added.
-  /// `wait` is a sleep. `askGate` asks the app's root what is unfinished, for a refusal that
+  /// `wait` is a sleep. What is sent goes through `drafts`, so that a session
+  /// that ends loses nothing. `askGate` asks the app's root what is unfinished, for a refusal that
   /// says something is.
   public init(
     key: String, units: Units, pieces: [ClosetPiece], service: any AddPieceService,
     clock: any DialedPlatform.Clock, zone: TimeZone,
-    wait: @escaping @Sendable (Duration) async throws -> Void,
+    wait: @escaping @Sendable (Duration) async throws -> Void, drafts: Drafts,
     askGate: @escaping @MainActor () async -> Void
   ) {
     self.key = key
@@ -80,6 +82,7 @@ public final class AddByLinkModel {
     self.clock = clock
     self.zone = zone
     self.wait = wait
+    self.drafts = drafts
     self.askGate = askGate
   }
 
@@ -131,7 +134,7 @@ public final class AddByLinkModel {
     guard paste.begin() else { return }
     let link = GarmentDraft.address(pasted) ?? ""
     do {
-      let read = try await service.startLinkRead(link)
+      let read = try await drafts.sending { try await service.startLinkRead(link) }
       self.read = read
       open(link, missing: read.state == .missed ? .unread : nil)
       fill.fill(read.values)
@@ -147,8 +150,11 @@ public final class AddByLinkModel {
   public func waitForPage() async {
     for _ in 0 ..< Self.asks {
       guard isReading, let id = read?.id, await (try? wait(Self.interval)) != nil else { return }
-      // One ask that fails is only that: the next is two seconds away.
-      guard let latest = try? await service.linkRead(id) else { continue }
+      // One ask that fails is only that: the next is two seconds away. One that
+      // finds the session over waits for Log in, which may take longer.
+      guard let latest = try? await drafts.sending({ try await service.linkRead(id) }) else {
+        continue
+      }
       fill.fill(latest.values)
       read = latest
       if latest.state == .missed {
@@ -168,7 +174,8 @@ public final class AddByLinkModel {
     // on the piece when it comes.
     let unanswered = Set(GarmentField.allCases.filter(isWaiting))
     do {
-      let id = try await service.addPiece(fill.draft.piece(unanswered: unanswered), key: key)
+      let piece = fill.draft.piece(unanswered: unanswered)
+      let id = try await drafts.sending { try await service.addPiece(piece, key: key) }
       form.succeed(saying: CopyKey.addPiece(.added).text)
       added = id
     } catch let failure as APIFailure {
@@ -221,8 +228,6 @@ public final class AddByLinkModel {
     case .accountLeaving, .termsNotAccepted:
       paste.setAside()
       await askGate()
-    case .authRequired:
-      paste.setAside()
     default:
       open(link, missing: .unread)
     }
@@ -247,8 +252,6 @@ public final class AddByLinkModel {
     case .accountLeaving, .termsNotAccepted:
       form.setAside()
       await askGate()
-    case .authRequired:
-      form.setAside()
     default:
       form.fail(saying: sentence(for: failure))
     }
