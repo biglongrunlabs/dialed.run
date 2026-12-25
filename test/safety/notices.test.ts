@@ -265,6 +265,21 @@ describe("the author's notice when a report hides their thing (D-145)", () => {
     expect(await told(author)).toStrictEqual([]);
   });
 
+  it("tells an author once, however many report what is hidden already (#2288)", async () => {
+    const author = await addressed();
+    const entryId = await entryOf(author);
+    const photoId = await photoOn(await entryOf(author));
+    await report("entry", entryId);
+    await report("photo", photoId);
+    await core().update(notifications).set({ read: true });
+
+    await report("entry", entryId);
+    await report("photo", photoId);
+
+    const hidden = await toldOf(author, "content_hidden");
+    expect(hidden.map(({ read }) => read)).toStrictEqual([true, true]);
+  });
+
   it("has nobody to tell for a profile, which a report never hides", async () => {
     const runner = await makeUser();
 
@@ -368,6 +383,27 @@ describe("what a decision tells (D-132)", () => {
         read: false,
       },
     ]);
+  });
+
+  it("owes no author a 'left it up' for what a report only queued (#2288)", async () => {
+    const author = await addressed();
+    const entryId = await entryOf(author);
+    const photoId = await photoOn(entryId);
+    for (const [type, id] of [
+      ["entry", entryId],
+      ["photo", photoId],
+    ] as const) {
+      const queueId = await queued(type, id, "reports");
+      expect(
+        await decideReview(core(), "op", {
+          queueId,
+          shown: await shownRowOf(queueId),
+          action: "approve",
+        }),
+      ).toBe("resolved");
+    }
+
+    expect(await told(author)).toStrictEqual([]);
   });
 
   it("owes no author a 'left it up' for what the check flagged and nobody reported", async () => {

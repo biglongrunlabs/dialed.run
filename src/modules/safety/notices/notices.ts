@@ -10,7 +10,7 @@
  * **Suspected CSAM is silent** (D-70): a quarantine owes none of these,
  * which its callers decide by never asking for one.
  */
-import { and, eq, inArray, ne, sql, type SQL } from "drizzle-orm";
+import { and, eq, inArray, notInArray, sql, type SQL } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import type { drizzle } from "drizzle-orm/d1";
 
@@ -56,30 +56,47 @@ function isAuthored(subjectType: ReportSubjectType): subjectType is Authored {
 }
 
 /**
- * Whose the thing is — unless a copyright takedown has hidden it (D-130),
- * which a report's hide and an Approve both leave alone, so telling its
- * author either would be false. Primary-key probes.
+ * What each author notice is told of, read before its batch.
+ *
+ * - `content_hidden`: what other runners can still see. One hidden already
+ *   was told of then, and another report on it is no news (#2288); one a
+ *   copyright takedown holds (D-130) a report's hide leaves alone.
+ * - `content_kept`: what is hidden for review, which the decision gives
+ *   back. A report that only queued hid nothing and told nobody, so there
+ *   is nothing to say was left up (#2288).
  */
+function toldWhile() {
+  return {
+    content_hidden: {
+      entry: notInArray(outfitEntries.moderationStatus, [
+        "hidden_pending_review",
+        "removed",
+      ]),
+      photo: notInArray(entryPhotos.screenStatus, [
+        "hidden_pending_review",
+        heldPhotoStatus,
+      ]),
+    },
+    content_kept: {
+      entry: eq(outfitEntries.moderationStatus, "hidden_pending_review"),
+      photo: eq(entryPhotos.screenStatus, "hidden_pending_review"),
+    },
+  };
+}
+
+/**
+Whose the thing is, while `status` holds of it. Primary-key probes.
+*/
 const authorOf: Record<
   Authored,
-  (db: Db, subjectId: string) => Promise<{ userId: string }[]>
+  (db: Db, subjectId: string, status: SQL) => Promise<{ userId: string }[]>
 > = {
-  entry: (db, subjectId) =>
+  entry: (db, subjectId, status) =>
     db
       .select({ userId: outfitEntries.userId })
       .from(outfitEntries)
-      .where(
-        and(
-          eq(outfitEntries.id, subjectId),
-          ne(outfitEntries.moderationStatus, "removed"),
-        ),
-      ),
-  photo: (db, subjectId) =>
-    photoAuthorWhere(
-      db,
-      subjectId,
-      ne(entryPhotos.screenStatus, heldPhotoStatus),
-    ),
+      .where(and(eq(outfitEntries.id, subjectId), status)),
+  photo: photoAuthorWhere,
 };
 
 /**
@@ -95,7 +112,11 @@ async function authorNotice(
   onlyIf: SQL,
 ): Promise<BatchItem<"sqlite">[]> {
   if (!isAuthored(subjectType)) return [];
-  const authors = await authorOf[subjectType](db, subjectId);
+  const authors = await authorOf[subjectType](
+    db,
+    subjectId,
+    toldWhile()[kind][subjectType],
+  );
   return authors.map(({ userId }) =>
     notificationRaiseWhere(
       db,
