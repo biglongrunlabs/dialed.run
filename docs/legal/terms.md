@@ -209,19 +209,20 @@ owing you anything.
 ## Who sees what
 
 - **Kits are shared by default.** You choose shared, private or public for
-  each kit when you give the verdict, and you can make private, or, while
-  your profile is public, public, your default in settings. Private kits never appear in feeds or in anyone's conditions
-  numbers. They do count, without your name, in
-  [anonymous totals](#your-content), unless you turn that off.
+  each kit when you log it, change its pieces or give the verdict, and you can
+  make private, or, while your profile is public, public, your default in
+  settings. Private kits never appear in feeds or in anyone's conditions
+  numbers. They do count, without your name, in [anonymous
+  totals](#your-content), unless you turn that off.
 - **"Shared" means other signed-in runners on [dialed.run]**, not the open
   web. A shared kit, a profile and their photos are shown only to someone
   signed in. A link to a shared kit posted elsewhere previews as a generic
   [dialed.run] card, with nothing from the kit on it.
-- **"Public" means anyone.** You can make a kit public when you give the
-  verdict, and turn on a public profile, and the rotation of your closet on
-  it, in settings. Anyone with the link can see them, signed in or not,
-  and blocking someone cannot keep them off a public kit or public
-  profile, signed in or not.
+- **"Public" means anyone.** You can make a kit public when you log it, change
+  its pieces or give the verdict, and turn on a public profile, and the
+  rotation of your closet on it, in settings. Anyone with the link can see
+  them, signed in or not, and blocking someone cannot keep them off a public
+  kit or public profile, signed in or not.
   A public kit never shows the run's start time or place. You can take any
   of it back at any time; the privacy policy says how quickly it goes, and
   anyone who saw it before then may have kept a copy.
