@@ -45,6 +45,7 @@ let package = Package(
         .product(name: "DialedAPI", package: "DialedAPI"),
         .product(name: "DialedDesignCore", package: "DialedDesignCore"),
         .product(name: "DialedDomain", package: "DialedDomain"),
+        .product(name: "DialedPlatform", package: "DialedPlatform"),
         .product(name: "DialedTestSupport", package: "DialedTestSupport")
       ],
       swiftSettings: strict
