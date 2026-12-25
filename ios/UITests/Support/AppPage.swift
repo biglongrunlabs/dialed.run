@@ -19,6 +19,11 @@ struct AppPage {
     app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch
   }
 
+  /// A bar of Your conditions, which VoiceOver reads as one thing.
+  func bar(_ label: String) -> XCUIElement {
+    app.descendants(matching: .any)[label].firstMatch
+  }
+
   func button(_ label: String) -> XCUIElement {
     app.buttons[label].firstMatch
   }
