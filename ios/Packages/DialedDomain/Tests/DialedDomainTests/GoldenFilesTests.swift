@@ -13,6 +13,7 @@ struct GoldenFilesTests {
     try expectAllRead(Golden<GarmentsFile>("garments"))
     try expectAllRead(Golden<AudienceFile>("audience"))
     try expectAllRead(Golden<VerdictsFile>("verdicts"))
+    try expectAllRead(Golden<PhotoFile>("photo"))
   }
 
   @Test func `there is no file these tests do not name`() throws {
@@ -23,7 +24,7 @@ struct GoldenFilesTests {
       Set(files.map(\.lastPathComponent))
         == [
           "audience.json", "call.json", "closet.json", "conditions.json", "days.json", "feed.json",
-          "garments.json", "measures.json", "temperature.json", "verdicts.json"
+          "garments.json", "measures.json", "photo.json", "temperature.json", "verdicts.json"
         ]
     )
   }

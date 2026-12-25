@@ -114,6 +114,18 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /v1/kits/{kitId}/photos/{photoId}`.
     /// - Remark: Generated from `#/paths//v1/kits/{kitId}/photos/{photoId}/get(kitPhoto)`.
     func kitPhoto(_ input: Operations.KitPhoto.Input) async throws -> Operations.KitPhoto.Output
+    /// - Remark: HTTP `DELETE /v1/kits/{kitId}/photos/{photoId}`.
+    /// - Remark: Generated from `#/paths//v1/kits/{kitId}/photos/{photoId}/delete(removeKitPhoto)`.
+    func removeKitPhoto(_ input: Operations.RemoveKitPhoto.Input) async throws -> Operations.RemoveKitPhoto.Output
+    /// - Remark: HTTP `POST /v1/closet/pieces/{pieceId}/photo`.
+    /// - Remark: Generated from `#/paths//v1/closet/pieces/{pieceId}/photo/post(setPiecePhoto)`.
+    func setPiecePhoto(_ input: Operations.SetPiecePhoto.Input) async throws -> Operations.SetPiecePhoto.Output
+    /// - Remark: HTTP `DELETE /v1/closet/pieces/{pieceId}/photo`.
+    /// - Remark: Generated from `#/paths//v1/closet/pieces/{pieceId}/photo/delete(removePiecePhoto)`.
+    func removePiecePhoto(_ input: Operations.RemovePiecePhoto.Input) async throws -> Operations.RemovePiecePhoto.Output
+    /// - Remark: HTTP `POST /v1/kits/{kitId}/photos`.
+    /// - Remark: Generated from `#/paths//v1/kits/{kitId}/photos/post(addKitPhoto)`.
+    func addKitPhoto(_ input: Operations.AddKitPhoto.Input) async throws -> Operations.AddKitPhoto.Output
 }
 
 /// Convenience overloads for operation inputs.
@@ -469,6 +481,56 @@ extension APIProtocol {
         try await kitPhoto(Operations.KitPhoto.Input(
             path: path,
             headers: headers
+        ))
+    }
+    /// - Remark: HTTP `DELETE /v1/kits/{kitId}/photos/{photoId}`.
+    /// - Remark: Generated from `#/paths//v1/kits/{kitId}/photos/{photoId}/delete(removeKitPhoto)`.
+    internal func removeKitPhoto(
+        path: Operations.RemoveKitPhoto.Input.Path,
+        headers: Operations.RemoveKitPhoto.Input.Headers = .init()
+    ) async throws -> Operations.RemoveKitPhoto.Output {
+        try await removeKitPhoto(Operations.RemoveKitPhoto.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// - Remark: HTTP `POST /v1/closet/pieces/{pieceId}/photo`.
+    /// - Remark: Generated from `#/paths//v1/closet/pieces/{pieceId}/photo/post(setPiecePhoto)`.
+    internal func setPiecePhoto(
+        path: Operations.SetPiecePhoto.Input.Path,
+        headers: Operations.SetPiecePhoto.Input.Headers,
+        body: Operations.SetPiecePhoto.Input.Body
+    ) async throws -> Operations.SetPiecePhoto.Output {
+        try await setPiecePhoto(Operations.SetPiecePhoto.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
+    /// - Remark: HTTP `DELETE /v1/closet/pieces/{pieceId}/photo`.
+    /// - Remark: Generated from `#/paths//v1/closet/pieces/{pieceId}/photo/delete(removePiecePhoto)`.
+    internal func removePiecePhoto(
+        path: Operations.RemovePiecePhoto.Input.Path,
+        query: Operations.RemovePiecePhoto.Input.Query,
+        headers: Operations.RemovePiecePhoto.Input.Headers = .init()
+    ) async throws -> Operations.RemovePiecePhoto.Output {
+        try await removePiecePhoto(Operations.RemovePiecePhoto.Input(
+            path: path,
+            query: query,
+            headers: headers
+        ))
+    }
+    /// - Remark: HTTP `POST /v1/kits/{kitId}/photos`.
+    /// - Remark: Generated from `#/paths//v1/kits/{kitId}/photos/post(addKitPhoto)`.
+    internal func addKitPhoto(
+        path: Operations.AddKitPhoto.Input.Path,
+        headers: Operations.AddKitPhoto.Input.Headers,
+        body: Operations.AddKitPhoto.Input.Body
+    ) async throws -> Operations.AddKitPhoto.Output {
+        try await addKitPhoto(Operations.AddKitPhoto.Input(
+            path: path,
+            headers: headers,
+            body: body
         ))
     }
 }

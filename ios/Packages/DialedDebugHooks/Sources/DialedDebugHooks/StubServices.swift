@@ -10,7 +10,6 @@
   import Foundation
   import Gates
   import Synchronization
-  import UIKit
 
   /// The server's part, played for one scenario.
   struct StubServices: AppServices {
@@ -139,11 +138,7 @@
       if isDown {
         throw APIFailure.unreachable
       }
-      let square = CGRect(x: 0, y: 0, width: 200, height: 200)
-      return UIGraphicsImageRenderer(size: square.size).pngData { context in
-        UIColor.systemTeal.setFill()
-        context.fill(square)
-      }
+      return StubPicture.file(width: 200, height: 200)
     }
 
     func refusal(

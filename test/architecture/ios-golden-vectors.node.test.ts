@@ -12,6 +12,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { GOLDEN_FOLDER, goldenFiles } from "../../scripts/ios/golden-vectors";
+import { PHOTO_LIMITS, photoLimits } from "../../scripts/ios/photo-limits";
 
 const FIX = "Run `npx tsx scripts/ios-golden-vectors.ts`, then fix the Swift.";
 
@@ -32,6 +33,10 @@ describe("the iOS golden vectors", () => {
       );
     },
   );
+
+  it("have the photo limits of the API's contract beside them", () => {
+    expect(readFileSync(PHOTO_LIMITS, "utf8"), FIX).toBe(photoLimits());
+  });
 
   it("hold the cases Swift's own rounding gets wrong", () => {
     const measures = files.get("measures.json");

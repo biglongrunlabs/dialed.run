@@ -42,6 +42,8 @@ describe("the operation table", () => {
       ["addClosetPiece", "header-key"],
       ["attachKit", "header-key"],
       ["submitVerdict", "natural-key"],
+      ["setPiecePhoto", "header-key"],
+      ["addKitPhoto", "header-key"],
     ]);
   });
 
@@ -86,6 +88,10 @@ describe("the operation table", () => {
       ["feedConditions", "/v1/feed/conditions", "session"],
       ["savedConditions", "/v1/feed/conditions/saved", "session"],
       ["kitPhoto", "/v1/kits/:kitId/photos/:photoId", "session"],
+      ["setPiecePhoto", "/v1/closet/pieces/:pieceId/photo", "session"],
+      ["removePiecePhoto", "/v1/closet/pieces/:pieceId/photo", "session"],
+      ["addKitPhoto", "/v1/kits/:kitId/photos", "session"],
+      ["removeKitPhoto", "/v1/kits/:kitId/photos/:photoId", "session"],
     ]);
   });
 
@@ -133,6 +139,33 @@ describe("the operation table", () => {
       ["feedConditions", []],
       ["savedConditions", []],
       ["kitPhoto", ["NOT_FOUND"]],
+      [
+        "setPiecePhoto",
+        [
+          "NOT_FOUND",
+          "CONFLICT",
+          "PHOTOS_BEING_CHECKED",
+          "PAYLOAD_TOO_LARGE",
+          "PHOTO_TYPE_UNSUPPORTED",
+          "PHOTO_UNREADABLE",
+          "RATE_LIMITED",
+        ],
+      ],
+      ["removePiecePhoto", ["NOT_FOUND", "CONFLICT"]],
+      [
+        "addKitPhoto",
+        [
+          "NOT_FOUND",
+          "CONFLICT",
+          "PHOTOS_BEING_CHECKED",
+          "KIT_PHOTOS_FULL",
+          "PAYLOAD_TOO_LARGE",
+          "PHOTO_TYPE_UNSUPPORTED",
+          "PHOTO_UNREADABLE",
+          "RATE_LIMITED",
+        ],
+      ],
+      ["removeKitPhoto", ["NOT_FOUND", "CONFLICT"]],
     ]);
     // Those that name a thing and never say it is missing: a poll of no
     // read is a miss, and a run, a kit or a piece not the runner's has
@@ -229,6 +262,7 @@ describe("the operation table", () => {
       meta?.scheme === "none"
         ? await meta.handle({
             readBody: UNREAD,
+            readPhotoForm: UNREAD,
             bodyType: undefined,
             connectingIp: undefined,
             ifNoneMatch: undefined,
@@ -263,6 +297,7 @@ describe("the operation table", () => {
     await expect(
       row.handle({
         readBody: UNREAD,
+        readPhotoForm: UNREAD,
         bodyType: undefined,
         connectingIp: undefined,
         ifNoneMatch: undefined,
@@ -280,6 +315,7 @@ describe("the operation table", () => {
     await expect(
       row.handle({
         readBody: UNREAD,
+        readPhotoForm: UNREAD,
         bodyType: undefined,
         connectingIp: undefined,
         ifNoneMatch: undefined,
@@ -304,6 +340,7 @@ describe("the operation table", () => {
     await expect(
       row.handle({
         readBody: UNREAD,
+        readPhotoForm: UNREAD,
         bodyType: undefined,
         connectingIp: undefined,
         ifNoneMatch: undefined,
@@ -332,6 +369,7 @@ describe("the operation table", () => {
     await expect(
       row.handle({
         readBody: UNREAD,
+        readPhotoForm: UNREAD,
         bodyType: undefined,
         connectingIp: undefined,
         ifNoneMatch: undefined,
@@ -352,6 +390,7 @@ describe("the operation table", () => {
       await expect(
         row.handle({
           readBody: UNREAD,
+          readPhotoForm: UNREAD,
           bodyType: undefined,
           connectingIp: undefined,
           ifNoneMatch: undefined,
@@ -375,6 +414,7 @@ describe("the operation table", () => {
     await expect(
       optional.handle({
         readBody: UNREAD,
+        readPhotoForm: UNREAD,
         bodyType: undefined,
         connectingIp: undefined,
         ifNoneMatch: undefined,
@@ -386,6 +426,7 @@ describe("the operation table", () => {
     await expect(
       optional.handle({
         readBody: UNREAD,
+        readPhotoForm: UNREAD,
         bodyType: undefined,
         connectingIp: undefined,
         ifNoneMatch: undefined,
@@ -398,6 +439,7 @@ describe("the operation table", () => {
     await expect(
       row.handle({
         readBody: UNREAD,
+        readPhotoForm: UNREAD,
         bodyType: undefined,
         connectingIp: undefined,
         ifNoneMatch: undefined,
@@ -418,6 +460,7 @@ describe("the operation table", () => {
     await expect(
       typed.handle({
         readBody: UNREAD,
+        readPhotoForm: UNREAD,
         bodyType: undefined,
         connectingIp: undefined,
         ifNoneMatch: undefined,
@@ -430,6 +473,7 @@ describe("the operation table", () => {
     await expect(
       typed.handle({
         readBody: UNREAD,
+        readPhotoForm: UNREAD,
         bodyType: undefined,
         connectingIp: undefined,
         ifNoneMatch: undefined,
@@ -460,6 +504,7 @@ describe("a row's answer", () => {
     await expect(
       row.handle({
         readBody: UNREAD,
+        readPhotoForm: UNREAD,
         bodyType: undefined,
         connectingIp: undefined,
         ifNoneMatch: undefined,
@@ -485,6 +530,7 @@ describe("a row's answer", () => {
     await expect(
       row.handle({
         readBody: UNREAD,
+        readPhotoForm: UNREAD,
         bodyType: undefined,
         connectingIp: undefined,
         ifNoneMatch: undefined,
@@ -497,6 +543,7 @@ describe("a row's answer", () => {
     await expect(
       row.handle({
         readBody: UNREAD,
+        readPhotoForm: UNREAD,
         bodyType: undefined,
         connectingIp: undefined,
         ifNoneMatch: undefined,
@@ -525,6 +572,7 @@ describe("a row's answer", () => {
     await expect(
       row.handle({
         readBody: UNREAD,
+        readPhotoForm: UNREAD,
         bodyType: undefined,
         connectingIp: undefined,
         ifNoneMatch: undefined,
@@ -730,6 +778,7 @@ describe("what a row's run may answer beside a body", () => {
   const input = {
     ...BARE,
     readBody: () => Promise.resolve(new TextEncoder().encode("{}")),
+    readPhotoForm: UNREAD,
     bodyType: "application/json",
     params: {},
     query: {},

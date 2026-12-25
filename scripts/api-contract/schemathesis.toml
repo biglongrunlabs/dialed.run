@@ -34,3 +34,10 @@ checks.positive_data_acceptance.enabled = false
 [[operations]]
 include-operation-id = ["startLinkRead", "addClosetPiece"]
 checks.positive_data_acceptance.enabled = false
+
+# Random bytes are not a photo: an upload the document allows is refused
+# for what the file holds (a 415 or a 422), as the document says. The unit
+# tests send real ones. Every other check holds on these rows.
+[[operations]]
+include-operation-id = ["setPiecePhoto", "addKitPhoto"]
+checks.positive_data_acceptance.enabled = false

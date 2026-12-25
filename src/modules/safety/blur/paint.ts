@@ -5,7 +5,7 @@
  * model, no drawing) so each is testable on its own terms: this one needs
  * a canvas, and only this one does.
  */
-import { clamped, padded, type BlurRegion } from "./regions";
+import { coveredRegion, type BlurRegion, type Region } from "./regions";
 
 /**
  * How far down a region is scaled before being drawn back up.
@@ -70,17 +70,33 @@ export function paintOnto(
   context.drawImage(image, 0, 0, imageWidth, imageHeight);
 
   for (const region of regions) {
-    const shape = clamped(
-      // Detected boxes are padded; a tap is not. A runner tapping has
-      // already chosen the spot, and growing it would move the blur away
-      // from where they pointed.
-      region.source === "detected" ? padded(region) : region,
-      imageWidth,
-      imageHeight,
-    );
+    const shape = coveredBlocks(region, imageWidth, imageHeight);
     if (shape === undefined) continue;
     pixelate(context, shape);
   }
+}
+
+/**
+ * The rectangle a region covers and the blocks it is reduced to, or nothing
+ * for one that is not on the photo. The iPhone app's blur is held to this
+ * (design 423).
+ */
+export function coveredBlocks(
+  region: BlurRegion,
+  imageWidth: number,
+  imageHeight: number,
+): (Region & { columns: number; rows: number }) | undefined {
+  const shape = coveredRegion(region, imageWidth, imageHeight);
+  return (
+    shape && {
+      ...shape,
+      columns: PIXEL_BLOCKS,
+      rows: Math.max(
+        1,
+        Math.round((shape.height / shape.width) * PIXEL_BLOCKS),
+      ),
+    }
+  );
 }
 
 /**
@@ -95,13 +111,9 @@ function pixelate(
     CanvasRenderingContext2D,
     "drawImage" | "canvas" | "imageSmoothingEnabled"
   >,
-  shape: { x: number; y: number; width: number; height: number },
+  shape: Region & { columns: number; rows: number },
 ): void {
-  const smallWidth = Math.max(1, Math.round(PIXEL_BLOCKS));
-  const smallHeight = Math.max(
-    1,
-    Math.round((shape.height / shape.width) * PIXEL_BLOCKS),
-  );
+  const { columns: smallWidth, rows: smallHeight } = shape;
 
   const isPrevious = context.imageSmoothingEnabled;
   context.imageSmoothingEnabled = false;

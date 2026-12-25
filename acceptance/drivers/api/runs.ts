@@ -26,6 +26,7 @@ import {
   type WritableAudience,
   writableAudienceOf,
 } from "../../../src/lib/contracts";
+import { entryPhotoIdOf } from "../../../src/lib/entry-photo-key";
 import { newUlid } from "../../../src/lib/ids";
 import {
   attachKit,
@@ -36,7 +37,14 @@ import {
   attachKitInput,
   submitVerdictInput,
 } from "../../../src/modules/feed/inputs";
-import { attachContext, prefillForRun } from "../../../src/modules/feed/ops";
+import {
+  attachContext,
+  deleteKitPhoto,
+  kitPhotoKey,
+  photoResponse,
+  prefillForRun,
+  uploadPhotoAnswer,
+} from "../../../src/modules/feed/ops";
 import { purgePublicPagesFor } from "../../../src/modules/ops/public-web";
 import { captureException } from "../../../src/modules/ops/sentry";
 import { manualRunInput, runListInput } from "../../../src/modules/runs/inputs";
@@ -47,6 +55,7 @@ import {
   saveManualRun,
 } from "../../../src/modules/runs/service";
 import { attachObservation } from "../../../src/modules/weather";
+import { aPhoto } from "../../a-photo";
 import { refusalOf } from "./refusals";
 import { verdictOf } from "./verdicts";
 
@@ -186,6 +195,27 @@ export function runsPort(userId: string): RunsPort {
         });
         await submitVerdict({ userId, ...data }, purgePublicPagesFor(userId));
       }, refusalOf),
+    addPhotoTo: (kitId) =>
+      attempt(async () => {
+        const photo = aPhoto();
+        // uploadPhotoAction's handler, as it reads. A key per press.
+        const saved = await uploadPhotoAnswer({
+          userId,
+          entryId: kitId,
+          contentType: photo.type,
+          file: photo,
+          idempotencyKey: newUlid(),
+        });
+        if ("refused" in saved) throw new Error(saved.refusal);
+        return { photoId: entryPhotoIdOf(saved.key) };
+      }, refusalOf),
+    takePhotoOff: ({ photoId }) =>
+      attempt(() => deleteKitPhoto(userId, photoId), refusalOf),
+    photoOpens: async ({ kitId, photoId }) => {
+      const key = await kitPhotoKey(kitId, photoId);
+      const response = await photoResponse(key, userId);
+      return response.ok;
+    },
     history: async () => {
       const data = runListInput.parse({ show: RUNS_LISTED });
       const page = await listRunPage(coreDb(), userId, data.show);

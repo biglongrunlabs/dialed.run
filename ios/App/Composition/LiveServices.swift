@@ -85,7 +85,7 @@ struct LiveServices: AppServices {
     switch address {
     case let .piece(id, size, version):
       try await client.closetPhoto(
-        of: id, PhotoSize(rawValue: size.rawValue) ?? .card, version: version
+        of: id, DialedAPI.PhotoSize(rawValue: size.rawValue) ?? .card, version: version
       )
     case let .kit(id, photo): try await client.kitPhoto(photo, of: id)
     }

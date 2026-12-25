@@ -321,6 +321,10 @@ function useBlurredPhoto({
   );
   const [regions, setRegions] = useState<readonly BlurRegion[]>([]);
   /**
+  How many faces the detector found, which uncovering one does not change.
+  */
+  const [found, setFound] = useState(0);
+  /**
    * The decoded image and its dimensions, in one piece of state.
    *
    * They used to be a ref for the image and separate state for the size,
@@ -468,7 +472,9 @@ function useBlurredPhoto({
       }
       if (isStale()) return;
       setPhase(outcome.status);
-      setRegions(detectedRegions(outcome));
+      const faces = detectedRegions(outcome);
+      setFound(faces.length);
+      setRegions(faces);
     }
     void run();
     return () => {
@@ -494,15 +500,19 @@ function useBlurredPhoto({
 
   return {
     phase,
+    found,
     regions,
     setRegions,
     ready,
     setCanvas,
     /**
-    "Try again" on the failure band: see `attempt`.
-    */
+     * "Try again" on the failure band: see `attempt`. Once the detector has
+     * answered, only the paint is tried again, over the same blurs: a second
+     * look would bring back a face the runner has uncovered.
+     */
     retry: () => {
-      setAttempt({});
+      if (hasAnswer) setRegions((current) => [...current]);
+      else setAttempt({});
     },
   };
 }
@@ -515,6 +525,7 @@ function blurSentence(
   isOn: boolean,
   phase: "checking" | "ran" | "unavailable",
   regions: readonly BlurRegion[],
+  found: number,
 ): { summary: string | undefined; shown: string | undefined } {
   const detected = regions.filter((r) => r.source === "detected").length;
   const tapped = regions.length - detected;
@@ -526,7 +537,7 @@ function blurSentence(
   const outcome =
     phase === "checking"
       ? CHECKING
-      : blurSummary({ detector: phase, detected, tapped });
+      : blurSummary({ detector: phase, detected, tapped, found });
 
   /**
    * What the screen says about this photo, in one place.
@@ -607,9 +618,9 @@ function BlurBody({
   storage: Storage | undefined;
 }>): JSX.Element {
   const [isOn, setIsOn] = useState(() => shouldBlurFaces(storage));
-  const { phase, regions, setRegions, ready, setCanvas, retry } =
+  const { phase, found, regions, setRegions, ready, setCanvas, retry } =
     useBlurredPhoto({ file, isOn, pipeline, onPrepared, onFailure });
-  const { summary, shown } = blurSentence(isOn, phase, regions);
+  const { summary, shown } = blurSentence(isOn, phase, regions, found);
   useAnnounced(summary, failure, onAnnounce);
 
   return (

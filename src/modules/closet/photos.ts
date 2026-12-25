@@ -21,14 +21,21 @@ import {
 } from "../../lib/photo-constraints";
 import { env, primaryCoreDb, type PrimaryCoreDb } from "../../env";
 import {
+  decodedOr,
   fitWithin,
-  photoRefusal,
+  unreadablePhotoRefusal,
   withReleased,
 } from "../../lib/photo-pipeline";
 import {
+  headerRefusal,
+  PhotoRefusedError,
+  type UploadRefusal,
+} from "../../lib/photo-refusal";
+import { NotFoundError } from "../../lib/errors";
+import {
   garmentOriginalKey,
   garmentSizeKey,
-  photoKeyFor,
+  garmentVersionKey,
   photoSizes,
   type PhotoSize,
 } from "../../lib/garment-photo-key";
@@ -81,17 +88,23 @@ export function isPhotoSize(value: string): value is PhotoSize {
   return sizes.includes(value);
 }
 
-export class PhotoValidationError extends Error {}
+export class PhotoValidationError extends PhotoRefusedError {}
 
 export function validatePhoto(contentType: string, byteLength: number): void {
   if (!isAllowedPhotoType(contentType)) {
-    throw new PhotoValidationError("Photo must be JPEG, PNG, or WEBP.");
+    throw new PhotoValidationError("Photo must be JPEG, PNG, or WEBP.", {
+      reason: "type",
+    });
   }
   if (byteLength === 0) {
-    throw new PhotoValidationError("Photo file is empty.");
+    throw new PhotoValidationError("Photo file is empty.", {
+      reason: "unreadable",
+    });
   }
   if (byteLength > maxPhotoBytes) {
-    throw new PhotoValidationError("Photo must be 10 MB or smaller.");
+    throw new PhotoValidationError("Photo must be 10 MB or smaller.", {
+      reason: "too-large",
+    });
   }
 }
 
@@ -120,7 +133,7 @@ async function refusalOf(
     return written.ok ? undefined : "missed";
   } catch (error: unknown) {
     if (!isHeldPhotosRefusal(error)) throw error;
-    return new PhotoValidationError(PHOTOS_STILL_HELD);
+    return new PhotoValidationError(PHOTOS_STILL_HELD, { reason: "held" });
   }
 }
 
@@ -151,8 +164,8 @@ export async function uploadItemPhoto(
   validatePhoto(contentType, bytes.byteLength);
   // Read from the header, before anything decodes it (SAF-2, R-3): a
   // 10 MB file can decode to ~96 MB, and the isolate has 128.
-  const refusal = photoRefusal(bytes);
-  if (refusal !== undefined) throw new PhotoValidationError(refusal);
+  const refusal = headerRefusal(bytes);
+  if (refusal !== undefined) throw new PhotoValidationError(...refusal);
   const keyed =
     idempotencyKey === undefined
       ? undefined
@@ -167,12 +180,17 @@ export async function uploadItemPhoto(
   // Refused while the classifier's holds on the runner's photos are at
   // their limit, before the day's count, so the refusal spends none of it.
   if (!(await hasHeldPhotoRoom(userId))) {
-    throw new PhotoValidationError(PHOTOS_STILL_HELD);
+    throw new PhotoValidationError(PHOTOS_STILL_HELD, { reason: "held" });
   }
   // One of the runner's day's photo uploads (SA-M14), counted before
   // anything is decoded or stored.
   const claim = await claimLimit(db, "photo-runner", userId);
-  if (!claim.isAllowed) throw new PhotoValidationError(PHOTO_LIMIT_REACHED);
+  if (!claim.isAllowed) {
+    throw new PhotoValidationError(PHOTO_LIMIT_REACHED, {
+      reason: "day-limit",
+      until: claim.until,
+    });
+  }
 
   // Lazily imported on purpose: this package ships a WASM module, and a
   // static import instantiates it during worker startup — a cost paid by
@@ -185,7 +203,7 @@ export async function uploadItemPhoto(
   // photo is served from carries the version (`photoUrlFor`), and the GET
   // route caches it as immutable — so a replaced photo must live at a new
   // address, or every browser that saw the old one keeps showing it.
-  const keyPrefix = `${photoKeyFor(userId, itemId)}/${newUlid()}`;
+  const keyPrefix = garmentVersionKey(userId, itemId, newUlid());
 
   // Nothing the runner sent is stored as sent (task 128 · SAF-1). The
   // original is decoded and re-encoded like every size, so no metadata —
@@ -193,7 +211,13 @@ export async function uploadItemPhoto(
   // puts the decode before the first write, which is why a photo that will
   // not decode now stores nothing at all rather than a raw original.
   const { original, fingerprint } = await withReleased(
-    PhotonImage.new_from_byteslice(bytes),
+    decodedOr(
+      () => PhotonImage.new_from_byteslice(bytes),
+      () =>
+        new PhotoValidationError(unreadablePhotoRefusal, {
+          reason: "unreadable",
+        }),
+    ),
     async (input) => {
       // Before the re-encode (D-142, design 146): the hash describes what
       // the runner sent, not our copy of it.
@@ -519,9 +543,24 @@ export function clearedPhoto(
  * the time a photo is attached, so a decode/resize/R2 failure is reported
  * as its own result rather than as a form-wide error — the form offers a
  * photo-specific retry and the item stays intact.
+ *
+ * `refused` is why, for the app's API (design 393): the pipeline's own
+ * refusal, or a piece that is not the runner's. A failure with none is
+ * ours, and was reported.
  */
 export type UploadPhotoResult =
-  { ok: true; result: PhotoUploadResult } | { ok: false; error: string };
+  | { ok: true; result: PhotoUploadResult }
+  | { ok: false; error: string; refused?: GarmentPhotoRefusal };
+
+type GarmentPhotoRefusal = UploadRefusal | { readonly reason: "not-found" };
+
+/**
+Why the upload was refused; nothing for a failure that is ours.
+*/
+function refusedBy(error: unknown): GarmentPhotoRefusal | undefined {
+  if (error instanceof PhotoRefusedError) return error.refusal;
+  return error instanceof NotFoundError ? { reason: "not-found" } : undefined;
+}
 
 /**
  * The multipart upload path: pull the file out of the form whose fields
@@ -537,6 +576,10 @@ export async function uploadPhotoFromForm(
   db: PrimaryCoreDb,
   userId: string,
   upload: Readonly<{ form: FormData; itemId: string; idempotencyKey: string }>,
+  /**
+  Where a failure with no refusal is reported. Injectable for a test.
+  */
+  report: typeof captureException = captureException,
 ): Promise<UploadPhotoResult> {
   const { form, itemId, idempotencyKey } = upload;
   const photo = form.get("photo");
@@ -559,12 +602,16 @@ export async function uploadPhotoFromForm(
       bytes,
       photo.type,
       undefined,
-      captureException,
+      report,
       idempotencyKey,
     );
     return { ok: true, result };
   } catch (error) {
-    return { ok: false, error: reasonFrom(error) };
+    const failed = { ok: false, error: reasonFrom(error) } as const;
+    const refused = refusedBy(error);
+    if (refused !== undefined) return { ...failed, refused };
+    report(error, { surface: "garment-photo", userId, itemId });
+    return failed;
   }
 }
 

@@ -65,11 +65,12 @@ const NO_LAUNCH = {
 const NULL_READ = { readId: "null-read", state: "missed" as const };
 
 /**
-What a closet that knows nothing answers of a link's read and a piece's bands.
+What a closet that knows nothing answers of a link's read, a piece's bands and its photo.
 */
 const NOTHING_KNOWN = {
   linkRead: () => Promise.resolve(NULL_READ),
   bandsWorn: NONE,
+  photoOpens: () => Promise.resolve(false),
 };
 
 /**
@@ -79,6 +80,7 @@ const NO_KITS = {
   picker: NONE,
   suggested: NONE,
   openKit: NONE,
+  photoOpens: () => Promise.resolve(false),
   history: NOTHING,
 };
 const NO_RECORD = {
@@ -101,12 +103,16 @@ const nullRunner: Runner = {
     pieces: NOTHING,
     openPiece: NONE,
     pasteLink: yes(NULL_READ),
+    putPhotoOn: yes(undefined),
+    takePhotoOff: yes(undefined),
     ...NOTHING_KNOWN,
   },
   runs: {
     logRun: yes({ runId: "null-run" }),
     wear: yes({ kitId: "null-kit" }),
     giveVerdict: yes(undefined),
+    addPhotoTo: yes({ photoId: "null-photo" }),
+    takePhotoOff: yes(undefined),
     ...NO_KITS,
   },
   record: NO_RECORD,
@@ -126,12 +132,16 @@ const refusingRunner: Runner = {
     pieces: NOTHING,
     openPiece: NONE,
     pasteLink: REFUSED,
+    putPhotoOn: REFUSED,
+    takePhotoOff: REFUSED,
     ...NOTHING_KNOWN,
   },
   runs: {
     logRun: REFUSED,
     wear: REFUSED,
     giveVerdict: REFUSED,
+    addPhotoTo: REFUSED,
+    takePhotoOff: REFUSED,
     ...NO_KITS,
   },
   record: NO_RECORD,

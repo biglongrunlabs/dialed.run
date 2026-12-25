@@ -1,3 +1,5 @@
+import { keyTail } from "./key-tail";
+
 /**
  * The garment's own prefix in R2. Every version of every photo the garment
  * has ever had sits under it, so it is the unit a cleanup works on.
@@ -11,6 +13,17 @@
  */
 export function photoKeyFor(userId: string, itemId: string): string {
   return `${garmentPhotoPrefix(userId)}${itemId}`;
+}
+
+/**
+One version of a garment's photo, by the id it was minted with.
+*/
+export function garmentVersionKey(
+  userId: string,
+  itemId: string,
+  versionId: string,
+): string {
+  return `${photoKeyFor(userId, itemId)}/${versionId}`;
 }
 
 /**
@@ -73,5 +86,5 @@ export function garmentSizeKey(versionKey: string, size: PhotoSize): string {
  * records that time; this segment already does.
  */
 export function garmentVersionId(versionKey: string): string {
-  return versionKey.slice(versionKey.lastIndexOf("/") + 1);
+  return keyTail(versionKey);
 }

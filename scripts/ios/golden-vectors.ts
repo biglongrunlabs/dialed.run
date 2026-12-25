@@ -113,16 +113,22 @@ import {
   sameConditionsSaid,
 } from "../../src/modules/feed/consensus/conditions-words";
 import { postedLabel } from "../../src/modules/feed/posted";
+import { photoVectors } from "./photo-vectors";
 import { verdictHue, verdictTextHue } from "../../src/ui/verdict-hue";
 
 type Value = string | number | boolean;
+
+/**
+ * What a vector's field may hold: a value, or a shape made of them.
+ */
+type Field = Value | readonly Field[] | { readonly [name: string]: Field };
 
 /**
  * One call: its inputs by name, and `out`, the answer. An input or an answer
  * that is "nothing" is `undefined` here and left out of the file, which
  * Swift reads as `nil`.
  */
-type Vector = Readonly<Record<string, Value | readonly string[] | undefined>>;
+type Vector = Readonly<Record<string, Field | undefined>>;
 
 const TEMP_UNITS = tempUnitSchema.options;
 const DISTANCE_UNITS = distanceUnitSchema.options;
@@ -856,6 +862,7 @@ export function goldenFiles(): ReadonlyMap<string, string> {
     feed,
     garments,
     measures,
+    photo: photoVectors,
     temperature,
     verdicts,
   };

@@ -287,7 +287,9 @@ Each row of the API's operation table names its method and its credential
 personal token only reads. A request is matched on its path, then its method
 (a 405 names the methods the path has), then asks its row's gate, and only
 then are its parameters, query and body parsed. Only a row that takes a body
-reads one, under `body-cap.ts`' ceiling for `/v1/`.
+reads one, under `body-cap.ts`' ceiling for `/v1/`; a row that takes a photo
+(design 393) reads a multipart form under a higher one, which the row asks for
+and a request cannot.
 
 **The app's sessions are bearers, on an instance of their own (design 370
 §A3).** `auth/api-sessions` builds a second Better Auth instance for the API's
