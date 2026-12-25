@@ -11,10 +11,12 @@ views {
         description 'Each copy\'s row is the durable marker'
       }
 
-    // source: src/modules/feed/functions.ts submitVerdictAction; src/modules/feed/entries/entries.ts submitVerdict, audienceAsChosen
+    // source: src/modules/feed/functions.ts submitVerdictAction; src/modules/feed/entries/entries.ts submitVerdict, audienceAsChosen; src/modules/feed/attach/pieces.ts changePieces
     runner -> cf.app.feed.verdict 'logs the verdict with the kit PUBLIC' {
       notes '''
         A runner who has not confirmed their email keeps the kit private, whatever they chose.
+
+        The app can also make a kit PUBLIC as it changes the kit\'s pieces. That save is held to the kit\'s revision and asks for the same purge.
       '''
     }
     // source: src/modules/feed/entries/entries.ts submitVerdict, ownEntry (primaryCoreDb, requireOwned)
@@ -105,10 +107,10 @@ views {
         description 'Each copy\'s row is the durable marker'
       }
 
-    // source: src/modules/feed/entries/entries.ts submitVerdict, WORLD_AUDIENCE; src/lib/contracts/audience.ts writableAudienceSchema, SHARED_AUDIENCE; src/modules/feed/entries/retract.ts retractEntries, deletionCacheTags, deleteEntryPhoto; src/modules/feed/moderation/moderation.ts takeDownPlanOf, purgeTakenDown; src/modules/safety/reports/reports.ts hidePendingReview, subjectCacheTagsOf; src/modules/safety/takedowns/takedown-requests.ts purgeHeld; src/modules/safety/rules/kit-cache-tags.ts subjectCacheTagsOf; src/modules/safety/takedowns/copyright-holds.ts takeDownHoldOf, restoreDueHolds, restoreAfterCase; src/modules/ops/public-web/public-photos.ts stillPublic
+    // source: src/modules/feed/entries/entries.ts submitVerdict, WORLD_AUDIENCE; src/modules/feed/attach/pieces.ts changePieces; src/lib/contracts/audience.ts writableAudienceSchema, SHARED_AUDIENCE; src/modules/feed/entries/retract.ts retractEntries, deletionCacheTags, deleteEntryPhoto; src/modules/feed/moderation/moderation.ts takeDownPlanOf, purgeTakenDown; src/modules/safety/reports/reports.ts hidePendingReview, subjectCacheTagsOf; src/modules/safety/takedowns/takedown-requests.ts purgeHeld; src/modules/safety/rules/kit-cache-tags.ts subjectCacheTagsOf; src/modules/safety/takedowns/copyright-holds.ts takeDownHoldOf, restoreDueHolds, restoreAfterCase; src/modules/ops/public-web/public-photos.ts stillPublic
     runner -> cf.app.feed.verdict 'makes the kit SHARED or PRIVATE' {
       notes '''
-        One of several ways a kit stops being public: it is made SHARED or PRIVATE, or deleted; it is hidden or removed by moderation (a kit a copyright hold keeps is hidden, then deleted when the hold runs out, unless a counter-notice or the case gives it back); its runner is banned or is leaving. Each writer calls the same purge.
+        One of several ways a kit stops being public: it is made SHARED or PRIVATE, with its verdict or, in the app, as its pieces change; it is deleted; it is hidden or removed by moderation (a kit a copyright hold keeps is hidden, then deleted when the hold runs out, unless a counter-notice or the case gives it back); its runner is banned or is leaving. Each writer calls the same purge.
 
         Or one photo stops being public on a kit that stays public: the runner deletes it, a report or a removal request hides it, or the Desk takes it down. Its writer calls the same purge, and only that photo\'s copy goes; the kit\'s other copies stay.
       '''
