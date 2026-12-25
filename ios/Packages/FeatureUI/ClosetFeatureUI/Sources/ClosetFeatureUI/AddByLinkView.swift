@@ -48,7 +48,7 @@ public struct AddByLinkView<PhotoField: View, OwedPhoto: View>: View {
         dismiss()
       }
     }
-    .holdsDraft(model.hasWork)
+    .holdsDraft(model.holdsDraft)
   }
 
   private func close() {

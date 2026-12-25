@@ -44,8 +44,6 @@ public struct PhotoRefusal: Equatable, Sendable {
       self.init(.photo(.dayLimit))
     case .accountLeaving, .termsNotAccepted:
       self.init(nil, canRetry: true, isUnfinished: true)
-    case .authRequired:
-      self.init(nil, canRetry: true)
     default:
       self.init(.photo(.ourEndFailed), canRetry: true)
     }

@@ -119,6 +119,22 @@ final class PhotoScreenTests: XCTestCase {
   }
 
   @MainActor
+  func testASessionThatEndsAsThePhotoIsSentLosesNone() {
+    let page = check(in: "photoSessionEnds", faces: "none")
+    page.button("Use this photo").tap()
+    expect(page.button("Replace"), "the photo on the form")
+    page.button("Add to closet").tap()
+    expect(page.screen("logInAgain"), "log in, over the form")
+    keepScreenshot(of: page.app, "photo, signed out")
+    page.secureField("Password").tap()
+    page.app.typeText("password")
+    page.button("Log in").tap()
+    page.refuseTheOfferToSave()
+    XCTAssertTrue(page.screen("addByLink").waitForNonExistence(timeout: 10), "the photo went too")
+    expect(page.screen("closet"), "the closet")
+  }
+
+  @MainActor
   func testWhileThePhotoIsSentItStaysAndCloseAsksNothing() {
     let page = check(in: "photoSending", faces: "none")
     page.button("Use this photo").tap()

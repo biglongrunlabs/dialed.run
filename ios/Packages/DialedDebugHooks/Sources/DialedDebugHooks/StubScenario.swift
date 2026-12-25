@@ -86,6 +86,8 @@
     case photoDayLimit
     /// The piece is added, and its photo is still on its way.
     case photoSending
+    /// The session is over when the photo is sent, and Log in brings it back.
+    case photoSessionEnds
 
     var startsSignedIn: Bool {
       switch self {

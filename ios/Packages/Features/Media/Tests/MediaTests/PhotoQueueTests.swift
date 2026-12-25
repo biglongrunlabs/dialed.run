@@ -1,4 +1,5 @@
 import DialedAPI
+import DialedDesignCore
 import DialedDomain
 import DialedOutbox
 import DialedPlatform
@@ -36,6 +37,17 @@ final class PhotoQueueTests {
   private let uploads = ToldUploads()
   private var keys = 0
   private var gates = 0
+  /// What happens when the server says the session is over, before the form
+  /// asks whether anyone is signed in.
+  private var lapsed: @MainActor (Drafts) -> Void = { _ in }
+  private lazy var drafts: Drafts = .init { [weak self] in
+    self?.lapse()
+    return false
+  }
+
+  private func lapse() {
+    lapsed(drafts)
+  }
 
   private func make(limit: Int = 4) -> PhotoQueue {
     PhotoQueue(
@@ -44,7 +56,7 @@ final class PhotoQueueTests {
         self?.keys += 1
         return "K\(self?.keys ?? 0)"
       },
-      askGate: { [weak self] in self?.gates += 1 }
+      drafts: drafts, askGate: { [weak self] in self?.gates += 1 }
     )
   }
 
@@ -156,6 +168,24 @@ final class PhotoQueueTests {
     #expect(queue.photos.isEmpty)
   }
 
+  @Test func `one sent as the session ends is sent again with its key`() async throws {
+    let queue = try await filled(2)
+    answer(refused("AUTH_REQUIRED"))
+    lapsed = { $0.loggedInAgain() }
+    #expect(await queue.send(to: .piece(id: "P1")))
+    #expect(sent == ["K1:1", "K1:1", "K2:2"])
+    #expect(queue.photos.isEmpty && queue.refusal == nil)
+  }
+
+  @Test func `signing out instead sends none, and says nothing here`() async throws {
+    let queue = try await filled(2)
+    answer(refused("AUTH_REQUIRED"))
+    lapsed = { $0.abandon() }
+    #expect(await !queue.send(to: .piece(id: "P1")))
+    #expect(sent == ["K1:1"])
+    #expect(queue.refusal == nil && !queue.isSending)
+  }
+
   @Test func `one called off stays, with nothing said`() async throws {
     let queue = try await filled(2)
     answer(CancellationError())
@@ -165,7 +195,7 @@ final class PhotoQueueTests {
     #expect(queue.refusal == nil)
   }
 
-  @Test(arguments: [("TERMS_NOT_ACCEPTED", 1), ("ACCOUNT_LEAVING", 1), ("AUTH_REQUIRED", 0)])
+  @Test(arguments: [("TERMS_NOT_ACCEPTED", 1), ("ACCOUNT_LEAVING", 1)])
   func `what the root answers has no words here`(code: String, asked: Int) async throws {
     let queue = try await filled(2)
     answer(refused(code))

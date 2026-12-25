@@ -26,14 +26,19 @@
       let isFirst = adds.add() == 1
       switch scenario {
       case .linkSessionEnds where isFirst:
-        if let token = try await sessions.token() {
-          try await sessions.refused(token)
-        }
-        throw refusal("AUTH_REQUIRED")
+        throw try await sessionOver()
       case .linkNewTerms where isFirst: throw refusal("TERMS_NOT_ACCEPTED")
       default: break
       }
       return "added"
+    }
+
+    /// The session ends, as the server's refusal ends it.
+    func sessionOver() async throws -> APIFailure {
+      if let token = try await sessions.token() {
+        try await sessions.refused(token)
+      }
+      return refusal("AUTH_REQUIRED")
     }
   }
 

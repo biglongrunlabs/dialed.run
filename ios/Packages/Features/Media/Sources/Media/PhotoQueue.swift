@@ -1,3 +1,4 @@
+public import DialedDesignCore
 public import DialedOutbox
 public import DialedPlatform
 public import Foundation
@@ -29,17 +30,20 @@ public final class PhotoQueue {
   private let limit: Int
   private let uploads: any PhotoUploads
   private let newKey: @MainActor () -> String
+  private let drafts: Drafts
   private let askGate: @MainActor () async -> Void
 
-  /// `limit` is how many it holds. `askGate` asks the app's root what is
+  /// `limit` is how many it holds. Each is sent through `drafts`, so that a
+  /// session that ends loses none. `askGate` asks the app's root what is
   /// unfinished, for a refusal that says something is.
   public init(
     limit: Int, uploads: any PhotoUploads, newKey: @escaping @MainActor () -> String,
-    askGate: @escaping @MainActor () async -> Void
+    drafts: Drafts, askGate: @escaping @MainActor () async -> Void
   ) {
     self.limit = limit
     self.uploads = uploads
     self.newKey = newKey
+    self.drafts = drafts
     self.askGate = askGate
   }
 
@@ -79,7 +83,9 @@ public final class PhotoQueue {
   /// Whether the next one is worth sending.
   private func send(_ queued: QueuedPhoto, to target: PhotoTarget) async -> Bool {
     do {
-      try await uploads.send(queued.photo, to: target, key: queued.id)
+      try await drafts.sending {
+        try await uploads.send(queued.photo, to: target, key: queued.id)
+      }
       photos.removeAll { $0.id == queued.id }
       return true
     } catch let failure as APIFailure {

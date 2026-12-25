@@ -118,6 +118,12 @@ public final class AddByLinkModel {
     !isSaved && (isFormOpen || !pasted.isEmpty)
   }
 
+  /// Whether something here is saved nowhere yet: what `hasWork` asks about, or
+  /// the photo of a piece that is saved.
+  public var holdsDraft: Bool {
+    added == nil && (isSaved || hasWork)
+  }
+
   /// An answer in the form. Setting one makes it the runner's.
   public subscript<Value: Equatable>(
     _ field: GarmentField, _ place: WritableKeyPath<GarmentDraft, Value>

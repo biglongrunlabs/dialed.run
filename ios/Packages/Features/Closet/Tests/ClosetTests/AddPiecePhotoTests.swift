@@ -68,16 +68,17 @@ final class AddPiecePhotoTests {
   @Test func `one that does not go up leaves the piece saved, and is sent again`() async {
     takesPhoto = false
     let model = await opened()
-    #expect(model.hasWork)
+    #expect(model.hasWork && model.holdsDraft)
     await model.submit()
     #expect(model.owed == "P9" && model.added == nil)
     #expect(!model.hasWork, "the piece is there")
+    #expect(model.holdsDraft, "its photo is not")
     #expect(!model.form.isSending)
     await model.sendOwed()
     #expect(model.added == nil)
     takesPhoto = true
     await model.sendOwed()
-    #expect(model.added == "P9")
+    #expect(model.added == "P9" && !model.holdsDraft)
     #expect(sentTo == ["P9", "P9", "P9"])
     #expect(service.adds.withLock(\.self) == 1)
   }
@@ -86,14 +87,17 @@ final class AddPiecePhotoTests {
     let model = await opened()
     var hadWork: [Bool] = []
     var wasSending: [Bool] = []
+    var wasHeld: [Bool] = []
     during = { [weak model] in
       hadWork.append(model?.hasWork ?? true)
       wasSending.append(model?.isSending ?? false)
+      wasHeld.append(model?.holdsDraft ?? false)
     }
     #expect(model.hasWork && !model.isSending)
     await model.submit()
     #expect(hadWork == [false])
     #expect(wasSending == [true])
+    #expect(wasHeld == [true], "a session that ends now takes no photo")
     #expect(!model.isSending)
   }
 
@@ -104,7 +108,7 @@ final class AddPiecePhotoTests {
     #expect(model.added == nil)
     await model.submit()
     model.leavePhoto()
-    #expect(model.added == "P9")
+    #expect(model.added == "P9" && !model.holdsDraft)
     #expect(sentTo == ["P9"])
   }
 }

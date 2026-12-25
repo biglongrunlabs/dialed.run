@@ -92,7 +92,9 @@
 
   extension StubServices {
     func send(_: BlurredPhoto, to _: PhotoTarget, key _: String) async throws {
+      let isFirst = sends.add() == 1
       switch scenario {
+      case .photoSessionEnds where isFirst: throw try await sessionOver()
       case .photoOffline: throw APIFailure.unreachable
       case .photoDayLimit: throw refusal("RATE_LIMITED", retryAfter: "7200")
       case .photoSending: try await Task.sleep(for: .seconds(600))

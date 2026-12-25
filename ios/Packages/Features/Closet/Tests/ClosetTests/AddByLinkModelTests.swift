@@ -36,7 +36,7 @@ final class AddByLinkModelTests {
   @Test func `it opens on the first step`() {
     let model = make()
     #expect(model.screen == .addByLink)
-    #expect(!model.isFormOpen && !model.isReading && !model.hasWork)
+    #expect(!model.isFormOpen && !model.isReading && !model.hasWork && !model.holdsDraft)
     #expect(model.units == units)
     #expect(model.miss == nil && model.added == nil && model.page == nil)
     #expect(model.already.empty?.shown == "No tops yet.")

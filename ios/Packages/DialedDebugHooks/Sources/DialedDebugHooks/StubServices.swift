@@ -19,6 +19,8 @@
     private let feedReads = Asks()
     /// The tries to add a piece, and the times the gate was asked after one.
     let adds = Asks()
+    /// The tries to send a photo.
+    let sends = Asks()
     private let gates = Asks()
 
     init(scenario: StubScenario, sessions: SessionStore) {
