@@ -248,6 +248,10 @@ A row behind a request gate, over the session a bearer holds.
 export interface SessionOperation extends Row {
   readonly scheme: "session";
   readonly gate: SessionGateName;
+  /**
+  Whether the row counts against its session's limit (design 420).
+  */
+  readonly isLimited: boolean;
   readonly response: z.ZodType;
   readonly handle: (
     input: OperationInput & InSession,
@@ -437,6 +441,10 @@ What a session row names besides its spec.
 */
 interface SessionSpec extends OpenSpec {
   readonly gate: SessionGateName;
+  /**
+  A session past its limit may still make this request: for a row that ends one.
+  */
+  readonly skipsLimit?: true;
 }
 
 /**
@@ -873,6 +881,7 @@ export const sessionOperation = builderOf<
 >((row, common, handle) => ({
   ...common,
   gate: row.gate,
+  isLimited: row.skipsLimit !== true,
   scheme: "session",
   handle: ({ session, ...input }) => handle(input, { session }),
 }));

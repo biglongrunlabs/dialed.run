@@ -1091,26 +1091,6 @@
               }
             }
           },
-          "429": {
-            "description": "RATE_LIMITED",
-            "headers": {
-              "Retry-After": {
-                "description": "How many seconds to wait before trying again.",
-                "required": true,
-                "schema": {
-                  "type": "integer",
-                  "minimum": 1
-                }
-              }
-            },
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
           "500": {
             "description": "INTERNAL",
             "content": {
@@ -1156,26 +1136,6 @@
           },
           "401": {
             "description": "AUTH_REQUIRED",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "RATE_LIMITED",
-            "headers": {
-              "Retry-After": {
-                "description": "How many seconds to wait before trying again.",
-                "required": true,
-                "schema": {
-                  "type": "integer",
-                  "minimum": 1
-                }
-              }
-            },
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5508,6 +5468,26 @@
               }
             }
           },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "Retry-After": {
+                "description": "How many seconds to wait before trying again.",
+                "required": true,
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "500": {
             "description": "INTERNAL",
             "content": {
@@ -6083,6 +6063,26 @@
           },
           "409": {
             "description": "CONFLICT",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "Retry-After": {
+                "description": "How many seconds to wait before trying again.",
+                "required": true,
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
             "content": {
               "application/problem+json": {
                 "schema": {

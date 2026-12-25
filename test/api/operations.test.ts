@@ -115,6 +115,14 @@ describe("the operation table", () => {
     ).toStrictEqual(Object.keys(limitedBy));
   });
 
+  it("holds every session row to the session's limit but the two that sign out", () => {
+    expect(
+      operationRows()
+        .filter((row) => row.scheme === "session" && !row.isLimited)
+        .map(({ id }) => id),
+    ).toStrictEqual(["sign-out", "signOutEverywhere"]);
+  });
+
   it("names each row's own problems: not found where its path names a thing, upstream where it reads weather, sign-in's refusals", () => {
     expect(
       operationRows().map(({ id, problems }) => [id, problems]),

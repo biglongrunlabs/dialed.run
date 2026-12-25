@@ -258,7 +258,8 @@ async function answered(
       }
       const { session } = gate;
       context.userId = session.userId;
-      return (await deps.withinSessionLimit(session.sessionId))
+      return !operation.isLimited ||
+        (await deps.withinSessionLimit(session.sessionId))
         ? responseOf(await operation.handle({ ...input, session }))
         : limited();
     }

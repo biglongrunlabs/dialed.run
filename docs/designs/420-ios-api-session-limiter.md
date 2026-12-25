@@ -19,8 +19,11 @@ requests a minute, keyed by the session's id.
 - **After the gate**, as the token's is, so a refused bearer is a 401 and a
   made-up one counts against nobody. By the session, not the runner, so a runaway
   phone does not stop the runner's other one.
-- **Every session row takes it**, sign-out included. Past it the answer is
-  `RATE_LIMITED`: 429, `Retry-After: 60`, and nothing is read or written.
+- **Every session row takes it, except the two that sign out** (owner,
+  2026-12-25). Past it the answer is `RATE_LIMITED`: 429, `Retry-After: 60`, and
+  nothing is read or written. `sign-out` and `signOutEverywhere` neither ask it
+  nor count towards it, so a runner can always end their sessions. Each says so
+  in its row (`skipsLimit`).
 - **A limiter that throws** is a reported 500, as the token's is.
 - **On an https origin alone**, by `LimitsPosture`, as Better Auth's limiter is.
   The contract job sends about 4,700 requests in five minutes on one session,
@@ -43,7 +46,8 @@ new one fails until it says.
 - New bindings: `API_LIMITER`, namespace `1002`, in `wrangler.jsonc` and the
   test config. Approved by the owner, 2026-12-23. A namespace id is unique to
   the account.
-- `openapi/v1.json`: every session operation can answer `RATE_LIMITED`.
+- `openapi/v1.json`: every session operation but the two that
+  sign out can answer `RATE_LIMITED`.
 - Diagrams: none draws a session's request.
 
 ## Test plan
@@ -54,9 +58,10 @@ All vitest, `worker`.
   answer; not asked on plain http; the Worker's binding by default.
 - `test/api/session-frame.test.ts`: asked once the gate lets a session through,
   and never for a refused one; past it, 429 with `Retry-After`, and the row is
-  not run.
+  not run. A row that skips the limit runs past it, and is not counted.
+- `test/api/openapi.test.ts`: such a row documents no 429.
 - `test/api/operations.test.ts`: each row that takes no credential, and its
-  limit.
+  limit; the rows that skip the session's limit are the two that sign out.
 - `test/bindings-conformance.test.ts`: both limiters in both configs, and the
   one module that reads each.
 

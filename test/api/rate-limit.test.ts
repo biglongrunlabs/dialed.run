@@ -17,6 +17,17 @@ function limiter(isAllowed: boolean) {
   return { limit };
 }
 
+/**
+ * How many of `asked` requests were allowed and refused. A minute may turn
+ * while they run and let as many through again, so a caller asks twice the
+ * ceiling and one more: some are refused in any two minutes.
+ */
+async function tally(asked: number, isAllowed: () => Promise<boolean>) {
+  const answers = await Promise.all(Array.from({ length: asked }, isAllowed));
+  const allowed = answers.filter(Boolean).length;
+  return { allowed, refused: asked - allowed };
+}
+
 describe("isWithinReadLimit", () => {
   it("asks the limiter by the token's id, and allows what it allows", async () => {
     const allowing = limiter(true);
@@ -36,11 +47,12 @@ describe("isWithinReadLimit", () => {
     expect(refusing.limit).not.toHaveBeenCalled();
   });
 
-  it("reads the Worker's own binding by default: the 61st in a minute is refused", async () => {
-    const answers = await Promise.all(
-      Array.from({ length: 61 }, () => isWithinReadLimit("a-busy-token")),
+  it("reads the Worker's own binding by default: 60 in a minute, and then a refusal", async () => {
+    const { allowed, refused } = await tally(121, () =>
+      isWithinReadLimit("a-busy-token"),
     );
-    expect(answers.filter(Boolean)).toHaveLength(60);
+    expect(allowed).toBeGreaterThanOrEqual(60);
+    expect(refused).toBeGreaterThanOrEqual(1);
   });
 });
 
@@ -65,11 +77,12 @@ describe("isWithinSessionLimit", () => {
     expect(refusing.limit).not.toHaveBeenCalled();
   });
 
-  it("reads the Worker's own binding by default: the 601st in a minute is refused", async () => {
-    const answers = await Promise.all(
-      Array.from({ length: 601 }, () => isWithinSessionLimit("a-busy-session")),
+  it("reads the Worker's own binding by default: 600 in a minute, and then a refusal", async () => {
+    const { allowed, refused } = await tally(1201, () =>
+      isWithinSessionLimit("a-busy-session"),
     );
-    expect(answers.filter(Boolean)).toHaveLength(600);
+    expect(allowed).toBeGreaterThanOrEqual(600);
+    expect(refused).toBeGreaterThanOrEqual(1);
     await expect(isWithinSessionLimit("another-session")).resolves.toBe(true);
   });
 });

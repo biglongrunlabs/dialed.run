@@ -123,6 +123,18 @@ function rows(): readonly Operation[] {
       run: ({ session }) => session,
     }),
     sessionOperation({
+      id: "leave",
+      method: "POST",
+      repeats: "creates-nothing",
+      gate: "requireUserIdWhileLeaving",
+      skipsLimit: true,
+      path: "/v1/leave",
+      params: z.strictObject({}),
+      query: z.strictObject({}),
+      response: ANY_BODY,
+      run: () => "left",
+    }),
+    sessionOperation({
       id: "me-boom",
       method: "GET",
       gate: "requireUserId",
@@ -503,6 +515,19 @@ describe("a session row", () => {
     await problemOf(response, "RATE_LIMITED");
     expect(response.headers.get("retry-after")).toBe("60");
     expect(watched.pulls()).toBe(0);
+  });
+
+  it("runs a row that skips the limit for a session past it, and counts nothing", async () => {
+    const deps = depsWith({
+      withinSessionLimit: vi.fn(() => Promise.resolve(false)),
+    });
+    const response = await serveApi(
+      request("/v1/leave", { method: "POST", bearer: "Bearer s" }),
+      deps,
+    );
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toBe("left");
+    expect(deps.withinSessionLimit).not.toHaveBeenCalled();
   });
 
   it("counts nothing for a bearer the gate refuses", async () => {

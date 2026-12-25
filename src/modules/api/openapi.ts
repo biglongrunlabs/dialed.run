@@ -125,6 +125,7 @@ export type DocumentedRow =
   | (Documented & {
       readonly scheme: "session";
       readonly gate: SessionGateName;
+      readonly isLimited: boolean;
       readonly response: z.ZodType;
     });
 
@@ -329,7 +330,7 @@ function frameProblems(row: DocumentedRow): readonly ApiProblemCode[] {
       return [
         "INVALID_REQUEST",
         ...sessionGateRefusals()[row.gate],
-        "RATE_LIMITED",
+        ...(row.isLimited ? (["RATE_LIMITED"] as const) : []),
         "INTERNAL",
       ];
     }

@@ -230,13 +230,15 @@ export function operationRows(
       run: ({ body, connectingIp }) =>
         forwardSignIn(apiAuth(), body, connectingIp, endApiSessionOf),
     }),
-    // Any session a purge has not reached may end, as on the web.
+    // Any session a purge has not reached may end, as on the web, and one
+    // past its limit too (design 420).
     sessionOperation({
       id: "sign-out",
       method: "POST",
       repeats: "creates-nothing",
       path: "/v1/auth/sign-out",
       gate: "requireUserIdWhileLeaving",
+      skipsLimit: true,
       ...noInput(),
       response: apiSignedOutSchema(),
       run: signOut,
@@ -249,6 +251,7 @@ export function operationRows(
       repeats: "creates-nothing",
       path: "/v1/auth/sign-out-everywhere",
       gate: "requireUserIdWhileLeaving",
+      skipsLimit: true,
       ...noInput(),
       problems: ["AUTH_REQUIRED"],
       response: apiSignedOutSchema(),
