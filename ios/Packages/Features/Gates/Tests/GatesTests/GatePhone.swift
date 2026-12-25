@@ -1,3 +1,4 @@
+import DialedDesignCore
 import DialedDomain
 import DialedPlatform
 import DialedRunStore
@@ -136,6 +137,8 @@ class GatePhone {
     .appending(path: UUID().uuidString).appending(path: "gate")
   let forgotten = Counter()
   let version: AppVersion
+  let ana = Account(id: "ana", email: "ana@example.com", isEmailConfirmed: true)
+  let form = DraftHold()
 
   init() throws {
     version = try #require(AppVersion("1.2.0"))
@@ -148,9 +151,10 @@ class GatePhone {
     try? FileManager.default.removeItem(at: memory.deletingLastPathComponent())
   }
 
-  func root() -> RootModel {
+  /// `later` is the session as a new start of the app reads it.
+  func root(over later: SessionStore? = nil) -> RootModel {
     RootModel(
-      sessions: sessions, service: service, memory: memory, runs: runs, version: version
+      sessions: later ?? sessions, service: service, memory: memory, runs: runs, version: version
     ) { [forgotten] in
       forgotten.add()
     }
@@ -158,6 +162,41 @@ class GatePhone {
 
   func signIn(_ bearer: String = "one") async throws {
     try await sessions.signIn(#require(SessionToken(bearer)))
+  }
+
+  /// The app's loop over a form with something typed in it.
+  func typing(in root: RootModel) async throws -> Task<Void, Never> {
+    try await signedIn(as: ana)
+    try own("ana")
+    let loop = Task { await root.run() }
+    #expect(await reaches(.home, root))
+    // The runs are told whose they are beside the gate.
+    await settle()
+    root.drafts.hold(form, hasWork: true)
+    return loop
+  }
+
+  func lapse(_ bearer: String = "one") async throws {
+    try await sessions.refused(#require(SessionToken(bearer)))
+  }
+
+  func end(_ loop: Task<Void, Never>) async {
+    loop.cancel()
+    await loop.value
+  }
+
+  /// Signed in at an earlier start of the app.
+  func signedIn(as account: Account, _ bearer: String = "one") async throws {
+    try await SessionStore(keychain: keychain).signIn(#require(SessionToken(bearer)), as: account)
+  }
+
+  /// Writes down whose copies are on the phone, as that start did.
+  func own(_ id: String) throws {
+    let file = memory.appendingPathExtension("owner")
+    try FileManager.default.createDirectory(
+      at: file.deletingLastPathComponent(), withIntermediateDirectories: true
+    )
+    try Data(id.utf8).write(to: file)
   }
 
   /// A new start of the app, with someone signed in before it.

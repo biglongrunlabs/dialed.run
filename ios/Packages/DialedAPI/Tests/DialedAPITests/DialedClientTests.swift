@@ -124,7 +124,7 @@ struct DialedClientTests {
       let token = try? await sessions.token()
       held.withLock { $0.append(token) }
       // Someone else signs in before the answer comes.
-      try? await sessions.signIn(#require(SessionToken("next")))
+      _ = try? await sessions.signIn(#require(SessionToken("next")))
     }
     try await client.signOut()
     #expect(held.withLock(\.self) == [nil])

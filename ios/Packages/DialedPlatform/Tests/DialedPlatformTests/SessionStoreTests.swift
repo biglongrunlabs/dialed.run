@@ -98,6 +98,58 @@ struct SessionStoreTests {
     #expect(try await store.account() == nil)
   }
 
+  @Test func `a send gets no token once someone signed out or in`() async throws {
+    let store = SessionStore(keychain: keychain)
+    try await store.signIn(first)
+    let began = await store.turn
+    #expect(try await store.token(at: began) == first)
+    try await store.replace(first, with: second)
+    #expect(try await store.token(at: began) == second)
+    try await store.signOut()
+    await #expect(throws: SignInChanged()) { try await store.token(at: began) }
+    try await store.signIn(second)
+    await #expect(throws: SignInChanged()) { try await store.token(at: began) }
+    #expect(try await store.token(at: nil) == second)
+  }
+
+  @Test func `a late sign-in does not undo a sign-out`() async throws {
+    let store = SessionStore(keychain: keychain)
+    let began = await store.turn
+    try await store.signOut()
+    #expect(try await !store.signIn(first, as: ana, begunAt: began))
+    #expect(try await store.token() == nil)
+    #expect(try await store.account() == nil)
+    #expect(await next(of: store) == .signedOut)
+  }
+
+  @Test func `a late sign-in does not take the place of a newer one`() async throws {
+    let store = SessionStore(keychain: keychain)
+    let began = await store.turn
+    #expect(try await store.signIn(second, as: ana, begunAt: began))
+    let ben = Account(id: "ben", email: "ben@example.com", isEmailConfirmed: true)
+    #expect(try await !store.signIn(first, as: ben, begunAt: began))
+    #expect(try await store.token() == second)
+    #expect(try await store.account() == ana)
+  }
+
+  @Test func `a session that ended does not stop the sign-in after it`() async throws {
+    let store = SessionStore(keychain: keychain)
+    try await store.signIn(first, as: ana)
+    let began = await store.turn
+    try await store.refused(first)
+    #expect(try await store.signIn(second, as: ana, begunAt: began))
+    #expect(try await store.token() == second)
+  }
+
+  @Test func `a sign-out is one also when the account cannot be removed`() async throws {
+    let store = SessionStore(keychain: keychain)
+    try await store.signIn(first, as: ana)
+    keychain.keeps.withLock { $0 = .account }
+    #expect(try await store.signOut() == first)
+    #expect(try await store.token() == nil)
+    #expect(await next(of: store) == .signedOut)
+  }
+
   @Test func `a sign-in that names nobody is not taken for the runner before`() async throws {
     let store = SessionStore(keychain: keychain)
     try await store.signIn(first, as: ana)
@@ -145,6 +197,8 @@ private final class StubKeychain: KeychainStore {
   let values = Mutex<[KeychainItem: Data]>([:])
   let writes = Mutex(0)
   let isLocked = Mutex(false)
+  /// The one that cannot be removed.
+  let keeps = Mutex<KeychainItem?>(nil)
 
   func read(_ item: KeychainItem) throws -> Data? {
     if isLocked.withLock({ $0 }) {
@@ -158,7 +212,10 @@ private final class StubKeychain: KeychainStore {
     writes.withLock { $0 += 1 }
   }
 
-  func remove(_ item: KeychainItem) {
+  func remove(_ item: KeychainItem) throws {
+    if keeps.withLock({ $0 == item }) {
+      throw KeychainError(status: -25308)
+    }
     values.withLock { $0[item] = nil }
   }
 }

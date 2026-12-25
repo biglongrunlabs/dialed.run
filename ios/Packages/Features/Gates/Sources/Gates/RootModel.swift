@@ -41,13 +41,6 @@ public final class RootModel {
     case gate, version
   }
 
-  /// The oldest version the server answers, as far as this start knows.
-  private enum Minimum {
-    /// Only what was kept at an earlier start.
-    case kept
-    case said(String?)
-  }
-
   public private(set) var screen = Screen.starting {
     didSet {
       let cover = screen.cover(isHeld: keepsForm)
@@ -69,13 +62,11 @@ public final class RootModel {
   private let service: any GateService
   /// What the gate last said. It is one runner's.
   private let memory: GateMemory
-  /// The oldest version the server last named. It is this phone's, whoever is
-  /// signed in.
-  private let oldest: KeptWord
+  private var oldest: OldestVersion
+  /// The account whose copies the phone keeps, for a start after the app was
+  /// closed between a new runner's sign-in and the removal of those copies.
+  private let owner: KeptWord
   private let runs: any RunOwnership
-  /// Nothing for a build whose version cannot be read, which is never too old.
-  private let version: AppVersion?
-  private var minimum = Minimum.kept
   private let forget: @Sendable () async -> Void
   /// Numbers the times the gate is asked. An answer counts only if its number
   /// is above `settled`: not when a later one came first, and not when it was
@@ -102,10 +93,10 @@ public final class RootModel {
     self.sessions = sessions
     self.service = service
     self.memory = GateMemory(file: memory)
-    oldest = KeptWord(file: memory.appendingPathExtension("version"))
+    oldest = OldestVersion(file: memory.appendingPathExtension("version"), version: version)
+    owner = KeptWord(file: memory.appendingPathExtension("owner"))
     self.forget = forget
     self.runs = runs
-    self.version = version
     drafts = Drafts { await (try? sessions.token()) != nil }
   }
 
@@ -185,9 +176,13 @@ public final class RootModel {
   /// Everything a start does that needs no signal. What the gate last said shows
   /// while it is asked again.
   private func begin() async -> Question? {
+    // Read before whose it is. One that is out of date only sends nothing.
+    let turn = await sessions.turn
     let token: SessionToken?
+    let account: Account?
     do {
       token = try await sessions.token()
+      account = try await sessions.account()
     } catch {
       // The phone has not been unlocked since it restarted. Nothing is known
       // until then, and sign-in is never shown for it.
@@ -196,6 +191,11 @@ public final class RootModel {
     // With nobody signed in this also finishes a sign-out the app was closed
     // in the middle of.
     guard token != nil else { return await changed(to: .signedOut) }
+    // With no owner written down, what is here may be anyone's.
+    guard owner.read() == account?.id else {
+      return await startOver(as: .signedIn, at: turn, isSomeoneElse: true)
+    }
+    drafts.belong(to: turn)
     let question = questionForRunner()
     if screen == .starting, let last = memory.read() {
       screen = last
@@ -209,12 +209,22 @@ public final class RootModel {
       screen = .logInAgain(account)
       return nil
     }
+    let turn = await sessions.turn
     if state == .signedIn, await isSameRunner() {
-      return carryOn()
+      return carryOn(at: turn)
     }
     let isSomeoneElse = state == .signedIn && screen.isLoggingInAgain
+    return await startOver(as: state, at: turn, isSomeoneElse: isSomeoneElse)
+  }
+
+  /// Removes what the runner before left. `isSomeoneElse` is a runner who came
+  /// in with no sign-out between, so the runs are not hidden yet.
+  private func startOver(
+    as state: SessionState, at turn: Int, isSomeoneElse: Bool
+  ) async -> Question? {
     era += 1
     drafts.abandon()
+    drafts.belong(to: turn)
     toldRunner = nil
     settled = asks
     isPageOpen = false
@@ -227,8 +237,11 @@ public final class RootModel {
       return nil
     }
     if state == .signedIn {
+      // What is kept from now on is theirs.
+      await owner.keep((try? sessions.account())?.id)
       return questionForRunner()
     }
+    owner.forget()
     try? await sessions.forgetAccount()
     return await showLogIn()
   }
@@ -240,7 +253,8 @@ public final class RootModel {
 
   /// The runner logged in again over what they typed. Nothing of theirs was
   /// removed, and what they had sent is sent again.
-  private func carryOn() -> Question {
+  private func carryOn(at turn: Int) -> Question {
+    drafts.belong(to: turn)
     screen = .home
     let question = questionForRunner()
     drafts.loggedInAgain()
@@ -252,7 +266,7 @@ public final class RootModel {
   }
 
   private func questionForRunner() -> Question {
-    guard isTooOld else { return .gate }
+    guard oldest.isTooOld else { return .gate }
     screen = .update
     return .version
   }
@@ -267,7 +281,7 @@ public final class RootModel {
       return nil
     }
     guard asked == era else { return nil }
-    screen = isTooOld ? .update : .logIn
+    screen = oldest.isTooOld ? .update : .logIn
     return .version
   }
 
@@ -302,33 +316,18 @@ public final class RootModel {
   /// since.
   private func askVersion() async {
     do {
-      let named = try await service.oldestVersion()
-      if let named {
-        oldest.keep(named)
-      } else {
-        oldest.forget()
-      }
-      minimum = .said(named)
+      try await oldest.said(service.oldestVersion())
     } catch {
       // What the server last said still holds.
     }
     // An open page is not closed on the runner. It is asked again after it, and
     // after logging in again.
-    if isTooOld, !isPageOpen, !screen.isLoggingInAgain {
+    if oldest.isTooOld, !isPageOpen, !screen.isLoggingInAgain {
       screen = .update
-    } else if !isTooOld, screen == .update {
+    } else if !oldest.isTooOld, screen == .update {
       screen = keepsForm ? .home : .starting
       await start()
     }
-  }
-
-  private var isTooOld: Bool {
-    let named =
-      switch minimum {
-      case .kept: oldest.read()
-      case let .said(word): word
-      }
-    return version?.isTooOld(minimum: named) == true
   }
 
   /// Forgetting hides the runs first, so what is left of them is shown again
@@ -352,7 +351,7 @@ public final class RootModel {
   }
 
   private func show(_ unfinished: Unfinished?) {
-    guard !isTooOld else { return }
+    guard !oldest.isTooOld else { return }
     screen = unfinished.map(Screen.finishFirst) ?? .home
   }
 

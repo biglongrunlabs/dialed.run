@@ -179,6 +179,24 @@ struct DraftsTests {
     #expect(answer == "saved")
   }
 
+  @Test func `each attempt is under the sign-in of its time, and one inside it too`() async throws {
+    var turns: [Int?] = []
+    drafts.belong(to: 1)
+    let answer = try await drafts.sending {
+      turns.append(SignInTurn.current)
+      if turns.count == 1 {
+        drafts.belong(to: 2)
+        try await drafts.sending { turns.append(SignInTurn.current) }
+        drafts.loggedInAgain()
+        throw SignInChanged()
+      }
+      return "saved"
+    }
+    #expect(answer == "saved")
+    #expect(turns == [1, 1, 2])
+    #expect(SignInTurn.current == nil)
+  }
+
   @Test func `any other refusal is the form's`() async {
     let sent = Sent()
     await #expect(throws: Refused.other) {
