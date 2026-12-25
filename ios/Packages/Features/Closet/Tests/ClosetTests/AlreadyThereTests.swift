@@ -40,6 +40,18 @@ struct AlreadyThereTests {
     #expect(outer.rows.map(\.id) == ["b"])
   }
 
+  @Test func `a layer left from another category does not count`() {
+    let pieces = [piece("cap", group: "hands_head"), piece("shell", group: "outer")]
+    let there = there(pieces) {
+      $0.layer = .outer
+      $0.category = .headwear
+      $0.name = "Rover cap"
+    }
+    #expect(there.title.shown == "Already in your closet · Hands / head")
+    #expect(there.rows.map(\.id) == ["cap"])
+    #expect(there.rows.first?.flags == [Forms("Same name")])
+  }
+
   @Test func `the picked type is first, then in use, most worn and newest`() {
     let pieces = [
       piece("old"), piece("new"), piece("worn", record: ran(3)),

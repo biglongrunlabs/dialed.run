@@ -27,7 +27,7 @@ public struct AlreadyThere: Equatable, Sendable {
   /// `pieces` are the whole closet, in the order they were added, as the
   /// server lists them.
   init(_ pieces: [ClosetPiece], like draft: GarmentDraft, in units: Units) {
-    let group = draft.category.group(draft.layer)
+    let group = draft.group
     let found = pieces.filter { $0.group == group }.enumerated().sorted { one, other in
       Self.place(one.element, one.offset, draft.type)
         .lexicographicallyPrecedes(Self.place(other.element, other.offset, draft.type))

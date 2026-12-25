@@ -26,6 +26,12 @@ public struct GarmentDraft: Equatable, Sendable {
     gender ?? ProductGender(named: name)
   }
 
+  /// The closet's group a save files it in. A layer picked for an earlier
+  /// category does not count where this one has none.
+  var group: String {
+    category.group(category.attributes.contains(.layer) ? layer : nil)
+  }
+
   /// Where it is expected to work, for a piece nobody has run in.
   public var estimate: WorksAt? {
     WorksAt.estimated(category, layer: layer, weight: weight, isWindproof: isWindResistant)
