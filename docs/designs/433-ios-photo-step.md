@@ -39,18 +39,21 @@ flowchart LR
 - **`PhotoQueue`**: the photos of one form. Each gets its key when it is chosen
   and keeps it on every retry. They go one at a time, in order. One that went
   leaves; one that failed stays, to send again or take off. It is asked to send
-  only after the kit or the piece is saved, so a failure loses neither.
+  only after the kit or the piece is saved, so a failure loses neither. While they
+  are sent none is added or taken off, and the form shows the photo without Replace
+  and Remove from the moment it is submitted.
 - **`PhotoUploads`** in `DialedOutbox` takes a `BlurredPhoto` and never `Data`: to a
   piece, or to a kit. `DialedClient` sends it to #2146's operations. The
   contract takes three kinds of picture, so the generated client labels the file as
   plain bytes, which the server refuses; `PhotoTypeMiddleware` says it is a JPEG.
 - **A piece saved without its photo** leaves the form for "Garment saved, photo
   didn't.": Try again if that could work, Pick another, or Done. The piece is never
-  sent twice.
+  sent twice, and Close asks nothing once it is saved, even with the photo on its way.
 - **Refusals** in the website's words: over 10 MB, 50 in a day, ten still being
   checked. A dropped connection can be tried again; a refused photo can't.
 - **`-FakeCamera`** and **`-FakeFaces`** in `DialedDebugHooks` answer for the camera
-  and the look for faces, for the simulator.
+  and the look for faces, for the simulator. **`-LosePhotoAnswer`** sends the first
+  photo and loses the server's answer, for the retry's journey.
 
 Order: (1) the interfaces and fakes; (2) queue and models; (3) the sheet, menu
 and camera-off alert; (4) the piece's form, #1971's last step; (5) #2146's client.
@@ -72,7 +75,7 @@ The kit's row is 32c's screen: it gets the step and the queue.
   refusal, one of several failing), `PhotoStepModelTests`,
   `PhotoUploadTests` (the form that is sent, its key, a refusal's code).
 - `PhotoScreenTests`: found, nothing found, couldn't look, blur off, failed, camera
-  off, discard; dark and the largest text; the accessibility audit.
+  off, discard, a photo on its way; dark and the largest text; the accessibility audit.
 - `PhotoJourneyTests`: one from the library and one from `-FakeCamera`, each to a
   piece; a retry after a dropped answer stores one. It crosses the app and Worker.
 - By hand on an iPhone: the real camera's photo arrives blurred.

@@ -34,6 +34,8 @@ final class AddPiecePhotoTests {
   private var sentTo: [String] = []
   /// Whether the photo goes up.
   private var takesPhoto = true
+  /// What is looked at while the photo is on its way.
+  private var during: () -> Void = {}
 
   /// On the form.
   private func opened() async -> AddByLinkModel {
@@ -43,6 +45,7 @@ final class AddPiecePhotoTests {
       drafts: Drafts { false }, askGate: {},
       sendPhoto: { [weak self] piece in
         self?.sentTo.append(piece)
+        self?.during()
         return self?.takesPhoto == true
       }
     )
@@ -77,6 +80,15 @@ final class AddPiecePhotoTests {
     #expect(model.added == "P9")
     #expect(sentTo == ["P9", "P9", "P9"])
     #expect(service.adds.withLock(\.self) == 1)
+  }
+
+  @Test func `leaving while the photo is on its way loses no piece`() async {
+    let model = await opened()
+    var hadWork: [Bool] = []
+    during = { [weak model] in hadWork.append(model?.hasWork ?? true) }
+    #expect(model.hasWork)
+    await model.submit()
+    #expect(hadWork == [false])
   }
 
   @Test func `it can be left behind`() async {

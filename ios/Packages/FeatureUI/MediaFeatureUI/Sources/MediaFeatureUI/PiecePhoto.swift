@@ -9,10 +9,13 @@ import DialedDomain
 public struct PiecePhotoField: View {
   private let step: PhotoStepModel
   private let queue: PhotoQueue
+  private let isSending: Bool
 
-  public init(_ step: PhotoStepModel, _ queue: PhotoQueue) {
+  /// While the form `isSending`, the photo is only shown, as its fields are.
+  public init(_ step: PhotoStepModel, _ queue: PhotoQueue, isSending: Bool) {
     self.step = step
     self.queue = queue
+    self.isSending = isSending
   }
 
   public var body: some View {
@@ -27,9 +30,11 @@ public struct PiecePhotoField: View {
           PhotoItem(id: queued.id) { queued.jpeg }, .square,
           place: PhotoPlace(0, of: 1)
         )
-        MenuButton(.photo(.replace), .secondary, step.sources)
-        TextButton(.photo(.remove)) { queue.remove(queued.id) }
-      } else {
+        if !isSending {
+          MenuButton(.photo(.replace), .secondary, step.sources)
+          TextButton(.photo(.remove)) { queue.remove(queued.id) }
+        }
+      } else if !isSending {
         MenuButton(.photo(.add), .secondary, step.sources)
         Words(.photo(.hint), .small, in: .quiet)
       }

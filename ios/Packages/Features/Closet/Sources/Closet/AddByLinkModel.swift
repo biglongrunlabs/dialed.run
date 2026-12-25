@@ -56,6 +56,8 @@ public final class AddByLinkModel {
   public let units: Units
 
   private var fill = LinkFill(GarmentDraft())
+  /// The piece is in the closet, whatever comes of its photo.
+  private var isSaved = false
   private var read: LinkRead?
   /// One for each add, sent again with every try, so that none is added twice.
   private let key: String
@@ -108,7 +110,7 @@ public final class AddByLinkModel {
 
   /// Whether there is anything to lose by leaving.
   public var hasWork: Bool {
-    added == nil && owed == nil && (isFormOpen || !pasted.isEmpty)
+    !isSaved && (isFormOpen || !pasted.isEmpty)
   }
 
   /// An answer in the form. Setting one makes it the runner's.
@@ -182,7 +184,7 @@ public final class AddByLinkModel {
     do {
       let piece = fill.draft.piece(unanswered: unanswered)
       let id = try await drafts.sending { try await service.addPiece(piece, key: key) }
-      // The piece is there whatever comes of its photo.
+      isSaved = true
       if await sendPhoto(id) {
         form.succeed(saying: CopyKey.addPiece(.added).text)
         added = id

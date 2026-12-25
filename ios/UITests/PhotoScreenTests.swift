@@ -44,7 +44,7 @@ final class PhotoScreenTests: XCTestCase {
   func testWithBlurOffThePhotoStaysInView() {
     let page = check(faces: "one", blur: "off")
     expect(page.text(containing: "Faces won't be blurred."), "the sentence")
-    XCTAssertTrue(page.image("Outfit photo. Tap a spot to blur it.").exists)
+    XCTAssertTrue(page.image("Outfit photo.").exists, "it does not say to tap")
     XCTAssertFalse(page.button("Blur middle").exists, "nothing to tap")
     keepScreenshot(of: page.app, "check the blur, off")
   }
@@ -116,6 +116,21 @@ final class PhotoScreenTests: XCTestCase {
     keepScreenshot(of: page.app, "photo owed")
     page.button("Done").tap()
     XCTAssertTrue(page.screen("addByLink").waitForNonExistence(timeout: 5), "it closes")
+  }
+
+  @MainActor
+  func testWhileThePhotoIsSentItStaysAndCloseAsksNothing() {
+    let page = check(in: "photoSending", faces: "none")
+    page.button("Use this photo").tap()
+    expect(page.button("Replace"), "the photo on the form")
+    page.button("Add to closet").tap()
+    XCTAssertTrue(page.button("Replace").waitForNonExistence(timeout: 5), "it cannot be replaced")
+    XCTAssertFalse(page.button("Remove").exists, "or taken off")
+    XCTAssertFalse(page.button("Add a photo").exists)
+    XCTAssertTrue(page.image("Photo 1 of 1").exists, "it is still shown")
+    keepScreenshot(of: page.app, "photo being sent")
+    page.button("Close").tap()
+    XCTAssertTrue(page.screen("addByLink").waitForNonExistence(timeout: 5), "the piece is saved")
   }
 
   @MainActor
