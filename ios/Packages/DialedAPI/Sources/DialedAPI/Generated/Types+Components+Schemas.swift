@@ -1830,6 +1830,21 @@ extension Components {
                 case signedOut
             }
         }
+        /// - Remark: Generated from `#/components/schemas/SignOutEverywhere`.
+        internal struct SignOutEverywhere: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/SignOutEverywhere/signedOut`.
+            internal var signedOut: Swift.Bool
+            /// Creates a new `SignOutEverywhere`.
+            ///
+            /// - Parameters:
+            ///   - signedOut:
+            internal init(signedOut: Swift.Bool) {
+                self.signedOut = signedOut
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case signedOut
+            }
+        }
         /// - Remark: Generated from `#/components/schemas/Session`.
         internal struct Session: Codable, Hashable, Sendable {
             /// - Remark: Generated from `#/components/schemas/Session/user`.
@@ -1886,21 +1901,27 @@ extension Components {
             internal var email: Swift.String
             /// - Remark: Generated from `#/components/schemas/Account/emailConfirmed`.
             internal var emailConfirmed: Swift.Bool
+            /// - Remark: Generated from `#/components/schemas/Account/handle`.
+            internal var handle: Swift.String?
             /// Creates a new `Account`.
             ///
             /// - Parameters:
             ///   - email:
             ///   - emailConfirmed:
+            ///   - handle:
             internal init(
                 email: Swift.String,
-                emailConfirmed: Swift.Bool
+                emailConfirmed: Swift.Bool,
+                handle: Swift.String? = nil
             ) {
                 self.email = email
                 self.emailConfirmed = emailConfirmed
+                self.handle = handle
             }
             internal enum CodingKeys: String, CodingKey {
                 case email
                 case emailConfirmed
+                case handle
             }
         }
         /// - Remark: Generated from `#/components/schemas/AccountGate`.

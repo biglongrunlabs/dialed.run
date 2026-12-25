@@ -27,6 +27,9 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /v1/auth/sign-out`.
     /// - Remark: Generated from `#/paths//v1/auth/sign-out/post(sign-out)`.
     func signOut(_ input: Operations.SignOut.Input) async throws -> Operations.SignOut.Output
+    /// - Remark: HTTP `POST /v1/auth/sign-out-everywhere`.
+    /// - Remark: Generated from `#/paths//v1/auth/sign-out-everywhere/post(signOutEverywhere)`.
+    func signOutEverywhere(_ input: Operations.SignOutEverywhere.Input) async throws -> Operations.SignOutEverywhere.Output
     /// - Remark: HTTP `GET /v1/session`.
     /// - Remark: Generated from `#/paths//v1/session/get(session)`.
     func session(_ input: Operations.Session.Input) async throws -> Operations.Session.Output
@@ -207,6 +210,11 @@ extension APIProtocol {
     /// - Remark: Generated from `#/paths//v1/auth/sign-out/post(sign-out)`.
     internal func signOut(headers: Operations.SignOut.Input.Headers = .init()) async throws -> Operations.SignOut.Output {
         try await signOut(Operations.SignOut.Input(headers: headers))
+    }
+    /// - Remark: HTTP `POST /v1/auth/sign-out-everywhere`.
+    /// - Remark: Generated from `#/paths//v1/auth/sign-out-everywhere/post(signOutEverywhere)`.
+    internal func signOutEverywhere(headers: Operations.SignOutEverywhere.Input.Headers = .init()) async throws -> Operations.SignOutEverywhere.Output {
+        try await signOutEverywhere(Operations.SignOutEverywhere.Input(headers: headers))
     }
     /// - Remark: HTTP `GET /v1/session`.
     /// - Remark: Generated from `#/paths//v1/session/get(session)`.
