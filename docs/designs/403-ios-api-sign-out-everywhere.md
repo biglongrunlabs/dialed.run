@@ -51,6 +51,8 @@ changes.
   tests hold the terms. A row that is gone, a forged bearer, an expired one and one past the cap are refused alike.
 - A read token still reads afterwards.
 - `/v1/account` with a handle and without one.
+- An acceptance spec, on the web's sign-out everywhere and the app's: two devices
+  of one runner end together, and another runner's session stays.
 
 ## Issues
 

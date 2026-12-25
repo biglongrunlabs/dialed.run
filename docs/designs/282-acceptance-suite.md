@@ -12,7 +12,7 @@ second spec does.
 
 ```
 acceptance/
-  behaviours.ts               # the catalog: id → one line from the loop
+  behaviours-data.ts          # the catalog: id → one line from the loop
   dsl/                        # ports, Result/Refusal, spec(), the registry,
                               # tag matching, refusal mapping, shared givens
   specs/<feature>/*.accept.ts # DSL only, each with a Covers: line

@@ -99,6 +99,14 @@ export interface SessionPort {
   */
   signOut(): Promise<Result<void>>;
   /**
+  Ends every session of the runner's, on any device: this one too, and it keeps what it held as `signOut` does.
+  */
+  signOutEverywhere(): Promise<Result<void>>;
+  /**
+  The same runner on a device they have not signed in on yet.
+  */
+  onAnotherDevice(): SessionPort;
+  /**
   Whose session it is, by handle: none when signed out.
   */
   signedInAs(): Promise<string | undefined>;

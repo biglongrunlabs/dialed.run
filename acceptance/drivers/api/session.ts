@@ -1,10 +1,11 @@
 /**
  * The session port over the web's own auth instance, asked as the browser
  * asks it: Better Auth's endpoints at `/api/auth`, with the site's
- * `Origin`, holding the cookie sign-in set.
+ * `Origin` and from an address of its own, holding the cookie sign-in set.
  */
 import { z } from "zod";
 
+import { anAddress } from "../../an-address";
 import { accepted, refused, type SessionPort } from "../../dsl";
 import type { Account } from "./account";
 
@@ -36,12 +37,14 @@ function succeeded(response: Response): Response {
 export function sessionPort(account: Account): SessionPort {
   const { auth, email, handle, password } = account;
   const site = new URL(auth.options.baseURL).origin;
+  const address = anAddress();
   let cookie = "";
 
   function ask(path: string, body?: object): Promise<Response> {
     const headers = {
       cookie,
       origin: site,
+      "cf-connecting-ip": address,
       "content-type": "application/json",
     };
     return auth.handler(
@@ -66,6 +69,11 @@ export function sessionPort(account: Account): SessionPort {
       succeeded(await ask("sign-out", {}));
       return accepted(undefined);
     },
+    signOutEverywhere: async () => {
+      succeeded(await ask("revoke-sessions", {}));
+      return accepted(undefined);
+    },
+    onAnotherDevice: () => sessionPort(account),
     signedInAs: async () => {
       const response = succeeded(await ask("get-session"));
       const session = signedIn.safeParse(await response.json());

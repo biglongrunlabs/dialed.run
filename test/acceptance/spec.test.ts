@@ -181,7 +181,13 @@ A runner that does nothing, told apart by its handle.
 function runnerNamed(handle: string): Runner {
   return {
     handle,
-    session: { signIn: vi.fn(), signOut: vi.fn(), signedInAs: vi.fn() },
+    session: {
+      signIn: vi.fn(),
+      signOut: vi.fn(),
+      signOutEverywhere: vi.fn(),
+      onAnotherDevice: vi.fn(),
+      signedInAs: vi.fn(),
+    },
     launch: { open: vi.fn() },
     closet: {
       addPiece: vi.fn(),
