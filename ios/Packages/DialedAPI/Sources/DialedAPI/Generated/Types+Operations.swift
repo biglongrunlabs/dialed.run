@@ -14010,21 +14010,33 @@ internal enum Operations {
                     internal var runId: Swift.String
                     /// - Remark: Generated from `#/paths/v1/kits/POST/requestBody/json/pieceIds`.
                     internal var pieceIds: [Swift.String]
+                    /// - Remark: Generated from `#/paths/v1/kits/POST/requestBody/json/visibility`.
+                    internal enum VisibilityPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                        case _private = "private"
+                        case shared = "shared"
+                        case _public = "public"
+                    }
+                    /// - Remark: Generated from `#/paths/v1/kits/POST/requestBody/json/visibility`.
+                    internal var visibility: Operations.AttachKit.Input.Body.JsonPayload.VisibilityPayload?
                     /// Creates a new `JsonPayload`.
                     ///
                     /// - Parameters:
                     ///   - runId:
                     ///   - pieceIds:
+                    ///   - visibility:
                     internal init(
                         runId: Swift.String,
-                        pieceIds: [Swift.String]
+                        pieceIds: [Swift.String],
+                        visibility: Operations.AttachKit.Input.Body.JsonPayload.VisibilityPayload? = nil
                     ) {
                         self.runId = runId
                         self.pieceIds = pieceIds
+                        self.visibility = visibility
                     }
                     internal enum CodingKeys: String, CodingKey {
                         case runId
                         case pieceIds
+                        case visibility
                     }
                     internal init(from decoder: any Swift.Decoder) throws {
                         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -14036,9 +14048,14 @@ internal enum Operations {
                             [Swift.String].self,
                             forKey: .pieceIds
                         )
+                        self.visibility = try container.decodeIfPresent(
+                            Operations.AttachKit.Input.Body.JsonPayload.VisibilityPayload.self,
+                            forKey: .visibility
+                        )
                         try decoder.ensureNoAdditionalProperties(knownKeys: [
                             "runId",
-                            "pieceIds"
+                            "pieceIds",
+                            "visibility"
                         ])
                     }
                 }
@@ -15008,6 +15025,631 @@ internal enum Operations {
             /// - Throws: An error if `self` is not `.internalServerError`.
             /// - SeeAlso: `.internalServerError`.
             internal var internalServerError: Operations.Kit.Output.InternalServerError {
+                get throws {
+                    switch self {
+                    case let .internalServerError(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "internalServerError",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Undocumented response.
+            ///
+            /// A response with a code that is not documented in the OpenAPI document.
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        internal enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case applicationProblemJson
+            case other(Swift.String)
+            internal init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                case "application/problem+json":
+                    self = .applicationProblemJson
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            internal var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                case .applicationProblemJson:
+                    return "application/problem+json"
+                }
+            }
+            internal static var allCases: [Self] {
+                [
+                    .json,
+                    .applicationProblemJson
+                ]
+            }
+        }
+    }
+    /// - Remark: HTTP `PUT /v1/kits/{kitId}/pieces`.
+    /// - Remark: Generated from `#/paths//v1/kits/{kitId}/pieces/put(changeKitPieces)`.
+    internal enum ChangeKitPieces {
+        internal static let id: Swift.String = "changeKitPieces"
+        internal struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/v1/kits/{kitId}/pieces/PUT/path`.
+            internal struct Path: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/kits/{kitId}/pieces/PUT/path/kitId`.
+                internal var kitId: Swift.String
+                /// Creates a new `Path`.
+                ///
+                /// - Parameters:
+                ///   - kitId:
+                internal init(kitId: Swift.String) {
+                    self.kitId = kitId
+                }
+            }
+            internal var path: Operations.ChangeKitPieces.Input.Path
+            /// - Remark: Generated from `#/paths/v1/kits/{kitId}/pieces/PUT/header`.
+            internal struct Headers: Sendable, Hashable {
+                internal var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.ChangeKitPieces.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                internal init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.ChangeKitPieces.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            internal var headers: Operations.ChangeKitPieces.Input.Headers
+            /// - Remark: Generated from `#/paths/v1/kits/{kitId}/pieces/PUT/requestBody`.
+            internal enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/kits/{kitId}/pieces/PUT/requestBody/json`.
+                internal struct JsonPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/paths/v1/kits/{kitId}/pieces/PUT/requestBody/json/pieceIds`.
+                    internal var pieceIds: [Swift.String]
+                    /// - Remark: Generated from `#/paths/v1/kits/{kitId}/pieces/PUT/requestBody/json/visibility`.
+                    internal enum VisibilityPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                        case _private = "private"
+                        case shared = "shared"
+                        case _public = "public"
+                    }
+                    /// - Remark: Generated from `#/paths/v1/kits/{kitId}/pieces/PUT/requestBody/json/visibility`.
+                    internal var visibility: Operations.ChangeKitPieces.Input.Body.JsonPayload.VisibilityPayload?
+                    /// - Remark: Generated from `#/paths/v1/kits/{kitId}/pieces/PUT/requestBody/json/revision`.
+                    internal var revision: Swift.Int
+                    /// Creates a new `JsonPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - pieceIds:
+                    ///   - visibility:
+                    ///   - revision:
+                    internal init(
+                        pieceIds: [Swift.String],
+                        visibility: Operations.ChangeKitPieces.Input.Body.JsonPayload.VisibilityPayload? = nil,
+                        revision: Swift.Int
+                    ) {
+                        self.pieceIds = pieceIds
+                        self.visibility = visibility
+                        self.revision = revision
+                    }
+                    internal enum CodingKeys: String, CodingKey {
+                        case pieceIds
+                        case visibility
+                        case revision
+                    }
+                    internal init(from decoder: any Swift.Decoder) throws {
+                        let container = try decoder.container(keyedBy: CodingKeys.self)
+                        self.pieceIds = try container.decode(
+                            [Swift.String].self,
+                            forKey: .pieceIds
+                        )
+                        self.visibility = try container.decodeIfPresent(
+                            Operations.ChangeKitPieces.Input.Body.JsonPayload.VisibilityPayload.self,
+                            forKey: .visibility
+                        )
+                        self.revision = try container.decode(
+                            Swift.Int.self,
+                            forKey: .revision
+                        )
+                        try decoder.ensureNoAdditionalProperties(knownKeys: [
+                            "pieceIds",
+                            "visibility",
+                            "revision"
+                        ])
+                    }
+                }
+                /// - Remark: Generated from `#/paths/v1/kits/{kitId}/pieces/PUT/requestBody/content/application\/json`.
+                case json(Operations.ChangeKitPieces.Input.Body.JsonPayload)
+            }
+            internal var body: Operations.ChangeKitPieces.Input.Body
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - path:
+            ///   - headers:
+            ///   - body:
+            internal init(
+                path: Operations.ChangeKitPieces.Input.Path,
+                headers: Operations.ChangeKitPieces.Input.Headers = .init(),
+                body: Operations.ChangeKitPieces.Input.Body
+            ) {
+                self.path = path
+                self.headers = headers
+                self.body = body
+            }
+        }
+        internal enum Output: Sendable, Hashable {
+            internal struct Ok: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/kits/{kitId}/pieces/PUT/responses/200/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/kits/{kitId}/pieces/PUT/responses/200/content/application\/json`.
+                    case json(Components.Schemas.ChangeKitPieces)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Components.Schemas.ChangeKitPieces {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.ChangeKitPieces.Output.Ok.Body
+                /// Creates a new `Ok`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.ChangeKitPieces.Output.Ok.Body) {
+                    self.body = body
+                }
+            }
+            /// OK
+            ///
+            /// - Remark: Generated from `#/paths//v1/kits/{kitId}/pieces/put(changeKitPieces)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Operations.ChangeKitPieces.Output.Ok)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            internal var ok: Operations.ChangeKitPieces.Output.Ok {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct BadRequest: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/kits/{kitId}/pieces/PUT/responses/400/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/kits/{kitId}/pieces/PUT/responses/400/content/application\/problem+json`.
+                    case applicationProblemJson(Components.Schemas.Problem)
+                    /// The associated value of the enum case if `self` is `.applicationProblemJson`.
+                    ///
+                    /// - Throws: An error if `self` is not `.applicationProblemJson`.
+                    /// - SeeAlso: `.applicationProblemJson`.
+                    internal var applicationProblemJson: Components.Schemas.Problem {
+                        get throws {
+                            switch self {
+                            case let .applicationProblemJson(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.ChangeKitPieces.Output.BadRequest.Body
+                /// Creates a new `BadRequest`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.ChangeKitPieces.Output.BadRequest.Body) {
+                    self.body = body
+                }
+            }
+            /// INVALID_REQUEST
+            ///
+            /// - Remark: Generated from `#/paths//v1/kits/{kitId}/pieces/put(changeKitPieces)/responses/400`.
+            ///
+            /// HTTP response code: `400 badRequest`.
+            case badRequest(Operations.ChangeKitPieces.Output.BadRequest)
+            /// The associated value of the enum case if `self` is `.badRequest`.
+            ///
+            /// - Throws: An error if `self` is not `.badRequest`.
+            /// - SeeAlso: `.badRequest`.
+            internal var badRequest: Operations.ChangeKitPieces.Output.BadRequest {
+                get throws {
+                    switch self {
+                    case let .badRequest(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "badRequest",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct Unauthorized: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/kits/{kitId}/pieces/PUT/responses/401/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/kits/{kitId}/pieces/PUT/responses/401/content/application\/problem+json`.
+                    case applicationProblemJson(Components.Schemas.Problem)
+                    /// The associated value of the enum case if `self` is `.applicationProblemJson`.
+                    ///
+                    /// - Throws: An error if `self` is not `.applicationProblemJson`.
+                    /// - SeeAlso: `.applicationProblemJson`.
+                    internal var applicationProblemJson: Components.Schemas.Problem {
+                        get throws {
+                            switch self {
+                            case let .applicationProblemJson(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.ChangeKitPieces.Output.Unauthorized.Body
+                /// Creates a new `Unauthorized`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.ChangeKitPieces.Output.Unauthorized.Body) {
+                    self.body = body
+                }
+            }
+            /// AUTH_REQUIRED
+            ///
+            /// - Remark: Generated from `#/paths//v1/kits/{kitId}/pieces/put(changeKitPieces)/responses/401`.
+            ///
+            /// HTTP response code: `401 unauthorized`.
+            case unauthorized(Operations.ChangeKitPieces.Output.Unauthorized)
+            /// The associated value of the enum case if `self` is `.unauthorized`.
+            ///
+            /// - Throws: An error if `self` is not `.unauthorized`.
+            /// - SeeAlso: `.unauthorized`.
+            internal var unauthorized: Operations.ChangeKitPieces.Output.Unauthorized {
+                get throws {
+                    switch self {
+                    case let .unauthorized(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "unauthorized",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct Forbidden: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/kits/{kitId}/pieces/PUT/responses/403/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/kits/{kitId}/pieces/PUT/responses/403/content/application\/problem+json`.
+                    case applicationProblemJson(Components.Schemas.Problem)
+                    /// The associated value of the enum case if `self` is `.applicationProblemJson`.
+                    ///
+                    /// - Throws: An error if `self` is not `.applicationProblemJson`.
+                    /// - SeeAlso: `.applicationProblemJson`.
+                    internal var applicationProblemJson: Components.Schemas.Problem {
+                        get throws {
+                            switch self {
+                            case let .applicationProblemJson(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.ChangeKitPieces.Output.Forbidden.Body
+                /// Creates a new `Forbidden`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.ChangeKitPieces.Output.Forbidden.Body) {
+                    self.body = body
+                }
+            }
+            /// ACCOUNT_LEAVING, TERMS_NOT_ACCEPTED
+            ///
+            /// - Remark: Generated from `#/paths//v1/kits/{kitId}/pieces/put(changeKitPieces)/responses/403`.
+            ///
+            /// HTTP response code: `403 forbidden`.
+            case forbidden(Operations.ChangeKitPieces.Output.Forbidden)
+            /// The associated value of the enum case if `self` is `.forbidden`.
+            ///
+            /// - Throws: An error if `self` is not `.forbidden`.
+            /// - SeeAlso: `.forbidden`.
+            internal var forbidden: Operations.ChangeKitPieces.Output.Forbidden {
+                get throws {
+                    switch self {
+                    case let .forbidden(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "forbidden",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct NotFound: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/kits/{kitId}/pieces/PUT/responses/404/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/kits/{kitId}/pieces/PUT/responses/404/content/application\/problem+json`.
+                    case applicationProblemJson(Components.Schemas.Problem)
+                    /// The associated value of the enum case if `self` is `.applicationProblemJson`.
+                    ///
+                    /// - Throws: An error if `self` is not `.applicationProblemJson`.
+                    /// - SeeAlso: `.applicationProblemJson`.
+                    internal var applicationProblemJson: Components.Schemas.Problem {
+                        get throws {
+                            switch self {
+                            case let .applicationProblemJson(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.ChangeKitPieces.Output.NotFound.Body
+                /// Creates a new `NotFound`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.ChangeKitPieces.Output.NotFound.Body) {
+                    self.body = body
+                }
+            }
+            /// NOT_FOUND
+            ///
+            /// - Remark: Generated from `#/paths//v1/kits/{kitId}/pieces/put(changeKitPieces)/responses/404`.
+            ///
+            /// HTTP response code: `404 notFound`.
+            case notFound(Operations.ChangeKitPieces.Output.NotFound)
+            /// The associated value of the enum case if `self` is `.notFound`.
+            ///
+            /// - Throws: An error if `self` is not `.notFound`.
+            /// - SeeAlso: `.notFound`.
+            internal var notFound: Operations.ChangeKitPieces.Output.NotFound {
+                get throws {
+                    switch self {
+                    case let .notFound(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "notFound",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct Conflict: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/kits/{kitId}/pieces/PUT/responses/409/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/kits/{kitId}/pieces/PUT/responses/409/content/application\/problem+json`.
+                    case applicationProblemJson(Components.Schemas.Problem)
+                    /// The associated value of the enum case if `self` is `.applicationProblemJson`.
+                    ///
+                    /// - Throws: An error if `self` is not `.applicationProblemJson`.
+                    /// - SeeAlso: `.applicationProblemJson`.
+                    internal var applicationProblemJson: Components.Schemas.Problem {
+                        get throws {
+                            switch self {
+                            case let .applicationProblemJson(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.ChangeKitPieces.Output.Conflict.Body
+                /// Creates a new `Conflict`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.ChangeKitPieces.Output.Conflict.Body) {
+                    self.body = body
+                }
+            }
+            /// CONFLICT
+            ///
+            /// - Remark: Generated from `#/paths//v1/kits/{kitId}/pieces/put(changeKitPieces)/responses/409`.
+            ///
+            /// HTTP response code: `409 conflict`.
+            case conflict(Operations.ChangeKitPieces.Output.Conflict)
+            /// The associated value of the enum case if `self` is `.conflict`.
+            ///
+            /// - Throws: An error if `self` is not `.conflict`.
+            /// - SeeAlso: `.conflict`.
+            internal var conflict: Operations.ChangeKitPieces.Output.Conflict {
+                get throws {
+                    switch self {
+                    case let .conflict(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "conflict",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct ContentTooLarge: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/kits/{kitId}/pieces/PUT/responses/413/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/kits/{kitId}/pieces/PUT/responses/413/content/application\/problem+json`.
+                    case applicationProblemJson(Components.Schemas.Problem)
+                    /// The associated value of the enum case if `self` is `.applicationProblemJson`.
+                    ///
+                    /// - Throws: An error if `self` is not `.applicationProblemJson`.
+                    /// - SeeAlso: `.applicationProblemJson`.
+                    internal var applicationProblemJson: Components.Schemas.Problem {
+                        get throws {
+                            switch self {
+                            case let .applicationProblemJson(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.ChangeKitPieces.Output.ContentTooLarge.Body
+                /// Creates a new `ContentTooLarge`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.ChangeKitPieces.Output.ContentTooLarge.Body) {
+                    self.body = body
+                }
+            }
+            /// PAYLOAD_TOO_LARGE
+            ///
+            /// - Remark: Generated from `#/paths//v1/kits/{kitId}/pieces/put(changeKitPieces)/responses/413`.
+            ///
+            /// HTTP response code: `413 contentTooLarge`.
+            case contentTooLarge(Operations.ChangeKitPieces.Output.ContentTooLarge)
+            /// The associated value of the enum case if `self` is `.contentTooLarge`.
+            ///
+            /// - Throws: An error if `self` is not `.contentTooLarge`.
+            /// - SeeAlso: `.contentTooLarge`.
+            internal var contentTooLarge: Operations.ChangeKitPieces.Output.ContentTooLarge {
+                get throws {
+                    switch self {
+                    case let .contentTooLarge(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "contentTooLarge",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct TooManyRequests: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/kits/{kitId}/pieces/PUT/responses/429/headers`.
+                internal struct Headers: Sendable, Hashable {
+                    /// How many seconds to wait before trying again.
+                    ///
+                    /// - Remark: Generated from `#/paths/v1/kits/{kitId}/pieces/PUT/responses/429/headers/Retry-After`.
+                    internal var retryAfter: Swift.Int
+                    /// Creates a new `Headers`.
+                    ///
+                    /// - Parameters:
+                    ///   - retryAfter: How many seconds to wait before trying again.
+                    internal init(retryAfter: Swift.Int) {
+                        self.retryAfter = retryAfter
+                    }
+                }
+                /// Received HTTP response headers
+                internal var headers: Operations.ChangeKitPieces.Output.TooManyRequests.Headers
+                /// - Remark: Generated from `#/paths/v1/kits/{kitId}/pieces/PUT/responses/429/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/kits/{kitId}/pieces/PUT/responses/429/content/application\/problem+json`.
+                    case applicationProblemJson(Components.Schemas.Problem)
+                    /// The associated value of the enum case if `self` is `.applicationProblemJson`.
+                    ///
+                    /// - Throws: An error if `self` is not `.applicationProblemJson`.
+                    /// - SeeAlso: `.applicationProblemJson`.
+                    internal var applicationProblemJson: Components.Schemas.Problem {
+                        get throws {
+                            switch self {
+                            case let .applicationProblemJson(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.ChangeKitPieces.Output.TooManyRequests.Body
+                /// Creates a new `TooManyRequests`.
+                ///
+                /// - Parameters:
+                ///   - headers: Received HTTP response headers
+                ///   - body: Received HTTP response body
+                internal init(
+                    headers: Operations.ChangeKitPieces.Output.TooManyRequests.Headers,
+                    body: Operations.ChangeKitPieces.Output.TooManyRequests.Body
+                ) {
+                    self.headers = headers
+                    self.body = body
+                }
+            }
+            /// RATE_LIMITED
+            ///
+            /// - Remark: Generated from `#/paths//v1/kits/{kitId}/pieces/put(changeKitPieces)/responses/429`.
+            ///
+            /// HTTP response code: `429 tooManyRequests`.
+            case tooManyRequests(Operations.ChangeKitPieces.Output.TooManyRequests)
+            /// The associated value of the enum case if `self` is `.tooManyRequests`.
+            ///
+            /// - Throws: An error if `self` is not `.tooManyRequests`.
+            /// - SeeAlso: `.tooManyRequests`.
+            internal var tooManyRequests: Operations.ChangeKitPieces.Output.TooManyRequests {
+                get throws {
+                    switch self {
+                    case let .tooManyRequests(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "tooManyRequests",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct InternalServerError: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/kits/{kitId}/pieces/PUT/responses/500/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/kits/{kitId}/pieces/PUT/responses/500/content/application\/problem+json`.
+                    case applicationProblemJson(Components.Schemas.Problem)
+                    /// The associated value of the enum case if `self` is `.applicationProblemJson`.
+                    ///
+                    /// - Throws: An error if `self` is not `.applicationProblemJson`.
+                    /// - SeeAlso: `.applicationProblemJson`.
+                    internal var applicationProblemJson: Components.Schemas.Problem {
+                        get throws {
+                            switch self {
+                            case let .applicationProblemJson(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.ChangeKitPieces.Output.InternalServerError.Body
+                /// Creates a new `InternalServerError`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.ChangeKitPieces.Output.InternalServerError.Body) {
+                    self.body = body
+                }
+            }
+            /// INTERNAL
+            ///
+            /// - Remark: Generated from `#/paths//v1/kits/{kitId}/pieces/put(changeKitPieces)/responses/500`.
+            ///
+            /// HTTP response code: `500 internalServerError`.
+            case internalServerError(Operations.ChangeKitPieces.Output.InternalServerError)
+            /// The associated value of the enum case if `self` is `.internalServerError`.
+            ///
+            /// - Throws: An error if `self` is not `.internalServerError`.
+            /// - SeeAlso: `.internalServerError`.
+            internal var internalServerError: Operations.ChangeKitPieces.Output.InternalServerError {
                 get throws {
                     switch self {
                     case let .internalServerError(response):

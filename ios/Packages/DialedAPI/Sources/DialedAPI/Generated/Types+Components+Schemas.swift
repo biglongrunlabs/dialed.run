@@ -6722,6 +6722,61 @@ extension Components {
                 internal var weatherPending: Swift.Bool
                 /// - Remark: Generated from `#/components/schemas/KitOptions/data/kitId`.
                 internal var kitId: Swift.String?
+                /// - Remark: Generated from `#/components/schemas/KitOptions/data/visibility`.
+                internal struct VisibilityPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/schemas/KitOptions/data/visibility/value1`.
+                    internal enum Value1Payload: String, Codable, Hashable, Sendable, CaseIterable {
+                        case _private = "private"
+                        case shared = "shared"
+                        case _public = "public"
+                    }
+                    /// - Remark: Generated from `#/components/schemas/KitOptions/data/visibility/value1`.
+                    internal var value1: Components.Schemas.KitOptions.DataPayload.VisibilityPayload.Value1Payload?
+                    /// - Remark: Generated from `#/components/schemas/KitOptions/data/visibility/value2`.
+                    internal var value2: Swift.String?
+                    /// Creates a new `VisibilityPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - value1:
+                    ///   - value2:
+                    internal init(
+                        value1: Components.Schemas.KitOptions.DataPayload.VisibilityPayload.Value1Payload? = nil,
+                        value2: Swift.String? = nil
+                    ) {
+                        self.value1 = value1
+                        self.value2 = value2
+                    }
+                    internal init(from decoder: any Swift.Decoder) throws {
+                        var errors: [any Swift.Error] = []
+                        do {
+                            self.value1 = try decoder.decodeFromSingleValueContainer()
+                        } catch {
+                            errors.append(error)
+                        }
+                        do {
+                            self.value2 = try decoder.decodeFromSingleValueContainer()
+                        } catch {
+                            errors.append(error)
+                        }
+                        try Swift.DecodingError.verifyAtLeastOneSchemaIsNotNil(
+                            [
+                                self.value1,
+                                self.value2
+                            ],
+                            type: Self.self,
+                            codingPath: decoder.codingPath,
+                            errors: errors
+                        )
+                    }
+                    internal func encode(to encoder: any Swift.Encoder) throws {
+                        try encoder.encodeFirstNonNilValueToSingleValueContainer([
+                            self.value1,
+                            self.value2
+                        ])
+                    }
+                }
+                /// - Remark: Generated from `#/components/schemas/KitOptions/data/visibility`.
+                internal var visibility: Components.Schemas.KitOptions.DataPayload.VisibilityPayload
                 /// - Remark: Generated from `#/components/schemas/KitOptions/data/GroupsPayload`.
                 internal struct GroupsPayloadPayload: Codable, Hashable, Sendable {
                     /// - Remark: Generated from `#/components/schemas/KitOptions/data/GroupsPayload/group`.
@@ -7031,18 +7086,21 @@ extension Components {
                 ///   - conditions:
                 ///   - weatherPending:
                 ///   - kitId:
+                ///   - visibility:
                 ///   - groups:
                 internal init(
                     distanceM: Swift.Double,
                     conditions: Components.Schemas.RunConditions? = nil,
                     weatherPending: Swift.Bool,
                     kitId: Swift.String? = nil,
+                    visibility: Components.Schemas.KitOptions.DataPayload.VisibilityPayload,
                     groups: Components.Schemas.KitOptions.DataPayload.GroupsPayload
                 ) {
                     self.distanceM = distanceM
                     self.conditions = conditions
                     self.weatherPending = weatherPending
                     self.kitId = kitId
+                    self.visibility = visibility
                     self.groups = groups
                 }
                 internal enum CodingKeys: String, CodingKey {
@@ -7050,6 +7108,7 @@ extension Components {
                     case conditions
                     case weatherPending
                     case kitId
+                    case visibility
                     case groups
                 }
             }
@@ -7916,6 +7975,36 @@ extension Components {
             /// - Parameters:
             ///   - data:
             internal init(data: Components.Schemas.Kit.DataPayload) {
+                self.data = data
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case data
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/ChangeKitPieces`.
+        internal struct ChangeKitPieces: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/ChangeKitPieces/data`.
+            internal struct DataPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/ChangeKitPieces/data/id`.
+                internal var id: Swift.String
+                /// Creates a new `DataPayload`.
+                ///
+                /// - Parameters:
+                ///   - id:
+                internal init(id: Swift.String) {
+                    self.id = id
+                }
+                internal enum CodingKeys: String, CodingKey {
+                    case id
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/ChangeKitPieces/data`.
+            internal var data: Components.Schemas.ChangeKitPieces.DataPayload
+            /// Creates a new `ChangeKitPieces`.
+            ///
+            /// - Parameters:
+            ///   - data:
+            internal init(data: Components.Schemas.ChangeKitPieces.DataPayload) {
                 self.data = data
             }
             internal enum CodingKeys: String, CodingKey {
