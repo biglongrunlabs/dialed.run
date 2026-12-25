@@ -173,6 +173,16 @@ final class FeedScreenTests: XCTestCase {
     XCTAssertTrue(newest.isHittable, "in view")
   }
 
+  /// Log a run is a page of the shell's, so the feed has to be told it closed.
+  @MainActor
+  func testARunLoggedOnTheWebsiteShowsOnceItsPageIsPutAway() {
+    let page = openFeed("feedGrows")
+    expect(page.piece("@dana_k"), "the first post")
+    page.button("Log a run").tap()
+    page.closeTheWebsite()
+    expect(page.piece("@new_2"), "the newest run")
+  }
+
   @MainActor
   func testPullingItDownBringsAPhotoThatFailed() {
     let page = openFeed("feedGrows")

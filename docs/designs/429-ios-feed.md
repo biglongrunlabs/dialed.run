@@ -23,8 +23,8 @@ views, and one `FeedScreen` that 428's tab table takes. Four steps, each usable.
   a failed next page. A failed next page keeps the posts above it.
 - Pull to refresh, and a reload on coming back after `FeedTiming.staleMinutes`.
   Pulling down reads the first page, and asks the server for its photos again.
-  Coming back, Try again and closing a page of the website read as many pages as
-  were shown. New runs go in above the one being read, which stays where it is;
+  Coming back, Try again and closing a page of the website, Log a run's too, read
+  as many pages as were shown. New runs go in above the one being read, which stays where it is;
   at the top of the feed they are seen. A failure keeps what is shown.
 - A photo that failed is asked for again after each read that works.
 - Press and hold on another runner's post offers Report (round 72, 7g). The
