@@ -68,15 +68,7 @@ public struct LogInAgainView: View {
         LinkButton(.action(.signOut), action: model.askToSignOut)
       }
       .frame(maxWidth: .infinity)
-      .confirmationDialog(
-        CopyKey.action(.signOutQuestion).text, isPresented: $model.isAsking, titleVisibility: .visible
-      ) {
-        Button(CopyKey.action(.signOut).text, role: .destructive, action: confirmed)
-        // Not `.cancel`: beside the button that asked, iOS leaves that one out.
-        Button(CopyKey.auth(.cancel).text) {}
-      } message: {
-        Text(verbatim: CopyKey.auth(.changesLost).text)
-      }
+      .asksToSignOut(losing: .auth(.changesLost), isPresented: $model.isAsking, signOut: confirmed)
     }
   }
 
