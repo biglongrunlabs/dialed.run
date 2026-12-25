@@ -1,3 +1,4 @@
+public import DialedDomain
 public import DialedPlatform
 public import Foundation
 import HTTPTypes
@@ -50,10 +51,11 @@ public struct DialedClient: Sendable {
     guard let token = SessionToken(token) else {
       throw APIFailure.unreadable(status: 200)
     }
-    try await kept { try await sessions.signIn(token) }
-    return Account(
+    let account = Account(
       id: answer.id, email: answer.email, isEmailConfirmed: answer.emailConfirmed
     )
+    try await kept { try await sessions.signIn(token, as: account) }
+    return account
   }
 
   /// Ends the session here at once, then tells the server. What it says
@@ -67,7 +69,10 @@ public struct DialedClient: Sendable {
   /// Who the session belongs to, asked of the server.
   public func account() async throws -> Account {
     let user = try await answered { try await api.session().ok.body.json.user }
-    return Account(id: user.id, email: user.email, isEmailConfirmed: user.emailConfirmed)
+    let account = Account(id: user.id, email: user.email, isEmailConfirmed: user.emailConfirmed)
+    // Only for logging in again, so a phone that cannot keep it is no failure.
+    try? await sessions.update(account)
+    return account
   }
 
   /// The bytes of a piece's photo, a WebP. `version` is the one the piece

@@ -1,7 +1,7 @@
-public import DialedAPI
 public import DialedDesignCore
 public import DialedDomain
 public import Observation
+import DialedAPI
 import Foundation
 
 /// What signs a runner in. The session is kept by whoever does it, and the
@@ -28,8 +28,10 @@ public final class SignInModel {
 
   private let service: any SignInService
 
-  public init(service: any SignInService) {
+  /// `email` is filled in when the runner logs in again. They may change it.
+  public init(service: any SignInService, email: String = "") {
     self.service = service
+    self.email = email
   }
 
   public func submit() async {

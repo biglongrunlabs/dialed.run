@@ -11,7 +11,6 @@ public enum GateCopy: String, CaseIterable, Sendable {
   case leavingTitle = "Keep your account?"
   case leavingWhy = "It's set to be deleted. You can still keep it, on the website."
   case leavingOpen = "Keep my account"
-  case signOut = "Sign out"
   case updateTitle = "Update dialed.run"
   case updateWhy = "This version can't talk to the website any more. Get the new one from TestFlight."
   case updateOpen = "Open TestFlight"

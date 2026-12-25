@@ -39,7 +39,8 @@ struct CopyKeyTests {
 
   @Test func `screens are named by stable ids`() {
     #expect(ScreenID.allCases.map(\.rawValue) == [
-      "placeholder", "update", "logIn", "finishFirst", "closet", "feed", "entry", "call", "you"
+      "placeholder", "update", "logIn", "logInAgain", "finishFirst", "closet", "feed", "entry",
+      "call", "you"
     ])
   }
 

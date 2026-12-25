@@ -21,16 +21,20 @@ let package = Package(
   platforms: [.iOS(.v26), .macOS(.v26)],
   products: [.library(name: "DialedDesignCore", targets: ["DialedDesignCore"])],
   dependencies: [
+    .package(path: "../DialedDomain")
   ],
   targets: [
     .target(
       name: "DialedDesignCore",
-      dependencies: [],
+      dependencies: [.product(name: "DialedDomain", package: "DialedDomain")],
       swiftSettings: strict
     ),
     .testTarget(
       name: "DialedDesignCoreTests",
-      dependencies: ["DialedDesignCore"],
+      dependencies: [
+        "DialedDesignCore",
+        .product(name: "DialedDomain", package: "DialedDomain")
+      ],
       swiftSettings: strict
     )
   ]
