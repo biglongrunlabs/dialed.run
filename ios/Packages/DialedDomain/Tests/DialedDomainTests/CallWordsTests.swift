@@ -141,6 +141,12 @@ struct CallWordsTests {
     #expect(ask.effort == .race)
   }
 
+  @Test func `a piece's line is drawn with no brackets`() {
+    let sent = Forms(shown: "DIALED [8 OF 9] · [32–41°]", said: "Dialed 8 of 9, 32 to 41 degrees")
+    let piece = TheCall.Piece(id: "P1", name: "Tee", line: sent)
+    #expect(piece.line == Forms(shown: "DIALED 8 OF 9 · 32–41°", said: sent.said))
+  }
+
   @Test func `two Calls differ when any part does`() throws {
     let call = try whole(verdicts: 3)
     #expect(try call == whole(verdicts: 3))

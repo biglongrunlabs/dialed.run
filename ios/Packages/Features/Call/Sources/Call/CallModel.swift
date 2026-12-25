@@ -1,9 +1,9 @@
 public import DialedDomain
 public import DialedPlatform
+public import Foundation
 public import Observation
 import DialedAPI
 import DialedDesignCore
-import Foundation
 
 /// The Call's tab: what to wear for an hour, or how many verdicts are left
 /// before there is a Call. It keeps no copy on the phone (round 73, item 15).
@@ -34,22 +34,29 @@ public final class CallModel {
   private var answer: CallAnswer?
   private var answeredAt = Date.distantPast
   /// What the answer on show was asked with.
-  private var ask = CallAsk()
+  private var answered = Sent()
   /// What is on its way.
-  private var asking: CallAsk?
+  private var asking: Sent?
   /// What Try again sends.
-  private var failed: CallAsk?
+  private var failed: Sent?
+  private var sends = 0
+  private var pagesClosed = 0
   private let source: any CallSource
   private let clock: any Clock
+  private let calendar: Calendar
   private let askGate: @MainActor () async -> Void
 
-  /// `askGate` asks the app's root what is unfinished, for a refusal that
-  /// says something is.
+  /// `zone` says when a picked day is over. `askGate` asks the app's root what
+  /// is unfinished, for a refusal that says something is.
   public init(
-    source: any CallSource, clock: any Clock, askGate: @escaping @MainActor () async -> Void
+    source: any CallSource, clock: any Clock, zone: TimeZone,
+    askGate: @escaping @MainActor () async -> Void
   ) {
     self.source = source
     self.clock = clock
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = zone
+    self.calendar = calendar
     self.askGate = askGate
   }
 
@@ -69,26 +76,31 @@ public final class CallModel {
   /// Call comes.
   public var effort: Effort? {
     guard case let .call(call) = answer else { return nil }
-    return asking?.effort ?? call.effort
+    return asking?.ask.effort ?? call.effort
   }
 
   /// The screen appeared, or came back to the front. A Call is for an hour
-  /// that passes, so one read a while ago is asked for again.
-  public func appear() async {
-    if asking == nil, clock.elapsed(since: answeredAt) >= FeedTiming.staleMinutes * 60 {
-      await send(ask)
+  /// that passes, so one read a while ago is asked for again. So is one from
+  /// before a page of the website was put away: a run may have been logged there.
+  public func appear(pagesClosed: Int) async {
+    self.pagesClosed = pagesClosed
+    let last = asking ?? answered
+    let isOld =
+      asking == nil && clock.elapsed(since: answeredAt) >= FeedTiming.staleMinutes * 60
+    if isOld || last.pagesClosed != pagesClosed {
+      await send(last)
     }
   }
 
   /// Try again, or a pull to refresh. An ask that failed is sent again.
   public func reload() async {
-    await send(failed ?? ask)
+    await send(failed ?? answered)
   }
 
   public func pick(_ effort: Effort) async {
     guard effort != self.effort else { return }
-    var next = asking ?? ask
-    next.effort = effort
+    var next = asking ?? answered
+    next.ask.effort = effort
     await send(next)
   }
 
@@ -102,26 +114,37 @@ public final class CallModel {
   public func showHour() async {
     guard isChoosingHour, let pick = hourPick else { return }
     isChoosingHour = false
-    var next = asking ?? ask
-    next.day = pick.day
-    next.time = pick.time
+    var next = asking ?? answered
+    next.ask.day = pick.day
+    next.ask.time = pick.time
+    next.dayPickedAt = clock.now()
     await send(next)
   }
 
-  /// The newest ask wins: an answer to an older one is dropped.
-  private func send(_ next: CallAsk) async {
+  /// The newest ask wins: an answer to an older one is dropped, even to one
+  /// that asked the same.
+  private func send(_ sent: Sent) async {
+    var next = sent
+    sends += 1
+    next.number = sends
+    next.pagesClosed = pagesClosed
+    // "Tomorrow" is another day once the day it was picked on is over. The
+    // server then takes the next time the hour comes.
+    if !calendar.isDate(next.dayPickedAt, inSameDayAs: clock.now()) {
+      next.ask.day = nil
+    }
     asking = next
     do {
-      let answer = try await source.call(next)
-      guard asking == next else { return }
+      let answer = try await source.call(next.ask)
+      guard asking?.number == next.number else { return }
       self.answer = answer
       answeredAt = clock.now()
-      ask = next
+      answered = next
       failed = nil
       notice = nil
       asking = nil
     } catch {
-      guard asking == next else { return }
+      guard asking?.number == next.number else { return }
       asking = nil
       // Without one the screen went away, or the runner did.
       guard let failure = ReadFailure(error) else { return }
@@ -133,4 +156,15 @@ public final class CallModel {
       }
     }
   }
+}
+
+/// An ask as it was sent.
+private struct Sent {
+  var ask = CallAsk()
+  /// When the runner picked its day.
+  var dayPickedAt = Date.distantPast
+  /// Tells two that ask the same apart.
+  var number = 0
+  /// How many pages of the website had been put away.
+  var pagesClosed = 0
 }

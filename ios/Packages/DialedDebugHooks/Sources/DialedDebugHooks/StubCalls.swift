@@ -3,11 +3,21 @@
   import DialedAPI
   import DialedDomain
   import Foundation
+  import Synchronization
+
+  /// How many times `callFirst` was asked, since the app started.
+  private let firstCallAsks = Mutex(0)
 
   extension StubServices {
     func call(_ ask: CallAsk) async throws -> CallAnswer {
       switch scenario {
       case .callLearning: .count(.learning(remaining: 11, hasVerdicts: true))
+      case .callFirst:
+        if isFirstAsk() {
+          .count(.learning(remaining: 1, hasVerdicts: true))
+        } else {
+          .call(.confident(ask))
+        }
       case .callNoneCounted: .count(.learning(remaining: 15, hasVerdicts: true))
       case .callBorrowed: .call(.borrowed(ask))
       case .callNoForecast: .call(.noForecast(ask))
@@ -15,6 +25,13 @@
       case .callOffline: throw APIFailure.unreachable
       case .callThenOffline where ask != CallAsk(): throw APIFailure.unreachable
       default: .call(.confident(ask))
+      }
+    }
+
+    private func isFirstAsk() -> Bool {
+      firstCallAsks.withLock { asks in
+        asks += 1
+        return asks == 1
       }
     }
 
@@ -27,8 +44,8 @@
   private extension CallCount {
     static func learning(remaining: Int, hasVerdicts: Bool) -> CallCount {
       CallCount(
-        title: "Until your first Call", remaining: remaining, noun: "more verdicts",
-        threshold: 15, hasVerdicts: hasVerdicts,
+        title: "Until your first Call", remaining: remaining,
+        noun: remaining == 1 ? "more verdict" : "more verdicts", threshold: 15, hasVerdicts: hasVerdicts,
         coverage: remaining == 15 ? [] : CoverageRung.three
       )
     }
@@ -50,7 +67,7 @@
           title: Forms(shown: "CONFIDENT · [9 RUNS] IN BAND", said: "Confident, 9 runs in band"),
           body: nil, noForecast: nil
         ),
-        reading: damp, paragraph: "It's damp, and your half-zip was dialed the last two times it was.",
+        reading: damp, paragraph: "You've been too cold twice in this band.",
         whyNots: ["Houdini Jacket", "Merino Tee", "Split Shorts", "Wool Gloves", "Trail Cap"]
       )
     }
@@ -61,8 +78,11 @@
         CallHeadline(
           verb: "Probably wear", title: Forms("Borrowed call"),
           body: Forms(
-            shown: "You have 1 run at 32–41°. This leans on other runners.",
-            said: "You have 1 run at 32 to 41 degrees. This leans on other runners."
+            shown: "You've logged 1 run at feels 32–41°. This comes from other runners, not from you.",
+            said: """
+            You've logged 1 run at feels like 32 to 41 degrees. This comes from other runners, not \
+            from you.
+            """
           ),
           noForecast: nil
         ),
@@ -84,16 +104,21 @@
       air: Forms(shown: "AIR 41°", said: "Air 41 degrees")
     )
 
+    /// The lines as the server sends them, with its brackets.
     private static let kit = [
       Piece(
         id: "1", name: "Janji Rover Half-zip",
-        line: Forms(shown: "8 of 9 DIALED · LAST SUN", said: "8 of 9 dialed, last Sunday")
+        line: Forms(
+          shown: "DIALED [8 OF 9] · [32–41°]", said: "Dialed 8 of 9, 32 to 41 degrees"
+        )
       ),
       Piece(
         id: "2", name: "Tracksmith Session Tights",
-        line: Forms(shown: "6 of 7 DIALED", said: "6 of 7 dialed")
+        line: Forms(
+          shown: "NOT ENOUGH [twice] · [32–41°]", said: "Not enough twice, 32 to 41 degrees"
+        )
       ),
-      Piece(id: "3", name: nil, line: Forms(shown: "3 RUNS", said: "3 runs"))
+      Piece(id: "3", name: nil, line: Forms(shown: "NO VERDICTS YET", said: "No verdicts yet"))
     ]
 
     private static func answer(
@@ -118,7 +143,7 @@
         whyNots: whyNots.map { name in
           WhyNot(
             id: name, question: "Why not the \(name)?",
-            answer: "You ran a bit warm in it the last two times it was like this."
+            answer: "You marked the \(name) too much twice in this band."
           )
         },
         coverage: CoverageRung.three

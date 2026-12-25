@@ -47,9 +47,11 @@ struct HomeModelTests {
     #expect(model.page == page)
   }
 
-  @Test func `a page that closed has the account asked about again`() async {
+  @Test func `a page that closed has the account asked about again, and is counted`() async {
+    #expect(model.pagesClosed == 0)
     await model.pageClosed()
     #expect(asked.calls == ["refresh"])
+    #expect(model.pagesClosed == 1)
   }
 
   @Test func `signing out only signs out`() async {

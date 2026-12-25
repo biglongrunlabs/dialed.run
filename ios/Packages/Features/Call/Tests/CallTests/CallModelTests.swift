@@ -12,6 +12,7 @@ private final class ToldCalls: CallSource {
     var asks: [CallAsk] = []
     var answers: [Result<CallAnswer, any Error>] = []
     var during: (@Sendable (CallAsk) async -> Void)?
+    var holds: [AsyncStream<Void>] = []
   }
 
   private let state = Mutex(State())
@@ -28,11 +29,25 @@ private final class ToldCalls: CallSource {
     state.withLock { $0.during = work }
   }
 
+  /// Keeps the next asks on their way, one stream for each, until it ends.
+  func hold(_ holds: AsyncStream<Void>...) {
+    state.withLock { $0.holds = holds }
+  }
+
+  func hasAsked(_ times: Int) async {
+    while asks.count < times {
+      await Task.yield()
+    }
+  }
+
   func call(_ ask: CallAsk) async throws -> CallAnswer {
-    let (answer, during) = state.withLock { state in
+    let (answer, during, hold) = state.withLock { state in
       state.asks.append(ask)
       let answer = state.answers.count > 1 ? state.answers.removeFirst() : state.answers[0]
-      return (answer, state.during)
+      return (answer, state.during, state.holds.isEmpty ? nil : state.holds.removeFirst())
+    }
+    if let hold {
+      for await _ in hold {}
     }
     await during?(ask)
     return try answer.get()
@@ -58,18 +73,21 @@ private func refused(_ code: String) -> APIFailure {
 
 @MainActor
 final class CallModelTests {
+  /// The clock starts at 6:12 AM there.
+  private static let chicago = TimeZone(identifier: "America/Chicago") ?? .gmt
+
   private let source = ToldCalls()
   private let time = MovingClock()
   private var gates = 0
 
   private func model() -> CallModel {
-    CallModel(source: source, clock: time) { [weak self] in self?.gates += 1 }
+    CallModel(source: source, clock: time, zone: Self.chicago) { [weak self] in self?.gates += 1 }
   }
 
   private func called(_ call: TheCall = theCall()) async -> CallModel {
     source.answer(.success(.call(call)))
     let model = model()
-    await model.appear()
+    await model.appear(pagesClosed: 0)
     return model
   }
 
@@ -94,7 +112,7 @@ final class CallModelTests {
   @Test func `before there is a Call there is a count, and no hour to choose`() async {
     source.answer(.success(.count(toGo)))
     let model = model()
-    await model.appear()
+    await model.appear(pagesClosed: 0)
     #expect(model.content == .count(toGo))
     #expect(model.effort == nil)
     model.chooseHour()
@@ -104,13 +122,38 @@ final class CallModelTests {
   @Test func `a Call is read again once it is old`() async {
     let model = await called()
     time.move(299)
-    await model.appear()
+    await model.appear(pagesClosed: 0)
     #expect(source.asks.count == 1)
     time.move(1)
-    await model.appear()
+    await model.appear(pagesClosed: 0)
     #expect(source.asks.count == 2)
-    await model.appear()
+    await model.appear(pagesClosed: 0)
     #expect(source.asks.count == 2)
+  }
+
+  @Test func `a page put away has the count asked for again, once`() async {
+    source.answer(.success(.count(toGo)), .success(.call(theCall())))
+    let model = model()
+    await model.appear(pagesClosed: 0)
+    #expect(model.content == .count(toGo))
+    await model.appear(pagesClosed: 1)
+    #expect(model.content == .call(theCall()))
+    await model.appear(pagesClosed: 1)
+    #expect(source.asks.count == 2)
+  }
+
+  @Test func `a page put away while an ask is on its way asks again, with its pick`() async {
+    let model = await called()
+    let later = theCall(CallHour(day: .today, time: clock(6), isUTC: false), effort: .race)
+    source.answer(.success(.call(theCall(effort: .race))), .success(.call(later)))
+    source.during { [source] _ in
+      if source.asks.count == 2 {
+        await model.appear(pagesClosed: 1)
+      }
+    }
+    await model.pick(.race)
+    #expect(source.asks.suffix(2) == [CallAsk(effort: .race), CallAsk(effort: .race)])
+    #expect(model.content == .call(later))
   }
 
   @Test func `coming back while an ask is on its way asks nothing more`() async {
@@ -118,9 +161,9 @@ final class CallModelTests {
     let model = model()
     source.during { _ in
       #expect(await model.isLoading)
-      await model.appear()
+      await model.appear(pagesClosed: 0)
     }
-    await model.appear()
+    await model.appear(pagesClosed: 0)
     #expect(source.asks.count == 1)
   }
 
@@ -155,6 +198,26 @@ final class CallModelTests {
     #expect(source.asks.count == 3)
   }
 
+  @Test func `a day picked is the runner's until it is over, and then the hour's next`() async {
+    let model = await called()
+    model.chooseHour()
+    model.hourPick?.choose(clock(5, 30))
+    await model.showHour()
+    // A minute before midnight.
+    time.move(17 * 3600 + 47 * 60)
+    await model.reload()
+    #expect(source.asks.last == CallAsk(day: .tomorrow, time: .clock(clock(5, 30))))
+    // A minute to five.
+    time.move(5 * 3600)
+    await model.appear(pagesClosed: 0)
+    #expect(source.asks.last == CallAsk(time: .clock(clock(5, 30))))
+    // An hour picked on the new day is that day's again.
+    model.chooseHour()
+    model.hourPick?.choose(.today)
+    await model.showHour()
+    #expect(source.asks.last == CallAsk(day: .today, time: .clock(clock(6, 15))))
+  }
+
   @Test func `the newest ask wins, whichever answer comes last`() async {
     let model = await called()
     source.answer(
@@ -168,6 +231,29 @@ final class CallModelTests {
     await model.pick(.steady)
     #expect(model.content == .call(theCall(effort: .race)))
     #expect(model.effort == .race)
+    #expect(!model.isLoading)
+  }
+
+  @Test(arguments: [APIFailure.unreachable, CancellationError()] as [any Error])
+  func `an ask that ends badly leaves alone a newer one for the same`(error: any Error) async {
+    source.answer(.failure(error), .success(.call(theCall())))
+    let (olderHold, letOlderEnd) = AsyncStream.makeStream(of: Void.self)
+    let (newerHold, letNewerEnd) = AsyncStream.makeStream(of: Void.self)
+    source.hold(olderHold, newerHold)
+    let model = model()
+    let older = Task { await model.appear(pagesClosed: 0) }
+    await source.hasAsked(1)
+    let newer = Task { await model.reload() }
+    await source.hasAsked(2)
+    letOlderEnd.finish()
+    await older.value
+    #expect(model.isLoading)
+    #expect(model.notice == nil)
+    letNewerEnd.finish()
+    await newer.value
+    #expect(source.asks == [CallAsk(), CallAsk()])
+    #expect(model.content == .call(theCall()))
+    #expect(model.failures == 0)
     #expect(!model.isLoading)
   }
 
@@ -214,7 +300,7 @@ final class CallModelTests {
   func `with no Call to show, a failure says why`(failure: APIFailure, cause: String) async {
     source.answer(.failure(failure))
     let model = model()
-    await model.appear()
+    await model.appear(pagesClosed: 0)
     #expect(model.content == .nothing)
     #expect(model.notice?.text == cause)
     #expect(model.failures == 1)
@@ -247,18 +333,18 @@ final class CallModelTests {
   @Test(arguments: [("TERMS_NOT_ACCEPTED", 1), ("ACCOUNT_LEAVING", 1), ("INTERNAL", 0)])
   func `a refusal for something unfinished asks the root`(code: String, times: Int) async {
     source.answer(.failure(refused(code)))
-    await model().appear()
+    await model().appear(pagesClosed: 0)
     #expect(gates == times)
   }
 
   @Test func `a cancelled ask says nothing, and is asked again`() async {
     source.answer(.failure(CancellationError()))
     let model = model()
-    await model.appear()
+    await model.appear(pagesClosed: 0)
     #expect(model.content == .loading)
     #expect(model.failures == 0)
     #expect(!model.isLoading)
-    await model.appear()
+    await model.appear(pagesClosed: 0)
     #expect(source.asks.count == 2)
   }
 }

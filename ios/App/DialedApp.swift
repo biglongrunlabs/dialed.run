@@ -38,7 +38,11 @@ struct DialedApp: App {
                 root.entryModel(run, root: model)
               }
             case .closet: ClosetView(model: root.closetModel(root: model))
-            case .call: CallScreen(model: root.callModel(root: model), logRun: home.logRun)
+            case .call:
+              CallScreen(
+                model: root.callModel(root: model), pagesClosed: home.pagesClosed,
+                logRun: home.logRun
+              )
             case .you: YouView(model: home)
             }
           }

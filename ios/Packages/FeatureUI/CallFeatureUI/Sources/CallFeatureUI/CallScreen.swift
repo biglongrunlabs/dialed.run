@@ -9,12 +9,15 @@ import DialedDomain
 public struct CallScreen: View {
   @Environment(\.scenePhase) private var phase
   @State private var model: CallModel
+  private let pagesClosed: Int
   private let logRun: () -> Void
 
   /// It keeps the first model it is given for as long as it is on screen.
-  /// `logRun` starts a run's log.
-  public init(model: CallModel, logRun: @escaping () -> Void) {
+  /// `pagesClosed` counts the website's pages put away, and `logRun` starts a
+  /// run's log.
+  public init(model: CallModel, pagesClosed: Int, logRun: @escaping () -> Void) {
     _model = State(initialValue: model)
+    self.pagesClosed = pagesClosed
     self.logRun = logRun
   }
 
@@ -36,12 +39,18 @@ public struct CallScreen: View {
       }
     }
     .refreshable { await model.reload() }
-    .task(id: phase) {
+    .task(id: Visit(phase: phase, pagesClosed: pagesClosed)) {
       if phase == .active {
-        await model.appear()
+        await model.appear(pagesClosed: pagesClosed)
       }
     }
   }
+}
+
+/// What the screen asks again for when it changes.
+private struct Visit: Equatable {
+  let phase: ScenePhase
+  let pagesClosed: Int
 }
 
 /// Where the hour, the verb and the kit will be.

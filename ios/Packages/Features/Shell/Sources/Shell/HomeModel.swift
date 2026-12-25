@@ -9,6 +9,9 @@ public import Observation
 public final class HomeModel {
   public var tab = AppTab.feed
   public var page: WebPage?
+  /// Counts the pages put away. What the runner did on one may have changed
+  /// what a tab shows, so a tab asks again when this moves on.
+  public private(set) var pagesClosed = 0
   public private(set) var signingOut = ControlModel()
 
   private let refresh: @MainActor () async -> Void
@@ -35,6 +38,7 @@ public final class HomeModel {
   }
 
   public func pageClosed() async {
+    pagesClosed += 1
     await refresh()
   }
 

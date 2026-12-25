@@ -76,7 +76,7 @@ struct CallTests {
       "body": Self.forms("You have [1 run].", "You have 1 run."),
       "noForecast": Self.forms("PROBABLE · 22 RUNS", "Probable, 22 runs"),
       "pieces": [
-        ["pieceId": "P1", "name": "Tee", "line": Self.forms("3 RUNS", "3 runs")],
+        ["pieceId": "P1", "name": "Tee", "line": Self.forms("DIALED [2 OF 3]", "Dialed 2 of 3")],
         ["pieceId": "P2", "line": Self.forms("1 RUN", "1 run")]
       ],
       "paragraph": "It's damp.",
@@ -103,7 +103,7 @@ struct CallTests {
         air: Forms(shown: "AIR 5°", said: "Air 5 degrees")
       ),
       pieces: [
-        .init(id: "P1", name: "Tee", line: Forms(shown: "3 RUNS", said: "3 runs")),
+        .init(id: "P1", name: "Tee", line: Forms(shown: "DIALED 2 OF 3", said: "Dialed 2 of 3")),
         .init(id: "P2", name: nil, line: Forms(shown: "1 RUN", said: "1 run"))
       ],
       paragraph: "It's damp.",

@@ -68,7 +68,7 @@ public struct TheCall: Equatable, Sendable {
     public init(id: String, name: String?, line: Forms) {
       self.id = id
       self.name = name
-      self.line = line
+      self.line = line.withoutBrackets
     }
   }
 

@@ -53,6 +53,8 @@
     case conditionsMatched
     case conditionsWidened
     case callLearning
+    /// One verdict short, and then the first Call.
+    case callFirst
     /// Verdicts given, and none on a run with conditions.
     case callNoneCounted
     /// Everything a Call can have.

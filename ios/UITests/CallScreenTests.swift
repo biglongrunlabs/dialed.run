@@ -40,7 +40,7 @@ final class CallScreenTests: XCTestCase {
   func testABorrowedCallSaysSoInItsHeading() {
     let page = openCall("callBorrowed")
     expect(page.heading("Borrowed call, Probably wear"), "the heading")
-    expect(page.text(containing: "This leans on other runners."), "whose runs")
+    expect(page.text(containing: "This comes from other runners"), "whose runs")
     keepScreenshot(of: page.app, "borrowed call")
   }
 
@@ -59,6 +59,15 @@ final class CallScreenTests: XCTestCase {
     expect(page.text(containing: "4 of 15 verdicts counted"), "the progress")
     expect(page.button("Log a run"), "Log a run")
     keepScreenshot(of: page.app, "before the first call")
+  }
+
+  @MainActor
+  func testARunLoggedOnTheWebsiteIsCountedOnceItsPageIsPutAway() {
+    let page = openCall("callFirst")
+    expect(page.heading("1 more verdict"), "the count")
+    page.button("Log a run").tap()
+    page.closeTheWebsite()
+    expect(page.heading("Wear this"), "the first Call")
   }
 
   @MainActor
@@ -117,7 +126,7 @@ final class CallScreenTests: XCTestCase {
     let first = page.button("Why not the Houdini Jacket?")
     page.bringToTheMiddle(first)
     first.tap()
-    expect(page.text(containing: "You ran a bit warm in it"), "the answer")
+    expect(page.text(containing: "You marked the Houdini Jacket too much twice"), "the answer")
     let more = page.button("2 more why-nots")
     page.bringToTheMiddle(more)
     XCTAssertFalse(page.button("Why not the Trail Cap?").exists)

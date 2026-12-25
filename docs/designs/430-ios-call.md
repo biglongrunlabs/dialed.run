@@ -36,13 +36,21 @@ Three steps, each usable:
 | a later ask failed    | why and Try again, over the Call it had; the pick goes back |
 | a gate in the way     | the root asks what is unfinished, as the closet does        |
 
-- **The newest ask wins.** Picking twice drops the first answer when it lands late.
+- **The newest ask wins.** Picking twice drops the first answer when it lands late,
+  and so does asking the same thing twice: each send has a number.
+- **A page put away asks again.** The shell counts the website's pages closed over
+  it, so a run logged there moves the count at once. A page the Closet opened is
+  its own, and waits for the next read.
+- **A picked day ends at midnight.** Asked again on a later day, "Tomorrow" is left
+  out, and the server takes the next time that hour comes. The API does not send
+  the runner's zone, so midnight is the phone's.
 - **No copy on the phone** (item 15): a Call is for an hour that passes. Coming
   back after `FeedTiming.staleMinutes` reads it again.
 - **The credit** is a link with an underline and no arrow; VoiceOver says it opens
   the web (iOS-1 item 10e).
 - **One heading**: the verb, or the count. "The Call" is a plain title, as on the
   website, so the screen passes no title to the frame.
+- **Brackets** are the engine's slots and are not drawn (Round 62, 364.1).
 - **Why-nots** are buttons that say if they are open. "2 more" goes once pressed,
   and focus moves to the first row it showed.
 
@@ -54,8 +62,8 @@ Three steps, each usable:
 ## Contract touches
 
 - Schema, routes, bindings, queues, crons: **none**. No third-party package.
-- `/v1/call`'s count gains `threshold`, in a PR of its own (#2223; owner,
-  2026-12-23), so 15 is never typed in Swift.
+- `/v1/call`'s count gains `threshold` (#2223; owner, 2026-12-23), so 15 is never
+  typed in Swift.
 - `ios/project.yml`: the two new packages and nothing else (owner, 2026-12-23).
 - `scripts/ios/golden-vectors.ts` (protected): `call.json`.
 - Shared with the feed (429): the two failure sentences and the weather credit.
