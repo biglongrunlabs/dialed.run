@@ -1,14 +1,12 @@
 # Names of the iOS design contract no screen draws yet, in the contract's order.
 # test/ios/design-use-sites.node.test.ts reads this: take a name out when you use it.
 Role.placeholder
-Role.photo
 Role.dialedText
 Role.unread
 Role.hivizText
 Role.dialedTint
 Role.teal
 TypeStep.display
-TypeStep.lead
 Glyph.log
 Glyph.singlet
 Glyph.tee
@@ -57,7 +55,6 @@ Glyph.duplicate
 Glyph.more
 Glyph.back
 Glyph.forward
-Glyph.openWeb
 Glyph.check
 Glyph.drag
 Glyph.undo

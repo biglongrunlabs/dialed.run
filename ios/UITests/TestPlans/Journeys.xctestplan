@@ -19,14 +19,22 @@
   "testTargets": [
     {
       "skippedTests": [
+        "ClosetScreenTests",
         "ColorSpecimenTests",
+        "FinishFirstScreenTests",
         "FormSpecimenTests",
+        "HarnessRuleTests",
+        "HarnessScreenTests",
         "IconSpecimenTests",
         "MotionSpecimenTests",
-        "PlaceholderScreenTests",
+        "PhotoSpecimenTests",
+        "PlantedFailureScreenTests",
         "PrimitiveSpecimenTests",
+        "ProbeTests",
         "SheetSpecimenTests",
         "ShellSpecimenTests",
+        "SignInScreenTests",
+        "TabsScreenTests",
         "TypeSpecimenTests"
       ],
       "target": {
