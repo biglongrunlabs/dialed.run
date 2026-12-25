@@ -154,7 +154,7 @@ private struct AuthorRow: View {
   let author: PostAuthor
 
   var body: some View {
-    HStack(alignment: .top, spacing: Space.step3) {
+    layout {
       Monogram(author.initial)
       VStack(alignment: .leading, spacing: Space.step1) {
         Text(verbatim: author.name)
@@ -173,6 +173,13 @@ private struct AuthorRow: View {
         marks
       }
     }
+  }
+
+  /// Beside the letter, the largest text has no room for "Yesterday" on a line.
+  private var layout: AnyLayout {
+    size.isAccessibilitySize
+      ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.step3))
+      : AnyLayout(HStackLayout(alignment: .top, spacing: Space.step3))
   }
 
   private var marks: some View {
