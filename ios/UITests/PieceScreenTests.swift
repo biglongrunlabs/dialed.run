@@ -1,3 +1,4 @@
+import DialedDomain
 import XCTest
 
 /// A piece's page in each of its states (iOS-2 item 3; design 431).
@@ -10,6 +11,7 @@ final class PieceScreenTests: XCTestCase {
     expect(page.button("Shop page, opens the web"), "the shop's page")
     expect(page.button("Retire, opens the web"), "Retire")
     keepScreenshot(of: page.app, "piece")
+    checkScreen(page.app, .pieceDetail, state: "piece")
   }
 
   @MainActor
@@ -27,6 +29,7 @@ final class PieceScreenTests: XCTestCase {
     let page = open("Patagonia Houdini Jacket", in: "closetFull")
     expect(page.text(containing: "Being checked"), "the check")
     keepScreenshot(of: page.app, "piece, its photo being checked")
+    checkScreen(page.app, .pieceDetail, state: "piece-its-photo-being-checked")
   }
 
   @MainActor
@@ -35,6 +38,7 @@ final class PieceScreenTests: XCTestCase {
     expect(page.heading("Janji Rover Half-zip"), "its name")
     XCTAssertFalse(page.text(containing: "87% merino").exists)
     keepScreenshot(of: page.app, "piece, loading")
+    checkScreen(page.app, .pieceDetail, state: "piece-loading")
   }
 
   @MainActor
@@ -44,6 +48,7 @@ final class PieceScreenTests: XCTestCase {
     expect(page.button("Try again"), "Try again")
     expect(page.heading("Janji Rover Half-zip"), "what the list knew")
     keepScreenshot(of: page.app, "piece, offline")
+    checkScreen(page.app, .pieceDetail, state: "piece-offline")
   }
 
   @MainActor

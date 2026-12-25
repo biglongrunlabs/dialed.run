@@ -1,3 +1,4 @@
+import DialedDomain
 import XCTest
 
 /// Adding a photo to a piece: the menu, "Check the blur" in each of its states,
@@ -10,11 +11,13 @@ final class PhotoScreenTests: XCTestCase {
     expect(page.text(containing: "Auto-blur covered 1 area."), "what was found")
     XCTAssertTrue(page.button("Blur middle").isSelected, "the face's cell")
     keepScreenshot(of: page.app, "check the blur, a face")
+    checkScreen(page.app, .addByLink, state: "check-the-blur-a-face")
     page.button("Blur middle").tap()
     expect(page.text(containing: "Nothing is covered now."), "nothing is left")
     page.button("Blur top-left").tap()
     expect(page.text(containing: "You covered 1 area. Tap one to undo."), "the cell")
     keepScreenshot(of: page.app, "check the blur, a cell")
+    checkScreen(page.app, .addByLink, state: "check-the-blur-a-cell")
   }
 
   @MainActor
@@ -32,6 +35,7 @@ final class PhotoScreenTests: XCTestCase {
     let page = check(faces: "none")
     expect(page.text(containing: "Auto-blur found nothing to cover."), "the sentence")
     keepScreenshot(of: page.app, "check the blur, nothing found")
+    checkScreen(page.app, .addByLink, state: "check-the-blur-nothing-found")
   }
 
   @MainActor
@@ -47,6 +51,7 @@ final class PhotoScreenTests: XCTestCase {
     XCTAssertTrue(page.image("Outfit photo.").exists, "it does not say to tap")
     XCTAssertFalse(page.button("Blur middle").exists, "nothing to tap")
     keepScreenshot(of: page.app, "check the blur, off")
+    checkScreen(page.app, .addByLink, state: "check-the-blur-off")
   }
 
   @MainActor
@@ -56,6 +61,7 @@ final class PhotoScreenTests: XCTestCase {
     XCTAssertFalse(page.button("Use this photo").exists)
     XCTAssertTrue(page.button("Pick another").exists)
     keepScreenshot(of: page.app, "check the blur, failed")
+    checkScreen(page.app, .addByLink, state: "check-the-blur-failed")
   }
 
   @MainActor
@@ -114,6 +120,7 @@ final class PhotoScreenTests: XCTestCase {
     XCTAssertTrue(page.button("Try again").exists)
     XCTAssertFalse(page.button("Add to closet").exists, "it is not added twice")
     keepScreenshot(of: page.app, "photo owed")
+    checkScreen(page.app, .addByLink, state: "photo-owed")
     page.button("Done").tap()
     XCTAssertTrue(page.screen("addByLink").waitForNonExistence(timeout: 5), "it closes")
   }
@@ -145,6 +152,7 @@ final class PhotoScreenTests: XCTestCase {
     XCTAssertFalse(page.button("Add a photo").exists)
     XCTAssertTrue(page.image("Photo 1 of 1").exists, "it is still shown")
     keepScreenshot(of: page.app, "photo being sent")
+    checkScreen(page.app, .addByLink, state: "photo-being-sent")
     page.button("Close").tap()
     XCTAssertTrue(page.screen("addByLink").waitForNonExistence(timeout: 5), "the piece is saved")
   }

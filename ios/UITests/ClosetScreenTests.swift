@@ -1,3 +1,4 @@
+import DialedDomain
 import XCTest
 
 /// The closet's grid and its other states (iOS-2 items 2 and 15; design 415).
@@ -12,6 +13,7 @@ final class ClosetScreenTests: XCTestCase {
     XCTAssertTrue(halfZip.label.contains("Most dialed"), halfZip.label)
     XCTAssertFalse(page.piece("Nike Pegasus 41").exists, "a retired piece")
     keepScreenshot(of: page.app, "closet")
+    checkScreen(page.app, .closet, state: "closet")
   }
 
   @MainActor
@@ -21,16 +23,19 @@ final class ClosetScreenTests: XCTestCase {
     page.button("Filter").tap()
     expect(page.button("Tops, 2"), "Tops")
     keepScreenshot(of: page.app, "closet filters")
+    checkScreen(page.app, .closet, state: "closet-filters")
     page.button("Tops, 2").tap()
     page.button("Covered, 1").tap()
     page.button("Close").tap()
     expect(page.heading("Closet, 1, Tops"), "one of the tops")
     keepScreenshot(of: page.app, "closet, filtered")
+    checkScreen(page.app, .closet, state: "closet-filtered")
     page.button("Filter, 2").tap()
     page.button("Partial, 1").tap()
     page.button("Close").tap()
     expect(page.text(containing: "Nothing in your closet matches these filters."), "no match")
     keepScreenshot(of: page.app, "closet, no match")
+    checkScreen(page.app, .closet, state: "closet-no-match")
     page.button("Clear filters").tap()
     expect(page.heading("Closet, 3 pieces"), "all of them")
   }
@@ -60,6 +65,7 @@ final class ClosetScreenTests: XCTestCase {
     XCTAssertTrue(page.heading("Untested").exists, "why there is no bar")
     XCTAssertFalse(page.control("Lowest").exists)
     keepScreenshot(of: page.app, "closet filters, no ranges")
+    checkScreen(page.app, .closet, state: "closet-filters-no-ranges")
   }
 
   @MainActor
@@ -86,6 +92,7 @@ final class ClosetScreenTests: XCTestCase {
     expect(retired, "the switch")
     retired.tap()
     keepScreenshot(of: page.app, "closet filters, retired")
+    checkScreen(page.app, .closet, state: "closet-filters-retired")
     page.button("Close").tap()
     expect(page.heading("Closet, 4 pieces"), "the retired one too")
     expect(page.button("Filter"), "it is not counted as a filter")
@@ -119,6 +126,7 @@ final class ClosetScreenTests: XCTestCase {
     expect(page.heading("Closet, Nothing in here yet"), "the empty title")
     expect(page.button("Add a piece"), "Add a piece")
     keepScreenshot(of: page.app, "empty closet")
+    checkScreen(page.app, .closet, state: "empty-closet")
   }
 
   @MainActor
@@ -127,6 +135,7 @@ final class ClosetScreenTests: XCTestCase {
     expect(page.text(containing: "Your connection dropped."), "the reason")
     XCTAssertFalse(page.button("Add a piece").exists)
     keepScreenshot(of: page.app, "closet, offline")
+    checkScreen(page.app, .closet, state: "closet-offline")
   }
 
   @MainActor
@@ -135,6 +144,7 @@ final class ClosetScreenTests: XCTestCase {
     expect(page.text(containing: "Your connection dropped."), "the reason")
     expect(page.piece("Janji Rover Half-zip"), "the piece from the copy")
     keepScreenshot(of: page.app, "closet, from the copy")
+    checkScreen(page.app, .closet, state: "closet-from-the-copy")
   }
 
   @MainActor
@@ -167,5 +177,6 @@ final class ClosetScreenTests: XCTestCase {
     let page = launchStubbed("closetLoading", on: "closet")
     expect(page.heading("Closet"), "the title")
     keepScreenshot(of: page.app, "closet, loading")
+    checkScreen(page.app, .closet, state: "closet-loading")
   }
 }

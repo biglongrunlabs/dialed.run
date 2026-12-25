@@ -1,3 +1,4 @@
+import DialedDomain
 import XCTest
 
 /// Adding a piece by its link, in each of its states (iOS-2 item 4; design
@@ -11,6 +12,7 @@ final class AddByLinkScreenTests: XCTestCase {
     XCTAssertEqual(page.field("Model / name").value as? String, "Rover Half-zip")
     expect(page.heading("Already in your closet, Tops"), "the pieces like it")
     keepScreenshot(of: page.app, "add by link, filled")
+    checkScreen(page.app, .addByLink, state: "add-by-link-filled")
     page.button("Add to closet").tap()
     XCTAssertTrue(page.screen("addByLink").waitForNonExistence(timeout: 5), "it closes")
   }
@@ -21,6 +23,7 @@ final class AddByLinkScreenTests: XCTestCase {
     expect(page.text(containing: "Reading"), "the wait")
     XCTAssertEqual(page.field("Brand").value as? String, "Janji")
     keepScreenshot(of: page.app, "add by link, reading")
+    checkScreen(page.app, .addByLink, state: "add-by-link-reading")
   }
 
   @MainActor
@@ -31,6 +34,7 @@ final class AddByLinkScreenTests: XCTestCase {
       page.field("Product link, optional").value as? String, "https://janji.com/rover"
     )
     keepScreenshot(of: page.app, "add by link, missed")
+    checkScreen(page.app, .addByLink, state: "add-by-link-missed")
     page.button("Add to closet").tap()
     expect(page.text(containing: "Give it a name."), "the field to fix")
   }
@@ -40,6 +44,7 @@ final class AddByLinkScreenTests: XCTestCase {
     let page = paste(in: "linkNoReads")
     expect(page.text(containing: "No reads left"), "the reason")
     keepScreenshot(of: page.app, "add by link, no reads left")
+    checkScreen(page.app, .addByLink, state: "add-by-link-no-reads-left")
   }
 
   @MainActor
@@ -48,6 +53,7 @@ final class AddByLinkScreenTests: XCTestCase {
     expect(page.text(containing: "That link isn't allowed here."), "the reason")
     XCTAssertFalse(page.button("Add to closet").exists)
     keepScreenshot(of: page.app, "add by link, refused")
+    checkScreen(page.app, .addByLink, state: "add-by-link-refused")
   }
 
   @MainActor
@@ -56,6 +62,7 @@ final class AddByLinkScreenTests: XCTestCase {
     expect(page.text(containing: "Your connection dropped."), "the reason")
     XCTAssertEqual(page.field("Paste a product link").value as? String, "janji.com/rover")
     keepScreenshot(of: page.app, "add by link, offline")
+    checkScreen(page.app, .addByLink, state: "add-by-link-offline")
   }
 
   @MainActor
