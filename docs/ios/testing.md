@@ -38,7 +38,9 @@ The commands an agent works with (design 392). Each is a script in
   changed;
 - `--size ax5`, `--appearance light|dark`, `--reduce-motion`, `--record`:
   reach the tests as `DIALED_SIZE`, `DIALED_APPEARANCE`,
-  `DIALED_REDUCE_MOTION` and `A11Y_RECORD`;
+  `DIALED_REDUCE_MOTION` and `A11Y_RECORD`. A test that names its own look or
+  size keeps it, and a design-system specimen always names its look, so
+  `--appearance dark` darkens only the tests that name none;
 - `--fresh`: erases the simulator first.
 
 They build first when a source is newer than the last build. A device

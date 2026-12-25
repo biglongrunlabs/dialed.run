@@ -169,14 +169,13 @@ struct AppPage {
 @MainActor
 extension XCTestCase {
   /// Launches the app in a state its debug hooks play, with no server, and
-  /// waits for `screen`.
+  /// waits for `screen`. The look and the size are the run's, unless named.
   func launchStubbed(
-    _ scenario: String, on screen: String, _ theme: XCUIDevice.Appearance = .light,
-    size: String = "UICTContentSizeCategoryL"
+    _ scenario: String, on screen: String, _ theme: XCUIDevice.Appearance? = nil,
+    size: String? = nil
   ) -> AppPage {
-    XCUIDevice.shared.appearance = theme
     let app = XCUIApplication()
-    app.launchArguments += ["-UIPreferredContentSizeCategoryName", size]
+    let theme = RunOptions.current.prepare(app, theme, size: size)
     app.launchEnvironment["DIALED_STUB_SCENARIO"] = scenario
     app.launch()
     let page = AppPage(app: app)
