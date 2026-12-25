@@ -37,6 +37,17 @@ public struct PostStrip {
   }
 }
 
+/// What can be done with a post from its press-and-hold menu, on the website.
+public struct PostAction {
+  let name: CopyKey
+  let run: () -> Void
+
+  public init(_ name: CopyKey, run: @escaping () -> Void) {
+    self.name = name
+    self.run = run
+  }
+}
+
 /// One shared run: whose and when, its first photo, then how far and in what
 /// weather (iOS-2 item 8). What a run does not have is left out.
 public struct PostCard<Credit: View>: View {
@@ -46,20 +57,23 @@ public struct PostCard<Credit: View>: View {
   private let place: PhotoPlace?
   private let strip: PostStrip
   private let said: String
+  private let menu: [PostAction]
   private let open: () -> Void
   private let credit: Credit
 
   /// `said` is the whole card as one stop, which opens the run. `credit` is a
-  /// stop of its own.
+  /// stop of its own. `menu` repeats what the run's own page offers; with
+  /// nothing in it, a press and hold does nothing (iOS-1 item 7g).
   public init(
     _ author: PostAuthor, photo: PhotoItem?, place: PhotoPlace?, strip: PostStrip, said: String,
-    open: @escaping () -> Void, @ViewBuilder credit: () -> Credit
+    menu: [PostAction] = [], open: @escaping () -> Void, @ViewBuilder credit: () -> Credit
   ) {
     self.author = author
     self.photo = photo
     self.place = place
     self.strip = strip
     self.said = said
+    self.menu = menu
     self.open = open
     self.credit = credit()
   }
@@ -80,9 +94,21 @@ public struct PostCard<Credit: View>: View {
       .accessibilityLabel(said)
       .accessibilityAddTraits(.isButton)
       .accessibilityAction(.default, open)
+      .accessibilityActions { choices }
       measures
     }
     .padding(.vertical, Space.step4)
+    .contextMenu { choices }
+  }
+
+  private var choices: some View {
+    ForEach(menu, id: \.name.text) { action in
+      Button(action: action.run) {
+        // iOS draws a menu itself, so the arrow is its own.
+        Label(action.name.text, systemImage: "arrow.up.right")
+      }
+      .accessibilityLabel(action.name.openingTheWeb)
+    }
   }
 
   private var measures: some View {

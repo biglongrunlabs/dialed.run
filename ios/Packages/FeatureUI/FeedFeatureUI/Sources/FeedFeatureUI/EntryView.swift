@@ -36,8 +36,11 @@ public struct EntryView: View {
       dismiss()
     }
     .webPage($model.page) {
-      load()
-      changed()
+      Task {
+        if await model.pageClosed() {
+          changed()
+        }
+      }
     }
     .fullScreenCover(item: $model.openPhoto) { opened in
       PhotoViewer(model.shown.map(photos) ?? [], from: opened.id) { model.openPhoto = nil }
@@ -50,7 +53,7 @@ public struct EntryView: View {
 
   private func photos(of page: EntryPage) -> [PhotoItem] {
     page.photos.map { address in
-      PhotoItem(id: "\(address)") { try await model.photo(address) }
+      PhotoItem(id: "\(address)", read: model.reads) { try await model.photo(address) }
     }
   }
 }

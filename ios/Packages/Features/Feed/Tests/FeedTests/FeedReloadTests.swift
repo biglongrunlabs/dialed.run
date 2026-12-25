@@ -1,0 +1,109 @@
+import DialedDomain
+import DialedMedia
+import DialedTestSupport
+import Feed
+import Foundation
+import Testing
+
+/// Reading the feed again, with a runner part of the way down it.
+@MainActor
+final class FeedReloadTests {
+  private let source = ToldFeed()
+  private let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+  private let clock = SettableClock(runStart + 7200)
+
+  deinit {
+    try? FileManager.default.removeItem(at: folder)
+  }
+
+  private func model() -> FeedModel {
+    FeedModel(
+      source: source, waitingRuns: source,
+      photos: PhotoLoader(source: source, folder: folder, clock: clock), clock: clock, stale: 300,
+      exits: .init {} log: { _ in }
+    )
+  }
+
+  private func tiles(_ model: FeedModel) -> [PostTile] {
+    guard case let .posts(tiles) = model.content else { return [] }
+    return tiles
+  }
+
+  @Test func `closing a page of the website keeps every page shown`() async {
+    source.answer(page("1", next: "a"))
+    source.answer(page("2", next: "b"), after: "a")
+    let model = model()
+    await model.appear()
+    await model.showMore()
+    await model.reload()
+    #expect(source.asked == [nil, "a", nil, "a"])
+    #expect(tiles(model).map(\.id) == ["1", "2"])
+    #expect(model.more == .offered)
+  }
+
+  @Test func `a page closed while the feed is being read has it read again`() async {
+    source.answer(page("1"))
+    let model = model()
+    source.during { [source] in
+      await model.reload()
+      source.answer(page("2"))
+    }
+    await model.appear()
+    #expect(source.asked == [nil, nil])
+    #expect(tiles(model).map(\.id) == ["2"])
+    #expect(!model.isLoading)
+    await model.refresh()
+    #expect(source.asked.count == 3)
+  }
+
+  @Test func `a page asked for while the feed is read again stays`() async {
+    source.answer(page("1", next: "a"))
+    source.answer(page("2"), after: "a")
+    let model = model()
+    await model.appear()
+    clock.time += 301
+    source.during { await model.showMore() }
+    await model.appear()
+    #expect(tiles(model).map(\.id) == ["1", "2"])
+    #expect(model.more == .end)
+  }
+
+  @Test func `only a read that works counts, so a failed photo is asked for again`() async {
+    source.answer(page("1"))
+    let model = model()
+    await model.appear()
+    #expect(model.reads == 1)
+    source.fail(CancellationError())
+    await model.reload()
+    #expect(model.reads == 1)
+    source.answer(page("1"))
+    await model.reload()
+    #expect(model.reads == 2)
+  }
+
+  @Test func `pulling the feed down asks the server for its photos again, once`() async throws {
+    source.answer(FeedPage(posts: [post(photos: ["p", "q"])], next: nil, following: 1))
+    let model = model()
+    await model.appear()
+    let photo = try #require(tiles(model).first?.photo)
+    _ = try await model.photo(photo)
+    await model.reload()
+    _ = try await model.photo(photo)
+    #expect(source.photos == 1)
+    await model.refresh()
+    _ = try await model.photo(photo)
+    _ = try await model.photo(photo)
+    #expect(source.photos == 2)
+  }
+
+  @Test func `another's run is reported on the website`() async throws {
+    source.answer(FeedPage(posts: [post(isOwn: true), post("2")], next: nil, following: 1))
+    let model = model()
+    #expect(model.isAtTop)
+    #expect(model.runPage == nil)
+    await model.appear()
+    #expect(tiles(model).map(\.isOwn) == [true, false])
+    try model.report(#require(tiles(model).last))
+    #expect(model.runPage == .report(id: "2"))
+  }
+}

@@ -165,6 +165,20 @@ final class EntryModelTests {
     #expect(model.page == .shop(shop.link))
   }
 
+  @Test func `only a page that may change the run reads it again`() async throws {
+    let model = model()
+    await model.load()
+    #expect(model.reads == 1)
+    try model.openShop(#require(ShopSite("https://shop.test/tee")))
+    #expect(await !model.pageClosed())
+    #expect(source.asked == ["K1"])
+    model.judge()
+    #expect(await model.pageClosed())
+    #expect(source.asked == ["K1", "K1"])
+    #expect(model.reads == 2)
+    #expect(await !model.pageClosed())
+  }
+
   @Test(arguments: [(true, RunWebPage.run(id: "K1")), (false, .report(id: "K1"))])
   func `the last row changes the runner's own run, and reports another's`(
     isOwn: Bool, page: RunWebPage

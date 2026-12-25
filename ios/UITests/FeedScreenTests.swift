@@ -135,6 +135,78 @@ final class FeedScreenTests: XCTestCase {
     expect(page.piece("@dana_k"), "its posts")
   }
 
+  /// Three runs go in over the one being read, which stays where it is.
+  @MainActor
+  func testRunsThatGoInAboveDoNotMoveTheOneBeingRead() {
+    let page = openFeed("feedGrows")
+    let reading = page.piece("@mark_t")
+    expect(reading, "the second post")
+    page.app.swipeUp(velocity: .slow)
+    XCTAssertTrue(reading.isHittable, "the run being read")
+    let before = reading.frame.minY
+
+    closeTheReport(of: "@mark_t", on: page)
+    // Time for the runs to go in, which nothing on screen may show.
+    XCTAssertFalse(page.piece("@new_2").waitForExistence(timeout: 3), "a run far above")
+    XCTAssertEqual(reading.frame.minY, before, accuracy: 10, "where it was")
+    keepScreenshot(of: page.app, "feed, runs above")
+    let newest = page.piece("@new_2")
+    for _ in 0 ..< 6 where !newest.isHittable {
+      page.app.swipeDown()
+    }
+    expect(newest, "the newest run, on top")
+  }
+
+  @MainActor
+  func testAtTheTopNewRunsShow() {
+    let page = openFeed("feedGrows")
+    closeTheReport(of: "@dana_k", on: page)
+    let newest = page.piece("@new_2")
+    expect(newest, "the newest run")
+    XCTAssertTrue(newest.isHittable, "in view")
+  }
+
+  @MainActor
+  func testPullingItDownBringsAPhotoThatFailed() {
+    let page = openFeed("feedGrows")
+    let post = page.piece("@dana_k")
+    expect(post, "the first post")
+    XCTAssertFalse(page.isPhotoDrawn(in: post), "a photo that failed")
+    keepScreenshot(of: page.app, "feed, a photo that failed")
+    let start = post.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.05))
+    start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: 400)))
+    expect(page.piece("@new_2"), "the feed, read again")
+    scroll(page, to: post)
+    XCTAssertTrue(page.isPhotoDrawn(in: post), "the photo")
+    keepScreenshot(of: page.app, "feed, the photo")
+  }
+
+  /// A press and hold offers what the run's own page does (iOS-1 item 7g).
+  @MainActor
+  func testHoldingAnothersPostOffersToReportIt() {
+    let page = openFeed("feedFull")
+    closeTheReport(of: "@dana_k", on: page)
+    press("Show more", on: page)
+    let own = page.piece("@stub")
+    scroll(page, to: own)
+    own.press(forDuration: 1)
+    XCTAssertFalse(page.button("Report this entry, opens the web").exists, "on their own run")
+  }
+
+  /// Opens the report from the post's menu, and closes the website again.
+  @MainActor
+  private func closeTheReport(of runner: String, on page: AppPage) {
+    page.piece(runner).press(forDuration: 1)
+    let report = page.button("Report this entry, opens the web")
+    expect(report, "the menu")
+    keepScreenshot(of: page.app, "feed, a post's menu")
+    report.tap()
+    let close = page.button("Close")
+    XCTAssertTrue(close.waitForExistence(timeout: 10), "the website")
+    close.tap()
+    XCTAssertTrue(close.waitForNonExistence(timeout: 5), "the feed again")
+  }
+
   @MainActor
   func testAtTheLargestTextARunStillFits() {
     let page = openFeed("feedFull", size: "UICTContentSizeCategoryAccessibilityXXXL")

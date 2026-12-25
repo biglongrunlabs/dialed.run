@@ -13,6 +13,7 @@ final class ToldFeed: FeedSource, PhotoSource, WaitingRunSource {
     var asked: [String?] = []
     var during: (@Sendable () async -> Void)?
     var waiting: ReadyRun?
+    var photos = 0
   }
 
   private let state = Mutex(State())
@@ -20,6 +21,11 @@ final class ToldFeed: FeedSource, PhotoSource, WaitingRunSource {
   /// The cursor of each page asked for, in order.
   var asked: [String?] {
     state.withLock(\.asked)
+  }
+
+  /// How many times a photo was asked for.
+  var photos: Int {
+    state.withLock(\.photos)
   }
 
   func answer(_ page: FeedPage, after cursor: String? = nil) {
@@ -63,7 +69,8 @@ final class ToldFeed: FeedSource, PhotoSource, WaitingRunSource {
   }
 
   func bytes(of address: PhotoAddress) async throws -> Data {
-    Data("\(address)".utf8)
+    state.withLock { $0.photos += 1 }
+    return Data("\(address)".utf8)
   }
 
   func waitingRun() async -> ReadyRun? {

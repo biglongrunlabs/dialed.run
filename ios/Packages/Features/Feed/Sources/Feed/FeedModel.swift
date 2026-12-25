@@ -43,6 +43,13 @@ public final class FeedModel {
     }
   }
 
+  /// How much of the feed a read asks for.
+  private enum Pages {
+    case first
+    /// As many as are on screen, so the runner keeps their place.
+    case asShown
+  }
+
   private struct Shown {
     var posts: [Post]
     var next: String?
@@ -65,15 +72,27 @@ public final class FeedModel {
   /// last.
   public private(set) var failures = 0
   public private(set) var isLoading = false
+  /// Counts the reads that worked. A photo that failed is asked for again after
+  /// each.
+  public private(set) var reads = 0
   /// Show more, which is one attempt at a time.
   public private(set) var paging = ControlModel()
+  /// Whether the feed is scrolled to its top, where new runs are shown. Below
+  /// it, they go in over what the runner is reading.
+  public var isAtTop = true
   /// The run whose own page is open.
   public var opened: String?
   /// The page of the website that is open over this screen.
   public var page: WebPage?
+  /// The page of the website that is open for one run.
+  public var runPage: RunWebPage?
 
   private var shown: Shown?
+  private var isOutdated = false
   private var waiting: ReadyRun?
+  /// The photos the runner pulled the feed down over, which a copy on the
+  /// phone does not answer for.
+  private var pulled: Set<PhotoAddress> = []
   private let source: any FeedSource
   private let waitingRuns: any WaitingRunSource
   private let photos: PhotoLoader
@@ -124,15 +143,21 @@ public final class FeedModel {
     if let shown, clock.elapsed(since: shown.readAt) <= stale {
       return
     }
-    // As many pages as were shown, so the runner keeps their place.
-    await read(pages: shown?.pages ?? 1)
+    await read(.asShown)
   }
 
-  /// The runner pulled the feed down, pressed Try again, or closed a page of
-  /// the website.
+  /// The runner pressed Try again, or closed a page of the website. A read
+  /// that began before that may miss what they did there, so it is made again.
+  public func reload() async {
+    waiting = await waitingRuns.waitingRun()
+    isOutdated = isLoading
+    await read(.asShown)
+  }
+
+  /// The runner pulled the feed down.
   public func refresh() async {
     waiting = await waitingRuns.waitingRun()
-    await read(pages: 1)
+    await read(.first)
   }
 
   public func showMore() async {
@@ -158,6 +183,11 @@ public final class FeedModel {
     page = .findARunner
   }
 
+  /// Another runner's run, reported from the feed.
+  public func report(_ tile: PostTile) {
+    runPage = .report(id: tile.id)
+  }
+
   public func logWaitingRun() {
     if let waiting {
       exits.log(waiting.id)
@@ -165,17 +195,32 @@ public final class FeedModel {
   }
 
   public func photo(_ address: PhotoAddress) async throws -> Data {
-    try await photos.photo(address)
+    let bytes = try await photos.photo(address, again: pulled.contains(address))
+    pulled.remove(address)
+    return bytes
   }
 
-  private func read(pages: Int) async {
+  private func read(_ pages: Pages) async {
     if isLoading {
       return
     }
     isLoading = true
     defer { isLoading = false }
+    await readOnce(pages)
+    while isOutdated {
+      isOutdated = false
+      await readOnce(.asShown)
+    }
+  }
+
+  private func readOnce(_ pages: Pages) async {
     do {
-      shown = try await latest(pages: pages)
+      let latest = try await latest(pages)
+      if pages == .first {
+        pulled = Set(latest.posts.compactMap(\.firstPhoto))
+      }
+      shown = latest
+      reads += 1
       paging = ControlModel()
       notice = nil
     } catch {
@@ -186,7 +231,7 @@ public final class FeedModel {
     }
   }
 
-  private func latest(pages: Int) async throws -> Shown {
+  private func latest(_ pages: Pages) async throws -> Shown {
     let units = try await source.units()
     let readAt = clock.now()
     let first = try await source.feed(after: nil)
@@ -194,7 +239,9 @@ public final class FeedModel {
       posts: first.posts, next: first.next, pages: 1, following: first.following, units: units,
       readAt: readAt
     )
-    while shown.pages < pages, let cursor = shown.next {
+    // The runner may press Show more meanwhile, so the pages are counted at the
+    // end of each read and not before the first.
+    while pages == .asShown, shown.pages < self.shown?.pages ?? 1, let cursor = shown.next {
       try await shown.append(source.feed(after: cursor))
     }
     return shown

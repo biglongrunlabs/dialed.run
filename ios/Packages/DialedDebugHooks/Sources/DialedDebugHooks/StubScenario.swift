@@ -41,6 +41,9 @@
     case feedNoMore
     /// The feed is there, and none of its runs is any more.
     case feedRunGone
+    /// The first photo does not come. Each time the feed is read again there
+    /// are three more runs on top, and photos come.
+    case feedGrows
 
     var startsSignedIn: Bool {
       switch self {

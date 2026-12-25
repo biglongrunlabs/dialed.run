@@ -8,6 +8,8 @@ import DialedDomain
 public struct FeedView: View {
   @Environment(\.scenePhase) private var phase
   @State private var model: FeedModel
+  /// The first run in view.
+  @State private var topRun: String?
   private let entry: @MainActor (String) -> EntryModel
 
   /// It keeps the first model it is given for as long as it is on screen.
@@ -20,7 +22,7 @@ public struct FeedView: View {
   public var body: some View {
     Screen(.feed, .tabRoot(Forms(CopyKey.feed(.title).text))) {
       if let notice = model.notice {
-        StaleNotice(notice, age: nil, failures: model.failures, retry: refresh)
+        StaleNotice(notice, age: nil, failures: model.failures, retry: reload)
       }
       if let words = model.readyToLog {
         ReadyRow(words, action: model.logWaitingRun)
@@ -38,20 +40,33 @@ public struct FeedView: View {
         Posts(tiles: tiles, model: model)
       }
     }
+    .onScrollGeometryChange(for: Bool.self) { scroll in
+      scroll.contentOffset.y + scroll.contentInsets.top < 1
+    } action: { _, isAtTop in
+      model.isAtTop = isAtTop
+    }
+    .scrollPosition(id: place, anchor: .top)
     .refreshable { await model.refresh() }
     .task(id: phase) {
       if phase == .active {
         await model.appear()
       }
     }
-    .webPage($model.page, closed: refresh)
+    .webPage($model.page, closed: reload)
+    .webPage($model.runPage, closed: reload)
     .navigationDestination(item: $model.opened) { id in
-      EntryView(model: entry(id), changed: refresh)
+      EntryView(model: entry(id), changed: reload)
     }
   }
 
-  private func refresh() {
-    Task { await model.refresh() }
+  /// Holds the first run in view where it is while runs go in over it. At the
+  /// top nothing is held, so new runs are seen.
+  private var place: Binding<String?> {
+    Binding { model.isAtTop ? nil : topRun } set: { topRun = $0 }
+  }
+
+  private func reload() {
+    Task { await model.reload() }
   }
 }
 
@@ -90,16 +105,19 @@ private struct Posts: View {
   private var column: some View {
     LazyVStack(alignment: .leading, spacing: 0) {
       ForEach(tiles) { tile in
-        if tile.id != tiles.first?.id {
-          PostBand()
+        VStack(spacing: 0) {
+          if tile.id != tiles.first?.id {
+            PostBand()
+          }
+          PostCard(tile, from: model, isCreditHeard: tile.id == credited)
         }
-        PostCard(tile, from: model, isCreditHeard: tile.id == credited)
       }
       if model.more != .nothing {
         PostBand()
         foot.padding(.vertical, Space.step6).id(Part.foot)
       }
     }
+    .scrollTargetLayout()
   }
 
   /// The credit is on every card, and heard on the first alone.
@@ -137,11 +155,12 @@ private extension PostCard where Credit == WeatherCredit? {
         verdict: tile.verdict
       ),
       photo: tile.photo.map { address in
-        PhotoItem(id: "\(address)") { try await model.photo(address) }
+        PhotoItem(id: "\(address)", read: model.reads) { try await model.photo(address) }
       },
       place: tile.place,
       strip: PostStrip(tile.distance, conditions: tile.conditions, indoor: tile.indoor),
-      said: tile.said
+      said: tile.said,
+      menu: tile.isOwn ? [] : [PostAction(.entry(.report)) { model.report(tile) }]
     ) {
       model.opened = tile.id
     } credit: {

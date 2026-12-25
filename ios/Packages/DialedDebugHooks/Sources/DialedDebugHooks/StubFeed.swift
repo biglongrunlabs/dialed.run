@@ -6,9 +6,15 @@
   extension StubScenario {
     private static let secondPage = "2"
 
-    /// The runs a scenario's feed has, ending a while before `now`.
-    func feed(after cursor: String?, at now: Date) -> FeedPage {
+    /// The runs a scenario's feed has, ending a while before `now`, on the
+    /// `read`th time it is asked for.
+    func feed(after cursor: String?, read: Int, at now: Date) -> FeedPage {
       switch self {
+      case .feedGrows:
+        FeedPage(
+          posts: Self.newer(3 * (read - 1), now) + Self.latest(now) + Self.older(now), next: nil,
+          following: 3
+        )
       case .feedFull, .feedNoMore, .feedRunGone:
         if cursor == nil {
           FeedPage(posts: Self.latest(now), next: Self.secondPage, following: 3)
@@ -64,6 +70,13 @@
           device: "Garmin Forerunner 265"
         )
       ]
+    }
+
+    /// The last of them first.
+    private static func newer(_ count: Int, _ now: Date) -> [Post] {
+      (0 ..< count).reversed().map { place in
+        post("new\(place)", by: "new_\(place)", hoursBefore: 1, now, miles: 4)
+      }
     }
 
     private static func older(_ now: Date) -> [Post] {

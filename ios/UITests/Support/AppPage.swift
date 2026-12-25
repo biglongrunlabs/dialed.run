@@ -127,6 +127,16 @@ struct AppPage {
     return false
   }
 
+  /// Whether a stub's photo is drawn in the middle of `element`, on a light
+  /// page. It is teal, which has next to no red; the hatch that stands in for a
+  /// photo is close to white.
+  func isPhotoDrawn(in element: XCUIElement) -> Bool {
+    let image = element.screenshot().image
+    let middle = CGPoint(x: image.size.width / 2, y: image.size.height / 2)
+    guard let least = pixel(of: image, at: middle)?.min() else { return false }
+    return least < 100
+  }
+
   /// The four bytes of a pixel, one of which is always 255.
   private func pixel(of image: UIImage, at point: CGPoint) -> [UInt8]? {
     let format = UIGraphicsImageRendererFormat()

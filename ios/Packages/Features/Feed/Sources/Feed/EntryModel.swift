@@ -20,6 +20,9 @@ public final class EntryModel {
   /// Counts the reads that failed, so that each is said, even one like the
   /// last.
   public private(set) var failures = 0
+  /// Counts the reads that worked. A photo that failed is asked for again after
+  /// each.
+  public private(set) var reads = 0
   /// The run is not there, or not for this runner.
   public private(set) var isGone = false
   /// The page of the website that is open over this screen.
@@ -27,6 +30,7 @@ public final class EntryModel {
   public var openPhoto: OpenPhoto?
 
   private var isLoading = false
+  private var mayHaveChanged = false
   private let id: String
   private let source: any EntrySource
   private let photos: PhotoLoader
@@ -53,6 +57,7 @@ public final class EntryModel {
       let units = try await source.units()
       shown = try await EntryPage(source.entry(id), in: units)
       notice = nil
+      reads += 1
     } catch {
       if case let .refused(problem) = error as? APIFailure, problem.code == .notFound {
         isGone = true
@@ -67,13 +72,27 @@ public final class EntryModel {
     }
   }
 
+  /// A page of the website closed. True when the runner could have changed the
+  /// run there, which a shop's page can't do.
+  public func pageClosed() async -> Bool {
+    guard mayHaveChanged else { return false }
+    mayHaveChanged = false
+    await load()
+    return true
+  }
+
   public func judge() {
-    page = .verdict(id: id)
+    open(.verdict(id: id))
   }
 
   /// The last row: the runner's own run is changed, and another's reported.
   public func openLastRow() {
-    page = shown?.isOwn == true ? .run(id: id) : .report(id: id)
+    open(shown?.isOwn == true ? .run(id: id) : .report(id: id))
+  }
+
+  private func open(_ ours: RunWebPage) {
+    mayHaveChanged = true
+    page = ours
   }
 
   public func openShop(_ shop: ShopSite) {

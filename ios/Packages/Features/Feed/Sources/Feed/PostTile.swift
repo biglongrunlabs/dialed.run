@@ -22,6 +22,7 @@ public struct PostTile: Equatable, Identifiable, Sendable {
   /// Said in place of the weather, on a run indoors that has none.
   public let indoor: CopyKey?
   public let isCredited: Bool
+  public let isOwn: Bool
 
   init(_ post: Post, in units: Units, at now: Date) {
     id = post.id
@@ -34,12 +35,13 @@ public struct PostTile: Equatable, Identifiable, Sendable {
       ? Forms(shown: CopyKey.feed(.underReview).text, said: CopyKey.feed(.underReviewSaid).text)
       : nil
     verdict = post.verdict
-    photo = post.photos.first.map { .kit(id: post.id, photo: $0) }
+    photo = post.firstPhoto
     place = photo.map { _ in PhotoPlace(0, of: post.photos.count) }
     distance = post.distance.forms(in: units.distance)
     conditions = post.conditions?.forms(in: units.temperature)
     indoor = post.conditions == nil && post.isIndoor ? .feed(.indoor) : nil
     isCredited = post.conditions?.isProviders == true
+    isOwn = post.isOwn
   }
 
   /// The whole card, as one stop.
@@ -56,5 +58,12 @@ public struct PostTile: Equatable, Identifiable, Sendable {
     guard post.isOwn else { return when }
     let own = CopyKey.feed(.own).text
     return Forms(shown: "\(when.shown)\u{A0}· \(own)", said: "\(when.said), \(own)")
+  }
+}
+
+extension Post {
+  /// The one its card shows.
+  var firstPhoto: PhotoAddress? {
+    photos.first.map { .kit(id: id, photo: $0) }
   }
 }

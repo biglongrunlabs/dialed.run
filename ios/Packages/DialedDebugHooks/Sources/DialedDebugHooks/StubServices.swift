@@ -16,6 +16,7 @@
     let scenario: StubScenario
     let sessions: SessionStore
     private let reads: Reads
+    private let feedReads = Reads()
 
     init(scenario: StubScenario, sessions: SessionStore) {
       self.scenario = scenario
@@ -86,7 +87,10 @@
       case .feedNoMore where cursor != nil: throw APIFailure.unreachable
       default: break
       }
-      return scenario.feed(after: cursor, at: .now)
+      if cursor == nil {
+        _ = feedReads.add()
+      }
+      return scenario.feed(after: cursor, read: feedReads.count, at: .now)
     }
 
     func entry(_ id: String) async throws -> Entry {
@@ -98,7 +102,12 @@
     }
 
     func bytes(of _: PhotoAddress) async throws -> Data {
-      if scenario == .closetComesBack, reads.count < 2 {
+      let isDown = switch scenario {
+      case .closetComesBack: reads.count < 2
+      case .feedGrows: feedReads.count == 1
+      default: false
+      }
+      if isDown {
         throw APIFailure.unreachable
       }
       let square = CGRect(x: 0, y: 0, width: 200, height: 200)
@@ -119,7 +128,7 @@
     }
   }
 
-  /// Counts the times the closet was asked for.
+  /// Counts the times the closet, or the feed, was asked for.
   private final class Reads: Sendable {
     private let value = Mutex(0)
 
