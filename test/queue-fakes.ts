@@ -8,6 +8,7 @@ import type { Mock } from "vitest";
 export {
   oweImportFileDeleteInCore,
   oweInCore,
+  oweInCoreWhere,
 } from "../src/modules/ops/outbox/owe-in-core";
 
 /**

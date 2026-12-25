@@ -1238,20 +1238,42 @@ describe("uploadPhotoFromForm", () => {
 });
 
 describe("reasonFrom", () => {
-  it("shows the runner what the rule was", () => {
-    // Everything this file throws is a PhotoValidationError, and every one
-    // of those says what to do about it.
-    expect(reasonFrom(new PhotoValidationError("Photo file is empty."))).toBe(
-      "Photo file is empty.",
-    );
+  const about = { userId: "u1", itemId: "i1" };
+
+  it("says a refusal written for a runner, and reports none", () => {
+    const report = vi.fn();
+
+    expect(
+      reasonFrom(
+        new PhotoValidationError("Photo file is empty."),
+        about,
+        report,
+      ),
+    ).toBe("Photo file is empty.");
+    expect(
+      reasonFrom(new NotFoundError("Item not found."), about, report),
+    ).toBe("Item not found.");
+
+    expect(report).not.toHaveBeenCalled();
   });
 
-  it("has something to say when the failure is not an Error", () => {
-    // A `catch` catches anything. An upload that failed with no reason at
-    // all is the one message a runner cannot act on.
-    expect(reasonFrom("decoder exploded")).toBe("Photo upload failed.");
-    expect(reasonFrom(undefined)).toBe("Photo upload failed.");
-  });
+  it.each([
+    new Error("D1_ERROR: no such column: wardrobe_items.x"),
+    "decoder exploded",
+    undefined,
+  ])(
+    "keeps what nobody wrote for a runner to itself, and reports it",
+    (error) => {
+      const report = vi.fn();
+
+      expect(reasonFrom(error, about, report)).toBe("Photo upload failed.");
+
+      expect(report).toHaveBeenCalledExactlyOnceWith(error, {
+        surface: "garment-photo",
+        ...about,
+      });
+    },
+  );
 });
 
 describe("the runner's day's photo uploads (SA-M14)", () => {

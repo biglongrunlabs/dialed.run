@@ -41,6 +41,7 @@ import { keyRow, keyedTarget } from "../ops/create-keys";
 import { changedSinceLoaded } from "../../lib/seen-revision";
 import { doesConditionHold } from "../../lib/sql/condition";
 import { claimLimit } from "../ops/limits";
+import { NotFoundError } from "../../lib/errors";
 import { getOwnedItem, itemNotFound } from "./service";
 import {
   outboxInsert,
@@ -564,20 +565,29 @@ export async function uploadPhotoFromForm(
     );
     return { ok: true, result };
   } catch (error) {
-    return { ok: false, error: reasonFrom(error) };
+    return { ok: false, error: reasonFrom(error, { userId, itemId }) };
   }
 }
 
 /**
  * A sentence to show the runner, from whatever reached the `catch`.
  *
- * Its own function so both halves can be asserted: everything this file
- * throws is a `PhotoValidationError` and says what to do about it, but a
- * `catch` catches anything, and an upload that failed with no reason at
- * all is the one message nobody can act on.
+ * Its own function so both halves can be asserted. Only a refusal written
+ * for a runner is said to them: this file's `PhotoValidationError`s, and a
+ * garment that is not there. A `catch` catches anything else too, whose
+ * text is ours to read, so it goes to Sentry and the runner is told only
+ * that the upload failed.
  */
-export function reasonFrom(error: unknown): string {
-  return error instanceof Error ? error.message : "Photo upload failed.";
+export function reasonFrom(
+  error: unknown,
+  about: Readonly<{ userId: string; itemId: string }>,
+  report: typeof captureException = captureException,
+): string {
+  if (error instanceof PhotoValidationError || error instanceof NotFoundError) {
+    return error.message;
+  }
+  report(error, { surface: "garment-photo", ...about });
+  return "Photo upload failed.";
 }
 
 /**

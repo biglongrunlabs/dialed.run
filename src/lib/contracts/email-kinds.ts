@@ -391,8 +391,8 @@ export function exportReady() {
 }
 
 /**
- * Design 136 (D-117): an operator's alert that a report hid something as
- * an intimate image shared without consent, and when its removal is due
+ * Design 136 (D-117): an operator's alert that something was reported as
+ * an intimate image shared without consent, whether that hid it, and when its removal is due
  * (`dueAt`, epoch seconds, 48 hours on), in round 35 #58d's words.
  * Operator mail, so always sent.
  */
@@ -400,6 +400,10 @@ export function removalDue() {
   return emailKind("removal_due", {
     subject: z.enum(["entry", "photo"]),
     dueAt: instant(),
+    // Whether the report hid it, or only queued it for a person (design
+    // 232). Absent from one owed before this was said (law 9), which read
+    // as hidden.
+    isHidden: z.boolean().optional(),
   });
 }
 

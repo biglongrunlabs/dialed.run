@@ -16,13 +16,13 @@ import { ReportSheet } from "../../src/modules/safety/reports/components/ReportS
  * is picked, a link to `/takedown` for a runner who would rather not
  * report from their account. Rendered in a router, as W1 always is.
  */
-async function renderSheet({ hasHeading = true } = {}) {
+async function renderSheet({ hasHeading = true, isHidden = true } = {}) {
   type SheetProps = Parameters<typeof ReportSheet>[0];
 
   const fileReport = vi.fn<SheetProps["fileReport"]>().mockResolvedValue({
     status: "filed",
     reporterCount: 1,
-    hiddenPendingReview: true,
+    hiddenPendingReview: isHidden,
   });
   const onClose = vi.fn();
   const onFiled = vi.fn();
@@ -101,7 +101,7 @@ describe("W1's way out to /takedown", () => {
 
 async function sent(
   reason: keyof typeof reportReasonLabels,
-  page: { hasHeading?: boolean } = {},
+  page: { hasHeading?: boolean; isHidden?: boolean } = {},
 ) {
   const spies = await renderSheet(page);
   const user = userEvent.setup();
@@ -120,6 +120,17 @@ async function sent(
  * says what we owe and where else to go; every other reason closes it.
  */
 describe("W1's intimate-image receipt", () => {
+  it("does not say it is hidden when the report hid nothing", async () => {
+    await sent("intimate", { isHidden: false });
+
+    await screen.findByRole("heading", { name: "Thanks for telling us." });
+    const receipt = document.querySelector("[data-part='report-receipt']");
+    expect(receipt).toHaveTextContent(
+      /^We'll review it within a day and take it down if it breaks the rule\.If it's on other sites too/u,
+    );
+    expect(receipt).not.toHaveTextContent("hidden");
+  });
+
   it("swaps in place, with the head focused and the other sites last", async () => {
     const { onClose, onFiled } = await sent("intimate");
 

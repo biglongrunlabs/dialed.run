@@ -37,7 +37,7 @@ import { checkDeploymentConfig, cronNameFor, type CronName } from "../ops/desk";
 import {
   checkOutboxBacklog,
   drainOutbox,
-  oweInCore,
+  oweInCoreWhere,
   type OutboxHandlers,
 } from "../ops/outbox";
 import { outboxHandlers, type ProductLinker } from "./outbox-handlers";
@@ -669,7 +669,7 @@ async function runScreeningRetry(anomalies: string[]): Promise<void> {
  */
 async function reconcileReportHides(anomalies: string[]): Promise<void> {
   const reconciled = await reconcileUnhiddenReports(
-    oweInCore,
+    oweInCoreWhere,
     purgePublicPages(new Uncounted("cron")),
   );
   if (reconciled.hidden > 0) {

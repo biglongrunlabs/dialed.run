@@ -231,8 +231,14 @@ export interface DeskCode {
    */
   readonly revision: number;
   /**
+   * How many of its uses are spent, as sign-up counts them (`usesOf`): an
+   * account deleted since still spent one.
+   */
+  readonly uses: number;
+  /**
    * Who spent it, oldest first: their `@handle`, or the account's email
-   * before O0 is finished (round 26 #20).
+   * before O0 is finished (round 26 #20). Only accounts that still exist,
+   * so there may be fewer than `uses`.
    */
   readonly usedBy: readonly string[];
 }
@@ -362,6 +368,7 @@ function nextAfter(read: readonly DeskRequest[]): string | undefined {
 }
 
 export async function accessDesk(db: Db, after?: string): Promise<AccessDesk> {
+  const usesSpent = usesOf(inviteCodes.id, nowSeconds());
   const listed = inArray(inviteRedemptions.codeId, listedCodeIds(db));
   const [read, counted, codes, spent] = await db.batch([
     db
@@ -392,6 +399,7 @@ export async function accessDesk(db: Db, after?: string): Promise<AccessDesk> {
         createdAt: inviteCodes.createdAt,
         revokedAt: inviteCodes.revokedAt,
         revision: inviteCodes.revision,
+        uses: usesSpent.mapWith(Number),
       })
       .from(inviteCodes)
       .leftJoin(accessRequests, eq(accessRequests.id, inviteCodes.requestId))

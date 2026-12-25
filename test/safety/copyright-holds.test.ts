@@ -1249,13 +1249,17 @@ describe("the runner's own delete of what a hold names (SA-L09)", () => {
 /**
 A report on a subject from a new runner, for a reason that hides at once.
 */
-async function reported(subjectType: "entry" | "photo", subjectId: string) {
+async function reported(
+  subjectType: "entry" | "photo",
+  subjectId: string,
+  reason: "intimate" | "spam" = "intimate",
+) {
   await fileReport(
     {
       reporterId: await makeUser(),
       subjectType,
       subjectId,
-      reason: "intimate",
+      reason,
     },
     oweInCore,
     noPurge,
@@ -1324,6 +1328,33 @@ describe("a restore of what something else still holds", () => {
     await sweepCopyrightHolds(core(), restoreAt, quiet);
 
     expect(await entryStatus(entryId)).toBe("hidden_pending_review");
+  });
+
+  it("restores past a report that hid nothing, and tells its author nothing", async () => {
+    const { entryId, photoId } = await posted();
+    await reported("entry", entryId, "spam");
+    await reported("photo", photoId, "spam");
+    await takeDown("entry", entryId);
+    await takeDown("photo", photoId);
+    // Still waiting as it was, whatever the takedown settled.
+    await core().update(reviewQueue).set({ status: "pending", hid: 3 });
+    const kit = await counterNotice(await holdIdOf(entryId));
+    await counterNotice(await holdIdOf(photoId));
+    await core().delete(notifications);
+
+    await sweepCopyrightHolds(core(), kit.restoreAt, quiet);
+
+    expect(await entryStatus(entryId)).toBe("ok");
+    expect(await screenOf(photoId)).toBe("pending");
+    expect(
+      await core()
+        .select({ kind: notifications.kind })
+        .from(notifications)
+        .where(eq(notifications.kind, "content_hidden")),
+    ).toStrictEqual([]);
+    expect(
+      await core().select({ status: reviewQueue.status }).from(reviewQueue),
+    ).toStrictEqual([{ status: "pending" }, { status: "pending" }]);
   });
 
   it("hands a photo to review rather than to screening", async () => {

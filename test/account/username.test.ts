@@ -1185,6 +1185,60 @@ describe("the rename notice (ACC-12; round 27 #16)", () => {
     });
   });
 
+  it("still names the handle the rename took once an older one is locked after it", async () => {
+    const userId = await runner({ username: "first_pick" });
+    await claimUsername(db, userId, "second_pick", CLEAR, purgePublicPages);
+    // The older handle was given up well before the rename.
+    await db
+      .update(usernameHistory)
+      .set({ retiredAt: 10 })
+      .where(eq(usernameHistory.username, "first_pick"));
+    const rename = {
+      userId,
+      typed: "runner_4821",
+      reason: "Advertising",
+      recordedAs: () => db.select().from(userProfiles).limit(0),
+    };
+    await forceRename(db, { ...rename, shown: "second_pick" });
+    await db
+      .update(usernameHistory)
+      .set({ lockedAt: 20 })
+      .where(eq(usernameHistory.username, "second_pick"));
+
+    // A page read before the runner's own change still shows the first.
+    expect(
+      await forceRename(db, { ...rename, shown: "first_pick" }),
+    ).toMatchObject({ kind: "moved" });
+
+    expect(await renameNoticeOf(db, userId)).toMatchObject({
+      previous: "second_pick",
+    });
+  });
+
+  it("dates a handle already on record as taken when a rename takes it again", async () => {
+    const userId = await runner({ username: "first_pick" });
+    await db
+      .insert(usernameHistory)
+      .values({ username: "first_pick", userId, retiredAt: 10 });
+    const before = nowSeconds();
+    await forceRename(db, {
+      userId,
+      shown: "first_pick",
+      typed: "runner_4821",
+      reason: "Advertising",
+      recordedAs: () => db.select().from(userProfiles).limit(0),
+    });
+    const [row] = await db
+      .select({
+        retiredAt: usernameHistory.retiredAt,
+        lockedAt: usernameHistory.lockedAt,
+      })
+      .from(usernameHistory)
+      .where(eq(usernameHistory.username, "first_pick"));
+    expect(row?.retiredAt).toBeGreaterThanOrEqual(before);
+    expect(row?.lockedAt).toBe(row?.retiredAt);
+  });
+
   it("is nothing once no re-pick is owed, for anyone never renamed, or nobody", async () => {
     const kept = await renamedFrom("quadzilla_69");
     await keepPlaceholder(db, kept, "runner_4821");

@@ -734,6 +734,13 @@ export interface ForceRenameRequest {
    */
   readonly also?: ((onlyIf: SQL) => readonly BatchItem<"sqlite">[]) | undefined;
   /**
+   * What the caller writes once the rename has run, last in its batch:
+   * the Desk's review row opened again for a report no page showed. The
+   * runner no longer holds the old handle by then, so each statement holds
+   * to its own condition.
+   */
+  readonly afterwards?: readonly BatchItem<"sqlite">[] | undefined;
+  /**
    * The caller's own condition, which every write of the rename holds to
    * as it holds to the runner still holding the handle: the Desk's review
    * row still open as shown, when the rename answers a flagged handle. A
@@ -871,7 +878,7 @@ export async function forceRename(
         )
         .onConflictDoUpdate({
           target: usernameHistory.username,
-          set: { lockedAt: now },
+          set: { retiredAt: now, lockedAt: now },
         }),
       // batch-unguarded -- only a runner whose own unlocked history holds the
       // new handle has a row here, and it goes only while they still hold the
@@ -884,8 +891,8 @@ export async function forceRename(
       // statement before the rename is
       db.delete(notifications).where(ringsNaming),
       ...(request.also?.(held) ?? []),
-      // Last, so every statement above reads the handle before it changes.
-      // batch-unguarded -- the rename itself, last: a handle that moved since
+      // After every statement that reads the handle before it changes.
+      // batch-unguarded -- the rename itself: a handle that moved since
       // the read is not replaced (R-121), every statement before it is held to
       // the same `held`, and the read after the batch answers `moved`
       db
@@ -899,20 +906,34 @@ export async function forceRename(
           usernameScreenedAt: CLEARED,
         })
         .where(holdingPrevious),
+      ...(request.afterwards ?? []),
     ]);
   } catch (error: unknown) {
     if (isHandleIndexViolation(error)) return { kind: "taken" };
     throw error;
   }
-  // The batch cannot say whether its guarded writes ran, so the profile
-  // does: holding the new handle means this rename landed. A profile with
-  // no handle left has none to take away, like no profile at all.
+  const landed = await renameLanded(db, userId, username);
+  if (landed.kind === "renamed") purge(profileCacheTags(userId, username));
+  return landed;
+}
+
+/**
+ * What a rename's batch did. It cannot say whether its guarded writes ran,
+ * so the profile does: holding the new handle means the rename landed. A
+ * profile with no handle left has none to take away, like no profile at
+ * all.
+ */
+async function renameLanded(
+  db: PrimaryCoreDb,
+  userId: string,
+  username: string,
+): Promise<ForcedRename> {
   const after = await profileOf(db, userId);
   const current = after?.username ?? undefined;
   if (current === undefined) return { kind: "not_found" };
-  if (current !== username) return { kind: "moved", username: current };
-  purge(profileCacheTags(userId, username));
-  return { kind: "renamed", username };
+  return current === username
+    ? { kind: "renamed", username }
+    : { kind: "moved", username: current };
 }
 
 /**
@@ -970,8 +991,9 @@ export async function usernameOf(
 /**
  * What O0's "USERNAME CHANGED BY A MODERATOR" says (round 27 #16): the
  * handle taken away, the placeholder the runner holds now, and why. The
- * handle taken away is the runner's latest locked history row — the one
- * a rename writes. `undefined` when no re-pick is owed.
+ * handle taken away is the locked one the runner gave up last: a rename
+ * dates that as it takes the handle, and locking one they had given up
+ * before leaves its date alone. `undefined` when no re-pick is owed.
  */
 export interface RenameNotice {
   readonly previous: string;
@@ -1006,7 +1028,7 @@ export async function renameNoticeOf(
       .select({ previous: usernameHistory.username })
       .from(usernameHistory)
       .where(lockedFrom(userId))
-      .orderBy(desc(usernameHistory.lockedAt))
+      .orderBy(desc(usernameHistory.retiredAt), desc(usernameHistory.lockedAt))
       .limit(1),
   ]);
   if (

@@ -807,7 +807,14 @@ async function seedAnomaly(
     }
     // Resolved, so the review-queue kind stays quiet beside it.
     case "breaker-headroom": {
-      await opened("fingerprint", 3, nowSeconds() - HOUR);
+      await opened(
+        "fingerprint",
+        3,
+        nowSeconds() - HOUR,
+        "photo",
+        undefined,
+        "each",
+      );
       await db.update(reviewQueue).set({ status: "approved" });
       return;
     }
@@ -1534,7 +1541,14 @@ describe("hourly firings report what they find (design 162)", () => {
 
 describe("a hold breaker at its ceiling (design 164)", () => {
   it("raises its own event from the screening sweep, one issue a cause a day", async () => {
-    await opened("fingerprint", FINGERPRINT_HOLDS_PER_HOUR, nowSeconds() - 60);
+    await opened(
+      "fingerprint",
+      FINGERPRINT_HOLDS_PER_HOUR,
+      nowSeconds() - 60,
+      "photo",
+      undefined,
+      "each",
+    );
     const { reporter, events } = recordingReporter();
 
     await handleScheduled({ cron: "15 * * * *" } as ScheduledController, {
@@ -1561,8 +1575,22 @@ describe("a hold breaker at its ceiling (design 164)", () => {
   });
 
   it("raises a burst split across the hour before, which neither hour holds alone (R-172)", async () => {
-    await opened("fingerprint", 3, nowSeconds() - HOUR - 60);
-    await opened("fingerprint", 2, nowSeconds() - HOUR + 60);
+    await opened(
+      "fingerprint",
+      3,
+      nowSeconds() - HOUR - 60,
+      "photo",
+      undefined,
+      "each",
+    );
+    await opened(
+      "fingerprint",
+      2,
+      nowSeconds() - HOUR + 60,
+      "photo",
+      undefined,
+      "each",
+    );
     const { reporter, events } = recordingReporter();
 
     await handleScheduled({ cron: "15 * * * *" } as ScheduledController, {
@@ -1579,7 +1607,14 @@ describe("a hold breaker at its ceiling (design 164)", () => {
   });
 
   it("looks back two hours and no further", async () => {
-    await opened("fingerprint", 5, nowSeconds() - 2 * HOUR - 60);
+    await opened(
+      "fingerprint",
+      5,
+      nowSeconds() - 2 * HOUR - 60,
+      "photo",
+      undefined,
+      "each",
+    );
     const { reporter, events } = recordingReporter();
 
     await handleScheduled({ cron: "15 * * * *" } as ScheduledController, {
@@ -1589,7 +1624,14 @@ describe("a hold breaker at its ceiling (design 164)", () => {
       events.filter((event) => event.report.fingerprint?.includes("breaker")),
     ).toStrictEqual([]);
 
-    await opened("fingerprint", 5, nowSeconds() - 2 * HOUR + 60);
+    await opened(
+      "fingerprint",
+      5,
+      nowSeconds() - 2 * HOUR + 60,
+      "photo",
+      undefined,
+      "each",
+    );
     const later = recordingReporter();
     await handleScheduled({ cron: "15 * * * *" } as ScheduledController, {
       reporter: later.reporter,
@@ -1602,7 +1644,14 @@ describe("a hold breaker at its ceiling (design 164)", () => {
   });
 
   it("raises nothing on an hour under every ceiling", async () => {
-    await opened("fingerprint", FINGERPRINT_HOLDS_PER_HOUR - 1, nowSeconds());
+    await opened(
+      "fingerprint",
+      FINGERPRINT_HOLDS_PER_HOUR - 1,
+      nowSeconds(),
+      "photo",
+      undefined,
+      "each",
+    );
     const { reporter, events } = recordingReporter();
 
     await handleScheduled({ cron: "15 * * * *" } as ScheduledController, {
@@ -1634,7 +1683,14 @@ describe("a hold breaker at its ceiling (design 164)", () => {
 
 describe("the digest's breaker lines (design 164)", () => {
   it("names a breaker whose busiest hour came within half its ceiling", async () => {
-    await opened("fingerprint", 3, nowSeconds() - HOUR);
+    await opened(
+      "fingerprint",
+      3,
+      nowSeconds() - HOUR,
+      "photo",
+      undefined,
+      "each",
+    );
     await opened("reports", 4, nowSeconds() - HOUR);
     await coreDb().update(reviewQueue).set({ status: "approved" });
 

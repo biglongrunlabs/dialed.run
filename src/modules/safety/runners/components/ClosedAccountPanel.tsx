@@ -57,13 +57,25 @@ function PressBand({ press }: Readonly<{ press: ClosedPress }>): JSX.Element {
 function useClosedPress(
   act: OnClosed,
   kicker: string,
-  press: Readonly<{ userId: string; bannedAt: number; onDone: () => void }>,
+  press: Readonly<{
+    userId: string;
+    bannedAt: number;
+    /**
+    Once it lands.
+    */
+    onSuccess: () => void;
+    /**
+    When it is refused because the page is behind.
+    */
+    onStale: () => void;
+  }>,
 ): ClosedPress {
-  const { userId, bannedAt, onDone } = press;
+  const { userId, bannedAt, onSuccess, onStale } = press;
   return useControlAction({
-    action: () => whileFresh(() => act({ data: { userId, bannedAt } }), onDone),
+    action: () =>
+      whileFresh(() => act({ data: { userId, bannedAt } }), onStale),
     kicker,
-    onSuccess: onDone,
+    onSuccess,
   });
 }
 
@@ -79,7 +91,14 @@ interface PanelProps {
   readonly now: number;
   readonly reopen: OnClosed;
   readonly sendLink: OnClosed;
+  /**
+  The page is read again: a link was sent, or a press was refused.
+  */
   readonly onDone: () => void;
+  /**
+  The account is open again, which answers its flag too (R47·124).
+  */
+  readonly onReopened: () => void;
 }
 
 /**
@@ -129,13 +148,20 @@ function ClosedActs({
   reopen,
   sendLink,
   onDone,
+  onReopened,
   panel,
 }: PanelProps & { readonly panel: ClosedPanel }): JSX.Element {
   // The pills until the ask opens; "cancelled" is the pills again, focused.
   const [phase, setPhase] = useState<"asking" | "cancelled">();
-  const closure = { userId: runner.userId, bannedAt, onDone };
-  const reopening = useClosedPress(reopen, "Still closed", closure);
-  const sending = useClosedPress(sendLink, "Not sent", closure);
+  const closure = { userId: runner.userId, bannedAt, onStale: onDone };
+  const reopening = useClosedPress(reopen, "Still closed", {
+    ...closure,
+    onSuccess: onReopened,
+  });
+  const sending = useClosedPress(sendLink, "Not sent", {
+    ...closure,
+    onSuccess: onDone,
+  });
   const focusPill = useFocusWhen(phase === "cancelled");
   const isOffersLink = panel.kind === "offer" || panel.kind === "expired";
   if (phase === "asking" && isOffersLink) {
