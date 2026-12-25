@@ -148,8 +148,8 @@ export async function uploadItemPhoto(
   */
   classify?: Classify,
   /**
-  Where a failed cleanup of the replaced photo, or a failed screening, is
-  reported. Injectable for the same reason as `classify`.
+  Where a failed cleanup of the replaced photo, a failed screening, or a
+  photo that did not decode, is reported. Injectable for the same reason as `classify`.
   */
   report: typeof captureException = captureException,
   /**
@@ -217,6 +217,9 @@ export async function uploadItemPhoto(
         new PhotoValidationError(unreadablePhotoRefusal, {
           reason: "unreadable",
         }),
+      (error) => {
+        report(error, { surface: "garment-photo", userId, itemId });
+      },
     ),
     async (input) => {
       // Before the re-encode (D-142, design 146): the hash describes what
