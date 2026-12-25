@@ -1149,6 +1149,33 @@ extension Components {
             internal var distance: Components.Schemas.RunRecordSharedAndPublic.DistancePayload
             /// - Remark: Generated from `#/components/schemas/RunRecordSharedAndPublic/durationS`.
             internal var durationS: Swift.Int
+            /// - Remark: Generated from `#/components/schemas/RunRecordSharedAndPublic/movingS`.
+            internal var movingS: Swift.Int?
+            /// - Remark: Generated from `#/components/schemas/RunRecordSharedAndPublic/elevation`.
+            internal struct ElevationPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/RunRecordSharedAndPublic/elevation/m`.
+                internal var m: Swift.Int
+                /// - Remark: Generated from `#/components/schemas/RunRecordSharedAndPublic/elevation/ft`.
+                internal var ft: Swift.Int
+                /// Creates a new `ElevationPayload`.
+                ///
+                /// - Parameters:
+                ///   - m:
+                ///   - ft:
+                internal init(
+                    m: Swift.Int,
+                    ft: Swift.Int
+                ) {
+                    self.m = m
+                    self.ft = ft
+                }
+                internal enum CodingKeys: String, CodingKey {
+                    case m
+                    case ft
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/RunRecordSharedAndPublic/elevation`.
+            internal var elevation: Components.Schemas.RunRecordSharedAndPublic.ElevationPayload?
             /// - Remark: Generated from `#/components/schemas/RunRecordSharedAndPublic/indoor`.
             internal var indoor: Swift.Bool
             /// - Remark: Generated from `#/components/schemas/RunRecordSharedAndPublic/band`.
@@ -1387,6 +1414,8 @@ extension Components {
             ///   - timeZone:
             ///   - distance:
             ///   - durationS:
+            ///   - movingS:
+            ///   - elevation:
             ///   - indoor:
             ///   - band:
             ///   - verdict:
@@ -1401,6 +1430,8 @@ extension Components {
                 timeZone: Swift.String? = nil,
                 distance: Components.Schemas.RunRecordSharedAndPublic.DistancePayload,
                 durationS: Swift.Int,
+                movingS: Swift.Int? = nil,
+                elevation: Components.Schemas.RunRecordSharedAndPublic.ElevationPayload? = nil,
                 indoor: Swift.Bool,
                 band: Components.Schemas.RunRecordSharedAndPublic.BandPayload? = nil,
                 verdict: Components.Schemas.RunRecordSharedAndPublic.VerdictPayload? = nil,
@@ -1415,6 +1446,8 @@ extension Components {
                 self.timeZone = timeZone
                 self.distance = distance
                 self.durationS = durationS
+                self.movingS = movingS
+                self.elevation = elevation
                 self.indoor = indoor
                 self.band = band
                 self.verdict = verdict
@@ -1430,6 +1463,8 @@ extension Components {
                 case timeZone
                 case distance
                 case durationS
+                case movingS
+                case elevation
                 case indoor
                 case band
                 case verdict
