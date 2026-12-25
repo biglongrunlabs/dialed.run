@@ -84,6 +84,10 @@ final class FeedScreenTests: XCTestCase {
     XCTAssertGreaterThanOrEqual(post.frame.minX, page.app.frame.minX)
     XCTAssertLessThanOrEqual(post.frame.maxX, page.app.frame.maxX)
     keepScreenshot(of: page.app, "feed, largest text")
+    let yesterday = page.piece("@mark_t")
+    scroll(page, to: yesterday)
+    expect(yesterday, "a post from yesterday")
+    keepScreenshot(of: page.app, "feed, largest text, a post from yesterday")
   }
 
   @MainActor
@@ -154,10 +158,11 @@ final class FeedScreenTests: XCTestCase {
 
     closeTheReport(of: "@mark_t", on: page)
     // Time for the runs to go in, which nothing on screen may show.
-    XCTAssertFalse(page.piece("@new_2").waitForExistence(timeout: 3), "a run far above")
+    let newest = page.piece("@new_2")
+    _ = newest.waitForExistence(timeout: 3)
+    XCTAssertFalse(newest.exists && newest.isHittable, "a run far above")
     XCTAssertEqual(reading.frame.minY, before, accuracy: 10, "where it was")
     keepScreenshot(of: page.app, "feed, runs above")
-    let newest = page.piece("@new_2")
     for _ in 0 ..< 6 where !newest.isHittable {
       page.app.swipeDown()
     }
