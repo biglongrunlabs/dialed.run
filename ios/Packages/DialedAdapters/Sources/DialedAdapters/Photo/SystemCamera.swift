@@ -48,6 +48,12 @@ private final class CameraSession: NSObject {
     self.waiting = waiting
   }
 
+  /// Answers once the camera has gone: UIKit may drop a sheet that is presented
+  /// while another screen is still closing.
+  private func close(_ picker: UIImagePickerController, with answer: CameraAnswer) {
+    picker.dismiss(animated: true) { self.answer(answer) }
+  }
+
   private func answer(_ answer: CameraAnswer) {
     waiting?.resume(returning: answer)
     waiting = nil
@@ -60,13 +66,11 @@ extension CameraSession: UIImagePickerControllerDelegate, UINavigationController
     didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]
   ) {
     let photo = (info[.originalImage] as? UIImage)?.upright
-    picker.dismiss(animated: true)
-    answer(photo.map { .taken(OriginalPhoto(pixels: $0)) } ?? .closed)
+    close(picker, with: photo.map { .taken(OriginalPhoto(pixels: $0)) } ?? .closed)
   }
 
   func imagePickerControllerDidCancel(_ picker: UIImagePickerController) {
-    picker.dismiss(animated: true)
-    answer(.closed)
+    close(picker, with: .closed)
   }
 }
 
