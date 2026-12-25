@@ -166,6 +166,15 @@ and `design/iOS Run With No Distance.dc.html`)
     tomorrow." The run stays in the list.
   - On item 27's distance step, the website's form failure applies: "Nothing
     saved. Your connection dropped." above Next. The distance stays typed.
+- **iOS-2 item 10 · Three sentences for a photo** (owner, 2026-12-24).
+  - A photo that can't be prepared, on "Check the blur": "This photo couldn't be
+    prepared. Pick another photo." The website's ends "or cancel", and this sheet
+    has Close and no Cancel.
+  - One photo too many for a kit: "This kit already has 4 photos, the most it can
+    hold." The number is the server's limit.
+  - VoiceOver, on "Check the blur" while a tap does nothing (blur off, or still
+    looking): "Outfit photo." Otherwise it keeps the website's "Outfit photo. Tap a
+    spot to blur it." (#2260)
 - **No bell in the friends build.** It comes with #2009, with the list it
   opens. Round 72's item 7b and this round's boards draw one beside the tab
   titles; until #2009 the title stands alone.

@@ -80,7 +80,7 @@ private struct CheckedPhoto: View {
         model.tap(across: tap.location.x / size.width, down: tap.location.y / size.height)
       })
       .accessibilityElement(children: .ignore)
-      .accessibilityLabel(CopyKey.blur(.photo).text)
+      .accessibilityLabel(CopyKey.blur(model.takesTaps ? .photoToTap : .photo).text)
       .accessibilityAddTraits(.isImage)
   }
 }
