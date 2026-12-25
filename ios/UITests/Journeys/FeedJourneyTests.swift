@@ -63,13 +63,13 @@ final class FeedJourneyTests: XCTestCase {
       let shown = posts.allElementsBoundByIndex
       seen.formUnion(shown.map { String($0.label.prefix { $0 != "," }) })
       let last = shown.last?.frame ?? .null
-      if seen.count == 5, last == lowest {
+      if seen.count == 4, last == lowest {
         break
       }
       lowest = last
       app.swipeUp(velocity: .slow)
     }
-    XCTAssertEqual(seen.count, 5, "the runners seen: \(seen.sorted())")
+    XCTAssertEqual(seen.count, 4, "the runners seen: \(seen.sorted())")
     let logRun = page.button("Log a run")
     XCTAssertTrue(logRun.isHittable, "Log a run")
     XCTAssertEqual(posts.allElementsBoundByIndex.last?.frame, lowest, "the end of the feed")

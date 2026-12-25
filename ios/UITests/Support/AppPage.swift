@@ -146,9 +146,13 @@ struct AppPage {
       .matching(NSPredicate(format: "label BEGINSWITH %@", "\(name), ")).firstMatch
   }
 
-  /// The feed's posts that say `words` somewhere in them, in its own order.
+  /// The feed's posts that say `words` somewhere in them, in its own order. A
+  /// post starts with its runner's name; a part of one that XCTest finds inside
+  /// it, such as its verdict, does not.
   func posts(saying words: String) -> XCUIElementQuery {
-    app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", words))
+    app.descendants(matching: .any).matching(
+      NSPredicate(format: "label BEGINSWITH '@' AND label CONTAINS %@", words)
+    )
   }
 }
 

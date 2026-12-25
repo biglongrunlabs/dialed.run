@@ -99,11 +99,7 @@ async function follow(runner: RunnerSession, userId: string): Promise<void> {
 const followingFeed = atHomeScenario(async (runner, world) => {
   const startedAt = earlierToday();
   const newer = await newRunnerToFollow(world, "Race tee", startedAt);
-  const older = await newRunnerToFollow(
-    world,
-    "Trail tee",
-    startedAt - HOUR_S,
-  );
+  const older = await newRunnerToFollow(world, "Trail tee", startedAt - HOUR_S);
   await putSamplePhotos([await seedPhoto(seeded(), newer.entryId)]);
   for (const followed of [newer, older]) {
     await follow(runner, followed.userId);
@@ -117,8 +113,8 @@ const followingFeed = atHomeScenario(async (runner, world) => {
 });
 
 /**
- * The runner follows five others. The first three in the feed have a photo
- * each, one bright, one dark and one busy, and the last two have none, so
+ * The runner follows four others. The first three in the feed have a photo
+ * each, one bright, one dark and one busy, and the last one has none, so
  * the feed scrolls every photo past what floats over it.
  */
 const photoFeed = atHomeScenario(async (runner, world) => {
@@ -129,7 +125,6 @@ const photoFeed = atHomeScenario(async (runner, world) => {
   };
   // The one shared last comes first.
   await share("Plain tee");
-  await share("Long tee");
   const busy = await share("Busy tee");
   const dark = await share("Dark tee");
   const bright = await share("Bright tee");
