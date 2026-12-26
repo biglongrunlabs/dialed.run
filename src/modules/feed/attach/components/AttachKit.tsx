@@ -33,12 +33,12 @@ import {
   PendingLabel,
   PhoneBell,
   PhotoRow,
-  ScopedQueries,
   Spoken,
   useControlAction,
   usePhotoPick,
   WeatherAttribution,
 } from "../../../../ui";
+import { ScopedQueries } from "../../../../ui/ScopedQueries";
 import type { PhotoStep } from "../../../../ui";
 import type { AttachContext } from "../attach-context";
 import { weatherPollMs } from "../weather-wait";
