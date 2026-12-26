@@ -113,12 +113,14 @@ const READERS: Readonly<Record<string, Reason>> = {
   "src/modules/ops/desk/desk.ts": "operator",
   "src/modules/ops/desk/gave-up.ts": "operator",
   "src/modules/ops/desk/owner-handles.ts": "operator",
+  // Whether the kit a clean-up is for is still there.
+  "src/modules/ops/outbox/storage-handlers.ts": "machinery",
   // Whether an owed email still holds, about the runner it goes to: it
   // shows nobody anything (#1334).
   "src/modules/ops/owed-email/still-true.ts": "machinery",
   "src/modules/ops/public-web/public-photos.ts": "floor",
   "src/modules/products/correction-queue.ts": "operator",
-  "src/modules/runs/awaiting-verdict.ts": "own",
+  "src/modules/runs/awaiting/awaiting-verdict.ts": "own",
   "src/modules/runs/service.ts": "own",
   "src/modules/safety/runners/bans.ts": "operator",
   // The blocker's own list, of runners they found to block.

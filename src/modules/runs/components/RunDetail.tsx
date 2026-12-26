@@ -24,6 +24,7 @@ const SOURCE_WORDS: Readonly<
   manual: { shown: "By hand", said: "entered by hand" },
   // Plan 160: fetched through Garmin's API, so Garmin is credited (G1).
   garmin: { shown: "Garmin", said: "from Garmin" },
+  health: { shown: "Apple Health", said: "from Apple Health" },
 };
 
 /**
@@ -122,8 +123,7 @@ export function RunDetail({
           </Mono>
         </h2>
         <p className="m-0 text-body">
-          No kit yet. Without one, this run can&rsquo;t teach your closet
-          anything.
+          No kit yet. Without one, the Call can&rsquo;t use this run.
         </p>
       </div>
 

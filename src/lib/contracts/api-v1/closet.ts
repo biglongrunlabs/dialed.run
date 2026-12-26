@@ -194,9 +194,11 @@ function linkOutcomeSchema() {
     variant("found", { source }),
     variant("nothing", { source }),
     variant("unread", { source, retrying: z.boolean() }),
+    variant("mismatch", {}),
     variant("reading", {}),
     variant("noIdentity", {}),
     variant("unconfirmed", {}),
+    variant("noProduct", {}),
   ]);
 }
 
@@ -339,7 +341,7 @@ export function closetQueryShape() {
 export function photoBytesSchema(
   mediaType: "image/webp" | "image/jpeg" = "image/webp",
 ) {
-  return z.string().max(maxPhotoBytes).meta({
+  return z.string().max(maxPhotoBytes()).meta({
     format: "binary",
     contentMediaType: mediaType,
   });

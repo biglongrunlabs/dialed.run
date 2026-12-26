@@ -14,11 +14,6 @@ import { UnsubscribeLanding } from "../../src/modules/email/components/Unsubscri
 import type { SubscriptionLanding } from "../../src/modules/email/landing";
 import { carriedSince } from "../ui/carry-spy";
 
-vi.mock("../../src/ui/use-form-submit", async (importOriginal) => {
-  const { spyOnCarry } = await import("../ui/carry-spy");
-  return spyOnCarry(await importOriginal());
-});
-
 /**
  * The unsubscribe landing (round 26 #19, D-64): opening the link asks,
  * its one button unsubscribes, and "Turn them back on" undoes it on the
@@ -71,7 +66,7 @@ describe("UnsubscribeLanding (round 27 #8)", () => {
     expect(settingsLink).toHaveAttribute("href", "/account/notifications");
     expect(settingsLink).toHaveClass("underline");
     expect(settingsLink.closest("p")).toHaveTextContent(
-      "Change every kind in Settings › Notifications.",
+      "See every kind of email in Settings › Notifications.",
     );
   });
 
@@ -130,7 +125,7 @@ describe("UnsubscribeLanding (round 27 #8)", () => {
     await user.click(screen.getByRole("button", { name: "Turn them back on" }));
     await waitFor(() => {
       expect(screen.getByRole("status")).toHaveTextContent(
-        "Still off. Our end failed.",
+        "Still off. We had a problem on our end.",
       );
     });
     expect(
@@ -213,7 +208,9 @@ describe("UnsubscribeLanding (round 27 #8)", () => {
       />,
     );
     await user.click(screen.getByRole("button", { name: "Turn them back on" }));
-    await screen.findByText("Still off. Our end failed.", { exact: false });
+    await screen.findByText("Still off. We had a problem on our end.", {
+      exact: false,
+    });
     expect(reread).not.toHaveBeenCalled();
   });
 
@@ -257,7 +254,7 @@ describe("UnsubscribeLanding (round 27 #8)", () => {
         "We'll stop emailing ma•••@example.com when a run lands on Strava. Account emails don't change.",
       ),
     ).toBeVisible();
-    expect(screen.getByText(/^Change every kind in/u)).toBeVisible();
+    expect(screen.getByText(/^See every kind of email in/u)).toBeVisible();
     // No band before anything has failed.
     expect(screen.queryByText("Still subscribed")).toBeNull();
     expect(unsubscribe).not.toHaveBeenCalled();

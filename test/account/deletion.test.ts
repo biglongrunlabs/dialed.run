@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { account, session } from "../../src/db/schema-auth";
 import {
   accountDeletions,
+  emailVerifications,
   outbox,
   stravaConnections,
   stravaRevocations,
@@ -14,6 +15,7 @@ import { DELETION_GRACE_S } from "../../src/lib/contracts";
 import { proseDayLabel } from "../../src/lib/dates";
 import { newUlid } from "../../src/lib/ids";
 import type { PasswordCheck } from "../../src/modules/account/verification";
+import { issueEmailLink } from "../../src/modules/account/verification/email-links";
 import {
   deletionEffectsFromEnv,
   keepAccount,
@@ -91,6 +93,14 @@ async function sessionsOf(userId: string): Promise<string[]> {
     .from(session)
     .where(eq(session.userId, userId));
   return rows.map((row) => row.id);
+}
+
+async function linksOf(userId: string): Promise<string[]> {
+  const rows = await db
+    .select({ purpose: emailVerifications.purpose })
+    .from(emailVerifications)
+    .where(eq(emailVerifications.userId, userId));
+  return rows.map((row) => row.purpose);
 }
 
 async function claimOf(userId: string) {
@@ -214,9 +224,39 @@ describe("requestAccountDeletion", () => {
     expect(mail.sent).toHaveLength(1);
     expect(mail.sent[0]).toMatchObject({
       to: email,
-      subject: `Your dialed.run account goes on ${proseDayLabel(purgeAfter)}`,
+      subject: `Your dialed.run account will be deleted on ${proseDayLabel(purgeAfter)}`,
     });
+    expect(mail.sent[0]?.text).toContain(
+      "Didn't ask? Log in and keep it, then change your password.",
+    );
     expect(await owedFor(userId)).toStrictEqual([]);
+  });
+
+  it("withdraws the runner's open change-email link with their sessions, and no other link", async () => {
+    const { userId, email } = await seedUser();
+    const bystander = await seedUser();
+    await withPassword(userId);
+    await sessionFor(userId);
+    const change = { purpose: "change", email: "moved@example.com" } as const;
+    await issueEmailLink(db, { userId, ...change });
+    await issueEmailLink(db, { userId, purpose: "verify", email });
+    await issueEmailLink(db, { userId: bystander.userId, ...change });
+
+    await requestAccountDeletion(
+      db,
+      {
+        userId,
+        currentPassword: "hunter22",
+        checkPassword: checks({ status: "own" }),
+        signedInAt: NOW - 86_400,
+        idempotencyKey: newUlid(),
+      },
+      effectsFor(fakeMail()).effects,
+      NOW,
+    );
+
+    expect(await linksOf(userId)).toStrictEqual(["verify"]);
+    expect(await linksOf(bystander.userId)).toStrictEqual(["change"]);
   });
 
   it("refuses a wrong password, and writes nothing", async () => {
@@ -224,6 +264,11 @@ describe("requestAccountDeletion", () => {
     const fx = effectsFor(mail);
     const { userId } = await seedUser();
     await withPassword(userId);
+    await issueEmailLink(db, {
+      userId,
+      purpose: "change",
+      email: "moved@example.com",
+    });
     const kept = await sessionFor(userId);
     const checkPassword = checks({ status: "wrong" });
 
@@ -242,6 +287,7 @@ describe("requestAccountDeletion", () => {
       ),
     ).toStrictEqual({ status: "wrong-password" });
     expect(checkPassword).toHaveBeenCalledWith("not-it");
+    expect(await linksOf(userId)).toStrictEqual(["change"]);
     expect(await claimOf(userId)).toStrictEqual([]);
     expect(await sessionsOf(userId)).toStrictEqual([kept]);
     expect(await owedFor(userId)).toStrictEqual([]);
@@ -331,6 +377,32 @@ describe("requestAccountDeletion", () => {
     }
   });
 
+  it("tells an account with no password to log out everywhere, not to change it", async () => {
+    const mail = fakeMail();
+    const fx = effectsFor(mail);
+    const { userId } = await seedUser();
+
+    await requestAccountDeletion(
+      db,
+      {
+        userId,
+        currentPassword: undefined,
+        checkPassword: checks({ status: "wrong" }),
+        signedInAt: NOW,
+        idempotencyKey: newUlid(),
+      },
+      fx.effects,
+      NOW,
+    );
+    await fx.settled();
+
+    expect(mail.sent).toHaveLength(1);
+    expect(mail.sent[0]?.text).toContain(
+      "Didn't ask for this? Log in and keep it, then log out everywhere.",
+    );
+    expect(mail.sent[0]?.text).not.toContain("change your password");
+  });
+
   it("asks a Google-only account to sign in again when its sign-in is older, and writes nothing", async () => {
     const mail = fakeMail();
     const fx = effectsFor(mail);
@@ -403,7 +475,7 @@ describe("requestAccountDeletion", () => {
         closedUnder18At: undefined,
       },
     ]);
-    const subject = `Your dialed.run account goes on ${proseDayLabel(purgeAfter)}`;
+    const subject = `Your dialed.run account will be deleted on ${proseDayLabel(purgeAfter)}`;
     expect(mail.sent.map((message) => message.subject)).toStrictEqual([
       subject,
       subject,
@@ -514,7 +586,7 @@ describe("requestAccountDeletion", () => {
     expect(owed?.payload).toContain('"day":"Thu, Jan 21"');
     await fx.settled();
     expect(mail.sent.map((message) => message.subject)).toStrictEqual([
-      "Your dialed.run account goes on Thu, Jan 21",
+      "Your dialed.run account will be deleted on Thu, Jan 21",
     ]);
   });
 
@@ -927,6 +999,37 @@ describe("a deletion press, keyed (#1409, design 325)", () => {
     await twin.settled();
     expect(fx.keepAlive).not.toHaveBeenCalled();
     expect(await claimOf(userId)).toHaveLength(1);
+  });
+
+  it("ends the sessions and the change-email link together, or neither", async () => {
+    const { userId } = await seedUser();
+    const press = await asked(userId);
+    const kept = await sessionFor(userId);
+    await issueEmailLink(db, {
+      userId,
+      purpose: "change",
+      email: "moved@example.com",
+    });
+    const fx = effectsFor(fakeMail());
+    const batch = env.DIALED_CORE.batch.bind(env.DIALED_CORE);
+    const left: string[][] = [];
+    const batches = vi.spyOn(env.DIALED_CORE, "batch");
+
+    batches.mockRejectedValueOnce(new Error("D1 is away"));
+    await expect(
+      requestAccountDeletion(db, press, fx.effects, NOW),
+    ).rejects.toThrow("D1 is away");
+    expect(await sessionsOf(userId)).toStrictEqual([kept]);
+    expect(await linksOf(userId)).toStrictEqual(["change"]);
+
+    batches.mockImplementationOnce(async (statements) => {
+      const results = await batch<never>(statements);
+      left.push(await sessionsOf(userId), await linksOf(userId));
+      return results;
+    });
+    await requestAccountDeletion(db, press, fx.effects, NOW);
+    // As the batch lands, before anything after it runs.
+    expect(left).toStrictEqual([[], []]);
   });
 });
 

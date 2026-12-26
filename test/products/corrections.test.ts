@@ -22,6 +22,7 @@ import {
   userProfiles,
   wardrobeItems,
 } from "../../src/db/schema-core";
+import type { CorrectionField } from "../../src/lib/contracts/product-corrections";
 import { nowSeconds } from "../../src/lib/now";
 import { orSqlNull } from "../../src/lib/sql/sql-null";
 import { env, primaryCoreDb } from "../../src/env";
@@ -117,8 +118,7 @@ async function owner(
 async function file(
   who: { userId: string; garmentId: string },
   productId: string,
-  field:
-    "weight" | "name" | "fabric" | "water" | "wind" | "link" | "composition",
+  field: CorrectionField,
   value: string,
   extra: { note?: string; idempotencyKey?: string } = {},
 ): Promise<void> {
@@ -1154,6 +1154,25 @@ describe("Apply (R48·130)", () => {
     expect(await bellOf(ada.userId)).toHaveLength(0);
   });
 
+  it("fixes a product's gender, and nothing else of its identity (#2015)", async () => {
+    const { productId } = await product();
+    const ada = await owner(productId);
+    const before = await productRow(productId);
+    await file(ada, productId, "gender", "women");
+    expect(
+      await applyCorrection({
+        actorId: "op",
+        key: { productId, field: "gender", value: "women" },
+      }),
+    ).toStrictEqual({ outcome: "applied" });
+    expect(await productRow(productId)).toStrictEqual({
+      ...before,
+      gender: "women",
+    });
+    const [bell] = await bellOf(ada.userId);
+    expect(bell?.body).toBe("We fixed the gender on AFO Middle Layer. Thanks.");
+  });
+
   it("refuses a name another product has once its gender word is off (design 369)", async () => {
     const { productId } = await product();
     await product("Rover Half-Zip");
@@ -1230,7 +1249,7 @@ describe("Decline (R48·130)", () => {
     expect(declined).toMatchObject({
       status: "declined",
       decidedBy: "op",
-      reason: "The maker's page says otherwise",
+      reason: "The brand's page says otherwise",
     });
     const boRows = await rowsOf(bo.userId);
     expect(boRows[0]?.status).toBe("waiting");
@@ -1239,7 +1258,7 @@ describe("Decline (R48·130)", () => {
       kind: "correction_declined",
       subjectId: declined?.id,
       linkId: ada.garmentId,
-      body: "We kept the weight on AFO Middle Layer as it is.\nThe maker's page says otherwise",
+      body: "We kept the weight on AFO Middle Layer as it is.\nThe brand's page says otherwise",
     });
     expect(await bellOf(bo.userId)).toHaveLength(0);
   });

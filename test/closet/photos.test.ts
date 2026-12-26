@@ -22,10 +22,10 @@ import {
   wardrobeItems,
 } from "../../src/db/schema-core";
 import {
-  PHOTO_LIMIT_REACHED,
+  photoLimitReached,
   PHOTO_UPLOADS_PER_DAY,
   PHOTOS_HELD_AT_ONCE,
-  PHOTOS_STILL_HELD,
+  photosStillHeld,
   maxPhotoBytes,
 } from "../../src/lib/photo-constraints";
 import {
@@ -64,6 +64,8 @@ import { beforeNextWriteBatch } from "../before-write-batch";
 import { keyRowsOf } from "../feed/helpers";
 import { Counted } from "../../src/modules/ops/limits/rate-limit";
 import { withoutClassifierKey } from "../without-classifier-key";
+import { afterPhotoPut } from "../after-photo-put";
+import { storedByAPress } from "../stored-by-a-press";
 
 /**
  * The drains' registry, as production assembles it (no linker). Built when
@@ -241,14 +243,14 @@ describe("validatePhoto says which rule was broken", () => {
       validatePhoto("image/jpeg", 0);
     }).toThrow(/empty/);
     expect(() => {
-      validatePhoto("image/jpeg", maxPhotoBytes + 1);
+      validatePhoto("image/jpeg", maxPhotoBytes() + 1);
     }).toThrow(/10 MB or smaller/);
   });
 
   it("accepts a file of exactly the cap", () => {
     // `>` rather than `>=`: 10 MB is allowed, 10 MB and one byte is not.
     expect(() => {
-      validatePhoto("image/jpeg", maxPhotoBytes);
+      validatePhoto("image/jpeg", maxPhotoBytes());
     }).not.toThrow();
   });
 });
@@ -605,6 +607,7 @@ async function garmentWithPhoto(userId: string) {
   for (const key of everyObjectUnder(photoKey)) {
     await env.MEDIA.put(key, new Uint8Array([1, 2, 3]));
   }
+  await storedByAPress(userId, "garment_photo", photoKey);
   return { item, photoKey };
 }
 
@@ -749,6 +752,7 @@ describe("removeItemPhoto (round 22, the well's Remove)", () => {
       .where(eq(wardrobeItems.id, item.id));
     const prefix = photoKeyFor(userId, item.id);
     await env.MEDIA.put(`${prefix}/01OLD/card.webp`, new Uint8Array([1]));
+    await storedByAPress(userId, "garment_photo", `${prefix}/01OLD`);
 
     await removeItemPhoto(client, userId, item.id);
 
@@ -903,6 +907,31 @@ const PNG_1X1 = Uint8Array.from(
   (char) => char.codePointAt(0) ?? 0,
 );
 
+describe("a photo whose header reads and whose pixels do not", () => {
+  it("is refused as a photo is, storing nothing, so nothing reports it", async () => {
+    const userId = newUlid();
+    const client = db();
+    const item = await createItem(client, userId, {
+      category: "top",
+      name: "Damaged",
+    });
+    // The PNG's signature and its header, and none of its picture.
+    const damaged = PNG_1X1.slice(0, 33);
+
+    const upload = uploadItemPhoto(
+      client,
+      userId,
+      item.id,
+      damaged,
+      "image/png",
+    );
+
+    await expect(upload).rejects.toThrow(PhotoValidationError);
+    await expect(upload).rejects.toThrow("Photo upload failed.");
+    expect(await storedKeys(photoKeyFor(userId, item.id))).toStrictEqual([]);
+  });
+});
+
 describe("replacing a photo", () => {
   it("writes a new version, and the replaced one leaves storage", async () => {
     const userId = newUlid();
@@ -922,6 +951,9 @@ describe("replacing a photo", () => {
       item.id,
       PNG_1X1,
       "image/png",
+      undefined,
+      vi.fn(),
+      newUlid(),
     );
     const second = await uploadItemPhoto(
       client,
@@ -1201,11 +1233,61 @@ describe("uploadPhotoFromForm", () => {
     });
 
     const form = formFor(item.id, photoFile("image/gif"));
-    const result = await uploadPhotoFromForm(client, userId, form);
+    const report = vi.fn();
+    const result = await uploadPhotoFromForm(client, userId, form, report);
 
     expect(result).toStrictEqual({
       ok: false,
       error: "Photo must be JPEG, PNG, or WEBP.",
+    });
+    // A rule the runner broke is not a failure of ours.
+    expect(report).not.toHaveBeenCalled();
+  });
+
+  it("says the piece is not found, and reports nothing, when it is not the runner's", async () => {
+    const client = db();
+    const item = await createItem(client, newUlid(), {
+      category: "top",
+      name: "Someone else's shirt",
+    });
+    const report = vi.fn();
+
+    const result = await uploadPhotoFromForm(
+      client,
+      newUlid(),
+      formFor(item.id, photoFile()),
+      report,
+    );
+
+    expect(result).toStrictEqual({ ok: false, error: "Item not found." });
+    expect(report).not.toHaveBeenCalled();
+  });
+
+  it("answers a failure nobody wrote a sentence for with the written one, and reports it", async () => {
+    const client = db();
+    const userId = newUlid();
+    const item = await createItem(client, userId, {
+      category: "top",
+      name: "Write fails form shirt",
+    });
+    await import("@cf-wasm/photon/workerd");
+    const failure = new Error("D1_ERROR: database is locked: SQLITE_BUSY");
+    vi.spyOn(client, "batch").mockRejectedValueOnce(failure);
+    const report = vi.fn();
+
+    const result = await uploadPhotoFromForm(
+      client,
+      userId,
+      formFor(item.id, photoFile()),
+      report,
+    );
+
+    expect(result).toStrictEqual({ ok: false, error: "Photo upload failed." });
+    expect(report).toHaveBeenCalledTimes(1);
+    expect(report).toHaveBeenCalledWith(failure, {
+      userId,
+      itemId: item.id,
+      surface: "closet-photo-upload",
     });
   });
 
@@ -1239,6 +1321,18 @@ describe("reasonFrom", () => {
     );
   });
 
+  it("passes on the not-found sentence", () => {
+    expect(reasonFrom(new NotFoundError("Item not found."))).toBe(
+      "Item not found.",
+    );
+  });
+
+  it("keeps an error written for a developer from the runner", () => {
+    expect(reasonFrom(new Error("D1_ERROR: SQLITE_BUSY"))).toBe(
+      "Photo upload failed.",
+    );
+  });
+
   it("has something to say when the failure is not an Error", () => {
     // A `catch` catches anything. An upload that failed with no reason at
     // all is the one message a runner cannot act on.
@@ -1269,7 +1363,7 @@ describe("the runner's day's photo uploads (SA-M14)", () => {
         new Uint8Array(samplePhotoBytes),
         "image/jpeg",
       ),
-    ).rejects.toThrow(new PhotoValidationError(PHOTO_LIMIT_REACHED));
+    ).rejects.toThrow(new PhotoValidationError(photoLimitReached()));
     expect(await storedKeys(photoKeyFor(userId, item.id))).toStrictEqual([]);
   });
 
@@ -1290,7 +1384,7 @@ describe("the runner's day's photo uploads (SA-M14)", () => {
         new Uint8Array(samplePhotoBytes),
         "image/jpeg",
       ),
-    ).rejects.toThrow(new PhotoValidationError(PHOTOS_STILL_HELD));
+    ).rejects.toThrow(new PhotoValidationError(photosStillHeld()));
     expect(await storedKeys(photoKeyFor(userId, item.id))).toStrictEqual([]);
     const [row] = await client
       .select({ photoKey: wardrobeItems.photoKey })
@@ -1349,7 +1443,7 @@ describe("the runner's day's photo uploads (SA-M14)", () => {
     const refusedAt = outcomes.indexOf("rejected");
     const refused = attempts[refusedAt];
     expect(refused?.status === "rejected" && refused.reason).toStrictEqual(
-      new PhotoValidationError(PHOTOS_STILL_HELD),
+      new PhotoValidationError(photosStillHeld()),
     );
     const refusedItem = items[refusedAt]?.id ?? "";
     expect(await storedKeys(photoKeyFor(userId, refusedItem))).toStrictEqual(
@@ -1468,5 +1562,58 @@ describe("isHeldPhotosRefusal", () => {
       ),
     ).toBe(false);
     expect(isHeldPhotosRefusal(new Error("D1 is down"))).toBe(false);
+  });
+});
+
+async function send(userId: string, itemId: string): Promise<string> {
+  const { photoKey } = await uploadItemPhoto(
+    db(),
+    userId,
+    itemId,
+    new Uint8Array(samplePhotoBytes),
+    "image/jpeg",
+    undefined,
+    vi.fn(),
+    newUlid(),
+  );
+  return photoKey;
+}
+
+describe("a piece's photo still uploading when its last one goes (#2161)", () => {
+  // The original and each size.
+  const FILES = 1 + photoSizes.length;
+
+  it.each([
+    ["between its files", 2],
+    ["after its last file", FILES],
+  ])("keeps every file when a Remove lands %s", async (_when, count) => {
+    const userId = newUlid();
+    const { item, photoKey } = await garmentWithPhoto(userId);
+    afterPhotoPut(count, () =>
+      removeItemPhoto(db(), userId, item.id, vi.fn(), photoKey),
+    );
+
+    const sent = await send(userId, item.id);
+
+    expect(await storedKeys(`${sent}/`)).toHaveLength(FILES);
+    expect(await storedKeys(`${photoKey}/`)).toStrictEqual([]);
+  });
+
+  it("keeps the later of two uploads whole, and clears the one it replaced", async () => {
+    const userId = newUlid();
+    const item = await createItem(db(), userId, {
+      category: "top",
+      name: "Sent from two phones",
+    });
+    const sent: string[] = [];
+    afterPhotoPut(FILES, async () => {
+      sent.push(await send(userId, item.id));
+    });
+
+    const last = await send(userId, item.id);
+
+    const [replaced = ""] = sent;
+    expect(await storedKeys(`${last}/`)).toHaveLength(FILES);
+    expect(await storedKeys(`${replaced}/`)).toStrictEqual([]);
   });
 });

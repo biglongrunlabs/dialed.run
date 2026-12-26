@@ -3,7 +3,7 @@
  * written to (DES-05, #1945; design 382).
  */
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -24,14 +24,28 @@ export function readJson(file: string): unknown {
 }
 
 /**
- * A contract file's exports. `design/` is untyped and the typechecker does
- * not read it, so what comes back is `unknown` until `buildContract` has
- * parsed it.
+ * What each contract script under `root` exports. `design/` is untyped and
+ * the typechecker does not read it, so what comes back is `unknown` until
+ * `buildContract` has parsed it.
+ *
+ * Each path ends written out, so the Mutation shard picker can tell that
+ * these load `design/` and no test helper (design 465, #2315).
  */
-async function exportsOf(root: string, file: string): Promise<unknown> {
-  const url = pathToFileURL(path.resolve(root, file)).href;
-  const loaded: unknown = await import(/* @vite-ignore */ url);
-  return loaded;
+async function exportsOf(root: string): Promise<{
+  readonly tokens: unknown;
+  readonly motion: unknown;
+  readonly icons: unknown;
+  readonly ios: unknown;
+}> {
+  const at = pathToFileURL(path.resolve(root)).href;
+  const loaded: readonly unknown[] = await Promise.all([
+    import(/* @vite-ignore */ `${at}/design/tokens.js`),
+    import(/* @vite-ignore */ `${at}/design/motion.js`),
+    import(/* @vite-ignore */ `${at}/design/icons.js`),
+    import(/* @vite-ignore */ `${at}/design/ios.js`),
+  ]);
+  const [tokens, motion, icons, ios] = loaded;
+  return { tokens, motion, icons, ios };
 }
 
 /**
@@ -59,10 +73,7 @@ export async function readContract(
       inputs.map((file) => [file, sha256(text(file))]),
     ),
     ...buildContract({
-      tokens: await exportsOf(root, TOKENS),
-      motion: await exportsOf(root, MOTION),
-      icons: await exportsOf(root, ICONS),
-      ios: await exportsOf(root, IOS),
+      ...(await exportsOf(root)),
       t1: parseT1(text(THEME)),
       provisional: readJson(path.join(root, PROVISIONAL)),
     }),
@@ -71,4 +82,49 @@ export async function readContract(
 
 export function contractText(contract: object): string {
   return `${JSON.stringify(contract, undefined, 2)}\n`;
+}
+
+/**
+ * Where the generated Swift goes, from the repo's root.
+ */
+export const GENERATED =
+  "ios/Packages/DialedDesignCore/Sources/DialedDesignCore/Generated";
+
+/**
+ * The glyphs the system draws in its own bars, as images it can tint.
+ */
+export const ICON_ASSETS = "ios/App/Resources/Icons.xcassets";
+
+function filesIn(folder: string): readonly string[] {
+  return readdirSync(folder, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) =>
+      path.relative(folder, path.join(entry.parentPath, entry.name)),
+    );
+}
+
+/**
+ * The colours iOS itself draws with, which only an asset catalog can hold.
+ */
+export const COLOR_ASSETS = "ios/App/Resources/Colors.xcassets";
+
+/**
+ * Each generated file that is not what the contract gives now: changed,
+ * missing, or in the folder with nothing that writes it.
+ */
+export function generatedDifferences(
+  root: string,
+  generated: string,
+  expected: ReadonlyMap<string, string>,
+): readonly string[] {
+  const folder = path.join(root, generated);
+  const names = new Set([...expected.keys(), ...filesIn(folder)]);
+  return Array.from(names, (name) => {
+    const text = expected.get(name);
+    if (text === undefined) return `${name} is not generated: delete it`;
+    const file = path.join(folder, name);
+    return existsSync(file) && readFileSync(file, "utf8") === text
+      ? undefined
+      : `${name} is not what the contract gives`;
+  }).filter((difference) => difference !== undefined);
 }

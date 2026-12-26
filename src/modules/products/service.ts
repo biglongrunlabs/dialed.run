@@ -25,6 +25,7 @@ import type { PrimaryCoreDb } from "../../env";
 
 import {
   brands,
+  productLinks,
   productMatchDecisions,
   products,
   productSnapshots,
@@ -38,7 +39,7 @@ import {
 import { readInChunks } from "../../lib/chunked";
 import { firstRowWhere } from "../../lib/sql/keyed-read";
 import { qualified } from "../../lib/sql/qualified";
-import { hasWrittenSpecs } from "./apply-extraction";
+import { hasWrittenSpecs, ledgerPage } from "./apply-extraction";
 import { addProductLink } from "./links";
 import {
   brandNamed,
@@ -615,6 +616,10 @@ export interface ProductForDetail {
     createdAt: number;
     tries: number | undefined;
     sourceUrl: string | undefined;
+    /**
+    The link it reads, when that page was read and is another product's.
+    */
+    setAsideUrl: string | undefined;
   }>;
 }
 
@@ -623,11 +628,26 @@ export async function getProductForDetail(
   db: Db,
   productId: string,
 ): Promise<ProductForDetail | undefined> {
-  const [[row], [applied]] = await db.batch([
-    db.select().from(products).where(eq(products.id, productId)).limit(1),
+  // Its own link, when that read did not go to the product (`read_ok`
+  // false). On a `done` product that is a page that didn't agree with it
+  // (`pageAgreement`), since a page that could not be read fails the
+  // product instead. One link at most: a product holds a url once.
+  const itsLinkSetAside = and(
+    eq(productLinks.productId, products.id),
+    eq(productLinks.url, products.sourceUrl),
+    eq(productLinks.readOk, false),
+  );
+  const [[found], [applied]] = await db.batch([
+    db
+      .select({ row: products, setAsideUrl: productLinks.url })
+      .from(products)
+      .leftJoin(productLinks, itsLinkSetAside)
+      .where(eq(products.id, productId))
+      .limit(1),
     lastReadPage(db, productId),
   ]);
-  if (row === undefined) return;
+  if (found === undefined) return;
+  const { row, setAsideUrl } = found;
   return {
     defaults: {
       weight: row.weight,
@@ -646,7 +666,9 @@ export async function getProductForDetail(
       hasSpecs: hasWrittenSpecs(row.extracted),
       createdAt: row.createdAt,
       tries: row.extractionTries ?? undefined,
-      sourceUrl: applied?.url ?? row.sourceUrl ?? undefined,
+      sourceUrl:
+        ledgerPage(row.extracted) ?? applied?.url ?? row.sourceUrl ?? undefined,
+      setAsideUrl: setAsideUrl ?? undefined,
     },
   };
 }
@@ -656,6 +678,7 @@ export async function getProductForDetail(
  * read (design 364 §3). Not `source_url`, which moves to a brand's link as
  * it arrives, before it is read: F names the page that said what it shows,
  * and while a brand's page is still to be read that is the retailer's.
+ * For a product whose ledger does not name its page (`ledgerPage`).
  */
 function lastReadPage(db: Db, productId: string) {
   return db

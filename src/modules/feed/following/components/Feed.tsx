@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import type { ComponentProps, ReactNode, RefObject } from "react";
+import type { ComponentProps, RefObject } from "react";
 
 import type { Units } from "../../../../lib/contracts";
 import {
@@ -10,8 +10,10 @@ import {
   INK_PILL,
   Mono,
   PhoneBell,
+  focusOnMount,
 } from "../../../../ui";
 import { FlushBand } from "./FlushBand";
+import type { ConfirmBand } from "./FlushBand";
 import { isProvidersReading } from "../../conditions/strip";
 import type { FeedCursor, FeedItem } from "../feed";
 import { isBacklogWorthOpening } from "../../route-decisions";
@@ -32,7 +34,7 @@ type FeedTab = "following" | "conditions";
  * What the feed says when its runner lands on it from an entry they just
  * deleted (#1633 A3, owner 2026-12-08), the way D says "Pieces saved.".
  */
-const ENTRY_DELETED = "Entry deleted.";
+const ENTRY_DELETED = "Kit deleted.";
 
 /**
  * Which tab the feed opens on (round 22): *"Zero follows lands on Your
@@ -88,19 +90,23 @@ export interface FeedProps {
   setUseful: SetUsefulFn;
   /**
   Everything Your conditions needs, handed through untouched — its own
-  props, read off it, less the units and the notice this screen passes.
+  props, read off it, less the units and the region this screen passes.
   */
-  conditions: Omit<ComponentProps<typeof ConditionsTab>, "units" | "notice">;
+  conditions: Omit<
+    ComponentProps<typeof ConditionsTab>,
+    "units" | "announce" | "saying"
+  >;
   /**
-  Arrived from an entry its owner just deleted: "Entry deleted." in the
+  Arrived from an entry its owner just deleted: "Kit deleted." in the
   screen's region (#1633 A3).
   */
   entryDeleted?: boolean | undefined;
   /**
   Round 26 #11's nag, composed by the route: `account`'s band, which draws
-  nothing once the address is confirmed. It sits at the top of the screen.
+  nothing once the address is confirmed. It sits at the top of the screen,
+  and its Resend speaks in the screen's region.
   */
-  confirmBand: ReactNode;
+  confirmBand: ConfirmBand | undefined;
   /**
   E1's compact line (FEED-9): the viewer's conditions matched, or nothing —
   no saved place, no reading there, too few runners. A promise the loader
@@ -127,10 +133,22 @@ export function Feed(props: Readonly<FeedProps>) {
   // after — and a tab fixed at first render would keep the stale answer.
   const [chosen, setTab] = useState<FeedTab | undefined>();
   const tab = chosen ?? defaultFeedTab(followeeCount);
-  // Said by whichever tab the screen opens on, and not again once the
-  // runner switches.
-  const notice =
-    chosen === undefined && props.entryDeleted === true ? ENTRY_DELETED : "";
+  // One status region for the screen (Accessibility Contract rule 08),
+  // whichever tab is showing: the confirm band's Resend, each card's
+  // Useful, Show more and the city form all report their sentence here.
+  const [status, setStatus] = useState("");
+  useNotice(props.entryDeleted === true ? ENTRY_DELETED : "", setStatus);
+  // The toggle that takes focus when E1's foot button switches the view
+  // (#1784): the button is unmounted with Following, and the toggle stays
+  // and says where the runner now is, "Your conditions, pressed".
+  const [landing, setLanding] = useState<FeedTab | undefined>();
+  // What was said was about the tab the runner is leaving, and a toggle
+  // they press themselves has the focus already.
+  const showTab = (next: FeedTab) => {
+    setTab(next);
+    setStatus("");
+    setLanding(undefined);
+  };
   // Held here rather than in the tab, so switching tabs keeps what this
   // load decided about the late line (R65·383).
   const list = useRef<HTMLDivElement>(null);
@@ -141,7 +159,7 @@ export function Feed(props: Readonly<FeedProps>) {
     // "left-aligned inside the page measure, not centred, so it lines up
     // with the wide screens' primary column".
     <div className={`${COLUMN} flex flex-col gap-6 px-5 pt-6 wide:px-0`}>
-      <FlushBand>{confirmBand}</FlushBand>
+      <FlushBand>{confirmBand?.(setStatus)}</FlushBand>
       <div className="flex items-center gap-3">
         {/* TYPE.title in the page's own case (R58·286). */}
         <h1 className="mr-auto font-display text-title">Feed</h1>
@@ -165,7 +183,7 @@ export function Feed(props: Readonly<FeedProps>) {
             <Mono step="sm">{unjudgedCount}</Mono> runs still need a verdict
           </span>
           <span className="font-semibold text-cold-text">
-            Clear the queue <span aria-hidden="true">&rsaquo;</span>
+            Add verdicts <span aria-hidden="true">&rsaquo;</span>
           </span>
         </Link>
       ) : undefined}
@@ -178,9 +196,10 @@ export function Feed(props: Readonly<FeedProps>) {
         {(["following", "conditions"] as const).map((value) => (
           <button
             key={value}
+            ref={landing === value ? focusOnMount : undefined}
             type="button"
             onClick={() => {
-              setTab(value);
+              showTab(value);
             }}
             // A view switch, not a page: `aria-pressed` says which one is
             // showing, where `aria-current="page"` claimed a navigation.
@@ -201,6 +220,7 @@ export function Feed(props: Readonly<FeedProps>) {
           </button>
         ))}
       </div>
+      <FormStatus>{status}</FormStatus>
       {tab === "following" ? (
         <FollowingTab
           line={line}
@@ -214,13 +234,19 @@ export function Feed(props: Readonly<FeedProps>) {
           now={now}
           units={units}
           setUseful={setUseful}
-          notice={notice}
+          onStatus={setStatus}
           onConditions={() => {
-            setTab("conditions");
+            showTab("conditions");
+            setLanding("conditions");
           }}
         />
       ) : (
-        <ConditionsTab {...conditions} units={units} notice={notice} />
+        <ConditionsTab
+          {...conditions}
+          units={units}
+          announce={setStatus}
+          saying={status}
+        />
       )}
     </div>
   );
@@ -235,7 +261,7 @@ function FollowingTab({
   now,
   units,
   setUseful,
-  notice,
+  onStatus,
   onConditions,
 }: Readonly<{
   /**
@@ -259,17 +285,12 @@ function FollowingTab({
   units: Units;
   setUseful: SetUsefulFn;
   /**
-  What the screen opens saying: "Entry deleted.", or nothing.
+  Says a card's or Show more's sentence in the screen's region.
   */
-  notice: string;
+  onStatus: (status: string) => void;
   onConditions: () => void;
 }>) {
-  // One status region for the screen, however many cards (Accessibility
-  // Contract rule 08) — each card's Useful reports its sentence here, and
-  // so does Show more.
-  const [status, setStatus] = useState("");
-  const pages = useFeedPages({ ...page, onStatus: setStatus });
-  useNotice(notice, setStatus);
+  const pages = useFeedPages({ ...page, onStatus });
   const { items } = pages;
   // Visual Crossing's credit is heard once per feed (R-179): on the first
   // card with a provider's reading, and every later credit is drawn,
@@ -283,14 +304,12 @@ function FollowingTab({
     return (
       <FollowingEmpty
         followsAnyone={followeeCount > 0}
-        notice={notice}
         onConditions={onConditions}
       />
     );
   }
   return (
     <div ref={list} data-part="feed" className="flex flex-col gap-5">
-      <FormStatus>{status}</FormStatus>
       {line === undefined ? undefined : (
         <CompactConditions
           result={line}
@@ -316,7 +335,7 @@ function FollowingTab({
             units={units}
             now={now}
             setUseful={setUseful}
-            onStatus={setStatus}
+            onStatus={onStatus}
             isCreditRepeated={index > firstCredited}
           />
         ))}
@@ -327,10 +346,10 @@ function FollowingTab({
 }
 
 /**
- * What the screen opens saying ("Entry deleted.", #1633 A3), put in its
+ * What the screen opens saying ("Kit deleted.", #1633 A3), put in its
  * region once the region is on the page: one that mounts already saying
- * something is not heard. Called after the screen's other reporters, whose
- * effects say "" as they mount and would otherwise talk over it.
+ * something is not heard. The reporters inside the screen say "" as they
+ * mount; their effects run before this one, so none talks over it.
  */
 function useNotice(notice: string, say: (status: string) => void): void {
   useEffect(() => {
@@ -342,35 +361,32 @@ function useNotice(notice: string, say: (status: string) => void): void {
  * Following with nothing on it (round 22, "E1v1 Following empty").
  *
  * Reached by switching tabs with no follows, or when follows exist and
- * none has shared: then the second line says so and *Find a runner* stays.
+ * none has shared: then the lead goes, one line says so and *Find a
+ * runner* stays (the owner, 2026-12-24, where the two lines repeated
+ * each other).
  * The foot link switches tabs; it is not a second primary.
  */
 function FollowingEmpty({
   followsAnyone,
-  notice,
   onConditions,
 }: Readonly<{
   followsAnyone: boolean;
-  notice: string;
   onConditions: () => void;
 }>) {
-  const [status, setStatus] = useState("");
-  useNotice(notice, setStatus);
   return (
     <div
       data-part="feed"
       data-state="empty"
       className="flex flex-col items-start gap-4 pt-8"
     >
-      {/* The screen's region: nothing here acts, so it says only what the
-          screen opened with — "Entry deleted." after the last one went. */}
-      <FormStatus>{status}</FormStatus>
       <BracketHeadline>Nobody yet</BracketHeadline>
-      <p className="m-0 text-lead">Nobody you follow has posted yet.</p>
+      {followsAnyone ? undefined : (
+        <p className="m-0 text-lead">You don’t follow anyone yet.</p>
+      )}
       <p className="m-0 text-body text-quiet">
         {followsAnyone
           ? "The runners you follow haven’t shared a run yet."
-          : "Follow runners you already know by their username."}
+          : "Know a runner’s username? Find them and follow."}
       </p>
       <Link
         data-part="primary-action"

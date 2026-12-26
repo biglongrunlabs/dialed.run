@@ -13,11 +13,6 @@ import type {
 import { carriedSince } from "../ui/carry-spy";
 import { saidText } from "../modules/spoken-text";
 
-vi.mock("../../src/ui/use-form-submit", async (importOriginal) => {
-  const { spyOnCarry } = await import("../ui/carry-spy");
-  return spyOnCarry(await importOriginal());
-});
-
 /**
 A tap-list piece's brand, as the row stores it: none.
 */
@@ -117,7 +112,9 @@ describe("NamePieces", () => {
     renderScreen();
 
     expect(
-      screen.getByText(/A category can’t remember — a product can\./),
+      screen.getByText(
+        /Name the ones you wear most\. That’s how we tell your pieces apart\./,
+      ),
     ).toBeVisible();
   });
 

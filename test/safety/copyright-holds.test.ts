@@ -69,6 +69,7 @@ import {
 } from "./helpers";
 import { purgePublicPages } from "../operator-purge";
 import { limitsOff } from "../limits-posture";
+import { storedByAPress } from "../stored-by-a-press";
 
 /**
  * D-130, design 149: a copyright takedown hides for 30 days; a counter-
@@ -128,6 +129,7 @@ async function posted() {
     screenStatus: "pass",
     fingerprint: "00ff00ff00ff00ff",
   });
+  await storedByAPress(author, "entry_photo", key);
   return { author, runId, entryId, photoId, key };
 }
 
@@ -1594,6 +1596,7 @@ async function secondPhoto(author: string, entryId: string) {
     position: 1,
     screenStatus: "pass",
   });
+  await storedByAPress(author, "entry_photo", key);
   return { photoId, key };
 }
 
@@ -1602,6 +1605,9 @@ describe("which holds a take-down reads (owner, 2026-11-21)", () => {
     const { author, entryId, photoId } = await posted();
     const stray = entryPhotoKeyFor(author, entryId, newUlid());
     await env.MEDIA.put(stray, new Uint8Array([9]));
+    // Its upload is done, or the clean-up would keep it as one still on
+    // its way (#2161), whatever was owed.
+    await storedByAPress(author, "entry_photo", stray);
 
     await takeDown("photo", photoId);
     await takeDown("photo", photoId, "intimate");

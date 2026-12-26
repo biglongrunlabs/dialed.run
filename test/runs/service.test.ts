@@ -8,7 +8,6 @@ import { outfitEntries, runs, userProfiles } from "../../src/db/schema-core";
 import { newUlid } from "../../src/lib/ids";
 import type { Ulid } from "../../src/lib/ids";
 import {
-  DUPLICATE_WINDOW_S,
   countRuns,
   createManualRun,
   retimeRun,
@@ -21,6 +20,7 @@ import {
   listRunPage,
   listRunSummaries,
 } from "../../src/modules/runs/service";
+import { DUPLICATE_WINDOW_S } from "../../src/modules/runs/overlap";
 import { recordManualObservation } from "../../src/modules/weather";
 import { beforeNextWrite } from "../before-write-batch";
 import { makeObservation } from "../feed/helpers";
@@ -114,18 +114,16 @@ describe("createManualRun + findDuplicateRun (102 §1, resilience)", () => {
       title: "Original",
     });
 
-    const atBoundary = await findDuplicateRun(
-      db,
-      userId,
-      startedAt + DUPLICATE_WINDOW_S,
-    );
+    const atBoundary = await findDuplicateRun(db, userId, {
+      startedAt: startedAt + DUPLICATE_WINDOW_S,
+      durationS: 1800,
+    });
     expect(atBoundary).toBeDefined();
 
-    const justOutside = await findDuplicateRun(
-      db,
-      userId,
-      startedAt + DUPLICATE_WINDOW_S + 1,
-    );
+    const justOutside = await findDuplicateRun(db, userId, {
+      startedAt: startedAt + DUPLICATE_WINDOW_S + 1,
+      durationS: 1800,
+    });
     expect(justOutside).toBeUndefined();
   });
 
@@ -333,7 +331,8 @@ describe("findDuplicateRun looks only at the caller's own runs", () => {
       title: "Theirs",
     });
 
-    expect(await findDuplicateRun(db, mine, START + 900)).toBeUndefined();
+    const span = { startedAt: START + 900, durationS: 1800 };
+    expect(await findDuplicateRun(db, mine, span)).toBeUndefined();
   });
 });
 
@@ -1157,15 +1156,64 @@ describe("retimeRun: A1's time correction", () => {
         },
       };
 
-      expect(await retime(racing, userId, runId, START + 1800)).toBe(
-        "no-weather",
-      );
+      // The move stood, with its weather in, and the answer says so (#2248).
+      expect(await retime(racing, userId, runId, START + 1800)).toBe("moved");
       expect(await getRun(primaryCoreDb(), userId, runId)).toMatchObject({
         startedAt: START + 1800,
         weatherStatus: settled,
       });
     },
   );
+
+  it("says no weather when the run was corrected to a third start in the meantime", async () => {
+    const userId = newUlid();
+    const runId = await aRun(userId, { weatherStatus: "failed" });
+    const racing = {
+      attach: async () => {
+        await primaryCoreDb()
+          .update(runs)
+          .set({ startedAt: START + 3600, weatherStatus: "attached" })
+          .where(eq(runs.id, runId));
+        return "pending";
+      },
+    };
+    expect(await retime(racing, userId, runId, START + 1800)).toBe(
+      "no-weather",
+    );
+    expect(await getRun(primaryCoreDb(), userId, runId)).toMatchObject({
+      startedAt: START + 3600,
+    });
+  });
+
+  it("says no weather when the run was deleted in the meantime", async () => {
+    const userId = newUlid();
+    const runId = await aRun(userId, { weatherStatus: "failed" });
+    const racing = {
+      attach: async () => {
+        await primaryCoreDb().delete(runs).where(eq(runs.id, runId));
+        return "pending";
+      },
+    };
+    expect(await retime(racing, userId, runId, START + 1800)).toBe(
+      "no-weather",
+    );
+  });
+
+  it("keeps the new time when another call had settled its weather already (#2248)", async () => {
+    const userId = newUlid();
+    const runId = await aRun(userId, { weatherStatus: "attached" });
+    expect(
+      await retime(
+        fakeWeather("skipped-resolved"),
+        userId,
+        runId,
+        START + 1800,
+      ),
+    ).toBe("moved");
+    expect(await getRun(primaryCoreDb(), userId, runId)).toMatchObject({
+      startedAt: START + 1800,
+    });
+  });
 
   it("keeps the new time when its hours are only too recent to fetch yet (D-156)", async () => {
     // Weather owed is not weather refused: the run stays pending at the new

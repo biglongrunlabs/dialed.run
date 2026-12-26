@@ -100,6 +100,7 @@ import { makeObservation, NOW } from "../feed/helpers";
 import { makeEntry, makeRun, makeUser, resetSafetyTables } from "./helpers";
 import { purgePublicPages } from "../operator-purge";
 import { emailSpy } from "../email-spy";
+import { storedByAPress } from "../stored-by-a-press";
 
 // The handle screen (D-72) answers "clear": these tests are about retirement.
 const CLEAR: ScreenHandle = () => Promise.resolve("clear");
@@ -164,6 +165,7 @@ async function postedPhoto() {
     position: 0,
     screenStatus: "pass",
   });
+  await storedByAPress(author, "entry_photo", key);
   return { author, entryId, photoId, key };
 }
 
@@ -353,10 +355,10 @@ describe("the removal reasons (SAF-8's statement of reasons)", () => {
 
   it("writes the author's sentence for a photo and for an entry", () => {
     expect(removalSentence("photo", "home")).toBe(
-      "A moderator removed this photo: it shows where someone lives.",
+      "A moderator removed a photo from your run: it shows where someone lives.",
     );
     expect(removalSentence("entry", "spam")).toBe(
-      "A moderator removed this entry from the feed: it's an ad or spam.",
+      "A moderator removed your run from the feed: it's an ad or spam.",
     );
   });
 
@@ -365,15 +367,15 @@ describe("the removal reasons (SAF-8's statement of reasons)", () => {
       "We removed this photo after a copyright notice.",
     );
     expect(removalNotice("entry", "takedown", "copyright")).toBe(
-      "We removed this entry from the feed after a copyright notice.",
+      "We removed this kit from the feed after a copyright notice.",
     );
     // A removal request's takedown carries `intimate` (design 136): no
     // copyright notice was ever sent, so the reason is the sentence.
     expect(removalNotice("photo", "takedown", "intimate")).toBe(
-      "A moderator removed this photo: it's an intimate image shared without consent.",
+      "A moderator removed a photo from your run: it's an intimate image shared without consent.",
     );
     expect(removalNotice("photo", "remove", "copyright")).toBe(
-      "A moderator removed this photo: it uses someone else's work.",
+      "A moderator removed a photo from your run: it uses someone else's work.",
     );
     expect(isCopyrightTakedown("takedown", "copyright")).toBe(true);
     expect(isCopyrightTakedown("remove", "copyright")).toBe(false);
@@ -434,7 +436,7 @@ describe("moderateContent: Remove deletes (SAF-5)", () => {
       {
         kind: "content_removed",
         subjectId: photoId,
-        body: "A moderator removed this photo: it shows where someone lives.",
+        body: "A moderator removed a photo from your run: it shows where someone lives.",
       },
     ]);
     // The email is owed in the same batch (round 27 #15, `modules/email`).
@@ -493,7 +495,7 @@ describe("moderateContent: Remove deletes (SAF-5)", () => {
     expect(audit?.subjectOwnerId).toBe(author);
     const [notice] = await noticesFor(author);
     expect(notice?.body).toBe(
-      "A moderator removed this entry from the feed: it's an ad or spam.",
+      "A moderator removed your run from the feed: it's an ad or spam.",
     );
   });
 
@@ -1191,7 +1193,7 @@ describe("takedown (SAF-6)", () => {
         {
           kind: "content_removed",
           subjectId: entryId,
-          body: "A moderator removed this entry from the feed: it's an intimate image shared without consent.",
+          body: "A moderator removed your run from the feed: it's an intimate image shared without consent.",
         },
       ]);
       const [owed] = await owedEmails();

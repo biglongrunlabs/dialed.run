@@ -3,17 +3,7 @@
  * duplicate window. Pure of request plumbing so the workers-pool tests
  * exercise it directly; server-fn glue lives in functions.ts.
  */
-import {
-  and,
-  between,
-  desc,
-  eq,
-  gte,
-  inArray,
-  lte,
-  notInArray,
-  sql,
-} from "drizzle-orm";
+import { and, between, desc, eq, inArray, notInArray, sql } from "drizzle-orm";
 
 import type { PrimaryCoreDb } from "../../env";
 import { outfitEntries, runs, userProfiles } from "../../db/schema-core";
@@ -37,8 +27,7 @@ import { canRetryWeather, canSetConditions } from "./run-conditions";
 import { RUNS_LISTED, monthOf } from "./run-months";
 import type { CutMonth } from "./run-months";
 import { viewerZone } from "../notifications";
-
-export const DUPLICATE_WINDOW_S = 120;
+import { duplicateRunWhere, type Span } from "./overlap";
 
 export type RunRow = typeof runs.$inferSelect;
 
@@ -75,29 +64,17 @@ export function storedStart(draft: {
 }
 
 /**
-±120s guard: another run by the same user starting within the window.
-Covered by the runs(user_id, started_at) index.
-*/
-export function duplicateRunWhere(userId: string, startedAt: number) {
-  return and(
-    eq(runs.userId, userId),
-    gte(runs.startedAt, startedAt - DUPLICATE_WINDOW_S),
-    lte(runs.startedAt, startedAt + DUPLICATE_WINDOW_S),
-  );
-}
-
-/**
 The first run `duplicateRunWhere` finds, if any.
 */
 export async function findDuplicateRun(
   db: CoreDb,
   userId: string,
-  startedAt: number,
+  span: Span,
 ): Promise<RunRow | undefined> {
   const rows = await db
     .select()
     .from(runs)
-    .where(duplicateRunWhere(userId, startedAt))
+    .where(duplicateRunWhere(userId, span))
     .limit(1);
   return rows[0];
 }
@@ -117,8 +94,8 @@ const DAY_S = 24 * 60 * 60;
  * a test pins each number to `MANUAL_RUNS_PER_DAY`.
  */
 export const MANUAL_RUN_REFUSALS = {
-  log: "That's 30 runs today. You can log more tomorrow.",
-  retry: "That's 30 tries today. You can try again tomorrow.",
+  log: "That's all the runs you can type in today. You can log more tomorrow.",
+  retry: "That's all the weather checks for today. You can try again tomorrow.",
 } as const;
 
 /**
@@ -138,6 +115,32 @@ async function spendManualRun(
     DAY_S,
   );
   if (!isWithin) throw new ControlRefusal(refusal);
+}
+
+/**
+ * Where a run started, for the weather: its own point, else the runner's
+ * saved place for an outdoor run with none (design doc 102, open question
+ * 1), else nowhere.
+ */
+export async function withSavedPlace(
+  db: CoreDb,
+  userId: string,
+  draft: Pick<RunDraft, "indoor" | "lat" | "lng">,
+): Promise<Parameters<typeof storedStart>[0]> {
+  const { indoor, lat, lng } = draft;
+  if (indoor || (lat !== undefined && lng !== undefined)) {
+    return { indoor, lat, lng };
+  }
+  const [profile] = await db
+    .select({ lat: userProfiles.lat, lng: userProfiles.lng })
+    .from(userProfiles)
+    .where(eq(userProfiles.userId, userId))
+    .limit(1);
+  return {
+    indoor,
+    lat: profile?.lat ?? undefined,
+    lng: profile?.lng ?? undefined,
+  };
 }
 
 export interface CreatedRun {
@@ -171,17 +174,7 @@ export async function createManualRun(
   }
   // After the repeat's read, so a resent submission is not counted twice.
   await spendManualRun(db, userId, MANUAL_RUN_REFUSALS.log);
-  let { lat, lng } = draft;
-  if (!draft.indoor && (lat === undefined || lng === undefined)) {
-    const profile = await db
-      .select({ lat: userProfiles.lat, lng: userProfiles.lng })
-      .from(userProfiles)
-      .where(eq(userProfiles.userId, userId))
-      .limit(1);
-    lat = profile[0]?.lat ?? undefined;
-    lng = profile[0]?.lng ?? undefined;
-  }
-  const withHome = { ...draft, lat, lng };
+  const withHome = await withSavedPlace(db, userId, draft);
   const weatherStatus = initialWeatherStatus(withHome);
   const id = newUlid();
   const insert = db.insert(runs).values({
@@ -264,6 +257,28 @@ export interface WeatherOnSave {
 }
 
 /**
+ * Ask for a saved run's weather without making its runner wait, when it is
+ * still owed any: `saveManualRun` says why losing the attempt is safe.
+ */
+export function askForWeather(
+  run: CreatedRun,
+  userId: string,
+  weather: WeatherOnSave,
+): void {
+  if (run.weatherStatus !== "pending") return;
+  const runId = ulidSchema.parse(run.id);
+  weather.keepAlive(
+    (async () => {
+      try {
+        await weather.attach(runId);
+      } catch (error: unknown) {
+        weather.report(error, { surface: "runs.attachOnSave", runId, userId });
+      }
+    })(),
+  );
+}
+
+/**
  * R1's save: the run, then its weather asked for after the answer.
  *
  * The attempt is not awaited. It is one provider call per hour the run
@@ -286,22 +301,7 @@ export async function saveManualRun(
   weather: WeatherOnSave,
 ): Promise<CreatedRun> {
   const created = await createManualRun(db, userId, draft, idempotencyKey);
-  if (created.weatherStatus === "pending") {
-    const runId = ulidSchema.parse(created.id);
-    weather.keepAlive(
-      (async () => {
-        try {
-          await weather.attach(runId);
-        } catch (error: unknown) {
-          weather.report(error, {
-            surface: "runs.attachOnSave",
-            runId,
-            userId,
-          });
-        }
-      })(),
-    );
-  }
+  askForWeather(created, userId, weather);
   return created;
 }
 
@@ -474,10 +474,14 @@ async function entriesByRun(
  * chose for this run, so a real reading someone else's run later fetched
  * into the same cell does not replace it; and it is read by run, never by
  * cell, so it never reaches anyone else's run (B1).
+ *
+ * From the weather primary: the runner may have just set the band, or a
+ * retry fetched the reading, and only core carries a bookmark (#2248).
  */
 async function conditionsFor(
   list: readonly RunRow[],
 ): Promise<Map<string, RunConditions | undefined>> {
+  pinPrimary("weather");
   const ids = list.map((run) => ulidSchema.parse(run.id));
   // Any length: the weather read chunks itself under D1's parameter cap.
   const [observations, bands] = await Promise.all([
@@ -658,9 +662,9 @@ export async function getRunSummary(
  */
 export interface WeatherWrites {
   /**
-   * What the attempt came to — `attachObservation`'s outcome: "attached"
-   * or "manual" when the run's conditions are settled, anything else when
-   * they are not.
+   * What the attempt came to — `attachObservation`'s outcome: "attached",
+   * "manual" or "skipped-resolved" when the run's conditions are settled,
+   * anything else when they are not.
    */
   attach: (runId: Ulid) => Promise<string>;
   record: (runId: Ulid, tempC: number, sky: ManualSky) => Promise<void>;
@@ -760,11 +764,14 @@ export type RetimeOutcome = "moved" | "no-weather" | "refused";
  * an hour too recent to fetch yet (D-156), which the hourly cron fills
  * once it settles. Undoing that move would refuse every correction to a
  * run that just ended, and say the weather failed when nothing was asked.
+ * `skipped-resolved` is another call for the same start, or the cron,
+ * having settled the run first (#2248).
  */
 const MOVE_KEEPING_OUTCOMES: ReadonlySet<string> = new Set([
   "attached",
   "manual",
   "awaiting-hours",
+  "skipped-resolved",
 ]);
 
 function isMoveKept(outcome: string): boolean {
@@ -819,9 +826,8 @@ export async function retimeRun(
     inArray(runs.startedAt, [shownStartedAt, startedAt]),
   );
   // The day is the one the run is drawn on: its conditions' zone, else
-  // the runner's home zone, else UTC, read as run detail reads it, but on
-  // the primary: it decides the write.
-  pinPrimary("weather");
+  // the runner's home zone, else UTC, read as run detail reads it, from
+  // the weather primary: it decides the write.
   const summaries = await summariesOf(db, userId, [run]);
   const [zone] = summaries.map((summary) => summary.clockZone);
   if (calendarDay(startedAt, zone) !== calendarDay(run.startedAt, zone)) {
@@ -851,7 +857,7 @@ export async function retimeRun(
   }
   // Put it back, unless a retry settled it meanwhile. For a call that did
   // not move the run, this writes back what was already there.
-  await db
+  const putBack = await db
     .update(runs)
     .set({ startedAt: run.startedAt, weatherStatus: run.weatherStatus })
     .where(
@@ -860,6 +866,11 @@ export async function retimeRun(
         eq(runs.startedAt, startedAt),
         notInArray(runs.weatherStatus, ["attached", "manual"]),
       ),
-    );
-  return "no-weather";
+    )
+    .returning({ id: runs.id });
+  if (putBack.length > 0) return "no-weather";
+  // Nothing to put back: a retry settled it at the new start, so the move
+  // stood, unless another correction has moved the run since.
+  const now = await getRun(db, userId, runId);
+  return now?.startedAt === startedAt ? "moved" : "no-weather";
 }

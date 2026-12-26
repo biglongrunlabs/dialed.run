@@ -14,10 +14,8 @@ import {
   Bracketed,
   BracketHeadline,
   CityFinder,
-  classifyFailure,
   ControlFailureBand,
   FailureBand,
-  FormStatus,
   Mono,
   SECONDARY_PILL,
   useControlAction,
@@ -28,6 +26,7 @@ import { SHARE_WORDS, summarySentence, withShares } from "../bar-share";
 import type { BarShare } from "../bar-share";
 import { chipPlaceName } from "../../../../lib/place-name";
 import { uiGroupLabels } from "../../groups";
+import { lookupFailure } from "../../lookup-failure";
 import { BOUND_SEPARATOR } from "../../posted";
 import type { ConditionsHome } from "../home";
 
@@ -74,7 +73,8 @@ export function ConditionsTab({
   lookUpCity,
   saveCity,
   units,
-  notice,
+  announce,
+  saying,
 }: Readonly<{
   home: ConditionsHome;
   /**
@@ -91,10 +91,14 @@ export function ConditionsTab({
   saveCity: SaveCity;
   units: Units;
   /**
-  What the feed opens saying, in this tab's region: "Entry deleted.", or
-  nothing (#1633 A3).
+  Says a sentence in the screen's one status region (Accessibility Contract
+  rule 08), which is Feed's, so the save's line outlives the city form.
   */
-  notice: string;
+  announce: (status: string) => void;
+  /**
+  What that region is saying now.
+  */
+  saying: string;
 }>) {
   const [state, setState] = useState<TabState>("waiting");
   // A city saved on this tab outranks the loader's `home`, which was read
@@ -109,14 +113,6 @@ export function ConditionsTab({
   const [placeName, setPlaceName] = useState(
     home.coords === undefined ? undefined : home.cityLabel,
   );
-  // The screen's one status region (Accessibility Contract rule 08), here
-  // rather than in the city form, so the save's line outlives the form.
-  const [status, setStatus] = useState("");
-  // What the feed opens saying, once the region is on the page, so it is
-  // heard (#1633 A3).
-  useEffect(() => {
-    setStatus(notice);
-  }, [notice]);
 
   const lookAt = useCallback(
     async (coords: Coords) => {
@@ -124,7 +120,7 @@ export function ConditionsTab({
       try {
         setState((await conditionsFor({ data: coords })) ?? "no-weather");
       } catch (error: unknown) {
-        setState({ failed: classifyFailure(error).message });
+        setState({ failed: lookupFailure(error) });
       }
     },
     [conditionsFor],
@@ -146,7 +142,6 @@ export function ConditionsTab({
 
   return (
     <>
-      <FormStatus>{status}</FormStatus>
       {placeName === undefined ? undefined : (
         <ResolvedPlace address={placeName} />
       )}
@@ -154,7 +149,7 @@ export function ConditionsTab({
         state={state}
         units={units}
         place={placeName ?? home.cityLabel}
-        city={{ lookUpCity, saveCity, announce: setStatus, saying: status }}
+        city={{ lookUpCity, saveCity, announce, saying }}
         onSaved={(city) => {
           saved.current = { lat: city.lat, lng: city.lng };
           setPlaceName(city.cityLabel);
@@ -368,8 +363,8 @@ function CityForm({
         Where do you run?
       </h2>
       <p className="m-0 text-lead">
-        Location is off. Type your city and we&rsquo;ll match its weather
-        instead.
+        We couldn&rsquo;t get your location. Type your city and we&rsquo;ll
+        match its weather instead.
       </p>
       <CityFinder
         name="cityLabel"
@@ -453,7 +448,7 @@ function TooFew({
           weeks, which is too few to show without showing who.
         </p>
         <p className="m-0 text-body text-quiet">
-          Your own record in this band is on the Call.
+          Your own record in these temps is on the Call.
         </p>
         <OpenTheCall />
         <WeatherAttribution />

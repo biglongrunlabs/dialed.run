@@ -28,6 +28,7 @@ export const apiProblemCodes = [
   "PAYLOAD_TOO_LARGE",
   "LINK_DENIED",
   "RATE_LIMITED",
+  "DAILY_LIMIT",
   "INTERNAL",
   "UPSTREAM_UNAVAILABLE",
 ] as const;
@@ -50,7 +51,7 @@ export const API_PROBLEMS = {
   TOKEN_EXPIRED: { status: 401, title: "This token expired." },
   // The session codes (design 370): each title is a placeholder until
   // Design words it (#1879), as #1655 did for the token codes.
-  AUTH_REQUIRED: { status: 401, title: "Sign in to do this." },
+  AUTH_REQUIRED: { status: 401, title: "Log in to do this." },
   // Sign-in's one refusal for an unknown address, a wrong password and an
   // account whose purge has started, alike (design 370 §A3).
   CREDENTIALS_REFUSED: {
@@ -73,8 +74,12 @@ export const API_PROBLEMS = {
   LINK_DENIED: { status: 422, title: "That link isn’t allowed here." },
   RATE_LIMITED: {
     status: 429,
-    title: "Too many requests. Try again in a minute.",
+    title: "Too many requests. Try again later.",
   },
+  // Apart from `RATE_LIMITED`, whose wait is a minute (design 379). The app
+  // words its own sentence from the problem's `limit`; this title is a
+  // placeholder too (#1879).
+  DAILY_LIMIT: { status: 429, title: "That’s all for today." },
   INTERNAL: { status: 500, title: "Something broke on our side." },
   UPSTREAM_UNAVAILABLE: {
     status: 503,

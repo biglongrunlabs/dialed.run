@@ -21,6 +21,9 @@ import { labelIdFor } from "../../src/ui/form";
 import { UnconfirmedRefusalAnswer } from "../../src/ui/unconfirmed-refusal";
 import { carriedSince } from "../ui/carry-spy";
 import { drawnText } from "../modules/spoken-text";
+import { hearStatus } from "../ui/hear-status";
+
+const heard = hearStatus();
 
 /**
  * The product kicker, by its whole drawn text: its dot is a span of its
@@ -32,11 +35,6 @@ function kicker(text: string) {
     element.querySelector("[aria-hidden='true']") !== null &&
     element.textContent === text;
 }
-
-vi.mock("../../src/ui/use-form-submit", async (importOriginal) => {
-  const { spyOnCarry } = await import("../ui/carry-spy");
-  return spyOnCarry(await importOriginal());
-});
 
 const PRODUCT = "01HZZZZZZZZZZZZZZZZZZZZZZP";
 const GARMENT = "01HZZZZZZZZZZZZZZZZZZZZZZG";
@@ -82,11 +80,11 @@ describe("WRONG?'s sheet (R48·129)", () => {
   it("asks what's wrong, names the product once it has read it, and says what it changes", async () => {
     const { loadContext } = renderSheet();
     expect(
-      screen.getByRole("heading", { name: "What's wrong with it?" }),
+      screen.getByRole("heading", { name: "Suggest a correction" }),
     ).toBeVisible();
     expect(
       screen.getByText(
-        "This fixes it for every runner. Your own garment keeps what you entered.",
+        "If we agree, we'll fix it for every runner. Your own piece keeps what you entered.",
       ),
     ).toBeVisible();
     const named = await screen.findByText(kicker("Janji · AFO Middle Layer"));
@@ -97,7 +95,7 @@ describe("WRONG?'s sheet (R48·129)", () => {
     expect(loadContext).toHaveBeenCalledWith({ data: { productId: PRODUCT } });
   });
 
-  it("offers a top all seven fields, and no value input until one is picked", () => {
+  it("offers a top all eight fields, and no value input until one is picked", () => {
     renderSheet();
     const group = screen.getByRole("group", { name: "What's wrong?" });
     expect(
@@ -106,6 +104,7 @@ describe("WRONG?'s sheet (R48·129)", () => {
         .map((radio) => radio.closest("label")?.textContent),
     ).toStrictEqual([
       "Name",
+      "Gender",
       "Weight",
       "Fabric",
       "Wind",
@@ -130,6 +129,7 @@ describe("WRONG?'s sheet (R48·129)", () => {
     );
     expect(fieldsOffered()).toStrictEqual([
       "Name",
+      "Gender",
       "Water",
       "Composition",
       "Link",
@@ -149,7 +149,12 @@ describe("WRONG?'s sheet (R48·129)", () => {
         fileCorrection={vi.fn()}
       />,
     );
-    expect(fieldsOffered()).toStrictEqual(["Name", "Composition", "Link"]);
+    expect(fieldsOffered()).toStrictEqual([
+      "Name",
+      "Gender",
+      "Composition",
+      "Link",
+    ]);
   });
 
   it("quotes what the product says now on the value's label", async () => {
@@ -160,6 +165,27 @@ describe("WRONG?'s sheet (R48·129)", () => {
     expect(
       screen.getByRole("combobox", { name: "It says Mid. It should say" }),
     ).toBeVisible();
+  });
+
+  it("offers the closet form's genders, and sends the one picked (#2015)", async () => {
+    const user = userEvent.setup();
+    const { fileCorrection } = renderSheet();
+    await user.click(screen.getByRole("radio", { name: "Gender" }));
+    const select = screen.getByRole("combobox", { name: "It should say" });
+    expect(select).toHaveValue("");
+    for (const words of ["Men's", "Women's", "Unisex", "Kids'"]) {
+      expect(within(select).getByRole("option", { name: words })).toBeVisible();
+    }
+    await user.selectOptions(select, "Women's");
+    expect(select).toHaveValue("women");
+    await user.click(screen.getByRole("button", { name: "Send correction" }));
+    await waitFor(() => {
+      expect(fileCorrection).toHaveBeenCalledOnce();
+    });
+    expect(fileCorrection.mock.calls[0]?.[0].data).toMatchObject({
+      field: "gender",
+      value: "women",
+    });
   });
 
   it("draws the note's label with its dot, and says it with a comma (#1639 A9)", async () => {
@@ -240,6 +266,43 @@ describe("WRONG?'s sheet (R48·129)", () => {
     await user.click(screen.getByRole("button", { name: "Send correction" }));
     expect(await screen.findAllByText("Type the name.")).not.toHaveLength(0);
     expect(fileCorrection).not.toHaveBeenCalled();
+  });
+
+  it("dates a waiting correction on the runner's day, not UTC's (#2292)", async () => {
+    const user = userEvent.setup();
+    // 2026-11-07 01:30 UTC is still 6 Nov in Chicago.
+    const zone = vi
+      .spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions")
+      .mockReturnValue({
+        ...new Intl.DateTimeFormat().resolvedOptions(),
+        timeZone: "America/Chicago",
+      });
+    try {
+      renderSheet({
+        loadContext: vi
+          .fn<CorrectionSheetProps["loadContext"]>()
+          .mockResolvedValue({
+            ...CONTEXT,
+            waiting: [
+              {
+                field: "weight",
+                value: "light",
+                createdAt: Date.UTC(2026, 10, 7, 1, 30) / 1000,
+              },
+            ],
+          }),
+      });
+      await screen.findByText(kicker("Janji · AFO Middle Layer"));
+      await user.click(screen.getByRole("radio", { name: "Weight" }));
+
+      expect(
+        screen.getByText(
+          "You sent “Light” for weight on Nov 6. Sending again replaces it.",
+        ),
+      ).toBeVisible();
+    } finally {
+      zone.mockRestore();
+    }
   });
 
   it("opens a field with one waiting prefilled, and says sending again replaces it (R48·129c)", async () => {
@@ -340,12 +403,12 @@ describe("WRONG?'s sheet, closer", () => {
     const user = userEvent.setup();
     renderSheet();
     expect(
-      screen.getByRole("dialog", { name: "What's wrong with it?" }),
+      screen.getByRole("dialog", { name: "Suggest a correction" }),
     ).toBeVisible();
     await user.click(screen.getByRole("radio", { name: "Wind" }));
     await user.click(screen.getByRole("radio", { name: "Yes" }));
     await user.click(screen.getByRole("button", { name: "Send correction" }));
-    expect(await screen.findByText("Correction sent.")).toBeInTheDocument();
+    await heard("Correction sent.");
     expect(
       await screen.findByRole("dialog", { name: "Thanks. We'll check it." }),
     ).toBeVisible();

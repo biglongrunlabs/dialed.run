@@ -14,8 +14,8 @@ import type { drizzle } from "drizzle-orm/d1";
 import { wardrobeItems } from "../../db/schema-core";
 import { newUlid } from "../../lib/ids";
 import {
-  PHOTO_LIMIT_REACHED,
-  PHOTOS_STILL_HELD,
+  photoLimitReached,
+  photosStillHeld,
   isAllowedPhotoType,
   maxPhotoBytes,
 } from "../../lib/photo-constraints";
@@ -42,6 +42,7 @@ import { changedSinceLoaded } from "../../lib/seen-revision";
 import { doesConditionHold } from "../../lib/sql/condition";
 import { claimLimit } from "../ops/limits";
 import { getOwnedItem, itemNotFound } from "./service";
+import { NotFoundError } from "../../lib/errors";
 import {
   outboxInsert,
   oweOutbox,
@@ -90,7 +91,7 @@ export function validatePhoto(contentType: string, byteLength: number): void {
   if (byteLength === 0) {
     throw new PhotoValidationError("Photo file is empty.");
   }
-  if (byteLength > maxPhotoBytes) {
+  if (byteLength > maxPhotoBytes()) {
     throw new PhotoValidationError("Photo must be 10 MB or smaller.");
   }
 }
@@ -120,7 +121,7 @@ async function refusalOf(
     return written.ok ? undefined : "missed";
   } catch (error: unknown) {
     if (!isHeldPhotosRefusal(error)) throw error;
-    return new PhotoValidationError(PHOTOS_STILL_HELD);
+    return new PhotoValidationError(photosStillHeld());
   }
 }
 
@@ -141,7 +142,10 @@ export async function uploadItemPhoto(
   report: typeof captureException = captureException,
   /**
    * The press's key (law 8b; #1407, design 325), which every upload from
-   * a form sends (`garmentPhotoFields`).
+   * a form sends (`garmentPhotoFields`). Its row is also what tells this
+   * photo, once replaced or removed, from one still uploading (#2161): a
+   * photo stored with no key, taken off within the hour, stays in storage
+   * until a later daily drain.
    */
   idempotencyKey?: string,
 ): Promise<PhotoUploadResult> {
@@ -164,12 +168,12 @@ export async function uploadItemPhoto(
   // Refused while the classifier's holds on the runner's photos are at
   // their limit, before the day's count, so the refusal spends none of it.
   if (!(await hasHeldPhotoRoom(userId))) {
-    throw new PhotoValidationError(PHOTOS_STILL_HELD);
+    throw new PhotoValidationError(photosStillHeld());
   }
   // One of the runner's day's photo uploads (SA-M14), counted before
   // anything is decoded or stored.
   const claim = await claimLimit(db, "photo-runner", userId);
-  if (!claim.isAllowed) throw new PhotoValidationError(PHOTO_LIMIT_REACHED);
+  if (!claim.isAllowed) throw new PhotoValidationError(photoLimitReached());
 
   // Lazily imported on purpose: this package ships a WASM module, and a
   // static import instantiates it during worker startup — a cost paid by
@@ -190,7 +194,7 @@ export async function uploadItemPhoto(
   // puts the decode before the first write, which is why a photo that will
   // not decode now stores nothing at all rather than a raw original.
   const { original, fingerprint } = await withReleased(
-    PhotonImage.new_from_byteslice(bytes),
+    decoded(() => PhotonImage.new_from_byteslice(bytes)),
     async (input) => {
       // Before the re-encode (D-142, design 146): the hash describes what
       // the runner sent, not our copy of it.
@@ -510,6 +514,26 @@ export function clearedPhoto(
 }
 
 /**
+ * The photo's pixels. One that will not decode is a damaged file, not a
+ * failure of ours: refused as a photo is, so nothing reports it (law 7),
+ * and its sentence is the one any upload that failed has.
+ */
+function decoded<TImage>(decode: () => TImage): TImage {
+  try {
+    return decode();
+  } catch {
+    throw new PhotoValidationError(uploadFailed());
+  }
+}
+
+/**
+The one sentence that is true of any upload that failed.
+*/
+function uploadFailed(): string {
+  return "Photo upload failed.";
+}
+
+/**
  * A photo upload's outcome, kept apart from the item save.
  *
  * Requirement 8 (degrade, don't fail): the item row is already written by
@@ -534,6 +558,11 @@ export async function uploadPhotoFromForm(
   db: PrimaryCoreDb,
   userId: string,
   upload: Readonly<{ form: FormData; itemId: string; idempotencyKey: string }>,
+  /**
+  Where a failure nobody wrote a sentence for is reported, and what
+  `uploadItemPhoto` reports to. Injectable, as it is there.
+  */
+  report: typeof captureException = captureException,
 ): Promise<UploadPhotoResult> {
   const { form, itemId, idempotencyKey } = upload;
   const photo = form.get("photo");
@@ -556,25 +585,42 @@ export async function uploadPhotoFromForm(
       bytes,
       photo.type,
       undefined,
-      captureException,
+      report,
       idempotencyKey,
     );
     return { ok: true, result };
   } catch (error) {
+    // Caught here, so nothing else will report it (law 7). A refusal the
+    // runner can act on is not a failure of ours and is not reported.
+    if (!isWritten(error)) {
+      report(error, { userId, itemId, surface: "closet-photo-upload" });
+    }
     return { ok: false, error: reasonFrom(error) };
   }
 }
 
 /**
+ * Whether an error's message is a sentence this module wrote for the
+ * runner: a photo rule, or the piece not being theirs.
+ */
+function isWritten(error: unknown): error is Error {
+  return (
+    error instanceof PhotoValidationError || error instanceof NotFoundError
+  );
+}
+
+/**
  * A sentence to show the runner, from whatever reached the `catch`.
  *
- * Its own function so both halves can be asserted: everything this file
- * throws is a `PhotoValidationError` and says what to do about it, but a
- * `catch` catches anything, and an upload that failed with no reason at
- * all is the one message nobody can act on.
+ * Its own function so both halves can be asserted. A sentence this file
+ * wrote goes through as it is. A `catch` catches anything, though: the
+ * database's error, storage's or the decoder's has a message written for
+ * a developer, so it gets the one sentence that is always true, and
+ * `uploadPhotoFromForm` reports it. The same shape as
+ * `importFailureReason` in `modules/runs`.
  */
 export function reasonFrom(error: unknown): string {
-  return error instanceof Error ? error.message : "Photo upload failed.";
+  return isWritten(error) ? error.message : uploadFailed();
 }
 
 /**

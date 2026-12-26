@@ -21,7 +21,10 @@ import {
   handleEnrichmentDlqBatch,
   reextract,
 } from "../../src/modules/enrichment/consume";
-import { createOrGetBrand } from "../../src/modules/products";
+import {
+  createOrGetBrand,
+  getProductForDetail,
+} from "../../src/modules/products";
 import { createOrGetProduct } from "../../src/modules/products/service";
 import { addProductLink } from "../../src/modules/products/links";
 import {
@@ -56,6 +59,7 @@ import { denyDomain } from "../../src/modules/safety/rules/denylist";
 import { nowSeconds } from "../../src/lib/now";
 import { reportException } from "../../src/modules/ops/sentry/sentry";
 import { beforeNextWriteBatch } from "../before-write-batch";
+import { withFailingCount } from "../failing-count";
 import { gaveUpRow } from "../gave-up-rows";
 import { batchOf, fakeMessage, type SpiedMessage } from "../queue-fakes";
 
@@ -2514,6 +2518,80 @@ describe("handleEnrichmentBatch: a proxy call the day's count refuses", () => {
   });
 });
 
+describe("handleEnrichmentBatch: a proxy count the database fails (#1883)", () => {
+  beforeEach(async () => {
+    await db().delete(rateLimits);
+  });
+
+  it("sends the job back to the queue, with the product pending and its link untouched, and the retry gets the page", async () => {
+    const productId = await pendingProduct();
+    const product = await rowOf(productId);
+    const link = await linkOf(productId);
+    const message = jobFor(productId);
+    const fetchImpl = vi.fn(refusingWithProxy);
+    const deps = { ...depsWith(fetchImpl), proxyApiKey: "k" };
+
+    await withFailingCount("proxy-call", () =>
+      handleEnrichmentBatch(batchOf("dialed-enrichment", [message]), deps),
+    );
+
+    expect(message.retry).toHaveBeenCalledOnce();
+    expect(message.ack).not.toHaveBeenCalled();
+    expect(await rowOf(productId)).toStrictEqual(product);
+    expect(await linkOf(productId)).toStrictEqual(link);
+    expect(hasCalledTheProxy(fetchImpl)).toBe(false);
+
+    await consumeWith(productId, deps);
+
+    expect(hasCalledTheProxy(fetchImpl)).toBe(true);
+    expect(await statusOf(productId)).toBe("done");
+  });
+});
+
+describe("handleEnrichmentBatch: a holding page served with a 200 (#1896)", () => {
+  beforeEach(async () => {
+    await db().delete(rateLimits);
+  });
+
+  it("fails the product and keeps no page of it, so the sweep tries again", async () => {
+    const productId = await pendingProduct();
+
+    await consumeWith(
+      productId,
+      depsWith(serving("<p>System maintenance is in progress.</p>")),
+    );
+
+    expect(await rowOf(productId)).toMatchObject({
+      extractionStatus: "failed",
+      extractionError: "Page was a holding page",
+      extractionTries: 1,
+    });
+    expect(await snapshotsOf(productId)).toStrictEqual([]);
+  });
+
+  it("counts its proxy call against the day, one a product", async () => {
+    const holding = "<p>System maintenance is in progress.</p>";
+    const holdingEverywhere: typeof fetch = (input) =>
+      Promise.resolve(
+        urlOf(input).startsWith("https://api.firecrawl.dev/")
+          ? Response.json({
+              success: true,
+              data: { rawHtml: holding, metadata: { statusCode: 200 } },
+            })
+          : new Response(holding),
+      );
+    const productId = await pendingProduct();
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      await consumeWith(productId, {
+        ...depsWith(vi.fn(holdingEverywhere)),
+        proxyApiKey: "k",
+      });
+      await repend(productId);
+    }
+    expect(await limitCountOf("proxy-call")).toBe(1);
+  });
+});
+
 describe("reextract over a stored page the ladder refuses", () => {
   it("answers that there is no page to read, and leaves the product as it was", async () => {
     const productId = await pendingProduct();
@@ -2678,6 +2756,32 @@ describe("handleEnrichmentBatch: a page is applied only when it agrees with the 
       { kind: "gtin", code: CODED_GTIN },
     ]);
     expect(await linkOf(productId, brandUrl)).toMatchObject({ readOk: true });
+  });
+
+  it("still names the page the facts came from, not a page read and set aside since (#2247)", async () => {
+    const { productId } = await pendingNamedApart();
+    await db()
+      .update(products)
+      .set({ name: "Repeat Merino Tech Tee" })
+      .where(eq(products.id, productId));
+    await storedPage(productId, TWO_HOURS_MS, "none", PAGE);
+    await reextract(depsWith(serving(PAGE)), productId);
+    const read = await getProductForDetail(db(), productId);
+    expect(read?.extraction).toMatchObject({
+      hasSpecs: true,
+      sourceUrl: URL_UNDER_TEST,
+    });
+
+    // Then a newer page of another product, which is set aside.
+    await db()
+      .update(products)
+      .set({ name: "Bislett Pants", normalizedName: "bislett pants" })
+      .where(eq(products.id, productId));
+    await storedPageAt(productId, Date.now(), "none", CODED_PAGE, OTHER_SHOP);
+    const deps = depsWith(serving(PAGE));
+    expect(await reextract(deps, productId)).toBeUndefined();
+    const after = await getProductForDetail(db(), productId);
+    expect(after?.extraction.sourceUrl).toBe(URL_UNDER_TEST);
   });
 
   it("applies nothing on the Desk's re-read of a page that does not agree, and leaves the status", async () => {

@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { session, user } from "../../src/db/schema-auth";
 import {
   accountDeletions,
+  emailVerifications,
   moderationActions,
   notifications,
   outbox,
@@ -15,6 +16,7 @@ import {
 } from "../../src/db/schema-core";
 import { env, primaryCoreDb } from "../../src/env";
 import { ageClosure } from "../../src/modules/account/data";
+import { issueEmailLink } from "../../src/modules/account/verification/email-links";
 import {
   ControlRefusal,
   controlRefusalMessage,
@@ -437,6 +439,34 @@ describe("banning", () => {
     expect(settle).not.toHaveBeenCalled();
   });
 
+  it("withdraws the open change-email link with a close that lands, and leaves it with one refused", async () => {
+    const userId = await signedInUser(1);
+    const change = { purpose: "change", email: "moved@example.com" } as const;
+    const links = async () => {
+      const rows = await core()
+        .select({ purpose: emailVerifications.purpose })
+        .from(emailVerifications)
+        .where(eq(emailVerifications.userId, userId));
+      return rows.map((row) => row.purpose);
+    };
+    const close = {
+      userId,
+      reason: "spam",
+      rule: "spam",
+      bannedBy: "op",
+    } as const;
+    const closure = await ageClosure(primaryCoreDb(), userId, false);
+    await issueEmailLink(core(), { userId, ...change });
+
+    await banUser(close, noPurge, closure.writes);
+    expect(await links()).toStrictEqual([]);
+
+    // A second click finds it closed, and its batch writes nothing.
+    await issueEmailLink(core(), { userId, ...change });
+    await expectChanged(banUser(close, noPurge, closure.writes));
+    expect(await links()).toStrictEqual(["change"]);
+  });
+
   it("closes nothing on a late duplicate that arrives after a Reopen (#1286)", async () => {
     const userId = await signedInUser(1);
     const seenAt = nowSeconds();
@@ -553,7 +583,10 @@ describe("unbanning", () => {
         kind: "email",
         payload: {
           dedupeKey: `account_reopened:${id}`,
-          email: { to: { userId: id }, template: { kind: "account_reopened" } },
+          email: {
+            to: { userId: id },
+            template: { kind: "account_reopened", hasUsername: false },
+          },
         },
       });
     }
@@ -561,7 +594,10 @@ describe("unbanning", () => {
       kind: "email",
       payload: {
         dedupeKey: `account_reopened:${userId}`,
-        email: { to: { userId }, template: { kind: "account_reopened" } },
+        email: {
+          to: { userId },
+          template: { kind: "account_reopened", hasUsername: false },
+        },
       },
     });
   });

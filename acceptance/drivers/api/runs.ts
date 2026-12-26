@@ -13,9 +13,19 @@
  * `submitVerdictInput` (`src/modules/feed/inputs.ts`). They clear at
  * P1's `ops.ts`.
  */
-import { type Audience, attempt, type RunsPort, type RunView } from "../../dsl";
+import {
+  type Audience,
+  attempt,
+  type KitView,
+  type RunsPort,
+  type RunView,
+} from "../../dsl";
 import { coreDb, primaryCoreDb } from "../../../src/env";
-import type { WritableAudience } from "../../../src/lib/contracts";
+import {
+  type Audience as StoredAudience,
+  type WritableAudience,
+  writableAudienceOf,
+} from "../../../src/lib/contracts";
 import { newUlid } from "../../../src/lib/ids";
 import {
   attachKit,
@@ -26,10 +36,12 @@ import {
   attachKitInput,
   submitVerdictInput,
 } from "../../../src/modules/feed/inputs";
+import { attachContext, prefillForRun } from "../../../src/modules/feed/ops";
 import { purgePublicPagesFor } from "../../../src/modules/ops/public-web";
 import { captureException } from "../../../src/modules/ops/sentry";
 import { manualRunInput, runListInput } from "../../../src/modules/runs/inputs";
 import { RUNS_LISTED } from "../../../src/modules/runs/run-months";
+import { getRunSummary, saveHealthRun } from "../../../src/modules/runs/ops";
 import {
   listRunPage,
   type RunSummary,
@@ -51,6 +63,18 @@ export const AUDIENCE_OF = {
 } as const satisfies Record<Audience, WritableAudience>;
 
 /**
+A stored audience in the DSL's words, as D draws it.
+*/
+function audienceOf(stored: StoredAudience): Audience {
+  const words = {
+    private: "private",
+    runners: "shared",
+    world: "public",
+  } as const satisfies Record<WritableAudience, Audience>;
+  return words[writableAudienceOf(stored)];
+}
+
+/**
 What R1's form always sends, since the DSL's run has no title.
 */
 const TITLE = "Morning run";
@@ -66,6 +90,23 @@ function runOf(summary: RunSummary): RunView {
     minutes: summary.durationS / SECONDS_PER_MINUTE,
     verdict: verdictOf(summary.verdict),
   };
+}
+
+async function kitFor(
+  kitId: string,
+  viewerId: string,
+): Promise<KitView | undefined> {
+  const kit = await entryDetailForViewer(kitId, viewerId);
+  return (
+    kit && {
+      kitId: kit.id,
+      runId: kit.runId,
+      handle: kit.authorUsername,
+      audience: audienceOf(kit.audience),
+      verdict: verdictOf(kit.verdict),
+      pieceIds: kit.items.map(({ itemId }) => itemId),
+    }
+  );
 }
 
 export function runsPort(userId: string): RunsPort {
@@ -102,6 +143,63 @@ export function runsPort(userId: string): RunsPort {
         await Promise.all(attaching);
         return { runId: created.id };
       }, refusalOf),
+    sendWorkout: (workout) =>
+      attempt(async () => {
+        const sentId = newUlid();
+        const attaching: Promise<unknown>[] = [];
+        // `/v1/runs/health`'s handler, as it reads: only the app has it.
+        const saved = await saveHealthRun(
+          primaryCoreDb(),
+          userId,
+          {
+            startedAt: Date.parse(workout.startedAt) / MS_PER_SECOND,
+            durationS: workout.minutes * SECONDS_PER_MINUTE,
+            distanceM: workout.distanceKm * METRES_PER_KM,
+            indoor: workout.indoor,
+            externalId: workout.workoutId,
+          },
+          sentId,
+          {
+            attach: attachObservation,
+            keepAlive: (work) => {
+              attaching.push(work);
+            },
+            report: captureException,
+          },
+        );
+        await Promise.all(attaching);
+        if (saved.state === "over-limit") {
+          throw new Error("the day's Health runs are used up");
+        }
+        const { id, deduplicated } = saved.run;
+        return { runId: id, wasThere: deduplicated };
+      }, refusalOf),
+    openRun: async (runId) => {
+      const run = await getRunSummary(coreDb(), userId, runId);
+      return (
+        run && {
+          ...runOf(run),
+          indoor: run.indoor,
+          fromHealth: run.source === "health",
+        }
+      );
+    },
+    picker: async (runId) => {
+      const context = await attachContext(userId, runId);
+      return (
+        context && {
+          pieceIds: context.groups.flatMap(({ items }) =>
+            items.map(({ id }) => id),
+          ),
+          kitId: context.entryId,
+        }
+      );
+    },
+    suggested: async (runId) => {
+      const near = await prefillForRun(userId, runId);
+      return near?.itemIds;
+    },
+    openKit: (kitId) => kitFor(kitId, userId),
     wear: (runId, pieceIds) =>
       attempt(async () => {
         // A2 mints its key as it mounts (design 321).
