@@ -1,9 +1,8 @@
 import type { JSX } from "react";
 
 import { Mono } from "../../../../ui";
-import type { B2Header } from "../../evidence";
+import { type B2Header, words } from "../../evidence";
 import { countedLine, verdictsCounted } from "../facts";
-import { SCREEN_WORDS } from "../words";
 import { ScreenHeadline } from "./ScreenHeadline";
 
 /**
@@ -60,6 +59,6 @@ function NoneCounted({
   isShown,
 }: Readonly<{ isShown: boolean }>): JSX.Element | undefined {
   return isShown ? (
-    <p className="m-0 text-body">{SCREEN_WORDS.noneCounted}</p>
+    <p className="m-0 text-body">{words.noneCounted.text}</p>
   ) : undefined;
 }

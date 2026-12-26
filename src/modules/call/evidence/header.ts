@@ -19,6 +19,12 @@ export type B2Header =
   | {
       kind: "call";
       title: Line;
+      /**
+       * C0a's title when the Call has no forecast (366.3), drawn in place
+       * of `title`: the confidence over all the runner's runs. Absent with
+       * a forecast.
+       */
+      noForecast?: Line | undefined;
       body?: Line | undefined;
       verb: string;
     };
@@ -80,13 +86,13 @@ function borrowedFrom(rungs: readonly CohortRung[]): string {
 }
 
 function runsTitle(
-  result: CallResult,
+  count: number,
   keys: {
-    shown: "confident" | "probable";
-    said: "confidentSaid" | "probableSaid";
+    shown: "confident" | "probable" | "probableAllRuns";
+    said: "confidentSaid" | "probableSaid" | "probableAllRunsSaid";
   },
 ): Line {
-  const runs = runsWord(result.personalRunsInBand);
+  const runs = runsWord(count);
   return {
     shown: fill(keys.shown, { runs: runs.toUpperCase() }),
     said: fill(keys.said, { runs }),
@@ -94,10 +100,22 @@ function runsTitle(
 }
 
 /**
- * The header for a result. Only the below-threshold header reads the
- * result's `verdictsSoFar`, the runner's count of verdicts.
+ * The header for a result. With no band, a Call's header also says its
+ * confidence over all the runner's runs, `verdictsSoFar`.
  */
 export function callHeader(result: CallResult): B2Header {
+  const header = confidenceHeader(result);
+  if (header.kind === "count" || result.bandFloorC !== undefined) return header;
+  return {
+    ...header,
+    noForecast: runsTitle(result.verdictsSoFar, {
+      shown: "probableAllRuns",
+      said: "probableAllRunsSaid",
+    }),
+  };
+}
+
+function confidenceHeader(result: CallResult): B2Header {
   switch (result.confidence) {
     case "below-threshold": {
       return untilFirstCall(result.verdictsSoFar);
@@ -121,14 +139,20 @@ export function callHeader(result: CallResult): B2Header {
     case "probable": {
       return {
         kind: "call",
-        title: runsTitle(result, { shown: "probable", said: "probableSaid" }),
+        title: runsTitle(result.personalRunsInBand, {
+          shown: "probable",
+          said: "probableSaid",
+        }),
         verb: words.probablyWear.text,
       };
     }
     case "confident": {
       return {
         kind: "call",
-        title: runsTitle(result, { shown: "confident", said: "confidentSaid" }),
+        title: runsTitle(result.personalRunsInBand, {
+          shown: "confident",
+          said: "confidentSaid",
+        }),
         verb: words.wearThis.text,
       };
     }

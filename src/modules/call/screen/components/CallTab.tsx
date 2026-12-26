@@ -3,8 +3,9 @@ import type { JSX } from "react";
 
 import { ACTION_PRIMARY, PhoneBell, Spoken } from "../../../../ui";
 import type { CallTabAsk } from "../../ask";
+import { words } from "../../evidence";
 import type { CallTabView } from "../view";
-import { SCREEN_WORDS, whenWords } from "../words";
+import { whenWords } from "../words";
 import { CallConditions } from "./CallConditions";
 import { CallHeader } from "./CallHeader";
 import { CallScreen } from "./CallScreen";
@@ -37,7 +38,7 @@ export function CallTab({
           data-part="title"
           className="m-0 font-display text-heading text-quiet"
         >
-          {SCREEN_WORDS.title}
+          {words.title.text}
         </p>
         <PhoneBell />
       </div>
@@ -55,14 +56,10 @@ function BelowThreshold({
 }: Readonly<{ tab: Extract<CallTabView, { state: "count" }> }>) {
   return (
     <>
-      <CallScreen
-        view={tab.view}
-        facts={tab.facts}
-        hasVerdicts={tab.hasVerdicts}
-      />
+      <CallScreen view={tab.view} hasVerdicts={tab.hasVerdicts} />
       <CoverageRungs rungs={tab.coverage} />
       <Link to="/runs/new" className={`target ${ACTION_PRIMARY} no-underline`}>
-        {SCREEN_WORDS.logRun}
+        {words.logRun.text}
       </Link>
     </>
   );
@@ -89,7 +86,7 @@ function TheCall({
       <div className="border-t border-hairline pt-4">
         <CallScreen
           view={tab.view}
-          facts={tab.facts}
+          hasPlace={tab.hasPlace}
           reading={tab.reading}
           slots={{
             when: (
