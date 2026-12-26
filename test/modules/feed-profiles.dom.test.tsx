@@ -19,7 +19,7 @@ import type {
 import type { SearchResult } from "../../src/modules/feed/following/search";
 import { expectBellEnding, renderFeedScreen, withBell } from "./feed-fixtures";
 import {
-  ACTION_PILL,
+  ACTION_PILL_UNTIL_WIDE,
   INK_PILL_INLINE,
   LIST_PILL,
   SECONDARY_PILL_INLINE,
@@ -327,11 +327,12 @@ describe("OwnProfile (G): day one", () => {
     ).toBeVisible();
     const log = screen.getByRole("link", { name: "Log a run" });
     expect(log).toHaveAttribute("href", "/runs/new");
-    // The pink pill, 44 (R61·334.1).
+    // The pink pill, 44 (R61·334.1), and ink from 720, where the bar
+    // shows the pink one (R62·343).
     expect(log).toHaveClass(
       "target",
       "no-underline",
-      ...ACTION_PILL.split(" "),
+      ...ACTION_PILL_UNTIL_WIDE.split(" "),
     );
     // Round 26 #18: the icon button in every state, and day one keeps its
     // inline link as well.
