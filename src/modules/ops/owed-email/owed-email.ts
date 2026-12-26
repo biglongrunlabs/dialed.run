@@ -90,7 +90,8 @@ async function withSummaryRecount(
  * An owed email. The sender has no idempotency key, so the row is marked
  * sent, in one statement, the moment the send lands: a Worker that dies
  * before the delete leaves a row the drain deletes rather than sends again.
- * One that dies between the send and the mark sends twice.
+ * One that dies between the send and the mark sends twice, and so does one
+ * whose mark fails to write: the row stays owed.
  *
  * Each is checked when it is due, not when it was owed (`isStillTrue`). A
  * Strava reminder's day is marked in the same batch as its row, so neither

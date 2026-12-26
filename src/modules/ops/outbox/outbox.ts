@@ -398,10 +398,11 @@ type Worked = "settled" | "closed" | undefined;
 
 /**
  * A refused row (SA-L22): reported with the far side's code, and closed —
- * deleted unsent — once a runner's email has been refused
- * `OUTBOX_REFUSED_ATTEMPTS` times. `closed` on the report says which, so
- * the one report that ends a debt reads apart from the tries before it,
- * and a run of them under one code reads as a fault of ours.
+ * deleted unsent — when a runner's email is refused on its
+ * `OUTBOX_REFUSED_ATTEMPTS`th drain try or later. Every drain try counts,
+ * refused or not. `closed` on the report says which, so the one report that
+ * ends a debt reads apart from the tries before it, and a run of them under one
+ * code reads as a fault of ours.
  */
 async function refusedRow(
   db: Db,
@@ -515,7 +516,7 @@ export async function drainOutbox(
     // row is gone, so no later line can name it.
     if (closed > 0) {
       anomalies.push(
-        `${String(closed)} ${kind} outbox row(s) closed unsent: the sender refused the address ${String(OUTBOX_REFUSED_ATTEMPTS)} times`,
+        `${String(closed)} ${kind} outbox row(s) closed unsent: the sender refused the address on drain try ${String(OUTBOX_REFUSED_ATTEMPTS)} or later`,
       );
     }
   }

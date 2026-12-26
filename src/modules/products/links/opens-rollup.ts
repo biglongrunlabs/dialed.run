@@ -38,10 +38,10 @@ import { LINK_OPENS_DATASET } from "./clicks";
 export const OPENS_ROLLUP_DAYS = 3;
 
 /**
- * The most garments one day's read returns, the most opened first. Each
- * is one statement in the day's batch, and D1 runs at most 1,000 queries
- * in one invocation, which the firing's other checks share. A day that
- * reaches it says so in the digest.
+ * The most rows one day's read returns, one for each garment and product
+ * pair, the most opened first. Each is one statement in the day's batch, and
+ * D1 runs at most 1,000 queries in one invocation, which the firing's other
+ * checks share. A day that reaches it says so in the digest.
  */
 export const MAX_OPENS_ROWS = 500;
 
@@ -141,7 +141,7 @@ export async function rollupLinkOpens(
         ]);
         if (rows.length >= MAX_OPENS_ROWS) {
           anomalies.push(
-            `link opens rollup for ${day} kept only the ${String(MAX_OPENS_ROWS)} most opened garments`,
+            `link opens rollup for ${day} kept only the ${String(MAX_OPENS_ROWS)} most opened garment and product pairs`,
           );
         }
       },

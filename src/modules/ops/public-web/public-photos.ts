@@ -329,8 +329,9 @@ export interface SweepFound {
 
 /**
  * The hourly sweep: the reconcile over everything (bounded per pass), then every
- * object in the bucket no row names, such as a copy whose row was deleted while
- * its bytes were in flight and whose Worker died before withdrawing it.
+ * object in the bucket no row names: a copy whose row was deleted while its
+ * bytes were in flight, and whose own delete then failed or whose Worker stopped
+ * before making it.
  */
 export async function sweepPublicPhotos(
   deps: PublicPhotoDeps,
