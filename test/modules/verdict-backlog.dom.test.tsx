@@ -70,6 +70,7 @@ function row(overrides: Partial<BacklogRow> = {}): BacklogRow {
       itemIds: ["01ITEM1", "01ITEM2"],
       itemNames: ["Janji half-zip", "Bandit split"],
       wornAt: MONDAY - 86_400 * 7,
+      timeZone: undefined,
     },
     ...overrides,
   };
@@ -1364,6 +1365,51 @@ describe("VerdictBacklog: what each state is drawn as", () => {
     expect(screen.queryByText("Thu Sep 3")).toBeNull();
     expect(slot(/^Dialed/)).toHaveAccessibleDescription("Wed Sep 2");
   });
+
+  it.each([
+    {
+      name: "the zone it was observed in, over the runner's saved one",
+      timeZone: "America/Chicago",
+      runnerZone: "Asia/Tokyo",
+      day: "Same as Sat, Aug 29?",
+    },
+    {
+      name: "the runner's saved zone when it has none of its own",
+      timeZone: undefined,
+      runnerZone: "America/Chicago",
+      day: "Same as Sat, Aug 29?",
+    },
+    {
+      name: "UTC when neither is known",
+      timeZone: undefined,
+      runnerZone: undefined,
+      day: "Same as Sun, Aug 30?",
+    },
+  ])(
+    "dates the suggested kit's run in $name (#1609)",
+    async ({ timeZone, runnerZone, day }) => {
+      // 03:30 UTC on Sunday 30 August is still Saturday evening in Chicago.
+      const lateEvening = Math.floor(Date.UTC(2026, 7, 30, 3, 30) / 1000);
+      await renderTable(
+        [
+          row({
+            suggestion: {
+              entryId: "01ENT1",
+              itemIds: ["01ITEM1"],
+              itemNames: ["Janji half-zip"],
+              wornAt: lateEvening,
+              timeZone,
+            },
+          }),
+        ],
+        undefined,
+        undefined,
+        runnerZone,
+      );
+
+      expect(screen.getByText(/^Same as$/u)).toHaveTextContent(day);
+    },
+  );
 
   it("dates a row with no known zone in UTC", async () => {
     const lateEvening = Math.floor(Date.UTC(2026, 8, 3, 3, 30) / 1000);

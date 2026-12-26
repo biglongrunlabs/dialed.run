@@ -205,6 +205,7 @@ function OutfitCell({
   runId,
   dayId,
   suggestion,
+  runnerZone,
   chosen,
   onUse,
 }: Readonly<{
@@ -217,6 +218,10 @@ function OutfitCell({
    */
   dayId: string;
   suggestion: BacklogSuggestion | undefined;
+  /**
+  The runner's saved zone, for a suggested run with no observed one (#1609).
+  */
+  runnerZone: string | undefined;
   chosen: BacklogKit | undefined;
   onUse: (kit: BacklogSuggestion) => void;
 }>): JSX.Element {
@@ -240,7 +245,13 @@ function OutfitCell({
           <span id={`${dayId}-same`} className="text-small text-quiet">
             Same as{" "}
             <span className="whitespace-nowrap">
-              {proseDayLabel(suggestion.wornAt)}?
+              {runDayOf(
+                suggestion.wornAt,
+                suggestion.timeZone,
+                runnerZone,
+                proseDayLabel,
+              )}
+              ?
             </span>
           </span>
           <button
@@ -702,6 +713,7 @@ export function VerdictBacklog({
               failures,
               kitOf,
               dayOf,
+              runnerZone,
               verdicts: marks.verdicts,
               needsKit,
               saying: said,
@@ -749,6 +761,7 @@ interface BacklogRowState {
   The row's day, in `runDay`'s zone.
   */
   dayOf: (row: BacklogRow) => string;
+  runnerZone: string | undefined;
   verdicts: ReadonlyMap<string, VerdictValue>;
   /**
   The run whose save was refused for want of an outfit, if one was.
@@ -1018,6 +1031,7 @@ function BacklogTable({
                         runId={row.runId}
                         dayId={dayId}
                         suggestion={row.suggestion}
+                        runnerZone={rowState.runnerZone}
                         chosen={kitOf(row)}
                         onUse={(kit) => {
                           onUse(row, kit);
