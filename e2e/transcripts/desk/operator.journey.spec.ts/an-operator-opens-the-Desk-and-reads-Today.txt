@@ -62,10 +62,10 @@ waiting
 end of heading, waiting, level 2
 list
 listitem, level 1, position 1, set size 3
-button, entry, :id. From reports. waiting # hours, expanded
-entry, :id. From reports.
+button, garment photo, :id. From the classifier. waiting # hours, expanded
+garment photo, :id. From the classifier.
 waiting # hours
-end of button, entry, :id. From reports. waiting # hours, expanded
+end of button, garment photo, :id. From the classifier. waiting # hours, expanded
 Nobody reported this.
 form
 status
@@ -88,11 +88,11 @@ button, Remove as suspected CSAM
 end of form
 end of listitem, level 1, position 1, set size 3
 listitem, level 1, position 2, set size 3
-button, profile, :id. From reports. Nobody reported this. waiting # hours, not expanded
-profile, :id. From reports.
+button, profile, :id. From the classifier. Nobody reported this. waiting # hours, not expanded
+profile, :id. From the classifier.
 Nobody reported this.
 waiting # hours
-end of button, profile, :id. From reports. Nobody reported this. waiting # hours, not expanded
+end of button, profile, :id. From the classifier. Nobody reported this. waiting # hours, not expanded
 end of listitem, level 1, position 2, set size 3
 listitem, level 1, position 3, set size 3
 button, photo, :id. From the classifier. Nobody reported this. waiting # hours, not expanded
