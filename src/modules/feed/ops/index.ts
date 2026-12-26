@@ -22,7 +22,9 @@ export {
   photoResponse,
   recentRunsInBand,
   UnusablePieceError,
+  uploadPhotoAnswer,
   verdictBandCounts,
 } from "../entries";
 export { followingFeed, type FeedItem as FeedEntry } from "../following";
+export { deleteKitPhoto } from "./photos";
 export { saveVerdict } from "./verdict";
