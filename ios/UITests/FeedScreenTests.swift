@@ -32,7 +32,7 @@ final class FeedScreenTests: XCTestCase {
     expect(page.text(containing: "Couldn't load more"), "what failed")
     let again = page.button("Try again")
     expect(again, "Try again")
-    XCTAssertTrue(again.wait(for: \.isHittable, toEqual: true, timeout: 5), "clear of Log a run")
+    XCTAssertTrue(again.wait(for: \.isHittable, toEqual: true, timeout: .change), "clear of Log a run")
     expect(page.piece("@mark_t"), "the last post")
     keepScreenshot(of: page.app, "feed, no more")
   }
@@ -118,7 +118,7 @@ final class FeedScreenTests: XCTestCase {
     XCTAssertLessThanOrEqual(credit.frame.maxY, logRun.frame.minY, "the credit, in the clear")
     XCTAssertLessThan(credit.frame.width, page.app.frame.width / 2, "no wider than its words")
     credit.tap()
-    XCTAssertTrue(post.wait(for: \.isHittable, toEqual: false, timeout: 5), "a page over the feed")
+    XCTAssertTrue(post.wait(for: \.isHittable, toEqual: false, timeout: .change), "a page over the feed")
     XCTAssertFalse(page.screen("entry").exists, "the run")
   }
 
@@ -225,9 +225,9 @@ final class FeedScreenTests: XCTestCase {
     keepScreenshot(of: page.app, "feed, a post's menu")
     report.tap()
     let close = page.button("Close")
-    XCTAssertTrue(close.waitForExistence(timeout: 10), "the website")
+    XCTAssertTrue(close.waitForExistence(timeout: .change), "the website")
     close.tap()
-    XCTAssertTrue(close.waitForNonExistence(timeout: 5), "the feed again")
+    XCTAssertTrue(close.waitForNonExistence(timeout: .change), "the feed again")
   }
 
   @MainActor

@@ -142,7 +142,7 @@ struct AppPage {
   /// changed between versions.
   func closeTheWebsite() {
     let close = app.buttons.matching(NSPredicate(format: "label IN {'Done', 'Close'}")).firstMatch
-    XCTAssertTrue(close.waitForExistence(timeout: 5), "the sheet's own button")
+    XCTAssertTrue(close.waitForExistence(timeout: .change), "the sheet's own button")
     close.tap()
   }
 
@@ -231,18 +231,21 @@ extension XCTestCase {
     let app = XCUIApplication()
     let theme = RunOptions.current.prepare(app, theme, size: size)
     app.launchEnvironment["DIALED_STUB_SCENARIO"] = scenario
-    app.launch()
     let page = AppPage(app: app)
     if screen == "closet" {
-      expect(page.tab("Closet"), "the Closet tab")
-      page.tab("Closet").tap()
+      let closet = page.tab("Closet")
+      launch(app, until: closet, "the Closet tab")
+      closet.tap()
+      expect(page.screen(screen), screen)
+    } else {
+      launch(app, until: page.screen(screen), screen)
     }
-    XCTAssertTrue(page.screen(screen).waitForExistence(timeout: 10), screen)
     XCTAssertTrue(page.isDrawn(in: theme), "\(screen) is not drawn \(theme == .dark ? "dark" : "light")")
     return page
   }
 
-  func expect(_ element: XCUIElement, _ what: String) {
-    XCTAssertTrue(element.waitForExistence(timeout: 5), what)
+  /// `limit` is `.session` where the app is signing in or out.
+  func expect(_ element: XCUIElement, _ what: String, within limit: TimeInterval = .change) {
+    XCTAssertTrue(element.waitForExistence(timeout: limit), what)
   }
 }

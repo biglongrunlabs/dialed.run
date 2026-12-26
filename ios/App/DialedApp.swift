@@ -49,7 +49,7 @@ struct DialedApp: App {
             }
           }
         }
-        .environment(\.website, root.website)
+        .environment(\.website, Website(root.website, door: root.websiteDoor))
       }
     }
   }

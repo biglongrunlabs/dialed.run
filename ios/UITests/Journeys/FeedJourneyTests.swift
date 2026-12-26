@@ -25,7 +25,7 @@ final class FeedJourneyTests: XCTestCase {
     app.swipeUp()
     let earlier = posts.matching(NSPredicate(format: "NOT label BEGINSWITH %@", String(name)))
       .firstMatch
-    XCTAssertTrue(earlier.waitForExistence(timeout: 5), "the run shared first")
+    XCTAssertTrue(earlier.waitForExistence(timeout: .change), "the run shared first")
     keepScreenshot(of: app, "the feed, further down")
 
     app.swipeDown(velocity: .fast)
@@ -35,7 +35,7 @@ final class FeedJourneyTests: XCTestCase {
 
     latest.tap()
     XCTAssertTrue(page.heading("\(name)’s run").waitForExistence(timeout: 20), "the run's page")
-    XCTAssertTrue(page.text(containing: "Trail tee").waitForExistence(timeout: 5), "what they wore")
+    XCTAssertTrue(page.text(containing: "Trail tee").waitForExistence(timeout: .change), "what they wore")
     keepScreenshot(of: app, "one run, from the server")
   }
 
@@ -74,7 +74,7 @@ final class FeedJourneyTests: XCTestCase {
     // A post is said as one stop that ends above its last row, whose credit is
     // said on the first post alone. So the row is measured there.
     let credit = page.button("Weather data provided by Visual Crossing, opens the web")
-    XCTAssertTrue(credit.waitForExistence(timeout: 5), "the first post's credit")
+    XCTAssertTrue(credit.waitForExistence(timeout: .change), "the first post's credit")
     let lastRow = credit.frame.maxY - posts.firstMatch.frame.maxY
     XCTAssertGreaterThan(lastRow, 0, "the credit is under its post")
 

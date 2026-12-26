@@ -46,7 +46,7 @@ final class ConditionsScreenTests: XCTestCase {
     expect(set, "Set your city")
     keepScreenshot(of: page.app, "conditions, no city")
     set.tap()
-    XCTAssertTrue(set.wait(for: \.isHittable, toEqual: false, timeout: 5), "a page over the feed")
+    XCTAssertTrue(set.wait(for: \.isHittable, toEqual: false, timeout: .change), "a page over the feed")
   }
 
   @MainActor

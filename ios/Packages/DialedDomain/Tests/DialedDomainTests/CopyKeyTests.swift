@@ -20,6 +20,7 @@ struct CopyKeyTests {
     RunsCopy.allCases.map(CopyKey.runs),
     ShellCopy.allCases.map(CopyKey.shell),
     WeatherCopy.allCases.map(CopyKey.weather),
+    WebCopy.allCases.map(CopyKey.web),
     YouCopy.allCases.map(CopyKey.you)
   ]
 

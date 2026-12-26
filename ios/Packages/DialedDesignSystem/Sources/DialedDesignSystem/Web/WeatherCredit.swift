@@ -17,6 +17,7 @@ public struct WeatherCredit: View {
   /// The licence's own address.
   private static let provider = URL(string: "https://www.visualcrossing.com/")
 
+  @Environment(\.website) private var website
   @State private var isOpen = false
   private let form: Form
   private let isRepeat: Bool
@@ -39,8 +40,8 @@ public struct WeatherCredit: View {
     .accessibilityLabel(CopyKey.weather(.credit).openingTheWeb)
     .accessibilityHidden(isRepeat)
     .sheet(isPresented: $isOpen) {
-      if let provider = Self.provider {
-        Browser(address: provider).ignoresSafeArea()
+      if let provider = Self.provider, let website {
+        BrowserPage(address: provider, door: website.door)
       }
     }
   }
