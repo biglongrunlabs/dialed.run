@@ -135,7 +135,7 @@ class GatePhone {
   let runs: ToldRuns
   let memory = FileManager.default.temporaryDirectory
     .appending(path: UUID().uuidString).appending(path: "gate")
-  let forgotten = Counter()
+  let forgotten = Removals()
   let version: AppVersion
   let ana = Account(id: "ana", email: "ana@example.com", isEmailConfirmed: true)
   let form = DraftHold()
@@ -240,6 +240,27 @@ class GatePhone {
     }
     loop.cancel()
     await loop.value
+  }
+}
+
+/// Counts the times what the app can load again was removed.
+final class Removals: Sendable {
+  private let state = Mutex((count: 0, leavesSome: false))
+
+  var count: Int {
+    state.withLock(\.count)
+  }
+
+  func leaveSome(_ leavesSome: Bool) {
+    state.withLock { $0.leavesSome = leavesSome }
+  }
+
+  /// Whether all of it went.
+  func add() -> Bool {
+    state.withLock { state in
+      state.count += 1
+      return !state.leavesSome
+    }
   }
 }
 

@@ -67,7 +67,7 @@ public final class RootModel {
   /// closed between a new runner's sign-in and the removal of those copies.
   private let owner: KeptWord
   private let runs: any RunOwnership
-  private let forget: @Sendable () async -> Void
+  private let forget: @Sendable () async -> Bool
   /// Numbers the times the gate is asked. An answer counts only if its number
   /// is above `settled`: not when a later one came first, and not when it was
   /// asked about another runner, or before a page of the website opened.
@@ -82,13 +82,13 @@ public final class RootModel {
   private var toldRunner: String?
 
   /// `memory` is the file the last answer is kept in. `forget` removes
-  /// what the app can load again. `runs` is
+  /// what the app can load again, and says whether all of it went. `runs` is
   /// told what happened and decides for itself, because a run waiting to be
   /// logged is nowhere else (#1970).
   public init(
     sessions: SessionStore, service: any GateService, memory: URL,
     runs: any RunOwnership, version: AppVersion?,
-    forget: @escaping @Sendable () async -> Void
+    forget: @escaping @Sendable () async -> Bool
   ) {
     self.sessions = sessions
     self.service = service
@@ -230,15 +230,17 @@ public final class RootModel {
     isPageOpen = false
     screen = .starting
     memory.forget()
-    await forget()
+    let isAllGone = await forget()
     if isSomeoneElse, await (try? runs.hide()) == nil {
       // The runs of the runner before are still in sight, so nobody goes in.
       _ = try? await sessions.signOut()
       return nil
     }
     if state == .signedIn {
-      // What is kept from now on is theirs.
-      await owner.keep((try? sessions.account())?.id)
+      // What is kept from now on is theirs. With something left of the runner
+      // before, no owner is written down, so the next start removes it.
+      let account = try? await sessions.account()
+      owner.keep(isAllGone ? account?.id : nil)
       return questionForRunner()
     }
     owner.forget()

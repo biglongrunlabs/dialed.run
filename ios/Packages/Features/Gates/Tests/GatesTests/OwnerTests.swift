@@ -53,6 +53,18 @@ final class OwnerTests: GatePhone {
     #expect(forgotten.count == 2)
   }
 
+  @Test func `what could not be removed is removed at the next start`() async throws {
+    try own("ana")
+    try await signedIn(as: ben)
+    forgotten.leaveSome(true)
+    await start()
+    forgotten.leaveSome(false)
+    await start()
+    #expect(forgotten.count == 2)
+    await start()
+    #expect(forgotten.count == 2)
+  }
+
   @Test func `a sign-out leaves no owner`() async throws {
     try await signedIn(as: ana)
     await start()
