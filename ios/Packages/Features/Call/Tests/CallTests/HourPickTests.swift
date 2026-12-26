@@ -22,6 +22,22 @@ struct HourPickTests {
     #expect(pick.time == .clock(clock(6, 15)))
   }
 
+  @Test(arguments: [
+    (CallDay.today, CallAsk.Time?.some(.now), HourPick.Row.now),
+    (.today, .clock(clock(9, 30)), .other), (.today, nil, .other), (.tomorrow, .now, .other)
+  ])
+  func `a Call asked for now opens on Now, today`(
+    day: CallDay, asked: CallAsk.Time?, row: HourPick.Row
+  ) {
+    let shown = CallHour(day: day, time: clock(9, 30), isUTC: false)
+    #expect(HourPick(shown, usual: clock(6, 15), asked: asked).row == row)
+  }
+
+  @Test func `now is Now also at the usual start`() {
+    let pick = HourPick(today(at: clock(6, 15)), usual: clock(6, 15), asked: .now)
+    #expect(pick.row == .now)
+  }
+
   @Test func `a runner with no runs has no usual start`() {
     let pick = HourPick(sixFifteen, usual: nil)
     #expect(pick.rows == [.now, .other])

@@ -41,9 +41,8 @@ Three steps, each usable:
 
 - **The newest ask wins.** Picking twice drops the first answer when it lands late,
   and so does asking the same thing twice: each send has a number.
-- **A page put away asks again.** The shell counts the website's pages closed over
-  it, so a run logged there moves the count at once. A page the Closet opened is
-  its own, and waits for the next read.
+- **A page put away asks again.** The app counts the website's pages closed on any
+  tab, so a run logged or a verdict given there moves the count at once.
 - **A picked day ends at midnight.** Asked again on a later day, "Tomorrow" is left
   out, and the server takes the next time that hour comes. The API does not send
   the runner's zone, so midnight is the phone's.
@@ -56,6 +55,8 @@ Three steps, each usable:
   that is the feed's alone (iOS-1 item 7e).
 - **The credit** is a link with an underline and no arrow; VoiceOver says it opens
   the web (iOS-1 item 10e).
+- **Now stays on Tomorrow**, muted, as design 365 ruled for the website. The row is
+  disabled, which VoiceOver still stops at and calls dimmed.
 - **One heading**: the verb, or the count. "The Call" is a plain title, as on the
   website, so the screen passes no title to the frame.
 - **Brackets** are the engine's slots and are not drawn (Round 62, 364.1).

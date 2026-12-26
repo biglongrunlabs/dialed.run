@@ -183,10 +183,7 @@ final class FeedModelTests {
     let model = model()
     await model.appear()
     await model.showMore()
-    source.during {
-      await #expect(model.isLoading)
-      await model.refresh()
-    }
+    source.during { await #expect(model.isLoading) }
     await model.refresh()
     #expect(source.asked == [nil, "a", nil])
     #expect(ids(model) == ["1"])

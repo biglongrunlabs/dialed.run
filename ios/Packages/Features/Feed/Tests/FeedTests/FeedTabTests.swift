@@ -73,6 +73,24 @@ final class FeedTabTests {
     #expect(model.line != nil)
   }
 
+  @Test func `a page closed while Following is shown has the weather read on its next visit`() async {
+    source.answer(page("1"))
+    let model = model()
+    await model.appear()
+    model.tab = .conditions
+    source.place(.success(FeedPlace(spot: Spot(latitude: 45.52, longitude: -122.68), city: "Portland")))
+    await model.conditions.appear()
+    model.tab = .following
+    source.place(.success(FeedPlace(spot: Spot(latitude: 59.91, longitude: 10.75), city: "Oslo")))
+    await model.reload()
+    #expect(source.places == 1)
+    model.tab = .conditions
+    await model.conditions.appear()
+    #expect(source.places == 2)
+    await model.conditions.appear()
+    #expect(source.places == 2)
+  }
+
   @Test func `the line says how many ran in the runner's weather, once enough did`() async {
     source.answer(page("1"))
     source.saved(.success(worn(matched: .init(runners: 6, groups: [], summary: nil))))

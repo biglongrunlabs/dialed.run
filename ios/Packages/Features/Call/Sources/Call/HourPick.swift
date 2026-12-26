@@ -17,11 +17,18 @@ public struct HourPick: Equatable, Sendable {
   public let usual: ClockTime?
   public let isUTC: Bool
 
-  init(_ shown: CallHour, usual: ClockTime?) {
+  /// `shown` is the hour of the Call on screen, and `asked` what it was asked
+  /// with: Now stays Now, though its Call is for a time on the clock.
+  init(_ shown: CallHour, usual: ClockTime?, asked: CallAsk.Time? = nil) {
     day = shown.day
     self.usual = usual
     isUTC = shown.isUTC
-    row = shown.time == usual ? .usual : .other
+    row =
+      if asked == .now, shown.day == .today {
+        .now
+      } else {
+        shown.time == usual ? .usual : .other
+      }
     other = min(max(shown.time, ClockTime.settable.lowerBound), ClockTime.settable.upperBound)
   }
 

@@ -6,66 +6,6 @@ import Foundation
 import Synchronization
 import Testing
 
-/// Answers as told, one answer for each ask, and the last one after that.
-private final class ToldCalls: CallSource {
-  private struct State {
-    var asks: [CallAsk] = []
-    var answers: [Result<CallAnswer, any Error>] = []
-    var during: (@Sendable (CallAsk) async -> Void)?
-    var holds: [AsyncStream<Void>] = []
-  }
-
-  private let state = Mutex(State())
-
-  var asks: [CallAsk] {
-    state.withLock(\.asks)
-  }
-
-  func answer(_ answers: Result<CallAnswer, any Error>...) {
-    state.withLock { $0.answers = answers }
-  }
-
-  func during(_ work: (@Sendable (CallAsk) async -> Void)?) {
-    state.withLock { $0.during = work }
-  }
-
-  /// Keeps the next asks on their way, one stream for each, until it ends.
-  func hold(_ holds: AsyncStream<Void>...) {
-    state.withLock { $0.holds = holds }
-  }
-
-  func hasAsked(_ times: Int) async {
-    while asks.count < times {
-      await Task.yield()
-    }
-  }
-
-  func call(_ ask: CallAsk) async throws -> CallAnswer {
-    let (answer, during, hold) = state.withLock { state in
-      state.asks.append(ask)
-      let answer = state.answers.count > 1 ? state.answers.removeFirst() : state.answers[0]
-      return (answer, state.during, state.holds.isEmpty ? nil : state.holds.removeFirst())
-    }
-    if let hold {
-      for await _ in hold {}
-    }
-    await during?(ask)
-    return try answer.get()
-  }
-}
-
-private final class MovingClock: DialedPlatform.Clock {
-  private let instant = Mutex(Date(timeIntervalSince1970: 1_797_682_320))
-
-  func now() -> Date {
-    instant.withLock(\.self)
-  }
-
-  func move(_ seconds: TimeInterval) {
-    instant.withLock { $0 += seconds }
-  }
-}
-
 private func refused(_ code: String) -> APIFailure {
   let body = #"{"code":"\#(code)","status":403,"title":"No"}"#
   return APIFailure(status: 403, contentType: "application/problem+json", body: Data(body.utf8))
@@ -346,45 +286,5 @@ final class CallModelTests {
     #expect(!model.isLoading)
     await model.appear(pagesClosed: 0)
     #expect(source.asks.count == 2)
-  }
-}
-
-/// Which new Calls are said: the ones the runner asked for.
-@MainActor
-struct CallPickTests {
-  private let source = ToldCalls()
-  private let time = MovingClock()
-
-  private func called() async -> CallModel {
-    source.answer(.success(.call(theCall())))
-    let model = CallModel(source: source, clock: time, zone: .gmt) {}
-    await model.appear(pagesClosed: 0)
-    return model
-  }
-
-  @Test func `a Call that came for a pick is counted, and one read again is not`() async {
-    let model = await called()
-    #expect(model.picksAnswered == 0)
-    await model.pick(.race)
-    #expect(model.picksAnswered == 1)
-    await model.reload()
-    #expect(model.picksAnswered == 1)
-    model.chooseHour()
-    await model.showHour()
-    #expect(model.picksAnswered == 2)
-    time.move(300)
-    await model.appear(pagesClosed: 0)
-    #expect(source.asks.count == 5)
-    #expect(model.picksAnswered == 2)
-  }
-
-  @Test func `a pick that failed is counted once Try again brings its Call`() async {
-    let model = await called()
-    source.answer(.failure(APIFailure.unreachable), .success(.call(theCall(effort: .race))))
-    await model.pick(.race)
-    #expect(model.picksAnswered == 0)
-    await model.reload()
-    #expect(model.content == .call(theCall(effort: .race)))
-    #expect(model.picksAnswered == 1)
   }
 }

@@ -70,6 +70,28 @@ final class CallScreenTests: XCTestCase {
   }
 
   @MainActor
+  func testAVerdictGivenFromTheFeedIsCountedOnceItsPageIsPutAway() {
+    let page = openCall("callFirst")
+    expect(page.heading("1 more verdict"), "the count")
+    page.tab("Feed").tap()
+    let more = page.button("Show more")
+    expect(more, "Show more")
+    XCTAssertTrue(page.reach(more), "Show more, in reach")
+    more.tap()
+    let own = page.piece("@stub")
+    expect(own, "the runner's own run")
+    XCTAssertTrue(page.reach(own), "their run, in reach")
+    own.tap()
+    let verdict = page.button("Did it work?, opens the web")
+    expect(verdict, "the verdict")
+    XCTAssertTrue(page.reach(verdict), "the verdict, in reach")
+    verdict.tap()
+    page.closeTheWebsite()
+    page.tab("Call").tap()
+    expect(page.heading("Wear this"), "the first Call")
+  }
+
+  @MainActor
   func testVerdictsThatDoNotCountAreExplained() {
     let page = openCall("callNoneCounted", .dark)
     expect(page.text(containing: "Yours so far have none."), "why none count")
@@ -98,7 +120,10 @@ final class CallScreenTests: XCTestCase {
   @MainActor
   func testWhileItLoadsItHoldsItsPlace() {
     let page = openCall("callLoading")
-    expect(page.text(containing: "The Call"), "the title")
+    let title = page.text(containing: "The Call")
+    expect(title, "the title")
+    XCTAssertTrue(page.isSomethingDrawn(under: title), "the Call's place")
+    XCTAssertFalse(page.heading("Wear this").exists, "the verb")
     keepScreenshot(of: page.app, "call, loading")
   }
 

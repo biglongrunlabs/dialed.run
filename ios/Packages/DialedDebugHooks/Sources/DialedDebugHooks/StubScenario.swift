@@ -58,7 +58,7 @@
     case conditionsMatched
     case conditionsWidened
     case callLearning
-    /// One verdict short, and then the first Call.
+    /// One verdict short, and then the first Call. The feed is `feedFull`'s.
     case callFirst
     /// Verdicts given, and none on a run with conditions.
     case callNoneCounted

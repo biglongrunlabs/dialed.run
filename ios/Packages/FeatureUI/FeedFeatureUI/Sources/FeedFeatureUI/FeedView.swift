@@ -14,8 +14,9 @@ public struct FeedView: View {
   private let entry: @MainActor (String) -> EntryModel
 
   /// It keeps the first model it is given for as long as it is on screen.
-  /// `pagesClosed` counts the website's pages put away anywhere in the app, and
-  /// `entry` makes the model of a run's own page, from the run's id.
+  /// `pagesClosed` counts the website's pages put away anywhere in the app, this
+  /// screen's own among them, and the feed is read again after each. `entry`
+  /// makes the model of a run's own page, from the run's id.
   public init(
     model: FeedModel, pagesClosed: Int, entry: @escaping @MainActor (String) -> EntryModel
   ) {
@@ -56,10 +57,10 @@ public struct FeedView: View {
       }
     }
     .onChange(of: pagesClosed) { reload() }
-    .webPage($model.page, closed: reload)
-    .webPage($model.runPage, closed: reload)
+    .webPage($model.page)
+    .webPage($model.runPage)
     .navigationDestination(item: $model.opened) { id in
-      EntryView(model: entry(id), changed: reload)
+      EntryView(model: entry(id), gone: reload)
     }
   }
 

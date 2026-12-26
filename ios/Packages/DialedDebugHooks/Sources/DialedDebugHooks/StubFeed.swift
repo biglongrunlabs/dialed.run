@@ -15,7 +15,7 @@
           posts: Self.newer(3 * (read - 1), now) + Self.latest(now) + Self.older(now), next: nil,
           following: 3
         )
-      case .feedFull, .feedNoMore, .feedRunGone:
+      case .callFirst, .feedFull, .feedNoMore, .feedRunGone:
         if cursor == nil {
           FeedPage(posts: Self.latest(now), next: Self.secondPage, following: 3)
         } else {

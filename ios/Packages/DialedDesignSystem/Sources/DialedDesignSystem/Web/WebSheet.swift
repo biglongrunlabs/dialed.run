@@ -18,6 +18,10 @@ public struct Website {
 public extension EnvironmentValues {
   /// The app sets it once, at its root.
   @Entry var website: Website?
+  /// Runs each time a page of the website is put away, whichever screen opened
+  /// it. The signed-in app sets it, because what the runner did there may have
+  /// changed what another tab shows.
+  @Entry var webPageClosed: @MainActor @Sendable () -> Void = {}
 }
 
 public extension View {
@@ -25,7 +29,7 @@ public extension View {
   /// sheet. `closed` runs when it is put away, because what the runner did
   /// there may have changed what is shown here.
   func webPage(
-    _ page: Binding<(some WebsitePage)?>, closed: @escaping () -> Void
+    _ page: Binding<(some WebsitePage)?>, closed: @escaping () -> Void = {}
   ) -> some View {
     modifier(WebSheet(page: page, closed: closed))
   }
@@ -33,11 +37,15 @@ public extension View {
 
 private struct WebSheet<Page: WebsitePage>: ViewModifier {
   @Environment(\.website) private var website
+  @Environment(\.webPageClosed) private var webPageClosed
   @Binding var page: Page?
   let closed: () -> Void
 
   func body(content: Content) -> some View {
-    content.sheet(item: $page, onDismiss: closed) { page in
+    content.sheet(item: $page) {
+      closed()
+      webPageClosed()
+    } content: { page in
       if let website {
         BrowserPage(address: page.address(on: website.address), door: website.door)
       }

@@ -13,7 +13,7 @@ struct EntryTests {
   private func read(_ more: [String: Any] = [:]) async throws -> Entry {
     var kit: [String: Any] = [
       "id": "K1", "runId": "R1", "runner": ["id": "U1"], "own": false,
-      "createdAt": "2026-12-22T14:00:00.000Z", "startedAt": "2026-12-22T12:04:00.000Z",
+      "createdAt": "2026-12-22T14:00:00.000Z", "startedAt": "2026-12-22T06:04:00-06:00",
       "distanceM": 13035.5, "durationS": 3821, "indoor": true, "tags": [], "photos": [],
       "usefulCount": 0, "markedUseful": false, "underReview": false, "visibility": "shared",
       "pieces": []

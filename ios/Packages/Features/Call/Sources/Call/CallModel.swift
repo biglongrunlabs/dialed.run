@@ -40,6 +40,8 @@ public final class CallModel {
   private var answered = Sent()
   /// What is on its way.
   private var asking: Sent?
+  /// A pick that was called off on its way. The next visit sends it.
+  private var calledOff: Sent?
   /// What Try again sends.
   private var failed: Sent?
   private var sends = 0
@@ -79,7 +81,7 @@ public final class CallModel {
   /// Call comes.
   public var effort: Effort? {
     guard case let .call(call) = answer else { return nil }
-    return asking?.ask.effort ?? call.effort
+    return (asking ?? calledOff)?.ask.effort ?? call.effort
   }
 
   /// The screen appeared, or came back to the front. A Call is for an hour
@@ -87,10 +89,10 @@ public final class CallModel {
   /// before a page of the website was put away: a run may have been logged there.
   public func appear(pagesClosed: Int) async {
     self.pagesClosed = pagesClosed
-    let last = asking ?? answered
+    let last = latest
     let isOld =
       asking == nil && clock.elapsed(since: answeredAt) >= FeedTiming.staleMinutes * 60
-    if isOld || last.pagesClosed != pagesClosed {
+    if isOld || calledOff != nil || last.pagesClosed != pagesClosed {
       await send(last)
     }
   }
@@ -102,7 +104,7 @@ public final class CallModel {
 
   public func pick(_ effort: Effort) async {
     guard effort != self.effort else { return }
-    var next = asking ?? answered
+    var next = latest
     next.ask.effort = effort
     next.isPicked = true
     await send(next)
@@ -110,7 +112,7 @@ public final class CallModel {
 
   public func chooseHour() {
     guard case let .call(call) = answer else { return }
-    hourPick = HourPick(call.hour, usual: call.usual)
+    hourPick = HourPick(call.hour, usual: call.usual, asked: answered.ask.time)
     isChoosingHour = true
   }
 
@@ -118,12 +120,17 @@ public final class CallModel {
   public func showHour() async {
     guard isChoosingHour, let pick = hourPick else { return }
     isChoosingHour = false
-    var next = asking ?? answered
+    var next = latest
     next.ask.day = pick.day
     next.ask.time = pick.time
     next.dayPickedAt = clock.now()
     next.isPicked = true
     await send(next)
+  }
+
+  /// The runner's last word on the hour and the effort.
+  private var latest: Sent {
+    asking ?? calledOff ?? answered
   }
 
   /// The newest ask wins: an answer to an older one is dropped, even to one
@@ -139,6 +146,7 @@ public final class CallModel {
       next.ask.day = nil
     }
     asking = next
+    calledOff = nil
     do {
       let answer = try await source.call(next.ask)
       guard asking?.number == next.number else { return }
@@ -156,7 +164,10 @@ public final class CallModel {
       guard asking?.number == next.number else { return }
       asking = nil
       // Without one the screen went away, or the runner did.
-      guard let failure = ReadFailure(error) else { return }
+      guard let failure = ReadFailure(error) else {
+        calledOff = next.isPicked ? next : nil
+        return
+      }
       failed = next
       notice = failure.cause
       failures += 1

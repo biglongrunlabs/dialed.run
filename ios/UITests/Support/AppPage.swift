@@ -169,6 +169,23 @@ struct AppPage {
     }
   }
 
+  /// Waits for something to be drawn on the page's ground under `element`. The
+  /// blocks that stand in for what is loading have no words, so only the picture
+  /// shows them.
+  func isSomethingDrawn(under element: XCUIElement) -> Bool {
+    becomesTrue {
+      let image = app.screenshot().image
+      let inside = element.frame.minX + 24
+      let rows = stride(from: element.frame.maxY + 12, to: button("Log a run").frame.minY - 12, by: 12)
+      return rows.contains { row in
+        guard let ground = pixel(of: image, at: CGPoint(x: 4, y: row))?[1],
+              let drawn = pixel(of: image, at: CGPoint(x: inside, y: row))?[1]
+        else { return false }
+        return abs(Int(ground) - Int(drawn)) > 3
+      }
+    }
+  }
+
   private func becomesTrue(_ isTrue: () -> Bool) -> Bool {
     let end = Date.now.addingTimeInterval(10)
     repeat {

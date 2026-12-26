@@ -73,6 +73,8 @@ final class FeedScreenTests: XCTestCase {
   func testWhileItLoadsPostsHoldTheirPlaces() {
     let page = openFeed("feedLoading")
     expect(page.heading("Feed"), "the title")
+    XCTAssertTrue(page.isSomethingDrawn(under: page.button("Following")), "the posts' places")
+    XCTAssertFalse(page.piece("@dana_k").exists, "a post")
     keepScreenshot(of: page.app, "feed, loading")
   }
 

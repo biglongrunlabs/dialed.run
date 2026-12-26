@@ -90,13 +90,24 @@ final class EntryModelTests {
     #expect(source.asked == ["K1"])
   }
 
-  @Test func `one read at a time`() async {
+  @Test func `a verdict given while the run is being read has it read again`() async {
     let model = model()
-    source.during { await model.load() }
+    let (reading, isReading) = AsyncStream.makeStream(of: Void.self)
+    source.during {
+      isReading.finish()
+      for _ in 0 ..< 100 {
+        await Task.yield()
+      }
+    }
+    model.judge()
+    let closed = Task {
+      for await _ in reading {}
+      await model.pageClosed()
+    }
     await model.load()
-    #expect(source.asked == ["K1"])
-    await model.load()
+    await closed.value
     #expect(source.asked == ["K1", "K1"])
+    #expect(model.reads == 2)
   }
 
   @Test func `a read that fails says why, each time, until one succeeds`() async {
@@ -170,13 +181,14 @@ final class EntryModelTests {
     await model.load()
     #expect(model.reads == 1)
     try model.openShop(#require(ShopSite("https://shop.test/tee")))
-    #expect(await !model.pageClosed())
+    await model.pageClosed()
     #expect(source.asked == ["K1"])
     model.judge()
-    #expect(await model.pageClosed())
+    await model.pageClosed()
     #expect(source.asked == ["K1", "K1"])
     #expect(model.reads == 2)
-    #expect(await !model.pageClosed())
+    await model.pageClosed()
+    #expect(model.reads == 2)
   }
 
   @Test(arguments: [(true, RunWebPage.run(id: "K1")), (false, .report(id: "K1"))])

@@ -74,7 +74,6 @@ public final class FeedModel {
   /// Counts the reads that failed, so that each is said, even one like the
   /// last.
   public private(set) var failures = 0
-  public private(set) var isLoading = false
   /// Counts the reads that worked. A photo that failed is asked for again after
   /// each.
   public private(set) var reads = 0
@@ -95,7 +94,9 @@ public final class FeedModel {
   private var foundLine: ConditionsLine?
   private var picked: FeedTab?
   private var shown: Shown?
-  private var isOutdated = false
+  private let turns = ReadTurns()
+  /// Whether the next read is one the runner pulled the feed down for.
+  private var isPull = false
   private var waiting: ReadyRun?
   /// The photos the runner pulled the feed down over, which a copy on the
   /// phone does not answer for.
@@ -134,6 +135,10 @@ public final class FeedModel {
     shown?.posts.isEmpty == false ? foundLine : nil
   }
 
+  public var isLoading: Bool {
+    turns.isReading
+  }
+
   public var content: Content {
     guard let shown else { return notice == nil ? .loading : .nothing }
     if shown.posts.isEmpty {
@@ -161,10 +166,13 @@ public final class FeedModel {
   /// The feed came to the front: the app opened, or its tab did.
   public func appear() async {
     waiting = await waitingRuns.waitingRun()
-    if let shown, clock.elapsed(since: shown.readAt) <= stale {
+    if await turns.wasRead() {
       return
     }
-    await read(.asShown)
+    if let shown, !turns.isOwed, clock.elapsed(since: shown.readAt) <= stale {
+      return
+    }
+    await turns.read(read)
     await readLine()
   }
 
@@ -172,15 +180,15 @@ public final class FeedModel {
   /// that began before that may miss what they did there, so it is made again.
   public func reload() async {
     waiting = await waitingRuns.waitingRun()
-    isOutdated = isLoading
-    await read(.asShown)
+    await turns.read(read)
     await readBeside()
   }
 
   /// The runner pulled the feed down.
   public func refresh() async {
     waiting = await waitingRuns.waitingRun()
-    await read(.first)
+    isPull = true
+    await turns.read(read)
     await readBeside()
   }
 
@@ -233,20 +241,10 @@ public final class FeedModel {
     return bytes
   }
 
-  private func read(_ pages: Pages) async {
-    if isLoading {
-      return
-    }
-    isLoading = true
-    defer { isLoading = false }
-    await readOnce(pages)
-    while isOutdated {
-      isOutdated = false
-      await readOnce(.asShown)
-    }
-  }
-
-  private func readOnce(_ pages: Pages) async {
+  /// False when it was called off.
+  private func read() async -> Bool {
+    let pages = isPull ? Pages.first : .asShown
+    isPull = false
     do {
       let latest = try await latest(pages)
       if pages == .first {
@@ -257,17 +255,23 @@ public final class FeedModel {
       paging = ControlModel()
       notice = nil
     } catch {
-      guard let failure = ReadFailure(error) else { return }
+      guard let failure = ReadFailure(error) else {
+        isPull = isPull || pages == .first
+        return false
+      }
       notice = failure.cause
       failures += 1
       await finish(failure)
     }
+    return true
   }
 
   /// What is read with the posts, once the runner asked for all of it.
   private func readBeside() async {
     if tab == .conditions {
       await conditions.refresh()
+    } else {
+      conditions.readOnNextVisit()
     }
     await readLine()
   }

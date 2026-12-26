@@ -106,13 +106,19 @@ final class ConditionsModelTests {
       == "In 44° and damp, wherever they were. Too few in three days, so this looks back two weeks.")
   }
 
-  @Test func `a city set since is seen at once`() async {
+  @Test(arguments: [false, true])
+  func `a city set since is seen at once`(isAsked: Bool) async {
     let model = model()
     await model.appear()
     #expect(model.content == .noCity)
     source.place(.success(portland))
-    source.during { await #expect(model.content == .finding) }
-    await model.appear()
+    // Only coming back does not take away the button for it.
+    source.during { await #expect(model.content == (isAsked ? .finding : .noCity)) }
+    if isAsked {
+      await model.refresh()
+    } else {
+      await model.appear()
+    }
     #expect(model.place == Forms("Weather for Portland, OR, United States"))
     #expect(source.places == 2)
   }
@@ -185,12 +191,23 @@ final class ConditionsModelTests {
     #expect(gates == 1)
   }
 
-  @Test func `one read at a time`() async {
+  @Test func `a city saved while it is being read is read after it`() async {
     let model = model()
-    source.during { await model.refresh() }
-    await model.refresh()
-    #expect(source.places == 1)
-    await model.refresh()
+    let saved = source.meanwhile { [source, portland] in
+      source.place(.success(portland))
+      await model.refresh()
+    }
+    await model.appear()
+    await saved.value
     #expect(source.places == 2)
+    #expect(model.place != nil)
+  }
+
+  @Test func `coming back while it is being read asks nothing more`() async {
+    let model = model()
+    let back = source.meanwhile { await model.appear() }
+    await model.appear()
+    await back.value
+    #expect(source.places == 1)
   }
 }
