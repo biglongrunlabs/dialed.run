@@ -179,7 +179,7 @@ function optionOf(item: Option): WireOption {
  * nothing about what exists. A piece the kit cannot take is thrown on, to
  * be answered as what it is (`./thrown`).
  */
-async function unlessNotTheirs<T>(
+export async function unlessNotTheirs<T>(
   write: () => Promise<T>,
 ): Promise<T | undefined> {
   try {

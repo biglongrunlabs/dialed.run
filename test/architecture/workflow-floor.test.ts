@@ -559,8 +559,9 @@ describe("the Mutation matrix", () => {
     "caps %s's setup steps at ten minutes and looks up no newer Node (#2045)",
     (job) => {
       const code = codeOf(jobIn(workflowNamed("mutation.yml"), job));
-      expect(code).toContain(
-        "      - uses: actions/setup-node@v7.1.0\n        timeout-minutes: 10\n",
+      // Any version: Dependabot moves the tag, and the step is what's held.
+      expect(code).toMatch(
+        /^ {6}- uses: actions\/setup-node@v[\d.]+\n {8}timeout-minutes: 10\n/mu,
       );
       expect(code).toContain(
         "      - name: Install dependencies\n        timeout-minutes: 10\n        run: npm ci\n",
