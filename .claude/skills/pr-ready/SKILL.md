@@ -12,7 +12,8 @@ description: Use before opening a pull request in dialed.run, before pushing a b
 2. **Second-model review, when the PR is risky.** `npm run review:codex --
 --check` says whether it is: 20 or more added lines in shipped code
    that write, batch, claim, owe, limit or parse (the pattern is in
-   `scripts/review/plan.ts`). A PR your brief flags is risky too, and
+   `scripts/review/plan.ts`). For a stacked PR, pass
+   `--base <the lower PR's branch>`. A PR your brief flags is risky too, and
    runs with `--astra`. Run `npm run review:codex` (plus `--astra` when
    flagged) with `run_in_background` and end your turn. It needs Codex CLI
    0.172 or later, logged in. When the Codex seat is out of budget it
