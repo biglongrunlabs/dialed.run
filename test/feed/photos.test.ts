@@ -508,7 +508,38 @@ function jpeg(bytes = 10): File {
   });
 }
 
+/**
+The sentence and the reason `photoUploadFrom` refuses `input` with.
+*/
+function refusalFor(input: unknown) {
+  try {
+    photoUploadFrom(input);
+  } catch (error) {
+    if (!(error instanceof InvalidPhotoError)) throw error;
+    return { sentence: error.message, refusal: error.refusal };
+  }
+  throw new Error("nothing was refused");
+}
+
 describe("photoUploadFrom", () => {
+  it("says why it refused a part it cannot take", () => {
+    const entryId = newUlid();
+    const tooLarge = formWith({ entryId, photo: jpeg(maxPhotoBytes() + 1) });
+
+    expect(refusalFor({ entryId })).toStrictEqual({
+      sentence: "expected multipart form data",
+      refusal: { reason: "unreadable" },
+    });
+    expect(refusalFor(formWith({ entryId }))).toStrictEqual({
+      sentence: "no photo in upload",
+      refusal: { reason: "unreadable" },
+    });
+    expect(refusalFor(tooLarge)).toStrictEqual({
+      sentence: "photo too large",
+      refusal: { reason: "too-large" },
+    });
+  });
+
   it("pulls the entry, the type and the file out of a multipart body", () => {
     const entryId = newUlid();
     const idempotencyKey = newUlid();

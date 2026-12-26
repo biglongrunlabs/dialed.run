@@ -27,6 +27,7 @@ import { photoLongEdge } from "../../src/lib/photo-pipeline";
 import { apiDeps } from "../../src/modules/api/deps";
 import { operationRows } from "../../src/modules/api/operation-rows";
 import { refusedPhoto } from "../../src/modules/api/photo-refusals";
+import { setPiecePhoto } from "../../src/modules/api/photos";
 import { serveApi } from "../../src/modules/api/serve";
 import { signedIn } from "../auth/app-sessions";
 import { makeEntry, makeItem, makeRun } from "../feed/helpers";
@@ -60,8 +61,10 @@ interface Asked {
 }
 
 /**
-What the API answers, through the Worker's own deps.
-*/
+ * What the API answers, through the Worker's own deps over a table built
+ * for this request: the isolate's kept one is built by whichever test asks
+ * first, so a later test would not be seen to run a row's handler.
+ */
 async function ask(
   path: string,
   { bearer, key, form, method = "POST" }: Asked,
@@ -75,7 +78,7 @@ async function ask(
       headers,
       ...(form !== undefined && { body: form }),
     }),
-    { ...apiDeps(), keepAlive: vi.fn() },
+    { ...apiDeps(), operations: operationRows(), keepAlive: vi.fn() },
   );
   const body: unknown = await response.json();
   return { status: response.status, headers: response.headers, body };
@@ -314,6 +317,24 @@ describe("POST /v1/closet/pieces/{pieceId}/photo", () => {
 
     expect(answer.status).toBe(500);
     expect(JSON.stringify(answer.body)).not.toContain("bucket");
+  });
+
+  it("throws its own error for a failure the pipeline did not name", async () => {
+    const { userId, pieceId } = await runnerWithPiece();
+    vi.spyOn(env.MEDIA, "put").mockRejectedValue(new Error("bucket is down"));
+    const photo = new File([new Uint8Array(await tinyJpeg())], "run.jpg", {
+      type: "image/jpeg",
+    });
+
+    // Asked of the handler itself: the API's report keeps only the class.
+    await expect(
+      setPiecePhoto({
+        session: { userId, sessionId: newUlid() },
+        params: { pieceId },
+        body: { photo },
+        idempotencyKey: newUlid(),
+      }),
+    ).rejects.toThrow("a piece's photo failed");
   });
 });
 

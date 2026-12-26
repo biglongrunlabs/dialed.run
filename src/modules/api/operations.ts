@@ -510,12 +510,14 @@ async function partsOf(
   bytes: Uint8Array<ArrayBuffer>,
   type: string | undefined,
 ): Promise<unknown> {
+  let parts: unknown;
   try {
     const headers = { "content-type": String(type) };
-    return byName(await new Response(bytes, { headers }).formData());
+    parts = byName(await new Response(bytes, { headers }).formData());
   } catch {
-    return undefined;
+    // Not the form `type` says: `parts` stays undefined.
   }
+  return parts;
 }
 
 /**
