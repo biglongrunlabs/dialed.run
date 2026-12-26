@@ -273,7 +273,7 @@ test("log a run: read a file in place, pick the kit, note it, enter one by hand"
     // MOST LIKELY, fetched once the screen is drawn. This runner has none
     // in the band yet, so the heading names the band over DS2's words
     // (round 47 #118).
-    await scene(page, "A2 at the desk · the band history in the rail");
+    await scene(page, "A2 at the desk · your runs in these temps, in the rail");
     const kitRail = page.locator('[data-part="rail"]');
     await expect(
       kitRail.getByRole("heading", {
@@ -304,7 +304,7 @@ test("log a run: read a file in place, pick the kit, note it, enter one by hand"
     await expect(page.getByText(/· 1 piece$/u)).toBeVisible();
     await expect(page.getByText("Pick at least one piece.")).toHaveCount(0);
 
-    await scene(page, "The outfit photo lives here now, through the blur");
+    await scene(page, "The kit photo lives here now, through the blur");
     await page.setInputFiles('[data-part="add-photo"] input[type="file"]', {
       name: "kit.png",
       mimeType: "image/png",
@@ -340,7 +340,10 @@ test("log a run: read a file in place, pick the kit, note it, enter one by hand"
     await hydrated(page);
 
     // ---- A3 · the receipt, even when nothing moved -------------------
-    await scene(page, "A3 · log it — the receipt counts the piece in its band");
+    await scene(
+      page,
+      "A3 · log it — the receipt counts the piece in these temps",
+    );
     // And on A3 (R-102).
     await expect(
       page.getByRole("link", { name: /^Notifications\b/u }).first(),

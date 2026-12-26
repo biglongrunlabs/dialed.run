@@ -112,7 +112,7 @@ test("report a runner, block them, and take the block back", async ({
   // optional note, and no block offer — and ✕ throws the draft away.
   await page.goto(`/feed/entry/${entryId}`);
   await hydrated(page);
-  await scene(page, "W1 from an entry · a foot link, and no block offer");
+  await scene(page, "W1 from a kit · a foot link, and no block offer");
   await page.getByRole("button", { name: "Report this kit" }).click();
   await page.getByRole("radio", { name: "It's an ad, or it's spam" }).click();
   await expect(
@@ -155,7 +155,7 @@ test("report a runner, block them, and take the block back", async ({
   await page.goto(`${entryPath}?report=true`);
   await expect(page).toHaveURL(/\/auth\/login\?redirect=/);
   await hydrated(page);
-  await scene(page, "Signed out, its address asks for a log-in first");
+  await scene(page, "Logged out, its address asks for a log-in first");
   await page.getByLabel("Email").fill(accountEmail("safety"));
   await page.getByLabel("Password").fill("a-long-enough-password");
   await page.getByRole("button", { name: "Log in" }).click();
@@ -166,7 +166,7 @@ test("report a runner, block them, and take the block back", async ({
   // SAF-13: the report is the hide, for the reporter, straight away.
   await page.goto(`/feed/entry/${reportedEntryId}`);
   await hydrated(page);
-  await scene(page, "Report an entry, and it leaves your feed at once");
+  await scene(page, "Report a kit, and it leaves your feed at once");
   await page.getByRole("button", { name: "Report this kit" }).click();
   await page.getByRole("radio", { name: "It's an ad, or it's spam" }).click();
   await page.getByRole("button", { name: "Send report" }).click();
@@ -239,7 +239,7 @@ test("report a runner, block them, and take the block back", async ({
 
   // SAF-12: a block hides, both ways — their entry is gone from here.
   await page.goto(`/feed/entry/${entryId}`);
-  await scene(page, "Blocked, their entries are gone from everywhere you look");
+  await scene(page, "Blocked, their kits are gone from everywhere you look");
   await expect(page).not.toHaveURL(new RegExp(entryId));
   await page.goto("/safety/blocked");
   await hydrated(page);
@@ -249,7 +249,7 @@ test("report a runner, block them, and take the block back", async ({
   await expect(page.getByText(strangerName)).toBeHidden();
   await expect(page.getByText("You haven't blocked anyone.")).toBeVisible();
 
-  await scene(page, "Unblocked, their entry is back");
+  await scene(page, "Unblocked, their kit is back");
   await page.goto(`/feed/entry/${entryId}`);
   await hydrated(page);
   await expect(page).toHaveURL(new RegExp(`/feed/entry/${entryId}$`));
@@ -277,7 +277,7 @@ test("report a runner, block them, and take the block back", async ({
   await page.getByLabel("Password").fill("a-long-enough-password");
   await page.getByRole("button", { name: "Log in" }).click();
 
-  await scene(page, "Closed: signing in again says why, never an error");
+  await scene(page, "Closed: logging in again says why, never an error");
   const notice = page.locator("[data-part='account-closed']");
   await expect(notice).toContainText("Account closed");
   await expect(notice).toContainText(
