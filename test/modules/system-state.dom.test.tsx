@@ -982,10 +982,10 @@ describe("X2 · root crash", () => {
 
     await screen.findByText("We had a problem on our end.");
     expect(state()).toHaveAttribute("data-state", "root-crashed");
-    // The 620 column every system state takes (R55·185), not the 390
-    // panel 168.1 withdrew at width.
-    expect(state()?.parentElement).toHaveClass("mx-auto", "wide:max-w-column");
-    expect(state()?.parentElement).not.toHaveClass("max-w-panel");
+    // The signed-out pages' 390 panel, centred (R62·342), not the 620
+    // column every other system state takes (R55·185).
+    expect(state()?.parentElement).toHaveClass("mx-auto", "max-w-panel");
+    expect(state()?.parentElement).not.toHaveClass("wide:max-w-column");
     expect(
       screen.getByRole("heading", { level: 1, name: "Didn't load" }),
     ).toBeInTheDocument();
