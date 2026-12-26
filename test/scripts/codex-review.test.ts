@@ -234,6 +234,42 @@ describe("parseArgs and modelFor", () => {
     expect(() => parseArgs(["--sol"])).toThrow("unknown argument: --sol");
   });
 
+  it("reads --base <ref> beside the other arguments", () => {
+    expect(parseArgs(["--base", "feat/lower", "--check"])).toEqual({
+      check: true,
+      flagged: false,
+      mayFallBack: true,
+      base: "feat/lower",
+    });
+    expect(parseArgs(["--astra", "--base", "feat/lower"]).base).toBe(
+      "feat/lower",
+    );
+  });
+
+  it.each([[["--base"]], [["--check", "--base"]], [["--base", ""]]])(
+    "refuses --base with no value: %j",
+    (argv) => {
+      expect(() => parseArgs(argv)).toThrow(
+        /^--base needs a branch or commit after it$/u,
+      );
+    },
+  );
+
+  it.each(["--check", "--output=x", "-h"])(
+    "refuses %s as the value of --base",
+    (value) => {
+      expect(() => parseArgs(["--base", value])).toThrow(
+        `--base needs a branch or commit after it, not ${value}`,
+      );
+    },
+  );
+
+  it("still refuses an unknown argument beside --base", () => {
+    expect(() => parseArgs(["--base", "feat/lower", "extra"])).toThrow(
+      "unknown argument: extra",
+    );
+  });
+
   it("pins the owner's two models", () => {
     expect(MODELS).toEqual({
       ordinary: "gpt-6.2-sol",

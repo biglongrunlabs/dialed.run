@@ -23,6 +23,7 @@
         "ClosetScreenTests",
         "ColorSpecimenTests",
         "ConditionsScreenTests",
+        "FeedPlaceScreenTests",
         "FeedScreenTests",
         "FinishFirstScreenTests",
         "FormSpecimenTests",

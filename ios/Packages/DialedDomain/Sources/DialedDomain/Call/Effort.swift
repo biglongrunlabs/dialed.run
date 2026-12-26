@@ -11,12 +11,12 @@ public enum Effort: String, CaseIterable, Sendable {
     rawValue.capitalized
   }
 
-  /// "Harder runs dress lighter: a workout reads about 9° warmer."
+  /// "Dress lighter for harder runs: a workout feels about 9° warmer."
   public static func line(in unit: TempUnit) -> Forms {
     let step = Temperature.difference(ofCelsius: workoutWarmthC, in: unit)
     return Forms(
-      shown: "Harder runs dress lighter: a workout reads about \(step.shown) warmer.",
-      said: "Harder runs dress lighter: a workout reads about \(step.said) warmer."
+      shown: "Dress lighter for harder runs: a workout feels about \(step.shown) warmer.",
+      said: "Dress lighter for harder runs: a workout feels about \(step.said) warmer."
     )
   }
 

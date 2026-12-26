@@ -907,6 +907,43 @@ const PNG_1X1 = Uint8Array.from(
   (char) => char.codePointAt(0) ?? 0,
 );
 
+describe("a photo whose header reads and whose pixels do not", () => {
+  it("is refused in a written sentence with its reason, stores nothing, and is reported once by its error's class", async () => {
+    const userId = newUlid();
+    const client = db();
+    const item = await createItem(client, userId, {
+      category: "top",
+      name: "Damaged",
+    });
+    // The PNG's signature and its header, and none of its picture.
+    const damaged = new File([PNG_1X1.slice(0, 33)], "a-private-name.png", {
+      type: "image/png",
+    });
+    const report = vi.fn();
+
+    const result = await uploadPhotoFromForm(
+      client,
+      userId,
+      formFor(item.id, damaged),
+      report,
+    );
+
+    expect(result).toStrictEqual({
+      ok: false,
+      error: "Photo upload failed.",
+      refused: { reason: "unreadable" },
+    });
+    expect(await storedKeys(photoKeyFor(userId, item.id))).toStrictEqual([]);
+    // The class alone: nothing of the file, its name included.
+    expect(report.mock.calls).toStrictEqual([
+      [
+        new Error("RuntimeError from the photo decoder"),
+        { surface: "closet-photo-upload", userId, itemId: item.id },
+      ],
+    ]);
+  });
+});
+
 describe("replacing a photo", () => {
   it("writes a new version, and the replaced one leaves storage", async () => {
     const userId = newUlid();
@@ -1208,11 +1245,66 @@ describe("uploadPhotoFromForm", () => {
     });
 
     const form = formFor(item.id, photoFile("image/gif"));
-    const result = await uploadPhotoFromForm(client, userId, form);
+    const report = vi.fn();
+    const result = await uploadPhotoFromForm(client, userId, form, report);
 
     expect(result).toStrictEqual({
       ok: false,
       error: "Photo must be JPEG, PNG, or WEBP.",
+      refused: { reason: "type" },
+    });
+    // A rule the runner broke is not a failure of ours.
+    expect(report).not.toHaveBeenCalled();
+  });
+
+  it("says the piece is not found, and reports nothing, when it is not the runner's", async () => {
+    const client = db();
+    const item = await createItem(client, newUlid(), {
+      category: "top",
+      name: "Someone else's shirt",
+    });
+    const report = vi.fn();
+
+    const result = await uploadPhotoFromForm(
+      client,
+      newUlid(),
+      formFor(item.id, photoFile()),
+      report,
+    );
+
+    expect(result).toStrictEqual({
+      ok: false,
+      error: "Item not found.",
+      refused: { reason: "not-found" },
+    });
+    expect(report).not.toHaveBeenCalled();
+  });
+
+  it("answers a failure nobody wrote a sentence for with the written one, and reports it", async () => {
+    const client = db();
+    const userId = newUlid();
+    const item = await createItem(client, userId, {
+      category: "top",
+      name: "Write fails form shirt",
+    });
+    await import("@cf-wasm/photon/workerd");
+    const failure = new Error("D1_ERROR: database is locked: SQLITE_BUSY");
+    vi.spyOn(client, "batch").mockRejectedValueOnce(failure);
+    const report = vi.fn();
+
+    const result = await uploadPhotoFromForm(
+      client,
+      userId,
+      formFor(item.id, photoFile()),
+      report,
+    );
+
+    expect(result).toStrictEqual({ ok: false, error: "Photo upload failed." });
+    expect(report).toHaveBeenCalledTimes(1);
+    expect(report).toHaveBeenCalledWith(failure, {
+      userId,
+      itemId: item.id,
+      surface: "closet-photo-upload",
     });
   });
 
@@ -1233,7 +1325,51 @@ describe("uploadPhotoFromForm", () => {
 
     const result = await uploadPhotoFromForm(client, userId, form);
 
-    expect(result).toStrictEqual({ ok: false, error: "Photo file is empty." });
+    expect(result).toStrictEqual({
+      ok: false,
+      error: "Photo file is empty.",
+      refused: { reason: "unreadable" },
+    });
+  });
+});
+
+describe("why a garment photo's upload failed (design 393)", () => {
+  it("names a piece that is not the runner's, and reports nothing", async () => {
+    const report = vi.fn();
+
+    const result = await uploadPhotoFromForm(
+      db(),
+      newUlid(),
+      formFor(newUlid(), pixelFile()),
+      report,
+    );
+
+    expect(result).toStrictEqual({
+      ok: false,
+      error: "Item not found.",
+      refused: { reason: "not-found" },
+    });
+    expect(report).not.toHaveBeenCalled();
+  });
+
+  it("names none for a failure that is ours, and reports it", async () => {
+    const userId = newUlid();
+    const item = await pieceFor(userId);
+    const report = vi.fn();
+    const down = new Error("bucket is down");
+    vi.spyOn(env.MEDIA, "put").mockRejectedValue(down);
+
+    const result = await uploadPhotoFromForm(
+      db(),
+      userId,
+      formFor(item.id, pixelFile()),
+      report,
+    );
+
+    expect(result).toStrictEqual({ ok: false, error: "Photo upload failed." });
+    expect(report.mock.calls).toStrictEqual([
+      [down, { surface: "closet-photo-upload", userId, itemId: item.id }],
+    ]);
   });
 });
 
@@ -1241,8 +1377,24 @@ describe("reasonFrom", () => {
   it("shows the runner what the rule was", () => {
     // Everything this file throws is a PhotoValidationError, and every one
     // of those says what to do about it.
-    expect(reasonFrom(new PhotoValidationError("Photo file is empty."))).toBe(
-      "Photo file is empty.",
+    expect(
+      reasonFrom(
+        new PhotoValidationError("Photo file is empty.", {
+          reason: "unreadable",
+        }),
+      ),
+    ).toBe("Photo file is empty.");
+  });
+
+  it("passes on the not-found sentence", () => {
+    expect(reasonFrom(new NotFoundError("Item not found."))).toBe(
+      "Item not found.",
+    );
+  });
+
+  it("keeps an error written for a developer from the runner", () => {
+    expect(reasonFrom(new Error("D1_ERROR: SQLITE_BUSY"))).toBe(
+      "Photo upload failed.",
     );
   });
 
@@ -1276,7 +1428,7 @@ describe("the runner's day's photo uploads (SA-M14)", () => {
         new Uint8Array(samplePhotoBytes),
         "image/jpeg",
       ),
-    ).rejects.toThrow(new PhotoValidationError(photoLimitReached()));
+    ).rejects.toThrow(photoLimitReached());
     expect(await storedKeys(photoKeyFor(userId, item.id))).toStrictEqual([]);
   });
 
@@ -1297,7 +1449,9 @@ describe("the runner's day's photo uploads (SA-M14)", () => {
         new Uint8Array(samplePhotoBytes),
         "image/jpeg",
       ),
-    ).rejects.toThrow(new PhotoValidationError(photosStillHeld()));
+    ).rejects.toThrow(
+      new PhotoValidationError(photosStillHeld(), { reason: "held" }),
+    );
     expect(await storedKeys(photoKeyFor(userId, item.id))).toStrictEqual([]);
     const [row] = await client
       .select({ photoKey: wardrobeItems.photoKey })
@@ -1356,7 +1510,7 @@ describe("the runner's day's photo uploads (SA-M14)", () => {
     const refusedAt = outcomes.indexOf("rejected");
     const refused = attempts[refusedAt];
     expect(refused?.status === "rejected" && refused.reason).toStrictEqual(
-      new PhotoValidationError(photosStillHeld()),
+      new PhotoValidationError(photosStillHeld(), { reason: "held" }),
     );
     const refusedItem = items[refusedAt]?.id ?? "";
     expect(await storedKeys(photoKeyFor(userId, refusedItem))).toStrictEqual(
@@ -1430,9 +1584,11 @@ describe("the runner's day's photo uploads (SA-M14)", () => {
       }),
     );
 
+    const until: unknown = expect.any(Number);
     expect(await uploadPhotoFromForm(client, userId, form)).toStrictEqual({
       ok: false,
       error: "That's 50 photos today. You can add more tomorrow.",
+      refused: { reason: "day-limit", until },
     });
   });
 });

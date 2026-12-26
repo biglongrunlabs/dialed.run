@@ -91,6 +91,9 @@ function holding(pieces: readonly PieceView[]) {
     pasteLink: vi.fn(),
     linkRead: vi.fn(),
     bandsWorn: vi.fn(),
+    putPhotoOn: vi.fn(),
+    takePhotoOff: vi.fn(),
+    photoOpens: vi.fn(),
   };
   return { port, addPiece, retirePiece };
 }

@@ -55,6 +55,18 @@ export interface ClosetPort {
   How many bands the piece has a record in: none for a piece never judged.
   */
   bandsWorn(pieceId: string): Promise<number | undefined>;
+  /**
+  A photo put on the piece, in place of any it had.
+  */
+  putPhotoOn(pieceId: string): Promise<Result<void>>;
+  /**
+  The photo the piece shows now, taken off.
+  */
+  takePhotoOff(pieceId: string): Promise<Result<void>>;
+  /**
+  Whether the piece's photo opens: not for a piece without one, or one that is not the runner's.
+  */
+  photoOpens(pieceId: string): Promise<boolean>;
 }
 
 /**
@@ -149,6 +161,14 @@ export interface KitView {
   readonly pieceIds: readonly string[];
 }
 
+/**
+One photo, on the kit it was put on.
+*/
+export interface KitPhoto {
+  readonly kitId: string;
+  readonly photoId: string;
+}
+
 export interface RunsPort {
   /**
   A run entered by hand. `startedAt` is an ISO instant.
@@ -194,6 +214,18 @@ export interface RunsPort {
     audience: Audience,
     flags?: readonly PieceFlag[],
   ): Promise<Result<void>>;
+  /**
+  One more photo on a kit of the runner's (A2).
+  */
+  addPhotoTo(kitId: string): Promise<Result<{ readonly photoId: string }>>;
+  /**
+  A photo taken off a kit of the runner's (D).
+  */
+  takePhotoOff(photo: KitPhoto): Promise<Result<void>>;
+  /**
+  Whether a kit's photo opens for this runner.
+  */
+  photoOpens(photo: KitPhoto): Promise<boolean>;
   /**
   The runner's own runs.
   */

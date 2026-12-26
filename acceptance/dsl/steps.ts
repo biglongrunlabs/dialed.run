@@ -1,6 +1,6 @@
 import type { PieceFlag, Runner, WorldPort } from "./ports";
-import { ok } from "./result";
-import type { PieceCategory, Verdict } from "./vocabulary";
+import { ok, type Result } from "./result";
+import type { Audience, PieceCategory, Verdict } from "./vocabulary";
 
 /**
  * Givens many specs share, composed from the ports so every surface runs
@@ -34,17 +34,64 @@ export async function ranIn(
 }
 
 /**
-Trainers in the runner's closet with one judged run of 10 km, by their id.
+Trainers in the runner's closet, worn on one run of 10 km that was judged and shown to `audience`: their id and the kit's.
 */
-export async function trainersWornOnce(runner: Runner): Promise<string> {
+export async function trainersJudged(
+  runner: Runner,
+  audience: Audience,
+): Promise<{ readonly trainers: string; readonly kitId: string }> {
   const trainers = await pieceIn(runner, "Daily trainers", "shoes");
   const { kitId } = await ranIn(runner, [trainers], {
     distanceKm: 10,
     minutes: 55,
     startedAt: "2026-11-01T07:00:00Z",
   });
-  ok(await runner.runs.giveVerdict(kitId, 0, "private"));
+  ok(await runner.runs.giveVerdict(kitId, 0, audience));
+  return { trainers, kitId };
+}
+
+/**
+Trainers in the runner's closet with one judged run of 10 km, by their id.
+*/
+export async function trainersWornOnce(runner: Runner): Promise<string> {
+  const { trainers } = await trainersJudged(runner, "private");
   return trainers;
+}
+
+/**
+Whether a photo opens for its runner, and for another.
+*/
+interface PhotoOpens {
+  readonly forItsRunner: boolean;
+  readonly forAnother: boolean;
+}
+
+/**
+What `whoOpensPhoto` finds of a photo only its runner may see.
+*/
+export const ITS_RUNNER_ALONE: {
+  readonly there: PhotoOpens;
+  readonly takenOff: PhotoOpens;
+} = {
+  there: { forItsRunner: true, forAnother: false },
+  takenOff: { forItsRunner: false, forAnother: false },
+};
+
+/**
+Who a photo opens for while it is there, and once `takeOff` has taken it off.
+*/
+export async function whoOpensPhoto(
+  runners: { readonly itsRunner: Runner; readonly another: Runner },
+  canOpen: (viewer: Runner) => Promise<boolean>,
+  takeOff: () => Promise<Result<void>>,
+): Promise<typeof ITS_RUNNER_ALONE> {
+  const asked = async () => ({
+    forItsRunner: await canOpen(runners.itsRunner),
+    forAnother: await canOpen(runners.another),
+  });
+  const there = await asked();
+  ok(await takeOff());
+  return { there, takenOff: await asked() };
 }
 
 const DAY_MS = 86_400_000;

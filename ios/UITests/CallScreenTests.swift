@@ -18,10 +18,10 @@ final class CallScreenTests: XCTestCase {
     expect(page.heading("Wear this"), "the verb")
     expect(page.button("Tomorrow, 6:15 AM"), "the hour")
     expect(page.text(containing: "Confident, 9 runs in band"), "how sure it is")
-    expect(page.text(containing: "a workout reads about 9 degrees warmer"), "the effort line")
+    expect(page.text(containing: "a workout feels about 9 degrees warmer"), "the effort line")
     expect(page.text(containing: "Janji Rover Half-zip"), "a piece")
     keepScreenshot(of: page.app, "call")
-    page.bringToTheMiddle(page.text(containing: "Your coverage"))
+    page.bringToTheMiddle(page.text(containing: "Your verdicts by temperature"))
     keepScreenshot(of: page.app, "call, the rest")
   }
 

@@ -22,7 +22,22 @@ export type ForwardRefusal = Extract<
  */
 export type RowRefusal =
   | ForwardRefusal
+  | PhotoProblem
   | Extract<ApiProblemCode, "CONFLICT" | "DAILY_LIMIT" | "LINK_DENIED">;
+
+/**
+What a photo's row can come back with (design 393, `./photo-refusals`).
+*/
+export type PhotoProblem = Extract<
+  ApiProblemCode,
+  | "CONFLICT"
+  | "KIT_PHOTOS_FULL"
+  | "PAYLOAD_TOO_LARGE"
+  | "PHOTOS_BEING_CHECKED"
+  | "PHOTO_TYPE_UNSUPPORTED"
+  | "PHOTO_UNREADABLE"
+  | "RATE_LIMITED"
+>;
 
 /**
 The header a create's key arrives in, and what a 400 about it names.

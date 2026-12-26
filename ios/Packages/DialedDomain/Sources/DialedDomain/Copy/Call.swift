@@ -9,7 +9,7 @@ public enum CallCopy: String, CaseIterable, Sendable {
   case whyNotOne = "why-not"
   case whyNotMany = "why-nots"
   case noneCounted = "Verdicts count on runs with conditions. Yours so far have none."
-  case coverage = "Your coverage"
+  case coverage = "Your verdicts by temperature"
   case noneYet = "None yet"
   case runnersTitle = "Runners in these conditions"
   case effort = "Effort"
