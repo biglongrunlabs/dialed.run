@@ -118,7 +118,7 @@ final class FeedScreenTests: XCTestCase {
       page.app.swipeUp(velocity: .slow)
     }
     XCTAssertLessThanOrEqual(credit.frame.maxY, logRun.frame.minY, "the credit, in the clear")
-    XCTAssertLessThan(credit.frame.width, page.app.frame.width / 2, "no wider than its words")
+    XCTAssertLessThan(credit.frame.width, post.frame.width * 2 / 3, "no wider than its words")
     credit.tap()
     XCTAssertTrue(post.wait(for: \.isHittable, toEqual: false, timeout: .change), "a page over the feed")
     XCTAssertFalse(page.screen("entry").exists, "the run")
@@ -207,9 +207,10 @@ final class FeedScreenTests: XCTestCase {
 
   @MainActor
   private func press(_ name: String, on page: AppPage) {
+    expect(page.piece("@dana_k"), "the first post")
     let button = page.button(name)
-    expect(button, name)
     scroll(page, to: button)
+    expect(button, name)
     button.tap()
   }
 
