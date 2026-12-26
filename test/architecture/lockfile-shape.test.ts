@@ -18,10 +18,12 @@ import manifestSource from "../../package.json?raw";
 
 const REGISTRY = "https://registry.npmjs.org/";
 
+type Aliases = Readonly<Record<string, string>>;
+
 /**
 An alias's real package, pinned here. A new alias fails until added.
 */
-const ALIASES: Readonly<Record<string, string>> = {
+const ALIASES: Aliases = {
   // @cf-wasm/resvg's own dependency, `npm:@resvg/resvg-wasm`.
   "@resvg/resvg-wasm-legacy": "@resvg/resvg-wasm",
 };
@@ -46,10 +48,9 @@ const manifestSchema = z.looseObject({
 });
 
 const OFF_REGISTRY: Readonly<Record<string, string>> = {
-  "node_modules/guardrails-core":
-    manifestSchema.parse(JSON.parse(manifestSource)).devDependencies[
-      "guardrails-core"
-    ],
+  "node_modules/guardrails-core": manifestSchema.parse(
+    JSON.parse(manifestSource),
+  ).devDependencies["guardrails-core"],
 };
 
 const NODE_MODULES = "node_modules/";
@@ -61,16 +62,20 @@ function installedAs(path: string): string {
 /**
 The registry URL an entry at `path` must resolve to.
 */
-function canonicalUrl(path: string, version: string | undefined): string {
+function canonicalUrl(
+  path: string,
+  version: string | undefined,
+  aliases: Aliases,
+): string {
   const installed = installedAs(path);
-  const name = ALIASES[installed] ?? installed;
+  const name = aliases[installed] ?? installed;
   const base = name.slice(name.lastIndexOf("/") + 1);
   return `${REGISTRY}${name}/-/${base}-${String(version)}.tgz`;
 }
 
-function entryProblems(path: string, entry: Entry): string[] {
+function entryProblems(path: string, entry: Entry, aliases: Aliases): string[] {
   const problems: string[] = [];
-  const alias = ALIASES[installedAs(path)];
+  const alias = aliases[installedAs(path)];
   if (entry.name !== alias) {
     problems.push(`${path}: name ${String(entry.name)}`);
   }
@@ -81,20 +86,24 @@ function entryProblems(path: string, entry: Entry): string[] {
     }
     return problems;
   }
-  const expected = OFF_REGISTRY[path] ?? canonicalUrl(path, entry.version);
+  const expected =
+    OFF_REGISTRY[path] ?? canonicalUrl(path, entry.version, aliases);
   if (entry.resolved !== expected) {
     problems.push(`${path}: resolves to ${String(entry.resolved)}`);
   }
-  if (!(entry.integrity ?? "").startsWith('sha512-')) {
+  if (!(entry.integrity ?? "").startsWith("sha512-")) {
     problems.push(`${path}: integrity ${String(entry.integrity)}`);
   }
   return problems;
 }
 
-function lockfileProblems(source: string): string[] {
+function lockfileProblems(
+  source: string,
+  aliases: Aliases = ALIASES,
+): string[] {
   const { packages } = lockSchema.parse(JSON.parse(source));
   return Object.entries(packages).flatMap(([path, entry]) =>
-    path === "" ? [] : entryProblems(path, entry),
+    path === "" ? [] : entryProblems(path, entry, aliases),
   );
 }
 
@@ -109,7 +118,24 @@ function tampered(path: string, change: (entry: Entry) => Entry): string {
   return JSON.stringify(lock);
 }
 
-const ALIASED = "node_modules/@resvg/resvg-wasm-legacy";
+// An invented alias, so these cases outlive any the tree happens to hold.
+const ALIASED = "node_modules/leaf-legacy";
+const LEAF: Aliases = { "leaf-legacy": "@scope/leaf" };
+
+/**
+A lockfile holding the invented alias alone, sound but for `wrong`.
+*/
+function aliasedLock(wrong: Partial<Entry> = {}): string {
+  const entry: Entry = {
+    name: "@scope/leaf",
+    version: "2.4.1",
+    resolved: `${REGISTRY}@scope/leaf/-/leaf-2.4.1.tgz`,
+    integrity: "sha512-abc",
+    ...wrong,
+  };
+  return JSON.stringify({ packages: { [ALIASED]: entry } });
+}
+
 const PLAIN = "node_modules/better-auth";
 const BUNDLED =
   "node_modules/@tailwindcss/oxide-wasm32-wasi/node_modules/tslib";
@@ -119,13 +145,21 @@ describe("package-lock.json", () => {
     expect(lockfileProblems(lockSource)).toStrictEqual([]);
   });
 
+  it("takes an aliased entry that resolves to its pinned package", () => {
+    expect(lockfileProblems(aliasedLock(), LEAF)).toStrictEqual([]);
+  });
+
+  it("rejects an alias that is not pinned", () => {
+    expect(lockfileProblems(aliasedLock(), {})).toStrictEqual([
+      `${ALIASED}: name @scope/leaf`,
+      `${ALIASED}: resolves to ${REGISTRY}@scope/leaf/-/leaf-2.4.1.tgz`,
+    ]);
+  });
+
   it("rejects an aliased entry that resolves to another package", () => {
-    const source = tampered(ALIASED, (entry) => ({
-      ...entry,
-      resolved: `${REGISTRY}resvg-helper/-/resvg-helper-2.4.1.tgz`,
-    }));
-    expect(lockfileProblems(source)).toStrictEqual([
-      `${ALIASED}: resolves to ${REGISTRY}resvg-helper/-/resvg-helper-2.4.1.tgz`,
+    const resolved = `${REGISTRY}leaf-helper/-/leaf-helper-2.4.1.tgz`;
+    expect(lockfileProblems(aliasedLock({ resolved }), LEAF)).toStrictEqual([
+      `${ALIASED}: resolves to ${resolved}`,
     ]);
   });
 
@@ -150,12 +184,9 @@ describe("package-lock.json", () => {
   });
 
   it("rejects an aliased entry whose name is not the pinned one", () => {
-    const source = tampered(ALIASED, (entry) => ({
-      ...entry,
-      name: "resvg-helper",
-    }));
-    expect(lockfileProblems(source)).toStrictEqual([
-      `${ALIASED}: name resvg-helper`,
+    const source = aliasedLock({ name: "leaf-helper" });
+    expect(lockfileProblems(source, LEAF)).toStrictEqual([
+      `${ALIASED}: name leaf-helper`,
     ]);
   });
 
