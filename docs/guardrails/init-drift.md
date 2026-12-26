@@ -10,8 +10,9 @@ This file is the repo's, not guardrails'. `init` does not write it.
 
 ## What the plan shows when nothing is wrong
 
-- **`drift`** on `.githooks/pre-push`, `.github/workflows/guardrails.yml`
-  and `.claude/agents/guardrail-fixer.md`.
+- **`drift`** on `.githooks/pre-push`, `.github/workflows/guardrails.yml`,
+  `.claude/agents/guardrail-fixer.md` and, since #2137, the two
+  crushing-mutants files.
 - **`merge`** on every shared file. The plan prints that line whether or
   not the merge would write anything.
 - A warning that `core.hooksPath` is already set. The hooks are active.
@@ -21,8 +22,8 @@ Checked on 0.14.0, 0.14.1, 0.14.2, 0.15.0, 0.16.0, 0.17.0, 0.18.2,
 same hooks, reordered) and drops `reports/guardrails-run.json` from
 `.gitignore`: discard both.
 At 0.18.2 the plan also showed `update` on the two crushing-mutants
-files, which no one here edits: their templates gained 0.18.0's timeout
-re-test and `guardrails lock`. A different
+files, which no one here had edited then: their templates gained 0.18.0's
+timeout re-test and `guardrails lock`. A different
 list is not expected: stop and ask the owner.
 
 ## Why each drifted file must stay as it is
@@ -48,6 +49,12 @@ list is not expected: stop and ask the owner.
   the file give each reason. (The Chromium install and MediaPipe staging
   left with Stryker's move off the ci rung, #2057.)
 - **`.claude/agents/guardrail-fixer.md`** is the template after Prettier.
+- **`.claude/skills/crushing-mutants/SKILL.md`** and
+  **`docs/guardrails/crushing-mutants.md`** write the gate-lock command as
+  `npx --no-install guardrails-core lock -- <command>`. The template's
+  `guardrails lock --`, typed with `npx`, runs an unrelated npm package
+  (#2137). `init` no longer updates these two, so take the template's other
+  changes by hand until it carries this wording. No test pins it.
 
 `test/architecture/init-drift.test.ts` pins the lines a forced overwrite
 would remove, so it fails if one goes missing. It is the list; this section
