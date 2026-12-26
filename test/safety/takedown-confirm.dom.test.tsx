@@ -12,6 +12,9 @@ import { describe, expect, it, vi } from "vitest";
 import { TakedownConfirm } from "../../src/modules/safety/takedowns/components/TakedownConfirm";
 import { takedownConfirmSearch } from "../../src/modules/safety/inputs";
 import { carriedSince } from "../ui/carry-spy";
+import { hearStatus } from "../ui/hear-status";
+
+const heard = hearStatus();
 
 /**
  * `/takedown/confirm` (design 137): asks before it confirms, because mail
@@ -40,7 +43,7 @@ describe("/takedown/confirm", () => {
     ).toBeVisible();
     expect(
       screen.getByText(
-        "Confirm that you asked us to remove an image. Then we hide it while we look.",
+        "Confirm that you asked us to remove an image. Then we can hide it while we look.",
       ),
     ).toBeVisible();
     expect(confirm).not.toHaveBeenCalled();
@@ -65,7 +68,7 @@ describe("/takedown/confirm", () => {
     await waitFor(() => {
       expect(confirm).toHaveBeenCalledOnce();
     });
-    expect(await screen.findByText("Request confirmed.")).toBeInTheDocument();
+    await heard("Request confirmed.");
     await waitFor(() => {
       expect(
         screen.getByRole("heading", { name: "We have your request" }),
@@ -104,7 +107,7 @@ describe("/takedown/confirm", () => {
         "Confirm that you asked us to remove an image at this address.",
       ),
     ).toBeVisible();
-    expect(screen.queryByText(/Then we hide it/u)).toBeNull();
+    expect(screen.queryByText(/Then we can hide it/u)).toBeNull();
     await userEvent
       .setup()
       .click(screen.getByRole("button", { name: "Confirm the request" }));

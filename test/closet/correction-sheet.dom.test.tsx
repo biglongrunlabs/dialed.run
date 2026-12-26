@@ -21,6 +21,9 @@ import { labelIdFor } from "../../src/ui/form";
 import { UnconfirmedRefusalAnswer } from "../../src/ui/unconfirmed-refusal";
 import { carriedSince } from "../ui/carry-spy";
 import { drawnText } from "../modules/spoken-text";
+import { hearStatus } from "../ui/hear-status";
+
+const heard = hearStatus();
 
 /**
  * The product kicker, by its whole drawn text: its dot is a span of its
@@ -77,11 +80,11 @@ describe("WRONG?'s sheet (R48·129)", () => {
   it("asks what's wrong, names the product once it has read it, and says what it changes", async () => {
     const { loadContext } = renderSheet();
     expect(
-      screen.getByRole("heading", { name: "What's wrong with it?" }),
+      screen.getByRole("heading", { name: "Suggest a correction" }),
     ).toBeVisible();
     expect(
       screen.getByText(
-        "This fixes it for every runner. Your own garment keeps what you entered.",
+        "If we agree, we'll fix it for every runner. Your own piece keeps what you entered.",
       ),
     ).toBeVisible();
     const named = await screen.findByText(kicker("Janji · AFO Middle Layer"));
@@ -265,6 +268,43 @@ describe("WRONG?'s sheet (R48·129)", () => {
     expect(fileCorrection).not.toHaveBeenCalled();
   });
 
+  it("dates a waiting correction on the runner's day, not UTC's (#2292)", async () => {
+    const user = userEvent.setup();
+    // 2026-11-07 01:30 UTC is still 6 Nov in Chicago.
+    const zone = vi
+      .spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions")
+      .mockReturnValue({
+        ...new Intl.DateTimeFormat().resolvedOptions(),
+        timeZone: "America/Chicago",
+      });
+    try {
+      renderSheet({
+        loadContext: vi
+          .fn<CorrectionSheetProps["loadContext"]>()
+          .mockResolvedValue({
+            ...CONTEXT,
+            waiting: [
+              {
+                field: "weight",
+                value: "light",
+                createdAt: Date.UTC(2026, 10, 7, 1, 30) / 1000,
+              },
+            ],
+          }),
+      });
+      await screen.findByText(kicker("Janji · AFO Middle Layer"));
+      await user.click(screen.getByRole("radio", { name: "Weight" }));
+
+      expect(
+        screen.getByText(
+          "You sent “Light” for weight on Nov 6. Sending again replaces it.",
+        ),
+      ).toBeVisible();
+    } finally {
+      zone.mockRestore();
+    }
+  });
+
   it("opens a field with one waiting prefilled, and says sending again replaces it (R48·129c)", async () => {
     const user = userEvent.setup();
     renderSheet({
@@ -363,12 +403,12 @@ describe("WRONG?'s sheet, closer", () => {
     const user = userEvent.setup();
     renderSheet();
     expect(
-      screen.getByRole("dialog", { name: "What's wrong with it?" }),
+      screen.getByRole("dialog", { name: "Suggest a correction" }),
     ).toBeVisible();
     await user.click(screen.getByRole("radio", { name: "Wind" }));
     await user.click(screen.getByRole("radio", { name: "Yes" }));
     await user.click(screen.getByRole("button", { name: "Send correction" }));
-    expect(await screen.findByText("Correction sent.")).toBeInTheDocument();
+    await heard("Correction sent.");
     expect(
       await screen.findByRole("dialog", { name: "Thanks. We'll check it." }),
     ).toBeVisible();
