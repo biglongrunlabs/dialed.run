@@ -43,6 +43,23 @@ struct AppPage {
     return element.isHittable
   }
 
+  /// Scrolls down slowly until the middle of `element`, or of the square photo
+  /// at its top, is between the clock and Log a run. Pressing a thing that is
+  /// not in view would make XCTest scroll it there.
+  func bring(_ element: XCUIElement, byItsPhoto: Bool = false) -> Bool {
+    let floor = button("Log a run").frame.minY
+    func isInView() -> Bool {
+      guard element.exists else { return false }
+      let frame = element.frame
+      let point = frame.minY + (byItsPhoto ? frame.width : frame.height) / 2
+      return point > app.frame.minY + 80 && point < floor - 20
+    }
+    for _ in 0 ..< 20 where !isInView() {
+      app.swipeUp(velocity: .slow)
+    }
+    return isInView()
+  }
+
   func tab(_ name: String) -> XCUIElement {
     app.tabBars.buttons[name].firstMatch
   }

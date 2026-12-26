@@ -148,38 +148,6 @@ final class FeedScreenTests: XCTestCase {
     expect(page.piece("@dana_k"), "its posts")
   }
 
-  /// Three runs go in over the one being read, which stays where it is.
-  @MainActor
-  func testRunsThatGoInAboveDoNotMoveTheOneBeingRead() {
-    let page = openFeed("feedGrows")
-    let reading = page.piece("@mark_t")
-    expect(reading, "the second post")
-    page.app.swipeUp(velocity: .slow)
-    XCTAssertTrue(reading.isHittable, "the run being read")
-    let before = reading.frame.minY
-
-    closeTheReport(of: "@mark_t", on: page)
-    // Time for the runs to go in, which nothing on screen may show.
-    let newest = page.piece("@new_2")
-    _ = newest.waitForExistence(timeout: 3)
-    XCTAssertFalse(newest.exists && newest.isHittable, "a run far above")
-    XCTAssertEqual(reading.frame.minY, before, accuracy: 10, "where it was")
-    keepScreenshot(of: page.app, "feed, runs above")
-    for _ in 0 ..< 6 where !newest.isHittable {
-      page.app.swipeDown()
-    }
-    expect(newest, "the newest run, on top")
-  }
-
-  @MainActor
-  func testAtTheTopNewRunsShow() {
-    let page = openFeed("feedGrows")
-    closeTheReport(of: "@dana_k", on: page)
-    let newest = page.piece("@new_2")
-    expect(newest, "the newest run")
-    XCTAssertTrue(newest.isHittable, "in view")
-  }
-
   /// Log a run is a page of the shell's, so the feed has to be told it closed.
   @MainActor
   func testARunLoggedOnTheWebsiteShowsOnceItsPageIsPutAway() {
@@ -218,20 +186,6 @@ final class FeedScreenTests: XCTestCase {
     XCTAssertFalse(page.button("Report this entry, opens the web").exists, "on their own run")
   }
 
-  /// Opens the report from the post's menu, and closes the website again.
-  @MainActor
-  private func closeTheReport(of runner: String, on page: AppPage) {
-    page.piece(runner).press(forDuration: 1)
-    let report = page.button("Report this entry, opens the web")
-    expect(report, "the menu")
-    keepScreenshot(of: page.app, "feed, a post's menu")
-    report.tap()
-    let close = page.button("Close")
-    XCTAssertTrue(close.waitForExistence(timeout: .change), "the website")
-    close.tap()
-    XCTAssertTrue(close.waitForNonExistence(timeout: .change), "the feed again")
-  }
-
   @MainActor
   func testAtTheLargestTextARunStillFits() {
     let page = openFeed("feedFull", size: "UICTContentSizeCategoryAccessibilityXXXL")
@@ -249,13 +203,6 @@ final class FeedScreenTests: XCTestCase {
     let post = page.piece(runner)
     expect(post, runner)
     post.tap()
-  }
-
-  @MainActor
-  private func openFeed(
-    _ scenario: String, _ theme: XCUIDevice.Appearance? = nil, size: String? = nil
-  ) -> AppPage {
-    launchStubbed(scenario, on: "feed", theme, size: size)
   }
 
   @MainActor

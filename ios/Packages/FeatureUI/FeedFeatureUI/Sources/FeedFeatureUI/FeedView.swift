@@ -8,8 +8,6 @@ import DialedDomain
 public struct FeedView: View {
   @Environment(\.scenePhase) private var phase
   @State private var model: FeedModel
-  /// The first run in view.
-  @State private var topRun: String?
   private let pagesClosed: Int
   private let entry: @MainActor (String) -> EntryModel
 
@@ -49,7 +47,6 @@ public struct FeedView: View {
     } action: { _, isAtTop in
       model.isAtTop = isAtTop
     }
-    .scrollPosition(id: place, anchor: .top)
     .refreshable { await model.refresh() }
     .task(id: phase) {
       if phase == .active {
@@ -62,12 +59,6 @@ public struct FeedView: View {
     .navigationDestination(item: $model.opened) { id in
       EntryView(model: entry(id), gone: reload)
     }
-  }
-
-  /// Holds the first run in view where it is while runs go in over it. At the
-  /// top nothing is held, so new runs are seen.
-  private var place: Binding<String?> {
-    Binding { model.isAtTop ? nil : topRun } set: { topRun = $0 }
   }
 
   private func reload() {
@@ -134,10 +125,17 @@ private struct Posts: View {
 
   let tiles: [PostTile]
   let model: FeedModel
+  @State private var places = PostPlaces()
 
   var body: some View {
     ScrollViewReader { page in
-      column.onChange(of: model.paging.failures) {
+      column.onChange(of: tiles.map(\.id)) { old, new in
+        // At the top nothing is held, so new runs are seen.
+        if !model.isAtTop, let held = places.held(from: old, to: new) {
+          page.scrollTo(held.id, anchor: held.anchor)
+        }
+      }
+      .onChange(of: model.paging.failures) {
         // The reason is under the button, where Log a run would cover it. It is
         // laid out only after this change.
         Task { page.scrollTo(Part.foot, anchor: .bottom) }
@@ -154,13 +152,16 @@ private struct Posts: View {
           }
           PostCard(tile, from: model, isCreditHeard: tile.id == credited)
         }
+        .onGeometryChange(for: PostPlace?.self) { PostPlace($0) } action: { place in
+          places[tile.id] = place
+        }
+        .onDisappear { places[tile.id] = nil }
       }
       if model.more != .nothing {
         PostBand()
         foot.padding(.vertical, Space.step6).id(Part.foot)
       }
     }
-    .scrollTargetLayout()
   }
 
   /// The credit is on every card, and heard on the first alone.
