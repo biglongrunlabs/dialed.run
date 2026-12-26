@@ -28,17 +28,14 @@ export const weatherObservations = /*#__PURE__*/ sqliteTable(
     windKph: real("wind_kph").notNull(),
     precipMm: real("precip_mm").notNull(),
     condition: text("condition").notNull(),
-    // Real observations only: a band a runner sets lives in manual_conditions,
-    // and no manual cache row was ever deployed. "manual" left this enum with
-    // the owner's approval (2026-09-26, task 129); a TS enum, so no SQL moved.
+    // Real observations only: a band a runner sets lives in
+    // manual_conditions.
     source: text("source", { enum: ["visualcrossing"] }).notNull(),
     fetchedAt: integer("fetched_at").notNull(),
-    // R-96: the IANA zone of the place observed, as Visual Crossing names
-    // it. On the observation rather than the run because observations are
-    // a shared cache: a run whose hour is already cached never fetches, so
-    // the zone has to be here for a cache hit to supply it. Nullable and
-    // additive — manual rows have none, and nothing cached before this
-    // column existed does either.
+    // The IANA zone of the place observed, as Visual Crossing names it.
+    // Here rather than on the run because observations are a shared cache:
+    // a run whose hour is already cached never fetches, so a cache hit has
+    // to supply the zone.
     timeZone: text("time_zone"),
   },
   (t) => [
@@ -50,12 +47,9 @@ export const weatherObservations = /*#__PURE__*/ sqliteTable(
  * A band a runner set for one run (R2b, D-24), keyed by that run.
  *
  * **Not in `weather_observations`, on purpose.** That table is a shared
- * cache keyed by place and hour: a row there answers for every runner at
- * that cell. A band is one runner's pick for one run, so putting it in the
- * cache handed it to anyone else who ran there that hour — as a hit, which
- * made their run `manual` too, dropped it from consensus and stopped it
- * ever fetching (review blocker B1). Here it belongs to its run and to
- * nothing else, and the cache holds real observations only.
+ * cache keyed by place and hour, so a band there would answer for every
+ * runner in the cell, making their runs `manual` and dropping them from
+ * consensus.
  */
 export const manualConditions = /*#__PURE__*/ sqliteTable("manual_conditions", {
   runId: text("run_id").primaryKey(),
