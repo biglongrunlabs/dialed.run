@@ -237,12 +237,12 @@ describe("the pixel budget (SAF-2)", () => {
         CLEAN,
         report,
       ),
-    ).rejects.toThrow(unreadablePhotoRefusal());
+    ).rejects.toThrow("Photo upload failed.");
 
     expect(report.mock.calls).toStrictEqual([
       [
         new Error("RuntimeError from the photo decoder"),
-        { surface: "garment-photo", userId, itemId },
+        { surface: "closet-photo-upload", userId, itemId },
       ],
     ]);
   });

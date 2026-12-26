@@ -20,12 +20,7 @@ import {
   maxPhotoBytes,
 } from "../../lib/photo-constraints";
 import { env, primaryCoreDb, type PrimaryCoreDb } from "../../env";
-import {
-  decodedOr,
-  fitWithin,
-  unreadablePhotoRefusal,
-  withReleased,
-} from "../../lib/photo-pipeline";
+import { decodedOr, fitWithin, withReleased } from "../../lib/photo-pipeline";
 import {
   headerRefusal,
   PhotoRefusedError,
@@ -213,12 +208,9 @@ export async function uploadItemPhoto(
   const { original, fingerprint } = await withReleased(
     decodedOr(
       () => PhotonImage.new_from_byteslice(bytes),
-      () =>
-        new PhotoValidationError(unreadablePhotoRefusal(), {
-          reason: "unreadable",
-        }),
+      () => new PhotoValidationError(uploadFailed(), { reason: "unreadable" }),
       (error) => {
-        report(error, { surface: "garment-photo", userId, itemId });
+        report(error, { surface: "closet-photo-upload", userId, itemId });
       },
     ),
     async (input) => {
@@ -540,6 +532,14 @@ export function clearedPhoto(
 }
 
 /**
+The one sentence that is true of any upload that failed, a photo that will
+not decode included.
+*/
+function uploadFailed(): string {
+  return "Photo upload failed.";
+}
+
+/**
  * A photo upload's outcome, kept apart from the item save.
  *
  * Requirement 8 (degrade, don't fail): the item row is already written by
@@ -580,7 +580,8 @@ export async function uploadPhotoFromForm(
   userId: string,
   upload: Readonly<{ form: FormData; itemId: string; idempotencyKey: string }>,
   /**
-  Where a failure with no refusal is reported. Injectable for a test.
+  Where a failure with no refusal is reported, and what `uploadItemPhoto`
+  reports to. Injectable, as it is there.
   */
   report: typeof captureException = captureException,
 ): Promise<UploadPhotoResult> {
@@ -613,21 +614,33 @@ export async function uploadPhotoFromForm(
     const failed = { ok: false, error: reasonFrom(error) } as const;
     const refused = refusedBy(error);
     if (refused !== undefined) return { ...failed, refused };
-    report(error, { surface: "garment-photo", userId, itemId });
+    // Caught here, so nothing else will report it (law 7). A refusal the
+    // runner can act on is not a failure of ours and is not reported.
+    report(error, { surface: "closet-photo-upload", userId, itemId });
     return failed;
   }
 }
 
 /**
+ * Whether an error's message is a sentence this module wrote for the
+ * runner: a photo rule, or the piece not being theirs.
+ */
+function isWritten(error: unknown): error is Error {
+  return refusedBy(error) !== undefined;
+}
+
+/**
  * A sentence to show the runner, from whatever reached the `catch`.
  *
- * Its own function so both halves can be asserted: everything this file
- * throws is a `PhotoValidationError` and says what to do about it, but a
- * `catch` catches anything, and an upload that failed with no reason at
- * all is the one message nobody can act on.
+ * Its own function so both halves can be asserted. A sentence this file
+ * wrote goes through as it is. A `catch` catches anything, though: the
+ * database's error, storage's or the decoder's has a message written for
+ * a developer, so it gets the one sentence that is always true, and
+ * `uploadPhotoFromForm` reports it. The same shape as
+ * `importFailureReason` in `modules/runs`.
  */
 export function reasonFrom(error: unknown): string {
-  return error instanceof Error ? error.message : "Photo upload failed.";
+  return isWritten(error) ? error.message : uploadFailed();
 }
 
 /**
