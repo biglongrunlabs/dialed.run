@@ -754,7 +754,7 @@ describe("OwnProfile (G): runs but no kit on any (R55·209f)", () => {
       />,
     );
     expect(
-      screen.getByText(/to start a record of what works at 6° and wet\.$/u),
+      screen.getByText(/to start a record of what works at 6° and rain\.$/u),
     ).toBeVisible();
   });
 

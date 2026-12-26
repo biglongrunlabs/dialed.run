@@ -7,6 +7,7 @@ import {
   verdictLabel,
 } from "../../../../lib/contracts";
 import { measuredLine } from "../../../../lib/contracts/measures";
+import { PRECIP_WORD } from "../../../../lib/contracts/temperature";
 import { clockLabel, monthDayLabel } from "../../../../lib/dates";
 import {
   Bracketed,
@@ -226,7 +227,7 @@ function RunLine({ kit }: Readonly<{ kit: Kit }>): JSX.Element | undefined {
         : [[{ kind: "temp", tempC: run.feelsLikeC } as const]]),
       ...(run.moisture === undefined
         ? []
-        : [[{ kind: "word", word: run.moisture } as const]]),
+        : [[{ kind: "word", word: PRECIP_WORD[run.moisture] } as const]]),
     ],
     // The line has no distance; the operator's temperature unit is all
     // it reads.
