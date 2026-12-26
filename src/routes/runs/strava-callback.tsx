@@ -22,8 +22,6 @@ export const Route = createFileRoute("/runs/strava-callback")({
       completeStravaConnectFn({ data: deps }),
       bellStateFn(),
     ]);
-    // After the exchange: whether Strava is configured is asked once the
-    // answer is in, as it always was.
     const { configured } = await getStravaStatusFn();
     return { result, from, configured, bell };
   },
@@ -32,8 +30,6 @@ export const Route = createFileRoute("/runs/strava-callback")({
 
 function StravaCallbackPage() {
   const { result, from, configured, bell } = Route.useLoaderData();
-  // The shell, as /runs/strava wears it (D1-15, P2a-09): the bell, the
-  // tabs, and the title where T1 puts it.
   return (
     <BelledLayout {...bell}>
       <StravaCallbackResult

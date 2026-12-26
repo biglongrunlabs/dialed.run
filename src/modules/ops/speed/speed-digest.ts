@@ -29,9 +29,6 @@ export interface SpeedDigestDeps {
   readonly db: Pick<DrizzleD1Database, "select">;
 }
 
-/**
- * The real SQL API and ops database.
- */
 export function speedDigestDepsFromEnv(known: RouteKnown): SpeedDigestDeps {
   return { rollup: rollupDepsFromEnv(known), db: opsDb() };
 }

@@ -1,12 +1,8 @@
 /**
- * A2b: the condition-filtered item picker shown when there is no
- * confident prefill. Groups the user's non-retired items by UI group with
- * a per-group match count; "match" means the item's own estimated temp
- * range (`est_temp_low_c`/`est_temp_high_c`) contains the run's feels-like
- * temperature, never its air (#1256; the owner, 2026-11-28: "Everyone is
- * going to be perceiving everything through perceived temp"), so a piece's
- * range reads as feels-like, as the runner enters it. Items with no range
- * recorded are `[UNTESTED]` — shown, not hidden, per the packet.
+ * A2's and A2b's picker: the closet by UI group, with a match count for each.
+ * A piece matches when its own range contains the run's feels-like, never its
+ * air (D-212), so a range is read as feels-like. A piece with no range is
+ * `[UNTESTED]`, and matches rather than being hidden.
  */
 import { and, eq, inArray, or } from "drizzle-orm";
 
@@ -31,16 +27,14 @@ interface PickerItem {
    */
   retired: boolean;
   /**
-   * Where the tile's photo is served from, read as the closet's own tile
-   * reads it (`photoUrlFor`), or nothing when the piece has none — the
-   * tile then draws the hatch and the type word (Round 55 · 239).
+   * The tile's photo, or nothing when the piece has none and the tile draws
+   * the hatch.
    */
   photo: string | undefined;
   /**
-   * The word the hatch carries: the piece's type ("Half-zip", "Jacket")
-   * when it has one, else its category's, read as the closet and the open
-   * web read it (`typeWordOf`), so a shell worn as an outer layer never
-   * says TOP under OUTER (R2-RUNS-03).
+   * The word the hatch carries, the piece's type before its category
+   * (`typeWordOf`), so an outer-layer shell with a type does not say TOP
+   * under OUTER.
    */
   typeWord: string;
 }
@@ -53,12 +47,9 @@ export interface PickerGroup {
 }
 
 /**
- * The runner's closet, grouped and matched. Retired pieces are left out —
- * a retired garment never joins a new kit — except `onKit`'s: the pieces
- * a logged kit already holds, which Change pieces draws pressed so the
- * runner can keep them or take them off (#1258), at the end of their
- * group, marked RETIRED (R66·387, #1429). Left out, a save would drop
- * them without a word.
+ * The runner's closet, grouped and matched. Retired pieces are left out, since
+ * one never joins a new kit, except `onKit`'s: the pieces a logged kit already
+ * holds, which a save from Change pieces would otherwise drop without a word.
  */
 export async function pickerGroups(
   userId: string,

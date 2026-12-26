@@ -1,18 +1,14 @@
 /**
- * The age gate (design 134, decision D-114): dialed.run is for runners 18
- * and over, asked at sign-up — the cut-off, the date field, the words and
- * the wire names, shared by Au2 and the server's gate
- * (`modules/auth/access-hook.ts`) so neither restates the other.
+ * The age gate (D-114): dialed.run is for runners 18 and over, asked at
+ * sign-up. Shared by the form and the server's gate
+ * (`modules/auth/access-hook.ts`).
  *
  * **The form checks the date's shape, never the age.** The age is the
  * server's decision, and its refusal sets a cookie that holds for a day
- * (`AGE_REFUSED_COOKIE`), so Back and an earlier year does not get
- * through. The cut-off itself is no secret — Au2 says it under the form
- * (D-71's line) and the terms say it — so the field does not pretend to
- * be a neutral screen.
+ * (`AGE_REFUSED_COOKIE`), so Back and an earlier year does not get through.
  *
- * **Nothing is kept.** The date is read by the gate and dropped: no column,
- * no log. An account existing is the record that it passed.
+ * **Nothing is kept.** The gate reads the date and drops it: no column, no
+ * log. An account existing is the record that it passed.
  */
 import { z } from "zod";
 
@@ -36,9 +32,6 @@ const EARLIEST_BIRTH_DATE = "1900-01-01";
  */
 export const AGE_LINE = `dialed.run is for runners ${String(MINIMUM_AGE)} and over.`;
 
-/**
-The words, one sentence each, naming the fix (§Forms & failure).
-*/
 export const AGE_COPY = {
   missing: "Enter your date of birth.",
   invalid: "Enter a real date.",
@@ -47,29 +40,22 @@ export const AGE_COPY = {
 } as const;
 
 /**
- * Today's date in UTC as `YYYY-MM-DD`, from epoch seconds. UTC rather than
- * the runner's zone: the gate runs on the server, and a birthday that
- * lands a few hours early or late on one day a year is not worth a zone.
+ * A date in UTC as `YYYY-MM-DD`, from epoch seconds. Not the runner's zone:
+ * a birthday a few hours out is not worth asking for one.
  */
 export function isoDayOf(epochSeconds: number): string {
   return new Date(epochSeconds * 1000).toISOString().slice(0, 10);
 }
 
 /**
- * Whether someone born on `birthDate` is `MINIMUM_AGE` or over on `today`,
- * both `YYYY-MM-DD`. Comparing the dates as strings is exact for this
- * format, and it settles a 29 February birth without arithmetic: their
- * eighteenth "2026-02-29" sorts after "2026-02-28", so they pass on
- * 1 March in a year with no 29th.
+ * Both dates are `YYYY-MM-DD`, so comparing them as strings is exact. A
+ * 29 February birth passes on 1 March in a year with no 29th.
  */
 export function isOldEnough(birthDate: string, today: string): boolean {
   const year = Number(birthDate.slice(0, 4)) + MINIMUM_AGE;
   return `${String(year)}${birthDate.slice(4)}` <= today;
 }
 
-/**
-A day written `YYYY-MM-DD` is ten characters; nothing longer is one.
-*/
 const DAY_LENGTH = 10;
 
 /**
@@ -99,10 +85,9 @@ export const AGE_CODES = {
 } as const;
 
 /**
- * The cookie a refusal sets: while it is present the gate refuses whatever
- * date is typed, so Back and an earlier year does not get through. A day,
- * so a runner who mistyped their year is not shut out for long. `__Host-`
- * (SA-M35, design 230): only this host can set it.
+ * While it is present the gate refuses whatever date is typed. A day, so a
+ * mistyped year does not shut a runner out for long. `__Host-`: only this
+ * host can set it.
  */
 export const AGE_REFUSED_COOKIE = "__Host-dialed_age_refused";
 export const AGE_REFUSED_SECONDS = 24 * 60 * 60;

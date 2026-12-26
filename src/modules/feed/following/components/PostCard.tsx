@@ -26,16 +26,11 @@ import { SpokenDistance } from "./SpokenDistance";
 import { runZoneOf } from "../../../../lib/dates";
 
 /**
- * One post on Following — the v1 card (round 22, "E1v1 Following").
+ * One post on Following (round 22). A missing part is absent, never a
+ * placeholder: the strip is the one part every post has.
  *
- * **The order is fixed**: author and badge, photo, strip, Useful. Kit
- * and pace left the card for D, and the caption is cut for v1 (D-167).
- * **A missing part is absent, never a placeholder**: no photo, no badge
- * are whole posts, and
- * the strip is the one part every post has.
- *
- * Everything above Useful is one link to D; Useful is its own control, so
- * it cannot sit inside the link.
+ * The post is one link to D. Useful and the weather credit are controls of
+ * their own, so they cannot sit inside it.
  */
 export interface PostCardProps {
   item: FeedItem;
@@ -121,12 +116,9 @@ export function PostCard(props: Readonly<PostCardProps>) {
                   )}
                   isWaiting={isWaiting}
                 />
-                {/* The viewer's own post says so after its time (the Feed
-                    board's "E1 Card states": `SAT · 6:30 AM · YOU`), since
-                    Following carries the viewer's own shared entries among
-                    everyone else's. Its "·" is bound to "You" (R55·204), so
-                    "You" never sits alone on a line; drawn, and said as a
-                    comma (#1639 A10). */}
+                {/* Following carries the viewer's own shared entries too, so theirs
+                                    say so. The "·" is bound to "You" (R55·204), so "You" never
+                                    sits alone on a line; it is said as a comma. */}
                 {item.isOwn ? (
                   <>
                     <Dot shown={BOUND_SEPARATOR} />
@@ -134,9 +126,8 @@ export function PostCard(props: Readonly<PostCardProps>) {
                   </>
                 ) : undefined}
               </Mono>
-              {/* Its own line, "Garmin {model}" in sentence case (Garmin
-                  Rulings 77), not R55·205's caps meta line: Design 254
-                  (#671) is open on which wins. */}
+              {/* Its own line, "Garmin {model}" in sentence case, not on the caps
+                                meta line (Garmin Rulings 77, R57·254). */}
               <GarminAttribution deviceName={item.deviceName} />
             </span>
             <span className="flex shrink-0 items-center gap-2 whitespace-nowrap">

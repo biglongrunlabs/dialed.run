@@ -25,13 +25,9 @@ import type { FieldProps, FormShell } from "./use-form-submit";
 export const ACTION_BAR = "flex flex-wrap items-center gap-3";
 
 /**
- * The frame every Desk form shares (Form Contract): the live status, the
- * error summary, the fields, the §4a band directly above the action, and
- * the action bar — the submit first, then anything `also` holds, in one
- * row that wraps, as every board draws a Desk's buttons (round 44).
- * Written once so the Desk's four forms — a review decision, Rename,
- * Close account and a takedown — cannot drift into four answers to "the
- * save failed".
+ * The frame most Desk forms share (Form Contract): status, error summary,
+ * fields, failure band directly above the action, then the action bar. Written
+ * once so those forms cannot answer "the save failed" in different ways.
  */
 export function DeskForm({
   form,
@@ -49,13 +45,7 @@ export function DeskForm({
   */
   title?: string | undefined;
   className: string;
-  /**
-  The fields, if the form asks for any.
-  */
   children?: ReactNode;
-  /**
-  The submit button's words.
-  */
   submit: { label: string; pendingLabel: string };
   /**
   The bar's other buttons, after the submit: a quiet action, Cancel.
@@ -67,12 +57,10 @@ export function DeskForm({
     <form
       ref={form.formRef}
       noValidate
-      // Before hydration a press is the browser's own submit, and a GET
-      // would put every field, a ban's reason or a pasted link, in the
-      // URL and the operator's history (#1313). A POST to a Desk page
-      // renders the page again and does nothing with its body: no Desk
-      // page with a form has a server handler (review-photo answers GET
-      // alone), and the writes are server functions at their own URLs.
+      // Before hydration a press is the browser's own submit, and a GET would
+      // put every field, such as a ban's reason, in the URL and the history. A
+      // POST to a Desk page only renders it again: no Desk page with a form
+      // has a server handler.
       method="post"
       aria-labelledby={title === undefined ? undefined : headingId}
       // A Desk form keeps the 620 column, on Review's and Runners' wide
@@ -114,9 +102,9 @@ export function DeskForm({
 }
 
 /**
- * One choice from a fixed list, where nothing chosen is `undefined` —
- * which the schema refuses with its own message — and reaches the select
- * as the "—" option's own value. A pick is parsed through the schema.
+ * One choice from a fixed list. Nothing chosen is `undefined`, which the
+ * schema refuses with its own message; the select holds it as `NO_CHOICE`. A
+ * pick is parsed through the schema.
  */
 interface PickOneProps<T extends string> {
   name: string;
@@ -150,23 +138,18 @@ export function PickOne<T extends string>(
 }
 
 /**
- * A held record on Review's foot, a copyright hold or a quarantine record
- * (R55·199): the queue's own card, round and 12 apart (`ListSection
- * hasCards`), its head, body and bar parted by hairlines (R2-DESK-08).
+ * The card a Desk record sits in: a hold, a quarantine record, a takedown
+ * block, a correction.
  */
 export const RECORD_PANEL =
   "flex flex-col gap-3 rounded-card border border-hairline bg-panel p-4";
 
 /**
- * The rule above a record's bar, as the queue's card draws one: edge to
- * edge across the card, out through the panel's 16 (R55·199, #1137
- * DESK-02), and its content back in on the panel's line.
+ * The rule above a record's bar, edge to edge: `-mx-4` undoes `RECORD_PANEL`'s
+ * `p-4`.
  */
 export const RECORD_BAR = "-mx-4 border-t border-hairline px-4 pt-3";
 
-/**
-What a record's head names: its kind, id, owner (if any) and what holds it.
-*/
 interface RecordNaming {
   readonly subjectType: string;
   readonly subjectId: string;
@@ -175,10 +158,8 @@ interface RecordNaming {
 }
 
 /**
- * `kind, id, @owner tag`, the id at its ends, as one line of words: what
- * a screen reader hears, in the words' own case. The tag's brackets are
- * drawn, not said (D-150), and the drawn dots are said as commas
- * (#1639's glyph check).
+ * The head as one line for a screen reader, in the words' own case, dots said
+ * as commas and brackets not said (D-150).
  */
 function recordName({
   subjectType,
@@ -191,10 +172,8 @@ function recordName({
 }
 
 /**
- * The record's head, as the queue's row head reads (R55·197, 199):
- * `KIND · id · @owner [TAG]` in MONO.sm ink, the kind and tag in capitals
- * and the handle in its own case; its date muted at the right; a hairline
- * under it.
+ * The record's head: `KIND · id · @owner [TAG]`, the handle in its own case,
+ * and the date at the right.
  */
 export function RecordHead({
   naming,
@@ -232,7 +211,7 @@ export function RecordHead({
 }
 
 /**
-A decision that needs no reason: an outline pill beside the row's submit.
+A Desk decision beside the row's submit (Keep, Decline): an outline pill.
 */
 export function QuietAction({
   label,

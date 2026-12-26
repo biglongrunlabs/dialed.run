@@ -1,25 +1,18 @@
 /**
- * The handle re-ask (task 126 PR B; owner, pre-public): a handle claimed
- * while OpenAI's moderation could not answer is stored `unknown`
- * (`username.ts`' claim), and this asks again, hourly, until it answers.
+ * The handle re-ask: a handle claimed while OpenAI's moderation could not
+ * answer is stored `unknown`, and this asks again, hourly, until it answers.
  *
- * **Reconciliation, not a queue** (law 8c): `unknown` is the durable
- * marker, and the `:15` firing — which already re-drives photo screening
- * — re-drives this through the dispatch's `DailyUpkeep.rescreenHandles`.
+ * **Reconciliation, not a queue** (law 8c): `unknown` is the durable marker.
  *
  * **Claim, then work** (law 2): one statement moves up to `RESCREEN_CAP`
- * rows to `checking`, so overlapping firings ask about disjoint handles,
- * and a firing that dies mid-run leaves rows the lease hands back.
+ * rows to `checking`, so overlapping firings ask about disjoint handles, and
+ * a firing that dies leaves rows the lease hands back.
  *
- * **Every answer is written over its own claim only**: the same runner,
- * the same handle, still `checking`. A runner who renamed meanwhile has a
- * fresh verdict on the new handle, and the stale answer writes nothing.
+ * **Every answer is written over its own claim only**: a runner who renamed
+ * meanwhile has a fresh verdict, and the stale answer writes nothing.
  *
- * - `clear` — written, and never asked again;
- * - `flagged` — written in one batch with the Desk's review row
- *   (`enqueueForReview`, a `profile` from the `classifier`). A person
- *   decides; nothing renames automatically;
- * - `unknown` again — the claim goes back to `unknown` for the next hour.
+ * A `flagged` answer goes to the Desk's review; nothing renames
+ * automatically.
  */
 import { and, asc, eq, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
@@ -60,15 +53,11 @@ export type Rescreen = (
 ) => Promise<HandleScreenVerdict>;
 
 /**
- * The partial index's own predicate, written as the index writes it
- * (`schema-core.ts`, `user_profiles_username_screen_pending`).
+ * The partial index's own predicate (`user_profiles_username_screen_pending`).
  *
- * **A literal, not `inArray`.** SQLite uses a partial index only when the
- * query's WHERE contains the index's condition term for term, and drizzle's
- * `inArray` binds `'unknown'` and `'checking'` as parameters — which the
- * planner cannot match against the index's literals, so the claim scanned
- * the whole table (review of PR #142, EXPLAIN in workerd D1). The query
- * plan test in `test/account/handle-rescreen.test.ts` holds it.
+ * **A literal, not `inArray`**: SQLite uses a partial index only when the
+ * WHERE holds its condition term for term, and bound parameters do not match
+ * its literals, so the claim would scan the whole table.
  */
 const PENDING_SCREEN = sql`${userProfiles.usernameScreen} IN ('unknown', 'checking')`;
 
@@ -91,9 +80,6 @@ function claimable(now: number): SQL | undefined {
   );
 }
 
-/**
- * The claimed row, still as claimed: this runner, this handle, `checking`.
- */
 function stillClaimed(userId: string, handle: string): SQL | undefined {
   return and(
     eq(userProfiles.userId, userId),
@@ -134,9 +120,9 @@ export function claimCandidates(db: Db, now: number) {
 }
 
 /**
- * Claims up to `RESCREEN_CAP` handles. A screen value only ever sits
- * beside a handle — the claim writes both, and a moderator's rename nulls
- * both — so every claimed row has one.
+ * Claims up to `RESCREEN_CAP` handles. A screen value only ever sits beside a
+ * handle (a runner's claim writes both, and a moderator's rename writes a
+ * handle and clears the screen), so every claimed row has one.
  */
 async function claim(db: Db, now: number) {
   const candidates = claimCandidates(db, now);
@@ -202,16 +188,12 @@ export async function rescreenHandles(
 }
 
 /**
- * The re-ask against one key. With no key there is nothing to ask, so
- * nothing is claimed: the handles stay `unknown` until one is deployed.
- * The key is a parameter because a test cannot change the Worker's
- * bindings from inside the isolate.
+ * The re-ask against one key; with none, nothing is claimed. The key is a
+ * parameter because a test cannot change the Worker's bindings.
  *
- * **One report a firing, not one a handle.** An outage fails every call
- * the same way, and twenty identical events an hour say nothing the first
- * does not. So the firing reports once, after its last call: the first
- * failure, how many calls failed, and the first failing runner's id —
- * never a handle (law 7).
+ * **One report a firing, not one a handle**: an outage fails every call the
+ * same way. It carries the first failure, the count and a runner's id, never
+ * a handle (law 7).
  */
 export async function rescreenWithKey(
   db: Db,

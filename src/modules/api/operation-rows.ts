@@ -447,7 +447,6 @@ export function operationRows(
       response: apiAccountTotalsSchema(),
       run: accountTotals,
     }),
-    // The feed (design 383 §D).
     sessionOperation({
       id: "feed",
       path: "/v1/feed",

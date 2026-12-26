@@ -48,7 +48,7 @@ export function seededRandom(seed: number): () => number {
 type Random = () => number;
 
 /**
- * A number in [low, high), to a tenth.
+ * A number from low to high, to a tenth. Rounding can give `high` itself.
  */
 function tenthBetween(random: Random, low: number, high: number): number {
   return Math.round((low + random() * (high - low)) * 10) / 10;
@@ -110,7 +110,8 @@ function floorOf(piece: ClosetPiece): number {
 /**
  * How every persona dresses for a feel: in each group, the lightest piece
  * whose range holds it (the highest floor), and none where nothing does. A
- * piece with no estimate carries no thermal signal and is always worn.
+ * piece with no estimate fits every feel, but any fitting piece in its
+ * group with a floor is worn over it.
  */
 export function dressFor(
   closet: readonly ClosetPiece[],
@@ -261,9 +262,6 @@ function climateOf(spec: PersonaSpec, index: number): Climate {
   return isAway ? trip.climate : spec.climate;
 }
 
-/**
- * Half the runs dry, three in ten damp, two in ten wet.
- */
 export function precipFor(draw: number): PrecipClass {
   if (draw < 0.5) return "dry";
   return draw < 0.8 ? "damp" : "wet";
@@ -406,9 +404,6 @@ function personaFor(spec: PersonaSpec, random: Random): Persona {
   };
 }
 
-/**
- * The six personas for one seed. The same seed gives the same personas.
- */
 export function syntheticPersonas(seed: number): Persona[] {
   const random = seededRandom(seed);
   return SPECS.map((spec) => personaFor(spec, random));

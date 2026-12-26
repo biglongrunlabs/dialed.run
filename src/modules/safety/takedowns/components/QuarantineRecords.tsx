@@ -29,37 +29,24 @@ type RecordReport = (input: {
 }) => ReturnType<typeof recordNcmecReport>;
 
 /**
- * The day and its year, "Sep 10 2026": the quarantine's dates sit a year
- * either side of today. No comma, as a mono label is a row of cells.
- *
- * Built here rather than in `lib/dates.ts` on purpose. That file is
- * imported across the suite, so any edit to it puts all 87 of its mutants
- * on the push gate: measured at 9.4 GB peak and 16 minutes for this one
- * helper, which OOMs the CI runner. Both halves are UTC, which is `monthDayLabel`'s default with no
- * zone and what the Desk shows.
+ * "Sep 10 2026", in UTC: the quarantine's dates sit a year either side of
+ * today. Not in `lib/dates.ts`, because an edit there puts all of that
+ * file's mutants on the push gate.
  */
 function yearDayLabel(epochSeconds: number): string {
   const year = new Date(epochSeconds * 1000).getUTCFullYear();
   return `${monthDayLabel(epochSeconds)} ${String(year)}`;
 }
 
-/**
- * The section's head counts how many are shown, and of how many when the
- * page holds only some (owner, 2026-11-24). Its dot is drawn, never read
- * aloud (#1126).
- */
 function quarantineCount(shown: number, total: number): string {
   return shown < total ? `${String(shown)} of ${String(total)}` : String(shown);
 }
 
 /**
  * Review's quarantine (C12): what is held for NCMEC, those still owed a
- * report first, and
- * whether each has been reported. Recording the report starts the year
- * the law asks it be kept from the report (18 U.S.C. §2258A(h)(1)), so
- * the row says when it may go. Round 39 (#68) confirmed the words; at
- * zero the section stays, under QUARANTINE · 0, and says so — an
- * operator should not have to wonder whether the list failed to load.
+ * report first. A recorded report is kept a year from the report (18 U.S.C.
+ * §2258A(h)(1)). At zero the section stays and says so, so an operator does
+ * not wonder whether the list failed to load.
  */
 export function QuarantineRecords({
   records,
@@ -159,8 +146,6 @@ function QuarantineRow({
               ? "not reported to NCMEC"
               : `reported to NCMEC ${yearDayLabel(held.ncmecReportedAt)}`}
           </Bracketed>
-          {/* Round 71 #419: the number is named, "· report E…", and
-              heard as "report number E…", the dot drawn only. */}
           {held.ncmecReportId === null ? undefined : (
             <Mono step="xs">
               {" "}

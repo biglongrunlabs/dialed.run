@@ -80,7 +80,8 @@ interface Excepted {
 type Strings<K extends EmailKind, S> = Readonly<Record<StringFieldsOf<K>, S>>;
 
 /**
-What an owed email may carry: no live token, and nobody's typed words.
+What an owed email may carry: no live token, and no words a runner or a
+stranger typed.
 */
 type OwedSource = Exclude<StringSource, "live-token" | "typed-text">;
 
@@ -97,14 +98,16 @@ type ToAddressSource = Exclude<StringSource, "typed-text" | "operator-text">;
  * what bounds it (`countedBy`): each `rate_limits` kind a request counts
  * before one is built, and each reason one goes uncounted. A kind built at
  * two places lists both. Literals here, since the reasons live with the
- * limits: a test in ops holds each to a real kind or reason.
+ * limits: `test/email/email-receipts.test.ts` holds each to a real kind or
+ * reason.
  *
  * The rules, as the only shapes a row can take:
  * - an operator kind is owed;
  * - an owed kind, or one that may go either way, names no live token and
  *   no typed text;
  * - a kind for a typed address names no typed or operator text;
- * - only an owed kind takes an exception, and only D-249's.
+ * - only an owed kind, or one that may go either way, takes an exception,
+ *   and only D-249's.
  */
 type RowOf<K extends EmailKind> = Readonly<{ countedBy: string }> &
   (
@@ -139,9 +142,6 @@ interface D249 {
   readonly excepted: "D-249";
 }
 
-/**
-A row for a kind that carries no string.
-*/
 type NoStrings = Record<never, never>;
 
 /**
@@ -150,10 +150,8 @@ Holds a table to the rules: a kind without a row, or a row they refuse, fails.
 type Ruled<T extends { readonly [K in EmailKind]: RowOf<K> }> = T;
 
 /**
- * The row shapes the table is written in: owed, sent now, or either, for
- * a runner or an address, and the operators' (always owed). Factored out
- * because the same three keys at every row are the table's syntax, not a
- * fact each kind repeats.
+ * The row shapes the table is written in: owed, sent now, or either, for a
+ * runner or an address, and the operators' (always owed).
  */
 interface Row<A extends string, L extends string, S, C extends string> {
   readonly audience: A;
@@ -315,7 +313,7 @@ type OwedTemplateOf<K extends EmailKind> = Omit<
   Readonly<Partial<Record<FilledAtSendOf<K>, never>>>;
 
 /**
-`emailDebt`'s first parameter.
+What `emailDebt` takes as its payload.
 */
 export type OwedEmail = {
   [K in OwedKind]: {
@@ -325,7 +323,7 @@ export type OwedEmail = {
 }[OwedKind];
 
 /**
-`operatorEmailMessage`'s first parameter.
+What `operatorEmailMessage` takes as its email.
 */
 export type OperatorEmail = {
   [K in OperatorKind]: {

@@ -42,17 +42,15 @@ function typedStart() {
 export function manualRunInput() {
   return runDraftSchema().omit({ movingS: true, elevationGainM: true }).extend({
     startedAt: typedStart(),
-    // Minted once when the form mounts, resent on every retry of that same
-    // composed submission. Required (#1409, design 325): a tab open across
-    // the deploy that sends none is refused here, and a reload mints one.
+    // Minted once when the form mounts, and resent on every retry of that
+    // submission (law 8b).
     idempotencyKey: ulidSchema,
   });
 }
 
 /**
- * Round 55 · 183: A1 and R1 can carry a calendar day, the day a Strava
- * reminder arrived in the runner's zone (owner, 2026-11-13: never anything
- * from the activity). Anything that is not a day is no day.
+ * The day a Strava reminder arrived, never anything from the activity.
+ * Anything that is not a day is no day.
  */
 export const newRunSearch = z
   .object({ date: z.iso.date().optional() })
@@ -86,16 +84,12 @@ export const conditionsBandInput = z.object({
   bandFloorC: celsius().refine((floor) => SET_CONDITION_BANDS.includes(floor), {
     error: "Pick one of the ranges.",
   }),
-  // Round 26, item 2: the sky is required, as the band is.
   sky: manualSkySchema,
 });
 
 /**
- * A1's time correction, as the shift the runner made rather than a new
- * epoch: the screen shows the run's wall-clock time in its own zone, and
- * the difference between two times on the same clock is the one thing
- * that needs no zone to be right. Bounded by a day either way — a run that
- * started on another day is another run.
+ * A1's time correction. The date is fixed, and the service checks it, in the
+ * zone the card read the time in.
  */
 export function retimeRunInput() {
   return z.object({
@@ -147,9 +141,6 @@ export const stravaCallbackInput = z.object({
   error: z.string().max(CALLBACK_VALUE_MAX).optional(),
 });
 
-/**
-The sentences this screen uses for each refusal.
-*/
 const IMPORT_REFUSALS: Readonly<Record<FilePartProblem, string>> = {
   "not-form-data": "Expected multipart form data.",
   missing: "No file was attached.",
@@ -157,16 +148,10 @@ const IMPORT_REFUSALS: Readonly<Record<FilePartProblem, string>> = {
 };
 
 /**
- * The file out of a multipart import upload, or the reason it is not one,
- * and the key that makes a retry of it the same upload (law 8b).
- *
- * Size is checked here, against the declared size, before the file's bytes
- * are copied out of the form (the request body was bounded before the
- * framework read it, `modules/ops/edge/body-cap.ts`). `startImport` checks the cap again
- * against the bytes it was actually handed — this is the early exit, not
- * the guarantee. The key is required (#1409, design 325): a tab open
- * across the deploy that sends a file and nothing else is refused, and a
- * reload mints one.
+ * The file out of a multipart import upload, and the key that makes a retry
+ * the same upload (law 8b). The size check here is the early exit, against
+ * the declared size, before the bytes are copied out of the form;
+ * `startImport` checks the bytes it is handed.
  */
 export function importUploadFrom(input: unknown): {
   file: File;
@@ -186,9 +171,8 @@ An upload's fields beside its file: the press's key (law 8b).
 export const importUploadFields = z.object({ idempotencyKey: ulidSchema });
 
 /**
- * How many the runs list shows (R58·299): fifty, then fifty more for each
- * "Show 50 more", up to a thousand, past which a page is not a list. A
- * value nobody's Show row wrote reads as the first fifty.
+ * How many the runs list shows, in its search. A value outside the bounds
+ * reads as the first page.
  */
 export const runListSearch = z.object({
   show: z.coerce
@@ -201,16 +185,10 @@ export const runListSearch = z.object({
 });
 export type RunListSearch = z.infer<typeof runListSearch>;
 
-/**
-What the runs list's loader reads from its search: fifty unless asked.
-*/
 export function runListDeps(search: RunListSearch): { show: number } {
   return { show: search.show ?? RUNS_LISTED };
 }
 
-/**
-The runs list's read: how many it shows.
-*/
 export const runListInput = z.object({
   show: z
     .number()

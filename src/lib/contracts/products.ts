@@ -15,16 +15,10 @@ import { layeredAttributes } from "./garments";
 import { PRODUCT_GENDERS } from "./product-genders";
 import { LINK_AVAILABILITIES, PRODUCT_CODE_KINDS } from "./product-links";
 
-// ---- Products (D-26/D-31/D-34) --------------------------------------------
-
 /**
- * Field-level, because two schemas need the same rule under different keys:
- * `productDraftSchema` below takes `brand`/`name`, and the server function
- * that resolves brand and product together takes `brandName`/`productName`
- * to match its service signature. Written out twice, a change to the brand
- * length would land in one and not the other, and the product name cap is
- * not the garment name cap (80) — so the numbers cannot be shared any
- * further up either.
+ * A product's own brand and name bounds, shared by `productDraftSchema` and
+ * the fields an extraction may store (`storedFieldSchemas`). The name's is
+ * not the garment name's cap (80).
  */
 export const brandNameSchema = z.string().min(1).max(60);
 export const productNameSchema = z.string().min(1).max(120);
@@ -64,12 +58,9 @@ export const fabricCompositionSchema = z.object({
 export type FabricComposition = z.infer<typeof fabricCompositionSchema>;
 
 /**
- * What `products.fabric_parts` holds, on the way back out.
- *
- * The column is `text`, so a read is a trust boundary like any other even
- * though the write was ours: a row written by an older deploy, or by hand
- * against the local D1, is `unknown` until this says otherwise.
- * `JSON.parse(x) as FabricPart[]` is the violation CLAUDE.md names.
+ * What `products.fabric_parts` holds, on the way back out. The column is
+ * `text`, so a read is a trust boundary though the write was ours: a row
+ * may be an older deploy's, or written by hand.
  */
 export const fabricPartsSchema = listUpTo(fabricPartSchema, EXTRACTED_LIST_MAX);
 export type FabricPart = z.infer<typeof fabricPartSchema>;
@@ -108,7 +99,8 @@ export const extractedProductSchema = z.object({
   imageUrl: httpsUrlSchema.optional(),
   /**
    * The page's product codes (design 364 §4), every variant's mapped up to
-   * the product. Matching reads them; no column holds them.
+   * the product. Matching reads them, and keeps the trusted ones in
+   * `product_codes`; `products` has no column for them.
    */
   codes: z.array(productCodeSchema).max(MAX_PRODUCT_CODES).optional(),
   /**
@@ -125,8 +117,8 @@ export const extractedProductSchema = z.object({
 export type ExtractedProduct = z.infer<typeof extractedProductSchema>;
 
 /**
- * How much of a fabric composition is kept (owner, 2026-11-21): about three
- * times the longest the eval corpus holds, 160 characters in a few parts.
+ * How much of a fabric composition is kept (owner, 2026-11-21): well past
+ * the longest in `eval/gold.json`, 128 characters.
  */
 export const COMPOSITION_LIMITS = {
   verbatim: 500,
@@ -207,28 +199,24 @@ Deterministic rungs (JSON-LD, Shopify JSON, OG) implement this per source.
 export interface PageExtractor {
   readonly rung: "jsonld" | "shopify" | "og";
   /**
-   * `undefined`, not `null`, for "this rung found nothing" — `unicorn/no-null`
-   * is repo policy and `src/` contains no `return null`, so the original
-   * signature could not be implemented without a suppression nobody may add.
-   * Changed by 107 when the first rung was written; no other lane implements
-   * or calls this.
-   */
+  `undefined` for "this rung found nothing".
+  */
   extract(url: URL, html: string): ExtractedProduct | undefined;
 }
 
 /**
-LLM rung behind an adapter; eval decides the implementation (D-32).
-*/
+ * The LLM rung's shape, without the receipt a call spends. Enrichment
+ * implements `CountedExtractionModel` (`modules/enrichment/model/counted.ts`),
+ * which adds it.
+ */
 export interface ExtractionModel {
   extract(pageText: string, hint: { url: string }): Promise<ExtractedProduct>;
 }
 
 /**
- * How long a piece waits on its link's read (Design 390.3, coordinator-24's
- * reading): two minutes from the claim, end to end. Inside it F shows
- * [READING] and the queue's retries and the sweep run as usual; past it the
- * read is a miss for whatever was waiting, and nothing it finds later is
- * applied to a piece saved while it ran. A contract rather than the read's
- * own, because F stops polling at it in the client bundle too.
+ * How long a piece waits on its link's read, from the claim, end to end.
+ * Past it the read is a miss for whatever was waiting, and nothing it finds
+ * later is applied to a piece saved while it ran. Here because F stops
+ * polling at it in the client bundle too.
  */
 export const READ_DEADLINE_S = 120;

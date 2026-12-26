@@ -45,12 +45,9 @@ export async function listItems(
 }
 
 /**
- * Garment detail in full: the detail, and its pairs with their names.
- *
- * Here rather than in `getItemFn`, because matching the named rows back to
- * the counts is a decision — the order is the count's, not the query's —
- * and `functions.ts` is where no test can reach one (R-41). A pair whose
- * row is gone (another runner's, or deleted) simply drops out.
+ * Garment detail, and its pairs with their names, in the counts' order and
+ * not the query's. A pair whose row is gone (another runner's, or deleted)
+ * drops out.
  */
 export async function getItemDetailWithPairs(
   db: Db,

@@ -1,22 +1,19 @@
 /**
- * The faces and emoji a share card falls back to (#966, design 343): any
- * script or emoji a runner can type, drawn from files we serve ourselves.
+ * The faces and emoji a share card falls back to: any script or emoji a
+ * runner can type, drawn from files we serve ourselves, never a font CDN.
  *
- * The bundled faces (`render.ts`) draw the card's own words. When text
- * holds a character none of them has, satori asks `loadAdditionalAsset`
- * for it, naming the script it saw (`ja-JP`, `ar-AR`, … or `unknown`) or
- * `emoji`. This answers from the `STATIC` bucket's `fonts/` prefix (owner,
- * 2026-11-22; its own bucket, 2026-12-07), never from a font CDN: a face is cut into slices of its
- * characters, and only the slices a card's text needs are read; an emoji
- * is one Noto Emoji SVG (owner, 2026-12-06).
+ * When text holds a character no bundled face (`render.ts`) has, satori asks
+ * `loadAdditionalAsset` for it, naming the script it saw (`ja-JP`, `ar-AR`,
+ * … or `unknown`) or `emoji`. This answers from the `STATIC` bucket's
+ * `fonts/` prefix: a face is cut into slices of its characters, and only
+ * the slices a card needs are read; an emoji is one Noto Emoji SVG.
  *
- * **A card never fails over a glyph** (law 5). A read that fails, finds
- * nothing or takes longer than its timeout answers nothing, and satori
- * draws the box it drew before.
+ * **A card never fails over a glyph** (law 5): a read that fails, finds
+ * nothing or times out answers nothing, and satori draws a box.
  *
- * `scripts/card-fonts.ts` makes the slices and SVGs, uploads them, and
- * writes `card-faces.ts`, the table that says which slice holds which
- * characters; the keys below are the one place both read them from.
+ * `scripts/card-fonts.ts` makes the files and writes `card-faces.json`, the
+ * table of which slice holds which characters; both sides read the keys
+ * below.
  */
 import type { SatoriOptions } from "@cf-wasm/og/workerd";
 import { z } from "zod";
@@ -54,14 +51,8 @@ export function cardFaces(table: unknown): readonly CardFace[] {
   return cardFacesSchema.parse(table);
 }
 
-/**
-Where every fallback asset lives in `STATIC` (owner, 2026-11-22 and 2026-12-07).
-*/
 export const CARD_ASSET_PREFIX = "fonts/";
 
-/**
-The key of one slice of a face.
-*/
 export function sliceKey(face: string, index: number): string {
   return `${CARD_ASSET_PREFIX}${face}/${String(index)}.woff`;
 }
@@ -119,9 +110,6 @@ function sliceFor(
   return undefined;
 }
 
-/**
- * The slices a segment's characters need, each slice once.
- */
 function slicesFor(
   faces: readonly CardFace[],
   language: string,

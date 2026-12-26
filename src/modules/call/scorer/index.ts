@@ -1,7 +1,7 @@
 /**
- * The door of `call/scorer`: the Call's pure core (design 194; design
- * 279). A route's loader, the call log and the replay harness reach
- * the scorer through these names and no others.
+ * The door of `call/scorer`: the Call's pure core (design 194). The Call tab,
+ * its screen and the replay eval reach the scorer through these names and no
+ * others.
  */
 export { SCORER_READS } from "./reads";
 export { score } from "./score";

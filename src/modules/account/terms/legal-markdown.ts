@@ -1,21 +1,14 @@
 /**
- * The legal texts' markdown, read into blocks a reading page renders
- * (task 126, ACC-13; round 28 PR A).
+ * The legal texts' markdown, read into the blocks a reading page renders.
  *
- * **A real parser, and a closed set of what the page draws.** The text is
- * read by `mdast-util-from-markdown` with GFM's table extension, and the
- * tree is mapped onto the page's own `Block`/`Inline` types: a `#` title,
- * `##` and `###` headings, paragraphs, bulleted and numbered lists, tables,
- * block quotes, and inline bold, code and links. **Anything else throws**,
- * naming the construct and its line — emphasis, an image, a code block, a
- * fourth heading level, a nested list — so a construct the owner adds to a
- * file in `docs/legal/` fails the test that parses every one of them,
- * rather than reaching the page as something it cannot draw. The parser
- * this replaced read anything it did not know as text, and merged a
- * numbered list into one paragraph.
+ * A closed set: anything the page cannot draw throws, naming the node type
+ * (emphasis, an image, a code block, a fourth heading level, a nested list).
+ * The test that parses every file in `docs/legal/` then fails, rather than
+ * the page getting something it cannot draw.
  *
- * Server only: the loader's server function runs the parse, and the blocks
- * are what reach the page, never the text or the library.
+ * The parse runs on the server only: the blocks reach the page, never the
+ * text or the library. The helpers that read parsed blocks also run in the
+ * browser.
  */
 import type {
   BlockContent,
@@ -52,9 +45,6 @@ export type Block =
   | { readonly kind: "list"; readonly items: readonly (readonly Inline[])[] }
   | {
       readonly kind: "numbered";
-      /**
-      The first item's number, as the source wrote it.
-      */
       readonly start: number;
       readonly items: readonly (readonly Inline[])[];
     }
@@ -67,9 +57,6 @@ export type Block =
 export interface LegalDoc {
   readonly title: string;
   readonly blocks: readonly Block[];
-  /**
-  Every `##` heading, in order: the contents list.
-  */
   readonly contents: readonly { readonly id: string; readonly title: string }[];
 }
 
@@ -88,14 +75,9 @@ export function headingId(title: string): string {
 }
 
 /**
- * GitHub's ids for a whole text: a heading whose id is already taken gets
- * the first of `-1`, `-2`, … that no heading holds yet. Every heading
- * counts, the title and `###` included, as GitHub counts them — though
- * only a `##` section shows its id here.
- *
- * GitHub's slugger also remembers the last suffix each id reached, and
- * starts from there; ids are never given back, so every suffix below that
- * one is taken and starting from 1 lands on the same id.
+ * GitHub's ids for a whole text: a taken id gets the first free of `-1`,
+ * `-2`, …. Every heading counts, the title and `###` included, though only
+ * `##` shows its id here.
  */
 function headingIds(): (title: string) => string {
   const taken = new Set<string>();
@@ -112,10 +94,6 @@ function headingIds(): (title: string) => string {
   };
 }
 
-/**
- * A construct the page does not draw, refused by name. The test that
- * parses every file in `docs/legal/` says which file holds it.
- */
 function unsupported(node: Node): never {
   throw new Error(
     `a legal text cannot use ${node.type}: the page does not draw it`,
@@ -189,9 +167,6 @@ interface Title {
   readonly inlines: readonly Inline[];
 }
 
-/**
- * One top-level node as a block, or the title.
- */
 function blockOf(
   node: RootContent,
   idOf: (title: string) => string,
@@ -234,10 +209,8 @@ function blockOf(
 }
 
 /**
- * The whole text: its `#` title, and every other block in order. A text
- * with no title is refused — a legal page with no heading is a file that
- * was not written as one — and so is a second title, which the page has
- * nowhere to put.
+ * The whole text. One with no `#` title is refused, and so is a second title,
+ * which the page has nowhere to put.
  */
 export function parseLegalDoc(text: string): LegalDoc {
   const tree = fromMarkdown(text, {
@@ -269,9 +242,6 @@ export function parseLegalDoc(text: string): LegalDoc {
   };
 }
 
-/**
-What an inline run says, with its marks dropped.
-*/
 export function plainText(inlines: readonly Inline[]): string {
   return inlines
     .map((inline) =>
@@ -282,9 +252,6 @@ export function plainText(inlines: readonly Inline[]): string {
     .join("");
 }
 
-/**
-A block inside a section: anything but the H2 that opens one.
-*/
 export type BodyBlock = Exclude<Block, { kind: "section" }>;
 
 export interface Section {
@@ -294,13 +261,10 @@ export interface Section {
 }
 
 /**
- * The blocks under the title before the first H2, then each H2 with what
- * follows it up to the next — so "Back to contents" closes a section rather
- * than being a block of its own in the text.
- *
- * Pure, and isomorphic: the pages split a parsed text with it in the
- * browser, and nothing here reaches the parser (its packages are
- * side-effect free, so the bundle drops them).
+ * Splits a text at its H2s, so "Back to contents" can close a section. The
+ * pages call it in the browser, so it must not reach the parser: the parser's
+ * packages are side-effect free, and the bundle drops them while nothing the
+ * browser calls uses them.
  */
 export function sectionsOf(blocks: readonly Block[]): {
   readonly preamble: readonly BodyBlock[];
@@ -336,9 +300,8 @@ function isDraftBanner(block: BodyBlock): block is Quote {
 }
 
 /**
- * R55·223: a page draws the draft banner as its own notice, so it leaves
- * the preamble here. `provenance` is the source's own words after its
- * bold lead, or absent for a text with no banner.
+ * Takes the draft banner out of the preamble: the page draws it as its own
+ * notice.
  */
 export function draftBannerOf(preamble: readonly BodyBlock[]): {
   readonly provenance: readonly Inline[] | undefined;
@@ -360,9 +323,8 @@ function withoutLeadingSpace(inlines: readonly Inline[]): readonly Inline[] {
 }
 
 /**
- * What a section says, heading and blocks, as one plain string: what
- * `/open-source`'s search finds a third-party notice by (R55·225).
- */
+A section as one plain string, for `/open-source`'s search.
+*/
 export function sectionText(section: Section): string {
   return [
     section.heading,
@@ -388,23 +350,9 @@ function blockInlines(block: BodyBlock): readonly (readonly Inline[])[] {
 }
 
 /**
- * The owner's word that a text is final (review of PR #130): front matter
- * at the very top of the file, opening with `published: true` —
- *
- *     ---
- *     published: true
- *     ---
- *
- * **A positive mark, not a list of unfinished ones.** The gate used to
- * refuse a text holding the draft banner or an `[OWNER:` note, so a
- * reworded banner or a to-do note would have published a draft. Nothing is
- * published until somebody says it is, and saying so is one edit the
- * owner makes on purpose. The source's own comment says how
- * (`docs/legal/privacy-policy.md`).
- *
- * **One more field, for the terms** (round 29 #6; owner, 2026-10-06): the
- * version's WHAT CHANGED summary, written by the owner as they publish it,
- * one to three lines, beside the mark —
+ * The owner's word that a text is final: front matter at the very top of the
+ * file, opening with `published: true`. The terms may add what changed in
+ * this version, which the prompt shows:
  *
  *     ---
  *     published: true
@@ -412,28 +360,17 @@ function blockInlines(block: BodyBlock): readonly (readonly Inline[])[] {
  *       - Photos that show where someone lives are removed.
  *     ---
  *
- * Absent, the summary is empty and the prompt leaves the block out. Any
- * other line in the front matter refuses the whole text, so a typo can
- * only keep a text off the page, never publish one.
+ * A positive mark, so nothing is published until somebody says so. Any other
+ * line refuses the whole text: a typo can only keep a text off the page.
  */
 const FENCE = "---";
 
 const PUBLISHED_LINE = "published: true";
 const CHANGED_LINE = "changed:";
-/**
- * One summary line: two spaces, a dash, a space, then the words — read to
- * the end of the line, which the split has already cut.
- */
 const CHANGED_ITEM = /^ {2}- (\S.*)/u;
 
 interface FrontMatter {
-  /**
-  The source after the front matter.
-  */
   readonly body: string;
-  /**
-  The `changed:` list, in order: empty when there is none.
-  */
   readonly changed: readonly string[];
 }
 
@@ -455,9 +392,6 @@ function publishedFrontMatter(text: string): FrontMatter | undefined {
     : undefined;
 }
 
-/**
-Every `changed:` item read as one, none refused.
-*/
 function isEveryLineKnown(
   items: readonly (string | undefined)[],
 ): items is readonly string[] {
@@ -468,13 +402,11 @@ const COMMENT_OPEN = "<!--";
 const COMMENT_CLOSE = "-->";
 
 /**
- * A text without its notes-to-self comments, which the page never shows:
- * the one at the top of each file says how to publish it.
+ * A text without its notes-to-self comments, which the page never shows.
  *
- * Until none is left, not once: taking a comment out can bring the halves
- * of another together, and a single pass would leave that one in. A
- * comment that is never closed runs to the end of the text, as it would in
- * a browser.
+ * Until none is left, not once: taking a comment out can bring the halves of
+ * another together, and a single pass would leave that one in. An unclosed
+ * comment runs to the end of the text, as in a browser.
  */
 export function withoutSourceComments(text: string): string {
   let shown = text;
@@ -497,9 +429,8 @@ export function publishedText(text: string): string | undefined {
 }
 
 /**
- * A published text's WHAT CHANGED summary (round 29 #6): its `changed:`
- * lines, or none — for a text with no summary, or one not published,
- * which has nothing to summarise.
+ * The terms' WHAT CHANGED lines; none for a text with no summary or not
+ * published.
  */
 export function changeSummaryOf(text: string): readonly string[] {
   return publishedFrontMatter(text)?.changed ?? [];

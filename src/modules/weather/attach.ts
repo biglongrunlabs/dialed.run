@@ -99,10 +99,9 @@ function giveUpFact(age: number): { reason: string; tries: number } {
 }
 
 /**
- * Resolved means "this run's conditions are settled" — a real observation
- * or a temperature a human typed. Both callers below need the same answer
- * and it was written out twice; the two copies are what would let a third
- * status join one of them and not the other.
+ * Resolved means "this run's conditions are settled": a real observation, or
+ * a band its runner picked. One definition, so a third status cannot join
+ * one caller and miss another.
  */
 function isResolved(status: WeatherStatus): boolean {
   return status === "attached" || status === "manual";
@@ -181,11 +180,9 @@ function stillAt(sampled: SampledTimes | undefined): SQL | undefined {
 }
 
 /**
- * What an attach attempt did. Returned rather than swallowed: three of the
- * seven outcomes are degradations (law 5 — a weather failure never fails the
- * run), and a caller that cannot tell "attached" from "pending" has no way
- * to report or count them. The retry cron counts on these, and the strings
- * are what a tail log shows.
+ * What an attach attempt did, returned rather than swallowed: a weather
+ * failure never fails the run (law 5), so this is how a caller tells
+ * "attached" from "pending". The retry cron counts on these.
  */
 type AttachOutcome =
   | "attached"
@@ -209,9 +206,8 @@ type AttachOutcome =
  */
 // fallow-ignore-next-line code-duplication -- the same one-line run read with different failure handling: one warns and skips, the other throws
 async function resolveAndAttach(runId: Ulid): Promise<AttachOutcome> {
-  // The cache read decides whether to fetch and what the run links to, so
-  // it reads the primary (D-123, design 143); outside a request it is
-  // the primary anyway.
+  // The cache read decides whether to fetch, so it reads the primary
+  // (D-123, design 143); outside a request it is the primary anyway.
   pinPrimary("weather");
   const [run] = await primaryCoreDb()
     .select()
@@ -252,21 +248,10 @@ async function resolveAndAttach(runId: Ulid): Promise<AttachOutcome> {
   let outcome: AttachOutcome =
     settled.length === keys.length ? "attached" : "awaiting-hours";
   try {
-    // Sample every hour the run spans, not just its start.
-    //
-    // A 9-11am run resolved only at 09:00 is remembered as a 4 degree run
-    // even if it finished at 12. The verdict covers the whole run, so the
-    // model would learn that 4 degrees means overdressed — which poisons
-    // the signal the call epic is built on rather than merely displaying a
-    // stale number. People also judge an outfit by the extremes, not the
-    // mean, which is why entry_tags already has cold_first_mile and
-    // overheated_late.
-    //
-    // No schema change: observations are already cached per rounded
-    // hour, so "the conditions across a run" is derivable at read time
-    // from started_at + duration_s. What was missing was resolving the
-    // later hours at all. The run still links to its starting hour, so
-    // every existing reader is unaffected.
+    // Every hour the run spans, not just its start. A 9-11am run resolved
+    // only at 09:00 is remembered as a 4 degree run even if it finished at
+    // 12. The verdict covers the whole run, so the Call would learn that 4
+    // degrees means overdressed.
     await sampleRunHours(
       settled,
       { lat: run.lat, lng: run.lng, startedAt: run.startedAt },
@@ -313,25 +298,23 @@ async function sampleRunHours(
 }
 
 /**
- * Public API: attach conditions to a run. No-op with a structured log when
- * the run is indoor/has no location/is already resolved; degrades to
- * `weather_pending` on provider failure — never throws (law 5).
+ * Public API: attach conditions to a run. A no-op when the run is indoors,
+ * has no location or is already resolved. A provider failure leaves it
+ * `pending` and never throws (law 5); a database failure does throw.
  */
 export async function attachObservation(runId: Ulid): Promise<AttachOutcome> {
   return resolveAndAttach(runId);
 }
 
 /**
- * Public API: R2b's band (D-24). The band is written against the run in
- * `manual_conditions`, never into the shared cache cell — a cell answers
- * for everyone who ran there that hour, and a band answers for one run
- * (B1). If a real observation already occupies this run's cache cell, that
- * wins and the run links to it instead of the guess.
+ * Public API: R2b's band (D-24). Written against the run in
+ * `manual_conditions`, never into the shared cache cell, which answers for
+ * everyone who ran there that hour (B1). If a real observation is already in
+ * the cell of the run's starting hour, that wins and the band is not written.
  */
 export async function recordManualObservation(
   runId: Ulid,
   tempC: number,
-  // R2b's sky (task 127, STR-12); optional, so the write stays additive.
   sky?: ManualSky,
 ): Promise<void> {
   // A stale miss here would record a manual band beside a real
@@ -404,8 +387,8 @@ interface RetryCronResult {
 }
 
 /**
- * Sentry's `captureException`, handed in by the cron's entry: `ops`
- * imports this module, so this module cannot import `ops`.
+ * Sentry's `captureException`, handed in by the cron's entry
+ * (`dispatch/scheduled.ts`).
  */
 type Report = (error: unknown, context: Record<string, string>) => void;
 
@@ -418,16 +401,13 @@ interface AttachedEach {
 }
 
 /**
- * One attach for each candidate: how many settled, and which only a
- * spent budget held back.
+ * One attach for each candidate: how many settled, and which only a spent
+ * budget held back.
  *
- * **The `try` is inside the loop on purpose and must stay there** (#892).
- * A provider failure never reaches it: the attach absorbs that and leaves
- * the run `pending`. What does is anything else, a write that fails for
- * one run. Reported with the run's id and skipped, it costs that run its
- * turn; thrown, it ended the pass for every run that started later and
- * skipped the give-up, and did so again each hour, because the order is
- * the same each hour.
+ * **The `try` stays inside the loop** (#892). The attach absorbs a provider
+ * failure, so what reaches it is a write that failed for one run. Thrown, it
+ * would end the pass for every later run and skip the give-up, again each
+ * hour, because the order is the same.
  */
 async function attachEach(
   runIds: readonly string[],

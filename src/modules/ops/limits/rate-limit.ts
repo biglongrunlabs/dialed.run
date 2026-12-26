@@ -1,12 +1,9 @@
 /**
- * The fixed-window counts in `rate_limits`: how often one address is sent
- * one kind of link ("That's 5 links this hour. You can send another at
- * {time}.", round 26 #11), how often a visitor fills a public form, and
- * the counts that are not sends (a runner's email changes, enrichment's
- * spend; design 221; email sign-in's tries per address).
+ * The fixed-window counts in `rate_limits`; `RATE_LIMIT_KINDS_BY_SUBJECT`
+ * says what each kind counts.
  *
- * A send is counted per address whatever the address is: see
- * `rate_limits` for why an unknown address is counted too.
+ * A send is counted per address whether or not it has an account: see
+ * `rate_limits` for why.
  */
 import { and, eq, inArray, lt, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
@@ -84,8 +81,8 @@ export function forgetSendLimits(db: Db, address: string) {
 }
 
 /**
- * Forget one count, for the purge: a deleted runner's id is not kept as
- * the subject of their change or enrichment count.
+ * Forget one count. The purge calls it for every runner-keyed kind, so a
+ * deleted runner's id is not kept as a subject.
  */
 export function forgetRateLimit(db: Db, kind: RateLimitKind, subject: string) {
   return db
@@ -94,20 +91,18 @@ export function forgetRateLimit(db: Db, kind: RateLimitKind, subject: string) {
 }
 
 /**
- * How long a count is kept after its window ends: a day, then the hourly
- * sweep deletes it (`sweepRateLimits`).
+ * How long the hourly sweep (`sweepRateLimits`) keeps a count past the
+ * first hour of its window. Together that is 25 hours from the window's
+ * start, so no window may be longer than a day.
  */
 const RATE_LIMIT_KEPT_S = 24 * 60 * 60;
 
 /**
- * How long a `sign-in` or `verify` count is kept after its window ends:
- * fifteen minutes. Every other kind keeps the day.
+ * How long a `sign-in` or `verify` count is kept after its window ends.
+ * Every other kind goes by `RATE_LIMIT_KEPT_S`.
  */
 export const SHORT_KEPT_S = 15 * 60;
 
-/**
-The most counts one statement of the sweep deletes.
-*/
 export const RATE_LIMIT_SWEEP_BATCH = 10_000;
 
 /**
@@ -135,23 +130,16 @@ export function rateLimitSweepRules(now: number): readonly SQL[] {
 }
 
 /**
- * Delete the counts `rateLimitSweepRules` names, kept for nothing once
- * their window is over.
+ * Delete the counts `rateLimitSweepRules` names.
  *
- * **Nothing reads such a row but to start it over.** Every write is
- * `countRate`'s upsert, whose `windowedCountSet` restarts an ended window
- * at one — exactly the row an insert makes once this one is gone.
- * `limitAllowed` reads the row its count just wrote in the same batch,
- * never an old one; the forgets only delete. So the sweep cannot change a
- * verdict, and the margin is there only so a row is never deleted near
- * the moment it could still count.
+ * It cannot change a verdict: every write is `countRate`'s upsert, which
+ * restarts an ended window at one, as an insert would once the row is
+ * gone, and `limitAllowed` reads only the row its own batch just wrote.
  *
- * **In batches of `batch`**, by `rowid` (the table has no id column), one
- * statement each, until a statement deletes fewer, and at most `passes`
- * statements a call across every rule, so one call always ends inside
- * D1's time for a query and a backlog is worked down over firings.
- *
- * Re-runnable (law 1): a second pass finds nothing past the cutoff.
+ * In batches of `batch`, by `rowid` (the table has no id column), and at
+ * most `passes` statements a call across every rule, so each statement ends
+ * inside D1's time for a query and a backlog is worked down over firings.
+ * Re-runnable (law 1).
  */
 export async function sweepRateLimits(
   db: Db,
@@ -248,7 +236,9 @@ const MINT: unique symbol = Symbol("counted");
  * claim below mints one when it allows.
  *
  * It proves a count was made and allowed, not that it was made for the
- * right subject, nor that the limit is the right number.
+ * right subject, nor that the limit is the right number. One from
+ * `countInBatch` or `countInBatchWhere` proves less: it is minted before
+ * the batch runs, and the batch's guard decides whether the count allows.
  */
 export class Counted<K extends RateLimitKind> {
   #isSpent = false;
@@ -294,13 +284,10 @@ const UNCOUNTED_REASONS = [
 export type UncountedReason = (typeof UNCOUNTED_REASONS)[number];
 
 /**
- * Whether this deployment limits, as its origin says: an https origin is
- * a real deployment and limits; local dev and CI, on plain http, do not
- * (auth's `deploymentPosture` returns it as `limits`, beside the cookie
- * posture the same origin decides). A class, so the only way to have one
- * is from an origin: a written-out `{ isLimited: false }` is not one,
- * and neither is a boolean carried in from elsewhere. It is what lets a
- * call go uncounted because the limits are off.
+ * Whether this deployment limits, as its origin says: https is a real
+ * deployment and limits; local dev and CI, on plain http, do not. A class,
+ * so the only way to have one is from an origin: a written-out
+ * `{ isLimited: false }` cannot turn the limits off.
  */
 export class LimitsPosture {
   static ofOrigin(origin: string | undefined): LimitsPosture {
@@ -345,9 +332,6 @@ export class Uncounted<R extends UncountedReason = UncountedReason> {
   }
 }
 
-/**
-What a counted sink takes: a count of its kind, or a reason it needs none.
-*/
 export type Receipt<K extends RateLimitKind> = Counted<K> | Uncounted;
 
 /**
@@ -385,9 +369,6 @@ export function spendReceipt<K extends RateLimitKind>(
   if (receipt instanceof Counted) receipt.spend(kind);
 }
 
-/**
-A claim that allowed, with its receipt; or the refusal and when it ends.
-*/
 export type CountedClaim<K extends RateLimitKind> =
   | Extract<SendClaim, { isAllowed: false }>
   | { readonly isAllowed: true; readonly receipt: Counted<K> };
@@ -414,8 +395,8 @@ export async function countWithin<K extends RateLimitKind>(
 }
 
 /**
- * Count one, and say whether it is within `limit` for a window up to a
- * day long (enrichment's spend, design 221).
+ * `countWithin` as a plain yes or no, for a caller with no counted sink to
+ * hand a receipt to.
  */
 export async function isWithinRateLimit(
   db: Db,
@@ -472,16 +453,10 @@ export async function claimRateLimit<K extends RateLimitKind>(
   );
 }
 
-/**
-What `countSend` returned, as the answer.
-*/
 export function sendClaimOf(rows: CountRows): SendClaim {
   return verdictOf(rows, SENDS_PER_WINDOW, SEND_WINDOW_S);
 }
 
-/**
-Count one send, and say whether it may go.
-*/
 export async function claimEmailSend<K extends SendLimitKind>(
   db: Db,
   kind: K,
@@ -592,14 +567,7 @@ const DAY_S = 24 * 60 * 60;
 
 /**
  * The counts a caller claims by kind alone, each with its limit and its
- * window: Resend per visitor (its IP), a runner's photo uploads (their
- * id), `/takedown`'s receipts per address (lowercased, as the request
- * is), a runner's "delete scheduled" emails (their id), Au5's
- * confirmed asks and confirm links per address (lowercased), the
- * Google sign-ins started across everyone (`GLOBAL_SUBJECT`), the
- * shared brand and product rows a runner's saves make (their id), a
- * runner's handle claims (their id), the read tokens a runner makes
- * (their id), and the busy-hour alerts an operator is owed (their id).
+ * window. `RATE_LIMIT_KINDS_BY_SUBJECT` says whose count each kind is.
  */
 const LIMIT_OF = {
   "resend-visitor": {
@@ -631,9 +599,6 @@ const LIMIT_OF = {
 
 export type LimitedKind = keyof typeof LIMIT_OF;
 
-/**
-Count one of `kind` for `subject`, and say whether it may go.
-*/
 export async function claimLimit<K extends LimitedKind>(
   db: Db,
   kind: K,

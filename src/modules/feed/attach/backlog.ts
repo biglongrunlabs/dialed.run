@@ -23,27 +23,17 @@ import { viewerZone } from "../../notifications";
 import { countAwaitingVerdict, runsAwaitingVerdict } from "../../runs/awaiting";
 
 /**
- * DS2 — the verdict backlog's reads.
+ * DS2, the verdict backlog: the table's reads, and the save of a row that has
+ * no kit yet. A row over a kit its run already has is saved by `judgeKit`.
  *
- * *"A row per imported run with no outfit. Each row is A3's three inputs
- * laid flat — outfit, verdict, save — **not a new form**."* So nothing
- * here writes: saving a row is `attachKit` followed by `submitVerdict`,
- * the same two calls the phone flow makes, and this module only assembles
- * what the table needs to show.
- *
- * It lives in `modules/feed` because outfit entries, verdicts and the
- * prefill are the feed's; the table that renders it is
- * `modules/runs/components/VerdictBacklog`, which is the packet's
- * ownership. The two meet at the module barrel.
+ * In `feed` because outfit entries, verdicts and the prefill are the feed's.
+ * The table is `modules/runs/components/VerdictBacklog`; the shapes the two
+ * share are in `lib/contracts/backlog.ts`.
  */
 
 /**
- * How many rows the table will show.
- *
- * A backlog is by definition old news, and a runner with two hundred
- * unjudged runs is not going to clear them in one sitting — the contract's
- * own example is six. The cap is here so the LIMIT is in SQL rather than
- * in a `.slice()` over rows D1 has already scanned and billed for.
+ * How many rows the table will show. A cap for the SQL LIMIT, not a
+ * `.slice()` over rows D1 has already scanned and billed for.
  */
 const BACKLOG_LIMIT = 50;
 
@@ -55,30 +45,21 @@ const BACKLOG_LIMIT = 50;
 const HISTORY_LIMIT = 200;
 
 /**
- * Runs this runner has logged that still await a verdict, oldest first —
- * read through `runsAwaitingVerdict`, which owns the query and its index
- * notes.
+ * Runs this runner has logged that still await a verdict, oldest first.
  *
- * **No filter on `source`.** DS2 calls these "imported from Strava",
- * which is where a backlog comes from in practice, but a run without an
- * outfit is a run without an outfit however it arrived — and a manual run
- * abandoned halfway through the flow leaves exactly this row. Filtering
- * on source would hide it with nothing to say so.
+ * No filter on `source`: a manual run abandoned halfway through the flow
+ * belongs here as much as an imported one, and a filter would hide it.
  */
 async function unjudgedRuns(userId: string) {
-  // The set is the runs module's one definition (owner's ruling: DS2 and
-  // the bell count the same runs) — no entry, or an entry with no verdict,
-  // at any age. A row that already has a kit saves through `attachKit`'s
-  // existing-entry path, which writes the verdict and leaves the kit.
+  // The runs module's one definition, which the bell counts too: no entry, or
+  // an entry with no verdict, at any age. A row that already has a kit is
+  // saved through `judgeKit`, which leaves the kit.
   return runsAwaitingVerdict(coreDb(), userId, BACKLOG_LIMIT);
 }
 
 /**
- * The runner's own recent entries, with the run each was worn on.
- *
- * One read for the whole table. `nearestMatch` is then asked once per row
- * against this one history, which is the reason it is a pure function
- * separate from `nearestPriorEntry`'s scan.
+ * The runner's own recent entries, with the run each was worn on. Read once
+ * for the whole table: `nearestMatch` is asked per row against it.
  */
 async function ownHistory(userId: string): Promise<
   (HistoryEntry & {
@@ -102,16 +83,10 @@ async function ownHistory(userId: string): Promise<
 }
 
 /**
- * The kits behind a set of suggested entries, and the kits already on a set
- * of runs, as ids and as names — keyed by entry either way.
- *
- * Reads for the whole table rather than per row: the entries are asked for
- * together, `IN_LIST_CHUNK` at a time, and the garments they name are asked
- * for together after that. The runs' own kits are found by run rather than
- * by entry, so a run with no entry needs no filtering out: it simply joins
- * nothing. Each list is read on its own, never both in one statement: each
- * holds up to `BACKLOG_LIMIT`, and two of those together are D1's whole
- * hundred parameters (#491).
+ * A kit's pieces, as ids and as names. `kitsFor` reads them for the whole
+ * table, keyed by entry: the suggested entries' kits, and those already on the
+ * rows' runs. The two lists are read in separate statements: each holds up to
+ * `BACKLOG_LIMIT`, and together they would be D1's whole hundred parameters.
  */
 interface Kit {
   itemIds: string[];
@@ -200,20 +175,12 @@ export async function verdictBacklog(userId: string): Promise<Backlog> {
   const database = coreDb();
   const unjudged = await unjudgedRuns(userId);
 
-  // **No early return for an empty backlog**, deliberately. One would
-  // save `ownHistory` a query — the two weather reads already guard
-  // themselves — but it cannot change the answer, because an empty list
-  // produces no rows through every step below. That is an equivalent
-  // mutant by construction, and the guard is not worth a suppression for
-  // one indexed read on a page nobody reaches empty: the queue is only
-  // linked from the feed when `isBacklogWorthOpening` says two or more.
+  // No early return for an empty backlog: every step below already answers
+  // nothing for one, so the guard would be an equivalent mutant.
   //
-  // Conditions for the rows, and conditions for the history the
-  // suggestion is drawn from. Two batched reads against DIALED_WEATHER,
-  // assembled in code because it is a separate database from DIALED_CORE
-  // and D1 cannot join across them (CLAUDE.md law 8c).
-  // The runner's saved zone is read beside them: a row with no observed
-  // zone is dated in it, as every other screen dates such a run (#1578).
+  // The two weather reads are assembled in code because DIALED_WEATHER is a
+  // separate database and D1 cannot join across them (law 8c). The runner's
+  // saved zone dates a row with no observed zone.
   const history = await ownHistory(userId);
   // The runner's own runs, whose weather they may have just set (#2248).
   pinPrimary("weather");
@@ -237,17 +204,9 @@ export async function verdictBacklog(userId: string): Promise<Backlog> {
     };
   });
 
-  // `best ?? []` rather than a ternary with an empty-array arm: flatMap
-  // drops the empty and keeps the match, and — unlike the ternary — every
-  // mutant of it is observable. Emptying the arm strands a row's
-  // suggestion; replacing it puts a non-match into the id list and the
-  // `.map` below throws on it.
-  //
-  // The kits already on the rows are read in the same pass as the
-  // suggested ones: one read for every entry the table names.
-  // The revisions before the kits (design 321): the pieces a row shows
-  // are then never older than the revision it sends back, so a change in
-  // between is refused rather than judged.
+  // The revisions are read before the kits (design 321): the pieces a row
+  // shows are then never older than the revision it sends back, so a change
+  // in between is refused rather than judged.
   const owned = await ownEntriesOf(unjudged.map((run) => run.id));
   const kits = await kitsFor({
     entryIds: matched
@@ -349,37 +308,17 @@ function suggestionFrom(
     entryId: best.entry.id,
     itemIds: kit.itemIds,
     itemNames: kit.itemNames,
-    // The day the kit was worn, carried through the match rather than
-    // looked up again — which is why `nearestMatch` hands back the
-    // caller's own row instead of a copy of three of its fields.
     wornAt: best.entry.wornAt,
   };
 }
 
 /**
- * Save one row: the kit and the verdict, together.
+ * Save one row: the kit and the verdict together, in `attachKit`'s one batch,
+ * because one press is both and half of it is a state nobody asked for.
  *
- * **One transaction, because one keystroke.** This began as `attachKit`
- * followed by `submitVerdict` — the same two calls the phone makes — on
- * the argument that a failure between them lands the run in the unjudged
- * state the phone flow produces anyway, which the S1 prompt heals. That
- * argument is true and it is the wrong one: reconciliation is law 8c's
- * answer for when you *cannot* batch, and here you can. Every read
- * `attachKit` needs happens before it writes anything, and a backlog row
- * has no tags and no per-item flags — so `submitVerdict`'s other three
- * statements are all no-ops and what is left is two inserts that belong
- * in one `batch()`.
- *
- * The user's expectation is the deciding argument, and it was the
- * owner's: pressing `Enter` once on a row is submitting a kit *and* a
- * judgement, and half of that landing is not a state anybody asked for.
- * Raised on PR #88.
- *
- * So the verdict rides on `attachKit`, which is still the only function
- * in the codebase that creates an outfit entry — there is no second write
- * path, only an entry that can be born judged. It carries the row's key
- * (law 8b, design 321), so a late duplicate after a Retract makes nothing;
- * a row over a run that has a kit is `judgeKit`'s instead.
+ * `attachKit` stays the only function that creates an outfit entry. The row's
+ * key (law 8b, design 321) means a late duplicate after a Retract makes
+ * nothing. A row over a run that has a kit is `judgeKit`'s instead.
  */
 export async function saveBacklogRow(input: {
   userId: string;
@@ -389,12 +328,9 @@ export async function saveBacklogRow(input: {
   idempotencyKey: string;
 }): Promise<{ entryId: string; revision: number }> {
   const entryId = await attachKit(input);
-  // The revision the row's next press holds: a row saved once is judged
-  // over its kit from then on (design 321), never created again. It is
-  // the one the create made, 0, not the entry's revision now: a repeat
+  // The revision the create made, not the entry's revision now: a repeat
   // answered after another tab changed the kit must not hand the row a
-  // revision for pieces and a verdict it never showed. A repeat after a
-  // Retract answers an entry that is gone, which its next press finds gone.
+  // revision for pieces and a verdict it never showed.
   const stored = await firstColumnWhere(
     primaryCoreDb(),
     outfitEntries,

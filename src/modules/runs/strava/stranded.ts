@@ -5,17 +5,10 @@ import type { RevokeJob } from "../queue-messages";
 import type { RevokeQueueProducer } from "./oauth";
 
 /**
- * The durable half of the disconnect flow.
- *
- * Disconnecting writes a `strava_revocations` row in the same batch as the
- * delete, then dispatches to the queue as a fast path. If that dispatch
- * failed — or the message was lost — the row is still here, and nothing
- * else would ever look at it. This is what makes the outbox an actual
- * guarantee rather than a record of good intentions.
- *
- * Re-dispatch rather than revoke inline: the consumer already owns that
- * path, including deleting the row on success. The daily digest runs it
- * (`dispatch`, design 258 proposal 6).
+ * Re-dispatches revocations still owed, up to 100 a run. A disconnect writes
+ * its `strava_revocations` row with the delete and then sends a queue message
+ * as a fast path; if that is lost, only this finds the row. The daily digest
+ * runs it. Re-dispatched, not revoked inline: the consumer owns that path.
  */
 export async function redispatchStrandedRevocations(
   anomalies: string[],

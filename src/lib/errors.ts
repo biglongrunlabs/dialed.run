@@ -1,23 +1,10 @@
 /**
- * The two answers a request can get that are not "here it is" and not "we
- * broke": the thing is not there, or it is not yours.
+ * The answers a request can get that are not "here it is": the thing is not
+ * there, or it is not yours, or an upstream failed.
  *
- * They were three types in three modules before this — `feed`'s
- * `NotFoundError` defaulting its message, `closet`'s hard-coding "Item not
- * found." and taking no argument, and `runs`' `RunNotFoundError` carrying
- * an `isNotFound` marker for the router. Same concept, three shapes, and
- * anything wanting to handle "not found" uniformly had to know all three.
- *
- * That is the failure mode CLAUDE.md records for auth — "four private
- * copies had already become three incompatible error types before anyone
- * noticed" — and it is invisible to the clone detector in either mode,
- * because a restated *type* is not copied text. One gate per concern.
- *
- * **Keep them distinct from each other.** Collapsing them into one status
- * code is the tempting simplification and it is wrong: "no such entry" and
- * "someone else's entry" are the same HTTP 404 to a stranger on purpose,
- * but they are different facts internally, and a handler that cannot tell
- * them apart cannot decide which one to hide.
+ * **Keep the first two distinct.** They are the same 404 to a stranger on
+ * purpose, but a handler that cannot tell them apart cannot decide which one to
+ * hide.
  */
 
 /**
@@ -54,11 +41,8 @@ export async function unlessNotFound<T>(
 }
 
 /**
- * The row exists and belongs to somebody else.
- *
- * Distinct from `NotFoundError` at the boundary where the decision is made,
- * even where the two are deliberately indistinguishable to the caller —
- * see the note above.
+ * The row exists and belongs to somebody else. Not `NotFoundError`, even where
+ * the caller sees the same answer (see above).
  */
 export class ForbiddenError extends Error {
   constructor(message = "not allowed") {
@@ -68,19 +52,12 @@ export class ForbiddenError extends Error {
 }
 
 /**
- * An upstream we do not control did not give us what we asked for.
+ * An upstream we do not control did not give us what we asked for. The `name` is
+ * what a handler matches and a human reads in a report, so each subclass passes
+ * its own.
  *
- * Three modules had written this same five-line class — the page fetch, the
- * weather provider and the model adapter — and the clone detector was
- * right that they are one idea: a named error carrying a `cause`, thrown at
- * the boundary where something outside the app failed, and always caught by
- * the caller rather than surfaced (law 5). The `name` is what a handler
- * matches and a human reads in a report, so it stays per-subclass.
- *
- * **Distinct from `NotFoundError` and `ForbiddenError` above**, for the
- * reason this file already gives: those are answers about *our* data, and
- * collapsing a failed upstream into them would tell a caller the row is
- * missing when the truth is that nobody could reach the shop.
+ * Not one of the two above: those would say the row is missing when nobody
+ * could reach the shop.
  */
 export class UpstreamError extends Error {
   constructor(name: string, message: string, options?: { cause?: unknown }) {

@@ -1,32 +1,21 @@
 /**
- * The way in (task 126, ACC-5; decision D-39; round 26 #20, round 27 #12):
- * Turnstile, then the invite code, on both ways an account is made — the
- * email form and Google — and the code spent when the account is.
+ * The way in (ACC-5, D-39): Turnstile, age and the invite code, on the email
+ * form and on Google.
  *
- * **Two moments.** Before the request (`admitSignUp`): an email sign-up, or
- * a Google attempt that asks to sign up (`requestSignUp`), must carry a
- * Turnstile token that passes and, with invite-only on, a code that is
- * open. That refuses before Better Auth does anything — before the
- * redirect, for Google, so nobody is sent to Google's consent screen with
- * a code that was never going to work. **Google from Au2 may go with no
- * code at all**: the press cannot know yet whether the Google address
- * already has an account, and one that does signs in without a code.
- * Only a new account needs one, so a Google attempt with none is refused
- * at the create hook instead, and comes back to Au2 as
- * `?error=INVITE_MISSING`. Then, as the account is created
- * (`claimInvite`, the user create hook), the code is claimed: this is
- * where "consumed at account creation" is true, and where two sign-ups
- * racing for one single-use code are told apart.
+ * **Two moments.** `admitSignUp` runs before the request, so nobody is sent
+ * to Google's consent screen with a code that will not work. `claimInvite`,
+ * the user create hook, spends the code, and tells apart two sign-ups racing
+ * for one single-use code.
  *
- * **Google's code survives the round trip in Better Auth's OAuth state**,
- * as server context (`addOAuthServerContext`): set by this hook, only
- * after the code checked out, and never from the client — so the create
- * hook on the callback reads a code that was validated before the
- * redirect, carried in the state Better Auth already signs and expires.
- * A Google sign-in to an account that exists makes no account, so it
- * needs no code — from either page; one that would make an account from
- * the log-in page is refused by Better Auth itself
- * (`disableImplicitSignUp`).
+ * **Google from Au2 may go with no code**: the press cannot know whether the
+ * address already has an account, and one that does signs in without a code.
+ * A new account with none is refused at the create hook and comes back to
+ * Au2 as `?error=INVITE_MISSING`.
+ *
+ * **Google's code crosses the round trip in Better Auth's OAuth state**
+ * (`addOAuthServerContext`), set only after the code checked out and never
+ * from the client. From the log-in page Better Auth itself refuses to make
+ * an account (`disableImplicitSignUp`).
  */
 import {
   APIError,
@@ -66,8 +55,9 @@ import { nowSeconds } from "../../lib/now";
 import { requestPlacement, type SignUpPlacement } from "./placement";
 
 /**
- * What the code came to: open (for the check before), `redeemed` (spent
- * on this account), or the two refusals the form names.
+ * What the code came to: `open` (for the check before), `redeemed` (spent
+ * on this account), or `used` or `invalid`, which the runner is told of in
+ * the same words.
  */
 export type InviteStanding = "open" | "used" | "invalid";
 export type InviteClaim = "redeemed" | "used" | "invalid";
@@ -296,24 +286,20 @@ async function admitAge(
   const typed = headers?.get(BIRTH_DATE_HEADER) ?? "";
   if (typed === "" && kind === "google") return;
   const parsed = birthDateField.safeParse(typed);
-  // One sentence for every unusable date: Au2's own schema has already
-  // said which, so only a caller that skipped the form reaches this.
+  // One sentence for every unusable date. The email form's own schema has
+  // already said which; a Google press sends the date unchecked.
   if (!parsed.success) refuseMissingAge();
   if (!isOldEnough(parsed.data, isoDayOf(nowSeconds()))) refuseAge();
   if (kind === "google") await addOAuthServerContext({ ageChecked: true });
 }
 
 /**
- * The before-hook's half: the sign-up's placement first (one outside a
- * placed request is refused), then an email sign-up from a blocked
- * state, then one whose address is too long, then Turnstile (it runs whether or
- * not invite-only is on, and after the public gate too), then the age,
- * then the code.
+ * The before-hook's half. Turnstile runs whether or not invite-only is on.
  *
- * **Google from a blocked state goes on to Google**, as Google with no
- * code does: the press cannot know yet whether the address already has an
- * account, and one that does signs in wherever it is. A new one is refused
- * at the create hook, on the callback's own request.
+ * **Google from a blocked state goes on to Google**, as Google with no code
+ * does: the press cannot know whether the address already has an account,
+ * and one that does signs in wherever it is. A new one is refused at the
+ * create hook.
  */
 export async function admitSignUp(
   gate: AccessGate,
@@ -386,17 +372,13 @@ async function isAgeCheckedForCreate(
 }
 
 /**
- * The user create hook: every account is made with no name (owner,
- * 2026-09-27 — a runner is their handle) and no image, from an address of
- * at most `EMAIL_MAX_LENGTH` characters, and, with invite-only on, only
- * by spending a code. Better Auth runs it for every user row it makes:
- * email sign-up and Google's first sign-in both go through its
- * `createWithHooks`.
+ * The user create hook, which Better Auth runs for every user row it makes,
+ * email or Google.
  *
- * The account's id is minted here rather than by Better Auth, so the
- * claim can be written against it before the row exists: Better Auth
- * makes the user, so no batch of ours can hold both, and the claim's
- * hold (`invite_redemptions.held_until`) is what covers the gap.
+ * With invite-only on, the account's id is minted here, not by Better Auth,
+ * so the claim can be written against it before the row exists: no batch of
+ * ours can hold both, and the claim's hold (`invite_redemptions.held_until`)
+ * covers the gap.
  */
 /**
  * What every account is made without: a name, and an image (a sign-up's

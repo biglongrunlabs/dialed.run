@@ -211,21 +211,12 @@ async function filersOf(productIds: readonly string[]) {
     .orderBy(desc(productCorrections.createdAt));
 }
 
-/**
- * Which queue row a decision is about.
- */
 export interface CorrectionKey {
   productId: string;
   field: CorrectionField;
   value: string;
 }
 
-/**
- * What Apply answers. A name that another of the brand's products already
- * has would break `products_brand_name`, and the Desk has no Merge
- * (R48·130: that is a Decline, and Duplicates), so it is refused with an
- * answer the row can say.
- */
 /**
  * What Apply did: `applied` (a repeat read after the first landed too),
  * or refused because another product of the brand has that name (at the
@@ -477,8 +468,8 @@ export async function declineCorrection({
   key: CorrectionKey;
   reason: DeclineReason;
 }>): Promise<void> {
-  // Nobody left waiting (a repeat) writes nothing: every write below is
-  // keyed on the filers' ids, and an empty `inArray` matches no row.
+  // Nobody left waiting (a repeat) writes nothing: the update matches the
+  // filers' own rows and each notice is one filer's, so none means none.
   const { filers, product } = await toDecide(key, false);
   const said = reason === "none" ? undefined : DECLINE_REASON_LABELS[reason];
   const kept = `We kept the ${CORRECTION_FIELD_NOUNS[key.field]} on ${product.name} as it is.`;

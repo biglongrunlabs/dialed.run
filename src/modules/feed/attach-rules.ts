@@ -10,24 +10,15 @@ import { changePiecesInput } from "./inputs";
 import { redirectTo } from "./redirect";
 
 /**
- * The kit A2 sends: the server's own item-id list, plus round 20's rule
- * that there has to be one. *"A kit is required … tapping it with none
- * chosen marks the closet-picker group with the message band 'Pick at
- * least one piece.'"* Read from `changePiecesInput`, which holds the
- * server to the same rule for a logged kit (#1258), and which reads its
- * id shape and its cap from `attachKitInput`, so none of them can drift;
- * the sentence lives in that schema, because that is where error copy
- * lives.
+ * The kit A2 sends. Read from `changePiecesInput`, so the screen and the server
+ * share the id shape, the cap, the at-least-one rule and its sentence.
  */
 export const kitChoice = changePiecesInput.shape.itemIds;
 
 /**
- * The row's message when photos did not go up after the kit did, for the
- * number still held (the owner, 2026-11-14, #659).
- *
- * The photos are secondary (CLAUDE.md law 5): the entry exists, so this
- * is never the attach band's "Nothing attached". It says what is true and
- * the two ways on — Next sends them again, Remove goes on without them.
+ * The row's message when photos did not go up after the kit did. The photos are
+ * secondary (law 5): the entry exists, so this is never the attach band's
+ * "Nothing attached".
  */
 export function photosNotSent(held: number): string {
   return held > 1

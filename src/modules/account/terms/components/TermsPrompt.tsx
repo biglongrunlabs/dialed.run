@@ -20,11 +20,8 @@ import {
 } from "../../components/ActionCard";
 
 /**
- * The terms prompt's actions, needed identically by `TermsPrompt` and
- * `AcceptOrLeave` — Rules of Hooks is why there are two functions at all:
- * `TermsPrompt` returns before any hook runs when there is nothing to ask,
- * and `AcceptOrLeave` is only ever mounted once that gate has passed, with
- * its hooks unconditional on every render.
+ * Two components share these: `TermsPrompt` returns early when there is
+ * nothing to ask, so the hooks live in `AcceptOrLeave`, mounted past that.
  */
 type TermsActions = Readonly<{
   accept: (input: { data: { version: number } }) => Promise<AcceptResult>;
@@ -48,10 +45,8 @@ type TermsActions = Readonly<{
 type Ask = Extract<TermsPromptView, { state: "ask" }>;
 
 /**
- * The two prompts' words (round 29 #6): never accepted — every account so
- * far — and a version bump. Only the kicker, the lead and the read link
- * differ.
- */
+The words for a first acceptance and for a version bump.
+*/
 const PROMPT_COPY = {
   first: {
     kicker: "Terms",
@@ -66,18 +61,10 @@ const PROMPT_COPY = {
 } as const;
 
 /**
- * The terms prompt (task 126, ACC-6; round 29 #6, round 30 #4): what a
- * signed-in runner whose latest acceptance is below the current terms sees
- * before anything else, the way "Keep your account?" is seen — a page on
- * the signed-out panel, not a sheet, because it gates every route.
- *
- * In order: the kicker and lead for this runner; the owner's WHAT CHANGED
- * summary, for a version bump that has one; "Read the Terms" on its own
- * line; D-102's warning when a refused save brought them here; Accept, the
- * only filled button; and the escape line, which carries both ways out —
- * Log out, or their account, where Get a copy and Delete account stay
- * open while they are behind (D-95). Accept records the version this page
- * showed.
+ * The terms prompt (ACC-6): a page and not a sheet, because it gates every
+ * route. The escape line links to the account, where Get a copy and Delete
+ * account stay open to a runner who is behind (D-95). Accept records the
+ * version this page showed.
  */
 export function TermsPrompt({
   view,
@@ -199,10 +186,8 @@ function AcceptOrLeave({
 }
 
 /**
- * The owner's WHAT CHANGED summary (round 29 #6): one to three lines as a
- * plain list on `--tint`, never a diff. With no lines — every first
- * acceptance, and a bump the owner wrote no summary for, as for v1 — the
- * block is left out.
+ * The owner's WHAT CHANGED lines, never a diff. A first acceptance and a bump
+ * with no summary have none, and no block.
  */
 function WhatChanged({
   lines,
@@ -230,11 +215,9 @@ function WhatChanged({
 }
 
 /**
- * What a failed or refused Accept leaves true. Refused because the terms
- * changed again under the page (round 29 #6), it is `NOT ACCEPTED` directly
- * above Accept with no Try again — the page has already loaded the newer
- * version, and the next Accept records that — in the same band, and under
- * the same part name, as the screen's other control failures.
+ * Also the kicker when the terms changed under the page. That band has no Try
+ * again: the page has reloaded the newer version, which the next Accept
+ * records.
  */
 const NOT_ACCEPTED = "Not accepted";
 
@@ -246,24 +229,14 @@ export function returnNote(page: string): string {
   return `After you accept, you'll go back to ${page}. What you typed wasn't kept.`;
 }
 
-/**
- * The escape line's link colour (`Leaving.tsx` has none of its own): the
- * prompt is the same kind of page, but only this one links out of its
- * copy.
- */
 const INLINE_LINK = "text-ink underline underline-offset-4";
 
 /**
- * Log out, set in the escape line's sentence (round 30 #4: the line
- * "carries both exits", and round 29's Log out pill is gone). A button is
- * never an inline target (rule 03), so it keeps its 44px hit area.
+ * Log out, inside a sentence. A button is never an inline target (rule 03),
+ * so it keeps its 44px hit area.
  */
 const INLINE_BUTTON =
   "target inline-flex cursor-pointer items-center border-none bg-transparent p-0 text-body text-ink underline underline-offset-4";
 
-/**
- * Accept pressed after the terms changed again under the page: nothing was
- * recorded, and the page now shows the newer version.
- */
 export const STALE =
   "The terms changed again while this page was open. Read them once more.";

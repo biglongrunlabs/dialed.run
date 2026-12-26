@@ -6,30 +6,18 @@ import { useHydrated } from "./use-hydrated";
 import { Wordmark } from "./Wordmark";
 
 /**
- * The one signed-out frame (Round 55 · 176): landing, auth, request
- * access, takedown, legal, /open-source, the public profile and kit, and
- * the signed-out 404 all wear it.
+ * The one signed-out frame: landing, auth, the reading pages, the public
+ * profile and kit, and the signed-out 404 wear it. It never draws the tab bar
+ * or the product bar, since every tab is a signed-in place.
  *
- * - **The bar**, at every width: 56 on the phone and 64 from 720 up, on
- *   paper with a hairline foot, its content edge on MEASURE.page. The
- *   pink-bracketed `[dialed.run]` at TYPE.title links home. On the right,
- *   Log in as a text link, and from 720 up Request access as the 44 pink
- *   pill. **A page that is one of those two drops its own** — read from
- *   the path, so no page has to say which it is. A signed-in runner on a
- *   public page sees the page's own way into the app (`intoApp`, the ink
- *   pill) in their place.
- * - **The footer**: the five links, in round 27 #12's order then design
- *   136's removal request.
+ * The bar drops Log in or Request access on that page itself, read from the
+ * path so no page has to say which it is. `intoApp` replaces both for a
+ * signed-in viewer.
  *
- * Never the tab bar and never the product bar: every tab is a signed-in
- * place (round 22, Auth §2).
+ * It stamps hydration, as `Layout` does, for the e2e suite's wait.
  *
- * It stamps hydration, as `Layout` does, so a page that wears it directly
- * (the landing page, the public pages) needs nothing else for the e2e
- * suite's wait.
- *
- * `reloadDocument` is the public pages' (`feed`'s `PublicFrame`): a page
- * the edge cached for nobody must not carry "nobody" into the app.
+ * `reloadDocument` is the public pages' (`PublicFrame`): a page the edge
+ * cached for nobody must not carry "nobody" into the app.
  */
 export function SignedOutFrame({
   intoApp,
@@ -117,15 +105,12 @@ function BarAsks({
 }
 
 /**
- * The footer's links (task 126, ACC-13; D-52; round 27 #12: "Footer order
- * everywhere: Privacy · Terms · Copyright"; round 29 #9's Open source;
- * design 136's removal request, which the TAKE IT DOWN Act asks to be
- * clear and conspicuous, so it is on every page). Each links even while
- * its page answers X1 (D-81). TYPE.small in `--quiet`, underlined.
+ * The footer's links. The removal request is on every page because the TAKE IT
+ * DOWN Act asks for it to be clear and conspicuous. Each links even while its
+ * page answers X1 (D-81).
  *
- * The gaps are the links' own padding, not `gap-x` (#632 A-03): padded,
- * every link clears 44 and every gap is the same 16px. The row's negative
- * margin keeps the first word on the content edge.
+ * The gaps are the links' own padding, not `gap-x`, so every link clears 44;
+ * the row's negative margin keeps the first word on the content edge.
  */
 const FOOTER_LINKS = [
   // The policy's name everywhere else; Settings' "Privacy" is the

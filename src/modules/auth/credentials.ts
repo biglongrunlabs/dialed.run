@@ -33,21 +33,11 @@ import { authClient } from "./auth-client";
 /**
  * Signing in and signing up, as promises that reject.
  *
- * Better Auth returns `{ error }` rather than rejecting, and
- * `useFormSubmit` classifies a *throw* into the failure band — so a
- * returned error object reads as a success and the form announces "signed
- * in" to someone who is not. Translating it is the whole job here, and
- * the translation has two outcomes (round 22, Au3 and Au4):
- *
- * - **A field failure**, thrown as a field issue `useFormSubmit` already
- *   knows how to land: the wrong password, on Password, and a taken email
- *   at Create account, on Email. *"The fix is inside the form, so it's
- *   yellow."*
- * - **A form failure** for everything else — a fault, a rate limit —
- *   carrying the status so the band can say which (`AuthRejected`).
- *
- * This lives in the module rather than in the two route files because a
- * route holds no decisions — see `test/architecture/server-functions-are-glue`.
+ * Better Auth returns `{ error }` rather than rejecting, and `useFormSubmit`
+ * classifies a *throw*, so an untranslated error reads as a success. A refusal
+ * the form can fix is thrown as a field issue (`AuthFieldError`); a closed
+ * account as its notice (`AccountClosedRefusal`); anything else is the band's,
+ * carrying the status (`AuthRejected`) or its own words (`AccessRefused`).
  */
 
 /**
@@ -81,14 +71,9 @@ interface ClientError {
 const UNKNOWN_CREDENTIALS = "INVALID_EMAIL_OR_PASSWORD";
 
 /**
- * The refusals each form lands on a field, by Better Auth's code:
- * everything else it says is the band's.
- *
- * Sign-up has one: a password the breach screen found
- * (`breached-password.ts`, NIST SP 800-63B §3.1.1.2). A taken email is no
- * longer one — Au3's exception is retired (round 26 #11), and Better Auth
- * answers a registered address exactly as a new one. Log-in has one, and
- * it is on Password whichever half was wrong.
+ * The refusals a form lands on a field, by Better Auth's code; everything else
+ * is the band's. A taken email is never one: Better Auth answers a registered
+ * address exactly as a new one.
  */
 type FieldRefusals = ReadonlyMap<
   string | undefined,
@@ -115,9 +100,8 @@ const NEW_PASSWORD_REFUSALS: FieldRefusals = new Map([
 ]);
 
 /**
- * Sign-up's: a breached password, and the invite code's refusals on the
- * code's own field (round 26 #20, under INVITE CODE) — a used code reads
- * as an invalid one.
+ * Sign-up's: a breached password, a missing date of birth, and the invite
+ * code's refusals, each on its own field. A used code reads as an invalid one.
  */
 const SIGN_UP_REFUSALS: FieldRefusals = new Map([
   [BREACHED_CODE, BREACHED_REFUSAL],
@@ -175,11 +159,9 @@ interface SignInValues {
 }
 
 /**
- * A refusal from the ban gate (`ACCOUNT_CLOSED`) is neither a field nor
- * the band: it is design-deltas item 23's notice, which the page draws
- * above the form. The gate refuses only after the password checks out,
- * so the notice does confirm it was right; the owner accepted that,
- * because the account cannot be used (2026-10-12).
+ * The ban gate's refusal is drawn as a notice above the form. It does confirm
+ * the password was right; the owner accepted that, because the account cannot
+ * be used.
  */
 export async function signIn(values: SignInValues): Promise<void> {
   const { error } = await authClient.signIn.email(values);
@@ -192,8 +174,9 @@ export async function signIn(values: SignInValues): Promise<void> {
 }
 
 /**
- * What sign-up carries beside Better Auth's own body (ACC-5): the invite
- * code and the Turnstile token, as the headers its before-hook reads.
+ * What sign-up carries beside Better Auth's own body (ACC-5): the invite code,
+ * the date of birth and the Turnstile token, as the headers its before-hook
+ * reads.
  */
 export interface Admission {
   readonly inviteCode?: string | undefined;
@@ -214,13 +197,9 @@ function admissionHeaders({
 }
 
 /**
- * Better Auth's `user.name` is required by its sign-up endpoint and read by
- * nothing here: a runner's name is their handle, picked at O0 (round 26 #7),
- * which lives on `user_profiles`. So it is sent empty rather than asked for,
- * and the server blanks whatever else arrives (owner, 2026-09-27).
- *
- * A Turnstile refusal is the band's, as `NOT SENT` (round 27 #12); the
- * code's refusals are the code field's.
+ * Better Auth's sign-up requires a `name`, and nothing here reads it: a
+ * runner's name is their handle, on `user_profiles`. So it is sent empty, and
+ * the server blanks whatever else arrives.
  */
 export async function signUp(
   values: SignInValues & {
@@ -307,17 +286,12 @@ export async function signOut(): Promise<void> {
 }
 
 /**
- * Asks Better Auth where Google's consent screen is, without going there.
+ * Asks Better Auth where Google's consent screen is, without going there:
+ * `disableRedirect`, because an answer can arrive for an attempt the runner has
+ * already cancelled, and a redirect fired inside the client would take them
+ * anyway.
  *
- * `disableRedirect` so the caller decides whether to leave: Au5's *"tapping
- * Log in cancels the Google attempt"* means an answer can arrive for an
- * attempt the runner has already abandoned, and a redirect fired from
- * inside the client would take them anyway.
- *
- * `errorCallbackURL` is the page the attempt left from, with its own
- * search (`googleReturn`): Better Auth appends `?error=<code>` to it, and
- * the page reads that code to decide between Au6's band and — for a
- * cancelled consent, *"not an error: return to rest, silently"* — nothing.
+ * A refusal comes back to `errorCallbackURL` with `?error=<code>`.
  */
 export async function googleConsentUrl(
   callbackURL: string,
@@ -330,8 +304,8 @@ export async function googleConsentUrl(
       callbackURL,
       errorCallbackURL,
       disableRedirect: true,
-      // Only Au2 asks to make an account, and only with its code and its
-      // Turnstile token (ACC-5), checked before Google is ever asked.
+      // Only Au2 asks to make an account, which is what has the before-hook
+      // check its headers before anyone is sent to Google.
       ...(signUp !== undefined && { requestSignUp: true }),
     },
     signUp === undefined ? {} : { headers: admissionHeaders(signUp) },
@@ -346,10 +320,8 @@ export async function googleConsentUrl(
 }
 
 /**
- * Why the Google attempt was refused, as its band says it: the way in's
- * refusals in their own words (the code's as round 28 #9's `NOT CREATED`,
- * Turnstile's as `NOT SENT`), and anything else as the status it came
- * with.
+ * Why the Google attempt was refused, as its band says it: a known refusal in
+ * its own words, anything else as its status.
  */
 function googleRefusal(error: ClientError): Error {
   if (error.code === ACCESS_CODES.turnstile) return turnstileRefused();

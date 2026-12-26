@@ -6,23 +6,13 @@ import { SignedOutFrame } from "../../../ui/SignedOutFrame";
 import { signedInAs } from "../signed-in-as";
 
 /**
- * `/` — the landing page (Round 55 · 175).
- *
- * Signed out it wears the one signed-out frame (176), whose bar already
+ * `/`, the landing page. Signed out it wears the signed-out frame, whose bar
  * holds Log in and, from 720 up, Request access. Signed in it wears the
- * product's own shell, whose bar holds Log a run, and the hero never
- * repeats it: it ends on "Go to your feed".
+ * product's shell, whose bar holds Log a run, so the hero never repeats it.
  *
- * **The hero** sits on MEASURE.page's left edge, 96 under the bar at the
- * desk. The headline breaks by sentence: "LOG IT." always starts its own
- * line, and the first sentence balances over its lines. The right half
- * is the image slot, still open under #523, so nothing is drawn there.
- * No other sections until the owner gives copy (151b is #523).
- *
- * Signed in on the phone, the landing has no title row for the bell to
- * end, so it gets one (R57·271, #716): who is signed in, in MONO.xs, and
- * the bell at its end, above the headline. The hero never shares a line
- * with a control.
+ * The hero's right half at the desk is left empty for an image (#523). On the
+ * phone, signed in, a first row holds who is signed in and the bell, so the
+ * hero never shares a line with a control.
  */
 export function Landing<TBell extends object>({
   viewer,
@@ -63,17 +53,11 @@ export function Landing<TBell extends object>({
   );
 }
 
-/**
-The signed-in landing's runner: their handle, if any, and their bell's state.
-*/
 interface SignedInViewer<TBell> {
   readonly username: string | undefined;
   readonly bell: TBell;
 }
 
-/**
- * Signed out: the one signed-out frame around the hero and its ask.
- */
 function SignedOutLanding(): JSX.Element {
   return (
     <SignedOutFrame>
@@ -102,8 +86,7 @@ function Hero({ children }: Readonly<{ children: ReactNode }>): JSX.Element {
       className="pt-12 pb-16 desk:grid desk:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] desk:gap-12 desk:pt-24"
     >
       <div className="flex flex-col items-start gap-5 wide:gap-6">
-        {/* MARKETING.hero (round 31): Home's h1 is the one fluid step,
-            44 at 390 to 76 at 1180 (#674). */}
+        {/* MARKETING.hero: the one fluid type step, for this h1 only. */}
         <h1 className="m-0 font-display text-hero uppercase">
           {/* By sentence: the first balances over its lines, and "Log
               it." always starts its own. One heading, read as one line. */}
@@ -127,17 +110,13 @@ function Hero({ children }: Readonly<{ children: ReactNode }>): JSX.Element {
 const GO_TO_FEED_CLASS = `target ${INK_PILL} no-underline`;
 
 /**
- * The phone's pink pill (`ACTION_PILL`, R61·334.1): below 720 the bar
- * holds only Log in, so Request access moves into the hero, and shows
- * once per view. As wide as the hero's column (a guess, Design 347: the
- * kind's one size is read as its height and sides).
+ * Below 720 the bar holds only Log in, so Request access moves into the hero,
+ * and shows once per view.
  */
 const REQUEST_ACCESS_CLASS = `target ${ACTION_PILL} self-stretch no-underline wide:hidden`;
 
 /**
- * Request access on the phone (from 720 up the bar holds it), then the
- * cross-link for someone with a code (176: quiet text, a bold ink
- * underlined link).
+ * Request access on the phone, then the cross-link for someone with a code.
  */
 function SignedOutAsk(): JSX.Element {
   return (

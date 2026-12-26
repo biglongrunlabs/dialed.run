@@ -110,10 +110,6 @@ function useLanding(): {
   };
 }
 
-/**
- * One cause's line and its Approve-them-all, which opens the release's
- * sheet.
- */
 function ReleaseLine({
   burst,
   since,
@@ -239,9 +235,6 @@ function ReleaseSheet({
   );
 }
 
-/**
- * How a release that did not finish ended, or `undefined` while none has.
- */
 type Ending = "stopped" | "failed" | undefined;
 
 /**
@@ -306,10 +299,9 @@ function SecondPress({
 }
 
 /**
- * A release, run a batch a press until nothing is left or Stop is asked
- * for, counting what is approved across every run (owner, 2026-11-02). A
- * failed batch is the control's failure, kicker NOT FINISHED; its band is
- * drawn by the sheet with how far it got.
+ * A release: one press runs batch after batch until nothing is left or Stop
+ * is asked for, and the count carries across presses. The sheet draws a
+ * failed batch's band, with how far it got.
  */
 function useRelease(
   burst: WaitingHolds,

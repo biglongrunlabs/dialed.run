@@ -15,10 +15,8 @@ export function reminderDayLabel(day: string): string {
 }
 
 /**
- * Round 56 · 250: A1 names the day a Strava reminder carried, under "Enter
- * the run by hand", the only path the day reaches (R1's Started starts on
- * it). A dropped file's own start wins, so nothing else on A1 reads it.
- * With no reminder there is no line.
+ * Names the day a Strava reminder carried, under "Enter the run by hand":
+ * only R1's Started uses the day, because a file has its own start.
  */
 export function ReminderDayLine({
   day,

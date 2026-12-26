@@ -4,13 +4,9 @@ import { Dotted } from "./dotted";
 import { Mono } from "./Mono";
 
 /**
- * Onboarding's steps, in order (round 47 #120, which redraws round 26's
- * four as three): the handle, then the city and the tap list, both
- * optional. P2.5 — naming what the tap list added — is not a step; it
- * keeps the tap list's kicker with the bar full.
- *
- * One table, so the count in "of 3", the bar's segments and which steps
- * say Optional cannot disagree.
+ * Onboarding's steps, in order. P2.5, naming what the tap list added, is not
+ * one: it keeps the tap list's kicker with the bar full. One table, so the
+ * count, the bar and "Optional" agree.
  */
 const ONBOARDING_STEPS = [
   { step: "handle", isOptional: false },
@@ -21,8 +17,7 @@ const ONBOARDING_STEPS = [
 export type OnboardingStep = (typeof ONBOARDING_STEPS)[number]["step"];
 
 /**
- * How many steps there are: P3's full bar draws one segment for each, so
- * the close cannot show a bar the steps before it do not (#630 F-09).
+ * P3's full bar draws one segment for each, so the two bars agree.
  */
 export const ONBOARDING_STEP_COUNT = ONBOARDING_STEPS.length;
 
@@ -42,9 +37,7 @@ export function OnboardingProgress({
   const step = `Step ${String(index + 1)} of ${String(ONBOARDING_STEPS.length)}`;
   return (
     <div data-part="onboarding-progress" className="flex flex-col gap-6">
-      {/* Each segment is a 2px rule, the only widths under SPACE[1] the
-          contract has (tokens.js: "1px and 2px exist only as border
-          widths"); the board's 3px bar and 6px gaps are not values. */}
+      {/* A 2px border: the contract has 1px and 2px only as border widths. */}
       <div aria-hidden="true" className="flex gap-2">
         {ONBOARDING_STEPS.map(({ step }, segment) => (
           <span

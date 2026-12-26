@@ -23,9 +23,8 @@ export const Route = createFileRoute("/notifications/")({
 });
 
 /**
- * DS3: notifications is a panel at desk, not a 620 column (R-102). The
- * heading is the list's own, because Mark all read sits beside it and
- * holds state a route may not.
+ * `Page` gets no `title`: the list draws its own h1, in TYPE.title and its
+ * own case, where `Page` would set it in uppercase TYPE.display.
  */
 function NotificationsPage() {
   const { data, bell } = Route.useLoaderData();

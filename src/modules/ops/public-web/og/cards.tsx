@@ -4,18 +4,12 @@ import { verdictLabel, type VerdictValue } from "../../../../lib/contracts";
 import { OG_PALETTE } from "./palette";
 
 /**
- * The share cards (OPS-16; design round 26 #22; decision D-51), as element
- * trees for satori, which lays them out with flexbox and paints a PNG.
- * Satori reads inline styles only — no classes, no custom properties —
- * which is why these are style objects and the colours are literal.
+ * The share cards, as element trees for satori, which reads inline styles
+ * only (no classes, no custom properties), so these are style objects and
+ * the colours are literal.
  *
  * **Never the photo, the note, the route or a flag.** `EntryCardData` has
- * no field that could carry one, so the rule is the type's rather than a
- * check someone could forget: a card cannot render what it is not given.
- *
- * Both cards are laid out at 600×315 for a 2× export, in contract steps:
- * the default card is round 31's, which names them, and the kit's card is
- * round 41 #86e's, "on the default card's grid".
+ * no field that could carry one: a card cannot render what it is not given.
  */
 
 export const OG_WIDTH = 1200;
@@ -95,18 +89,13 @@ const CARD_STYLE = {
 } as const;
 
 /**
- * The default card's scale (round 31 #6, D-107): laid out at 600×315 and
- * exported at 2×, so every contract value below is doubled. Round 31 names
- * the contracts it uses, which is what makes these the card's numbers
- * rather than the board's drawing.
+ * Cards are laid out at 600×315 and exported at 2×, so every contract
+ * value below is doubled.
  */
 const DEFAULT_SCALE = OG_WIDTH / 600;
 
 /**
- * The default card (round 31 #6; D-107): home, profiles, and anything not
- * shareable, on both hosts. The wordmark at TYPE.title, "Wear what worked."
- * at TYPE.display — the hero's line, so the card and the hero say the same
- * thing — and the address at MONO.sm in `--muted`, inside SPACE[8].
+ * The default card: home, profiles, and anything not shareable.
  */
 export function DefaultCard(): JSX.Element {
   return (
@@ -190,12 +179,8 @@ function mono(size: number, trackingEm: number) {
 }
 
 /**
- * A public kit's card (round 41 #86e): the default card's grid — 600×315
- * at 2×, ink ground, SPACE[8] in — with the handle and the day at the top
- * opposite the wordmark, the conditions in TYPE.display beside the
- * verdict's chip, the four stats in MONO.md, the kit as one line in
- * TYPE.body, and Visual Crossing's credit bottom right in TYPE.micro when
- * the conditions are theirs (round 39 #67, D-144). Never the photo or the
+ * A public kit's card, on the default card's grid. Visual Crossing's credit
+ * shows whenever the conditions are theirs (D-144). Never the photo or the
  * caption: `EntryCardData` has no field for either.
  */
 export function EntryCard({

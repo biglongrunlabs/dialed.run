@@ -11,14 +11,9 @@ import { AGE_CODES, AGE_COPY } from "../../lib/contracts/age";
 import type { ControlFailure, FormFailure } from "../../ui";
 
 /**
- * Every sentence the two auth forms say about a failure, from the Auth
- * board (round 22, items 1–2), in one place.
- *
- * These are the server's answers put into words, so there is no schema to
- * hold them — the schema's messages are for what the form can check
- * before the round trip ("Enter your password."), and these are for what
- * only the server knows. One table rather than a sentence at each throw
- * site, so the page and its tests read the same string.
+ * The auth forms' words for what only the server knows; what a form can check
+ * before the round trip is the schema's to say. One table, so the page and
+ * its tests read the same string.
  */
 export const AUTH_COPY = {
   /**
@@ -82,9 +77,8 @@ export const AUTH_COPY = {
 } as const;
 
 /**
- * Round 27 #12: a Turnstile refusal is `NOT SENT`, on Au2 and Au5 alike —
- * nothing reached the server's decision, so "not signed in" would be the
- * wrong fact.
+ * A Turnstile refusal's kicker: nothing reached the server's decision, so
+ * "Not signed in" would be the wrong fact.
  */
 export const NOT_SENT = "Not sent";
 
@@ -95,30 +89,24 @@ export const NOT_SENT = "Not sent";
 export const NOT_CREATED = "Not created";
 
 /**
- * *"'Not signed in', not 'Nothing saved'. Auth saves nothing, so the
- * contract's opener would be false. Same block, same place, same Try
- * again. This is the only form that changes the two words."*
- */
+Au1's opener in place of "Nothing saved": a log-in saves nothing.
+*/
 export const AUTH_KICKER = "Not logged in";
 
 /**
- * A band about the way in. `retry` is false for a refusal whose fix is
- * not pressing again — the code field above, or another page — so its
- * band carries no Try again (round 28 #9).
+ * A band about the way in. `retry` is false for a refusal that pressing again
+ * cannot fix, so its band carries no Try again.
  *
- * **No band names a page to go to** (Round 55 · 177): "a band never
- * repeats a line the page already shows", and the page always shows it —
- * Au2's "No code? Request access" under the Google band, and Au1's "New
- * here? Create an account" at its foot.
+ * **No band names a page to go to**: the page already shows that link under
+ * the band or at its foot.
  */
 export interface AuthBand extends ControlFailure {
   readonly retry?: false | undefined;
 }
 
 /**
- * A refusal the way in made (ACC-5) that belongs in a band rather than on
- * a field: Turnstile's on the form, and every refusal on Au2's Google
- * button — whose band is the only place its failure can be said (Au6).
+ * A refusal the way in made (ACC-5) that belongs in a band rather than on a
+ * field, from a form or from the Google button.
  */
 export class AccessRefused extends Error implements AuthBand {
   readonly kicker: string;
@@ -160,9 +148,6 @@ const AGE_REFUSED_BAND: AuthBand = {
   retry: false,
 };
 
-/**
-The age refusal, as a band says it.
-*/
 export function ageRefused(): AccessRefused {
   return new AccessRefused(AGE_REFUSED_BAND);
 }
@@ -176,9 +161,6 @@ function regionBlockedBand(): AuthBand {
   return { kicker: NOT_CREATED, message: regionBlockedCopy(), retry: false };
 }
 
-/**
-The blocked state's refusal, as a band says it.
-*/
 export function regionRefused(): AccessRefused {
   return new AccessRefused(regionBlockedBand());
 }
@@ -275,12 +257,8 @@ export function turnstileRefused(): AccessRefused {
 }
 
 /**
- * What the server said, kept by the form so the band can name it.
- *
- * `useFormSubmit` classifies a throw into network / server / session and
- * nothing finer, which is right for every other form and one short here:
- * Au4 tells a rate limit apart from a fault. The status is the one extra
- * fact, and it travels on the error rather than through a second channel.
+ * A refusal the band words by its status: none of `useFormSubmit`'s failure
+ * kinds is a rate limit, and Au4 tells one from a fault.
  */
 export class AuthRejected extends Error {
   readonly status: number;
@@ -305,9 +283,6 @@ export class AccountClosedRefusal extends Error {
   }
 }
 
-/**
-Whether the last submit was refused because the account is closed.
-*/
 export function isAccountClosed(
   failure: FormFailure | undefined,
   cause: unknown,
@@ -316,14 +291,9 @@ export function isAccountClosed(
 }
 
 /**
- * The band for a failed submit — its kicker and its sentence — or nothing
- * when there is no band to show. A closed account has none: its notice
- * sits above the form instead (design-deltas item 23).
- *
- * A fault (the server's, the connection's, a rate limit) opens with the
- * page's `kicker`: "Not signed in" on Au1, "Not created" on Au2, where
- * every refusal band says what did not happen (Round 71 · 421; owner,
- * 2026-12-09). A refusal of the way in keeps its own.
+ * The band for a failed submit, or nothing. A closed account has none: its
+ * notice sits above the form instead. A fault opens with the page's
+ * `kicker`; a refusal of the way in keeps its own.
  */
 export function authFailure(
   failure: FormFailure | undefined,
@@ -349,22 +319,13 @@ The Form Contract's opener, as `useFormSubmit` announces it.
 const CONTRACT_OPENER = "Nothing saved.";
 
 /**
- * The screen's one status sentence, with the auth opener.
+ * The screen's one status sentence, with the page's opener in place of the
+ * Form Contract's "Nothing saved." A band is said in its own words, and
+ * Google's band speaks through the same region.
  *
- * `useFormSubmit` announces "Nothing saved. One field needs a fix." — the
- * Form Contract's opener, which the Auth board replaces for these two
- * forms only (Au3: *"Status region: 'Not signed in. One field needs a
- * fix.'"*). A band's sentence is the band's own, so the region and the
- * block say the same words — and the screen has one region, so Google's
- * band (Au6) speaks through it too, after the form's own if both failed.
- *
- * The form's band speaks only while the form's sentence does: that
- * sentence goes on the runner's first input after the failure (R-179), and
- * the band, which stays drawn, must not keep saying it in its place.
- *
- * **The opener is the page's** (Round 71 · 421): "Not signed in" on Au1,
- * and "Not created" on Au2, as its Google refusals say, since a runner
- * creating an account was never signing in.
+ * The form's band speaks only while the form's sentence does: that goes on
+ * the runner's first input after the failure (R-179), and the band, which
+ * stays drawn, must not keep saying it.
  */
 export function authStatus({
   status,

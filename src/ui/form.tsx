@@ -16,33 +16,18 @@ import type {
 } from "./use-form-submit";
 
 /**
- * The render half of the Forms & failure contract (docs/product.md).
+ * The render half of the Forms & failure contract (docs/product.md). Two rules
+ * are easily lost:
  *
- * Ported from `design/src/ui/FormField.tsx`, which is a prototype in inline
- * hex; these are the same pixels expressed in the brand tokens, so a token
- * change moves the forms with everything else.
+ * - A field error is marked, not reddened: border weight plus a hi-viz band.
+ * Pink is action in this palette, never failure, and no mark is carried by hue
+ * alone.
+ * - Nothing in the failure path animates.
  *
- * The contract's own summary: a form that uses these cannot get it wrong, a
- * form that hand-rolls any of them is a review failure. The two things most
- * easily lost in a port, both load-bearing:
- *
- * - **A field error is marked, not reddened.** The signal is border weight
- *   plus a hi-viz band. Pink is action in this palette and never failure,
- *   and no mark is ever carried by hue alone.
- * - **Nothing in the failure path animates.** The doctrine is explicit —
- *   "offline / error: nothing, deliberately static" — and a shake is a
- *   spring wearing a costume. The only motion is the button leaving its
- *   pending state.
- *
- * The design also specifies an ink (dark) surface for every one of these
- * (R-36, R48·135): "Border goes 1px rule → 2px ink (2px paper on dark)",
- * "same geometry, darker rule", the same hi-viz band. Nothing here draws
- * it separately, because every class below is a T1 role: on a dark page,
- * a `night` block or an inverted one, `--hairline` is the darker rule
- * (`#2A2A31`) and `--ink` the 2px paper (`#F4F3EF`), and the band's
- * `--failure` with ink text does not change. `test/ui/contrast.dom.test.tsx`
- * pins those values; `test/architecture/palette-only.test.ts` keeps a
- * fixed colour out of this file.
+ * Every class below is a T1 role, so dark pages and ink blocks need no variant
+ * of their own except where one is written.
+ * `test/architecture/palette-only.test.ts` keeps a fixed colour out of this
+ * file.
  */
 
 /**
@@ -61,21 +46,11 @@ export function FormStatus({ children }: Readonly<{ children?: string }>) {
 }
 
 /**
- * The `<form>` every submit form opens with: the ref `useFormSubmit` needs
- * to focus a field, `noValidate` — the browser's own bubbles are a second,
- * unstyled error system that fires before ours and would pre-empt the
- * schema — the submit handler that turns the event into a call to
- * `form.submit`, and the one `FormStatus` region every form mounts.
- * `method="post"`: a press before hydration is the browser's own submit,
- * and it carries the fields in a body rather than the URL
+ * The `<form>` with its scaffolding: the one `FormStatus` region and the error
+ * summary. `noValidate`, because the browser's own bubbles would fire before
+ * the schema. `method="post"`: a press before hydration is the browser's own
+ * submit, and it must carry the fields in a body, not the URL
  * (`test/architecture/forms-declare-a-method.node.test.ts`).
- *
- * Lifted out of `RequestAccess` and `DeskAccess`'s `NewCodeForm`, which had
- * it duplicated line for line: the clone detector caught the same six
- * attributes and the same status region twice, which is the "AuthPage took
- * these as nine separate props" story again (see `FormShell`) one level
- * lower — the scaffolding around the fields rather than the fields' own
- * props.
  */
 export function FormElement({
   form,
@@ -115,30 +90,13 @@ export function FormElement({
 }
 
 /**
- * A labelled control with its message.
+ * The one sentence a field shows when it is wrong: a hi-viz band, never a
+ * colour on the border alone. Exported for controls that do not fit
+ * `FormField`'s box, such as a grid of toggles, so none marks an error its own
+ * way.
  *
- * The message is deliberately *not* a live region: `FormStatus` does the
- * announcing, and two live regions firing at once means one of them is
- * lost. This one is wired by `aria-describedby` instead.
- */
-/**
- * The one sentence a field shows when it is wrong.
- *
- * A hi-viz band, never a colour on the border alone — that is the Forms
- * contract's rule and the reason this is a component rather than a class
- * string: `FormField` and `ChoiceList` both need it, and a second copy is
- * how one of them ends up marking an error some other way.
- *
- * Exported for the third caller, which is neither: O3's tap-list is a grid
- * of toggles whose one error belongs to the group rather than to any chip.
- * A control that does not fit `FormField`'s bordered box still owes the
- * user the same sentence in the same place, and the alternative to
- * exporting this is that control writing its own — the drift one layer
- * down that §Forms & failure exists to stop.
- *
- * The `id` is what `field()`'s `aria-describedby` points at, so the
- * message and the control that owns it agree without either restating the
- * convention.
+ * Not a live region: `FormStatus` announces, and of two firing at once one is
+ * lost. The control's `aria-describedby` points at its `id`.
  */
 export function FieldMessage({
   name,
@@ -183,19 +141,10 @@ function ErrorWords({ message }: Readonly<{ message: string }>): ReactNode {
   return said === undefined ? message : <Spoken shown={message} said={said} />;
 }
 
-/**
- * What every labelled field takes, whatever its caption is.
- *
- * Written out on each of the three, it was the same four members with one
- * renamed — which is precisely the shape the clone detector's semantic
- * mode exists to catch, since a restated set drifts silently: add an
- * `optional` flag to one and nothing makes the other disagree out loud.
- * One type, three captions.
- */
 interface LabelledFieldProps {
   /**
-   * The control's `name`, which is also how `FormErrorSummary` focuses it
-   * and how `FieldMessage` builds the id the control points at.
+   * The control's `name`, which `FormErrorSummary` focuses it by. The hint and
+   * message ids are built from it too, unless `FormField` is given an `id`.
    */
   name: string;
   /**
@@ -210,27 +159,13 @@ interface LabelledFieldProps {
 }
 
 /**
- * What a labelled field is, minus the two things that differ.
+ * What `FormField` and `FieldGroup` share. The caption is passed in because
+ * the choice is not cosmetic: one control gets `<label htmlFor>`, and a group
+ * gets `<legend>`, since a `for` naming a missing id is worse than no label.
  *
- * `FormField` and `FieldGroup` are the same idea — a caption, the control,
- * an optional hint, and the message when it fails — differing only in the
- * caption's element and whether the control gets a box. Written out twice
- * they were 44 duplicated lines and the clone detector said so; that is
- * not a rhyme to suppress, it is one idea with two spellings.
- *
- * The caption is passed in rather than branched on, because the choice is
- * not cosmetic: a single control gets `<label htmlFor>` pointing at its
- * id, and a group gets `<legend>`, since a `for` naming an id that does
- * not exist is worse than no label at all.
- *
- * The hint hides while the field is failing — two sentences under one
- * control, one of them now wrong, is worse than the one that matters
- * alone.
- *
- * Each sentence wears an id built from the control's (`hintIdFor`,
- * `messageIdFor`), and the control names whichever is showing through
- * `describedByFor` — so a hint is heard with its field, not only seen
- * under it. A control passed in raw takes the same call.
+ * The hint hides while the field is failing: one of the two sentences would be
+ * wrong. A control passed in raw must call `describedByFor` itself, so its
+ * hint or message is heard with it.
  */
 function FieldShell({
   name,
@@ -296,11 +231,10 @@ export function alsoDescribedBy(
   };
 }
 
-// The visible legend: `--label`, as the paragraph below says.
 const LEGEND_CLASS = "mb-2 p-0 text-label";
 
-// A legend that is a question — O1's "How do you usually run?" — is
-// TYPE.heading, directly over its answers (R55·227). A name stays mono.
+// A legend that is a question, as O1's warm or cold one is, is TYPE.heading,
+// directly over its answers (R55·227). A name stays mono.
 const QUESTION_LEGEND_CLASS = "mb-2 p-0 font-display text-heading text-ink";
 
 function legendClass(isHidden: boolean, isQuestion: boolean): string {
@@ -309,31 +243,16 @@ function legendClass(isHidden: boolean, isQuestion: boolean): string {
 }
 
 /**
- * A labelled group of controls with **no field box**.
+ * A labelled group of controls with no field box: its members draw their own
+ * boxes. Never wrap one in `field-box`, which takes the focus ring off its
+ * descendants (`ui/a11y.css`): every button in the group would lose its ring.
  *
- * `FormField` draws a bordered box because the control inside it is a
- * borderless input inset by `px-4 py-3`: the box *is* that control's
- * visible boundary. A group whose members draw their own boxes — radio
- * chips, the verdict row — does not need a sixth border around five, and
- * design's round 17 ruled it out in as many words: *"neither the row nor
- * the chips sit inside a field box."*
+ * A `<legend>`, not a `<label htmlFor>`, since there is no one control to
+ * point at. It is the group's only label, so it wears `--label` rather than
+ * `--muted` (T1).
  *
- * Which also fixes a real defect. `field-box` removes the outline from its
- * descendants (`ui/a11y.css`), on the correct assumption that the child is
- * that inset input — so wrapping a *button group* in one suppressed every
- * button's focus ring and left only the container ringed. Tabbing across
- * A3's five verdicts showed no indication of which one had focus, on the
- * single control the whole product turns on. Rule 06's "never removed" was
- * failing by construction.
- *
- * **A `<legend>`, not a `<label htmlFor>`.** There is no one control to
- * point at, and a `for` naming an id that does not exist is worse than no
- * label at all. The legend is the group's only label, so it wears
- * `--label` (T1, round 13) rather than `--muted`.
- *
- * The row or stack the members sit in is the caller's, because it is the
- * one thing that genuinely differs — chips wrap, the verdict is five
- * columns that must not.
+ * The caller lays out the members: chips wrap, and the verdict's five columns
+ * must not.
  */
 function FieldGroup({
   name,
@@ -352,10 +271,8 @@ function FieldGroup({
 >): JSX.Element {
   return (
     <fieldset
-      // The group's hint describes the group, once (#1128, owner,
-      // 2026-12-03): on each radio it was heard with every one of them,
-      // thirteen times for a color. A message still goes on each radio,
-      // because it corrects the answer.
+      // On each radio the group's hint would be heard with every one. A
+      // message stays on each radio, because it corrects the answer.
       aria-describedby={
         hint !== undefined && error === undefined ? hintIdFor(name) : undefined
       }
@@ -378,13 +295,8 @@ function FieldGroup({
 }
 
 /**
- * A field's label, and what sits at its row's right where there is
- * something: both boards put Au1's "Forgot it?" on the Password label row,
- * right-aligned, not under the field (A-06).
- *
- * `--label`, not `--muted`: the mono caption inside the field IS the label
- * (the contract's Forms row says so in as many words), and T1's round-13
- * row bans --muted from being a control's only label on paper.
+ * `FieldCaption`, below: a field's label, with `end` at its row's right.
+ * `--label`, not `--muted`, which T1 bans from being a control's only label.
  */
 /**
  * The id of a field's label, for a control beside the field that is read
@@ -428,19 +340,10 @@ function FieldCaption({
 }
 
 /**
- * A field with a button beside it — the field and **Find** (round 26 #12)
- * is the one today.
- *
- * **The button sits in the box's row, not in the field's.** Beside the
- * whole field it had to guess how far down the box starts, which is the
- * label's height plus the gap — CityFinder guessed `mt-6` against a real
- * 32px, and the two also grew to different heights, so Find sat 8px high
- * and 1.5px short on both screens that carry it. In the box's row the
- * label is above both and `items-stretch` makes the row as tall as the
- * taller of the two and both of them that tall — the box through its
- * grid cell, the button directly — so their edges meet whichever one
- * sets the height. The hint and the message run under the pair, which is
- * where a sentence about either belongs.
+ * Something beside a field's box: CityFinder's Find button, the closet form's
+ * reading mark. It sits in the box's row, not beside the whole field, so
+ * `items-stretch` makes the two the same height with their edges level, and
+ * the hint and message run under the pair.
  */
 function BesideTheBox({
   action,
@@ -479,7 +382,7 @@ export function FormField({
     */
     label: ReactNode;
     /**
-    A button that belongs beside the box — see `BesideTheBox`.
+    What sits beside the box: see `BesideTheBox`.
     */
     action?: ReactNode;
     /**
@@ -493,37 +396,20 @@ export function FormField({
   }
 >): JSX.Element {
   const isInvalid = error !== undefined;
-  // Weight is the signal: 1px rule -> 2px ink, and the box does not grow
-  // when it gains the heavier one.
+  // Weight is the signal: a 1px rule becomes 2px of ink. The second pixel is
+  // an inset ring, a box-shadow, so the box does not grow.
   //
-  // That used to be a 1px padding compensation — `px-[13px] py-[11px]`
-  // against `px-[14px] py-[12px]` — which the 4px grid cannot express:
-  // SPACE is "a 4px step, nothing else. 1px and 2px exist only as border
-  // widths." So the second pixel is an inset ring instead. A ring is a
-  // box-shadow, so it occupies no space at all and there is nothing left
-  // to compensate for.
-  //
-  // Form Contract 02b, carried in tokens.js since round 28: 50 tall
-  // (`min-h-field`, HEIGHT.field), 16px type (`text-field`, TYPE.field,
-  // which the control inherits through preflight's `font: inherit`) and
-  // radius 10 (`rounded-field`). The minimum is the height, with no
-  // vertical padding, so a control can fill the box: a `<select>` that
-  // stretches is a 48px target (plan 161, step 6), where one centred in
-  // padding was 37 and drew a box inside the box.
+  // The 50 (`min-h-field`) is the height, with no vertical padding, so a
+  // control can fill the box: a `<select>` that stretches is a 48px target.
   const box = (
     <div
       data-invalid={isInvalid ? "true" : undefined}
-      // `field-box` (ui/a11y.css) is the focus half: the box is the
-      // control's visible boundary, so the ring lands on it rather than
-      // on the borderless input inset inside it. It also removes the
-      // ring from that input, which is what five `outline-none`
-      // utilities used to do without saying where the ring had gone.
+      // `field-box` (ui/a11y.css) moves the focus ring from the borderless
+      // input to this box, the control's visible boundary. Which is why a
+      // group does not get one: see `FieldGroup`.
       //
-      // Which is why a *group* does not get one — see `FieldGroup`.
-      //
-      // R55·179: the fill is `--panel` in both themes and never changes
-      // with state; the rest edge is `--hairline`, and `--hairline-2` in
-      // dark, where `--hairline` disappears against the panel.
+      // In dark the rest edge is `--hairline-2`, because `--hairline`
+      // disappears against the panel.
       className={
         isInvalid
           ? "field-box flex min-h-field items-center rounded-field border border-ink inset-ring-1 inset-ring-ink bg-panel px-4 text-field"
@@ -584,23 +470,13 @@ function textControlProps(
 }
 
 /**
- * A single-line text control, wired.
+ * A single-line text control, wired: a missing `id`, `name` or
+ * `aria-describedby` is silent, so none is left to the caller.
  *
- * `FormField` owns the label, the mark and the message; this owns the
- * input inside it and the four attributes that are easy to forget — the
- * `id` that the label points at, the `name` that focus-a-field looks up,
- * and the `aria-invalid`/`aria-describedby`/`readOnly` that `field()`
- * returns. Every one of those going missing is silent.
+ * The id is per instance, not the `name`: on a form repeated on every row of a
+ * list, a `name`-built id points every label at the first row's input (R-165).
  *
- * **The id is per instance, not the `name`.** The Desk's Review list
- * repeats a form on every row, and a `name`-built id made every row's
- * label point at the first row's input, so a screen reader heard every
- * later field unlabelled (R-165). `useId()` is unique per instance and
- * stable across server render and hydration; the `name` still does the
- * jobs that are scoped to one form.
- *
- * The input carries no border of its own: the box around it is the mark,
- * and a second border inside it would be two marks for one error.
+ * The input has no border of its own: the box around it is the mark.
  */
 export function TextField({
   name,
@@ -641,20 +517,11 @@ export function TextField({
   onBlur?: ((value: string) => void) | undefined;
   autoComplete?: string | undefined;
   /**
-   * The id of a `<datalist>` holding suggestions for this field.
-   *
-   * Here because two forms needed it and both hand-rolled `FormField` plus
-   * a raw `<input>` to get it — screen F for brands, and P2.5 for brands
-   * and models. That is the shape §Forms & failure warns about: the
-   * primitive exists so a field cannot quietly lose its `id`, its `name`,
-   * or its `aria-describedby`, and a form that rebuilds it to add one
-   * attribute gives all of that up. P2.5's brand field did exactly that
-   * and shipped a datalist nothing pointed at — caught by a test asserting
-   * the `list` named an element that exists.
-   */
+  The id of a `<datalist>` holding suggestions for this field.
+  */
   list?: string | undefined;
   /**
-  A button beside the box, level with it — `FormField`'s `action`.
+  What sits beside the box, level with it: `FormField`'s `action`.
   */
   action?: ReactNode;
 }>): JSX.Element {
@@ -686,14 +553,9 @@ export function TextField({
 }
 
 /**
- * A many-line text control, wired as `TextField` is: the bulk paste's
- * "Product links" box (Design 390.4), one link a line.
- *
- * The box is `FormField`'s, so its edge, its focus ring and its error
- * mark are the single-line field's; the area inside it is taller, in
- * mono, because what goes in it is addresses (390.4 draws them so). It
- * does not wrap a line: a link is one line, and a wrapped one would read
- * as two.
+ * A many-line text control, wired as `TextField` is: the bulk paste's "Product
+ * links" box, one link a line. Mono, because it holds addresses. It does not
+ * wrap: a wrapped link would read as two.
  */
 interface TextAreaFieldProps {
   readonly name: string;
@@ -755,7 +617,6 @@ export function FormErrorSummary({
     <div
       ref={summaryRef}
       tabIndex={-1}
-      // R55·180: kicker, sentence and list at an 8 rhythm, rows 8 apart.
       className="flex flex-col gap-2 border border-ink p-4"
     >
       <Mono step="xs">Nothing saved</Mono>
@@ -768,10 +629,8 @@ export function FormErrorSummary({
               onClick={() => {
                 onFocusField(row.name);
               }}
-              // Its 44 target grows by padding against an equal negative
-              // margin, which adds no layout height (R55·180). A wrapped
-              // row keeps TYPE.body's own leading: 180's 1.4 is not a step,
-              // and a step's leading is not overridden (#653).
+              // The 44 target grows by padding against an equal negative
+              // margin, which adds no layout height.
               className="target -my-3 cursor-pointer border-none bg-transparent px-0 py-3 text-left text-body underline underline-offset-4"
             >
               {typeof row.label === "string" ? (
@@ -789,13 +648,9 @@ export function FormErrorSummary({
 }
 
 /**
- * Round 19's state tints (T1, R-99): `--action-hover` on an `--action`
- * fill and `--ink-hover` on an ink fill, while the pointer is over it
- * (`hover:`, which Tailwind holds to a device that hovers) and while it is
- * pressed (`active:`). "A state, never a resting surface; text stays
- * ink." Not on a button that is off (`aria-disabled`, which a pending
- * submit carries too): it would invite a press the handler holds.
- * Both are exported for a fill drawn by hand.
+ * The state tints: hovered or pressed, on an `--action` or an ink fill. A
+ * state, never a resting surface. Not on an `aria-disabled` button, where it
+ * would invite a press the handler holds. Exported for a fill drawn by hand.
  */
 export const ACTION_HOVER_CLASS =
   "not-aria-disabled:hover:bg-action-hover not-aria-disabled:active:bg-action-hover";
@@ -812,12 +667,10 @@ const CHECKED_INK_HOVER_CLASS =
   "has-[:checked]:hover:bg-ink-hover has-[:checked]:active:bg-ink-hover";
 
 /**
- * A failure band's own button (Try again, Reload): a small ink pill that
- * hugs its words at every width. The band is a notice inside the page,
- * not its surface's primary, so 167.2's width rule does not reach it.
- * A constant because the closet's photo band composes its own band and
- * drew this as a field-radius rectangle (#621, D1-16). The site writes
- * `target` beside it, as it does for the pills below.
+ * A failure band's own button: a small ink pill that hugs its words at every
+ * width, since the band is a notice, not its surface's primary. The site
+ * writes `target` beside it. Exported because the closet's photo band composes
+ * its own.
  */
 export const BAND_PILL = `cursor-pointer rounded-pill border border-ink bg-ink px-4 py-3 text-body font-bold text-ground ${INK_HOVER_CLASS}`;
 
@@ -830,23 +683,15 @@ export const BAND_SECONDARY_PILL =
   "cursor-pointer rounded-pill border border-hairline bg-transparent px-4 py-3 text-body font-semibold text-ink dark:border-hairline-2";
 
 /**
- * The band that says something failed and the fix is not in any field.
+ * The band that says something failed and the fix is not in any field. A
+ * form's sits directly above its submit button (`FormFailureBand`); a
+ * control's sits directly under the control and opens with the state still
+ * true, "Still blocked" (`ControlFailureBand`).
  *
- * One block, two callers, and the difference is only the first word:
+ * Never a toast or a timer, which would take the retry away. No hi-viz: yellow
+ * means "the fix is here", and it isn't.
  *
- * - **A form's** band opens "Nothing saved" and sits directly above the
- *   submit button, where the eyes already are (`FormFailureBand`).
- * - **A control's** band opens with the state that is still true — "Not
- *   marked", "Still blocked" — and sits directly under the control that
- *   failed, because the control has to stay where the thumb left it
- *   (round 23, item 9; design's product.md §4a). `ControlFailureBand`.
- *
- * Never a toast, because a toast takes the retry away with it when it
- * leaves; never a timer, for the same reason; nothing animates in or out.
- * No hi-viz: yellow means "the fix is here", and it isn't.
- *
- * `data-part` and `data-state` are the names round 22 draws the band
- * under, so the conformance harness can find it on either kind of screen.
+ * The conformance specs find it by `data-part` and `data-state`.
  */
 export function FailureBand({
   kicker,
@@ -870,16 +715,15 @@ export function FailureBand({
    */
   onRetry?: (() => void) | undefined;
   /**
-   * What the retry says. "Reload" only where the page itself cannot be
-   * redrawn — round 22's root crash, *"this band alone on paper with
-   * 'Reload'"* — since there pressing again means loading the document.
+   * What the retry says. "Reload" where only loading the document again can
+   * help: the root crash, and a script that failed to load.
    */
   retryLabel?: "Try again" | "Reload";
   retryRef?: RefObject<HTMLButtonElement | null> | undefined;
   /**
-   * The name the band's board draws it under. `control-failure` is Au6's,
-   * for Google's band under its button (round 33); everything else is
-   * round 22's `failure-band`.
+   * The `data-part` the band's board draws it under. `control-failure` is for
+   * some bands under a single control: Google's, the Theme row's, a refused
+   * rename's.
    */
   part?: "failure-band" | "control-failure";
   /**
@@ -926,9 +770,7 @@ export function FailureBand({
         <button
           ref={retryRef}
           type="button"
-          // What it retries, while the status region says the message and
-          // the band's copy is hidden (#1123): "Try again, Couldn't look
-          // that up." (#1639 A12; CityFinder's Use this does the same).
+          // Says what it retries, even while the band's own copy is hidden.
           aria-describedby={id}
           onClick={onRetry}
           className={`target ${BAND_PILL}`}
@@ -1013,22 +855,13 @@ export function ControlFailureBand({
 }
 
 /**
- * The two attributes a control wears while its work is in flight.
+ * The two attributes a control wears while its work is in flight. Never
+ * `disabled`, which drops the element from the tab order and hides why it is
+ * unavailable (rule 07): the guard against a second press is the handler's.
  *
- * **Never the `disabled` attribute** — it drops the element from the tab
- * order and hides why it is unavailable (Accessibility Contract rule 07,
- * Form Contract §5). The guard against a second press lives in the
- * handler, and this only reports the state.
- *
- * A named pair rather than two attributes typed at nine call sites,
- * because the failure mode is writing one of them: `aria-disabled` alone
- * says "unavailable" and never says why, `aria-busy` alone says "working"
- * and still invites the second press. They are one fact and this is one
- * gate for it.
- *
- * `|| undefined` rather than the boolean: React renders `aria-busy="false"`
- * for `false`, and a control that is *not* busy should carry no claim at
- * all rather than a claim in the negative.
+ * A pair, because one alone misleads: `aria-disabled` never says why, and
+ * `aria-busy` still invites the press. `|| undefined`, so an idle control
+ * carries no `aria-busy="false"`.
  */
 export function inFlight(isPending: boolean): {
   "aria-disabled": true | undefined;
@@ -1041,24 +874,12 @@ export function inFlight(isPending: boolean): {
 }
 
 /**
- * A control's label, and what it says instead while it is working.
+ * A control's label, and what it says instead while it is working. Both occupy
+ * one grid cell, so the control does not resize when it flips.
  *
- * **The control does not resize.** Both labels occupy one grid cell, so
- * the width is fixed by the longer of the two and nothing shifts when it
- * flips — which is what lets a button change what it says mid-press
- * without moving the thing underneath it.
- *
- * Pending is the brackets breathing. The label text stays plain, because
- * bracket *notation* is reserved for measured values and a pending verb is
- * not one; the brackets here are the waiting device, which is why they are
- * `aria-hidden` and the verb is not.
- *
- * Extracted from `SubmitButton` when design's round 13 ruled that the
- * eight controls which used to dim themselves to 40% get this treatment
- * instead — *"pending verbs are the rest verb in -ing, in brackets,
- * breathing. Never 'Loading', 'Please wait', 'Processing'."* Nine copies
- * of a grid-stacked label swap is exactly the clone the `dupes` gate is
- * for, and the second copy is where the brackets stop breathing.
+ * The breathing brackets are the waiting device, not the notation for measured
+ * values, so they are `aria-hidden` and the verb is not. The verb is the
+ * resting one in -ing, never "Loading" or "Please wait".
  */
 export function PendingLabel({
   label,
@@ -1075,18 +896,14 @@ export function PendingLabel({
   pendingLabel: ReactNode;
   pending: boolean;
   /**
-  Whether the resting word holds the in-flight label's width, so nothing
-  moves when it is pressed. A pill that must hug its word says no (W2's
-  Unblock, #698 R2-AUTH-01): it grows while in flight instead of carrying
-  the reserve, half empty, at rest.
-  */
+   * Whether the resting word holds the in-flight label's width, so nothing
+   * moves on a press. A pill that must hug its word says no.
+   */
   isReserved?: boolean | undefined;
   /**
-  Where the shorter label sits inside the longer one's width. Centred by
-  default, which is right for a button that centres its words; a text
-  control set flush to a column's edge says which edge, or its word floats
-  inward by half the difference (#632 B-09, E1-07).
-  */
+   * Where the shorter label sits in the longer one's width. A text control
+   * flush to a column's edge names that edge, or its word floats inward.
+   */
   align?: PendingAlign | undefined;
 }>): JSX.Element {
   if (!isReserved)
@@ -1095,18 +912,14 @@ export function PendingLabel({
     <span className={PENDING_ALIGN[align]}>
       <span
         className="[grid-area:1/1]"
-        // `undefined`, not `"visible"`: an explicit "visible" and an
-        // omitted property render identically, so the literal would be a
-        // mutant no test could ever distinguish. Only the hiding half is
-        // a real decision, and it is the half that is asserted.
+        // `undefined`, not `"visible"`: they render the same, so the literal
+        // would be an unkillable mutant.
         style={{ visibility: pending ? "hidden" : undefined }}
       >
         {label}
       </span>
-      {/* Inline, not a flex row (#632 P2a-03, E1-06): a flex row made the
-          words one item, so when they wrapped that item took the whole
-          width and pushed `]` to the far edge. As text, each bracket is
-          glued to the word beside it — there is no space to break at. */}
+      {/* Inline, not a flex row: there, words that wrap take the whole
+          width and push `]` to the far edge. */}
       <span
         className="[grid-area:1/1]"
         style={{ visibility: pending ? undefined : "hidden" }}
@@ -1143,35 +956,17 @@ const PENDING_ALIGN: Readonly<Record<PendingAlign, string>> = {
 };
 
 /**
- * One primary per surface, and its kind says what kind of surface it is
- * (R54·167.1):
+ * A button's width in a column (R54·167.2): full below 720, and from there it
+ * hugs its label, 200 minimum. In a sheet or the signed-out panel, both 390
+ * columns, it stays full width, since hugging there leaves ragged buttons.
  *
- * - `action`, the product flow (A1–A3, manual entry, O1–O3, P3, Add
- *   garment, W1): pink display caps at RADIUS.card, 52 high — the one
- *   filled button that is not a pill (167.3's exception, now in tokens.js's
- *   RADIUS_RULES). The minimum is the height: no vertical padding, since
- *   16 a side over the 24 line made it 56 (#697 R2-SHELL-14). The caps
- *   never wrap (167.2), so one line always fits.
- * - `ink`, account, signed-out, settings Save and confirm sheets: an ink
- *   pill, `HEIGHT.control` high. Not the product's pink, because these
- *   are not product screens.
- * - `chalk`, the Desk's (round 44 #104): a chalk-filled pill in the
- *   ground's ink, 44 high, because on the Desk the main action is often a
- *   removal and nothing should pull the operator toward it.
+ * The hug is a width (`w-fit`), not `self-start`, which would pin each button
+ * to a row's top; a row can still centre buttons of different heights.
  *
- * **Width** (167.2): below 720 a button is full width and stacked. At
- * ≥720 in a column it hugs its label — SPACE 6 a side, 200 minimum —
- * left-aligned. Inside a desk drawer it is the drawer's full width again,
- * stacked: the drawer is a 390 column, so hugging there would leave
- * ragged buttons (`in-data-[slot=sheet]`). The signed-out panel is the
- * same 390 column and fills the same way at every width (R58·266):
- * `in-data-[slot=signed-out-panel]`.
- *
- * The hug is a width (`w-fit`), not an alignment. A fit-content item is
- * not stretched, so in a column it sits at the start as `self-start` did,
- * and a row can still centre its buttons on one line. `self-start` pinned
- * each to the row's top, so a 48 secondary hung from a 52 primary's top
- * edge (#697 R2-ONB-10).
+ * One primary per surface, by its kind (`SUBMIT_TONE`): `action` for the
+ * product flow, `ink` for account, settings and confirms, `chalk` for the
+ * Desk, where nothing should pull the operator toward a removal. A few screens
+ * off the Desk use `chalk` too.
  */
 const HUG_WIDE_CLASS =
   "w-full wide:w-fit wide:min-w-50 wide:in-data-[slot=sheet]:w-full wide:in-data-[slot=signed-out-panel]:w-full";
@@ -1190,13 +985,10 @@ const SUBMIT_TONE = {
   chalk: `inline-flex min-h-11 items-center justify-center self-start rounded-pill border-none bg-ink px-5 font-bold text-ground ${INK_HOVER_CLASS}`,
   ink: `flex ${INK_LOOK} ${HUG_WIDE_CLASS}`,
   /**
-   * The secondary, on every surface (R54·167.1): a hairline pill, 48 high,
-   * the same width rule as the primary beside it. Never alone — a lone
-   * action is the primary and takes its surface's kind. Its tertiary is a
-   * text link. A tone too, for the hairline-pill Save that is a form's
-   * submit (P2.5, R55·229). In dark its edge is `--hairline-2` on every
-   * ground, panel or page, as a field's is (R57·262, #707): `--hairline`
-   * on `--panel` was close to invisible.
+   * The secondary, on every surface (R54·167.1): a hairline pill with the
+   * primary's width rule. Never alone: a lone action is the primary. In dark
+   * its edge is `--hairline-2`, since `--hairline` on `--panel` is close to
+   * invisible.
    */
   secondary: `flex ${SECONDARY_LOOK} ${HUG_WIDE_CLASS}`,
   /**
@@ -1215,8 +1007,8 @@ const SUBMIT_TONE = {
 export const SECONDARY_PILL = `cursor-pointer text-body ${SUBMIT_TONE.secondary}`;
 
 /**
- * The Desk's main action as a class, for the one Desk press that is not a
- * form's submit (the copyright hold's).
+ * The chalk pill as a class, for a press that is not a form's submit. The site
+ * writes `target` beside it.
  */
 export const CHALK_PILL = `cursor-pointer text-body ${SUBMIT_TONE.chalk}`;
 
@@ -1245,35 +1037,26 @@ export const INK_PILL_INLINE = `inline-flex cursor-pointer text-body ${INK_LOOK}
 export const SECONDARY_PILL_INLINE = `inline-flex cursor-pointer text-body ${SECONDARY_LOOK}`;
 
 /**
- * The pink pill (R61·334.1): the shell's and marketing's one ask. Pink
- * fill, ink text, Archivo 700 at TYPE.body, 44 high, SPACE[6] a side, one
- * size: the bars' launcher and Request access, Landing's, the invite
- * card's, the profile's Log a run and the shade sheet's Use this. Not the
- * product flow's primary, which is `ACTION_PRIMARY`'s caps card.
- * `text-accent-ink`, not `text-ink`: text on `--action` is always the
- * fixed ink, on every ground. The site writes `target` beside it.
+ * The pink pill (R61·334.1), the shell's and marketing's one ask. Not the
+ * product flow's primary, which is `ACTION_PRIMARY`. `text-accent-ink`, not
+ * `text-ink`: text on `--action` is the fixed ink on every ground. The site
+ * writes `target` beside it.
  */
 export const ACTION_PILL = `inline-flex min-h-11 cursor-pointer items-center justify-center rounded-pill border-none bg-action px-6 text-body font-bold text-accent-ink ${ACTION_HOVER_CLASS}`;
 
 /**
- * A round button that is its glyph (R61·334.4): 44 round, a hairline
- * edge, the pack's glyph at 20. Not a pill, so no label weight.
- * `aria-disabled` keeps the edge and quiets the glyph. The pager's arrows
- * and a photo's delete. The site writes `target` beside it, and the name.
- *
- * The ruling draws it with no fill. Both of its sites sit on a photo,
- * where an ink glyph has nothing to read against, so it keeps the ground
- * under it (a guess, Design 345).
+ * A round button that is its glyph (R61·334.4). The ruling draws it with no
+ * fill; both of its sites sit on a photo, where an ink glyph has nothing to
+ * read against, so it keeps the ground under it. The site writes `target` and
+ * the name.
  */
 export const ICON_BUTTON =
   "grid size-11 cursor-pointer place-items-center rounded-pill border border-hairline bg-ground p-0 text-ink aria-disabled:text-quiet dark:border-hairline-2";
 
 /**
- * A chip that is pressed, not a radio's label (R61·334.2): onboarding's
- * name suggestions and a piece's "Name it". A hairline edge, 44 high,
- * SPACE[4] a side, its words in MONO.xs (a `Mono` inside); ink when
- * picked, which the site says with `aria-pressed`. Ink, never hue, as
- * `OPTION_CHIP_CLASS` below. The site writes `target` beside it.
+ * A chip that is pressed, not a radio's label (R61·334.2). Ink when picked,
+ * never hue, which the site says with `aria-pressed`. The site writes `target`
+ * beside it, and puts its words in a `Mono`.
  */
 export const CHIP = `inline-flex min-h-11 cursor-pointer items-center justify-center rounded-pill border border-hairline bg-transparent px-4 text-ink aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-ground ${PRESSED_INK_HOVER_CLASS}`;
 
@@ -1287,20 +1070,16 @@ export const LIST_PILL =
   "inline-flex min-h-11 cursor-pointer items-center justify-center rounded-pill border border-hairline bg-transparent px-5 text-body font-bold text-ink dark:border-hairline-2";
 
 /**
- * A Desk decision that is not the bar's main one (Keep, Approve, Decline),
- * beside a literal `target` (the hit-area check reads each site's class):
- * the hairline pill, 44 high to match `CHALK_PILL` beside it (round 44
- * #105), at its row's start. R59·317: R58·308's hairline secondary reaches
- * the Desk, so its edge is the secondary's, `--hairline-2` on the Desk's
- * night ground. One chalk pill per bar, at most; everything else beside it
- * is this: two kinds, the ink pill and the hairline pill, as D-186 counts.
+ * The hairline pill at its row's start: a Desk decision that is not the bar's
+ * main one, and a kit's Change pieces. At most one chalk pill per bar;
+ * everything else beside it is this. The site writes a literal `target` beside
+ * it, since the hit-area check reads each site's class.
  */
 export const QUIET_PILL = `${LIST_PILL} self-start`;
 
 /**
- * Backing out of a question a Desk row asked (Cancel): underlined text,
- * quieter than the pills beside it (round 44 #105).
- */
+A press quieter than a pill, as underlined text: Cancel, Remove draft.
+*/
 export const QUIET_CANCEL =
   "inline-flex min-h-11 cursor-pointer items-center self-start border-none bg-transparent p-0 text-body font-semibold text-ink underline underline-offset-4";
 
@@ -1325,8 +1104,9 @@ export function SubmitButton({
   pendingLabel: string;
   pending: boolean;
   /**
-  `chalk` on the Desk; `ink` on account, settings and confirms; `secondary` for a hairline-pill submit; `hugging` for one that hugs its label on a phone too (P2.5).
-  */
+   * Which kind of surface it is on (`SUBMIT_TONE`). Omitted, the product
+   * flow's `action`.
+   */
   tone?: keyof typeof SUBMIT_TONE | undefined;
   /**
   For a form that must focus its submit: the delete sheet, back from Google.
@@ -1385,9 +1165,6 @@ const OPTION_CHIP_CLASS = `target relative flex cursor-pointer items-center just
  */
 const OPTION_SEGMENT_CLASS = `target relative flex flex-1 cursor-pointer items-center justify-center rounded-pill px-3 py-2 text-quiet has-[:checked]:bg-ink has-[:checked]:text-ground ${CHECKED_INK_HOVER_CLASS} has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink`;
 
-/**
- * How one option of each non-row layout is drawn.
- */
 const OPTION_CLASS: Readonly<Record<OptionsLayout, string>> = {
   chips: OPTION_CHIP_CLASS,
   "chip-grid": OPTION_CHIP_CLASS,
@@ -1422,10 +1199,6 @@ const OPTION_ASIDE_ROW_CLASS =
 const OPTION_ASIDE_LABEL_CLASS =
   "target flex flex-1 cursor-pointer items-center gap-3 py-3 text-body font-normal";
 
-/**
- * How a `ChoiceList`'s options sit: wrapped chips, chips in three columns,
- * one joined track, or stacked rows in one card (the default).
- */
 const OPTIONS_LAYOUT: Readonly<Record<OptionsLayout | "rows", string>> = {
   chips: "flex flex-wrap gap-2",
   "chip-grid": "grid grid-cols-3 gap-2",
@@ -1444,16 +1217,9 @@ const CHIP_INPUT_CLASS =
   "absolute inset-0 m-0 h-full w-full cursor-pointer appearance-none opacity-0";
 
 /**
- * What every "pick one of a set" control needs, whatever it looks like.
- *
- * `ChoiceField` and `ChoiceList` are deliberately different controls — a
- * select hides its options, a radio group shows them, and which one is
- * right depends on whether comparing the choices *is* the question. What
- * they genuinely share is this: a named field, a set of options, the words
- * for them, the `field()` helper, and one sentence when it is wrong.
- *
- * Shared as a type rather than merged as a component, because the part
- * that repeats is the shape of the inputs and not the behaviour.
+ * What every "pick one of a set" control needs. A type rather than one
+ * component, because `ChoiceField` hides its options and `ChoiceList` shows
+ * them: only the inputs are shared.
  */
 interface ChoosableProps<TOption extends string> {
   name: string;
@@ -1478,27 +1244,15 @@ export const NO_CHOICE = "";
 const NOT_SET = "Not set";
 
 /**
- * A native `<select>` with the arrow drawn as the text mark ▾, inset to match
- * the label's padding. Every select in the app is this one, and it sits in a
- * `FormField` box.
+ * The one native `<select>`. It fills its row's height, so all of a
+ * `FormField` box is the target.
  *
- * The box draws the border and the `px-4` inset; the select itself is
- * borderless and fills the box's full height, so the whole 48px is the
- * target (plan 161, step 6). Chromium draws its own arrow about 3px inside
- * the select and ignores the padding, so it never lined up with the label.
- * `appearance-none` hides the native one, and the ▾ sits at the select's
- * right edge, which is the box's `px-4`: 16px in from the border, the same
- * as the label's 16px from the left. `pr-6` keeps a long label from running
- * under it. The mark is ▾ rather than an icon because design already draws
- * it: round 28's Desk remove-reason select, the boards' "SORT: MOST DIALED
- * ▾", and `MoreDisclosure`'s "more".
+ * `appearance-none` and a drawn ▾, because Chromium puts its own arrow about
+ * 3px inside the select and ignores the padding, so it never lines up with the
+ * label. `pr-6` keeps a long label from running under it. The ▾ is
+ * `pointer-events-none`, so a click on it opens the select.
  *
- * The ▾ is `aria-hidden` — the select already says it is a select — and
- * `pointer-events-none`, so a click on it lands on the select and opens it.
- * `--muted` has a light and a dark value, so it reads on the Desk too.
- *
- * Takes everything a `<select>` takes but `className`: one look, in one
- * place, is the point.
+ * Takes everything a `<select>` takes but `className`: one look, in one place.
  */
 export function Select(
   props: Readonly<Omit<ComponentProps<"select">, "className">>,
@@ -1522,22 +1276,11 @@ export function Select(
 /**
  * A `<select>` over a set the schema already holds.
  *
- * `GarmentForm` had three of these written out — layer, weight, fabric —
- * identical but for the field name, the enum and the label map, which is
- * the copy-then-rename `semantic` mode sees.
+ * It looks the choice up in `options` rather than casting it: the DOM's value
+ * is a plain `string`, and anything not in the set comes back as `""`.
  *
- * **It parses the choice rather than casting it.** Each of the three used
- * to read `event.target.value as GarmentFormValues["layer"]` — a cast on
- * a value that arrives from the DOM as a plain `string`, which is the
- * thing CLAUDE.md's trust-boundary rule is about. Looking the value up in
- * `options` instead is both narrower and honest: anything that is not one
- * of them, including the empty choice, comes back as `""`.
- *
- * The empty option is unconditional because all three fields are
- * optional — a category that admits a layer does not require one, and a
- * select with no empty choice cannot express "not answered". A required
- * choice is a different control and should not reuse this one by adding a
- * flag to it.
+ * The empty option is always there, so "not answered" can be shown; a required
+ * field's schema refuses it.
  */
 // fallow-ignore-next-line code-duplication -- two controls that share ChoosableProps must destructure the same prop names; what is left after extracting the shared type is the declaration itself, and merging the components would merge a select with a radio group
 export function ChoiceField<TOption extends string>({
@@ -1567,10 +1310,8 @@ export function ChoiceField<TOption extends string>({
      */
     placeholder?: string | undefined;
     /**
-     * The options the list is ruled off before: a native `<hr>` in the
-     * select, which the platform draws as its separator. D8's rule select
-     * sets Under 18 and the CSAM option apart from the terms' rules (round
-     * 39 #76, round 64 #373).
+     * The options the list is ruled off before: a native `<hr>` in the select,
+     * which the platform draws as its separator.
      */
     hairlinesBefore?: readonly TOption[] | undefined;
   }
@@ -1603,26 +1344,13 @@ export function ChoiceField<TOption extends string>({
 }
 
 /**
- * A checkbox with its label, for a yes/no attribute.
+ * A yes/no control with its label. The label wraps the input, so the words are
+ * part of the hit area; that is why it does not compose `FormField`.
  *
- * `GarmentForm` wrote this twice — wind resistant, water resistant —
- * identical but for the field name and the words, which is the same
- * copy-then-rename `ChoiceField` above replaced for the selects.
- *
- * The label wraps the input rather than pointing at it with `htmlFor`,
- * which is why this does not compose `FormField`: a checkbox's hit area
- * should include its words, and `FormField`'s bordered box is sized for a
- * control that fills it. A checkbox that grows a validation error is a
- * different control and should not be bolted on here.
- *
- * **Drawn, not native** (R54·166): the checkbox is a 20 square with a
- * 2px ink edge that fills ink with a `--ground` tick (`control-check`),
- * before its words at 400. The switch is a 48×28 track at the row's
- * right that fills pink (`control-switch`), after its words at 600,
- * because they name the row. Which one is 166.3's rule: a setting that
- * saves the moment it changes is a switch; an option that goes with a
- * submit is a checkbox. Both stay the native input, so the keyboard and
- * the form read them as before.
+ * A setting that saves the moment it changes is a switch; an option that goes
+ * with a submit is a checkbox (R54·166.3). Both are the native input, drawn by
+ * `control-switch` or `control-check`, so the keyboard and the form read them
+ * as before.
  */
 export function ToggleField({
   name,
@@ -1647,11 +1375,8 @@ export function ToggleField({
   */
   inputRef?: Ref<HTMLInputElement> | undefined;
   /**
-   * Announced as a switch, on or off, rather than a box ticked or not:
-   * for a setting that takes effect at once, as W3's blur does
-   * (Accessibility Contract rule 05, R-84). A field saved with its form
-   * stays a checkbox. The control is still a native checkbox underneath,
-   * so space toggles it and the form reads it the same way.
+   * Announced as a switch, on or off, rather than ticked or not (Accessibility
+   * Contract rule 05). For a setting that takes effect at once.
    */
   isSwitch?: boolean | undefined;
   /**
@@ -1673,9 +1398,8 @@ export function ToggleField({
       className={isSwitch ? "control-switch" : "control-check"}
     />
   );
-  // R54·166.3/166.5: a switch is at its row's right, and the label names
-  // the row, so it is TYPE.body 600. A checkbox leads, and its label is a
-  // choice, so it is 400. Either way the label is the 44 target.
+  // A switch's label names its row, so it is 600; a checkbox's is a choice, so
+  // 400. Either label is the 44 target.
   return isSwitch ? (
     <label className={SWITCH_ROW_CLASS}>
       {label}
@@ -1702,24 +1426,15 @@ const CHECK_ROW_CLASS =
   "target flex cursor-pointer items-center gap-3 text-body font-normal";
 
 /**
- * One of a handful of choices, all visible at once.
+ * One of a handful of choices, all visible at once. A radio group and not a
+ * `ChoiceField` when comparing the choices is how a runner picks.
  *
- * A `<select>` hides its options behind a tap and reads them out one at a
- * time; O1's five answers are the question, and comparing them is how a
- * runner picks. So this is a radio group, not a `ChoiceField`, and the
- * difference is not styling — it is whether the choices can be read
- * together.
+ * A real `<fieldset>` and `<legend>`, because a screen reader announces the
+ * question from the legend; a `<div>` under a heading announces unexplained
+ * options.
  *
- * **A real `<fieldset>` and `<legend>`.** The label of a radio group is
- * the question, and a screen reader announces it from the legend when
- * focus enters the group. A `<div>` with a heading above it looks
- * identical and announces five unexplained options.
- *
- * `field()` is spread onto each input for the same reason every other
- * control spreads it: `readOnly` carries §5's "inputs stay focusable while
- * in flight, never disabled". A radio ignores `readOnly` the way a select
- * does, so it is inert here rather than wrong, and the double-submit guard
- * lives in the handler regardless.
+ * `field()`'s `readOnly` is inert on a radio; the double-submit guard is the
+ * handler's.
  */
 export function ChoiceList<TOption extends string>(
   props: Readonly<
@@ -1743,15 +1458,9 @@ export function ChoiceList<TOption extends string>(
     */
       hint?: string | undefined;
       /**
-       * A measured value shown beside each option — O1's `+8°` offsets.
-       *
-       * Mono, because that is what mono is for: the tell that a number came
-       * from the system rather than from a person. It sits *inside* the
-       * label, so it joins the option's accessible name ("Always freezing
-       * plus 8 degrees") instead of being decoration a screen reader skips —
-       * which matters here, since design's whole point is that the offset is
-       * visible on purpose. Drawn and said apart (#1124): a reader says
-       * "+8°" as glyphs.
+       * A measured value shown beside each option: O1's `+8°` offsets. Inside
+       * the label, so it joins the option's accessible name, and said apart
+       * from its drawing, since a reader says "+8°" as glyphs.
        */
       optionNotes?:
         | Readonly<Partial<Record<TOption, { shown: string; said: string }>>>
@@ -1794,14 +1503,10 @@ export function ChoiceList<TOption extends string>(
        */
       optionDetail?: Readonly<Partial<Record<TOption, ReactNode>>> | undefined;
       /**
-       * Sets each option's words in `Mono` at this step, so a segmented
-       * label reads as one: MONO.xs capitals for SYSTEM / LIGHT / DARK
-       * (R50·143.3) and PRIVATE / SHARED / PUBLIC (round 41 #86a/b).
-       *
-       * The capitals are `Mono`'s CSS, not the string: `optionLabels`
-       * stays sentence case so a screen reader says the word rather than
-       * spelling it (`ui/audience.ts`). Omitted, the words are the
-       * option's own text, as every other group has them.
+       * Sets each option's words in `Mono` at this step: SYSTEM / LIGHT /
+       * DARK, PRIVATE / SHARED / PUBLIC. The capitals are `Mono`'s CSS, so
+       * `optionLabels` stays sentence case and a screen reader says the word
+       * rather than spelling it.
        */
       optionStep?: MonoStep | undefined;
       /**
@@ -1813,58 +1518,31 @@ export function ChoiceList<TOption extends string>(
        */
       optionDescribedBy?: ((option: TOption) => string | undefined) | undefined;
       /**
-       * `chips` wraps the options; omitted, they stack one per line.
+       * How the options sit; omitted, stacked rows. `chips` wraps them, for a
+       * long set such as the colour names. `chip-grid` is three columns, where
+       * reading order is the scale (the temperature bands). `segmented` joins
+       * two or three short choices in one track.
        *
-       * No `= "rows"` default: the stacked layout is what you get by not
-       * asking, so naming it twice would be a value nothing reads.
-       *
-       * A layout prop rather than a second component, because the control is
-       * identical — a radio group with a legend, all options readable
-       * together — and only the shape differs. Round 11 §AH needs `chips`
-       * for thirteen colour names, where thirteen stacked rows would bury
-       * the rest of the form; `rows` stays the default so the five-answer
-       * groups O1 was built for do not move.
-       *
-       * **A chip is still words, never a swatch.** Design's reason, and the
-       * one thing a future caller must not undo: *"thirteen swatches is
-       * thirteen accents in one viewport"*, and hue means verdict
-       * everywhere else in this app.
-       *
-       * `chip-grid` is the same chips in three columns instead of a wrap —
-       * R2b's twelve temperature bands, *"a 3-column radiogroup, coldest
-       * top-left"* (round 26, item 2), where reading order is the scale.
-       *
-       * `segmented` joins two or three short choices in one track with an
-       * ink thumb, as U1 draws Units and Theme (#672, #703 R2-ONB-04).
+       * A chip is always words, never a swatch: hue means verdict everywhere
+       * else in this app.
        */
       layout?: OptionsLayout | undefined;
       /**
-       * `""` is "not answered", the same spelling `ChoiceField` uses for a
-       * `<select>` with no choice made — an unanswered control reaches the
-       * DOM as an empty string, and converting it to `undefined` at every
-       * call site was four lines that did nothing: `"" === option` is false
-       * for every option, which is exactly what `undefined` means here.
+       * `""` is "not answered", as a `ChoiceField` spells it. It equals no
+       * option, so it needs no conversion to `undefined`.
        */
       value: TOption | "" | undefined;
       onChange: (value: TOption) => void;
       /**
-       * Shown as an answer, not asked as a question — A3's chips after Log
-       * it (design round 20: *"the verdict row and chips stay, read-only, so
-       * the receipt is read against the answer"*).
-       *
-       * **Not `disabled`.** Accessibility rule 07 bans dropping a control out
-       * of the tab order, and a receipt is exactly what a reader should be
-       * able to walk. `readOnly` does nothing to a radio in any browser, so
-       * the group is `aria-disabled` — announced as unavailable, still
-       * focusable — and a change is simply not passed on. The input stays
-       * controlled, so the choice on screen cannot move.
+       * Shown as an answer, not asked as a question. Not `disabled`, which
+       * rule 07 bans: a reader should still be able to walk it. `readOnly`
+       * does nothing to a radio, so each is `aria-disabled`, still focusable,
+       * and a change is not passed on.
        */
       readOnly?: boolean | undefined;
     }
   >,
 ): JSX.Element {
-  // `optionHints` and `optionStep` are read from `props` where they are
-  // used, the option parts only `OptionLabel` needs.
   const {
     name,
     legend,
@@ -1913,12 +1591,9 @@ export function ChoiceList<TOption extends string>(
               onChange={() => {
                 if (!isClosed(option)) onChange(option);
               }}
-              // A chip's own box is the mark, so the control fills it
-              // rather than sitting beside it — and `sr-only` is not the
-              // way to do that: it clips the input to a 1px corner, so a
-              // pointer aimed at the chip lands on the label text instead
-              // of on the radio. `TapListForm` found that with Playwright,
-              // which clicks the control and not the label.
+              // The control fills the chip. Not `sr-only`, which clips it to a
+              // 1px corner, so a pointer aimed at the chip lands on the
+              // label's text and not the radio.
               className={isChips ? CHIP_INPUT_CLASS : "control-radio"}
             />
             <OptionLabel
@@ -1937,10 +1612,11 @@ export function ChoiceList<TOption extends string>(
 }
 
 /**
- * One option: its label, the whole row, or — while the option holds a
- * detail (R55·215) — the row as a box holding the label and the detail
+ * One option: its label, the whole row; or, with a control beside it
+ * (Design 428), a row holding the label and the control; or, while the
+ * option holds a detail (R55·215), a box holding the label and the detail
  * under it, the chosen ring on the box so the detail reads as part of the
- * choice. The label keeps the row's target and pointer.
+ * choice. The label keeps the target and pointer in each.
  */
 function OptionRow({
   layout,
@@ -1975,12 +1651,6 @@ function OptionRow({
   );
 }
 
-/**
- * A `ChoiceList` option's words: its label, said another way when the
- * group gives one, in `Mono` when the group asks for a step, and its hint
- * beneath when it has one. A label alone stays a
- * bare string, so a group with neither renders exactly as it did.
- */
 function OptionLabel({
   label,
   said,
@@ -1999,10 +1669,7 @@ function OptionLabel({
 }>): JSX.Element {
   const text =
     said === undefined ? label : <Spoken shown={label} said={said} />;
-  // `font-normal`: a row's label is `font-semibold`, written for body-text
-  // labels, and a `Mono` label inherited it, so PRIVATE / SHARED came out
-  // bold beside the Theme chips' regular SYSTEM / LIGHT / DARK (#632 R-02).
-  // MONO.xs is regular everywhere.
+  // `font-normal`: MONO is regular here whatever weight is around it.
   const words =
     step === undefined ? (
       text
@@ -2021,10 +1688,6 @@ function OptionLabel({
   );
 }
 
-/**
- * An option's measured value at its row's right (`optionNotes`), or
- * nothing for an option the group gives none.
- */
 function OptionNote({
   note,
 }: Readonly<{ note: { shown: string; said: string } | undefined }>) {

@@ -1,23 +1,12 @@
 /**
- * The text work behind `/open-source` (design 151): who holds a
- * package's copyright, what its licence says once that is taken out, and
- * which wording a licence's group prints once (round 29 #9: "the
- * copyright line is that name"; the text "once, inline").
- *
- * **What ships is not decided here.** Vite's `build.license` reports
- * every package an emitted chunk holds a module of, with its licence
- * file's text, and `npm query` describes each one;
- * `scripts/open-source-list.ts` reads both and hands the rows here. No
- * library extracts copyright holders, so this is the part that has to be
- * ours — and the part that is tested against real licence files.
+ * The text work behind `/open-source`: who holds a package's copyright, and
+ * which wording a licence's group prints once. What ships is not decided here:
+ * `scripts/open-source-list.ts` reads the build's report and hands the rows in.
  *
  * Pure: it reads no file, so a test can give it any text.
  */
 import type { OpenSourcePiece } from "./open-source-search";
 
-/**
-A row as the list file stores it: a piece, under a licence.
-*/
 export type ListedPiece = OpenSourcePiece & { readonly licence: string };
 
 /**
@@ -72,10 +61,8 @@ export function holderOf(line: string): string | undefined {
   if (!isLine || PLACEHOLDER.test(line)) return undefined;
   const rest = line.slice(at).replace(MARK, "");
   if (!/^[\d(©\p{Lu}]/u.test(rest) || PROSE.test(rest)) return undefined;
-  // A line led by a bare "(c)" is a holder only with a year after it:
-  // Apache 2.0's clause "(c) You must retain, in the Source form…" is the
-  // licence's third condition, and reading it as a holder dropped it from
-  // the text the page prints.
+  // A bare "(c)" needs a year after it: Apache 2.0's third condition opens
+  // "(c) You must retain", and is no holder.
   if (/^\(c\)/iu.test(line.slice(at)) && !/^\d/u.test(rest)) return undefined;
   const holder = withoutBracketed(rest)
     .replaceAll(/\(https?:[^()]*\)/gu, "")
@@ -101,9 +88,6 @@ function withoutBracketed(line: string): string {
     .replaceAll(">", "");
 }
 
-/**
-Every holder a licence file names, joined; `undefined` if it names none.
-*/
 export function holdersOf(text: string): string | undefined {
   const holders = text
     .split("\n")
@@ -282,9 +266,6 @@ export function shippedList(bundled: readonly Bundled[]): {
   };
 }
 
-/**
-One tool that builds the app, as `npm query` describes it.
-*/
 export interface Tool {
   readonly name: string;
   readonly version: string;
@@ -304,9 +285,8 @@ function declaredLicence(name: string, license: unknown): string {
 }
 
 /**
- * "Tools we build with" (design 151; round 40 #82): the tools that build the app and do not ship
- * in it, one row each with its licence and project — no licence text and
- * no copyright line, which a licence asks for only on a copy distributed.
+ * The tools' rows, with no licence text or copyright line: a licence asks for
+ * those only on a copy distributed.
  */
 export function toolList(tools: readonly Tool[]): readonly ListedPiece[] {
   return tools
@@ -350,8 +330,8 @@ const RULE_LINE = /^[-=_*]{3,}$/u;
  */
 const ITEM_LINE = /^(?:\d+(?:\.\d+)*\.?|\([a-z\d]+\)|[-*•])\s/iu;
 /**
- * The longest line read as a heading (the font licence's "PREAMBLE"). A
- * longer line in capitals is a disclaimer's sentence.
+ * A line read as a heading (the font licence's "PREAMBLE") is shorter than
+ * this. A longer line in capitals is a disclaimer's sentence.
  */
 const HEADING_LENGTH = 40;
 
@@ -371,10 +351,9 @@ function unmarked(line: string): string {
 }
 
 /**
- * A line inside a box drawn in stars, MPL-2.0's warranty: `*  words  *`,
- * or `* *` with nothing in it, read as the words alone; a reader heard the
- * frame as "star star" (#1126). A star with no space after it is
- * emphasis, and a line of stars is a rule, so both stay as written.
+ * A line inside a box drawn in stars (MPL-2.0's warranty), read as its words
+ * alone: a screen reader says the frame as "star star". A star with no space
+ * after it is emphasis, and stays.
  */
 function unframed(line: string): string {
   if (!line.startsWith("*") || !line.endsWith("*")) return line;
@@ -399,11 +378,8 @@ function isHeading(lines: readonly string[], next: string): boolean {
 }
 
 /**
- * A licence's text as paragraphs, for the page to wrap (A-12). The files
- * break their lines at about 80 columns; printed as written, each of
- * those lines wrapped again on a phone. So a paragraph is its lines
- * joined; a blank line or a rule ends one; and a numbered or lettered
- * item, or the text after a short heading in capitals, starts one.
+ * A licence's text as paragraphs for the page to wrap: the files break lines
+ * at about 80 columns, and each would wrap again on a phone.
  */
 export function reflowed(text: string): readonly string[] {
   const paragraphs: string[] = [];

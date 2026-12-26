@@ -85,10 +85,6 @@ export const CORRECTION_FIELD_LABELS: Readonly<
   link: "Link",
 };
 
-/**
- * The value input's label, which quotes what the product says now
- * (R48·129a: "IT SAYS MID. IT SHOULD SAY").
- */
 export function valueLabel(
   field: CorrectionField,
   current: string | undefined,
@@ -284,7 +280,6 @@ function CorrectionForm({
       )}
       <TextField
         name="note"
-        // The dot is drawn, the comma said (#1639 A9).
         label={<Dotted parts={["How do you know?", "optional"]} />}
         value={note}
         onChange={setNote}
@@ -308,9 +303,6 @@ function CorrectionForm({
   );
 }
 
-/**
- * `JANJI · AFO MIDDLE LAYER` (R48·129a), once the sheet has read it.
- */
 function ProductKicker({
   context,
 }: Readonly<{
@@ -430,9 +422,6 @@ function SentLine({
   );
 }
 
-/**
- * The count from 240 of 280 (R48·129c); nothing before that.
- */
 export function NoteCounter({
   length,
 }: Readonly<{ length: number }>): JSX.Element | undefined {
@@ -444,10 +433,6 @@ export function NoteCounter({
   );
 }
 
-/**
- * R48·129d's receipt, swapped in place; its heading takes focus so the
- * swap is read out.
- */
 function CorrectionReceipt({
   onDone,
 }: Readonly<{ onDone: () => void }>): JSX.Element {

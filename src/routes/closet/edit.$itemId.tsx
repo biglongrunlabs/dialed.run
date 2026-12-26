@@ -41,7 +41,6 @@ function nearbyBut(itemId: string) {
 }
 
 export const Route = createFileRoute("/closet/edit/$itemId")({
-  // Round 54 · 168.2: edit, as add, has "Already in your closet" beside it.
   loader: async (context) => {
     const [page, nearby] = await Promise.all([
       garmentPage(context),
@@ -49,7 +48,6 @@ export const Route = createFileRoute("/closet/edit/$itemId")({
     ]);
     return { ...page, nearby };
   },
-  // Round 55 · 185: the missing thing named, in its own column.
   notFoundComponent: PieceNotFoundPage,
   component: EditGarmentPage,
 });

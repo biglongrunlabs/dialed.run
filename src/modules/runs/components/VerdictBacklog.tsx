@@ -35,43 +35,28 @@ import { setConditionsForms } from "../run-conditions";
 import { actionForKey, rowAfterMove, verdictKeys } from "../backlog-keys";
 
 /**
- * DS2 — the one wide layout v1 earns.
+ * DS2, the verdict backlog: a row per run with no verdict, each one A3's
+ * three inputs laid flat (outfit, verdict, save), worked from the keyboard.
  *
- * *"A row per imported run with no outfit. **Each row is A3's three
- * inputs laid flat** — outfit, verdict, save — not a new form."* The
- * reason it exists is the keyboard: *"the phone version is six S1
- * prompts, each opening an A3 sheet — six round trips for six decisions
- * the runner can make in twelve seconds once the conditions and their
- * usual kit are side by side. The table doesn't add inputs; it removes
- * the trips."*
+ * It is not a new form. Picking an outfit opens A2 as the route it already
+ * is, never a picker rebuilt here. And *"verdicts saved here count exactly
+ * like verdicts from the phone. There is no 'bulk' rule"*: a row with no
+ * kit makes one entry through `attachKit`, and a row with one is judged by
+ * `judgeKit`.
  *
- * Two things follow from "not a new form" and both are load-bearing.
- * Editing an outfit still opens A2, as the route it already is — a `Link`,
- * not a picker rebuilt here. And a row saves through the same `attachKit`
- * + `submitVerdict` the phone calls, so *"verdicts saved here count
- * exactly like verdicts from the phone. There is no 'bulk' rule — every
- * row is one A3."*
- *
- * A saved row **stays where it is**: *"it leaves the list on the next
- * visit, not on save — motion has no 'row flies away'."*
+ * A saved row stays where it is, and leaves the list on the next visit.
  */
 
 /**
- * The slot's shape, which is DS2's own: a shrunk, square-cornered mono
- * key, in capitals as MONO.xs is everywhere (D1-11; `ui/Mono` pairs the
- * step with `uppercase`, and the accessible name stays in normal case). Its *colour* is not DS2's to choose — see `ui/verdictHue`, which A3
- * reads too, so the two mirrored surfaces cannot drift apart (round 19).
+ * The slot's shape: a shrunk, square-cornered mono key. Its colour is
+ * `verdictHue`'s, which A3 reads too, so the two cannot drift apart.
  */
 const SLOT_BASE = `inline-flex flex-col items-center justify-center rounded-none border px-0.5 text-center ${MONO_CLASS.xs} desk:min-w-min desk:px-2`;
 const SLOT_RESTING = `${SLOT_BASE} border-hairline-2 font-normal text-quiet`;
 
 /**
- * Resting, or chosen and wearing its verdict's T2 hue.
- *
- * A resting slot is `--quiet` rather than `--muted`, which is the board's
- * own off state. The hue is read from the value's sign by `verdictHue`, so
- * both cold steps are pink and both warm steps grey — round 16: *"hue
- * follows T2 and **position carries the degree**, as AB1 says it must."*
+ * Resting (`--quiet`, the board's off state), or chosen and wearing its
+ * verdict's T2 hue, which carries the sign while position carries the degree.
  */
 function slotClass(value: VerdictValue, isChosen: boolean): string {
   return isChosen
@@ -80,35 +65,24 @@ function slotClass(value: VerdictValue, isChosen: boolean): string {
 }
 
 /**
- * The day a row's run happened, where it happened (R-96).
+ * The day a row's run happened, where it happened (R-96): in the zone its
+ * own observation names, else its runner's saved zone, else UTC
+ * (`runDayOf`).
  *
- * A late-evening Chicago run is the Monday it was run on, not the Tuesday
- * UTC had reached; the zone comes from the run's own observation. A run
- * with none — indoor, a typed temperature, an hour cached before zones
- * were stored — is dated in its runner's saved zone, as every other screen
- * dates it (`runDayOf`; owner, 2026-11-20, #925, #1578), and in UTC only
- * when the runner has no place saved either.
- *
- * Every date the row shows goes through here — the cell, the rail, and
- * what the live region says on save — so a row cannot be one day in the
- * table and another in the announcement.
+ * Every date the row shows goes through here, the cell and what the live
+ * region says, so a row cannot be one day in the table and another in the
+ * announcement.
  */
 function runDay(row: BacklogRow, runnerZone: string | undefined): string {
   return runDayOf(row.startedAt, row.conditions?.timeZone, runnerZone);
 }
 
 /**
- * The row's and the rail's conditions, as one measured line.
+ * A row's conditions as one measured line: the **actual** temperature, not
+ * feels-like, and wind in the runner's units.
  *
- * **The actual temperature, and wind in the runner's units.** It led with
- * feels-like and wrote `WIND ${windKph}` — kph for everybody — which is how
- * task 115 misread DS2's `41°F · 88% · MIST · SE 9`. Found by the
- * 2026-09-22 reconciliation sweep, where a runner set to miles read
- * `36° · light rain · WIND 15` for a 41°F morning with a 9mph wind.
- *
- * Still short of the board by two fields, both recorded rather than faked:
- * humidity is in the observations table but not in `Conditions`, and wind
- * *direction* is not stored at all.
+ * DS2 also draws humidity and wind direction. `Conditions` carries neither,
+ * so the line leaves them out.
  */
 function conditionsLine(
   conditions: Conditions,
@@ -128,7 +102,7 @@ function conditionsLine(
 /**
  * The conditions cell. A provider's reading is the measured line in the
  * dialed text colour. A band the runner set reads as the runs list draws
- * it (R2-RUNS-04): `SET · 42–51° · DRY` in the label colour, never its
+ * it (R2-RUNS-04): `SET · 41–50° · DRY` in the label colour, never its
  * stored middle, the storage word "manual" or a wind nobody measured
  * (round 26, item 2).
  */
@@ -212,8 +186,8 @@ function OutfitCell({
   /**
    * The id of the row's visible day cell, which describes Use and Pick as
    * it describes the verdict buttons (D-187): the name is the visible
-   * word. Use is described by its "Same as …?" line first, the kit it
-   * takes, and Pick is heard "Pick a kit" (Round 71 · 417).
+   * word. Use is described by the day, then by its "Same as …?" line, the
+   * kit it takes; Pick is heard "Pick a kit" (Round 71 · 417).
    */
   dayId: string;
   suggestion: BacklogSuggestion | undefined;
@@ -272,18 +246,11 @@ function OutfitCell({
 }
 
 /**
- * One verdict slot — A3's button, shrunk.
+ * One verdict slot: A3's verdict cell, shrunk, in A3's order and words. No
+ * digit is drawn on it (no numeric scores in the UI); the legend has those.
  *
- * Round 16 made the mirror the rule: *"the verdict cell is A3's five
- * buttons, shrunk, in A3's order and with A3's words."* No digits
- * anywhere on the surface, because the Flow Map forbids numeric scores in
- * the UI and because a runner who saw `1`–`5` on film could not tell what
- * they were. The digits survive as shortcuts, in the legend only.
- *
- * `text-mono-xs` and not the board's 9px: MONO.xs is 10px and `tokens.js`
- * calls it the floor everywhere. The board says so too — "nothing shrinks
- * below MONO.xs" — in the same paragraph it draws 9px, and a contract
- * beats a drawing.
+ * `text-mono-xs`, not the board's 9px: 10px is the type floor everywhere,
+ * and a contract beats a drawing.
  */
 function VerdictSlotButton({
   slot,
@@ -714,8 +681,6 @@ export function VerdictBacklog({
               },
             }}
           />
-          {/* Round 55 · 236: the rail goes, and the credit sits once
-              under the table. */}
           <WeatherAttribution />
         </>
       )}
@@ -788,9 +753,7 @@ function RowRefusal({
 }
 
 /**
- * The three things a row can do, all bubbling up to the screen that owns
- * `save`/`use`/`choose` — grouped so the table's own signature says "state"
- * and "actions" rather than eleven same-shaped props in a row.
+ * The three things a row can do, all owned by the screen.
  */
 interface BacklogRowActions {
   onUse: (row: BacklogRow, kit: BacklogSuggestion) => void;
@@ -813,18 +776,13 @@ interface BacklogSelection {
 }
 
 /**
- * The five verdict segments: five on a card's row, and equal columns at
- * the desk too, as 236a draws them (R2-RUNS-05). At the desk the tracks
- * are `1fr`, whose floor is each button's `min-width`: `min-w-min`
- * (`SLOT_BASE`), its least width, since `target`'s 44px min-width would
- * otherwise replace the grid's own min-content floor. A button there
- * holds the longest single word unseen, so all five floor at that word
- * and their labels wrap onto two lines: the table gives this column its
- * least width, beside the outfit cell that takes the rest. Holding the
- * longest *label* on one line (`min-w-max`) took the row and cut the
- * outfit's suggestion before its date (#1135 RUNS-01). `minmax(0,1fr)`
- * let the table squeeze them under the target, and each word's own floor
- * left them unequal.
+ * The five verdict segments: equal columns on a card and at the desk
+ * (R2-RUNS-05). At the desk a `1fr` track's floor is the button's
+ * `min-width`, so `SLOT_BASE` sets `min-w-min` over `target`'s 44px. Each
+ * button holds the longest single word unseen, so all five share a floor
+ * and labels wrap. Don't hold the longest *label* (`min-w-max`): it takes
+ * the row's width from the outfit cell. Nor `minmax(0,1fr)`: it lets the
+ * table squeeze them under the target.
  */
 const VERDICT_SEGMENTS_CLASS =
   "grid grid-cols-5 gap-1 desk:grid-cols-[repeat(5,1fr)]";
@@ -969,9 +927,9 @@ function BacklogTable({
                     <td className={CELL}>
                       <span data-part="run-line" className={RUN_LINE}>
                         {/* At the desk `--quiet`, like the conditions
-                          beside it: the picked row is tinted, and
-                          `--muted` is 4.0:1 on the tint. On a card, teal,
-                          one line with the conditions (R58·301). */}
+                                                  beside it: the picked row is tinted, and
+                                                  `--muted` is 4.3:1 on the light tint. On a card,
+                                                  teal, one line with the conditions (R58·301). */}
                         <Mono
                           step="sm"
                           className="text-dialed-text desk:text-quiet"
@@ -1025,13 +983,10 @@ function BacklogTable({
                       />
                     </td>
                     <td className={WORDS_CELL}>
-                      {/* `aria-pressed`, not a `radiogroup`, and for a
-                        sharper reason than A3's: the arrow keys here move
-                        between *rows*, so a group promising arrow-key
-                        selection would be a promise the table cannot keep.
-                        A3 reached the same answer from the other side
-                        (R-84), and one answer to "what is a verdict
-                        control" is the point. */}
+                      {/* `aria-pressed`, not a `radiogroup`: the arrow keys
+                        here move between *rows*, so a group promising
+                        arrow-key selection would be a promise the table
+                        can't keep. */}
                       <div
                         data-part="verdict-segments"
                         className={VERDICT_SEGMENTS_CLASS}
@@ -1170,26 +1125,21 @@ function ShowMore({
 }
 
 /**
- * A run below the desk is a card, as S1 draws a prompt; from the desk up
- * it is a table row on a hairline. **The picked row takes the tint**
- * (Round 55 · 236), which is what lets the rail's "Selected" card go.
+ * A run is a card below the desk, and from the desk up a table row on a
+ * hairline.
  */
 const ROW_CLASS =
   "row-press flex flex-wrap gap-2 rounded-card border border-hairline bg-panel p-4 desk:table-row desk:rounded-none desk:border-x-0 desk:border-t-0 desk:last:border-b-0 desk:bg-transparent desk:p-0";
 /**
- * The picked row: the tint, and over it the Accessibility Contract's
- * focus ring, 2px in the text colour, inset (Round 62 · 353.1). The tint
- * alone was about 1.05:1 in dark, so a keyboard runner could not see
- * which run "3" would judge. When the row also has focus, `ui/a11y.css`'s
- * ring takes the outline, outside it.
+ * The picked row: the tint, and a 2px inset ring in the text colour (Round
+ * 62 · 353.1), because the tint alone is about 1.05:1 in dark. A focused
+ * row's ring is `ui/a11y.css`'s, outside it.
  */
 const ROW_PICKED_CLASS =
   "row-press flex flex-wrap gap-2 rounded-card border border-hairline bg-panel p-4 desk:table-row desk:rounded-none desk:border-x-0 desk:border-t-0 desk:last:border-b-0 desk:bg-tint desk:p-0 desk:outline-2 desk:-outline-offset-2 desk:outline-ink";
 /**
- * The failure mark is **border weight, not hue** — the Form Contract's own
- * rule, one layer out from a field: "pink is action, never failure", and a
- * field error is marked by border weight and a hi-viz band. A row cannot
- * carry a band, so it carries the weight.
+ * The failure mark is **border weight, not hue**: pink is action, never
+ * failure. The failure band is the table row under this one.
  */
 const ROW_FAILED_CLASS =
   "row-press flex flex-wrap gap-2 rounded-card border-2 border-ink bg-panel p-4 desk:table-row desk:rounded-none desk:border-x-0 desk:border-t-0 desk:last:border-b-0 desk:bg-transparent desk:p-0";
@@ -1234,7 +1184,6 @@ const LEGEND: readonly {
   */
   said: string | undefined;
 }[] = [
-  // The owner's words (#1128, 2026-12-03).
   {
     keys: "↑↓",
     does: "row",

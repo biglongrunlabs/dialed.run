@@ -1,9 +1,7 @@
 /**
- * FIT parser (102 §3): `@garmin/fitsdk` is pure JS and Workers-compatible
- * (verified by test/runs/parsers.test.ts running it in the workers pool).
- * The session message carries duration/distance independent of GPS, so a
- * treadmill FIT file (no start position) naturally parses as `indoor` with
- * real duration/distance — no separate code path needed.
+ * FIT parser. The session message carries duration and distance independent of
+ * GPS, so a treadmill file (no start position) parses as `indoor` with real
+ * totals and no separate path.
  */
 import { Decoder, Profile, Stream, Utils } from "@garmin/fitsdk";
 import type { MesgDefinition } from "@garmin/fitsdk";
@@ -15,11 +13,9 @@ import { RunParseError, fileMetrics } from "./shared";
 // FIT positions are stored as semicircles (int32 covering ±180°).
 const SEMICIRCLE_TO_DEGREES = 180 / 2 ** 31;
 
-// The SDK's DateTime fields are declared loosely across message types and
-// don't narrow to a single runtime shape at the type level, so this takes
-// `unknown` and handles every shape decoder.read() can actually produce
-// (Date by default; a raw FIT-epoch number with convertDateTimesToDates
-// off) rather than fighting the declared union.
+// `unknown`, because the SDK types its DateTime fields loosely: `read()` gives
+// a Date by default, and a raw FIT-epoch number with
+// `convertDateTimesToDates` off.
 export function toDate(value: unknown): Date {
   if (value instanceof Date) return value;
   if (typeof value === "number") return Utils.convertDateTimeToDate(value);
@@ -178,12 +174,8 @@ export const fitSource: RunSource = {
       throw new RunParseError("fit: stream failed the FIT magic-byte check");
     }
 
-    // `read()` cannot throw: the SDK wraps its whole body in a try/catch
-    // that pushes to `errors` and returns from a `finally`, which swallows
-    // even a rethrow (decoder.js ~L167-201). Every decode problem arrives
-    // as an entry in `errors`, so that is the only branch to handle — a
-    // try/catch here would be a guard against something structurally
-    // impossible, and a mutant in it could never be killed.
+    // `read()` cannot throw: the SDK catches everything and returns it in
+    // `errors`, so that is the only branch to handle.
     const { messages, errors } = new Decoder(stream).read({
       ...FIT_READ_OPTIONS,
       ...fitReadLimits(),

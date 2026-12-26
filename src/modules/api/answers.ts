@@ -7,10 +7,6 @@
  */
 import type { ApiProblemCode } from "../../lib/contracts/api-v1/problems";
 
-/**
- * The refusals a forwarded sign-in can come back with, each a code of
- * the catalog (design 370 §A3).
- */
 export type ForwardRefusal = Extract<
   ApiProblemCode,
   "CREDENTIALS_REFUSED" | "RATE_LIMITED" | "ACCOUNT_UNAVAILABLE"
@@ -84,9 +80,8 @@ export class Created {
 }
 
 /**
- * What a row's `run` answers for a response a module made whole (the
- * closet photo, design 374): bytes and headers the web serves the same
- * way, sent as they are and never parsed as JSON.
+ * What a row's `run` answers for a response a module made whole (a closet
+ * piece's or a kit's photo): sent as it is, and never parsed as JSON.
  */
 export class Served extends Holds<Response> {}
 

@@ -34,13 +34,9 @@ import {
 import type { Region, Retime } from "./ParsedCard";
 
 /**
- * The server functions, handed in rather than imported.
- *
- * `../functions` pulls TanStack Start's virtual server entry, and a file
- * that reaches it cannot be imported by any test — in either vitest
- * project, because the constraint is the import graph and not the runtime.
- * So the route wires the server functions and this renders. The shapes are
- * the server functions' own, so the route passes them with no wrapper.
+ * The server functions, handed in rather than imported: `../../functions`
+ * pulls in TanStack Start's virtual server entry, and no test can import a
+ * file that reaches it.
  */
 export interface UploadFormProps {
   upload: (input: { data: FormData }) => Promise<FileUpload>;
@@ -56,14 +52,8 @@ export interface UploadFormProps {
 }
 
 /**
- * The sentence a slow read gets (round 22): *"Our end is slow. Your file is
- * fine."* — under the form's own "Nothing saved" kicker, with Try again.
- *
- * Its kind is the classifier's, not a literal: a read our end has not
- * finished is our end's failure, which is what `classifyFailure` calls
- * anything that is neither a dropped connection nor a lost session. The
- * band reads only the sentence, so a hand-typed kind would be a value no
- * screen shows and no test could hold.
+ * The failure a slow read gets. Its kind comes from the classifier: a read
+ * our end has not finished is our end's failure.
  */
 const STALLED: FormFailure = {
   ...classifyFailure(undefined),
@@ -80,10 +70,6 @@ interface Attempt {
   key: string;
 }
 
-/**
-A new upload, under a key of its own. A retry of the same upload reuses its
-attempt instead, key and all.
-*/
 function freshAttempt(file: File): Attempt {
   return { file, key: newUlid() };
 }
@@ -148,22 +134,12 @@ function DropZone({
 }
 
 /**
- * A1 — upload and auto-conditions — **in place** (round 22: *"`/runs/
- * import/$id` goes. A1 never navigates while parsing; every outcome …
- * shows in A1"*).
+ * A1: upload and auto-conditions, in place. It never navigates while a file
+ * is read; every outcome shows here.
  *
- * - **Pending** is the drop zone's own title, breathing: `[ Reading
- *   MORNING_RUN.GPX ]`.
- * - **Done** is the parsed card and its conditions, where the well was.
- * - **Duplicate** is a receipt in the card's place.
- * - **Parse failed** is a field failure on the well — the fix is another
- *   file — in one of three sentences; dropping a new file clears it.
- * - **Stalled** (over 20 s reading) is the form's failure band, and Try
- *   again sends the file again.
- *
- * A dropped connection while sending is the form's band too, never the
- * well's: *"A network drop during upload is a form failure on the form's
- * own band, not here — the well returns to rest."*
+ * A file that would not parse is a field failure on the well, since the fix
+ * is another file. A dropped connection or a stall is the form's failure
+ * band, never the well's.
  */
 export function UploadForm(props: Readonly<UploadFormProps>): JSX.Element {
   // A status that changes on the server after the page renders polls in
@@ -195,14 +171,10 @@ function focusWell(zone: HTMLElement | null): void {
 }
 
 /**
- * The step's one status region, mounted outside everything A1 swaps in and
- * out — the well, the card, the receipt — so what each outcome says is
- * heard: a region that mounts with its words says nothing.
- *
- * After them, not before: reading down, what the step says comes after
- * the well or card it is about, not before the h1 (#1639 A11, owner
- * 2026-12-08). Second in both of `UploadFlow`'s branches, so the swap
- * between them keeps this one mounted.
+ * The step's one status region, mounted outside everything A1 swaps, because
+ * a region that mounts with its words says nothing. After the well or card it
+ * is about, in reading order, and second in both of `UploadFlow`'s branches,
+ * so the swap keeps this one mounted.
  */
 function Told({ said }: Readonly<{ said: string }>): JSX.Element {
   return <FormStatus>{said}</FormStatus>;
@@ -221,21 +193,17 @@ function UploadFlow({
   const [failed, setFailed] = useState<
     { failure: FormFailure; attempt: Attempt } | undefined
   >();
-  // The import that has been reading too long. Keyed by the import rather
-  // than a flag, so a timer left over from an import the runner has moved
-  // on from marks nothing: it names an import no longer on screen.
+  // The import that has been reading too long. Its id rather than a flag, so
+  // one left from an import the runner has moved on from marks nothing.
   const [stalledId, setStalledId] = useState<string | undefined>();
   // What the step last told a screen reader, and whether the well has been
   // left once — after which, coming back, it takes the focus it lost.
   const [said, setSaid] = useState("");
   const [hasLeft, setHasLeft] = useState(false);
   // A timer, not a clock read at render time: an import whose row stops
-  // changing produces no new data and no re-render, so a stall worked out
-  // while rendering could never fire — the one case it exists for. Keyed
-  // on the watched object rather than its id, so a retry under the same
-  // import gets twenty seconds of its own. Cleared when the runner moves
-  // on or the form goes: it used to be left to fire, harmlessly in a
-  // browser, but into a torn-down window in the `ui` tests.
+  // changing causes no re-render, so a stall worked out while rendering could
+  // never fire. Keyed on the watched object rather than its id, so a retry
+  // under the same import gets twenty seconds of its own.
   useEffect(() => {
     if (watching === undefined) return;
     const timer = globalThis.setTimeout(() => {
@@ -247,9 +215,8 @@ function UploadFlow({
   }, [watching]);
 
   async function send(attempt: Attempt): Promise<void> {
-    // The guard the `disabled` attribute used to be: the well stays
-    // reachable while it works (rule 07), so a second file mid-send has to
-    // die here.
+    // The well stays reachable while it works, so a second file mid-send has
+    // to stop here.
     if (sending !== undefined) return;
     setSending(attempt);
     setSaid(`Reading ${attempt.file.name}.`);
@@ -314,7 +281,8 @@ function UploadFlow({
     return (
       <>
         <ImportWatch
-          // A new import is a new watch: its own poll, its own stall timer.
+          // A new import is a new watch: its own poll, and its own record of
+          // what has been said.
           key={watching.importId}
           watched={watching}
           isStalled={stalledId === watching.importId}
@@ -372,25 +340,14 @@ function UploadFlow({
 }
 
 /**
- * The three parent-level values `ImportWatch` only ever forwards — to the
- * poll, or on to whichever card the outcome resolves to. Grouped so the
- * watch's own props name what it decides (the file, the stall, the
- * actions) apart from what it merely relays.
+ * What `ImportWatch` only forwards, apart from what it decides on.
  */
 type WatchConfig = Pick<UploadFormProps, "getOutcome" | "retime" | "units">;
 
-/**
-What the runner can do from a watched import: drop another file on the well,
-send the same file again, or go back to the drop zone.
-*/
 interface WatchActions {
   onFiles: (files: FileList | null) => void;
   onResend: () => void;
   onReplace: () => void;
-  /**
-  The step's one status region: what it says now, and the way to tell a
-  screen reader more.
-  */
   region: Region;
 }
 

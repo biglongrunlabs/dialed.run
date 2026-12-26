@@ -7,8 +7,6 @@ import { z } from "zod";
 import { isTimeZone } from "../dates";
 import { celsius, textUpTo } from "../sized";
 
-// ---- Weather --------------------------------------------------------------
-
 /**
 Twice the longest IANA zone name: no zone `Intl` knows is longer.
 */
@@ -37,12 +35,9 @@ An hour's weather.
 export const weatherObservationSchema = z.object({
   ...weatherReadingShape(),
   /**
-   * The IANA zone of the place observed, as the provider names it (R-96).
-   *
-   * Optional, and additive: a manual observation has none, and neither
-   * does anything cached before the column existed. Refined rather than
-   * any string, because an invalid zone does not fail here — it throws
-   * inside `Intl` at render time, on every screen that shows the run.
+   * The IANA zone of the place observed (R-96). Optional, since older cached rows
+   * have none. Refined, because an invalid zone would throw inside `Intl` at
+   * render time, on every screen that shows the run.
    */
   timeZone: textUpTo(ZONE_NAME_MAX).refine(isTimeZone).optional(),
 });
@@ -77,11 +72,9 @@ export interface ClimateNormals {
 }
 
 /**
- * Where a runner runs, as O1 leaves it: coordinates when the browser was
- * allowed to say, otherwise the label they typed. Either is enough for
- * the provider to find the place (R-59) — a typed "Omaha, NE" resolves
- * upstream, so refusing geolocation no longer costs the starter list its
- * ordering. Never both: coordinates are the better answer when present.
+ * Where a runner runs: coordinates when the browser was allowed to say,
+ * otherwise the label they typed, which the provider can resolve too (R-59).
+ * Never both.
  */
 export type ClimatePlace =
   | { kind: "coordinates"; lat: number; lng: number }
@@ -89,7 +82,7 @@ export type ClimatePlace =
 
 export interface WeatherProvider {
   /**
-  Historical/near-past conditions at a time+place (for imports).
+  Historical/near-past conditions at a time+place (for a logged run).
   */
   observation(lat: number, lng: number, at: Date): Promise<WeatherObservation>;
   /**
@@ -97,16 +90,14 @@ export interface WeatherProvider {
   */
   climateNormals(place: ClimatePlace): Promise<ClimateNormals>;
   /**
-  Forecast at a future time+place (for the call, post-MVP).
+  Conditions at a place now, or at an hour still to come.
   */
   forecast(lat: number, lng: number, at: Date): Promise<WeatherObservation>;
 }
 
 /**
- * Where a typed place is, and what Find calls it (#967). `address` is
- * Find's name for the city ("Portland, OR, United States"), not the
- * runner's text: a bare "Portland" has more than one answer, and this is
- * the one that was picked (PR #102 review).
+ * Where a typed place is. `address` is Find's name for the city, not the
+ * runner's text: a bare "Portland" has more than one answer.
  */
 export interface ResolvedPlace {
   lat: number;

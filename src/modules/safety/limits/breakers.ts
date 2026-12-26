@@ -1,27 +1,20 @@
 /**
- * The hold breakers (design 164; owner, 2026-10-31): how many things an
- * automated check may hide in an hour before it stops hiding them.
- *
- * Three checks hide with no person involved: a fingerprint match on upload
- * (D-147), a classifier flag, and the report threshold. A bug in any of
- * them, or a change in the model behind the classifier, would hide
- * runners' photos in bulk. Over its ceiling a check falls back to what the
- * app already does when that part is degraded, so a bug hides a bounded
- * number an hour rather than everything. That fallback is the caller's.
+ * The hold breakers (design 164): how many things an automated check may
+ * hide in an hour before it stops hiding them, so a bug in a check, or a
+ * change in the classifier's model, hides a bounded number rather than
+ * everything. What happens past a ceiling is the caller's.
  *
  * **No state.** Each reading counts the last hour from the rows the holds
- * already write, as `/takedown`'s valve does (`takedowns/takedown-limits.ts`): the
- * breaker resets itself when the hour drains, and nothing needs switching
- * back on. The reads are not a lock, so two holds landing together can
- * both pass at the edge — one past the ceiling, which a person reviews.
+ * already write, so a breaker resets itself. The reads are not a lock: two
+ * holds landing together can both pass at the edge, which is accepted.
  *
  * Each ceiling scales with what drives its cause:
  * - fingerprint: re-uploads of removed images, which do not grow with
- *   traffic, so a fixed number of runners (design 232, SA-M20: runners,
- *   not rows, so one uploader cannot fill the hour for everyone);
+ *   traffic, so a fixed number of runners (not rows, so one uploader
+ *   cannot fill the hour for everyone);
  * - classifier: uploads, so a share of the hour's screenings;
- * - reports: people, so a multiple of the busiest hour of the last four
- *   weeks, never under a floor.
+ * - reports: people, so a multiple of the baseline weeks' busiest hour,
+ *   never under a floor.
  */
 import {
   and,
@@ -87,13 +80,15 @@ export const REPORT_BASELINE_S = 28 * 24 * HOUR_S;
 
 /**
  * Whether a cause's hour is at its ceiling, and the numbers that say so:
- * what the alert and the digest's headroom line name.
+ * what the hourly alert and Today's line name.
  */
 export interface CeilingReading {
   readonly cause: HoldCause;
   readonly isOver: boolean;
   /**
-  Holds this hour; for the classifier, flags.
+  The count held against `ceiling`: hides for reports, flags for the
+  classifier, and for fingerprint holds distinct runners in
+  `ceilingReading` but rows in `tripsSince`.
   */
   readonly count: number;
   /**
@@ -112,9 +107,6 @@ export function classifierCeiling(screened: number): number {
     : Math.ceil(screened * CLASSIFIER_FLAG_SHARE);
 }
 
-/**
-The reports' ceiling, given the busiest hour of the baseline weeks.
-*/
 export function reportCeiling(busiestHour: number): number {
   return Math.max(REPORT_HIDES_FLOOR, REPORT_HIDES_OVER_BUSIEST * busiestHour);
 }
@@ -139,8 +131,8 @@ export async function ceilingReading(
 }
 
 /**
- * Every cause at its ceiling this hour: what the hourly alert (one Sentry
- * event a cause a day) and Today's line name. Empty on an ordinary hour.
+ * Every cause at its ceiling this hour: what Today's line names. The
+ * hourly alert reads `tripsSince` instead.
  */
 export async function overCeilings(
   db: Db,
@@ -182,9 +174,6 @@ export async function tripsSince(
   return readings.filter((reading) => reading.isOver);
 }
 
-/**
-A cause's highest reading from `from` up to `now`.
-*/
 async function busiestReading(
   db: Db,
   cause: HoldCause,
@@ -277,9 +266,6 @@ async function busiestSlidingHour(
 export const HEADROOM_WARN_SHARE = 0.5;
 const DAY_S = 24 * HOUR_S;
 
-/**
-How close a cause's busiest hour came to its ceiling, as a share of it.
-*/
 export interface Headroom {
   readonly cause: HoldCause;
   readonly used: number;
@@ -382,10 +368,8 @@ async function reportsCeilingFor(
 }
 
 /**
- * The reports' ceiling from the baseline weeks before `until`: four
- * times their busiest honest hour, rising at most twofold an hour
- * (`honestCeiling`), so the hours the breaker itself spent at its
- * ceiling never raise it.
+ * The reports' ceiling from the baseline weeks before `until`, by
+ * `honestCeiling`, so hours the breaker spent at its ceiling never raise it.
  */
 async function reportsCeilingBefore(db: Db, until: number): Promise<number> {
   const from = until - REPORT_BASELINE_S;
@@ -406,17 +390,12 @@ How far the reports' ceiling may rise from one hour to the next.
 const REPORT_CEILING_RISE_PER_HOUR = 2;
 
 /**
- * The reports' ceiling a reading enforces once the baseline ends at clock
- * hour `atHour`, from these hours' counts, oldest first: the ceiling in
- * force in the hour after `atHour`, as `reportsCeilingFor` reads it. That
- * ceiling is four times the busiest honest hour up to `atHour`, but never
- * more than twice the one before it (owner, 2026-11-22). An hour is
- * honest when its count stayed under the ceiling in force during it,
- * which is this same reading taken over the hours before it (owner,
- * 2026-11-21): an hour held at that ceiling raises nothing. An hour with
- * no rows changes no count, so the ceiling may still double across it.
- * Hours before the baseline's first are not read: the first starts at the
- * floor, which errs low.
+ * The reports' ceiling in force in the hour after clock hour `atHour`,
+ * from these hours' counts, oldest first: `reportCeiling` of the busiest
+ * honest hour, never more than twice the hour before's. An hour is honest
+ * when its count stayed under the ceiling in force during it, so an hour
+ * held at the ceiling raises nothing. An hour with no rows still lets the
+ * ceiling double. The first hour starts at the floor, which errs low.
  */
 export function honestCeiling(
   hours: readonly { hour: number; n: number }[],
@@ -440,14 +419,11 @@ export function honestCeiling(
 }
 
 /**
- * The Review rows a cause's breaker counts: every row it opened, except
- * that reports count only on the subjects a report can hide (owner,
- * 2026-10-31), so a pile-on of profile reports cannot pause post hides,
- * and only openings the breaker let hide (`hid` 1): not one that only
- * queued its subject (0), nor one a reason that hides at once hid (2),
- * which never asked the breaker. The opening records which, and a later
- * report re-opening the row keeps a counted hide (`enqueueForReview`).
- * A row from before `hid` (null) counts as it did.
+ * The Review rows a cause's breaker counts: every row it opened, but for
+ * reports only subjects a report can hide, so a pile-on of profile reports
+ * cannot pause post hides, and only openings the breaker let hide (`hid`
+ * 1): not one that only queued (0), nor one hidden at once without asking
+ * it (2). A row from before `hid` (null) counts.
  */
 function heldBy(cause: HoldCause): SQL | undefined {
   const opened = eq(reviewQueue.source, cause);
@@ -460,9 +436,6 @@ function heldBy(cause: HoldCause): SQL | undefined {
     : opened;
 }
 
-/**
-The rows of a cause opened from `from` up to, not including, `until`.
-*/
 function openedIn(
   cause: HoldCause,
   from: number,
@@ -473,7 +446,7 @@ function openedIn(
 }
 
 /**
-How many rows of a cause went in front of a person since `since`.
+A cause's count since `since`: rows, or distinct runners for fingerprint holds.
 */
 async function openedSince(
   db: Db,
@@ -523,10 +496,6 @@ function screenedWithin(
   return and(which, gte(at, since), lte(at, until));
 }
 
-/**
- * How many photos were screened from `since` up to `until`, and how many
- * of them flagged.
- */
 async function screenedIn(
   db: Db,
   since: number,
@@ -580,10 +549,8 @@ export async function hasFingerprintHoldThisHour(
 }
 
 /**
- * What a `count()` answered. It always answers with one row; summing the
- * rows says that without indexing `[0]`, whose fallback no input reaches.
- * A grouped count with no groups answers none, which sums to zero (the
- * hold breakers' baseline, design 164).
+ * What a `count()` answered, summed so there is no `[0]` fallback that no
+ * input reaches. A grouped count with no groups sums to zero.
  */
 export function counted(rows: readonly { n: number }[]): number {
   return rows.reduce((total, row) => total + row.n, 0);

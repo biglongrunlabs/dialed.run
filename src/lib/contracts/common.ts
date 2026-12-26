@@ -1,11 +1,9 @@
 /**
- * Common — one section of the shared contracts, re-exported whole by
- * `../contracts.ts`. Import from there, not from here.
+ * Common: links and hidden controls, a section of the shared contracts,
+ * re-exported whole by `../contracts.ts`.
  */
 import { isOwnHost } from "../domain";
 import { textUpTo } from "../sized";
-
-// ---- Common ---------------------------------------------------------------
 
 /**
  * Characters a short name never needs and a reader never sees: the
@@ -88,10 +86,11 @@ const HTTPS_ONLY: ReadonlySet<string> = new Set(["https:"]);
 const WEB_SCHEMES: ReadonlySet<string> = new Set(["https:", "http:"]);
 
 /**
- * An https URL and nothing else: what the build reads or fetches itself,
- * such as a product page's image (`extractedProductSchema`). Plain
- * refinement, no transform, because the enrichment model is handed this
- * contract as JSON Schema, and a transform cannot be written there.
+ * An https URL and nothing else: a product page's image
+ * (`extractedProductSchema`) and a corrected product link. Plain
+ * refinement, no transform, because the enrichment model is handed the
+ * extraction contract as JSON Schema, and a transform cannot be written
+ * there.
  */
 export function httpsUrlProblem(value: string): string | undefined {
   return linkProblem(value, HTTPS_ONLY);
@@ -111,17 +110,13 @@ export const httpsUrlSchema = textUpTo(MAX_PRODUCT_LINK_LENGTH).superRefine(
 );
 
 /**
- * A product link a runner typed (F's link, a product's source page).
- * **An explicit `http://` is accepted and stored as `https://`** (owner,
- * 2026-11-06, D-166; round 43 #93 as round 48 re-read it: "only a non-URL
- * errors"). The parsed value is still https only, so every reader of it —
- * an `href`, the enrichment fetch — sees nothing else. **The known
- * tracking parameters in `TRACKING_PARAMETERS` are removed on save**;
- * the rest of the query stays, including any the table does not name.
+ * A product link a runner typed. An explicit `http://` is accepted and
+ * stored as `https://` (D-166), so every reader of the parsed value sees
+ * https only. The parameters in `TRACKING_PARAMETERS` are removed on save;
+ * the rest of the query stays.
  *
- * `productLinkProblem` is the check itself, as the one sentence a runner
- * reads or `undefined` for a good link: F's blur and Edit's opening error
- * ask it directly rather than digging the first issue out of a parse.
+ * `productLinkProblem` is the check alone: the sentence a runner reads, or
+ * `undefined` for a good link.
  */
 export function productLinkProblem(value: string): string | undefined {
   return value.length > MAX_PRODUCT_LINK_LENGTH
@@ -129,9 +124,6 @@ export function productLinkProblem(value: string): string | undefined {
     : linkProblem(value, WEB_SCHEMES);
 }
 
-/**
-The sentence for a link past it (owner, 2026-11-16).
-*/
 export const PRODUCT_LINK_TOO_LONG =
   "That link is too long. Paste the shop page's address.";
 
@@ -149,11 +141,9 @@ function upgraded(value: string): string {
 const HTTP_SCHEME = /^http:/iu;
 
 /**
- * The known tracking and identifying parameters removed from a product
- * link on save: a name in `names`, or one starting with `prefix`, in any
- * case. Only these: a parameter the table does not name stays.
- * Every other parameter stays, `ref` and `tag` among them, since a shop
- * may need it to find the page.
+ * Removed from a product link on save: a name in `names`, or one starting
+ * with `prefix`, in any case. The rest stay, `ref` and `tag` too: a shop may
+ * need them to find the page.
  */
 export const TRACKING_PARAMETERS = {
   prefix: "utm_",

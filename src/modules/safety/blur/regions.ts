@@ -1,9 +1,10 @@
 /**
- * The geometry half of W3 — pure, so it can be tested without a canvas.
+ * The geometry half of W3, and the sentences about it — pure, so both can
+ * be tested without a canvas.
  *
- * Everything here is arithmetic on boxes. The drawing lives in
- * `./paint.ts` and the detector in `./detect.ts`, because those need a DOM
- * and a model respectively and this needs neither.
+ * The drawing lives in `./paint.ts` and the detector in `./detect.ts`,
+ * because those need a DOM and a model respectively and this needs
+ * neither.
  */
 
 /**
@@ -28,15 +29,9 @@ export interface BlurRegion extends Region {
 }
 
 /**
- * Grows a detected box so the blur covers more than the crop the detector
- * returned.
- *
- * Detectors return a tight box around facial landmarks. Blurring exactly
- * that leaves hairline, ears and jaw legible, which is the difference
- * between a blurred face and a recognisable person with a smudged nose.
- * 35% is chosen to cover the head rather than the face; it is a visual
- * judgement, not a measured one, and it is written down here rather than
- * inlined so it can be changed in one place.
+ * Grows a detected box so the blur covers the head: detectors return a tight
+ * box around the landmarks, and blurring only that leaves hairline, ears and
+ * jaw recognisable. 35% is a visual judgement, not a measured one.
  */
 export const DETECTION_PADDING = 0.35;
 
@@ -55,10 +50,9 @@ export function padded(region: Region, ratio = DETECTION_PADDING): Region {
  * Clamps a region to the image, so a padded box at the edge does not ask
  * the canvas to read pixels that do not exist.
  *
- * Returns `undefined` when nothing of the region is inside the image — a
- * tap outside the photo, or a detection the padding pushed off it
- * entirely. A caller that drew a zero-width region would blur nothing
- * while believing it had.
+ * Returns `undefined` when nothing of the region is inside the image: a
+ * tap or a detection wholly outside the photo. A caller that drew a
+ * zero-width region would blur nothing while believing it had.
  */
 export function clamped(
   region: Region,
@@ -96,16 +90,9 @@ export function tapRegion(
 }
 
 /**
- * The regions after a tap at `(x, y)`: a tapped spot under the finger is
- * undone, and anywhere else gains a new one.
- *
- * Round 22, item 22: *"You blurred 2 spots. Tap one to undo."* Only a
- * runner's own spots undo this way. A detected face is the app's claim,
- * and the Blur faces toggle is how a runner declines it — a tap on one
- * blurs a spot over it, the same as a tap anywhere else.
- *
- * The last spot under the finger goes, so on an overlap the undo takes
- * the one the runner put there most recently.
+ * The regions after a tap at `(x, y)`: the runner's latest spot under the
+ * finger is undone, and anywhere else gains a new one. A detected face is not
+ * undone this way: the Blur faces toggle is how a runner declines it.
  */
 export function afterTap(
   regions: readonly BlurRegion[],
@@ -156,15 +143,9 @@ export function toImageCoordinates(
 }
 
 /**
- * The sentence shown above the photo.
- *
- * **The wording is the artboard's and the distinctions in it are
- * deliberate.** "Auto-blur found nothing to cover" (round 28 #5), never
- * "no faces" — the app does not claim certainty it has not got. And when
- * there is no detector at all, it says so rather than reporting a clean
- * sweep it never made: "found nothing" after looking and after not
- * looking are the same sentence describing very different states, and
- * only one of them is honest.
+ * The sentence shown above the photo. It never says "no faces", and with no
+ * detector it says it could not check until the runner taps: "found nothing"
+ * after not looking would be a false claim.
  */
 export function blurSummary(params: {
   detector: "ran" | "unavailable";
@@ -177,15 +158,10 @@ export function blurSummary(params: {
     params.detected > 0
       ? `Auto-blur covered ${areasOf(params.detected)}.`
       : undefined;
-  // Round 22, item 22: once the runner has tapped, the line is theirs,
-  // after the detector's claim when it made one, and in place of "found
-  // nothing" when it did not. Round 35 #51c puts it in Auto-blur's
-  // grammar: "Auto-blur covered 2 areas. You covered 1 more. Tap one to
-  // undo." With no claim before it there is nothing to be "more" than,
-  // so the runner's count takes the noun: "You covered 2 areas."
+  // Once the runner has tapped, the line is theirs, after the detector's claim
+  // when it made one. With no claim there is nothing to be "more" than, so
+  // their count takes the noun.
   if (params.tapped > 0) {
-    // Digits, as the packet quotes the ruling ("2 spots"): the runner is
-    // counting what they did, and the number is what the tap changes.
     const yours = detected
       ? `You covered ${String(params.tapped)} more.`
       : `You covered ${areasOf(params.tapped)}.`;
@@ -194,9 +170,8 @@ export function blurSummary(params: {
   if (params.detector === "unavailable") {
     return "Auto-blur couldn't check this photo. Tap anything you want covered.";
   }
-  // Round 28 #5's two lines under "Check the blur", for a detector that
-  // ran and a runner who has not tapped yet. Nothing is "posting" any
-  // more: W3 waits for Use this photo, so the line says what to do here.
+  // The detector ran and the runner has not tapped yet, so the line says what
+  // they can do here.
   return detected
     ? `Auto-blur covered ${areasOf(params.detected)}. Tap the photo or a square to change it.`
     : "Auto-blur found nothing to cover. Tap the photo or a cell to blur an area.";
@@ -210,9 +185,8 @@ export const BLUR_OFF_LINE =
   "Faces won't be blurred. Anyone in this photo can be recognized.";
 
 /**
- * Digits, always (round 26, #18: "counts are digits, always, including
- * 'You blurred 1 spot.'") — "Auto-blur covered 1 area.", never "one area".
- */
+Digits, always: "1 area", never "one area".
+*/
 function areasOf(count: number): string {
   return `${String(count)} area${count === 1 ? "" : "s"}`;
 }
@@ -303,14 +277,8 @@ export function afterCell(
 }
 
 /**
- * The detector's answer as regions to blur.
- *
- * Pure, and here rather than inline in the component, because inline its
- * wrong branch was a crash rather than a wrong answer: reading
- * `outcome.faces` on an `unavailable` outcome throws inside a React
- * effect, which a test can only observe as the runner losing the screen.
- * Asked directly it is simply the wrong list.
- */
+The detector's answer as regions to blur: none when it was `unavailable`.
+*/
 export function detectedRegions(outcome: DetectionAnswer): BlurRegion[] {
   return outcome.status === "ran"
     ? outcome.faces.map((face) => ({ ...face, source: "detected" }))
@@ -318,13 +286,8 @@ export function detectedRegions(outcome: DetectionAnswer): BlurRegion[] {
 }
 
 /**
- * What a detector answered.
- *
- * Defined here, where the regions are, and imported by `detect.ts` as
- * `DetectionOutcome` rather than declared twice. A union rather than a
- * status plus an optional list: `faces` is not optional on an answer that
- * ran, and writing it as though it were needs a `?? []` for a case the
- * type already rules out.
+ * What a detector answered. A union, so `faces` exists only on an answer that
+ * ran. `detect.ts` imports it as `DetectionOutcome`.
  */
 export type DetectionAnswer =
   { status: "ran"; faces: readonly Region[] } | { status: "unavailable" };

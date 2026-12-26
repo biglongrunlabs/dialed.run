@@ -5,22 +5,16 @@ import { readCappedText } from "../../lib/read-capped";
 import { listUpTo, textUpTo } from "../../lib/sized";
 
 /**
- * Breach screening for a new password (owner, PR #104), per NIST SP
- * 800-63B §3.1.1.2: verifiers SHALL compare a new password against a list
- * of values known to be commonly used or compromised — and SHALL NOT
- * impose composition rules, which is why there are none anywhere here.
+ * Breach screening for a new password, per NIST SP 800-63B §3.1.1.2, which
+ * also forbids composition rules: hence none here.
  *
- * **Why not Better Auth's `haveibeenpwned` plugin:** it sets no timeout
- * on its outbound call (law 4) and turns any failure into a 500 that
- * refuses the sign-up (law 5). This is the same check, written to fail
- * open: a slow or broken screen never costs a runner their account, and
- * the miss is reported for a human to see.
+ * **Not Better Auth's `haveibeenpwned` plugin**: it sets no timeout (law 4)
+ * and turns a failed check into a 500 that refuses the sign-up (law 5).
+ * This one fails open.
  *
  * **k-anonymity:** only the first five hex characters of the password's
- * SHA-1 leave the Worker; the range API answers with every suffix under
- * that prefix, and the match is made here. `Add-Padding` asks for decoy
- * rows (count 0) so the response size says nothing either — and a padded
- * row is never a match.
+ * SHA-1 leave the Worker, and the match is made here. `Add-Padding` hides
+ * the response size with decoy rows of count 0, which never match.
  */
 
 const RANGE_API = "https://api.pwnedpasswords.com/range/";

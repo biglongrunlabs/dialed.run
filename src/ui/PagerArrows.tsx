@@ -4,21 +4,15 @@ import { ICON_BUTTON } from "./form";
 import { Icon } from "./icons";
 
 /**
- * A photo pager's two arrows and its arrow keys, written once for D's
- * pager (R55·207) and the full-photo view (Design 249.1). Each caller owns
- * its index and what turning the page does (D scrolls its snap row; the
- * viewer swaps the photo).
+ * A photo pager's two arrows and its arrow keys, for D's pager and the
+ * full-photo view. Each caller owns its index and how its row scrolls. Place
+ * it in a `relative` parent.
  *
- * Two 44 round `--ground` buttons with a `--hairline` edge
- * (`--hairline-2` in dark, R57·261 and 262), inside the left and right
- * edges of a `relative` parent and centred on its height: one fill for
- * both pagers. Each is absent at its end, for both (R57·261); they sit
- * over the photo, so the photo never shifts when one goes. Below `from`
- * they are hidden: the phone swipes.
+ * An arrow is absent at its end and sits over the photo, so nothing shifts
+ * when it goes. Below `from` both are hidden: the phone swipes.
  *
- * **Focus never drops to the page.** The button a runner is pressing is
- * the one that disappears at its end, so when it goes, focus moves to the
- * other one.
+ * **Focus never drops to the page.** The button being pressed is the one that
+ * disappears at its end, so focus moves to the other.
  */
 export interface PagerArrowsProps {
   index: number;
@@ -45,7 +39,6 @@ const SHOWN_FROM: Readonly<Record<PagerArrowsProps["from"], string>> = {
   desk: "max-desk:hidden",
 };
 
-// The round icon button (R61·334.4), centred on the photo's edge.
 const ARROW_CLASS = `target absolute top-1/2 -translate-y-1/2 ${ICON_BUTTON}`;
 
 /**

@@ -1,28 +1,18 @@
 /**
- * Taking back what you posted (task 128 · SAF-3, audit 0.9 and §2.5): an
- * entry, one photo on it, or a run and everything hung on it.
+ * Taking back what you posted: an entry, one photo on it, or a run and
+ * everything hung on it.
  *
- * **Claim, then delete — D1 first, the bytes owed.** R2 and D1 cannot be
- * one transaction (law 8c), so every row goes in one `db.batch()` with an
- * `outbox` row owing R2 a reconcile. They commit together or not at all: a
- * failed batch leaves everything whole, and a committed one always leaves
- * the bytes owed. The fast path clears them straight after; if R2 fails,
- * the delete has still happened — it is gone from every screen — and the
- * daily drainer finishes it (law 5). The other order would leave rows
- * naming objects that are gone.
+ * **D1 first, the bytes owed.** R2 and D1 cannot be one transaction (law 8c),
+ * so every row goes in one `db.batch()` with an `outbox` row owing R2 a
+ * reconcile. The fast path clears the bytes straight after; if R2 fails, the
+ * delete has still happened and the daily drainer finishes it (law 5). The
+ * other order would leave rows naming objects that are gone.
  *
- * **Sized for "all of a runner's"** (the shared packet's seam 4): account
- * deletion (126 · ACC-9) calls `deleteRuns(db, userId, "all")` and
- * `retractEntries(db, userId, "all")` rather than writing a second delete.
- * Every statement scopes by the runner in SQL, so a list naming someone
- * else's row deletes nothing of theirs.
+ * Every statement scopes by the runner in SQL, so a list naming someone else's
+ * row deletes nothing of theirs.
  *
- * **Why runs are deleted here and not in `modules/runs`.** The packet
- * named `runs/delete-run.ts`, and it cannot exist as an export: `ops`
- * imports the runs barrel for its queue consumer, and anything the runs
- * barrel exports that reaches `ops` — as the outbox fast path must — is a
- * cycle dependency-cruiser refuses. The feed already reads `runs` for every
- * card it draws, and a run's deletion is mostly its entry's.
+ * Runs are deleted here and not in `modules/runs`: `ops` imports the runs
+ * barrel, so a runs export that reaches the outbox would be an import cycle.
  */
 import type { PrimaryCoreDb } from "../../../env";
 import { and, eq, inArray, lte, ne, sql, type SQL } from "drizzle-orm";
@@ -76,9 +66,7 @@ import { clearEntryHalves, deleteRunCopies } from "../conditions";
 type Db = ReturnType<typeof drizzle>;
 export type Report = typeof captureException;
 /**
- * What a retraction's fast path settles, keyed by kind (design 256): an
- * entry's media and a garment's photo, a run file, a run's band, and the
- * email a moderation decision sends.
+ * What a retraction's fast path settles, keyed by kind.
  */
 const settledHere = {
   ...storageHandlers,
@@ -97,14 +85,8 @@ function keeping(statements: Statements, kept: Statements): Statements {
   return [...kept, ...statements];
 }
 
-/**
-The one photo to delete, by the id its key ends in.
-*/
 export const photoIdInput = z.object({ photoId: ulidSchema });
 
-/**
-Everything of a runner's, or these ids of theirs.
-*/
 export type Scope = "all" | readonly string[];
 
 /**
@@ -171,8 +153,7 @@ export function entryStatements(
     // batch-unguarded -- an entry with no photo has none to delete; its
     // screenings went just before, found through the same photos
     db.delete(entryPhotos).where(inArray(entryPhotos.entryId, entries)),
-    // The verdict prompt's row names the entry, the kit reminder's names
-    // the run; nothing else of the runner's names either.
+    // The verdict prompt's row names the entry; the kit reminder's, the run.
     deleteNotificationsAbout(db, userId, entries),
     // Before the entries' delete, which is how their runs are found.
     clearEntryHalves(db, entries),
@@ -214,16 +195,13 @@ export function mediaDebts(userId: string, scope: Scope): Debt[] {
       );
 }
 
-/**
- * Whether a commit landed, and when it did not, which guard missed.
- */
 type Committed =
   { readonly ok: true } | { readonly ok: false; readonly missed: string };
 
 /**
  * The batch, then the fast path for each debt. Given a `held` check (the
- * runner's own deletes), the batch opens with it, so a live hold refuses
- * the delete as the batch runs.
+ * runner's own deletes and account deletion's), the batch opens with it, so a
+ * live hold refuses the delete as the batch runs.
  *
  * Not `ok` when a `guarded` statement among `statements` missed
  * (`lib/sql/batch-guard.ts`): nothing was written then, and no debt is
@@ -262,10 +240,6 @@ export function deletionCacheTags(
     : [...new Set(entries.flatMap((id) => kitCacheTags(userId, id)))];
 }
 
-/**
- * What a delete does beyond its rows: report, purge, and for the runner's
- * own delete of one row, the hold that refuses it.
- */
 interface Effects {
   readonly report: Report;
   readonly purge: PurgeTags;
@@ -273,15 +247,9 @@ interface Effects {
 }
 
 /**
- * The frame every scope-taking delete shares: resolve `scope` to the
- * runner's own rows in `table`, hand them to `build` (which may itself read
- * before it can say what to write — a batch cannot branch on its own
- * results), commit whatever it returns, then purge the tags it names.
- *
- * Extracted from `retractEntries` and `deleteRuns`, which used to repeat
- * this frame around bodies that otherwise differ completely — one reads
- * nothing further, the other reads runs, imports and every entry hung on
- * them before it can build its statements.
+ * The frame every scope-taking delete shares: resolve `scope` to the runner's
+ * own rows, let `build` read what it needs and say what to write (a batch
+ * cannot branch on its own results), commit, then purge the tags it names.
  */
 async function retractScoped(
   db: PrimaryCoreDb,
@@ -301,9 +269,6 @@ async function retractScoped(
   effects.purge(tags);
 }
 
-/**
-Deletes a runner's entries — all of them, or the ones named.
-*/
 export async function retractEntries(
   db: PrimaryCoreDb,
   userId: string,
@@ -333,10 +298,8 @@ export async function retractEntries(
 }
 
 /**
- * The row a single-item delete is about, or the reason there isn't one: a
- * missing id and someone else's answer the same "not found" — a 403 would
- * confirm the row exists. Called from `retractOne`, which every
- * `retractOneOf` instance (`retractEntry`, `deleteRun`) shares.
+ * The row a single-item delete is about. A missing id and someone else's answer
+ * the same "not found": a 403 would confirm the row exists.
  */
 async function assertOwned(
   db: Db,
@@ -350,11 +313,7 @@ async function assertOwned(
 }
 
 /**
- * One row, the runner's own, then the scoped delete that does the rest. A
- * missing row and somebody else's answer the same "not found" — a 403
- * would confirm the row exists. Called through `retractOneOf`, which fixes
- * the table, the message and the scoped delete for a given single-row entry
- * point (`retractEntry`, `deleteRun`).
+ * One row, the runner's own, then the scoped delete that does the rest.
  */
 async function retractOne(
   db: PrimaryCoreDb,
@@ -372,14 +331,15 @@ async function retractOne(
 
 /**
  * SA-L09: what a live copyright hold names stays until the Desk settles
- * it ("Case over", the 30-day purge, a restore). Asked only on the
- * runner's own deletes: the hold's purge and a moderator's Remove build
- * their deletes from the same statements and must still delete.
+ * it ("Case over", the 30-day purge, a restore). Asked on the runner's own
+ * deletes and on account deletion's. The hold's purge and a moderator's Remove
+ * use the same statements without it, and check holds by their own rules
+ * (`feed/moderation/moderation.ts`).
  */
 export interface HeldCheck {
   /**
-  Which kits the delete would take, as a predicate on `copyright_holds.entry_id`.
-  */
+   * Which kits the delete would take, over `copyright_holds`.
+   */
   entries: SQL;
   noun: "kit" | "run" | "photo";
 }
@@ -422,12 +382,7 @@ type ScopedDelete = (
 ) => Promise<void>;
 
 /**
- * `retractOne`, fixed to one table, message and scoped delete — so a
- * single-row entry point is one line naming what it is, not a whole
- * function body repeating `retractOne`'s call shape. `retractEntry` and
- * `deleteRun` used to be that repeat, differing only in the table, the id,
- * the sentence and which scoped delete follows; now there is one shape for
- * "one row of a runner's, or not found" and two names for it.
+ * `retractOne`, fixed to one table, message, scoped delete and hold check.
  */
 function retractOneOf(
   table: typeof outfitEntries | typeof runs,
@@ -553,19 +508,13 @@ export function photoDeletion(
   return [...settle, ...guarded(db, gone, asRead.label)];
 }
 
-/**
-The runner's upload rows for these runs.
-*/
 function uploadsOf(userId: string, ownedRuns: ReturnType<typeof owned>) {
   return and(eq(imports.userId, userId), inArray(imports.runId, ownedRuns));
 }
 
 /**
- * What deleting these runs and these entries of theirs writes: the
- * entries with everything on them (a photo under review keeps its
- * fingerprint and its record, design 232), the runs' notifications,
- * the Desk's gave-up rows for the runs and their uploads, the upload rows
- * and copies, then the runs.
+ * What deleting these runs writes: their entries with everything on them, then
+ * the rows that name the runs, and the runs last.
  */
 function runStatements(
   db: Db,
@@ -609,26 +558,18 @@ function runStatements(
 }
 
 /**
- * Deletes a runner's runs — all, or the ones named — with everything hung
- * on them.
+ * Deletes a runner's runs, all or the ones named, with everything hung on them:
+ * the entries, the uploaded run file (a track is the route from the runner's
+ * door), and a runner-set band, which is in `DIALED_WEATHER`, out of any
+ * batch's reach here (law 8c), so each run named is owed a
+ * `manual_conditions_delete`.
  *
- * **The entry goes with its run** (the packet's product default): an entry
- * is a kit attached to a run, and a verdict with no conditions and no date
- * answers nothing. **So does the uploaded file**: a run imported from a GPX
- * or FIT file left the track in `IMPORTS`, and a track is the route a
- * runner ran from their door. **So does a runner-set band** (C1): its
- * `manual_conditions` row, keyed by run id, is in `DIALED_WEATHER`, a
- * second database no batch here can reach (law 8c), so each run named is
- * owed a `manual_conditions_delete` in the batch that deletes it. "All"
- * owes neither a band nor a run file: only account deletion's purge (126 ·
- * ACC-9) asks for all, and it sweeps that database itself, before the runs
- * that name the bands go, and lists the runner's run-file prefix after.
+ * "All" owes neither a band nor a run file: only account deletion asks for it,
+ * and it clears both itself.
  *
- * Reads go first, because a batch cannot branch on its own results: the
- * entries (each is owed its prefix), the uploads of the runs named (each
- * is owed its object; every upload row in scope is deleted in the batch) and the runs named
- * that are the runner's (each is owed its band — a band is found by run id
- * alone, so an id of someone else's must never be owed one).
+ * Reads go first, because a batch cannot branch on its own results. The bands
+ * owed are read from the runner's own runs: a band is found by run id alone, so
+ * someone else's id must never be owed one.
  */
 export async function deleteRuns(
   db: PrimaryCoreDb,
@@ -692,12 +633,10 @@ export async function deleteRuns(
 }
 
 /**
- * Deletes the runner's runs whose id is at most `lastRunId`, with their
- * entries and everything on them, for account deletion's purge, which
- * works through a runner's runs a page at a time. Owes nothing: the purge
- * has forgotten these runs' bands itself, lists the runner's run-file
- * prefix, and its final `deleteRuns(…, "all")` owes the runner's media
- * prefix. Their public pages are purged.
+ * Deletes the runner's runs whose id is at most `lastRunId`, with everything on
+ * them, for account deletion, which works a page at a time. It owes nothing:
+ * the purge clears the bands and the run-file prefix itself, and its final
+ * `deleteRuns(…, "all")` owes the media prefix and makes the one edge purge.
  */
 export async function deleteRunsThrough(
   db: PrimaryCoreDb,
@@ -721,9 +660,6 @@ export async function deleteRunsThrough(
   purge(deletionCacheTags(userId, "all"));
 }
 
-/**
-One run, the runner's own; "not found" for anyone else's.
-*/
 export const deleteRun = retractOneOf(
   runs,
   "run not found",

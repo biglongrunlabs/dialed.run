@@ -1,31 +1,25 @@
 /**
- * The purge at the end of a deletion's week (task 126, ACC-9): everything
- * the account held, across both databases and R2, gone.
+ * The purge at the end of a deletion's week (ACC-9): everything the account
+ * held, across both databases and R2, gone.
  *
  * **Reconciliation, not an outbox** (law 8c). The claim row in
- * `account_deletions` is already the durable "not finished" marker, and
- * the daily firing already re-runs it: each firing claims what is due
- * (law 2) and walks the steps, and every step deletes what is left — so a
- * purge that stops at any step is finished by the next firing. The claim
- * is deleted in the same batch as the `user` row, last, so a claim that
- * exists is always a purge still owed.
+ * `account_deletions` is the durable "not finished" marker: each daily firing
+ * claims what is due (law 2) and every step deletes what is left, so a purge
+ * that stops is finished by a later firing. The claim goes in the same batch
+ * as the `user` row, last, so a claim that exists is a purge still owed.
  *
- * **An explicit exception to "retire, don't delete".** Garments an entry
- * used are deleted too: every entry goes first, and the runner is gone.
+ * **An explicit exception to "retire, don't delete"**: garments an entry used
+ * are deleted too.
  *
- * **Kept, on purpose**: shared `products`, with the runner named as their
- * maker replaced (`forgetMaker`, below); reports filed *about* the runner's content
- * (SAF-3 keeps them); moderation actions and quarantined content (D-70:
- * evidence outlives the account); the reports they filed, with the
- * reporter replaced (below); the invite's use, with the address replaced;
- * and the handle, which is never released (D-56, D-72).
+ * **Kept, on purpose**: shared `products`, with their maker replaced; reports
+ * about the runner's content; moderation actions and quarantined content
+ * (D-70: evidence outlives the account); the reports they filed, with the
+ * reporter replaced; the invite's use, with the address replaced; and the
+ * handle, which is never released (D-56, D-72).
  *
- * Not in `account/index.ts`, and called by nothing in `ops` or `feed`: it
- * calls feed's delete primitives, and both import this module's barrel,
- * so either importing this would be a cycle. The dispatch, which nothing
- * imports, runs it on the daily firing (`liveUpkeep`, design 253), and
- * hands in what another module forgets in the last batch (`forgetMaker`),
- * as design 271 plans for every module's step.
+ * Behind its own door, because it imports `feed`, which imports account's
+ * `handles` and `verification`. The dispatch runs it, and hands in
+ * `forgetMaker`.
  */
 import {
   and,
@@ -192,16 +186,10 @@ export interface PurgeDeps {
   readonly purgePages: PurgeTags;
 }
 
-/**
-What is left of the firing's runs to delete.
-*/
 interface RunBudget {
   left: number;
 }
 
-/**
-No bound: every run the account has.
-*/
 function everyRun(): RunBudget {
   return { left: Infinity };
 }
@@ -342,10 +330,10 @@ function due(now: number) {
  * would delete it with the rest. The hold's own end lets the next firing in.
  */
 /**
- * The runner's live holds, checked by the run deletes' own batches as
- * they run: the claim only waited for the holds there were when it was
- * taken. A hold placed since fails the batch, the claim is kept, and the
- * next firing waits (`claimable`).
+ * SA-L09: material under a live copyright hold is evidence until the hold
+ * settles, so its account is not purged. The run deletes check again in their
+ * own batches: a hold placed since the claim fails the batch, the claim is
+ * kept, and the next firing waits (`claimable`).
  */
 function heldBy(userId: string) {
   return { entries: eq(copyrightHolds.ownerId, userId), noun: "run" } as const;
@@ -359,25 +347,19 @@ function liveHold() {
   return sql`SELECT 1 FROM ${copyrightHolds} WHERE ${live}`;
 }
 
-/**
-A claim the firing may take: due, and no live hold on its account.
-*/
 function claimable(now: number) {
   return and(due(now), sql`NOT EXISTS (${liveHold()})`);
 }
 
 /**
  * Claim, then work (law 2): only the rows this statement moved are this
- * firing's, however many firings overlap.
+ * firing's.
  *
- * **Every session of a runner whose purge has started goes with the
- * claim**, in its batch: a runner who signed in during the week and never
- * pressed Keep is signed out the moment the purge owns the account, and
- * `auth`'s deletion gate makes no new session for them. So nothing can be
- * written behind the purge's back — a garment saved after the closet step
- * would outlive the account (review of PR #130). Every started purge, not
- * only this firing's: the batch cannot branch on the claim's result, and a
- * started purge's runner is owed no session whichever firing holds it.
+ * **Every session of a runner whose purge has started goes with the claim**,
+ * in its batch, and `auth`'s deletion gate makes no new one, so nothing can
+ * be written behind the purge's back and outlive the account. Every started
+ * purge, not only this firing's: the batch cannot branch on the claim's
+ * result.
  */
 async function claimDue(db: Db, now: number): Promise<string[]> {
   // Never tried first, oldest first: a claim a purge failed on (its lease
@@ -449,18 +431,13 @@ export async function purgeAccount(
 }
 
 /**
- * Everything the runner has in `IMPORTS`: their uploaded run files and
- * their data export ZIPs (ACC-10), each found by listing its prefix rather
- * than from rows. So a ZIP a build staged before its row said so goes too,
- * and so does an upload whose row was never written (`startImport` puts
- * the file before the row). No bucket rule expires either
- * kind of upload, so this listing is the only thing that ever removes one
- * of those.
+ * Everything the runner has in `IMPORTS`: uploaded run files and data export
+ * ZIPs, found by listing each prefix rather than from rows, so an object
+ * whose row was never written goes too. No bucket rule expires a run file, so
+ * for one of those this listing is the only thing that removes it.
  *
- * Reconciled by the purge's claim, not owed to the outbox: the runs' and
- * the closet's rows are already gone, so nothing under these prefixes is
- * still named, and a listing that stops part way throws, keeps the claim,
- * and is finished by the next firing.
+ * Not owed to the outbox: a listing that stops part way throws, keeps the
+ * claim, and is finished by the next firing.
  */
 async function deleteStoredFiles(
   bucket: PurgeDeps["importsBucket"],
@@ -515,29 +492,19 @@ async function didDeleteEveryRun(
 }
 
 /**
- * The purge a page of runs makes: none. Every page's delete names the
- * same tag, the runner's, so the purge is made once, by the closing
- * `deleteRuns(…, "all")` after the last page (`purgeAccount`). An account
- * a firing leaves part way is purged by the firing that finishes it:
- * nothing of a leaving runner's is public meanwhile (`runnerNotLeaving`),
- * and the edge keeps a page or a photo's copy a minute at most.
+ * The purge a page of runs makes: none. Every page names the same tag, the
+ * runner's, so `purgeAccount`'s closing `deleteRuns(…, "all")` purges once.
+ * An account left part way waits for the firing that finishes it: nothing of
+ * a leaving runner's is public meanwhile (`runnerNotLeaving`).
  */
 function purgeNothing(): void {
   // The runner's pages are purged once, after their last page of runs.
 }
 
 /**
- * An id subquery, never materialized — composed straight into the next
- * `inArray` rather than read into memory, so a runner's whole entry history
- * or closet never turns a delete into a query with as many bound parameters
- * as they have rows (D1's parameter cap).
- *
- * Named and called rather than written inline three times: three
- * near-identical `.select().from().where()` chains is the same shape a
- * clone check already flags between `retract.ts`'s `owned` and
- * `closet/service.ts`'s `deleteItem` — accidental, since each answers a
- * different question, but this file does not need to restate it thrice to
- * make that point.
+ * An id subquery, never read into memory: composed into the next `inArray`,
+ * it keeps a runner's whole history from becoming one bound parameter a row
+ * (D1's parameter cap).
  */
 function idsWhere(
   db: Db,
@@ -552,9 +519,6 @@ function idsWhere(
   return db.select({ id }).from(table).where(where);
 }
 
-/**
-The ids of a table's rows that are the runner's, by its `user_id`.
-*/
 function idsOfTheirs(
   db: Db,
   table: typeof outfitEntries | typeof wardrobeItems | typeof imports,
@@ -565,14 +529,10 @@ function idsOfTheirs(
 
 /**
  * What names the runner's rows from outside them, before those rows go,
- * because they are how these are found: what the screener said about their
- * photos (entry photos and garments). And an open review of their profile,
- * settled as removed by its runner, as SAF-3 settles an entry's (a garment
- * photo is never queued). A firing that stops part way does this again
- * next time, for the entries still left. The jobs given up on for their
- * runs and uploads are forgotten in the batches that delete those
- * (`deleteRunsThrough`, `deleteRuns`, `deleteCloset`), so no row written
- * meanwhile outlives what it names.
+ * because they are how these are found: the screener's verdicts on their
+ * photos, and the open reviews of their profile and their garments, settled
+ * as removed by the runner. A firing that stops part way does this again next
+ * time, for what is left.
  */
 async function forgetWhatNamesTheirs(
   db: PrimaryCoreDb,
@@ -637,8 +597,9 @@ async function deleteCloset(
 
 /**
  * Either side of a self-referencing pair, for the tables (`follows`,
- * `blocks`) that store "who did what to whom" as two columns naming a
- * runner: leaving means every row naming them in *either* column goes.
+ * `blocks`, `follow_notices`) that store "who did what to whom" as two
+ * columns naming a runner: leaving means every row naming them in *either*
+ * column goes.
  */
 function involvingEither(
   first: SQLiteColumn,
@@ -680,12 +641,9 @@ async function provedAddressesOf(db: Db, userId: string): Promise<string[]> {
 
 /**
  * What is kept by one address: an access request and its asks, the send
- * counters, and
- * an invite code's label that names it — which D7 no longer writes
- * (`invites.ts`' `requestLabelOr`), but a code made before that did, and
- * an operator may type one. `instr` rather than `LIKE`, so an address's
- * `_` is a letter and not a wildcard; a scan of a table one operator
- * writes to by hand, once per deletion.
+ * counters, and an invite code's label that names it, since an operator may
+ * type one. `instr` rather than `LIKE`, so an address's `_` is not a
+ * wildcard.
  */
 function forgetAddress(db: Db, address: string) {
   return [
@@ -721,12 +679,10 @@ function forgetRedeemedLabel(db: Db, userId: string) {
 }
 
 /**
- * One closed address's fingerprint, written only while the runner's
- * profile carries a ban and their deletion is not an age closure's:
- * `INSERT … SELECT … WHERE EXISTS (the profile with banned_at set) AND
- * NOT EXISTS (the deletion with cause under_18, or marked as closed for
- * age)`, so the ban and the deletion are the ones in place when the
- * statement runs, not when the profile was read. An age closure's purge keeps no address fingerprints.
+ * One closed address's fingerprint, written only while the runner is banned
+ * and their deletion is not an age closure's, which keeps none. Asked in the
+ * statement, so the ban and the deletion are the ones in place when it runs,
+ * not when the profile was read.
  */
 function keptIfClosed(
   db: Db,
@@ -824,10 +780,8 @@ async function deleteAccountRows(
     followNotices.followeeId,
     userId,
   );
-  // Every other table here is scoped by one plain `user_id` column, so the
-  // per-table deletes are a data table rather than one line each —
-  // `reactions_pk` leads with the entry, so that one scans once, as does
-  // `follows`' second clause above.
+  // Tables whose rows are found by a plain `user_id` column, in any order.
+  // `reactions_pk` leads with the entry, so that delete scans once.
   const byUserId = [
     reactions,
     notifications,
@@ -850,12 +804,9 @@ async function deleteAccountRows(
     // until now so the API can say it was revoked.
     apiTokens,
   ] as const;
-  // The trailing rows below share the same "found by nothing but the
-  // runner's id" shape as `byUserId`, just on a column that is not always
-  // called `userId` (`verification.value`, `user.id`) — so this generalises
-  // the same way, on a pair rather than a bare table. Order is load-bearing
-  // (comment at the call site): the profile, then Better Auth's rows, then
-  // the account and the claim, last.
+  // Rows found by the runner's id, in a column not always called `userId`.
+  // Order is load-bearing: the profile, then Better Auth's rows, then the
+  // account and the claim, last.
   const namedByOwnColumn = [
     [userProfiles, userProfiles.userId],
     [verification, verification.value],
@@ -879,7 +830,8 @@ async function deleteAccountRows(
     // batch-unguarded -- a runner in no follow ring has none to delete, and
     // nothing after this reads them
     db.delete(followNotices).where(eitherRing),
-    // Useful marks they gave others' entries (theirs went with the runs).
+    // Every table in `byUserId`. Of `reactions`, what is left is the useful
+    // marks they gave others' entries (theirs went with the runs).
     ...byUserId.map((table) =>
       // batch-unguarded -- each of these tables holds the runner's rows by
       // `user_id`, and a runner with none in one has none to delete there
@@ -906,12 +858,9 @@ async function deleteAccountRows(
     ...RATE_LIMIT_KINDS_BY_SUBJECT.runner.map((kind) =>
       forgetRateLimit(db, kind, userId),
     ),
-    // Reports they filed stay — that a post was reported, and why, is
-    // that runner's record too — but name nobody (the development plan's
-    // default; an owner question). The note goes first, found by the
-    // reporter the next statement replaces: it is their own words (owner,
-    // 2026-12-11). A report still waiting on the Desk loses it too, and
-    // keeps its reason.
+    // Reports they filed stay, since that a post was reported, and why, is
+    // that runner's record too, but name nobody. The note is their own words
+    // and goes first: it is found by the reporter the next statement replaces.
     forgetReportNotes(db, userId),
     // A per-report id keeps them distinct, so one-per-reporter counts
     // stay true.

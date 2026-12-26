@@ -157,9 +157,8 @@ function Questions(): JSX.Element {
 }
 
 /**
- * 163d: the page ends on the pink pill (R61·334.1's one size, which
- * supersedes 163d's 52), as wide as the column below the desk; below 720
- * the bar holds only the pill, so Log in sits under it.
+ * 163d: the page ends on the pink pill. Below 720 the bar holds only the
+ * pill, so Log in sits under it.
  */
 function ClosingAsk(): JSX.Element {
   return (

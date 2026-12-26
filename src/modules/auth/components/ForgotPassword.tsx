@@ -7,25 +7,20 @@ import { FormStatus, TextField, useFormSubmit } from "../../../ui";
 import { SignedOutPanel } from "../../../ui/SignedOutPanel";
 import { ShellForm } from "./ShellForm";
 
-/**
-The Auth board's cross-link, quiet prompt and bold ink link.
-*/
 const BACK_LINK_CLASS = "font-bold text-ink underline underline-offset-4";
 
 /**
- * A request that did not go, in the band: the reset link is the thing not
- * sent, so the kicker says so rather than the contract's "Nothing saved".
+ * The kicker names the reset link as the thing not sent, in place of the
+ * contract's "Nothing saved".
  */
 const NOT_SENT = "Not sent";
 
 /**
- * ACC-4's first step, from Au1's "Forgot it?" (undrawn: design deltas).
+ * ACC-4's first step, from Au1's "Forgot it?".
  *
- * It answers the same whatever the address — "If {address} has an
- * account…" — because Better Auth does, and the page must not be a way to
- * find out who has one. An unconfirmed account gets no link (round 26 #11:
- * a reset by email waits for a confirmed address), which the same sentence
- * also covers.
+ * It answers the same whatever the address, "If {address} has a dialed.run
+ * account…", because Better Auth does, and the page must not be a way to find
+ * out who has one.
  */
 export function ForgotPassword({
   request,

@@ -6,18 +6,10 @@ import type { GaveUpKind } from "../contracts/gave-up";
 import type { Reporter } from "./queue-batch";
 
 /**
- * The shape every write to `gave_up` is made of (Operator Screens D6;
- * register R-119), and the DLQ wiring every consumer that writes one
- * shares — kept here, foundation, because the shape is schema-free.
- *
- * **The writers themselves — `gaveUpUpsert`, `gaveUpClear`, and
- * `giveUpEach`'s orchestration of them — live in `src/db/gave-up.ts`,
- * not here.** `lib/` is foundation and may not import `src/db/`
- * (`foundation-stays-foundation`), and a writer of a concrete table has
- * to import its schema from somewhere. `db` is foundation too and
- * importable by any module, so that is where the table-specific half
- * lives; this file holds only what never needed the schema in the first
- * place.
+ * The table-free half of `gave_up`: the shape of a row's facts, and the wiring
+ * every dead-letter consumer that writes one shares. The writers are in
+ * `src/modules/ops/gave-up/gave-up.ts`, because `lib/` may not import
+ * `src/db/` (`foundation-stays-foundation`).
  */
 
 export interface GaveUpFact {
@@ -31,9 +23,6 @@ export interface GaveUpFact {
   The error as thrown, when the writer had one: the row's detail.
   */
   readonly rawError?: string | undefined;
-  /**
-  How many attempts this giving-up ended.
-  */
   readonly tries: number;
 }
 

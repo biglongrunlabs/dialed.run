@@ -1,8 +1,7 @@
 /**
- * Following feed (E1) — fanout-on-read, no feed table, no write
- * amplification (docs/architecture.md "Feed read paths"). The statement
- * builder is exported separately so tests can pull `.toSQL()` off it and
- * run `EXPLAIN QUERY PLAN` without duplicating the query.
+ * Following feed (E1): fanout-on-read, with no feed table
+ * (docs/architecture.md, "Feed read paths"). The statement is exported so a
+ * test can read its plan.
  */
 import {
   and,
@@ -76,50 +75,27 @@ function feedCursorPredicate(cursor: FeedCursor) {
 }
 
 /**
- * One page of E1: the viewer's own shared entries and those of everyone
- * they follow, newest first.
+ * One page of E1: the viewer's own shared entries and those of everyone they
+ * follow, newest first.
  *
- * **Driven from the authors, each read to at most a page** (FEED-5
- * review). The statement is
+ * Driven from the authors, each read to at most `limit` entries past the
+ * cursor, so the rows scanned scale with who the viewer follows, never with
+ * the site. Nothing is lost: the page's newest `limit` are all inside the
+ * union of each author's newest `limit`.
  *
- *     authors (the viewer's followees, and the viewer)
- *       CROSS JOIN page
- *       WHERE page.id IN (that author's newest `limit` shared entries
- *                         past the cursor)
+ * `CROSS JOIN` is load-bearing: it fixes SQLite's join order. Without it the
+ * planner prefers a site-wide index that reads in `ORDER BY` order.
  *
- * so the rows it scans are at most `limit` per author — they scale with
- * who the viewer follows, never with how many runners the site has. The
- * earlier shape seeked the site-wide index across every runner's
- * shared entries and checked each author against the followee set row by
- * row, so a viewer following a few quiet runners walked the whole site
- * looking for a page. Taking each author's top `limit` loses nothing: the
- * page's newest `limit` across all authors are all inside the union of
- * each author's newest `limit`.
+ * The authors are a subquery, not a bound list, which would cross D1's
+ * 100-parameter cap as follows grow (R-101). `feed.test.ts` pins the plan.
  *
- * `CROSS JOIN` is load-bearing, not style: it is SQLite's one way of
- * fixing the join order, and without it the planner prefers the
- * site-wide index because it reads in `ORDER BY` order and can stop at the
- * `LIMIT`. Each author's read is an `entries_user_shared_created` seek;
- * the outer sort is over at most `limit` × authors rows.
+ * Visibility is in SQL, ahead of the `LIMIT`, told who is looking.
  *
- * **The authors are a subquery, not a bound list** (R-101). Binding the
- * ids put one parameter per follow into the statement, and the 93rd follow
- * crossed D1's 100-parameter cap. The viewer joins the set through their
- * own `user` row — a primary-key read, and a row that exists for anyone
- * holding a session. `feed.test.ts` pins the plan.
- *
- * Each author's read goes through the one visibility rule told who is
- * looking, so a blocked pair and what the viewer reported drop out in SQL,
- * ahead of the `LIMIT` (task 128, SAF-12/13).
- *
- * **The author always sees their own shared entries, under review
- * included** (D-67, FEED-6). Each author row carries the one
- * `moderation_status` it reads: `ok` for everyone, plus a second row for
- * the viewer alone asking for `hidden_pending_review`. So the status stays
- * an equality in the seek — `moderation_status = authors.status` — rather
- * than an `IN` that would cost each author a sort over their history, and
- * the arm that skips the visibility rule can only ever name the viewer.
- * Nobody else's under-review entry has an author row that asks for it.
+ * The author also sees their own entry under review (D-67). Each author row
+ * carries the one `moderation_status` it reads, and only the viewer has a row
+ * asking for `hidden_pending_review`, so nobody else's can appear and the
+ * status stays an equality in the index seek, where an `IN` would cost each
+ * author a sort.
  */
 export function followingFeedStatement(
   database: DrizzleD1Database,
@@ -260,8 +236,8 @@ async function hydrateEntries(
   report: Report,
 ): Promise<FeedItem[]> {
   // Equivalent mutant: an empty page produces empty reads and an empty
-  // map either way. What the return saves is six queries and a batch on
-  // every empty feed — which is what a new account sees.
+  // map either way. The return saves a batch of seven queries on every
+  // empty feed, which is what a new account sees.
   // Stryker disable next-line ConditionalExpression
   if (entryRows.length === 0) return [];
   const entryIds = entryRows.map((e) => e.id);
@@ -360,12 +336,9 @@ async function hydrateEntries(
     return {
       entryId: entry.id,
       userId: entry.userId,
-      // Equivalent mutant on the optional chain: every entry's author is
-      // in the batch that fetched them, so the lookup always hits. It is
-      // here because `Map#get` is typed as possibly missing.
-      // Block pair rather than `next-line`: prettier wraps this property
-      // onto a second line and the `?.` lives there, so `next-line` was
-      // pointing at the key and covering nothing.
+      // Equivalent mutant on the optional chains: every entry's author is in
+      // the batch, and `Map#get` is only typed as possibly missing. A block
+      // pair, because `next-line` covers only one line.
       // Stryker disable OptionalChaining
       authorUsername: authorsById.get(entry.userId)?.username ?? undefined,
       runnerZone: authorsById.get(entry.userId)?.timeZone ?? undefined,

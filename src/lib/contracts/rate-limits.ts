@@ -136,9 +136,6 @@ export const RATE_LIMIT_KINDS_BY_SUBJECT = {
   product: ["proxy-product"],
 } as const;
 
-/**
-What a count's subject can be.
-*/
 export type RateLimitSubject = keyof typeof RATE_LIMIT_KINDS_BY_SUBJECT;
 
 /**
@@ -154,17 +151,12 @@ export const RATE_LIMIT_KINDS = [
 ] as const;
 
 /**
- * How many handles one runner may try in an hour, whatever they type;
- * past it the claim is refused before the moderation check (owner,
- * 2026-11-23, a number the owner can retune). Here, not with the other
- * limits, because the handle form's sentence says it.
+ * How many handles one runner may try in an hour, whatever they type. Here,
+ * not with the other limits, because the handle form's sentence says it.
  */
 export const HANDLE_CLAIMS_PER_HOUR = 20;
 
 export type SendLimitKind = (typeof SEND_LIMIT_KINDS)[number];
 export type RateLimitKind = (typeof RATE_LIMIT_KINDS)[number];
 
-/**
-The subject of a count kept across everyone rather than per address or runner.
-*/
 export const GLOBAL_SUBJECT = "global";

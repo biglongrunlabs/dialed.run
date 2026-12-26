@@ -86,19 +86,10 @@ function decidedSaid(
   };
 }
 
-/**
-What the page says of a request no longer pending, or gone.
-*/
 const NO_LONGER_OPEN = "That request is no longer open.";
 
-/**
-What the page says of a request someone decided before this press landed.
-*/
 const ALREADY_DECIDED = "Someone already decided this request.";
 
-/**
- * One request's decision: which request, what sends it, and what follows.
- */
 type Deciding = Readonly<{
   requestId: string;
   shown: Shown;
@@ -114,10 +105,6 @@ type Block = (input: {
   data: { requestId: string; shown: BlockShown };
 }) => Promise<BlockResult>;
 
-/**
- * Block and decline all's answer, as the page says it: how many it
- * declined, from the server's count.
- */
 function blockedSaid(result: BlockResult): string {
   if (result.status === "not_found") return NO_LONGER_OPEN;
   if (result.status === "decided") return ALREADY_DECIDED;
@@ -155,9 +142,6 @@ const SAID_HOLDS: Readonly<Record<HoldState, string>> = {
   blocked: "Blocked.",
 };
 
-/**
-A request needs no state to be returned to: focus is all it takes.
-*/
 function ignoreRow(): void {
   /*
    * Nothing to open: every request is drawn open.
@@ -165,12 +149,8 @@ function ignoreRow(): void {
 }
 
 /**
- * Review's removal requests (design 136, decision D-117), as round 35
- * #58e draws them: REMOVAL REQUESTS · N above the queue, soonest due
- * first, each row the queue row's shape. The header names the subject
- * with `[via /takedown]` and the clock right, where the age sits (#58b);
- * then who signed and what they said; then Take it down, and Decline,
- * a text button that asks for the one line the requester is sent.
+ * Review's removal requests (D-117), above the queue: those that may act
+ * first, then those waiting on their confirm, each soonest due first.
  */
 export function RemovalRequests({
   requests,
@@ -210,7 +190,6 @@ export function RemovalRequests({
    */
   decideMatch?: DecideMatch | undefined;
 }>): JSX.Element | undefined {
-  // A decided request leaves the list, as a decided review row does.
   const { remaining, settle } = useSettled(requests, requestId);
   // A press refused because the request changed since the page was read
   // reads the page again, so the row shows the request as it is now.
@@ -331,11 +310,6 @@ function focusOnce(
   };
 }
 
-/**
- * What a row can do with its request, handed down from the route: decide
- * it, block its requester, and take down a garment photo copy search
- * found (design 159).
- */
 type RowActions = Readonly<{
   decide: Decide;
   block: Block;
@@ -353,12 +327,9 @@ type RowProps = Readonly<{
 }>;
 
 /**
- * A request's head (R55·197), the queue row's: `ENTRY · id · @owner [VIA
- * /TAKEDOWN]` in MONO.sm, with what filing decided after it. The owner is
- * read from the kit, as on every Desk row; the handle the requester typed
- * is their word, and goes in the body (`PosterClaim`). A link that names
- * nothing of ours is a LINK, with no id or owner. The kind and the tags
- * in capitals; the id and the handle in their own case (G-19).
+ * A request's head. The owner is read from the kit, as on every Desk row;
+ * the handle the requester typed is only their word, and goes in the body
+ * (`PosterClaim`). A link that is not ours has no id or owner.
  */
 function RequestHead({
   request,
@@ -393,20 +364,19 @@ function RequestHead({
 }
 
 /**
- * The id of a request's heard head, which each of its decisions is
- * described by (#1125): three buttons on every request, and a Take it down
- * on the Takedown form above, are told apart by what they act on.
+ * The id of a request's heard head, which describes each of its decisions,
+ * so the same buttons on every request, and Take it down on the Takedown
+ * form below, are told apart by what they act on.
  */
 function requestHeardId(requestId: string): string {
   return `removal-request-${requestId}-heard`;
 }
 
 /**
-The request's head as a screen reader hears it (D-150, #792): the drawn
-words in one line, with no brackets and a comma for each dot (#1639 A9),
-as the queue row's head is heard. A bare link is said as an outside one,
-so its kind does not sound like a role (#1636 A43; owner, 2026-12-08).
-*/
+ * The request's head as a screen reader hears it: the drawn facts in one
+ * line, a comma for each dot. A bare link is "An outside link", so its kind
+ * does not sound like a role.
+ */
 function requestHeard({
   subject,
   owner,
@@ -418,15 +388,12 @@ function requestHeard({
       : [subject.subjectType, shortId(subject.subjectId)];
   const whose = owner === undefined ? [] : [`@${owner}`];
   const hold = holdState === undefined ? "" : ` ${SAID_HOLDS[holdState]}`;
-  // #1128 (owner, 2026-12-03): the source is a phrase of its own.
   return `${dotted(...named, ...whose).said}. From the takedown form.${hold}`;
 }
 
 /**
- * Who the requester says posted it (round 37 #59g), as their word: the
- * handle is never checked against anyone, so it says so beside it. R62·348:
- * REQUESTER SAYS, the handle as typed in TYPE.small, then NOT CHECKED. The
- * handle is never a link, because a link would read as resolved.
+ * Who the requester says posted it: their word, checked against no one, and
+ * marked so. Never a link, which would read as resolved.
  */
 function PosterClaim({
   posterUsername,
@@ -448,9 +415,8 @@ function PosterClaim({
 }
 
 /**
- * The photo a request names, so the decision is made on the picture and
- * not only on a link (SA-M24). Drawn as the Desk kit's own photos are
- * (a guess for Design, design 226); nothing for a kit or a link not ours.
+ * The photo a request names, so the decision is made on the picture and not
+ * only on a link; nothing for a kit or a link not ours.
  */
 function SubjectPhoto({
   photoKey,
@@ -479,7 +445,6 @@ function RemovalRequestRow(props: RowProps): JSX.Element {
       className="flex flex-col rounded-card border border-hairline bg-panel"
     >
       <KitOriginContext value={origin}>
-        {/* R55·197: the queue row's head, its clock at the right. */}
         <span className="flex items-center justify-between gap-4 px-4 py-3">
           <RequestHead request={request} />
           <span className="shrink-0 whitespace-nowrap">
@@ -493,7 +458,6 @@ function RemovalRequestRow(props: RowProps): JSX.Element {
           <span className="flex flex-col gap-1">
             <span className="text-label uppercase">
               <Mono step="xs">
-                {/* The dots are drawn, commas said (#1639). */}
                 <Dotted
                   parts={[`From ${request.signature}`, "signed", "good faith"]}
                 />
@@ -538,23 +502,16 @@ function RemovalRequestRow(props: RowProps): JSX.Element {
 }
 
 /**
- * A request's decisions, as rounds 37 and 44 draw them: one bar, Take it
- * down first, then Decline and Block and decline all as outline pills.
- * Each of those two asks in the bar's place. Block and decline all asks
- * first (design 137) because it declines every open request from this
- * requester at once and blocks them; nothing is sent to them. Decline asks
- * why not (round 45 #107), and what was typed is kept through Cancel until
- * the row is decided. Cancel or Esc draws the bar again with focus on the
- * button that asked (round 37 #59f).
+ * A request's decisions. Decline and Block and decline all each ask in the
+ * bar's place: Block because it can decline several requests at once and
+ * block their sender, Decline for its reason, which is kept through Cancel.
+ * Closing a question returns focus to the button that asked.
  */
 function RequestActions({
   request,
   acts,
 }: Readonly<{
   request: PendingTakedownRequest;
-  /**
-  What a decision is sent through, and what follows it.
-  */
   acts: Readonly<{
     decide: Decide;
     block: Block;
@@ -632,10 +589,8 @@ function RequestActions({
 }
 
 /**
- * A question asked in the bar's place: what it asks, the §4a band, then
- * its answer as the chalk pill and Cancel beside it. Esc anywhere in it is
- * Cancel. On a wrapper, because `FormElement` is the forms primitive and
- * takes no key handler; a key pressed inside the form bubbles to it.
+ * A question asked in the bar's place. Esc anywhere in it is Cancel, caught
+ * on a wrapper because `FormElement` takes no key handler.
  */
 export function QuestionInPlace({
   form,
@@ -647,9 +602,6 @@ export function QuestionInPlace({
   form: FormShell;
   dataPart: string;
   onSubmit: () => void;
-  /**
-  The answer's words, the way back, and whether Cancel takes focus.
-  */
   answer: Readonly<{
     label: string;
     pendingLabel: string;
@@ -726,10 +678,6 @@ function blockAsked(request: PendingTakedownRequest): string {
     : "Decline this request as abuse? Nothing else is blocked: nobody confirmed the address.";
 }
 
-/**
- * Block and decline all's question, in the bar's place. Undesigned: the
- * review row's own parts, placeholder words (design deltas).
- */
 function BlockQuestion({
   pressed,
   asks,
@@ -739,13 +687,7 @@ function BlockQuestion({
   The request, and what the page showed of it, which the block is held to.
   */
   pressed: Readonly<{ requestId: string; shown: BlockShown }>;
-  /**
-  What the question says the block will reach (`blockAsked`).
-  */
   asks: string;
-  /**
-  What sends the block, what follows it, and the way back.
-  */
   acts: Readonly<{
     block: Block;
     onBlocked: (declined: readonly string[]) => void;
@@ -782,9 +724,8 @@ function BlockQuestion({
 }
 
 /**
- * The subject, opened where a runner would see it: the shared kit's page,
- * which shows a reported photo among its own. A link that is not ours is
- * shown as given, and says so. A link on its own line, so a full-size
+ * The subject, opened in the Desk's view of its kit. A link that is not
+ * ours is shown as given, and says so. On its own line, so a full-size
  * target (rule 03).
  */
 function SubjectLink({

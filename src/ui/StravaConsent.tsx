@@ -8,21 +8,16 @@ import { PathWords } from "./PathWords";
 import { StravaButton } from "./StravaButton";
 
 /**
- * The consent Strava's API Policy §2.1 asks for, then Strava's own
- * Connect button (owner, 2026-10-18).
+ * The consent Strava's API Policy §2.1 asks for, then Strava's own Connect
+ * button.
  *
  * **The only way to draw the button.** `ui/index.ts` exports this and not
  * `StravaButton`, so no screen can offer the OAuth redirect without the
- * disclosure in front of it: it is always visible, above the button, and
- * comes first in reading order. The button itself is unchanged — Strava's
- * asset, our link, the same redirect.
+ * disclosure in front of it: always visible, above the button, and first in
+ * reading order.
  *
- * Round 39 (#66, D-143): plain paragraphs at `text-small`, no glyph or
- * colour of their own, and the lead-ins ("What we collect:", "How:",
- * "Never:", "To stop:") run in, semibold at the paragraph's own size —
- * *"consent is read as sentences; four kickers over three paragraphs
- * would read as a form."* They inherit the surrounding text colour,
- * because T1 sits on the ground and P3's offer on ink.
+ * Plain paragraphs with run-in lead-ins, so the consent is read as sentences
+ * rather than as a form (D-143).
  */
 export function StravaConsent({
   from,
@@ -52,10 +47,8 @@ export function StravaConsent({
 }
 
 /**
- * One run: its lead-in in semibold, then the text. A `span`, not `strong`:
- * the weight is the board's typography, and `strong` is announced ("strong
- * … end of strong") around each lead-in, which breaks the consent into
- * fragments where round 39 wants it *"read as sentences"*.
+ * One run: its lead-in, then the text. A `span`, not `strong`, which a screen
+ * reader announces around each lead-in, breaking the consent into fragments.
  */
 function Run({ run }: Readonly<{ run: ConsentRun }>): JSX.Element {
   if (run.lead === undefined) return <PathWords text={run.text} />;

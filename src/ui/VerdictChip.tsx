@@ -5,18 +5,13 @@ import { Mono } from "./Mono";
 import { verdictHue } from "./verdict-hue";
 
 /**
- * A run's verdict in a row or a card: E1's author row, D's run strip,
- * E2's runs, `/@handle`'s rows and `/kit`'s head. Round 62 · 361.5 made
- * these one look, the T2 chip `/@handle` and `/kit` drew in Round 41
- * (`verdictHue`), and retired E1 and D's outlined pill (round 22). As the
- * headline (G, H) a verdict is the T2 word instead (`verdictTextHue`).
+ * A run's verdict as a chip, drawn one way wherever it is a chip (R62·361.5). A
+ * bare verdict word takes `verdictTextHue` instead.
  *
- * Mono, because a verdict is a measurement a runner took, and uppercase by
- * the mono step's CSS so the accessible text stays in normal case. No
- * verdict and one off the scale are the same answer: nothing to show.
+ * Uppercase comes from the mono step's CSS, so the accessible text stays in
+ * normal case. No verdict and one off the scale both show nothing.
  *
- * `part` names the chip's place where a screen already calls it something
- * else (E1 and D's `verdict-badge`).
+ * `part` is for a screen that already names the chip's place.
  */
 export function VerdictChip({
   verdict,
@@ -39,10 +34,9 @@ export function VerdictChip({
 }
 
 /**
- * Said before a verdict's word, never drawn: the chip's pill and hue are
- * what mark "A bit warm" as the runner's verdict on their kit, and heard
- * beside the temperature it sounded like the weather (#1639 A1, owner
- * 2026-12-08). RunRow's bare word takes it too.
+ * Said before a verdict's word, never drawn: the pill and hue mark it as a
+ * verdict, and heard beside the temperature "A bit warm" sounded like the
+ * weather.
  */
 export function VerdictLead(): JSX.Element {
   return <span className="sr-only">Verdict: </span>;

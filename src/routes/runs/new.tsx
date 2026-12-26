@@ -17,14 +17,11 @@ import { ReminderDayLine } from "../../modules/runs/strava/components/ReminderDa
 import { Page } from "../../ui";
 
 /**
-Screen A1: upload & auto-conditions (docs/product.md). Every outcome — the
-parsed card, a duplicate's receipt, a parse failure, a stall — renders here,
-in place; nothing navigates while a file is read (round 22). The page is
-the centred 620 column every runner screen is (R54·168.1), with no rail
-(R55·233): round 25's desk page for A1 is withdrawn.
+Screen A1: upload & auto-conditions (docs/product.md). Every outcome (the
+parsed card, a duplicate's receipt, a parse failure, a stall) renders here,
+in place; nothing navigates while a file is read.
 */
 export const Route = createFileRoute("/runs/new")({
-  // D-102's name for the page, in round 30 #4b's words.
   staticData: { savedPage: "Log a run", title: "Log a run" },
   // fallow-ignore-next-line code-duplication -- two signed-in routes with a Promise.all loader and a BelledLayout shell are the same route shape by mandate: createFileRoute + loader + useLoaderData + shell is exactly what server-functions-are-glue requires a route to be, and the branching that would make them differ is what it forbids
   loader: async () => {

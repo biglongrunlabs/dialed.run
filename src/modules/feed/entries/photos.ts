@@ -119,13 +119,9 @@ export async function uploadPhoto(
   const refusal = photoRefusal(uploaded);
   if (refusal !== undefined) throw new InvalidPhotoError(refusal);
 
-  // A repeat of a submission we already stored returns the key it made
-  // (law 8b), even once that photo is deleted: its key's row outlives it
-  // (design 321, #1404), so a late duplicate after Delete photo puts
-  // nothing back. Worth more here than on a plain row insert: without it a
-  // double-submit costs an R2 put as well as a duplicate row, and burns
-  // one of the four photo slots on the same image. A seek on the key
-  // table's unique index, from the primary its row is written to.
+  // A repeat of a submission already stored returns the key it made (law 8b),
+  // even once that photo is deleted, so a late duplicate puts nothing back.
+  // From the primary, where the key's row is written.
   const already = await keyedTarget(primaryCoreDb(), {
     userId: input.userId,
     kind: "entry_photo",
@@ -157,12 +153,9 @@ export async function uploadPhoto(
   const claim = await claimLimit(database, "photo-runner", input.userId);
   if (!claim.isAllowed) throw new InvalidPhotoError(photoLimitReached());
 
-  // R2 then the row, which cannot be atomic (law 8c). Deliberately left as
-  // two writes: a failure between them is visible — the upload errors and
-  // the user retries — and the only residue is an orphaned object under a
-  // random key. Recorded as R-27 rather than swept, because MEDIA has no
-  // expiry so orphans are permanent, but the failure needs D1 to fail
-  // between two calls and the cost is storage, not correctness.
+  // R2 then the row, which cannot be atomic (law 8c). A failure between them is
+  // visible, so the user retries, and leaves only an unnamed object, which the
+  // next delete on this kit clears with its prefix.
   const photoId = newUlid();
   const key = entryPhotoKeyFor(input.userId, input.entryId, photoId);
   const { stored, fingerprint } = await reencoded(uploaded);
@@ -179,26 +172,18 @@ export async function uploadPhoto(
   // A held photo waits for a person, not the classifier: Approve sends it
   // back to `pending`, and the screening-retry sweep screens it then.
   if (outcome === "held") return key;
-  // Another upload to this kit took its last place while this one was
-  // being encoded (SA-M14), or another of the runner's uploads took the
-  // last of their held photos' room: its object goes too, and the kit and
-  // the count stay where they were.
-  // A copy of this upload stored first (design 321): this one's object
-  // goes, and the answer is the copy's.
+  // The row was not written: the kit or the held-photo room filled up
+  // meanwhile, the kit went, or a copy of this upload was stored first. This
+  // one's object goes, and a copy's key is the answer.
   if (outcome !== undefined) {
     await env.MEDIA.delete(key);
     if (typeof outcome === "object") return outcome.already;
     throw refusalOf(outcome);
   }
 
-  // Screened inline rather than after responding, because the packet's
-  // common path is "pass -> visible immediately" and a photo that appears
-  // then vanishes for its own author is worse than one that takes a beat
-  // to upload. The call is bounded by law 4's timeout, and `screenPhoto`
-  // never throws: with no key, a slow upstream or a dead one, or a
-  // database write that fails, which it reports (#1190), the row simply
-  // stays `pending` and the screening-retry cron owns it from there. So
-  // this can delay a save but can never fail one.
+  // Screened inline, so a photo that passes is visible at once. It can delay a
+  // save but never fail one: the call has law 4's timeout, `screenPhoto` never
+  // throws, and a row left `pending` is the screening-retry cron's.
   await screenPhoto(
     {
       scope: "entry",
@@ -314,15 +299,14 @@ export type PhotoRow = Readonly<{
 }>;
 
 /**
- * Writes the photo's row, held for review when it is a copy of an image
- * removed as intimate (D-147, design 152) and the fingerprint breaker has
- * room (design 164): hidden from everyone but its owner, as a classifier
- * flag is, with a Review row and its uploader's notice (D-162) in the same
- * batch. Says whether it was held, or refused because the kit was full or
- * the runner's held photos had no room; `undefined` is a row stored for
- * screening, and `already` the stored key a copy of this upload made
- * first (design 321). The match is read first, since a batch cannot
- * branch on its own results.
+ * Writes the photo's row. A copy of an image removed as intimate (D-147) is
+ * held for review while the fingerprint breaker has room: hidden from everyone
+ * but its owner, with a Review row and the uploader's notice (D-162) in the same
+ * batch. The match is read first, since a batch cannot branch on its own
+ * results.
+ *
+ * `undefined` is a row stored for screening; `already` is the key a copy of
+ * this upload stored first.
  */
 export async function storeRow(
   database: PrimaryCoreDb,
@@ -398,9 +382,6 @@ function keyOf(
   });
 }
 
-/**
-Why a photo's row was not written.
-*/
 type Refused = "full" | "still-held" | "gone";
 
 /**
@@ -433,17 +414,12 @@ async function whyRefused(
 }
 
 /**
- * The photo as it is stored: decoded and encoded again as a JPEG (task 128
- * · SAF-1, audit 0.8). Nothing the runner's device wrote survives — the
- * EXIF block a phone puts in every frame carries where it was taken, and
- * on a public entry that was the runner's front door. With W3's blur on
- * the browser has already redrawn the photo; this is what makes it true
- * with blur off, from an old client, or from anything that is not our
- * client at all.
+ * The photo as stored: decoded and encoded again as a JPEG, so nothing the
+ * runner's device wrote survives. The EXIF block carries where it was taken,
+ * and a client's own redraw cannot be relied on.
  *
- * Screening classifies these bytes, not the upload's: they are the ones a
- * stranger will be served. The fingerprint is the other way round, taken
- * from the decoded upload (D-142, design 146).
+ * Screening classifies these bytes, since they are what a stranger is served.
+ * The fingerprint is taken from the decoded upload (D-142).
  */
 async function reencoded(
   bytes: Uint8Array,
@@ -463,31 +439,19 @@ async function reencoded(
 }
 
 /**
- * The stored JPEG's quality — the canvas step uploads at 0.92, and one
- * more generation at 88 is invisible at the sizes an entry shows.
+ * One more generation after the canvas step's 0.92 is invisible at 88.
  */
 const ENTRY_PHOTO_QUALITY = 88;
 
 /**
- * Visibility check for the GET route: whether `viewerId` may fetch this
- * photo.
+ * Whether `viewerId` may fetch this photo. The owner may, bar one a takedown
+ * holds. Anyone else needs both halves: the entry passes the visibility rule as
+ * this viewer sees it, and the photo passed screening. Signed out is refused
+ * (R-109), as the pages that show these photos require a session.
  *
- * The owner may, whatever is pending against the photo or its entry —
- * fail open for the owner, closed for everyone else. Anyone else needs
- * both halves: the entry passes the one visibility rule **as this viewer
- * sees it** (task 128: a banned author, a blocked pair or an entry the
- * viewer reported all refuse), and the photo passed screening. A photo the
- * classifier flagged on a public entry was once served with HTTP 200,
- * because nothing read the column `screenPhoto` writes.
- *
- * **Signed out is refused** (SAF-14, R-109): the pages that show these
- * photos require a session, so the bytes do too.
- *
- * One read, joined, and found by primary key: the photo's id is the key's
- * last segment (`entryPhotoKeyFor`), and `entry_photos` has no index on
- * `photo_key` — looking it up by key alone scanned the table on every
- * image a feed page drew. The key is still compared, so a well-formed id
- * under somebody else's prefix finds nothing.
+ * Found by primary key, the key's last segment, because `photo_key` has no
+ * index and a lookup by it scans the table. The key is still compared, so a
+ * real id under somebody else's prefix finds nothing.
  */
 export async function isPhotoVisible(
   photoKey: string,
@@ -523,9 +487,6 @@ export async function getPhotoObject(
   return env.MEDIA.get(photoKey);
 }
 
-/**
-The sentences this screen uses for each refusal.
-*/
 const PHOTO_REFUSALS: Readonly<Record<FilePartProblem, string>> = {
   "not-form-data": "expected multipart form data",
   missing: "no photo in upload",
@@ -533,14 +494,9 @@ const PHOTO_REFUSALS: Readonly<Record<FilePartProblem, string>> = {
 };
 
 /**
- * Pulls a photo upload out of a multipart body, refusing anything the
- * pipeline cannot store.
- *
- * The size is checked against the *declared* size, before the bytes are
- * copied out of the form, so an oversized upload is refused without that
- * copy. All
- * three refusals are decisions, which is why they are here rather than in
- * the server function's validator (R-41).
+ * Pulls a photo upload out of a multipart body. The size is checked against the
+ * *declared* size, so an oversized upload is refused before its bytes are
+ * copied out of the form.
  */
 export function photoUploadFrom(
   input: unknown,
@@ -574,14 +530,8 @@ export function kitPhotoKey(
 }
 
 /**
- * The cached GET for an entry photo, as one function.
- *
- * It was the body of `routes/feed/photo.$.tsx` — three refusals and a set
- * of headers, in the one kind of file no test can import. The visibility
- * rule it enforces is the same one entry detail uses: a private entry's
- * photos are never fetchable by anyone but its owner, and a photo that is
- * not visible is *not found* rather than forbidden, because "403" tells a
- * stranger the photo exists.
+ * The cached GET for an entry photo. One that is not visible is *not found*
+ * rather than forbidden: a 403 tells a stranger the photo exists.
  */
 export async function photoResponse(
   key: string | undefined,
@@ -600,42 +550,27 @@ export async function photoResponse(
 /**
  * The bytes of a photo a reviewer is being asked about.
  *
- * **A different rule, not a missing one.** The review queue shows photos
- * that are hidden *because* they were reported, so `isPhotoVisible` would
- * refuse every one of them — being unable to see the thing is what made
- * the queue unusable. `requireAdmin` replaces the check rather than
- * skipping it.
+ * A different rule, not a missing one: the queue's photos are hidden *because*
+ * they were reported, so `isPhotoVisible` would refuse them. `isAdmin` replaces
+ * that check.
  *
- * It lives here rather than in `modules/safety` because photos live here,
- * and because the arrow runs feed → safety: feed already imports safety's
- * visibility rules, and safety imports nothing from feed
- * (`docs/architecture.md`).
+ * It lives here, not in `modules/safety`, because feed imports safety and
+ * safety imports nothing from feed (`docs/architecture.md`).
  */
 export async function reviewerPhotoResponse(
   key: string,
   viewerId: string,
 ): Promise<Response> {
-  // Both are parameters, as they are for `photoResponse`, and for the same
-  // reason: a function that reads the session or the params itself cannot
-  // be called by a test.
+  // The route passes an empty string for a missing key or a signed-out viewer,
+  // and neither needs a guard: an empty key is under no reviewable root, and an
+  // empty id is never in the admin list.
   //
-  // **The route hands both across already normalised**, and that is what
-  // keeps this to one rule. A bare URL gives an empty key, which misses in
-  // R2 and answers 404 on its own; a signed-out viewer gives an empty id,
-  // which is never in the admin list (`adminUserIds` drops empties). Both
-  // guards that used to sit here were conditions with no second outcome —
-  // `viewerId === undefined ||` in front of a membership test that already
-  // says no, and `if (!key)` in front of a lookup that already misses.
+  // 404, not 403 and not a throw: either would tell a stranger the photo
+  // exists.
   //
-  // **404, not 403, and not a thrown `AdminRequiredError`.** The rest of
-  // this route answers "you may not see this" as "there is nothing here",
-  // deliberately — a 403 tells a stranger the photo exists, which is most
-  // of what they wanted to know. A throw would also surface as a 500 on a
-  // media URL, which says the same thing louder.
-  //
-  // **Only a photo's key** (SA-M7): Review asks for kit photos, garment
-  // photos and quarantined copies, so a key under any other root is not
-  // found, whatever the bucket holds there.
+  // Only a photo's key (SA-M7): kit photos, garment photos and quarantined
+  // copies. A key under any other root is not found, whatever the bucket holds
+  // there.
   return isAdmin(viewerId) && isReviewablePhotoKey(key)
     ? bytesResponse(key, REVIEW_CACHE)
     : notFound();
@@ -663,9 +598,6 @@ const RUNNER_CACHE = "private, max-age=3600";
  */
 export const REVIEW_CACHE = "private, no-store";
 
-/**
-The bytes and their headers, once, for both rules above.
-*/
 async function bytesResponse(
   key: string,
   cacheControl: string,

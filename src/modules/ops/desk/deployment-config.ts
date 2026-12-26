@@ -94,9 +94,8 @@ const BY_NEED: Readonly<
 };
 
 /**
- * The three `/api/health` has always failed on (OPS-4, task 126,
- * `createAuth`). The rest are absent in dev and CI's e2e, which must stay
- * healthy without production keys.
+ * The values whose absence fails `/api/health`. Others are absent in dev and
+ * CI's e2e, which must stay healthy without production's keys.
  */
 const FAILS_HEALTH: ReadonlySet<Name> = new Set<Name>([
   "BETTER_AUTH_URL",
@@ -125,10 +124,8 @@ export const deploymentConfig: readonly DeploymentValue[] = configNeeds.flatMap(
 
 /**
  * Whether the digest names `value` when it is missing: only at the levels
- * whose absence it reports every morning (owner, 2026-11-17). The rest are
- * unset on purpose until their feature is wanted, and a daily alert for
- * them would be noise. The levels are listed on each call (design 283),
- * since only the digest and `/api/health` ask.
+ * whose absence it reports every morning. The rest are unset on purpose until
+ * their feature is wanted, and a daily alert for them would be noise.
  */
 export function isNamedByDigest(value: DeploymentValue): boolean {
   const namedByDigest: readonly ConfigNeed[] = [

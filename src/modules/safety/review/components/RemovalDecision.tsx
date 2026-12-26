@@ -21,10 +21,8 @@ import type { RemovalReason } from "../../rules/contracts";
 import type { ReviewSubjectType } from "../review";
 
 /**
- * The Desk's decision to take something down, lifted out of the review
- * queue so a garment photo found by copy search (R-167, design 159) is
- * decided with the very bar a garment row has: a reason, **Remove**, and
- * **Remove as suspected CSAM**, which asks again in place.
+ * The Desk's decision to take something down, shared by a Review row and a
+ * garment photo the copy search found.
  */
 
 /**
@@ -35,10 +33,8 @@ const REASON_LABELS: Readonly<Record<RemovalReason, string>> =
   removalStatements;
 
 /**
- * A review row's decision bar: the one that takes the picked reason as the
- * submit first, as round 44 draws it, then a reasonless decision, then
- * anything after it — the same frame for a content row and a flagged
- * handle's (D-97).
+ * A review row's decision bar, submit first: one frame for a content row and
+ * a flagged handle's (D-97).
  */
 export function DecisionForm(
   props: Readonly<{
@@ -86,37 +82,28 @@ export function subjectWord(subjectType: ReviewSubjectType): string {
  */
 export type Reasonless = "approve" | "clear";
 
-/**
-What each reasonless decision is called on its button.
-*/
 const REASONLESS_LABELS: Readonly<Record<Reasonless, string>> = {
   approve: "Approve",
   clear: "Clear photo",
 };
 
 /**
- * One subject, and what a reviewer can do with it (task 128 · SAF-5).
- * **Remove deletes** it and tells its author why; **Remove as suspected
- * CSAM** does the same but keeps one copy out of every route's reach for
- * the preservation period, and tells nobody. Both need a reason — it is
- * the statement the author is sent. **Approve** is offered where something
- * queued the subject; a copy-search match has nothing to approve, and a
- * missing file offers **Clear photo** in its place (`reasonless`).
+ * One subject, and what a reviewer can do with it. **Remove** deletes a kit
+ * or a photo and sends its author the reason; a product is hidden instead,
+ * and a profile is left as it is. **Remove as suspected CSAM** deletes
+ * a kit or a photo too, but keeps one copy out of every route's reach for
+ * the preservation period, and tells nobody (D-70). Both need a reason.
  *
- * **Suspected CSAM asks again, in place** (round 28 #8): the decision bar
- * gives way to the question, with Cancel focused, because there is no
- * undo afterwards and this is the only check. The question says only
- * what happens (D-88): a quarantine never closes the uploader's account.
+ * **Suspected CSAM asks again, in place**, with Cancel focused, because there
+ * is no undo and this is the only check.
  *
- * `subject` names the subject in what is sent — a queue row's id, or a
- * garment's — and `schema` is the server function's own, so the reason's
- * refusal is its sentence. `onSettled` runs only once the server has said
- * so: a remove that failed must stay where the reviewer can try again.
+ * `subject` names the subject in what is sent, and `schema` is the server
+ * function's own. `onSettled` runs only once the server has said so: a remove
+ * that failed must stay where the reviewer can try again.
  *
  * `refused` is a decision the server declined, which is not a failure:
- * nothing broke, and pressing again would only be declined again. Its
- * line stands where the band would, with no Try again, is said in the
- * status region, and goes with the next press.
+ * pressing again would only be declined again, so its line stands where the
+ * band would, with no Try again, and goes with the next press.
  */
 export function RemovalDecision<TSchema extends z.ZodType, TResult>(
   props: Readonly<{
@@ -183,7 +170,6 @@ export function RemovalDecision<TSchema extends z.ZodType, TResult>(
     );
   }
 
-  // A refused decision's line, where the band would be.
   const refusal =
     refusedLine === undefined ? undefined : (
       <p data-part="decision-refused" className="m-0 text-body">
@@ -262,18 +248,13 @@ export function RemovalDecision<TSchema extends z.ZodType, TResult>(
 }
 
 /**
- * Round 28 #8's second press: "Remove this photo everywhere and keep the
- * evidence for the report?" · Remove and report / Cancel, in place of the
- * decision bar, **with Cancel focused** — so a reviewer who pressed by
- * mistake is one Enter from safety, never from the quarantine.
+ * The second press, in place of the decision bar, **with Cancel focused**, so
+ * a reviewer who pressed by mistake is one Enter from safety, never from the
+ * quarantine.
  *
- * Round 28's first draft said "close @n8's account"; that is not here
- * (D-88): removing suspected CSAM does not close the account, and the
- * question says what happens. Round 29 #3 adds the quiet line under it,
- * "@n8's account stays open. Closing it is a separate action on their
- * Runners page.", so the operator does not assume it was closed — said
- * when the author's handle is known. The same form, so a quarantine that
- * fails shows its band here, with Try again beside the question.
+ * Removing suspected CSAM does not close the account (D-88), and the quiet
+ * line says so, so the operator does not assume it did. The same form, so a
+ * quarantine that fails shows its band here.
  */
 function CsamQuestion({
   form,

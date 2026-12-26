@@ -1,15 +1,12 @@
 import type { ThemeChoice } from "../../lib/contracts";
 
 /**
- * The root's answer about who is signed in, with their theme (design 185).
+ * The root's answer about who is signed in, with their theme: every sign-in
+ * and sign-out already invalidates it, so the theme needs no loader of its own.
+ * Signed out it is always `system`.
  *
- * The account's value takes over on sign-in (R48·133), and the root's
- * answer is already the one thing every sign-in and sign-out invalidates,
- * so the theme rides on it rather than on a loader of its own. Signed out
- * it is `system` without asking: "signed out: always system".
- *
- * Out of `theme.ts` because the root route imports it, and a route is in
- * the client bundle: this file imports nothing that runs.
+ * Not in `theme.ts`: the root route imports it, so it is in the client bundle
+ * and may import nothing that runs.
  */
 export function withOwnTheme<T extends { signedIn: boolean }>(
   ask: () => Promise<T>,

@@ -126,8 +126,6 @@ function KeepOrLeave({
         It&apos;s set to be deleted on {day}, with everything in it. Keep it and
         your runs, closet, kits and verdicts come back as they were.
       </p>
-      {/* Round 28 #12: TYPE.small, muted, under a body that no longer
-          promises Strava back. */}
       <p className="m-0 text-small text-muted">{STRAVA_STAYS_DISCONNECTED}</p>
     </ActionCard>
   );
@@ -153,8 +151,8 @@ async function keepAnswer(
 }
 
 /**
- * Keep pressed after the purge has begun: nothing can stop it now, so
- * round 40 C1's band takes Keep's place — kicker NOT KEPT, as O0's.
+ * Keep refused for good, with no Try again: the purge has begun, or the Desk closed
+ * the account for age.
  */
 export const TOO_LATE: ControlFailure = {
   kicker: "Not kept",
@@ -162,9 +160,7 @@ export const TOO_LATE: ControlFailure = {
 };
 
 /**
- * What Keep does not bring back: the request revoked the Strava grant
- * (ACC-9, seam 5), and a kept account connects again itself. Built from
- * the Strava email's "Strava is disconnected"; round 28 #12 confirms it.
+ * What Keep does not bring back: asking for the deletion revoked the Strava grant.
  */
 const STRAVA_STAYS_DISCONNECTED =
   "Strava is disconnected, and stays that way until you connect it again.";

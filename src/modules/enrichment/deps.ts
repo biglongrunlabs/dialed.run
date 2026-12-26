@@ -27,10 +27,9 @@ export interface EnrichmentDeps {
   model?: CountedExtractionModel | undefined;
   /**
    * Safety's `isDeniedOnLanding`: records where a link landed and answers
-   * whether it is denied, by its own domain or the landing's (R-176,
-   * design 171). Passed in because enrichment importing safety would close
-   * a cycle through ops, and required because a consumer without it would
-   * read denied pages again.
+   * whether it is denied, by its own domain or the landing's (R-176). Handed in
+   * so a test can stand one in, and required because a consumer without it
+   * would read denied pages.
    */
   isLandingDenied: (link: string, landedUrl: string) => Promise<boolean>;
   /**

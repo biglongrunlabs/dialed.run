@@ -54,8 +54,8 @@ function siteToDeny(values: {
 
 /**
  * Deny domain, with its confirm (#1166; owner, 2026-11-29). The first
- * press checks the fields and, once they pass, asks about the site the
- * schema will store, so the operator confirms the row and not their
+ * press checks the fields and, once they pass, asks about the site
+ * `denyDomain` will store, so the operator confirms the row and not their
  * keystrokes. The second sends it. Editing a field drops the question,
  * and Cancel, where focus lands, drops it too.
  */
@@ -273,11 +273,8 @@ function DomainRow({
 }
 
 /**
- * Desk · Denied domains (#1166; Design 379, #1310): its own rail entry
- * after Codes, Deny domain at the top, then DENIED · N and every denied
- * domain under it, newest first, each with Undeny. The page's line under the form shows
- * what last changed; after an Undeny, whose row is gone, focus goes to
- * the heading.
+ * Desk · Denied domains (#1166): every denied domain, newest first, each with
+ * Undeny. An Undeny takes its row away, so focus goes to the heading.
  */
 export function DeskDomains({
   domains,
@@ -325,8 +322,6 @@ export function DeskDomains({
         said={said}
         undenied={undenied}
       />
-      {/* Design 379: DENIED · N over the list, newest first. Muted, as
-          Access's "Requests · N" is. */}
       <h2 id="desk-denied" className="m-0">
         <Mono step="xs" className="text-muted">
           <Spoken {...deniedHeading(domains.length)} />

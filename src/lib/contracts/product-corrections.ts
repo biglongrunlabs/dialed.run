@@ -245,9 +245,6 @@ export const correctionKeySchema = z.object({
   value: z.string().min(1).max(CORRECTION_VALUE_MAX),
 });
 
-/**
- * Decline, with one of its three reasons.
- */
 export const declineCorrectionSchema = correctionKeySchema.extend({
   reason: declineReasonSchema,
 });

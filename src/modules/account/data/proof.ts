@@ -1,8 +1,7 @@
 /**
- * The proof a change to the account asks for beyond the session (round 27
- * #14): the current password, or, for an account made with Google, which
- * has none, a sign-in within the last ten minutes. Delete account and a
- * new read token (design 346 §Tokens) both read it here.
+ * The proof a change to the account asks for beyond the session: the current
+ * password. Delete account also takes a recent sign-in from an account with
+ * no password; a new read token never does.
  */
 import type { drizzle } from "drizzle-orm/d1";
 
@@ -69,13 +68,8 @@ async function proofRefusal(
 }
 
 /**
- * The proof, then the press's key (law 8b): Delete account's and a new
- * token's first steps. A press proved and pressed before answers what
- * `repeat` makes of its first press's target, and writes nothing; a
- * repeat is proved again first, as the first press was. A first press
- * goes on with its key. A new token's proof is the password alone: an
- * account with none proves with an emailed link instead (owner,
- * 2026-12-11), never a fresh sign-in.
+ * The proof, then the press's key (law 8b). A repeat is proved again before
+ * it is answered: `repeat` turns the first press's target into its answer.
  */
 export async function provedPress<Repeat>(
   db: PrimaryCoreDb,

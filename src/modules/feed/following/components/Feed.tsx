@@ -69,9 +69,6 @@ export interface FeedProps {
   Where the page after the loader's starts, or nothing when it was the last.
   */
   nextCursor: FeedCursor | undefined;
-  /**
-  Asks for the page after a cursor: Show more's (#1355).
-  */
   loadPage: LoadFeedPage;
   followeeCount: number;
   /**
@@ -172,9 +169,8 @@ export function Feed(props: Readonly<FeedProps>) {
         <PhoneBell />
       </div>
       {isBacklogWorthOpening(unjudgedCount) ? (
-        // DS2's own entry point — "reached from 'Clear the queue ›' on X".
-        // Below two runs there is no queue to clear: the S1 prompt opens
-        // A3 in the panel, like the phone.
+        // DS2's entry point. Below two runs there is no queue to clear: an
+        // entry with no verdict has its own prompt, which opens A3.
         <Link
           to="/runs/backlog"
           className="target flex items-center justify-between gap-3 rounded-none bg-notice inset-ring-1 inset-ring-notice-rule px-4 py-3 text-body text-ink no-underline"
@@ -204,12 +200,8 @@ export function Feed(props: Readonly<FeedProps>) {
             // A view switch, not a page: `aria-pressed` says which one is
             // showing, where `aria-current="page"` claimed a navigation.
             aria-pressed={tab === value}
-            // The 90ms colour flip is the tab switch's other half
-            // (design/motion.js). The indicator itself does not slide
-            // here: these two labels are different widths, so a sliding
-            // rule needs either equal columns or a runtime measurement,
-            // and the first is a composition change — queued as a design
-            // delta rather than invented.
+            // The colour flips (`tab-label`), but the indicator does not slide:
+            // the two labels are different widths.
             className={
               tab === value
                 ? `tab-label target border-b-2 ${ACTIVE_TAB[value]} px-3 py-2 font-semibold`
@@ -317,13 +309,12 @@ function FollowingTab({
           isCreditRepeated={firstCredited !== -1}
         />
       )}
-      {/* R55·205: posts are split by an 8 --tint band, stronger than any
-          rule inside one. On a phone the list steps out of the column's
-          gutter and each post puts it back (PostCard's `px-5`), so the
-          band meets the screen's edges. From 720 nothing bleeds past the
-          620 (R59·319; #833 has Design confirm the list counts). Show
-          more, or the feed's end, is the list's last row, so the last
-          card's band sits above it too (R65·384). */}
+      {/* R55·205: an 8 --tint band splits posts. On a phone the list steps
+                out of the column's gutter and each post puts it back (PostCard's
+                `px-5`), so the band meets the screen's edges; from 720 nothing
+                bleeds past the 620 (R59·319). Show more, or the feed's end, is the
+                list's last row, so the last card has a band under it too
+                (R65·384). */}
       <div
         data-part="posts"
         className="-mx-5 flex flex-col divide-y-8 divide-tint wide:mx-0"

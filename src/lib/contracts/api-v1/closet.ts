@@ -54,9 +54,6 @@ A link, or the name of the site a link was read from.
 */
 export const LINK_MAX = 2048;
 
-/**
-`#rrggbb`.
-*/
 const HEX_LENGTH = 7;
 
 /**
@@ -66,12 +63,12 @@ kit's, which is shorter.
 export const PHOTO_PATH_MAX = 120;
 
 /**
-A composition's text, as `products` holds it.
+A composition's text, held far past what a product stores (`COMPOSITION_LIMITS`).
 */
 const COMPOSITION_MAX = 8192;
 
 /**
-A product's category hint, as `products` holds it.
+A product's category hint, held far past the category names `products` stores.
 */
 const HINT_MAX = 120;
 
@@ -106,18 +103,10 @@ function rangeSchema() {
   return z.strictObject({ lowC: end, highC: end });
 }
 
-/**
-One "pairs with" chip: the other piece, and the dialed runs they share.
-*/
 function pairWithSchema() {
   return z.strictObject({ pieceId: apiIdSchema(), count: countSchema() });
 }
 
-/**
- * A piece's record: the runs it was worn on, their verdicts, its
- * mileage, the closet's buckets for it, and the pieces it is dialed with
- * most.
- */
 function recordSchema() {
   const count = countSchema();
   const bucket = z.enum(performanceBuckets);
@@ -139,9 +128,9 @@ function recordSchema() {
 }
 
 /**
- * A piece's photo at each size the app may ask for (`photoSizes`, which
- * `test/api/closet-contract.test.ts` holds these to), and whether it is
- * still being checked: the closet shows its own runner a photo in review.
+ * A piece's photo at each of `photoSizes`
+ * (`test/api/closet-contract.test.ts` pins these). `checking`: the closet
+ * shows its own runner a photo still in review.
  */
 function photoSchema() {
   const path = z.string().max(PHOTO_PATH_MAX).startsWith("/v1/closet/pieces/");
@@ -153,9 +142,6 @@ function photoSchema() {
   });
 }
 
-/**
-What a closet piece holds, in the list and in its detail.
-*/
 function closetPieceShape<Photo extends z.ZodType>(photo: Photo) {
   const label = z.string().max(LABEL_MAX).nullable();
   return {
@@ -202,26 +188,17 @@ function linkOutcomeSchema() {
   ]);
 }
 
-/**
-The product's defaults a piece falls back on, and its category hint.
-*/
 function defaultsSchema() {
   const hint = z.string().max(HINT_MAX).nullable();
   return z.strictObject({ ...attributesShape(), categoryHint: hint });
 }
 
-/**
-What the piece's product is made of: as published, and in its parts.
-*/
 function compositionSchema() {
   const parts = z.array(fabricPartSchema).max(EXTRACTED_LIST_MAX);
   const verbatim = z.string().max(COMPOSITION_MAX).optional();
   return z.strictObject({ verbatim, parts });
 }
 
-/**
-The piece's link, what enrichment made of it, and where its specs came from.
-*/
 function linkSchema() {
   const url = z.string().max(LINK_MAX).optional();
   return z.strictObject({
@@ -231,9 +208,6 @@ function linkSchema() {
   });
 }
 
-/**
-A piece it pairs with, by name, and the dialed runs they share.
-*/
 function pairSchema<Photo extends z.ZodType>(photo: Photo) {
   const piece = z.strictObject({
     ...pieceCoreShape(),
@@ -242,11 +216,6 @@ function pairSchema<Photo extends z.ZodType>(photo: Photo) {
   return z.strictObject({ piece, count: countSchema() });
 }
 
-/**
- * One piece in full: what the list holds but whether its link is still
- * being read, and the product's defaults, what it is made of, its link
- * and what was read from it, and the pieces it pairs with by name.
- */
 function closetPieceDetailSchema<Photo extends z.ZodType>(photo: Photo) {
   return z.strictObject({
     ...closetPieceShape(photo),
@@ -258,10 +227,9 @@ function closetPieceDetailSchema<Photo extends z.ZodType>(photo: Photo) {
 }
 
 /**
- * The closet's rows' answers: the list (`data`, the closet in the web's
- * order, and `totalCount`, the pieces before the filters a view applies)
- * and one piece. The list is not paged, as the web's is not: it is held
- * only to `COUNT_MAX`, more rows than a closet holds.
+ * The closet's answers. `totalCount` is the pieces before the filters a view
+ * applies. The list is not paged, as the web's is not, so it is held only to
+ * `COUNT_MAX`.
  */
 export function closetSchemas(names: ApiSchemaNames = apiSchemaNames()) {
   const photo = named(names, "ClosetPhoto", photoSchema());
@@ -289,9 +257,8 @@ export function photoSizeSchema() {
 }
 
 /**
- * A number in `range` as a query gives it, to the hundredth. The document
- * shows the number and not the text, so it says the step too: what it says
- * a caller may send is all it may send.
+ * A number in `range` as a query gives it. The step is stated too, because
+ * the document shows the number and not the pattern.
  */
 export function hundredthsQuery(range: z.ZodNumber) {
   return z
@@ -302,16 +269,10 @@ export function hundredthsQuery(range: z.ZodNumber) {
     .pipe(range.multipleOf(0.01));
 }
 
-/**
-A temperature as a query gives it, in degrees Celsius.
-*/
 export function celsiusQuery() {
   return hundredthsQuery(celsius());
 }
 
-/**
-A yes or no as a query gives it: `true` or `false`.
-*/
 function flagQuery() {
   return z.enum(["true", "false"]).transform((flag) => flag === "true");
 }
