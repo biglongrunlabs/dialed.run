@@ -127,7 +127,7 @@ test("add garments with product identity -> detail in round 22's order -> retire
   // §AH. Colour is the fifth attribute, inside the group that is already
   // open — so the happy path's tap count does not move. Chips are words,
   // never swatches.
-  await scene(page, "§AH · colour is words, and it is the fifth attribute");
+  await scene(page, "§AH · color is words, and it is the fifth attribute");
   await page.getByRole("radio", { name: "Reflective trim" }).check();
   await page.getByRole("radio", { name: "Black" }).check();
 

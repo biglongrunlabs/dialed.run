@@ -211,7 +211,7 @@ test("follow a runner, browse their feed, open a verdict, and mark it useful", a
     await expect(row.getByRole("button", { name: "Follow" })).toBeVisible();
     await row.getByRole("link", { name: otherUsername }).click();
 
-    await scene(page, "H · only their public entries");
+    await scene(page, "H · only their public kits");
     await expect(page.getByText("Portland, OR")).toBeVisible();
     // Not for search engines until the owner decides (FEED-1).
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute(
