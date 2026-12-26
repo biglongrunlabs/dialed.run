@@ -528,6 +528,18 @@ describe("the sheet's context (R48·129)", () => {
     });
   });
 
+  it("names the runner's home zone, which a waiting correction's day is dated in (#1618)", async () => {
+    const { productId } = await product();
+    const ada = await owner(productId);
+    await core()
+      .update(userProfiles)
+      .set({ timeZone: "America/Chicago" })
+      .where(eq(userProfiles.userId, ada.userId));
+
+    const context = await correctionContext(ada.userId, productId);
+    expect(context.homeZone).toBe("America/Chicago");
+  });
+
   it("quotes a shared product's link by its domain, never the pasted URL (SA-L02)", async () => {
     const { productId } = await product();
     await core()

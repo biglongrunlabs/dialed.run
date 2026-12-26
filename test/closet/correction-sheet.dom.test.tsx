@@ -44,6 +44,7 @@ const CONTEXT: CorrectionContextRow = {
   productName: "AFO Middle Layer",
   current: { weight: "mid", name: "AFO Middle Layer" },
   waiting: [],
+  homeZone: undefined,
 };
 
 function renderSheet(overrides: Partial<CorrectionSheetProps> = {}) {
@@ -268,14 +269,15 @@ describe("WRONG?'s sheet (R48·129)", () => {
     expect(fileCorrection).not.toHaveBeenCalled();
   });
 
-  it("dates a waiting correction on the runner's day, not UTC's (#2292)", async () => {
+  it("dates a waiting correction in the runner's home zone, not UTC's or the device's (#2292, #1618)", async () => {
     const user = userEvent.setup();
-    // 2026-11-07 01:30 UTC is still 6 Nov in Chicago.
+    // 2026-11-07 01:30 UTC is still 6 Nov in Chicago, and 7 Nov on a
+    // device in Tokyo.
     const zone = vi
       .spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions")
       .mockReturnValue({
         ...new Intl.DateTimeFormat().resolvedOptions(),
-        timeZone: "America/Chicago",
+        timeZone: "Asia/Tokyo",
       });
     try {
       renderSheet({
@@ -283,6 +285,7 @@ describe("WRONG?'s sheet (R48·129)", () => {
           .fn<CorrectionSheetProps["loadContext"]>()
           .mockResolvedValue({
             ...CONTEXT,
+            homeZone: "America/Chicago",
             waiting: [
               {
                 field: "weight",
