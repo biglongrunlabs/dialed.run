@@ -2,9 +2,16 @@
  * The runs port over `/v1`, as each of the API's two callers has it
  * (design 395): a personal token reads the history, every page
  * (`/v1/runs`), and the app sends a workout and opens its run, picks a
- * kit, attaches it, judges it and opens it. What a caller cannot do goes to the in-process port.
+ * kit, attaches it, judges it, opens it and puts photos on it. What a
+ * caller cannot do goes to the in-process port.
  */
-import { attempt, type RunsPort, type RunView, type Verdict } from "../../dsl";
+import {
+  attempt,
+  type KitPhoto,
+  type RunsPort,
+  type RunView,
+  type Verdict,
+} from "../../dsl";
 import {
   kitIdSchema,
   kitSchemas,
@@ -19,7 +26,14 @@ import {
   verdictWords,
 } from "../../../src/lib/contracts/api-v1/runs";
 import { PAGE_MAX } from "../../../src/lib/contracts/api-v1/reads";
-import { type Read, refusalOf, unlessNotFound, type Write } from "./transport";
+import { aPhoto } from "../../a-photo";
+import {
+  type Photos,
+  type Read,
+  refusalOf,
+  unlessNotFound,
+  type Write,
+} from "./transport";
 
 const SECONDS_PER_MINUTE = 60;
 const METRES_PER_KM = 1000;
@@ -82,12 +96,18 @@ async function kitAt(read: Read, kitId: string) {
   return data;
 }
 
+function photoPath({ kitId, photoId }: KitPhoto): string {
+  return `/v1/kits/${kitId}/photos/${photoId}`;
+}
+
 /**
-The workout, the kit and the verdict as the app reads and writes them.
+The workout, the kit, its photos and the verdict as the app reads and writes
+them.
 */
 export function appRuns(
   read: Read,
   write: Write,
+  photos: Photos,
   inProcess: RunsPort,
 ): RunsPort {
   return {
@@ -166,5 +186,17 @@ export function appRuns(
           revision,
         });
       }, refusalOf),
+    addPhotoTo: (kitId) =>
+      attempt(async () => {
+        const { data } = kitIdSchema().parse(
+          await photos.put(`/v1/kits/${kitId}/photos`, aPhoto()),
+        );
+        return { photoId: data.id };
+      }, refusalOf),
+    takePhotoOff: (photo) =>
+      attempt(async () => {
+        kitIdSchema().parse(await photos.takeOff(photoPath(photo)));
+      }, refusalOf),
+    photoOpens: (photo) => photos.opens(photoPath(photo)),
   };
 }

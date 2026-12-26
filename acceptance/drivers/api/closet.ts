@@ -22,7 +22,10 @@ import { coreDb, env, primaryCoreDb } from "../../../src/env";
 import { type ClosetItemView } from "../../../src/modules/closet";
 import {
   getItemDetailWithPairs,
+  itemPhotoResponse,
   listItems,
+  removeItemPhoto,
+  uploadPhotoFromForm,
 } from "../../../src/modules/closet/ops";
 import {
   closetFiltersInput,
@@ -41,6 +44,7 @@ import {
 import { garmentBandCountOrNone } from "../../../src/modules/feed/ops";
 import { captureException } from "../../../src/modules/ops/sentry";
 import { isDeniedLink } from "../../../src/modules/safety/rules";
+import { aPhoto } from "../../a-photo";
 import { refusalOf } from "./refusals";
 
 const METRES_PER_KM = 1000;
@@ -116,5 +120,43 @@ export function closetPort(userId: string): ClosetPort {
       return { readId, state };
     },
     bandsWorn: (pieceId) => garmentBandCountOrNone(coreDb(), userId, pieceId),
+    putPhotoOn: async (pieceId) => {
+      const form = new FormData();
+      form.set("photo", aPhoto());
+      // uploadPhotoFn's handler, as it reads. A key per press.
+      const saved = await uploadPhotoFromForm(primaryCoreDb(), userId, {
+        form,
+        itemId: pieceId,
+        idempotencyKey: newUlid(),
+      });
+      if (saved.ok) return accepted(undefined);
+      if (saved.refused?.reason === "not-found") return refused("not-found");
+      throw new Error(`the photo was not saved: ${saved.error}`);
+    },
+    takePhotoOff: (pieceId) =>
+      attempt(async () => {
+        const db = primaryCoreDb();
+        const { item } = await getItemDetailWithPairs(db, userId, pieceId);
+        // removePhotoFn's handler, as it reads: the photo the page showed.
+        await removeItemPhoto(
+          db,
+          userId,
+          pieceId,
+          captureException,
+          item.photoKey ?? undefined,
+        );
+      }, refusalOf),
+    photoOpens: async (pieceId) => {
+      // The web's photo route, as it reads.
+      const response = await itemPhotoResponse(
+        coreDb(),
+        userId,
+        pieceId,
+        "full",
+        undefined,
+        undefined,
+      );
+      return response !== undefined;
+    },
   };
 }

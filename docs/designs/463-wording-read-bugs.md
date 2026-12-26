@@ -28,8 +28,8 @@ upload with a sentence for the runner. The sentences this file writes are a
 Every other failure now gets the fallback `reasonFrom` already had, "Photo upload
 failed.", and is reported with the runner, the piece and the surface (law 7), as
 `importFailureReason` does for a run file. A photo whose pixels will not decode is
-the file's fault, not ours: it is refused with the same sentence and not reported.
-The form takes its reporter as a
+refused with the same sentence. The decoder fails the same way when the fault is its
+own, so the error's class is reported (design 393). The form takes its reporter as a
 parameter, the way `uploadItemPhoto` and `removeItemPhoto` do.
 
 ## Wording

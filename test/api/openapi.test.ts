@@ -734,6 +734,49 @@ describe("a row that takes a body", () => {
   });
 });
 
+describe("a row that takes a file", () => {
+  it("is written as a multipart form, each part's types in its encoding", () => {
+    const upload: DocumentedRow = {
+      ...sessionRow("requireUserId"),
+      id: "upload",
+      method: "DELETE",
+      path: "/v1/upload",
+      body: z.strictObject({ photo: z.file().meta({ maxLength: 9 }) }),
+      files: ["image/jpeg", "image/png"],
+    };
+
+    const { paths } = documentOf([upload]);
+    expect(Object.keys(paths["/v1/upload"] ?? {})).toStrictEqual(["delete"]);
+    expect(paths["/v1/upload"]?.delete?.requestBody).toStrictEqual({
+      required: true,
+      content: {
+        "multipart/form-data": {
+          schema: {
+            type: "object",
+            properties: {
+              photo: {
+                type: "string",
+                format: "binary",
+                contentEncoding: "binary",
+                maxLength: 9,
+              },
+            },
+            required: ["photo"],
+            additionalProperties: false,
+          },
+          encoding: { photo: { contentType: "image/jpeg, image/png" } },
+        },
+      },
+    });
+  });
+
+  it("refuses a form that is no object", () => {
+    expect(() =>
+      documentOf([{ ...meta, body: z.string().max(1), files: [] }]),
+    ).toThrow(new TypeError("meta: its form is not an object"));
+  });
+});
+
 describe("a row that creates", () => {
   it("takes its key in a header, and answers 201 with where it is", () => {
     const creating: DocumentedRow = {

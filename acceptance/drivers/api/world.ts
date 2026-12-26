@@ -25,6 +25,12 @@ Where the weather module's provider answers (`weather/provider/visual-crossing.t
 const PROVIDER_HOST = "weather.visualcrossing.com";
 
 /**
+ * Where a photo is sent to be screened (`safety/screening`). It is down
+ * for every spec, so a photo stays "being checked", as in an outage.
+ */
+const CLASSIFIER_HOST = "api.openai.com";
+
+/**
  * Rain in an hour of each condition class, inside the class
  * `precipClassOf` reads it as (pinned in `test/acceptance/api-driver.test.ts`).
  */
@@ -85,6 +91,13 @@ function providerAnswer(url: URL, held: Held): Response {
   });
 }
 
+/**
+What a provider in an outage answers.
+*/
+function down(): Response {
+  return new Response(undefined, { status: PROVIDER_DOWN });
+}
+
 function urlOf(input: RequestInfo | URL): URL {
   if (input instanceof URL) return input;
   return new URL(input instanceof Request ? input.url : input);
@@ -118,11 +131,10 @@ export function weatherFor(): Weather {
     .spyOn(globalThis, "fetch")
     .mockImplementation((input, init) => {
       const url = urlOf(input);
+      if (url.hostname === CLASSIFIER_HOST) return Promise.resolve(down());
       if (url.hostname !== PROVIDER_HOST) return network(input, init);
       return Promise.resolve(
-        held === undefined
-          ? new Response(undefined, { status: PROVIDER_DOWN })
-          : providerAnswer(url, held),
+        held === undefined ? down() : providerAnswer(url, held),
       );
     });
   return {

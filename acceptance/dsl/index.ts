@@ -9,6 +9,7 @@ export type {
   Driver,
   FeedCard,
   FeedPort,
+  KitPhoto,
   KitView,
   LaunchPort,
   LinkRead,
@@ -33,13 +34,16 @@ export {
 } from "./result";
 export { registryOf, runSpec, spec, Spec, specsFor } from "./spec";
 export {
+  ITS_RUNNER_ALONE,
   judgedAt,
   judgedRuns,
   pieceIn,
   ranIn,
   runnersWhoJudged,
   topsJudged,
+  trainersJudged,
   trainersWornOnce,
+  whoOpensPhoto,
 } from "./steps";
 export {
   type Audience,
