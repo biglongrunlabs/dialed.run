@@ -148,7 +148,7 @@ test("account settings -> change password -> reminder emails off and on -> sign 
 
   await scene(
     page,
-    "Settings › Account: the address, the handle, the password",
+    "Settings › Account: the address, the username, the password",
   );
   await page.goto("/onboarding/settings");
   await hydrated(page);
@@ -368,7 +368,7 @@ test("account settings -> change password -> reminder emails off and on -> sign 
     page.getByRole("heading", { name: "Stop run reminder emails?" }),
   ).toBeVisible({ timeout: 15_000 });
 
-  await scene(page, "Sign out everywhere");
+  await scene(page, "Log out everywhere");
   await page.goto("/account/sign-in");
   await hydrated(page);
   // R55·182.2: the last LOG-IN row, "Every device", its verb Log out, named for its scope (#1637 A8).

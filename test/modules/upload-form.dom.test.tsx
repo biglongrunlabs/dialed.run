@@ -1294,6 +1294,25 @@ describe("A1: the parsed card", () => {
     expect(getOutcome.mock.calls.length).toBeGreaterThan(asked);
   });
 
+  it("names a wet reading rain on the Was line (#1610)", async () => {
+    const user = setupUser();
+    const getOutcome = parsed({ conditions: runConditions({ precipMm: 4 }) });
+    const retime = vi.fn<Retime>(
+      () => Promise.withResolvers<"moved">().promise,
+    );
+    await renderWithRouter(form({ getOutcome, retime }));
+    await user.upload(dropInput(), gpx());
+    await user.click(
+      await screen.findByRole("button", { name: "6:04 AM Change" }),
+    );
+    const field = screen.getByLabelText("Start time");
+    await user.clear(field);
+    await user.type(field, "06:34");
+    await user.click(screen.getByRole("button", { name: "Get weather" }));
+
+    expect(await screen.findByText("41°F rain · feels 36°")).toBeVisible();
+  });
+
   it("says what it is getting, and what it was, while the weather is fetched", async () => {
     const user = setupUser();
     const pending = Promise.withResolvers<"moved">();
@@ -1787,6 +1806,22 @@ describe("A1: the parsed card", () => {
 });
 
 describe("A1: a run already logged", () => {
+  it("names a wet reading rain, as the Call does (#1610)", async () => {
+    const user = setupUser();
+    const run = runSummary({ conditions: runConditions({ precipMm: 4 }) });
+    await renderWithRouter(
+      form({
+        getOutcome: () =>
+          Promise.resolve(outcome({ status: "duplicate", run })),
+      }),
+    );
+
+    await user.upload(dropInput(), gpx());
+
+    await screen.findByText("Already logged");
+    expect(within(parsedCard()).getByText("41°F rain")).toBeVisible();
+  });
+
   it("is a receipt in the card's place, from the existing run", async () => {
     const user = setupUser();
     await renderWithRouter(

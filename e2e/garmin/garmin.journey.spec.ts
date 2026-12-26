@@ -115,7 +115,7 @@ test("import a run from Garmin: the picker, the credit, the watch's effort", asy
 
     await page.goto("/runs/new");
     await hydrated(page);
-    await scene(page, "Back on A1, the run reads IMPORTED and opens its entry");
+    await scene(page, "Back on A1, the run reads IMPORTED and opens its kit");
     const imported = page.getByRole("link", { name: "Imported", exact: true });
     await expect(imported).toHaveCount(1, { timeout: 20_000 });
     await imported.click();

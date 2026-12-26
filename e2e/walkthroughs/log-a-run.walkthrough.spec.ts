@@ -146,7 +146,7 @@ test("log a run: the file, its conditions, the kit, the verdict", async ({
     await expect(audience).toContainText("Runners logged in to dialed.run.");
     await audience.scrollIntoViewIfNeeded();
     await scene(page, "Who sees this run · shared, or private", {
-      say: "And who sees this run: it starts as shared, with runners signed in to dialed.run, and one tap makes it private instead. I'll leave it shared.",
+      say: "And who sees this run: it starts as shared, with runners logged in to dialed.run, and one tap makes it private instead. I'll leave it shared.",
     });
     await scene(page, "Dialed · then log it", {
       say: "I was comfortable the whole way, neither cold nor warm, so I'll pick Dialed, and log it.",
@@ -163,7 +163,7 @@ test("log a run: the file, its conditions, the kit, the verdict", async ({
     await expect(page.getByRole("button", { name: "Log it" })).toHaveCount(0);
     await noted.scrollIntoViewIfNeeded();
     await scene(page, "The receipt · a record per piece", {
-      say: "Logging it brings a receipt in place of the button. The half-zip now has its first run in this temperature band, and every verdict adds to that record.",
+      say: "Logging it brings a receipt in place of the button. The half-zip now has its first run in these temps, and every verdict adds to that record.",
     });
   } finally {
     await unseedObservations(observations);

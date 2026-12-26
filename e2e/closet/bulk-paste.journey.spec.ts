@@ -63,7 +63,7 @@ test("closet add -> paste links -> drafts filled from their reads -> add the fil
     await expect(halfZip).toContainText("Harrier · Half-zip");
     await expect(halfZip).toContainText("Filled");
 
-    await scene(page, "Add 2 filled pieces: size and colour to set later");
+    await scene(page, "Add 2 filled pieces: size and color to set later");
     await page.getByRole("button", { name: "Add 2 filled pieces" }).click();
     await expect(
       page.getByRole("heading", { level: 2, name: "1 draft" }),

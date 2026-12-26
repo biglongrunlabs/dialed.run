@@ -84,6 +84,9 @@ function Wordmark({ size = 44 }: Readonly<{ size?: number }>) {
 }
 
 const CARD_STYLE = {
+  // The padding sits inside the card's size. Satori once assumed this and
+  // now follows CSS, where it would push the card's edges off the image.
+  boxSizing: "border-box",
   width: OG_WIDTH,
   height: OG_HEIGHT,
   display: "flex",

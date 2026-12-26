@@ -353,6 +353,7 @@ function suggestionFrom(
     // looked up again — which is why `nearestMatch` hands back the
     // caller's own row instead of a copy of three of its fields.
     wornAt: best.entry.wornAt,
+    timeZone: best.conditions.timeZone,
   };
 }
 

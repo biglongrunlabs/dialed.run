@@ -6,7 +6,10 @@ import { z } from "zod";
 import type { Units } from "../../../../lib/contracts";
 import { dayLabel, startAtTimeOfDay, timeOfDay } from "../../../../lib/dates";
 import { measuredLine, paceForms } from "../../../../lib/contracts/measures";
-import { precipClassOf } from "../../../../lib/contracts/temperature";
+import {
+  PRECIP_WORD,
+  precipClassOf,
+} from "../../../../lib/contracts/temperature";
 import {
   ACTION_PRIMARY,
   ControlFailureBand,
@@ -312,7 +315,7 @@ function conditionsWords(
     [
       [
         { kind: "temp", tempC: conditions.tempC, withLetter: true },
-        { kind: "word", word: precipClassOf(conditions.precipMm) },
+        { kind: "word", word: PRECIP_WORD[precipClassOf(conditions.precipMm)] },
       ],
       [{ kind: "temp", tempC: conditions.feelsLikeC, feels: "feels" }],
     ],
@@ -802,7 +805,10 @@ export function DuplicateCard({
             [
               [
                 { kind: "temp", tempC: conditions.tempC, withLetter: true },
-                { kind: "word", word: precipClassOf(conditions.precipMm) },
+                {
+                  kind: "word",
+                  word: PRECIP_WORD[precipClassOf(conditions.precipMm)],
+                },
               ],
             ],
             units,
