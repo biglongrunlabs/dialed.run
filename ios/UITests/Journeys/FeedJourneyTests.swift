@@ -53,7 +53,7 @@ final class FeedJourneyTests: XCTestCase {
     let matched = page.text(containing: "runners logged this")
     XCTAssertTrue(matched.waitForExistence(timeout: 30), "the match")
     XCTAssertTrue(page.text(containing: "Weather for ").exists, "the place")
-    XCTAssertTrue(page.text(containing: "Tops, ").exists, "what they wore")
+    XCTAssertTrue(page.group(saying: "Tops, ").exists, "what they wore")
     keepScreenshot(of: app, "your conditions, from the server")
   }
 

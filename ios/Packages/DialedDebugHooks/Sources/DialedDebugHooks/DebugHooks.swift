@@ -75,6 +75,8 @@
       if let saved = stubScenario?.saved {
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try? JSONEncoder().encode(saved).write(to: folder.appending(path: "closet"))
+        // Whose it is, or the app removes it.
+        try? Data(Self.runner.id.utf8).write(to: folder.appending(path: "gate.owner"))
       }
       return folder
     }

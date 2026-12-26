@@ -19,6 +19,13 @@ struct AppPage {
     app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch
   }
 
+  /// Several texts that VoiceOver reads as one thing, by what is said somewhere
+  /// in it. Such a thing is not a text to XCUITest.
+  func group(saying words: String) -> XCUIElement {
+    app.descendants(matching: .any)
+      .matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch
+  }
+
   /// A bar of Your conditions, which VoiceOver reads as one thing.
   func bar(_ label: String) -> XCUIElement {
     app.descendants(matching: .any)[label].firstMatch
