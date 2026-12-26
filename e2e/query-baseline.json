@@ -1803,16 +1803,16 @@
     "serverFn:feed/decideRemovalRequestAction": {
       "count": 1,
       "statements": {
-        "p50": 49,
-        "max": 49
+        "p50": 50,
+        "max": 50
       },
       "roundTrips": {
         "p50": 25,
         "max": 25
       },
       "rowsRead": {
-        "p50": 68,
-        "max": 68
+        "p50": 67,
+        "max": 67
       }
     },
     "serverFn:feed/decideReviewAction": {
@@ -2913,16 +2913,16 @@
     "serverFn:safety/blockTakedownRequesterAction": {
       "count": 1,
       "statements": {
-        "p50": 14,
-        "max": 14
+        "p50": 15,
+        "max": 15
       },
       "roundTrips": {
         "p50": 8,
         "max": 8
       },
       "rowsRead": {
-        "p50": 14,
-        "max": 14
+        "p50": 19,
+        "max": 19
       }
     },
     "serverFn:safety/caseOverRestoreAction": {
@@ -3063,16 +3063,16 @@
     "serverFn:safety/fileReportAction": {
       "count": 4,
       "statements": {
-        "p50": 12,
-        "max": 20
+        "p50": 13,
+        "max": 21
       },
       "roundTrips": {
         "p50": 8,
         "max": 13
       },
       "rowsRead": {
-        "p50": 7,
-        "max": 14
+        "p50": 16,
+        "max": 32
       }
     },
     "serverFn:safety/forceRenameAction": {
@@ -3123,16 +3123,16 @@
     "serverFn:safety/releaseHoldsAction": {
       "count": 1,
       "statements": {
-        "p50": 38,
-        "max": 38
+        "p50": 43,
+        "max": 43
       },
       "roundTrips": {
         "p50": 29,
         "max": 29
       },
       "rowsRead": {
-        "p50": 31,
-        "max": 31
+        "p50": 36,
+        "max": 36
       }
     },
     "serverFn:safety/reportersAction": {
@@ -3153,16 +3153,16 @@
     "serverFn:safety/reviewHandleAction": {
       "count": 1,
       "statements": {
-        "p50": 11,
-        "max": 11
+        "p50": 12,
+        "max": 12
       },
       "roundTrips": {
         "p50": 6,
         "max": 6
       },
       "rowsRead": {
-        "p50": 10,
-        "max": 10
+        "p50": 11,
+        "max": 11
       }
     },
     "serverFn:safety/reviewQueueQuery": {
