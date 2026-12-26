@@ -55,11 +55,6 @@ import { bracketed } from "../ui/bracketed";
 import { carriedSince } from "../ui/carry-spy";
 import { atWidth } from "../ui/desk-width";
 
-vi.mock("../../src/ui/use-form-submit", async (importOriginal) => {
-  const { spyOnCarry } = await import("../ui/carry-spy");
-  return spyOnCarry(await importOriginal());
-});
-
 /**
  * Au5 · Request access and Desk D7 · Access (task 126, ACC-5; round 26
  * #20), with their server functions handed in as the routes hand them.
@@ -294,7 +289,7 @@ describe("Au5 · Request access", () => {
     expect(title).toHaveTextContent("Check your email");
     expect(screen.getAllByRole("heading")).toHaveLength(1);
     expect(sent?.textContent).toBe(
-      `We sent a link to sam@example.com. Open it to hold your place on the list. It lasts ${String(ACCESS_CONFIRM_HOURS)} hours.`,
+      `We sent a link to sam@example.com. Open it to hold your place on the list. The link expires in ${String(ACCESS_CONFIRM_HOURS)} hours.`,
     );
     expect(
       within(sent ?? document.body).getByText("sam@example.com").tagName,
@@ -417,7 +412,7 @@ describe("Au5 · Request access", () => {
     await user.type(screen.getByLabelText("Email"), "sam");
     await user.click(screen.getByRole("button", { name: "Send request" }));
     expect(
-      await screen.findByText("That does not look like an email address."),
+      await screen.findByText("Enter an email address, like name@example.com."),
     ).toBeVisible();
     expect(request).not.toHaveBeenCalled();
   });

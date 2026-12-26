@@ -1,3 +1,5 @@
+import { keyTail } from "./key-tail";
+
 /**
  * Where an entry photo lives in R2: `entries/{userId}/{entryId}/{photoId}`.
  *
@@ -12,7 +14,9 @@
  * The root every entry photo sits under, for code that works on the whole
  * family rather than one runner's: the photo backup (design 186).
  */
-export const ENTRY_PHOTO_ROOT = "entries/";
+export function entryPhotoRoot(): string {
+  return "entries/";
+}
 
 /**
 The prefix every photo of one entry sits under — or, with no entry, every
@@ -20,8 +24,8 @@ entry photo a runner has.
 */
 export function entryPhotoPrefix(userId: string, entryId?: string): string {
   return entryId === undefined
-    ? `${ENTRY_PHOTO_ROOT}${userId}/`
-    : `${ENTRY_PHOTO_ROOT}${userId}/${entryId}/`;
+    ? `${entryPhotoRoot()}${userId}/`
+    : `${entryPhotoRoot()}${userId}/${entryId}/`;
 }
 
 /**
@@ -32,13 +36,15 @@ export function entryPhotoPrefix(userId: string, entryId?: string): string {
  * `reviewerPhotoResponse` serves it.
  */
 export function quarantineKeyFor(photoKey: string): string {
-  return `${QUARANTINE_ROOT}${photoKey}`;
+  return `${quarantineRoot()}${photoKey}`;
 }
 
 /**
 The prefix every quarantined copy is stored under.
 */
-export const QUARANTINE_ROOT = "quarantine/";
+export function quarantineRoot(): string {
+  return "quarantine/";
+}
 
 export function entryPhotoKeyFor(
   userId: string,
@@ -54,5 +60,5 @@ export function entryPhotoKeyFor(
  * instead — a primary-key lookup rather than a scan.
  */
 export function entryPhotoIdOf(photoKey: string): string {
-  return photoKey.slice(photoKey.lastIndexOf("/") + 1);
+  return keyTail(photoKey);
 }

@@ -619,7 +619,7 @@ function ConsequenceLine({
     <p data-part="report-consequence" className="m-0 text-small text-quiet">
       {isProfile
         ? "A person reads it within a day. They won't know it was you."
-        : "A person reads it within a day. It's hidden from your feed straight away."}
+        : "A person reads it within a day. It's hidden from your feed right away."}
     </p>
   );
 }
@@ -706,7 +706,7 @@ function IntimateHelp(): JSX.Element {
         data-target="inline"
         className="font-bold text-ink underline underline-offset-4"
       >
-        Report it without signing in
+        Report it without logging in
       </Link>
     </p>
   );
@@ -766,9 +766,9 @@ function hasHidden(result: FileReportResult): boolean {
  * there is one (round 26 #7; R55·214 for a profile).
  */
 function titleOf(subject: ReportSubject): string {
-  if (subject.authorName === undefined) return "Report this entry";
+  if (subject.authorName === undefined) return "Report this kit";
   // R57 (D-188 drawn): a profile's own sheet, "Report @handle".
   return subject.type === "profile"
     ? `Report @${subject.authorName}`
-    : `Report @${subject.authorName}'s entry?`;
+    : `Report @${subject.authorName}'s kit?`;
 }

@@ -20,11 +20,22 @@ import { newUlid } from "../../../lib/ids";
 import { columnQuery, firstColumnWhere } from "../../../lib/sql/keyed-read";
 import { nowSeconds } from "../../../lib/now";
 import {
-  PHOTO_LIMIT_REACHED,
-  PHOTOS_STILL_HELD,
+  photoLimitReached,
+  photosStillHeld,
   isAllowedPhotoType,
+  maxPhotoBytes,
+  maxPhotosPerEntry,
 } from "../../../lib/photo-constraints";
-import { photoRefusal, withReleased } from "../../../lib/photo-pipeline";
+import {
+  decodedOr,
+  unreadablePhotoRefusal,
+  withReleased,
+} from "../../../lib/photo-pipeline";
+import {
+  headerRefusal,
+  PhotoRefusedError,
+  type UploadRefusal,
+} from "../../../lib/photo-refusal";
 import { fingerprintOf } from "../../../lib/photo-fingerprint";
 import type { z } from "zod";
 
@@ -33,8 +44,8 @@ import { keyRow, keyedTarget } from "../../ops/create-keys";
 import { guarded, runGuarded } from "../../../lib/sql/batch-guard";
 import { ownEntry } from "./entries";
 import {
-  ENTRY_PHOTO_ROOT,
-  QUARANTINE_ROOT,
+  entryPhotoRoot,
+  quarantineRoot,
   entryPhotoIdOf,
   entryPhotoKeyFor,
 } from "../../../lib/entry-photo-key";
@@ -42,6 +53,7 @@ import { GARMENT_PHOTO_ROOT } from "../../../lib/garment-photo-key";
 import type { TaggedScope } from "../../../lib/cache-tags";
 import { claimLimit } from "../../ops/limits";
 import { syncPublicPhotosLater } from "../../ops/public-web";
+import { captureException } from "../../ops/sentry";
 import { filePartFrom } from "../../../lib/file-part";
 import type { FilePartProblem } from "../../../lib/file-part";
 import {
@@ -62,18 +74,18 @@ import {
   type Classify,
 } from "../../safety/screening";
 
-export const MAX_PHOTOS_PER_ENTRY = 4;
-export const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
+export const MAX_PHOTOS_PER_ENTRY = maxPhotosPerEntry;
 
 function db() {
   return coreDb();
 }
 
-export class InvalidPhotoError extends Error {}
+export class InvalidPhotoError extends PhotoRefusedError {}
 
 function kitIsFull(): InvalidPhotoError {
   return new InvalidPhotoError(
     `at most ${String(MAX_PHOTOS_PER_ENTRY)} photos per entry`,
+    { reason: "kit-full" },
   );
 }
 
@@ -100,24 +112,28 @@ export interface UploadPhotoOptions {
   The public photo reconcile; production's is `syncPublicPhotosLater`.
   */
   publish?: ((scope: TaggedScope) => void) | undefined;
+  /**
+  Where a photo that did not decode is reported.
+  */
+  report?: typeof captureException;
 }
 
 export async function uploadPhoto(
   input: UploadPhotoInput,
-  { classify, publish }: UploadPhotoOptions = {},
+  { classify, publish, report = captureException }: UploadPhotoOptions = {},
 ): Promise<string> {
   if (!isAllowedPhotoType(input.contentType)) {
-    throw new InvalidPhotoError("unsupported photo type");
+    throw new InvalidPhotoError("unsupported photo type", { reason: "type" });
   }
-  if (input.bytes.byteLength > MAX_PHOTO_BYTES) {
-    throw new InvalidPhotoError("photo too large");
+  if (input.bytes.byteLength > maxPhotoBytes()) {
+    throw new InvalidPhotoError("photo too large", { reason: "too-large" });
   }
   // Read from the header, before anything decodes it (task 128 · SAF-2,
   // register R-3): a 10 MB file can decode to ~96 MB, and the isolate has
   // 128.
   const uploaded = new Uint8Array(input.bytes);
-  const refusal = photoRefusal(uploaded);
-  if (refusal !== undefined) throw new InvalidPhotoError(refusal);
+  const refusal = headerRefusal(uploaded);
+  if (refusal !== undefined) throw new InvalidPhotoError(...refusal);
 
   // A repeat of a submission we already stored returns the key it made
   // (law 8b), even once that photo is deleted: its key's row outlives it
@@ -149,13 +165,18 @@ export async function uploadPhoto(
   // Refused while the classifier's holds on the runner's photos are at
   // their limit, before the day's count, so the refusal spends none of it.
   if (!(await hasHeldPhotoRoom(input.userId))) {
-    throw new InvalidPhotoError(PHOTOS_STILL_HELD);
+    throw new InvalidPhotoError(photosStillHeld(), { reason: "held" });
   }
   // One of the runner's day's photo uploads (SA-M14): after the repeat
   // check, so a retry of one submission is not counted again, and before
   // anything is decoded or stored.
   const claim = await claimLimit(database, "photo-runner", input.userId);
-  if (!claim.isAllowed) throw new InvalidPhotoError(PHOTO_LIMIT_REACHED);
+  if (!claim.isAllowed) {
+    throw new InvalidPhotoError(photoLimitReached(), {
+      reason: "day-limit",
+      until: claim.until,
+    });
+  }
 
   // R2 then the row, which cannot be atomic (law 8c). Deliberately left as
   // two writes: a failure between them is visible — the upload errors and
@@ -165,7 +186,13 @@ export async function uploadPhoto(
   // between two calls and the cost is storage, not correctness.
   const photoId = newUlid();
   const key = entryPhotoKeyFor(input.userId, input.entryId, photoId);
-  const { stored, fingerprint } = await reencoded(uploaded);
+  const { stored, fingerprint } = await reencoded(uploaded, (error) => {
+    report(error, {
+      surface: "entry-photo",
+      userId: input.userId,
+      entryId: input.entryId,
+    });
+  });
   await env.MEDIA.put(key, stored, {
     httpMetadata: { contentType: "image/jpeg" },
   });
@@ -226,31 +253,33 @@ export async function uploadPhoto(
  * for a runner whose day's photo uploads are used up (SA-M14), or whose
  * last photos are still being checked, which the photo row shows in
  * place of "Not sent", as the garment's photo does. Anything else still
- * throws.
+ * throws. `refused` is why, for the app's API (design 393), which answers
+ * through this too.
  */
-export async function uploadPhotoAnswer(
-  input: UploadPhotoInput,
-): Promise<{ key: string } | { refusal: string }> {
+export async function uploadPhotoAnswer({
+  file,
+  ...input
+}: Omit<UploadPhotoInput, "bytes"> & { readonly file: File }): Promise<
+  { key: string } | { refusal: string; refused: UploadRefusal }
+> {
   try {
-    return { key: await uploadPhoto(input) };
+    return {
+      key: await uploadPhoto({ ...input, bytes: await file.arrayBuffer() }),
+    };
   } catch (error: unknown) {
-    if (
-      error instanceof InvalidPhotoError &&
-      UPLOAD_REFUSALS.has(error.message)
-    ) {
-      return { refusal: error.message };
+    if (error instanceof InvalidPhotoError && isSaidInTheRow(error.refusal)) {
+      return { refusal: error.message, refused: error.refusal };
     }
     throw error;
   }
 }
 
 /**
-The refusals the photo row says in its own words.
+Whether the photo row says this refusal in its own words.
 */
-const UPLOAD_REFUSALS: ReadonlySet<string> = new Set([
-  PHOTO_LIMIT_REACHED,
-  PHOTOS_STILL_HELD,
-]);
+function isSaidInTheRow({ reason }: UploadRefusal): boolean {
+  return reason === "day-limit" || reason === "held";
+}
 
 /**
  * The photo's row, written only while the kit has room (SA-M14) and the
@@ -414,7 +443,7 @@ function refusalOf(refused: Refused): Error {
   if (refused === "gone") return new NotFoundError("entry not found");
   return refused === "full"
     ? kitIsFull()
-    : new InvalidPhotoError(PHOTOS_STILL_HELD);
+    : new InvalidPhotoError(photosStillHeld(), { reason: "held" });
 }
 
 /**
@@ -451,12 +480,20 @@ async function whyRefused(
  */
 async function reencoded(
   bytes: Uint8Array,
+  report: (error: Error) => void,
 ): Promise<{ stored: Uint8Array; fingerprint: string }> {
   // Lazily, as the closet does: a static import would instantiate the WASM
   // at worker startup, for every request, photo or not.
   const photon = await import("@cf-wasm/photon/workerd");
   return withReleased(
-    photon.PhotonImage.new_from_byteslice(bytes),
+    decodedOr(
+      () => photon.PhotonImage.new_from_byteslice(bytes),
+      () =>
+        new InvalidPhotoError(unreadablePhotoRefusal(), {
+          reason: "unreadable",
+        }),
+      report,
+    ),
     async (image) => ({
       // From the upload as decoded, before the encode below (D-142): the
       // hash describes what the runner sent, not our copy of it.
@@ -528,13 +565,18 @@ export async function getPhotoObject(
 }
 
 /**
-The sentences this screen uses for each refusal.
+This screen's sentence for each refusal, and why it was refused.
 */
-const PHOTO_REFUSALS: Readonly<Record<FilePartProblem, string>> = {
-  "not-form-data": "expected multipart form data",
-  missing: "no photo in upload",
-  "too-large": "photo too large",
-};
+function partRefusal(problem: FilePartProblem): InvalidPhotoError {
+  const refusals: Readonly<
+    Record<FilePartProblem, readonly [sentence: string, refusal: UploadRefusal]>
+  > = {
+    "not-form-data": ["expected multipart form data", { reason: "unreadable" }],
+    missing: ["no photo in upload", { reason: "unreadable" }],
+    "too-large": ["photo too large", { reason: "too-large" }],
+  };
+  return new InvalidPhotoError(...refusals[problem]);
+}
 
 /**
  * Pulls a photo upload out of a multipart body, refusing anything the
@@ -549,8 +591,8 @@ const PHOTO_REFUSALS: Readonly<Record<FilePartProblem, string>> = {
 export function photoUploadFrom(
   input: unknown,
 ): z.infer<typeof uploadPhotoFields> & { file: File } {
-  const part = filePartFrom(input, "photo", MAX_PHOTO_BYTES);
-  if (!part.ok) throw new InvalidPhotoError(PHOTO_REFUSALS[part.problem]);
+  const part = filePartFrom(input, "photo", maxPhotoBytes());
+  if (!part.ok) throw partRefusal(part.problem);
   const { file, form } = part;
   const fields = uploadPhotoFields.parse({
     entryId: form.get("entryId"),
@@ -646,16 +688,12 @@ export async function reviewerPhotoResponse(
 }
 
 /**
-The roots of every key Review shows a reviewer.
+Whether this is a key under one of the roots Review shows a reviewer.
 */
-const REVIEWABLE_ROOTS = [
-  ENTRY_PHOTO_ROOT,
-  GARMENT_PHOTO_ROOT,
-  QUARANTINE_ROOT,
-];
-
 function isReviewablePhotoKey(key: string): boolean {
-  return REVIEWABLE_ROOTS.some((root) => key.startsWith(root));
+  return [entryPhotoRoot(), GARMENT_PHOTO_ROOT, quarantineRoot()].some((root) =>
+    key.startsWith(root),
+  );
 }
 
 /**

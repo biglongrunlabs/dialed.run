@@ -56,6 +56,28 @@ export async function withReleased<Image extends { free: () => void }, Result>(
 }
 
 /**
+ * What `decode` makes of a photo's bytes, or `refused`'s error for bytes
+ * the decoder will not take: a file whose header reads and whose picture
+ * does not is the runner's file to replace.
+ *
+ * The decoder fails the same way when the fault is its own, so `report`
+ * hears of each one: the error's class, never what it carries (law 7).
+ */
+export function decodedOr<Image>(
+  decode: () => Image,
+  refused: () => Error,
+  report: (error: Error) => void,
+): Image {
+  try {
+    return decode();
+  } catch (error: unknown) {
+    const kind = error instanceof Error ? error.name : typeof error;
+    report(new Error(`${kind} from the photo decoder`));
+    throw refused();
+  }
+}
+
+/**
  * The most pixels any stored photo may decode to (task 128 · SAF-2,
  * decision D-45, register R-3): 4096 × 4096.
  *
@@ -220,7 +242,9 @@ export function imageDimensions(bytes: Uint8Array): Dimensions | undefined {
  * What a runner is told when the bytes are not an image the pipeline
  * reads, whatever type the upload claimed.
  */
-export const unreadablePhotoRefusal = `Photo must be a ${photoFormatWords}.`;
+export function unreadablePhotoRefusal(): string {
+  return `Photo must be a ${photoFormatWords()}.`;
+}
 
 /**
  * Why these bytes may not be decoded, or undefined when they may: the
@@ -231,7 +255,7 @@ export const unreadablePhotoRefusal = `Photo must be a ${photoFormatWords}.`;
 export function photoRefusal(bytes: Uint8Array): string | undefined {
   const size = imageDimensions(bytes);
   if (size === undefined || size.width === 0 || size.height === 0) {
-    return unreadablePhotoRefusal;
+    return unreadablePhotoRefusal();
   }
   return size.width * size.height > maxDecodedPixels
     ? pixelBudgetRefusal

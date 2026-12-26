@@ -19,6 +19,7 @@ import {
   addDraft,
   addFilledDrafts,
   deleteDraft,
+  draftCount,
   draftGarmentInput,
   draftIdInput,
   draftOrBack,
@@ -43,8 +44,9 @@ import {
   createItemWithProduct,
   getItemDetailWithPairs,
   listItems,
+  removeItemPhoto,
+  uploadPhotoFromForm,
 } from "./ops";
-import { removeItemPhoto, uploadPhotoFromForm } from "./photos";
 import {
   deleteItem,
   retireItem,
@@ -203,6 +205,16 @@ export const listDraftsFn = createServerFn({ method: "GET" }).handler(
       viewerZone(client, userId),
     ]);
     return { drafts, viewer };
+  },
+);
+
+/**
+How many drafts wait, for the add's "Paste several links · 3 drafts".
+*/
+export const draftCountFn = createServerFn({ method: "GET" }).handler(
+  async (): Promise<number> => {
+    const userId = await requireUserId();
+    return draftCount(db(), userId);
   },
 );
 
