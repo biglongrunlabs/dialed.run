@@ -11,6 +11,10 @@
  *
  * A client-side check here is a courtesy, not a gate — the server re-runs
  * every one of these against the uploaded bytes.
+ *
+ * What is computed is a function, not a constant: a value built as this file
+ * loads is a static mutant, and Stryker re-runs every related test for one
+ * (design 363, #2217).
  */
 
 export const allowedPhotoTypes = [
@@ -23,15 +27,25 @@ export type AllowedPhotoType = (typeof allowedPhotoTypes)[number];
 /**
 Ready for an `<input type="file" accept=...>`.
 */
-export const photoAcceptAttribute = allowedPhotoTypes.join(",");
+export function photoAcceptAttribute(): string {
+  return allowedPhotoTypes.join(",");
+}
 
-export const maxPhotoBytes = 10 * 1024 * 1024;
+/**
+The most bytes one photo may be: 10 MB.
+*/
+export function maxPhotoBytes(): number {
+  return 10 * megabyte();
+}
+
 export const maxPhotosPerEntry = 4;
 
 /**
 The most of a photo's form the app's API reads: the largest photo, and a megabyte for the form round it.
 */
-export const maxPhotoFormBytes = maxPhotoBytes + 1024 * 1024;
+export function maxPhotoFormBytes(): number {
+  return maxPhotoBytes() + megabyte();
+}
 
 /**
 Widened once so the guard can test an arbitrary string against the tuple.
@@ -56,11 +70,15 @@ const PHOTO_TYPE_WORDS = {
   "image/webp": "WebP",
 } as const satisfies Record<AllowedPhotoType, string>;
 
-export const photoFormatWords = new Intl.ListFormat("en-GB", {
-  type: "disjunction",
-}).format(allowedPhotoTypes.map((type) => PHOTO_TYPE_WORDS[type]));
+export function photoFormatWords(): string {
+  return new Intl.ListFormat("en-GB", { type: "disjunction" }).format(
+    allowedPhotoTypes.map((type) => PHOTO_TYPE_WORDS[type]),
+  );
+}
 
-const MEGABYTE = 1024 * 1024;
+function megabyte(): number {
+  return 1024 * 1024;
+}
 
 /**
  * What is wrong with a picked photo, or nothing.
@@ -77,10 +95,10 @@ const MEGABYTE = 1024 * 1024;
  */
 export function photoProblem(file: File): string | undefined {
   if (!isAllowedPhotoType(file.type)) {
-    return `Photos must be ${photoFormatWords}.`;
+    return `Photos must be ${photoFormatWords()}.`;
   }
-  if (file.size > maxPhotoBytes) {
-    return `That photo is over ${String(maxPhotoBytes / MEGABYTE)} MB. Pick a smaller one.`;
+  if (file.size > maxPhotoBytes()) {
+    return `That photo is over ${String(maxPhotoBytes() / megabyte())} MB. Pick a smaller one.`;
   }
   return undefined;
 }
@@ -95,7 +113,9 @@ export const PHOTO_UPLOADS_PER_DAY = 50;
  * The sentence once a runner's day's photo uploads are used up (owner,
  * 2026-11-16): the kit's photo row and the garment's photo both show it.
  */
-export const PHOTO_LIMIT_REACHED = `That's ${String(PHOTO_UPLOADS_PER_DAY)} photos today. You can add more tomorrow.`;
+export function photoLimitReached(): string {
+  return `That's ${String(PHOTO_UPLOADS_PER_DAY)} photos today. You can add more tomorrow.`;
+}
 
 /**
  * How many of a runner's photos may wait in Review at once after the
@@ -108,4 +128,6 @@ export const PHOTOS_HELD_AT_ONCE = 10;
  * The sentence once that many are waiting (owner, 2026-11-21): the kit's
  * photo row and the garment's photo both show it.
  */
-export const PHOTOS_STILL_HELD = `Your last ${String(PHOTOS_HELD_AT_ONCE)} photos are still being checked. You can add more once they're through.`;
+export function photosStillHeld(): string {
+  return `Your last ${String(PHOTOS_HELD_AT_ONCE)} photos are still being checked. You can add more once they're through.`;
+}

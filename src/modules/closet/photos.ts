@@ -14,8 +14,8 @@ import type { drizzle } from "drizzle-orm/d1";
 import { wardrobeItems } from "../../db/schema-core";
 import { newUlid } from "../../lib/ids";
 import {
-  PHOTO_LIMIT_REACHED,
-  PHOTOS_STILL_HELD,
+  photoLimitReached,
+  photosStillHeld,
   isAllowedPhotoType,
   maxPhotoBytes,
 } from "../../lib/photo-constraints";
@@ -101,7 +101,7 @@ export function validatePhoto(contentType: string, byteLength: number): void {
       reason: "unreadable",
     });
   }
-  if (byteLength > maxPhotoBytes) {
+  if (byteLength > maxPhotoBytes()) {
     throw new PhotoValidationError("Photo must be 10 MB or smaller.", {
       reason: "too-large",
     });
@@ -133,7 +133,7 @@ async function refusalOf(
     return written.ok ? undefined : "missed";
   } catch (error: unknown) {
     if (!isHeldPhotosRefusal(error)) throw error;
-    return new PhotoValidationError(PHOTOS_STILL_HELD, { reason: "held" });
+    return new PhotoValidationError(photosStillHeld(), { reason: "held" });
   }
 }
 
@@ -180,13 +180,13 @@ export async function uploadItemPhoto(
   // Refused while the classifier's holds on the runner's photos are at
   // their limit, before the day's count, so the refusal spends none of it.
   if (!(await hasHeldPhotoRoom(userId))) {
-    throw new PhotoValidationError(PHOTOS_STILL_HELD, { reason: "held" });
+    throw new PhotoValidationError(photosStillHeld(), { reason: "held" });
   }
   // One of the runner's day's photo uploads (SA-M14), counted before
   // anything is decoded or stored.
   const claim = await claimLimit(db, "photo-runner", userId);
   if (!claim.isAllowed) {
-    throw new PhotoValidationError(PHOTO_LIMIT_REACHED, {
+    throw new PhotoValidationError(photoLimitReached(), {
       reason: "day-limit",
       until: claim.until,
     });
@@ -214,7 +214,7 @@ export async function uploadItemPhoto(
     decodedOr(
       () => PhotonImage.new_from_byteslice(bytes),
       () =>
-        new PhotoValidationError(unreadablePhotoRefusal, {
+        new PhotoValidationError(unreadablePhotoRefusal(), {
           reason: "unreadable",
         }),
       (error) => {

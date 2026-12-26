@@ -20,8 +20,8 @@ import { newUlid } from "../../../lib/ids";
 import { columnQuery, firstColumnWhere } from "../../../lib/sql/keyed-read";
 import { nowSeconds } from "../../../lib/now";
 import {
-  PHOTO_LIMIT_REACHED,
-  PHOTOS_STILL_HELD,
+  photoLimitReached,
+  photosStillHeld,
   isAllowedPhotoType,
   maxPhotoBytes,
   maxPhotosPerEntry,
@@ -44,8 +44,8 @@ import { keyRow, keyedTarget } from "../../ops/create-keys";
 import { guarded, runGuarded } from "../../../lib/sql/batch-guard";
 import { ownEntry } from "./entries";
 import {
-  ENTRY_PHOTO_ROOT,
-  QUARANTINE_ROOT,
+  entryPhotoRoot,
+  quarantineRoot,
   entryPhotoIdOf,
   entryPhotoKeyFor,
 } from "../../../lib/entry-photo-key";
@@ -75,7 +75,6 @@ import {
 } from "../../safety/screening";
 
 export const MAX_PHOTOS_PER_ENTRY = maxPhotosPerEntry;
-export const MAX_PHOTO_BYTES = maxPhotoBytes;
 
 function db() {
   return coreDb();
@@ -126,7 +125,7 @@ export async function uploadPhoto(
   if (!isAllowedPhotoType(input.contentType)) {
     throw new InvalidPhotoError("unsupported photo type", { reason: "type" });
   }
-  if (input.bytes.byteLength > MAX_PHOTO_BYTES) {
+  if (input.bytes.byteLength > maxPhotoBytes()) {
     throw new InvalidPhotoError("photo too large", { reason: "too-large" });
   }
   // Read from the header, before anything decodes it (task 128 · SAF-2,
@@ -166,14 +165,14 @@ export async function uploadPhoto(
   // Refused while the classifier's holds on the runner's photos are at
   // their limit, before the day's count, so the refusal spends none of it.
   if (!(await hasHeldPhotoRoom(input.userId))) {
-    throw new InvalidPhotoError(PHOTOS_STILL_HELD, { reason: "held" });
+    throw new InvalidPhotoError(photosStillHeld(), { reason: "held" });
   }
   // One of the runner's day's photo uploads (SA-M14): after the repeat
   // check, so a retry of one submission is not counted again, and before
   // anything is decoded or stored.
   const claim = await claimLimit(database, "photo-runner", input.userId);
   if (!claim.isAllowed) {
-    throw new InvalidPhotoError(PHOTO_LIMIT_REACHED, {
+    throw new InvalidPhotoError(photoLimitReached(), {
       reason: "day-limit",
       until: claim.until,
     });
@@ -444,7 +443,7 @@ function refusalOf(refused: Refused): Error {
   if (refused === "gone") return new NotFoundError("entry not found");
   return refused === "full"
     ? kitIsFull()
-    : new InvalidPhotoError(PHOTOS_STILL_HELD, { reason: "held" });
+    : new InvalidPhotoError(photosStillHeld(), { reason: "held" });
 }
 
 /**
@@ -490,7 +489,7 @@ async function reencoded(
     decodedOr(
       () => photon.PhotonImage.new_from_byteslice(bytes),
       () =>
-        new InvalidPhotoError(unreadablePhotoRefusal, {
+        new InvalidPhotoError(unreadablePhotoRefusal(), {
           reason: "unreadable",
         }),
       report,
@@ -592,7 +591,7 @@ function partRefusal(problem: FilePartProblem): InvalidPhotoError {
 export function photoUploadFrom(
   input: unknown,
 ): z.infer<typeof uploadPhotoFields> & { file: File } {
-  const part = filePartFrom(input, "photo", MAX_PHOTO_BYTES);
+  const part = filePartFrom(input, "photo", maxPhotoBytes());
   if (!part.ok) throw partRefusal(part.problem);
   const { file, form } = part;
   const fields = uploadPhotoFields.parse({
@@ -689,16 +688,12 @@ export async function reviewerPhotoResponse(
 }
 
 /**
-The roots of every key Review shows a reviewer.
+Whether this is a key under one of the roots Review shows a reviewer.
 */
-const REVIEWABLE_ROOTS = [
-  ENTRY_PHOTO_ROOT,
-  GARMENT_PHOTO_ROOT,
-  QUARANTINE_ROOT,
-];
-
 function isReviewablePhotoKey(key: string): boolean {
-  return REVIEWABLE_ROOTS.some((root) => key.startsWith(root));
+  return [entryPhotoRoot(), GARMENT_PHOTO_ROOT, quarantineRoot()].some((root) =>
+    key.startsWith(root),
+  );
 }
 
 /**

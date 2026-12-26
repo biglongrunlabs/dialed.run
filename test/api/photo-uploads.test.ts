@@ -253,7 +253,7 @@ describe("POST /v1/closet/pieces/{pieceId}/photo", () => {
     const jpeg = new Uint8Array(await tinyJpeg());
     const cases: readonly (readonly [FormData, number, string])[] = [
       [formOf(jpeg, "image/gif"), 415, "PHOTO_TYPE_UNSUPPORTED"],
-      [blankForm(maxPhotoBytes + 1), 413, "PAYLOAD_TOO_LARGE"],
+      [blankForm(maxPhotoBytes() + 1), 413, "PAYLOAD_TOO_LARGE"],
       [headerForm(6000, 4000), 413, "PAYLOAD_TOO_LARGE"],
       [blankForm(0), 422, "PHOTO_UNREADABLE"],
       [formOf(new Uint8Array([1, 2, 3])), 422, "PHOTO_UNREADABLE"],
@@ -392,7 +392,7 @@ describe("the form an upload takes", () => {
     const over = await ask(path, {
       bearer,
       key: newUlid(),
-      form: blankForm(maxPhotoBytes + 1024 * 1024),
+      form: blankForm(maxPhotoBytes() + 1024 * 1024),
     });
     expect([over.status, codeOf(over)]).toStrictEqual([
       413,
@@ -544,7 +544,7 @@ describe("POST /v1/kits/{kitId}/photos", () => {
     const jpeg = new Uint8Array(await tinyJpeg());
     const refusals: readonly (readonly [FormData, string])[] = [
       [formOf(jpeg, "image/gif"), "PHOTO_TYPE_UNSUPPORTED"],
-      [blankForm(maxPhotoBytes + 1), "PAYLOAD_TOO_LARGE"],
+      [blankForm(maxPhotoBytes() + 1), "PAYLOAD_TOO_LARGE"],
       [headerForm(64, 48), "PHOTO_UNREADABLE"],
     ];
     for (const [form, code] of refusals) {
@@ -641,7 +641,7 @@ describe("the limits the contract tells the app", () => {
       type: "string",
       format: "binary",
       contentEncoding: "binary",
-      maxLength: maxPhotoBytes,
+      maxLength: maxPhotoBytes(),
       "x-long-edge": photoLongEdge,
     };
 

@@ -76,7 +76,7 @@ import type { ClosetNearby } from "../nearby";
 import type { StoredPhoto } from "../photo-url";
 import type { RemoveGarmentPhoto, UploadGarmentPhoto } from "./photo-writes";
 import { AlreadyInCloset } from "./AlreadyInCloset";
-import { GARMENT_PHOTO_COPY } from "./photo-pick";
+import { garmentPhotoCopy } from "./photo-pick";
 import {
   PHOTO_NOT_SAVED,
   PhotoRefused,
@@ -97,7 +97,11 @@ import {
   kindLabel,
   typeOf,
 } from "../type-labels";
-import { FABRIC_LABELS, WEIGHT_LABELS } from "../../../lib/garment-words";
+import {
+  GENDER_LABELS,
+  FABRIC_LABELS,
+  WEIGHT_LABELS,
+} from "../../../lib/garment-words";
 
 type Category = (typeof garmentCategories)[number];
 
@@ -136,18 +140,6 @@ const LABELS = {
   // The dot drawn, a comma said (owner, 2026-12-10, #1639).
   productUrl: dotted("Product link", "optional"),
   gender: "Gender",
-};
-
-/**
- * Each gender as the choice names it (design 369 §4). A placeholder until
- * Design answers the choice's ask (#1868): a select of the form's own
- * primitives, "None" first.
- */
-const GENDER_LABELS: Readonly<Record<ProductGender, string>> = {
-  men: "Men's",
-  women: "Women's",
-  unisex: "Unisex",
-  kids: "Kids'",
 };
 
 /**
@@ -921,10 +913,10 @@ function RefusedPhotoView({
     >
       <FileWell
         part="photo-well"
-        copy={GARMENT_PHOTO_COPY}
+        copy={garmentPhotoCopy()}
         pending={well.pending}
         inputRef={well.wellRef}
-        accept={photoAcceptAttribute}
+        accept={photoAcceptAttribute()}
         onFiles={well.onFiles}
       />
       <PhotoRefused
@@ -1546,10 +1538,10 @@ function PhotoField({
     <>
       <FileWell
         part="photo-well"
-        copy={GARMENT_PHOTO_COPY}
+        copy={garmentPhotoCopy()}
         pending={well.pending}
         inputRef={well.wellRef}
-        accept={photoAcceptAttribute}
+        accept={photoAcceptAttribute()}
         preview={
           preview === undefined
             ? undefined

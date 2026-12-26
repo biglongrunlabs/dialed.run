@@ -25,9 +25,9 @@ function photoForm(limits: Readonly<Record<string, number>>) {
   return z.strictObject({
     photo: z
       .file()
-      .max(maxPhotoFormBytes)
+      .max(maxPhotoFormBytes())
       .meta({
-        maxLength: maxPhotoBytes,
+        maxLength: maxPhotoBytes(),
         "x-long-edge": photoLongEdge,
         ...limits,
       }),

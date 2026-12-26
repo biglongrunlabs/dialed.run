@@ -50,15 +50,17 @@ struct SpecimenPage {
     let focused = XCTNSPredicateExpectation(
       predicate: NSPredicate(format: "hasKeyboardFocus == true"), object: element
     )
-    return XCTWaiter().wait(for: [focused], timeout: 3) == .completed
+    return XCTWaiter().wait(for: [focused], timeout: .change) == .completed
   }
 
   func toggle(_ label: String) -> XCUIElement {
     app.switches[label]
   }
 
-  func image(_ label: String) -> XCUIElement {
-    app.images[label].firstMatch
+  /// A whole photo that has loaded. One still loading has the same label.
+  func shownPhoto(_ label: String) -> XCUIElement {
+    app.images.matching(identifier: "photo.shown")
+      .matching(NSPredicate(format: "label == %@", label)).firstMatch
   }
 
   func tab(_ label: String) -> XCUIElement {
@@ -73,6 +75,11 @@ struct SpecimenPage {
     app.navigationBars[label]
   }
 
+  /// The title's words alone, without the bar round them.
+  func barTitleText(_ label: String) -> XCUIElement {
+    barTitle(label).staticTexts[label]
+  }
+
   func content(_ identifier: String) -> XCUIElement {
     app.scrollViews[identifier]
   }
@@ -80,7 +87,16 @@ struct SpecimenPage {
   /// Opens one of the sheet specimen's sheets, and waits for its content.
   func open(_ sheet: String) {
     button(sheet).tap()
-    XCTAssertTrue(app.staticTexts[sheet].waitForExistence(timeout: 5), sheet)
+    XCTAssertTrue(app.staticTexts[sheet].waitForExistence(timeout: .change), sheet)
+  }
+
+  /// Drags the page by an element on it, and stops there: no flick.
+  func drag(_ element: XCUIElement, by height: CGFloat) {
+    let start = element.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+    start.press(
+      forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: height)),
+      withVelocity: .slow, thenHoldForDuration: 0.3
+    )
   }
 
   /// Drags a sheet down by its heading, as a hand would to close it: slowly,

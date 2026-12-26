@@ -23,17 +23,17 @@ import {
 import { newUlid } from "../../src/lib/ids";
 import { nowSeconds } from "../../src/lib/now";
 import {
-  PHOTO_LIMIT_REACHED,
+  photoLimitReached,
+  maxPhotoBytes,
   PHOTO_UPLOADS_PER_DAY,
   PHOTOS_HELD_AT_ONCE,
-  PHOTOS_STILL_HELD,
+  photosStillHeld,
 } from "../../src/lib/photo-constraints";
 import { countedKeys, countRow } from "../rate-limit-rows";
 import { heldGarmentPhotos } from "../held-photo-rows";
 import { imageDimensions } from "../../src/lib/photo-pipeline";
 import {
   InvalidPhotoError,
-  MAX_PHOTO_BYTES,
   MAX_PHOTOS_PER_ENTRY,
   getPhotoObject,
   isPhotoVisible,
@@ -258,19 +258,20 @@ describe("entry photos: the rules, and what they say", () => {
     // `>`, not `>=`: ten megabytes is the cap, not one byte under it.
     const { userId, entryId } = await ownEntry();
 
+    const overTheCap = new ArrayBuffer(maxPhotoBytes() + 1);
     await expect(
       uploadPhoto({
         idempotencyKey: newUlid(),
         userId,
         entryId,
         contentType: "image/jpeg",
-        bytes: new ArrayBuffer(MAX_PHOTO_BYTES + 1),
+        bytes: overTheCap,
       }),
     ).rejects.toThrow(/too large/);
 
     // A real JPEG, padded out after its end marker to exactly the cap: the
     // bytes must decode now that every photo is re-encoded.
-    const exactlyTen = new Uint8Array(MAX_PHOTO_BYTES);
+    const exactlyTen = new Uint8Array(maxPhotoBytes());
     exactlyTen.set(new Uint8Array(JPEG_BYTES));
     await expect(
       uploadPhoto({
@@ -483,7 +484,7 @@ describe("entry photos: the rules, and what they say", () => {
   it("caps a photo at ten mebibytes", () => {
     // The number a runner is shown ("10 MB") and the number enforced are
     // the same number, and nothing tied them together.
-    expect(MAX_PHOTO_BYTES).toBe(10 * 1024 * 1024);
+    expect(maxPhotoBytes()).toBe(10 * 1024 * 1024);
   });
 });
 
@@ -547,16 +548,15 @@ describe("photoUploadFrom", () => {
     // The declared size, not the buffered one: an oversized upload is
     // refused without being allocated in the isolate. And `>`, not `>=` —
     // ten megabytes is the cap, not one byte under it.
+    const cap = maxPhotoBytes();
     expect(() =>
-      photoUploadFrom(
-        formWith({ entryId: newUlid(), photo: jpeg(MAX_PHOTO_BYTES + 1) }),
-      ),
+      photoUploadFrom(formWith({ entryId: newUlid(), photo: jpeg(cap + 1) })),
     ).toThrow(/too large/);
     expect(() =>
       photoUploadFrom(
         formWith({
           entryId: newUlid(),
-          photo: jpeg(MAX_PHOTO_BYTES),
+          photo: jpeg(cap),
           idempotencyKey: newUlid(),
         }),
       ),
@@ -757,7 +757,7 @@ describe("bounds on what one runner stores (SA-M14)", () => {
         contentType: "image/jpeg",
         bytes: JPEG_BYTES,
       }),
-    ).rejects.toThrow(PHOTO_LIMIT_REACHED);
+    ).rejects.toThrow(photoLimitReached());
     const listed = await env.MEDIA.list({
       prefix: entryPhotoPrefix(userId, entryId),
     });
@@ -779,7 +779,7 @@ describe("bounds on what one runner stores (SA-M14)", () => {
         bytes: JPEG_BYTES,
       }),
     ).rejects.toThrow(
-      new InvalidPhotoError(PHOTOS_STILL_HELD, { reason: "held" }),
+      new InvalidPhotoError(photosStillHeld(), { reason: "held" }),
     );
     const listed = await env.MEDIA.list({
       prefix: entryPhotoPrefix(userId, entryId),
@@ -829,7 +829,7 @@ describe("bounds on what one runner stores (SA-M14)", () => {
     await expect(
       uploadPhoto({ ...upload, idempotencyKey: newUlid() }),
     ).rejects.toThrow(
-      new InvalidPhotoError(PHOTOS_STILL_HELD, { reason: "held" }),
+      new InvalidPhotoError(photosStillHeld(), { reason: "held" }),
     );
   });
 
@@ -855,7 +855,7 @@ describe("bounds on what one runner stores (SA-M14)", () => {
     expect(taken).toHaveLength(1);
     expect(refused).toHaveLength(1);
     expect(refused[0]?.reason).toStrictEqual(
-      new InvalidPhotoError(PHOTOS_STILL_HELD, { reason: "held" }),
+      new InvalidPhotoError(photosStillHeld(), { reason: "held" }),
     );
     const rows = await drizzle(env.DIALED_CORE)
       .select({ key: entryPhotos.photoKey })
