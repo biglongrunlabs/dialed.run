@@ -215,10 +215,7 @@ test("an operator renames and closes a runner, and a Remove deletes", async ({
 
     // R-167 (design 159): a garment photo's Remove takes it off the garment
     // and tells its owner, shown in the bell at the end.
-    await scene(
-      page,
-      "Review: Remove a garment's photo, and its owner is told",
-    );
+    await scene(page, "Review: Remove a piece's photo, and its owner is told");
     const garmentRow = queueRowFor(page, garmentId);
     await openRow(garmentRow);
     // Round 42 #88: the photo at F's card size, and the garment's line.
@@ -369,7 +366,7 @@ test("an operator renames and closes a runner, and a Remove deletes", async ({
     // After the navigation, so the caption holds on the page it describes.
     await scene(
       page,
-      "The author's run: the band where the entry was, and the rule",
+      "The author's run: the notice where the kit was, and the rule",
     );
     const band = page.locator(
       "[data-part='run-removals'] [data-part='notice-band']",

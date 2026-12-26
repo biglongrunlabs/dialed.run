@@ -56,15 +56,15 @@ test("the feed: find a runner, follow them, open their kit, mark it useful", asy
       say: "A new runner follows nobody yet, so it says so, and offers one way in.",
     });
 
-    await scene(page, "Find a runner · search by handle", {
-      say: "I'll tap Find a runner, and search for a friend I run with, by their handle.",
+    await scene(page, "Find a runner · search by username", {
+      say: "I'll tap Find a runner, and search for a friend I run with, by their username.",
     });
     await findARunner.click();
     await hydrated(page);
     await typeSlowly(page.getByPlaceholder("Search by username"), handle);
     const row = page.getByRole("listitem").filter({ hasText: handle });
     await expect(row.getByRole("button", { name: "Follow" })).toBeVisible();
-    await scene(page, "Find a runner · by their handle", {
+    await scene(page, "Find a runner · by their username", {
       say: "There they are. Each result has a Follow button right on it, but first I'll open their profile.",
     });
 

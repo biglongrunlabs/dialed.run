@@ -80,7 +80,7 @@ test("the first run: an invite, an account, a handle, and a closet to start from
     ),
   ).toBeVisible();
   await scene(page, "Confirmed · log in, and runs can go on the feed", {
-    say: "I'll open the link from the inbox. It confirms the address. This browser isn't signed in yet, so the page asks me to log in, and then my runs can go on the feed.",
+    say: "I'll open the link from the inbox. It confirms the address. This browser isn't logged in yet, so the page asks me to log in, and then my runs can go on the feed.",
   });
 
   // Signed out still (Design 381): the landing's Log in fills the address
@@ -104,10 +104,10 @@ test("the first run: an invite, an account, a handle, and a closet to start from
   await expect(
     page.getByRole("heading", { name: "What should runners call you?" }),
   ).toBeVisible();
-  await scene(page, "Step 1 · a handle runners know you by", {
-    say: "A new account goes straight to setup. Step one of three is a handle: the name other runners find and follow you by. It is the only step you have to do; the other two are optional.",
+  await scene(page, "Step 1 · a username runners know you by", {
+    say: "A new account goes straight to setup. Step one of three is a username: the name other runners find and follow you by. It is the only step you have to do; the other two are optional.",
   });
-  await scene(page, "Typing a handle", {
+  await scene(page, "Typing a username", {
     say: "I'll type one, and go on with Next.",
   });
   await typeSlowly(page.getByRole("textbox", { name: "Username" }), handle);
