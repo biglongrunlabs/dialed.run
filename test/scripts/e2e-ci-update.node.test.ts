@@ -66,24 +66,26 @@ function repository() {
     // The run's second half, past the machine-wide lock.
     E2E_CI_LOCK_HELD: "1",
   };
-  const bounds = {
-    cwd: repo,
-    timeout: 60_000,
-    killSignal: "SIGKILL",
-  } as const;
   for (const args of [
     ["init", "--quiet"],
     ["add", "."],
     ["commit", "--quiet", "-m", "head"],
   ])
-    execFileSync(GIT, args, { ...bounds, env });
+    execFileSync(GIT, args, {
+      cwd: repo,
+      env,
+      timeout: 60_000,
+      killSignal: "SIGKILL",
+    });
 
   return {
     run: (steps: { dev: string; preview: string }, ...options: string[]) =>
       spawnSync("/bin/sh", [SCRIPT, ...options], {
-        ...bounds,
+        cwd: repo,
         env: { ...env, DEV_STEP: steps.dev, PREVIEW_STEP: steps.preview },
         encoding: "utf8",
+        timeout: 60_000,
+        killSignal: "SIGKILL",
       }),
     plannerArgs: () =>
       readFileSync(path.join(temporary, "planner-args"), "utf8"),
