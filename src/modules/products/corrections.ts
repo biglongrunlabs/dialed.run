@@ -203,7 +203,7 @@ export interface CorrectionContext {
   waiting: WaitingCorrection[];
   /**
    * The runner's home zone, which the day they sent a correction is dated
-   * in (R-96 (3), #1618).
+   * in (R-96 (3), #1618). Read only when one is waiting.
    */
   homeZone: string | undefined;
 }
@@ -241,14 +241,14 @@ export async function correctionContext(
   const { link: pasted, ...facts } = currentValues(row);
   const [link, viewer] = await Promise.all([
     linkAsShown(db, pasted),
-    viewerZone(db, userId),
+    waiting.length === 0 ? undefined : viewerZone(db, userId),
   ]);
   return {
     brandName: row.brandName,
     productName: row.name,
     current: { ...facts, ...link },
     waiting,
-    homeZone: viewer.homeZone,
+    homeZone: viewer?.homeZone,
   };
 }
 

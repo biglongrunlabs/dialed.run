@@ -536,6 +536,11 @@ describe("the sheet's context (R48·129)", () => {
       .set({ timeZone: "America/Chicago" })
       .where(eq(userProfiles.userId, ada.userId));
 
+    // Nothing waiting has a day to date, so the zone is not read.
+    const none = await correctionContext(ada.userId, productId);
+    expect(none.homeZone).toBeUndefined();
+
+    await file(ada, productId, "weight", "light");
     const context = await correctionContext(ada.userId, productId);
     expect(context.homeZone).toBe("America/Chicago");
   });
