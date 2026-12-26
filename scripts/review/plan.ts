@@ -137,6 +137,10 @@ export interface Options {
   readonly check: boolean;
   readonly flagged: boolean;
   readonly mayFallBack: boolean;
+  /**
+  What the branch is reviewed against, or `undefined` for `origin/main`.
+  */
+  readonly base: string | undefined;
 }
 
 /**
@@ -149,15 +153,33 @@ export const CAN_FLAGGED_FALL_BACK = false;
 const ARGUMENTS = ["--check", "--astra", "--allow-antigravity"];
 
 /**
+ * The ref after `--base`. One that starts with `-` is refused: git would
+ * read it as an option.
+ */
+function baseRef(value: string | undefined): string {
+  if (value === undefined || value === "") {
+    throw new Error("--base needs a branch or commit after it");
+  }
+  if (value.startsWith("-")) {
+    throw new Error(`--base needs a branch or commit after it, not ${value}`);
+  }
+  return value;
+}
+
+/**
  * The command line: `--check` scans and runs nothing; `--astra` is a
  * coordinator-flagged PR, reviewed by the flagged model whatever the scan
- * says; `--allow-antigravity` lets Antigravity review a flagged PR.
+ * says; `--allow-antigravity` lets Antigravity review a flagged PR;
+ * `--base <ref>` reviews a stacked PR against the branch below it.
  */
 export function parseArgs(argv: readonly string[]): Options {
-  for (const arg of argv) {
+  const at = argv.indexOf("--base");
+  const base = at === -1 ? undefined : baseRef(argv[at + 1]);
+  const flags = at === -1 ? argv : argv.toSpliced(at, 2);
+  for (const arg of flags) {
     if (!ARGUMENTS.includes(arg)) {
       throw new Error(
-        `unknown argument: ${arg} (expected ${ARGUMENTS.join(", ")})`,
+        `unknown argument: ${arg} (expected ${ARGUMENTS.join(", ")}, --base <ref>)`,
       );
     }
   }
@@ -169,6 +191,7 @@ export function parseArgs(argv: readonly string[]): Options {
       !isFlagged ||
       CAN_FLAGGED_FALL_BACK ||
       argv.includes("--allow-antigravity"),
+    base,
   };
 }
 

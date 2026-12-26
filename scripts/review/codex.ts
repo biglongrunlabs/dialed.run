@@ -1,6 +1,7 @@
 /**
- * `npm run review:codex [-- --check | --astra [--allow-antigravity]]`: the second-model review
- * of the branch against `origin/main` (docs/proposals/
+ * `npm run review:codex [-- [--check | --astra [--allow-antigravity]] [--base <ref>]]`:
+ * the second-model review of the branch against `origin/main`, or against
+ * `<ref>` for a stacked PR (docs/proposals/
  * 2026-11-28-second-model-review.md). Every decision is in `./plan.ts`;
  * this runs git and Codex, and hands the review to `./antigravity.ts` when
  * the Codex seat is past a floor.
@@ -139,9 +140,27 @@ function usageLine(usage: Usage | undefined): string {
     : `usage at start: week ${String(usage.weekly)}% / window ${String(usage.window)}%`;
 }
 
+/**
+ * The commit a `--base` ref names (`^0` is git's "the commit itself").
+ */
+function commitOf(ref: string): string {
+  try {
+    return run("git", ["rev-parse", "--verify", `${ref}^0`]);
+  } catch (error) {
+    throw new Error(
+      `--base ${ref}: git finds no such branch or commit here (fetch it, or name it origin/<branch>)`,
+      { cause: error },
+    );
+  }
+}
+
 const options = parseArgs(process.argv.slice(2));
 const root = run("git", ["rev-parse", "--show-toplevel"]);
-const base = run("git", ["merge-base", "origin/main", "HEAD"]);
+const base = run("git", [
+  "merge-base",
+  options.base === undefined ? "origin/main" : commitOf(options.base),
+  "HEAD",
+]);
 const diff = run("git", ["diff", "-M", `${base}...HEAD`]);
 const scan = scanDiff(diff);
 
