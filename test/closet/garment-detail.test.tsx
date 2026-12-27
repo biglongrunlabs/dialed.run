@@ -8,12 +8,13 @@ import {
 import { renderToString } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
-import { wardrobeItems } from "../../src/db/schema-core";
+import { userProfiles, wardrobeItems } from "../../src/db/schema-core";
 import { primaryCoreDb } from "../../src/env";
 import { newUlid } from "../../src/lib/ids";
 import { GarmentDetail } from "../../src/modules/closet/components/GarmentDetail";
 import { createItem } from "../../src/modules/closet/service";
 import { getItemDetailWithPairs } from "../../src/modules/closet/ops";
+import { makeUser } from "../feed/helpers";
 import { keepAsPicked } from "../photo-steps";
 
 /**
@@ -27,8 +28,10 @@ function db() {
   return primaryCoreDb();
 }
 
-async function renderedMarkup(isRetired = false): Promise<string> {
-  const userId = newUlid();
+async function renderedMarkup(
+  isRetired = false,
+  userId: string = newUlid(),
+): Promise<string> {
   const created = await createItem(db(), userId, {
     category: "top",
     name: "Rover Half-Zip",
@@ -72,12 +75,25 @@ describe("GarmentDetail's first paint, against a real stored row", () => {
     expect(markup).not.toContain("Add a photo");
   });
 
-  it("dates a retired piece in UTC on the server's frame, which hydration then agrees with", async () => {
-    // 2026-09-12 23:50 UTC. The device's zone takes over after mount.
-    const markup = await renderedMarkup(true);
+  it("dates a retired piece in its runner's home zone on the server's frame, so the day does not move once the page loads (#1618)", async () => {
+    // 2026-09-12 23:50 UTC is already the 13th in Auckland.
+    const userId = await makeUser();
+    await db()
+      .update(userProfiles)
+      .set({ timeZone: "Pacific/Auckland" })
+      .where(eq(userProfiles.userId, userId));
+    const markup = await renderedMarkup(true, userId);
 
     // Between Bracketed's two aria-hidden brackets (D-150), so the date is
     // the whole value rather than a substring of some other one.
+    expect(markup).toMatch(
+      /\[<\/span>Retired Sep 13<span aria-hidden="true">\]/u,
+    );
+  });
+
+  it("dates a retired piece in UTC when its runner has no zone", async () => {
+    const markup = await renderedMarkup(true);
+
     expect(markup).toMatch(
       /\[<\/span>Retired Sep 12<span aria-hidden="true">\]/u,
     );

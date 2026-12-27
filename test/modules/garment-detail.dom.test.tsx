@@ -74,6 +74,7 @@ function detail(overrides: Partial<Detail> = {}): Detail {
     composition: undefined,
     linkDetail: { link: undefined, outcome: undefined, specSource: undefined },
     pairedItems: [],
+    homeZone: undefined,
     ...overrides,
   };
 }
@@ -272,19 +273,21 @@ describe("GarmentDetail: identity", () => {
     expect(saidText(kicker)).toBe("Top, Generic, Retired");
   });
 
-  it("dates the retired tag, month first, in the runner's zone", async () => {
-    // 2026-09-12 23:30 UTC is already 13 Sep in Auckland.
+  it("dates the retired tag, month first, in the runner's home zone, never the device's (#1618)", async () => {
+    // 2026-09-12 23:30 UTC is already 13 Sep in Auckland, and still the
+    // 12th on a device in Chicago.
     const zone = vi
       .spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions")
       .mockReturnValue({
         ...new Intl.DateTimeFormat().resolvedOptions(),
-        timeZone: "Pacific/Auckland",
+        timeZone: "America/Chicago",
       });
     try {
       await renderWithRouter(
         garment({
           overrides: {
             item: wardrobeItem({ retired: true, retiredAt: 1_789_257_000 }),
+            homeZone: "Pacific/Auckland",
           },
         }),
       );
