@@ -71,6 +71,8 @@ public final class FeedModel {
   public let screen = ScreenID.feed
   /// Why the server's latest is not shown.
   public private(set) var notice: CopyKey?
+  /// Where the notice is drawn, which may be later than it comes.
+  public let noticePlace = NoticePlace()
   /// Counts the reads that failed, so that each is said, even one like the
   /// last.
   public private(set) var failures = 0
@@ -254,6 +256,7 @@ public final class FeedModel {
       reads += 1
       paging = ControlModel()
       notice = nil
+      noticePlace.latest = nil
     } catch {
       guard let failure = ReadFailure(error) else {
         isPull = isPull || pages == .first
@@ -261,6 +264,7 @@ public final class FeedModel {
       }
       notice = failure.cause
       failures += 1
+      noticePlace.latest = .init(cause: failure.cause, failures: failures)
       await finish(failure)
     }
     return true

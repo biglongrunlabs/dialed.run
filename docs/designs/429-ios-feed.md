@@ -31,6 +31,11 @@ views, and one `FeedScreen` that 428's tab table takes. Four steps, each usable.
   runner's own post has no menu: its one action is at the end of its page.
 - When Show more fails, the reason scrolls clear of Log a run.
 - **No copy on the phone** (item 15). With no signal it says so, with Try again.
+- **A notice waits for its place** (owner, 2026-12-27). It appears when the end of
+  the feed it is about comes into view, and VoiceOver says it then, not before. A
+  failed refresh is about the top, a failed next page about the bottom. So a
+  refresh that fails while someone is down the feed is neither drawn nor said
+  until they are back at the top, and never if a later read works first.
 - No Useful button. "Find a runner" opens the website.
 - The waiting run's line (10g) asks a one-method `WaitingRunSource`. The app
   makes it from 416's `RunStore` when both are on main, so neither lane waits.

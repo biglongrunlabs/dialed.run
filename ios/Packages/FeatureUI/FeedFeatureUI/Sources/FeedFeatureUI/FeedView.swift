@@ -25,17 +25,9 @@ public struct FeedView: View {
 
   public var body: some View {
     Screen(.feed, .tabRoot(Forms(CopyKey.feed(.title).text))) {
-      WebLink(.feed(.findARunner), action: model.findARunner)
-        .frame(maxWidth: .infinity, alignment: .trailing)
-      ViewTabs(
-        FeedTab.allCases.map { .init($0, $0.name, edge: $0 == .following ? .action : .teal) },
-        picked: $model.tab
-      )
-      if let words = model.readyToLog {
-        ReadyRow(words, action: model.logWaitingRun)
-      }
+      top
       switch model.tab {
-      case .following: Following(model: model, reload: reload)
+      case .following: Following(model: model)
       case .conditions:
         ConditionsView(
           model: model.conditions, setCity: model.setCity, openTheCall: model.openTheCall
@@ -61,6 +53,32 @@ public struct FeedView: View {
     }
   }
 
+  /// What is over the posts, always laid out. The notice is last in it, so its
+  /// place is in view for as long as the end of this is.
+  private var top: some View {
+    VStack(alignment: .leading, spacing: Space.step5) {
+      WebLink(.feed(.findARunner), action: model.findARunner)
+        .frame(maxWidth: .infinity, alignment: .trailing)
+      ViewTabs(
+        FeedTab.allCases.map { .init($0, $0.name, edge: $0 == .following ? .action : .teal) },
+        picked: $model.tab
+      )
+      if let words = model.readyToLog {
+        ReadyRow(words, action: model.logWaitingRun)
+      }
+      if model.tab == .following, let notice = model.noticePlace.shown {
+        StaleNotice(notice.cause, age: nil, failures: notice.failures, retry: reload)
+      }
+    }
+    .onGeometryChange(for: Bool.self) { top in
+      // How far the feed is scrolled, measured from the top of this.
+      guard let window = top.bounds(of: .scrollView) else { return true }
+      return window.minY < top.size.height
+    } action: { isInView in
+      model.noticePlace.isInView = isInView
+    }
+  }
+
   private func reload() {
     Task { await model.reload() }
   }
@@ -69,12 +87,8 @@ public struct FeedView: View {
 /// The runs of everyone the runner follows.
 private struct Following: View {
   let model: FeedModel
-  let reload: () -> Void
 
   var body: some View {
-    if let notice = model.notice {
-      StaleNotice(notice, age: nil, failures: model.failures, retry: reload)
-    }
     if let line = model.line {
       VStack(alignment: .leading, spacing: Space.step2) {
         MatchBlock(line.same, headline: nil, sentence: line.sentence, isMatched: true)
@@ -132,11 +146,6 @@ private struct Posts: View {
       column.onChange(of: tiles.map(\.id)) { old, new in
         // At the top nothing is held, so new runs are seen.
         if !model.isAtTop, let held = places.held(from: old, to: new) {
-          page.scrollTo(held.id, anchor: held.anchor)
-        }
-      }
-      .onChange(of: model.notice) {
-        if !model.isAtTop, let held = places.held(among: tiles.map(\.id)) {
           page.scrollTo(held.id, anchor: held.anchor)
         }
       }

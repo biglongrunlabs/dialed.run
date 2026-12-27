@@ -62,35 +62,94 @@ final class FeedPlaceScreenTests: XCTestCase {
   }
 
   @MainActor
-  func testANoticeThatComesAboveDoesNotMoveTheRunBeingRead() {
-    checkANoticeMovesNothing()
+  func testANoticeWaitsUntilItsPlaceIsInView() {
+    checkANoticeWaits()
   }
 
   @MainActor
-  func testAtTheLargestTextANoticeThatComesAboveDoesNotMoveTheRunBeingRead() {
-    checkANoticeMovesNothing(size: "UICTContentSizeCategoryAccessibilityXXXL")
+  func testAtTheLargestTextANoticeWaitsUntilItsPlaceIsInView() {
+    checkANoticeWaits(size: "UICTContentSizeCategoryAccessibilityXXXL")
   }
 
-  /// The feed cannot be read again, and then it can: the notice comes and goes
-  /// over the run being read, which stays where it is.
+  /// The feed cannot be read again, and then it can. Down the feed neither
+  /// moves the run being read, and the notice comes and goes on the way back up.
   @MainActor
-  private func checkANoticeMovesNothing(size: String? = nil) {
+  private func checkANoticeWaits(size: String? = nil) {
     let page = openFeed("feedDrops", size: size)
     let reading = page.piece("@mark_t")
+    checkNothingMoves(over: reading, on: page)
+    page.goUp(to: page.dropped)
+    keepScreenshot(of: page.app, "feed, the notice on the way back")
+    expect(page.dropped, "the notice")
+
+    checkNothingMoves(over: reading, on: page)
+    page.goUp(to: page.button("Find a runner, opens the web"))
+    XCTAssertFalse(page.dropped.exists, "the notice, gone")
+  }
+
+  /// The feed is read again while `reading` is on screen, by the report's page
+  /// closing.
+  @MainActor
+  private func checkNothingMoves(over reading: XCUIElement, on page: AppPage) {
     XCTAssertTrue(page.bring(reading), "the run being read")
     let before = reading.frame.minY
-    let notice = page.text(containing: "Your connection dropped.")
-
     closeTheReport(of: "@mark_t", on: page)
-    XCTAssertTrue(notice.waitForExistence(timeout: .change), "the notice, above")
-    keepScreenshot(of: page.app, "feed, a notice above")
-    XCTAssertEqual(reading.frame.minY, before, accuracy: 10, "where it was, once the notice came")
+    // Time for the feed to be read, which nothing on screen may show.
+    _ = page.dropped.waitForExistence(timeout: 3)
+    XCTAssertFalse(page.dropped.isInView(of: page.app), "a notice, out of sight")
+    XCTAssertEqual(reading.frame.minY, before, accuracy: 2, "where it was")
+  }
 
-    let withNotice = reading.frame.minY
-    closeTheReport(of: "@mark_t", on: page)
-    XCTAssertTrue(notice.waitForNonExistence(timeout: .change), "the notice, gone")
-    keepScreenshot(of: page.app, "feed, the notice gone")
-    XCTAssertEqual(reading.frame.minY, withNotice, accuracy: 10, "where it was, once it went")
+  @MainActor
+  func testTheNoticeIsThereAfterAFlickToTheTop() {
+    let page = openFeed("feedDrops")
+    checkNothingMoves(over: page.piece("@mark_t"), on: page)
+    page.app.swipeDown(velocity: .fast)
+    page.goUp(to: page.dropped)
+    expect(page.dropped, "the notice")
+  }
+
+  @MainActor
+  func testTheNoticeIsThereAfterATapOnTheStatusBar() {
+    let page = openFeed("feedDrops")
+    checkNothingMoves(over: page.piece("@mark_t"), on: page)
+    page.app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 60, dy: 20)).tap()
+    expect(page.dropped, "the notice")
+    XCTAssertTrue(page.dropped.isHittable, "in view")
+  }
+
+  /// XCTest scrolls to what it presses in one step, with no finger, as an
+  /// assistive technology can.
+  @MainActor
+  func testTheNoticeIsThereAfterTheFeedIsScrolledInOneStep() {
+    let page = openFeed("feedDrops")
+    checkNothingMoves(over: page.piece("@mark_t"), on: page)
+    page.button("Following").tap()
+    expect(page.dropped, "the notice")
+    XCTAssertTrue(page.dropped.isHittable, "in view")
+  }
+
+  /// The notice comes with the end of its place at the top of the screen. It
+  /// must not push its own place out of view, and go again.
+  @MainActor
+  func testANoticeWithItsPlaceHalfInViewStays() {
+    let page = openFeed("feedDrops")
+    let post = page.piece("@dana_k")
+    expect(post, "the first post")
+    // The runs begin just under the screen's top edge.
+    let goingUp = post.frame.minY - 90
+    let start = page.app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.7))
+    start.press(
+      forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -goingUp)), withVelocity: .slow,
+      thenHoldForDuration: 0.5
+    )
+    closeTheReport(of: "@dana_k", on: page)
+    expect(page.dropped, "the notice")
+    let place = page.dropped.frame
+    keepScreenshot(of: page.app, "feed, the notice where its place was half in view")
+    _ = page.button("Never there").waitForExistence(timeout: 2)
+    XCTAssertTrue(page.dropped.exists, "the notice, still there")
+    XCTAssertEqual(page.dropped.frame.minY, place.minY, accuracy: 1, "where it came")
   }
 
   @MainActor
@@ -100,6 +159,27 @@ final class FeedPlaceScreenTests: XCTestCase {
     let newest = page.piece("@new_2")
     expect(newest, "the newest run")
     XCTAssertTrue(newest.isHittable, "in view")
+  }
+}
+
+@MainActor
+private extension AppPage {
+  var dropped: XCUIElement {
+    text(containing: "Your connection dropped.")
+  }
+
+  /// Scrolls up, slowly, until `element` can be pressed.
+  func goUp(to element: XCUIElement) {
+    for _ in 0 ..< 20 where !element.exists || !element.isHittable {
+      app.swipeDown(velocity: .slow)
+    }
+  }
+}
+
+@MainActor
+private extension XCUIElement {
+  func isInView(of app: XCUIApplication) -> Bool {
+    exists && app.frame.intersects(frame)
   }
 }
 
