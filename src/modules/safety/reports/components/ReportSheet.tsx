@@ -67,7 +67,7 @@ const SHEET_KIND = {
  *
  * **The reasons are the artboard's sentences, not policy categories.** W1's
  * own note says so: "Reasons are written as sentences a runner would say,
- * not policy categories." They come from `../contracts` rather than being
+ * not policy categories." They come from `rules/contracts` rather than being
  * retyped here, so the stored value and the label a runner reads can never
  * drift apart.
  *

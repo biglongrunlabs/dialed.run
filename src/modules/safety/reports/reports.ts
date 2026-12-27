@@ -460,19 +460,13 @@ export interface ReconcileReport {
  * Hides anything that crossed the report threshold and never got hidden
  * (law 8c, the reconciliation half).
  *
- * **The hole this closes.** `fileReport` inserts the report, counts the
- * reporters, and only then hides — three statements with two gaps, and D1
- * has no transaction spanning them. A worker that dies in either gap
- * leaves the third report durably written and the entry still visible,
- * with nothing to re-drive it: the count is derived, so nothing anywhere
- * is wearing a "not finished" marker. Raised on PR #73, and correct — the
- * window is small and the consequence is the one thing this lane exists to
- * prevent.
+ * `fileReport` files the report, counts the reporters and only then hides,
+ * and D1 has no transaction over the three. A Worker that stops in between
+ * leaves a subject at its bar still visible.
  *
- * **The marker is the queue row, not a new column.** `hidePendingReview`
- * writes the queue row beside what it decided (the hide, or only the row
- * where the breaker held the hide back), so three states say it never ran
- * for reports that reached the bar:
+ * **The marker is the Review row.** `hidePendingReview` writes it beside what
+ * it decided (the hide, or only the row where the breaker held the hide back),
+ * so three states say it never ran for reports that reached the bar:
  *
  * - no queue row at all;
  * - a row still as a report under the bar opened it;
@@ -481,9 +475,7 @@ export interface ReconcileReport {
  *   its Approve can share one, and this never re-hides something a person
  *   deliberately let stand. A row settled with no time recorded is left.
  *
- * Bounded, like every other sweep here: this runs hourly beside the
- * screening retry, and a backlog that cannot be cleared in one firing is
- * cleared over several.
+ * Bounded: a backlog clears over several hourly runs.
  */
 export async function reconcileUnhiddenReports(
   owe: typeof oweInCoreWhere,

@@ -836,8 +836,7 @@ export function ReviewQueue(
     asOf: number;
   }>,
 ): JSX.Element {
-  // Rows leave the list as they are decided; `useSettled` says why that
-  // is safe.
+  // Rows leave the list as they are decided (`useSettled`).
   const { remaining: waiting, settle } = useSettled(props.queue, openingOf);
   const [chosen, setChosen] = useState<string | undefined>();
   // Back from a kit, the row it was opened from is open and focused

@@ -536,7 +536,8 @@ async function screenedIn(
  * The runner a fingerprint hold's Review row is about (design 232): a kit
  * photo's author, or a garment's owner. Once the photo is gone, whose it
  * was is in the record of the removal, and where the owner deleted it, in
- * `resolved_by`, which their delete stamps with their own id.
+ * `resolved_by`, which their delete stamps with their own id. An operator's
+ * id there is who decided the row, not whose photo it was.
  */
 function holdUploader(): SQL {
   const subjectType = qualified(reviewQueue, reviewQueue.subjectType);
