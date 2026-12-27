@@ -8,7 +8,11 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
-import { planLeg, readE2eJob } from "../../scripts/e2e-ci/ci-e2e";
+import {
+  planLeg,
+  readE2eJob,
+  updatingSnapshots,
+} from "../../scripts/e2e-ci/ci-e2e";
 
 const job = readE2eJob(readFileSync(".github/workflows/ci.yml", "utf8"));
 
@@ -53,6 +57,13 @@ describe("CI's e2e job, as e2e:ci plans it", () => {
     expect(preview.indexOf("npm run build")).toBeLessThan(
       preview.indexOf("npx playwright test"),
     );
+  });
+
+  it("can update snapshots on every leg", () => {
+    for (const leg of job.legs)
+      expect(updatingSnapshots(planLeg(job, leg, 4123)).at(-1)).toMatchObject({
+        script: "npx playwright test --update-snapshots=changed",
+      });
   });
 
   it("points each leg's Playwright run at its own server", () => {

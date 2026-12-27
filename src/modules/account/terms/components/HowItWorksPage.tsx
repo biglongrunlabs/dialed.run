@@ -2,7 +2,12 @@ import { Link } from "@tanstack/react-router";
 import { Fragment } from "react";
 import type { ComponentType, JSX } from "react";
 
-import { ACTION_PILL, Mono, PathWords, Wordmark } from "../../../../ui";
+import {
+  ACTION_PILL_UNTIL_WIDE,
+  Mono,
+  PathWords,
+  Wordmark,
+} from "../../../../ui";
 import type { BellState } from "../../../notifications";
 import {
   GUIDES,
@@ -158,8 +163,9 @@ function Questions(): JSX.Element {
 
 /**
  * 163d: the page ends on the pink pill (R61·334.1's one size, which
- * supersedes 163d's 52), as wide as the column below the desk; below 720
- * the bar holds only the pill, so Log in sits under it.
+ * supersedes 163d's 52), hugging its words; from 720 the bar shows a pink
+ * pill, signed in or out, so this one is ink (R62·343). Log in sits under
+ * it below 720.
  */
 function ClosingAsk(): JSX.Element {
   return (
@@ -181,7 +187,7 @@ function ClosingAsk(): JSX.Element {
   );
 }
 
-const CLOSING_PILL_CLASS = `target ${ACTION_PILL} self-stretch no-underline desk:self-start`;
+const CLOSING_PILL_CLASS = `target ${ACTION_PILL_UNTIL_WIDE} no-underline`;
 
 /**
 A run of copy: text, with its wordmarks drawn, or an underlined ink link.

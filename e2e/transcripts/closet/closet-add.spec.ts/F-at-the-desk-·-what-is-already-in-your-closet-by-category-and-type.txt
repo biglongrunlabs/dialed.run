@@ -40,7 +40,7 @@ option, Headwear, headwear, not selected, position 3, set size 8
 option, Neckwear, neckwear, not selected, position 4, set size 8
 option, Gloves, gloves, not selected, position 5, set size 8
 option, Socks, socks, not selected, position 6, set size 8
-option, Shoes, shoes, not selected, position 7, set size 8
+option, Shoes, shoes, selected, position 7, set size 8
 option, Accessory, accessory, not selected, position 8, set size 8
 end of combobox, Category, shoes, has popup listbox, not expanded
 group, What is it?
@@ -51,7 +51,7 @@ Model / name
 textbox, Model / name, Houdini #
 Gender
 combobox, Gender, has popup listbox, not expanded
-option, None, not selected, position 1, set size 5
+option, None, selected, position 1, set size 5
 option, Men's, men, not selected, position 2, set size 5
 option, Women's, women, not selected, position 3, set size 5
 option, Unisex, unisex, not selected, position 4, set size 5

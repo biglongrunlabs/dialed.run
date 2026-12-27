@@ -26,8 +26,10 @@ import {
   FormField,
   FormStatus,
   ACTION_PILL,
+  ACTION_PILL_UNTIL_WIDE,
   ACTION_PRIMARY,
   BAND_PILL,
+  BAR_INK_PILL,
   BAND_SECONDARY_PILL,
   CHIP,
   ICON_BUTTON,
@@ -3719,6 +3721,8 @@ describe("the primary by surface, and its width (R54·167)", () => {
     expect(ACTION_PILL.split(" ")).toStrictEqual([
       "inline-flex",
       "min-h-11",
+      // Always hugs, in a column too (R62·347.3).
+      "w-fit",
       "cursor-pointer",
       "items-center",
       "justify-center",
@@ -3732,6 +3736,29 @@ describe("the primary by surface, and its width (R54·167)", () => {
       "not-aria-disabled:hover:bg-action-hover",
       "not-aria-disabled:active:bg-action-hover",
     ]);
+  });
+
+  it("turns a page's pink pill into the column's ink pill from 720, where the bar shows a pink one (R62·343)", () => {
+    const classes = ACTION_PILL_UNTIL_WIDE.split(" ");
+    const pink = ACTION_PILL.split(" ");
+    expect(classes.slice(0, pink.length)).toStrictEqual(pink);
+    expect(classes.slice(pink.length)).toStrictEqual([
+      "wide:min-h-control",
+      "wide:min-w-50",
+      "wide:bg-ink",
+      "wide:text-ground",
+      "wide:not-aria-disabled:hover:bg-ink-hover",
+      "wide:not-aria-disabled:active:bg-ink-hover",
+    ]);
+  });
+
+  it("draws the ink pill at 44 in a bar, hugging its words (R62·347.1)", () => {
+    const classes = BAR_INK_PILL.split(" ");
+    expect(classes).toContain("min-h-11");
+    expect(classes).not.toContain("min-h-control");
+    expect(new Set(classes)).toStrictEqual(
+      new Set(INK_PILL_INLINE.replace("min-h-control", "min-h-11").split(" ")),
+    );
   });
 
   it("draws a round icon button with a hairline edge, on the ground (R61·334.4)", () => {
