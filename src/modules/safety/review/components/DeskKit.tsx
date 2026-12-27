@@ -16,6 +16,8 @@ import {
   Mono,
   MONO_CASED_CLASS,
   Spoken,
+  Dot,
+  Dotted,
 } from "../../../../ui";
 import type { DeskKit as Kit, DeskKitPhoto } from "../desk-kit";
 import { kitBackLink, type KitOriginSearch } from "./kit-origin";
@@ -102,7 +104,13 @@ function KitBody({ kit }: Readonly<{ kit: Kit }>): JSX.Element {
         >
           <Runner handle={kit.handle} runnerId={kit.runnerId} />
           <span className="uppercase">
-            {` · ${audienceWord[kit.audience]} · ${STATE_WORD[kit.moderationStatus]}`}
+            <Dot />
+            <Dotted
+              parts={[
+                audienceWord[kit.audience],
+                STATE_WORD[kit.moderationStatus],
+              ]}
+            />
           </span>
         </span>
         <RunLine kit={kit} />
@@ -131,9 +139,11 @@ function KitBody({ kit }: Readonly<{ kit: Kit }>): JSX.Element {
           className="m-0 flex list-none flex-col gap-1 p-0"
           items={kit.garments.map((garment) => (
             <li key={garment.id} className="text-body">
-              {[garment.name, garment.brand, garment.category]
-                .filter((part) => part !== undefined)
-                .join(" · ")}
+              <Dotted
+                parts={[garment.name, garment.brand, garment.category].filter(
+                  (part) => part !== undefined,
+                )}
+              />
             </li>
           ))}
         />

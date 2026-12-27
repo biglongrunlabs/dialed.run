@@ -110,7 +110,7 @@ async function fillIn(user: ReturnType<typeof userEvent.setup>) {
     screen.getByLabelText("Link to the image"),
     "https://dialed.run/feed/entry/x",
   );
-  await user.type(screen.getByLabelText("What it shows · optional"), "me");
+  await user.type(screen.getByLabelText(/What it shows, optional$/u), "me");
   await user.click(screen.getByLabelText(ATTESTATION));
 }
 
@@ -169,7 +169,12 @@ describe("/takedown", () => {
     expect(screen.getByText("Typed as your signature.")).toBeVisible();
     // Round 37 #59g: who posted it, after the link, optional.
     expect(
-      screen.getByLabelText("Their dialed.run username · optional"),
+      screen.getByRole("textbox", {
+        name: "Their dialed.run username, optional",
+      }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("textbox", { name: "What it shows, optional" }),
     ).toBeVisible();
     expect(screen.getByText("If you know who posted it.")).toBeVisible();
     // Words are allowed, so not a URL field (no space bar on a phone's).
@@ -252,7 +257,7 @@ describe("/takedown", () => {
     const user = userEvent.setup();
     await fillIn(user);
     await user.type(
-      screen.getByLabelText("Their dialed.run username · optional"),
+      screen.getByLabelText(/Their dialed.run username, optional$/u),
       "@Maya_Runs",
     );
     await user.click(screen.getByRole("button", { name: "Send the request" }));
@@ -272,7 +277,7 @@ describe("/takedown", () => {
     const user = userEvent.setup();
     await fillIn(user);
     await user.type(
-      screen.getByLabelText("Their dialed.run username · optional"),
+      screen.getByLabelText(/Their dialed.run username, optional$/u),
       " ".repeat(3),
     );
     await user.click(screen.getByRole("button", { name: "Send the request" }));
@@ -290,7 +295,7 @@ describe("/takedown", () => {
     const user = userEvent.setup();
     await fillIn(user);
     await user.type(
-      screen.getByLabelText("Their dialed.run username · optional"),
+      screen.getByLabelText(/Their dialed.run username, optional$/u),
       "no spaces here",
     );
     await user.click(screen.getByRole("button", { name: "Send the request" }));

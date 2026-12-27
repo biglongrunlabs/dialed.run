@@ -214,7 +214,7 @@ test("the Desk opens a row's other runners, declines with a reason, and refuses 
     await signInAsOperator(page);
     await page.goto("/desk/corrections");
     await hydrated(page);
-    const title = `Janji · ${seeded.productName}`;
+    const title = `Janji, ${seeded.productName}`;
 
     const weight = page
       .getByRole("article", { name: title })

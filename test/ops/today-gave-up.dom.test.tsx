@@ -20,6 +20,7 @@ import { Today, lastTryOf } from "../../src/modules/ops/desk/components/Today";
 import type { DeskToday } from "../../src/modules/ops/desk/desk";
 import type { GaveUpJob } from "../../src/modules/ops/desk/gave-up";
 import { bracketed } from "../ui/bracketed";
+import { drawnText } from "../modules/spoken-text";
 
 /**
  * Today's Gave up section (Operator Screens D6's rows, round 29 B·2's
@@ -197,8 +198,9 @@ describe("Gave up, on Today", () => {
 
     expect(rows()).toHaveLength(2);
     const more = within(section()).getByRole("button", {
-      name: "+ 2 more · Show all",
+      name: "2 more, Show all",
     });
+    expect(drawnText(more)).toBe("+ 2 more · Show all");
     // The list carries its closing rule, not Show all (N3-14).
     expect(rows()[0]?.parentElement).toHaveClass("border-b", "border-hairline");
     expect(more).not.toHaveClass("border-t");
@@ -235,6 +237,7 @@ describe("Gave up, on Today", () => {
         "Fetch weather for @sam's run, Sep 14 · 6:10 AM",
         "No weather came back.",
         "3 tries · last 09:00",
+        "3 tries, last 09:00",
         "Retry",
         "[Retrying]",
         "Drop",
@@ -566,7 +569,7 @@ describe("a press on a job that gave up again since the page loaded", () => {
       ).toBeInTheDocument();
       expect(press).toHaveBeenLastCalledWith({ data: { ...sent, tries: 3 } });
       expect(
-        await within(row ?? document.body).findByText(/^4 tries/u),
+        await within(row ?? document.body).findByText(/^4 tries · /u),
       ).toBeInTheDocument();
 
       // A refusal offers no Try again: the row is pressed afresh.

@@ -3,7 +3,7 @@ import { useState } from "react";
 import type { JSX } from "react";
 
 import { newPasswordSchema } from "../../../lib/contracts";
-import { FormStatus, INK_PILL, useFormSubmit } from "../../../ui";
+import { FormStatus, INK_PILL, useFormSubmit, PathWords } from "../../../ui";
 import { SignedOutPanel, SignedOutReceipt } from "../../../ui/SignedOutPanel";
 import { NewPasswordField } from "../../../ui/PasswordField";
 import { ShellForm } from "./ShellForm";
@@ -110,7 +110,7 @@ function ResetForm({
               search={{ redirect: "/account/tokens" }}
               className="font-semibold text-ink underline underline-offset-4"
             >
-              {RESET_TOKENS_WORDS.link}
+              <PathWords text={RESET_TOKENS_WORDS.link} />
             </Link>
             .
           </p>

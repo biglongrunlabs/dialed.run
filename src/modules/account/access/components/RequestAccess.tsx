@@ -18,6 +18,8 @@ import {
   useFormSubmit,
   useIdempotencyKey,
   useTurnstileToken,
+  dotted,
+  Spoken,
 } from "../../../../ui";
 import type { FieldProps } from "../../../../ui";
 import {
@@ -201,6 +203,8 @@ export function RequestAccess({
   const turnstile = useTurnstileToken();
   const { idempotencyKey } = useIdempotencyKey();
   const [outcome, setOutcome] = useState<AccessRequestResult>();
+  // The note field's words, on the field and in the error summary.
+  const noteField = dotted("Note", "optional");
   const form = useFormSubmit({
     schema: requestAccessSchema(),
     action: (values) =>
@@ -208,7 +212,7 @@ export function RequestAccess({
         data: { ...values, idempotencyKey, turnstileToken: turnstile.take() },
       }),
     successMessage: "Request sent.",
-    labels: { email: "Email", note: "Note · optional" },
+    labels: { email: "Email", note: noteField },
     onSuccess: setOutcome,
   });
 
@@ -239,7 +243,7 @@ export function RequestAccess({
         <div className="flex flex-col gap-2">
           <TextField
             name="note"
-            label="Note · optional"
+            label={<Spoken {...noteField} />}
             hint="Where you run, or who sent you. One line."
             value={note}
             onChange={(next) => {

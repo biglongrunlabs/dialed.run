@@ -11,6 +11,7 @@ import {
   Mono,
   MONO_CASED_CLASS,
   Spoken,
+  Dotted,
 } from "../../../../ui";
 import {
   garmentMatchActionInput,
@@ -365,7 +366,7 @@ function DecideBar({
 }: Readonly<{ deciding: GarmentDeciding }>): JSX.Element | undefined {
   if (deciding.open === undefined) return undefined;
   const { match: open, decide } = deciding.open;
-  const owner = open.handle === undefined ? "" : ` · @${open.handle}`;
+  const owner = open.handle === undefined ? [] : [`@${open.handle}`];
   return (
     <div
       id={barId(open)}
@@ -373,7 +374,9 @@ function DecideBar({
       className="flex w-full flex-col gap-2 border-t border-hairline pt-3"
     >
       <span className="text-label">
-        <Mono step="xs">{`Decide · garment photo · ${open.id}${owner}`}</Mono>
+        <Mono step="xs">
+          <Dotted parts={["Decide", "garment photo", open.id, ...owner]} />
+        </Mono>
       </span>
       <RemovalDecision
         key={open.photoKey}

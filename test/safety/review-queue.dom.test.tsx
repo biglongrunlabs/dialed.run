@@ -2026,7 +2026,7 @@ describe("the WHO REPORTED fold on a row (D-164)", () => {
     renderWithFold([row({ reporterCount: 4 })]);
     const fold = screen.getByRole("button", { name: /Who reported/u });
     // Its label counts the row's reporters (R50·145, #497).
-    expect(fold).toHaveTextContent("Who reported · 4 ▸");
+    expect(drawnText(fold)).toBe("Who reported · 4 ▸");
     const approve = screen.getByRole("button", { name: "Approve" });
     expect(
       fold.compareDocumentPosition(approve) & Node.DOCUMENT_POSITION_FOLLOWING,

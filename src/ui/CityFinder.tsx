@@ -5,6 +5,7 @@ import { cityLookupInput, cityNotFound } from "../lib/contracts/city-lookup";
 import type { CityLookup, FoundPlace } from "../lib/contracts/city-lookup";
 import { deviceTimeZone } from "../lib/dates";
 import { chipPlaceName } from "../lib/place-name";
+import { Dotted } from "./dotted";
 import { Drawn } from "./heard-once";
 import {
   FailureBand,
@@ -419,12 +420,14 @@ function FoundRow({
 }: Readonly<Choosing & { found: FoundPlace }>): JSX.Element {
   const nameId = useId();
   const { city, region, country } = found.parts;
-  const area = region === undefined ? country : `${region} · ${country}`;
+  const area = region === undefined ? [country] : [region, country];
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
       <p id={nameId} className="m-0 text-body">
         <strong>{city}</strong>{" "}
-        <span className="block text-small text-quiet">{area}</span>
+        <span className="block text-small text-quiet">
+          <Dotted parts={area} />
+        </span>
       </p>
       <UseThis found={found} describedBy={nameId} using={using} onUse={onUse} />
     </div>

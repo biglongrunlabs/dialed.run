@@ -249,7 +249,7 @@ test("an operator opens the Desk and reads Today", async ({
       gave.getByText(/\[\d+ jobs · oldest \d+[mhd]\]/u),
     ).toBeVisible();
     // Two show, and at least three were seeded, so Show all is there.
-    await gave.getByRole("button", { name: /more · Show all/u }).click();
+    await gave.getByRole("button", { name: /more, Show all$/u }).click();
 
     await scene(page, "Each row: what it was doing, why it stopped, its tries");
     const refused = gave

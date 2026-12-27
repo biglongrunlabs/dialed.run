@@ -175,7 +175,7 @@ test("a runner corrects a product, the Desk applies it, and the bell says so", a
     await hydrated(page);
 
     const row = page.getByRole("article", {
-      name: `Janji · ${productName}`,
+      name: `Janji, ${productName}`,
     });
     await scene(page, "One row: the field, its runners, now and suggested");
     await expect(row.getByText(/^Weight · 1 runner · oldest /u)).toBeVisible();

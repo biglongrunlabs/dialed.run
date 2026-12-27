@@ -6,7 +6,7 @@ import {
   isBlockedRegion,
   regionInviteRefusal,
 } from "../../../../lib/contracts/access";
-import { Bracketed, FormStatus, Mono, PageLinks } from "../../../../ui";
+import { Bracketed, FormStatus, Mono, PageLinks, Dotted } from "../../../../ui";
 import type { AccessDesk, DeskRequest } from "../invites";
 import {
   ageLabel,
@@ -202,12 +202,14 @@ function RequestsSection({
   return (
     <section aria-labelledby="desk-requests" className="flex flex-col gap-2">
       {/* R58·279: the muted kicker with its count, as Review's sections,
-          under the page's one display heading. One string, so it is heard
-          as one line. The count is every request waiting, on this page or
+          under the page's one display heading. Said as one line, a comma
+          for each dot. The count is every request waiting, on this page or
           not. */}
       <h2 id="desk-requests" className="m-0">
         <Mono step="xs" className="text-muted">
-          {`Requests · ${String(waiting)} waiting · oldest first`}
+          <Dotted
+            parts={["Requests", `${String(waiting)} waiting`, "oldest first"]}
+          />
         </Mono>
       </h2>
       <ul role="list" className="m-0 flex list-none flex-col p-0">

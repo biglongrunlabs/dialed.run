@@ -12,6 +12,7 @@ import {
   inFlight,
   useControlAction,
   useFormSubmit,
+  PathWords,
 } from "../../../ui";
 import { SignedOutPanel } from "../../../ui/SignedOutPanel";
 import { whileFresh } from "../../../lib/seen-revision";
@@ -34,7 +35,7 @@ function SettingsFoot(): JSX.Element {
         params={{ section: "notifications" }}
         className={LINK_CLASS}
       >
-        Settings › Notifications
+        <PathWords text="Settings › Notifications" />
       </Link>
       .
     </p>
@@ -119,7 +120,7 @@ export function UnsubscribeLanding({
             params={{ section: "notifications" }}
             className={LINK_CLASS}
           >
-            Settings › Notifications
+            <PathWords text="Settings › Notifications" />
           </Link>
           .
         </p>
