@@ -2558,6 +2558,58 @@ describe("handleEnrichmentBatch: a proxy call the day's count refuses", () => {
   });
 });
 
+/**
+A shop that refuses, and a proxy with no room for the call.
+*/
+function proxyAnswering(status: number): typeof fetch {
+  return (input) =>
+    Promise.resolve(
+      new Response("", {
+        status: urlOf(input).startsWith("https://api.firecrawl.dev/")
+          ? status
+          : 403,
+      }),
+    );
+}
+
+describe("handleEnrichmentBatch: a proxy with no room (#1431)", () => {
+  beforeEach(async () => {
+    await db().delete(rateLimits);
+  });
+
+  it.each([429, 402])(
+    "fails the try on a %i without blaming the link, and the sweep's next try asks the proxy again",
+    async (status) => {
+      const productId = await pendingProduct();
+      const link = await linkOf(productId);
+      const deps = {
+        ...depsWith(vi.fn(proxyAnswering(status))),
+        proxyApiKey: "k",
+      };
+
+      await consumeWith(productId, deps);
+
+      expect(await rowOf(productId)).toMatchObject({
+        extractionStatus: "failed",
+        extractionError: `Proxy returned ${String(status)}`,
+        extractionTries: 1,
+      });
+      expect(await linkOf(productId)).toStrictEqual(link);
+      expect(deps.captureException).toHaveBeenCalledOnce();
+      expect(await limitCountOf("proxy-call")).toBe(1);
+
+      await repend(productId);
+      await consumeWith(productId, {
+        ...deps,
+        fetchImpl: vi.fn(refusingWithProxy),
+      });
+
+      expect(await statusOf(productId)).toBe("done");
+      expect(await limitCountOf("proxy-call")).toBe(2);
+    },
+  );
+});
+
 describe("handleEnrichmentBatch: a proxy count the database fails (#1883)", () => {
   beforeEach(async () => {
     await db().delete(rateLimits);

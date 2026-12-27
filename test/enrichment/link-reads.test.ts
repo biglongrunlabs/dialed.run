@@ -34,7 +34,10 @@ import { READ_DEADLINE_S } from "../../src/lib/contracts";
 import { redispatchStalledReads } from "../../src/modules/enrichment/link-reads/sweep";
 import type { EnrichmentMessage } from "../../src/modules/enrichment/queue-messages";
 import { GLOBAL_SUBJECT } from "../../src/lib/contracts/rate-limits";
-import { PageFetchError } from "../../src/modules/enrichment/bounds";
+import {
+  PageFetchError,
+  ProxyBusyError,
+} from "../../src/modules/enrichment/bounds";
 import {
   ENRICHMENT_REQUESTS_PER_RUNNER_PER_DAY,
   MODEL_CALLS_PER_HOUR,
@@ -203,7 +206,9 @@ async function productRow(productId: string) {
 async function consume(
   readId: string,
   fetchImpl: typeof fetch,
-  overrides: Partial<ReturnType<typeof consumerDeps>> = {},
+  overrides: Partial<
+    ReturnType<typeof consumerDeps> & { proxyApiKey: string }
+  > = {},
 ) {
   const message = fakeMessage("m1", { type: "read-link", readId });
   const deps = { ...consumerDeps(fetchImpl), ...overrides };
@@ -1590,6 +1595,18 @@ const blockingTheShop: typeof fetch = (input) => {
   );
 };
 
+/**
+A shop that refuses, and a proxy with no room for the call.
+*/
+const busyProxy: typeof fetch = (input) =>
+  Promise.resolve(
+    new Response("", {
+      status: new Request(input).url.startsWith("https://api.firecrawl.dev/")
+        ? 429
+        : 403,
+    }),
+  );
+
 async function spendTheHour(kind: "page-fetch" | "model-call", count: number) {
   await db()
     .insert(rateLimits)
@@ -1740,6 +1757,34 @@ describe("the read-link job, at its edges", () => {
         ),
       );
     expect(spent?.count).toBe(1);
+  });
+
+  it("puts off a read the proxy has no room for, and the sweep's re-send reads it (#1431)", async () => {
+    const productId = await aProduct();
+    const readId = await insertRead({ productId });
+    const before = await readRow(readId);
+    const send = vi.spyOn(env.ENRICHMENT_QUEUE, "send");
+    const { message, deps } = await consume(readId, busyProxy, {
+      proxyApiKey: "fc-test",
+    });
+
+    expect(message.ack).toHaveBeenCalledOnce();
+    expect(message.retry).not.toHaveBeenCalled();
+    expect(await readRow(readId)).toStrictEqual(before);
+    // Its product does not ask the busy proxy again at once.
+    expect(send).not.toHaveBeenCalled();
+    send.mockRestore();
+    expect(await productRow(productId)).toMatchObject({
+      extractionStatus: "none",
+    });
+    expect(deps.captureException).toHaveBeenCalledExactlyOnceWith(
+      expect.any(ProxyBusyError),
+      { surface: "link-read", readId },
+    );
+
+    await consume(readId, blockingTheShop, { proxyApiKey: "fc-test" });
+
+    expect(await readRow(readId)).toMatchObject({ status: "done" });
   });
 
   it("retries, keeping the read pending, when the proxy count fails (#1883)", async () => {
