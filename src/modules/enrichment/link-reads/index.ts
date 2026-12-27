@@ -12,7 +12,6 @@ export {
   startingValuesForMany,
   type LinkRead,
   type ReadFill,
-  type StartingValues,
 } from "./reads";
 export { readingProductIds } from "./reading";
 export type { LinkFill } from "./fill";

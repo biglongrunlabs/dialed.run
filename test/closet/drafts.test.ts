@@ -25,7 +25,6 @@ import { OPEN_DRAFTS_CAP } from "../../src/modules/closet/drafts/lines";
 import type {
   LinkRead,
   ReadFill,
-  StartingValues,
 } from "../../src/modules/enrichment/link-reads";
 import { beforeNextWriteBatch } from "../before-write-batch";
 import { keyRowsOf } from "../feed/helpers";
@@ -39,6 +38,11 @@ A paste's press, with a key of its own.
 const pressOf = (text: string) => ({ text, idempotencyKey: newUlid() });
 
 /**
+A read's fill, whose `isOwed` a case may leave to its `state`.
+*/
+type Fill = Omit<ReadFill, "isOwed"> & Partial<Pick<ReadFill, "isOwed">>;
+
+/**
  * Enrichment's reads, answering as each case needs: a link with no
  * answer of its own is read and pending, its read id `read:<url>`. A
  * fill is owed while `pending`, unless the case says.
@@ -48,9 +52,7 @@ function reads({
   fills = {},
 }: {
   answers?: Readonly<Record<string, LinkRead>>;
-  fills?: Readonly<
-    Record<string, StartingValues & Partial<Pick<ReadFill, "isOwed">>>
-  >;
+  fills?: Readonly<Record<string, Fill>>;
 } = {}) {
   const asked: string[] = [];
   const filled: (readonly string[])[] = [];
@@ -737,7 +739,7 @@ describe("addDraft", () => {
 describe("addFilledDrafts", () => {
   it("adds the FILLED drafts ten at a time and never one that needs the runner", async () => {
     const userId = newUlid();
-    const fills: Record<string, StartingValues> = {
+    const fills: Record<string, Fill> = {
       missed: { state: "missed", values: harrier },
     };
     await seedDraft(userId, link("needs"), "missed", NOW - 1);
