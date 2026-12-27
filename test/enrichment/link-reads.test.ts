@@ -2983,21 +2983,39 @@ describe("a read that ends with nothing for the product a save named (#2278)", (
     expect(send).not.toHaveBeenCalled();
   });
 
-  it("asks before it gives a read up, so a sweep that stops part way is finished by the next", async () => {
+  it("asks before it gives a read up, and a read that throws costs only itself until the next sweep (#1337)", async () => {
     const claimedAt = nowSeconds() - DAY_S - 60;
     const first = await savedMidRead({ claimedAt });
     const second = await savedMidRead({ claimedAt });
-    const deps = { queue: keepingQueue().queue, captureException: vi.fn() };
+    const third = await savedMidRead({ claimedAt });
+    const stalled = await insertRead({ claimedAt: nowSeconds() - 16 * 60 });
+    const { sent, queue } = keepingQueue();
+    const captureException = vi.fn();
+    const deps = { queue, captureException };
     // The claim of the second product fails, as a database error would.
     await env.DIALED_CORE.prepare(
       `create trigger second_claim_fails before update on products when new.id = '${second.productId}' begin select raise(abort, 'D1 stopped'); end`,
     ).run();
-    await expect(redispatchStalledReads(db(), [], deps)).rejects.toThrow();
-    await env.DIALED_CORE.prepare("drop trigger second_claim_fails").run();
 
     await redispatchStalledReads(db(), [], deps);
 
-    for (const { productId, readId } of [first, second]) {
+    await env.DIALED_CORE.prepare("drop trigger second_claim_fails").run();
+    expect(captureException.mock.calls).toStrictEqual([
+      [
+        expect.any(Error),
+        { surface: "link-read-abandon", readId: second.readId },
+      ],
+    ]);
+    expect(await readRow(second.readId)).toMatchObject({ status: "pending" });
+    for (const { readId } of [first, third]) {
+      expect(await readRow(readId)).toMatchObject({ status: "failed" });
+    }
+    // The hour's re-sends, which follow the give-ups, still went.
+    expect(sent).toContainEqual(expect.objectContaining({ readId: stalled }));
+
+    await redispatchStalledReads(db(), [], deps);
+
+    for (const { productId, readId } of [first, second, third]) {
       expect(await readRow(readId)).toMatchObject({ status: "failed" });
       expect(await productRow(productId)).toMatchObject({
         extractionStatus: "pending",

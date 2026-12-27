@@ -112,7 +112,7 @@ views {
       notes '''
         **Timing boundary: up to an hour later.** Every hour at quarter past, for as long as a photo is `pending`.
 
-        Each firing writes its heartbeat row and opens a Sentry check-in. A step that throws leaves the firing\'s other steps to run, then closes the check-in as an error and is reported. Nothing retries a firing: the next hour\'s is the retry.
+        Each firing writes its heartbeat row and opens a Sentry check-in. A heartbeat that cannot be written is reported, and the firing goes on. A step that throws leaves the firing\'s other steps to run, then closes the check-in as an error and is reported. Nothing retries a firing: the next hour\'s is the retry.
       '''
       navigateTo screeningRecovery
     }

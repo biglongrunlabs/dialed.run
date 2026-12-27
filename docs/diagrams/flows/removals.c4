@@ -295,6 +295,8 @@ views {
 
         **Guard: no live hold on the kit as the batch runs.** A hold that opened since the list was read refuses the delete, and the take-down is listed again once no hold keeps the kit.
 
+        **If it fails:** the error is reported, the take-down is listed again the next day, and the sweep goes on to the next one.
+
         The bytes are then deleted by the fast path, as for a purge, with the same next-day drain behind it. A take-down\'s own row goes once its subject is gone: in the next sweep, after its restores and before its purge claims.
       '''
     }
@@ -416,6 +418,8 @@ views {
       cf.app.cronDaily1200 -[recovery]-> cf.coreDb 'takes the purging hold over the next day' {
         notes '''
           The hold stays live while it is purging, so the account\'s purge keeps waiting until the material is gone.
+
+          **One hold\'s failure is its own.** It is reported with the hold\'s id, and the sweep goes on to the holds after it and to what was taken down.
         '''
       }
     }
