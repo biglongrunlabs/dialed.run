@@ -44,15 +44,24 @@ enum PhotoPhase {
   }
 }
 
+/// How much of a photo a view holds.
+enum PhotoHold: Equatable {
+  case nothing
+  /// What fills a slot of this size.
+  case filling(PixelSize)
+  /// All of it, for a view that zooms.
+  case whole
+}
+
 private extension PhotoItem {
-  /// Fetches the photo and decodes it off the main thread. Nothing, when the
-  /// fetch was cancelled.
-  func fetched() async -> PhotoPhase? {
+  /// Fetches the photo and decodes it off the main thread. Nothing, when it is
+  /// no longer wanted.
+  func fetched(_ hold: PhotoHold) async -> PhotoPhase? {
     do {
       let bytes = try await load()
-      guard let image = await UIImage(data: bytes)?.byPreparingForDisplay() else {
-        return .failed
-      }
+      try Task.checkCancellation()
+      guard let image = await hold.image(from: bytes) else { return .failed }
+      try Task.checkCancellation()
       return .shown(image)
     } catch is CancellationError {
       return nil
@@ -62,10 +71,22 @@ private extension PhotoItem {
   }
 }
 
+private extension PhotoHold {
+  @concurrent
+  nonisolated func image(from bytes: Data) async -> UIImage? {
+    switch self {
+    case .nothing: nil
+    case let .filling(slot): SlotPicture.filling(slot, from: bytes).map { UIImage(cgImage: $0) }
+    case .whole: await UIImage(data: bytes)?.byPreparingForDisplay()
+    }
+  }
+}
+
 extension View {
-  /// Loads the photo while the view is on screen.
-  func loading(_ photo: PhotoItem, into phase: Binding<PhotoPhase>) -> some View {
-    modifier(PhotoLoading(photo: photo, phase: phase))
+  /// Loads the photo while the view is on screen, and lets its picture go when
+  /// nothing of it is to be held.
+  func loading(_ photo: PhotoItem, _ hold: PhotoHold, into phase: Binding<PhotoPhase>) -> some View {
+    modifier(PhotoLoading(photo: photo, hold: hold, phase: phase))
   }
 }
 
@@ -74,18 +95,27 @@ private struct PhotoLoading: ViewModifier {
   private struct Ask: Equatable {
     let id: String
     let read: Int
+    let hold: PhotoHold
   }
 
   let photo: PhotoItem
+  let hold: PhotoHold
   @Binding var phase: PhotoPhase
   @State private var shown: String?
 
   func body(content: Content) -> some View {
-    content.task(id: Ask(id: photo.id, read: photo.read)) {
+    content.task(id: Ask(id: photo.id, read: photo.read, hold: hold)) {
+      guard hold != .nothing else {
+        // One that failed still says so.
+        if phase.isShown {
+          phase = .loading
+        }
+        return
+      }
       if shown != photo.id || phase.isFailed {
         phase = .loading
       }
-      guard let fetched = await photo.fetched() else { return }
+      guard let fetched = await photo.fetched(hold) else { return }
       phase = fetched
       shown = photo.id
     }
