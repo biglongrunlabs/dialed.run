@@ -53,6 +53,8 @@
     case feedGrows
     /// The feed comes, the second read of it has no signal, and the next has.
     case feedDrops
+    /// Twenty runs, and every second read of them has no signal.
+    case feedLong
     /// Your conditions, which a runner who follows nobody opens on.
     case conditionsLoading
     case conditionsOffline

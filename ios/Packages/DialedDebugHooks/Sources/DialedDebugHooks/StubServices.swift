@@ -91,8 +91,16 @@
         throw APIFailure.unreachable
       default: break
       }
-      if cursor == nil, feedReads.add() == 2, scenario == .feedDrops {
-        throw APIFailure.unreachable
+      if cursor == nil {
+        let read = feedReads.add()
+        let isDown = switch scenario {
+        case .feedDrops: read == 2
+        case .feedLong: read.isMultiple(of: 2)
+        default: false
+        }
+        if isDown {
+          throw APIFailure.unreachable
+        }
       }
       return scenario.feed(after: cursor, read: feedReads.count, at: .now)
     }
