@@ -8,8 +8,9 @@ import {
 import { textUpTo } from "../../../lib/sized";
 import { MAX_BYTES } from "../bounds";
 import { someExtracted, textAt } from "../extracted";
-import { parseJson, readPage } from "../html";
+import { parseJson, readPage, type PageRead } from "../html";
 import { jsonLdAvailability, jsonLdCodes } from "./codes";
+import { openGraph, wordsOf } from "./og";
 
 /**
  * The JSON-LD rung: schema.org `Product`, which is the closest a product page
@@ -100,22 +101,91 @@ function isProduct(value: unknown): value is object {
 }
 
 /**
- * Find the Product node anywhere in a document.
+ * Every Product node in a document, outermost only and in document order.
  *
  * A page may publish one node, a list, or an `@graph` holding a dozen —
  * Organization, BreadcrumbList, WebPage, and the Product among them. Walking
  * is the only shape-agnostic way, and the depth bound keeps a hostile
- * document from costing us the isolate.
+ * document from costing us the isolate. A Product inside another (a variant,
+ * a related one) is part of it, not one of its own.
  */
-function findProduct(value: unknown, depth = 0): object | undefined {
-  if (depth > 6) return undefined;
-  if (isProduct(value)) return value;
-  if (typeof value !== "object" || value === null) return undefined;
-  for (const item of Object.values(value)) {
-    const found = findProduct(item, depth + 1);
-    if (found !== undefined) return found;
+function productsIn(value: unknown, depth = 0): object[] {
+  if (depth > 6) return [];
+  if (isProduct(value)) return [value];
+  if (typeof value !== "object" || value === null) return [];
+  return Object.values(value).flatMap((item) => productsIn(item, depth + 1));
+}
+
+/**
+ * The page's own product, of the readable ones it declares, or undefined
+ * for none.
+ *
+ * A retailer may mark up the products it recommends beside the page's own,
+ * and ahead of it (#1758), so the first is not always the page's. Three
+ * signs tell them apart, strongest first: it says it lives at this address,
+ * the page's title names it, it is the one with reviews. A sign no product
+ * shows says nothing, and one several show leaves those to the next. What
+ * is still tied goes to the first.
+ */
+function ownProduct(
+  url: URL,
+  page: PageRead,
+  declared: readonly Declared[],
+): Declared | undefined {
+  const titleWords = new Set(
+    [openGraph(page.metas).get("title"), page.title]
+      .filter((title) => title !== undefined)
+      .flatMap((title) => wordsOf(title)),
+  );
+  const signs: ((one: Declared) => boolean)[] = [
+    ({ node }) => isAt(url, node),
+    ({ extracted }) => isNamedBy(titleWords, extracted.name),
+    ({ node }) =>
+      REVIEW_KEYS.some((key) => Reflect.get(node, key) !== undefined),
+  ];
+  let left = declared;
+  for (const hasSign of signs) {
+    const shown = left.filter((one) => hasSign(one));
+    if (shown.length > 0) left = shown;
   }
-  return undefined;
+  return left[0];
+}
+
+interface Declared {
+  readonly node: object;
+  readonly extracted: ExtractedProduct;
+}
+
+const REVIEW_KEYS = ["aggregateRating", "review"];
+
+/**
+ * Whether a product's `url` or `@id` is this page. The query and the hash
+ * are left out: they pick a variant or a node on the page (`#product`).
+ */
+function isAt(url: URL, node: object): boolean {
+  return ["url", "@id"].some((key) => {
+    const written = textAt(node, key);
+    const at = written === undefined ? undefined : URL.parse(written, url);
+    return at?.host === url.host && pathOf(at) === pathOf(url);
+  });
+}
+
+function pathOf({ pathname }: URL): string {
+  return pathname.endsWith("/") ? pathname.slice(0, -1) : pathname;
+}
+
+/**
+ * Whether the page's title names a product: every word of its name is
+ * there. Every, because a recommended product is often the page's own with
+ * a word more ("… No Show Tab 3-Pair Pack").
+ */
+function isNamedBy(
+  titleWords: ReadonlySet<string>,
+  name: string | undefined,
+): boolean {
+  if (name === undefined) return false;
+  const words = wordsOf(name);
+  return words.length > 0 && words.every((word) => titleWords.has(word));
 }
 
 /**
@@ -182,16 +252,19 @@ export function audienceGender(audience: unknown): ProductGender | undefined {
 
 export const jsonLdExtractor: PageExtractor = {
   rung: "jsonld",
-  extract(_url, html): ExtractedProduct | undefined {
-    for (const { attribs, body } of readPage(html).scripts) {
+  extract(url, html): ExtractedProduct | undefined {
+    const page = readPage(html);
+    const declared: Declared[] = [];
+    for (const { attribs, body } of page.scripts) {
       // Case-folded: the type is a MIME string, and shops write it both ways.
       if (attribs.type?.toLowerCase() !== LD_TYPE) continue;
-      const node = findProduct(parseJson(body));
-      if (node === undefined) continue;
-      const extracted = productFrom(node);
-      if (extracted !== undefined) return extracted;
+      const nodes = productsIn(parseJson(body));
+      for (const node of nodes) {
+        const extracted = productFrom(node);
+        if (extracted !== undefined) declared.push({ node, extracted });
+      }
     }
-    // No block held a Product this rung could read.
-    return undefined;
+    // None when no block held a Product this rung could read.
+    return ownProduct(url, page, declared)?.extracted;
   },
 };
