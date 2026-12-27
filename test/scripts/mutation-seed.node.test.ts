@@ -149,9 +149,9 @@ is not asked: a red shard's kills seed as well as a green one's.
 */
 function routes(): Record<string, unknown> {
   const runs = [
-    { databaseId: 3, headSha: sha.x },
-    { databaseId: 2, headSha: sha.b },
-    { databaseId: 1, headSha: sha.a },
+    { databaseId: 3, headSha: sha.x, event: "push" },
+    { databaseId: 2, headSha: sha.b, event: "push" },
+    { databaseId: 1, headSha: sha.a, event: "push" },
   ];
   return {
     "run list": runs,
@@ -395,14 +395,15 @@ function behindUnmeasured(
   const unmeasured = Array.from({ length: count }, (_, index) => ({
     databaseId: 100 + index,
     headSha: sha.b,
+    event: "push",
     conclusion,
   }));
   return {
     ...routes(),
     "run list": [
       ...unmeasured,
-      { databaseId: 2, headSha: sha.b, conclusion: "failure" },
-      { databaseId: 1, headSha: sha.a, conclusion: "success" },
+      { databaseId: 2, headSha: sha.b, event: "push", conclusion: "failure" },
+      { databaseId: 1, headSha: sha.a, event: "push", conclusion: "success" },
     ],
   };
 }
@@ -437,6 +438,67 @@ function list(reference: string): string {
     routes: routes(),
   }).stdout;
 }
+
+/**
+Main's one measured run, started by `event`, behind a newer one on the same
+commit that a pull request started from a fork's branch named main.
+*/
+function startedBy(event: string): Record<string, unknown> {
+  return {
+    ...routes(),
+    "run list": [
+      { databaseId: 1, headSha: sha.b, event: "pull_request" },
+      { databaseId: 2, headSha: sha.b, event },
+    ],
+  };
+}
+
+describe.each(["schedule", "workflow_dispatch", "push"])(
+  "a run of main's that a %s started (#2370)",
+  (event) => {
+    it("seeds a PR's shard", () => {
+      rmSync(path.join(checkout, "reports"), { recursive: true, force: true });
+      const run = seedStep(startedBy(event));
+      expect(run.status).toBe(0);
+      expect(run.stdout).toContain("::notice::seeded from main's run 2");
+    });
+
+    it("seeds a Dependabot PR's shard", () => {
+      rmSync(path.join(checkout, "reports"), { recursive: true, force: true });
+      const run = seedStep(
+        {
+          ...startedBy(event),
+          "run download 2": withTestStack(2, "stack-1"),
+        },
+        { DIGEST_FILE: "stryker-toolchain.txt", DEPS: "stack-1" },
+      );
+      expect(run.stdout).toContain("::notice::seeded from main's run 2");
+    });
+
+    it("gives the shard selector its reports", () => {
+      const run = reportsFor(
+        { ...startedBy(event), "run download 2": everyShard(2) },
+        path.join(root, `selector-${event}`),
+      );
+      expect(run.stdout).toBe("lib-ts 2\n");
+    });
+
+    it("seeds the local gate", () => {
+      const into = path.join(root, `local-${event}`);
+      const run = runStep("sh scripts/fetch-mutation-seed.sh\n", {
+        cwd: checkout,
+        env: { GUARDRAILS_SEED_DIR: into },
+        routes: startedBy(event),
+      });
+      expect(run.status, run.stderr).toBe(0);
+      expect(
+        run.calls.filter((call) => call.startsWith("run download")),
+      ).toStrictEqual([
+        `run download 2 --pattern stryker-incremental-* --dir ${into}`,
+      ]);
+    });
+  },
+);
 
 describe("main's runs a seed may come from", () => {
   it("are the runs on commits in the ref's history, newest first", () => {
@@ -492,15 +554,25 @@ describe("main's runs a seed may come from", () => {
       env: {},
       routes: {
         "run list": [
-          { databaseId: 2, headSha: sha.b, conclusion: "failure" },
-          { databaseId: 1, headSha: sha.a, conclusion: "success" },
+          {
+            databaseId: 2,
+            headSha: sha.b,
+            event: "push",
+            conclusion: "failure",
+          },
+          {
+            databaseId: 1,
+            headSha: sha.a,
+            event: "push",
+            conclusion: "success",
+          },
         ],
       },
     });
     expect(run.stdout).toBe("2\n");
   });
 
-  it("asks for the newest 100 completed push runs of Mutation on main", () => {
+  it("asks for the newest 100 completed runs of Mutation on main", () => {
     const run = runStep("sh scripts/main-mutation-runs.sh HEAD 7\n", {
       cwd: checkout,
       env: {},
@@ -508,7 +580,7 @@ describe("main's runs a seed may come from", () => {
     });
     expect(run.calls).toStrictEqual([
       expect.stringMatching(
-        /^run list --workflow mutation\.yml --branch main --event push --status completed --limit 100 --json databaseId,headSha,conclusion --jq /u,
+        /^run list --workflow mutation\.yml --branch main --status completed --limit 100 --json databaseId,headSha,conclusion,event --jq /u,
       ),
     ]);
   });
@@ -531,7 +603,9 @@ describe("main's runs a seed may come from", () => {
     const run = runStep("sh scripts/fetch-mutation-seed.sh\n", {
       cwd: checkout,
       env: { GUARDRAILS_SEED_DIR: path.join(root, "none") },
-      routes: { "run list": [{ databaseId: 3, headSha: sha.x }] },
+      routes: {
+        "run list": [{ databaseId: 3, headSha: sha.x, event: "push" }],
+      },
     });
     expect(run.status).toBe(1);
     expect(run.stderr).toContain(
