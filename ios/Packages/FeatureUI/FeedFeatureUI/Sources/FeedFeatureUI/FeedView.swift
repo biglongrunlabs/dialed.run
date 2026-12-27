@@ -164,8 +164,11 @@ private struct Posts: View {
     }
   }
 
+  /// Every post is laid out. A lazy column guesses the heights it has not drawn,
+  /// and part of the way down it sometimes never settled, so the app stopped
+  /// answering. A slot far from view lets its photo go, which is what costs.
   private var column: some View {
-    LazyVStack(alignment: .leading, spacing: 0) {
+    VStack(alignment: .leading, spacing: 0) {
       ForEach(tiles) { tile in
         VStack(spacing: 0) {
           if tile.id != tiles.first?.id {
@@ -179,8 +182,6 @@ private struct Posts: View {
         .onDisappear { places.put(tile.id, at: nil) }
       }
       if model.more != .nothing {
-        // One row. As two loose ones, the list never came to rest part of the
-        // way down 20 posts, and the app stopped answering.
         VStack(alignment: .leading, spacing: 0) {
           PostBand()
           foot.padding(.vertical, Space.step6)

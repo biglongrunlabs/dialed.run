@@ -33,9 +33,8 @@ public struct PostPlace: Equatable, Sendable {
 }
 
 /// Where the posts are, so that the one being read can stay there when runs go
-/// in over it. A lazy stack only guesses the height of a post it has not drawn,
-/// and `scrollPosition` keeps the post's id but not always its place. Nothing
-/// is drawn from this, so it is not observed.
+/// in over it. `scrollPosition` keeps the post's id but not always its place.
+/// Nothing is drawn from this, so it is not observed.
 @MainActor
 public final class PostPlaces {
   /// A post to put back, and the share of the way down it to put it back by.
@@ -90,9 +89,8 @@ public final class PostPlaces {
     return held
   }
 
-  /// Puts the post back, and again if it did not land in its place: a lazy
-  /// stack finds a post by the heights it guesses. It leaves the feed alone once
-  /// the runner moves it. `drawn` waits until a scroll has been drawn.
+  /// Puts the post back, and again if it did not land in its place. It leaves
+  /// the feed alone once the runner moves it. `drawn` waits until a scroll has been drawn.
   @discardableResult
   public func keep(
     _ held: Held,
