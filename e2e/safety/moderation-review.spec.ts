@@ -13,6 +13,7 @@ import { eq, inArray } from "drizzle-orm";
 import { ulid } from "ulidx";
 
 import {
+  entryPhotos,
   moderationActions,
   notifications,
   outfitEntries,
@@ -27,6 +28,7 @@ import { signInAsOperator } from "../desk/operator";
 import { expect, test } from "../support/a11y";
 import { hydrated } from "../support/demo";
 import { withLocalDb } from "../support/local-db";
+import { putSamplePhotos } from "../support/media";
 import {
   handleOf,
   openRow,
@@ -51,6 +53,8 @@ test("Review · suspected CSAM asks again, in the row, Cancel focused", async ({
   const handle = handleOf("rude");
   const runId = newUlid();
   const entryId = newUlid();
+  const photoId = newUlid();
+  const photoKey = `entries/${runnerId}/${entryId}/${photoId}`;
   const now = nowSeconds();
   await seedRunnerRow(runnerId, handle);
   await withLocalDb(async ({ core }) => {
@@ -72,20 +76,29 @@ test("Review · suspected CSAM asks again, in the row, Cancel focused", async ({
       audience: "runners",
       createdAt: now - 3600,
     });
+    // Held by the classifier, so the row needs no report behind it.
+    await core.insert(entryPhotos).values({
+      id: photoId,
+      entryId,
+      photoKey,
+      position: 0,
+      screenStatus: "hidden_pending_review",
+    });
     await core.insert(reviewQueue).values({
       id: newUlid(),
-      subjectType: "entry",
-      subjectId: entryId,
-      source: "reports",
+      subjectType: "photo",
+      subjectId: photoId,
+      source: "classifier",
       status: "pending",
       createdAt: now - 600,
     });
   });
+  await putSamplePhotos([photoKey]);
   try {
     await signInAsOperator(page);
     await page.goto("/desk/review");
     await hydrated(page);
-    const row = queueRowFor(page, entryId);
+    const row = queueRowFor(page, photoId);
     await openRow(row);
     await row
       .getByRole("combobox", { name: /Why it comes down/ })
@@ -93,7 +106,7 @@ test("Review · suspected CSAM asks again, in the row, Cancel focused", async ({
     await row.getByRole("button", { name: "Remove as suspected CSAM" }).click();
     await expect(
       row.getByText(
-        "Remove this entry everywhere and keep the evidence for the report?",
+        "Remove this photo everywhere and keep the evidence for the report?",
       ),
     ).toBeVisible();
     // Round 29 #3: the quiet line, so nobody assumes the account closed.
@@ -112,8 +125,9 @@ test("Review · suspected CSAM asks again, in the row, Cancel focused", async ({
       row.getByRole("button", { name: "Remove as suspected CSAM" }),
     ).toBeFocused();
   } finally {
-    await removeQueueRows([entryId]);
+    await removeQueueRows([photoId]);
     await withLocalDb(async ({ core }) => {
+      await core.delete(entryPhotos).where(eq(entryPhotos.id, photoId));
       await core.delete(outfitEntries).where(eq(outfitEntries.id, entryId));
       await core.delete(runs).where(eq(runs.id, runId));
     });
