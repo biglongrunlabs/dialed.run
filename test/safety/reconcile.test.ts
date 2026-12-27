@@ -1,6 +1,6 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { outfitEntries, reports, reviewQueue } from "../../src/db/schema-core";
 import { env } from "../../src/env";
@@ -122,6 +122,43 @@ describe("reconciling reports that crossed the threshold and were never hidden",
       found: 0,
       hidden: 0,
     });
+  });
+
+  it("hides the subjects after one whose hide throws, and reports that one (#1337)", async () => {
+    const kits = [await reportedButNotHidden(), await reportedButNotHidden()];
+    // The one the sweep reaches first is refused: nothing is queued yet.
+    await core().run(
+      sql`CREATE TRIGGER refuse_first_review BEFORE INSERT ON review_queue WHEN NEW.subject_id = (SELECT min(subject_id) FROM reports) BEGIN SELECT RAISE(ABORT, 'review refused'); END`,
+    );
+    onTestFinished(async () => {
+      await core().run(sql`DROP TRIGGER IF EXISTS refuse_first_review`);
+    });
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {
+      // Sentry is disabled in tests and logs instead; read it here.
+    });
+    onTestFinished(() => {
+      logged.mockRestore();
+    });
+    const [refused = "", behind = ""] = kits.toSorted((a, b) =>
+      a.localeCompare(b),
+    );
+
+    const outcome = await reconcileUnhiddenReports(oweInCoreWhere, noPurge);
+
+    expect(outcome).toStrictEqual({ found: 2, hidden: 1 });
+    expect(await statusOf(refused)).toBe("ok");
+    expect(await statusOf(behind)).toBe("hidden_pending_review");
+    expect(logged.mock.calls).toStrictEqual([
+      [
+        "[sentry-disabled]",
+        {
+          surface: "report-reconcile",
+          subjectType: "entry",
+          subjectId: refused,
+        },
+        expect.any(Error),
+      ],
+    ]);
   });
 
   it("leaves a subject one report short alone", async () => {

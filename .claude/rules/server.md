@@ -218,6 +218,11 @@ Laws, not suggestions. Numbering is stable because code comments cite it;
    processing, notification insert) never fails the primary action. Catch,
    record status, let the retry machinery own it. The only errors a user sees
    are about the thing they asked for.
+   A cron's loop over rows holds each row's throw inside the loop, so one
+   bad row costs only its own turn, and every step of a firing goes in a
+   `failuresOf` list. `test/architecture/cron-loops.node.test.ts` holds both
+   (#1337); a loop that is right to stop says why on the line before it:
+   `// loop-aborts -- <reason>`.
 6. **Surface terminal failures.** When retries exhaust, the failure lands
    where a human eventually sees it: the user's own UI or the admin digest.
    Silent permanent failure is a bug.

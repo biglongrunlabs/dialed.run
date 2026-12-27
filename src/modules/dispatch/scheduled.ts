@@ -121,13 +121,23 @@ export async function handleScheduled(
   const upkeep: Upkeep = { ...liveUpkeep, ...options?.upkeep };
   const db = coreDb();
   const cronName = cronNameFor(controller.cron);
-  await db
-    .insert(cronCheckpoints)
-    .values({ cronName: cronName ?? "unknown", lastRunAt: nowSeconds() })
-    .onConflictDoUpdate({
-      target: cronCheckpoints.cronName,
-      set: { lastRunAt: nowSeconds() },
+  // Reported and passed over if it fails (law 5): the row only says when a
+  // cron last ran, and a throw here would cost the firing every step and
+  // the check-in that reports it (#1337).
+  try {
+    await db
+      .insert(cronCheckpoints)
+      .values({ cronName: cronName ?? "unknown", lastRunAt: nowSeconds() })
+      .onConflictDoUpdate({
+        target: cronCheckpoints.cronName,
+        set: { lastRunAt: nowSeconds() },
+      });
+  } catch (error) {
+    captureException(error, {
+      surface: "cron-heartbeat",
+      cron: controller.cron,
     });
+  }
 
   if (cronName === undefined) {
     // Config/code skew that the bindings-conformance test should have
@@ -340,7 +350,7 @@ async function runCron(
         // What the sweep just stopped re-driving goes on the Desk's Gave
         // up (R-119): the hour a product's day runs out, not the morning
         // after.
-        () => listAbandonedEnrichments(coreDb()),
+        () => listAbandonedEnrichments(coreDb(), captureException),
         () => drainOwedEmail(anomalies),
         () => reportHourlySpeed(upkeep.speedHourly, reporter),
       ]);

@@ -82,16 +82,25 @@ async function abandonStalledReads(
     .from(linkReads)
     .where(stillAbandoned);
   for (const { id, productId } of abandoned) {
-    await requestFirstRead(db, String(productId), deps);
-    await db
-      .update(linkReads)
-      .set({ status: "failed" })
-      .where(
-        and(
-          eq(linkReads.id, id),
-          stillAbandoned,
-          sql`${linkReads.productId} IS ${productId}`,
-        ),
-      );
+    // A read that throws stays `pending` for the next sweep, and costs
+    // neither the reads after it nor the re-sends that follow (#1337).
+    try {
+      await requestFirstRead(db, String(productId), deps);
+      await db
+        .update(linkReads)
+        .set({ status: "failed" })
+        .where(
+          and(
+            eq(linkReads.id, id),
+            stillAbandoned,
+            sql`${linkReads.productId} IS ${productId}`,
+          ),
+        );
+    } catch (error) {
+      deps.captureException(error, {
+        surface: "link-read-abandon",
+        readId: id,
+      });
+    }
   }
 }

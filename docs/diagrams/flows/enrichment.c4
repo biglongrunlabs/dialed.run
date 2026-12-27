@@ -363,6 +363,8 @@ views {
           **Guard: the parked facts.** Only a product failed past its first day that still holds the tries it parked is listed. The Gave up row and the clear of those facts are one batch, each re-checking that, so a product is listed once, and one an operator dropped does not come back the next hour. A failure after that (a Retry that fails again) is listed by the consumer at once.
 
           The system has stopped retrying, so a person is told. The daily digest reports it too. At most 100 a firing, oldest first; the rest wait for the next.
+
+          **If it fails:** a product whose batch throws is reported, stays parked for the next hour, and keeps none of the products after it from being listed.
         '''
       }
       // source: src/modules/ops/desk/gave-up.ts retryGaveUp, retryEnrichment, dropGaveUp; src/modules/enrichment/request.ts requestEnrichment; src/modules/ops/inputs.ts gaveUpRetryInput; src/lib/seen-revision.ts changedSinceLoaded
@@ -388,7 +390,7 @@ views {
         notes '''
           While the read runs the product is not claimed, so it stays `none` and no product sweep finds it. Its read is the link\'s own, re-driven here.
 
-          **If it fails:** both re-drives are one step of the firing, so if the reads\' re-drive throws (its update of day-old reads, or its read of the stalled ones), no product is re-driven that firing; the next one tries both again.
+          **If it fails:** both re-drives are one step of the firing, so if the reads\' re-drive throws (its read of the day-old reads, or of the stalled ones), no product is re-driven that firing; the next one tries both again.
 
           A read that lands past its two minutes, or fails, is not applied to the product. The product, if nothing has read it, is claimed then for its own enrichment, and the next save that links it can still apply a read that finished.
         '''

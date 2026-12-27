@@ -246,7 +246,7 @@ views {
 
           Past the two-minute deadline nothing waits on the read. The re-drive is for the shared row, which serves the next paste of the link.
 
-          **If it fails:** nothing catches it inside the sweep, so that hour\'s enrichment re-drive stops there, the products\' included. The firing\'s other hourly upkeep still runs, its check-in closes as an error, and the next hour finds the rows again.
+          **If it fails:** nothing catches this read inside the sweep, so that hour\'s enrichment re-drive stops there, the products\' included. (Giving up one day-old read is caught and reported by itself.) The firing\'s other hourly upkeep still runs, its check-in closes as an error, and the next hour finds the rows again.
         '''
       }
       // source: src/modules/enrichment/link-reads/sweep.ts redispatchStalledReads; src/lib/sql/queue-batch.ts redispatchEach; src/modules/dispatch/scheduled.ts runHourly, hourlyReport; src/modules/enrichment/link-reads/consume.ts fetchAndStore, markDone; src/modules/enrichment/snapshot.ts readSnapshotKey
