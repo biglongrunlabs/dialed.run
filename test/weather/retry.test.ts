@@ -21,6 +21,7 @@ import {
 } from "./fixtures/visual-crossing-observation";
 import { gaveUpUpsert } from "../../src/modules/ops/gave-up/gave-up";
 import { nowSeconds } from "../../src/lib/now";
+import { upsertManualBand } from "../../src/modules/weather/store";
 import { gaveUpRow } from "../gave-up-rows";
 import { countRow } from "../rate-limit-rows";
 import { WEATHER_CALLS_PER_DAY } from "../../src/modules/weather/budget";
@@ -939,6 +940,9 @@ describe("the line each firing logs", () => {
     await insertPendingRun({ userId: spent, lat: 75.5, lng: 35.1, startedAt });
     // Its one hour is still inside the settling margin.
     await insertPendingRun({ lat: 75.6, lng: 35.1, startedAt: nowSeconds() });
+    // Its runner set a band whose status write was lost: settled as that.
+    const banded = await insertPendingRun({ lat: 75.7, lng: 35.1, startedAt });
+    await upsertManualBand(banded, 4);
     // Nowhere to ask about, so it is taken and not attempted.
     await insertPendingRun({ startedAt });
     vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
@@ -948,9 +952,9 @@ describe("the line each firing logs", () => {
 
     expect(await linesOfPass()).toStrictEqual(
       line({
-        selected: 7,
-        attempted: 6,
-        attached: 1,
+        selected: 8,
+        attempted: 7,
+        attached: 2,
         awaitingHours: 1,
         failures: { "http-503": 2, timeout: 1 },
         budgetDenied: 1,

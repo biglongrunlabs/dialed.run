@@ -451,6 +451,25 @@ describe("attachObservation reports what it did", () => {
     ]);
   });
 
+  it("calls an error the adapter did not name unexpected, not storage", async () => {
+    const warn = silenceWarn();
+    const runId = await insertRun({ lat: 56.3, lng: 18.3 });
+    const broken = new Response("{}");
+    Object.defineProperty(broken, "ok", {
+      get: () => {
+        throw new RangeError("a bug");
+      },
+    });
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(broken);
+
+    await expect(attachObservation(runId)).resolves.toBe("pending");
+
+    expect(warn).toHaveBeenCalledWith(
+      NOT_FETCHED,
+      expect.objectContaining({ code: "unexpected", error: "RangeError" }),
+    );
+  });
+
   it.each([
     ["the budget's count", "DIALED_CORE", "rate_limits", 0],
     ["the cache's write", "DIALED_WEATHER", "weather_observations", 1],
