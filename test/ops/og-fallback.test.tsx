@@ -1,4 +1,4 @@
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { env } from "../../src/env";
 import {
@@ -125,14 +125,23 @@ afterEach(() => {
 });
 
 describe("a card in any script, with any emoji", () => {
-  // Each name with no face for it, drawn before any test loads one: satori
-  // may keep a face it was given for the cards after it.
-  const boxed = new Map<string, string>();
-  beforeAll(async () => {
-    for (const name of KIT) {
-      boxed.set(name, await svgOf([name], { store: EMPTY, faces: FACES }));
-    }
-  });
+  // First, and each drawing its own box before its face: satori may keep a
+  // face it was given for the cards after it. In the test, not a hook,
+  // since a mutant a hook covers runs every test (design 363).
+  it.each(KIT.map((name) => [name]))(
+    "draws %s from the store, where it drew a box before",
+    async (name) => {
+      watchTheNetwork();
+      const boxed = await svgOf([name], { store: EMPTY, faces: FACES });
+      const drawn = await svgOf([name], {
+        store: fixtureStore(),
+        faces: FACES,
+      });
+
+      expect(boxed).toContain("<svg");
+      expect(drawn).not.toBe(boxed);
+    },
+  );
 
   it("reads each face and emoji its kit needs from the store, and asks nothing else", async () => {
     const network = watchTheNetwork();
@@ -151,20 +160,6 @@ describe("a card in any script, with any emoji", () => {
       ]),
     );
   });
-
-  it.each(KIT.map((name) => [name]))(
-    "draws %s from the store, where it drew a box before",
-    async (name) => {
-      watchTheNetwork();
-      const drawn = await svgOf([name], {
-        store: fixtureStore(),
-        faces: FACES,
-      });
-
-      expect(boxed.get(name)).toContain("<svg");
-      expect(drawn).not.toBe(boxed.get(name));
-    },
-  );
 
   it("draws the emoji as its SVG", async () => {
     const svg = await svgOf(["🏃"], { store: fixtureStore(), faces: FACES });
