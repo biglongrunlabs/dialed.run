@@ -9,6 +9,11 @@ cannot — there was an assertion. It was just the wrong one.
 
 Your job is to make the test observe the behaviour, not to make the report empty.
 
+For a Swift package the rule ids start `swift-mutate/`: read
+[Swift packages](#swift-packages-swift-mutate) first. The rest of this guide is
+written for Stryker, and its advice on triage, hollow assertions and
+equivalence holds for Swift too.
+
 ## Two rule ids, two different remedies
 
 | Rule id               | What it means                                          | What to do                                                                                  |
@@ -92,8 +97,8 @@ There are two honest ways out:
 - **Measure it.** Re-run the push rung: the gate keeps no unexamined timeout in
   its cache, so each run measures them again and re-tests up to the limit more.
   Or raise `mutationTimeouts.retestLimit`, or run
-  `guardrails gate --mode=push --retest-all` once, which re-tests every one,
-  the cache's own timeouts included.
+  `npx --no-install guardrails-core gate --mode=push --retest-all` once,
+  which re-tests every one, the cache's own timeouts included.
 
 Never harden a loop just because it timed out, and never reshape code until
 stryker stops timing out on it: the finding goes away and nothing about the
@@ -134,6 +139,13 @@ flaky test, rather than a defect, is a common cause.
    It waits for the lock as long as a push does (`--timeout=<seconds>` to
    change that, `0` to try once) and exits 75 if the wait runs out. Run a
    wait that long in the background.
+
+   **Once it holds the lock, the run is capped**: at three times the median
+   of the same command's last successful holds, never under 20 minutes, and
+   at 60 minutes for a command with fewer than three. A run past its cap is
+   stopped and exits 124. A whole-repo run that is legitimately longer than
+   that needs `--max-hold=<seconds>` (or `mutationLock.maxHoldSeconds`); a
+   scoped run like the one above never comes near it.
 
    **`--mutate` takes a comma-separated file list**, not just one path. On a
    real paydown that is the difference between ~30 seconds and 20-odd minutes,
@@ -320,6 +332,112 @@ below.
    drop. Losing real coverage to silence an equivalent mutant is a worse trade
    than leaving the mutant.
 
+## Swift packages: `swift-mutate`
+
+The Swift pack has a runner of its own, not Stryker. It builds and tests the
+package once per mutant.
+
+| Rule id                        | What it means                                                      | What to do                                                                                   |
+| ------------------------------ | ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------- |
+| `swift-mutate/survived`        | Every test passed with the mutant in place.                        | Write or strengthen a test. First check that one runs the line at all.                       |
+| `swift-mutate/baseline-failed` | The package did not build, or its tests failed, before any mutant. | Fix the build or the tests: run `swift build --build-tests`, then `swift test`. No verdicts. |
+| `swift-mutate/build-timeout`   | The mutant's build ran out of time twice, so no test ran on it.    | If the machine was busy, run the gate again. Otherwise it is the owner's to decide (below).  |
+
+**There is no `no-coverage` for Swift.** The runner has no coverage data, so a
+mutant on a line no test runs is reported as `swift-mutate/survived`, and its
+message still says a test executes the line. Do not take that as given: find
+the test that calls the code. If there is none, write one before you think
+about equivalence.
+
+A mutant that does not compile is dropped, and one that times out is run again
+alone and counts as killed only if it times out again.
+
+### The operators
+
+The finding names the operator. What each one does, and what kills it:
+
+| Operator                | The mutant                                                                      | A test that kills it                                                      |
+| ----------------------- | ------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| `RelationalBoundary`    | `<` ↔ `<=`, `>` ↔ `>=`                                                          | The value **exactly on** the boundary.                                    |
+| `RelationalNegation`    | `<` ↔ `>=`, `>` ↔ `<=`                                                          | A value on either side.                                                   |
+| `EqualityOperator`      | `==` ↔ `!=`, `===` ↔ `!==`                                                      | One equal pair and one unequal pair.                                      |
+| `LogicalOperator`       | `&&` ↔ `\|\|`                                                                   | An input where exactly one side is true.                                  |
+| `ConditionalExpression` | An `if`, `while` or ternary condition becomes `true`, then `false`              | An input for each branch, with results that differ.                       |
+| `GuardNegation`         | A `guard` condition is negated                                                  | One input that passes the guard and one that leaves by it.                |
+| `BooleanLiteral`        | `true` ↔ `false`; a prefix `!` removed                                          | An assertion on what the flag changes.                                    |
+| `IntegerLiteral`        | A number one higher (`1` becomes `0`)                                           | The exact result, or the inputs either side of a limit.                   |
+| `StringLiteral`         | A string emptied; an empty one filled                                           | The exact text.                                                           |
+| `ArithmeticOperator`    | `+` ↔ `-`, `*` ↔ `/`, `%` to `*`                                                | Operands other than 0 and 1, and the exact result.                        |
+| `AssignmentOperator`    | `+=` ↔ `-=`, `*=` ↔ `/=`                                                        | The same.                                                                 |
+| `UnaryOperator`         | A prefix `-` removed                                                            | A non-zero value, with its sign asserted.                                 |
+| `BlockStatement`        | A function's body emptied, or made to return `0`, `""`, `false`, `nil`…         | The effect it has, or a result that is not that plain value.              |
+| `NilCoalescing`         | `a ?? b` becomes `b`                                                            | A non-`nil` `a` that differs from `b`.                                    |
+| `OptionalChain`         | `a?.b` becomes `a!.b`                                                           | A `nil` `a`: the mutant crashes, which is a kill.                         |
+| `IsEmptyNegation`       | `x.isEmpty` becomes `!x.isEmpty`                                                | One empty and one non-empty collection.                                   |
+| `MethodSwap`            | `min` ↔ `max`, `first` ↔ `last`, `prefix` ↔ `suffix`, `allSatisfy` ↔ `contains` | Two or more **different** elements; for the predicates, a mix of matches. |
+
+### Swift Testing idioms
+
+**A boundary: one case per side, and the value itself.** Arguments keep it to
+one test. `zip` pairs them; two bare collections would run every combination.
+
+```swift
+@Test(arguments: zip([999, 1000, 1001], ["bronze", "gold", "gold"]))
+func tierAtTheBoundary(spend: Int, expected: String) {
+    #expect(tier(spend) == expected)
+}
+```
+
+`zip` stops at the shorter list without a word, so a missing expectation is a
+missing case. An array of tuples cannot lose one.
+
+**A constant: write the number in the test.** `#expect(retryLimit == 3)` or,
+better, a test of the third and fourth attempt. An expectation computed from
+the constant under test moves with the mutant and never fails.
+
+**An error: name it.** `#expect(throws: ParseError.empty) { try parse("") }`
+fails when another case is thrown. `#expect(throws: (any Error).self)` does
+not, so the mutant that takes the wrong path survives.
+
+**An optional: unwrap with `#require`.** `let first = try #require(rows.first)`
+fails the test on `nil`. An `if let` around the assertions skips them.
+
+**A call that must happen: `confirmation`.** For a callback, use
+`await confirmation(expectedCount: 1) { confirm in … }`. An `#expect` inside a
+closure that is never called checks nothing.
+
+### Running it yourself
+
+The gate leaves its request and report in
+`.guardrails/mutation/<package>/`, where `<package>` is the package's directory
+with `/` as `__`. To run the same mutants again after you change a test:
+
+```sh
+node ./node_modules/guardrails-core/dist/cli.mjs lock -- \
+  node ./node_modules/guardrails-core/dist/cli.mjs swift-mutate \
+  --request .guardrails/mutation/ios__Packages__Core/request.json
+```
+
+then read `report.json` beside it. The exit code is 0 whenever a report was
+written, survivors or not, so read the report. The request holds the line
+ranges of the change it was made for: once you edit the **source**, run the
+gate again instead.
+
+`npx --no-install guardrails-core swift-mutate --all` mutates every file in
+scope of every Swift stack, and exits 1 on a survivor. It can take hours: it is
+for a baseline, not for this loop.
+
+### The disable directive is a suppression
+
+`// guardrails-mutate:disable-next-line <operator> -- <why>`, on the line above
+the mutant, stops that operator on that line. It is not a fix. The diff-auditor
+reports it as `mutation-suppress`, and it needs a grant like a
+`// Stryker disable`: ask the developer, as the next section says. That holds
+for `swift-mutate/build-timeout` as well, whose message names the directive.
+Name the one operator, never `all`.
+
+Before asking, try to remove the equivalence, as above.
+
 ## Exemptions need a human
 
 A `// Stryker disable` directive is a gate-weakening suppression, and the
@@ -332,17 +450,17 @@ diff-auditor treats it as one. It requires an entry in
 - the equivalence argument, or what you tried and why it cannot work,
 - what stops being checked once it is granted.
 
-Do not hand-write the key — `guardrails sanction` derives it for you. Run it
-(`--from=<manifest>` to work from a blocking manifest, or with no flag to read
-the working diff) and it prints, for every suppression that would need a grant:
-the exact key from the auditor's own lexer, the real `count`, a ready-to-paste
-`sanctionedSuppressions` entry, what stops being checked, and how many grants of
-that shape the repo already holds. It writes nothing — there is no `--apply`,
-deliberately. The entry it prints is what you take to the developer, and the
-precedent count is the number that should start that conversation rather than
-end it. If the developer's approval reached you through another agent, write
-nothing: hand the derived entry back to the session that asked them. That
-session writes it.
+Do not hand-write the key — `npx --no-install guardrails-core sanction` derives
+it for you. Run it (`--from=<manifest>` to work from a blocking manifest, or
+with no flag to read the working diff) and it prints, for every suppression
+that would need a grant: the exact key from the auditor's own lexer, the real
+`count`, a ready-to-paste `sanctionedSuppressions` entry, what stops being
+checked, and how many grants of that shape the repo already holds. It writes
+nothing — there is no `--apply`, deliberately. The entry it prints is what you
+take to the developer, and the precedent count is the number that should start
+that conversation rather than end it. If the developer's approval reached you
+through another agent, write nothing: hand the derived entry back to the
+session that asked them. That session writes it.
 
 The counted entry is always the proposal. Where the file's path or header
 **reads as** generated, an `ALSO CONSIDER` block offers the whole-file

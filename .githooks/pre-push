@@ -1,4 +1,7 @@
 #!/bin/sh
+# Run extra tests that create Git repositories in a subshell, for example
+# (unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR && npm test)
+# Otherwise their Git commands can change this checkout's index or config.
 # The branch-wide rung of the tool-agnostic guardrail floor, and the companion
 # to `.githooks/pre-commit`.
 #
@@ -10,7 +13,7 @@
 #
 # Activate with:
 #   git config core.hooksPath .githooks
-# `guardrails init --apply` and `guardrails install-hooks` do that for you --
+# `init --apply` and `install-hooks` do that for you --
 # UNLESS core.hooksPath already points at another hooks directory, which they
 # will not overwrite. In that case add `sh .githooks/pre-push` to the pre-push
 # hook you already have.
@@ -48,7 +51,7 @@ if [ "$status" -eq 75 ]; then
 fi
 
 if [ "$status" -ne 0 ]; then
-  echo "guardrails: push blocked — resolve violations or run 'guardrails verify'." >&2
+  echo "guardrails: push blocked — resolve violations or run 'npx --no-install guardrails-core verify'." >&2
   exit 1
 fi
 
