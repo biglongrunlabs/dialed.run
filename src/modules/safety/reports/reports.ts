@@ -50,6 +50,7 @@ import { rowWhere } from "../../../lib/sql/row-where";
 import { orSqlNull } from "../../../lib/sql/sql-null";
 
 import { Uncounted } from "../../ops/limits";
+import { captureException } from "../../ops/sentry";
 import {
   operatorEmailMessage,
   type EmailReceipt,
@@ -558,7 +559,7 @@ export async function reconcileUnhiddenReports(
 
   const outcome: ReconcileReport = { found: over.length, hidden: 0 };
   const now = nowSeconds();
-  for (const row of over) {
+  const reconcileOne = async (row: (typeof over)[number]) => {
     const isAtOnce = row.firstAtOnce !== null;
     const canHide = await canHideNow(isAtOnce, now);
     // A person may decide it between that read and this batch, or its owner
@@ -589,13 +590,24 @@ export async function reconcileUnhiddenReports(
           );
     // Queued is reconciled either way: its row is the marker, so the
     // sweep never comes back to hide what the breaker held back.
-    outcome.hidden += await hidePendingReview(
-      row.subjectType,
-      row.subjectId,
-      alerts,
-      purge,
-      { canHide, isAtOnce, heldTo },
-    );
+    return hidePendingReview(row.subjectType, row.subjectId, alerts, purge, {
+      canHide,
+      isAtOnce,
+      heldTo,
+    });
+  };
+  // One subject's throw costs only that subject (#1337): it is still
+  // unhidden, so the next firing finds it again.
+  for (const row of over) {
+    try {
+      outcome.hidden += await reconcileOne(row);
+    } catch (error) {
+      captureException(error, {
+        surface: "report-reconcile",
+        subjectType: row.subjectType,
+        subjectId: row.subjectId,
+      });
+    }
   }
   return outcome;
 }

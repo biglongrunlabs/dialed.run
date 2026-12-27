@@ -36,6 +36,7 @@ function builtPost(entryId: string): string {
 test("the author's own entry under review: the tag in the author row on the card, the band on D", async ({
   page,
   baseURL,
+  afterwards,
 }) => {
   if (baseURL === undefined) throw new Error("no baseURL");
 
@@ -54,6 +55,8 @@ test("the author's own entry under review: the tag in the author row on the card
 
   // ---- What we built --------------------------------------------------
   const rows = seeded();
+  afterwards(() => removeSeeded(rows));
+
   const { entryId } = await seedEntry(rows, {
     userId: await feedUserId(),
     place: { lat: 61.4, lng: 12.41 },
@@ -62,47 +65,43 @@ test("the author's own entry under review: the tag in the author row on the card
     moderationStatus: "hidden_pending_review",
   });
 
-  try {
-    await page.setViewportSize(PHONE);
-    await page.goto("/feed");
-    await hydrated(page);
-    // Following, where the author's own shared entries sit among the rest.
-    await page.getByRole("button", { name: "Following" }).click();
-    const post = page.locator(builtPost(entryId));
-    await expect(post).toBeVisible();
+  await page.setViewportSize(PHONE);
+  await page.goto("/feed");
+  await hydrated(page);
+  // Following, where the author's own shared entries sit among the rest.
+  await page.getByRole("button", { name: "Following" }).click();
+  const post = page.locator(builtPost(entryId));
+  await expect(post).toBeVisible();
 
-    expect(await partsIn(page, builtPost(entryId))).toEqual(drawn.parts);
-    // Its visible words are the board's; what is said aloud is the
-    // ruling's sentence.
-    expect(
-      await post
-        .locator('[data-part="review-tag"] > [aria-hidden="true"]')
-        .innerText(),
-    ).toBe(drawn.tag);
-    await expect(post.locator('a[href^="/feed/entry/"]')).toHaveAccessibleName(
-      /Under review, other runners can't see this/u,
-    );
-    // "· You" drawn after its time, the dot said as a comma (#1639 A10).
-    const you = post.getByText(/You$/u);
-    await expect(you).toBeVisible();
-    expect(await drawnTextsOf(you)).toEqual([
-      expect.stringMatching(/\u{A0}· You$/u),
-    ]);
+  expect(await partsIn(page, builtPost(entryId))).toEqual(drawn.parts);
+  // Its visible words are the board's; what is said aloud is the
+  // ruling's sentence.
+  expect(
+    await post
+      .locator('[data-part="review-tag"] > [aria-hidden="true"]')
+      .innerText(),
+  ).toBe(drawn.tag);
+  await expect(post.locator('a[href^="/feed/entry/"]')).toHaveAccessibleName(
+    /Under review, other runners can't see this/u,
+  );
+  // "· You" drawn after its time, the dot said as a comma (#1639 A10).
+  const you = post.getByText(/You$/u);
+  await expect(you).toBeVisible();
+  expect(await drawnTextsOf(you)).toEqual([
+    expect.stringMatching(/\u{A0}· You$/u),
+  ]);
 
-    await page.goto(`/feed/entry/${entryId}`);
-    await hydrated(page);
-    const band = page.locator('[data-part="notice-band"]');
-    await expect(band).toContainText(
-      "Other runners can't see this while we look at it.",
-    );
-    await expect(band).toContainText(
-      "You can still change its pieces or delete it.",
-    );
-    expect(await band.locator("span").first().innerText()).toBe(
-      "HIDDEN WHILE WE CHECK",
-    );
-    await expect(page.locator('[data-part="review-tag"]')).toHaveCount(0);
-  } finally {
-    await removeSeeded(rows);
-  }
+  await page.goto(`/feed/entry/${entryId}`);
+  await hydrated(page);
+  const band = page.locator('[data-part="notice-band"]');
+  await expect(band).toContainText(
+    "Other runners can't see this while we look at it.",
+  );
+  await expect(band).toContainText(
+    "You can still change its pieces or delete it.",
+  );
+  expect(await band.locator("span").first().innerText()).toBe(
+    "HIDDEN WHILE WE CHECK",
+  );
+  await expect(page.locator('[data-part="review-tag"]')).toHaveCount(0);
 });

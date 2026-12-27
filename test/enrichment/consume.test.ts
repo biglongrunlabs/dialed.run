@@ -1,5 +1,13 @@
 import { and, eq, sql } from "drizzle-orm";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest";
 
 import {
   brandDomains,
@@ -1680,6 +1688,13 @@ async function expectNothingParked(productId: string): Promise<void> {
   expect(row.extractionTries).toBeNull();
 }
 
+/**
+A reporter for a pass that has nothing to report: what it is told, it throws.
+*/
+function unexpected(error: unknown): never {
+  throw error;
+}
+
 describe("listAbandonedEnrichments: the hour the day runs out", () => {
   afterEach(() => {
     vi.restoreAllMocks();
@@ -1689,7 +1704,7 @@ describe("listAbandonedEnrichments: the hour the day runs out", () => {
     const productId = await parked(DAY + 60, { extractionTries: 4 });
     const gap = beforeNextWriteBatch(() => finish(productId));
 
-    await listAbandonedEnrichments(db());
+    await listAbandonedEnrichments(db(), unexpected);
 
     expect(gap.fired()).toBe(true);
     expect(await gaveUpRow("enrichment", productId)).toBeUndefined();
@@ -1703,7 +1718,7 @@ describe("listAbandonedEnrichments: the hour the day runs out", () => {
       extractionTries: 7,
     });
 
-    await listAbandonedEnrichments(db());
+    await listAbandonedEnrichments(db(), unexpected);
 
     expect(await gaveUpRow("enrichment", productId)).toMatchObject({
       reason: "The shop returned 403. It may be blocking us.",
@@ -1717,7 +1732,7 @@ describe("listAbandonedEnrichments: the hour the day runs out", () => {
   it("lists a parked dead letter with the dead letter's reason and no detail", async () => {
     const productId = await parked(DAY + 60, { extractionTries: 4 });
 
-    await listAbandonedEnrichments(db());
+    await listAbandonedEnrichments(db(), unexpected);
 
     const row = await gaveUpRow("enrichment", productId);
     expect(row).toMatchObject({ reason: DEAD_LETTER_REASON, tries: 4 });
@@ -1730,7 +1745,7 @@ describe("listAbandonedEnrichments: the hour the day runs out", () => {
       extractionTries: 3,
     });
 
-    await listAbandonedEnrichments(db());
+    await listAbandonedEnrichments(db(), unexpected);
 
     expect(await gaveUpRow("enrichment", productId)).toBeUndefined();
     const row = await rowOf(productId);
@@ -1742,10 +1757,10 @@ describe("listAbandonedEnrichments: the hour the day runs out", () => {
       extractionError: "Page returned 404",
       extractionTries: 3,
     });
-    await listAbandonedEnrichments(db());
+    await listAbandonedEnrichments(db(), unexpected);
     await db().delete(gaveUp).where(eq(gaveUp.subjectId, productId));
 
-    await listAbandonedEnrichments(db());
+    await listAbandonedEnrichments(db(), unexpected);
 
     expect(await gaveUpRow("enrichment", productId)).toBeUndefined();
   });
@@ -1756,7 +1771,7 @@ describe("listAbandonedEnrichments: the hour the day runs out", () => {
       extractionTries: 3,
     });
 
-    await listAbandonedEnrichments(db());
+    await listAbandonedEnrichments(db(), unexpected);
 
     expect(await gaveUpRow("enrichment", productId)).toBeUndefined();
   });
@@ -1768,7 +1783,7 @@ describe("listAbandonedEnrichments: the hour the day runs out", () => {
     });
     const at = nowSeconds() + 5;
 
-    await listAbandonedEnrichments(db(), at);
+    await listAbandonedEnrichments(db(), unexpected, at);
 
     expect(await gaveUpRow("enrichment", productId)).toMatchObject({
       firstFailedAt: at,
@@ -2028,6 +2043,31 @@ describe("a page with more tags open than the cap", () => {
 });
 
 describe("listAbandonedEnrichments: one firing's share", () => {
+  it("lists the products after one whose listing throws, and reports that one (#1337)", async () => {
+    const refused = await parked(DAY + 600, { extractionTries: 6 });
+    const behind = await parked(DAY + 60, { extractionTries: 6 });
+    await db().run(
+      sql.raw(
+        `CREATE TRIGGER refuse_gave_up BEFORE INSERT ON gave_up WHEN NEW.subject_id = '${refused}' BEGIN SELECT RAISE(ABORT, 'listing refused'); END`,
+      ),
+    );
+    onTestFinished(async () => {
+      await db().run(sql`DROP TRIGGER IF EXISTS refuse_gave_up`);
+    });
+    const report = vi.fn();
+
+    await listAbandonedEnrichments(db(), report);
+
+    expect(await gaveUpRow("enrichment", behind)).toBeDefined();
+    expect(await gaveUpRow("enrichment", refused)).toBeUndefined();
+    expect(report.mock.calls).toStrictEqual([
+      [
+        expect.any(Error),
+        { surface: "enrichment-abandon", productId: refused },
+      ],
+    ]);
+  });
+
   it("lists the oldest ABANDONED_PER_FIRING and leaves the rest for the next firing", async () => {
     const oldest = await parked(DAY + 600, { extractionTries: 6 });
     for (let index = 1; index < ABANDONED_PER_FIRING; index += 1) {
@@ -2035,14 +2075,14 @@ describe("listAbandonedEnrichments: one firing's share", () => {
     }
     const newest = await parked(DAY + 30, { extractionTries: 6 });
 
-    await listAbandonedEnrichments(db());
+    await listAbandonedEnrichments(db(), unexpected);
 
     expect(await gaveUpRow("enrichment", oldest)).toBeDefined();
     expect(await gaveUpRow("enrichment", newest)).toBeUndefined();
     const waiting = await rowOf(newest);
     expect(waiting.extractionTries).toBe(6);
 
-    await listAbandonedEnrichments(db());
+    await listAbandonedEnrichments(db(), unexpected);
 
     expect(await gaveUpRow("enrichment", newest)).toBeDefined();
   });
@@ -2561,6 +2601,58 @@ describe("handleEnrichmentBatch: a proxy call the day's count refuses", () => {
 
     expect(hasCalledTheProxy(fetchImpl)).toBe(false);
   });
+});
+
+/**
+A shop that refuses, and a proxy with no room for the call.
+*/
+function proxyAnswering(status: number): typeof fetch {
+  return (input) =>
+    Promise.resolve(
+      new Response("", {
+        status: urlOf(input).startsWith("https://api.firecrawl.dev/")
+          ? status
+          : 403,
+      }),
+    );
+}
+
+describe("handleEnrichmentBatch: a proxy with no room (#1431)", () => {
+  beforeEach(async () => {
+    await db().delete(rateLimits);
+  });
+
+  it.each([429, 402])(
+    "fails the try on a %i without blaming the link, and the sweep's next try asks the proxy again",
+    async (status) => {
+      const productId = await pendingProduct();
+      const link = await linkOf(productId);
+      const deps = {
+        ...depsWith(vi.fn(proxyAnswering(status))),
+        proxyApiKey: "k",
+      };
+
+      await consumeWith(productId, deps);
+
+      expect(await rowOf(productId)).toMatchObject({
+        extractionStatus: "failed",
+        extractionError: `Proxy returned ${String(status)}`,
+        extractionTries: 1,
+      });
+      expect(await linkOf(productId)).toStrictEqual(link);
+      expect(deps.captureException).toHaveBeenCalledOnce();
+      expect(await limitCountOf("proxy-call")).toBe(1);
+
+      await repend(productId);
+      await consumeWith(productId, {
+        ...deps,
+        fetchImpl: vi.fn(refusingWithProxy),
+      });
+
+      expect(await statusOf(productId)).toBe("done");
+      expect(await limitCountOf("proxy-call")).toBe(2);
+    },
+  );
 });
 
 describe("handleEnrichmentBatch: a proxy count the database fails (#1883)", () => {

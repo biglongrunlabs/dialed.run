@@ -27,10 +27,17 @@
  * the statement's hundred, so two or more are reported unless their proved
  * bounds add up to `IN_LIST_CHUNK` or less (#491).
  *
+ * A multi-row insert, `.values(rows)`, binds every column of every row
+ * (#1852, #1614), so its rows are held to the same verdicts, and to at most
+ * as many as fit D1's hundred beside what the statement's
+ * `onConflictDoUpdate` binds (#2240). The columns are read from the rows'
+ * type and the table's, never from a comment. A value bound inside a
+ * condition some other function builds is not counted.
+ *
  * Anything else is reported. What caps a list the rule cannot read (a
  * schema's `.max`, a limit inside another helper) is said on the line
- * before the `inArray`, before the declaration that makes the list, or
- * before the call that hands it over:
+ * before the `inArray` or the insert, before the declaration that makes
+ * the list, or before the call that hands it over:
  *
  *     // in-list-bounded -- <what caps the list>
  *
@@ -43,17 +50,26 @@ import ts from "typescript";
 import { optOutAbove, reportMarkers, type OptOut } from "./opt-out.ts";
 import {
   bodyReader,
+  builtAs,
   declarationOf,
+  eachNode,
   isFunctionLike,
   isNamedHelper,
   typeAtPath,
   typedRule,
   valueDeclarationOf,
+  unwrap,
   type FunctionLike,
   type Report,
 } from "./typed.ts";
 
 const MARKER = "in-list-bounded";
+
+/**
+The most values D1 binds in one statement; the local D1's own cap is
+pinned by `test/platform/d1-statement-limits.test.ts`.
+*/
+const D1_BOUND_PARAMETERS = 100;
 
 /**
 Where `readInChunks`, `chunked` and `IN_LIST_CHUNK` live.
@@ -109,11 +125,33 @@ function unbounded(why: string): Verdict {
 }
 
 /**
+ * What a statement asks of a list: an IN list's items, or an insert's rows
+ * of `width` bound values each, and the most of them it may hold.
+ */
+interface Room {
+  readonly most: number;
+  readonly width: number | undefined;
+}
+
+/**
 A list at a call: an argument, then which of its properties.
 */
-interface Located {
+interface Located extends Room {
   readonly expression: ts.Expression;
   readonly path: readonly string[];
+}
+
+/**
+ * Why a list is refused: unbounded, or more rows than its insert has room
+ * for. An IN list's bound is held to the cap as it is read.
+ */
+function refusalOf(verdict: Verdict, room: Room): string | undefined {
+  if (verdict.kind === "unbounded") return verdict.why;
+  if (verdict.kind === "settled" || room.width === undefined) return undefined;
+  const count = verdict.kind === "fixed" ? verdict.length : verdict.bound;
+  return count !== undefined && count > room.most
+    ? `may hold ${String(count)}`
+    : undefined;
 }
 
 type OnOptOut = (optOut: OptOut) => void;
@@ -315,6 +353,185 @@ function createReader(program: ts.Program) {
 }
 
 type Reader = ReturnType<typeof createReader>;
+
+const CONFLICT_UPDATES: ReadonlySet<string> = new Set(["onConflictDoUpdate"]);
+const INSERTS: ReadonlySet<string> = new Set(["insert"]);
+const ROWS: ReadonlySet<string> = new Set(["values"]);
+
+function partsOf(type: ts.Type): readonly ts.Type[] {
+  return type.isUnion() ? type.types : [type];
+}
+
+/**
+What goes into a call or a template: its arguments, or its `${}`s.
+*/
+function operandsOf(node: ts.Node): readonly ts.Expression[] {
+  if (ts.isCallExpression(node)) return node.arguments;
+  const template = ts.isTaggedTemplateExpression(node)
+    ? node.template
+    : undefined;
+  return template !== undefined && ts.isTemplateExpression(template)
+    ? template.templateSpans.map((span) => span.expression)
+    : [];
+}
+
+/**
+The values written in an object, and in any object inside it.
+*/
+function writtenIn(expression: ts.Expression): readonly ts.Expression[] {
+  const value = unwrap(expression);
+  return ts.isObjectLiteralExpression(value)
+    ? value.properties.flatMap((property) =>
+        ts.isPropertyAssignment(property)
+          ? writtenIn(property.initializer)
+          : [],
+      )
+    : [value];
+}
+
+/**
+ * How many rows an insert has room for: D1's cap, less what its
+ * `onConflictDoUpdate` binds, over what one row binds.
+ */
+function createInsertReader(reader: Reader) {
+  const { checker } = reader;
+
+  /**
+  Whether a value goes into the statement as SQL (a column too), not bound.
+  */
+  function isSql(type: ts.Type): boolean {
+    const parts = partsOf(type).filter((part) => (part.flags & NULLISH) === 0);
+    return (
+      parts.length > 0 &&
+      parts.every(
+        (part) => checker.getPropertyOfType(part, "getSQL") !== undefined,
+      )
+    );
+  }
+
+  /**
+  The properties of an object's type that bind a value.
+  */
+  function boundProperties(type: ts.Type, at: ts.Node): readonly string[] {
+    return checker
+      .getPropertiesOfType(type)
+      .filter(
+        (property) => !isSql(checker.getTypeOfSymbolAtLocation(property, at)),
+      )
+      .map((property) => property.name);
+  }
+
+  function tableOf(call: ts.CallExpression): ts.Type | undefined {
+    const callee = call.expression;
+    if (!ts.isPropertyAccessExpression(callee)) return undefined;
+    const insert = builtAs(checker, unwrap(callee.expression));
+    const table =
+      ts.isCallExpression(insert) && reader.isDrizzle(insert, INSERTS)
+        ? insert.arguments[0]
+        : undefined;
+    return table && checker.getTypeAtLocation(table);
+  }
+
+  /**
+  The types a row can be: every part of the list's items' union.
+  */
+  function rowTypes(rows: ts.Expression): readonly ts.Type[] {
+    return partsOf(checker.getTypeAtLocation(rows)).flatMap((part) => {
+      const row = checker.getIndexTypeOfType(part, ts.IndexKind.Number);
+      return row === undefined ? [] : partsOf(row);
+    });
+  }
+
+  /**
+  How many of the table's columns a row binds a value for.
+  */
+  function rowWidth(call: ts.CallExpression, rows: ts.Expression): number {
+    const table = tableOf(call);
+    const names = rowTypes(rows)
+      .flatMap((row) => boundProperties(row, rows))
+      .filter(
+        (name) =>
+          table === undefined ||
+          checker.getPropertyOfType(table, name) !== undefined,
+      );
+    return Math.max(new Set(names).size, 1);
+  }
+
+  /**
+  The values SQL written in place binds: `eq(t.a, x)`, `sql\`${x}\``.
+  */
+  function boundIn(sql: ts.Expression): number {
+    const operands = operandsOf(builtAs(checker, unwrap(sql)));
+    let count = 0;
+    for (const operand of operands) {
+      count += boundBy(operand);
+    }
+    return count;
+  }
+
+  /**
+  One for a value, and what SQL binds for SQL.
+  */
+  function boundBy(expression: ts.Expression): number {
+    return isSql(checker.getTypeAtLocation(expression))
+      ? boundIn(expression)
+      : 1;
+  }
+
+  /**
+  What an `onConflictDoUpdate({ set, setWhere })` binds.
+  */
+  function boundByUpdate(call: ts.CallExpression): number {
+    const config = call.arguments[0];
+    if (config === undefined) return 0;
+    const set = typeAtPath(checker, config, ["set"]);
+    const values = set === undefined ? [] : boundProperties(set, config);
+    // What the SQL written in the config binds: a condition, or a column
+    // set to an expression. The plain values are counted by type above.
+    const written = writtenIn(config).filter((value) =>
+      isSql(checker.getTypeAtLocation(value)),
+    );
+    let count = values.length;
+    for (const value of written) count += boundIn(value);
+    return count;
+  }
+
+  /**
+  The most any `onConflictDoUpdate` called on this builder binds.
+  */
+  function boundAfter(builder: ts.Expression): number {
+    const access = builder.parent;
+    const call = access.parent;
+    if (
+      ts.isPropertyAccessExpression(access) &&
+      access.expression === builder &&
+      ts.isCallExpression(call)
+    ) {
+      const own = reader.isDrizzle(call, CONFLICT_UPDATES)
+        ? boundByUpdate(call)
+        : 0;
+      return own + boundAfter(call);
+    }
+    if (!ts.isVariableDeclaration(access)) return 0;
+    let most = 0;
+    eachNode(access.getSourceFile(), (node) => {
+      const isUse =
+        ts.isIdentifier(node) &&
+        node !== access.name &&
+        valueDeclarationOf(checker, node) === access;
+      if (isUse) most = Math.max(most, boundAfter(node));
+    });
+    return most;
+  }
+
+  return {
+    roomFor(call: ts.CallExpression, rows: ts.Expression): Room {
+      const width = rowWidth(call, rows);
+      const room = D1_BOUND_PARAMETERS - boundAfter(call);
+      return { width, most: Math.floor(room / width) };
+    },
+  };
+}
 
 const IN_LISTS: ReadonlySet<string> = new Set(["inArray", "notInArray"]);
 const LIMITS: ReadonlySet<string> = new Set(["limit"]);
@@ -719,55 +936,71 @@ function ignoreOptOut(): void {
 }
 
 /**
- * The lists each function puts into an IN list from its parameters,
- * through any helpers it calls, for one program.
+ * The lists each function puts into an IN list or an insert from its
+ * parameters, through any helpers it calls, for one program.
  */
 function createHelpers(reader: Reader) {
   const quiet = createClassifier(reader, ignoreOptOut);
+  const inserts = createInsertReader(reader);
 
   /**
-  The IN list a call makes, or the lists it hands a helper, once each.
+  The list drizzle's own call binds: an IN list, or an insert's rows.
   */
-  function listsAt(call: ts.CallExpression): readonly Located[] {
+  function ownList(call: ts.CallExpression): Located | undefined {
     if (reader.isDrizzle(call, IN_LISTS)) {
       const list = call.arguments[1];
-      return list === undefined ? [] : [{ expression: list, path: [] }];
+      const room = { most: reader.cap, width: undefined };
+      return list && { expression: list, path: [], ...room };
     }
+    const [rows] = call.arguments;
+    return rows !== undefined && reader.isDrizzle(call, ROWS)
+      ? { expression: rows, path: [], ...inserts.roomFor(call, rows) }
+      : undefined;
+  }
+
+  /**
+  The list a call binds, or the lists it hands a helper, once each.
+  */
+  function listsAt(call: ts.CallExpression): readonly Located[] {
+    const own = ownList(call);
+    if (own !== undefined) return [own];
     const fn = declarationOf(reader.checker, call);
     if (fn === undefined) return [];
-    const lists: Located[] = [];
-    const seen = new Set<string>();
+    const lists = new Map<string, Located>();
     for (const origin of helperOrigins(fn)) {
       const argument =
         call.arguments[origin.index] ??
         fn.parameters[origin.index]?.initializer;
       const key = [origin.index, ...origin.path].join(".");
-      if (argument === undefined || seen.has(key)) {
-        continue;
-      }
-
-      seen.add(key);
-      lists.push({ expression: argument, path: origin.path });
+      const { path, most, width } = origin;
+      const isTightest = most < (lists.get(key)?.most ?? Infinity);
+      if (argument === undefined || !isTightest) continue;
+      lists.set(key, { expression: argument, path, most, width });
     }
-    return lists;
+    return [...lists].map(([, list]) => list);
   }
 
   /**
-  The parameters a function puts into an IN list, through any helpers it calls.
+  The parameters a function puts into an IN list or an insert, through any helpers it calls.
   */
-  const helperOrigins = bodyReader<Origin>((node, fn) => {
+  const helperOrigins = bodyReader<Origin & Room>((node, fn) => {
     if (!ts.isCallExpression(node) || optOutAbove(MARKER, node) !== undefined) {
       return [];
     }
     return listsAt(node).flatMap((located) => {
       const verdict = quiet.classify(located);
-      return verdict.kind === "runtime"
-        ? verdict.origins.filter((origin) => origin.fn === fn)
-        : [];
+      if (verdict.kind !== "runtime") return [];
+      const { width } = located;
+      // What the helper adds to the caller's rows takes their room.
+      const most =
+        width === undefined ? located.most : located.most - verdict.bound;
+      return verdict.origins
+        .filter((origin) => origin.fn === fn)
+        .map((origin) => ({ ...origin, most, width }));
     });
   });
 
-  return { listsAt, helperOrigins };
+  return { ownList, listsAt, helperOrigins };
 }
 
 type Helpers = ReturnType<typeof createHelpers>;
@@ -790,7 +1023,7 @@ const meta: Rule.RuleMetaData = {
   type: "problem",
   docs: {
     description:
-      "An IN list read at run time is chunked, a subquery, or states what caps it, under D1's 100 bound parameters (#1584).",
+      "An IN list or an insert's rows, read at run time, are chunked, or state what caps them, under D1's 100 bound parameters (#1584, #1852).",
   },
   schema: [],
   messages: {
@@ -800,14 +1033,18 @@ const meta: Rule.RuleMetaData = {
       "D1 refuses a statement with more than 100 bound parameters, and this IN list's length is set at run time: {{why}}. Read it through `readInChunks` (src/lib/chunked.ts), make it a subquery, or say what caps it on the line before: `// in-list-bounded -- <reason>`.",
     unboundedArgument:
       "`{{callee}}` puts this into an IN list, and D1 refuses a statement with more than 100 bound parameters: its length is set at run time ({{why}}). Read it through `readInChunks` (src/lib/chunked.ts), or say what caps it on the line before this call: `// in-list-bounded -- <reason>`.",
+    unboundedRows:
+      "D1 refuses a statement with more than 100 bound parameters. This insert binds {{width}} a row, so it has room for {{most}} rows, and these are not held to that: {{why}}. Insert them through `chunked(rows, {{most}})` (src/lib/chunked.ts), or say what caps them on the line before: `// in-list-bounded -- <reason>`.",
+    unboundedRowsArgument:
+      "`{{callee}}` puts this into an insert that binds {{width}} a row, and D1 refuses a statement with more than 100 bound parameters, so it has room for {{most}} rows: {{why}}. Hand it `chunked(rows, {{most}})` (src/lib/chunked.ts) a chunk at a time, or say what caps them on the line before this call: `// in-list-bounded -- <reason>`.",
     helperAsValue:
-      "`{{callee}}` puts a parameter into an IN list and is handed on here as a value, so what its callers pass cannot be checked. Call it, or say what caps the list on the line before its `inArray`.",
+      "`{{callee}}` puts a parameter into an IN list or an insert and is handed on here as a value, so what its callers pass cannot be checked. Call it, or say what caps the list on the line before its `inArray` or insert.",
     sharedWhere:
       "These {{count}} IN lists share one statement's 100 bound parameters, and the rule cannot prove that together they hold at most IN_LIST_CHUNK ({{cap}}). Read each through `readInChunks` in a statement of its own.",
     shortReason:
       "An `in-list-bounded` opt-out gives its reason after `--`, in at least {{min}} characters: what caps the list.",
     unused:
-      "This `in-list-bounded` opt-out is on the line before nothing the rule checks. Remove it, or move it to the line before the `inArray`, the list's declaration, or the call that hands the list over.",
+      "This `in-list-bounded` opt-out is on the line before nothing the rule checks. Remove it, or move it to the line before the `inArray` or the insert, the list's declaration, or the call that hands the list over.",
   },
 };
 
@@ -861,6 +1098,15 @@ function handedOn(
   return isOurs ? fn : undefined;
 }
 
+/**
+A list's room, in a message's words.
+*/
+function roomData({ most, width }: Room): Record<string, string> {
+  return width === undefined
+    ? {}
+    : { most: String(most), width: String(width) };
+}
+
 interface Group {
   readonly lists: Runtime[];
 }
@@ -889,12 +1135,17 @@ function checkFile(
     return optOut !== undefined;
   };
 
-  const checkInList = (call: ts.CallExpression, list: ts.Expression): void => {
+  const checkOwnList = (call: ts.CallExpression, list: Located): void => {
     if (isOptedOut(call)) return;
-    const verdict = loud.classify({ expression: list, path: [] });
-    if (verdict.kind === "unbounded") {
-      report(call, "unbounded", { why: verdict.why });
-    } else if (verdict.kind === "runtime") {
+    const verdict = loud.classify(list);
+    const why = refusalOf(verdict, list);
+    if (why !== undefined) {
+      const isRows = list.width !== undefined;
+      report(call, isRows ? "unboundedRows" : "unbounded", {
+        why,
+        ...roomData(list),
+      });
+    } else if (verdict.kind === "runtime" && list.width === undefined) {
       const root = whereRoot(reader, call);
       const group = groups.get(root) ?? { lists: [] };
       group.lists.push(verdict);
@@ -903,24 +1154,26 @@ function checkFile(
   };
 
   const checkCall = (call: ts.CallExpression): void => {
-    if (reader.isDrizzle(call, IN_LISTS)) {
-      const list = call.arguments[1];
-      if (list !== undefined) checkInList(call, list);
+    const own = helpers.ownList(call);
+    if (own !== undefined) {
+      checkOwnList(call, own);
       return;
     }
     const lists = helpers.listsAt(call);
     if (lists.length === 0 || isOptedOut(call)) return;
     const fn = declarationOf(reader.checker, call);
     for (const located of lists) {
-      const verdict = loud.classify(located);
-      if (verdict.kind !== "unbounded") continue;
+      const why = refusalOf(loud.classify(located), located);
+      if (why === undefined) continue;
       const at = call.arguments.includes(located.expression)
         ? located.expression
         : call;
       if (at !== call && isOptedOut(at)) continue;
-      report(at, "unboundedArgument", {
+      const isRows = located.width !== undefined;
+      report(at, isRows ? "unboundedRowsArgument" : "unboundedArgument", {
         callee: fn === undefined ? "this function" : nameOf(fn),
-        why: verdict.why,
+        why,
+        ...roomData(located),
       });
     }
   };

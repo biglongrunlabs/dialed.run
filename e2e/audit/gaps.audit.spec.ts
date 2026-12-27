@@ -221,156 +221,77 @@ test.describe("as the dense runner", () => {
 
   test("04 upload: in progress, parsed, failed, duplicate", async ({
     page,
+    afterwards,
   }) => {
     await asMaya(page);
     const before = await withLocalDb(({ core }) =>
       core.select({ id: runs.id }).from(runs).where(eq(runs.userId, MAYA_ID)),
     );
+    afterwards(() => removeRunsSince(new Set(before.map((row) => row.id))));
+
     const run = {
       name: "Lakefront_tempo_2026-11-12.gpx",
       mimeType: "application/gpx+xml",
     };
-    try {
-      const startedAt = Math.floor(nowSeconds() / 60) * 60 - 5 * 3600;
-      await see(page, "/runs/new");
-      // In progress: the parse is held in flight while the shot is taken.
-      const release = await holdPosts(page, "through");
-      await drop(page, { ...run, buffer: gpx(startedAt, 42) });
-      await attempt("upload in progress", async () => {
-        await expect(page.locator(DROP)).toBeVisible();
-        await shoot(page, "upload in progress");
+    const startedAt = Math.floor(nowSeconds() / 60) * 60 - 5 * 3600;
+    await see(page, "/runs/new");
+    // In progress: the parse is held in flight while the shot is taken.
+    const release = await holdPosts(page, "through");
+    await drop(page, { ...run, buffer: gpx(startedAt, 42) });
+    await attempt("upload in progress", async () => {
+      await expect(page.locator(DROP)).toBeVisible();
+      await shoot(page, "upload in progress");
+    });
+    release();
+    await page.unroute(SERVER_FN);
+    await attempt("upload parsed", async () => {
+      await expect(page.locator('[data-slot="parsed-card"]')).toBeVisible({
+        timeout: 30_000,
       });
-      release();
-      await page.unroute(SERVER_FN);
-      await attempt("upload parsed", async () => {
-        await expect(page.locator('[data-slot="parsed-card"]')).toBeVisible({
-          timeout: 30_000,
-        });
-        await shoot(page, "upload parsed");
+      await shoot(page, "upload parsed");
+    });
+    // The same file again: the duplicate receipt.
+    await see(page, "/runs/new", "dup");
+    await drop(page, { ...run, buffer: gpx(startedAt, 42) });
+    await attempt("upload duplicate", async () => {
+      await expect(page.locator('[data-slot="parsed-card"]')).toBeVisible({
+        timeout: 30_000,
       });
-      // The same file again: the duplicate receipt.
-      await see(page, "/runs/new", "dup");
-      await drop(page, { ...run, buffer: gpx(startedAt, 42) });
-      await attempt("upload duplicate", async () => {
-        await expect(page.locator('[data-slot="parsed-card"]')).toBeVisible({
-          timeout: 30_000,
-        });
-        await shoot(page, "upload duplicate");
+      await shoot(page, "upload duplicate");
+    });
+    // A file with no track: failed.
+    await see(page, "/runs/new", "failed");
+    await drop(page, {
+      name: "MORNING_RUN_NO_TRACK.GPX",
+      mimeType: "application/gpx+xml",
+      buffer: gpx(startedAt - 86_400, 1),
+    });
+    await attempt("upload failed", async () => {
+      await expect(page.locator("#drop-zone-message")).toBeVisible({
+        timeout: 30_000,
       });
-      // A file with no track: failed.
-      await see(page, "/runs/new", "failed");
-      await drop(page, {
-        name: "MORNING_RUN_NO_TRACK.GPX",
-        mimeType: "application/gpx+xml",
-        buffer: gpx(startedAt - 86_400, 1),
+      await shoot(page, "upload failed");
+    });
+    // Not a run file at all.
+    await see(page, "/runs/new", "wrong");
+    await drop(page, {
+      name: "holiday-photo-from-the-lakefront-with-a-very-long-file-name.jpg",
+      mimeType: "image/jpeg",
+      buffer: Buffer.from("not a run"),
+    });
+    await attempt("upload wrong type", async () => {
+      await expect(page.locator("#drop-zone-message")).toBeVisible({
+        timeout: 30_000,
       });
-      await attempt("upload failed", async () => {
-        await expect(page.locator("#drop-zone-message")).toBeVisible({
-          timeout: 30_000,
-        });
-        await shoot(page, "upload failed");
-      });
-      // Not a run file at all.
-      await see(page, "/runs/new", "wrong");
-      await drop(page, {
-        name: "holiday-photo-from-the-lakefront-with-a-very-long-file-name.jpg",
-        mimeType: "image/jpeg",
-        buffer: Buffer.from("not a run"),
-      });
-      await attempt("upload wrong type", async () => {
-        await expect(page.locator("#drop-zone-message")).toBeVisible({
-          timeout: 30_000,
-        });
-        await shoot(page, "upload wrong type");
-      });
-    } finally {
-      await removeRunsSince(new Set(before.map((row) => row.id)));
-    }
+      await shoot(page, "upload wrong type");
+    });
   });
 
   test("05 strava: refused, connected, a reminder, the disconnect confirm", async ({
     page,
+    afterwards,
   }) => {
-    await asMaya(page);
-    const athleteId = String(
-      900_000_000 + Math.floor(nowSeconds() % 1_000_000),
-    );
-    const unpaired = and(
-      eq(runs.userId, MAYA_ID),
-      isNull(runs.reminderMatchedAt),
-    );
-    try {
-      await see(page, "/runs/strava-callback?error=access_denied");
-      await see(
-        page,
-        "/runs/strava-callback?code=not-a-real-code&state=nope",
-        "badstate",
-      );
-      await withLocalDb(async ({ core }) => {
-        await core.batch([
-          core
-            .delete(stravaConnections)
-            .where(eq(stravaConnections.userId, MAYA_ID)),
-          core.insert(stravaConnections).values({
-            userId: MAYA_ID,
-            athleteId,
-            refreshToken: `audit-refresh-${athleteId}`,
-            connectedAt: nowSeconds() - 9 * 86_400,
-          }),
-          // A run uploaded lately and not yet paired would answer this
-          // reminder before it is written (`reminder-match.ts`).
-          core
-            .update(runs)
-            .set({ reminderMatchedAt: nowSeconds() })
-            .where(unpaired),
-        ]);
-      });
-      // The placeholder key CI's `.dev.vars` carries (design 227).
-      const posted = await page.request.post(
-        "/api/strava/ci-placeholder-not-a-secret",
-        {
-          data: {
-            object_type: "activity",
-            object_id: Number(athleteId) + 1,
-            aspect_type: "create",
-            owner_id: Number(athleteId),
-            subscription_id: 1,
-            event_time: nowSeconds(),
-            updates: { title: "Never read" },
-          },
-        },
-      );
-      if (!posted.ok())
-        note(`strava webhook answered ${String(posted.status())}`);
-      await attempt("strava reminder landing", async () => {
-        await expect(async () => {
-          const landed = await withLocalDb(({ core }) =>
-            core
-              .select({ id: notifications.id })
-              .from(notifications)
-              .where(reminders(nowSeconds() - 300)),
-          );
-          expect(landed.length).toBeGreaterThan(0);
-        }).toPass({ timeout: 30_000 });
-        await see(page, "/notifications", "strava");
-        // The row opens the upload on the reminder's day (R55·183, R56·250).
-        await page
-          .getByRole("main")
-          .locator('a[href*="/runs/new?date="]')
-          .first()
-          .click({ timeout: 4000 });
-        await page.waitForURL("**/runs/new?**", { timeout: 15_000 });
-        await expect(page.locator("[data-part='reminder-day']")).toBeVisible();
-        await shoot(page, "A1 from a strava reminder");
-      });
-      await see(page, "/runs/strava", "connected");
-      await press(
-        page,
-        page.getByRole("button", { name: "Disconnect" }),
-        "strava disconnect confirm",
-      );
-      await see(page, "/onboarding/settings", "strava");
-    } finally {
+    afterwards(async () => {
       const lately = reminders(nowSeconds() - 600);
       await withLocalDb(async ({ core }) => {
         await core.batch([
@@ -380,7 +301,86 @@ test.describe("as the dense runner", () => {
           core.delete(notifications).where(lately),
         ]);
       });
-    }
+    });
+
+    await asMaya(page);
+    const athleteId = String(
+      900_000_000 + Math.floor(nowSeconds() % 1_000_000),
+    );
+    const unpaired = and(
+      eq(runs.userId, MAYA_ID),
+      isNull(runs.reminderMatchedAt),
+    );
+    await see(page, "/runs/strava-callback?error=access_denied");
+    await see(
+      page,
+      "/runs/strava-callback?code=not-a-real-code&state=nope",
+      "badstate",
+    );
+    await withLocalDb(async ({ core }) => {
+      await core.batch([
+        core
+          .delete(stravaConnections)
+          .where(eq(stravaConnections.userId, MAYA_ID)),
+        core.insert(stravaConnections).values({
+          userId: MAYA_ID,
+          athleteId,
+          refreshToken: `audit-refresh-${athleteId}`,
+          connectedAt: nowSeconds() - 9 * 86_400,
+        }),
+        // A run uploaded lately and not yet paired would answer this
+        // reminder before it is written (`reminder-match.ts`).
+        core
+          .update(runs)
+          .set({ reminderMatchedAt: nowSeconds() })
+          .where(unpaired),
+      ]);
+    });
+    // The placeholder key CI's `.dev.vars` carries (design 227).
+    const posted = await page.request.post(
+      "/api/strava/ci-placeholder-not-a-secret",
+      {
+        data: {
+          object_type: "activity",
+          object_id: Number(athleteId) + 1,
+          aspect_type: "create",
+          owner_id: Number(athleteId),
+          subscription_id: 1,
+          event_time: nowSeconds(),
+          updates: { title: "Never read" },
+        },
+      },
+    );
+    if (!posted.ok())
+      note(`strava webhook answered ${String(posted.status())}`);
+    await attempt("strava reminder landing", async () => {
+      await expect(async () => {
+        const landed = await withLocalDb(({ core }) =>
+          core
+            .select({ id: notifications.id })
+            .from(notifications)
+            .where(reminders(nowSeconds() - 300)),
+        );
+        expect(landed.length).toBeGreaterThan(0);
+      }).toPass({ timeout: 30_000 });
+      await see(page, "/notifications", "strava");
+      // The row opens the upload on the reminder's day (R55·183, R56·250).
+      await page
+        .getByRole("main")
+        .locator('a[href*="/runs/new?date="]')
+        .first()
+        .click({ timeout: 4000 });
+      await page.waitForURL("**/runs/new?**", { timeout: 15_000 });
+      await expect(page.locator("[data-part='reminder-day']")).toBeVisible();
+      await shoot(page, "A1 from a strava reminder");
+    });
+    await see(page, "/runs/strava", "connected");
+    await press(
+      page,
+      page.getByRole("button", { name: "Disconnect" }),
+      "strava disconnect confirm",
+    );
+    await see(page, "/onboarding/settings", "strava");
   });
 
   test("07 manual entry: field errors, submitting, a failure band, no weather", async ({
@@ -470,6 +470,7 @@ test.describe("as the dense runner", () => {
 
   test("08 entry detail: copy link, delete confirms, the report receipt", async ({
     page,
+    afterwards,
   }) => {
     const seed = readSeed();
     await asMaya(page);
@@ -520,31 +521,29 @@ test.describe("as the dense runner", () => {
             .where(heldPhotos),
         ]);
       });
+    afterwards(cleanReport);
     await cleanReport();
-    try {
-      await see(page, `/feed/entry/${seed.otherEntryId}`, "report");
-      await press(
-        page,
-        page.getByRole("button", { name: "Report this kit" }),
-        "report sheet",
-      );
-      // Only an intimate-image report has a receipt (round 42); any other
-      // reason closes the sheet on a status line.
-      await pressAndShoot(
-        page,
-        page.getByRole("radio", {
-          name: "It's an intimate image of someone, shared without their consent",
-        }),
-        "report sheet, intimate picked",
-      );
-      await press(
-        page,
-        page.getByRole("button", { name: "Send report" }),
-        "report receipt",
-      );
-    } finally {
-      await cleanReport();
-    }
+    await see(page, `/feed/entry/${seed.otherEntryId}`, "report");
+    await press(
+      page,
+      page.getByRole("button", { name: "Report this kit" }),
+      "report sheet",
+    );
+    // Only an intimate-image report has a receipt (round 42); any other
+    // reason closes the sheet on a status line.
+    await pressAndShoot(
+      page,
+      page.getByRole("radio", {
+        name: "It's an intimate image of someone, shared without their consent",
+      }),
+      "report sheet, intimate picked",
+    );
+    await press(
+      page,
+      page.getByRole("button", { name: "Send report" }),
+      "report receipt",
+    );
+    await cleanReport();
     await see(page, `/feed/u/${seed.longHandle}`, "block");
     await press(
       page,
@@ -589,7 +588,10 @@ test.describe("as the dense runner", () => {
   });
 });
 
-test("06 garmin: the picker, then the parsed card", async ({ page }) => {
+test("06 garmin: the picker, then the parsed card", async ({
+  page,
+  afterwards,
+}) => {
   await signInAsKnownUser(page, GARMIN_OWNER_ID, "garmin_owner");
   await resetRunner(GARMIN_OWNER_ID);
   await settleRunner(GARMIN_OWNER_ID, {
@@ -603,32 +605,32 @@ test("06 garmin: the picker, then the parsed card", async ({ page }) => {
     itemIds: [],
     entryIds: [],
   };
-  await seedItem(seeded, "Tracksmith Harrier Tee", "top");
-  try {
-    await see(page, "/runs/new");
-    const picker = page.getByRole("region", {
-      name: "IMPORT FROM GARMIN, LAST 10",
-    });
-    const imports = picker.getByRole("button", { name: "Import", exact: true });
-    await expect(imports.first()).toBeVisible({ timeout: 20_000 });
-    await shoot(page, "garmin picker");
-    await imports.first().click();
-    await expect(
-      page.getByText("Loaded · From Garmin", { exact: true }),
-    ).toBeVisible({ timeout: 20_000 });
-    await shoot(page, "garmin parsed card");
-    await see(page, "/runs/new", "imported");
-    await attempt("garmin picker with one imported", async () => {
-      await expect(
-        page.getByRole("link", { name: "Imported", exact: true }),
-      ).toHaveCount(1, { timeout: 20_000 });
-      await shoot(page, "garmin picker, one imported");
-    });
-    await see(page, "/runs", "garmin");
-  } finally {
+  afterwards(async () => {
     await unseed(seeded);
     await resetRunner(GARMIN_OWNER_ID);
-  }
+  });
+
+  await seedItem(seeded, "Tracksmith Harrier Tee", "top");
+  await see(page, "/runs/new");
+  const picker = page.getByRole("region", {
+    name: "IMPORT FROM GARMIN, LAST 10",
+  });
+  const imports = picker.getByRole("button", { name: "Import", exact: true });
+  await expect(imports.first()).toBeVisible({ timeout: 20_000 });
+  await shoot(page, "garmin picker");
+  await imports.first().click();
+  await expect(
+    page.getByText("Loaded · From Garmin", { exact: true }),
+  ).toBeVisible({ timeout: 20_000 });
+  await shoot(page, "garmin parsed card");
+  await see(page, "/runs/new", "imported");
+  await attempt("garmin picker with one imported", async () => {
+    await expect(
+      page.getByRole("link", { name: "Imported", exact: true }),
+    ).toHaveCount(1, { timeout: 20_000 });
+    await shoot(page, "garmin picker, one imported");
+  });
+  await see(page, "/runs", "garmin");
 });
 
 /**

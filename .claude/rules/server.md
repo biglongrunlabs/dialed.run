@@ -141,6 +141,10 @@ cite "CLAUDE.md law N" or "§D1 discipline" mean the sections below.
   another helper) goes on the line before the `inArray`, the list's
   declaration, or the call that hands it over:
   `// in-list-bounded -- <reason>`, in 20 characters or more.
+  **A multi-row insert is held the same way** (#1852): `.values(rows)`
+  binds every column of every row, so the rule counts the columns from
+  the types, takes off what `onConflictDoUpdate` binds, and names the
+  most rows a chunk may hold (`chunked(rows, n)`).
 - **A drizzle builder is lazy.** `db.insert(t).values(v)` assembles SQL and
   sends nothing until it is `await`ed or passed to `batch()`. A bare builder
   statement is now a lint error (`no-floating-promises` with
@@ -236,6 +240,11 @@ Laws, not suggestions. Numbering is stable because code comments cite it;
    processing, notification insert) never fails the primary action. Catch,
    record status, let the retry machinery own it. The only errors a user sees
    are about the thing they asked for.
+   A cron's loop over rows holds each row's throw inside the loop, so one
+   bad row costs only its own turn, and every step of a firing goes in a
+   `failuresOf` list. `test/architecture/cron-loops.node.test.ts` holds both
+   (#1337); a loop that is right to stop says why on the line before it:
+   `// loop-aborts -- <reason>`.
 6. **Surface terminal failures.** When retries exhaust, the failure lands
    where a human eventually sees it: the user's own UI or the admin digest.
    Silent permanent failure is a bug.

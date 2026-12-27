@@ -11,7 +11,8 @@
  * one of its files; or (e) a changed file outside every scope is
  * imported, through any chain, by a file in its scope. (f) A changed file
  * that is not code and that a string literal names counts as a change to
- * the file that names it. (g) A changed file under `test/` that is code and
+ * the file that names it; a folder it only takes off a path is no name
+ * (design 476). (g) A changed file under `test/` that is code and
  * not a test counts as a change to every test that can load it (design
  * 465). (a) and (b) are what the shard's `--incremental`
  * run re-tests; (c) is the module-load code per-test coverage cannot
@@ -210,6 +211,12 @@ The acceptance suite's test files. Stryker's run leaves that project out
 */
 const HOST = /^acceptance\/hosts\/.*\.host\.ts$/u;
 const CRUISED = /^(?:src|test|e2e|scripts)\//u;
+/**
+A file under `src/`. A pattern and not the string `"src/"`: this file opens
+nothing, and by rule (f) that string would name every file there, so each
+stylesheet or data file changed would count as a change to the picker (#2371).
+*/
+const SHIPPED = /^src\/./u;
 const CODE = /\.(?:[cm]?[jt]s|[jt]sx)$/u;
 
 /**
@@ -336,7 +343,7 @@ function everyShardBecause(
   if (isSupport(path, context.shards)) return whyUnplaced(change, context);
   const isUnread =
     !change.deleted && CRUISED.test(path) && !graph.imports.has(path);
-  return isUnread && (path.startsWith("src/") || CODE.test(path))
+  return isUnread && (SHIPPED.test(path) || CODE.test(path))
     ? `${path} is not in the import graph`
     : undefined;
 }
@@ -485,7 +492,7 @@ function reasonsFor(change: Change, context: Context): Reason[] {
   const imported = importedBy(shards, graph, importers, path);
   // Code of `src/` that no shard mutates (a route, the schema) is loaded by
   // most tests: asking them would keep nearly every shard for each change.
-  return path.startsWith("src/") || !CODE.test(path)
+  return SHIPPED.test(path) || !CODE.test(path)
     ? imported
     : [...imported, ...helperReasons(path, context)];
 }

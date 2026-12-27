@@ -75,6 +75,7 @@ async function seedBoardRows(
 test("M in flight: white-and-dot rows, and Mark all read breathing in place", async ({
   page,
   baseURL,
+  afterwards,
 }) => {
   if (baseURL === undefined) throw new Error("no baseURL");
 
@@ -92,69 +93,67 @@ test("M in flight: white-and-dot rows, and Mark all read breathing in place", as
   expect(drawn.rowFills, "the board has no M rows").not.toHaveLength(0);
 
   const rows = seeded();
+  afterwards(() => removeSeeded(rows));
+
   const drafts = await seedBoardRows(rows);
 
-  try {
-    await page.setViewportSize(PHONE);
-    await page.goto("/notifications");
-    await hydrated(page);
+  await page.setViewportSize(PHONE);
+  await page.goto("/notifications");
+  await hydrated(page);
 
-    // **One white list, the dot for unread** (R55·184b): the board's
-    // unread white is the list's, and no row fills itself.
-    const listFill = await fillOf(page, '[data-part="notification-list"]');
-    expect(listFill).toBe(drawn.rowFills[0]);
-    const rowFills = await fillsOf(page, '[data-part="notification-list"]');
-    expect(new Set(rowFills)).toEqual(new Set(["transparent"]));
-    const dots = await fillsOf(
-      page,
-      '[data-part="notification-row"][data-state="unread"] > *',
-    );
-    expect(dots[0]).toBe(drawn.dotFill);
+  // **One white list, the dot for unread** (R55·184b): the board's
+  // unread white is the list's, and no row fills itself.
+  const listFill = await fillOf(page, '[data-part="notification-list"]');
+  expect(listFill).toBe(drawn.rowFills[0]);
+  const rowFills = await fillsOf(page, '[data-part="notification-list"]');
+  expect(new Set(rowFills)).toEqual(new Set(["transparent"]));
+  const dots = await fillsOf(
+    page,
+    '[data-part="notification-row"][data-state="unread"] > *',
+  );
+  expect(dots[0]).toBe(drawn.dotFill);
 
-    // **In flight, the label breathes in place** and nothing else moves.
-    const held = Promise.withResolvers<undefined>();
-    await page.route("**/_serverFn/**", async (route) => {
-      await held.promise;
-      await route.continue();
-    });
-    await page.getByRole("button", { name: "Mark all read" }).click();
-    const markAll = '[data-part="mark-all"][data-state="pending"]';
-    await page.locator(markAll).waitFor();
-    expect(upper(await leavesOf(page, markAll))).toEqual(drawn.marking);
-    const inFlight = await fillsOf(page, '[data-part="notification-list"]');
-    expect(inFlight).toEqual(rowFills);
-    // Let the call land, and wait for what it does (#566). Taking the
-    // route away releases a held call, so it used to land on its own
-    // while the spec went on: the list re-read itself in a race with the
-    // teardown below, and when the rows were deleted first the test ended
-    // on the empty screen instead of three read rows.
-    held.resolve(undefined);
-    await expect(page.locator('[data-part="mark-all"]')).toHaveCount(0);
-    await expect(
-      page.locator('[data-part="notification-row"][data-state="read"]'),
-    ).toHaveCount(drafts.length);
-    // The row stays and says so, so the list never jumps (R55·184a).
-    await expect(
-      page.locator('[data-part="mark-all-row"]').getByText("All read"),
-    ).toBeVisible();
-    await page.unrouteAll({ behavior: "ignoreErrors" });
+  // **In flight, the label breathes in place** and nothing else moves.
+  const held = Promise.withResolvers<undefined>();
+  await page.route("**/_serverFn/**", async (route) => {
+    await held.promise;
+    await route.continue();
+  });
+  await page.getByRole("button", { name: "Mark all read" }).click();
+  const markAll = '[data-part="mark-all"][data-state="pending"]';
+  await page.locator(markAll).waitFor();
+  expect(upper(await leavesOf(page, markAll))).toEqual(drawn.marking);
+  const inFlight = await fillsOf(page, '[data-part="notification-list"]');
+  expect(inFlight).toEqual(rowFills);
+  // Let the call land, and wait for what it does (#566). Taking the
+  // route away releases a held call, so it used to land on its own
+  // while the spec went on: the list re-read itself in a race with the
+  // teardown below, and when the rows were deleted first the test ended
+  // on the empty screen instead of three read rows.
+  held.resolve(undefined);
+  await expect(page.locator('[data-part="mark-all"]')).toHaveCount(0);
+  await expect(
+    page.locator('[data-part="notification-row"][data-state="read"]'),
+  ).toHaveCount(drafts.length);
+  // The row stays and says so, so the list never jumps (R55·184a).
+  await expect(
+    page.locator('[data-part="mark-all-row"]').getByText("All read"),
+  ).toBeVisible();
+  await page.unrouteAll({ behavior: "ignoreErrors" });
 
-    // **At desk it is the centred column** (Round 54 · 168.1), no longer
-    // the 390 panel: wider than the panel, and centred.
-    await page.setViewportSize(DESK);
-    const column = page
-      .getByRole("heading", { name: "Notifications" })
-      .locator("xpath=ancestor::div[contains(@class, 'max-w-column')]");
-    const box = await column.boundingBox();
-    const main = await page.getByRole("main").boundingBox();
-    expect(box?.width).toBeGreaterThan(390);
-    if (box === null || main === null) throw new Error("not laid out");
-    expect(
-      Math.abs(box.x - main.x - (main.width - box.width) / 2),
-    ).toBeLessThanOrEqual(1);
-  } finally {
-    await removeSeeded(rows);
-  }
+  // **At desk it is the centred column** (Round 54 · 168.1), no longer
+  // the 390 panel: wider than the panel, and centred.
+  await page.setViewportSize(DESK);
+  const column = page
+    .getByRole("heading", { name: "Notifications" })
+    .locator("xpath=ancestor::div[contains(@class, 'max-w-column')]");
+  const box = await column.boundingBox();
+  const main = await page.getByRole("main").boundingBox();
+  expect(box?.width).toBeGreaterThan(390);
+  if (box === null || main === null) throw new Error("not laid out");
+  expect(
+    Math.abs(box.x - main.x - (main.width - box.width) / 2),
+  ).toBeLessThanOrEqual(1);
 });
 
 // The test above ends with every row read. This one ends before Mark all
@@ -162,23 +161,22 @@ test("M in flight: white-and-dot rows, and Mark all read breathing in place", as
 // for the button is checked in (#582).
 test("M at rest: two unread rows, one read, and Mark all read", async ({
   page,
+  afterwards,
 }) => {
   const rows = seeded();
-  await seedBoardRows(rows);
-  try {
-    await page.setViewportSize(PHONE);
-    await page.goto("/notifications");
-    await hydrated(page);
+  afterwards(() => removeSeeded(rows));
 
-    await expect(
-      page.locator('[data-part="notification-row"][data-state="unread"]'),
-    ).toHaveCount(2);
-    await expect(
-      page.getByRole("button", { name: "Mark all read" }),
-    ).toBeVisible();
-  } finally {
-    await removeSeeded(rows);
-  }
+  await seedBoardRows(rows);
+  await page.setViewportSize(PHONE);
+  await page.goto("/notifications");
+  await hydrated(page);
+
+  await expect(
+    page.locator('[data-part="notification-row"][data-state="unread"]'),
+  ).toHaveCount(2);
+  await expect(
+    page.getByRole("button", { name: "Mark all read" }),
+  ).toBeVisible();
 });
 
 test("the bell is on the feed's own screens (R-102)", async ({ page }) => {

@@ -37,7 +37,12 @@ import {
   type PageCheck,
 } from "../products/matching";
 import { abandonedBefore } from "./abandon";
-import { beforeStored, PageFetchError, pageFailureReason } from "./bounds";
+import {
+  beforeStored,
+  PageFetchError,
+  pageFailureReason,
+  ProxyBusyError,
+} from "./bounds";
 import { rereadIfOwed } from "./enqueue";
 import { fetchProductPage } from "./fetch-page";
 import { isHomeLanding } from "./home-landing";
@@ -54,7 +59,12 @@ import { putSnapshot, readSnapshot, recordSnapshot } from "./snapshot";
 import type { EnrichmentDeps } from "./deps";
 import { Uncounted, type ReceiptFor } from "../ops/limits";
 import type { ModelTurn } from "./model/counted";
-import { claimModelTurn, claimPageFetch, claimProxyFor } from "./spend-limit";
+import {
+  claimModelTurn,
+  claimPageFetch,
+  claimProxyFor,
+  forgetProductProxyCall,
+} from "./spend-limit";
 
 /**
  * The concrete handle `coreDb()` returns, spelled out:
@@ -562,12 +572,15 @@ async function processEnrichJob(
   } catch (error) {
     if (!isTerminalFailure(error)) throw error;
     deps.captureException(error, { surface: "enrichment-fetch", productId });
+    const isProxyBusy = error instanceof ProxyBusyError;
+    // Before the row is failed, so the sweep's next try has its call.
+    if (isProxyBusy) await forgetProductProxyCall(deps.db, productId);
     await markFailed(deps.db, row, error);
     // A page that would not come is a link that did not read (design 364
     // §2), so the product's roles move to a link that did, and the sweep's
-    // next try reads that one. A model that could not answer says nothing
-    // of the link.
-    if (error instanceof PageFetchError) {
+    // next try reads that one. A model that could not answer, or a proxy
+    // with no room, says nothing of the link.
+    if (!isProxyBusy && error instanceof PageFetchError) {
       await recordLinkRead(deps.db, row, String(row.sourceUrl), { ok: false });
     }
     return;
