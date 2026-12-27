@@ -1,29 +1,48 @@
 /**
- * A moderator's Remove, a suspected-CSAM quarantine and a copyright takedown,
- * and the notice a Remove or takedown owes its author.
+ * A moderator's Remove, a suspected-CSAM quarantine and a copyright
+ * takedown (task 128 · SAF-5, SAF-6), and the notice a Remove or takedown
+ * owes its author (SAF-8): the bell row and the email, in one batch.
  *
- * **Removal deletes**, with the statements and outbox path a runner's own
- * delete uses (`retract.ts`), in one batch with the audit row and the notice.
+ * **Removal deletes.** It used to set `moderation_status = 'removed'` and
+ * leave the bytes where they were (audit 0.9). It now goes through the
+ * same statements and the same outbox path a runner's own delete does
+ * (`retract.ts`): every row in one `db.batch()` with the audit row, the
+ * notice and an outbox debt owing R2 a reconcile, then the fast path.
  *
- * **A copyright takedown hides instead** (D-130): the rows and bytes stay
- * under a `copyright_holds` row until `sweepCopyrightHolds` restores or
- * deletes them.
+ * **A copyright takedown hides instead** (D-130, design 149): the rows
+ * and bytes stay, a `copyright_holds` row is written with the hide, and
+ * the author is told exactly as before. `sweepCopyrightHolds` puts it
+ * back after a counter-notice, or deletes it here 30 days on, with the
+ * statements a Remove uses.
  *
- * **Held material is never deleted early.** A take-down of a subject a live
- * hold keeps is recorded as held (`takenDownWrite`), so no hold's end can
- * restore it, and the sweep deletes it once no live hold keeps it. The hold
- * is asked again as the delete's batch runs, so one opened since the read
- * refuses the delete.
+ * **Held material is never deleted early** (owner, 2026-11-21): a Remove
+ * or a removal request's takedown of a subject a live copyright or
+ * litigation hold keeps records a held take-down instead
+ * (`takenDownWrite`), so no hold's end can restore it, and leaves the
+ * bytes as the hold keeps them.
+ * The sweep deletes it once no live hold keeps it (`sweepCopyrightHolds`).
+ * Whether a hold keeps it is asked again as the delete's batch runs
+ * (#1205): a hold that opened since the read refuses the delete, and the
+ * take-down is planned again and recorded as held.
  *
- * **Quarantine is silent and keeps everything** (D-70). Each photo's bytes
- * are copied to `quarantine/…` before the batch, because a failed copy must
- * stop the delete: losing the evidence is worse than a retry. The batch then
- * deletes the rows and writes them to `quarantined_content`, which only an
- * admin reads, for the owner's report to NCMEC. **Nothing tells the
- * uploader.** The backup's copies go only once the record has landed.
+ * **Quarantine is silent and keeps everything** (decision D-70). Before
+ * the batch, each photo's bytes are copied to `quarantine/…`
+ * (`quarantineKeyFor`), outside the `entries/` prefix a runner's photo
+ * route serves, and the rows about to be deleted are read. The batch then
+ * deletes as a Remove does — which hides the content from every read at
+ * once — and writes those rows, the uploader and the copies' keys to
+ * `quarantined_content`, a locked table only an admin reads, kept a year
+ * for the owner's report to NCMEC. **Nothing tells the uploader**: no bell
+ * row, no email. The copy goes first because a failed copy must stop the
+ * delete — losing the evidence is the one outcome worse than a retry. A
+ * photo `MEDIA` no longer has is copied from the photo backup instead
+ * (`preserveObject`). Once the record has landed, the backup's copies of
+ * what it took are deleted (`dropFromBackup`), and the daily backup makes
+ * none while the record lasts.
  *
- * **It lives in feed, not safety**, because the deletion statements are
- * feed's, and safety imports nothing from feed.
+ * **It lives in feed, not safety**, because the arrow runs feed → safety
+ * (`docs/architecture.md`): the deletion statements are feed's, and safety
+ * imports nothing from feed.
  */
 import { and, eq, inArray, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
@@ -112,9 +131,8 @@ import { runDayOf } from "./run-day";
 import { Uncounted } from "../../ops/limits";
 
 /**
- * The handle the helpers here take: drizzle's own default schema type,
- * which is what `notificationInsert` takes. The takedowns themselves take
- * `PrimaryCoreDb`.
+ * The handle every writer here shares: drizzle's own default schema type,
+ * which is what `notificationInsert` takes.
  */
 type Db = ReturnType<typeof drizzle<Record<string, never>>>;
 
@@ -133,9 +151,9 @@ export interface ModerateInput {
   notice?: string | undefined;
   /**
    * A statement that fails the takedown's whole batch unless what the
-   * decision answers still stands as the page showed it: a Review row
-   * (`openSubject`) or a removal request (`stillPendingHold`). Ahead of every
-   * write but the audit row's, which the failed batch takes back with them.
+   * decision answers is still so as it lands: a Review row still open as
+   * the page showed it (`openSubject`'s `heldTo`). Ahead of every write
+   * but the audit row's, which the failed batch takes back with them.
    * `refused` says whether an error is that failure.
    */
   heldTo?: HeldTo | undefined;
@@ -148,12 +166,15 @@ export interface ModerateInput {
 }
 
 /**
- * `already_removed`: the Desk took the subject down before, it went before
- * this batch landed (another take-down, or its owner's delete), or this press
- * was already answered (`wasAnswered`). Nothing more is taken down.
+ * `already_removed`: the subject is gone and the Desk took it down before,
+ * or this press's own take-down is on record (`wasAnswered`) — a repeat,
+ * answered without writing anything.
  */
 export type ModerateOutcome = "removed" | "already_removed" | "not_found";
 
+/**
+What is being taken down: whose it is, which entry, and which objects.
+*/
 interface Target {
   ownerId: string;
   entryId: string;
@@ -186,6 +207,9 @@ async function targetOf(
   };
 }
 
+/**
+What `targetOf` reads for each row.
+*/
 const targetColumns = {
   ownerId: outfitEntries.userId,
   entryId: outfitEntries.id,
@@ -193,6 +217,9 @@ const targetColumns = {
   photoKey: entryPhotos.photoKey,
 };
 
+/**
+Which id a subject is named by.
+*/
 const subjectColumn = {
   entry: outfitEntries.id,
   photo: entryPhotos.id,
@@ -200,11 +227,12 @@ const subjectColumn = {
 
 /**
  * Copies each photo's bytes under the quarantine prefix, and says, by the
- * photo's key, where each went and when R2 says it was uploaded. A photo with
- * no object, in `MEDIA` or the backup, maps to undefined, so the record still
- * lists its key.
+ * photo's key, where each went and when R2 says it was uploaded. A photo
+ * whose object is already gone has nothing to copy and no entry here.
  */
 async function copyBytes(photoKeys: readonly string[]) {
+  // A photo with no object maps to nothing, which its snapshot's spread
+  // reads the same as no entry at all.
   const copies = new Map<string, Awaited<ReturnType<typeof preserveObject>>>();
   for (const photoKey of photoKeys) {
     copies.set(photoKey, await preserveObject(photoKey));
@@ -212,6 +240,13 @@ async function copyBytes(photoKeys: readonly string[]) {
   return copies;
 }
 
+/**
+ * The rows a quarantine is about to delete, as they stand: the entry, its
+ * items and tags, and the photos in scope — one batch of reads.
+ */
+/**
+The subject's photos: the one photo, or every photo on the entry.
+*/
 function photosInScope(input: ModerateInput, target: Target) {
   return input.subjectType === "photo"
     ? eq(entryPhotos.id, input.subjectId)
@@ -324,6 +359,10 @@ async function preservation(
   };
 }
 
+/**
+ * How a take-down goes: its statements for the batch, given the audit
+ * row's id, and whether the bytes stay.
+ */
 interface TakeDownPlan {
   readonly keepsBytes: boolean;
   readonly statements: (actionId: string) => Statements;
@@ -404,15 +443,20 @@ function deletions(
 
 /**
  * What a Remove or takedown tells its author: the bell row and the email,
- * both in the batch. The email's debt is returned so the fast path can settle
- * it after the batch.
+ * both in the batch. The email rides the outbox; its debt is returned so
+ * the fast path can settle it after the batch.
  *
- * A copyright takedown says so in both, never a moderator's reason. The
- * action and the reason decide together (`isCopyrightTakedown`): a removal
- * request's takedown answered no copyright notice.
+ * **One sentence in all three** (round 27 #20, R-140): a copyright
+ * takedown's bell row says "We removed this photo after a copyright
+ * notice.", as its band does, and its email says the same rather than
+ * quoting the moderator's reason. `action` is what decides, with the
+ * reason (`isCopyrightTakedown`): a removal request's takedown carries
+ * `intimate` and answered no copyright notice.
  *
- * The email is the full statement of reasons (D-145): the rule, unless a
- * copyright notice is why, and whether the automatic check flagged it.
+ * **The email is the full statement of reasons** (C8, D-145): the rule
+ * it broke, unless a copyright notice is why, and whether the automatic
+ * check flagged it before a person decided. It names the run by its day
+ * (round 40 C3).
  */
 async function authorNotice(
   db: Db,
@@ -555,11 +599,10 @@ async function wasKeptAsAnswered(
 }
 
 /**
- * A press answered `already_removed` with no record of its own: the Desk took
- * the subject down before, or it went before this batch landed (another
- * take-down, or its owner's delete). Its key is kept, so a copy of the press
- * answers the same even once a take-down's case is restored and the subject
- * is back.
+ * A press answered `already_removed` because another take-down recorded
+ * its subject: it writes no record of its own, so its key is kept, and a
+ * copy of it answers the same even once that take-down's case is
+ * restored and the subject is back.
  */
 async function answeredWithoutRecord(
   db: PrimaryCoreDb,
@@ -586,9 +629,11 @@ function recordedReason(input: ModerateInput): string {
 }
 
 /**
- * A hold opened since the plan's read and refused the delete, so nothing was
- * written: the take-down is planned again and recorded as held. Once: a
- * second refusal is thrown.
+ * A Remove's delete that a hold opened since the plan's read refused
+ * (#1205): nothing was written, so the take-down is planned again, finds
+ * the hold, and is recorded as held — kept out of sight, with nothing owed
+ * for its bytes — or answers `already_removed` when another take-down
+ * recorded it first. Once: a second refusal is thrown.
  */
 async function keptAfterAll(
   db: PrimaryCoreDb,
@@ -600,6 +645,9 @@ async function keptAfterAll(
   return landTakeDown(db, input, target, replanned, report, rethrow);
 }
 
+/**
+`keptAfterAll`'s answer to a second refusal: the refusal itself.
+*/
 function rethrow(error: unknown): never {
   throw error;
 }
@@ -643,7 +691,7 @@ async function landTakeDown(
       [
         audit,
         ...(input.heldTo === undefined ? [] : [input.heldTo.statement]),
-        // Before the plan's delete, which takes the photos they read.
+        // Before the delete in `takenDown`, which they read.
         ...fingerprintWrites(db, input, target, actionId),
         ...plan.statements(actionId),
         ...(kept === undefined ? [] : [kept.record]),
@@ -739,6 +787,9 @@ function purgeTakenDown(
   purge(kitCacheTags(target.ownerId, target.entryId));
 }
 
+/**
+Whether a queue subject is one `moderateContent` takes down.
+*/
 function isModerated(subject: {
   subjectType: string;
   subjectId: string;
@@ -803,6 +854,10 @@ async function wasTakenDown(
   }
 }
 
+/**
+ * The takedown itself, for a subject feed takes down: a kit or a kit
+ * photo, or a garment's photo. Nothing for anything else.
+ */
 function takeDownOf(
   db: PrimaryCoreDb,
   reviewerId: string,
@@ -836,10 +891,14 @@ function takeDownOf(
 }
 
 /**
- * The copyright holds' daily sweep (D-130). Restores first: a hold due both
- * ways is one a counter-notice saved. Then deletes each hold the purge
- * claimed; one whose batch fails stays `purging` for the next sweep. Last,
- * deletes what was taken down under a hold, once no live hold keeps its kit.
+ * The copyright holds' daily sweep (D-130, design 149), run by the daily
+ * firing (the dispatch's `DailyUpkeep.sweepCopyrightHolds`). Restores first — a hold due both ways is one a
+ * counter-notice saved, and the purge's claim skips it — then deletes
+ * each hold the purge claimed with the same statements a Remove uses,
+ * marking it `purged` in the same batch. A purge whose batch fails stays
+ * `purging`, and the next sweep takes it over. Last, it deletes what was
+ * taken down while a hold kept it, once no live hold keeps its kit
+ * (`deleteTakenDown`); one whose batch fails is listed again tomorrow.
  */
 export async function sweepCopyrightHolds(
   db: PrimaryCoreDb = primaryCoreDb(),
@@ -853,10 +912,14 @@ export async function sweepCopyrightHolds(
 }
 
 /**
- * A subject taken down under a hold, deleted in the take-down's name once no
- * live hold keeps its kit. A repeat matches nothing. A hold opened since the
- * sweep's list was read refuses the batch, and the subject is listed again
- * once that hold ends.
+ * A subject taken down under a hold, deleted once no live hold keeps it,
+ * with the statements a Remove uses and in the take-down's name. The
+ * statements match nothing once it is gone, so a repeat deletes nothing.
+ *
+ * Held to no live hold on its kit as the batch runs, the condition the
+ * sweep's list was read on: a hold opened since refuses the batch, nothing
+ * is written, and the subject is listed again once no hold keeps the kit
+ * (#1205's guard, on the sweep's delete).
  */
 async function deleteTakenDown(
   db: PrimaryCoreDb,
@@ -901,6 +964,7 @@ async function didPurgeHeld(
     await commit(
       db,
       [
+        // Where in the batch does not matter: a refusal fails all of it.
         failsWhileHeld(db, keptByAnotherHold(hold)),
         ...deletions(db, hold, hold),
         // batch-unguarded -- the hold was claimed for this purge, so a miss is a
