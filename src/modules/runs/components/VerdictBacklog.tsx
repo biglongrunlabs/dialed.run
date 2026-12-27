@@ -211,7 +211,8 @@ function OutfitCell({
 }: Readonly<{
   runId: string;
   /**
-   * The id of the row's visible day cell, which describes Use and Pick as
+   * The id of the row's day, time and distance (#1585: two runs can be on
+   * one day), which describes Use and Pick as
    * it describes the verdict buttons (D-187): the name is the visible
    * word. Use is described by its "Same as …?" line first, the kit it
    * takes, and Pick is heard "Pick a kit" (Round 71 · 417).
@@ -304,7 +305,7 @@ function VerdictSlotButton({
 }: Readonly<{
   slot: VerdictSlot;
   /**
-  The id of the row's visible day cell, the button's description.
+  The id of the row's day, time and distance, the button's description.
   */
   dayId: string;
   isChosen: boolean;
@@ -314,7 +315,7 @@ function VerdictSlotButton({
     <button
       type="button"
       aria-pressed={isChosen}
-      // The visible word is the name (D-187), and the row's day cell, what
+      // The visible word is the name (D-187), and the row's run, what
       // the eye gets from the row it is in, is the description. The key is
       // not in either: it is a shortcut, and reading "key 3" to somebody
       // who cannot see the legend is noise.
@@ -911,7 +912,7 @@ function BacklogTable({
   const { needsKit, saying } = rowState;
   const { onUse, onChoose, onSave } = rowActions;
   const { shown, more, showAll } = useShownRows(rows, selected);
-  // Each row's day cell describes that row's controls.
+  // Each row's day, time and distance describe that row's controls.
   const dayIdPrefix = useId();
   const hereRow = useRef<HTMLTableRowElement>(null);
   // After the render, since the row the keys reached may be one that was
@@ -947,6 +948,19 @@ function BacklogTable({
               const failure = failures.get(row.runId);
               const isHere = index === selected;
               const day = dayOf(row);
+              const measured = measuredLine(
+                [
+                  [{ kind: "duration", durationS: row.durationS }],
+                  [
+                    {
+                      kind: "distance",
+                      distanceM: row.distanceM,
+                      spaced: true,
+                    },
+                  ],
+                ],
+                units,
+              );
               const dayId = `${dayIdPrefix}-day-${row.runId}`;
               const verdict = verdicts.get(row.runId);
               return (
@@ -972,11 +986,13 @@ function BacklogTable({
                     className={rowClass(isHere, failure !== undefined)}
                   >
                     <td className={CELL}>
-                      <span
-                        id={dayId}
-                        className={isHere ? DAY_PICKED_CLASS : DAY_CLASS}
-                      >
+                      <span className={isHere ? DAY_PICKED_CLASS : DAY_CLASS}>
                         {day}
+                      </span>
+                      {/* What the row's controls are described by, and
+                          not read in the row, which says both already. */}
+                      <span hidden id={dayId}>
+                        {`${day}, ${measured.said}`}
                       </span>
                     </td>
                     <td className={CELL}>
@@ -989,26 +1005,7 @@ function BacklogTable({
                           step="sm"
                           className="text-dialed-text desk:text-quiet"
                         >
-                          <Spoken
-                            {...measuredLine(
-                              [
-                                [
-                                  {
-                                    kind: "duration",
-                                    durationS: row.durationS,
-                                  },
-                                ],
-                                [
-                                  {
-                                    kind: "distance",
-                                    distanceM: row.distanceM,
-                                    spaced: true,
-                                  },
-                                ],
-                              ],
-                              units,
-                            )}
-                          />
+                          <Spoken {...measured} />
                           <span aria-hidden="true" className={RUN_SPACER}>
                             {" · "}
                           </span>
@@ -1067,6 +1064,7 @@ function BacklogTable({
                       {verdict === undefined ? undefined : (
                         <button
                           type="button"
+                          aria-describedby={dayId}
                           onClick={() => {
                             onSave(row);
                           }}

@@ -1,5 +1,5 @@
 import { Link, useRouter } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import type { JSX } from "react";
 
 import {
@@ -175,10 +175,15 @@ function undoOf(
  */
 function CodeActions({
   code,
+  codeId,
   state,
   on,
 }: Readonly<{
   code: DeskCode;
+  /**
+  The id of the code drawn in the row, which its actions are described by.
+  */
+  codeId: string;
   state: Pick<CodeRowState, "isHeld" | "isCopied">;
   on: Readonly<{
     copy: () => void;
@@ -203,6 +208,7 @@ function CodeActions({
           type="button"
           className="target font-semibold text-ink underline"
           onClick={onUndo}
+          aria-describedby={codeId}
           {...inFlight(onUndo === undefined)}
         >
           Undo
@@ -231,6 +237,7 @@ function CodeActions({
         type="button"
         className="target font-semibold underline"
         onClick={onCopy}
+        aria-describedby={codeId}
       >
         Copy link
       </button>
@@ -243,6 +250,7 @@ function CodeActions({
         type="button"
         className="target text-quiet underline"
         onClick={onRevoke}
+        aria-describedby={codeId}
       >
         Revoke
       </button>
@@ -330,6 +338,7 @@ function CodeRow({
   */
   band: JSX.Element | undefined;
 }>): JSX.Element {
+  const codeId = useId();
   const isStruck = isRevoked(code) || state.isHeld;
   const tone = isActive(code) && !state.isHeld ? "text-ink" : "text-quiet";
   // Round 29 #5: a revoked code is struck through in `--quiet`, held or at
@@ -339,7 +348,7 @@ function CodeRow({
     <li data-state={isActive(code) ? undefined : "spent"} className={CODE_ROW}>
       <span className={isStruck ? `${CODE_CELLS} text-quiet` : CODE_CELLS}>
         <span className="flex items-baseline gap-2 whitespace-nowrap">
-          <Mono step="sm" className={codeTone}>
+          <Mono step="sm" id={codeId} className={codeTone}>
             {code.code}
           </Mono>
           {state.isNew ? (
@@ -365,6 +374,7 @@ function CodeRow({
         </span>
         <CodeActions
           code={code}
+          codeId={codeId}
           state={state}
           on={{ copy: onCopy, revoke: onRevoke, undo: onUndo }}
         />

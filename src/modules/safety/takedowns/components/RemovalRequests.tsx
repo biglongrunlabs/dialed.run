@@ -402,6 +402,21 @@ function requestHeardId(requestId: string): string {
 }
 
 /**
+ * The id of when a request is due: two for one kit are told apart only by
+ * this (#1585).
+ */
+function requestDueId(requestId: string): string {
+  return `removal-request-${requestId}-due`;
+}
+
+/**
+What a request's links and decisions are described by: what it is about, and when it is due.
+*/
+function describedByRequest(requestId: string): string {
+  return `${requestHeardId(requestId)} ${requestDueId(requestId)}`;
+}
+
+/**
 The request's head as a screen reader hears it (D-150, #792): the drawn
 words in one line, with no brackets and a comma for each dot (#1639 A9),
 as the queue row's head is heard. A bare link is said as an outside one,
@@ -482,7 +497,10 @@ function RemovalRequestRow(props: RowProps): JSX.Element {
         {/* R55·197: the queue row's head, its clock at the right. */}
         <span className="flex items-center justify-between gap-4 px-4 py-3">
           <RequestHead request={request} />
-          <span className="shrink-0 whitespace-nowrap">
+          <span
+            id={requestDueId(request.id)}
+            className="shrink-0 whitespace-nowrap"
+          >
             <DueClock due={request.due} dueAt={request.dueAt} asOf={asOf} />
           </span>
         </span>
@@ -608,7 +626,7 @@ function RequestActions({
       <button
         ref={declinedFrom.ref}
         type="button"
-        aria-describedby={requestHeardId(request.id)}
+        aria-describedby={describedByRequest(request.id)}
         className={`target ${QUIET_PILL}`}
         onClick={() => {
           setAsking("decline");
@@ -619,7 +637,7 @@ function RequestActions({
       <button
         ref={blockedFrom.ref}
         type="button"
-        aria-describedby={requestHeardId(request.id)}
+        aria-describedby={describedByRequest(request.id)}
         className={`target ${QUIET_PILL}`}
         onClick={() => {
           setAsking("block");
@@ -655,6 +673,10 @@ export function QuestionInPlace({
     pendingLabel: string;
     onCancel: () => void;
     cancelHasFocus: boolean;
+    /**
+    The id of what the answer acts on.
+    */
+    describedBy: string;
   }>;
   children: ReactNode;
 }>): JSX.Element {
@@ -692,6 +714,7 @@ export function QuestionInPlace({
             tone="chalk"
             label={answer.label}
             pendingLabel={answer.pendingLabel}
+            describedBy={answer.describedBy}
             pending={form.pending}
           />
           <button
@@ -772,6 +795,7 @@ function BlockQuestion({
       answer={{
         label: "Block and decline all",
         pendingLabel: "Blocking",
+        describedBy: describedByRequest(pressed.requestId),
         onCancel,
         cancelHasFocus: true,
       }}
@@ -808,6 +832,7 @@ function SubjectLink({
       to="/desk/kit/$entryId"
       params={{ entryId: subject.entryId }}
       search={{ from: "request", row: request.id }}
+      aria-describedby={describedByRequest(request.id)}
       className="target self-start font-bold text-ink underline underline-offset-4"
     >
       {subject.subjectType === "entry" ? "Open the kit" : "Open its kit"}
@@ -857,7 +882,7 @@ function RemoveForm({
           label="Take it down"
           pendingLabel="Taking it down"
           pending={form.pending}
-          describedBy={requestHeardId(requestId)}
+          describedBy={describedByRequest(requestId)}
         />
         {children}
       </div>
@@ -896,6 +921,7 @@ function DeclineQuestion({
       answer={{
         label: "Decline",
         pendingLabel: "Declining",
+        describedBy: describedByRequest(requestId),
         onCancel,
         cancelHasFocus: false,
       }}

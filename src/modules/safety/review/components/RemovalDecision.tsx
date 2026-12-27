@@ -8,6 +8,7 @@ import {
   PickOne,
   QUIET_CANCEL,
   QuietAction,
+  type DeskSubmit,
   useFormSubmit,
   useReturnFocus,
 } from "../../../../ui";
@@ -45,7 +46,7 @@ export function DecisionForm(
     form: FormShell;
     onSubmit: () => void;
     quiet: ReactNode;
-    submit: { label: string; pendingLabel: string };
+    submit: DeskSubmit;
     last?: ReactNode;
     children: ReactNode;
   }>,
@@ -128,6 +129,10 @@ export function RemovalDecision<TSchema extends z.ZodType, TResult>(
     reasonless?: Reasonless | undefined;
     subjectType: ReviewSubjectType;
     owner: string | undefined;
+    /**
+    The id of the subject's line, for Remove and Approve.
+    */
+    describedBy?: string | undefined;
     onSettled: () => void;
   }>,
 ): JSX.Element {
@@ -144,7 +149,7 @@ export function RemovalDecision<TSchema extends z.ZodType, TResult>(
   // drawn afresh with the decision bar — not on the page.
   const askedFrom = useReturnFocus();
   const [refusedLine, setRefusedLine] = useState<string | undefined>();
-  const { reasonless, refused } = props;
+  const { reasonless, refused, describedBy } = props;
   const form = useFormSubmit({
     carry: "page",
     schema: props.schema,
@@ -221,13 +226,14 @@ export function RemovalDecision<TSchema extends z.ZodType, TResult>(
         reasonless === undefined ? undefined : (
           <QuietAction
             label={REASONLESS_LABELS[reasonless]}
+            describedBy={describedBy}
             onPress={() => {
               send({ action: reasonless });
             }}
           />
         )
       }
-      submit={{ label: "Remove", pendingLabel: "Removing" }}
+      submit={{ label: "Remove", pendingLabel: "Removing", describedBy }}
       last={
         <QuietAction
           label="Remove as suspected CSAM"

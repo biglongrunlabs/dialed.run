@@ -54,14 +54,15 @@ export interface PostCardProps {
 }
 
 /**
- * Whose run a card's Useful is about, said after "Useful": twenty cards
- * are twenty Usefuls, and only this tells them apart.
+ * Whose run a card's Useful is about, and when it was, said after
+ * "Useful": twenty cards are twenty Usefuls, two of them may be one
+ * runner's, and only this tells them apart.
  */
-function whoseRun(item: FeedItem): string {
-  if (item.isOwn) return "your run";
+function whoseRun(item: FeedItem, posted: string): string {
+  if (item.isOwn) return `your run, ${posted}`;
   return item.authorUsername === undefined
-    ? "a runner’s run"
-    : `${handleText(item.authorUsername)}’s run`;
+    ? `a runner’s run, ${posted}`
+    : `${handleText(item.authorUsername)}’s run, ${posted}`;
 }
 
 export function PostCard(props: Readonly<PostCardProps>) {
@@ -79,6 +80,11 @@ export function PostCard(props: Readonly<PostCardProps>) {
   // (round 47 #122).
   const { isWaiting, onClick } = useTappedSlow();
   const isCredited = isProvidersReading(item.conditions);
+  const posted = postedLabel(
+    item.startedAt,
+    now,
+    runZoneOf(item.conditions?.timeZone, item.runnerZone),
+  );
 
   return (
     <article
@@ -113,14 +119,7 @@ export function PostCard(props: Readonly<PostCardProps>) {
               </span>
               <Mono step="xs" className="text-muted">
                 {/* Drawn "2h ago", said "2 hours ago" (#1633 A53). */}
-                <SlowLabel
-                  label={postedLabel(
-                    item.startedAt,
-                    now,
-                    runZoneOf(item.conditions?.timeZone, item.runnerZone),
-                  )}
-                  isWaiting={isWaiting}
-                />
+                <SlowLabel label={posted} isWaiting={isWaiting} />
                 {/* The viewer's own post says so after its time (the Feed
                     board's "E1 Card states": `SAT · 6:30 AM · YOU`), since
                     Following carries the viewer's own shared entries among
@@ -203,7 +202,7 @@ export function PostCard(props: Readonly<PostCardProps>) {
         viewerHasReacted={item.viewerHasReacted}
         setUseful={setUseful}
         onStatus={onStatus}
-        whose={whoseRun(item)}
+        whose={whoseRun(item, posted.said)}
       />
     </article>
   );

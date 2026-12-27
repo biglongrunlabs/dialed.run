@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import type { JSX } from "react";
 
 import { writableAudienceOf } from "../../../../lib/contracts";
@@ -93,9 +93,10 @@ export function OwnerAudience({
   onStatus: (sentence: string) => void;
 }>): JSX.Element {
   const shown = writableAudienceOf(audience);
+  const seenById = useId();
   return (
     <div data-part="owner-meta" className="flex flex-col gap-3">
-      <span className="flex flex-wrap gap-x-2">
+      <span id={seenById} className="flex flex-wrap gap-x-2">
         <Mono step="xs" className="text-muted">
           Seen by
         </Mono>
@@ -123,6 +124,7 @@ export function OwnerAudience({
             <Link
               to="/feed/verdict/$entryId"
               params={{ entryId }}
+              aria-describedby={seenById}
               className={CHANGE_CLASS}
             >
               Change

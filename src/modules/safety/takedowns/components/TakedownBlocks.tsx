@@ -71,6 +71,13 @@ function blockNamed(block: TakedownBlockListed): string[] {
     : [`from a request by ${block.address}`, when];
 }
 
+/**
+The id of a block's line, which its Unblock is described by (#1585).
+*/
+function blockLineId(block: TakedownBlockListed): string {
+  return `takedown-block-${block.key}`;
+}
+
 function BlockRow({
   block,
   unblock,
@@ -86,7 +93,7 @@ function BlockRow({
     <li data-part="takedown-block" className={RECORD_PANEL}>
       <span className="text-micro text-ink wrap-anywhere">
         <Bracketed step="xs">{KIND_WORD[block.kind]}</Bracketed>
-        <Mono step="xs">
+        <Mono step="xs" id={blockLineId(block)}>
           <Dotted parts={blockNamed(block)} />
         </Mono>
       </span>
@@ -116,6 +123,7 @@ function BlockRow({
           <button
             ref={askedFrom.ref}
             type="button"
+            aria-describedby={blockLineId(block)}
             className={`target ${QUIET_PILL}`}
             onClick={() => {
               setIsAsking(true);
@@ -168,6 +176,7 @@ function UnblockQuestion({
       answer={{
         label: "Unblock",
         pendingLabel: "Unblocking",
+        describedBy: blockLineId(block),
         onCancel,
         cancelHasFocus: true,
       }}

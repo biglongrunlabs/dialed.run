@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useId, useState } from "react";
 import type { JSX } from "react";
 
 import { spanLabel, spanSaid } from "../../../../lib/dates";
@@ -296,6 +296,11 @@ type RowSettleProps = Readonly<{
 }>;
 
 /**
+The id of the row's line as it is heard, which its decisions are described by.
+*/
+type RowHeardId = Readonly<{ heardId: string }>;
+
+/**
 A flagged handle's rename lost a race: the handle as it is now.
 */
 type Moved = (username: string) => void;
@@ -322,7 +327,8 @@ function Decision({
   row,
   decide,
   onSettled,
-}: RowSettleProps & Readonly<{ decide: Decide }>): JSX.Element {
+  heardId,
+}: RowSettleProps & RowHeardId & Readonly<{ decide: Decide }>): JSX.Element {
   return (
     <RemovalDecision
       schema={reviewActionInput()}
@@ -339,6 +345,7 @@ function Decision({
       reasonless={row.source === "missing_file" ? "clear" : "approve"}
       subjectType={row.subjectType}
       owner={row.subject.owner}
+      describedBy={heardId}
       onSettled={() => {
         onSettled(row.id);
       }}
@@ -370,7 +377,9 @@ function HandleDecision({
   reviewHandle,
   onSettled,
   shown,
+  heardId,
 }: RowSettleProps &
+  RowHeardId &
   Readonly<{ reviewHandle: ReviewHandle; shown: ShownHandle }>): JSX.Element {
   const { handle, onMoved } = shown;
   const [reason, setReason] = useState<RenameReason | undefined>();
@@ -412,6 +421,7 @@ function HandleDecision({
       quiet={
         <QuietAction
           label="Keep"
+          describedBy={heardId}
           onPress={() => {
             void form.submit({
               queueId: row.id,
@@ -421,7 +431,11 @@ function HandleDecision({
           }}
         />
       }
-      submit={{ label: "Rename", pendingLabel: "Renaming" }}
+      submit={{
+        label: "Rename",
+        pendingLabel: "Renaming",
+        describedBy: heardId,
+      }}
     >
       <PickOne<RenameReason>
         name="nameReason"
@@ -536,7 +550,8 @@ function headName(row: QueueRow, label: string): string {
 function RowHead({
   row,
   label,
-}: Readonly<{ row: QueueRow; label: string }>): JSX.Element {
+  heardId,
+}: RowHeardId & Readonly<{ row: QueueRow; label: string }>): JSX.Element {
   const { owner } = row.subject;
   return (
     <>
@@ -561,7 +576,9 @@ function RowHead({
           <Bracketed>{wholeTag(SOURCE_TAGS[row.source])}</Bracketed>
         </span>
       </span>
-      <span className="sr-only">{rowHeard(row, label)}</span>
+      <span id={heardId} className="sr-only">
+        {rowHeard(row, label)}
+      </span>
     </>
   );
 }
@@ -691,6 +708,7 @@ function ReviewRow({
   // (round 38 #60); the row stays open.
   const [label, setLabel] = useState(row.subject.label ?? row.subjectId);
   const origin = { from: "report", row: row.id } as const;
+  const heardId = useId();
 
   return (
     <li
@@ -711,7 +729,7 @@ function ReviewRow({
           className="flex min-h-target w-full cursor-pointer items-start justify-between gap-4 border-none bg-transparent px-4 py-3 text-left text-ink desk:items-center"
         >
           <span className="flex min-w-0 flex-col gap-1">
-            <RowHead row={row} label={label} />
+            <RowHead row={row} label={label} heardId={heardId} />
             {active ? undefined : (
               <span
                 data-part="row-summary"
@@ -740,6 +758,7 @@ function ReviewRow({
                 reviewHandle={reviewHandle}
                 onSettled={onSettled}
                 shown={{ handle: label, onMoved: setLabel }}
+                heardId={heardId}
               />
             }
           />
@@ -828,13 +847,14 @@ function CopiesUnchecked({
  */
 function RowDecision(
   props: RowSettleProps &
+    RowHeardId &
     Readonly<{
       decide: Decide;
       reviewHandle: ReviewHandle;
       shown: ShownHandle;
     }>,
 ): JSX.Element {
-  const { row, onSettled } = props;
+  const { row, onSettled, heardId } = props;
   if (row.subject.handleFlagged === true) {
     return (
       <HandleDecision
@@ -842,10 +862,18 @@ function RowDecision(
         reviewHandle={props.reviewHandle}
         onSettled={onSettled}
         shown={props.shown}
+        heardId={heardId}
       />
     );
   }
-  return <Decision row={row} decide={props.decide} onSettled={onSettled} />;
+  return (
+    <Decision
+      row={row}
+      decide={props.decide}
+      onSettled={onSettled}
+      heardId={heardId}
+    />
+  );
 }
 
 /**

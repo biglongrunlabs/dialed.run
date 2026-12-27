@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import type { JSX, ReactNode } from "react";
 
 import { monthDayLabel } from "../../../../lib/dates";
@@ -183,6 +183,7 @@ type BlockedRowProps = Readonly<{
  */
 function BlockedRow(props: BlockedRowProps): JSX.Element {
   const { runner, announce } = props;
+  const handleId = useId();
   const control = useControlAction<[]>({
     action: () =>
       whileFresh(
@@ -216,7 +217,7 @@ function BlockedRow(props: BlockedRowProps): JSX.Element {
         {/* Shrinks and truncates, so the longest handle a runner can
             pick never pushes Unblock off the screen (P3-09). */}
         <span className="flex min-w-0 flex-1 flex-col gap-1">
-          <span className="truncate font-bold">
+          <span id={handleId} className="truncate font-bold">
             {runner.username === undefined ? "A runner" : `@${runner.username}`}
           </span>
           <Mono step="xs" className="text-muted">
@@ -226,6 +227,7 @@ function BlockedRow(props: BlockedRowProps): JSX.Element {
         <button
           className="target shrink-0 cursor-pointer rounded-pill border border-hairline bg-transparent px-4 text-ink dark:border-hairline-2"
           type="button"
+          aria-describedby={handleId}
           {...inFlight(control.pending)}
           onClick={() => {
             void control.run();
