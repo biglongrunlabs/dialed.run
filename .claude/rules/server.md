@@ -123,6 +123,10 @@ cite "CLAUDE.md law N" or "§D1 discipline" mean the sections below.
   another helper) goes on the line before the `inArray`, the list's
   declaration, or the call that hands it over:
   `// in-list-bounded -- <reason>`, in 20 characters or more.
+  **A multi-row insert is held the same way** (#1852): `.values(rows)`
+  binds every column of every row, so the rule counts the columns from
+  the types, takes off what `onConflictDoUpdate` binds, and names the
+  most rows a chunk may hold (`chunked(rows, n)`).
 - **A drizzle builder is lazy.** `db.insert(t).values(v)` assembles SQL and
   sends nothing until it is `await`ed or passed to `batch()`. A bare builder
   statement is now a lint error (`no-floating-promises` with
