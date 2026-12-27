@@ -118,6 +118,12 @@ async function heldFlagsAmong(
       .where(
         and(
           eq(photoScreenings.decision, "held_back"),
+          // Both scopes, named because `photo_screenings_photo` leads with
+          // the scope: without it the hourly sweep walks every screening.
+          inArray(
+            photoScreenings.photoScope,
+            photoScreenings.photoScope.enumValues,
+          ),
           inArray(photoScreenings.photoId, chunk),
         ),
       ),

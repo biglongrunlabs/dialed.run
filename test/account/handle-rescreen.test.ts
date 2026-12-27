@@ -145,7 +145,8 @@ describe("the claim records what moderation said", () => {
       shown: "quiet_mile",
       typed: "runner_0042",
       reason: "Advertising",
-      recordedAs: () => db.select().from(userProfiles).limit(0),
+      recordedAs: () =>
+        db.select().from(userProfiles).where(eq(userProfiles.userId, "")),
     });
     expect(renamed).toStrictEqual({ kind: "renamed", username: "runner_0042" });
     const row = await screenOf(userId);

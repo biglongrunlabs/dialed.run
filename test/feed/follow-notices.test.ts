@@ -339,7 +339,8 @@ async function renamed(userId: string, handle?: string) {
     shown,
     typed: "runner_4821",
     reason: "Offensive or sexual",
-    recordedAs: () => core().select().from(userProfiles).limit(0),
+    recordedAs: () =>
+      core().select().from(userProfiles).where(eq(userProfiles.userId, "")),
   });
 }
 
@@ -490,7 +491,8 @@ describe("a handle taken away leaves the bells it rang", () => {
         shown: old,
         typed: "runner_4821",
         reason: "Offensive or sexual",
-        recordedAs: () => core().select().from(userProfiles).limit(0),
+        recordedAs: () =>
+          core().select().from(userProfiles).where(eq(userProfiles.userId, "")),
       }),
     ).toStrictEqual({ kind: "moved", username: now });
 
@@ -521,7 +523,8 @@ describe("a handle taken away leaves the bells it rang", () => {
       shown: other,
       typed: "runner_4821",
       reason: "Offensive or sexual",
-      recordedAs: () => core().select().from(userProfiles).limit(0),
+      recordedAs: () =>
+        core().select().from(userProfiles).where(eq(userProfiles.userId, "")),
     });
 
     expect(await bellOf(you)).toHaveLength(1);

@@ -25,6 +25,10 @@ place in `acceptance/`:
   real filesystem: read source as text with `import.meta.glob(…, { query:
 "?raw" })` — but **a `.css` file comes back as an empty string**, so a test
   that reads CSS uses `node:fs`, in `ui` or `node` as the next two say.
+  **A file fails at its end when the app sent a statement that reads a whole
+  table** (`test/platform/query-plans.ts`, #1338). Fix the read; the reads
+  that mean to, and those waiting for an index, are in `known-scans.ts`
+  beside it.
 - **`ui`** (`*.dom.test.tsx`) — happy-dom + `@testing-library/react`, for
   component _behaviour_. **It has a real canvas and a real `<dialog>` — read
   `test/dom-setup.ts` before stubbing either.** That file installs a
