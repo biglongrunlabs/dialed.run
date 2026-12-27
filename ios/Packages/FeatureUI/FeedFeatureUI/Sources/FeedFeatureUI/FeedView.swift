@@ -8,6 +8,7 @@ import DialedDomain
 public struct FeedView: View {
   @Environment(\.scenePhase) private var phase
   @State private var model: FeedModel
+  @State private var places = PostPlaces()
   private let pagesClosed: Int
   private let entry: @MainActor (String) -> EntryModel
 
@@ -27,7 +28,7 @@ public struct FeedView: View {
     Screen(.feed, .tabRoot(Forms(CopyKey.feed(.title).text))) {
       top
       switch model.tab {
-      case .following: Following(model: model)
+      case .following: Following(model: model, places: places)
       case .conditions:
         ConditionsView(
           model: model.conditions, setCity: model.setCity, openTheCall: model.openTheCall
@@ -38,6 +39,9 @@ public struct FeedView: View {
       scroll.contentOffset.y + scroll.contentInsets.top < 1
     } action: { _, isAtTop in
       model.isAtTop = isAtTop
+    }
+    .onScrollPhaseChange { _, phase in
+      places.isMoving = phase != .idle
     }
     .refreshable { await model.refresh() }
     .task(id: phase) {
@@ -87,6 +91,7 @@ public struct FeedView: View {
 /// The runs of everyone the runner follows.
 private struct Following: View {
   let model: FeedModel
+  let places: PostPlaces
 
   var body: some View {
     if let line = model.line {
@@ -105,7 +110,7 @@ private struct Following: View {
         model.tab = .conditions
       }
     case let .posts(tiles):
-      Posts(tiles: tiles, model: model)
+      Posts(tiles: tiles, model: model, places: places)
     }
   }
 
@@ -139,14 +144,14 @@ private struct Posts: View {
 
   let tiles: [PostTile]
   let model: FeedModel
-  @State private var places = PostPlaces()
+  let places: PostPlaces
 
   var body: some View {
     ScrollViewReader { page in
       column.onChange(of: tiles.map(\.id)) { old, new in
         // At the top nothing is held, so new runs are seen.
         if !model.isAtTop, let held = places.held(from: old, to: new) {
-          page.scrollTo(held.id, anchor: held.anchor)
+          places.keep(held) { page.scrollTo(held.id, anchor: held.anchor) }
         }
       }
       .onChange(of: model.paging.failures) {
