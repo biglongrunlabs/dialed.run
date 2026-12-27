@@ -108,9 +108,9 @@ function KeepOrLeave({
   const [refusal, setRefusal] = useState<Refusal>();
   const keeping = useControlAction<[]>({
     action: async () => {
-      const kept = await keepAnswer(keep);
-      if (kept === "kept") await onKept();
-      else setRefusal(kept === "too-late" ? TOO_LATE : SIGNED_OUT);
+      const refused = await keepRefusal(keep);
+      if (refused === undefined) await onKept();
+      else setRefusal(refused);
     },
     kicker: "Still scheduled",
   });
@@ -135,20 +135,22 @@ function KeepOrLeave({
 }
 
 /**
- * Keep's answer, with a signed-out refusal told apart from a failure:
- * trying again cannot work without a session. The server gives one answer
- * to a visitor whose session has ended and to a runner whose account the
- * purge has claimed (it deletes their sessions as it starts), so this
- * page cannot say which it was, and `SIGNED_OUT` is true of both. Any
- * other failure is still a failure to keep, with its band and retry.
+ * The refusal Keep's answer shows, or nothing when the account is kept,
+ * with a signed-out refusal told apart from a failure: trying again
+ * cannot work without a session. The server gives one answer to a visitor
+ * whose session has ended and to a runner whose account the purge has
+ * claimed (it deletes their sessions as it starts), so this page cannot
+ * say which it was, and `SIGNED_OUT` is true of both. Any other failure is
+ * still a failure to keep, with its band and retry.
  */
-async function keepAnswer(
+async function keepRefusal(
   keep: () => Promise<KeepResult>,
-): Promise<KeepResult | "signed-out"> {
+): Promise<Refusal | undefined> {
   try {
-    return await keep();
+    const answer = await keep();
+    return answer === "kept" ? undefined : TOO_LATE;
   } catch (error: unknown) {
-    if (isAuthRequired(error)) return "signed-out";
+    if (isAuthRequired(error)) return SIGNED_OUT;
     throw error;
   }
 }

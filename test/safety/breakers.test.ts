@@ -922,6 +922,26 @@ describe("tripsSince", () => {
     expect(await trips()).toMatchObject([{ cause: "fingerprint", count: 5 }]);
   });
 
+  it("counts a hold with no runner to name as nobody", async () => {
+    // One under the ceiling, and two rows whose photo is gone and which
+    // nobody has settled.
+    await opened(
+      "fingerprint",
+      FINGERPRINT_HOLDS_PER_HOUR - 1,
+      NOW - 60,
+      "photo",
+      undefined,
+      "each",
+    );
+    await opened("fingerprint", 2, NOW - 60);
+    expect(await trips()).toStrictEqual([]);
+
+    await opened("fingerprint", 1, NOW - 60, "photo", undefined, "each");
+    expect(await trips()).toMatchObject([
+      { cause: "fingerprint", count: FINGERPRINT_HOLDS_PER_HOUR },
+    ]);
+  });
+
   it("reads whole hours back to an hour before the look", async () => {
     await opened("fingerprint", 3, FROM - HOUR - 1, "photo", undefined, "each");
     await opened("fingerprint", 2, FROM, "photo", undefined, "each");

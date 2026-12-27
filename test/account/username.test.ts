@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import {
@@ -10,6 +10,7 @@ import {
 } from "../../src/db/schema-core";
 import { primaryCoreDb } from "../../src/env";
 import { beforeNextWriteBatch } from "../before-write-batch";
+import type { PurgeTags } from "../../src/lib/cache-tags";
 import { newUlid } from "../../src/lib/ids";
 import { nowSeconds } from "../../src/lib/now";
 import { HANDLE_CLAIMS_PER_HOUR } from "../../src/lib/contracts/rate-limits";
@@ -1335,6 +1336,49 @@ describe("the rename notice (ACC-12; round 27 #16)", () => {
     await keepPlaceholder(db, userId, "runner_4821");
     await keepPlaceholder(db, userId, "runner_4821");
     expect(await renameNoticeOf(db, userId)).toBeUndefined();
+  });
+});
+
+describe("a forced rename whose handle changed as it was written", () => {
+  it.each([
+    {
+      name: "moved to another handle",
+      now: "moved_meanwhile",
+      answer: { kind: "moved", username: "moved_meanwhile" },
+    },
+    {
+      name: "left with no handle",
+      now: sql`null`,
+      answer: { kind: "not_found" },
+    },
+  ])("purges nothing for a runner $name", async ({ now, answer }) => {
+    const userId = await runner({ username: "quadzilla_69" });
+    onTestFinished(() => {
+      vi.restoreAllMocks();
+    });
+    const gap = beforeNextWriteBatch(() =>
+      db
+        .update(userProfiles)
+        .set({ username: now })
+        .where(eq(userProfiles.userId, userId)),
+    );
+    const purge = vi.fn<PurgeTags>();
+
+    expect(
+      await forceRename(
+        db,
+        {
+          userId,
+          shown: "quadzilla_69",
+          typed: "runner_4821",
+          reason: "Advertising",
+          recordedAs: () => db.select().from(userProfiles).limit(0),
+        },
+        purge,
+      ),
+    ).toStrictEqual(answer);
+    expect(gap.fired()).toBe(true);
+    expect(purge).not.toHaveBeenCalled();
   });
 });
 
