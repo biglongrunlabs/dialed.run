@@ -48,7 +48,7 @@ import type {
   itemFlagSchema,
 } from "../../../lib/contracts";
 import { kitCacheTags, type PurgeTags } from "../../../lib/cache-tags";
-import { WORLD_AUDIENCE } from "../../../lib/contracts";
+import { WORLD_AUDIENCE_NAME } from "../../../lib/contracts";
 import { ForbiddenError, NotFoundError } from "../../../lib/errors";
 import { readInChunks } from "../../../lib/chunked";
 import { forIds } from "../../../lib/for-ids";
@@ -497,7 +497,10 @@ export async function submitVerdict(
   // kit leaving PUBLIC is a retraction; one coming to it replaces the
   // not-public page cached at its path. Either way the edge is told, and
   // a kit that was never PUBLIC has nothing there to purge.
-  if (audience === WORLD_AUDIENCE || owned.audience === WORLD_AUDIENCE) {
+  if (
+    audience === WORLD_AUDIENCE_NAME ||
+    owned.audience === WORLD_AUDIENCE_NAME
+  ) {
     purge(kitCacheTags(input.userId, input.entryId));
   }
 }

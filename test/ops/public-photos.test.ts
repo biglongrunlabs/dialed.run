@@ -14,7 +14,7 @@ import { newUlid } from "../../src/lib/ids";
 import {
   newPublicPhotoKey,
   PUBLIC_PHOTO_CACHE_CONTROL,
-  PUBLIC_PHOTOS_ORIGIN,
+  PRODUCTION_PHOTOS_ORIGIN,
   publicPhotoKeyOf,
   publicPhotoUrl,
 } from "../../src/lib/public-photos";
@@ -174,14 +174,14 @@ describe("the key", () => {
       expect(copy?.key.toLowerCase()).not.toContain(id.toLowerCase());
     }
     expect(await bucketKeys()).toStrictEqual([copy?.key]);
-    expect(publicPhotoUrl(PUBLIC_PHOTOS_ORIGIN, "abc")).toBe(
+    expect(publicPhotoUrl(PRODUCTION_PHOTOS_ORIGIN, "abc")).toBe(
       "https://photos.dialed.run/abc",
     );
   });
 
   it("is read back from a copy's URL, and from nothing else", () => {
     const key = newPublicPhotoKey();
-    const url = publicPhotoUrl(PUBLIC_PHOTOS_ORIGIN, key);
+    const url = publicPhotoUrl(PRODUCTION_PHOTOS_ORIGIN, key);
 
     expect(publicPhotoKeyOf(url)).toBe(key);
     expect(publicPhotoKeyOf(`${url}?from=share`)).toBe(key);
@@ -195,12 +195,12 @@ describe("the key", () => {
       `${url}/more`,
       `https://photos.dialed.run/x/${key}`,
       publicPhotoUrl(
-        PUBLIC_PHOTOS_ORIGIN,
+        PRODUCTION_PHOTOS_ORIGIN,
         key.toUpperCase().replace(/^./u, "A"),
       ),
-      publicPhotoUrl(PUBLIC_PHOTOS_ORIGIN, key.slice(1)),
-      publicPhotoUrl(PUBLIC_PHOTOS_ORIGIN, `${key}0`),
-      publicPhotoUrl(PUBLIC_PHOTOS_ORIGIN, `${key.slice(1)}g`),
+      publicPhotoUrl(PRODUCTION_PHOTOS_ORIGIN, key.slice(1)),
+      publicPhotoUrl(PRODUCTION_PHOTOS_ORIGIN, `${key}0`),
+      publicPhotoUrl(PRODUCTION_PHOTOS_ORIGIN, `${key.slice(1)}g`),
       `photos.dialed.run/${key}`,
       "a photo on someone's profile",
     ]) {
@@ -760,7 +760,7 @@ describe("the switch and the Worker's wiring", () => {
     expect(publicPhotosOrigin("")).toBeUndefined();
     expect(publicPhotosOrigin(undefined)).toBeUndefined();
     // The test pool's config sets it, as production's does.
-    expect(env.PUBLIC_PHOTOS_ORIGIN).toBe(PUBLIC_PHOTOS_ORIGIN);
+    expect(env.PUBLIC_PHOTOS_ORIGIN).toBe(PRODUCTION_PHOTOS_ORIGIN);
   });
 
   it("copies from the photos to the public bucket, with fresh keys and Sentry", () => {

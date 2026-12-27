@@ -24,7 +24,7 @@ import { celsius, EMAIL_MAX_LENGTH, textUpTo } from "../sized";
 import {
   ACCESS_NOTE_MAX,
   INVITE_TYPED_MAX,
-  IS_INVITE_ONLY,
+  IS_SIGN_UP_INVITE_ONLY,
   inviteCodeField,
 } from "./access";
 import { birthDateField } from "./age";
@@ -384,7 +384,7 @@ export function signUpSchemaFor(isInviteOnly: boolean) {
 }
 
 export function signUpSchema() {
-  return signUpSchemaFor(IS_INVITE_ONLY);
+  return signUpSchemaFor(IS_SIGN_UP_INVITE_ONLY);
 }
 
 /**

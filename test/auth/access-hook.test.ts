@@ -20,7 +20,7 @@ import {
   INVITE_TYPED_MAX,
   REGION_BLOCKED_CODE,
   regionBlockedCopy,
-  TURNSTILE_REFUSED,
+  TURNSTILE_REFUSED_LINE,
   mintInviteCode,
 } from "../../src/lib/contracts/access";
 import { newUlid } from "../../src/lib/ids";
@@ -391,8 +391,8 @@ describe("email sign-up through the gate", () => {
     );
     expect(response.status).toBe(403);
     expect(await refusal(response)).toStrictEqual({
-      code: "TURNSTILE_REFUSED",
-      message: TURNSTILE_REFUSED,
+      code: "TURNSTILE_REFUSED_LINE",
+      message: TURNSTILE_REFUSED_LINE,
     });
     expect(attempts).toStrictEqual([
       {

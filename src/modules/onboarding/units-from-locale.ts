@@ -1,5 +1,6 @@
 import { defaultUnits } from "../../lib/contracts";
 import type { Units } from "../../lib/contracts";
+import { upTo } from "../../lib/narrow";
 
 /**
  * The units to offer at O1, guessed from the browser's `Accept-Language`; the
@@ -35,16 +36,6 @@ export function unitsFromLocale(
     temp: FAHRENHEIT_REGIONS.has(region) ? "f" : "c",
     distance: MILES_REGIONS.has(region) ? "mi" : "km",
   };
-}
-
-/**
- * Everything in `text` before the first `separator`, or all of it.
- * `split(…)[0]` would need a `?.` under `noUncheckedIndexedAccess`, a branch no
- * input can take and no test can kill.
- */
-function upTo(text: string, separator: string): string {
-  const at = text.indexOf(separator);
-  return at === -1 ? text : text.slice(0, at);
 }
 
 /**

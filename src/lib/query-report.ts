@@ -66,9 +66,8 @@ function devServerFnId(id: string): unknown {
  */
 export function readableRoute(route: string): string {
   if (!route.startsWith(SERVER_FN_ROUTE)) return route;
-  const parsed = devServerFnIdSchema.safeParse(
-    devServerFnId(route.slice(SERVER_FN_ROUTE.length)),
-  );
+  const id = route.slice(SERVER_FN_ROUTE.length);
+  const parsed = devServerFnIdSchema.safeParse(devServerFnId(id));
   if (!parsed.success) return route;
   const { file, export: exported } = parsed.data;
   const where = MODULE_FUNCTIONS.exec(file)?.[1] ?? file;
@@ -128,9 +127,11 @@ export function parseQueryHeader(value: unknown): QueryLine | undefined {
  */
 export function parseQueryLines(text: string): QueryLine[] {
   const lines: QueryLine[] = [];
+  // One schema for the file, not one a line (design 373).
+  const line = queryLineSchema;
   for (const raw of text.split("\n")) {
     try {
-      lines.push(queryLineSchema.parse(JSON.parse(raw)));
+      lines.push(line.parse(JSON.parse(raw)));
     } catch {
       // Not JSON, or not a line: skipped.
     }

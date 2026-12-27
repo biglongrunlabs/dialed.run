@@ -3,6 +3,7 @@
  * `../contracts.ts`. Import from there, not from here.
  */
 import { isOwnHost } from "../domain";
+import { upTo } from "../narrow";
 import { textUpTo } from "../sized";
 
 // ---- Common ---------------------------------------------------------------
@@ -215,27 +216,26 @@ export const TRACKING_PARAMETERS = {
  * left with nothing loses its `?`.
  */
 function withoutTracking(value: string): string {
-  const hash = value.indexOf("#");
-  const beforeHash = hash === -1 ? value : value.slice(0, hash);
+  const beforeHash = upTo(value, "#");
   const fragment = value.slice(beforeHash.length);
   const question = beforeHash.indexOf("?");
   if (question === -1) return value;
+  // The list once for the link, not once for each piece of its query.
+  const tracking = TRACKING_PARAMETERS;
   const kept = beforeHash
     .slice(question + 1)
     .split("&")
-    .filter((piece) => !isTrackingParameter(piece));
+    .filter((piece) => !isTrackingParameter(piece, tracking));
   const query = kept.length === 0 ? "" : `?${kept.join("&")}`;
   return `${beforeHash.slice(0, question)}${query}${fragment}`;
 }
 
-function isTrackingParameter(piece: string): boolean {
-  const equals = piece.indexOf("=");
-  const name = equals === -1 ? piece : piece.slice(0, equals);
-  const lower = name.toLowerCase();
-  return (
-    TRACKING_PARAMETERS.names.has(lower) ||
-    lower.startsWith(TRACKING_PARAMETERS.prefix)
-  );
+function isTrackingParameter(
+  piece: string,
+  tracking: typeof TRACKING_PARAMETERS,
+): boolean {
+  const lower = upTo(piece, "=").toLowerCase();
+  return tracking.names.has(lower) || lower.startsWith(tracking.prefix);
 }
 
 export const productLinkSchema = textUpTo(

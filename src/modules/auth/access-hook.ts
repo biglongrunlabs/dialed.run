@@ -34,7 +34,7 @@ import {
   INVITE_TYPED_MAX,
   REGION_BLOCKED_CODE,
   regionBlockedCopy,
-  TURNSTILE_REFUSED,
+  TURNSTILE_REFUSED_LINE,
   inviteCodeField,
   type BlockedRegion,
 } from "../../lib/contracts/access";
@@ -69,7 +69,7 @@ export type InviteClaim = "redeemed" | "used" | "invalid";
  */
 export interface AccessGate {
   /**
-  `lib/contracts/access.ts`'s `IS_INVITE_ONLY`, handed in so a test can turn it off.
+  `lib/contracts/access.ts`'s `IS_SIGN_UP_INVITE_ONLY`, handed in so a test can turn it off.
   */
   isInviteOnly: boolean;
   /**
@@ -113,7 +113,7 @@ function refuse(code: keyof typeof ACCESS_CODES): never {
   if (code === "turnstile") {
     throw new APIError("FORBIDDEN", {
       code: ACCESS_CODES.turnstile,
-      message: TURNSTILE_REFUSED,
+      message: TURNSTILE_REFUSED_LINE,
     });
   }
   throw new APIError("BAD_REQUEST", {

@@ -18,7 +18,7 @@ import { SignedOutPanel } from "../../../ui/SignedOutPanel";
 import type { ControlFailure, FormShell } from "../../../ui";
 import {
   ACCOUNT_CLOSED_COPY,
-  IS_INVITE_ONLY,
+  IS_SIGN_UP_INVITE_ONLY,
   regionBlockedCopy,
 } from "../../../lib/contracts/access";
 import { AGE_LINE } from "../../../lib/contracts/age";
@@ -521,13 +521,13 @@ export function BirthDateField({
 
 /**
  * Au2's first field, filled from `/join?code=`. Not drawn when invite-only is
- * off (`IS_INVITE_ONLY`), as `RequestAccessLink` is not.
+ * off (`IS_SIGN_UP_INVITE_ONLY`), as `RequestAccessLink` is not.
  */
 export function InviteCodeField({
   form,
   value,
   onChange,
-  isInviteOnly = IS_INVITE_ONLY,
+  isInviteOnly = IS_SIGN_UP_INVITE_ONLY,
 }: Readonly<{
   form: Pick<ReturnType<typeof useFormSubmit>, "field" | "fieldErrors">;
   value: string;
@@ -553,7 +553,7 @@ export function InviteCodeField({
  * negative margin brings the panel's 28 gap to 8.
  */
 export function InviteOnlyLine({
-  isInviteOnly = IS_INVITE_ONLY,
+  isInviteOnly = IS_SIGN_UP_INVITE_ONLY,
 }: Readonly<{ isInviteOnly?: boolean }>): JSX.Element | undefined {
   if (!isInviteOnly) return undefined;
   return (
@@ -568,7 +568,7 @@ export function InviteOnlyLine({
  * Goes with the field when the flag is off.
  */
 export function RequestAccessLink({
-  isInviteOnly = IS_INVITE_ONLY,
+  isInviteOnly = IS_SIGN_UP_INVITE_ONLY,
 }: Readonly<{ isInviteOnly?: boolean }>): JSX.Element | undefined {
   if (!isInviteOnly) return undefined;
   return (

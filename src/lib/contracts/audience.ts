@@ -37,7 +37,7 @@ export const SHARED_AUDIENCE = "runners" satisfies WritableAudience;
  * `safety/rules/visibility.ts`'s `worldVisibleEntry` shows it to a signed-out
  * visitor.
  */
-export const WORLD_AUDIENCE = "world" satisfies WritableAudience;
+export const WORLD_AUDIENCE_NAME = "world" satisfies WritableAudience;
 
 /**
  * The audiences a signed-in stranger sees. Every read that shows an entry to
@@ -47,7 +47,7 @@ export const WORLD_AUDIENCE = "world" satisfies WritableAudience;
  */
 export const strangerAudiences = [
   SHARED_AUDIENCE,
-  WORLD_AUDIENCE,
+  WORLD_AUDIENCE_NAME,
 ] as const satisfies readonly WritableAudience[];
 
 /**

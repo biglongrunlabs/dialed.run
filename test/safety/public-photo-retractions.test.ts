@@ -19,7 +19,7 @@ import { nowSeconds } from "../../src/lib/now";
 import { readOutboxRow } from "../../src/lib/sql/outbox";
 import {
   newPublicPhotoKey,
-  PUBLIC_PHOTOS_ORIGIN,
+  PRODUCTION_PHOTOS_ORIGIN,
   publicPhotoUrl,
 } from "../../src/lib/public-photos";
 import { requestAccountDeletion } from "../../src/modules/account/data/deletion";
@@ -241,7 +241,10 @@ describe("a takedown deletes the public copy and purges the page", () => {
     [
       "a removal request holds the photo by its public copy's URL",
       (copy, purge) =>
-        requestRemoval(publicPhotoUrl(PUBLIC_PHOTOS_ORIGIN, copy.key), purge),
+        requestRemoval(
+          publicPhotoUrl(PRODUCTION_PHOTOS_ORIGIN, copy.key),
+          purge,
+        ),
     ],
     [
       "a removal request holds the photo",
@@ -413,7 +416,7 @@ A request filed with the photo's public copy's URL, settled: the copy is gone.
 async function filedByCopyUrl() {
   const copy = await copied();
   const wired = wiredPurge();
-  const location = publicPhotoUrl(PUBLIC_PHOTOS_ORIGIN, copy.key);
+  const location = publicPhotoUrl(PRODUCTION_PHOTOS_ORIGIN, copy.key);
   await requestRemoval(location, wired.purge);
   await wired.settled();
   await expectWithdrawn(copy);
@@ -469,7 +472,7 @@ describe("a removal request naming a public copy's URL", () => {
   it.each([
     [
       "a key no copy has",
-      () => publicPhotoUrl(PUBLIC_PHOTOS_ORIGIN, newPublicPhotoKey()),
+      () => publicPhotoUrl(PRODUCTION_PHOTOS_ORIGIN, newPublicPhotoKey()),
     ],
     ["another host", (key: string) => `https://dialed.run/${key}`],
   ])("names nothing for %s", async (_label, linkTo) => {
@@ -575,7 +578,7 @@ describe("a removal request naming a public copy's URL", () => {
       );
     }
     const copy = await copied();
-    const location = publicPhotoUrl(PUBLIC_PHOTOS_ORIGIN, copy.key);
+    const location = publicPhotoUrl(PRODUCTION_PHOTOS_ORIGIN, copy.key);
     await requestRemoval(location, noPurge, email);
     const request = await requestFor(location);
     expect(request).toMatchObject({
@@ -604,7 +607,7 @@ describe("a removal request naming a public copy's URL", () => {
 describe("a public copy's removal whose first attempt ended after its takedown", () => {
   it("holds a press under a fresh key to the page, once the photo another attempt took down is gone", async () => {
     const copy = await copied();
-    const location = publicPhotoUrl(PUBLIC_PHOTOS_ORIGIN, copy.key);
+    const location = publicPhotoUrl(PRODUCTION_PHOTOS_ORIGIN, copy.key);
     await requestRemoval(location, noPurge, "me@example.com");
     const request = await requestFor(location);
     const shown = await shownRequestOf(request.id);
@@ -643,7 +646,7 @@ describe("a public copy's removal whose first attempt ended after its takedown",
       );
     }
     const copy = await copied();
-    const location = publicPhotoUrl(PUBLIC_PHOTOS_ORIGIN, copy.key);
+    const location = publicPhotoUrl(PRODUCTION_PHOTOS_ORIGIN, copy.key);
     await requestRemoval(location, noPurge, email);
     const request = await requestFor(location);
     const shown = await shownRequestOf(request.id);

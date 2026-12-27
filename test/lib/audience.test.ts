@@ -7,7 +7,7 @@ import {
   isStrangerAudience,
   SHARED_AUDIENCE,
   strangerAudiences,
-  WORLD_AUDIENCE,
+  WORLD_AUDIENCE_NAME,
   writableAudienceOf,
   writableAudienceSchema,
 } from "../../src/lib/contracts";
@@ -55,7 +55,7 @@ describe("writableAudienceSchema", () => {
 describe("the stranger audiences (D-151)", () => {
   it("are SHARED and PUBLIC, both writable", () => {
     expect(strangerAudiences).toEqual(["runners", "world"]);
-    expect(WORLD_AUDIENCE).toBe("world");
+    expect(WORLD_AUDIENCE_NAME).toBe("world");
     for (const audience of strangerAudiences) {
       expect(writableAudienceSchema.safeParse(audience).success).toBe(true);
     }

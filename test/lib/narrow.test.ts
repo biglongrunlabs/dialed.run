@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { isOneOf, keysOf, nonEmpty } from "../../src/lib/narrow";
+import { isOneOf, keysOf, nonEmpty, upTo } from "../../src/lib/narrow";
 
 /**
  * The checks that stand where `src/` used to assert a type (#1527): each
@@ -49,5 +49,18 @@ describe("nonEmpty", () => {
     expect(() => nonEmpty([])).toThrow(
       new Error("expected a list of at least one"),
     );
+  });
+});
+
+describe("upTo", () => {
+  it("is the text before the first mark, and only the first", () => {
+    expect(upTo("en-GB,en;q=0.9", ",")).toBe("en-GB");
+    expect(upTo("a=b=c", "=")).toBe("a");
+    expect(upTo("#top", "#")).toBe("");
+  });
+
+  it("is all of a text that has no mark", () => {
+    expect(upTo("en-GB", ",")).toBe("en-GB");
+    expect(upTo("", ",")).toBe("");
   });
 });

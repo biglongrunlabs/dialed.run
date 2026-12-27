@@ -4,7 +4,7 @@ import {
   ACCESS_CODES,
   ADDRESS_CLOSED_CODE,
   INVITE_COPY,
-  TURNSTILE_REFUSED,
+  TURNSTILE_REFUSED_LINE,
 } from "../../src/lib/contracts/access";
 import {
   AUTH_COPY,
@@ -76,7 +76,7 @@ describe("authFailure", () => {
         turnstileRefused(),
         NOT_CREATED,
       ),
-    ).toMatchObject({ kicker: NOT_SENT, message: TURNSTILE_REFUSED });
+    ).toMatchObject({ kicker: NOT_SENT, message: TURNSTILE_REFUSED_LINE });
     expect(NOT_SENT).toBe("Not sent");
   });
 
@@ -277,12 +277,12 @@ describe("authStatus", () => {
   it("says a band's own kicker", () => {
     expect(
       authStatus({
-        status: `Nothing saved. ${TURNSTILE_REFUSED}`,
-        band: { kicker: NOT_SENT, message: TURNSTILE_REFUSED },
+        status: `Nothing saved. ${TURNSTILE_REFUSED_LINE}`,
+        band: { kicker: NOT_SENT, message: TURNSTILE_REFUSED_LINE },
         google: undefined,
         kicker: AUTH_KICKER,
       }),
-    ).toBe(`Not sent. ${TURNSTILE_REFUSED}`);
+    ).toBe(`Not sent. ${TURNSTILE_REFUSED_LINE}`);
   });
 
   it("lets the band fall quiet once the form's sentence has cleared (R-179)", () => {

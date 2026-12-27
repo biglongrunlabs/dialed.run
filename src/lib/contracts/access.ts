@@ -12,7 +12,7 @@ import { APPEAL_ADDRESS } from "./contact";
  * **The one flag.** On, sign-up needs a code, by email and Google alike;
  * off, it is open. Flipping it is the owner's call (D-38).
  */
-export const IS_INVITE_ONLY = true;
+export const IS_SIGN_UP_INVITE_ONLY = true;
 
 /**
  * How long the Desk's Revoke can be undone. Until then an owed invite email
@@ -123,7 +123,7 @@ export const ACCESS_CONFIRM_HOURS = 48;
 /**
  * What a public form says when Turnstile refused the browser.
  */
-export const TURNSTILE_REFUSED =
+export const TURNSTILE_REFUSED_LINE =
   "We couldn't check this browser. Reload the page and try again.";
 
 /**
@@ -240,7 +240,7 @@ export type FormRefusal =
  */
 export function refusalMessage(result: FormRefusal): string {
   return result.status === "refused"
-    ? TURNSTILE_REFUSED
+    ? TURNSTILE_REFUSED_LINE
     : // A signed-out visitor: the device's clock (Au5; R47·111), marked UTC
       // when that is what it resolves to, as it does on the server.
       `Too many requests from here. You can send another at ${viewerClockLabel(result.until, undefined)}.`;
@@ -269,7 +269,7 @@ export const ACCESS_HEADERS = {
  * field, Turnstile's in the band.
  */
 export const ACCESS_CODES = {
-  turnstile: "TURNSTILE_REFUSED",
+  turnstile: "TURNSTILE_REFUSED_LINE",
   missing: "INVITE_MISSING",
   invalid: "INVITE_INVALID",
 } as const;

@@ -16,7 +16,7 @@ import {
 import { coreDb, primaryCoreDb, type PrimaryCoreDb } from "../../../env";
 import { kitCacheTags, type PurgeTags } from "../../../lib/cache-tags";
 import type { Audience } from "../../../lib/contracts";
-import { WORLD_AUDIENCE } from "../../../lib/contracts";
+import { WORLD_AUDIENCE_NAME } from "../../../lib/contracts";
 import { ForbiddenError } from "../../../lib/errors";
 import { guarded, runGuarded } from "../../../lib/sql/batch-guard";
 import { selectOwnedRow } from "../../../lib/sql/owned";
@@ -180,7 +180,7 @@ export async function changePieces(
   ]);
   if (!saved.ok) throw changedSinceLoaded();
   // Design 163: a PUBLIC kit's page lists its pieces.
-  if (entry.audience === WORLD_AUDIENCE) {
+  if (entry.audience === WORLD_AUDIENCE_NAME) {
     purge(kitCacheTags(input.userId, input.entryId));
   }
 }

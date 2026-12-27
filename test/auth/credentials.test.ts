@@ -9,7 +9,7 @@ import {
   INVITE_COPY,
   regionBlockedCopy,
   signInLimitedCode,
-  TURNSTILE_REFUSED,
+  TURNSTILE_REFUSED_LINE,
   signInLimitedMessage,
 } from "../../src/lib/contracts/access";
 import { LAST_SECOND } from "../../src/lib/sized";
@@ -315,13 +315,13 @@ describe("signUp", () => {
   it("puts a Turnstile refusal in the band as NOT SENT (round 27 #12)", async () => {
     client.signUp.mockResolvedValue({
       data: undefined,
-      error: { code: "TURNSTILE_REFUSED", status: 403 },
+      error: { code: "TURNSTILE_REFUSED_LINE", status: 403 },
     });
     const thrown = await caught(signUp(account, TOKEN));
     expect(thrown).toBeInstanceOf(AccessRefused);
     expect(thrown).toMatchObject({
       kicker: "Not sent",
-      message: TURNSTILE_REFUSED,
+      message: TURNSTILE_REFUSED_LINE,
     });
   });
 
@@ -578,7 +578,7 @@ describe("googleConsentUrl", () => {
   it("says a Turnstile refusal as NOT SENT", async () => {
     client.social.mockResolvedValue({
       data: undefined,
-      error: { code: "TURNSTILE_REFUSED", status: 403 },
+      error: { code: "TURNSTILE_REFUSED_LINE", status: 403 },
     });
     expect(
       await caught(
@@ -587,7 +587,7 @@ describe("googleConsentUrl", () => {
           turnstileToken: undefined,
         }),
       ),
-    ).toMatchObject({ kicker: "Not sent", message: TURNSTILE_REFUSED });
+    ).toMatchObject({ kicker: "Not sent", message: TURNSTILE_REFUSED_LINE });
   });
 
   it("reads a breach code as the status, not a field (Google has no password)", async () => {

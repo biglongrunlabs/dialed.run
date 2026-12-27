@@ -14,7 +14,7 @@ import {
   signInLimitedCode,
   SIGN_IN_TRIES,
   SIGN_IN_WINDOW_S,
-  TURNSTILE_REFUSED,
+  TURNSTILE_REFUSED_LINE,
   blockedRegionOf,
   inviteCodeField,
   isBlockedRegion,
@@ -95,7 +95,7 @@ describe("the words", () => {
       missing: "Enter the code from your invite.",
       invalid: "That code doesn't work. Check it, or request access.",
     });
-    expect(TURNSTILE_REFUSED).toBe(
+    expect(TURNSTILE_REFUSED_LINE).toBe(
       "We couldn't check this browser. Reload the page and try again.",
     );
   });
@@ -116,7 +116,7 @@ describe("the words", () => {
       turnstileToken: "x-turnstile-token",
     });
     expect(ACCESS_CODES).toStrictEqual({
-      turnstile: "TURNSTILE_REFUSED",
+      turnstile: "TURNSTILE_REFUSED_LINE",
       missing: "INVITE_MISSING",
       invalid: "INVITE_INVALID",
     });

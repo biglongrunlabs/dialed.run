@@ -34,32 +34,33 @@ export const TAKEDOWN_COPY = {
 } as const;
 
 export function takedownRequestSchema() {
+  const copy = TAKEDOWN_COPY;
   return z.object({
     email: z
       .string()
-      .min(1, TAKEDOWN_COPY.email)
+      .min(1, copy.email)
       // The longest address a mail path carries; past it the pattern never
       // runs, since a pipe stops at an issue on its left.
-      .max(EMAIL_MAX_LENGTH, TAKEDOWN_COPY.emailShape)
-      .pipe(z.email(TAKEDOWN_COPY.emailShape).max(EMAIL_MAX_LENGTH)),
+      .max(EMAIL_MAX_LENGTH, copy.emailShape)
+      .pipe(z.email(copy.emailShape).max(EMAIL_MAX_LENGTH)),
     signature: z
       .string()
       .overwrite(withoutHiddenControls)
       .trim()
-      .min(1, TAKEDOWN_COPY.signature)
-      .max(SIGNATURE_MAX, TAKEDOWN_COPY.signatureLong),
+      .min(1, copy.signature)
+      .max(SIGNATURE_MAX, copy.signatureLong),
     location: z
       .string()
       .trim()
-      .min(1, TAKEDOWN_COPY.location)
-      .max(LOCATION_MAX, TAKEDOWN_COPY.locationLong),
-    description: z.string().max(DESCRIPTION_MAX, TAKEDOWN_COPY.descriptionLong),
+      .min(1, copy.location)
+      .max(LOCATION_MAX, copy.locationLong),
+    description: z.string().max(DESCRIPTION_MAX, copy.descriptionLong),
     // Round 37 #59g: who posted it, when the requester knows. A handle's
     // shape, with its "@" and case forgiven; one nobody holds is kept as
     // written, since the requester may have it slightly wrong. Absent when
     // the field is left empty; the form sends nothing then.
     posterUsername: usernameSchema().optional(),
-    isAttested: z.literal(true, TAKEDOWN_COPY.attest),
+    isAttested: z.literal(true, copy.attest),
     idempotencyKey: ulidSchema,
   });
 }

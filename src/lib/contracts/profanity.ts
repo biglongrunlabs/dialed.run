@@ -87,11 +87,18 @@ export const INNOCENT_IN_HANDLES: ReadonlySet<string> = new Set([
   "xx",
 ]);
 
-const WORDS: ReadonlySet<string> = new Set(
-  PROFANE_WORDS.map((word) => compact(word)).filter(
-    (word) => !INNOCENT_IN_HANDLES.has(word),
-  ),
-);
+/**
+ * The words a handle is checked against: the list, compacted, less the
+ * innocent ones. A check builds it once and asks it for every part.
+ */
+function listedWords(): ReadonlySet<string> {
+  const innocent = INNOCENT_IN_HANDLES;
+  return new Set(
+    PROFANE_WORDS.map((word) => compact(word)).filter(
+      (word) => !innocent.has(word),
+    ),
+  );
+}
 
 /**
  * Digits read back as the letters they stand in for: every digit a handle
@@ -122,8 +129,9 @@ function partsOf(handle: string): string[] {
     ...readBackDigits(handle.replaceAll("_", "")),
     ...byUnderscore,
     ...byUnderscore.flatMap((part) => readBackDigits(part)),
-    // No `+`: each result is matched exactly against `WORDS`, and an empty
-    // string is never a listed word, so a run of separators needs no collapsing.
+    // No `+`: each result is matched exactly against `listedWords()`, and an
+    // empty string is never a listed word, so a run of separators needs no
+    // collapsing.
     ...handle.split(/[_0-9]/u),
   ];
 }
@@ -133,7 +141,15 @@ function partsOf(handle: string): string[] {
  * `usernameSchema` has already lowercased to `[a-z0-9_]`.
  */
 export function isProfaneHandle(handle: string): boolean {
-  return partsOf(handle).some((part) => WORDS.has(part));
+  return hasListedPart(handle, listedWords());
+}
+
+/**
+Whether a part of `handle` is one of `listed`.
+*/
+// fallow-ignore-next-line code-duplication -- one line asking whether any spelling of a handle is a listed word; it rhymes with products/links/roles.ts's isBrandDomain only in the shape of an any-piece-in-a-set check
+function hasListedPart(handle: string, listed: ReadonlySet<string>): boolean {
+  return partsOf(handle).some((part) => listed.has(part));
 }
 
 /**
@@ -144,5 +160,6 @@ export function isProfaneHandle(handle: string): boolean {
  */
 export function isListedName(name: string): boolean {
   const words = normalizeIdentity(name).split(" ");
-  return [...words, words.join("")].some((word) => isProfaneHandle(word));
+  const listed = listedWords();
+  return [...words, words.join("")].some((word) => hasListedPart(word, listed));
 }

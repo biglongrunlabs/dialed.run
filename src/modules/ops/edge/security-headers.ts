@@ -28,7 +28,7 @@
  * is cached by heuristic freshness, two hours for a 200, so every response
  * that does not say otherwise leaves with `private, no-store`.
  */
-import { PUBLIC_PHOTOS_ORIGIN } from "../../../lib/public-photos";
+import { PRODUCTION_PHOTOS_ORIGIN } from "../../../lib/public-photos";
 
 export const CSP_HEADER = "Content-Security-Policy";
 
@@ -82,7 +82,7 @@ export function contentSecurityPolicy(
     "default-src 'self'",
     `script-src 'self'${inlineScriptSources(inline)} 'wasm-unsafe-eval' ${TURNSTILE_ORIGIN}`,
     "style-src 'self' 'unsafe-inline'",
-    `img-src 'self' blob: data: ${PUBLIC_PHOTOS_ORIGIN}`,
+    `img-src 'self' blob: data: ${PRODUCTION_PHOTOS_ORIGIN}`,
     "font-src 'self'",
     "connect-src 'self'",
     "worker-src 'self'",

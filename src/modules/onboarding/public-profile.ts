@@ -5,7 +5,7 @@ import { userProfiles } from "../../db/schema-core";
 import { profileCacheTags, type PurgeTags } from "../../lib/cache-tags";
 import {
   SHARED_AUDIENCE,
-  WORLD_AUDIENCE,
+  WORLD_AUDIENCE_NAME,
   writableAudienceOf,
 } from "../../lib/contracts";
 import type { WritableAudience } from "../../lib/contracts";
@@ -64,7 +64,7 @@ export async function saveSharing(
     defaultAudienceRevision: sql`${revision} + 1`,
   };
   const [written] =
-    defaultAudience === WORLD_AUDIENCE
+    defaultAudience === WORLD_AUDIENCE_NAME
       ? await db
           .update(userProfiles)
           .set(set)
@@ -171,7 +171,7 @@ function setOf(name: SwitchName, isOn: boolean) {
   const revision = REVISION_OF[name];
   const own = { [name]: isOn, [revision]: sql`${userProfiles[revision]} + 1` };
   if (name === "publicCloset" || isOn) return own;
-  const onWorld = sql`${userProfiles.defaultAudience} = ${WORLD_AUDIENCE}`;
+  const onWorld = sql`${userProfiles.defaultAudience} = ${WORLD_AUDIENCE_NAME}`;
   return {
     ...own,
     defaultAudience: sql`CASE WHEN ${onWorld} THEN ${SHARED_AUDIENCE} ELSE ${userProfiles.defaultAudience} END`,

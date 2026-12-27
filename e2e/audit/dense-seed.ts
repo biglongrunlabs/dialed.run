@@ -27,7 +27,7 @@ import type {
 } from "../../src/db/schema-weather";
 import {
   SHARED_AUDIENCE,
-  WORLD_AUDIENCE,
+  WORLD_AUDIENCE_NAME,
   garmentSchema,
   isStrangerAudience,
   pointSpan,
@@ -751,7 +751,7 @@ function entryRows(
   }
   for (let position = 0; position < entry.photos; position += 1) {
     const photo = entryPhoto(world, plan.userId, id, position, "pass");
-    if (entry.audience === WORLD_AUDIENCE) {
+    if (entry.audience === WORLD_AUDIENCE_NAME) {
       publish(world, plan.userId, id, photo);
     }
   }
@@ -804,7 +804,7 @@ function logRun(
 
 export function mayaAudience(index: number): Audience {
   if (index % 6 === 5) return "private";
-  return index % 4 === 1 ? WORLD_AUDIENCE : SHARED_AUDIENCE;
+  return index % 4 === 1 ? WORLD_AUDIENCE_NAME : SHARED_AUDIENCE;
 }
 
 function mayaRuns(world: World): void {
@@ -912,7 +912,7 @@ function runnerEntry(
       verdict: isRecent
         ? pick(runsData.recentVerdicts, r)
         : pick(runsData.verdictCycle, spin),
-      audience: index % 5 === 4 ? WORLD_AUDIENCE : SHARED_AUDIENCE,
+      audience: index % 5 === 4 ? WORLD_AUDIENCE_NAME : SHARED_AUDIENCE,
       photos: runnerPhotos(spin),
     },
   }).entryId;

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { z } from "zod";
 
-import { IS_INVITE_ONLY } from "../../src/lib/contracts/access";
+import { IS_SIGN_UP_INVITE_ONLY } from "../../src/lib/contracts/access";
 import {
   accountDeletionInput,
   requestAccessSchema,
@@ -165,7 +165,7 @@ describe("signUpSchemaFor (the invite-only flag)", () => {
   });
 
   it("is invite-only today (D-39)", () => {
-    expect(IS_INVITE_ONLY).toBe(true);
+    expect(IS_SIGN_UP_INVITE_ONLY).toBe(true);
     expect(
       signUpSchema().safeParse({ ...signUp, inviteCode: "" }).success,
     ).toBe(false);

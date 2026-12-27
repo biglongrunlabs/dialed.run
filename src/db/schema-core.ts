@@ -13,7 +13,7 @@ import {
   CONDITIONS_SOURCES,
   colorNames,
   strangerAudiences,
-  WORLD_AUDIENCE,
+  WORLD_AUDIENCE_NAME,
   effortSources,
   garmentFabrics,
   garmentVisibilities,
@@ -65,13 +65,13 @@ export function sharedAudience(audience: SQLiteColumn): SQL {
 }
 
 /**
- * "Public on the open web": the entry's audience is `WORLD_AUDIENCE`
+ * "Public on the open web": the entry's audience is `WORLD_AUDIENCE_NAME`
  * (D-151). `entries_user_world_created` is partial on exactly this, and
  * the open-web rule (`worldVisibleEntry`) calls it, for the same reasons
  * as `sharedAudience` above.
  */
 export function worldAudience(audience: SQLiteColumn): SQL {
-  const literal = "'" + WORLD_AUDIENCE + "'";
+  const literal = "'" + WORLD_AUDIENCE_NAME + "'";
   return sql`${audience} = ${sql.raw(literal)}`;
 }
 

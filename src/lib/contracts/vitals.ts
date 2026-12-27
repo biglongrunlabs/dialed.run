@@ -121,6 +121,9 @@ const PARTS_MISMATCH = "parts do not match the metric";
  * One metric, parsed on its own. The browser drops a metric that fails it
  * rather than send a beacon the endpoint would refuse whole.
  */
+// One part's time, held like the metric's own.
+const partSchema = amountUpTo(LONGEST_MS, PARTS_MISMATCH);
+
 export const vitalMetricSchema = z
   .strictObject({
     name: z.enum(VITAL_METRIC_NAMES),
@@ -128,11 +131,7 @@ export const vitalMetricSchema = z
     // its own row is read. Past that the refusal is the row's own
     // sentence, said once: the row's range is not asked as well.
     value: amountUpTo(LONGEST_MS, OUT_OF_RANGE),
-    parts: listUpTo(
-      amountUpTo(LONGEST_MS, PARTS_MISMATCH),
-      MOST_PARTS,
-      PARTS_MISMATCH,
-    ).default([]),
+    parts: listUpTo(partSchema, MOST_PARTS, PARTS_MISMATCH).default([]),
   })
   .refine(({ name, value }) => value <= VITAL_METRICS[name].max, {
     error: OUT_OF_RANGE,

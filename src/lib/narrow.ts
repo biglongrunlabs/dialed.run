@@ -38,3 +38,13 @@ export function nonEmpty<T extends string>(list: readonly T[]): [T, ...T[]] {
   if (first === undefined) throw new Error("expected a list of at least one");
   return [first, ...rest];
 }
+
+/**
+ * Everything in `text` before the first `mark`, or all of it. `split(mark)[0]`
+ * would need a `?.` under `noUncheckedIndexedAccess`, a branch no input can
+ * take and no test can kill.
+ */
+export function upTo(text: string, mark: string): string {
+  const at = text.indexOf(mark);
+  return at === -1 ? text : text.slice(0, at);
+}
