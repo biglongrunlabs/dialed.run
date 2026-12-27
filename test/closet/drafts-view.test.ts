@@ -189,6 +189,9 @@ describe("draftsPollMs", () => {
     const late = listOf([row("filled"), missed]);
     expect(draftsPollMs(late)).toBe(30_000);
     expect(draftsPollMs(listOf([filled]))).toBe(30_000);
+    // A READING row always carries its read; one without is asked slowly.
+    const bare = listOf([row("reading")]);
+    expect(draftsPollMs(bare)).toBe(30_000);
     expect(draftsPollMs(listOf([missed, inTime]))).toBe(3000);
   });
 });
