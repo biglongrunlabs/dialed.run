@@ -687,6 +687,8 @@ async function processReminderJob(
   // decided again from what is there now: another upload, or its reminder.
   if (uploaded !== undefined) {
     const pairedAt = nowSeconds();
+    // separate-writes -- the job decided again after this stops at its first
+    // read when this landed, and writes only when this wrote nothing
     await runGuarded(deps.db, [
       ...guarded(
         deps.db,
@@ -743,6 +745,8 @@ async function processReminderJob(
   // (#1372). Either way the claim writes nothing, nor do the bell row and
   // the email that hang on it, and the job is decided again from what is
   // there now: a claim stops it at its first read, an import pairs.
+  // separate-writes -- the job decided again after this stops at its first read
+  // when this landed, and writes only when this wrote nothing
   await runGuarded(deps.db, [
     ...guarded(
       deps.db,
@@ -883,6 +887,8 @@ async function processRevokeJob(
   // its way, in the statement that reads it, so a reconnect handed the same
   // token either took the row first or sees the mark (#1834). It stops no
   // other delivery: revoking twice is the same as once.
+  // separate-writes -- Strava is asked between the two, which no batch can
+  // hold: a stop leaves the row, and the redelivery or the digest revokes again
   const [pending] = await deps.db
     .update(stravaRevocations)
     .set({ claimedAt: nowSeconds() })

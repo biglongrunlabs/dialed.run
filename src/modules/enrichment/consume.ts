@@ -302,6 +302,9 @@ async function extractFrom(
     html,
     url: snapshot.url,
   });
+  // separate-writes -- a stop between leaves the product `pending` with its
+  // page stored: the redelivery, or the sweep, reads that page again and writes
+  // the rung with the rest
   await deps.db
     .update(productSnapshots)
     .set({ rung })
@@ -381,6 +384,8 @@ async function dropSource(
   product: ProductRef,
   sourceUrl: string,
 ): Promise<void> {
+  // separate-writes -- a stop between leaves the link on a product that is
+  // `none`: the next read of it lands there again and drops it
   await db
     .update(products)
     .set({ extractionStatus: "none" })
@@ -581,6 +586,8 @@ async function processEnrichJob(
     eq(products.id, productId),
     ne(products.extractionStatus, "failed"),
   );
+  // separate-writes -- a stop between leaves the product `done`: the redelivery
+  // finds it so and asks for the re-read above
   await deps.db.batch([
     gaveUpClear(
       deps.db,

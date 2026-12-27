@@ -64,6 +64,9 @@ export async function addProductLink(
     eq(productLinks.productId, product.id),
   );
   if (kept < MAX_LINKS_PER_PRODUCT) {
+    // separate-writes -- a stop between leaves `source_url` on the old pick:
+    // the next write of any of the product's links runs followReads, which
+    // picks from them all
     // batch-unguarded -- a page already linked is this one and keeps its
     // first url; followReads re-reads the links and is held to them as
     // read, so nothing after hangs on the row being new
@@ -137,6 +140,9 @@ export async function recordLinkRead(
   read: Readonly<{ ok: boolean; availability?: LinkAvailability | undefined }>,
   now = nowSeconds(),
 ): Promise<void> {
+  // separate-writes -- a stop between leaves `source_url` on the old pick: the
+  // next write of any of the product's links runs followReads, which picks from
+  // them all
   await db
     .update(productLinks)
     .set({
@@ -158,6 +164,8 @@ export async function dropProductLink(
   product: ProductRef,
   url: string,
 ): Promise<void> {
+  // separate-writes -- a stop between leaves `source_url` on the dropped link:
+  // the next read of it lands there again, and drops it and follows
   await db.delete(productLinks).where(ofProductPage(product.id, url));
   await followReads(db, product);
 }

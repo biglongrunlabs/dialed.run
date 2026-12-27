@@ -261,6 +261,8 @@ export async function attachKit(input: AttachKitInput): Promise<string> {
   // follows the insert in the same batch.
   const copy = entryHalfStatement(database, entryId);
   const key = keyRow(database, { ...keyed, targetId: entryId, while: sql`1` });
+  // separate-writes -- what writes after this runs only when a guard missed and
+  // rolled this back, so there is nothing for a stop to leave half done
   const attached = await runGuarded(database, [
     // First, so a copy of this press racing past the read above finds the
     // key taken and makes nothing.

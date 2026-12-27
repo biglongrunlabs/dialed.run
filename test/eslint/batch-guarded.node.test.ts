@@ -45,13 +45,22 @@ interface Hit {
 
 const HEAD_LINES = HEAD.split("\n").length - 1;
 
-async function hitsIn(body: string): Promise<Hit[]> {
+async function everyHitIn(body: string): Promise<Hit[]> {
   const [result] = await eslint.lintText(`${HEAD}${body}`, { filePath: AT });
   return (result?.messages ?? []).map((message) => ({
     id: message.messageId ?? "none",
     line: message.line - HEAD_LINES,
     message: message.message,
   }));
+}
+
+/**
+ * The hits that are not `separate`, which has a describe of its own: any
+ * probe that awaits two writes carries one, whatever else it is about.
+ */
+async function hitsIn(body: string): Promise<Hit[]> {
+  const hits = await everyHitIn(body);
+  return hits.filter((hit) => hit.id !== "separate");
 }
 
 async function idsIn(body: string): Promise<string[]> {
@@ -1011,5 +1020,141 @@ export async function save(id: string) {
   await db.batch([${BY_KEY}, notice]);
 }`;
     expect(await idsIn(body)).toStrictEqual(["undecided"]);
+  });
+});
+
+const inSave = (body: string, before = "") => `${before}
+export async function save(id: string, isOn: boolean) {
+  ${body}
+}`;
+
+describe("two writes outside one batch (#1596)", () => {
+  const REPORT = `db.insert(follows).values(${FOLLOW_ROW})`;
+
+  it("fails the claim #899 had, whose task and step were two writes", async () => {
+    const body = `
+export async function erase(id: string) {
+  await ${STAMP};
+  await db.delete(notifications).where(eq(notifications.id, id));
+}`;
+    const [hit, ...rest] = await everyHitIn(body);
+    expect(rest).toStrictEqual([]);
+    expect(hit).toMatchObject({ id: "separate", line: 3 });
+    expect(hit?.message).toContain(
+      "The function writes again after this, outside this write's batch",
+    );
+  });
+
+  it.each([
+    [
+      "a batch follows",
+      `await ${STAMP};
+  await db.batch([${REPORT}, notice]);`,
+    ],
+    [
+      "follows a batch",
+      `await db.batch([${REPORT}, notice]);
+  await ${STAMP};`,
+    ],
+    [
+      "follows a guarded batch",
+      `await runGuarded(db, [...guarded(db, ${CLAIM}, "kit"), notice]);
+  await ${STAMP};`,
+    ],
+    [
+      "is made by a function called after",
+      `await ${STAMP};
+  if (isOn) await later();`,
+    ],
+    [
+      "is handed back",
+      `await ${STAMP};
+  return later();`,
+    ],
+    [
+      "is made on the way out, by a `finally`",
+      `try { await ${STAMP}; } finally { await later(); }`,
+    ],
+    [
+      "follows the block it is in",
+      `if (isOn) { await ${STAMP}; }
+  await later();`,
+    ],
+  ])("fails where the second write %s", async (_what, writes) => {
+    const before = `
+async function later() { await ${REPORT}; }`;
+    const hits = await everyHitIn(inSave(writes, before));
+    expect(hits.map((hit) => hit.id)).toStrictEqual(["separate"]);
+  });
+
+  it("names each write but the last", async () => {
+    const hits = await everyHitIn(
+      inSave(`await ${STAMP};
+  await ${REPORT};
+  await ${STAMP};`),
+    );
+    expect(hits.map(({ id, line }) => ({ id, line }))).toStrictEqual([
+      { id: "separate", line: 3 },
+      { id: "separate", line: 4 },
+    ]);
+  });
+
+  it.each([
+    ["are one batch", `await db.batch([${REPORT}, notice]);`],
+    [
+      "are in branches of which one runs",
+      `if (isOn) { await ${STAMP}; } else { await ${REPORT}; }`,
+    ],
+    [
+      "are parted by a `return`",
+      `if (isOn) { await ${STAMP}; return; }
+  await ${REPORT};`,
+    ],
+    [
+      "are one write and a read",
+      `await ${STAMP};
+  await db.select().from(follows);`,
+    ],
+    [
+      "are one statement a turn of a loop",
+      `for (const each of [id]) { await db.delete(follows).where(eq(follows.followerId, each)); }`,
+    ],
+  ])("passes writes that %s", async (_what, writes) => {
+    expect(await everyHitIn(inSave(writes))).toStrictEqual([]);
+  });
+
+  it("is settled by its own opt-out, above the other's too", async () => {
+    const why = "the sweep finds a row stamped here and sends its notice";
+    const body = inSave(`// separate-writes -- ${why}
+  // batch-unguarded -- ${REASON}
+  await ${MAYBE};
+  // separate-writes -- ${why}
+  await ${STAMP};
+  await ${REPORT};`);
+    expect(await everyHitIn(body)).toStrictEqual([]);
+  });
+
+  it("is not settled by the opt-out of the rule's other reports", async () => {
+    const body = inSave(`// batch-unguarded -- ${REASON}
+  await ${STAMP};
+  await ${REPORT};`);
+    const hits = await everyHitIn(body);
+    expect(hits.map(({ id, line }) => ({ id, line }))).toStrictEqual([
+      { id: "unused", line: 3 },
+      { id: "separate", line: 4 },
+    ]);
+  });
+
+  it("asks a real reason of its opt-out, and a write under it", async () => {
+    const body = inSave(`// separate-writes -- fine
+  await ${STAMP};
+  // separate-writes -- ${REASON}
+  await ${REPORT};`);
+    const [short, unused, ...rest] = await everyHitIn(body);
+    expect(rest).toStrictEqual([]);
+    expect(short).toMatchObject({ id: "shortReason", line: 3 });
+    expect(short?.message).toContain("A `separate-writes` opt-out gives");
+    expect(unused).toMatchObject({ id: "unused", line: 5 });
+    expect(unused?.message).toContain("This `separate-writes` opt-out is on");
   });
 });

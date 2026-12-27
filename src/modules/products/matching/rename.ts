@@ -49,6 +49,8 @@ export async function takeBrandName(
     // not undo: the lock is on the product, which outlives the correction.
     isNull(products.nameCorrectedAt),
   );
+  // separate-writes -- logIfTaken writes only when this batch renamed nothing,
+  // so a stop between leaves no rename without its log, only a miss unlogged
   const [, renamed] = await db.batch([
     renameLog(db, freeToName, {
       id: newUlid(),

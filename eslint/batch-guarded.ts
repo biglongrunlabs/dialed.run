@@ -48,6 +48,17 @@
  * a guard in the batch asks the right question; and a write awaited on
  * its own. Those are the interleaving harness's (#1595).
  *
+ * **Two writes outside one batch** (`separate`, #1596). A write, or a
+ * batch, after which the function writes again, in place or in a function
+ * it calls, is two commits: a Worker that stops between them leaves the
+ * first without the second (#899). So they go in one batch, or the line
+ * before the first says why the gap is safe:
+ *
+ *     // separate-writes -- <what a stop between them leaves, and what mends it>
+ *
+ * Not seen: a first write made inside a function called (a rate limit's
+ * count), and a loop that writes once a turn.
+ *
  * An opt-out on the line before nothing the rule holds is reported too,
  * so a reason cannot outlive its write.
  *
@@ -81,6 +92,11 @@ import {
 } from "./typed.ts";
 
 const MARKER = "batch-unguarded";
+
+/**
+The opt-out of the `separate` report.
+*/
+const SEPARATE = "separate-writes";
 
 type Kind = "update" | "delete" | "insert";
 
@@ -380,9 +396,10 @@ function handlersOf(
  * or a `throw`, which leave through them. A `try` with a `catch` is left
  * as the `catch` ends, however its block ends: anything in the block may
  * throw before its `return` or `throw`, so what follows the `try` runs
- * unless the `catch` itself returns or throws.
+ * unless the `catch` itself returns or throws. `isLooped` false leaves
+ * out a loop's next turn.
  */
-function ranAfter(statement: ts.Node): readonly ts.Node[] {
+function ranAfter(statement: ts.Node, isLooped = true): readonly ts.Node[] {
   const later: ts.Node[] = [];
   let current = statement;
   let leftBy: Cut["end"];
@@ -392,7 +409,8 @@ function ranAfter(statement: ts.Node): readonly ts.Node[] {
       const { rest, end } = restOfBlock(current);
       later.push(...rest);
       leftBy = end;
-      if (end === undefined && ts.isIterationStatement(parent, false)) {
+      const isTurn = isLooped && ts.isIterationStatement(parent, false);
+      if (end === undefined && isTurn) {
         later.push(parent);
       }
     }
@@ -1018,7 +1036,23 @@ function createChecks(program: ts.Program) {
     return landing.filter((write) => read.has(write.table));
   }
 
-  return { siteAt, isLateWhere, discardedAt, undecidedAt };
+  /**
+  The statement of a write its function writes again after, outside its batch.
+  */
+  function separateAt(node: ts.Node): ts.Node | undefined {
+    if (!writes.isWriteAt(node)) return undefined;
+    let statement = node;
+    while (!ts.isStatement(statement)) {
+      if (ts.isSourceFile(statement) || ts.isFunctionLike(statement)) {
+        return undefined;
+      }
+      statement = statement.parent;
+    }
+    const isAgain = ranAfter(statement, false).some((later) => isAnyIn(later));
+    return isAgain ? statement : undefined;
+  }
+
+  return { siteAt, isLateWhere, discardedAt, undecidedAt, separateAt };
 }
 
 /**
@@ -1046,6 +1080,7 @@ interface Site extends Found {
 export const batchGuarded = optOutRule({
   name: "batch-guarded",
   marker: MARKER,
+  otherMarkers: [SEPARATE],
   description:
     "A batched write that can change no row is wrapped in guarded(), or says why not (designs 277 and 308).",
   messages: {
@@ -1055,6 +1090,8 @@ export const batchGuarded = optOutRule({
       "This `.where()` is put on an update or delete built somewhere else, so dialed/batch-guarded cannot read it. Build the WHERE where the builder is made: pass the condition to the function that builds it.",
     discarded:
       "This insert of `{{table}}` does nothing on a conflict, and nothing reads whether it wrote its row, so the writes after it land on a repeat as on the first call. Read what it wrote (`.returning()`, or the result's row count) and write only when it did, or put the later writes in its batch, held to its row. If they are right either way, say why on the line before it: `// batch-unguarded -- <reason>`.",
+    separate:
+      "The function writes again after this, outside this write's batch, so a Worker that stops between them leaves one without the other. Put them in one `db.batch()`. If the gap is safe, say on the line before it what a stop there leaves and what mends it: `// separate-writes -- <reason>`.",
     undecided:
       "`{{table}}` is read before this batch, and this {{kind}} of it lands whatever the row holds by then: {{why}}. Another request can change it in between, and the batch still commits. Ask for the state the read saw in this write's WHERE (or `insert … select`), or in a `guarded()` statement of the batch. If it is right whatever the row holds by then, say why on the line before it: `// batch-unguarded -- <reason>`.",
   },
@@ -1066,6 +1103,10 @@ export const batchGuarded = optOutRule({
   visitor(program) {
     const checks = createChecks(program);
     return (current, report, optOuts) => {
+      const separate = checks.separateAt(current);
+      if (separate !== undefined && !optOuts.covers(separate, SEPARATE)) {
+        report(separate, "separate");
+      }
       if (!ts.isCallExpression(current)) return;
       const site = checks.siteAt(current);
       // A returned write is its callers' to settle, unless it says why.

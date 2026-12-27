@@ -121,6 +121,9 @@ export async function handleScheduled(
   const upkeep: Upkeep = { ...liveUpkeep, ...options?.upkeep };
   const db = coreDb();
   const cronName = cronNameFor(controller.cron);
+  // separate-writes -- the checkpoint says the cron fired, not that its work
+  // finished: a stop after it is what the check-in reports, and the next
+  // firing's jobs re-run
   await db
     .insert(cronCheckpoints)
     .values({ cronName: cronName ?? "unknown", lastRunAt: nowSeconds() })

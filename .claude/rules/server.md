@@ -80,6 +80,15 @@ cite "CLAUDE.md law N" or "§D1 discipline" mean the sections below.
   write is right either way: `// batch-unguarded -- <reason>`. The rule
   takes any guard in the batch for the right one, so check that yours
   asks what the read asked.
+- **Two writes that are not one batch say what mends the gap**
+  (`dialed/batch-guarded`, `separate`, #1596). A write, or a batch, after
+  which the function writes again, in place or in a function it calls,
+  carries on the line before it `// separate-writes -- <reason>`: what a
+  Worker that stops between the two leaves, and what finishes it (a
+  redelivery, a sweep, the same press sent again), in 20 characters or
+  more. When nothing finishes it, put them in one batch. The rule cannot
+  see a first write made inside a function called, nor a loop that writes
+  once a turn.
 - **What a function reads before a batch that writes, it reads from the
   primary** (`dialed/batch-primary-reads`, design 277 §1b). Type the
   function's handle `PrimaryCoreDb` (from `src/env`); only

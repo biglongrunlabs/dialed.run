@@ -155,6 +155,8 @@ async function expireExports(
     .where(expirable)
     .orderBy(asc(dataExports.requestedAt))
     .limit(EXPORT_SWEEP_CAP);
+  // separate-writes -- a stop between leaves rows `expiring`: the next firing
+  // past the lease claims them again, and deletes the ZIP and the row then
   const claimed = await db
     .update(dataExports)
     .set({ status: "expiring", claimedAt: now })

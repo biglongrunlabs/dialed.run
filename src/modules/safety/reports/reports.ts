@@ -284,6 +284,8 @@ export async function fileReport(
   // report (owner, 2026-12-24). One that reaches the bar is hidden below,
   // which makes the row say so; a Worker that stops between the two leaves
   // the row waiting for a person, and for the sweep to finish the hide.
+  // separate-writes -- a stop between leaves the report and its Review row,
+  // waiting for a person, and the sweep finishes a hide the bar asked for
   const [added] = await primary.batch([
     filing,
     enqueueUnderBar(primary, input, {
