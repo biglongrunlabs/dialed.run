@@ -934,6 +934,8 @@ async function deleteAccountRows(
     forgetRedeemedLabel(db, userId),
     // The invite's use stays spent (2b-1): the row stays, the address
     // does not. Distinct per account, as uses are counted by address.
+    // batch-unguarded -- the address goes whatever the row holds by then: it
+    // was read only for the hash that `keptIfClosed` keeps
     db
       .update(inviteRedemptions)
       .set({ email: `deleted:${userId}` })

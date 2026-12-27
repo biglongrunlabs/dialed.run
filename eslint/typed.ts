@@ -192,6 +192,21 @@ export function isNamedHelper(fn: FunctionLike): boolean {
 }
 
 /**
+ * The code that runs before a write: its function, and, while that is a
+ * callback written in place, the function the callback is written in.
+ */
+export function scopeOf(write: ts.Node): ts.Node {
+  let fn = enclosingFunction(write);
+  for (;;) {
+    if (fn === undefined) return write.getSourceFile();
+    if (isNamedHelper(fn)) return fn;
+    const outer = enclosingFunction(fn);
+    if (outer === undefined) return fn;
+    fn = outer;
+  }
+}
+
+/**
  * The type of `path`'s properties in turn, from an expression's own type,
  * or undefined when one of them is not there. An optional property is read
  * past its `undefined`.

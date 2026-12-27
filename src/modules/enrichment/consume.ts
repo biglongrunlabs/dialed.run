@@ -1,4 +1,15 @@
-import { and, desc, eq, exists, gt, gte, or, sql, type SQL } from "drizzle-orm";
+import {
+  and,
+  desc,
+  eq,
+  exists,
+  gt,
+  gte,
+  ne,
+  or,
+  sql,
+  type SQL,
+} from "drizzle-orm";
 import type { DrizzleD1Database } from "drizzle-orm/d1";
 
 import {
@@ -563,12 +574,25 @@ async function processEnrichJob(
   // products module's own write; a clear that fails throws, and the
   // redelivery finds the product `done` and stops — leaving a row whose
   // Retry finds nothing to claim and goes, which is the operator's to press.
+  // Only while it has not failed again: another ask can claim the product
+  // and be refused before this batch runs, and that failure is not this
+  // read's to clear.
+  const notFailedSince = and(
+    eq(products.id, productId),
+    ne(products.extractionStatus, "failed"),
+  );
   await deps.db.batch([
-    gaveUpClear(deps.db, "enrichment", productId),
+    gaveUpClear(
+      deps.db,
+      "enrichment",
+      deps.db.select({ id: products.id }).from(products).where(notFailedSince),
+    ),
+    // batch-unguarded -- a product that failed since keeps what that failure
+    // parked, and the clear before this asks the same
     deps.db
       .update(products)
       .set({ extractionError: sql`NULL`, extractionTries: sql`NULL` })
-      .where(eq(products.id, productId)),
+      .where(notFailedSince),
   ]);
   // A save that added the brand's link while this read the retailer's
   // moved `source_url` to it, and could not ask for its read: the product

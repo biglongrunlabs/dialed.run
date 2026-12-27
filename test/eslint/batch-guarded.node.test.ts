@@ -881,3 +881,135 @@ export async function f() {
     expect(await idsIn(body)).toStrictEqual([]);
   });
 });
+
+/**
+A read of the kit, then `after`.
+*/
+const afterReading = (after: string, before = "") => `${before}
+export async function save(id: string) {
+  const [kit] = await db.select().from(outfitEntries).where(eq(outfitEntries.id, id));
+  if (kit?.caption === "x") return;
+  ${after}
+}`;
+
+describe("a write that holds nothing the read before it decided (#1594)", () => {
+  const BY_KEY = `db.update(outfitEntries).set({ caption: "x" }).where(eq(outfitEntries.id, id))`;
+
+  it("fails an update by its key alone, with work beside it (#1129, #1411)", async () => {
+    const [hit, ...rest] = await hitsIn(
+      afterReading(`await db.batch([${BY_KEY}, notice]);`),
+    );
+    expect(rest).toStrictEqual([]);
+    expect(hit).toMatchObject({ id: "undecided", line: 5 });
+    expect(hit?.message).toContain(
+      "`outfit_entries` is read before this batch, and this update of it lands whatever the row holds by then: its WHERE is the row's key alone",
+    );
+  });
+
+  it.each([
+    [
+      "a delete by its key",
+      `db.delete(outfitEntries).where(eq(outfitEntries.id, id))`,
+      "its WHERE is the row's key alone",
+    ],
+    [
+      "an update of a JSON list of keys",
+      `db.update(outfitEntries).set({ caption: "x" }).where(inJsonList(outfitEntries.id, [id]))`,
+      "its WHERE is the row's key alone",
+    ],
+    [
+      "a plain insert (#1158)",
+      `db.insert(outfitEntries).values(row)`,
+      "it is a plain insert",
+    ],
+    [
+      "an upsert with no condition (#1390)",
+      `db.insert(outfitEntries).values(row).onConflictDoUpdate({ target: outfitEntries.runId, set: { caption: "x" } })`,
+      "its conflict update has no `setWhere`",
+    ],
+  ])("fails %s", async (_what, write, why) => {
+    const before = `
+import { inJsonList } from "../../../lib/sql/json-list";
+declare const row: typeof outfitEntries.$inferInsert;`;
+    const [hit, ...rest] = await hitsIn(
+      afterReading(`await db.batch([${write}, notice]);`, before),
+    );
+    expect(rest).toStrictEqual([]);
+    expect(hit?.id).toBe("undecided");
+    expect(hit?.message).toContain(why);
+  });
+
+  it("follows the read and the write through functions and a `const`", async () => {
+    const body = `
+async function kitOf(id: string) {
+  return db.select().from(outfitEntries).where(eq(outfitEntries.id, id));
+}
+const kitsNow = (id: string) => kitOf(id);
+function captioned(id: string) {
+  return ${BY_KEY};
+}
+export async function save(id: string) {
+  await kitsNow(id);
+  const write = captioned(id);
+  const rest = [notice];
+  await runGuarded(db, [
+    write,
+    ...rest,
+  ]);
+}`;
+    const hits = await hitsIn(body);
+    expect(hits.map(({ id, line }) => ({ id, line }))).toStrictEqual([
+      { id: "undecided", line: 11 },
+    ]);
+  });
+
+  it.each([
+    [
+      "asks for the state in its WHERE",
+      `await db.batch([...guarded(db, ${CLAIM}, "kit"), notice]);`,
+    ],
+    [
+      "shares its batch with a guard, whose miss rolls it back",
+      `await runGuarded(db, [...guarded(db, notice, "noticed"), ${BY_KEY}]);`,
+    ],
+    ["is alone in its batch", `await db.batch([${BY_KEY}]);`],
+    [
+      "is of a table nothing read",
+      `await db.batch([db.insert(rateLimits).values(count), notice]);`,
+    ],
+    [
+      "sets only what the row holds as it runs, as a counter does",
+      `await db.$count(rateLimits);
+  await firstRowWhere(db, rateLimits, eq(rateLimits.subject, id));
+  await db.batch([db.insert(rateLimits).values(count).onConflictDoUpdate({ target: [rateLimits.kind, rateLimits.subject], set: { count: sql\`\${rateLimits.count} + 1\` } }), notice]);`,
+    ],
+    ["comes before the read", `return;`],
+    [
+      "says why it is right whatever the row holds",
+      `await db.batch([
+    // batch-unguarded -- ${REASON}
+    ${BY_KEY},
+    notice,
+  ]);`,
+    ],
+  ])("passes a write that %s", async (_what, after) => {
+    const before = `
+import { firstRowWhere } from "../../../lib/sql/keyed-read";
+declare const count: typeof rateLimits.$inferInsert;
+export async function first(id: string) {
+  await db.batch([${BY_KEY}, notice]);
+  await db.select().from(outfitEntries).where(eq(outfitEntries.id, id));
+}`;
+    expect(await idsIn(afterReading(after, before))).toStrictEqual([]);
+  });
+
+  it("counts a table handed to a read by a function of ours", async () => {
+    const body = `
+import { firstRowWhere } from "../../../lib/sql/keyed-read";
+export async function save(id: string) {
+  await firstRowWhere(db, outfitEntries, eq(outfitEntries.id, id));
+  await db.batch([${BY_KEY}, notice]);
+}`;
+    expect(await idsIn(body)).toStrictEqual(["undecided"]);
+  });
+});
