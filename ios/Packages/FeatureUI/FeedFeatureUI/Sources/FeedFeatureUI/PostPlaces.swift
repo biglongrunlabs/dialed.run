@@ -37,13 +37,22 @@ final class PostPlaces {
   }
 
   /// The post to put back, and how, when the posts over it are not the ones
-  /// that were: the first whose top is in view, or else the first in view.
+  /// that were.
   func held(from old: [String], to new: [String]) -> (id: String, anchor: UnitPoint)? {
-    let inView = old.filter { places[$0]?.anchor != nil }
+    guard
+      let held = held(among: old), new.contains(held.id),
+      old.prefix(while: { $0 != held.id }) != new.prefix(while: { $0 != held.id })
+    else { return nil }
+    return held
+  }
+
+  /// The post being read, and how to put it back: the first whose top is in
+  /// view, or else the first in view.
+  func held(among posts: [String]) -> (id: String, anchor: UnitPoint)? {
+    let inView = posts.filter { places[$0]?.anchor != nil }
     guard
       let id = inView.first(where: { (places[$0]?.top ?? -1) >= 0 }) ?? inView.first,
-      let anchor = places[id]?.anchor, new.contains(id),
-      old.prefix(while: { $0 != id }) != new.prefix(while: { $0 != id })
+      let anchor = places[id]?.anchor
     else { return nil }
     return (id, anchor)
   }

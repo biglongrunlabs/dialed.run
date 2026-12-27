@@ -62,6 +62,38 @@ final class FeedPlaceScreenTests: XCTestCase {
   }
 
   @MainActor
+  func testANoticeThatComesAboveDoesNotMoveTheRunBeingRead() {
+    checkANoticeMovesNothing()
+  }
+
+  @MainActor
+  func testAtTheLargestTextANoticeThatComesAboveDoesNotMoveTheRunBeingRead() {
+    checkANoticeMovesNothing(size: "UICTContentSizeCategoryAccessibilityXXXL")
+  }
+
+  /// The feed cannot be read again, and then it can: the notice comes and goes
+  /// over the run being read, which stays where it is.
+  @MainActor
+  private func checkANoticeMovesNothing(size: String? = nil) {
+    let page = openFeed("feedDrops", size: size)
+    let reading = page.piece("@mark_t")
+    XCTAssertTrue(page.bring(reading), "the run being read")
+    let before = reading.frame.minY
+    let notice = page.text(containing: "Your connection dropped.")
+
+    closeTheReport(of: "@mark_t", on: page)
+    XCTAssertTrue(notice.waitForExistence(timeout: .change), "the notice, above")
+    keepScreenshot(of: page.app, "feed, a notice above")
+    XCTAssertEqual(reading.frame.minY, before, accuracy: 10, "where it was, once the notice came")
+
+    let withNotice = reading.frame.minY
+    closeTheReport(of: "@mark_t", on: page)
+    XCTAssertTrue(notice.waitForNonExistence(timeout: .change), "the notice, gone")
+    keepScreenshot(of: page.app, "feed, the notice gone")
+    XCTAssertEqual(reading.frame.minY, withNotice, accuracy: 10, "where it was, once it went")
+  }
+
+  @MainActor
   func testAtTheTopNewRunsShow() {
     let page = openFeed("feedGrows")
     closeTheReport(of: "@dana_k", on: page)

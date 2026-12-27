@@ -88,8 +88,8 @@
       case .feedNoMore where cursor != nil: throw APIFailure.unreachable
       default: break
       }
-      if cursor == nil {
-        _ = feedReads.add()
+      if cursor == nil, feedReads.add() == 2, scenario == .feedDrops {
+        throw APIFailure.unreachable
       }
       return scenario.feed(after: cursor, read: feedReads.count, at: .now)
     }

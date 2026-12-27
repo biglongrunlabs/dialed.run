@@ -49,6 +49,8 @@
     /// The first photo does not come. Each time the feed is read again there
     /// are three more runs on top, and photos come.
     case feedGrows
+    /// The feed comes, the second read of it has no signal, and the next has.
+    case feedDrops
     /// Your conditions, which a runner who follows nobody opens on.
     case conditionsLoading
     case conditionsOffline

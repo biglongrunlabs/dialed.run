@@ -135,6 +135,11 @@ private struct Posts: View {
           page.scrollTo(held.id, anchor: held.anchor)
         }
       }
+      .onChange(of: model.notice) {
+        if !model.isAtTop, let held = places.held(among: tiles.map(\.id)) {
+          page.scrollTo(held.id, anchor: held.anchor)
+        }
+      }
       .onChange(of: model.paging.failures) {
         // The reason is under the button, where Log a run would cover it. It is
         // laid out only after this change.
