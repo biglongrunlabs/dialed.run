@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   CARD_ASSET_CACHE_LIMIT,
   cardAssetLoader,
+  cardSlice,
   emojiKey,
   sliceKey,
   type AssetStore,
@@ -85,17 +86,17 @@ describe("the keys", () => {
 const KANA: CardFace = {
   name: "kana",
   locale: "ja-JP",
-  slices: [
-    [0x30_a0, 0x30_bf],
-    [0x30_c0, 0x30_ff],
-  ],
+  slices: [cardSlice([0x30_a0, 0x20]), cardSlice([0x30_c0, 0x40])],
 };
 const HANGUL: CardFace = {
   name: "hangul",
   locale: "ko-KR",
-  slices: [[0xac_00, 0xd7_a3]],
+  slices: [cardSlice([0xac_00, 0x2b_a4])],
 };
-const WIDE: CardFace = { name: "wide", slices: [[0x30_00, 0xd7_ff]] };
+const WIDE: CardFace = {
+  name: "wide",
+  slices: [cardSlice([0x30_00, 0xa8_00])],
+};
 
 type Answer = Awaited<ReturnType<ReturnType<typeof cardAssetLoader>>>;
 
@@ -113,6 +114,16 @@ function named(answer: Answer): unknown {
         data: new TextDecoder().decode(font.data),
       }));
 }
+
+describe("cardSlice", () => {
+  it("spans a row's runs and gaps, from its first codepoint to its last", () => {
+    expect(cardSlice([65, 3, 2, 1])).toStrictEqual({
+      first: 65,
+      last: 70,
+      lengths: [3, 2, 1],
+    });
+  });
+});
 
 describe("a face for a script", () => {
   it("reads the slice that holds a character, and names the font for it", async () => {
@@ -140,6 +151,33 @@ describe("a face for a script", () => {
       "fonts/kana/0.woff",
       "fonts/kana/1.woff",
     ]);
+  });
+
+  it("reads a character a slice spans but does not hold from the next face that holds it (#1673)", async () => {
+    // Two runs, U+4E00–4E01 and U+4E04, and the gap between them.
+    const gappy: CardFace = {
+      name: "gappy",
+      locale: "ja-JP",
+      slices: [cardSlice([0x4e_00, 2, 2, 1])],
+    };
+    const later: CardFace = {
+      name: "later",
+      slices: [cardSlice([0x4e_00, 5])],
+    };
+    const asked: Record<string, readonly string[]> = {};
+    for (const character of ["一", "丁", "丂", "七", "丄"]) {
+      const store = storeOf();
+      await loaderFor(store, { faces: [gappy, later] })("ja-JP", character);
+      asked[character] = store.asked;
+    }
+
+    expect(asked).toStrictEqual({
+      一: ["fonts/gappy/0.woff"],
+      丁: ["fonts/gappy/0.woff"],
+      丂: ["fonts/later/0.woff"],
+      七: ["fonts/later/0.woff"],
+      丄: ["fonts/gappy/0.woff"],
+    });
   });
 
   it("tries the face for the language satori saw before the table's order", async () => {
@@ -280,7 +318,7 @@ describe("the isolate's cache", () => {
   it("starts again once it holds its limit, so it never grows past it", async () => {
     const slices = Array.from(
       { length: CARD_ASSET_CACHE_LIMIT + 1 },
-      (_, index): [number, number] => [0x4e_00 + index, 0x4e_00 + index],
+      (_, index) => cardSlice([0x4e_00 + index, 1]),
     );
     const face: CardFace = { name: "han", slices };
     const objects = Object.fromEntries(
@@ -288,7 +326,7 @@ describe("the isolate's cache", () => {
     );
     const cache: CardAssetCache = new Map();
     const load = loaderFor(storeOf(objects), { faces: [face], cache });
-    for (const [first] of slices.slice(0, CARD_ASSET_CACHE_LIMIT)) {
+    for (const { first } of slices.slice(0, CARD_ASSET_CACHE_LIMIT)) {
       await load("unknown", String.fromCodePoint(first));
     }
     expect(cache.size).toBe(CARD_ASSET_CACHE_LIMIT);
