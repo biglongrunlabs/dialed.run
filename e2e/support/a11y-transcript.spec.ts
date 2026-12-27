@@ -95,6 +95,105 @@ test("a box ticked since it was rendered is read as checked, and the page is lef
   ]);
 });
 
+/**
+ * The class guard (#1464, #1565): the reader takes a control's state from
+ * its markup, and the page can hold another in a property. Every state a
+ * page can change that way is changed here, and must be said as it is.
+ */
+test("a state changed since render is read as it is now, whichever control holds it", async ({
+  page,
+}) => {
+  await page.setContent(`
+    <main>
+      <label><input type="checkbox" id="box"> Tights</label>
+      <label><input type="radio" name="unit" checked> F</label>
+      <label><input type="radio" name="unit" id="radio"> C</label>
+      <label>Name <input id="name" value="Rover"></label>
+      <label>Note <textarea id="note">Old</textarea></label>
+      <select id="kind" aria-label="Kind">
+        <option>Top</option><option selected>Bottom</option><option>Shoes</option>
+      </select>
+      <select id="sort" aria-label="Sort"><option>Newest</option><option>Name</option></select>
+      <select id="none" aria-label="Why"><option selected>Spam</option></select>
+      <details id="closed"><summary>MIT</summary><p>Permission is granted</p></details>
+      <details id="opened"><summary>ISC</summary><p>Use is allowed</p></details>
+    </main>`);
+  const changes: readonly (readonly [string, object])[] = [
+    ["#box", { checked: true }],
+    ["#radio", { checked: true }],
+    ["#name", { value: "Pegasus" }],
+    ["#note", { value: "New" }],
+    ["#kind", { value: "Shoes" }],
+    ["#none", { selectedIndex: -1 }],
+    ["#opened", { open: true }],
+  ];
+  for (const [control, state] of changes) {
+    await page.locator(control).evaluate((element, now) => {
+      Object.assign(element, now);
+    }, state);
+  }
+  // What the page holds: its markup, and each control's own state.
+  const held = () =>
+    page.locator("main").evaluate((main) => ({
+      html: main.getHTML(),
+      values: Array.from(
+        main.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(
+          "input, textarea",
+        ),
+        (control) => control.value,
+      ),
+      picked: [...main.querySelectorAll("select")].map(
+        (select) => select.selectedIndex,
+      ),
+    }));
+  const before = await held();
+  expect(before.picked).toEqual([2, 0, -1]);
+
+  const spoken = await transcriptOf(page);
+  expect(spoken.filter((phrase) => !phrase.startsWith("end of"))).toEqual([
+    "document",
+    "main",
+    "checkbox, Tights, checked",
+    "Tights",
+    "radio, F, not checked, position 1, set size 2",
+    "F",
+    "radio, C, checked, position 2, set size 2",
+    "C",
+    "Name",
+    "textbox, Name, Pegasus",
+    "Note",
+    "textbox, Note",
+    "New",
+    "combobox, Kind, Shoes, has popup listbox, not expanded",
+    "option, Top, not selected, position 1, set size 3",
+    "option, Bottom, not selected, position 2, set size 3",
+    "option, Shoes, selected, position 3, set size 3",
+    "combobox, Sort, Newest, has popup listbox, not expanded",
+    "option, Newest, selected, position 1, set size 2",
+    "option, Name, not selected, position 2, set size 2",
+    "combobox, Why, has popup listbox, not expanded",
+    "option, Spam, not selected, position 1, set size 1",
+    "group",
+    "MIT",
+    "group",
+    "ISC",
+    "paragraph",
+    "Use is allowed",
+  ]);
+  expect(await held()).toEqual(before);
+});
+
+test("a transcript that reaches the cap says it was cut", async ({ page }) => {
+  await page.setContent("<main><p>One</p><p>Two</p></main>");
+  const whole = await transcriptOf(page);
+  expect(whole.at(-1)).toBe("end of document");
+  // "document" is said before the first step.
+  expect(await transcriptOf(page, 3)).toEqual([
+    ...whole.slice(0, 4),
+    "[transcript cut at 3 phrases: the rest of the page was not read]",
+  ]);
+});
+
 test("what differs between runs is normalized, and structure is not", () => {
   expect(normalize("Kit 01M6H3VMJB8Y4HRSP8T7FPRGG8, closet_17")).toBe(
     "Kit :id, closet_#",

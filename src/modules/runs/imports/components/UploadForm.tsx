@@ -11,8 +11,8 @@ import {
   FormFailureBand,
   FormStatus,
   LOG_FLOW,
-  ScopedQueries,
 } from "../../../../ui";
+import { ScopedQueries } from "../../../../ui/ScopedQueries";
 import type { FormFailure } from "../../../../ui";
 import {
   STALL_AFTER_MS,
