@@ -30,7 +30,6 @@ import {
 import { env } from "../../src/env";
 import { entryHalfStatement } from "../../src/modules/feed/conditions/run-conditions-entry";
 import { cacheKeyFor } from "../../src/modules/weather/store";
-import { settlesAt } from "../../src/modules/weather/settles";
 import { weatherHalfStatements } from "../../src/modules/weather/run-conditions-copy";
 import type { Audience, ManualSky } from "../../src/lib/contracts";
 import { newUlid } from "../../src/lib/ids";
@@ -42,9 +41,11 @@ export const NOW = 1_757_000_000;
 /**
  * How long before `NOW` a run has to start for its first hour's weather to
  * be in the cache by then, however far into the hour it is (D-156). A test
- * that hands its reader `NOW` seeds readings no newer than this.
+ * that hands its reader `NOW` seeds readings no newer than this. Written out
+ * because a helper runs no app code outside a test (#1844);
+ * `test/weather/settles.test.ts` pins it to `settlesAt`.
  */
-export const SETTLED_AGO = settlesAt(0);
+export const SETTLED_AGO = 3 * 3600;
 
 function coreDb() {
   return drizzle(env.DIALED_CORE);

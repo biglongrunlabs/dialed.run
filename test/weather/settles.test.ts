@@ -5,6 +5,7 @@ import { weatherObservations } from "../../src/db/schema-weather";
 import { env } from "../../src/env";
 import { nowSeconds } from "../../src/lib/now";
 import { settlesAt } from "../../src/modules/weather/settles";
+import { SETTLED_AGO } from "../feed/helpers";
 import { insertObservation } from "../weather-rows";
 
 const HOUR = 3600;
@@ -25,6 +26,10 @@ describe("settlesAt (D-156)", () => {
   it("is two hours after the hour ends", () => {
     // Hour 10 runs from 10:00 to 11:00.
     expect(settlesAt(10)).toBe(13 * HOUR);
+  });
+
+  it("is what the feed's tests seed by", () => {
+    expect(SETTLED_AGO).toBe(settlesAt(0));
   });
 });
 
