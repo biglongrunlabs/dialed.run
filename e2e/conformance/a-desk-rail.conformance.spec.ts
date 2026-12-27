@@ -20,7 +20,8 @@ import {
  * read-only context cards in `data-part="rail"` beside it. *"The harness
  * checks this: no input, button, [role=radio] inside data-part="rail"."*
  * R58·307 keeps that rail as 168.2's third exception. A1 has none: its
- * conditions block sits in the centred 620 column (R55·233, R54·168.1).
+ * conditions block sits in the 620 column (R55·233), which starts where
+ * A2's and A3's does, an empty rail's track to its right (R62·340.1).
  *
  * Checked in a real browser because happy-dom lays nothing out: "beside"
  * is a question about boxes.
@@ -45,10 +46,32 @@ async function expectRailBeside(page: Page, primary: string): Promise<void> {
 }
 
 /**
+ * Where the log flow's column starts at the desk: the group of 620 + 24 +
+ * 300 is centred, so x=168 at 1280 (R58·307, R62·340.1).
+ */
+const GROUP_LEFT = (DESK.width - (620 + 24 + 300)) / 2;
+
+/**
+ * Where the words of A1's "No file?" line start and end. Its box is the
+ * whole column, so the box would not say which way the words are set.
+ */
+async function noFileWords(
+  page: Page,
+): Promise<{ left: number; right: number }> {
+  return page.getByText("No file?").evaluate((line) => {
+    const words = document.createRange();
+    words.selectNodeContents(line);
+    const { left, right } = words.getBoundingClientRect();
+    return { left, right };
+  });
+}
+
+/**
  * A1 at the desk (R55·233): no rail. The card, the conditions block and
  * the primary action are one column in the phone's order, MEASURE.column
- * wide and centred in the window, and the action hugs its label at the
- * column's left (R54·167.2).
+ * wide and at the group's left (R62·340.1), and the action hugs its label
+ * at the column's left (R54·167.2), with the foot line's words under it
+ * (R62·340.2).
  */
 async function expectOneColumn(page: Page): Promise<void> {
   await expect(page.locator('[data-part="rail"]')).toHaveCount(0);
@@ -61,12 +84,14 @@ async function expectOneColumn(page: Page): Promise<void> {
     throw new Error("no boxes");
   }
   expect(card.width).toBe(620);
-  expect(card.x).toBe((DESK.width - 620) / 2);
+  expect(card.x).toBe(GROUP_LEFT);
   expect([block.x, block.width]).toEqual([card.x, card.width]);
   expect(block.y).toBeGreaterThanOrEqual(card.y + card.height);
   expect(action.x).toBe(card.x);
   expect(action.y).toBeGreaterThanOrEqual(block.y + block.height);
   expect(action.width).toBeLessThan(card.width);
+  const words = await noFileWords(page);
+  expect(words.left).toBe(card.x);
 }
 
 /**
@@ -117,10 +142,20 @@ test("the log flow at the desk: A1 in one column; A2 and A3 with a read-only rai
       timeout: 20_000,
     });
     await expectOneColumn(page);
+    // On a phone the foot line stays centred (R62·340.2).
+    await page.setViewportSize(PHONE);
+    const words = await noFileWords(page);
+    expect((words.left + words.right) / 2).toBeCloseTo(PHONE.width / 2, 0);
+    await page.setViewportSize(DESK);
 
     await page.goto(`/feed/attach/${kitless}`);
     await hydrated(page);
     await expectRailBeside(page, "form, [data-slot='header']");
+    // A1 to A2 doesn't jump: both columns start at the group's left.
+    const next = await page
+      .locator('[data-slot="primary-action"]')
+      .boundingBox();
+    expect(next?.x).toBe(GROUP_LEFT);
     // A2's header is the title line at the desk too, on the page's ground.
     const deskGround = await groundOf(page, "html");
     expect(await groundOf(page, "[data-slot='header']")).toBe(deskGround);

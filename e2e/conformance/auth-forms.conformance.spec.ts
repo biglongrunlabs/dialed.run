@@ -288,7 +288,8 @@ test.describe("Au · phone", () => {
     await page.getByRole("button", { name: "Continue with Google" }).click();
     const google = page.locator(`${PANEL} [data-part='google-button']`);
     await expect(google).toHaveAttribute("data-state", "pending");
-    expect(held).toHaveLength(1);
+    // Polled: the first press loads the sign-in client before it asks (#1712).
+    await expect.poll(() => held).toHaveLength(1);
 
     await expectSameWords(page, board.words, {});
   });

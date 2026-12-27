@@ -24,6 +24,9 @@ import { Mono } from "./Mono";
  *
  * The rail's 300 is MEASURE.aside (R59·316), the log flow's rail, and not
  * MEASURE.rail, which is the Desk's 122.
+ *
+ * A step with no rail, A1, passes `undefined`: its track stays empty, so
+ * A1's column starts where A2's does (R62·340.1).
  */
 export function DeskSplit({
   rail,
@@ -32,12 +35,14 @@ export function DeskSplit({
   return (
     <div className="mx-auto flex w-full flex-col wide:mx-0 desk:mx-auto desk:grid desk:w-fit desk:grid-cols-[var(--container-column)_var(--container-aside)] desk:items-start desk:gap-x-6">
       {children}
-      <div
-        data-part="rail"
-        className="hidden desk:flex desk:flex-col desk:gap-3 desk:py-6"
-      >
-        {rail}
-      </div>
+      {rail === undefined ? undefined : (
+        <div
+          data-part="rail"
+          className="hidden desk:flex desk:flex-col desk:gap-3 desk:py-6"
+        >
+          {rail}
+        </div>
+      )}
     </div>
   );
 }

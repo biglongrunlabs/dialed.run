@@ -37,9 +37,9 @@ test("an operator opens the Desk and reads Today", async ({
   // Paced for recording (DEMO_SLOWMO), the breaker scenes (design 164)
   // take the journey past the default 30 seconds.
   testInfo.setTimeout(120_000);
-  // What Today counts: three more things waiting (one 19 hours old), one of
-  // them a photo the screener sent, and a ban this week. Added to whatever
-  // the local database already holds, never in place of it.
+  // What Today counts: three more things waiting (one 19 hours old), all sent
+  // by the screener, so none needs a report behind it, and a ban this week.
+  // Added to whatever the local database already holds, never in place of it.
   const seeded = [newUlid(), newUlid(), newUlid()] as const;
   const banned = newUlid();
   const waitingBefore = await withLocalDb(async ({ core }) => {
@@ -51,9 +51,9 @@ test("an operator opens the Desk and reads Today", async ({
     await core.insert(reviewQueue).values([
       {
         id: seeded[0],
-        subjectType: "entry",
+        subjectType: "garment",
         subjectId: newUlid(),
-        source: "reports",
+        source: "classifier",
         status: "pending",
         createdAt: now - 19 * HOUR,
       },
@@ -69,7 +69,7 @@ test("an operator opens the Desk and reads Today", async ({
         id: seeded[2],
         subjectType: "profile",
         subjectId: newUlid(),
-        source: "reports",
+        source: "classifier",
         status: "pending",
         createdAt: now - 5 * HOUR,
       },

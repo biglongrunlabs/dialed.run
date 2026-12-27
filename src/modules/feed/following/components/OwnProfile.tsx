@@ -3,7 +3,7 @@ import { useState } from "react";
 
 import {
   ACTION_HOVER_CLASS,
-  ACTION_PILL,
+  ACTION_PILL_UNTIL_WIDE,
   COLUMN,
   BracketHeadline,
   Bracketed,
@@ -254,7 +254,7 @@ function DayOne() {
       <Link
         data-part="primary-action"
         to="/runs/new"
-        className={`target ${ACTION_PILL} no-underline`}
+        className={`target ${ACTION_PILL_UNTIL_WIDE} no-underline`}
       >
         Log a run
       </Link>
