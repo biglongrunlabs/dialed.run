@@ -12,7 +12,7 @@ A wave is 3–4 lanes working in parallel, each in its own worktree and its own 
 ## 1 · Starting a wave
 
 1. **Read the handoff.** The previous coordinator leaves a `wave-N-handoff` memory. Read it first, then the memories it links to.
-2. **Pick the scope from the tracker.** Lane items are open issues in the dialed.run Project (`docs/agents/issue-tracker.md`): status Ready, the Friends gate view first. `npm run track -- list ready` lists them. Re-read each issue's cited lines against main before dispatch, and close anything already done with a comment that says where. Then triage the alerts (§Alerts at wave start, below): what they need joins the list you confirm in step 3.
+2. **Pick the scope from the tracker.** Lane items are open issues in the dialed.run Project (`docs/agents/issue-tracker.md`): status Ready, the Friends gate view first. `npm run track -- list ready` lists them. Re-read each issue's cited lines against main before dispatch, and close anything already done with a comment that says where. This goes for a cloud list too: #1507 was handed to the cloud 17 days after another PR had fixed it. Read what the routines found since the last wave (§Routines, below). Then triage the alerts (§Alerts at wave start, below): what they need joins the list you confirm in step 3.
 3. **Confirm the lane list with the owner** (AskUserQuestion), naming each lane and its items. Four lanes is the safe maximum, because the push gate is machine-wide and serial (~26 minutes a push): in a wave with iOS work, three build lanes and a docs lane. Any lane may build for iOS, but only `SIM_SLOTS` lanes (`ios/toolchain.env`) run simulator tests at once; the scripts make the others wait. Changing that number is the owner's call.
 4. **Make the worktrees.** Use `git worktree add -b <type>/wN-<slug> .claude/worktrees/wN-<slug> origin/main` (`docs/workflow.md` §Worktrees). Run it as a `&&` chain and never put `;` after a `cd`: a failed `worktree add` followed by `;` once ran edits and `npm ci` in the primary checkout.
    For an iOS lane, then run `ios/scripts/lane-up <lane>` in the worktree: it makes the lane's simulator and ports. It needs `npm ci` only if the lane also touches web code or runs journeys (the local Worker and the seed server are Node).
@@ -74,6 +74,39 @@ Dependabot and CodeQL alerts open on main with no PR behind them (design 317, `d
    - **red on this main**: read the failing job. A mechanical fix the impact review names (the Claude Code pins after an action bump) is the coordinator's, between waves. Code changes (lint findings, a budget, a migration) become an issue for a lane, linked to the PR. Hold the package in `.github/dependabot.yml` while the issue is open if the PR would otherwise come back red every week;
    - **held for a person** (a major, a new publisher): read the impact review and put it to the owner in the wave's questions, or link it to the issue already tracking that migration;
    - **green and waiting**: merge between waves, before any pin bump, so the lockfile changes land in one pass.
+
+### Routines
+
+Scheduled cloud sessions look after the repo between waves (owner, 2026-12-26). Each one fixes what a test can prove, inside its own limits, and leaves the rest for you. None may merge, label or mark a PR ready.
+
+| routine                | when      | does by itself                                                                         | leaves for you                                             |
+| ---------------------- | --------- | -------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| morning mutation check | daily     | re-runs lost runners once; one draft PR with the missing tests                         | a survivor that needs a source change                      |
+| CI health check        | Fridays   | rewrites the report in #2317                                                           | every finding                                              |
+| query review           | Saturdays | one draft PR that lowers one page's or action's query count, with a test that shows it | what rose and why; the next candidates; indexes and schema |
+| backlog check          | Mondays   | closes up to 10 issues already done on main, naming the commit and the test            | near-misses, duplicates, and issues whose trigger has come |
+
+- **List them** with the RemoteTrigger tool (`list`), which also says which are switched on. A routine is switched on only after its first run by hand has been read.
+- **Read each run since the last wave:** `list_runs`, then `get_run_log`; the last message is the report. The CI report is in #2317.
+- **Every finding ends as an issue in a wave, or as a no with its reason.** Record the no where the routine will read it: on the issue, or in the routine's prompt. Otherwise it comes back every week.
+- **A line that starts "PRIVATE:"** is a possible security or privacy problem. It goes to the owner and the private home, never to GitHub.
+- **Its PR is reviewed like a lane's** (§2, "Merging"), and comes as a draft.
+- **Spot-check the backlog check's closes:** read two against the code each week. A wrong close is lost work; reopen it and tighten the prompt.
+- Two reports in a row that lead to nothing: propose switching that routine off.
+- Creating a routine needs the owner's yes, and attaches every connector on the account unless you pass `clear_mcp_connections`. Check the answer.
+
+### Cloud work
+
+Work can also go to the cloud, on top of the lanes on this Mac (owner, 2026-12-26). It runs beside them and doesn't use the gate lock, but its CI shares the account's GitHub runners, so prefer small PRs when the queue is long.
+
+- **What fits:** bugs with a clear ruling, tests, tooling, docs, and research that ends in a comment. Keep on this Mac: security fixes, iOS, anything that needs a demo video, and anything that needs the private home.
+- **What to leave out of a list:** files a lane is changing (the cloud can't see a branch until it is pushed), work that waits on an unmerged branch, and open wording or product calls.
+- **Two ways in.** A single issue can be its own cloud session. A list goes to the owner's Claude Project, whose coordinator runs a thread per issue; the owner pastes the list in. How to do each is in Claude memory `cloud-sessions-from-terminal` and `cloud-lanes-not-worth-it`.
+- **The list says:** the threads and their order, how many at once, one branch and one draft PR per item, a test that fails without the fix, the full checks before opening, what to do with a question (set it aside, move on), no writing about security problems on GitHub, never merge or label, and one summary at the end.
+- **Refill at the halfway mark.** When about half of a list has PRs, write the next one. A finished project says nothing, and one sat idle for hours.
+- **The PR is the review request.** You read it, run `npm run review:codex` here when `--check` says it is risky (the cloud has no Codex or Antigravity), mark it ready and merge it. A guess it marks goes to the owner or Design as usual.
+- **Labels:** read the protected files off the pushed diff and ask the owner, as for a lane. "Protected paths" failing alone means it is waiting for that.
+- **Clean-up:** once a week, give the owner the list of finished sessions to archive.
 
 ## 2 · Running it
 
