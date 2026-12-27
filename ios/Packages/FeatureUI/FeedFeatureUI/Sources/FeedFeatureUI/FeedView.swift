@@ -158,9 +158,9 @@ private struct Posts: View {
           PostCard(tile, from: model, isCreditHeard: tile.id == credited)
         }
         .onGeometryChange(for: PostPlace?.self) { PostPlace($0) } action: { place in
-          places[tile.id] = place
+          places.put(tile.id, at: place)
         }
-        .onDisappear { places[tile.id] = nil }
+        .onDisappear { places.put(tile.id, at: nil) }
       }
       if model.more != .nothing {
         PostBand()
