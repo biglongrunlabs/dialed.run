@@ -18,6 +18,8 @@ describe("ReminderDayLine", () => {
     );
     expect(line.tagName).toBe("P");
     expect(line).toHaveClass("text-small", "text-quiet", "text-center", "m-0");
+    // It goes left with the line above it from 720 (R62·340.2).
+    expect(line).toHaveClass("wide:text-left");
     expect(line).toHaveAttribute("data-part", "reminder-day");
   });
 
