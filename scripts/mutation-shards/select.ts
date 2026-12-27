@@ -1,7 +1,7 @@
 /**
  * Which Mutation shards a PR runs (design 259). One shard per entry of
  * `stryker.conf.json`'s `mutate` array; a PR keeps the ones its diff can
- * affect, and a push to `main` keeps them all.
+ * affect, and main's own run keeps them all.
  *
  * The changes are the PR's own diff (design 360). A shard is kept when
  * (a) a changed file is in its scope; (b) a changed test is one main's

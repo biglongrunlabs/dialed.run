@@ -1,7 +1,7 @@
 #!/bin/sh
 # Main's Mutation result, where a coordinator will see it (#876; resilience
 # law 6). Run by `.github/workflows/mutation.yml`'s `main-status` job after
-# every Mutation run on a push to main:
+# every full Mutation run on main, whatever started it:
 #
 #   sh scripts/mutation-main-alert.sh <run id> <success|failure> <commit>
 #
