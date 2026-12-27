@@ -3,6 +3,7 @@
  * `path` is a `URLPattern` pathname, compiled as the row is built and
  * matched whole: `/v1/meta/` is not `/v1/meta`.
  */
+import { byName } from "./by-name";
 import type { Method, Operation, RawQuery } from "./operations";
 
 /**
@@ -56,14 +57,5 @@ export function matchOperation(
  * its value, one given more than once is every value, in order.
  */
 export function rawQueryOf(search: URLSearchParams): RawQuery {
-  // A Map, so a parameter named `__proto__` is only a key. A repeat is
-  // pushed, never copied: a name repeated n times costs n, not n².
-  const query = new Map<string, string | string[]>();
-  for (const [name, value] of search) {
-    const seen = query.get(name);
-    if (seen === undefined) query.set(name, value);
-    else if (typeof seen === "string") query.set(name, [seen, value]);
-    else seen.push(value);
-  }
-  return Object.fromEntries(query);
+  return byName(search);
 }

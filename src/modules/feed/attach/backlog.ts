@@ -309,6 +309,7 @@ function suggestionFrom(
     itemIds: kit.itemIds,
     itemNames: kit.itemNames,
     wornAt: best.entry.wornAt,
+    timeZone: best.conditions.timeZone,
   };
 }
 

@@ -2,7 +2,10 @@ import type { JSX } from "react";
 
 import type { Units } from "../../../../lib/contracts";
 import { measuredLine } from "../../../../lib/contracts/measures";
-import { precipClassOf } from "../../../../lib/contracts/temperature";
+import {
+  PRECIP_WORD,
+  precipClassOf,
+} from "../../../../lib/contracts/temperature";
 import { dayLabel, viewerClockLabel } from "../../../../lib/dates";
 import { Dotted, Mono, RailCard, Spoken } from "../../../../ui";
 import type { Conditions } from "../../conditions/conditions";
@@ -65,7 +68,10 @@ export function ThisRunCard({
                       tempC: conditions.tempC,
                       withLetter: true,
                     },
-                    { kind: "word", word: precipClassOf(conditions.precipMm) },
+                    {
+                      kind: "word",
+                      word: PRECIP_WORD[precipClassOf(conditions.precipMm)],
+                    },
                   ],
                   [
                     {

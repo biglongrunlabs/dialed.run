@@ -7,10 +7,10 @@ import {
   MARKETING_ORIGIN,
 } from "../../../../lib/marketing";
 import {
-  ACTION_PILL,
+  ACTION_PILL_UNTIL_WIDE,
+  BAR_INK_PILL,
   Dotted,
   Icon,
-  INK_PILL_INLINE,
   Mono,
   Page,
 } from "../../../../ui";
@@ -58,12 +58,15 @@ export function useSignedInAfterLoad(ask: AskSignedIn): {
   return { isSignedIn };
 }
 
-// The way into the app, for a signed-in viewer: the ink pill in the frame's bar.
-const INTO_APP_CLASS = `target ${INK_PILL_INLINE} no-underline`;
+// The way into the app, for a signed-in viewer: the ink pill in the
+// frame's bar (R55·176), 44 as every pill in a bar is (R62·347.1).
+const INTO_APP_CLASS = `target ${BAR_INK_PILL} no-underline`;
 const FOOT_LINK_CLASS =
   "target inline-flex items-center text-muted underline underline-offset-4";
-// The invite card's pill: `ACTION_PILL` at the card's full width.
-const INVITE_PILL_CLASS = `target ${ACTION_PILL} w-full no-underline`;
+// The invite card's pill: `ACTION_PILL` (R61·334.1) below 720, hugging its
+// words (R62·347.3, which supersedes R41's full width), and the ink pill
+// from 720, where the bar shows the pink one (R62·343).
+const INVITE_PILL_CLASS = `target ${ACTION_PILL_UNTIL_WIDE} no-underline`;
 const WHAT_IS_CLASS =
   "target inline-flex items-center self-start font-semibold text-cold-text underline underline-offset-4";
 const CROSS_LINK_CLASS = "font-bold text-ink underline underline-offset-4";
@@ -410,7 +413,9 @@ function PieceList<Piece extends { readonly name: string }>({
  */
 export function Invite() {
   return (
-    // An ink card, as every ink block is: dark on a light page, the panel on a dark one.
+    // R55·219, R41: an ink card (dark on a light page, the panel on a
+    // dark one, as every ink block is), the pill, then the
+    // code's cross-link.
     <section
       data-part="invite"
       data-ground="ink"

@@ -28,7 +28,6 @@ import {
   turnstileRefused,
 } from "./auth-copy";
 import { BREACHED_CODE } from "./breached-password";
-import { authClient } from "./auth-client";
 
 /**
  * Signing in and signing up, as promises that reject.
@@ -39,6 +38,18 @@ import { authClient } from "./auth-client";
  * account as its notice (`AccountClosedRefusal`); anything else is the band's,
  * carrying the status (`AuthRejected`) or its own words (`AccessRefused`).
  */
+
+/**
+ * Better Auth's client, loaded when a form first asks for it. Almost no
+ * first page signs anyone in or out, and it is about 30 kB, so a dynamic
+ * import keeps it out of the first load (`scripts/check-bundle.ts` holds
+ * it there). A chunk that will not load rejects like the call itself, and
+ * `classifyFailure` words both.
+ */
+async function loadAuthClient() {
+  const loaded = await import("./auth-client");
+  return loaded.authClient;
+}
 
 /**
  * The shape `useFormSubmit` lands on a field: `{ issues: [{ path,
@@ -164,6 +175,7 @@ interface SignInValues {
  * be used.
  */
 export async function signIn(values: SignInValues): Promise<void> {
+  const authClient = await loadAuthClient();
   const { error } = await authClient.signIn.email(values);
   if (error?.code === ACCOUNT_CLOSED_CODE) throw new AccountClosedRefusal();
   throwIfLimited(error);
@@ -208,6 +220,7 @@ export async function signUp(
   },
   turnstileToken: string | undefined,
 ): Promise<void> {
+  const authClient = await loadAuthClient();
   const { error } = await authClient.signUp.email(
     { email: values.email, password: values.password, name: "" },
     {
@@ -232,6 +245,7 @@ export async function signUp(
 export async function requestPasswordReset(
   values: Readonly<{ email: string }>,
 ): Promise<void> {
+  const authClient = await loadAuthClient();
   const { error } = await authClient.requestPasswordReset(values);
   throwIfRefused(error, new Map());
 }
@@ -256,6 +270,7 @@ export async function resetPassword(
   token: string,
   values: Readonly<{ password: string }>,
 ): Promise<void> {
+  const authClient = await loadAuthClient();
   const { error } = await authClient.resetPassword({
     newPassword: values.password,
     token,
@@ -269,6 +284,7 @@ export async function resetPassword(
  * included, so the runner lands signed out like any other sign-out.
  */
 export async function signOutEverywhere(): Promise<void> {
+  const authClient = await loadAuthClient();
   const { error } = await authClient.revokeSessions();
   if (error) throw new AuthRejected(error.status);
   forgetSession();
@@ -280,6 +296,7 @@ export async function signOutEverywhere(): Promise<void> {
  * happen.
  */
 export async function signOut(): Promise<void> {
+  const authClient = await loadAuthClient();
   const { error } = await authClient.signOut();
   if (error) throw new AuthRejected(error.status);
   forgetSession();
@@ -298,6 +315,7 @@ export async function googleConsentUrl(
   errorCallbackURL: string,
   signUp?: Admission,
 ): Promise<string> {
+  const authClient = await loadAuthClient();
   const result = await authClient.signIn.social(
     {
       provider: "google",

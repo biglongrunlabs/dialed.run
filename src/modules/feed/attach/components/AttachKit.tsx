@@ -15,6 +15,7 @@ import {
 } from "../../../../lib/photo-constraints";
 import {
   bandFloorC,
+  PRECIP_WORD,
   precipClassOf,
 } from "../../../../lib/contracts/temperature";
 import { toggledIn } from "../../../../lib/toggled-in";
@@ -33,12 +34,12 @@ import {
   PendingLabel,
   PhoneBell,
   PhotoRow,
-  ScopedQueries,
   Spoken,
   useControlAction,
   usePhotoPick,
   WeatherAttribution,
 } from "../../../../ui";
+import { ScopedQueries } from "../../../../ui/ScopedQueries";
 import type { PhotoStep } from "../../../../ui";
 import type { AttachContext } from "../attach-context";
 import { weatherPollMs } from "../weather-wait";
@@ -118,7 +119,7 @@ The run's reading as A2 draws it: "41°F damp".
 function readingOf(conditions: NonNullable<AttachContext["conditions"]>) {
   return [
     { kind: "temp", tempC: conditions.tempC, withLetter: true },
-    { kind: "word", word: precipClassOf(conditions.precipMm) },
+    { kind: "word", word: PRECIP_WORD[precipClassOf(conditions.precipMm)] },
   ] as const;
 }
 

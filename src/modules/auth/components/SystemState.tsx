@@ -414,9 +414,16 @@ function useSaidOnArrival(sentence: string): string | undefined {
 }
 
 /**
- * X2's root crash. The root itself failed, so there is no shell to keep, no
- * known viewer, and no loader beneath it to re-run: the band alone, and Reload
- * loads the document again.
+ * X2's root crash: *"A root crash (no shell possible) renders this band
+ * alone on paper with 'Reload'."*
+ *
+ * The root itself failed, so there is no shell to keep and no loader
+ * beneath it to re-run: Reload loads the document again. Paper, no bars,
+ * whoever is looking — the root's own answer about who that is is what
+ * failed.
+ *
+ * In MEASURE.panel, centred, as the signed-out pages are (R62·342): it
+ * has no bars and replaces no screen, so R55·185's column is not its own.
  */
 export function RootCrashedState({
   message,
@@ -424,7 +431,7 @@ export function RootCrashedState({
 }: Readonly<{ message: string; onReload: () => void }>): JSX.Element {
   return (
     <main>
-      <Page>
+      <Page width="panel">
         <section data-part="system-state" data-state="root-crashed">
           <h1 className="sr-only">{LOADER_FAILED_KICKER}</h1>
           <FailureBand

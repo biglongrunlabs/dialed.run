@@ -176,6 +176,10 @@ each run:
 npm run ship -- --body-file=pr-body.md --attach=test-results/<dir>/demo.mp4
 ```
 
+Attach the `.mp4` as `--attach=<file>` alone, with no `#<alt text>`: alt
+text is for images only, and with it on a video a new PR is not opened
+(skill `pr-ready`, §Pushing).
+
 `ship` uploads through `gh`'s own `--attach`, so it **requires
 `gh >= 2.99.0`** (`--attach` shipped 2026-09-01), and the mux needs `ffmpeg`.
 A failed upload is a warning on ship's status line, never a failed ship.

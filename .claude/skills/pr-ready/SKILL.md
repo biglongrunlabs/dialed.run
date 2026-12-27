@@ -12,7 +12,8 @@ description: Use before opening a pull request in dialed.run, before pushing a b
 2. **Second-model review, when the PR is risky.** `npm run review:codex --
 --check` says whether it is: 20 or more added lines in shipped code
    that write, batch, claim, owe, limit or parse (the pattern is in
-   `scripts/review/plan.ts`). A PR your brief flags is risky too, and
+   `scripts/review/plan.ts`). For a stacked PR, pass
+   `--base <the lower PR's branch>`. A PR your brief flags is risky too, and
    runs with `--astra`. Run `npm run review:codex` (plus `--astra` when
    flagged) with `run_in_background` and end your turn. It needs Codex CLI
    0.172 or later, logged in. When the Codex seat is out of budget it
@@ -178,8 +179,10 @@ queues pushes; you never wait for another lane yourself.
   `ship` stops with `error` if HEAD moves, because the gate checked the
   working tree and HEAD is what is pushed. An `error` whose tail says the
   gate passed is a dropped connection: ship again.
-- `ship` attaches demo videos itself: add `--attach=<file>` (repeatable,
-  optionally `--attach=<file>#<alt text>`). It goes on a new PR as the PR
+- `ship` attaches demo videos itself: add `--attach=<file>` (repeatable).
+  Alt text, `--attach=<file>#<alt text>`, is for images only. On a video
+  `gh` refuses it ("cannot set alt text on video") after the push, and a
+  new PR is not opened. The attachment goes on a new PR as the PR
   opens, or on an open PR as one comment, posted again on each run
   (pr-demo-video). A PR with a demo and changed diagrams attaches both,
   as two files, not joined, so a reviewer can watch either alone (design

@@ -5,6 +5,7 @@
  * every other, are out of the duplication check while the code that reads
  * them is in it (owner, 2026-12-13).
  */
+import { maxPhotosPerEntry } from "../../photo-constraints";
 
 /**
  * Every code. The table below must hold each one and nothing else, which
@@ -25,7 +26,11 @@ export const apiProblemCodes = [
   "NOT_FOUND",
   "METHOD_NOT_ALLOWED",
   "CONFLICT",
+  "PHOTOS_BEING_CHECKED",
+  "KIT_PHOTOS_FULL",
   "PAYLOAD_TOO_LARGE",
+  "PHOTO_TYPE_UNSUPPORTED",
+  "PHOTO_UNREADABLE",
   "LINK_DENIED",
   "RATE_LIMITED",
   "DAILY_LIMIT",
@@ -67,9 +72,25 @@ export const API_PROBLEMS = {
   FORBIDDEN: { status: 403, title: "This account can’t do that." },
   NOT_FOUND: { status: 404, title: "Nothing here." },
   METHOD_NOT_ALLOWED: { status: 405, title: "This API only reads." },
-  // Placeholders too (designs 370 and 378, #1879), these three.
+  // Placeholders too (designs 370 and 378, #1879): this, the ceiling and the link.
   CONFLICT: { status: 409, title: "This changed since you loaded it." },
+  // A photo upload's (design 393), placeholders as well (#1879), as are
+  // its type and its picture below. The full kit's is the owner's wording
+  // (2026-12-24, #2147), and the app says the same.
+  PHOTOS_BEING_CHECKED: {
+    status: 409,
+    title: "Your last photos are still being checked.",
+  },
+  KIT_PHOTOS_FULL: {
+    status: 409,
+    title: `This kit already has ${String(maxPhotosPerEntry)} photos, the most it can hold.`,
+  },
   PAYLOAD_TOO_LARGE: { status: 413, title: "That request is too large." },
+  PHOTO_TYPE_UNSUPPORTED: {
+    status: 415,
+    title: "Photos must be JPG, PNG or WebP.",
+  },
+  PHOTO_UNREADABLE: { status: 422, title: "We couldn’t read that photo." },
   LINK_DENIED: { status: 422, title: "That link isn’t allowed here." },
   RATE_LIMITED: {
     status: 429,

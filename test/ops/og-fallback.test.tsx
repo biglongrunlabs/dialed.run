@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { env } from "../../src/env";
 import {
@@ -112,6 +112,15 @@ afterEach(() => {
 });
 
 describe("a card in any script, with any emoji", () => {
+  // Each name with no face for it, drawn before any test loads one: satori
+  // may keep a face it was given for the cards after it.
+  const boxed = new Map<string, string>();
+  beforeAll(async () => {
+    for (const name of KIT) {
+      boxed.set(name, await svgOf([name], { store: EMPTY, faces: FACES }));
+    }
+  });
+
   it("reads each face and emoji its kit needs from the store, and asks nothing else", async () => {
     const network = watchTheNetwork();
     const store = fixtureStore();
@@ -134,13 +143,13 @@ describe("a card in any script, with any emoji", () => {
     "draws %s from the store, where it drew a box before",
     async (name) => {
       watchTheNetwork();
-      const boxed = await svgOf([name], { store: EMPTY, faces: FACES });
       const drawn = await svgOf([name], {
         store: fixtureStore(),
         faces: FACES,
       });
 
-      expect(drawn).not.toBe(boxed);
+      expect(boxed.get(name)).toContain("<svg");
+      expect(drawn).not.toBe(boxed.get(name));
     },
   );
 

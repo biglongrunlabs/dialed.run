@@ -4,7 +4,10 @@ import { useId, useRef, useState } from "react";
 
 import type { Units } from "../../../../lib/contracts";
 import { measuredLine } from "../../../../lib/contracts/measures";
-import { precipClassOf } from "../../../../lib/contracts/temperature";
+import {
+  PRECIP_WORD,
+  precipClassOf,
+} from "../../../../lib/contracts/temperature";
 import {
   Bracketed,
   dotted,
@@ -106,7 +109,10 @@ export function conditionsWords(
       [
         [
           { kind: "temp", tempC: conditions.feelsLikeC, feels: "feels" },
-          { kind: "word", word: precipClassOf(conditions.precipMm) },
+          {
+            kind: "word",
+            word: PRECIP_WORD[precipClassOf(conditions.precipMm)],
+          },
         ],
       ],
       units,

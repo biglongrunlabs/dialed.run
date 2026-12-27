@@ -110,10 +110,11 @@ function Hero({ children }: Readonly<{ children: ReactNode }>): JSX.Element {
 const GO_TO_FEED_CLASS = `target ${INK_PILL} no-underline`;
 
 /**
- * Below 720 the bar holds only Log in, so Request access moves into the hero,
- * and shows once per view.
+ * The phone's pink pill (`ACTION_PILL`, R61·334.1): below 720 the bar
+ * holds only Log in, so Request access moves into the hero, and shows
+ * once per view. It hugs its words (R62·347.3).
  */
-const REQUEST_ACCESS_CLASS = `target ${ACTION_PILL} self-stretch no-underline wide:hidden`;
+const REQUEST_ACCESS_CLASS = `target ${ACTION_PILL} no-underline wide:hidden`;
 
 /**
  * Request access on the phone, then the cross-link for someone with a code.

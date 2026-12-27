@@ -37,6 +37,21 @@ describe("DeskSplit", () => {
     );
     expect(step.parentElement).not.toHaveClass("desk:max-w-page");
   });
+
+  it("keeps the rail's track and draws no rail for a step with none (R62·340.1)", () => {
+    render(
+      <DeskSplit rail={undefined}>
+        <form aria-label="The step" />
+      </DeskSplit>,
+    );
+
+    const step = screen.getByRole("form", { name: "The step" });
+    // The same two tracks, so the step starts where one with a rail does.
+    expect(step.parentElement).toHaveClass(
+      "desk:grid-cols-[var(--container-column)_var(--container-aside)]",
+    );
+    expect(step.nextElementSibling).toBeNull();
+  });
 });
 
 describe("RailCard", () => {

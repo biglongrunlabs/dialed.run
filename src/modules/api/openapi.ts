@@ -12,7 +12,8 @@
  *
  * - A path's `:pieceId` is written `{pieceId}`; a row's `id` is its
  *   `operationId`, under its method. A row's body is written from its
- *   schema's input side, closed, as JSON.
+ *   schema's input side, closed, as JSON; or, for a row that says
+ *   `files`, as a multipart form, each part's media types in `encoding`.
  * - A parameter is written from its schema's input side, what a caller
  *   sends, unless zod reads that text as a number or a boolean: then from
  *   its output side, where zod can represent it (a digit string piped to
@@ -85,14 +86,18 @@ interface Documented {
   /**
   `GET` when left out.
   */
-  readonly method?: "GET" | "POST";
+  readonly method?: "GET" | "POST" | "DELETE";
   readonly path: string;
   readonly params: z.ZodType;
   readonly query: z.ZodType;
   /**
-  The JSON body the row takes; none when left out.
+  The body the row takes, as JSON; none when left out.
   */
   readonly body?: z.ZodType | undefined;
+  /**
+  The media types its file may be, when its body is a multipart form.
+  */
+  readonly files?: readonly string[] | undefined;
   readonly problems: readonly ApiProblemCode[];
   readonly answersBearer?: boolean;
   /**
@@ -694,15 +699,29 @@ function responsesOf(
 }
 
 /**
-A row's body as a caller sends it: JSON, its schema's input side, closed.
-*/
+ * A row's body as a caller sends it: its schema's input side, closed, as
+ * JSON, or as a form whose every part is a file of one of its `files`.
+ */
 function requestBodyOf(row: DocumentedRow): Readonly<Record<string, unknown>> {
   if (row.body === undefined) {
     return {};
   }
   const schema = bare(z.toJSONSchema(row.body, { io: "input" }));
+  if (row.files === undefined) {
+    return {
+      requestBody: { required: true, content: { [JSON_TYPE]: { schema } } },
+    };
+  }
+  const contentType = row.files.join(", ");
+  const parts = Object.keys(membersOf(schema, `${row.id}: its form`));
+  const encoding = Object.fromEntries(
+    parts.map((part) => [part, { contentType }]),
+  );
   return {
-    requestBody: { required: true, content: { [JSON_TYPE]: { schema } } },
+    requestBody: {
+      required: true,
+      content: { "multipart/form-data": { schema, encoding } },
+    },
   };
 }
 

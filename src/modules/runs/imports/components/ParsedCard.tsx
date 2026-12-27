@@ -6,7 +6,10 @@ import { z } from "zod";
 import type { Units } from "../../../../lib/contracts";
 import { dayLabel, startAtTimeOfDay, timeOfDay } from "../../../../lib/dates";
 import { measuredLine, paceForms } from "../../../../lib/contracts/measures";
-import { precipClassOf } from "../../../../lib/contracts/temperature";
+import {
+  PRECIP_WORD,
+  precipClassOf,
+} from "../../../../lib/contracts/temperature";
 import {
   ACTION_PRIMARY,
   ControlFailureBand,
@@ -284,7 +287,7 @@ function conditionsWords(
     [
       [
         { kind: "temp", tempC: conditions.tempC, withLetter: true },
-        { kind: "word", word: precipClassOf(conditions.precipMm) },
+        { kind: "word", word: PRECIP_WORD[precipClassOf(conditions.precipMm)] },
       ],
       [{ kind: "temp", tempC: conditions.feelsLikeC, feels: "feels" }],
     ],
@@ -475,12 +478,23 @@ function useRetimeForm({
 }
 
 /**
- * A1 done: the parsed card and its conditions, in place.
+ * A1 done: the parsed card and its conditions, in place (Product Screens
+ * A1). *"The parsed card and conditions block appear together the moment
+ * the file lands — one screen, no wizard step for weather."*
  *
- * The start time is the one correction; the date never changes. When there is
- * no weather for the new time, the server has put the old time and its
- * conditions back, and the band under the block says so. The primary action
- * is never disabled: pressed mid-fetch, it waits and then goes.
+ * **The start time is the one correction** (round 26, item 1). The time
+ * on the stats line is a button, "6:04 AM Change"; it opens
+ * the START TIME row in its place. While the weather for the new time is
+ * fetched the conditions block says so, with what it was. On success the
+ * row closes and the line reads "{t} · CHANGED"; on failure a band under
+ * the block says `STILL {t0}`, and the server has put the time and the
+ * conditions back. The date never changes. The primary action, pressed
+ * mid-fetch, waits in brackets and then goes — never disabled.
+ *
+ * **One column at every width** (R55·233, with R54·168.1): the card,
+ * the conditions block and the primary action in the phone's order, in
+ * the page's 620. Round 25's desk rail for the block is
+ * withdrawn; A2 and A3 keep theirs (R58·307).
  */
 // fallow-ignore-next-line code-duplication -- a many-prop signature that matches feed/following/components/Feed.tsx FollowingTab only by destructuring one prop per line; one is a parsed run, the other the Following tab, and they share nothing to extract
 export function ParsedCard({
@@ -735,7 +749,10 @@ export function DuplicateCard({
             [
               [
                 { kind: "temp", tempC: conditions.tempC, withLetter: true },
-                { kind: "word", word: precipClassOf(conditions.precipMm) },
+                {
+                  kind: "word",
+                  word: PRECIP_WORD[precipClassOf(conditions.precipMm)],
+                },
               ],
             ],
             units,

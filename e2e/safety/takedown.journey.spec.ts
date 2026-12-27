@@ -133,7 +133,7 @@ test("someone with no account asks for an intimate image to come down, and an op
   await putSamplePhotos([otherPhotoKey]);
 
   try {
-    await scene(page, "Signed out: every page's footer says where to ask");
+    await scene(page, "Logged out: every page's footer says where to ask");
     await page.goto("/auth/login");
     await hydrated(page);
     await page

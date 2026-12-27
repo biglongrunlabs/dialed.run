@@ -976,7 +976,8 @@ const HUG_WIDE_CLASS =
  * each is wherever it is drawn. A column's button adds 167.2's width
  * (`SUBMIT_TONE`); a pill beside a name does not (`INK_PILL_INLINE`).
  */
-const INK_LOOK = `min-h-control items-center justify-center rounded-pill border-none bg-ink px-6 font-bold text-ground ${INK_HOVER_CLASS}`;
+const INK_FACE = `items-center justify-center rounded-pill border-none bg-ink px-6 font-bold text-ground ${INK_HOVER_CLASS}`;
+const INK_LOOK = `min-h-control ${INK_FACE}`;
 const SECONDARY_LOOK =
   "min-h-control items-center justify-center rounded-pill border border-hairline bg-transparent px-6 font-semibold text-ink dark:border-hairline-2";
 
@@ -1037,12 +1038,32 @@ export const INK_PILL_INLINE = `inline-flex cursor-pointer text-body ${INK_LOOK}
 export const SECONDARY_PILL_INLINE = `inline-flex cursor-pointer text-body ${SECONDARY_LOOK}`;
 
 /**
- * The pink pill (R61·334.1), the shell's and marketing's one ask. Not the
- * product flow's primary, which is `ACTION_PRIMARY`. `text-accent-ink`, not
- * `text-ink`: text on `--action` is the fixed ink on every ground. The site
- * writes `target` beside it.
+ * The ink pill in a bar: 44, as every pill in a bar is, whatever its kind
+ * (R62·347.1). The public pages' Open in the app. The site writes
+ * `target` beside it.
  */
-export const ACTION_PILL = `inline-flex min-h-11 cursor-pointer items-center justify-center rounded-pill border-none bg-action px-6 text-body font-bold text-accent-ink ${ACTION_HOVER_CLASS}`;
+export const BAR_INK_PILL = `inline-flex min-h-11 cursor-pointer text-body ${INK_FACE}`;
+
+/**
+ * The pink pill (R61·334.1): the shell's and marketing's one ask. Pink
+ * fill, ink text, Archivo 700 at TYPE.body, 44 high, SPACE[6] a side, one
+ * size: the bars' launcher and Request access, Landing's, the invite
+ * card's, the profile's Log a run and the shade sheet's Use this. Not the
+ * product flow's primary, which is `ACTION_PRIMARY`'s caps card.
+ * `text-accent-ink`, not `text-ink`: text on `--action` is always the
+ * fixed ink, on every ground. It always hugs its words (R62·347.3). The
+ * site writes `target` beside it.
+ */
+export const ACTION_PILL = `inline-flex min-h-11 w-fit cursor-pointer items-center justify-center rounded-pill border-none bg-action px-6 text-body font-bold text-accent-ink ${ACTION_HOVER_CLASS}`;
+
+/**
+ * A page's own pink pill, where the bar shows one from 720 (R62·343: one
+ * `ACTION_PILL` a screen, and the bar's counts). Pink below 720, and from
+ * there the ink pill as a column draws it: 48, at least 200 wide. The own
+ * profile's Log a run, the invite card's and /how-it-works' Request
+ * access. The site writes `target` beside it.
+ */
+export const ACTION_PILL_UNTIL_WIDE = `${ACTION_PILL} wide:min-h-control wide:min-w-50 wide:bg-ink wide:text-ground wide:not-aria-disabled:hover:bg-ink-hover wide:not-aria-disabled:active:bg-ink-hover`;
 
 /**
  * A round button that is its glyph (R61·334.4). The ruling draws it with no
