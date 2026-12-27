@@ -402,18 +402,26 @@ function requestHeardId(requestId: string): string {
 }
 
 /**
- * The id of when a request is due: two for one kit are told apart only by
- * this (#1585).
- */
+The id of when a request is due.
+*/
 function requestDueId(requestId: string): string {
   return `removal-request-${requestId}-due`;
 }
 
 /**
-What a request's links and decisions are described by: what it is about, and when it is due.
+The id of who filed a request.
 */
+function requesterId(requestId: string): string {
+  return `removal-request-${requestId}-requester`;
+}
+
+/**
+ * What a request's links and decisions are described by: what it is about,
+ * when it is due and who filed it. Two for outside links, due in one hour,
+ * are told apart only by who filed them (#1585).
+ */
 function describedByRequest(requestId: string): string {
-  return `${requestHeardId(requestId)} ${requestDueId(requestId)}`;
+  return `${requestHeardId(requestId)} ${requestDueId(requestId)} ${requesterId(requestId)}`;
 }
 
 /**
@@ -523,6 +531,7 @@ function RemovalRequestRow(props: RowProps): JSX.Element {
             <PosterClaim posterUsername={request.posterUsername} />
             {/* The only way to tell who filed: wrapped, never cut (P3-05). */}
             <span
+              id={requesterId(request.id)}
               data-part="requester"
               className="text-micro text-quiet wrap-anywhere"
             >

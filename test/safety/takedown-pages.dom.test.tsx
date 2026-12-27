@@ -1063,7 +1063,7 @@ describe("Review · removal requests", () => {
     }
   });
 
-  it("describes each decision, and the way to the kit, by its own request's head and when it is due (#1125, #1585)", async () => {
+  it("describes each decision, and the way to the kit, by its own request's head, when it is due and who filed it (#1125, #1585)", async () => {
     await renderWithRouter(
       <RemovalRequests
         onChanged={vi.fn()}
@@ -1074,6 +1074,7 @@ describe("Review · removal requests", () => {
             id: "01JREQUEST0000000000000002",
             subject: undefined,
             holdState: undefined,
+            requesterEmail: "ann@example.com",
           }),
         ]}
         decide={vi.fn<DecideFn>()}
@@ -1084,8 +1085,8 @@ describe("Review · removal requests", () => {
       .getAllByRole("listitem")
       .filter((row) => row.dataset.part === "removal-request");
     const heads = [
-      `entry, ${ENTRY_SHORT}, @tomasz_k. From the takedown form. due in 1 hour`,
-      "An outside link. From the takedown form. due in 1 hour",
+      `entry, ${ENTRY_SHORT}, @tomasz_k. From the takedown form. due in 1 hour sam@example.com`,
+      "An outside link. From the takedown form. due in 1 hour ann@example.com",
     ];
     expect(bars).toHaveLength(heads.length);
     for (const [index, row] of bars.entries()) {
@@ -1116,7 +1117,7 @@ describe("Review · removal requests", () => {
       await user.click(screen.getByRole("button", { name }));
       expect(screen.getByRole("button", { name: "Cancel" })).toBeVisible();
       expect(screen.getByRole("button", { name })).toHaveAccessibleDescription(
-        `entry, ${ENTRY_SHORT}. From the takedown form. due in 1 hour`,
+        `entry, ${ENTRY_SHORT}. From the takedown form. due in 1 hour sam@example.com`,
       );
     },
   );
