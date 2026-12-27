@@ -1,25 +1,27 @@
 /**
- * The bounds on what enrichment spends: a page fetch, a proxy credit and a
- * model call are each paid for, so each has a fixed-window count in
- * `rate_limits` (owner, 2026-11-15):
+ * The bounds on what enrichment spends: a page fetch, a proxy credit, a
+ * model call and a stored snapshot are each paid for, so each has a
+ * fixed-window count in `rate_limits` (owner, 2026-11-15):
  *
- * - one runner's enrichment requests and link reads, 50 a day together.
- *   Over it the garment still saves and links to its product, unenriched
- *   (law 5);
+ * - one runner's enrichment requests, 50 a day, counted where a garment
+ *   save asks for one (`closet`'s `productLinkFor`). Over it the garment
+ *   still saves and links to its product, unenriched (law 5);
  * - page fetches across everyone, 200 an hour, counted in the consumer
  *   before a fetch. Over it the job stays `pending` for the hourly sweep;
- * - proxy calls for one product or link read, one a day, counted before the
- *   shared count below, so later tries that day go direct only and spend
- *   nothing shared. One the shared count refuses gets its count back;
- * - proxy calls across everyone, 150 a day. Over either, a refused page is
- *   a failed fetch, as it is with no proxy key;
+ * - proxy calls for one product, one a day, counted before the shared
+ *   count below, so a product's later tries that day go direct only and
+ *   spend nothing shared (owner, 2026-11-21). A product whose call the
+ *   shared count refuses is given its count back;
+ * - proxy calls across everyone, 150 a day, counted before each one. Over
+ *   either, a refused page is a failed fetch, as it is with no proxy key;
  * - model calls across everyone, 200 an hour, counted before each one the
- *   consumer makes. Over it the job stays `pending`, as when fetches are
- *   spent. The Desk's "Re-run extraction" is the operator's own press and
- *   is not counted.
+ *   consumer makes (owner, 2026-11-21). Over it the job stays `pending`
+ *   for the hourly sweep, as it does when fetches are spent. The Desk's
+ *   "Re-run extraction" is the operator's own press and is not counted.
  *
- * Each count is one upsert (`countWithin`), so two requests at once cannot
- * both read the last one free.
+ * Each count is one upsert (`countWithin`), so two requests at
+ * once cannot both read the last one free; the daily sweep and the purge
+ * treat them as they treat the send limits.
  */
 import type { drizzle } from "drizzle-orm/d1";
 
@@ -64,6 +66,10 @@ function claimWithin<K extends RateLimitKind>(
   return countWithin(db, kind, subject, limit, windowS, now);
 }
 
+/**
+ * One more of `kind` across everyone: the count whose subject is the
+ * global one.
+ */
 function claimGlobal<K extends RateLimitKind>(
   db: Db,
   kind: K,
@@ -172,10 +178,13 @@ export function claimModelCall(
 
 /**
  * The model's turn for a page the consumer is about to read: `spent` when
- * the hour's calls are, nothing when no model is configured. On `spent`
- * the caller writes nothing and the product stays `pending` for the hourly
- * sweep: the deterministic answer alone would mark it `done`, with no
- * composition. The Desk's re-run does not ask (`operatorTurn`).
+ * one is configured and the hour's model calls are spent, else the model
+ * with the receipt its one call spends, or nothing when there is no model.
+ * Asked before the ladder reads the page, and over it nothing is written
+ * to the product: it stays `pending` for the hourly sweep. Writing the
+ * deterministic answer alone would mark the product `done`, which is
+ * never claimed again. The Desk's re-run is the operator's own press and
+ * does not ask (owner, 2026-11-21): `operatorTurn`.
  */
 export async function claimModelTurn(
   db: Db,
@@ -187,13 +196,16 @@ export async function claimModelTurn(
 }
 
 /**
- * One proxy call for this product, or this link's read (its id as the
- * subject): its own count for the day first, so one that has had its call
- * spends nothing shared, then everyone's. When that refuses or fails, its
- * own is forgotten, so it still has its call.
+ * One proxy call for this product, or this link's read (design 318, its
+ * id as the subject): the product's own count for the day
+ * first, so a product that has had its call spends nothing shared, then
+ * the day's count across everyone, whose receipt the call spends. When
+ * the day's count refuses, the product's count is forgotten, so the
+ * product has its call still when the day's count has room again. It is
+ * forgotten when the day's count fails too, so the queue's retry has it.
  *
- * Throws a `CountFailedError` when the database fails: no verdict on the
- * page, and the queue retries.
+ * Throws a `CountFailedError` when the database fails: that is no verdict
+ * on the page, and the queue retries the job (#1883).
  */
 export async function claimProxyFor(
   db: Db,

@@ -30,10 +30,9 @@ import {
 const TIMEOUT_MS = 10_000;
 
 /**
- * Thrown for an adapter failure: a request that failed or timed out, a
- * non-2xx, a missing key, an answer too large or failing its schema. A body
- * that breaks off while it is read, or is not JSON, throws its own error
- * instead. `attachObservation` treats any of them as retryable (law 5).
+ * Thrown for any adapter failure (network, timeout, non-2xx, malformed
+ * body, missing key). Always a plain caught error for the caller — never a
+ * crash — so `attachObservation` can treat it as retryable (CLAUDE.md law 5).
  */
 export class WeatherUnavailableError extends UpstreamError {
   constructor(message: string, options?: { cause?: unknown }) {
@@ -69,31 +68,47 @@ const visualCrossingHourSchema = z.object({
 /**
  * A single-datetime Timeline answer with `include=current`: the conditions
  * at the requested moment (Visual Crossing picks the nearest hour) under
- * `currentConditions`. It also sends the day's summary under `days`, which
- * nothing here reads.
+ * `currentConditions`, and nothing else — no `days`, no `hours`.
  *
- * **One record, where a day is twenty-four** (OPS-6): without the include, a
- * datetime query costs 24. Verified against the live API on 2026-09-26
- * (`queryCost: 1`).
+ * **One record, where a day is twenty-four** (OPS-6, audit finding 0.6).
+ * The docs, quoted: a datetime request "will include the daily and hourly
+ * detail for the day… This query cost will therefore be 24", and "if you
+ * only need the specific time data… you can reduce the query costing using
+ * the include parameter. In this case the query cost will be one." The
+ * adapter used to ask for the whole day and keep one hour of it.
+ *
+ * Verified against the live API on 2026-09-26: Minneapolis at epoch
+ * 1768485780 (08:03 local) answered `queryCost: 1`, `timezone` at the root,
+ * and `currentConditions` for the 08:00 hour with the same element names an
+ * hour carries. (It also sends that day's summary under `days`, without its
+ * hours, inside the one record; nothing here reads it.)
  */
 const visualCrossingCurrentSchema = z.object({
   currentConditions: visualCrossingHourSchema,
   /**
-   * The location's IANA zone, at the response root (R-96). Text too long for
-   * a zone's name, or not text, is dropped here, and one `Intl` refuses is
-   * dropped when the observation is built: a bad label must not fail the
-   * whole observation.
+   * The IANA zone of the location — at the response root, beside
+   * `tzoffset` (R-96). It used to be stripped here, which is why every
+   * date the app rendered was UTC. Any text as long as a zone's name at
+   * this layer: whether it is a zone `Intl` accepts is decided when the
+   * observation is built, where an invalid one is dropped rather than
+   * failing the whole observation over a label. What is not text that
+   * long is dropped here, for the same reason.
    */
   timezone: textUpTo(ZONE_NAME_MAX).optional().catch(undefined),
 });
 
 /**
  * `include=stats` adds a `normal` block whose every field is a
- * `[min, mean, max]` triple over the provider's statistical period
- * (verified live, 2026-09-11). Only the mean is read, for two fields.
+ * `[min, mean, max]` triple over the provider's statistical period. Only
+ * the mean is read — index 1 — and only for the two fields a wardrobe
+ * turns on.
  *
- * The include value is **`stats`**: `normals` is accepted and silently
- * returns nothing. An `elements=` filter strips the block (`timelineUrl`).
+ * Verified against the live API on 2026-09-11 rather than inferred:
+ * Minneapolis on 15 January answers `tempmin [-26.4, -12.1, 0.4]`.
+ * Two traps cost a probe each. The include value is **`stats`**, not
+ * `normals` — the latter is accepted and silently returns nothing. And an
+ * `elements=` filter **strips the `normal` block entirely**, even when
+ * `normal` is named in it, so this query deliberately sends no `elements`.
  */
 const normalTripleSchema = z.tuple([celsius(), celsius(), celsius()]);
 const normalDaySchema = z.object({
@@ -104,19 +119,26 @@ const normalDaySchema = z.object({
 });
 
 const visualCrossingStatsSchema = z.object({
-  // One day is asked for and one is the answer. A tuple, not
-  // `array().length(1)`, because only a tuple types `days[0]` as present, so
-  // reading it needs no unreachable guard.
+  // One day was asked for, and one day is the answer (the live response
+  // of 2026-09-11, kept as the test's fixture). A tuple, not
+  // `array().length(1)`: both refuse an empty list and a longer one at
+  // runtime, but only this one types `days[0]` as present, so reading it
+  // needs no guard. A guard there would be unreachable — and an unreachable
+  // guard is a mutant no test can kill.
   days: z.tuple([normalDaySchema]),
 });
 
 const MEAN = 1;
 
 /**
- * A Timeline URL, for both reads.
+ * A Timeline URL. One function for both reads, because the endpoint is one
+ * endpoint — what differs is the date and the `include`, which is exactly
+ * what "past weather" and "typical weather" differ by upstream too.
  *
- * **No `elements=` filter, on either read**: on the stats read it silently
- * strips the `normal` block (see `normalTripleSchema`).
+ * **No `elements=` filter, on either read.** It is tempting on the stats
+ * read to ask only for `normal`, and doing so silently strips the `normal`
+ * block from the response — verified against the live API, and the reason
+ * the first probe concluded the field did not exist.
  */
 function timelineUrl(
   location: string,
@@ -150,13 +172,21 @@ function locationPath(place: ClimatePlace): string {
     : labelPath(place.label);
 }
 
+/**
+A typed place as a path segment: encoded, so `/` and `,` stay text.
+*/
 function labelPath(label: string): string {
   return encodeURIComponent(label);
 }
 
 /**
- * One Timeline request, parsed or refused. Every read goes through here, so
- * none can miss the timeout or the parse (law 4).
+ * One Timeline request, parsed or refused.
+ *
+ * The observation read and the normals read are the same four steps — fetch
+ * under a timeout, refuse a non-2xx, take the body as `unknown`, parse it —
+ * differing only in the URL, the schema and which noun the failure names.
+ * Written twice, the second copy is where a missing `AbortSignal.timeout`
+ * or a skipped `safeParse` would hide, and both are resilience laws (4).
  */
 async function timelineJson<TSchema extends z.ZodType>(
   url: URL,
@@ -274,12 +304,20 @@ async function fetchTimeline(
 /**
  * Mid-January and mid-July of whatever year it is.
  *
- * **The year does not change the answer** (measured 2026-09-16): `normal` is
- * a statistic keyed by day of year, the same for a past, near or far date.
+ * **The year is irrelevant to the answer, and that was measured rather
+ * than assumed** (2026-09-16). `normal` is a statistic over the provider's
+ * period keyed by day of year: 15 January answers Minneapolis
+ * `tempmin [-26.4, -12.1, 0.4]` whether the request says 2025 (history),
+ * 2027 or 2029, and a date inside the 15-day forecast window carries the
+ * block too. An earlier version pinned `2027` on the belief that only a
+ * date past the forecast horizon was answered from statistics — wrong,
+ * and it read as a time bomb for the day 2027 arrived. The year comes from
+ * the clock so nobody has to re-verify that; the day is what matters.
  *
- * The hemisphere is not switched: the two dates give the cold end and the
- * warm end of the year on either side of the equator, and the caller takes
- * the min and the max. "Winter" and "summer" are northern shorthand.
+ * The hemisphere is not switched: asking for both dates gets the cold end
+ * and the warm end of the year whichever side of the equator they fall
+ * on. Naming them "winter" and "summer" is northern-hemisphere shorthand
+ * for the caller's benefit; the maths only cares that one is the cold one.
  */
 const WINTER_PROBE_DAY = "01-15";
 const SUMMER_PROBE_DAY = "07-15";
@@ -327,8 +365,9 @@ export function createVisualCrossingProvider(
           "VISUAL_CROSSING_API_KEY is not configured",
         );
       }
-      // Sequential, not parallel: a failure on the first makes the second
-      // pointless, and the caller degrades either way.
+      // Two records per call, and onboarding happens once per account.
+      // Sequential rather than parallel: a failure on the first makes the
+      // second pointless, and the caller degrades either way.
       const location = locationPath(place);
       const today = now();
       const winter = await fetchNormalDay(
