@@ -9,6 +9,7 @@ import {
   type AssetStore,
   type CardAssetCache,
   type CardFace,
+  type CardSlice,
 } from "../../src/modules/ops/public-web/og/card-assets";
 
 /**
@@ -83,6 +84,14 @@ describe("the keys", () => {
   });
 });
 
+/**
+ * A slice that holds everything it spans. Written out rather than read
+ * with `cardSlice`, so nothing under test runs while the file is collected.
+ */
+function slice(first: number, last: number): CardSlice {
+  return { first, last, lengths: [last + 1 - first] };
+}
+
 const KANA: CardFace = {
   name: "kana",
   locale: "ja-JP",
@@ -91,11 +100,11 @@ const KANA: CardFace = {
 const HANGUL: CardFace = {
   name: "hangul",
   locale: "ko-KR",
-  slices: [cardSlice([0xac_00, 0x2b_a4])],
+  slices: [slice(0xac_00, 0xd7_a3)],
 };
 const WIDE: CardFace = {
   name: "wide",
-  slices: [cardSlice([0x30_00, 0xa8_00])],
+  slices: [slice(0x30_00, 0xd7_ff)],
 };
 
 type Answer = Awaited<ReturnType<ReturnType<typeof cardAssetLoader>>>;
@@ -318,7 +327,7 @@ describe("the isolate's cache", () => {
   it("starts again once it holds its limit, so it never grows past it", async () => {
     const slices = Array.from(
       { length: CARD_ASSET_CACHE_LIMIT + 1 },
-      (_, index) => cardSlice([0x4e_00 + index, 1]),
+      (_, index) => slice(0x4e_00 + index, 0x4e_00 + index),
     );
     const face: CardFace = { name: "han", slices };
     const objects = Object.fromEntries(

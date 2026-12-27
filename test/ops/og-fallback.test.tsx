@@ -4,7 +4,6 @@ import { env } from "../../src/env";
 import {
   cardAssetLoader,
   cardFaces,
-  cardSlice,
   emojiKey,
   sliceKey,
   type AssetStore,
@@ -45,16 +44,20 @@ const ENTRY: EntryCardData = {
 };
 
 const FACES: readonly CardFace[] = [
-  { name: "fixture-jp", locale: "ja-JP", slices: [cardSlice([0x30_a0, 0x60])] },
+  {
+    name: "fixture-jp",
+    locale: "ja-JP",
+    slices: [{ first: 0x30_a0, last: 0x30_ff, lengths: [0x60] }],
+  },
   {
     name: "fixture-kr",
     locale: "ko-KR",
-    slices: [cardSlice([0xac_00, 0x2b_a4])],
+    slices: [{ first: 0xac_00, last: 0xd7_a3, lengths: [0x2b_a4] }],
   },
   {
     name: "fixture-ar",
     locale: "ar-AR",
-    slices: [cardSlice([0x06_00, 0x01_00])],
+    slices: [{ first: 0x06_00, last: 0x06_ff, lengths: [0x01_00] }],
   },
 ];
 
@@ -216,6 +219,7 @@ function generatedFaces() {
 describe("the generated table", () => {
   it("is refused when a row lost its shape", () => {
     expect(() => cardFaces([{ name: "x", slices: [[1]] }])).toThrow();
+    expect(() => cardFaces([{ name: "x", slices: [[]] }])).toThrow();
     // A row that ends on a gap.
     expect(() => cardFaces([{ name: "x", slices: [[1, 2, 3]] }])).toThrow();
     expect(() => cardFaces([{ name: "", slices: [] }])).toThrow();
