@@ -124,17 +124,22 @@ const walkthroughProjects = [
  * `auditShot` hook. They exist only for a capture, so the project exists
  * only while `AUDIT_SHOTS` names the folder the shots go to; CI, which
  * never sets it, never sees them. The skill `styling-audit` has the run.
+ *
+ * One project per width, each shooting only its own: resizing a page
+ * across a breakpoint can remount what the spec had reached (#705).
  */
 const AUDIT_SPECS = "audit/**/*.audit.spec.ts";
 const isCapturing = (process.env.AUDIT_SHOTS ?? "") !== "";
 const auditProjects = isCapturing
   ? [
-      {
-        name: "audit",
-        testMatch: AUDIT_SPECS,
-        use: { viewport: { width: 1280, height: 800 } },
-      },
-    ]
+      { name: "audit-desk", size: { width: 1280, height: 800 } },
+      { name: "audit-tablet", size: { width: 900, height: 1100 } },
+      { name: "audit-phone", size: { width: 390, height: 844 } },
+    ].map(({ name, size }) => ({
+      name,
+      testMatch: AUDIT_SPECS,
+      use: { viewport: size },
+    }))
   : [];
 
 /**
