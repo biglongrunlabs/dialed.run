@@ -61,9 +61,9 @@ interface Page {
  * **A read that ends with nothing for the product a save named hands it
  * on** (`ownReadOwed`, #2278): one that failed, or landed late.
  *
- * Errors are the product job's: a page that refuses or a model with no
- * readable answer fails the read (`failed`, one try); anything else is
- * thrown for the queue's retries (law 3).
+ * A page that refuses, a fetch that throws or a model with no readable
+ * answer fails the read (`failed`, one try). Anything else is thrown for
+ * the queue's retries (law 3), a page that could not be stored included.
  */
 export async function processReadJob(
   deps: EnrichmentDeps,
@@ -127,21 +127,30 @@ async function pageFor(
     }
   }
   const receipt = await claimPageFetch(deps.db);
-  return receipt === undefined
-    ? "deferred"
-    : beforeStored(() => fetchAndStore(deps, receipt, row));
+  return receipt === undefined ? "deferred" : fetchAndStore(deps, receipt, row);
 }
 
+/**
+ * The fetch, then the landing's check and the page's storage. **Only the
+ * fetch is the page's failure** (`beforeStored`): it fails the read. What
+ * follows it is ours, so a database or a bucket that fails there is thrown
+ * as itself and the queue retries the job (law 3, #1458). The product job
+ * fails the try there, because its sweep re-drives a failed product;
+ * nothing re-drives a failed read. The cost is a fetch a retry, each
+ * counted against the hour's.
+ */
 async function fetchAndStore(
   deps: EnrichmentDeps,
   receipt: ReceiptFor<"page-fetch">,
   row: ReadRow,
 ): Promise<Page | "miss"> {
-  const page = await fetchProductPage(row.url, receipt, {
-    fetchImpl: deps.fetchImpl,
-    proxyApiKey: deps.proxyApiKey,
-    claimProxy: () => claimProxyFor(deps.db, row.id),
-  });
+  const page = await beforeStored(() =>
+    fetchProductPage(row.url, receipt, {
+      fetchImpl: deps.fetchImpl,
+      proxyApiKey: deps.proxyApiKey,
+      claimProxy: () => claimProxyFor(deps.db, row.id),
+    }),
+  );
   // Denied first, so a denied landing is recorded wherever it lands.
   if (
     (await deps.isLandingDenied(row.url, page.finalUrl)) ||

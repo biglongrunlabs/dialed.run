@@ -802,8 +802,12 @@ function NothingWaiting({
   );
 }
 
-function queueRowId(row: QueueRow): string {
-  return row.id;
+/**
+ * One opening of a queue row, for `useSettled`: a row decided here that
+ * reports open again keeps its id, and is another decision.
+ */
+function openingOf(row: QueueRow): string {
+  return `${row.id}:${String(row.openedAt)}`;
 }
 
 export function ReviewQueue(
@@ -834,7 +838,7 @@ export function ReviewQueue(
 ): JSX.Element {
   // Rows leave the list as they are decided; `useSettled` says why that
   // is safe.
-  const { remaining: waiting, settle } = useSettled(props.queue, queueRowId);
+  const { remaining: waiting, settle } = useSettled(props.queue, openingOf);
   const [chosen, setChosen] = useState<string | undefined>();
   // Back from a kit, the row it was opened from is open and focused
   // (round 52 #155.5).
@@ -878,7 +882,7 @@ export function ReviewQueue(
               const at = waiting.findIndex((other) => other.id === id);
               setChosen((waiting[at + 1] ?? waiting[at - 1])?.id);
               setHasDecided(true);
-              settle(id);
+              settle(openingOf(row));
               props.onDecided();
             }}
           />

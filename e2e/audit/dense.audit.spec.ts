@@ -2,7 +2,7 @@
  * The styling audit's dense capture (design 205): every screen with a
  * closet, a run history, a feed and a Desk full enough to show how the
  * layout holds up. Seeded, fictional data only (`e2e/audit/dense-seed.ts`).
- * Runs only in the `audit` project, while `AUDIT_SHOTS` is set; the skill
+ * Runs only in the `audit-*` projects, while `AUDIT_SHOTS` is set; the skill
  * `styling-audit` has the run.
  */
 import type { Page } from "@playwright/test";
@@ -17,6 +17,7 @@ import {
   MAYA_ID,
   readSeed,
   seedAudit,
+  servePublicPhotos,
   settleMaya,
 } from "./seed-db";
 
@@ -26,6 +27,9 @@ test.use({
   permissions: ["geolocation"],
 });
 test.describe.configure({ mode: "default" });
+test.beforeEach(async ({ page }) => {
+  await servePublicPhotos(page);
+});
 
 async function asMaya(page: Page): Promise<void> {
   await signInAsKnownUser(page, MAYA_ID, MAYA_HANDLE);
@@ -82,9 +86,8 @@ test("02 runs", async ({ page }) => {
   await see(page, "/runs/manual");
   await see(page, "/runs/strava");
   await see(page, `/feed/attach/${seed.backlogRunId}`);
-  await press(page, page.getByRole("button", { name: /all/iu }), "ALL sheet");
-  await see(page, `/feed/attach/${seed.backlogRunId}`);
-  await press(page, page.getByRole("link", { name: /all/iu }), "ALL link");
+  // Its start only: the tab bar's Call has "all" in it too.
+  await press(page, page.getByRole("button", { name: /^All /u }), "ALL sheet");
   await see(page, `/feed/verdict/${seed.unjudgedEntryId}`);
   await press(page, page.getByRole("radio", { name: "A bit cold" }), "verdict");
   await see(page, `/feed/verdict/${seed.ownEntryId}`);
@@ -126,8 +129,8 @@ test("04 notifications and settings", async ({ page }) => {
     "/onboarding/settings",
     "/onboarding/settings/sharing",
     "/onboarding/settings/units",
-    "/onboarding/settings/notifications",
-    "/account/profile",
+    "/onboarding/settings/calibration",
+    "/account/notifications",
     "/safety/blocked",
   ]) {
     await see(page, path);
@@ -143,6 +146,7 @@ test("05 public pages", async ({ page }) => {
   await see(page, `/@${MAYA_HANDLE}`);
   await see(page, `/kit/${seed.publicEntryId}`);
   await see(page, "/@tomasz_k");
+  await see(page, `/@${seed.longHandle}`, "long");
 });
 
 test("06 desk", async ({ page }) => {

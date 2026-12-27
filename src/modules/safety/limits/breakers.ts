@@ -36,6 +36,7 @@ import type { drizzle } from "drizzle-orm/d1";
 
 import {
   entryPhotos,
+  moderationActions,
   outfitEntries,
   photoScreenings,
   reviewQueue,
@@ -47,7 +48,7 @@ import {
 } from "../../../lib/contracts/hold-causes";
 import { hasRowWhere } from "../../../lib/sql/keyed-read";
 import { qualified } from "../../../lib/sql/qualified";
-import { reportSubjectsThatHide } from "../rules";
+import { adminUserIds, reportSubjectsThatHide } from "../rules";
 
 type Db = ReturnType<typeof drizzle>;
 
@@ -233,9 +234,10 @@ async function lastRefusalOr(
  * The most rows of a cause opened inside any one hour that ends from
  * `from` up to `now` (not including it: the next look covers that
  * second), each hour as a breaker reads it at a hold: that hold and every
- * one in the hour before it. The rows are read back to an
- * hour before `from`, so the first hours counted are whole. They are few:
- * the breakers bound them.
+ * one in the hour before it, counted as `heldIn` counts them. The rows are
+ * read back to an hour before `from`, so the first hours counted are
+ * whole. Counted here, since SQLite's windows take no DISTINCT; the rows
+ * are few, as the breakers bound them.
  */
 async function busiestSlidingHour(
   db: Db,
@@ -247,15 +249,34 @@ async function busiestSlidingHour(
   const rows = await db
     .select({
       at: sql<number>`${opened}`,
-      inHour: sql<number>`count(*) over (order by ${opened} range between ${sql.raw(String(HOUR_S))} preceding and current row)`,
+      held: sql<string | null>`${heldAs(cause)}`,
     })
     .from(reviewQueue)
     .where(openedIn(cause, from - HOUR_S, now));
   let peak = 0;
-  for (const row of rows) {
-    if (row.at >= from) peak = Math.max(peak, row.inHour);
+  const asked = rows.filter((row) => row.at >= from);
+  for (const { at } of asked) {
+    const inHour = rows.filter((row) => row.at >= at - HOUR_S && row.at <= at);
+    // Each runner, or row, once, as SQL's DISTINCT counts them.
+    const held = new Set(inHour.flatMap((row) => row.held ?? []));
+    peak = Math.max(peak, held.size);
   }
   return peak;
+}
+
+/**
+ * What one hold counts as, against its cause's ceiling: a fingerprint hold
+ * its uploader (design 232), any other its own row.
+ */
+function heldAs(cause: HoldCause): SQL {
+  return cause === "fingerprint" ? holdUploader() : sql`${reviewQueue.id}`;
+}
+
+/**
+How many a cause holds among some rows, as its breaker counts them.
+*/
+function heldIn(cause: HoldCause): SQL<number> {
+  return countDistinct(heldAs(cause));
 }
 
 /**
@@ -446,7 +467,7 @@ function openedIn(
 }
 
 /**
-A cause's count since `since`: rows, or distinct runners for fingerprint holds.
+How many of a cause's holds went in front of a person since `since`.
 */
 async function openedSince(
   db: Db,
@@ -454,16 +475,14 @@ async function openedSince(
   since: number,
 ): Promise<number> {
   const rows = await db
-    .select({
-      n: cause === "fingerprint" ? countDistinct(holdUploader()) : count(),
-    })
+    .select({ n: heldIn(cause) })
     .from(reviewQueue)
     .where(and(heldBy(cause), gte(reviewQueue.openedAt, since)));
   return counted(rows);
 }
 
 /**
- * The most rows of a cause opened in any one hour from `from` up to
+ * The most of a cause's holds opened in any one hour from `from` up to
  * `until`: what a busy hour looks like. Zero with none.
  */
 async function busiestHourIn(
@@ -475,11 +494,11 @@ async function busiestHourIn(
   const opened = reviewQueue.openedAt;
   const hour = sql`${opened} / ${HOUR_S}`;
   const rows = await db
-    .select({ n: count() })
+    .select({ n: heldIn(cause) })
     .from(reviewQueue)
     .where(openedIn(cause, from, until))
     .groupBy(hour)
-    .orderBy(desc(count()))
+    .orderBy(desc(heldIn(cause)))
     .limit(1);
   return counted(rows);
 }
@@ -515,17 +534,21 @@ async function screenedIn(
 
 /**
  * The runner a fingerprint hold's Review row is about (design 232): a kit
- * photo's author, or a garment's owner. Once the owner deleted it the row
- * names nobody but `resolved_by`, which the owner's delete stamps with
- * their own id. NULL when nothing names a runner, which `countDistinct`
- * leaves out: an unknown uploader never takes room from a known one.
+ * photo's author, or a garment's owner. Once the photo is gone, whose it
+ * was is in the record of the removal, and where the owner deleted it, in
+ * `resolved_by`, which their delete stamps with their own id.
  */
 function holdUploader(): SQL {
   const subjectType = qualified(reviewQueue, reviewQueue.subjectType);
   const subjectId = qualified(reviewQueue, reviewQueue.subjectId);
   const photoAuthor = sql`(select ${qualified(outfitEntries, outfitEntries.userId)} from ${entryPhotos} inner join ${outfitEntries} on ${qualified(outfitEntries, outfitEntries.id)} = ${qualified(entryPhotos, entryPhotos.entryId)} where ${subjectType} = 'photo' and ${qualified(entryPhotos, entryPhotos.id)} = ${subjectId})`;
   const garmentOwner = sql`(select ${qualified(wardrobeItems, wardrobeItems.userId)} from ${wardrobeItems} where ${subjectType} = 'garment' and ${qualified(wardrobeItems, wardrobeItems.id)} = ${subjectId})`;
-  return sql`coalesce(${photoAuthor}, ${garmentOwner}, ${qualified(reviewQueue, reviewQueue.resolvedBy)})`;
+  const removedFrom = sql`(select ${qualified(moderationActions, moderationActions.subjectOwnerId)} from ${moderationActions} where ${qualified(moderationActions, moderationActions.subjectType)} = ${subjectType} and ${qualified(moderationActions, moderationActions.subjectId)} = ${subjectId} limit 1)`;
+  const resolvedBy = qualified(reviewQueue, reviewQueue.resolvedBy);
+  // in-list-bounded -- the operators, a few ids the owner sets by hand in ADMIN_USER_IDS
+  const byOperator = inArray(resolvedBy, [...adminUserIds()]);
+  const settledBy = sql`case when not ${byOperator} then ${resolvedBy} end`;
+  return sql`coalesce(${photoAuthor}, ${garmentOwner}, ${removedFrom}, ${settledBy})`;
 }
 
 /**

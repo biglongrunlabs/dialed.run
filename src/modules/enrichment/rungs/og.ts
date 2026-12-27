@@ -18,7 +18,7 @@ const OG = "og:";
 /**
 Every og:* value on the page, first occurrence winning.
 */
-function openGraph(metas: PageRead["metas"]): Map<string, string> {
+export function openGraph(metas: PageRead["metas"]): Map<string, string> {
   const tags = new Map<string, string>();
   for (const attribs of metas) {
     // The whole property is read and the `og:` prefix checked here, rather
@@ -56,7 +56,7 @@ function pageName(
   return wordsOf(ogTitle).some((word) => known.has(word)) ? ogTitle : title;
 }
 
-function wordsOf(text: string): string[] {
+export function wordsOf(text: string): string[] {
   return text
     .toLowerCase()
     .split(/[^\p{L}\p{N}]/u)

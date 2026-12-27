@@ -35,7 +35,6 @@
   "mayaSources": ["file", "garmin", "manual", "file"],
   "otherSources": ["file", "garmin", "manual"],
   "efforts": ["easy", "steady", "workout", "easy", "race", null],
-  "devices": [null, "Forerunner 265"],
   "skies": ["clear", "overcast", "partly cloudy", "clear"],
   "seasons": {
     "bands": [

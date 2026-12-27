@@ -36,7 +36,7 @@ import { checkDeploymentConfig, cronNameFor, type CronName } from "../ops/desk";
 import {
   checkOutboxBacklog,
   drainOutbox,
-  oweInCore,
+  oweInCoreWhere,
   type OutboxHandlers,
 } from "../ops/outbox";
 import { outboxHandlers, type ProductLinker } from "./outbox-handlers";
@@ -596,11 +596,11 @@ async function runScreeningRetry(anomalies: string[]): Promise<void> {
 /**
  * The hide `fileReport` does after it writes the report, if the Worker died
  * before reaching it: the reports are written, the subject is still visible,
- * and nothing else would notice.
+ * and nothing else would hide it.
  */
 async function reconcileReportHides(anomalies: string[]): Promise<void> {
   const reconciled = await reconcileUnhiddenReports(
-    oweInCore,
+    oweInCoreWhere,
     purgePublicPages(new Uncounted("cron")),
   );
   if (reconciled.hidden > 0) {

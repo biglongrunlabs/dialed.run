@@ -498,6 +498,10 @@ export const test = base.extend<{
       worker.measure = measure;
       worker.origin = new URL(appURL).origin;
       audit.title = testInfo.titlePath.join(" > ");
+      // The audit's own projects each run at one width (design 205).
+      audit.ownWidth = testInfo.project.name.startsWith("audit")
+        ? testInfo.project.use.viewport?.width
+        : undefined;
       try {
         await use({
           checkNow: () => checkNow(page),

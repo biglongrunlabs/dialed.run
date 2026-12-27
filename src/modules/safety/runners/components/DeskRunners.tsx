@@ -485,7 +485,7 @@ function RenamePanel({
         error={form.fieldErrors.nameReason}
       />
       <p className="text-small text-quiet">
-        The handle becomes @runner_ and four digits, and the old one is never
+        The handle becomes @runner_ and six digits, and the old one is never
         given to anyone else. They pick a new one on their next visit.
       </p>
       <RenameSaid outcome={said} />
@@ -724,7 +724,8 @@ function RunnerPanels({
           now={now}
           reopen={acts.unban}
           sendLink={acts.sendLink}
-          onDone={onDecided}
+          onDone={onDone}
+          onReopened={onDecided}
         />
       )}
     </>

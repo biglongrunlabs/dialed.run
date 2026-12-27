@@ -33,8 +33,8 @@ export function isRowFull(count: number, tracks: number): boolean {
  * its width changes: `auto-fill` picks the track count, so CSS alone cannot
  * say where the last row ends.
  *
- * No dependency list on purpose, as in `useRunnerZone`: measuring again sets
- * the same count, which React ignores.
+ * No dependency list on purpose: measuring again sets the same count, which
+ * React ignores.
  */
 export function useIsRowFull(
   listRef: RefObject<HTMLUListElement | null>,

@@ -51,7 +51,7 @@ import { qualified } from "../../../lib/sql/qualified";
 import { rowWhere } from "../../../lib/sql/row-where";
 
 import { hiddenNoticeTo } from "../notices";
-import { settleOpenReviews } from "../review";
+import { openedUnderBar, settleOpenReviews } from "../review";
 import { heldPhotoStatus, isCopyrightTakedown } from "../rules";
 
 type Db = ReturnType<typeof drizzle<Record<string, never>>>;
@@ -754,11 +754,12 @@ function notUnderLiveHold(
 
 /**
  * Whether something other than the hold still keeps a subject from
- * public: an open Review row on it, or a pending removal request naming
+ * public: an open Review row on it, other than one a report under the bar
+ * opened, which hid nothing, or a pending removal request naming
  * it that may hide (`hold_state = 'held'`, whether or not it hid then).
  */
 function stillHeld(subjectType: HeldSubjectType, subjectId: SQL): SQL {
-  return sql`(exists (select 1 from ${reviewQueue} where ${qualified(reviewQueue, reviewQueue.subjectType)} = ${subjectType} and ${qualified(reviewQueue, reviewQueue.subjectId)} = ${subjectId} and ${qualified(reviewQueue, reviewQueue.status)} in ('pending', 'reviewing')) or exists (select 1 from ${takedownRequests} where ${qualified(takedownRequests, takedownRequests.subjectType)} = ${subjectType} and ${qualified(takedownRequests, takedownRequests.subjectId)} = ${subjectId} and ${qualified(takedownRequests, takedownRequests.status)} = 'pending' and ${qualified(takedownRequests, takedownRequests.holdState)} = 'held'))`;
+  return sql`(exists (select 1 from ${reviewQueue} where ${qualified(reviewQueue, reviewQueue.subjectType)} = ${subjectType} and ${qualified(reviewQueue, reviewQueue.subjectId)} = ${subjectId} and ${qualified(reviewQueue, reviewQueue.status)} in ('pending', 'reviewing') and not ${openedUnderBar()}) or exists (select 1 from ${takedownRequests} where ${qualified(takedownRequests, takedownRequests.subjectType)} = ${subjectType} and ${qualified(takedownRequests, takedownRequests.subjectId)} = ${subjectId} and ${qualified(takedownRequests, takedownRequests.status)} = 'pending' and ${qualified(takedownRequests, takedownRequests.holdState)} = 'held'))`;
 }
 
 /**

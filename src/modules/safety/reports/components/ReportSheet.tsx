@@ -79,10 +79,11 @@ const SHEET_KIND = {
  * The consequence line and "what happens next" are load-bearing copy, not
  * reassurance: they are what makes filing a report cost the reporter
  * nothing, and each sentence is a promise the code keeps. A person reads
- * it (the review queue, and the digest that reports its depth). The entry
+ * it (its subject goes in the review queue with the first report, whether
+ * or not it is hidden yet, and the digest reports its depth). The entry
  * is hidden from your feed straight away (the report row itself is that
  * hide); the footer says both. They are never told who reported it
- * (nothing in `fileReport` writes a notification), which "what happens
+ * (the notice that theirs was hidden names nobody), which "what happens
  * next" keeps as its one sentence (R58·283).
  */
 export interface ReportSubject {
@@ -177,7 +178,9 @@ export function ReportSheet({
   const [sentBy, setSentBy] = useState<"report" | "block">();
   // Round 42: an intimate-image report swaps the sheet for its receipt
   // rather than closing, so the other sites are said where it was sent.
-  const [isReceipt, setIsReceipt] = useState(false);
+  // It holds whether the report hid it, which the receipt says; nothing
+  // until there is a receipt to show.
+  const [receipt, setReceipt] = useState<{ isHidden: boolean }>();
   const refused = useReportRefusal();
   const blockKey = useIdempotencyKey();
 
@@ -190,8 +193,8 @@ export function ReportSheet({
     carry: "page",
     schema: fileReportInput(),
     action: (values) => fileReport({ data: values }),
-    onSuccess: () => {
-      if (reason === "intimate") setIsReceipt(true);
+    onSuccess: (filed) => {
+      if (reason === "intimate") setReceipt({ isHidden: hasHidden(filed) });
       else finish();
     },
     successMessage: "Report sent.",
@@ -204,7 +207,11 @@ export function ReportSheet({
     refusal: refused.refusal,
   });
 
-  if (isReceipt) return <ReceiptSheet open={open} onFinish={finish} />;
+  if (receipt !== undefined) {
+    return (
+      <ReceiptSheet open={open} isHidden={receipt.isHidden} onFinish={finish} />
+    );
+  }
 
   if (refused.isGone) {
     return (
@@ -327,8 +334,13 @@ export function ReportSheet({
 
 function ReceiptSheet({
   open,
+  isHidden,
   onFinish,
-}: Readonly<{ open: boolean; onFinish: () => void }>): JSX.Element {
+}: Readonly<{
+  open: boolean;
+  isHidden: boolean;
+  onFinish: () => void;
+}>): JSX.Element {
   // The native close hands focus back to the Report link, which leads
   // nowhere now; it moves on once that has happened (round 42).
   const closeReceipt = () => {
@@ -342,7 +354,7 @@ function ReceiptSheet({
       kicker="Report sent"
       label="Thanks for telling us."
     >
-      <IntimateReceipt onDone={closeReceipt} />
+      <IntimateReceipt isHidden={isHidden} onDone={closeReceipt} />
     </Sheet>
   );
 }
@@ -646,15 +658,21 @@ function IntimateHelp(): JSX.Element {
  *
  * "Within a day" is the owner's word for the board's "today" (2026-10-29),
  * the promise the footer's consequence line makes.
+ *
+ * It says the image is hidden only when this report hid it (owner,
+ * 2026-12-24). One past the day's hides at once only queues, and a repeat
+ * says what it changed, which is nothing.
  */
 function IntimateReceipt({
+  isHidden,
   onDone,
-}: Readonly<{ onDone: () => void }>): JSX.Element {
+}: Readonly<{ isHidden: boolean; onDone: () => void }>): JSX.Element {
   return (
     <SheetReceipt part="report-receipt" onDone={onDone}>
       <p className="m-0 text-body">
-        It&apos;s hidden from everyone now. We&apos;ll review it within a day
-        and keep it down if it breaks the rule.
+        {isHidden
+          ? "It's hidden from everyone now. We'll review it within a day and keep it down if it breaks the rule."
+          : "We'll review it within a day and take it down if it breaks the rule."}
       </p>
       <ElsewhereHelp />
     </SheetReceipt>
@@ -670,6 +688,13 @@ function focusPageHeading(): void {
   const heading = document.querySelector<HTMLElement>("h1");
   heading?.setAttribute("tabindex", "-1");
   heading?.focus();
+}
+
+/**
+Whether a report that was filed hid what it is about.
+*/
+function hasHidden(result: FileReportResult): boolean {
+  return "hiddenPendingReview" in result && result.hiddenPendingReview;
 }
 
 function titleOf(subject: ReportSubject): string {

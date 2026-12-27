@@ -105,6 +105,21 @@ export async function press(
 }
 
 /**
+ * Presses, then shoots what it left as a state of its own: for a press that
+ * changes nothing the state key sees, such as a radio picked.
+ */
+export async function pressAndShoot(
+  page: Page,
+  target: Locator,
+  what: string,
+): Promise<void> {
+  await attempt(what, async () => {
+    await target.first().click({ timeout: 4000 });
+    await shoot(page, what);
+  });
+}
+
+/**
 Types into the first search box and submits, then looks.
 */
 export async function search(page: Page, text: string): Promise<void> {
@@ -136,6 +151,23 @@ export async function shoot(page: Page, what: string): Promise<void> {
     }, href),
   );
   await expect(page.locator("body")).toBeVisible();
+}
+
+/**
+ * Stops the page's slow timers, for a state that undoes itself after a
+ * moment ("Not copied" holds for two seconds): one of a second or more set
+ * after this never fires, so the state is still on screen when it is shot.
+ * Shorter ones run, since the a11y check waits on its own. The page is
+ * spent afterwards; open the next one with `see`.
+ */
+export async function stopSlowTimers(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const start = globalThis.setTimeout.bind(globalThis);
+    Object.defineProperty(globalThis, "setTimeout", {
+      value: (run: () => void, wait = 0) =>
+        wait < 1000 ? start(run, wait) : 0,
+    });
+  });
 }
 
 /**

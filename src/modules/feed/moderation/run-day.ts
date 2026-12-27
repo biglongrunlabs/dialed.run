@@ -4,7 +4,8 @@
  *
  * In the run's own zone (`runZoneOf`, R-96). The observation lives in
  * `dialed-weather`, which D1 cannot join to `dialed-core`, so it is a second
- * read.
+ * read. With no observation it is the runner's saved zone, never the zone of
+ * the device the moderator removed it from.
  *
  * **Degrade, don't fail** (law 5): a weather read that fails is reported, and
  * the day falls back to the runner's zone.
@@ -16,7 +17,7 @@ import { runs } from "../../../db/schema-core";
 import { proseDayLabel, runZoneOf } from "../../../lib/dates";
 import { firstRowWhere } from "../../../lib/sql/keyed-read";
 
-import { viewerZone } from "../../notifications";
+import { homeZoneOnly } from "../../notifications";
 import { type Conditions, observationsForRuns } from "../conditions";
 import type { Report } from "../entries";
 
@@ -36,7 +37,7 @@ export async function runDayOf(
   if (run === undefined) return undefined;
   const [observed, runner] = await Promise.all([
     observedConditionsOf(run, report),
-    viewerZone(db, run.userId),
+    homeZoneOnly(db, run.userId),
   ]);
   return proseDayLabel(
     run.startedAt,

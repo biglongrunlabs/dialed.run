@@ -38,7 +38,6 @@ import { whileFresh } from "../../../lib/seen-revision";
 import { runsLabel } from "../../../lib/runs-label";
 import { retiredLabel } from "../retired-label";
 import { kindLabel, typeOf } from "../type-labels";
-import { useRunnerZone } from "./use-runner-zone";
 import { CompositionBlock, hasComposition } from "./Composition";
 import { CorrectionSheet, type CorrectionSheetProps } from "./CorrectionSheet";
 import { BackToCloset } from "./BackToCloset";
@@ -263,14 +262,18 @@ function ShopPage({
 
 /**
  * Z2a's identity kicker: `TOP · HALF-ZIP · M`, and the two tags a piece can
- * wear, both in ink: `[RETIRED SEP 12]`, dated in the runner's zone
+ * wear, both in ink: `[RETIRED SEP 12]`, dated in the runner's home zone
  * (`retiredLabel`), and `[GENERIC]`, a piece with no product linked.
  */
 function IdentityKicker({
   item,
   isGeneric,
-}: Readonly<{ item: WardrobeItemRow; isGeneric: boolean }>): JSX.Element {
-  const zone = useRunnerZone();
+  homeZone,
+}: Readonly<{
+  item: WardrobeItemRow;
+  isGeneric: boolean;
+  homeZone: string | undefined;
+}>): JSX.Element {
   const words = [
     kindLabel(item.category, typeOf(item.category, item.type)),
     item.size,
@@ -298,7 +301,7 @@ function IdentityKicker({
             <Dot />
           </Mono>
           <Bracketed step="xs" className="font-semibold text-ink">
-            {retiredLabel(item.retiredAt, zone)}
+            {retiredLabel(item.retiredAt, homeZone)}
           </Bracketed>
         </>
       ) : undefined}
@@ -945,7 +948,11 @@ export function GarmentDetail({
           <BackToCloset />
           <PhoneBell />
         </div>
-        <IdentityKicker item={item} isGeneric={isGeneric} />
+        <IdentityKicker
+          item={item}
+          isGeneric={isGeneric}
+          homeZone={detail.homeZone}
+        />
         <h1 id={labelId} className="m-0 font-display text-title">
           {label}
         </h1>

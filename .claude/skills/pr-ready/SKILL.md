@@ -38,6 +38,10 @@ description: Use before opening a pull request in dialed.run, before pushing a b
    - an error saying `codex update`: update the CLI and run it again.
 
    It runs once, before the first push, not again after its own fixes.
+
+   **In a cloud session** neither Codex nor Antigravity is available. Run
+   only `--check`, and put its result in the PR body under "Second-model
+   review". The coordinator runs the review from the Mac when it is risky.
    The PR body gets a **"Second-model review"** section with one line per
    finding (`fixed`, `rejected: <evidence>` or `deferred: #N`) and the
    model that reviewed, or the

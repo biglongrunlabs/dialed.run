@@ -42,7 +42,10 @@ export function ReleaseHolds({
   since: number;
   release: ReleaseHoldsFn;
 }>): JSX.Element | undefined {
-  const { remaining, settle } = useSettled(bursts, causeOf);
+  // Each read of the page counts its own day, so a cause released on this
+  // one is offered again when a later read finds more of it.
+  const inThisDay = (burst: WaitingHolds) => `${burst.cause}:${String(since)}`;
+  const { remaining, settle } = useSettled(bursts, inThisDay);
   const landing = useLanding();
   if (remaining.length === 0) return undefined;
   return (
@@ -64,7 +67,7 @@ export function ReleaseHolds({
             since={since}
             release={release}
             onReleased={() => {
-              settle(burst.cause);
+              settle(inThisDay(burst));
               landing.landAt(index);
             }}
           />
@@ -72,10 +75,6 @@ export function ReleaseHolds({
       </ul>
     </PhotoSection>
   );
-}
-
-function causeOf(burst: WaitingHolds): string {
-  return burst.cause;
 }
 
 /**

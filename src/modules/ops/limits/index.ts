@@ -3,6 +3,7 @@
  * a runner's changes, sign-in tries, enrichment's spend. A floor unit, so
  * any module may import it; it imports no feature module.
  */
+export { inboxKey } from "./inbox-key";
 export {
   checkReceipt,
   claimEmailSend,

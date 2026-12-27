@@ -32,7 +32,7 @@ import type { ReviewSource } from "../../src/modules/safety/review/review";
 
 import { noPurge } from "../purge-spy";
 import { makeEntry, makeRun, makeUser, resetSafetyTables } from "./helpers";
-import { oweInCore } from "../queue-fakes";
+import { oweInCore, oweInCoreWhere } from "../queue-fakes";
 import { emailSpy } from "../email-spy";
 
 /**
@@ -244,7 +244,7 @@ describe("the author's notice when a report hides their thing (D-145)", () => {
     const entryId = await entryOf(author);
     for (let n = 0; n < 3; n += 1) await reportRow("entry", entryId);
 
-    await reconcileUnhiddenReports(oweInCore, noPurge);
+    await reconcileUnhiddenReports(oweInCoreWhere, noPurge);
 
     expect(await bodiesTold(author)).toStrictEqual([HIDDEN_NOTICE.entry]);
   });

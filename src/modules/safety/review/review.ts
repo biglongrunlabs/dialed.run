@@ -61,7 +61,11 @@ import { otherPhotosOf, type OtherPhotos } from "./other-photos";
 import { photoMatchesOf, type PhotoMatches } from "./photo-matches";
 import { removedMatchesOf, type RemovedImage } from "./removed-fingerprints";
 import { heldPhotoStatus, publicPhotoStatus } from "../rules";
-import { inThisOpening, reportHidingAtOnce } from "./at-once";
+import {
+  inThisOpening,
+  noOtherReportUnread,
+  reportHidingAtOnce,
+} from "./at-once";
 import { requestHolds } from "./request-holds";
 
 function db() {
@@ -82,6 +86,63 @@ export type EnqueueInput = Pick<
   typeof reviewQueue.$inferInsert,
   "subjectType" | "subjectId" | "source" | "hid"
 >;
+
+/**
+ * What `review_queue.hid` holds for an opening made by a report whose
+ * subject is under its reporters' bar (owner, 2026-12-24): a person is
+ * asked to look, and nothing was hidden. Apart from 0, an opening at the
+ * bar that only queued, because the hourly sweep finishes the hide of a
+ * row that is still this once its reports reach the bar.
+ */
+const HID_UNDER_BAR = 3;
+
+/**
+ * A queue row only reports under the bar opened, as SQL: no hold, and
+ * nothing its author was told of.
+ */
+export function openedUnderBar(): SQL {
+  return sql`${qualified(reviewQueue, reviewQueue.hid)} is ${HID_UNDER_BAR}`;
+}
+
+/**
+ * The queue write of a report under its subject's bar: a new row, or a
+ * settled one opened again, and nothing to a row already waiting, which
+ * shows a person every report on its subject. Built, not run, for the
+ * report's own batch; `onlyIf` is what the batch holds it to.
+ */
+export function enqueueUnderBar<TSchema extends Record<string, unknown>>(
+  database: DrizzleD1Database<TSchema>,
+  subject: Pick<EnqueueInput, "subjectType" | "subjectId">,
+  { onlyIf, at }: { readonly onlyIf: SQL; readonly at: number | SQL },
+) {
+  return enqueueForReview(
+    database,
+    { ...subject, source: "reports", hid: HID_UNDER_BAR },
+    { onlyIf, at, reopenOnlyIf: sql`not ${reviewUndecided()}` },
+  );
+}
+
+/**
+ * The row opened again for the reports its decision did not read: any on
+ * the subject filed after the second the deciding page was read, which
+ * the decision neither refused for nor answered. A person reads every
+ * report (owner, 2026-12-24), so the row waits again, from the first of
+ * them, hiding nothing.
+ *
+ * **The last statement of the decision's batch.** Everything before it
+ * holds to the row still settled (`here`), and so does this.
+ */
+export function reopenForUnread<TSchema extends Record<string, unknown>>(
+  database: DrizzleD1Database<TSchema>,
+  subject: Pick<EnqueueInput, "subjectType" | "subjectId">,
+  { here, readAt }: { readonly here: SQL; readonly readAt: number },
+) {
+  const unread = sql`from ${reports} where ${qualified(reports, reports.subjectType)} = ${subject.subjectType} and ${qualified(reports, reports.subjectId)} = ${subject.subjectId} and ${filedAfter(readAt)}`;
+  return enqueueUnderBar(database, subject, {
+    onlyIf: sql`${here} and exists (select 1 ${unread})`,
+    at: sql`(select min(${qualified(reports, reports.createdAt)}) ${unread})`,
+  });
+}
 
 /**
  * Builds the queue write **without executing it**, for the caller's
@@ -113,9 +174,10 @@ export function enqueueForReview<TSchema extends Record<string, unknown>>(
      * The opening's time: now, unless given. A report's opening passes
      * the report's own (#1466), so the removal clock (`inThisOpening`)
      * counts the report that reopened the row even when an Approve
-     * landed between its filing and this write.
+     * landed between its filing and this write; one for reports a
+     * decision did not read reads theirs as the statement runs.
      */
-    at?: number | undefined;
+    at?: number | SQL | undefined;
   } = {},
 ) {
   const now = at;
@@ -123,8 +185,13 @@ export function enqueueForReview<TSchema extends Record<string, unknown>>(
   const stillCountedHide = sql`(${stillOpen} and ${reviewQueue.hid} = 1)`;
   // An opening the reports breaker counts as a hide keeps the row's hour
   // only when the row was already such a hide; any other keeps it while
-  // the row is open.
-  const keepsOpening = input.hid === 1 ? stillCountedHide : stillOpen;
+  // the row is open. A row opened under the bar never keeps it: what
+  // comes after is another reason to look, which a page read before it
+  // did not show.
+  const keepsOpening =
+    input.hid === 1
+      ? stillCountedHide
+      : sql`(${stillOpen} and not ${openedUnderBar()})`;
   return (
     // batch-unguarded -- it writes nothing only when the caller's `onlyIf`
     // or `reopenOnlyIf` says no review is owed, and then none is
@@ -775,7 +842,8 @@ export const stuckSources = [
 
 /**
  * The sources Today counts as "photos the screener couldn't finish": what
- * it flagged, and what it never screened at all (D-157).
+ * it flagged, and what it never screened at all (D-157). A handle the
+ * re-check flagged has the first of them too, and is no photo.
  */
 const screenerSources = ["classifier", ...stuckSources] as const;
 
@@ -787,12 +855,17 @@ const screenerSources = ["classifier", ...stuckSources] as const;
  * caller's batch.
  */
 export function waitingBySource(database: ReturnType<typeof drizzle>) {
-  const fromScreener = inArray(reviewQueue.source, [...screenerSources]);
+  const fromScreener = sql<number>`${and(
+    inArray(reviewQueue.source, [...screenerSources]),
+    ne(reviewQueue.subjectType, "profile"),
+  )}`;
   return database
     .select({
-      isScreener: sql<number>`${fromScreener}`.mapWith(Boolean),
+      isScreener: fromScreener.mapWith(Boolean),
       rows: count(),
-      oldest: sql<number>`min(${reviewQueue.createdAt})`,
+      // From when it last went in front of a person: a re-opened row keeps
+      // the time it was first created. Null only before the column.
+      oldest: sql<number>`min(coalesce(${reviewQueue.openedAt}, ${reviewQueue.createdAt}))`,
     })
     .from(reviewQueue)
     .where(waitingOnReview())
@@ -861,23 +934,41 @@ export interface ReleaseReport {
 export async function releaseStaleClaims(
   now: number = nowSeconds(),
 ): Promise<ReleaseReport> {
-  const released = await db()
+  const released = await handBack(
+    // `lt`, not `lte`: a row claimed exactly on the boundary has held
+    // the lease for precisely its length and not longer.
+    lt(reviewQueue.claimedAt, now - claimLeaseSeconds),
+  );
+  return { released: released.length };
+}
+
+/**
+ * Hands back a claim `reviewerId` took and could not use: a burst release
+ * of a row a report reached first. A row decided since, or claimed by
+ * someone else, is left to them.
+ */
+export async function handBackClaim(
+  queueId: string,
+  reviewerId: string,
+): Promise<void> {
+  await handBack(
+    and(eq(reviewQueue.id, queueId), eq(reviewQueue.resolvedBy, reviewerId)),
+  );
+}
+
+/**
+The claimed rows matching `which`, waiting again as if nobody had looked.
+*/
+function handBack(which: SQL | undefined) {
+  return db()
     .update(reviewQueue)
     .set({
       status: "pending",
       resolvedBy: orSqlNull(undefined),
       claimedAt: orSqlNull(undefined),
     })
-    .where(
-      and(
-        eq(reviewQueue.status, "reviewing"),
-        // `lt`, not `lte`: a row claimed exactly on the boundary has held
-        // the lease for precisely its length and not longer.
-        lt(reviewQueue.claimedAt, now - claimLeaseSeconds),
-      ),
-    )
+    .where(and(eq(reviewQueue.status, "reviewing"), which))
     .returning({ id: reviewQueue.id });
-  return { released: released.length };
 }
 
 /**
@@ -920,6 +1011,12 @@ type OpenRow =
        */
       openedAt: number | null;
       /**
+       * Whether only reports under the bar opened it, which hid nothing.
+       * What makes it otherwise moves its opening, so it holds while the
+       * row is as read.
+       */
+      isUnderBar: boolean;
+      /**
        * The row still as read: what a decision's settle holds to
        * (`stillAsShown`), handed with it to account's Keep and Rename and to
        * feed's `clearMissingPhoto`.
@@ -958,6 +1055,7 @@ export async function openRow(
     subjectId: row.subjectId,
     source: row.source,
     openedAt: row.openedAt,
+    isUnderBar: row.hid === HID_UNDER_BAR,
     unchanged: stillAsShown(row),
   };
 }
@@ -1133,6 +1231,7 @@ async function decide(
     here,
     isRelease ? undefined : queueId,
   );
+  const readAt = shown?.readAt ?? settled.at;
   const [settle] = await db().batch([
     // batch-unguarded -- a row another decision settled first, or one changed
     // since it was shown, is not settled: the subject's write and the notices
@@ -1145,22 +1244,58 @@ async function decide(
       settled.status,
       heldFor(row.unchanged, decision, isRelease ? "release" : shown),
       settled.at,
-      isRelease ? "release" : (shown?.readAt ?? settled.at),
+      isRelease ? "release" : readAt,
     ).returning({ id: reviewQueue.id }),
     ...subjectWritesFor(row, decision, isRelease, here),
     ...told,
+    // Last: what it opens again, the statements above hold to settled.
+    ...(isSubjectLeftUp(row, decision)
+      ? [reopenForUnread(db(), row, { here, readAt })]
+      : []),
   ]);
   return settle.length === 0 ? "already_resolved" : "resolved";
 }
 
 /**
- * For `heldFor`: what a decision's settle holds to. The row as shown, and, for
- * an Approve a page sent, no report of a reason that hides at once filed after
- * the second the page was read: one the page could not have shown. A report of
- * any other reason refuses no decision. A burst release's Approve holds to no
- * such report at all, whenever filed: a release never approves a row on the
- * removal clock.
+ * Whether a decision leaves its subject where people can see it, so that a
+ * report it did not read is still worth reading: an Approve, and a
+ * profile's Remove, which changes nothing about the profile.
  */
+function isSubjectLeftUp(
+  row: Exclude<OpenRow, string>,
+  decision: ReviewDecision,
+): boolean {
+  return decision === "approve" || row.subjectType === "profile";
+}
+
+/**
+ * What a decision's settle holds to: the row as shown, and, for an Approve a
+ * page sent, no report of a reason that hides at once filed after the second
+ * the page was read: one the page could not have shown. A report of any other
+ * reason refuses no decision: the row opens again for it (`reopenForUnread`).
+ * A burst release's Approve holds to no such report at all, whenever filed,
+ * nor to any report on a row an automatic check opened: a release never
+ * approves either.
+ */
+function heldFor(
+  unchanged: SQL,
+  decision: ReviewDecision,
+  shown: ShownRow | "release" | undefined,
+): SQL | undefined {
+  if (decision !== "approve" || shown === undefined) return unchanged;
+  if (shown === "release") {
+    return and(
+      unchanged,
+      sql`not ${reportHidingAtOnce()}`,
+      noOtherReportUnread(),
+    );
+  }
+  return and(
+    unchanged,
+    sql`not ${reportHidingAtOnce(filedAfter(shown.readAt))}`,
+  );
+}
+
 /**
  * A report filed after `at`, named by table: inside a read of
  * `review_queue`, which has a `created_at` of its own.
@@ -1169,22 +1304,13 @@ function filedAfter(at: number): SQL {
   return sql`${qualified(reports, reports.createdAt)} > ${at}`;
 }
 
-function heldFor(
-  unchanged: SQL,
-  decision: ReviewDecision,
-  shown: ShownRow | "release" | undefined,
-): SQL | undefined {
-  if (decision !== "approve" || shown === undefined) return unchanged;
-  const later = shown === "release" ? [] : [filedAfter(shown.readAt)];
-  return and(unchanged, sql`not ${reportHidingAtOnce(...later)}`);
-}
-
 /**
  * Who a decision here tells (C8; D-132, D-145), read before its batch.
  *
  * - **Approve** tells each reporter it stayed up, and — when reports or
  *   automatic screening hid it — its author, whose hide notice promised to
- *   say (D-162).
+ *   say (D-162). The author of what was reported under the bar was told
+ *   nothing, so they are told nothing here.
  * - **Remove of a product** tells its reporters it went. An entry or a
  *   photo reaches here only when `moderateContent` found it gone (its
  *   author deleted it, and we removed nothing), and a profile's Remove
@@ -1222,13 +1348,21 @@ async function decisionNotices(
       row.source,
       subjectType,
       subjectId,
-      sql`${here} and ${notHeldByRequest(subjectType, subjectId)}`,
+      sql`${here} and ${notHeldByRequest(subjectType, subjectId)} and not ${underBarRow(subjectType, subjectId)}`,
     );
     return [...reporters, ...author];
   }
   return decision === "remove" && subjectType === "product"
     ? reporterNotices(primaryCoreDb(), subjectType, subjectId, "removed", here)
     : [];
+}
+
+/**
+ * Whether a subject's Review row was opened under the bar, asked as a
+ * batch runs.
+ */
+function underBarRow(subjectType: ReviewSubjectType, subjectId: string): SQL {
+  return sql`exists (select 1 from ${reviewQueue} where ${and(eq(reviewQueue.subjectType, subjectType), eq(reviewQueue.subjectId, subjectId), openedUnderBar())})`;
 }
 
 /**
@@ -1348,7 +1482,24 @@ function subjectWritesFor(
     row.subjectId,
     decision,
     approvedPhotoStatus(row.source, isRelease),
-    here,
+    isLeftPublic(row, decision)
+      ? sql`${here} and ${ne(entryPhotos.screenStatus, publicPhotoStatus)}`
+      : here,
+  );
+}
+
+/**
+ * Whether an Approve leaves a public photo as it is: one only reports
+ * under the bar put in Review was never hidden, and public means it was
+ * screened, so there is nothing to screen again. One something else hid
+ * meanwhile goes back to be screened, as any other does.
+ */
+function isLeftPublic(
+  row: Exclude<OpenRow, string>,
+  decision: ReviewDecision,
+): boolean {
+  return (
+    row.subjectType === "photo" && row.isUnderBar && decision === "approve"
   );
 }
 

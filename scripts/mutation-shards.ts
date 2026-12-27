@@ -2,7 +2,7 @@
  * The Mutation workflow's shard list (`.github/workflows/mutation.yml`,
  * the `scopes` job; design 259).
  *
- *   tsx scripts/mutation-shards.ts                      every shard (a push to main)
+ *   tsx scripts/mutation-shards.ts                      every shard (main's own run)
  *   tsx scripts/mutation-shards.ts <changes> <reports>  the shards a PR's own diff can affect
  *   tsx scripts/mutation-shards.ts --docs-only <changes> `true` when no shard runs
  *   tsx scripts/mutation-shards.ts --static-budget <report> <shard>

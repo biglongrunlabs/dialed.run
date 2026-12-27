@@ -18,6 +18,7 @@ import { type HandleReviewValues } from "../../safety";
 import { reporterNotices } from "../../safety/notices";
 import {
   openRow as openReviewRow,
+  reopenForUnread,
   reviewResolution,
   settledHere,
 } from "../../safety/review";
@@ -91,10 +92,23 @@ async function keep(db: PrimaryCoreDb, row: HandleRow, reviewerId: string) {
     ).returning({ id: reviewQueue.id }),
     cleared,
     ...told,
+    unreadReports(db, row, here),
   ]);
   return {
     outcome: settle.length === 0 ? "already_resolved" : "resolved",
   } as const;
+}
+
+/**
+ * The row opened again for a report on the runner filed after the page was
+ * read: the answer about the handle read none of it.
+ */
+function unreadReports(db: PrimaryCoreDb, row: HandleRow, here: SQL) {
+  return reopenForUnread(
+    db,
+    { subjectType: "profile", subjectId: row.userId },
+    { here, readAt: row.readAt },
+  );
 }
 
 /**
@@ -147,6 +161,7 @@ async function rename(
       ),
     ],
     while: sql`(${openAsShown(row)} OR ${settledHere(row.queueId, settled)})`,
+    afterwards: [unreadReports(db, row, settledHere(row.queueId, settled))],
   });
   if (renamed.kind !== "moved")
     return { outcome: RENAMED[renamed.kind] } as const;
