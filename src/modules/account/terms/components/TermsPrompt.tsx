@@ -259,7 +259,7 @@ const INLINE_LINK = "text-ink underline underline-offset-4";
  * never an inline target (rule 03), so it keeps its 44px hit area.
  */
 const INLINE_BUTTON =
-  "target inline-flex cursor-pointer items-center border-none bg-transparent p-0 text-body text-ink underline underline-offset-4";
+  "target -my-3 inline-flex cursor-pointer items-center border-none bg-transparent px-0 py-3 text-body text-ink underline underline-offset-4";
 
 /**
  * Accept pressed after the terms changed again under the page: nothing was

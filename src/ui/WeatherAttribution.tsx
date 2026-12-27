@@ -92,7 +92,7 @@ export function WeatherAttribution({
 }
 
 const COMPACT_CLASS =
-  "target inline-flex items-center font-mono text-mono-xs whitespace-nowrap text-muted uppercase underline underline-offset-4";
+  "target -my-3 inline-flex items-center py-3 font-mono text-mono-xs whitespace-nowrap text-muted uppercase underline underline-offset-4";
 
 const SENTENCE_CLASS = "text-micro text-muted no-underline";
 const SMALL_CLASS = "text-small text-muted no-underline";
