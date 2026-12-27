@@ -1,4 +1,4 @@
-# Design: 473 weather attempts and the hourly retry say what happened (#1889)
+# Design: 475 weather attempts and the hourly retry say what happened (#1889)
 
 ## Problem
 
