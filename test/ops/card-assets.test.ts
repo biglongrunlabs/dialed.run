@@ -95,7 +95,7 @@ function slice(first: number, last: number): CardSlice {
 const KANA: CardFace = {
   name: "kana",
   locale: "ja-JP",
-  slices: [cardSlice([0x30_a0, 0x20]), cardSlice([0x30_c0, 0x40])],
+  slices: [slice(0x30_a0, 0x30_bf), slice(0x30_c0, 0x30_ff)],
 };
 const HANGUL: CardFace = {
   name: "hangul",

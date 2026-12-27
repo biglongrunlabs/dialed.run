@@ -60,6 +60,23 @@ export interface CardFace {
 }
 
 /**
+ * A row: a first codepoint, then runs and gaps in turn, ending on a run.
+ * So it is an even count, and never the first alone.
+ */
+const sliceSchema = z
+  .tuple([z.number().int()], z.number().int())
+  .refine(({ length }) => length % 2 === 0)
+  .transform((row) => cardSlice(row));
+
+const cardFacesSchema = z.array(
+  z.object({
+    name: z.string().min(1),
+    locale: z.string().min(1).optional(),
+    slices: z.array(sliceSchema),
+  }),
+);
+
+/**
  * The generated table (`card-faces.json`, written by
  * `scripts/card-fonts.ts`) as faces. A JSON file rather than a module, so
  * its thousand-odd rows are data to Stryker, not static mutants; parsed
@@ -67,21 +84,7 @@ export interface CardFace {
  * rather than reading the wrong slice.
  */
 export function cardFaces(table: unknown): readonly CardFace[] {
-  // A first codepoint, then runs and gaps in turn, ending on a run: an
-  // even count, and never the first alone.
-  const slice = z
-    .tuple([z.number().int()], z.number().int())
-    .refine(({ length }) => length % 2 === 0)
-    .transform((row) => cardSlice(row));
-  return z
-    .array(
-      z.object({
-        name: z.string().min(1),
-        locale: z.string().min(1).optional(),
-        slices: z.array(slice),
-      }),
-    )
-    .parse(table);
+  return cardFacesSchema.parse(table);
 }
 
 /**
