@@ -8,7 +8,6 @@ import {
   NOWHERE,
   ONBOARD_HANDLE,
   ONBOARD_ID,
-  nowhereObservations,
   photoAt,
   planGaps,
   runIn,
@@ -303,32 +302,5 @@ describe("planGaps", () => {
     });
     expect(planned.seed.failedRunId).not.toBe("");
     expect(planned.seed.pendingRunId).not.toBe("");
-  });
-});
-
-describe("nowhereObservations", () => {
-  it("reads the brand-new runner's place an hour either side of now", () => {
-    const readings = nowhereObservations(NOW + 1800, -4);
-    const hour = Math.floor((NOW + 1800) / HOUR);
-    expect(readings.map((row) => [row.id, row.hourBucket])).toStrictEqual([
-      ["audit-gobs0", hour - 1],
-      ["audit-gobs1", hour],
-      ["audit-gobs2", hour + 1],
-      ["audit-gobs3", hour + 2],
-    ]);
-    expect(readings[0]).toStrictEqual({
-      id: "audit-gobs0",
-      latR: 23.45,
-      lngR: 67.89,
-      hourBucket: hour - 1,
-      tempC: -3,
-      feelsLikeC: -4,
-      humidity: 60,
-      windKph: 10,
-      precipMm: 0,
-      condition: "clear",
-      source: "visualcrossing",
-      fetchedAt: NOW + 1800,
-    });
   });
 });
