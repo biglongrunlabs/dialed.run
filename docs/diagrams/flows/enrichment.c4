@@ -267,6 +267,8 @@ views {
     cf.app.enrichment.consumer -> cf.coreDb 'clears any give-up left from earlier tries' {
       notes '''
         **Not atomic with the write-back.** A clear that fails throws, and the redelivery finds the product `done` and reads no page. That leaves a Gave up row on a product that is `done`: the operator\'s Retry finds nothing to claim and the row goes, or Drop removes it.
+
+        **Guard: the product has not failed since.** Another ask can claim it once it is `done` and be refused before the clear runs. That failure stays, with its row.
       '''
     }
     // source: src/modules/enrichment/consume.ts processEnrichJob, rereadIfOwed; src/modules/enrichment/enqueue.ts rereadIfOwed; src/modules/enrichment/request.ts requestReread, sourceUnread, claimAndSend
