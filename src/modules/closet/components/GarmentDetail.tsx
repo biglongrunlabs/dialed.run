@@ -38,7 +38,6 @@ import { whileFresh } from "../../../lib/seen-revision";
 import { runsLabel } from "../../../lib/runs-label";
 import { retiredLabel } from "../retired-label";
 import { kindLabel, typeOf } from "../type-labels";
-import { useRunnerZone } from "./use-runner-zone";
 import { CompositionBlock, hasComposition } from "./Composition";
 import { CorrectionSheet, type CorrectionSheetProps } from "./CorrectionSheet";
 import { BackToCloset } from "./BackToCloset";
@@ -277,14 +276,18 @@ function ShopPage({
  * Z2a's identity kicker: `TOP · HALF-ZIP · M`, and the two tags a piece can wear.
  *
  * `[RETIRED SEP 12]` rides the kicker in ink — *"brackets = a statement"*
- * — dated in the runner's zone (`retiredLabel`), and so does `[GENERIC]`,
+ * — dated in the runner's home zone (`retiredLabel`), and so does `[GENERIC]`,
  * which is F's word for a piece nobody named.
  */
 function IdentityKicker({
   item,
   isGeneric,
-}: Readonly<{ item: WardrobeItemRow; isGeneric: boolean }>): JSX.Element {
-  const zone = useRunnerZone();
+  homeZone,
+}: Readonly<{
+  item: WardrobeItemRow;
+  isGeneric: boolean;
+  homeZone: string | undefined;
+}>): JSX.Element {
   // Z2a's `TOP · HALF-ZIP · M`: the type, once a piece has one (D-75).
   const words = [
     kindLabel(item.category, typeOf(item.category, item.type)),
@@ -314,7 +317,7 @@ function IdentityKicker({
             <Dot />
           </Mono>
           <Bracketed step="xs" className="font-semibold text-ink">
-            {retiredLabel(item.retiredAt, zone)}
+            {retiredLabel(item.retiredAt, homeZone)}
           </Bracketed>
         </>
       ) : undefined}
@@ -992,7 +995,11 @@ export function GarmentDetail({
           <BackToCloset />
           <PhoneBell />
         </div>
-        <IdentityKicker item={item} isGeneric={isGeneric} />
+        <IdentityKicker
+          item={item}
+          isGeneric={isGeneric}
+          homeZone={detail.homeZone}
+        />
         <h1 id={labelId} className="m-0 font-display text-title">
           {label}
         </h1>
