@@ -961,6 +961,34 @@ describe("deciding", () => {
     expect(line).toHaveAttribute("tabindex", "-1");
   });
 
+  it("lists a decided row again once new reports open it again", async () => {
+    const user = userEvent.setup();
+    const props: Props = {
+      asOf: 0,
+      queue: [row()],
+      resolve: vi
+        .fn<Props["resolve"]>()
+        .mockResolvedValue({ outcome: "resolved" }),
+      reviewHandle: vi.fn<Props["reviewHandle"]>(),
+      onDecided: vi.fn<() => void>(),
+    };
+    const { rerender } = render(<ReviewQueue {...props} />);
+    await user.click(screen.getByRole("button", { name: "Approve" }));
+    expect(await screen.findByText(/Nothing waiting/)).toBeInTheDocument();
+
+    // The same opening, read again before the decision shows: still gone.
+    rerender(<ReviewQueue {...props} queue={[row({ readAt: 1 })]} />);
+    expect(screen.getByText(/Nothing waiting/)).toBeInTheDocument();
+
+    rerender(
+      <ReviewQueue {...props} queue={[row({ openedAt: 1_755_000_100 })]} />,
+    );
+    expect(screen.queryByText(/Nothing waiting/)).toBeNull();
+    expect(
+      screen.getByRole("button", { name: rowNamed("entry, e-1") }),
+    ).toBeInTheDocument();
+  });
+
   it("returns focus on Cancel even when the press that asked never held it", async () => {
     const user = userEvent.setup();
     renderQueue([row()]);

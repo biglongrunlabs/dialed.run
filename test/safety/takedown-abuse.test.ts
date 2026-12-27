@@ -35,10 +35,8 @@ import {
   pendingTakedownRequests,
   REMOVAL_REQUESTS_PURGE_KEY,
 } from "../../src/modules/safety/takedowns/takedown-requests";
-import {
-  ipKey,
-  requesterKey,
-} from "../../src/modules/safety/takedowns/requester-key";
+import { ipKey } from "../../src/modules/safety/takedowns/requester-key";
+import { inboxKey } from "../../src/modules/ops/limits";
 import {
   confirmTokenHash,
   TAKEDOWN_CAP,
@@ -790,7 +788,7 @@ describe("a blocked requester", () => {
     await core()
       .insert(takedownBlocks)
       .values({
-        key: requesterKey("me@example.com"),
+        key: inboxKey("me@example.com"),
         kind: "email",
         createdAt: NOW,
         createdBy: "op-one",
@@ -1749,7 +1747,7 @@ describe("a blocked requester's receipt", () => {
     await core()
       .insert(takedownBlocks)
       .values({
-        key: requesterKey("blocked@example.com"),
+        key: inboxKey("blocked@example.com"),
         kind: "email",
         createdAt: NOW,
         createdBy: "op-one",
@@ -1776,7 +1774,7 @@ describe("a blocked requester's receipt", () => {
     await core()
       .insert(takedownBlocks)
       .values({
-        key: requesterKey("blocked@example.com"),
+        key: inboxKey("blocked@example.com"),
         kind: "email",
         createdAt: NOW,
         createdBy: "op-one",
@@ -2399,7 +2397,7 @@ describe("a request about a subject already out of view, while the valve is shut
     await core()
       .insert(takedownBlocks)
       .values({
-        key: requesterKey("two@example.com"),
+        key: inboxKey("two@example.com"),
         kind: "email",
         createdAt: NOW,
         createdBy: "op-one",
@@ -2843,7 +2841,7 @@ describe("a blocked requester's request", () => {
     await core()
       .insert(takedownBlocks)
       .values({
-        key: requesterKey("me@example.com"),
+        key: inboxKey("me@example.com"),
         kind: "email",
         createdAt: NOW,
         createdBy: "op-one",
@@ -2903,7 +2901,7 @@ describe("a blocked requester's request", () => {
     await core()
       .insert(takedownBlocks)
       .values({
-        key: requesterKey(request.requesterEmail),
+        key: inboxKey(request.requesterEmail),
         kind: "email",
         createdAt: NOW,
         createdBy: "op-one",

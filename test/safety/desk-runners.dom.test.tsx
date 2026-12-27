@@ -5,6 +5,7 @@ import {
   createRouter,
 } from "@tanstack/react-router";
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -1562,6 +1563,68 @@ describe("a closed account's deletion (round 64 #372–373)", () => {
       screen.getByText("This changed since the page loaded."),
     ).toBeInTheDocument();
     expect(invalidate).toHaveBeenCalled();
+  });
+
+  it("leaves focus on Reopen when a flagged runner's is refused", async () => {
+    const user = userEvent.setup();
+    await renderDesk({
+      unban: vi.fn<Props["unban"]>().mockRejectedValue(changedSinceLoaded()),
+      runners: [{ ...bo, flaggedAt: FLAGGED_AT }],
+    });
+    await user.click(screen.getByRole("button", { name: "—" }));
+    const reopen = screen.getByRole("button", { name: "Reopen account" });
+
+    await user.click(reopen);
+
+    expect(await screen.findByText("Still closed")).toBeInTheDocument();
+    expect(reopen).toHaveFocus();
+  });
+
+  it("hands focus to the name after a flagged runner's Reopen lands", async () => {
+    const user = userEvent.setup();
+    await renderDesk({ runners: [{ ...bo, flaggedAt: FLAGGED_AT }] });
+    const name = screen.getByRole("button", { name: "—" });
+    await user.click(name);
+
+    await user.click(screen.getByRole("button", { name: "Reopen account" }));
+
+    await waitFor(() => {
+      expect(name).toHaveFocus();
+    });
+  });
+
+  it("does not take a sent deletion link for an answer to the flag", async () => {
+    const user = userEvent.setup();
+    const { router } = await renderDesk({
+      runners: [{ ...bo, flaggedAt: FLAGGED_AT }],
+    });
+    const invalidate = vi.spyOn(router, "invalidate");
+    const name = screen.getByRole("button", { name: "—" });
+    await user.click(name);
+    await user.click(
+      screen.getByRole("button", { name: "Send deletion link" }),
+    );
+
+    await user.click(screen.getByRole("button", { name: /^Send/u }));
+    // The sent link has read the page again, after which focus would move.
+    await waitFor(() => {
+      expect(invalidate).toHaveBeenCalled();
+    });
+    await act(async () => {
+      await invalidate.mock.results[0]?.value;
+    });
+
+    expect(name).not.toHaveFocus();
+  });
+
+  it("says how a placeholder is made: six digits", async () => {
+    const user = userEvent.setup();
+    await renderDesk({ runners: [ada] });
+    await user.click(screen.getByRole("button", { name: "@ada" }));
+
+    expect(
+      screen.getByText(/The handle becomes @runner_ and six digits/u),
+    ).toBeInTheDocument();
   });
 
   it("shows an age closure as Under 18, its deletion, and Reopen only", async () => {

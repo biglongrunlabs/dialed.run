@@ -9,8 +9,9 @@
  * 2026-11-23): they delete it instead.
  * The read has no moderation clause and no reported-by clause on purpose:
  * a kit already hidden for one reason may still be reported for another
- * (an intimate image's 48 hours start at its own report), and a repeat of
- * the reporter's own report is answered by `fileReport`, not refused here.
+ * (an intimate image's 48 hours start at its own report), by the same
+ * reporter too, and a repeat of the reporter's own report is answered by
+ * `fileReport`, not refused here.
  *
  * Read from whatever `coreDb()` is in scope: the report's server function
  * gates on `verifiedUserId`, which pins the primary.

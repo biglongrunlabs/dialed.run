@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import {
@@ -10,6 +10,7 @@ import {
 } from "../../src/db/schema-core";
 import { primaryCoreDb } from "../../src/env";
 import { beforeNextWriteBatch } from "../before-write-batch";
+import type { PurgeTags } from "../../src/lib/cache-tags";
 import { newUlid } from "../../src/lib/ids";
 import { nowSeconds } from "../../src/lib/now";
 import { HANDLE_CLAIMS_PER_HOUR } from "../../src/lib/contracts/rate-limits";
@@ -1185,6 +1186,60 @@ describe("the rename notice (ACC-12; round 27 #16)", () => {
     });
   });
 
+  it("still names the handle the rename took once an older one is locked after it", async () => {
+    const userId = await runner({ username: "first_pick" });
+    await claimUsername(db, userId, "second_pick", CLEAR, purgePublicPages);
+    // The older handle was given up well before the rename.
+    await db
+      .update(usernameHistory)
+      .set({ retiredAt: 10 })
+      .where(eq(usernameHistory.username, "first_pick"));
+    const rename = {
+      userId,
+      typed: "runner_4821",
+      reason: "Advertising",
+      recordedAs: () => db.select().from(userProfiles).limit(0),
+    };
+    await forceRename(db, { ...rename, shown: "second_pick" });
+    await db
+      .update(usernameHistory)
+      .set({ lockedAt: 20 })
+      .where(eq(usernameHistory.username, "second_pick"));
+
+    // A page read before the runner's own change still shows the first.
+    expect(
+      await forceRename(db, { ...rename, shown: "first_pick" }),
+    ).toMatchObject({ kind: "moved" });
+
+    expect(await renameNoticeOf(db, userId)).toMatchObject({
+      previous: "second_pick",
+    });
+  });
+
+  it("dates a handle already on record as taken when a rename takes it again", async () => {
+    const userId = await runner({ username: "first_pick" });
+    await db
+      .insert(usernameHistory)
+      .values({ username: "first_pick", userId, retiredAt: 10 });
+    const before = nowSeconds();
+    await forceRename(db, {
+      userId,
+      shown: "first_pick",
+      typed: "runner_4821",
+      reason: "Advertising",
+      recordedAs: () => db.select().from(userProfiles).limit(0),
+    });
+    const [row] = await db
+      .select({
+        retiredAt: usernameHistory.retiredAt,
+        lockedAt: usernameHistory.lockedAt,
+      })
+      .from(usernameHistory)
+      .where(eq(usernameHistory.username, "first_pick"));
+    expect(row?.retiredAt).toBeGreaterThanOrEqual(before);
+    expect(row?.lockedAt).toBe(row?.retiredAt);
+  });
+
   it("is nothing once no re-pick is owed, for anyone never renamed, or nobody", async () => {
     const kept = await renamedFrom("quadzilla_69");
     await keepPlaceholder(db, kept, "runner_4821");
@@ -1281,6 +1336,49 @@ describe("the rename notice (ACC-12; round 27 #16)", () => {
     await keepPlaceholder(db, userId, "runner_4821");
     await keepPlaceholder(db, userId, "runner_4821");
     expect(await renameNoticeOf(db, userId)).toBeUndefined();
+  });
+});
+
+describe("a forced rename whose handle changed as it was written", () => {
+  it.each([
+    {
+      name: "moved to another handle",
+      now: "moved_meanwhile",
+      answer: { kind: "moved", username: "moved_meanwhile" },
+    },
+    {
+      name: "left with no handle",
+      now: sql`null`,
+      answer: { kind: "not_found" },
+    },
+  ])("purges nothing for a runner $name", async ({ now, answer }) => {
+    const userId = await runner({ username: "quadzilla_69" });
+    onTestFinished(() => {
+      vi.restoreAllMocks();
+    });
+    const gap = beforeNextWriteBatch(() =>
+      db
+        .update(userProfiles)
+        .set({ username: now })
+        .where(eq(userProfiles.userId, userId)),
+    );
+    const purge = vi.fn<PurgeTags>();
+
+    expect(
+      await forceRename(
+        db,
+        {
+          userId,
+          shown: "quadzilla_69",
+          typed: "runner_4821",
+          reason: "Advertising",
+          recordedAs: () => db.select().from(userProfiles).limit(0),
+        },
+        purge,
+      ),
+    ).toStrictEqual(answer);
+    expect(gap.fired()).toBe(true);
+    expect(purge).not.toHaveBeenCalled();
   });
 });
 
