@@ -106,7 +106,7 @@ test("checks a state a spec only asserts on, once its expect passes (R-189)", as
 
 /*
  * #1585: one of each name that tells a listener too little. Around them,
- * what must pass: the same name described apart (by an image, by words not drawn),
+ * what must pass: the same name described apart (by an image, by words not heard),
  * two links to one page, a verb in a titled dialog, a copy that is hidden
  * or on its way out, and the names left alone on purpose.
  */
@@ -124,6 +124,7 @@ const NAMES = `<!doctype html>
   <p id="cap">Cap</p><button aria-describedby="cap">Remove</button>
   <span hidden id="vest">Vest</span><button aria-describedby="vest">Remove</button>
   <img id="sock" src="/x.png" alt="Sock"><button aria-describedby="sock">Remove</button>
+  <p id="belt" aria-hidden="true">Belt</p><button aria-describedby="belt">Remove</button>
   <a href="/closet?from=bar">Closet</a> <a href="/closet">Closet</a>
   <dialog open aria-label="Delete this run?"><button>Delete</button></dialog>
   <button>Pick</button><button style="display:none">Pick</button>

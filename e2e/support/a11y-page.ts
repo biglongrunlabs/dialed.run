@@ -264,7 +264,8 @@ export function installChecker(options: CheckerOptions): void {
     /*
      * The words `aria-describedby` points at, read as they are heard: a
      * photo described by its image is described by the image's `alt`. Words
-     * that are not drawn count too, which axe reads as none.
+     * not drawn, or hidden from the reading order, count too, which axe
+     * reads as none.
      */
     descriptionOf(element: Element, axe: Axe): string {
       return (element.getAttribute("aria-describedby") ?? "")
@@ -273,7 +274,8 @@ export function installChecker(options: CheckerOptions): void {
         .map((id) => document.querySelector(`#${CSS.escape(id)}`))
         .filter((words) => words !== null)
         .map((words) =>
-          words.checkVisibility()
+          words.checkVisibility() &&
+          words.closest("[aria-hidden=true]") === null
             ? axe.commons.text.accessibleText(words, true)
             : words.textContent,
         )
