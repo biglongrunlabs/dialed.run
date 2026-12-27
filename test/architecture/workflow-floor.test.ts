@@ -627,7 +627,7 @@ describe("a PR's mutation shard", () => {
   });
 });
 
-describe("main's own Mutation run (#2370, design 472)", () => {
+describe("main's own Mutation run (#2370, design 473)", () => {
   const source = workflowNamed("mutation.yml");
   const code = codeOf(source);
   const mutate = codeOf(jobIn(source, "mutate"));

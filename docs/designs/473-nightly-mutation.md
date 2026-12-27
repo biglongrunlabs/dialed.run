@@ -1,4 +1,4 @@
-# Design: 472 main's full Mutation run, once a night (`nightly-mutation`)
+# Design: 473 main's full Mutation run, once a night (`nightly-mutation`)
 
 > Wave 35, lane 33a. #2370 (owner, 2026-12-26). Changes when main is measured,
 > not what a PR must pass.
@@ -71,11 +71,11 @@ the old workflow and scripts, but for the three where a stub cannot tell.
 - `test/architecture/workflow-floor.test.ts`: the triggers, the groups, and no
   condition only a push passes.
 
-## Open question
+## A night GitHub never starts
 
-**A night GitHub never starts.** It may drop a scheduled run under load, and a run
-that never started cannot report itself. A check in its own small workflow each
-morning would open the red-main issue when main moved and no report is newer
-than a day. It needs the owner's grant for a new workflow file, so it is not here.
+GitHub may drop a scheduled run under load, and a run that never started cannot
+report itself. A daily check outside the repo covers it: it reads the night's
+run, tells one that skipped from one that never started, and opens an issue for
+the second.
 
 Closes #2370.

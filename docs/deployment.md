@@ -746,7 +746,7 @@ gh run list --workflow mutation.yml --event workflow_dispatch --limit 1
 ```
 
 Its result opens or closes "Mutation is red on main", as a night's does
-(design 472).
+(design 473).
 
 ### Rolling back the Worker
 

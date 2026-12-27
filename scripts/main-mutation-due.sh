@@ -1,6 +1,6 @@
 #!/bin/sh
 # Whether main's full Mutation run has anything to measure (#2370, design
-# 472). `.github/workflows/mutation.yml`'s `scopes` job asks it on main's
+# 473). `.github/workflows/mutation.yml`'s `scopes` job asks it on main's
 # nightly run and on a push that changed a path in that file's
 # `on.push.paths`; a run started by hand always measures.
 #

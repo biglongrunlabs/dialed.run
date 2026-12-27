@@ -1,6 +1,6 @@
 /**
  * Whether main's full Mutation run has anything to measure
- * (`scripts/main-mutation-due.sh`, #2370, design 472). Each case is a real
+ * (`scripts/main-mutation-due.sh`, #2370, design 473). Each case is a real
  * git history: main is A (measured), then L (a lockfile change), then S (a
  * source file), then C (vitest's config). A stub `gh` answers for the runs
  * and their reports, and a stub `node` writes this checkout's fingerprint.

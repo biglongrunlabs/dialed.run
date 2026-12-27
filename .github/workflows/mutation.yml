@@ -33,7 +33,7 @@ name: Mutation
 #                 you wait on.
 #   main's run    incremental report written from cold. Slow, nobody waits.
 #                 Once a night, not on every merge (owner, 2026-12-26;
-#                 #2370, design 472).
+#                 #2370, design 473).
 #
 # The PR run reuses stryker's incremental report, which re-tests mutants in
 # changed files and mutants whose covering tests changed, and trusts the

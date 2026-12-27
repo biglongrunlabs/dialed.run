@@ -128,7 +128,7 @@ behaviour, not tests that merely execute it.
 - **CI runs one shard per entry** (`.github/workflows/mutation.yml` reads the
   array — never restate it there). A module joins the array in the PR that
   finishes it.
-- **Main's own run is nightly** (#2370, design 472), not on every merge: also
+- **Main's own run is nightly** (#2370, design 473), not on every merge: also
   on a merge that changes the lockfile, the test setup or the mutation
   settings, and by hand with `gh workflow run mutation.yml`. PRs and local
   gates seed from its newest report, so a survivor no PR saw shows the next
