@@ -163,8 +163,13 @@ private struct Posts: View {
         .onDisappear { places.put(tile.id, at: nil) }
       }
       if model.more != .nothing {
-        PostBand()
-        foot.padding(.vertical, Space.step6).id(Part.foot)
+        // One row. As two loose ones, the list never came to rest part of the
+        // way down 20 posts, and the app stopped answering.
+        VStack(alignment: .leading, spacing: 0) {
+          PostBand()
+          foot.padding(.vertical, Space.step6)
+        }
+        .id(Part.foot)
       }
     }
   }
