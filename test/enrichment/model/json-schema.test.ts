@@ -131,9 +131,8 @@ describe("strictSchemaFor", () => {
     expect(written).not.toContain('"maxItems"');
     expect(written).toContain('"minItems":1');
     expect(written).toContain('"maximum":100');
-    expect(
-      JSON.stringify(z.toJSONSchema(extractedProductSchema.shape.name)),
-    ).toContain('"maxLength"');
+    const name = z.toJSONSchema(extractedProductSchema.shape.name);
+    expect(JSON.stringify(name)).toContain('"maxLength"');
   });
 
   it("keeps the enums the contract declares", () => {

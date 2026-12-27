@@ -1799,12 +1799,11 @@ async function spentAlready(kind: GlobalSpend, count: number) {
 }
 
 async function limitCountOf(kind: GlobalSpend): Promise<number | undefined> {
+  const subject = GLOBAL_SUBJECT;
   const [row] = await db()
     .select({ count: rateLimits.count })
     .from(rateLimits)
-    .where(
-      and(eq(rateLimits.kind, kind), eq(rateLimits.subject, GLOBAL_SUBJECT)),
-    );
+    .where(and(eq(rateLimits.kind, kind), eq(rateLimits.subject, subject)));
   return row?.count;
 }
 
