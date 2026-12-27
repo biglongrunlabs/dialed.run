@@ -635,11 +635,17 @@ const CONTENT: {
   removal_due: (template, { origin }) => {
     // Round 35 #58d: the words design gave (design 136).
     const due = utcMinute(template.dueAt);
+    // One past the day's hides at once is queued and still up (design
+    // 232; the owner's words, 2026-12-24).
+    const standing =
+      template.isHidden === false
+        ? "It isn't hidden yet."
+        : "It's hidden from everyone now.";
     return {
       subject: `Removal due by ${due}`,
-      body: `Someone reported ${REPORTED[template.subject]} as an intimate image shared without consent. It's hidden from everyone now. The law gives us 48 hours to decide.`,
+      body: `Someone reported ${REPORTED[template.subject]} as an intimate image shared without consent. ${standing} The law gives us 48 hours to decide.`,
       button: { label: "Open Review", href: `${origin}/desk/review` },
-      foot: "Sent to every operator, once per report that hides something.",
+      foot: "Sent to every operator when something is reported as an intimate image.",
     };
   },
   removal_requested: (template, { origin }) => {

@@ -21,17 +21,43 @@
  * its runner signing in again sees the drawn notice over the form, not a
  * failure band.
  */
-import { eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 
 import { user } from "../../src/db/schema-auth";
 import { newUlid } from "../../src/lib/ids";
-import { outfitEntries, runs, userProfiles } from "../../src/db/schema-core";
+import {
+  outfitEntries,
+  reviewQueue,
+  runs,
+  userProfiles,
+} from "../../src/db/schema-core";
 import { accountEmail, storageStateFor } from "../support/accounts";
 import { expect, hydrated, scene, test } from "../support/demo";
 import { withLocalDb } from "../support/local-db";
 import { nowSeconds } from "../../src/lib/now";
 
 test.use({ storageState: storageStateFor("safety") });
+
+/**
+ * What the walk reports: a kit, and the runner who posted it.
+ */
+const reported: string[] = [];
+
+// A first report waits on Review for a person, so these would be on every
+// later spec's Desk (design 238), whether or not the walk got to its end.
+test.afterEach(async () => {
+  const subjectIds = reported.splice(0);
+  await withLocalDb(async ({ core }) =>
+    core
+      .delete(reviewQueue)
+      .where(
+        and(
+          inArray(reviewQueue.subjectId, subjectIds),
+          eq(reviewQueue.status, "pending"),
+        ),
+      ),
+  );
+});
 
 test("report a runner, block them, and take the block back", async ({
   page,
@@ -47,6 +73,7 @@ test("report a runner, block them, and take the block back", async ({
   const reportedRunId = newUlid();
   const reportedEntryId = newUlid();
   const startedAt = nowSeconds() - 3 * 3600;
+  reported.push(reportedEntryId, strangerId);
 
   // One stranger with one public entry. Scoped to ids generated here —
   // never a bare delete of these tables.

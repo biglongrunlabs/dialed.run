@@ -24,6 +24,7 @@ import {
   userProfiles,
 } from "../../src/db/schema-core";
 import { env } from "../../src/env";
+import type { ReportReason } from "../../src/lib/contracts/report-reasons";
 import { newUlid } from "../../src/lib/ids";
 import { nowSeconds } from "../../src/lib/now";
 import { reconcileUnhiddenReports } from "../../src/modules/safety/reports";
@@ -32,16 +33,16 @@ import { moderationThresholds } from "../../src/modules/safety/screening";
 import { reportersToHide } from "../../src/modules/safety/screening/thresholds";
 import {
   AT_ONCE_HIDES_PER_DAY,
+  REMOVAL_DUE_SECONDS,
   REPORTS_PER_DAY,
 } from "../../src/modules/safety/rules/contracts";
 import { claimForReview } from "../../src/modules/safety/review/review";
 import { fileReport } from "../../src/modules/safety/reports/reports";
 import type { FileReportInput } from "../../src/modules/safety/reports/reports";
 
-import { beforeNextRead } from "../before-next-read";
-import { beforeNextWriteBatch } from "../before-write-batch";
+import { beforeNextWriteBatch, beforeWriteBatch } from "../before-write-batch";
 import { noPurge } from "../purge-spy";
-import { oweInCore } from "../queue-fakes";
+import { oweInCore, oweInCoreWhere } from "../queue-fakes";
 import {
   makeEntry,
   makeProduct,
@@ -337,11 +338,6 @@ describe("what a report may name (design 232)", () => {
   });
 });
 
-/**
-The filing itself, as it reaches the database.
-*/
-const FILING = /insert into "reports"/iu;
-
 type Changing = Pick<FileReportInput, "subjectType" | "subjectId"> & {
   /**
   What happens to the subject between the read and the filing.
@@ -381,13 +377,11 @@ const CHANGES: Readonly<
       subjectType: "profile",
       subjectId,
       change: () =>
-        core()
-          .insert(blocks)
-          .values({
-            blockerId: subjectId,
-            blockedId: reporterId,
-            createdAt: 1,
-          }),
+        core().insert(blocks).values({
+          blockerId: subjectId,
+          blockedId: reporterId,
+          createdAt: 1,
+        }),
     };
   },
   "a product that is gone": async () => {
@@ -410,7 +404,7 @@ describe("a report lands only while its subject may still be reported", () => {
       onTestFinished(() => {
         vi.restoreAllMocks();
       });
-      const changed = beforeNextRead(FILING, change);
+      const changed = beforeNextWriteBatch(change);
 
       // A reason that would hide at once, queue and alert, had it landed.
       expect(
@@ -465,7 +459,7 @@ describe("a report lands only while its subject may still be reported", () => {
       vi.restoreAllMocks();
     });
     // The twin's report lands after this filing read none.
-    beforeNextRead(FILING, () =>
+    const twin = beforeNextWriteBatch(() =>
       core().insert(reports).values({
         id: newUlid(),
         reporterId,
@@ -488,6 +482,7 @@ describe("a report lands only while its subject may still be reported", () => {
       reporterCount: 1,
       hiddenPendingReview: false,
     });
+    expect(twin.fired()).toBe(true);
     expect(await core().select().from(reports)).toHaveLength(1);
   });
 });
@@ -726,33 +721,289 @@ describe("a repeat of a report (design 232)", () => {
     expect(await core().select().from(outbox)).toStrictEqual([]);
   });
 
-  it("changes nothing when the repeat names another reason", async () => {
-    const reporter = await makeUser();
-    const subject = await kit();
-    await report({
-      reporterId: reporter,
-      subjectType: "entry",
-      subjectId: subject,
-      reason: "spam",
-    });
+  it("changes nothing when the repeat names another reason that hides nothing at once", async () => {
+    const { reporterId, subjectId } = await reportedAsSpam();
+    const [first] = await reportsOn(subjectId);
+    const queued = await queueRowOf(subjectId);
+    expect(queued).toBeDefined();
 
-    const again = await report({
-      reporterId: reporter,
-      subjectType: "entry",
-      subjectId: subject,
-      reason: "intimate",
-    });
+    const again = await reportAgain(reporterId, subjectId, "harassment");
 
     expect(again).toMatchObject({ hiddenPendingReview: false });
-    expect(await statusOf(subject)).toBe("ok");
-    const [stored] = await core()
-      .select({ reason: reports.reason })
-      .from(reports)
+    expect(await statusOf(subjectId)).toBe("ok");
+    expect(await reportsOn(subjectId)).toStrictEqual([first]);
+    expect(await queueRowOf(subjectId)).toStrictEqual(queued);
+  });
+});
+
+/**
+A kit one runner reported as spam, a while ago.
+*/
+async function reportedAsSpam() {
+  const reporterId = await makeUser();
+  const subjectId = await kit();
+  await report({
+    reporterId,
+    subjectType: "entry",
+    subjectId,
+    reason: "spam",
+    note: "an advert",
+  });
+  await core()
+    .update(reports)
+    .set({ createdAt: nowSeconds() - 1000 })
+    .where(eq(reports.subjectId, subjectId));
+  return { reporterId, subjectId };
+}
+
+function reportAgain(
+  reporterId: string,
+  subjectId: string,
+  reason: ReportReason,
+  note?: string,
+) {
+  return report({
+    reporterId,
+    subjectType: "entry",
+    subjectId,
+    reason,
+    note,
+  });
+}
+
+function reportsOn(subjectId: string) {
+  return core()
+    .select({
+      reporterId: reports.reporterId,
+      reason: reports.reason,
+      note: reports.note,
+      createdAt: reports.createdAt,
+    })
+    .from(reports)
+    .where(eq(reports.subjectId, subjectId));
+}
+
+/**
+The operators' alerts owed, each with when its removal is due.
+*/
+async function alertsOwed() {
+  const owed = await core()
+    .select({ payload: outbox.payload })
+    .from(outbox)
+    .where(eq(outbox.kind, "operator_email"));
+  return owed.map(({ payload }) => /"dueAt":(\d+)/.exec(payload)?.[1]);
+}
+
+/**
+Approves the subject's Review row, as the operator who read it now.
+*/
+async function approve(subjectId: string): Promise<void> {
+  const [row] = await core()
+    .select({ id: reviewQueue.id })
+    .from(reviewQueue)
+    .where(eq(reviewQueue.subjectId, subjectId));
+  expect(await resolveReview(row?.id ?? "", "op-one", "approve")).toBe(
+    "resolved",
+  );
+}
+
+describe("a runner's report of an intimate image after their report for another reason", () => {
+  beforeEach(() => {
+    Reflect.set(env, "ADMIN_USER_IDS", "op-one");
+  });
+
+  it("takes the first one's place, hides at once and alerts, due from now", async () => {
+    const { reporterId, subjectId } = await reportedAsSpam();
+    const before = nowSeconds();
+
+    const again = await reportAgain(reporterId, subjectId, "intimate");
+
+    expect(again).toStrictEqual({
+      status: "filed",
+      reporterCount: 1,
+      hiddenPendingReview: true,
+    });
+    const [stored, ...others] = await reportsOn(subjectId);
+    expect(others).toStrictEqual([]);
+    expect(stored).toMatchObject({ reporterId, reason: "intimate" });
+    // The first one's note went with it.
+    expect(stored?.note ?? "none").toBe("none");
+    expect(stored?.createdAt).toBeGreaterThanOrEqual(before);
+    expect(await statusOf(subjectId)).toBe("hidden_pending_review");
+    expect(await queueRowOf(subjectId)).toStrictEqual({
+      status: "pending",
+      hid: 2,
+    });
+    expect(await alertsOwed()).toStrictEqual([
+      String((stored?.createdAt ?? 0) + REMOVAL_DUE_SECONDS),
+    ]);
+  });
+
+  it("keeps the new note", async () => {
+    const { reporterId, subjectId } = await reportedAsSpam();
+
+    await reportAgain(reporterId, subjectId, "intimate", "it is me");
+
+    expect(await reportsOn(subjectId)).toMatchObject([{ note: "it is me" }]);
+  });
+
+  it("counts the runner once, beside another who reported it", async () => {
+    const { reporterId, subjectId } = await reportedAsSpam();
+    await reportAgain(await makeUser(), subjectId, "other");
+
+    const again = await reportAgain(reporterId, subjectId, "intimate");
+
+    expect(again).toMatchObject({ reporterCount: 2 });
+    expect(await reportsOn(subjectId)).toHaveLength(2);
+  });
+
+  it("does so after a person approved the subject, and is told of the next decision too", async () => {
+    const { reporterId, subjectId } = await reportedAsSpam();
+    const bystander = await makeUser();
+    await reportAgain(bystander, subjectId, "other");
+    await core()
+      .update(reports)
+      .set({ createdAt: nowSeconds() - 1000 })
+      .where(eq(reports.reporterId, bystander));
+    await approve(subjectId);
+    const told = nowSeconds() - 500;
+    await core().update(notifications).set({ read: true, createdAt: told });
+
+    expect(await reportAgain(reporterId, subjectId, "intimate")).toMatchObject({
+      hiddenPendingReview: true,
+    });
+    expect(await statusOf(subjectId)).toBe("hidden_pending_review");
+    expect(await alertsOwed()).toHaveLength(1);
+    await approve(subjectId);
+
+    const kept = await core()
+      .select({ userId: notifications.userId, read: notifications.read })
+      .from(notifications)
+      .where(eq(notifications.kind, "report_kept"));
+    expect(kept).toHaveLength(2);
+    expect(kept).toContainEqual({ userId: reporterId, read: false });
+    // Their report was answered the first time.
+    expect(kept).toContainEqual({ userId: bystander, read: true });
+  });
+
+  it("tells a runner again of the next decision when the last came in their report's own second", async () => {
+    const { reporterId, subjectId } = await reportedAsSpam();
+    await approve(subjectId);
+    const at = nowSeconds() - 500;
+    await core().update(notifications).set({ read: true, createdAt: at });
+    await core().update(reports).set({ createdAt: at });
+    await reportAgain(await makeUser(), subjectId, "other");
+
+    await approve(subjectId);
+
+    const theirs = await core()
+      .select({ read: notifications.read })
+      .from(notifications)
       .where(
-        and(eq(reports.reporterId, reporter), eq(reports.subjectId, subject)),
+        and(
+          eq(notifications.kind, "report_kept"),
+          eq(notifications.userId, reporterId),
+        ),
       );
-    expect(stored?.reason).toBe("spam");
-    expect(await queueRowOf(subject)).toBeUndefined();
+    expect(theirs).toStrictEqual([{ read: false }]);
+  });
+
+  it("is recorded no earlier than the runner was last told of the subject", async () => {
+    const { reporterId, subjectId } = await reportedAsSpam();
+    const other = await makeUser();
+    await reportAgain(other, subjectId, "other");
+    await approve(subjectId);
+    // Told by a Worker whose clock is ahead of this one's.
+    const told = nowSeconds() + 5;
+    await core().update(notifications).set({ createdAt: told });
+    await core()
+      .update(notifications)
+      .set({ createdAt: told + 5 })
+      .where(eq(notifications.userId, other));
+    await core()
+      .insert(notifications)
+      .values(
+        [
+          { kind: "report_kept", subjectId: "another" } as const,
+          { kind: "content_kept", subjectId } as const,
+        ].map((row) => ({
+          ...row,
+          id: newUlid(),
+          userId: reporterId,
+          body: "Told.",
+          read: false,
+          createdAt: told + 5,
+        })),
+      );
+
+    await reportAgain(reporterId, subjectId, "intimate");
+
+    const filed = await reportsOn(subjectId);
+    expect(filed.find((row) => row.reporterId === reporterId)).toMatchObject({
+      reason: "intimate",
+      createdAt: told,
+    });
+  });
+
+  it("is one report when the press is sent again: no second alert, and the same 48 hours", async () => {
+    const { reporterId, subjectId } = await reportedAsSpam();
+    await reportAgain(reporterId, subjectId, "intimate");
+    const filedAt = nowSeconds() - 300;
+    await core().update(reports).set({ createdAt: filedAt });
+    const first = await reportsOn(subjectId);
+    const queued = await queueRowOf(subjectId);
+    await core().delete(outbox);
+
+    expect(await reportAgain(reporterId, subjectId, "intimate")).toMatchObject({
+      status: "filed",
+      reporterCount: 1,
+    });
+
+    expect(await reportsOn(subjectId)).toStrictEqual(first);
+    expect(await queueRowOf(subjectId)).toStrictEqual(queued);
+    expect(await alertsOwed()).toStrictEqual([]);
+  });
+
+  it("ends as one report and one alert when two arrive at once", async () => {
+    const { reporterId, subjectId } = await reportedAsSpam();
+    onTestFinished(() => {
+      vi.restoreAllMocks();
+    });
+    // The twin files whole, after this one read that it takes the place.
+    let twin: unknown;
+    const gap = beforeNextWriteBatch(async () => {
+      vi.restoreAllMocks();
+      twin = await reportAgain(reporterId, subjectId, "intimate");
+    });
+
+    const late = await reportAgain(reporterId, subjectId, "intimate");
+
+    expect(gap.fired()).toBe(true);
+    expect(twin).toMatchObject({ hiddenPendingReview: true });
+    expect(late).toMatchObject({ status: "filed", reporterCount: 1 });
+    expect(await reportsOn(subjectId)).toHaveLength(1);
+    expect(await alertsOwed()).toHaveLength(1);
+  });
+
+  it("is refused past the day's reports, and leaves the first as it was", async () => {
+    const { reporterId, subjectId } = await reportedAsSpam();
+    const first = await reportsOn(subjectId);
+    await core()
+      .update(rateLimits)
+      .set({ count: REPORTS_PER_DAY })
+      .where(
+        and(
+          eq(rateLimits.kind, "report-runner"),
+          eq(rateLimits.subject, reporterId),
+        ),
+      );
+
+    expect(await reportAgain(reporterId, subjectId, "intimate")).toStrictEqual({
+      status: "limited",
+    });
+
+    expect(await reportsOn(subjectId)).toStrictEqual(first);
+    expect(await statusOf(subjectId)).toBe("ok");
   });
 });
 
@@ -841,7 +1092,7 @@ describe("one bar for the request and the sweep (design 232)", () => {
       reason: "spam",
     });
 
-    const outcome = await reconcileUnhiddenReports(oweInCore, noPurge);
+    const outcome = await reconcileUnhiddenReports(oweInCoreWhere, noPurge);
 
     expect(outcome.found).toBe(0);
     expect(await statusOf(subject)).toBe("ok");
@@ -853,7 +1104,7 @@ describe("one bar for the request and the sweep (design 232)", () => {
     await filedWithoutHide(over, ["spam", "other"]);
     await filedWithoutHide(under, ["spam", "spam"]);
 
-    const outcome = await reconcileUnhiddenReports(oweInCore, noPurge);
+    const outcome = await reconcileUnhiddenReports(oweInCoreWhere, noPurge);
 
     expect(outcome.found).toBe(1);
     expect(await statusOf(over)).toBe("hidden_pending_review");
@@ -864,30 +1115,11 @@ describe("one bar for the request and the sweep (design 232)", () => {
     const subject = await kit();
     await filedWithoutHide(subject, ["spam", "spam", "spam"]);
 
-    const outcome = await reconcileUnhiddenReports(oweInCore, noPurge);
+    const outcome = await reconcileUnhiddenReports(oweInCoreWhere, noPurge);
 
     expect(outcome.found).toBe(1);
   });
 });
-
-/**
- * The core binding, with `before` landing just ahead of a report's one
- * batch, its hide: after it counted the reports over the bar.
- */
-function landingBeforeTheHide(before: () => Promise<unknown>): void {
-  const binding = env.DIALED_CORE;
-  const batch: D1Database["batch"] = binding.batch.bind(binding);
-  const spy = vi
-    .spyOn(binding, "batch")
-    .mockImplementation(async <T>(statements: D1PreparedStatement[]) => {
-      spy.mockRestore();
-      await before();
-      return batch<T>(statements);
-    });
-  onTestFinished(() => {
-    spy.mockRestore();
-  });
-}
 
 async function unreadHiddenNotices() {
   return core()
@@ -933,7 +1165,11 @@ describe("a photo's report when an Approve lands between its count and its hide"
       return found?.screenStatus;
     };
     const approved: { status?: string | undefined } = {};
-    landingBeforeTheHide(async () => {
+    onTestFinished(() => {
+      vi.restoreAllMocks();
+    });
+    // Its second batch is its hide, after it counted itself over the bar.
+    const gap = beforeWriteBatch(2, async () => {
       await resolveReview(row.id, await makeUser(), "approve");
       approved.status = await screenStatus();
     });
@@ -945,6 +1181,7 @@ describe("a photo's report when an Approve lands between its count and its hide"
       reason: "explicit",
     });
 
+    expect(gap.fired()).toBe(true);
     // As the Approve left it: back out of the hide, not hidden again.
     expect(approved.status).not.toBe("hidden_pending_review");
     expect(await screenStatus()).toBe(approved.status);

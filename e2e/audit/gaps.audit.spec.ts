@@ -4,11 +4,11 @@
  * flight, Strava, a run with no weather, a brand-new runner, onboarding
  * with real data and the Desk's removal requests. Seeded, fictional data
  * only (`e2e/audit/gaps-plan.ts`, over the dense seed). Runs only in the
- * `audit` project, while `AUDIT_SHOTS` is set, after `dense.audit.spec.ts`;
+ * `audit-*` projects, while `AUDIT_SHOTS` is set, after `dense.audit.spec.ts`;
  * the skill `styling-audit` has the run.
  */
 import type { Page } from "@playwright/test";
-import { and, eq, gt, notLike, sql } from "drizzle-orm";
+import { and, eq, gt, isNull, notLike, sql } from "drizzle-orm";
 
 import {
   entryPhotos,
@@ -29,7 +29,15 @@ import { GARMIN_OWNER_ID } from "../garmin/stub-runs";
 import { expect, test } from "../support/a11y";
 import { signInAsKnownUser } from "../support/known-user";
 import { withLocalDb } from "../support/local-db";
-import { attempt, note, press, see, settle, shoot } from "./capture";
+import {
+  attempt,
+  note,
+  press,
+  pressAndShoot,
+  see,
+  settle,
+  shoot,
+} from "./capture";
 import {
   EMPTY_HANDLE,
   EMPTY_ID,
@@ -42,10 +50,19 @@ import {
   seedGaps,
   settleRunner,
 } from "./gaps-db";
-import { MAYA_HANDLE, MAYA_ID, readSeed, settleMaya } from "./seed-db";
+import {
+  MAYA_HANDLE,
+  MAYA_ID,
+  readSeed,
+  servePublicPhotos,
+  settleMaya,
+} from "./seed-db";
 
 test.use({ a11yMode: "collect" });
 test.describe.configure({ mode: "default" });
+test.beforeEach(async ({ page }) => {
+  await servePublicPhotos(page);
+});
 
 const DROP = '[data-part="drop-zone"]';
 const SERVER_FN = "**/_serverFn/**";
@@ -278,6 +295,10 @@ test.describe("as the dense runner", () => {
     const athleteId = String(
       900_000_000 + Math.floor(nowSeconds() % 1_000_000),
     );
+    const unpaired = and(
+      eq(runs.userId, MAYA_ID),
+      isNull(runs.reminderMatchedAt),
+    );
     try {
       await see(page, "/runs/strava-callback?error=access_denied");
       await see(
@@ -296,6 +317,12 @@ test.describe("as the dense runner", () => {
             refreshToken: `audit-refresh-${athleteId}`,
             connectedAt: nowSeconds() - 9 * 86_400,
           }),
+          // A run uploaded lately and not yet paired would answer this
+          // reminder before it is written (`reminder-match.ts`).
+          core
+            .update(runs)
+            .set({ reminderMatchedAt: nowSeconds() })
+            .where(unpaired),
         ]);
       });
       // The placeholder key CI's `.dev.vars` carries (design 227).
@@ -326,6 +353,15 @@ test.describe("as the dense runner", () => {
           expect(landed.length).toBeGreaterThan(0);
         }).toPass({ timeout: 30_000 });
         await see(page, "/notifications", "strava");
+        // The row opens the upload on the reminder's day (R55·183, R56·250).
+        await page
+          .getByRole("main")
+          .locator('a[href*="/runs/new?date="]')
+          .first()
+          .click({ timeout: 4000 });
+        await page.waitForURL("**/runs/new?**", { timeout: 15_000 });
+        await expect(page.locator("[data-part='reminder-day']")).toBeVisible();
+        await shoot(page, "A1 from a strava reminder");
       });
       await see(page, "/runs/strava", "connected");
       await press(
@@ -494,20 +530,13 @@ test.describe("as the dense runner", () => {
       );
       // Only an intimate-image report has a receipt (round 42); any other
       // reason closes the sheet on a status line.
-      await press(
+      await pressAndShoot(
         page,
         page.getByRole("radio", {
           name: "It's an intimate image of someone, shared without their consent",
         }),
         "report sheet, intimate picked",
       );
-      await attempt("report sheet, confirmation ticked", async () => {
-        await page
-          .locator("dialog[open]")
-          .getByRole("checkbox")
-          .first()
-          .check({ timeout: 2000 });
-      });
       await press(
         page,
         page.getByRole("button", { name: "Send report" }),
@@ -522,15 +551,16 @@ test.describe("as the dense runner", () => {
       page.getByRole("button", { name: /^Report or block /u }),
       "report or block sheet",
     );
-    await press(
+    await pressAndShoot(
       page,
-      page.getByRole("radio", { name: "Harassment aimed at someone" }),
+      page.getByRole("radio", { name: "They're harassing someone" }),
       "report or block, a reason picked",
     );
-    await press(
+    // R55·214: blocking is a way out of its own, with its own confirm.
+    await pressAndShoot(
       page,
-      page.getByRole("checkbox", { name: /^Block .* as well$/u }),
-      "report or block, block ticked",
+      page.getByRole("button", { name: "Block without reporting" }),
+      "report or block, block chosen",
     );
   });
 
@@ -619,19 +649,6 @@ async function findCity(
   });
 }
 
-/**
-Opens the Closet from the feed's tab bar, which loads a route. Settles
-once the click has, which a held route's loader can delay: hold the
-promise and await it after releasing the route.
-*/
-function tabToCloset(page: Page): Promise<void> {
-  return page
-    .locator("[data-slot='tab-bar']")
-    .getByRole("link", { name: "Closet" })
-    .first()
-    .click({ timeout: 5000 });
-}
-
 const EMPTY_PATHS = [
   "/closet",
   "/runs",
@@ -655,7 +672,7 @@ const EMPTY_PATHS = [
 ];
 
 test.describe("a brand-new runner, location refused", () => {
-  test("10 empty states, the city finder, system states", async ({ page }) => {
+  test("10 empty states, the city finder", async ({ page }) => {
     await signInAsKnownUser(page, EMPTY_ID, EMPTY_HANDLE);
     await resetRunner(EMPTY_ID);
     await settleRunner(EMPTY_ID, undefined);
@@ -711,46 +728,6 @@ test.describe("a brand-new runner, location refused", () => {
       await box.press("Enter");
       await shoot(page, "search, no results");
     });
-
-    // X3 slow route, then X2 loader failed.
-    await page.setViewportSize({ width: 390, height: 844 });
-    await attempt("X3 slow route", async () => {
-      await see(page, "/feed", "slow");
-      const gate = Promise.withResolvers<undefined>();
-      await page.route(SERVER_FN, async (route) => {
-        await gate.promise;
-        await route.fallback();
-      });
-      const tapping = tabToCloset(page);
-      await expect(page.locator("[data-part='tab-bar']").first()).toBeVisible({
-        timeout: 5000,
-      });
-      await shoot(page, "X3 slow route");
-      gate.resolve(undefined);
-      await tapping;
-      await page.unroute(SERVER_FN);
-    });
-    await attempt("X2 loader failed", async () => {
-      await see(page, "/feed", "broken");
-      await page.route(SERVER_FN, (route) =>
-        route.fulfill({ status: 500, body: "{}" }),
-      );
-      await tabToCloset(page);
-      await expect(page.locator("[data-part='system-state']")).toBeVisible({
-        timeout: 15_000,
-      });
-      await shoot(page, "X2 loader failed");
-      await page.unroute(SERVER_FN);
-    });
-    await page.unrouteAll({ behavior: "ignoreErrors" });
-    await attempt("offline", async () => {
-      await see(page, "/feed", "offline");
-      await page.context().setOffline(true);
-      await tabToCloset(page);
-      await expect(page.locator("body")).toBeVisible({ timeout: 5000 });
-      await shoot(page, "offline");
-    });
-    await page.context().setOffline(false);
   });
 });
 
@@ -863,8 +840,11 @@ test.describe("onboarding with real data", () => {
       await page.getByRole("button", { name: "Add by hand" }).click();
       await page.getByRole("button", { name: "Name it" }).first().click();
       await shoot(page, "P2.5 a row open");
-      await page.getByLabel("Brand").fill("Smartwool");
-      await page.getByLabel("Model").fill("Intraknit Thermal Merino 200 Crew");
+      await page.getByRole("textbox", { name: "Brand" }).fill("Smartwool");
+      // By role: the suggestions under it are a group named for the model too.
+      await page
+        .getByRole("textbox", { name: "Model" })
+        .fill("Intraknit Thermal Merino 200 Crew");
       await shoot(page, "P2.5 a row open, typed");
       await page.getByRole("button", { name: "Save" }).click();
       await expect(page.getByText(/1 of \d+ named/u)).toBeVisible({
@@ -953,7 +933,7 @@ test("13 desk: removal requests, holds, quarantine, the match grid, close accoun
       .click({ timeout: 8000 });
     await settle(page);
     await page.getByRole("button", { name: "Close account" }).last().click();
-    await shoot(page, "close account, empty submit or opened");
+    await shoot(page, "close account, submitted empty");
     await page
       .getByRole("textbox", { name: "Why" })
       .fill(

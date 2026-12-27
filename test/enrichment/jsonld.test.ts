@@ -350,6 +350,126 @@ describe("the JSON-LD rung", () => {
   });
 });
 
+function product(name: string | undefined, fields: object = {}): object {
+  return { "@type": "Product", name, ...fields };
+}
+
+/**
+ * The shape of the Zappos page behind #1758, from design 364's eval: the
+ * page is the single pair (product 8570590), and its recommended products
+ * are marked up ahead of it, the 3-pack first. Written out here rather than
+ * stored, because the page is the shop's.
+ */
+describe("the page's own product, among the ones it recommends (#1758)", () => {
+  const OWN_URL = new URL(
+    "https://www.zappos.com/p/feetures-elite-light-cushion-no-show-tab/product/8570590",
+  );
+  const OWN = "Elite Light Cushion No Show Tab";
+  const PACK = `${OWN} 3-Pair Pack`;
+
+  function nameOf(
+    products: readonly object[],
+    { head = "", url = OWN_URL }: { head?: string; url?: URL } = {},
+  ): string | undefined {
+    const html = pageWith(...products.map((one) => JSON.stringify(one)));
+    return jsonLdExtractor.extract(url, `${head}${html}`)?.name;
+  }
+
+  it("reads the page's own product when fifteen others come first", () => {
+    const recommended = Array.from({ length: 15 }, (_, index) =>
+      product(index === 0 ? PACK : `Recommended Sock ${String(index)}`, {
+        url: `https://www.zappos.com/p/other/product/${String(8_187_716 + index)}`,
+      }),
+    );
+    const own = product(OWN, { sku: "8570590", aggregateRating: {} });
+    const head = `<meta property="og:title" content="Unisex Feetures ${OWN}"><title>Unisex Feetures ${OWN}</title>`;
+    expect(nameOf([...recommended, own], { head })).toBe(OWN);
+  });
+
+  it.each([
+    ["its url", { url: OWN_URL.href }],
+    ["its @id", { "@id": OWN_URL.href }],
+    ["a url with a variant's query", { url: `${OWN_URL.href}?color=9` }],
+    ["a url with a slash at its end", { url: `${OWN_URL.href}/` }],
+    ["a url with no host", { url: OWN_URL.pathname }],
+    ["an @id that is a hash on the page", { "@id": "#product" }],
+  ])("knows the page's own by %s", (_label, fields) => {
+    const other = { url: "https://www.zappos.com/p/other/product/1" };
+    expect(nameOf([product(PACK, other), product(OWN, fields)])).toBe(OWN);
+  });
+
+  it("reads a page address with a slash at its end as the same page", () => {
+    const products = [product(PACK), product(OWN, { url: OWN_URL.href })];
+    expect(nameOf(products, { url: new URL(`${OWN_URL.href}/`) })).toBe(OWN);
+  });
+
+  it.each([
+    ["the same path on another host", `https://other.com${OWN_URL.pathname}`],
+    ["another path on this host", "https://www.zappos.com/p/other/product/1"],
+    ["no address at all", "https://"],
+  ])("does not take %s for the page", (_label, url) => {
+    expect(nameOf([product(PACK), product(OWN, { url })])).toBe(PACK);
+  });
+
+  it.each([
+    ["og:title", `<meta property="og:title" content="Feetures ${OWN}">`],
+    ["<title>", `<title>${OWN} | Zappos</title>`],
+  ])("knows the page's own by the %s that names it", (_label, head) => {
+    expect(nameOf([product(PACK), product(OWN)], { head })).toBe(OWN);
+  });
+
+  it("does not take a product with no name, or no word in it, as named", () => {
+    const head = `<title>${OWN}</title>`;
+    const unnamed = product(undefined, { brand: "Feetures" });
+    expect(nameOf([unnamed, product(OWN)], { head })).toBe(OWN);
+    expect(nameOf([product("—"), product(OWN)], { head })).toBe(OWN);
+  });
+
+  it.each([
+    ["aggregateRating", { aggregateRating: { ratingValue: 4.5 } }],
+    ["review", { review: [] }],
+  ])("knows the page's own by its %s, when nothing else says", (_l, fields) => {
+    expect(nameOf([product(PACK), product(OWN, fields)])).toBe(OWN);
+  });
+
+  it("puts the address over the title, and the title over reviews", () => {
+    const head = `<title>${PACK}</title>`;
+    const reviewed = { aggregateRating: {} };
+    expect(
+      nameOf([product(PACK, reviewed), product(OWN, { url: OWN_URL.href })], {
+        head,
+      }),
+    ).toBe(OWN);
+    expect(nameOf([product("Socks", reviewed), product(PACK)], { head })).toBe(
+      PACK,
+    );
+  });
+
+  it("settles a tie on one sign by the next", () => {
+    const here = { "@id": "#product" };
+    const head = `<title>${OWN}</title>`;
+    expect(nameOf([product(PACK, here), product(OWN, here)], { head })).toBe(
+      OWN,
+    );
+  });
+
+  it("takes the first when nothing tells them apart", () => {
+    expect(nameOf([product(PACK), product(OWN)])).toBe(PACK);
+  });
+
+  it("finds it among products in one block's list", () => {
+    const graph = {
+      "@graph": [product(PACK), product(OWN, { url: OWN_URL.href })],
+    };
+    expect(nameOf([graph])).toBe(OWN);
+  });
+
+  it("reads a product inside another as part of it, not as the page's", () => {
+    const related = product(PACK, { url: OWN_URL.href });
+    expect(nameOf([product(OWN, { isRelatedTo: related })])).toBe(OWN);
+  });
+});
+
 /**
 The rung's read of a Product with this audience.
 */

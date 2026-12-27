@@ -214,7 +214,8 @@ CI fills it (`ci.yml`'s `card-assets-build` and `card-assets-upload`
 jobs, design 343). A set is uploaded once, under its hash, and marked
 `fonts/.uploaded-<hash>`. An Actions cache keyed on the hash remembers
 the upload, so a deploy whose set is already there builds and uploads
-nothing. The upload uses a token scoped to this bucket alone (§7).
+nothing. Each face's folder ends in a hash of how it was cut, so a new
+set goes beside the old one and a rolled-back Worker still finds its own. The upload uses a token scoped to this bucket alone (§7).
 
 ### The evidence bucket (to create; no binding)
 
@@ -733,6 +734,20 @@ Its diff is public from the moment the PR opens, so keep the PR open only
 as long as its checks take; the time from merge to 100% is the window.
 The fix's design doc is in the private home (`.claude/rules/publishing.md`,
 §Security fixes).
+
+### A full mutation run before a release
+
+Main's full Mutation run is nightly, so main can be a day ahead of its last
+one. Before a TestFlight build, and before the public launch, start one by hand
+and wait for green, about four hours:
+
+```sh
+gh workflow run mutation.yml --ref main
+gh run list --workflow mutation.yml --event workflow_dispatch --limit 1
+```
+
+Its result opens or closes "Mutation is red on main", as a night's does
+(design 473).
 
 ### Rolling back the Worker
 

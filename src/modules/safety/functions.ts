@@ -446,7 +446,7 @@ export const reviewHandleAction = createServerFn({ method: "POST" })
   });
 
 /**
-Round 27 #16: the handle becomes `@runner_NNNN`, with a reason.
+Round 27 #16: the handle becomes `@runner_NNNNNN`, with a reason.
 */
 export const forceRenameAction = createServerFn({ method: "POST" })
   .validator((input: unknown) => forceRenameInput().parse(input))

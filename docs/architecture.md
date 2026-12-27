@@ -745,7 +745,10 @@ words.
   `postbuild` runs, fails a build whose entry chunk and static imports are
   together over the budget. The number, and what raising it should come
   with, live in `scripts/check-bundle.ts`; the build prints the size every
-  time.
+  time. `sideEffects` in `package.json` says our modules only declare
+  things, so what a barrel exports loads with the page that uses it (#854).
+  A module imported only for what it does at load would be dropped from the
+  build; a test refuses one.
 - **The Desk** (`/desk`, decision D-35): the operator's surface, behind the
   admin gate as not-found for anyone else. Task 125 built the shell and
   Today; 126 adds Access (D7), 128 the ban panel and Runners.

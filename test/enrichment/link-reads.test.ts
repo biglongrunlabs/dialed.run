@@ -1759,6 +1759,59 @@ describe("the read-link job, at its edges", () => {
     expect(await readRow(readId)).toStrictEqual(before);
   });
 
+  it("retries, keeping the read pending, when the bucket cannot store the page, and the retry finishes it (#1458)", async () => {
+    const readId = await insertRead();
+    const before = await readRow(readId);
+    const put = vi
+      .spyOn(env.MEDIA, "put")
+      .mockRejectedValue(new Error("R2 is down"));
+
+    const { message, deps } = await consume(readId, serving(PAGE));
+    put.mockRestore();
+
+    expect(message.retry).toHaveBeenCalledOnce();
+    expect(message.ack).not.toHaveBeenCalled();
+    expect(deps.captureException).not.toHaveBeenCalledWith(
+      expect.any(PageFetchError),
+      expect.anything(),
+    );
+    expect(await readRow(readId)).toStrictEqual(before);
+
+    const retry = await consume(readId, serving(PAGE));
+    expect(retry.message.ack).toHaveBeenCalledOnce();
+    expect(await readRow(readId)).toMatchObject({ status: "done" });
+  });
+
+  it("retries, keeping the read pending, when the landing cannot be checked (#1458)", async () => {
+    const readId = await insertRead();
+    const before = await readRow(readId);
+
+    const { message } = await consume(readId, serving(PAGE), {
+      isLandingDenied: () => Promise.reject(new Error("D1 is down")),
+    });
+
+    expect(message.retry).toHaveBeenCalledOnce();
+    expect(message.ack).not.toHaveBeenCalled();
+    expect(await readRow(readId)).toStrictEqual(before);
+  });
+
+  it("fails a read whose fetch throws, counting the try", async () => {
+    const readId = await insertRead();
+    const down = vi
+      .fn<typeof fetch>()
+      .mockRejectedValue(new TypeError("network lost"));
+
+    const { message, deps } = await consume(readId, down);
+
+    expect(message.ack).toHaveBeenCalledOnce();
+    expect(message.retry).not.toHaveBeenCalled();
+    expect(await readRow(readId)).toMatchObject({ status: "failed", tries: 1 });
+    expect(deps.captureException).toHaveBeenCalledWith(
+      expect.any(PageFetchError),
+      { surface: "link-read", readId },
+    );
+  });
+
   it("fails a read that gets a holding page, and keeps no page of it (#1896)", async () => {
     const readId = await insertRead();
 

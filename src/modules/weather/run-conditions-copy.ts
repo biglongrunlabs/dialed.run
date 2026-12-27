@@ -6,7 +6,7 @@
  * Feed writes the other half (the entry's verdict, time and audience);
  * each half is written only by the module that owns the fact it copies.
  */
-import { eq, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import type { DrizzleD1Database } from "drizzle-orm/d1";
 
 import { runConditions, runs } from "../../db/schema-core";
@@ -70,10 +70,18 @@ export async function weatherHalfStatements(db: CoreDb, runId: string) {
  * A run is set back to `pending` by a retime, a refetch or the Desk's
  * Retry, and settling it again writes a fresh half; until then the old
  * one must not count.
+ *
+ * Asked again as the clear runs, not taken from the caller's read: a run
+ * attached since then has a fresh half, and nothing would write it again,
+ * because the cron reads only `pending` runs (#1342).
  */
 export function clearWeatherHalves(db: CoreDb, runIds: readonly string[]) {
+  const stillPending = db
+    .select({ id: runs.id })
+    .from(runs)
+    .where(and(inJsonList(runs.id, runIds), eq(runs.weatherStatus, "pending")));
   return db
     .update(runConditions)
     .set(NO_WEATHER)
-    .where(inJsonList(runConditions.runId, runIds));
+    .where(inArray(runConditions.runId, stillPending));
 }

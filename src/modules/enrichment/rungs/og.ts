@@ -28,7 +28,7 @@ const OG = "og:";
 /**
 Every og:* value on the page, first occurrence winning.
 */
-function openGraph(metas: PageRead["metas"]): Map<string, string> {
+export function openGraph(metas: PageRead["metas"]): Map<string, string> {
   const tags = new Map<string, string>();
   for (const attribs of metas) {
     // The whole property is read and the `og:` prefix checked here, rather
@@ -70,7 +70,7 @@ function pageName(
 The letters-and-digits runs, in lower case: split at every other
 character, with the empty strings between two of them dropped.
 */
-function wordsOf(text: string): string[] {
+export function wordsOf(text: string): string[] {
   return text
     .toLowerCase()
     .split(/[^\p{L}\p{N}]/u)

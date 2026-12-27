@@ -2,6 +2,9 @@
   "name": "dialed",
   "private": true,
   "type": "module",
+  "sideEffects": [
+    "**/*.css"
+  ],
   "scripts": {
     "dev": "vite dev --port ${PORT:-3000}",
     "generate-routes": "tsr generate",

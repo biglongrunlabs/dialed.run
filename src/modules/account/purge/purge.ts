@@ -695,6 +695,9 @@ function forgetAddress(db: Db, address: string) {
       // second run finds nothing (law 1)
       db.delete(table).where(eq(table.email, address)),
     ),
+    // batch-unguarded -- an address nothing was sent to lately has no count to
+    // forget; a purge forgets whatever there is, and a second run finds
+    // nothing (law 1)
     forgetSendLimits(db, address),
     // batch-unguarded -- no code's label names most addresses; a purge clears
     // whatever names this one, and nothing beside it reads a label

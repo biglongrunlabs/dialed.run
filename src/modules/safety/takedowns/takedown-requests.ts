@@ -77,11 +77,12 @@ import {
   Uncounted,
   type LimitsPosture,
   type ReceiptFor,
+  inboxKey,
 } from "../../ops/limits";
 import { adminUserIds } from "../rules";
 import { REMOVAL_DUE_SECONDS, removalDueLabel } from "../rules";
 import { subjectCacheTagsOf } from "../rules";
-import { hiddenNotice } from "../notices";
+import { givenBackNotice, hiddenNotice } from "../notices";
 import { otherPhotosOf, type OtherPhotos } from "../review";
 import { photoMatchesOf, type PhotoMatches } from "../review";
 import {
@@ -91,9 +92,9 @@ import {
   requestSubjectsOf,
   subjectPhotoKeysOf,
 } from "./request-subject";
-import { ipKey, requesterKey } from "./requester-key";
+import { ipKey } from "./requester-key";
 import { counted } from "../limits";
-import { requestHolds } from "../review";
+import { openedUnderBar, requestHolds } from "../review";
 import {
   alertRoomSql,
   blockedSql,
@@ -220,7 +221,7 @@ export async function fileTakedownRequest<Attempt extends CheckableAttempt>(
   const verdict = await deps.verify(input.attempt);
   if (!verdict.ok) return { status: "refused" };
   const keys = {
-    requesterKey: requesterKey(email),
+    requesterKey: inboxKey(email),
     ipKey: await ipKey(input.remoteIp, deps.secret),
   };
   const counted = await requestCount(db, input.posture, keys.requesterKey, now);
@@ -490,11 +491,17 @@ function subjectOutOfView(subject: TakedownSubject): SQL {
  */
 function subjectPublic(subject: TakedownSubject): SQL {
   const { table, where } = holdable(subject);
-  const onView =
-    subject.subjectType === "photo"
-      ? sql` and exists (select 1 from ${outfitEntries} where ${qualified(outfitEntries, outfitEntries.id)} = ${qualified(entryPhotos, entryPhotos.entryId)} and ${qualified(outfitEntries, outfitEntries.moderationStatus)} = ${HOLD_FROM_STATUS.entry})`
-      : sql``;
-  return sql`exists (select 1 from ${table} where ${where}${onView})`;
+  return sql`exists (select 1 from ${table} where ${where}${onKitInView(subject)})`;
+}
+
+/**
+ * For a photo's own row, that its kit is public; nothing more to ask of a
+ * kit.
+ */
+function onKitInView(subject: TakedownSubject): SQL {
+  return subject.subjectType === "photo"
+    ? sql` and exists (select 1 from ${outfitEntries} where ${qualified(outfitEntries, outfitEntries.id)} = ${qualified(entryPhotos, entryPhotos.entryId)} and ${qualified(outfitEntries, outfitEntries.moderationStatus)} = ${HOLD_FROM_STATUS.entry})`
+    : sql``;
 }
 
 /**
@@ -666,7 +673,7 @@ async function visitorCount(
  * When the requester's receipts run out, the moment they return; else
  * the receipt the request's emails are built with: the requester's
  * count, or, where this deployment does not limit, the reason none was
- * made. The receipts are counted by `requesterKey`, so every address
+ * made. The receipts are counted by `inboxKey`, so every address
  * that reaches one inbox shares one allowance. Counting is the write that
  * spends a send. It lands before the filing's batch, as the visitor's
  * count does, and a limit counts attempts: a filing whose batch fails has
@@ -801,7 +808,7 @@ function holdWrites(
   return subject === undefined
     ? []
     : [
-        visibilityWrites[subject.subjectType](db, subject.subjectId, {
+        visibilityWrites[subject.subjectType](db, subject, {
           hold: true,
           when: onlyIf,
         }),
@@ -830,7 +837,8 @@ function holdNotice(
  * A subject in one of `states`, and the row it names: by default those a
  * hold moves from (the hold's own `where`, `visibilityWrites`, so the
  * notice and the hide cannot disagree about what "public" is), or
- * `HOLD_OR_REVIEW`, which adds a subject a report already hid.
+ * `HOLD_OR_REVIEW`, which adds a subject a report already hid, or `HELD`,
+ * which a give-back moves from.
  */
 function holdable(
   subject: TakedownSubject,
@@ -910,15 +918,24 @@ const SUBJECT_ROWS = {
  * - this request is the one just declined (`declinedAt` is the
  *   decision's moment, so a batch whose claim did not land restores
  *   nothing);
- * - no review row is still open on the subject (reports hid it too, and
- *   that is a person's call still to make); and
+ * - no review row that may have hidden it is still open on the subject
+ *   (that is a person's call still to make). One a report under the bar
+ *   opened hid nothing, so it goes on waiting and holds nothing; and
  * - no other request for it still holds it (`requestHolds`).
+ *
+ * The author, told when it was hidden that they would hear the decision,
+ * is told it was left up (owner's words, D-145). That notice goes first,
+ * and only where the subject is still hidden, so it lands exactly when
+ * the give-back after it moves the subject. A batch that declines many
+ * puts every notice before the first give-back, so each is decided by what
+ * was in view before any of them. A photo whose kit is out of view was
+ * not left up, so nobody is told so; the kit's own decision tells them.
  */
 export function releaseHoldWrites(
   db: Db,
   request: { readonly id: string; readonly declinedAt: number },
   subject: TakedownSubject,
-): BatchItem<"sqlite">[] {
+): readonly [notice: BatchItem<"sqlite">, giveBack: BatchItem<"sqlite">] {
   const thisDeclined = and(
     eq(takedownRequests.id, request.id),
     eq(takedownRequests.status, "declined"),
@@ -928,6 +945,7 @@ export function releaseHoldWrites(
     eq(reviewQueue.subjectType, subject.subjectType),
     eq(reviewQueue.subjectId, subject.subjectId),
     inArray(reviewQueue.status, ["pending", "reviewing"]),
+    sql`not ${openedUnderBar()}`,
   );
   const otherHolds = requestHolds(
     sql`${and(
@@ -941,8 +959,14 @@ export function releaseHoldWrites(
     notExists(rowsWhere(db, reviewQueue, reviewOpen)),
     sql`not ${otherHolds}`,
   );
+  const held = holdable(subject, HELD);
   return [
-    visibilityWrites[subject.subjectType](db, subject.subjectId, {
+    givenBackNotice(
+      db,
+      subject,
+      sql`${when} and exists (select 1 from ${held.table} where ${held.where}${onKitInView(subject)})`,
+    ),
+    visibilityWrites[subject.subjectType](db, subject, {
       hold: false,
       when,
     }),
@@ -972,6 +996,14 @@ const HOLD_FROM = {
 } as const;
 
 /**
+The state a hold leaves, and the one a give-back moves from.
+*/
+const HELD = {
+  entry: eq(outfitEntries.moderationStatus, "hidden_pending_review"),
+  photo: eq(entryPhotos.screenStatus, "hidden_pending_review"),
+} as const;
+
+/**
  * The states a request still pins: those a hold moves from, the one a
  * report's hide or a request's hold leaves (not public, a person will
  * look), and `removed`, where a copyright hold keeps it until a
@@ -992,47 +1024,52 @@ const HOLD_OR_REVIEW = {
 } as const;
 
 /**
+A hold or a give-back, and the condition it waits on.
+*/
+interface VisibilityChange {
+  readonly hold: boolean;
+  readonly when: SQL | undefined;
+}
+
+/**
+ * The row a change moves: the subject, in a state the change starts from
+ * (`HOLD_FROM` for a hold, `HELD` for a give-back), under its `when`.
+ */
+function moved(
+  subject: TakedownSubject,
+  { hold, when }: VisibilityChange,
+): SQL | undefined {
+  return and(holdable(subject, hold ? HOLD_FROM : HELD).where, when);
+}
+
+/**
  * One subject's visibility, held or given back, per subject type: the
- * column, the state a hold leaves, the states it may start from, and
- * what a give-back restores. `when` is the give-back's extra condition.
+ * column, the state a hold leaves, and what a give-back restores.
  */
 const visibilityWrites: Record<
   TakedownSubject["subjectType"],
   (
     db: Db,
-    subjectId: string,
-    change: { readonly hold: boolean; readonly when: SQL | undefined },
+    subject: TakedownSubject,
+    change: VisibilityChange,
   ) => BatchItem<"sqlite">
 > = {
-  entry: (db, subjectId, { hold, when }) => {
-    // The hold's start is `HOLD_FROM.entry`'s one state, so a ternary
-    // inside the comparison says both directions.
-    const from = eq(
-      outfitEntries.moderationStatus,
-      hold ? HOLD_FROM_STATUS.entry : "hidden_pending_review",
-    );
+  entry: (db, subject, change) =>
     // batch-unguarded -- moves only a kit in the state this change starts from
-    // (public for a hold, held for a give-back) and under `when`; one a
-    // moderator or its owner moved since stays as it is, and the request's own
-    // row records what was held
-    return db
+    // (`moved`); one a moderator or its owner moved since stays as it is, and
+    // the request's own row records what was held
+    db
       .update(outfitEntries)
-      .set({ moderationStatus: hold ? "hidden_pending_review" : "ok" })
-      .where(and(eq(outfitEntries.id, subjectId), from, when));
-  },
-  photo: (db, subjectId, { hold, when }) => {
-    const from = hold
-      ? HOLD_FROM.photo
-      : eq(entryPhotos.screenStatus, "hidden_pending_review");
+      .set({ moderationStatus: change.hold ? "hidden_pending_review" : "ok" })
+      .where(moved(subject, change)),
+  photo: (db, subject, change) =>
     // batch-unguarded -- moves only a photo in the state this change starts
-    // from (as `HOLD_FROM` lists for a hold, held for a give-back) and under
-    // `when`; one moved since stays as it is, and the request's own row records
-    // what was held
-    return db
+    // from (`moved`); one moved since stays as it is, and the request's own row
+    // records what was held
+    db
       .update(entryPhotos)
-      .set({ screenStatus: hold ? "hidden_pending_review" : "pending" })
-      .where(and(eq(entryPhotos.id, subjectId), from, when));
-  },
+      .set({ screenStatus: change.hold ? "hidden_pending_review" : "pending" })
+      .where(moved(subject, change)),
 };
 
 export type TakedownConfirmResult = "confirmed" | "decided" | "not_found";
@@ -1085,7 +1122,7 @@ export async function confirmTakedownRequest(
   }
   const subject = await requestSubjectOf(db, request);
   const keys = {
-    requesterKey: request.requesterKey ?? requesterKey(request.requesterEmail),
+    requesterKey: request.requesterKey ?? inboxKey(request.requesterEmail),
     ipKey: request.ipKey ?? undefined,
   };
   const state = sql<HoldState>`(case when ${blockedSql(keys)} then 'blocked' when ${valveShutSql(now, subject)} then 'valve' else 'held' end)`;
@@ -1575,7 +1612,7 @@ export async function blockAndDeclineAll(
     ...(request.ipKey === null ? [] : (["ip"] as const)),
   ];
   const keyOf = {
-    email: request.requesterKey ?? requesterKey(request.requesterEmail),
+    email: request.requesterKey ?? inboxKey(request.requesterEmail),
     ip: request.ipKey,
   };
   // A row this block's batch declined.
@@ -1643,7 +1680,7 @@ export async function blockAndDeclineAll(
     const subject = subjects[index];
     return subject === undefined
       ? []
-      : releaseHoldWrites(db, { id: row.id, declinedAt: now }, subject);
+      : [releaseHoldWrites(db, { id: row.id, declinedAt: now }, subject)];
   });
   const block = (kind: "email" | "ip") =>
     // batch-unguarded -- a key already blocked stays blocked, and none is
@@ -1675,7 +1712,8 @@ export async function blockAndDeclineAll(
     // decided
     ...others.map((_row, index) => decline(index, stillOpen)),
     ...keysBlocked.map((kind) => block(kind)),
-    ...giveBacks,
+    ...giveBacks.map(([notice]) => notice),
+    ...giveBacks.map(([, giveBack]) => giveBack),
   ]);
   const ids = declined.map((row) => row.id);
   const landed = await readInChunks(ids, (chunk) =>
