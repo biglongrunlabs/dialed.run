@@ -86,6 +86,9 @@
       case .feedLoading: try await Task.sleep(for: .seconds(600))
       case .feedOffline: throw APIFailure.unreachable
       case .feedNoMore where cursor != nil: throw APIFailure.unreachable
+      case .feedNoMoreLate where cursor != nil:
+        try await Task.sleep(for: .seconds(8))
+        throw APIFailure.unreachable
       default: break
       }
       if cursor == nil, feedReads.add() == 2, scenario == .feedDrops {

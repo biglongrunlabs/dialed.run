@@ -72,7 +72,7 @@ public final class FeedModel {
   /// Why the server's latest is not shown.
   public private(set) var notice: CopyKey?
   /// Where the notice is drawn, which may be later than it comes.
-  public let noticePlace = NoticePlace()
+  public let noticePlace = NoticePlace<FeedNotice?>(nil, isInView: true)
   /// Counts the reads that failed, so that each is said, even one like the
   /// last.
   public private(set) var failures = 0
@@ -80,7 +80,12 @@ public final class FeedModel {
   /// each.
   public private(set) var reads = 0
   /// Show more, which is one attempt at a time.
-  public private(set) var paging = ControlModel()
+  public private(set) var paging = ControlModel() {
+    didSet { pagingPlace.latest = paging }
+  }
+
+  /// Show more as it is drawn, under the last post.
+  public let pagingPlace = NoticePlace(ControlModel(), isInView: false)
   public let conditions: ConditionsModel
   /// Whether the feed is scrolled to its top, where new runs are shown. Below
   /// it, they go in over what the runner is reading, and a line that comes is

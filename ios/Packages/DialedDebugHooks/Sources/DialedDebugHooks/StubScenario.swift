@@ -44,6 +44,8 @@
     case feedOffline
     /// The first page comes, and the one after it does not.
     case feedNoMore
+    /// The same, but it takes long enough to scroll away meanwhile.
+    case feedNoMoreLate
     /// The feed is there, and none of its runs is any more.
     case feedRunGone
     /// The first photo does not come. Each time the feed is read again there

@@ -154,10 +154,12 @@ private struct Posts: View {
           places.keep(held) { page.scrollTo(held.id, anchor: held.anchor) }
         }
       }
-      .onChange(of: model.paging.failures) {
+      .onChange(of: model.pagingPlace.shown.failures) { old, new in
         // The reason is under the button, where Log a run would cover it. It is
         // laid out only after this change.
-        Task { page.scrollTo(Part.foot, anchor: .bottom) }
+        if new > old, !places.isMoving {
+          Task { page.scrollTo(Part.foot, anchor: .bottom) }
+        }
       }
     }
   }
@@ -184,6 +186,10 @@ private struct Posts: View {
           foot.padding(.vertical, Space.step6)
         }
         .id(Part.foot)
+        .onGeometryChange(for: Bool.self) { PostPlace($0)?.isInView == true } action: { isInView in
+          model.pagingPlace.isInView = isInView
+        }
+        .onDisappear { model.pagingPlace.isInView = false }
       }
     }
   }
@@ -198,10 +204,10 @@ private struct Posts: View {
     case .nothing:
       EmptyView()
     case .offered:
-      ControlAction(model.paging, ifItFails: .feed(.notMore), run: showMore) {
+      ControlAction(model.pagingPlace.shown, ifItFails: .feed(.notMore), run: showMore) {
         SubmitButton(
           ButtonWords(.feed(.showMore), working: .feed(.showingMore)), .secondary,
-          isSending: model.paging.isSending, action: showMore
+          isSending: model.pagingPlace.shown.isSending, action: showMore
         )
       }
     case .end:

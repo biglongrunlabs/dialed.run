@@ -37,6 +37,45 @@ final class FeedScreenTests: XCTestCase {
     keepScreenshot(of: page.app, "feed, no more")
   }
 
+  /// More did not come, and then the feed is read again from its top.
+  @MainActor
+  func testAReadThatWorksAfterMoreDidNotComeStaysAtTheTop() {
+    let page = openFeed("feedNoMore")
+    press("Show more", on: page)
+    expect(page.text(containing: "Couldn't load more"), "what failed")
+    let following = goToTheTop(of: page)
+    let before = following.frame.minY
+    closeTheReport(of: "@dana_k", on: page)
+    XCTAssertFalse(following.wait(for: \.isHittable, toEqual: false, timeout: 4), "still at the top")
+    XCTAssertEqual(following.frame.minY, before, accuracy: 2, "where it was")
+  }
+
+  /// More does not come, and the runner has gone back up meanwhile.
+  @MainActor
+  func testWhenMoreDoesNotComeLateItSaysSoAtTheEnd() {
+    let page = openFeed("feedNoMoreLate")
+    press("Show more", on: page)
+    let following = goToTheTop(of: page)
+    XCTAssertFalse(following.wait(for: \.isHittable, toEqual: false, timeout: 10), "still at the top")
+    let reason = page.text(containing: "Couldn't load more")
+    XCTAssertFalse(reason.exists && reason.isHittable, "the reason, at the other end")
+    for _ in 0 ..< 12 where !reason.exists || !reason.isHittable {
+      page.app.swipeUp(velocity: .slow)
+    }
+    expect(reason, "what failed")
+    XCTAssertTrue(page.button("Try again").isHittable, "clear of Log a run")
+  }
+
+  @MainActor
+  private func goToTheTop(of page: AppPage) -> XCUIElement {
+    let following = page.button("Following")
+    for _ in 0 ..< 12 where !following.isHittable {
+      page.app.swipeDown()
+    }
+    XCTAssertTrue(following.isHittable, "the top")
+    return following
+  }
+
   @MainActor
   func testWithNobodyFollowedItOffersToFindARunner() {
     let page = openFeed("feedNobody")

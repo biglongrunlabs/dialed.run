@@ -54,6 +54,17 @@ struct PostPlacesTests {
     #expect(held(among: ["1"])?.share == 0.125)
   }
 
+  @Test func `a pixel of it is enough to be in view`() {
+    func isInView(top: Double, height: Double) -> Bool {
+      PostPlace(top: top, height: height, window: 800).isInView
+    }
+    #expect(isInView(top: -399, height: 400))
+    #expect(!isInView(top: -400, height: 400))
+    #expect(isInView(top: 799, height: 400))
+    #expect(!isInView(top: 800, height: 400))
+    #expect(isInView(top: 0, height: 800))
+  }
+
   @Test func `a post out of view, or as tall as the window, is not held`() async {
     put("above", top: -400)
     put("below", top: 800)

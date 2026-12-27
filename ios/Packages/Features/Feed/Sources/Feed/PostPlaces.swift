@@ -18,12 +18,16 @@ public struct PostPlace: Equatable, Sendable {
   /// a scroll view can put the post back. Nil when the post is out of view, or
   /// as tall as the window, which has no such point.
   var share: Double? {
-    guard bottom > 0, top < window, height != window else { return nil }
+    guard isInView, height != window else { return nil }
     return top / (window - height)
   }
 
+  public var isInView: Bool {
+    bottom > 0 && top < window
+  }
+
   /// How much of the window it fills.
-  var inView: Double {
+  var filled: Double {
     max(0, min(bottom, window) - max(top, 0))
   }
 }
@@ -138,7 +142,7 @@ public final class PostPlaces {
       }
       above = place
     }
-    let filled = groups.map { $0.reduce(0) { $0 + $1.place.inView } }
+    let filled = groups.map { $0.reduce(0) { $0 + $1.place.filled } }
     return zip(groups, filled).max { $0.1 < $1.1 }?.0 ?? []
   }
 }

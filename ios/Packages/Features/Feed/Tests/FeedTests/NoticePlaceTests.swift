@@ -1,4 +1,5 @@
 import DialedAPI
+import DialedDesignCore
 import DialedDomain
 import DialedMedia
 import DialedTestSupport
@@ -21,8 +22,8 @@ final class NoticePlaceTests {
   }
 
   /// A feed with a run in it.
-  private func read() async -> FeedModel {
-    source.answer(page("1"))
+  private func read(next: String? = nil) async -> FeedModel {
+    source.answer(page("1", next: next))
     let model = FeedModel(
       source: source, waitingRuns: source,
       photos: PhotoLoader(source: source, folder: folder, clock: clock), clock: clock, stale: 300,
@@ -94,5 +95,49 @@ final class NoticePlaceTests {
     model.noticePlace.isInView = false
     model.noticePlace.isInView = true
     #expect(model.noticePlace.shown?.failures == 3)
+  }
+
+  @Test func `more that does not come is told at the end of the feed, once that is in view`() async {
+    let model = await read(next: "a")
+    let place = model.pagingPlace
+    #expect(!place.isInView)
+    place.isInView = true
+    source.during {
+      await #expect(model.paging.isSending)
+      await #expect(place.shown.isSending)
+      await MainActor.run { place.isInView = false }
+    }
+    source.fail(APIFailure.unreachable)
+    await model.showMore()
+    #expect(!model.paging.isSending)
+    #expect(place.shown.failure == nil)
+    place.isInView = true
+    #expect(place.shown == model.paging)
+    #expect(place.shown.failure?.cause == "Your connection dropped.")
+    #expect(place.shown.failures == 1)
+  }
+
+  @Test func `asked again before it was told, only the last answer is`() async {
+    let model = await read(next: "a")
+    let place = model.pagingPlace
+    source.fail(APIFailure.unreachable)
+    await model.showMore()
+    source.answer(page("2"), after: "a")
+    await model.showMore()
+    place.isInView = true
+    #expect(place.shown.failure == nil)
+    #expect(!place.shown.isSending)
+  }
+
+  @Test func `a feed that is read again takes back that more did not come`() async {
+    let model = await read(next: "a")
+    let place = model.pagingPlace
+    place.isInView = true
+    source.fail(APIFailure.unreachable)
+    await model.showMore()
+    #expect(place.shown.failures == 1)
+    source.answer(page("1", next: "a"))
+    await model.reload()
+    #expect(place.shown.failures == 0)
   }
 }
