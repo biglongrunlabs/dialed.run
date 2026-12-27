@@ -77,7 +77,11 @@ const { checkout, measured } = (() => {
   git(root, "clone", "--quiet", "--no-tags", "--branch", "main", origin, pr);
   // Beside the PR's tree, untracked, as the step's checkout has them.
   mkdirSync(path.join(pr, "scripts"));
-  for (const script of ["main-mutation-runs.sh", "main-mutation-reports.sh"])
+  for (const script of [
+    "main-mutation-runs.sh",
+    "main-mutation-reports.sh",
+    "main-mutation-due.sh",
+  ])
     copyFileSync(
       path.resolve("scripts", script),
       path.join(pr, "scripts", script),
@@ -117,7 +121,7 @@ One run on main, at the measured commit, with one shard's report.
 */
 function routes(): Record<string, unknown> {
   return {
-    "run list": [{ databaseId: RUN, headSha: measured }],
+    "run list": [{ databaseId: RUN, headSha: measured, event: "schedule" }],
     [`run download ${String(RUN)}`]: {
       files: {
         "stryker-incremental-lib-ts/stryker-incremental.json": JSON.stringify({
@@ -210,5 +214,60 @@ describe("the shards a PR runs are chosen from", () => {
     expect(run.stdout).toContain(
       "::notice::could not list main's runs; every shard runs",
     );
+  });
+});
+
+/**
+The step on main's own run, with what `main-mutation-due.sh` answers.
+*/
+function chooseOnMain(due: string, event = "schedule") {
+  const pr = path.join(checkout, "scripts/main-mutation-due.sh");
+  const real = readFileSync(pr, "utf8");
+  writeFileSync(pr, due);
+  const summary = path.join(root, "summary.md");
+  writeFileSync(summary, "");
+  try {
+    const run = chooseShards(
+      {},
+      { GITHUB_EVENT_NAME: event, GITHUB_STEP_SUMMARY: summary },
+    );
+    return { run, summary: readFileSync(summary, "utf8") };
+  } finally {
+    writeFileSync(pr, real);
+  }
+}
+
+describe("the shards main's own run takes are", () => {
+  it.each(["schedule", "push", "workflow_dispatch"])(
+    "every one when a %s run is due, and the check is told the event and the digest",
+    (event) => {
+      const { run, summary } = chooseOnMain(
+        'echo "due: asked with $1 $2"\n',
+        event,
+      );
+      expect(run.status, run.stderr).toBe(0);
+      expect(run.output).toContain('list=[{"name":"every"}]');
+      expect(run.output).toContain("relevant=true");
+      expect(summary).toBe(
+        `Main's full Mutation run, due: asked with ${event} ${DEPS}.\n`,
+      );
+    },
+  );
+
+  it("none when there is nothing to measure, and the run's summary says why", () => {
+    const { run, summary } = chooseOnMain('echo "skip: main has not moved"\n');
+    expect(run.status, run.stderr).toBe(0);
+    expect(run.output).toContain("list=[]");
+    expect(run.output).toContain("relevant=false");
+    expect(summary).toBe(
+      "Main's full Mutation run, skip: main has not moved.\n",
+    );
+  });
+
+  it("every one when the check fails", () => {
+    const { run, summary } = chooseOnMain("exit 1\n");
+    expect(run.status, run.stderr).toBe(0);
+    expect(run.output).toContain('list=[{"name":"every"}]');
+    expect(summary).toContain("due: the check itself failed");
   });
 });

@@ -22,8 +22,10 @@ file explains them and does not restate them.
    named or not, is at least seven days old on the registry and was
    published by an account that published that package before, auto-merge
    is armed. A registry or lockfile it cannot read holds the PR. GitHub merges it once every required check passes on the head
-   commit, with a merge commit, as the App, so main's deploy and its cold
-   mutation run start as they would after any merge. If the checks have
+   commit, with a merge commit, as the App, so main's deploy starts as it
+   would after any merge. So does main's cold mutation run, when the update
+   changes a package the tests can feel; otherwise the night's run covers it
+   (design 473). If the checks have
    already passed (GitHub only arms auto-merge while one is pending), the
    job merges it at once, still only at the commit it classified, or at
    that commit with the App's open-source list on top. The list can land

@@ -734,6 +734,20 @@ as long as its checks take; the time from merge to 100% is the window.
 The fix's design doc is in the private home (`.claude/rules/publishing.md`,
 §Security fixes).
 
+### A full mutation run before a release
+
+Main's full Mutation run is nightly, so main can be a day ahead of its last
+one. Before a TestFlight build, and before the public launch, start one by hand
+and wait for green, about four hours:
+
+```sh
+gh workflow run mutation.yml --ref main
+gh run list --workflow mutation.yml --event workflow_dispatch --limit 1
+```
+
+Its result opens or closes "Mutation is red on main", as a night's does
+(design 473).
+
 ### Rolling back the Worker
 
 ```sh
