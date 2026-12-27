@@ -141,7 +141,9 @@ function ownProduct(
     ({ node }) => isAt(url, node),
     ({ extracted }) => isNamedBy(titleWords, extracted.name),
     ({ node }) =>
-      REVIEW_KEYS.some((key) => Reflect.get(node, key) !== undefined),
+      ["aggregateRating", "review"].some(
+        (key) => Reflect.get(node, key) !== undefined,
+      ),
   ];
   let left = declared;
   for (const hasSign of signs) {
@@ -156,16 +158,15 @@ interface Declared {
   readonly extracted: ExtractedProduct;
 }
 
-const REVIEW_KEYS = ["aggregateRating", "review"];
-
 /**
  * Whether a product's `url` or `@id` is this page. The query and the hash
- * are left out: they pick a variant or a node on the page (`#product`).
+ * are left out: they pick a variant or a node on the page (`#product`). A
+ * field it does not give reads as the text "undefined", an address beside
+ * the page's that no page has.
  */
 function isAt(url: URL, node: object): boolean {
   return ["url", "@id"].some((key) => {
-    const written = textAt(node, key);
-    const at = written === undefined ? undefined : URL.parse(written, url);
+    const at = URL.parse(String(textAt(node, key)), url);
     return at?.host === url.host && pathOf(at) === pathOf(url);
   });
 }
