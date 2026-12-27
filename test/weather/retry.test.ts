@@ -17,6 +17,7 @@ import {
   askedEpochs,
   mockVisualCrossing,
   pinNow,
+  visualCrossingObservationFixture,
 } from "./fixtures/visual-crossing-observation";
 import { gaveUpUpsert } from "../../src/modules/ops/gave-up/gave-up";
 import { nowSeconds } from "../../src/lib/now";
@@ -258,42 +259,6 @@ describe("retryPendingWeather counts what it actually did", () => {
       failed: 0,
     });
     expect(await statusOf(runId)).toBe("pending");
-  });
-
-  it("does not warn about exhaustion when nothing was exhausted", async () => {
-    await clearPendingRuns();
-    await insertPendingRun({
-      lat: 65.1,
-      lng: 25.1,
-      startedAt: startedForWindowAge(1),
-    });
-    mockFetchJson({ unexpected: "shape" });
-    const warn = silenceWarn();
-
-    await retryPendingWeather(nothing);
-
-    expect(warn).not.toHaveBeenCalledWith(
-      expect.stringContaining("exhausted"),
-      expect.anything(),
-    );
-  });
-
-  it("names the runs it gave up on", async () => {
-    await clearPendingRuns();
-    const runId = await insertPendingRun({
-      lat: 66.1,
-      lng: 26.1,
-      startedAt: startedForWindowAge(5),
-    });
-    mockFetchJson({ unexpected: "shape" });
-    const warn = silenceWarn();
-
-    await retryPendingWeather(nothing);
-
-    // The only trace an operator gets that a run stopped retrying.
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining("exhausted"), {
-      runIds: [runId],
-    });
   });
 
   it("gives up exactly at five hours, not a second before", async () => {
@@ -611,17 +576,12 @@ describe("the cap fails only what is still pending", () => {
       startedAt: startedForWindowAge(9),
     });
     mockVisualCrossing();
-    const warn = silenceWarn();
 
     const result = await retryPendingWeather(nothing);
 
     expect(result.failed).toBe(0);
     expect(await statusOf(runId)).toBe("attached");
     expect(await gaveUpRow("weather", runId)).toBeUndefined();
-    expect(warn).not.toHaveBeenCalledWith(
-      expect.stringContaining("exhausted"),
-      expect.anything(),
-    );
   });
 
   it("leaves a band saved since the read alone: not failed, not listed", async () => {
@@ -913,5 +873,171 @@ describe("one runner's many pending runs", () => {
     // The first runner's oldest are read, oldest first; their newest waits.
     expect(await statusOf(theirs[0] ?? newUlid())).not.toBe("pending");
     expect(await statusOf(theirs.at(-1) ?? newUlid())).toBe("pending");
+  });
+});
+
+/**
+One pass, and every line it logged at `log`.
+*/
+async function linesOfPass(): Promise<unknown[][]> {
+  silenceWarn();
+  const log = vi.spyOn(console, "log").mockImplementation(nothing);
+  await retryPendingWeather(nothing);
+  return log.mock.calls;
+}
+
+/**
+ * The hourly summary (#1889): one line a firing, from which an operator
+ * reads whether waiting runs were taken, recovered or failed, and why not.
+ */
+describe("the line each firing logs", () => {
+  const NOTHING_WAITING = {
+    limit: 50,
+    selected: 0,
+    attempted: 0,
+    attached: 0,
+    errored: 0,
+    awaitingHours: 0,
+    failures: {},
+    budgetDenied: 0,
+    stillPending: 0,
+    markedFailed: 0,
+    failedOnOneTry: 0,
+  };
+
+  function line(counts: Partial<typeof NOTHING_WAITING>) {
+    return [
+      ["[weather] retry cron: pass done", { ...NOTHING_WAITING, ...counts }],
+    ];
+  }
+
+  it("says so when nothing was waiting", async () => {
+    await clearPendingRuns();
+    expect(await linesOfPass()).toStrictEqual(line({}));
+  });
+
+  it("counts every way a run can come out of one pass", async () => {
+    await clearPendingRuns();
+    const spent = newUlid();
+    await coreDb()
+      .insert(rateLimits)
+      .values(
+        countRow("weather-runner", spent, WEATHER_CALLS_PER_DAY, nowSeconds()),
+      );
+    const startedAt = startedForWindowAge(1);
+    const answers: Readonly<Record<string, () => Promise<Response>>> = {
+      "75.1": () => Promise.resolve(new Response("", { status: 503 })),
+      "75.2": () => Promise.resolve(new Response("", { status: 503 })),
+      "75.3": () =>
+        Promise.reject(new DOMException("deadline", "TimeoutError")),
+      "75.4": () =>
+        Promise.resolve(Response.json(visualCrossingObservationFixture)),
+    };
+    for (const lat of [75.1, 75.2, 75.3, 75.4]) {
+      await insertPendingRun({ lat, lng: 35.1, startedAt });
+    }
+    await insertPendingRun({ userId: spent, lat: 75.5, lng: 35.1, startedAt });
+    // Its one hour is still inside the settling margin.
+    await insertPendingRun({ lat: 75.6, lng: 35.1, startedAt: nowSeconds() });
+    // Nowhere to ask about, so it is taken and not attempted.
+    await insertPendingRun({ startedAt });
+    vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      const lat = /timeline\/([\d.]+),/.exec(urlOf(input))?.[1] ?? "";
+      return answers[lat]?.() ?? Promise.reject(new TypeError(lat));
+    });
+
+    expect(await linesOfPass()).toStrictEqual(
+      line({
+        selected: 7,
+        attempted: 6,
+        attached: 1,
+        awaitingHours: 1,
+        failures: { "http-503": 2, timeout: 1 },
+        budgetDenied: 1,
+        stillPending: 6,
+      }),
+    );
+  });
+
+  it("counts a run whose attach threw, and one settled or deleted since the read", async () => {
+    await clearPendingRuns();
+    const startedAt = startedForWindowAge(1);
+    // Oldest first, so the first one's fetch is where the others change.
+    await insertPendingRun({ lat: 76.1, lng: 36.1, startedAt });
+    const settled = await insertPendingRun({
+      lat: 76.2,
+      lng: 36.1,
+      startedAt: startedAt + 60,
+    });
+    const deleted = await insertPendingRun({
+      lat: 76.3,
+      lng: 36.1,
+      startedAt: startedAt + 120,
+    });
+    const lost = await insertPendingRun({
+      lat: 76.4,
+      lng: 36.1,
+      startedAt: startedAt + 180,
+    });
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      if (urlOf(input).includes("76.1")) {
+        await coreDb()
+          .update(runs)
+          .set({ weatherStatus: "manual" })
+          .where(eq(runs.id, settled));
+        await coreDb().delete(runs).where(eq(runs.id, deleted));
+      }
+      return Response.json(visualCrossingObservationFixture);
+    });
+    await env.DIALED_CORE.exec(
+      `CREATE TRIGGER weather_settle_lost BEFORE UPDATE ON runs WHEN NEW.id = '${lost}' AND NEW.weather_status = 'attached' BEGIN SELECT RAISE(ABORT, 'weather_settle_lost'); END`,
+    );
+
+    let lines;
+    try {
+      lines = await linesOfPass();
+    } finally {
+      await env.DIALED_CORE.exec("DROP TRIGGER weather_settle_lost");
+    }
+
+    expect(lines).toStrictEqual(
+      line({
+        selected: 4,
+        attempted: 2,
+        attached: 1,
+        errored: 1,
+        stillPending: 1,
+      }),
+    );
+  });
+
+  it("tells a run given up on after its five hours from one logged too late to have them", async () => {
+    // A run logged by hand has no import, so its window opened when its
+    // hour settled, not when it was saved. Saved two days on, it is failed
+    // by the first pass that cannot fetch, after the save's try and this.
+    await clearPendingRuns();
+    await insertPendingRun({
+      lat: 77.1,
+      lng: 37.1,
+      startedAt: startedForWindowAge(5),
+    });
+    const late = await insertPendingRun({
+      lat: 77.2,
+      lng: 37.1,
+      startedAt: startedForWindowAge(48),
+    });
+    mockFetchJson({ unexpected: "shape" });
+
+    expect(await linesOfPass()).toStrictEqual(
+      line({
+        selected: 2,
+        attempted: 2,
+        failures: { "invalid-shape": 2 },
+        markedFailed: 2,
+        failedOnOneTry: 1,
+      }),
+    );
+    expect(await statusOf(late)).toBe("failed");
+    expect(await gaveUpRow("weather", late)).toMatchObject({ tries: 1 });
   });
 });
