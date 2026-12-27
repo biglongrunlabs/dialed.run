@@ -1,4 +1,4 @@
-import { minVersion } from "semver";
+import { coerce, lt, minVersion } from "semver";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
@@ -6,10 +6,11 @@ import dependabotSource from "../../.github/dependabot.yml?raw";
 import manifestSource from "../../package.json?raw";
 
 /**
- * A major Dependabot is told to skip is skipped until someone deletes the
- * entry, and nothing else says it is there. So each entry names the major
- * it holds back and the issue that ends it, as `# 81: why. #2191`, and
- * fails here once package.json has reached that major.
+ * A version Dependabot is told to skip is skipped until someone deletes the
+ * entry, and nothing else says it is there. So each entry names the first
+ * version it holds back, a major or a minor, and the issue that ends it, as
+ * `# 81: why. #2191` or `# 1.3: why. #2369`, and fails here once
+ * package.json has reached that version.
  */
 
 /**
@@ -52,16 +53,18 @@ function problemWith(
   versions: Readonly<Record<string, string>>,
 ): string | undefined {
   if (STANDING.has(name)) return undefined;
-  const held = /^(?<major>\d+): .*#\d+$/u.exec(comment)?.groups?.major;
-  if (held === undefined) {
-    return `${name}: its comment is not "<major>: why. #<issue>"`;
+  const held = coerce(
+    /^(?<version>\d+(?:\.\d+)?): .*#\d+$/u.exec(comment)?.groups?.version,
+  );
+  if (held === null) {
+    return `${name}: its comment is not "<version>: why. #<issue>"`;
   }
   const range = versions[name];
   if (range === undefined) return `${name}: not in package.json`;
-  const major = minVersion(range)?.major ?? 0;
-  return major < Number(held)
+  const current = minVersion(range);
+  return current !== null && lt(current, held)
     ? undefined
-    : `${name}: package.json is on ${String(major)}, so delete the entry`;
+    : `${name}: package.json is on ${range}, so delete the entry`;
 }
 
 function problems(
@@ -84,8 +87,8 @@ const HELD = `
       - dependency-name: "bare-lib"
 `;
 
-describe("Dependabot's ignored majors", () => {
-  it("each name the major held and its issue, and are not yet reached", () => {
+describe("Dependabot's ignored versions", () => {
+  it("each name the version held and its issue, and are not yet reached", () => {
     const ignores = ignoresIn(dependabotSource);
     const { dependencies, devDependencies } = manifestSchema.parse(
       JSON.parse(manifestSource),
@@ -105,11 +108,26 @@ describe("Dependabot's ignored majors", () => {
   });
 
   it.each([
-    ["^3.9.0", []],
-    ["^4.0.0", ["leaf-lib: package.json is on 4, so delete the entry"]],
-    ["5.1.0", ["leaf-lib: package.json is on 5, so delete the entry"]],
-  ])("judges major 4 held against %s", (range, expected) => {
-    const ignore = { name: "leaf-lib", comment: "4: why. #12" };
+    ["4", "^3.9.0", []],
+    [
+      "4",
+      "^4.0.0",
+      ["leaf-lib: package.json is on ^4.0.0, so delete the entry"],
+    ],
+    ["4", "5.1.0", ["leaf-lib: package.json is on 5.1.0, so delete the entry"]],
+    ["1.3", "^1.2.9", []],
+    [
+      "1.3",
+      "^1.3.0",
+      ["leaf-lib: package.json is on ^1.3.0, so delete the entry"],
+    ],
+    [
+      "1.3",
+      "2.0.0",
+      ["leaf-lib: package.json is on 2.0.0, so delete the entry"],
+    ],
+  ])("judges %s held against %s", (held, range, expected) => {
+    const ignore = { name: "leaf-lib", comment: `${held}: why. #12` };
     expect(problems([ignore], { "leaf-lib": range })).toStrictEqual(expected);
   });
 
@@ -119,7 +137,7 @@ describe("Dependabot's ignored majors", () => {
       expect(
         problems([{ name: "leaf-lib", comment }], { "leaf-lib": "3.0.0" }),
       ).toStrictEqual([
-        'leaf-lib: its comment is not "<major>: why. #<issue>"',
+        'leaf-lib: its comment is not "<version>: why. #<issue>"',
       ]);
     },
   );
