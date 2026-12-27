@@ -114,6 +114,8 @@ export function sweepOwed(now = nowSeconds()): SQL | undefined {
  */
 export const ABANDONED_PER_FIRING = 100;
 
+type Report = (error: unknown, context: Record<string, string>) => void;
+
 /**
  * Put each product the sweep has stopped re-driving (up to
  * `ABANDONED_PER_FIRING`) on the Desk's Gave
@@ -128,6 +130,7 @@ export const ABANDONED_PER_FIRING = 100;
  */
 export async function listAbandonedEnrichments(
   db: DrizzleD1Database,
+  report: Report,
   now = nowSeconds(),
 ): Promise<void> {
   const parked = and(
@@ -147,9 +150,14 @@ export async function listAbandonedEnrichments(
     .limit(ABANDONED_PER_FIRING);
   // One batch per product, each its pair: an hour's abandonments are the
   // pastes that failed a day ago, a handful, and a pair that stands alone
-  // cannot be sunk by another product's.
+  // cannot be sunk by another product's. Caught here too (#1337): the order
+  // is the same each hour, so one that throws would keep every later one off.
   for (const product of owed) {
-    await listOne(db, product, parked, now);
+    try {
+      await listOne(db, product, parked, now);
+    } catch (error) {
+      report(error, { surface: "enrichment-abandon", productId: product.id });
+    }
   }
 }
 
