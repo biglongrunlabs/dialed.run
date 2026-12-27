@@ -13,7 +13,7 @@ import { gaveUp, idempotencyKeys, imports, runs } from "../../db/schema-core";
 import { primaryCoreDb, type PrimaryCoreDb } from "../../env";
 import { pinPrimary } from "../../lib/sql/d1-session";
 import type { ManualSky, WeatherObservation } from "../../lib/contracts";
-import { ulidSchema, type Ulid } from "../../lib/ids";
+import { ulidSchema, ulidSeconds, type Ulid } from "../../lib/ids";
 import { runnerWeatherBudget } from "./budget";
 import type { SpendWeatherCall } from "./budget";
 import { weatherProvider } from "./provider";
@@ -75,10 +75,9 @@ const WEATHER_GAVE_UP_REASON =
 
 /**
  * The same, for a run the cron fails on its first pass already past the
- * window: an operator's Retry (which puts it back to `pending`), or a run
- * logged by hand so long after it ran that its window had already closed.
- * Either way it had one
- * try, and saying "five hours of hourly tries" again would be untrue.
+ * window: a Retry, the runner's or an operator's, puts it back to
+ * `pending`. It had one try, and saying "five hours of hourly tries" again
+ * would be untrue.
  */
 const WEATHER_LATE_TRY_REASON =
   "No weather came back for this run on its latest try, made after its five-hour window had closed.";
@@ -90,7 +89,7 @@ const WEATHER_LATE_TRY_REASON =
  * The cron fails a run on its first pass at or past five hours, so a run
  * that was pending all along is failed before its window is six hours
  * old, having had about five hourly goes. One failed later than that was not pending
- * all along — it came back after a give-up, or entered late — and had the
+ * all along — it came back after a give-up — and had the
  * one go this pass made. A run already listed adds that to its tries
  * (`gaveUpUpsert`), so a retried run counts one more, not five.
  */
@@ -430,24 +429,30 @@ export async function recordManualObservation(
 /**
  * When a pending run's five hours of tries start: when it entered the
  * system (`imports.created_at` for a file import, the Health run's own key
- * row for one the app sent, else `started_at`), or
- * when its last sampled hour settles (D-156), whichever is later.
+ * row for one the app sent, the save of one logged by hand, else
+ * `started_at`), or when its last sampled hour settles (D-156), whichever is later.
  *
  * Counting from entry alone would give up on a long run before its last
  * hour could be asked for: a three-hour run's last hour settles five
  * hours after it started, which was the whole window. So the tries that
  * count are the ones made once every hour is fetchable, and a give-up
  * still means five hourly tries at a complete run. A run that entered
- * late (a file uploaded days after, a workout a phone synced the next day)
- * is already settled, and its window opens on arrival.
+ * late (a file uploaded days after, a workout a phone synced the next day,
+ * a run typed in at the weekend) is already settled, and its window opens
+ * on arrival (#2376).
  */
 function windowOpensAt(run: {
+  id: string;
+  source: (typeof runs.$inferSelect)["source"];
   startedAt: number;
   durationS: number;
   importCreatedAt: number | null;
   sentAt: number | null;
 }): number {
-  const entered = run.importCreatedAt ?? run.sentAt ?? run.startedAt;
+  // A run logged by hand has no row that says when, but its id does: the
+  // save mints it. A Health run's id is its phone's, so it is not read.
+  const saved = run.source === "manual" ? ulidSeconds(run.id) : undefined;
+  const entered = run.importCreatedAt ?? run.sentAt ?? saved ?? run.startedAt;
   return Math.max(
     entered,
     settlesAt(lastSampledHourBucket(run.startedAt, run.durationS)),
@@ -650,8 +655,7 @@ function logPass(
     budgetDenied: budgetHeld.size,
     stillPending: unsettled.filter((id) => !failedIds.has(id)).length,
     markedFailed: failed.length,
-    // Of those, the ones that had a single try: a run logged by hand after
-    // its window had closed, or an operator's Retry (`giveUpFact`).
+    // Of those, the ones that had a single try: a Retry (`giveUpFact`).
     failedOnOneTry: failed.filter(({ age }) => isLateTry(age)).length,
   });
 }
@@ -686,6 +690,7 @@ export async function retryPendingWeather(
     .select({
       // fallow-ignore-next-line code-duplication -- fallow 3.34 matches drizzle's select/from/join/where grammar across tables; retryPendingWeather reads the runs still waiting for weather with when their import arrived
       id: runs.id,
+      source: runs.source,
       startedAt: runs.startedAt,
       durationS: runs.durationS,
       importCreatedAt: imports.createdAt,
