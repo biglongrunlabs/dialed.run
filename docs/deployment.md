@@ -214,7 +214,8 @@ CI fills it (`ci.yml`'s `card-assets-build` and `card-assets-upload`
 jobs, design 343). A set is uploaded once, under its hash, and marked
 `fonts/.uploaded-<hash>`. An Actions cache keyed on the hash remembers
 the upload, so a deploy whose set is already there builds and uploads
-nothing. The upload uses a token scoped to this bucket alone (§7).
+nothing. Each face's folder ends in a hash of how it was cut, so a new
+set goes beside the old one and a rolled-back Worker still finds its own. The upload uses a token scoped to this bucket alone (§7).
 
 ### The evidence bucket (to create; no binding)
 
