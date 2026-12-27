@@ -248,7 +248,7 @@ function DomainRow({
           onClick={() => {
             void control.run();
           }}
-          className="target text-quiet underline"
+          className="target -my-3 py-3 text-quiet underline"
         >
           <PendingLabel
             label="Undeny"
