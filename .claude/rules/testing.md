@@ -81,6 +81,9 @@ coverage teardown fails with "no spec visits it", the fix is a step in the
 journey that owns that flow, or, for an endpoint with no page, a line in
 `e2e/a11y-coverage.json`'s `unvisited` with the reason.
 
+To re-record the transcripts, run `npm run e2e:ci -- --update-snapshots`
+and commit what it lists. A green update run is also your `e2e:ci` pass.
+
 A PR that changes what a user sees records its video from a throwaway
 spec in `e2e/scratch/` (gitignored), never from the journey (skill
 `pr-demo-video`). The video is for the reviewer; the table above carries
