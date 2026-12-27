@@ -12,7 +12,7 @@
  * imported, through any chain, by a file in its scope. (f) A changed file
  * that is not code and that a string literal names counts as a change to
  * the file that names it; a folder it only takes off a path is no name
- * (design 475). (g) A changed file under `test/` that is code and
+ * (design 476). (g) A changed file under `test/` that is code and
  * not a test counts as a change to every test that can load it (design
  * 465). (a) and (b) are what the shard's `--incremental`
  * run re-tests; (c) is the module-load code per-test coverage cannot
