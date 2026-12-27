@@ -111,13 +111,15 @@ export function pageFailureReason(message: string): string {
 }
 
 /**
- * `work`, with whatever it throws made a `PageFetchError`: a try that
- * fails before the page is stored is a failed try, so each costs one
- * counted fetch. A count the database failed (`CountFailedError`) is thrown
- * as itself, for the queue to retry. The new error's message and cause are the thrown one
- * without bound values (`withoutBoundValues`): a failed D1 statement is
- * named by its first words and the database's reason, and anything else
- * as it was thrown.
+ * `work`, with whatever it throws made a `PageFetchError`, so the try is a
+ * failed one and costs one counted fetch. The product job wraps the fetch
+ * and the page's storage; a link's read wraps the fetch alone, and its
+ * storage errors are the queue's to retry (#1458). A count the database
+ * failed (`CountFailedError`) is thrown as itself, for the queue to retry.
+ * The new error's message and cause are the thrown one without bound
+ * values (`withoutBoundValues`): a failed D1 statement is named by its
+ * first words and the database's reason, and anything else as it was
+ * thrown.
  */
 export async function beforeStored<T>(work: () => Promise<T>): Promise<T> {
   try {

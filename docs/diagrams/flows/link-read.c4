@@ -86,18 +86,20 @@ views {
 
         **If it lands on a denied site, or on the shop\'s home page:** the read is a miss before anything is stored or asked. It is marked `failed`, not reported, and the job is acked.
 
-        **If the page refuses**, a holding page the proxy did not get past included, or the fetch throws before the page is stored, the read is marked `failed` with one try counted, reported, and acked. **If the proxy has no room** (a 429, or a 402 with its credits gone): the read is put off, not failed. It is reported and acked, its proxy call is given back, and it stays `pending` for the hourly sweep. A product a save named waits with it.
+        **If the page refuses**, a holding page the proxy did not get past included, or the fetch throws, the read is marked `failed` with one try counted, reported, and acked. A database error while a proxy call is counted, or while the landing is checked, is not the page\'s failure: the read stays `pending` and the queue retries the job.
 
-        A database error while a proxy call is counted is not the page\'s failure: the read stays `pending` and the queue retries the job.
+        **If the proxy has no room** (a 429, or a 402 with its credits gone): the read is put off, not failed. It is reported and acked, its proxy call is given back, and it stays `pending` for the hourly sweep. A product a save named waits with it.
       '''
       navigateTo enrichmentExtraction
     }
-    // source: src/modules/enrichment/link-reads/consume.ts fetchAndStore, pageFor; src/modules/enrichment/snapshot.ts readSnapshotKey, putPage, readSnapshot; src/modules/enrichment/bounds.ts beforeStored
+    // source: src/modules/enrichment/link-reads/consume.ts fetchAndStore, pageFor; src/modules/enrichment/snapshot.ts readSnapshotKey, putPage, readSnapshot
     cf.app.enrichment.readConsumer -> cf.mediaBucket 'stores the page under the read\'s own key' {
       notes '''
         **Guard: the stored page.** The key goes on the read\'s row as soon as the page is stored, so a redelivery reads the page back rather than fetching it again.
 
-        **Not atomic with the row.** The page goes first. If the row\'s write fails, the read is marked `failed`, one try, and the object is left with no row.
+        **Not atomic with the row.** The page goes first. If the row\'s write fails, the object is left with no row.
+
+        **If the bucket or the row\'s write fails:** the read stays `pending` and the queue retries the job. The retry fetches the page again, counted against the hour\'s 200. Nothing re-drives a failed read inside its day, so a failure here is not the read\'s.
 
         Its own prefix, so nothing that walks a product\'s pages finds it until a save names the product.
       '''

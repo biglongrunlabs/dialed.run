@@ -6,6 +6,8 @@ import {
   forcedKey,
   withForcedKey,
   indexLine,
+  laneOf,
+  MAX_PARTS,
   maxHeightFrom,
   routeOf,
   SHOT_ORDER,
@@ -13,10 +15,15 @@ import {
   ShotLedger,
   shotHeight,
   shotName,
+  shotParts,
+  shotsFor,
+  sizeAt,
   slugOf,
   STATE_ATTRIBUTES,
   stateKey,
 } from "../../e2e/audit/shot-plan";
+import { WIDE_MEDIA_QUERY } from "../../src/lib/browser/vitals";
+import { DESK_MEDIA_QUERY } from "../../src/modules/feed/kit-push";
 
 const row = (route: string, key: string) => ({
   key,
@@ -41,7 +48,9 @@ describe("routeOf", () => {
   it("keeps a segment one short of an id, and a handle whose digits are not six", () => {
     expect(routeOf("/x/abcdefghijklmno", "")).toBe("/x/abcdefghijklmno");
     expect(routeOf("/feed/u/trail_60431", "")).toBe("/feed/u/trail_60431");
-    expect(routeOf("/feed/u/trail_6043112x", "")).toBe("/feed/u/trail_6043112x");
+    expect(routeOf("/feed/u/trail_6043112x", "")).toBe(
+      "/feed/u/trail_6043112x",
+    );
     expect(routeOf("/v2", "")).toBe("/v2");
     expect(routeOf("/x/12abc", "")).toBe("/x/12abc");
   });
@@ -76,7 +85,9 @@ describe("describePart", () => {
   });
 
   it("writes an element with no states as empty brackets", () => {
-    expect(describePart({ parent: "", tag: "MAIN", slot: "", states: [] })).toBe(">MAIN.[]");
+    expect(
+      describePart({ parent: "", tag: "MAIN", slot: "", states: [] }),
+    ).toBe(">MAIN.[]");
   });
 });
 
@@ -86,15 +97,22 @@ describe("stateKey", () => {
   });
 
   it("does not depend on the order the parts were found in, or repeats", () => {
-    expect(stateKey("/closet", ["a", "b", "c"])).toBe(stateKey("/closet", ["c", "a", "b", "a"]));
+    expect(stateKey("/closet", ["a", "b", "c"])).toBe(
+      stateKey("/closet", ["c", "a", "b", "a"]),
+    );
   });
 
   it("changes when a part changes, appears or goes", () => {
     const base = stateKey("/closet", ["DIV>BUTTON.[aria-pressed=false]"]);
-    expect(stateKey("/closet", ["DIV>BUTTON.[aria-pressed=true]"])).not.toBe(base);
-    expect(stateKey("/closet", ["DIV>BUTTON.[aria-pressed=false]", "BODY>DIALOG.[open=]"])).not.toBe(
+    expect(stateKey("/closet", ["DIV>BUTTON.[aria-pressed=true]"])).not.toBe(
       base,
     );
+    expect(
+      stateKey("/closet", [
+        "DIV>BUTTON.[aria-pressed=false]",
+        "BODY>DIALOG.[open=]",
+      ]),
+    ).not.toBe(base);
     expect(stateKey("/closet", [])).toBe("/closet#0");
   });
 
@@ -110,7 +128,10 @@ describe("stateKey", () => {
   });
 
   it("wraps to a 32-bit integer however many parts there are", () => {
-    const parts = Array.from({ length: 400 }, (_, index) => `HTML>DIV.part-${String(index)}[open=]`);
+    const parts = Array.from(
+      { length: 400 },
+      (_, index) => `HTML>DIV.part-${String(index)}[open=]`,
+    );
     const hash = Number(stateKey("/r", parts).split("#", 2)[1]);
     expect(Number.isSafeInteger(hash)).toBe(true);
     expect(hash).toBeGreaterThanOrEqual(-(2 ** 31));
@@ -126,7 +147,9 @@ describe("stateKey", () => {
 describe("slugOf", () => {
   it("joins a route's words with single underscores, keeping : and @", () => {
     expect(slugOf("/feed/attach/:id")).toBe("feed_attach_:id");
-    expect(slugOf("/desk/runners?filter&query")).toBe("desk_runners_filter_query");
+    expect(slugOf("/desk/runners?filter&query")).toBe(
+      "desk_runners_filter_query",
+    );
     expect(slugOf("/@maya")).toBe("@maya");
     expect(slugOf("/a-b")).toBe("a-b");
   });
@@ -138,22 +161,61 @@ describe("slugOf", () => {
 });
 
 describe("the shot matrix", () => {
-  it("takes the phone and the desk, light then dark", () => {
+  it("takes the phone and the desk, light then dark, and the tablet in light", () => {
     expect(SHOT_ORDER).toEqual([
       { scheme: "light", size: "phone" },
       { scheme: "light", size: "desk" },
       { scheme: "dark", size: "phone" },
       { scheme: "dark", size: "desk" },
+      { scheme: "light", size: "tablet" },
     ]);
     expect(SHOT_SIZES).toEqual({
       phone: { width: 390, height: 844 },
+      between: { width: 600, height: 900 },
+      tablet: { width: 900, height: 1100 },
       desk: { width: 1280, height: 800 },
     });
   });
 
   it("names a shot by its state number, padded, then size and scheme", () => {
-    expect(shotName(3, { scheme: "dark", size: "phone" })).toBe("03-phone-dark.png");
-    expect(shotName(12, { scheme: "light", size: "desk" })).toBe("12-desk-light.png");
+    expect(shotName(3, { scheme: "dark", size: "phone" })).toBe(
+      "03-phone-dark.png",
+    );
+    expect(shotName(12, { scheme: "light", size: "desk" })).toBe(
+      "12-desk-light.png",
+    );
+  });
+
+  it("names the later parts of a tall page", () => {
+    const shot = { scheme: "light", size: "phone" } as const;
+    expect(shotName(3, shot, 1)).toBe("03-phone-light.png");
+    expect(shotName(3, shot, 2)).toBe("03-phone-light-p2.png");
+  });
+
+  it("puts a width in the size whose range it is in", () => {
+    expect(
+      [390, 480, 481, 719, 720, 1039, 1040, 1440].map((width) => sizeAt(width)),
+    ).toEqual([
+      "phone",
+      "phone",
+      "between",
+      "between",
+      "tablet",
+      "tablet",
+      "desk",
+      "desk",
+    ]);
+  });
+
+  it("changes size where the app's own breakpoints are", () => {
+    expect(WIDE_MEDIA_QUERY).toBe("(min-width: 720px)");
+    expect(DESK_MEDIA_QUERY).toBe("(min-width: 1040px)");
+  });
+
+  it("files every size's own shots under that size's width", () => {
+    for (const [size, { width }] of Object.entries(SHOT_SIZES)) {
+      expect(sizeAt(width)).toBe(size);
+    }
   });
 
   it("watches the attributes that change a screen's state", () => {
@@ -169,6 +231,110 @@ describe("the shot matrix", () => {
       "open",
       "data-state",
     ]);
+  });
+});
+
+const names = (route: string, width: number, isOwnWidth: boolean) =>
+  shotsFor(route, width, isOwnWidth).map(
+    (shot) => `${shot.size}-${shot.scheme}`,
+  );
+
+describe("shotsFor", () => {
+  it("starts at the width the test reached the state at, then the others", () => {
+    expect(names("/closet", 1280, false)).toEqual([
+      "desk-light",
+      "desk-dark",
+      "phone-light",
+      "phone-dark",
+      "tablet-light",
+    ]);
+    expect(names("/closet", 390, false)).toEqual([
+      "phone-light",
+      "phone-dark",
+      "desk-light",
+      "desk-dark",
+      "tablet-light",
+    ]);
+  });
+
+  it("also shoots onboarding between the phone and wide", () => {
+    expect(names("/onboarding/taplist", 1280, false)).toEqual([
+      "desk-light",
+      "desk-dark",
+      "phone-light",
+      "phone-dark",
+      "tablet-light",
+      "between-light",
+    ]);
+    expect(names("/closet/onboarding/", 1280, false)).not.toContain(
+      "between-light",
+    );
+  });
+
+  it("keeps an audit's own spec to its width, crossing no breakpoint", () => {
+    expect(names("/closet", 1280, true)).toEqual(["desk-light", "desk-dark"]);
+    expect(names("/closet", 900, true)).toEqual(["tablet-light"]);
+    expect(names("/closet", 390, true)).toEqual(["phone-light", "phone-dark"]);
+    expect(names("/onboarding/name", 1280, true)).toEqual([
+      "desk-light",
+      "desk-dark",
+    ]);
+    expect(names("/onboarding/name", 390, true)).toEqual([
+      "phone-light",
+      "phone-dark",
+      "between-light",
+    ]);
+  });
+});
+
+describe("laneOf", () => {
+  it("files each width's states apart, in a folder of their own", () => {
+    expect(laneOf("/closet", 390)).toBe("/closet @phone");
+    expect(slugOf(laneOf("/closet", 1280))).toBe("closet_@desk");
+  });
+});
+
+describe("shotParts", () => {
+  it("is the whole page when it fits", () => {
+    expect(shotParts(2400, 9000, [100, 2000])).toEqual([
+      { y: 0, height: 2400 },
+    ]);
+    expect(shotParts(9000, 9000, [100])).toEqual([{ y: 0, height: 9000 }]);
+  });
+
+  it("cuts a tall page at the last heading in reach, and misses nothing", () => {
+    expect(shotParts(250, 100, [10, 80, 170, 240])).toEqual([
+      { y: 0, height: 80 },
+      { y: 80, height: 90 },
+      { y: 170, height: 80 },
+    ]);
+  });
+
+  it("reads the headings in any order, and takes one at the very end of its reach", () => {
+    expect(shotParts(150, 100, [100, 20])).toEqual([
+      { y: 0, height: 100 },
+      { y: 100, height: 50 },
+    ]);
+  });
+
+  it("cuts a section taller than a shot at the shot's own height", () => {
+    expect(shotParts(250, 100, [])).toEqual([
+      { y: 0, height: 100 },
+      { y: 100, height: 100 },
+      { y: 200, height: 50 },
+    ]);
+    expect(shotParts(210, 100, [10])).toEqual([
+      { y: 0, height: 10 },
+      { y: 10, height: 100 },
+      { y: 110, height: 100 },
+    ]);
+  });
+
+  it("stops after the most parts a page may take", () => {
+    const parts = shotParts(100_000, 100, []);
+    expect(MAX_PARTS).toBe(8);
+    expect(parts).toHaveLength(8);
+    expect(parts.at(-1)).toEqual({ y: 700, height: 100 });
   });
 });
 
@@ -230,7 +396,12 @@ describe("ShotLedger", () => {
   });
 
   it("carries on from an earlier run's index, skipping blank lines", () => {
-    const index = [indexLine(row("/closet", "/closet#1")), "\n", "   \n", indexLine(row("/closet", "/closet#2"))].join("");
+    const index = [
+      indexLine(row("/closet", "/closet#1")),
+      "\n",
+      "   \n",
+      indexLine(row("/closet", "/closet#2")),
+    ].join("");
     const ledger = new ShotLedger(index);
     expect(ledger.claim("/closet", "/closet#1")).toBeUndefined();
     expect(ledger.claim("/closet", "/closet#3")).toBe(3);
@@ -259,7 +430,9 @@ describe("indexLine", () => {
 
 describe("forcedKey", () => {
   it("is z- and the name's words, lowercased and joined by single dashes", () => {
-    expect(forcedKey("Upload: in progress, Parsed!")).toBe("z-upload-in-progress-parsed");
+    expect(forcedKey("Upload: in progress, Parsed!")).toBe(
+      "z-upload-in-progress-parsed",
+    );
     expect(forcedKey("Step 2")).toBe("z-step-2");
   });
 
@@ -270,14 +443,17 @@ describe("forcedKey", () => {
 
 describe("withForcedKey", () => {
   it("adds the state's key, keeping the other parameters and the hash", () => {
-    expect(withForcedKey("http://localhost:3000/runs/new?from=strava#top", "Parsed")).toBe(
-      "http://localhost:3000/runs/new?from=strava&z-parsed=1#top",
-    );
+    expect(
+      withForcedKey("http://localhost:3000/runs/new?from=strava#top", "Parsed"),
+    ).toBe("http://localhost:3000/runs/new?from=strava&z-parsed=1#top");
   });
 
   it("replaces an earlier state's key rather than piling them up", () => {
-    expect(withForcedKey("http://localhost:3000/runs/new?z-parsed=1&zone=a", "Failed")).toBe(
-      "http://localhost:3000/runs/new?zone=a&z-failed=1",
-    );
+    expect(
+      withForcedKey(
+        "http://localhost:3000/runs/new?z-parsed=1&zone=a",
+        "Failed",
+      ),
+    ).toBe("http://localhost:3000/runs/new?zone=a&z-failed=1");
   });
 });
