@@ -6,7 +6,7 @@ import { validExtracted } from "../../../lib/contracts";
 import { nowSeconds } from "../../../lib/now";
 import { firstRowWhere } from "../../../lib/sql/keyed-read";
 import type { ReceiptFor } from "../../ops/limits";
-import { beforeStored } from "../bounds";
+import { beforeStored, ProxyBusyError } from "../bounds";
 import type { EnrichmentDeps } from "../deps";
 import { fetchProductPage } from "../fetch-page";
 import { isHomeLanding } from "../home-landing";
@@ -16,7 +16,12 @@ import type { ReadLinkJob } from "../queue-messages";
 import { requestFirstRead } from "../request";
 import { putPage, readSnapshot, readSnapshotKey } from "../snapshot";
 import type { ModelTurn } from "../model/counted";
-import { claimModelTurn, claimPageFetch, claimProxyFor } from "../spend-limit";
+import {
+  claimModelTurn,
+  claimPageFetch,
+  claimProxyFor,
+  forgetProductProxyCall,
+} from "../spend-limit";
 import { matchPage } from "../../products/matching";
 import { applyIfOwed, decisionIdOf, matchedProductOf } from "./attach";
 import { isWithinDeadline } from "./state";
@@ -64,6 +69,11 @@ interface Page {
  * Errors are the product job's: a page that refuses or a model with no
  * readable answer fails the read (`failed`, one try); anything else is
  * thrown for the queue's retries (law 3).
+ *
+ * **A proxy with no room is put off, not failed** (`ProxyBusyError`,
+ * #1431): nothing re-drives a failed read, so it stays `pending`, with its
+ * proxy call given back, for the hourly sweep. A product a save named
+ * waits with it, rather than asking the busy proxy again at once.
  */
 export async function processReadJob(
   deps: EnrichmentDeps,
@@ -101,6 +111,10 @@ export async function processReadJob(
   } catch (error) {
     if (!isTerminalFailure(error)) throw error;
     deps.captureException(error, { surface: "link-read", readId: row.id });
+    if (error instanceof ProxyBusyError) {
+      await forgetProductProxyCall(deps.db, row.id);
+      return;
+    }
     await markReadFailed(deps, row.id);
   }
 }

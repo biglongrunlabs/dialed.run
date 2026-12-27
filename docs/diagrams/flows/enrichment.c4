@@ -117,10 +117,10 @@ views {
         The garment\'s page then says what came of the link. "Reading the page, usually under a minute" while the product is `none` or `pending`, even one nothing is reading. Then "Specs from" the shop, "No specs on" it, or "Couldn\'t read" it, with "Trying again today" while the sweep owes a try. "Page doesn\'t match this piece" is this garment\'s own link, read and set aside, on a product with no specs from another page. A garment with a link and no product says it was not read: add a brand and model, or confirm your email, or, where it has both and the runner is confirmed, no cause, as when the day\'s new shared rows are spent or the name is listed.
       '''
     }
-    // source: src/modules/dispatch/queues.ts handleQueueBatch (dialed-enrichment); src/lib/sql/queue-batch.ts consumeEach; wrangler.jsonc queues.consumers, max_batch_size, max_retries (1 and 3)
+    // source: src/modules/dispatch/queues.ts handleQueueBatch (dialed-enrichment); src/lib/sql/queue-batch.ts consumeEach; wrangler.jsonc queues.consumers, max_batch_size, max_concurrency, max_retries (1, 2 and 3)
     cf.enrichmentQueue -[async]-> cf.app.enrichment.consumer 'delivers EnrichJob' {
       notes '''
-        **Timing boundary: seconds later, in a queue consumer.** A batch is one job, so the queue does not wait to fill one, and a job that ends its invocation takes no other job with it.
+        **Timing boundary: seconds later, in a queue consumer.** Two jobs run at once at most, a link\'s read included, so a big paste waits its turn. A batch is one job, so the queue does not wait to fill one, and a job that ends its invocation takes no other job with it.
 
         **At least once.** The same job can arrive twice, and the sweep can send a second copy. A thrown error retries the message, up to 3 times, then it is dead-lettered.
 
@@ -180,16 +180,18 @@ views {
       notes '''
         **Bounded.** 10 seconds a hop, at most 5 redirects (a meta refresh counts as one), at most 6 MB of page. Every hop is checked before it is fetched, and no address, the proxy\'s included, may be longer than 2,048 characters. A page with more than 512 tags open at once is refused.
 
-        **If it fails:** the try is reported to Sentry and failed (`failed`, acked), whether the page refused or the fetch threw: a network error, a timeout, or an error before the page is stored. The one exception is a proxy call the database could not count, below. The link is recorded as not read OK, and the product picks its link again: the brand\'s own not known to fail, else one that read OK. With neither, the pick is the oldest link, which may be the one that just failed. A link pinned on the Desk stays the pick whatever its reads say. The hourly sweep\'s re-drive is the next try, so each try is one counted fetch.
+        **If it fails:** the try is reported to Sentry and failed (`failed`, acked), whether the page refused or the fetch threw: a network error, a timeout, or an error before the page is stored. The one exception is a proxy call the database could not count, below. Unless the proxy had no room, the link is recorded as not read OK, and the product picks its link again: the brand\'s own not known to fail, else one that read OK. With neither, the pick is the oldest link, which may be the one that just failed. A link pinned on the Desk stays the pick whatever its reads say. The hourly sweep\'s re-drive is the next try, so each try is one counted fetch.
       '''
     }
     opt 'the shop refuses a Worker (401, 403, 429, 503 or 520) or answers with a holding page, a proxy key is set, and neither the product\'s nor the day\'s proxy calls are spent' {
-      // source: src/modules/enrichment/fetch-page.ts refused, REFUSALS, isHeldBack, fetchProductPage (proxyApiKey); src/modules/enrichment/holding-page.ts isHoldingPage, HOLDING_PAGE_MAX_TEXT (1,500), holdingPhrases; src/modules/enrichment/bounds.ts CountFailedError, beforeStored; src/modules/enrichment/firecrawl.ts scrapeThroughProxy, PROXY_TIMEOUT_MS; src/modules/enrichment/spend-limit.ts claimProxyFor, canSpendProductProxyCall, PROXY_CALLS_PER_PRODUCT_PER_DAY (1), claimProxyCall, PROXY_CALLS_PER_DAY (150), forgetProductProxyCall, claimSharedProxyCall
+      // source: src/modules/enrichment/fetch-page.ts refused, REFUSALS, isHeldBack, fetchProductPage (proxyApiKey); src/modules/enrichment/holding-page.ts isHoldingPage, HOLDING_PAGE_MAX_TEXT (1,500), holdingPhrases; src/modules/enrichment/bounds.ts CountFailedError, beforeStored; src/modules/enrichment/firecrawl.ts scrapeThroughProxy, PROXY_TIMEOUT_MS; src/modules/enrichment/spend-limit.ts claimProxyFor, canSpendProductProxyCall, PROXY_CALLS_PER_PRODUCT_PER_DAY (1), claimProxyCall, PROXY_CALLS_PER_DAY (150), forgetProductProxyCall, claimSharedProxyCall; src/modules/enrichment/bounds.ts ProxyBusyError; src/modules/enrichment/consume.ts processEnrichJob (isProxyBusy); wrangler.jsonc queues.consumers, max_concurrency (2)
       cf.app.enrichment.consumer -> firecrawl 'fetches the page through the proxy' {
         notes '''
           **Guard: what a holding page is.** A page answered with a 200 that declares no product, has at most 1,500 characters of text, and says what only a maintenance or bot-check page says. It is a refusal, never stored as the product\'s page. The proxy\'s own answer is held to the same test, and one that fails it is a failed fetch, not a second call.
 
-          **Bounded.** One proxy call a product a day, asked first, so a product\'s later tries that day go direct and spend nothing shared. Then 150 proxy calls a day, shared by everyone, and at most one a page. When the day\'s calls refuse, the product\'s call is given back, so it has it still once the day has room. The proxy call has 30 seconds.
+          **Bounded.** One proxy call a product a day, asked first, so a product\'s later tries that day go direct and spend nothing shared. Then 150 proxy calls a day, shared by everyone, and at most one a page. When the day\'s calls refuse, the product\'s call is given back, so it has it still once the day has room. The proxy call has 30 seconds. The queue runs 2 jobs at once at most, which is how many the proxy\'s plan runs.
+
+          **If the proxy has no room** (a 429, or a 402 with its credits gone): it says nothing about the page. The try is failed and reported as a refused fetch\'s is, but the link is not recorded as not read, and the product\'s call is given back, so the hourly sweep\'s next try asks the proxy again. The day\'s shared count keeps the call.
 
           **Degrade, don\'t fail.** With no key, or past the day\'s calls, a refused page is a failed fetch.
 
