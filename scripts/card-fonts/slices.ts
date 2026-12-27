@@ -1,3 +1,7 @@
+import { createHash } from "node:crypto";
+
+import type { SliceRow } from "../../src/modules/ops/public-web/og/card-assets";
+
 /**
  * How `scripts/card-fonts.ts` cuts a face into slices (#966, design 343): what a test can hold of it, apart from the
  * downloads and the tools.
@@ -17,35 +21,58 @@ export const SLICE_CODEPOINTS = 1000;
 export const SLICE_GAP = 64;
 
 /**
- * A face's codepoints cut into slices, each the span from its first
- * codepoint to its last: at most `SLICE_CODEPOINTS` of the face's
- * characters, ended early at a gap wider than `SLICE_GAP`.
+ * A face's codepoints cut into slices, each a row of the table
+ * (`SliceRow`: the first codepoint, then its runs and gaps): at most
+ * `SLICE_CODEPOINTS` of the face's characters, ended early at a gap wider
+ * than `SLICE_GAP`.
  */
-export function sliceCodepoints(
-  codepoints: readonly number[],
-): [number, number][] {
+export function sliceCodepoints(codepoints: readonly number[]): SliceRow[] {
   const sorted = [...new Set(codepoints)].toSorted((a, b) => a - b);
-  const spans: [number, number][] = [];
-  let first: number | undefined;
-  let last = 0;
-  let held = 0;
+  const slices: number[][] = [];
+  let last = -Infinity;
   for (const codepoint of sorted) {
+    const slice = slices.at(-1);
     if (
-      first !== undefined &&
-      (held === SLICE_CODEPOINTS || codepoint - last > SLICE_GAP)
+      slice === undefined ||
+      slice.length === SLICE_CODEPOINTS ||
+      codepoint - last > SLICE_GAP
     ) {
-      spans.push([first, last]);
-      first = undefined;
-    }
-    if (first === undefined) {
-      first = codepoint;
-      held = 0;
+      slices.push([codepoint]);
+    } else {
+      slice.push(codepoint);
     }
     last = codepoint;
-    held += 1;
   }
-  if (first !== undefined) spans.push([first, last]);
-  return spans;
+  return slices.map((slice) => rowOf(slice));
+}
+
+/**
+A slice's codepoints, in order, as its row: the first, then its runs and gaps.
+*/
+function rowOf(slice: readonly number[]): SliceRow {
+  const [first = 0, ...rest] = slice;
+  const lengths: number[] = [];
+  let runStart = first;
+  let last = first;
+  for (const codepoint of rest) {
+    if (codepoint > last + 1) {
+      lengths.push(last + 1 - runStart, codepoint - last - 1);
+      runStart = codepoint;
+    }
+    last = codepoint;
+  }
+  return [first, ...lengths, last + 1 - runStart];
+}
+
+/**
+ * A face's name in the table and in its keys: its own, then a hash of
+ * everything that decides its files (`cut`: the pinned source, the tool and
+ * its options, the slices). A face cut any other way gets another name, so
+ * its files never replace the ones an older Worker reads (#1674).
+ */
+export function cutName(name: string, cut: unknown): string {
+  const hash = createHash("sha256").update(JSON.stringify(cut)).digest("hex");
+  return `${name}-${hash.slice(0, 8)}`;
 }
 
 /**
@@ -54,5 +81,5 @@ One face's row of the table: its name, its language if it has one, and its slice
 export interface FaceRow {
   name: string;
   locale?: string;
-  slices: [number, number][];
+  slices: SliceRow[];
 }
