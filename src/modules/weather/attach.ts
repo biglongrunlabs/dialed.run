@@ -515,45 +515,38 @@ async function attachEach(
   runIds: readonly string[],
   report: Report,
 ): Promise<PassTally> {
-  const attempts: (Attempt & { readonly runId: string })[] = [];
-  let errored = 0;
+  const attempts = new Map<string, Attempt>();
   for (const runId of runIds) {
     try {
-      attempts.push({
-        runId,
-        ...(await resolveAndAttach(ulidSchema.parse(runId))),
-      });
+      attempts.set(runId, await resolveAndAttach(ulidSchema.parse(runId)));
     } catch (error) {
-      errored += 1;
       report(error, { surface: "weather-retry", runId });
     }
   }
   const withOutcome = (...outcomes: readonly AttachOutcome[]) =>
-    attempts.filter(({ outcome }) => outcomes.includes(outcome));
+    runIds.filter((runId) => {
+      const attempt = attempts.get(runId);
+      return attempt !== undefined && outcomes.includes(attempt.outcome);
+    });
   const skipped = withOutcome(
     "skipped-no-location",
     "skipped-resolved",
     "skipped-not-found",
   );
   const done = new Set(
-    withOutcome(
-      "attached",
-      "manual",
-      "skipped-resolved",
-      "skipped-not-found",
-    ).map(({ runId }) => runId),
+    withOutcome("attached", "manual", "skipped-resolved", "skipped-not-found"),
   );
   const failures: Record<string, number> = {};
-  for (const attempt of attempts) {
+  for (const attempt of attempts.values()) {
     if (attempt.outcome !== "pending") continue;
     failures[attempt.failure] = (failures[attempt.failure] ?? 0) + 1;
   }
   return {
     attempted: runIds.length - skipped.length,
     attached: withOutcome("attached", "manual").length,
-    errored,
+    errored: runIds.length - attempts.size,
     awaitingHours: withOutcome("awaiting-hours").length,
-    budgetHeld: new Set(withOutcome("budget-spent").map(({ runId }) => runId)),
+    budgetHeld: new Set(withOutcome("budget-spent")),
     unsettled: runIds.filter((runId) => !done.has(runId)),
     failures,
   };
