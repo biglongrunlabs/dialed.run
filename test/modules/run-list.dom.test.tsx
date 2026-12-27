@@ -10,6 +10,7 @@ import {
   SET_BY_YOU,
   SAT_MORNING,
   renderWithRouter,
+  runConditions,
   runSummary,
 } from "./run-fixtures";
 import { RUNS_LISTED } from "../../src/modules/runs/run-months";
@@ -454,6 +455,13 @@ function marksOf(row: HTMLElement): HTMLElement {
 }
 
 describe("R: the one line, and badges only for exceptions", () => {
+  it("names a wet reading rain, as the Call does (#1610)", async () => {
+    const conditions = runConditions({ precipMm: 4 });
+    await renderWithRouter(list([runSummary({ conditions })]));
+
+    expect(within(onlyRow()).getByText("41°F rain · 6.2 mi")).toBeVisible();
+  });
+
   it("reads conditions · distance in the dialed text colour, with no badge", async () => {
     await renderWithRouter(list([runSummary()]));
 

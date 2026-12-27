@@ -38,16 +38,16 @@ function isRevoked(code: DeskCode): boolean {
 Whether a code can still let anyone in.
 */
 function isActive(code: DeskCode): boolean {
-  return !isRevoked(code) && code.usedBy.length < code.maxUses;
+  return !isRevoked(code) && code.uses < code.maxUses;
 }
 
 /**
  * The Codes header's counts: "12 active · 31 used", where used is every
- * account a code let in.
+ * account a code let in, those deleted since included.
  */
 export function codeCounts(codes: readonly DeskCode[]): string {
   const active = codes.filter((code) => isActive(code)).length;
-  const used = codes.reduce((sum, code) => sum + code.usedBy.length, 0);
+  const used = codes.reduce((sum, code) => sum + code.uses, 0);
   return `${String(active)} active · ${String(used)} used`;
 }
 
@@ -107,7 +107,7 @@ export function usedLine(used: number): string {
 A code's uses against its cap, grouped: "29 / 1,000,000" (R55·200).
 */
 export function usesLine(code: DeskCode): string {
-  return `${grouped(code.usedBy.length)} / ${grouped(code.maxUses)}`;
+  return `${grouped(code.uses)} / ${grouped(code.maxUses)}`;
 }
 
 /**
@@ -121,23 +121,24 @@ function runnerSearch(who: string): { query: string; filter: "all" } {
 
 /**
  * Forgets the row whose Undo is showing ten seconds after its revoke went
- * through — never while its revoke or its Undo has failed, when its band
- * shows instead.
+ * through, so nothing before the revoke is back counts against them, and
+ * never while its Undo has failed, when its band shows instead. `revoked`
+ * is that row once its revoke is back, else nothing.
  */
 function useReleaseHold(
-  holding: string | undefined,
+  revoked: string | undefined,
   setHolding: (id: string | undefined) => void,
   isFailed: boolean,
 ): void {
   useEffect(() => {
-    if (holding === undefined || isFailed) return;
+    if (revoked === undefined || isFailed) return;
     const timer = setTimeout(() => {
       setHolding(undefined);
     }, UNDO_WINDOW_MS);
     return () => {
       clearTimeout(timer);
     };
-  }, [holding, isFailed, setHolding]);
+  }, [revoked, isFailed, setHolding]);
 }
 
 /**
@@ -198,6 +199,7 @@ function CodeActions({
         <Mono step="xs" className="text-quiet">
           Revoked
         </Mono>
+        {/* line-target -- the row it replaces, Copy link and Revoke, is 44 tall, so the list keeps its place */}
         <button
           type="button"
           className="target font-semibold text-ink underline"
@@ -403,7 +405,7 @@ function CodeWho({
           height and a wrapped line sits 12 below the last, not 48. */}
       <span className="flex flex-wrap items-baseline gap-x-3 gap-y-3">
         <Mono step="xs" className="text-muted">
-          {usedLine(code.usedBy.length)}
+          {usedLine(code.uses)}
         </Mono>
         {code.usedBy.slice(0, FIRST_USERS).map((who) => (
           <RunnerLink key={who} who={who} />
@@ -455,7 +457,7 @@ function CodePane({ code }: Readonly<{ code: DeskCode }>): JSX.Element {
         </DeskPaneName>
         <span className="wrap-anywhere">{labelOf(code)}</span>
         <Mono step="xs" className="text-muted">
-          {`${usedLine(code.usedBy.length)} · ${usesLine(code)}`}
+          {`${usedLine(code.uses)} · ${usesLine(code)}`}
         </Mono>
       </div>
       <ul role="list" className="m-0 flex list-none flex-col gap-2 p-0">
@@ -700,8 +702,9 @@ function CodesSection({
   // A failed Undo keeps its row held, so its Undo and its band stay where
   // the operator's focus is rather than sorting to the foot. `setHolding`
   // is React's own setter, stable across renders, so the timer is armed
-  // once per hold and not again on every render.
-  useReleaseHold(holding, setHolding, isRevokeFailed || undoing.isFailed);
+  // once per revoke and not again on every render. `pressed` is cleared at
+  // each press and named only by a revoke that is back.
+  useReleaseHold(pressed?.id, setHolding, undoing.isFailed);
   // The code "+ N more" opened in the pane (R55·200), read from the list
   // each render so a reload's counts show in it.
   const [openId, setOpenId] = useState<string>();

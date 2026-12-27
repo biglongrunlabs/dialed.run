@@ -166,5 +166,7 @@ export async function oweDigestEmail(
     ...debts.map((debt) => outboxInsert(db, debt, now)),
   ]);
   if (!outcome.ok) return;
+  // loop-aborts -- `settleOutbox`, the live `settle`, reports a send that
+  // fails and never throws, so no operator's mail can cost the next one's
   for (const debt of debts) await mail.settle(db, debt, captureException);
 }

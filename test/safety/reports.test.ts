@@ -61,7 +61,7 @@ import { REPORT_HIDES_FLOOR } from "../../src/modules/safety/limits/breakers";
 import { newUlid } from "../../src/lib/ids";
 import { nowSeconds } from "../../src/lib/now";
 import { oweInCore } from "../queue-fakes";
-import { beforeNextWriteBatch } from "../before-write-batch";
+import { beforeNextWriteBatch, beforeWriteBatch } from "../before-write-batch";
 
 function core() {
   return drizzle(env.DIALED_CORE);
@@ -226,7 +226,8 @@ describe("the distinct-reporter threshold", () => {
 
     expect(await distinctReporterCount("entry", entryId)).toBe(1);
     expect(await moderationStatusOf(entryId)).toBe("ok");
-    expect(await isQueuedForReview("entry", entryId)).toBe(false);
+    // For a person to read, and nothing hidden (owner, 2026-12-24).
+    expect(await isQueuedForReview("entry", entryId)).toBe(true);
   });
 
   it("counts reporters per subject, not across subjects", async () => {
@@ -567,7 +568,8 @@ describe("after a person approved it", () => {
       hiddenPendingReview: false,
     });
     expect(await moderationStatusOf(entryId)).toBe("ok");
-    expect(await pendingReviewQueue()).toStrictEqual([]);
+    // It is waiting for a person again, as every report's subject is.
+    expect(await pendingReviewQueue()).toHaveLength(1);
   });
 
   it("hides it again once enough new people report it", async () => {
@@ -604,23 +606,18 @@ describe("after a person approved it", () => {
     const [row] = await pendingReviewQueue();
     if (row === undefined) throw new Error("nothing queued");
     // The moderator's Approve commits after the new report was counted
-    // over the bar, just before its hide: the report's one batch.
-    const binding = env.DIALED_CORE;
-    const batch: D1Database["batch"] = binding.batch.bind(binding);
-    const spy = vi
-      .spyOn(binding, "batch")
-      .mockImplementation(async <T>(statements: D1PreparedStatement[]) => {
-        spy.mockRestore();
-        await resolveReview(row.id, await makeUser(), "approve");
-        return batch<T>(statements);
-      });
+    // over the bar, just before its hide: the report's second batch.
     onTestFinished(() => {
-      spy.mockRestore();
+      vi.restoreAllMocks();
+    });
+    const gap = beforeWriteBatch(2, async () => {
+      await resolveReview(row.id, await makeUser(), "approve");
     });
 
     expect(await report(entryId, await makeUser(), "explicit")).toMatchObject({
       status: "filed",
     });
+    expect(gap.fired()).toBe(true);
     expect(await moderationStatusOf(entryId)).toBe("ok");
     expect(await pendingReviewQueue()).toStrictEqual([]);
     const [settled] = await core()
@@ -630,36 +627,33 @@ describe("after a person approved it", () => {
     expect(settled).toStrictEqual({ status: "approved" });
   });
 
-  it("still hides on a report that is over the bar alone when an Approve lands first", async () => {
+  it("still hides on a report that is over the bar alone when an Approve lands before it files", async () => {
     const entryId = await reportableEntry();
     for (let n = 0; n < autoHideReporterThreshold(); n += 1) {
       await report(entryId, await makeUser(), "explicit");
     }
     const [row] = await pendingReviewQueue();
     if (row === undefined) throw new Error("nothing queued");
-    const binding = env.DIALED_CORE;
-    const batch: D1Database["batch"] = binding.batch.bind(binding);
-    const spy = vi
-      .spyOn(binding, "batch")
-      .mockImplementation(async <T>(statements: D1PreparedStatement[]) => {
-        spy.mockRestore();
-        await resolveReview(row.id, await makeUser(), "approve");
-        // The Approve's second falls after the report's own time, as it
-        // does when the clock ticks between the report's write and its
-        // batch: the report still counts, as if filed a moment later.
-        await core()
-          .update(reviewQueue)
-          .set({ approvedAt: nowSeconds() + 60 })
-          .where(eq(reviewQueue.id, row.id));
-        return batch<T>(statements);
-      });
     onTestFinished(() => {
-      spy.mockRestore();
+      vi.restoreAllMocks();
+    });
+    const gap = beforeWriteBatch(1, async () => {
+      await resolveReview(row.id, await makeUser(), "approve");
+      // The Approve's second falls after the report's own time, as it
+      // does when the clock ticks between the report's press and its
+      // batch: the report is filed as after it, so it still counts.
+      await core()
+        .update(reviewQueue)
+        .set({ approvedAt: nowSeconds() + 60 })
+        .where(eq(reviewQueue.id, row.id));
     });
 
     // A reason that hides at once is over its bar on one report, so the
     // Approve before it answers nothing this report needs.
-    await report(entryId, await makeUser(), "intimate");
+    expect(await report(entryId, await makeUser(), "intimate")).toMatchObject({
+      hiddenPendingReview: true,
+    });
+    expect(gap.fired()).toBe(true);
 
     expect(await moderationStatusOf(entryId)).toBe("hidden_pending_review");
     const [reopened] = await core()
@@ -701,7 +695,9 @@ describe("after a person approved it", () => {
       noPurge,
     );
 
-    expect(filed).toMatchObject({ reporterCount: 1 });
+    // The one in that second, and the one being filed, whose time is never
+    // before the Approve.
+    expect(filed).toMatchObject({ reporterCount: 2 });
   });
 });
 

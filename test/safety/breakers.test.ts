@@ -1,9 +1,10 @@
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import {
   entryPhotos,
+  moderationActions,
   photoScreenings,
   reviewQueue,
 } from "../../src/db/schema-core";
@@ -142,6 +143,28 @@ async function holdOn(
   });
 }
 
+const ADMINS = env.ADMIN_USER_IDS;
+const OPERATOR = "op-one";
+
+afterEach(() => {
+  if (ADMINS === undefined) Reflect.deleteProperty(env, "ADMIN_USER_IDS");
+  else Reflect.set(env, "ADMIN_USER_IDS", ADMINS);
+});
+
+/**
+A fingerprint hold of a minute ago whose photo an operator removed.
+*/
+async function removedHold(): Promise<string> {
+  Reflect.set(env, "ADMIN_USER_IDS", OPERATOR);
+  const photoId = newUlid();
+  await holdOn("photo", photoId, NOW - 60);
+  await core()
+    .update(reviewQueue)
+    .set({ status: "removed", resolvedBy: OPERATOR, resolvedAt: NOW - 30 })
+    .where(eq(reviewQueue.subjectId, photoId));
+  return photoId;
+}
+
 async function kitPhotoBy(userId: string): Promise<string> {
   const entryId = await makeEntry({ userId, runId: await makeRun({ userId }) });
   const id = newUlid();
@@ -180,6 +203,20 @@ describe("the fingerprint breaker counts runners (design 232)", () => {
     expect(reading).toMatchObject({ isOver: false, count: 1 });
   });
 
+  it("counts one author's holds once over any hour, and in the day's headroom", async () => {
+    const author = await makeUser();
+    for (let n = 0; n < FINGERPRINT_HOLDS_PER_HOUR; n += 1) {
+      await holdOn("photo", await kitPhotoBy(author), NOW - 60);
+    }
+
+    expect(await tripsSince(core(), NOW - TRIP_LOOKBACK_S, NOW)).toStrictEqual(
+      [],
+    );
+    expect(await usedBy("fingerprint")).toBeCloseTo(
+      1 / FINGERPRINT_HOLDS_PER_HOUR,
+    );
+  });
+
   it("counts different authors apart, and a kit photo's author apart from a garment's owner", async () => {
     await holdOn("photo", await kitPhotoBy(await makeUser()), NOW - 60);
     await holdOn("photo", await kitPhotoBy(await makeUser()), NOW - 60);
@@ -194,13 +231,57 @@ describe("the fingerprint breaker counts runners (design 232)", () => {
     expect(reading.count).toBe(3);
   });
 
-  it("counts a row whose subject is gone by who settled it, and leaves out one that names nobody", async () => {
+  it("counts a row whose subject is gone by the runner who settled it", async () => {
     await opened("fingerprint", 3, NOW - 60, "photo", undefined, "one-runner");
     await opened("fingerprint", 3, NOW - 60);
 
     const reading = await ceilingReading(core(), "fingerprint", NOW);
 
     expect(reading.count).toBe(1);
+  });
+
+  it("counts photos an operator removed by whose they were", async () => {
+    const twice = await makeUser();
+    for (const ownerId of [
+      twice,
+      twice,
+      ...(await Promise.all(
+        Array.from({ length: FINGERPRINT_HOLDS_PER_HOUR - 1 }, () =>
+          makeUser(),
+        ),
+      )),
+    ]) {
+      const photoId = await removedHold();
+      await core()
+        .insert(moderationActions)
+        .values({
+          id: newUlid(),
+          actorId: OPERATOR,
+          action: "remove",
+          subjectType: "photo",
+          subjectId: photoId,
+          subjectOwnerId: ownerId,
+          reason: "intimate",
+          createdAt: NOW - 30,
+        });
+    }
+
+    expect(await tripsSince(core(), NOW - TRIP_LOOKBACK_S, NOW)).toMatchObject([
+      { cause: "fingerprint", count: FINGERPRINT_HOLDS_PER_HOUR },
+    ]);
+    expect(await usedBy("fingerprint")).toBeCloseTo(1);
+  });
+
+  it("never counts an operator as the uploader of a photo they removed with its kit", async () => {
+    for (let n = 0; n < FINGERPRINT_HOLDS_PER_HOUR; n += 1) {
+      await removedHold();
+    }
+
+    expect(await ceilingReading(core(), "fingerprint", NOW)).toMatchObject({
+      isOver: false,
+      count: 0,
+    });
+    expect(await hasFingerprintHoldThisHour(core(), OPERATOR, NOW)).toBe(false);
   });
 
   it("knows a runner's own hold this hour, to the second", async () => {
@@ -381,7 +462,7 @@ describe("the report breaker", () => {
     // another cause.
     await opened("reports", REPORT_HIDES_FLOOR, NOW - HOUR);
     await opened("reports", 3, NOW - HOUR - REPORT_BASELINE_S - 1);
-    await opened("fingerprint", 3, NOW - 2 * HOUR);
+    await opened("fingerprint", 3, NOW - 2 * HOUR, "photo", undefined, "each");
     expect(await ceilingReading(core(), "reports", NOW)).toMatchObject({
       ceiling: 10,
     });
@@ -707,9 +788,9 @@ describe("dayHeadroom", () => {
   });
 
   it("reads the busiest hour of the last day, to the second", async () => {
-    await opened("fingerprint", 3, NOW - DAY);
-    await opened("fingerprint", 1, NOW - 2 * HOUR);
-    await opened("fingerprint", 5, NOW - DAY - 1);
+    await opened("fingerprint", 3, NOW - DAY, "photo", undefined, "each");
+    await opened("fingerprint", 1, NOW - 2 * HOUR, "photo", undefined, "each");
+    await opened("fingerprint", 5, NOW - DAY - 1, "photo", undefined, "each");
 
     expect(await usedBy("fingerprint")).toBeCloseTo(0.6);
   });
@@ -810,9 +891,9 @@ describe("tripsSince", () => {
 
   it("finds a burst that straddles a firing, which each hour alone misses", async () => {
     const firing = NOW - HOUR;
-    await opened("fingerprint", 3, firing - 60);
+    await opened("fingerprint", 3, firing - 60, "photo", undefined, "each");
     expect(await overCeilings(core(), firing)).toStrictEqual([]);
-    await opened("fingerprint", 2, firing + 60);
+    await opened("fingerprint", 2, firing + 60, "photo", undefined, "each");
     expect(await overCeilings(core(), NOW)).toStrictEqual([]);
 
     expect(await trips()).toStrictEqual([
@@ -826,26 +907,60 @@ describe("tripsSince", () => {
   });
 
   it("counts an hour as the breaker does, its first second included", async () => {
-    await opened("fingerprint", 3, NOW - 2 * HOUR + 60);
-    await opened("fingerprint", 2, NOW - HOUR + 61);
+    await opened(
+      "fingerprint",
+      3,
+      NOW - 2 * HOUR + 60,
+      "photo",
+      undefined,
+      "each",
+    );
+    await opened("fingerprint", 2, NOW - HOUR + 61, "photo", undefined, "each");
     expect(await trips()).toStrictEqual([]);
 
-    await opened("fingerprint", 2, NOW - HOUR + 60);
+    await opened("fingerprint", 2, NOW - HOUR + 60, "photo", undefined, "each");
     expect(await trips()).toMatchObject([{ cause: "fingerprint", count: 5 }]);
   });
 
-  it("reads whole hours back to an hour before the look", async () => {
-    await opened("fingerprint", 3, FROM - HOUR - 1);
-    await opened("fingerprint", 2, FROM);
+  it("counts a hold with no runner to name as nobody", async () => {
+    // One under the ceiling, and two rows whose photo is gone and which
+    // nobody has settled.
+    await opened(
+      "fingerprint",
+      FINGERPRINT_HOLDS_PER_HOUR - 1,
+      NOW - 60,
+      "photo",
+      undefined,
+      "each",
+    );
+    await opened("fingerprint", 2, NOW - 60);
     expect(await trips()).toStrictEqual([]);
 
-    await opened("fingerprint", 3, FROM - HOUR);
+    await opened("fingerprint", 1, NOW - 60, "photo", undefined, "each");
+    expect(await trips()).toMatchObject([
+      { cause: "fingerprint", count: FINGERPRINT_HOLDS_PER_HOUR },
+    ]);
+  });
+
+  it("reads whole hours back to an hour before the look", async () => {
+    await opened("fingerprint", 3, FROM - HOUR - 1, "photo", undefined, "each");
+    await opened("fingerprint", 2, FROM, "photo", undefined, "each");
+    expect(await trips()).toStrictEqual([]);
+
+    await opened("fingerprint", 3, FROM - HOUR, "photo", undefined, "each");
     expect(await trips()).toMatchObject([{ cause: "fingerprint", count: 5 }]);
   });
 
   it("names nothing for a burst that ended before the look, or lands at now", async () => {
     // The next look, which overlaps this one, reads the second of `now`.
-    await opened("fingerprint", FINGERPRINT_HOLDS_PER_HOUR, FROM - 1);
+    await opened(
+      "fingerprint",
+      FINGERPRINT_HOLDS_PER_HOUR,
+      FROM - 1,
+      "photo",
+      undefined,
+      "each",
+    );
     await opened("reports", REPORT_HIDES_FLOOR, NOW);
 
     expect(await trips()).toStrictEqual([]);

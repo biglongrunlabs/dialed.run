@@ -244,6 +244,38 @@ describe("what the outfit cell is offered", () => {
     expect(only?.suggestion?.wornAt).toBe(NOW - 10 * DAY);
   });
 
+  it("names the zone the suggested kit's run was observed in, not the row's own (#1609)", async () => {
+    const userId = await makeUser();
+    const halfZip = await makeItem({ userId, name: "Janji half-zip" });
+    const wornAt = NOW - 10 * DAY;
+    await makeObservation({
+      ...PLACE,
+      startedAt: wornAt,
+      tempC: 5,
+      feelsLikeC: 3,
+      timeZone: "America/Chicago",
+    });
+    const wornRun = await makeRun({ userId, ...PLACE, startedAt: wornAt });
+    await makeEntry({
+      userId,
+      runId: wornRun,
+      verdict: 0,
+      itemIds: [halfZip],
+      createdAt: wornAt,
+    });
+    await makeObservation({
+      ...PLACE,
+      startedAt: NOW - DAY,
+      tempC: 5,
+      feelsLikeC: 3,
+      timeZone: "Asia/Tokyo",
+    });
+    await makeRun({ userId, ...PLACE, startedAt: NOW - DAY });
+
+    const { rows } = await verdictBacklog(userId);
+    expect(rows[0]?.suggestion?.timeZone).toBe("America/Chicago");
+  });
+
   it("leaves a retired or deleted piece out of a suggestion: a new kit may not hold one (#2242)", async () => {
     const userId = await makeUser();
     const kept = await makeItem({ userId, name: "Janji half-zip" });

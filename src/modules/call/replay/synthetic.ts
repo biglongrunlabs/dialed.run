@@ -33,11 +33,15 @@ import type { ReplayHistory } from "./case";
 /**
  * mulberry32: a small 32-bit PRNG, so a seed always gives the same
  * personas. Never `Math.random()`.
+ *
+ * `state` is not cut to 32 bits, because every step that reads it reads only
+ * the low 32. It stays exact for about 4.9 million draws from one seed
+ * (2 ** 53 over the constant); the personas take under ten thousand.
  */
 export function seededRandom(seed: number): () => number {
-  let state = seed >>> 0;
+  let state = seed;
   return () => {
-    state = (state + 0x6d_2b_79_f5) >>> 0;
+    state += 0x6d_2b_79_f5;
     let t = state;
     t = Math.imul(t ^ (t >>> 15), t | 1);
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);

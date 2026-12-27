@@ -68,6 +68,7 @@ const detail = {
   composition: undefined,
   linkDetail: { link: undefined, outcome: undefined, specSource: undefined },
   pairedItems: [],
+  homeZone: undefined,
 };
 
 async function renderWithRouter(element: ReactElement) {
@@ -542,6 +543,7 @@ function withCorrection(
       productName: "Rover",
       current: {},
       waiting: [],
+      homeZone: undefined,
     }),
     fileCorrection: vi.fn().mockResolvedValue(undefined),
   };

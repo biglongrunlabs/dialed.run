@@ -3,7 +3,7 @@ import { useState } from "react";
 
 import {
   ACTION_HOVER_CLASS,
-  ACTION_PILL,
+  ACTION_PILL_UNTIL_WIDE,
   COLUMN,
   BracketHeadline,
   Bracketed,
@@ -22,6 +22,7 @@ import { FlushBand } from "./FlushBand";
 import type { ConfirmBand } from "./FlushBand";
 import {
   formatTemp,
+  PRECIP_WORD,
   precipClassOf,
 } from "../../../../lib/contracts/temperature";
 import { bandVerdict } from "../../consensus/coverage";
@@ -203,7 +204,7 @@ function NextStep({
   const learning =
     step.conditions === undefined
       ? "what works"
-      : `what works at ${formatTemp(step.conditions.feelsLikeC, units.temp)} and ${precipClassOf(step.conditions.precipMm)}`;
+      : `what works at ${formatTemp(step.conditions.feelsLikeC, units.temp)} and ${PRECIP_WORD[precipClassOf(step.conditions.precipMm)]}`;
   return (
     <div
       data-part="next-step"
@@ -253,7 +254,7 @@ function DayOne() {
       <Link
         data-part="primary-action"
         to="/runs/new"
-        className={`target ${ACTION_PILL} no-underline`}
+        className={`target ${ACTION_PILL_UNTIL_WIDE} no-underline`}
       >
         Log a run
       </Link>

@@ -4,6 +4,7 @@ import type { Page } from "@playwright/test";
 import { user } from "../../src/db/schema-auth";
 import {
   imports,
+  notifications,
   outfitEntries,
   outfitEntryItems,
   runs,
@@ -251,7 +252,7 @@ export async function seedEntry(
 export async function unseed(seeded: Seeded): Promise<void> {
   await withLocalDb(async ({ core, weather }) => {
     const imported = await core
-      .select({ runId: imports.runId })
+      .select({ id: imports.id, runId: imports.runId })
       .from(imports)
       .where(eq(imports.userId, seeded.userId));
     const runIds = [
@@ -278,6 +279,16 @@ export async function unseed(seeded: Seeded): Promise<void> {
       await core
         .delete(outfitEntries)
         .where(inArray(outfitEntries.id, entryIds));
+    }
+    // What the app wrote about them: a file it could not read leaves an
+    // `import_failed`, and an imported run a `kit_reminder`. Left unread,
+    // one put "# new" on the bell of every later test's transcript, and of
+    // a repeat of this one (#1770).
+    const subjects = [...imported.map((row) => row.id), ...runIds, ...entryIds];
+    if (subjects.length > 0) {
+      await core
+        .delete(notifications)
+        .where(inArray(notifications.subjectId, subjects));
     }
     if (runIds.length > 0) {
       await core.delete(runs).where(inArray(runs.id, runIds));

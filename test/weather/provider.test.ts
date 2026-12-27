@@ -288,6 +288,103 @@ describe("the adapter says why it is unavailable", () => {
 });
 
 /**
+A provider whose answer has this body, or a body that breaks with this.
+*/
+function answering(body: BodyInit) {
+  return createVisualCrossingProvider("test-key", () =>
+    Promise.resolve(new Response(body)),
+  );
+}
+
+function brokenBody(reason: Error): ReadableStream<Uint8Array> {
+  return new ReadableStream({
+    pull: (controller) => {
+      controller.error(reason);
+    },
+  });
+}
+
+/**
+ * The code is what the logs carry and count (#1889), so each way to fail
+ * has its own.
+ */
+describe("the code each failure carries", () => {
+  const PASSED = new DOMException("the deadline passed", "TimeoutError");
+
+  it.each([
+    ["timeout", PASSED],
+    ["network", new TypeError("fetch failed")],
+  ])("%s, when the request is rejected", async (code, reason) => {
+    const provider = createVisualCrossingProvider("test-key", () =>
+      Promise.reject(reason),
+    );
+    const error = await rejectionFrom(
+      provider.observation(44.98, -93.27, new Date()),
+    );
+    expect(error.code).toBe(code);
+  });
+
+  it.each([
+    ["timeout", PASSED],
+    ["network", new TypeError("connection lost")],
+  ])("%s, when the body stops part way", async (code, reason) => {
+    const error = await rejectionFrom(
+      answering(brokenBody(reason)).observation(44.98, -93.27, new Date()),
+    );
+    expect(error.code).toBe(code);
+    expect(error.message).toBe(
+      `Visual Crossing observation request failed: ${reason.name}`,
+    );
+  });
+
+  it("the status, when the answer is not a 2xx", async () => {
+    const error = await failureFrom({}, { status: 503 });
+    expect(error.code).toBe("http-503");
+  });
+
+  it("too-large, when the answer passes its limit", async () => {
+    const error = await rejectionFrom(
+      answering(" ".repeat(ANSWER_MAX_BYTES + 1)).observation(
+        44.98,
+        -93.27,
+        new Date(),
+      ),
+    );
+    expect(error.code).toBe("too-large");
+  });
+
+  it("invalid-json, quoting nothing of the body", async () => {
+    const error = await rejectionFrom(
+      answering("<html>44.98</html>").observation(44.98, -93.27, new Date()),
+    );
+    expect(error.code).toBe("invalid-json");
+    expect(error.message).toBe(
+      "Visual Crossing observation response was not JSON",
+    );
+    expect(error.cause).toBeUndefined();
+  });
+
+  it("invalid-shape, for JSON that is not an hour, and for an impossible one", async () => {
+    const other = await failureFrom({ not: "the expected shape" });
+    expect(other.code).toBe("invalid-shape");
+    const impossible = await failureFrom(hourWith({ humidity: 150 }));
+    expect(impossible.code).toBe("invalid-shape");
+  });
+
+  it("no-key, on both reads", async () => {
+    const unset = await failureFrom({}, { apiKey: undefined });
+    expect(unset.code).toBe("no-key");
+    const normalsError = await rejectionFrom(
+      createVisualCrossingProvider(undefined).climateNormals({
+        kind: "label",
+        label: "Omaha",
+      }),
+    );
+    expect(normalsError.code).toBe("no-key");
+  });
+});
+
+/**
 An hour with one of its fields replaced.
 */
 function hourWith(overrides: Record<string, unknown>) {

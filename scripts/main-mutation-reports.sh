@@ -5,7 +5,7 @@
 #   sh scripts/main-mutation-reports.sh <digest> <out> <slug>   one shard
 #   sh scripts/main-mutation-reports.sh <digest> <out>          every shard
 #
-# The runs are main's completed push runs whose commit is in main's history
+# The runs are main's completed runs whose commit is in main's history
 # as fetched (scripts/main-mutation-runs.sh), newest first, red or green. A
 # report counts when the artifact downloads, the digest recorded beside it
 # is <digest> (a stryker or vitest bump invalidates every stored result),

@@ -4,6 +4,8 @@ import { describe, expect, it, vi } from "vitest";
 import {
   DefaultCard,
   EntryCard,
+  OG_HEIGHT,
+  OG_WIDTH,
   cardFor,
   kitLine,
   type EntryCardData,
@@ -38,6 +40,27 @@ async function sha256(response: Response): Promise<string> {
   const bytes = await response.arrayBuffer();
   const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
   return [...digest].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+/**
+ * The furthest right and down any drawn text reaches. Satori outlines text
+ * into paths whose coordinates are pairs measured from the image's corner.
+ */
+function textReach(svg: string): { right: number; bottom: number } {
+  const outlines = svg
+    .split(' d="')
+    .slice(1)
+    .map((rest) => rest.slice(0, rest.indexOf('"')));
+  const numbers = outlines.flatMap((outline) =>
+    outline
+      .split(/[^\d.-]+/u)
+      .filter((part) => part !== "")
+      .map(Number),
+  );
+  return {
+    right: Math.max(...numbers.filter((_number, index) => index % 2 === 0)),
+    bottom: Math.max(...numbers.filter((_number, index) => index % 2 === 1)),
+  };
 }
 
 function freshUrl(): string {
@@ -212,6 +235,34 @@ describe("the rendered cards", () => {
     // two never meet, so the gap only shows when a longer line would.
     expect(renderToStaticMarkup(<DefaultCard />)).toContain("gap:48px");
   });
+
+  it.each([
+    ["default", <DefaultCard key="default" />],
+    ["kit's", <EntryCard key="kit" entry={ENTRY} />],
+  ])("keeps the %s card's padding inside its size", (_name, card) => {
+    // Left out, a newer satori adds the padding to 1200×630 and the
+    // card's right and bottom edges fall outside the image.
+    expect(renderToStaticMarkup(card)).toMatch(
+      /^<div style="box-sizing:border-box;/u,
+    );
+  });
+
+  it.each([
+    ["default", <DefaultCard key="default" />],
+    ["kit's", <EntryCard key="kit" entry={ENTRY} />],
+  ])(
+    "draws all of the %s card's words inside the image",
+    async (_name, card) => {
+      const response = await renderCardSvg(card);
+      const { right, bottom } = textReach(await response.text());
+
+      // Past the middle, so a reach read from nothing cannot pass.
+      expect(right).toBeGreaterThan(OG_WIDTH / 2);
+      expect(right).toBeLessThan(OG_WIDTH);
+      expect(bottom).toBeGreaterThan(OG_HEIGHT / 2);
+      expect(bottom).toBeLessThan(OG_HEIGHT);
+    },
+  );
 
   it("draws a kit's card as it was drawn", async () => {
     const svg = await renderCardSvg(<EntryCard entry={ENTRY} />);

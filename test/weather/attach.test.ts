@@ -37,6 +37,7 @@ import {
 import { spiedBinding } from "../d1-spy";
 import { observationsForRuns } from "../../src/modules/feed/conditions/conditions";
 
+const NOT_FETCHED = "[weather] attach: no weather fetched, marking pending";
 const OBSERVATION_HOUR_EPOCH = 1_768_485_600; // 07:00 fixture hour
 
 function coreDb() {
@@ -403,13 +404,98 @@ describe("attachObservation reports what it did", () => {
 
     await expect(attachObservation(runId)).resolves.toBe("pending");
 
+    // The whole line: a code, a time and a name, and no run, place or
+    // provider's words (#1889). The Desk's Gave up names the run.
+    expect(warn.mock.calls).toStrictEqual([
+      [
+        NOT_FETCHED,
+        {
+          code: "invalid-shape",
+          elapsedMs: expect.any(Number) as number,
+          error: "WeatherUnavailableError",
+        },
+      ],
+    ]);
+  });
+
+  it("times the provider's step alone, not our own reads around it", async () => {
+    const warn = silenceWarn();
+    const runId = await insertRun({ lat: 56.7, lng: 18.7 });
+    let now = Date.now();
+    vi.spyOn(Date, "now").mockImplementation(() => now);
+    // Each read of the cache takes a second, and the provider ten.
+    const prepare = env.DIALED_WEATHER.prepare.bind(env.DIALED_WEATHER);
+    const reads = vi
+      .spyOn(env.DIALED_WEATHER, "prepare")
+      .mockImplementation((query) => {
+        now += 1000;
+        return prepare(query);
+      });
+    vi.spyOn(globalThis, "fetch").mockImplementation(() => {
+      now += 10_000;
+      return Promise.reject(new DOMException("passed", "TimeoutError"));
+    });
+
+    await expect(attachObservation(runId)).resolves.toBe("pending");
+
+    expect(reads).toHaveBeenCalled();
+    expect(warn.mock.calls).toStrictEqual([
+      [
+        NOT_FETCHED,
+        {
+          code: "timeout",
+          elapsedMs: 10_000,
+          error: "WeatherUnavailableError",
+        },
+      ],
+    ]);
+  });
+
+  it("calls an error the adapter did not name unexpected, not storage", async () => {
+    const warn = silenceWarn();
+    const runId = await insertRun({ lat: 56.3, lng: 18.3 });
+    const broken = new Response("{}");
+    Object.defineProperty(broken, "ok", {
+      get: () => {
+        throw new RangeError("a bug");
+      },
+    });
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(broken);
+
+    await expect(attachObservation(runId)).resolves.toBe("pending");
+
     expect(warn).toHaveBeenCalledWith(
-      expect.stringContaining("provider call failed"),
-      // The run id is what makes the line actionable; an empty context
-      // object is the mutant that hides it.
-      expect.objectContaining({ runId }),
+      NOT_FETCHED,
+      expect.objectContaining({ code: "unexpected", error: "RangeError" }),
     );
   });
+
+  it.each([
+    ["the budget's count", "DIALED_CORE", "rate_limits", 0],
+    ["the cache's write", "DIALED_WEATHER", "weather_observations", 1],
+  ] as const)(
+    "calls it storage, with no value of the statement, when %s fails",
+    async (_, binding, table, asked) => {
+      const warn = silenceWarn();
+      const fetchSpy = mockVisualCrossing();
+      const runId = await insertRun({ lat: 56.9, lng: 18.9 });
+      await env[binding].exec(
+        `CREATE TRIGGER sample_lost BEFORE INSERT ON ${table} BEGIN SELECT RAISE(ABORT, 'sample_lost'); END`,
+      );
+      try {
+        await expect(attachObservation(runId)).resolves.toBe("pending");
+      } finally {
+        await env[binding].exec("DROP TRIGGER sample_lost");
+      }
+
+      expect(fetchSpy).toHaveBeenCalledTimes(asked);
+      expect(warn).toHaveBeenCalledWith(
+        NOT_FETCHED,
+        expect.objectContaining({ code: "storage" }),
+      );
+      expect(JSON.stringify(warn.mock.calls)).not.toContain("56.9");
+    },
+  );
 
   it("reports `manual` for a run whose own band is already set", async () => {
     // The band landed and the status write after it did not: the run is

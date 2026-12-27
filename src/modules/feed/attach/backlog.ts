@@ -7,7 +7,11 @@ import {
   wardrobeItems,
 } from "../../../db/schema-core";
 import { coreDb, primaryCoreDb } from "../../../env";
-import { observationsForEntries, observationsForRuns } from "../conditions";
+import {
+  HISTORY_LIMIT,
+  observationsForEntries,
+  observationsForRuns,
+} from "../conditions";
 import { attachKit } from "../entries";
 import { changedSinceLoaded } from "../../../lib/seen-revision";
 import { pinPrimary } from "../../../lib/sql/d1-session";
@@ -48,13 +52,6 @@ import { countAwaitingVerdict, runsAwaitingVerdict } from "../../runs/awaiting";
 const BACKLOG_LIMIT = 50;
 
 /**
- * How much history the suggestion looks back over — the same window
- * `nearestPriorEntry` uses, and for the same reason: own history is small
- * at MVP scale and the read is index-backed via `entries_user_created`.
- */
-const HISTORY_LIMIT = 200;
-
-/**
  * Runs this runner has logged that still await a verdict, oldest first —
  * read through `runsAwaitingVerdict`, which owns the query and its index
  * notes.
@@ -78,7 +75,8 @@ async function unjudgedRuns(userId: string) {
  *
  * One read for the whole table. `nearestMatch` is then asked once per row
  * against this one history, which is the reason it is a pure function
- * separate from `nearestPriorEntry`'s scan.
+ * separate from `nearestPriorEntry`'s scan. It reads the last
+ * `HISTORY_LIMIT`, as that scan does through `recentOwnEntries`.
  */
 async function ownHistory(userId: string): Promise<
   (HistoryEntry & {
@@ -353,6 +351,7 @@ function suggestionFrom(
     // looked up again — which is why `nearestMatch` hands back the
     // caller's own row instead of a copy of three of its fields.
     wornAt: best.entry.wornAt,
+    timeZone: best.conditions.timeZone,
   };
 }
 

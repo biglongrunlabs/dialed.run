@@ -117,9 +117,18 @@ export function notificationInsert(
 }
 
 /**
+ * A draft to a runner named by id, or by a subquery that finds them as the
+ * statement runs.
+ */
+type ToldTo<Runner extends string | SQL<string>> = Omit<
+  NotificationDraft,
+  "userId"
+> & { readonly userId: Runner };
+
+/**
 The row a draft lands as: new, unread, timed now unless it says otherwise.
 */
-function rowOf(draft: NotificationDraft) {
+function rowOf<Runner extends string | SQL<string>>(draft: ToldTo<Runner>) {
   return {
     id: newUlid(),
     userId: draft.userId,
@@ -183,7 +192,7 @@ export function notificationInsertWhere(
 */
 export function notificationRaiseWhere(
   db: NotificationsDb,
-  draft: NotificationDraft,
+  draft: ToldTo<string | SQL<string>>,
   onlyIf: SQL,
 ) {
   const row = rowOf(draft);
@@ -208,7 +217,10 @@ export function notificationRaiseWhere(
  * loudly, as a count mismatch, on the first test that sends a notice.
  * No `FROM`: the condition is the whole of the `WHERE`.
  */
-function selectedRow(row: ReturnType<typeof rowOf>, onlyIf: SQL): SQL {
+function selectedRow(
+  row: ReturnType<typeof rowOf<string | SQL<string>>>,
+  onlyIf: SQL,
+): SQL {
   return sql`select ${row.id}, ${row.userId}, ${row.kind}, ${orSqlNull(row.subjectId)}, ${row.body}, ${orSqlNull(row.linkId)}, 0, ${row.createdAt} where ${onlyIf}`;
 }
 

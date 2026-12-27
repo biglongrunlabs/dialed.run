@@ -1,6 +1,6 @@
 /**
  * A moderator's force-rename (round 27 #16): the handle becomes
- * `@runner_NNNN`, the old one is locked for everyone — its former holder
+ * `@runner_NNNNNN`, the old one is locked for everyone — its former holder
  * included — and the runner owes a re-pick: O0's "USERNAME CHANGED BY A
  * MODERATOR" field, which is 126's screen, reads `username_reset_reason`
  * and clears it.

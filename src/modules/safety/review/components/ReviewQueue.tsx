@@ -136,9 +136,9 @@ function photosShown(row: QueueRow): readonly string[] {
 /**
  * The photos a reviewer is being asked about.
  *
- * **Served from `/desk/review-photo/`, not `/feed/photo/`.** Every photo
- * in this queue is hidden precisely because it was reported, so the
- * ordinary route refuses it — which for a while meant the one subject
+ * **Served from `/desk/review-photo/`, not `/feed/photo/`.** Most photos
+ * in this queue are hidden, so the
+ * ordinary route refuses them — which for a while meant the one subject
  * that most needs looking at was the one nothing showed.
  *
  * Nothing is rendered when there is none: a product name and a display
@@ -866,10 +866,11 @@ function NothingWaiting({
 }
 
 /**
-A queue row's identity, for `useSettled`.
-*/
-function queueRowId(row: QueueRow): string {
-  return row.id;
+ * One opening of a queue row, for `useSettled`: a row decided here that
+ * reports open again keeps its id, and is another decision.
+ */
+function openingOf(row: QueueRow): string {
+  return `${row.id}:${String(row.openedAt)}`;
 }
 
 export function ReviewQueue(
@@ -900,7 +901,7 @@ export function ReviewQueue(
 ): JSX.Element {
   // Rows leave the list as they are decided; `useSettled` says why that
   // is safe.
-  const { remaining: waiting, settle } = useSettled(props.queue, queueRowId);
+  const { remaining: waiting, settle } = useSettled(props.queue, openingOf);
   const [chosen, setChosen] = useState<string | undefined>();
   // Back from a kit, the row it was opened from is open and focused
   // (round 52 #155.5).
@@ -944,7 +945,7 @@ export function ReviewQueue(
               const at = waiting.findIndex((other) => other.id === id);
               setChosen((waiting[at + 1] ?? waiting[at - 1])?.id);
               setHasDecided(true);
-              settle(id);
+              settle(openingOf(row));
               props.onDecided();
             }}
           />
