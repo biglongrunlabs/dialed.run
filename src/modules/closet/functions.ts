@@ -44,8 +44,9 @@ import {
   createItemWithProduct,
   getItemDetailWithPairs,
   listItems,
+  removeItemPhoto,
+  uploadPhotoFromForm,
 } from "./ops";
-import { removeItemPhoto, uploadPhotoFromForm } from "./photos";
 import {
   deleteItem,
   retireItem,

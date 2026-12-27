@@ -408,6 +408,24 @@ describe("AttachKit: the header", () => {
     expect(screen.getByRole("status")).toHaveTextContent(/^$/u);
   });
 
+  it("names a wet run rain in the header, the filter and the rail, as the Call does (#1610)", async () => {
+    await renderWithRouter(
+      attach({
+        context: context({ conditions: { ...conditions, precipMm: 4 } }),
+      }),
+    );
+
+    expect(screen.getByText("6.2 mi · 41°F rain · 0 pieces")).toBeVisible();
+    expect(
+      screen.getByRole("button", {
+        name: "feels like 37 degrees, rain, matches conditions",
+      }),
+    ).toBeVisible();
+    expect(
+      within(rail()).getByText("41°F rain · feels 37°"),
+    ).toBeInTheDocument();
+  });
+
   it("counts the pieces as they are chosen, one and then many", async () => {
     const user = userEvent.setup();
     await renderWithRouter(attach());
@@ -571,7 +589,7 @@ describe("AttachKit: the rail's band history (round 25)", () => {
     expect(rows).toHaveLength(2);
     expect(rows[0]).toHaveTextContent("Aug 14");
     expect(rows[0]).toHaveTextContent("43° damp");
-    expect(rows[1]).toHaveTextContent("39° wet");
+    expect(rows[1]).toHaveTextContent("39° rain");
     expect(rows[1]).toHaveTextContent("Green L/S crew");
     expect(card?.querySelector("a, button, input")).toBeNull();
   });

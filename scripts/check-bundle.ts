@@ -144,6 +144,37 @@ if (names.every((name) => !name.includes("vision_bundle"))) {
 }
 
 /**
+ * Libraries almost no first page needs (#1712): Better Auth's client loads
+ * when a form signs someone in or out (`auth/credentials.ts`), and TanStack
+ * Query with the routes that poll. One static import, or a re-export from
+ * `ui/index.ts`, puts either back in every first load. Each marker is a
+ * string of the library's own, and has to be in some chunk, so a reworded
+ * message fails here instead of matching nothing.
+ */
+const onFirstUse: readonly (readonly [RegExp, string])[] = [
+  [/BETTER_AUTH_URL/, "better-auth's client"],
+  [/No QueryClient set/, "@tanstack/react-query"],
+  [/Missing queryFn/, "@tanstack/query-core"],
+];
+
+for (const [marker, library] of onFirstUse) {
+  const holding = names.filter((name) => marker.test(read(name)));
+  if (holding.length === 0) {
+    throw new Error(
+      `no chunk holds ${library}: its import was dropped, or its marker in scripts/check-bundle.ts is out of date`,
+    );
+  }
+  const early = firstLoads.flatMap(({ files }) =>
+    files.filter((file) => holding.includes(file)),
+  );
+  if (early.length > 0) {
+    throw new Error(
+      `${library} is in the first load (${early.join(", ")}): it must load on first use`,
+    );
+  }
+}
+
+/**
  * **The first load's size budget.** Every visitor downloads the entry
  * chunk and every chunk it imports statically before anything runs, and
  * nothing else here notices that growing: the markers above catch
@@ -167,11 +198,13 @@ if (names.every((name) => !name.includes("vision_bundle"))) {
  * 44 files, 708,744 bytes, while the check passed at 280,620. vite 8.4's
  * Rolldown merges those chunks into the entry: 2 files, 699,443 bytes,
  * less than before, and the one-file check failed at 698,853. The budget
- * is the 8.3 figure plus the ~3% headroom the old one had. #1712 moves
- * the sign-in client and TanStack Query out of the first load and lowers
- * it; #1713 looks into zod's smaller build.
+ * was the 8.3 figure plus the ~3% headroom the old one had, 730,000.
+ *
+ * **674,000 since 2026-12-26** (#1712): the sign-in client and TanStack
+ * Query left the first load, 710,836 bytes to 654,140, and the budget is
+ * the new figure plus the same ~3%. #1713 looks into zod's smaller build.
  */
-const FIRST_LOAD_BUDGET_BYTES = 730_000;
+const FIRST_LOAD_BUDGET_BYTES = 674_000;
 
 for (const { name, files } of firstLoads) {
   const bytes = files.reduce(

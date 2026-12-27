@@ -2855,7 +2855,7 @@ describe("VerdictForm: the rail's band record and history (round 25)", () => {
       ),
     ).toStrictEqual(["Harrier", "Bandit split"]);
     // Each row's own sky; the heading names none (the owner, 2026-12-24).
-    expect(rows[1]).toHaveTextContent("39° wet");
+    expect(rows[1]).toHaveTextContent("39° rain");
     expect(
       rows[1]?.querySelector("[data-part='verdict-badge']"),
     ).toHaveTextContent("A bit cold");

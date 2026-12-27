@@ -28,7 +28,13 @@ export interface BacklogOwnKit extends BacklogKit {
   revision: number;
 }
 
-export interface BacklogSuggestion extends BacklogKit {
+/**
+ * `timeZone` is the zone that kit's run was observed in, so its day is the
+ * one it was run on (`runDayOf`; #1609); undefined when the observation
+ * names none.
+ */
+export interface BacklogSuggestion
+  extends BacklogKit, Required<Pick<Conditions, "timeZone">> {
   /**
   When the run that kit was worn on started, so the cell can say which day
   it is offering rather than "a previous run".
