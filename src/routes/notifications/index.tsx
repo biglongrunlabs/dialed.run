@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
+import { requireSession } from "../../modules/auth/functions";
 import { BelledLayout } from "../../modules/notifications/components/BelledLayout";
 import { NotificationList } from "../../modules/notifications/components/NotificationList";
 import {
@@ -14,6 +15,7 @@ import { Page } from "../../ui";
 // fallow-ignore-next-line code-duplication -- two routes of the same kind are the same shape by mandate: createFileRoute + loader + useLoaderData + shell is exactly what server-functions-are-glue requires, and the branching that would make them differ is what it forbids
 export const Route = createFileRoute("/notifications/")({
   staticData: { title: "Notifications" },
+  beforeLoad: ({ location }) => requireSession(location),
   loader: () =>
     withBell(
       Promise.all([listNotificationsFn(), viewerZoneFn()]),
