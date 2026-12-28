@@ -3,7 +3,6 @@ public import SwiftUI
 import DialedDesignCore
 import DialedDesignSystem
 import DialedDomain
-import DialedMedia
 
 /// One shared run (iOS-2 item 9), in the website's order.
 public struct EntryView: View {
