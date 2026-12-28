@@ -46,7 +46,12 @@
 export function isTimeZone(value: unknown): value is string {
   if (typeof value !== "string") return false;
   // `Intl` is the judge, and it is complete: it throws a RangeError for an
-  // empty string as well as for an unknown zone.
+  // empty string as well as for an unknown zone, and a successful
+  // construction always resolves to a named zone. An empty-string guard
+  // and a check on the resolved name both used to sit here, measured
+  // redundant against exactly those two facts — and both showed up as
+  // mutants nothing could kill, which is how redundant code announces
+  // itself.
   try {
     new Intl.DateTimeFormat("en-GB", { timeZone: value });
     return true;
@@ -71,13 +76,26 @@ function part(
 }
 
 /**
- * One formatter per field, assembled here rather than by the locale:
+ * One formatter per field, assembled here rather than by the locale.
  *
- * - `en-GB` gives "Sept", and the boards draw three letters, so the month is
- *   sliced.
- * - The order is the design's, month before day, not a locale tag's.
- * - `formatToParts` would need a `?? ""` that can never fire; `.format()` on
- *   one field returns a `string`.
+ * Three reasons, the first two learned by asserting an exact string and
+ * being wrong, the third by a surviving mutant:
+ *
+ * - **The month is three letters on the board, and `en-GB` gives four for
+ *   September.** "Sept" is a perfectly good British abbreviation and it is
+ *   not what the artboards draw; September is the only month where the two
+ *   disagree, which is exactly the kind of difference that survives review
+ *   and then looks like a typo in one row of a table.
+ * - **Order is the ruling's, not the locale's.** Month before day, "Mon
+ *   Sep 21" (round 26, item 9); asking a locale to order the parts makes
+ *   the layout a property of a locale tag, which is the class of thing
+ *   this file exists to stop depending on.
+ * - **`formatToParts` needs a fallback that can never fire.** Looking each
+ *   field up by type gives `string | undefined`, so the code carries a
+ *   `?? ""` for a case the formatter's own options rule out — dead code
+ *   the compiler demands and no test can reach. `.format()` on a
+ *   single-field formatter returns a `string`, so there is nothing to fall
+ *   back from and the mutant cannot exist. Restructuring beat granting it.
  *
  * `timeZone` is the run's own (R-96); omitted or invalid, it is UTC.
  */
@@ -93,9 +111,14 @@ function dayParts(
 }
 
 /**
- * The one join behind `dayLabel`, `monthDayLabel` and `proseDayLabel`.
- * `afterWeekday` is what follows the weekday, or `undefined` to leave the
- * weekday off.
+ * `month` and `day`, joined with a space, and the weekday in front of them
+ * when asked for — every shape `dayLabel`, `monthDayLabel` and
+ * `proseDayLabel` draw is this one join. `afterWeekday` is `undefined` to
+ * leave the weekday off entirely (`monthDayLabel`), and otherwise is what
+ * follows it: "" for the mono label's row of cells (`dayLabel`), "," for
+ * the sentence prose puts after it (`proseDayLabel`). One function so the
+ * pull from `dayParts` and the join are written once, however the three
+ * exports slice it.
  */
 function dayJoin(
   epochSeconds: number,
@@ -155,7 +178,8 @@ export function longMonthDayLabel(
 }
 
 /**
- * The month and year, "Mar 2026", for a date read across years.
+ * The month and year — "Mar 2026" — for a date read across years, as F's
+ * rail card dates retired gear (round 28 #13).
  */
 export function monthYearLabel(
   epochSeconds: number,
@@ -166,10 +190,16 @@ export function monthYearLabel(
 }
 
 /**
- * A day and the time on it, "Mon Sep 2, 14:30", for a notification.
+ * A day and the time on it — "Mon Sep 2, 14:30".
  *
- * `hourCycle: "h23"` rather than `hour12: false`, which is specified to allow
- * the h24 cycle, where 00:00 renders as "24:00".
+ * For a notification, where the time of day is the point: two notifications
+ * on the same day are otherwise indistinguishable in a list sorted by it.
+ *
+ * `hourCycle: "h23"` rather than `hour12: false`, which is the same thing
+ * everywhere it matters and not the same thing at midnight: `hour12: false`
+ * is specified to allow the h24 cycle, where 00:00 renders as "24:00".
+ * Current ICU gives "00:00" for both, so nothing here would have caught it
+ * — this is a guard against the engine, not a fix for it.
  */
 export function dayTimeLabel(epochSeconds: number, timeZone?: string): string {
   const time = part(epochSeconds, timeZone, {
@@ -181,9 +211,15 @@ export function dayTimeLabel(epochSeconds: number, timeZone?: string): string {
 }
 
 /**
- * The time of day on the board's twelve-hour clock, "6:04 AM". Upper-cased here
- * rather than in CSS, because `en-GB` writes "am" and a screen reader should
- * hear the letters the eye sees. With no valid `timeZone`, it is UTC.
+ * The time of day on the board's clock — "6:04 AM".
+ *
+ * A3's header and A1's parsed card both draw a twelve-hour time beside the
+ * day ("SAT AUG 29 · 6:04 AM"), where a notification's `dayTimeLabel`
+ * draws 24-hour. Upper-cased here rather than left to the mono step's CSS,
+ * because `en-GB` writes "am" and a screen reader should hear the letters
+ * the eye sees.
+ *
+ * `timeZone` is the run's own (R-96); omitted or invalid, it is UTC.
  */
 export function clockLabel(epochSeconds: number, timeZone?: string): string {
   return part(epochSeconds, timeZone, {
@@ -219,8 +255,10 @@ export function calendarDay(epochSeconds: number, timeZone?: string): string {
 }
 
 /**
- * The calendar day an instant falls on in a zone, as a date field and a URL
- * write it: `2026-11-05`.
+ * The calendar day an instant falls on in a zone, as a date field and a
+ * URL write it: `2026-11-05`. Round 55 · 183's Strava row carries the day
+ * its notification arrived on, in the runner's home zone, on to A1's
+ * `?date=`. One formatter per field, as `dayParts` explains.
  */
 export function isoCalendarDay(
   epochSeconds: number,
@@ -346,12 +384,16 @@ function clockMinutes(
 }
 
 /**
- * The zone this device's clock reads in, or none if `Intl` names one it would
- * not accept back.
+ * The zone this device's clock reads in, or none if `Intl` names one it
+ * would not accept back.
  *
- * **Only for what happens after a runner's own action**, never for first paint:
- * workerd answers UTC and the browser answers the runner's zone, so text built
- * from this on the server would not match the client's.
+ * **Only for what renders after a runner's own action**, never for first
+ * paint: workerd answers UTC and the browser answers the runner's zone, so
+ * text built from this on the server would not match the client's
+ * (see the note at the top of this file). A1's parsed card is drawn only
+ * once a file has been dropped, in the browser, which is why it may use it
+ * for a run with no zone of its own — the runner's clock, rather than UTC,
+ * is the one they read the start time from.
  */
 export function deviceTimeZone(): string | undefined {
   const zone = new Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -378,6 +420,9 @@ export interface ViewerZone {
   readonly homeZone: string | undefined;
 }
 
+/**
+ * The zone a viewer's clock reads in, as `lib/dates` formatters take it.
+ */
 function clockZoneOf(viewer: ViewerZone | undefined): string | undefined {
   return viewer === undefined ? deviceTimeZone() : viewer.homeZone;
 }
@@ -458,8 +503,11 @@ export function runZoneOf(
 }
 
 /**
- * The run's day where it was run (R-96), never a time, in `runZoneOf`'s zone.
- * `format` is how the day is spelled: "Sat Aug 29" by default.
+ * The run's day where it was run (R-96), never a time: in `runZoneOf`'s
+ * zone, the observation's else the runner's own place's, else UTC. The
+ * public kit, the profiles' kit rows and the band's runs date their runs
+ * with it. `format` is how the day is spelled: the mono label's
+ * "Sat Aug 29" by default, or G's prose "Sat, Aug 29".
  */
 export function runDayOf(
   startedAt: number,

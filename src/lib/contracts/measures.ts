@@ -35,9 +35,12 @@ export function metresPer(unit: DistanceUnit): number {
 }
 
 /**
- * The distance alone, at one decimal, in the runner's unit: "6.2".
- * `formatDistance` is this with the unit glued on, so the two cannot round
- * differently.
+ * The distance alone, at one decimal, in the runner's unit — "6.2".
+ *
+ * For the lines that set the number apart from its unit: A3's header
+ * reads "6.2 AT 41°" and A2's "6.2 MI · 41°F DAMP", where the unit is a
+ * word of its own or not there at all. `formatDistance` is this with the
+ * unit glued on, so the two cannot round differently.
  */
 export function distanceNumber(distanceM: number, unit: DistanceUnit): string {
   return (distanceM / metresPer(unit)).toFixed(1);
@@ -56,8 +59,16 @@ export function wholeDistanceNumber(
 }
 
 /**
- * Wind speed in the runner's own units: `6mph` or `9km/h`. Keyed on the
- * distance unit, since a runner who counts miles counts miles an hour.
+ * Wind speed in the runner's own units — `6mph` or `9km/h`.
+ *
+ * Styled like `formatDistance` beside it (`8.1mi`, no space), and keyed on
+ * the *distance* unit, since a runner who counts miles counts miles an
+ * hour. The conversion is derived from the two constants above rather
+ * than a third copy of what a mile is.
+ *
+ * **The backlog wrote `WIND ${Math.round(windKph)}` — kph for everybody**,
+ * so a runner set to miles read 15 where the air was doing 9. Found by the
+ * 2026-09-22 reconciliation sweep.
  */
 export function formatWind(windKph: number, unit: DistanceUnit): string {
   return `${String(windNumber(windKph, unit))}${unit === "km" ? "km/h" : "mph"}`;
@@ -72,8 +83,15 @@ function windNumber(windKph: number, unit: DistanceUnit): number {
 }
 
 /**
- * `m:ss` under an hour, `h:mm:ss` from one. The leading field is not
- * padded: "07:05" reads like a clock time rather than a duration.
+ * `m:ss` under an hour, `h:mm:ss` from one — padded everywhere except the
+ * leading field, since "07:05" reads like a clock time rather than a
+ * duration.
+ *
+ * **It never produced hours**, and nothing noticed: a run is usually
+ * under an hour, and every test here was. So a 1h 03m 41s run read
+ * `63:41` on the post detail and the backlog, where the boards draw
+ * `1:03:41`. Found by the 2026-09-22 reconciliation sweep, which seeded an
+ * 8.1-mile run because that is what board D draws.
  */
 export function formatDuration(durationS: number): string {
   const { hours, minutes, seconds } = clockParts(durationS);
@@ -123,9 +141,14 @@ function part(count: number, one: string, many: string): string | undefined {
 }
 
 /**
- * Pace in the runner's own unit: `8:40 /mi`, `5:23 /km`, or `1:02:10 /mi`
- * past an hour. Nothing when the run has no distance, as a treadmill
- * session logged by time alone.
+ * Pace — time per mile or kilometre — in the runner's own unit: `8:40 /mi`,
+ * `5:23 /km`, as A1's parsed card and D's run strip draw it (round 22). The
+ * time is `formatDuration`'s rather than a second copy of it, so a slow
+ * hour-long mile reads "1:02:10 /mi" and not "62:10 /mi" — see
+ * `formatDuration`'s own note on why that bug mattered.
+ *
+ * Nothing when the run has no distance: a treadmill session logged by
+ * time alone has no pace, and `Infinity:NaN /mi` is not one.
  */
 export function formatPace(
   durationS: number,
@@ -288,12 +311,20 @@ export function gainNumber(
 }
 
 /**
- * A run's temperature range: "4°" when both ends read the same, "4–12°"
- * when they do not, set as `bandLabel` sets a band.
+ * The temperature a run actually covered: `[4°]` when it fits one hour,
+ * `[4–12°]` when it does not.
  *
- * The ends are compared after rounding in the reader's unit, which is why
- * the unit is an argument: two temperatures a degree apart in Celsius can
- * be one number in Fahrenheit, and "4–4°" reads as an error.
+ * The en dash, and no space around it, is what `bandLabel` already renders
+ * for a band ("38–46°"), so a range of conditions and a range of bands read
+ * as the same kind of thing.
+ *
+ * Collapsing when the ends agree is not cosmetic: most runs are inside one
+ * hour, and `[4–4°]` would read as a measurement error rather than a short
+ * run. Rounding happens before the comparison — in the reader's own unit,
+ * which is why the unit is an argument rather than applied afterwards: two
+ * temperatures a degree apart in Celsius can round to the same Fahrenheit
+ * value, and the range should collapse when the numbers a person sees are
+ * the same.
  */
 export const formatTempRange = (
   minC: number,
@@ -443,6 +474,9 @@ function saidPart(part: MeasuredPart, units: Units): string {
   }
 }
 
+/**
+"Fahrenheit" for the "F" after a temperature.
+*/
 const TEMP_UNIT_WORD: Record<TempUnit, string> = {
   f: "Fahrenheit",
   c: "Celsius",
@@ -501,7 +535,9 @@ export function differenceForms(
  */
 export function thermalOffsetSaid(level: number, unit: TempUnit): string {
   const offset = thermalOffset(level, unit);
-  // `degrees` already says a minus; zero and a plus are the two it cannot.
+  // `degrees` already says a minus; zero and a plus are the two it
+  // cannot say. Asked in this order, no comparison has a value that
+  // falls through to the same answer (a `> 0` after `=== 0` did).
   if (offset < 0) return degrees(offset);
   return offset === 0 ? "no offset" : `plus ${degrees(offset)}`;
 }
@@ -560,10 +596,15 @@ export function bandForms(
 }
 
 /**
- * A garment's working range as drawn, in the reader's unit. An open end is
- * a direction, not a number: "55–79°" claims a light top stops working at
- * 80°, and there is nothing lighter to change into. Drawn only: a page
- * takes `worksAtForms`, which says it too.
+ * The band as a user reads it. Open ends render as a direction rather than
+ * a number, because "55–79°" claims a light top stops working at 80° and
+ * it does not — there is nothing lighter to change into.
+ *
+ * In the reader's unit, and the unit is required. It used to take none and
+ * print the stored Celsius with a bare "°", so a runner on Fahrenheit read
+ * every closet range as Celsius (R-94, design 174). Drawn only: a page
+ * takes `worksAtForms`, which says it too. Here, in the door, since
+ * #1581: `thermal.ts`, where that bug was, is held to the door's rule.
  */
 export function formatWorksAt(
   range: TempRange,
@@ -581,11 +622,12 @@ export function formatWorksAt(
 }
 
 /**
- * A garment's working range both ways: `formatWorksAt`'s "40–58°", "40°+"
- * or "under 58°" drawn, and "40 to 58 degrees", "40 degrees and up" or
- * "under 58 degrees" said. A screen reader may say the "+" as "plus", which
- * leaves "40 degrees plus" a reading, not a range. Nothing for a range with
- * no ends, as the drawn form.
+ * A garment's working range both ways (round 53 · 162.3): the thermal
+ * `formatTempRange`'s "40–58°", "40°+" or "under 58°" drawn, and "40 to
+ * 58 degrees", "40 degrees and up" or "under 58 degrees" said. A screen
+ * reader may say the "+" as "plus", which leaves "40 degrees plus" a
+ * reading, not a range. Nothing for a range with no ends, as the drawn
+ * form.
  */
 export function worksAtForms(
   range: TempRange,
