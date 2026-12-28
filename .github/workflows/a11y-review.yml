@@ -47,7 +47,7 @@ jobs:
       reviewed: ${{ steps.diff.outputs.reviewed }}
       comment: ${{ steps.screen.outputs.comment }}
     steps:
-      - uses: step-security/harden-runner@v2.23.0
+      - uses: step-security/harden-runner@v2.24.1
         with:
           egress-policy: block
           disable-sudo: true
@@ -114,8 +114,8 @@ jobs:
         env:
           BUN_VERSION: 1.4.4
           BUN_SHA256: bf8ccbfb2b0b80159e0f9a6d15c55317add8077534dbc6130a3edb52fccb395c
-          CLAUDE_CODE_VERSION: 2.1.334
-          CLAUDE_CODE_SHA256: 38f89b5acce0c658cd0145adb53b27bcd26fa046f068d858f2df98c9f0467b05
+          CLAUDE_CODE_VERSION: 2.1.337
+          CLAUDE_CODE_SHA256: e102f5752019657477a0f39f9c8eed2bab7bf99e6adbbe4be10f939a8990e282
         run: |
           set -euo pipefail
           bin="$RUNNER_TEMP/review-bin"
@@ -154,7 +154,7 @@ jobs:
       # `show_full_output` stays off: these logs are public.
       - id: claude
         if: steps.diff.outputs.reviewed == 'true'
-        uses: anthropics/claude-code-action@v1.0.292
+        uses: anthropics/claude-code-action@v1.0.298
         env:
           CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1"
         with:
@@ -273,7 +273,7 @@ jobs:
     steps:
       # Audit first (design 196): reports the hosts this job reaches and
       # blocks none. It moves to `block` once that list is known and short.
-      - uses: step-security/harden-runner@v2.23.0
+      - uses: step-security/harden-runner@v2.24.1
         with:
           egress-policy: audit
 
