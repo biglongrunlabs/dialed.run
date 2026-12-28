@@ -891,7 +891,7 @@ describe("D7 · Access", () => {
     expect(codes.getAllByRole("heading", { level: 1 })).toHaveLength(1);
   });
 
-  it("keeps the new-code form to the column and wraps a long address (168.3, N3-09)", async () => {
+  it("keeps the new-code form to the column and wraps a long address or note (168.3, N3-09)", async () => {
     await desk();
     // Only the code table takes the width; its form keeps the column.
     expect(
@@ -903,6 +903,8 @@ describe("D7 · Access", () => {
     expect(within(rowOf("sam@example.com")).getByText("3d")).toHaveClass(
       "shrink-0",
     );
+    // A note can be one long link, which would push a phone sideways (#535).
+    expect(screen.getByText("Winter runner.")).toHaveClass("wrap-anywhere");
   });
 
   it("tags a request from a blocked state, and has no Send invite for it, only why", async () => {
