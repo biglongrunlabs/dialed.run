@@ -22,25 +22,15 @@ export function TabLabel({
 }
 
 /**
- * One bar destination, shared by the phone bar and the wide one: a list item
- * holding a `Link`. What differs between the bars (the item's class, the two
- * link classes, and what sits inside the link) is passed in; what must not
- * differ is here once.
+ * One bar destination, shared by the phone bar and the wide one.
  *
- * `aria-current` is ours on a lit tab and the router's on the page itself:
- * `Link` spreads `"page"` last, and `PAGE_ONLY` limits that to the tab's own
- * path. Everywhere else a lit tab — beneath its page, or held under the log
- * flow — says `"true"`.
+ * `aria-current` is the router's `"page"` only on the tab's own path
+ * (`PAGE_ONLY`; `Link` spreads it last). Anywhere else a lit tab says
+ * `"true"`: it is the current item in the set, and the runner is not on its
+ * page.
  *
- * `"true"` and never `"page"`, per the Accessibility Contract's round-12 row:
- * the held tab is the current item in the set, and the runner is not on it.
- * Claiming the page would send somebody to the wrong screen.
- *
- * **Not while it waits.** Over 300ms the old screen stays up (X3) and the
- * router still marks its tab the page, so a lit tab that also said
- * "current" left a listener two answers to which screen is in front of
- * them (#1639 A61). The waiting tab is heard by its label and the status
- * region's "Loading …", and says current again once its screen is up.
+ * Not while it waits: the old screen is still up and the router still marks
+ * its tab the page, so a listener would hear two current tabs.
  */
 export function TabItem({
   to,

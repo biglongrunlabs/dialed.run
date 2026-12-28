@@ -1,20 +1,13 @@
 /**
- * What the Desk took off a runner's run, for the band where it was (round
- * 27 #20, R-140): a Remove or a takedown of the run's entry or of one of
- * its photos.
+ * What the Desk took off a runner's run, for the band where it was (R-140).
  *
- * **Read from the audit row, because the thing itself is gone.** A Remove
- * deletes (`feed/moderation/moderation.ts`), so only `moderation_actions` still knows
- * it happened; its `run_id`, read before the delete, says which run. A
- * copyright takedown hides instead (D-130), and its band goes once a
- * counter-notice puts the thing back (`notRestored`). Rows
- * written before that column have none and match no run: they are not
- * shown, and nothing else changes for them.
+ * Read from the audit row, because a Remove deletes the thing itself: only
+ * `moderation_actions` still knows, and its `run_id` says which run. A
+ * copyright takedown hides instead (D-130), and its band goes once the
+ * thing is back (`notRestored`).
  *
- * Keyed by `moderation_actions_run`, and scoped in SQL to the run's
- * author, so a runner never reads someone else's removals. A quarantine
- * is silent (D-70) and a profile action is no thing on a run, so neither
- * is read.
+ * Scoped in SQL to the run's author, so a runner never reads someone
+ * else's removals. A quarantine is silent (D-70), so it is not read.
  */
 import { and, desc, eq, gte, inArray, sql } from "drizzle-orm";
 import type { drizzle } from "drizzle-orm/d1";
@@ -71,8 +64,6 @@ export function runRemovalsSelect(
         sql`+${moderationActions.subjectOwnerId} = ${ownerId}`,
         inArray(moderationActions.action, ["remove", "takedown"]),
         inArray(moderationActions.subjectType, ["entry", "photo"]),
-        // A copyright takedown a counter-notice put back is not on the
-        // run any more (D-130), so its band goes.
         notRestored(moderationActions.id),
       ),
     )
@@ -96,11 +87,12 @@ function reasonOf(stored: string): RemovalReason | undefined {
 /**
  * The run's removals, newest first, each with the reason its band states.
  *
- * **`since` is a kit's own page asking for its own removals.** A run can
- * carry more than one kit (entry), and a removed kit leaves only its audit
- * row, which names the run and not the kit. A kit's page passes its own
- * `createdAt`, so a removal from before it existed is not drawn on it. The
- * run's page passes nothing and reads them all.
+ * **`since` is a kit's own page asking for its own removals.** A run holds
+ * one kit (entry) at a time, but can get another once a kit is gone, and a
+ * removed photo's audit row names the run and not the kit it was on. A
+ * kit's page passes its own `createdAt`, so a removal from before it
+ * existed is not drawn on it. The run's page passes nothing and reads
+ * them all.
  */
 export async function removalsOnRun(
   db: Db,

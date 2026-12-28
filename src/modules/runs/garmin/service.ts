@@ -22,16 +22,13 @@ import { createGarminApi, GarminUnavailable } from "./api";
 import type { GarminActivity, RecentRuns } from "./api";
 import type { GarminConfig } from "./config";
 
-/**
-G3: IMPORT FROM GARMIN · LAST 10.
-*/
 export const GARMIN_PICKER_SIZE = 10;
 
 export interface GarminPickerRow extends GarminActivity {
   /**
-   * The run's day, "Sat Aug 29", in its runner's saved zone (`runDayOf`):
-   * dated here, where that zone is read, so the picker never asks the
-   * device's clock.
+   * The run's day, "Sat Aug 29", in its runner's home zone, else their
+   * device's: dated on the server, where `viewerZone` reads both, so the
+   * picker never works out a zone of its own.
    */
   day: string;
   /**
@@ -123,8 +120,8 @@ export async function garminPicker(
     rows: shown.map((activity) => ({
       ...activity,
       // Garmin's list names no zone, and nothing is observed before the
-      // import: the run is dated in its runner's saved zone, as the runs
-      // list dates a run with no zone of its own (owner, 2026-12-05).
+      // import: the run is dated in its runner's home zone, else their
+      // device's, as the runs list dates a run with no zone of its own.
       day: runDayOf(activity.startedAt, undefined, home.homeZone),
       runId: runOf.get(activity.activityId) ?? undefined,
     })),

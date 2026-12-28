@@ -35,17 +35,9 @@ import { RunRow, Separator } from "./RunRow";
 type Profile = Awaited<ReturnType<typeof ownProfile>>;
 
 /**
- * How a band reads in words — design §AB3's own copy.
- *
- * **Three redundant channels: slot position, hue, and this.** The row this
- * replaces had one — hue, on three identical dot runs, with warm at 30%
- * ink. A three-way distinction carried by colour alone is the failure
- * §Forms & failure rules out for errors, and the 30% made it a contrast
- * failure as well. `text-night/30` is retired outright (§AB rule 04):
- * opacity never encodes meaning.
- *
- * Under- and over-dressed rather than "cold" and "warm": the band already
- * says the temperature, so the useful fact is what the runner did about it.
+ * How a band reads in words (design §AB3), so the verdict is not carried by
+ * colour alone. Under- and over-dressed, not "cold" and "warm": the band
+ * already says the temperature, and this says what the runner did about it.
  */
 const VERDICT_WORD: Readonly<Record<VerdictKind, string>> = {
   cold: "Under-dressed",
@@ -235,10 +227,6 @@ function NextStep({
   );
 }
 
-/**
- * Day one: the next step, and the way to settings. *"Your runs land here
- * once you log one. Shared runs are what other people see."*
- */
 function DayOne() {
   return (
     <div
@@ -264,10 +252,8 @@ function DayOne() {
 }
 
 /**
- * G's way to Settings in every state (round 26 #18): the pack's `settings`
- * glyph, a 44×44 button named "Settings", at the right of the identity
- * line. Settings is the only place to sign out (PR #104), so no state of G
- * may be without it.
+ * In every state of G (round 26 #18): Settings is where a runner signs out,
+ * so no state may be without it.
  */
 function SettingsButton() {
   return (
@@ -283,9 +269,9 @@ function SettingsButton() {
 }
 
 /**
- * Day one's inline link to Settings, inside the next step, where round 22
- * draws it. Round 26 #18 keeps it on day one beside the icon button; the
- * established G has the icon only.
+ * The inline link to Settings under a next step, on day one and while no run
+ * has a kit, beside the header's icon button. The established G has only the
+ * icon (round 26 #18).
  */
 function SettingsLink() {
   return (

@@ -10,13 +10,8 @@ import { BelledLayout } from "../../modules/notifications/components/BelledLayou
 import { bellStateFn } from "../../modules/notifications/functions";
 import { Page } from "../../ui";
 
-/**
- * Bulk paste (Design 390.4): "Paste several links", from the closet's
- * add (390.1), and the drafts it made.
- */
 export const Route = createFileRoute("/closet/drafts/")({
   beforeLoad: ({ location }) => requireSession(location),
-  // The drafts and the bell, at once.
   loader: () => Promise.all([listDraftsFn(), bellStateFn()]),
   component: DraftsPage,
 });

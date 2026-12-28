@@ -22,8 +22,9 @@ import { ulidSchema } from "../../lib/ids";
 import { isWeatherBudgetSpent, observationsForRuns } from "../weather";
 
 /**
- * What `zoneForPlace` needs: `modules/weather`'s `timeZoneAt`, and where a
- * failed lookup is reported (`ops`'s `captureException`).
+ * What `zoneForPlace` needs: one runner's lookup (`modules/weather`'s
+ * `timeZoneAtFor`), and where a failed lookup is reported (`ops`'s
+ * `captureException`).
  */
 export interface ZoneDeps {
   readonly zoneAt: (lat: number, lng: number) => Promise<string | undefined>;
@@ -97,15 +98,10 @@ async function zoneForPlace(
 }
 
 /**
- * After a place is saved: look its zone up without making the runner wait
- * for it, and write it with the same compare-and-set the hourly fill uses.
- *
- * The save has already stored the place with a NULL zone, and that marker
- * is what makes this safe to lose: a Worker that dies before the lookup
- * lands leaves a row the next `fillMissingTimeZones` firing picks up. A
- * place without both coordinates has no zone to look for, and
- * `zoneForPlace`'s guard is the one place that says so: a second copy here
- * made each guard mask the other, so neither could be tested.
+ * Looks a saved place's zone up without making the runner wait, and writes it
+ * with the hourly fill's compare-and-set. Safe to lose: the save left a NULL
+ * zone, the marker the next `fillMissingTimeZones` firing picks up. A place
+ * without both coordinates is left to `zoneForPlace`'s guard.
  *
  * Never rejects (law 5): a failed write is reported, and the marker stays.
  */
@@ -175,9 +171,8 @@ export async function fillMissingTimeZones(
         isNotNull(userProfiles.lng),
       ),
     )
-    // Random, so rows whose lookup never succeeds cannot hold the batch:
-    // without an order the same ten came back every hour and the rest of
-    // the owed rows were never reached. The owed set is small (design 142).
+    // Random, so rows whose lookup never succeeds cannot hold the batch every
+    // hour. The owed set is small (design 142).
     .orderBy(sql`random()`)
     .limit(FILL_BATCH);
   await Promise.all(

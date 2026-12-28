@@ -9,18 +9,16 @@ import type { CountInTotalsPress, CountInTotalsState } from "./inputs";
 
 /**
  * Whether a runner's runs count in published anonymous totals (D-108 D)
- * and in the in-app Same conditions block (U2's pool, folded in by the
- * owner, 2026-10-12; `feed/consensus/consensus.ts` reads the column itself): the one
- * reader A3 needs, and the one writer, Settings › Sharing's switch. The writer is reached through `requireUserId()`, not the
- * confirmed gate (owner, 2026-10-11): it is the runner's own choice,
- * visible to nobody, and turning totals off must never wait on a confirm.
+ * and in the in-app Same conditions block, which reads the column itself
+ * (`feed/consensus/consensus.ts`). The writer behind Settings › Privacy's
+ * switch is reached through `requireUserId()`, not the confirmed gate:
+ * turning totals off must never wait on a confirm.
  */
 
 /**
- * Whether this runner's runs count, and the switch's revision for its next
- * press, which is all A3's private line needs. A runner with no profile
- * row is counted, at revision 0, as the columns' defaults say: nothing
- * creates the row at signup.
+ * The switch as stored. A runner with no profile row is counted, at
+ * revision 0, as the columns' defaults say: nothing creates the row at
+ * signup.
  */
 export async function countsInTotals(
   db: DrizzleD1Database,
@@ -38,16 +36,15 @@ export async function countsInTotals(
 }
 
 /**
- * Settings › Sharing's switch (D-108 D). Off takes effect at the next
- * nightly build of the guides; published reports stay as they are. That
- * is the guide job's to honour, not this writer's.
+ * Settings › Privacy's switch (D-108 D). Off takes effect at the next
+ * guide rebuild, within a month (D-133), which is the guide job's to
+ * honour, not this writer's.
  *
- * **Held to the revision the page saw** (design 321, #1403): the update
- * lands only `WHERE count_in_totals_revision = <seen>` and bumps it, so a
- * late duplicate of an older press cannot put a runner's runs back in the
- * totals after they turned them off (`heldProfileWrite`, which also makes
- * the row a first press needs). It names only this column and its
- * revision, so it cannot reset a calibration or the sharing default.
+ * **Held to the revision the page saw**: the update lands only `WHERE
+ * count_in_totals_revision = <seen>` and bumps it, so a late duplicate of
+ * an older press cannot put a runner's runs back in the totals after they
+ * turned them off (`heldProfileWrite`, which also makes the row a first
+ * press needs).
  *
  * A press that wrote nothing is refused, unless the switch already says
  * what it asked: a retry of a press that landed has changed nothing.

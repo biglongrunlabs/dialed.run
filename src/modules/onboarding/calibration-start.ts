@@ -16,13 +16,9 @@ export interface Place {
 }
 
 /**
- * Where the calibration form starts (#1134).
- *
- * - `locale` is O1: nothing answered yet, and units guessed from the
- *   browser's locale.
- * - `profile` is Settings › How you run: what is saved, as it is saved.
- *   Without it the sub-page opened blank, with the locale's units, and
- *   saving put them back over the runner's own.
+ * Where the calibration form starts: `locale` is O1, units guessed from
+ * the browser; `profile` is Settings › How you run, what is saved, so
+ * saving cannot put the guess over it.
  */
 export type CalibrationStart =
   | Readonly<{
@@ -38,9 +34,6 @@ export type CalibrationStart =
       place: Place | undefined;
     }>;
 
-/**
-What the form holds when it is sent.
-*/
 export interface CalibrationAnswers {
   thermalLevel: string | undefined;
   typed: string;

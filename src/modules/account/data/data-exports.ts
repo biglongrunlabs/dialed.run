@@ -1,12 +1,9 @@
 /**
- * The emailed data export's rows (task 126, ACC-10; D-79; round 27 #13):
- * asking for one, what Settings › Account says about it, the DLQ's
- * "failed", and the download the email links to. The ZIP itself is
- * `export-build.ts`'s; the hourly clean-up `export-sweep.ts`'s.
+ * The emailed data export's rows.
  *
  * **`data_exports.status` is the reconciliation marker** (law 8c): the row
  * is written before the queue send, a lost send leaves it `pending`, and
- * the sweep re-sends it. So nothing here retries (law 3).
+ * the hourly sweep re-sends it. So nothing here retries (law 3).
  */
 import { and, count, desc, eq, gt, inArray, sql } from "drizzle-orm";
 import type { drizzle } from "drizzle-orm/d1";
@@ -82,9 +79,6 @@ export function newLinkToken(): string {
  */
 export const FAILED_EXPORTS_PER_DAY = 2;
 
-/**
-The runner's exports asked for after `since` that failed.
-*/
 function failedSince(userId: string, since: number) {
   return and(
     eq(dataExports.userId, userId),
@@ -93,10 +87,6 @@ function failedSince(userId: string, since: number) {
   );
 }
 
-/**
- * The runner's latest export, and how many of theirs asked for in the
- * last `EXPORT_EVERY_S` failed, in one batch on `data_exports_user`.
- */
 async function exportHistory(
   db: Db,
   userId: string,
@@ -186,10 +176,6 @@ export async function exportRowState(
   return rowState(latest, now, failedToday);
 }
 
-/**
- * The one thing asked of `EXPORTS_QUEUE` here: the `account_export` job,
- * in `exportsQueueMessageSchema`'s shape (its wire format).
- */
 export interface ExportQueue {
   readonly send: (message: Readonly<ExportJob>) => Promise<unknown>;
 }
@@ -200,15 +186,11 @@ export interface ExportEffects {
 }
 
 /**
- * "Get a copy": one export row and its queue message, or nothing new —
- * and either way, what the row shows now.
- *
  * Idempotent (law 8b): a repeat of the key answers what the first call
  * made. The key has a row of its own, since the hourly sweep deletes the
- * export's: a late copy of the press after that builds nothing, and is
- * answered with what the row shows now (#1833). Two requests that race past
+ * export's: a late copy after that builds nothing. Two requests racing past
  * the reads are settled by unique indexes (the key, and one in flight a
- * runner), so the second makes nothing and reads back the first's.
+ * runner), so the second makes nothing.
  */
 export async function requestExport(
   db: PrimaryCoreDb,
@@ -236,9 +218,8 @@ export async function requestExport(
     while: sql`1`,
   });
   if (!canRequest(latest, now, failedToday)) {
-    // This press is answered by the export already there, so its key is
-    // kept as one that made an export is: a late copy, once another may be
-    // asked for, builds nothing.
+    // Keyed though it makes nothing: a late copy of this press, once another
+    // export may be asked for, builds nothing.
     await pressKey;
     return rowState(latest, now, failedToday);
   }
@@ -278,9 +259,9 @@ export async function requestExport(
 
 /**
  * The DLQ's word, once retries are spent (law 6): the export is `failed`,
- * which the row turns into "Your export didn't work. Try again." Only from
- * a build still in flight — a redelivered dead letter for an export that
- * did finish changes nothing. Sentry gets the ids, never a file.
+ * which the export row tells the runner. Only from a build still in flight:
+ * a redelivered dead letter for an export that did finish changes nothing.
+ * Sentry gets the ids, never a file.
  */
 export async function failExport(
   db: Db,

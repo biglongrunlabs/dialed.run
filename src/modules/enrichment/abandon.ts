@@ -11,14 +11,10 @@ import { nowSeconds } from "../../lib/now";
 import { pageFailureReason } from "./bounds";
 
 /**
- * How long the hourly sweep re-drives a `failed` product: its first day
- * (PR #72 review). Past it the product is *abandoned* — the sweep stops,
- * the digest reports it, and the Desk's Gave up lists it.
- *
- * Here, beside the sweep (`sweep.ts`), and not in it, because the consumer
- * reads it too: a failure inside the window is a try the sweep will make
- * again, not a job the system stopped retrying, and the Desk lists only
- * the second (Operator Screens D6; R-119).
+ * How long the hourly sweep re-drives a `failed` product: its first day. Past
+ * it the product is *abandoned*: the sweep stops, the digest reports it, and
+ * the Desk's Gave up lists it. The consumer reads it too, because a failure
+ * inside the window is not yet one to list (R-119).
  */
 export const ENRICHMENT_RETRY_WINDOW_S = 24 * 60 * 60;
 
@@ -32,21 +28,14 @@ export const ENRICHMENT_SWEEP_TRIES = 6;
 
 /**
  * `extraction_status = 'failed'`, written as the partial index
- * `products_extraction_failed` writes it (`schema-core.ts`), for every
- * sweep that reads failed products by age.
+ * `products_extraction_failed` writes it (`schema-core.ts`).
  *
- * **A literal, not `eq`.** SQLite uses a partial index only when the
- * query's WHERE implies the index's condition. drizzle's `eq` binds
- * `'failed'` as a parameter, and that reaches the index only because
- * SQLite re-prepares a statement once its parameters are bound and
- * compares the bound value (measured in workerd's D1); a plan made before
- * binding scans every product. The literal does not lean on that, and it
- * is the shape `user_profiles_username_screen_pending`'s callers had to
- * use, where `inArray` could not match at all. The query-plan test in
+ * **A literal, not `eq`.** SQLite uses a partial index only when the WHERE
+ * implies its condition, and `eq` binds `'failed'` as a parameter, so a plan
+ * made before binding scans every product. The query-plan test in
  * `test/enrichment/abandon.test.ts` holds it.
  *
- * A function rather than a constant so nothing is built at module scope
- * (CLAUDE.md: construct on first use).
+ * A function, so nothing is built at module scope.
  */
 export function extractionFailed(): SQL {
   return sql`${products.extractionStatus} = 'failed'`;
@@ -117,16 +106,11 @@ export const ABANDONED_PER_FIRING = 100;
 type Report = (error: unknown, context: Record<string, string>) => void;
 
 /**
- * Put each product the sweep has stopped re-driving (up to
- * `ABANDONED_PER_FIRING`) on the Desk's Gave
- * up, from the failure facts it kept while it was still being retried
- * (R-119), and clear them in the same batch — so each is listed once, and
- * a product the operator drops does not come back the next hour.
- *
- * The listing's guard is `extraction_tries IS NOT NULL`: only a product
- * whose failure has not been listed yet. A failure after abandonment —
- * an operator's Retry that fails again — is listed by the consumer at
- * once and never parks facts here.
+ * Put products the sweep has stopped re-driving on the Desk's Gave up, from
+ * the failure facts each kept (R-119), and clear those facts in the same
+ * batch: `extraction_tries IS NOT NULL` is the guard, so each is listed once
+ * and one the operator drops does not come back. A failure after
+ * abandonment is listed by the consumer and parks no facts.
  */
 export async function listAbandonedEnrichments(
   db: DrizzleD1Database,

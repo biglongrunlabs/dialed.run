@@ -15,9 +15,6 @@ export { stravaApiFromEnv } from "./strava";
 export { runCountsOf } from "./counts";
 export { pruneStravaIds } from "./strava";
 export { isReminderStillOwed, reminderEmailSent } from "./strava";
-// Seam 5 (docs/tasks/125-129): account deletion (task 126, ACC-9) revokes
-// a runner's Strava grant through this, never a second copy of it.
+// Account deletion revokes the grant through this, never a second copy.
 export { disconnectStrava } from "./strava";
-// The read-only account page (round 30 #4a) shows whether Strava is
-// connected while the runner is behind on the terms.
 export { isStravaConnected } from "./strava";

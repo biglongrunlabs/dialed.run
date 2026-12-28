@@ -22,9 +22,6 @@ const DEFAULT_ON: Readonly<Record<EmailPreferenceKind, boolean>> = {
   run_reminder: true,
 };
 
-/**
-Whether this runner wants this kind of email.
-*/
 export async function isEmailWanted(
   db: Db,
   userId: string,
@@ -43,9 +40,6 @@ export async function isEmailWanted(
   return isOn ?? DEFAULT_ON[kind];
 }
 
-/**
-A kind's switch as stored: on or off, and its revision for the next press.
-*/
 export interface EmailSwitch {
   email: boolean;
   revision: number;
@@ -78,16 +72,16 @@ export async function emailSwitchOf(
 /**
  * Turn a kind on or off, bumping its revision.
  *
- * With no `seenRevision` it always lands: the unsubscribe link and a mail
- * client's one-click, whose duplicate turns an email off again, the safe
- * direction. Opening an unsubscribe link twice turns it off twice.
+ * With no `seenRevision` it always lands: the landing's Unsubscribe button
+ * and a mail client's one-click, whose duplicate turns an email off again,
+ * the safe direction.
  *
  * With one it is **held to the revision the screen saw** (design 321,
  * #1403): it lands only `WHERE revision = <seen>`, so a late "on" after
- * an unsubscribe (Settings, the link, or the mail client's one-click)
- * writes nothing. With no row the revision is 0, so the row is made only
- * for a press that saw 0. A press that wrote nothing is refused, unless
- * the switch already says what it asked (a retry of a press that landed).
+ * an unsubscribe writes nothing. With no row the revision is 0, so the row
+ * is made only for a press that saw 0. A press that wrote nothing is
+ * refused, unless the switch already says what it asked (a retry of a press
+ * that landed).
  */
 export async function setEmailPreference(
   db: PrimaryCoreDb,

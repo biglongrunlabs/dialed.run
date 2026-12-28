@@ -1,15 +1,7 @@
 /**
- * Route-facing helper: GarmentForm's flat, always-a-string form state ->
- * the discriminated-union Garment the server functions validate against.
- * Lives here (not in the component) so both new.tsx and edit.$itemId.tsx
- * share one mapping.
- *
- * This was a switch over all eight categories listing each one's fields by
- * hand — the third copy of a fact `garmentSchema` already states. It is now
- * driven by lib/contracts/garment-fields, and the result is `parse`d rather than
- * asserted: CLAUDE.md requires every wardrobe write to go through
- * `garmentSchema`, and the previous version returned a hand-built object
- * typed as `Garment` that the schema never actually saw.
+ * What Edit opens F with, from a stored item: its values, its placeholders
+ * and its link's error. The other direction, form to `Garment`, is
+ * `form-schema.ts`.
  */
 import { productLinkProblem } from "../../lib/contracts";
 import type { FieldErrors } from "../../ui";
@@ -20,15 +12,13 @@ import { DENIED_LINK } from "./link-copy";
 import type { EffectiveAttributes, WardrobeItemRow } from "./service";
 
 /**
- * The reverse direction for edit.$itemId.tsx: pre-fill the form from a
- * stored item.
+ * Edit's form, pre-filled from a stored item.
  *
  * **Weight and fabric are the runner's own** (round 43 #94): a value the
- * product lent is shown as the field's placeholder (`productPlaceholders`),
- * not filled in, so saving an Edit does not copy it onto the garment, and
- * clearing a field goes back to the product's. The two toggles still start
- * from what E shows: a checkbox has no placeholder, and F already writes
- * both on every save, so they are the runner's on any piece F made.
+ * product lent is the field's placeholder (`productPlaceholders`), not
+ * filled in, so saving an Edit does not copy it onto the garment, and
+ * clearing a field goes back to the product's. The two toggles start from
+ * what E shows, since a checkbox has no placeholder.
  */
 export function formValuesFromItem(
   item: WardrobeItemRow,

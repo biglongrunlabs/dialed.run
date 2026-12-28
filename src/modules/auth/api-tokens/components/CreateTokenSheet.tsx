@@ -48,10 +48,9 @@ export type MadeToken = Extract<
 >;
 
 /**
- * The sheet's words where the boards give them (Round 30 #6c, Round 70
- * #411.1–.3; owner, 2026-12-06), and placeholders (design 346) for the
- * two limits, which Create's own hint usually keeps the runner from
- * meeting.
+ * The sheet's words. The two limits' are placeholders (design 346); Create's
+ * own hint usually keeps the runner from meeting `heldMax`, and nothing
+ * warns of `dayLimit` before the press.
  */
 export const CREATE_WORDS = {
   nameHint: "So you can tell your tokens apart.",
@@ -156,13 +155,9 @@ function useCreateForm(
 }
 
 /**
- * Round 30 #6c, with Round 70 #411's expiry, scope and proof: a name,
- * what it can read (Everything, the default, or Shared and public only),
- * an optional last day, and the proof: the password, or for an account
- * with none, the emailed link the page was opened with, which takes the
- * field's place (owner, 2026-12-13). Its key is minted as it opens, so a
- * retry or a second press makes one token; and it cannot be closed while
- * Create is out, so no second sheet mints a second key.
+ * Create's sheet. The proof is the password, or for an account with none the
+ * emailed link the page was opened with. The key is minted as the sheet
+ * opens, so a retry or a second press makes one token.
  */
 // fallow-ignore-next-line code-duplication -- a component's five props and a hook's five options; they rhyme only in the shape of a destructured Readonly object
 export function CreateTokenSheet({

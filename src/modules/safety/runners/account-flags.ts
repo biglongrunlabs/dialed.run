@@ -31,9 +31,6 @@ type Db = ReturnType<typeof drizzle<Record<string, never>>>;
 
 const INTIMATE = removalStatements.intimate;
 
-/**
-The actions that remove a thing, and the ones that decide an account.
-*/
 const removing = ["remove", "takedown", "withdrawn"] as const;
 const deciding = ["ban", "unban", "keep"] as const;
 

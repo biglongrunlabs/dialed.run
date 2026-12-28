@@ -5,9 +5,9 @@ import { legalPageLoader } from "../modules/account/functions";
 import { NotificationBell } from "../modules/notifications/components/NotificationBell";
 
 /**
- * The privacy policy (task 126, ACC-13; round 26 #14; D-52, R-105): the
- * owner's text from `docs/legal/privacy-policy.md`, for anyone, signed in
- * or not. X1 until that text is finished (`account/terms/legal.ts`).
+ * The privacy policy from `docs/legal/privacy-policy.md`, for anyone,
+ * signed in or not. X1 until the owner marks the text published
+ * (`account/terms/legal.ts`); the links show meanwhile (D-81).
  */
 export const Route = createFileRoute("/privacy")({
   loader: () => legalPageLoader("privacy"),

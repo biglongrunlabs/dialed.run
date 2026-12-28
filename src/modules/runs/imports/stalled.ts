@@ -8,28 +8,19 @@ import { importJob } from "../queue-messages";
 import type { ImportsQueueProducer } from "./imports";
 
 /**
- * Reconciliation for the upload path.
+ * How old a `pending` import must be before it is sent again, so this never
+ * races a dispatch still in flight.
  *
- * `startImport` writes to three systems in sequence — R2, then the row,
- * then the queue — and nothing spans them. A queue send that fails after
- * the row is written leaves an import stuck `pending` with nothing to pick
- * it up: the user's file silently never processes, and the UI eventually
- * stops polling and says it is taking a while.
- *
- * `imports.status` is already the durable "not finished" marker, so this
- * is reconciliation rather than an outbox (law 8c) — no new table, just
- * something that re-drives the marker. Re-enqueueing is safe because the
- * consumer claims the row (`pending` -> `processing`) before working, and
- * each message is its own claimant (`importJob`): a second message for an
- * import finds the row claimed, or concluded, and stops.
- *
- * Only imports older than the grace window, so this never races a normal
- * dispatch still in flight.
+ * `startImport` writes to R2, the row, then the queue, and nothing spans them
+ * (law 8c): a send that fails leaves a row `pending` with nothing to pick it
+ * up. Sending again is safe because the consumer claims the row before
+ * working, and each message is its own claimant (`importJob`): a second one
+ * finds the row claimed or concluded, and stops.
  */
 const IMPORT_STALL_GRACE_S = 15 * 60;
 
 /**
-The daily digest's re-drive of stalled imports (design 258 proposal 6): `dispatch` runs it.
+The daily digest's re-drive of stalled imports.
 */
 export async function redispatchStalledImports(
   anomalies: string[],

@@ -8,9 +8,9 @@ import { notificationSettingsSchema } from "../../lib/contracts/email";
 import { seenRevisionSchema } from "../../lib/seen-revision";
 
 /**
- * An unsubscribe link's search, as it arrived — checked by its signature
- * in `switchByLink`, not here, so a malformed link lands on the "doesn't
- * work" page rather than an error.
+ * An unsubscribe link's search, as it arrived: checked by its signature
+ * (`verifiedUnsubscribe`), not here, so a malformed link lands on the
+ * "doesn't work" page rather than an error.
  */
 export const linkSearchInput = z.object({ search: z.unknown() });
 

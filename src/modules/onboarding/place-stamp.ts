@@ -16,9 +16,6 @@ import { hmacKey } from "../../lib/hmac-key";
 
 /**
  * The key's purpose label. Changing it refuses every stamp Find has given.
- * v2 since Find reads GeoNames (#967): a v1 stamp signed a provider's
- * whole address, which the writer then trimmed, and the writer now stores
- * Find's name as signed, so a v1 stamp is never taken.
  */
 const PURPOSE = "dialed.run place stamp v2";
 

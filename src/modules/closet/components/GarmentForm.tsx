@@ -112,10 +112,8 @@ import {
 type Category = (typeof garmentCategories)[number];
 
 /**
- * Display names only. The *values* come from the schema's own enums below,
- * so an option can never exist that the contract would reject — a
- * hand-written `<option value="…">` list is a second statement of a set
- * zod already holds (CLAUDE.md, "Derive, don't mirror").
+ * Display names only: the options come from the schema's own enums, so none
+ * can exist that the contract would reject.
  */
 const LAYER_LABELS: Record<(typeof layerSchema.options)[number], string> = {
   base: "Base",
@@ -135,40 +133,20 @@ const LABELS = {
   weight: "Weight",
   fabric: "Fabric",
   size: "Size",
-  // The free text the runner types — a brand's own name for a shade, like
-  // "Obsidian". §AH keeps it exactly as it was and calls it the colourway;
-  // `colorName` below is the structured reading beside it. Two fields
-  // labelled "Color" on one form is the collision that rename avoids.
+  // The free text the runner types, a brand's own name for a shade, like
+  // "Obsidian". `colorName` below is the structured reading.
   color: "Colorway",
   colorName: "Color",
   colorHex: "Hex",
   visibilityLevel: "Visibility",
-  // The dot drawn, a comma said (owner, 2026-12-10, #1639).
   productUrl: dotted("Product link", "optional"),
   gender: "Gender",
 };
 
 /**
- * The thirteen, sentence-cased for the chip.
- *
- * **Not a re-hash of the database.** The *keys* are the contract's thirteen
- * names and `satisfies` is what holds them to it — add a fourteenth to
- * `colorNames`, or remove one, and this stops compiling. The *values* are
- * display copy that exists nowhere else: the column stores `hi_viz`, the
- * chip says "Hi-viz", and nothing in D1 knows the difference.
- *
- * **And the labels do not belong in the database**, for three reasons that
- * all point the same way. They are user-facing copy, which `docs/product.md`
- * §UI lexicon owns and which changes on a design round rather than on a
- * migration. The set is locked at thirteen and not user-extensible, so a
- * lookup table would be a join for a constant. And this renders in the
- * client bundle, so sourcing it from D1 means a query to draw a form.
- *
- * Written out rather than derived by capitalising `colorNames`, because
- * `Object.fromEntries` comes back as `Record<string, string>` and needs a
- * cast to narrow — and a cast cannot fail, so it would answer `undefined`
- * for a name nobody labelled. `garmentCategoryLabels` in `lib/contracts.ts`
- * made the same trade for the same reason.
+ * The chip's words for each colour name. Display copy, so it lives here and
+ * not in the database. Written out, because a map built with
+ * `Object.fromEntries` needs a cast, which would hide a missing label.
  */
 const COLOR_LABELS = {
   black: "Black",
@@ -186,11 +164,6 @@ const COLOR_LABELS = {
   pink: "Pink",
 } as const satisfies Record<ColorName, string>;
 
-/**
- * Same split as `COLOR_LABELS`: the keys are `garmentVisibilities`, held
- * there by the annotation; the words are this screen's, and `hi_viz` is a
- * column value that no runner should ever read.
- */
 const VISIBILITY_LABELS: Record<GarmentVisibility, string> = {
   plain: "Plain",
   reflective: "Reflective trim",
@@ -198,11 +171,7 @@ const VISIBILITY_LABELS: Record<GarmentVisibility, string> = {
 };
 
 /**
- * Which attribute inputs a category admits. Derived from `garmentSchema`
- * via lib/contracts/garment-fields — this used to be a hand-written switch mirroring
- * the union, which meant adding an attribute to a category required
- * editing the schema, this file, and form-mapping.ts, with no type error
- * if you missed one.
+ * Which attribute inputs a category admits, read from `garmentSchema`.
  */
 function fieldsForCategory(
   category: Category,
@@ -217,11 +186,9 @@ function fieldsForCategory(
 }
 
 /**
-A product's value, in the words its select would show it in. A `Map`
-because its `get` takes `undefined` and answers it: a product that lends
-nothing needs no branch of its own (a guard here was one no test could
-tell from `labels[undefined]`).
-*/
+ * A product's value, in the words its select would show it in. A `Map`
+ * because its `get` takes `undefined`, so nothing lent needs no branch.
+ */
 function placeholderOf<TOption extends string>(
   value: TOption | undefined,
   labels: Readonly<Record<TOption, string>>,
@@ -254,8 +221,8 @@ export interface GarmentFormProps {
   */
   heading: string;
   /**
-   * The way back to C (round 26 #9), handed in as the route's
-   * `BackToCloset` so this form needs no router of its own.
+   * The way back, handed in by the route so this form needs no router of its
+   * own.
    */
   back?: ReactNode;
   /**
@@ -282,13 +249,9 @@ export interface GarmentFormProps {
    */
   searchBrands?: BrandSearch | undefined;
   /**
-   * The save, handed in rather than imported.
-   *
-   * `../functions` pulls TanStack Start's virtual server entry, so a file
-   * that reaches it cannot be imported by any test. The route wires it and
-   * closes over whatever differs between adding and editing — the
-   * idempotency key, the item id — so this component does not branch on
-   * which one it is.
+   * The save, handed in rather than imported: `../functions` pulls TanStack
+   * Start's virtual server entry, which no test can import. The route closes
+   * over what differs between adding and editing.
    */
   save: (garment: Garment) => Promise<{ id: string }>;
   onSaved: (result: { id: string }) => Promise<void>;
@@ -301,8 +264,8 @@ export interface GarmentFormProps {
    */
   photo: GarmentPhoto;
   /**
-   * F at the desk's rail card (round 26 #10). The add form passes it;
-   * given it, the form is DS1's split.
+   * The "Already in your closet" rail card, beside the form at the desk. Given
+   * it, the form is DS1's split.
    */
   rail?: GarmentRail | undefined;
   /**
@@ -335,7 +298,7 @@ function openingErrors(
 
 interface GarmentRail {
   /**
-  The runner's closet by category and by type, as the loader read it.
+  The runner's closet by the group screen C files each piece in, as the loader read it.
   */
   nearby: ClosetNearby;
   /**
@@ -354,13 +317,9 @@ interface GarmentRail {
 
 interface GarmentPhoto {
   /**
-   * The garment's stored photo, when it has one: the well's preview, and
-   * what §AH's shade sampler reads a pixel out of.
-   *
-   * Handed in rather than derived, because the add form has no photo yet
-   * and the edit form may. §AH: no photo, no sampler — the hex field
-   * stands alone. Its key is what Remove sends back, so the removal is
-   * held to the photo shown (#1407).
+   * The garment's stored photo, when it has one: the well's preview and the
+   * shade sampler's source. Its key is what Remove sends back, so the removal
+   * is held to the photo shown (#1407).
    */
   stored?: StoredPhoto | undefined;
   /**
@@ -375,21 +334,16 @@ interface GarmentPhoto {
   */
   renderStep: PhotoStep;
   /**
-   * Edit's band for a replacement photo that did not go up (round 28 #13,
-   * r13f: #20's band, not round 26 #4's saved page, which is Add's; round
-   * 70, Design 407: `PHOTO NOT CHANGED`, the server's reason, "Your old
-   * photo stays."). Given it, the fields stay and the band sits under the
-   * well; without it, the screen becomes the saved garment's. Handed in by
-   * the route because the band is safety's `NoticeBand`.
+   * Edit's band for a replacement photo that did not go up. Given it, the
+   * fields stay and the band sits under the well; without it, the screen
+   * becomes the saved garment's. Handed in because it is safety's `NoticeBand`.
    */
   refusedBand?: ((refusal: PhotoRefusal) => ReactNode) | undefined;
 }
 
 /**
- * F's column (Round 54 · 168.2): MEASURE.column, centred until the rail
- * has room beside it; at ≥1040 the 620 form sits at the page's left, with
- * "Already in your closet" as a rail in the rest of MEASURE.page. Alone,
- * with no closet handed in, the same column.
+ * F's column, centred until the rail has room beside it, then at the page's
+ * left.
  */
 export const PRIMARY_COLUMN =
   "mx-auto flex w-full max-w-column flex-col gap-6 px-4 py-8 wide:px-6 desk:mx-0";
@@ -471,20 +425,15 @@ function useGarmentPhoto({
    */
   const [held, setHeld] = useState<File | undefined>();
   /**
-   * The stored photo Remove took away: the one shown when it was pressed,
-   * and none when it only let go of a held one, so a stored photo the
-   * page reads after that press is shown and kept. Kept from the press
-   * rather than read at the save, so a page read again since (another
-   * tab's Replace) is refused rather than removing a photo never seen
-   * (#1407).
+   * The stored photo as it was when Remove was pressed, under a held one or
+   * not; none when the piece had no stored photo, so one the page reads later is
+   * kept. Kept from the press, not read at the save, so a photo another tab
+   * put there since is refused rather than removed unseen (#1407).
    */
   const [removed, setRemoved] = useState<{ photoKey: string } | undefined>();
   /**
-   * The saved garment whose photo did not go up, and why, when that is the
-   * state (round 26 #4). The form has done its job — the row exists — so
-   * its fields go and the screen becomes the saved garment's: what the
-   * band's Try again and Pick another write against. Holding the id
-   * rather than a flag means neither can be offered without one.
+   * The saved garment whose photo did not go up, and why. Holds the id, not a
+   * flag, so Try again and Pick another always have a garment to write to.
    */
   const [refused, setRefused] = useState<
     (PhotoRefusal & { itemId: string }) | undefined
@@ -510,12 +459,9 @@ function useGarmentPhoto({
   });
 
   /**
-   * Edit's Remove, once the row is saved. A removal that fails is not
-   * round 26 #4's state — there is no photo to add and nothing to pick —
-   * so it is the control failure band under the well, in the words Y's
-   * own Remove uses (`PHOTO STILL ON`, round 28 #13), with the fields left
-   * as they are.
-   * Try again removes it and moves on; so does saving again.
+   * Edit's Remove, once the row is saved. A failed removal has nothing to pick
+   * again, so it is the control failure band under the well with the fields
+   * left as they are. Try again, or saving again, removes it and moves on.
    */
   const photoRemoval = useControlAction({
     action: async (itemId: string, photoKey: string) => {
@@ -528,14 +474,9 @@ function useGarmentPhoto({
   });
 
   /**
-   * The upload, after the row it belongs to exists — the add form has no
-   * id before then. Any failure turns the screen into round 26 #4's saved
-   * state, because the garment is saved and only the photo is owed: a
-   * refusal carries the server's reason and offers another file, a throw
-   * carries its cause and, if it was the connection, Try again. The cause
-   * is the control's (`causeLine`), not the form's: the form's server line
-   * ends "Nothing changed.", and the garment did change.
-   * Returns whether the photo is now as the runner left it.
+   * The upload, after the row it belongs to exists. The cause is the control's
+   * (`causeLine`), not the form's, whose server line ends "Nothing changed."
+   * though the garment did save. Returns whether the photo is up.
    */
   async function didUploadPhoto(itemId: string, file: File): Promise<boolean> {
     setPhotoPending(true);
@@ -626,10 +567,6 @@ function useGarmentPhoto({
     }
   }
 
-  /**
-   * A file from the well, or from Pick another, into W3's step. Once
-   * saved, what the step hands back goes straight to the garment.
-   */
   function pickFrom(files: FileList | null): void {
     if (files === null) return;
     const file = files[0];
@@ -652,7 +589,6 @@ function useGarmentPhoto({
     */
     finish: (itemId: string) => finishWithPhoto(itemId, held),
     remove: () => {
-      // Before the held photo goes, as the press reads the photo shown.
       setRemoved(
         photo.stored === undefined
           ? undefined
@@ -851,8 +787,7 @@ export function GarmentForm({
         fieldsView={fieldsView}
         status={status}
       />
-      {/* W3, as a sheet over whichever view picked the photo (round 28
-          #5: "the closet form and AttachKit use the same sheet"). */}
+      {/* W3, as a sheet over whichever view picked the photo. */}
       {well.step(form.announce)}
     </>
   );
@@ -883,9 +818,6 @@ interface HeadingAndViewProps {
   well: HeldGarmentPhoto;
   onSaved: GarmentFormProps["onSaved"];
   fieldsView: JSX.Element;
-  /**
-  What the screen's status region is saying now.
-  */
   status: string;
 }
 
@@ -983,14 +915,9 @@ function IdentityFields({
           error={form.fieldErrors.category}
         >
           {/*
-          `field()` carries `readOnly` for §5's "inputs stay focusable while
-          in flight, never disabled". A `<select>` has no such attribute and
-          React drops it while `pending` is false, so it is inert here
-          rather than wrong — which is why this spreads the same helper as
-          every text input instead of a filtered copy of it. The filtered
-          copy existed briefly and its only effect was four mutants nothing
-          could kill.
-        */}
+          `field()` carries `readOnly`, which a `<select>` does not have: inert
+          here, so the helper is spread whole as on every text input.
+          */}
           <Select
             {...form.field("category")}
             id="category"
@@ -1011,11 +938,8 @@ function IdentityFields({
           </Select>
         </FormField>
       </FromLink>
-      {/* Round 26's TYPE chips, under the category (D-75, R-112). Only
-          where there is a choice: a category with one type (gloves,
-          socks, shoes, neckwear) asks nothing. Category and Type lead,
-          then Brand and Name, at every width (round 35 #52b): the type
-          picks the glyph and the defaults. */}
+      {/* Only where there is a choice: a category with one type (gloves,
+          socks, shoes, neckwear) asks nothing. */}
       {types.length > 1 ? (
         <FromLink isActive={link.isActive} isTagged={link.isTagged("type")}>
           <ChoiceList
@@ -1035,9 +959,8 @@ function IdentityFields({
         </FromLink>
       ) : undefined}
 
-      {/* Round 55 · 190: the next group's rule — a hairline above, 24
-          from it to the legend, 12 from the legend to BRAND. A legend sits
-          on its fieldset's own border, so the rule is the wrapper's. */}
+      {/* A legend sits on its fieldset's own border, so the rule above the
+          group is the wrapper's. */}
       <div data-part="what-is-it" className="border-t border-hairline pt-6">
         <fieldset className="m-0 flex flex-col gap-3 border-none p-0">
           <legend className="mb-3 p-0 font-display text-heading">
@@ -1133,9 +1056,6 @@ function GenderField({
   );
 }
 
-/**
-The choice a select's value is: a gender, or none.
-*/
 function genderChoiceOf(value: string): ProductGender | "" {
   return PRODUCT_GENDERS.find((gender) => gender === value) ?? "";
 }
@@ -1186,11 +1106,9 @@ const BY_HAND_LINK_HINT =
   "We'll read the shop's page for what it's made of. Needs a brand and model.";
 
 /**
- * Round 43 #93's product link, after brand and model: enrichment reads the
- * shop's page from it, and needs both. Checked when the runner leaves the
- * box and on submit, never while typing, against the value the save will
- * send (`withScheme`); a denied link comes back from the save on the same
- * field. An empty box is no link, so clearing it removes one.
+ * The product link. Checked when the runner leaves the box and on submit,
+ * never while typing, against the value the save will send (`withScheme`). An
+ * empty box is no link, so clearing it removes one.
  */
 function LinkField({
   values,
@@ -1334,11 +1252,8 @@ function AttributeFields({
           link={link}
         />
       ) : undefined}
-      {/* §AH: the fourth and fifth attributes, inside the group that is
-          already collapsed. The tap count on the happy path does not
-          move. Not gated on `fields.*` — every
-          category has a colour, including the ones with no layer and no
-          fabric. */}
+      {/* Not gated on `fields.*`: every category has a visibility and a
+          colour, including the ones with no layer and no fabric. */}
       <ChoiceList
         name="visibilityLevel"
         legend={LABELS.visibilityLevel}
@@ -1445,9 +1360,8 @@ function ExactShade({
   preview: string | undefined;
 }>): JSX.Element | undefined {
   const [shadeOpen, setShadeOpen] = useState(false);
-  /* §AH: "Level 2 without level 1 isn't possible — the sheet is
-     reached from a chosen name." So the affordance does not exist
-     until a name does, rather than existing and refusing. */
+  /* No affordance until a name is chosen: level 2 is reached from
+     level 1 (§AH). */
   if (values.colorName === "") return undefined;
   return (
     <>
@@ -1459,7 +1373,6 @@ function ExactShade({
         className="target cursor-pointer self-start border-none bg-transparent p-0 text-quiet underline underline-offset-4"
       >
         <Mono step="sm">
-          {/* The dot said as a comma (#1639's glyph check). */}
           <Dotted
             parts={
               values.colorHex === ""
@@ -1490,9 +1403,6 @@ function ExactShade({
   );
 }
 
-/**
- * The estimated range, once the answers so far give one.
- */
 function EstimatedRange({
   values,
   tempUnit,
@@ -1684,9 +1594,8 @@ export function FormHeading({
       )}
       <h1
         data-state={saved === undefined ? undefined : "saved"}
-        // Round 55 · 190: sentence case at TYPE.title, as the closet, the
-        // piece and the saved state are; tokens.js allows capitals only
-        // on the display step and MONO.xs/sm.
+        // Sentence case: tokens.js allows capitals only on the display step
+        // and MONO.xs/sm.
         className="m-0 font-display text-title"
       >
         {saved === undefined
@@ -1703,17 +1612,16 @@ export function FormHeading({
 }
 
 /**
- * Round 26 #4, "F Photo failed": the garment is saved, so the fields have
- * gone — F is the saved garment's page now, not a form to submit twice.
- * Under `SAVED TO CLOSET` and the piece's name (the page's one heading):
- * the empty well, the band under it, and **Done**, to the garment (Y).
+ * The garment is saved and its photo is not: the fields have gone, so it
+ * cannot be submitted twice. The empty well, the band under it, and Done,
+ * which goes where a save goes.
  */
 function SavedPhotoRefused({
   children,
   onDone,
 }: Readonly<{
   /**
-  The empty well, W3's step, and the band under them.
+  The empty well, and the band under it.
   */
   children: ReactNode;
   onDone: () => void;

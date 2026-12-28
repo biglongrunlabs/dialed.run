@@ -5,23 +5,11 @@ import type { BellState } from "../bell-state";
 import { NotificationBell } from "./NotificationBell";
 
 /**
- * `Layout` with the bell already in its slot.
+ * `Layout` with the bell already in its slot. The counts come from the route's
+ * own loader (`bellStateFn`), because a component may not make a server call.
+ * Both are required, so a route cannot draw a dot where the number belongs.
  *
- * Seven authenticated routes each loaded an unread count and wrote
- * `<Layout bell={<NotificationBell unreadCount={unreadCount} />}>` — the
- * same two imports and the same wiring, seven times. The count still comes
- * from the route's own loader, because that is a server call and a
- * component may not make one (CLAUDE.md); what moves here is only the
- * wiring.
- *
- * Round 22 gave the bell a number as well as a dot, so every route loads
- * `bellStateFn` and spreads it here. Both counts are required (FEED-3): a
- * route that passed only its unread count drew a dot where the number
- * belonged, and now does not compile.
- *
- * It lives in `modules/notifications` rather than in `ui/` for the reason
- * `Layout` takes `bell` as a prop at all: `ui/` is foundation and may not
- * import from `modules/`, and the bell is a notifications concern.
+ * It is here and not in `ui/` because `ui/` may not import from `modules/`.
  */
 export function BelledLayout({
   unreadCount,

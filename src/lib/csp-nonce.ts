@@ -34,7 +34,7 @@ export function mintNonce(): string {
 
 /**
  * What `server.ts` hands the framework as request context: the request's
- * nonce, or `hashedScripts` for none on purpose. Both keys optional so
+ * nonce, or `hashedScripts` for none on purpose. Every key optional so
  * the value fits the framework's own `{ nonce?: string }` context type.
  */
 export interface RequestContext {
@@ -50,13 +50,10 @@ export interface RequestContext {
 }
 
 /**
- * The request's context. An open-web page (`lib/open-web`, design 163) is
- * stored at the edge and served to every visitor, so a nonce in it would
- * be one nonce for all of them for as long as the edge keeps it: it gets
- * none, its inline scripts are admitted by their hashes instead
- * (`modules/ops/edge/inline-script-hashes`): only those carrying this
- * request's `marker`, which is then stripped, so nothing in the stored
- * page names a nonce. Every other page gets a fresh nonce.
+ * The request's context. An open-web page (`lib/open-web`) is stored at the
+ * edge and served to every visitor, so it gets no nonce: only its scripts that
+ * carry this request's `marker` are admitted, by hash, and the marker is then
+ * stripped. Every other page gets a fresh nonce.
  */
 export function requestContext(pathname: string): RequestContext {
   return isOpenWebPath(pathname)

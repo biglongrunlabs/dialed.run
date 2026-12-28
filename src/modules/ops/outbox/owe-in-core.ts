@@ -13,10 +13,8 @@ import {
 import { storageHandlers } from "./storage-handlers";
 
 /**
- * An outbox row for a module's batch that `ops` imports, and so cannot be
- * imported by: the imports consumer's (task 126, the Strava
- * deauthorization's email) and safety's reports (design 136, the removal
- * alert). Handed in rather than imported there.
+ * `outboxInsert` on the live core database, for a caller's batch. The
+ * imports consumer and safety's reports take it as an argument.
  */
 export function oweInCore(message: OwableMessage, notBefore?: number) {
   return outboxInsert(coreDb(), oweOutbox(message, notBefore));

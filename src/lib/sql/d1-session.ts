@@ -285,16 +285,10 @@ export function scopedDb(binding: D1Database, key: DbKey) {
   return drizzle(routedDatabase(binding, (scope) => scope[key]));
 }
 
-/**
- * The core handle `src/env/d1.ts` hands out: `scopedDb` on `core`.
- */
 export function coreDbOver(binding: D1Database) {
   return scopedDb(binding, "core");
 }
 
-/**
- * The weather handle `src/env/d1.ts` hands out: `scopedDb` on `weather`.
- */
 export function weatherDbOver(binding: D1Database) {
   return scopedDb(binding, "weather");
 }

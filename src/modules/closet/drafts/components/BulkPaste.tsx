@@ -41,9 +41,6 @@ import {
 } from "../view";
 import { PasteBox } from "./PasteBox";
 
-/**
-"Add N filled pieces", and "Read N links" under the drafts: the ink pill, at the 44px target.
-*/
 const INK_PILL_CLASS = `target ${INK_PILL}`;
 
 /**
@@ -94,7 +91,7 @@ export interface BulkPasteProps {
  */
 export function BulkPaste(props: BulkPasteProps): JSX.Element {
   // `gcTime: Infinity` leaves no garbage-collection timer behind on
-  // unmount (UploadForm says why).
+  // unmount (`ScopedQueries` in `ui/` says why).
   const [client] = useState(
     () =>
       new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } }),
@@ -146,13 +143,10 @@ function Drafting({
 }
 
 /**
- * The drafts, from the loader's and then the list's. The loader's are
- * fresh: asked again only by the poll while a draft is READING, and after
- * a paste or an add, never on mount. **A newer loader's drafts replace
- * them**: returning to the page, the router can render the drafts it
- * holds from an earlier visit while it loads them again, and the query
- * takes the reload's when it lands, rather than keeping the first it
- * was given.
+ * The drafts, from the loader's and then the list's: asked again by the
+ * poll while one is READING, and after a paste, an add or "Read N links".
+ * **A newer loader's drafts replace them**: on a return visit the router
+ * can render drafts it held from before, then hand over the reloaded ones.
  */
 function useLoadedDrafts(initial: DraftList, list: BulkPasteProps["list"]) {
   const client = useQueryClient();
@@ -187,9 +181,6 @@ function RemovedStatus(): JSX.Element {
   return <FormStatus>{said}</FormStatus>;
 }
 
-/**
-The list itself (390.4 4b): absent until there is a draft.
-*/
 function DraftsList({
   rows,
   viewer,
@@ -241,9 +232,6 @@ function DraftsList({
   );
 }
 
-/**
-"Add N filled pieces" (390.4), while there is a FILLED draft.
-*/
 function AddFilled({
   rows,
   addFilled,
@@ -345,9 +333,6 @@ function WaitingReads({
   );
 }
 
-/**
-One draft: its name, its sub-line and its tag, opening F filled.
-*/
 function DraftLine({ row }: Readonly<{ row: DraftRow }>): JSX.Element {
   const tag = tagOf(row);
   const sub = subLine(row);
@@ -372,9 +357,6 @@ function DraftLine({ row }: Readonly<{ row: DraftRow }>): JSX.Element {
   );
 }
 
-/**
-A row's tag, in its colour (390.4) or on its chip (395.3).
-*/
 function TagMark({ tag }: Readonly<{ tag: DraftTag }>): JSX.Element {
   if (tag === "reading" || tag === "no-reads") {
     return <HiVizChip>{STATE_TAGS[tag]}</HiVizChip>;

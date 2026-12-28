@@ -14,9 +14,6 @@ import { callTabNow } from "../call/ops";
 type WireCall = z.input<ReturnType<typeof apiCallSchema>>;
 type Tab = Awaited<ReturnType<typeof callTabNow>>;
 
-/**
-The Call tab, as the wire writes it.
-*/
 export function callOf(tab: Tab): WireCall {
   const { header, pieces, paragraph } = tab.view;
   const coverage = [...tab.coverage];
@@ -57,9 +54,6 @@ export function callOf(tab: Tab): WireCall {
   throw new Error("the Call's header is not its state's");
 }
 
-/**
-`GET /v1/call`.
-*/
 export async function callAnswer({
   session,
   query,

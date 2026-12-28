@@ -7,8 +7,7 @@ import {
 } from "../../modules/account/functions";
 
 /**
- * Au5 · Request access (task 126, ACC-5; round 26 #20): "No code?" on the
- * sign-up form opens this.
+ * Request access: "No code?" on the sign-up form opens this.
  */
 export const Route = createFileRoute("/account/request-access")({
   loader: async () => turnstileSiteKeyQuery(),

@@ -143,8 +143,6 @@ export const words = {
     origin: "owner",
     text: "You marked the {name} too much {times} on runs like this.",
   },
-  // Round 69, 365.1: both in the owner's "in this band" shape (owner,
-  // 2026-12-06; "the {name}" so a plural reads right, owner, 2026-12-07).
   answerLeftOut: {
     origin: "owner",
     text: "Your runs like this don't call for the {name}.",
