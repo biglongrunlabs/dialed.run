@@ -5,34 +5,16 @@ import { linkDomainOf } from "../lib/domain";
 import { Mono } from "./Mono";
 
 /**
- * A product link a stranger typed (packet §3, link hygiene).
+ * A product link a stranger typed.
  *
- * **Two rel values, and each earns its place.** `ugc` says a runner
- * wrote this, not us. `nofollow` stops a closet being an SEO donation to
- * whoever pastes the most links.
- *
- * **The same tab** (R59·322): nothing marks a new tab, so none opens, and
- * Back returns the runner. With no new tab there is no `window.opener`
- * to withhold, so `noopener` went with `target`.
- *
- * **The bare domain is shown, always.** A link whose text a stranger
- * chose tells a reader nothing about where it goes, and "check the status
- * bar" is not a defence on a phone. The host is the one part of a URL
- * that says who is on the other end, so it is rendered beside the text
- * rather than hidden behind it.
- *
- * Mono for the domain, because that is what mono is for here: a value the
- * system read out of the data rather than a word someone wrote.
- *
- * `https` only is already enforced at save (lane 101). A stored value
- * that is not parseable renders as plain text with no anchor at all —
- * better than an anchor to something we could not read.
- *
- * **It opens through `/out`** (design 364, #1680), which counts the open
- * and redirects to the garment's own stored link, the one this prints
- * the domain of. The route takes no URL, only the garment, and the
- * printed domain as `d`: `/out` opens nothing whose domain is not the one
- * printed beside it.
+ * - `ugc` says a runner wrote it; `nofollow` stops a closet being an SEO
+ *   donation.
+ * - It opens in the same tab, so there is no `window.opener` to withhold.
+ * - The bare domain is always shown: the text is a stranger's, and the host is
+ *   the part of a URL that says who is on the other end.
+ * - It opens through `/out`, which counts the open. The route takes the
+ *   garment, never a URL, and the printed domain as `d`, so it opens nothing
+ *   whose domain is not the one printed.
  */
 export function ProductLink({
   url,
@@ -40,19 +22,8 @@ export function ProductLink({
   label,
 }: Readonly<{
   /**
-   * `null` for a garment with no link, which is most of them.
-   *
-   * Taken here rather than guarded at the call site: there it was a
-   * ternary whose two branches no test could tell apart, because a
-   * component that renders nothing and a component that is not rendered
-   * look identical from outside. Asked of the component directly, they
-   * do not.
-   *
-   * `undefined` for a named piece that has no link (D's kit list, round
-   * 43 #96): the label alone, as a link we cannot read gets. A call site
-   * that guarded for it drew the same `<span>` this does, so its ternary
-   * was two branches no test could tell apart; `domainOf` already
-   * answers an absent URL.
+   * `undefined`, a named piece with no link, draws the label alone. `null`
+   * draws nothing.
    */
   url: string | null | undefined;
   /**
@@ -68,8 +39,8 @@ export function ProductLink({
   const domain = linkDomainOf(url);
 
   if (domain === undefined) {
-    // No anchor. A URL we cannot parse is one we cannot vouch for, and an
-    // <a href> to it would be us passing it on anyway.
+    // No anchor: not a readable https URL, or a page of the app's own, which
+    // the printed domain would vouch for.
     return <span>{label}</span>;
   }
 

@@ -101,9 +101,6 @@ export function accountDeletionPress() {
   return accountDeletionInput().extend(idempotentPress.shape);
 }
 
-/**
-One request or one code, by id — D7's row actions.
-*/
 export const deskRowInput = z.object({ id: rowIdSchema });
 
 /**
@@ -146,9 +143,6 @@ export const acceptTermsInput = z.object({
  */
 export const exportRequestInput = idempotentPress;
 
-/**
-U1 › Display › Theme's save (R48·133).
-*/
 export const themeInput = z.object({ theme: themeChoiceSchema });
 
 /**

@@ -1,11 +1,7 @@
 /**
- * Where "Your conditions" looks, when the runner has already told us.
- *
- * Round 22 (E2-lite): *"A runner with a saved city skips this entirely"* —
- * the location prompt, that is — and *"Location denied recovers with a
- * typed city, saved to the profile's city … and the tab never asks
- * again."* This reads `user_profiles`; the city is written by the one
- * writer of those columns, onboarding's `savePlace` (FEED-5).
+ * Where "Your conditions" looks without asking for the location. This only
+ * reads `user_profiles`; onboarding is the one writer of its place
+ * (`placeWrite` in `onboarding/profile.ts`, FEED-5).
  */
 import { eq } from "drizzle-orm";
 import type { DrizzleD1Database } from "drizzle-orm/d1";
@@ -15,13 +11,12 @@ import { coreDb } from "../../../env";
 
 export interface ConditionsHome {
   /**
-  Saved coordinates, from O1's "use my location" — enough to match on.
+  Saved coordinates, from the browser's location or a found city.
   */
   coords: { lat: number; lng: number } | undefined;
   /**
-  The profile's city label, if there is one: O1's typed text, or the
-  provider's name for a city saved on this tab. A label for a person,
-  never parsed into coordinates (O1's own rule).
+  The profile's city label, if there is one: the provider's name for a
+  city the runner found. Never parsed into coordinates.
   */
   cityLabel: string | undefined;
 }

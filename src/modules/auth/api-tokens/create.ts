@@ -1,16 +1,10 @@
 /**
- * Making a read token (design 346 §Tokens): Settings' Create, proved with
- * the account's password, or, for an account with none, with the link
- * emailed to it (`./link.ts`); then one guarded batch that claims the
- * press's key, spends the link where one is the proof, inserts the token
- * while the runner holds fewer than `API_TOKENS_HELD_MAX` unrevoked
- * ones, counts the day's creates, and owes the `api_token_created` email
- * while that count allows the token (D-104, law 8c). A miss of any of
- * them rolls the batch back, the link's spend with it, and each answers
- * as itself.
+ * Making a read token (design 346 §Tokens): the proof, then one guarded batch
+ * (`mintBatch`), so a miss of any guard rolls all of it back, the link's
+ * spend included (D-104, law 8c).
  *
- * The value leaves here once, in the answer, and is never stored, logged
- * or emailed: the row keeps its SHA-256.
+ * The value leaves here once, in the answer, and is never stored, logged or
+ * emailed: the row keeps its SHA-256.
  */
 import { and, count, eq, isNull, lt, sql } from "drizzle-orm";
 
@@ -162,13 +156,10 @@ async function replayed(
 }
 
 /**
- * The runner's zone, and when a token stops: never, with no day chosen;
- * or, chosen to last through `expiresOn`, the start of the next day in
- * that zone as it is now, fixed at mint, so a later move does not change
- * the instant. The zone is the runner's own clock (R-96 (3), #1110): their
- * place's, else their device's, the one API tokens and Create's date say
- * days on, so the day picked, the day shown and the day emailed are one.
- * `undefined` for a day not after today there.
+ * The runner's zone, and when a token stops: the start of the day after
+ * `expiresOn` in that zone, fixed at mint, so a later move does not change
+ * it. The zone is the one the page shows days in (R-96 (3)), so the day
+ * picked, shown and emailed are one. `undefined` for a day not after today.
  */
 async function timingOf(
   db: PrimaryCoreDb,
@@ -185,15 +176,11 @@ async function timingOf(
 }
 
 /**
- * The batch's statements, in order: the key first, so a copy of the
- * press racing past the read before it answers as the replay it is,
- * whatever else it would have missed; the link's spend, where a link is
- * the proof, held to the account still having no password, so two
- * presses with one link make one token and a password set since the
- * read makes none; the token,
- * while the runner holds fewer than the cap; the day's count; and the
- * email, owed beside the token only while that count allows it, so a miss
- * takes the token back with it.
+ * The batch, in an order that matters. The key is first, so a copy of the
+ * press racing past the read answers as a replay, whatever else it would
+ * have missed. The link's spend is held to the account still having no
+ * password. The email is owed only while the day's count allows the token,
+ * so a miss takes the token back with it.
  */
 function mintBatch(
   db: PrimaryCoreDb,
@@ -339,9 +326,6 @@ async function pressOf(
     : linkPress(db, request, request.link, now);
 }
 
-/**
-Make a read token for the runner, or say why not.
-*/
 export async function createApiToken(
   db: PrimaryCoreDb,
   request: ApiTokenRequest,

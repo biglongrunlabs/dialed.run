@@ -1,18 +1,12 @@
 /**
- * Runner search: prefix match on `user_profiles.username`, public
- * profiles only (all profiles are public at MVP — see design doc), served
- * by the NOCASE expression index.
+ * Runner search: a prefix match on `user_profiles.username`, served by the
+ * NOCASE expression index. The follow state is one read for the page, not one
+ * per row. The viewer is never a result.
  *
- * Round 22's item 15 ruling draws the row as avatar, name and a Follow
- * pill inline, so each result carries whether the viewer already follows
- * them — one covering-index read for the whole page, not one per row. The
- * viewer is never a result: following yourself is not a thing.
- *
- * Nor is a banned runner, or anyone in a block pair with the viewer
- * (FEED-7, R-107): W2 says a blocked runner cannot find you in search and
- * you will not see them there. Both in the `WHERE`, ahead of the `LIMIT`,
- * so twenty hidden matches cannot leave an empty page that looks real.
- * Nor, for the viewer alone, a runner whose profile they reported (D-68).
+ * Nor is a runner the viewer may not see (`runnerVisibleToViewer`), such as
+ * one banned, in a block pair with them, or reported by them (R-107, D-68).
+ * That is in the `WHERE`, ahead of the `LIMIT`, so hidden matches cannot
+ * leave an empty page that looks real.
  */
 import { and, count, eq, inArray, min, ne, sql } from "drizzle-orm";
 import type { DrizzleD1Database } from "drizzle-orm/d1";
@@ -102,18 +96,10 @@ export async function searchRunners(
     .from(follows)
     .where(followedAmongFound);
   const followedAt = new Map(followed.map((row) => [row.userId, row.at]));
-  // Equivalent mutants, both on the same idea: a `LIKE` never matches
-  // NULL, so the filter cannot drop a row and the raw rows already have
-  // the shape below. It is here because the column is nullable and the
-  // result type promises a name — a compiler-driven guard, not a runtime
-  // one.
-  // Block pair, not `next-line`: prettier wraps this expression across
-  // several lines, and a `next-line` directive only ever covers the first.
-  //
-  // The `restore` sits after the closing brace because Stryker reads
-  // directives from a node's *leading* comments, and a comment on the last
-  // line before `}` leads no node — it is the previous statement's
-  // trailing comment. (guardrails 0.6.0 sanction-placement)
+  // Equivalent mutants: a `LIKE` never matches NULL, so the filter drops no
+  // row. It is here because the column is nullable and the result type
+  // promises a name. The `restore` sits after the closing brace because
+  // Stryker reads only a node's leading comments.
   const tallies = await sharedTallies(database, viewerId, found);
   // Stryker disable ConditionalExpression,MethodExpression
   return rows.filter(isNamed).map((r) => ({

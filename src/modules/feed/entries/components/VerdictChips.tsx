@@ -6,23 +6,14 @@ import type { Chip } from "../chips";
 import { useIsAtDesk } from "../../kit-push";
 
 /**
- * One chip: a toggle, pill-shaped, in the mono step the board sets its
- * chips in. Chosen, it inverts to ink and carries the board's "✕" — the
- * `close` glyph, decorative, because `aria-pressed` already says it is
- * chosen and a second announcement would say it twice.
+ * One chip: a toggle whose ✕ is decorative, because `aria-pressed` already says
+ * it is chosen.
  *
- * **Drawn at 32, hit at 44** (round 21, ask 4): `h-8` is the drawing and
- * `target-seam` the target — a `::before` six pixels proud above and
- * below. `target` would pad the box itself to 44, which is the height the
- * ruling takes away.
+ * Drawn at 32, hit at 44: `target-seam` reaches six pixels past `h-8` above and
+ * below, where `target` would pad the box itself to 44.
  *
- * **Read-only, a chosen chip keeps its ink and loses its ✕.** Round 21:
- * *"After Log it the chips stay, read-only (chosen still inked, no ✕)"*.
- * The ✕ is the offer to un-choose, and a receipt makes no offers.
- *
- * A3's row and A3b's tag list are the same control, so they share this
- * rather than each drawing a pill. A3's effort row, one of a set, is
- * radios drawn as chips instead (`EffortField`, #1634 A13).
+ * Read-only, a chosen chip keeps its ink and loses its ✕: the ✕ offers to
+ * un-choose, and a receipt makes no offers.
  */
 export function ChipToggle({
   pressed,
@@ -58,10 +49,8 @@ export function ChipToggle({
 }
 
 /**
- * The chips' group: wrapping, with round 21's `12px 7px` gap collapsed to
- * the 4px step (`12px 8px`, design/tokens.js SPACE) — the row gap is the
- * one that makes two rows' 44px targets meet at the seam rather than
- * overlap. A3's row and A3b's tags both sit in one.
+ * The chips' group. The 12px row gap is what makes two rows' 44px targets meet
+ * at the seam rather than overlap.
  */
 export function ChipRow({
   slot,
@@ -75,17 +64,11 @@ export function ChipRow({
 }
 
 /**
- * A3's "Anything specific?" row (design round 20): five generated chips,
- * then MORE ›, which opens A3b.
+ * A3's "Anything specific?" row: the chips `suggestChips` chose, then MORE,
+ * which opens A3b. A chip is pressed when the answer already holds it, so a
+ * choice made in A3b shows here too.
  *
- * The chips are chosen by `suggestChips`; this only draws them and says
- * which are pressed. A chip is pressed when the runner's answer already
- * holds it — its garment flagged that way, or its tag on — so a choice
- * made in A3b shows up here as a pressed chip too.
- *
- * **MORE › leaves with share and submit when Noted lands** (round 21, ask
- * 1a): *"An inert control that still looks tappable is a lie"*. So a
- * read-only row has no MORE at all, rather than one that does nothing.
+ * A read-only row has no MORE at all, rather than one that does nothing.
  */
 export function VerdictChips({
   chips,
@@ -144,8 +127,7 @@ export function VerdictChips({
             type="button"
             data-slot="flag-more"
             aria-haspopup={opens}
-            // "More" first, as drawn, then what it opens: the sheet's own
-            // title. The chevron is drawn, not said.
+            // As drawn first, then the title of what it opens.
             aria-label="More, anything specific"
             onClick={onMore}
             className="target-seam flex h-8 items-center rounded-pill border border-hairline px-3 font-semibold text-cold-text"

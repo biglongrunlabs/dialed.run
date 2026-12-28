@@ -3,27 +3,19 @@ import type { JSX } from "react";
 import { ConfirmSheet } from "../../../ui";
 import type { ControlAction } from "../../../ui";
 
-/**
-Which of round 22's two confirm sheets is open, if either.
-*/
 export type ConfirmKind = "retire" | "delete";
 
 /**
- * The words on each sheet, from round 22's "Y Retire confirm".
- *
- * The verb on the primary repeats the verb that opened it, and it is the
- * in-flight label too: "[ Retiring ]".
- */
+The primary's verb repeats the verb that opened the sheet, in flight too.
+*/
 const VERBS: Record<ConfirmKind, { verb: string; pending: string }> = {
   retire: { verb: "Retire", pending: "Retiring" },
   delete: { verb: "Delete", pending: "Deleting" },
 };
 
 /**
- * What retiring keeps, with the space that joins it to the sentence before.
- * Nothing when the piece has no runs — round 22: *"A garment with 0 runs
- * deletes without this sheet's second sentence"*, and a sheet promising
- * that none of its runs will be lost is the same sentence about nothing.
+ * What retiring keeps, with its leading space. Nothing for a piece with no
+ * runs, which has none to keep.
  */
 function keptSentence(runCount: number): string {
   if (runCount === 0) return "";
@@ -32,12 +24,8 @@ function keptSentence(runCount: number): string {
 }
 
 /**
- * The body under the heading. Delete spells out its cost plainly; retire
- * says what it keeps. Both are round 22's sentences, extended to every
- * run count.
- *
- * Delete is only ever asked here of a piece with no runs: one with runs
- * gets round 26's own sheet (`DeleteWithRuns`), which lists what goes.
+ * Delete is only asked here of a piece with no runs: one with runs gets
+ * `DeleteWithRuns`, which lists what goes.
  */
 function body(kind: ConfirmKind, runCount: number): string {
   return kind === "delete"
@@ -46,15 +34,8 @@ function body(kind: ConfirmKind, runCount: number): string {
 }
 
 /**
- * Round 22's retire and delete confirm: *"Shade sheet frame … Verb on the
- * primary repeats the verb that opened it. No red and no pink:
- * destruction isn't an alarm, and pink is the log verb. Focus lands on
- * Keep it."* At width the sheet is DS3's panel, which `Sheet` already is.
- *
- * The action is a control, not a form: it waits behind its in-flight
- * label, and a failure is the control band under it (round 23, item 9)
- * with the sheet left open so Try again is right there.
- */
+The retire and delete confirm, in `ConfirmSheet`'s frame.
+*/
 export function GarmentConfirm({
   kind,
   name,
@@ -63,9 +44,6 @@ export function GarmentConfirm({
   onClose,
 }: Readonly<{
   kind: ConfirmKind | undefined;
-  /**
-  The garment's own name — "Retire the Rover Half-zip?".
-  */
   name: string;
   runCount: number;
   /**

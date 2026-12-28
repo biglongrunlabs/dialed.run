@@ -27,28 +27,20 @@ import { useSettled } from "../../components/use-settled";
 
 /**
  * Photos from any runner, private included, that match a reported one by
- * fingerprint (D-142, design 146), on the Review rows that list the
- * runner's other photos: the hashed half of the effort on copies.
+ * fingerprint (D-142): the hashed half of the effort on copies. Nearest
+ * first, each served from `/desk/review-photo/`.
  *
- * **As round 39 #71 rules**: a grid of its own under THEIR OTHER PHOTOS,
- * headed MATCHING PHOTOS · ANY RUNNER · N, nearest first. Under each
- * photo: its id, which the takedown form under Review takes (a garment's
- * named as one); its distance, "{N} bits" or "same", with [private] for a
- * kit not shared; and its owner's @handle, opening them in D8. A kit photo
- * links its kit when an operator can open it; a garment photo is never
+ * A kit photo links to the Desk's view of its kit. A garment photo is never
  * shown to another runner, so its tile opens nothing and offers Decide,
- * which opens its takedown under the grid (design 159, round 42 #89). Each
- * photo is served from `/desk/review-photo/`.
+ * which opens its takedown under the grid.
  *
- * **Removed images come first** (round 41 #84, round 42), on a row held
- * on upload: one tile for each image removed as intimate within the match
- * distance, nearest first. The image is never shown again, so the tile is
- * an empty hairline frame reading REMOVED, with the photo's id, "{N} BITS
- * · REMOVED {date}" and its owner. They count toward N.
+ * **Removed images come first**, on a row held on upload: each image removed
+ * as intimate that the photo is near. The image is never shown again, so its
+ * tile is an empty frame. They count toward the heading's number.
  *
  * Nothing renders on a row that does not search (`undefined`). A subject
- * with no fingerprint says so rather than "no matches", which would be a
- * claim the search never made; an empty state's kicker has no count.
+ * with no fingerprint says so rather than "no matches", a claim the search
+ * never made.
  */
 export function PhotoMatches({
   found,
@@ -204,9 +196,6 @@ const OPEN_TILE_CLASS =
   "flex min-w-0 flex-col gap-1 outline outline-2 outline-offset-2 outline-ink";
 const TILE_CLASS = "flex min-w-0 flex-col gap-1";
 
-/**
- * The grid, or the sentence that stands in for it.
- */
 function Matches({
   found,
   removed,
@@ -236,9 +225,7 @@ function Matches({
     );
   }
   return (
-    // Tiles on fixed 128 columns, as 198's other-photos grid sets its
-    // own: a caption no longer sizes its tile, so columns line up
-    // (R2-DESK-11), and the captions cut at the tile's edge.
+    // Fixed 128 columns, so a caption never sizes its tile.
     <ul
       role="list"
       className="m-0 grid list-none grid-cols-[repeat(auto-fill,--spacing(32))] gap-3 p-0"
@@ -322,9 +309,9 @@ function barId(match: PhotoMatch): string {
 }
 
 /**
- * A garment tile's one control (round 42 #89): "Decide", 44 high, at the
- * tile's foot, reading "Close" while its bar is open. A kit tile has none:
- * a kit match is acted on from its kit's page.
+ * A garment tile's one control, reading "Close" while its bar is open. A kit
+ * tile has none: a kit photo is taken down by its id, in the takedown form
+ * under Review.
  */
 function DecideLink({
   match,
@@ -354,11 +341,8 @@ function DecideLink({
 }
 
 /**
- * The open garment tile's bar, full width under the grid (round 42 #89):
- * the kicker naming which photo and whose, then the bar a garment row on
- * Review has without Approve — nothing queued a match — so the reason,
- * Remove (which tells its owner) and Remove as suspected CSAM (which
- * tells nobody), its question in place.
+ * The open garment tile's bar, under the grid: which photo and whose, then a
+ * garment row's decision without Approve, since nothing queued a match.
  */
 function DecideBar({
   deciding,
@@ -390,9 +374,6 @@ function DecideBar({
   );
 }
 
-/**
-How near, as the tile says it: "same" at 0, the bits otherwise.
-*/
 function distanceLabel(distance: number): string {
   return distance === 0 ? "same" : bitsLabel(distance);
 }
@@ -467,12 +448,10 @@ function Thumbnail({ match }: Readonly<{ match: PhotoMatch }>): JSX.Element {
 }
 
 /**
- * Why a held-on-upload row is here (D-147, round 41 #84): the photo is a
- * close match to an image removed as intimate, removed on this day, this
- * many bits apart — or the same image, at 0. "Copy" is not said: a match
- * within 8 bits is a likeness, and the operator decides. Date and distance
- * in MONO.xs, BODY otherwise, under the row's photo. Nothing renders on
- * any other row.
+ * Why a held-on-upload row is here (D-147): how near the photo is to an
+ * image removed as intimate, and when that was removed. "Copy" is not said:
+ * a match within `HOLD_MATCH_DISTANCE` is a likeness, and the operator
+ * decides. Nothing renders on any other row.
  */
 export function RemovedMatchLine({
   match,
@@ -493,9 +472,6 @@ export function RemovedMatchLine({
   );
 }
 
-/**
-A distance as the line says it: "1 bit", "0 bits", "3 bits".
-*/
 function bitsLabel(distance: number): string {
   return counted(distance, "bit", "bits");
 }

@@ -41,9 +41,6 @@ export interface AddPieceProps {
   The paste's read, handed in as the server function's own shape.
   */
   read: ReadLink;
-  /**
-  The read's poll while it runs, likewise.
-  */
   poll: NonNullable<GarmentLink["poll"]>;
   /**
    * Everything F takes besides what the first step decides, and the save
@@ -121,11 +118,9 @@ export function AddPiece({
 }
 
 /**
- * F from a read: the link kept either way. A read that will not run opens
- * F with a band: over the runner's count, when their reads come back; a
- * failure, the miss. One that ran opens with what it filled, and the poll
- * while it runs. A denied link never gets here: the first step keeps it,
- * with its sentence.
+ * F from a read, the link kept either way. An unread link opens F with a
+ * band, saying when reads come back if over the count.
+ * A denied link never gets here: the first step keeps it.
  */
 function openedFrom(
   url: string,

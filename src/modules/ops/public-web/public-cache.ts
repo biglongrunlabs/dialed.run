@@ -23,8 +23,7 @@ How long the edge may keep a public page or its not-public twin.
 export const PUBLIC_PAGE_TTL_SECONDS = 60;
 
 /**
- * `Cache-Control: public` for `ttlSeconds`, revalidated once it is over, and the `Cache-Tag` list when
- * there are tags to name.
+ * A public response's cache headers; no `Cache-Tag` when there are no tags.
  */
 export function publicCacheHeaders(
   ttlSeconds: number,
@@ -72,7 +71,8 @@ export function publicPageHeaders(
 /**
  * Whether the edge may store `response` and hand it to the next visitor:
  * its `Cache-Control` says `public`. What drops its cookie (below) and
- * admits its inline scripts by hash rather than nonce (`./secure-response`).
+ * admits its inline scripts by hash rather than nonce
+ * (`../edge/secure-response`).
  */
 export function isPubliclyStorable(response: Response): boolean {
   const directives = String(response.headers.get("Cache-Control")).split(",");

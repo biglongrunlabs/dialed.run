@@ -5,9 +5,8 @@ import { userProfiles } from "../../db/schema-core";
 import type { ThemeChoice } from "../../lib/contracts";
 
 /**
- * U1 › Display › Theme (R48·133, design 185): the account's value, which
- * takes over from the device's on sign-in. The one reader and the one
- * writer of `user_profiles.theme`.
+ * The account's theme, which takes over from the device's on sign-in. The one
+ * reader and writer of `user_profiles.theme`.
  */
 
 /**
@@ -29,8 +28,7 @@ export async function ownTheme(
 }
 
 /**
- * The Theme row's save, at once and with no Save button. An upsert for
- * `setCountInTotals`' reason (no row at signup), and its `set` names only
+ * An upsert, because nothing creates the row at signup; its `set` names only
  * this column.
  */
 export async function setOwnTheme(

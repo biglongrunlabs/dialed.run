@@ -36,31 +36,28 @@ The work is now owed (`queued`), or nothing changed (`skipped`).
 export type RequestOutcome = "queued" | "skipped";
 
 /**
- * Ask for a product to be enriched. Called from the paste path after the
- * product row exists.
+ * Ask for a product to be enriched, once its row exists.
  *
  * **Reconciliation, not a transaction** (law 8c). Nothing spans D1 and a
- * queue, so this is two steps in the order that fails safely: the row is
- * marked `pending` first — that column is the durable "this product owes an
- * extraction" — and the send is a fast path. A send that fails leaves a
- * `pending` row the hourly sweep re-dispatches; a send that succeeds
- * without the row having flipped is a message the consumer ignores. The
- * failure is reported and swallowed, because enrichment must never fail
- * the garment save that asked for it (law 5).
+ * queue, so the row is marked `pending` first, the durable "this product
+ * owes an extraction", and the send is a fast path: one that fails leaves
+ * a `pending` row the hourly sweep re-dispatches. The failure is reported
+ * and swallowed, because enrichment must never fail the garment save that
+ * asked for it (law 5).
  *
  * **A person's ask fetches a fresh page.** The job carries `askedAt`, so
- * the consumer reads no page stored before it, however recent and whether
- * or not a rung read it.
+ * the consumer reads no page stored before it.
  *
  * The flip is the dedupe: only `none` and `failed` become `pending`, so a
- * second paste of the same URL while a job is in flight sends nothing, and
- * `done` is `reextract`'s business rather than a refetch.
+ * second paste while a job is in flight sends nothing. A `done` product is
+ * read again only by `requestReread`, or from its stored page by
+ * `reextract`.
  *
  * **A `failed` product only once its first day is over.** Inside the day
  * the hourly sweep owns its retry (`ENRICHMENT_RETRY_WINDOW_S`), so a
- * paste then would only fetch the same page again sooner. Past it, a paste
- * is what asks again. `isClaimable` is the same rule for a row in hand; a
- * test holds the two together. The Desk's Retry is `retryFailedEnrichment`.
+ * paste then would only fetch the same page again sooner. `isClaimable` is
+ * the same rule for a row in hand; a test holds the two together. The
+ * Desk's Retry is `retryFailedEnrichment`.
  */
 export async function requestEnrichment(
   db: Db,

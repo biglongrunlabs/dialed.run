@@ -7,7 +7,8 @@
  */
 
 /**
-Milliseconds. Nothing in the product animates longer than `reveal`.
+Milliseconds. No move that happens once lasts longer than `reveal`; the
+waiting loop has its own token, `--dur-breathe` in motion.css.
 */
 export const DURATION = {
   /**
@@ -59,20 +60,13 @@ export const STAGGER = { step: 30, maxItems: 4 } as const;
 /**
  * Whether this viewer has asked for reduced motion.
  *
- * The CSS half of the doctrine reads the media query directly (see
- * `motion.css`); this is for the two moves that cannot, because they are
- * measured at runtime — the closet's reflow and anything else that hands
- * keyframes to `Element.animate`. A move that skipped this would keep
- * travelling for a viewer who asked it not to, and nothing would say so.
- *
- * `matchMedia` is absent on the server and in some test environments, and
- * absent means "no preference expressed" rather than "reduce".
+ * CSS moves read the media query themselves (`motion.css`); this is for a
+ * move measured at runtime and handed to `Element.animate`, which would
+ * otherwise keep travelling for a viewer who asked it not to.
  */
 export function shouldReduceMotion(): boolean {
-  // `typeof`, not `?.`: the DOM types declare `matchMedia` as always
-  // present, so an optional chain here is a branch the compiler insists
-  // cannot be taken and the linter agrees with it. The server and some
-  // test environments disagree.
+  // `typeof`, not `?.`: the DOM types say it is always present, but the
+  // server and some test environments lack it. Absent means no preference.
   return (
     typeof globalThis.matchMedia === "function" &&
     globalThis.matchMedia("(prefers-reduced-motion: reduce)").matches

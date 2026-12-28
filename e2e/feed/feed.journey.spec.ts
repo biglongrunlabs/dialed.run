@@ -106,7 +106,7 @@ test("follow a runner, browse their feed, open a verdict, and mark it useful", a
       `share_${suffix.slice(-6)}_${String(index)}`,
     );
     const place = { lat: (3001 + index) / 100, lng: 70.01 };
-    const ranAt = now - (2 + index) * 3600;
+    const ranAt = now - (3 + index) * 3600;
     await seedEntry(consensus, {
       userId: sharer,
       place,
@@ -237,7 +237,11 @@ test("follow a runner, browse their feed, open a verdict, and mark it useful", a
   // Follow them: the label waits for the server, then flips.
   await scene(page, "Following is what puts them in the feed");
   await page.getByRole("button", { name: "Follow" }).click();
-  await expect(page.getByRole("button", { name: "Following" })).toBeVisible();
+  // Pressed, since "Following" is also the in-flight word (#2213).
+  await expect(page.getByRole("button", { name: "Following" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
 
   // Back to the feed — now it opens on Following, and their public
   // entry is a v1 card: author and badge, strip, Useful.

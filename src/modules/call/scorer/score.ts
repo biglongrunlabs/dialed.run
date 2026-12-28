@@ -35,17 +35,13 @@ import { ENGINE_VERSION } from "./version";
 import { warmRunsWorn } from "./warm-runs";
 
 /**
- * What a forecast makes of the hour: the band and class it falls in, the
- * weather's band, and its feel at the Call's effort.
+ * What a forecast makes of the hour. The band is of the feel at effort and
+ * nothing else, since cohort cells and past verdicts are counted under it. The
+ * thermal offset and the band's lean shift the feel only where it is held
+ * against an estimate (`estimateFeelC`).
  *
- * The band is of the feel at effort and nothing else: it is the key the
- * cohort's cells and the runner's past verdicts are counted under. The
- * runner's thermal offset and their lean in the band shift the feel only
- * where it is held against an estimate (`estimateFeelC`).
- *
- * The weather's band is the band of the same feel before effort (owner,
- * 2026-11-27, #1103). The result and its facts name it; nothing is
- * counted or looked up in it.
+ * The weather's band, before effort, is named on the result and counted in
+ * nowhere.
  */
 interface Reading extends NamedScope {
   hourFeelC: number;
@@ -54,8 +50,6 @@ interface Reading extends NamedScope {
 function readingOf(request: CallRequest): Reading | undefined {
   const { conditions, effort } = request;
   if (conditions.kind !== "forecast") return undefined;
-  // Everything the scorer takes from a forecast goes through `ForecastRead`:
-  // a field not in `SCORER_READS` is not on it.
   const forecast: ForecastRead = conditions;
   const hourFeelC = feelAtEffortC(forecast.feelsLikeC, effort);
   return {
@@ -164,16 +158,11 @@ function kitFrom(
 }
 
 /**
- * The Call's scorer (design 194): the runner's verdict history, the
- * cohort's cells and an hour's conditions in; every piece of the closet
- * ranked, with the counted facts behind each, out.
+ * The Call's scorer (design 194). Pure: it reads no clock, database, binding or
+ * random number, so the same request gets the same result in whatever order its
+ * history and closet arrive.
  *
- * Pure. It reads no clock, database, binding or random number, so the
- * same request always gets the same result, in whatever order its
- * history and closet arrive: the replay harness runs this exact function.
- *
- * A runner below the verdict threshold is still ranked, so the teaser can
- * show a line, and is offered no kit (owner, 2026-11-27, #1102).
+ * A runner below the verdict threshold is still ranked, but is offered no kit.
  */
 export const score: Scorer = (request) => {
   const reading = readingOf(request);

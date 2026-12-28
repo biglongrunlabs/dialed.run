@@ -1,16 +1,12 @@
 import { monthDayLabel } from "../../lib/dates";
 
 /**
- * The words inside a retired piece's tag — round 22's `[RETIRED SEP 12]`.
- * `Bracketed` supplies the brackets and the capitals, so the accessible
- * name stays "Retired Sep 12".
+ * The words inside a retired piece's tag, in normal case so the accessible
+ * name is "Retired Sep 12".
  *
- * The date is `lib/dates`' (STR-13): month first, three letters, in the
- * runner's home zone (#1618) — omitted or invalid, UTC.
- *
- * **Undated when the date is unknown.** A piece retired before the column
- * existed has no `retired_at`; `[RETIRED]` is true of it, a guessed date
- * would not be.
+ * Dated in the runner's home zone (#1618), or in UTC when that is missing or
+ * invalid. **Undated when the date is unknown**: a guessed date would not be
+ * true.
  */
 export function retiredLabel(
   retiredAt: number | null,

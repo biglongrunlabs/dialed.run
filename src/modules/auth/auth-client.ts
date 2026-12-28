@@ -1,7 +1,7 @@
 /**
- * Client-side auth entry. Deliberately NOT exported from index.ts — the
- * server auth instance must never reach a client bundle. Route components
- * import this file directly.
+ * Better Auth's browser client, which `./credentials` wraps for the pages. Not
+ * exported from index.ts, whose server auth instance must never reach a
+ * client bundle.
  */
 import { createAuthClient } from "better-auth/react";
 

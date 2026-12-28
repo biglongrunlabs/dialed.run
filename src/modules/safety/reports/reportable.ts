@@ -72,9 +72,6 @@ interface Reportable {
   readonly where: SQL | undefined;
 }
 
-/**
-The kit `kitIs` names is another runner's, shared with runners.
-*/
 function seenKit(reporterId: string, kitIs: SQL): Reportable {
   return {
     table: outfitEntries,
@@ -83,9 +80,6 @@ function seenKit(reporterId: string, kitIs: SQL): Reportable {
   };
 }
 
-/**
-The kit a photo is on, as a subquery.
-*/
 function kitOf(db: Db, photoId: string) {
   return db
     .select({ entryId: entryPhotos.entryId })

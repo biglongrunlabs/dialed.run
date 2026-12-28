@@ -161,7 +161,12 @@ test("unconfirmed: Useful, Report and Follow open Confirm first, and Unfollow go
   await page.reload();
   await hydrated(page);
   await page.getByRole("button", { name: "Follow" }).click();
-  await expect(page.getByRole("button", { name: "Following" })).toBeVisible();
+  // Pressed, not only "Following": that word is also what the pill says
+  // while the follow is in flight (#2213).
+  await expect(page.getByRole("button", { name: "Following" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
 });
 
 test("search never finds a runner who has not confirmed their address", async ({

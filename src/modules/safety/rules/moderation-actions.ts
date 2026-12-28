@@ -1,11 +1,10 @@
 /**
- * The audit of what the Desk did to someone's content or account (task
- * 128 · SAF-5, SAF-6): `moderation_actions`, append-only.
+ * The audit of what was done to someone's content or account:
+ * `moderation_actions`, append-only.
  *
- * Every Desk action writes its row **in the same batch** as the change it
- * records — a removal with no record of who or why is exactly what a DMCA
- * takedown and the DSA's statement of reasons cannot have, and a record of
- * a removal that did not happen is worse.
+ * Each row is written **in the same batch** as the change it records: a
+ * removal with no record, or a record of one that did not happen, fails a DMCA
+ * or DSA answer.
  */
 import { and, eq, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";

@@ -31,9 +31,6 @@ export const communityRules = {
 
 export type CommunityRule = keyof typeof communityRules;
 
-/**
-The rules in the terms' order, read from the table above.
-*/
 export const communityRuleKeys = nonEmpty(keysOf(communityRules));
 
 export const communityRuleSchema = z.enum(communityRuleKeys);
@@ -60,8 +57,9 @@ export function decidedBy(isFlagged: boolean): string {
 }
 
 /**
- * The redress line (Art. 17(3)(f)) every removal and closure email ends
- * with, in the owner's words.
+ * The redress line (DSA Art. 17(3)(f)) that ends the content-removed and
+ * account-closed emails, in the owner's words. The under-18 closure's email
+ * has its own.
  */
 export const REDRESS_FOOT =
   "Think we got it wrong? Reply to this email and a person will look again. You can also take it to a court.";

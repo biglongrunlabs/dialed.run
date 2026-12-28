@@ -7,14 +7,10 @@ import type {
 import { DIALED } from "./personal";
 
 /**
- * What the runner wore on the too-warm runs among the ones a Call is
- * answered from (owner, 2026-11-26, #1104): each piece once, in `pieceId`
- * order, so the answer does not move with the order the history arrives in.
- *
- * The runs are the Call's own counted runs (`scopedRuns`), so this and the
- * band's `warm` count are about the same runs. A piece's group is the one
- * it was worn as; its estimate is the closet's, and absent for a piece the
- * closet no longer holds (a retired one) or has no estimate for.
+ * What the runner wore on the too-warm runs among the Call's own counted runs
+ * (`scopedRuns`), so this and the band's `warm` count are about the same runs.
+ * Each piece once, in `pieceId` order, so the answer does not move with the
+ * history's order. A piece the closet no longer holds has no estimate.
  */
 export function warmRunsWorn(
   runs: readonly PersonalRun[],

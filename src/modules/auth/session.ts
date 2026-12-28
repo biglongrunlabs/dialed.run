@@ -1,19 +1,12 @@
 /**
- * The session, for every reader in the app: the auth gates, the root's
- * `getSession` and `signedInQuery`, and raw route handlers.
- *
- * `requireUserId` reads headers from TanStack's server context, which only
- * exists inside a server function. A `server.handlers` route (the cached
- * photo GET, for one) has a real `Request` instead, so it needs a way in
- * that takes headers explicitly — without reaching for `auth.api` directly
- * and starting a fifth session idiom.
+ * The web's session, for every reader: the auth gates, the root's
+ * `getSession` and `signedInQuery`, and the raw route handlers that hand
+ * `sessionFromRequest` the `Request` they hold. Nothing else calls
+ * `auth.api.getSession` for it, so each request reads it once.
  */
 import { auth } from "./instance";
 import { sessionReader } from "./session-once";
 
-/**
-The request's session, read once however many ask (`./session-once`).
-*/
 export const requestSession = /*#__PURE__*/ sessionReader("cookie", (headers) =>
   auth.api.getSession({ headers }),
 );

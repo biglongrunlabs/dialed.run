@@ -8,44 +8,25 @@ import { Mono } from "./Mono";
 import { PagerArrows, pagerKeys } from "./PagerArrows";
 import { ScrollRegion } from "./ScrollRegion";
 
-/**
-A photo the viewer shows: where it is served from, and its alt text.
-*/
 export interface ViewedPhoto {
   src: string;
   alt: string;
 }
 
 /**
- * The full photo (Round 56 · 249.1), opened from a thumbnail.
+ * The full photo, opened from a thumbnail: the whole screen on a phone, a
+ * centred panel over the scrim from 720. The row is a `ScrollRegion`, so a
+ * keyboard and a screen reader's swipe reach it.
  *
- * **On a phone** it is the whole screen in the theme's ground: a 56 head
- * with "PHOTO 1 OF 2" and the ✕ in its 44, the photo at its own ratio on
- * `--tint`, and a row a thumb swipes between photos: a `ScrollRegion`
- * named "2 photos" (D-189), so a keyboard and a screen reader's swipe
- * reach it; "Photos, 1" right after "Photo 1 of 1" sounded like a photo's
- * number, not a count (#1633 A23). **From 720** it is
- * the centred panel at MEASURE.column and RADIUS.sheet, on `--panel`
- * with its hairline (`ground-drawer`) and `shadow-lift`, over the scrim, with
- * 44 pager arrows and the ← → keys.
+ * A native `<dialog>` opened with `showModal()`, so Esc and a phone's system
+ * back both close it and no history entry is needed. Every close reports
+ * through `onClose`. The host mounts it only while open, and puts focus back.
  *
- * It is a native `<dialog>` opened with `showModal()`, so Esc and a phone's
- * system back both reach it as the dialog's `cancel`. No history entry
- * of our own is needed. Every close reports through `onClose`: the ✕
- * calls it directly, and the host's unmount takes the dialog out of the
- * top layer, as it does after Esc. The host
- * mounts it only while it is open, and puts focus back on the thumbnail
- * that opened it.
+ * Remove has no confirm: nothing is saved until the entry is. The host closes
+ * the viewer and moves focus.
  *
- * **Remove** (249.3) sits in the foot as the hairline pill, alone on its
- * surface (D-186): `SECONDARY_PILL` is full width on a phone and hugs its
- * label, left-aligned, from 720 (167.2). There is no confirm: nothing is saved until the entry is.
- * It reports the photo shown through `onRemove`, and the host closes the
- * viewer and moves focus (`PhotoRow`).
- *
- * It does not animate: the Motion Doctrine's per-surface map has no
- * photo viewer, and its NEVER list rules out a photo flying from its
- * thumbnail.
+ * It does not animate: the Motion Doctrine has no photo viewer, and rules out
+ * a photo flying from its thumbnail.
  */
 export function PhotoViewer({
   photos,
@@ -54,9 +35,6 @@ export function PhotoViewer({
   onRemove,
 }: Readonly<{
   photos: readonly ViewedPhoto[];
-  /**
-  The photo it opens on.
-  */
   openAt: number;
   onClose: () => void;
   onRemove: (index: number) => void;
@@ -133,13 +111,9 @@ export function PhotoViewer({
 }
 
 /**
- * Full screen on a phone, then the centred panel from `wide`. A dialog's
- * own default caps on width and height are lifted below 720, so the phone
- * view is the whole screen. From 720 the panel is as tall as its photo,
- * up to the phone sheet's fold, `--sheet-cap` (R54·164.4). The panel is a
- * floating surface (Design 246c), so in dark its edge steps up to
- * `--hairline-2` (246b), and it types `shadow-lift` (246c), which is the
- * theme's: a lift in light, none in dark.
+ * Full screen on a phone, so the dialog's own default size caps are lifted;
+ * from `wide` a centred panel as tall as its photo, up to `--sheet-cap`. In
+ * dark its edge steps up to `--hairline-2`, where `shadow-lift` draws nothing.
  */
 const VIEWER_CLASS =
   "fixed inset-0 m-0 flex h-dvh max-h-none w-full max-w-none flex-col border-none bg-ground p-0 text-ink backdrop:bg-scrim/60 wide:m-auto wide:h-fit wide:max-h-[var(--sheet-cap)] wide:max-w-column wide:overflow-hidden wide:rounded-sheet wide:ground-drawer wide:dark:border-hairline-2 wide:shadow-lift";
@@ -152,9 +126,6 @@ const VIEWER_CLASS =
 const PHOTO_CLASS =
   "max-h-full max-w-full object-contain wide:max-h-[calc(var(--sheet-cap)-9rem)]";
 
-/**
-The arrows' names, the owner's (2026-11-13, #659).
-*/
 const ARROW_LABELS = { previous: "Previous photo", next: "Next photo" };
 
 /**
@@ -222,9 +193,6 @@ function usePager(
   };
 }
 
-/**
-The row scrolled to a photo, at once.
-*/
 function scrollRow(
   row: HTMLDivElement | null | undefined,
   index: number,
@@ -233,9 +201,6 @@ function scrollRow(
   row.scrollLeft = index * row.clientWidth;
 }
 
-/**
-An index kept inside the row.
-*/
 function clamp(index: number, count: number): number {
   return Math.min(Math.max(index, 0), count - 1);
 }

@@ -1,29 +1,18 @@
 /**
- * Naming a garment, and the link a confirmation owes (design 133,
- * decision D-113 Q1).
+ * Naming a garment, and the link a confirmation owes (design 133, D-113 Q1).
  *
- * An unconfirmed runner's garments save with the brand and name they
- * typed and no `product_id`, because products and brands are shared rows
- * and an address nobody has confirmed must not add to them. When the
- * runner confirms, `account`'s `confirmEmail` owes this as an outbox row
- * in the same batch as the confirmation (law 8c), and the hourly drain
- * runs it through the dispatch, whose registry takes this module's
- * `productLinkHandler` (design 256).
+ * An unconfirmed runner's garments save as typed with no `product_id`,
+ * because products and brands are shared rows and an unconfirmed address
+ * must not add to them. Confirming owes the link as an outbox row in the
+ * same batch (law 8c), and the hourly drain runs it.
  *
- * **One link, whenever it happens.** `nameItem` for a confirmed runner and
- * `linkTypedGarments` after a confirmation both write `linkedColumns`, so
- * an answer gives the same row whether the runner had confirmed when they
- * gave it or confirmed later. It is a save's link (`productLinkFor`): the
- * typed spelling stays, the product lends its type to a row that has
- * none, and enrichment is asked for.
+ * **One link, whenever it happens**: `nameItem` and `linkTypedGarments` both
+ * write `linkedColumns`, so an answer gives the same row whether the runner
+ * confirmed before it or after.
  *
- * **Re-runnable from any point** (law 1). It reads only rows still
- * unlinked, and the find-or-create underneath is idempotent on the
- * normalized brand and name, so a second run after a half-finished first
- * links what is left and changes nothing else. Two runs at once both find
- * the same product and write the same id (law 2's concern, answered by
- * the outbox's claim and, under it, by every write here being a set to
- * the same value).
+ * **Re-runnable from any point** (law 1): it reads only rows still unlinked,
+ * and the find-or-create is idempotent on the normalized brand and name, so
+ * two runs at once write the same ids.
  */
 import { and, eq, isNull, sql } from "drizzle-orm";
 
@@ -121,36 +110,24 @@ interface LinkedColumns {
 }
 
 /**
- * P2.5's write: give a generic garment an identity, and change nothing
- * else about it.
+ * P2.5's write: give a generic garment an identity, and change nothing else
+ * about it.
  *
- * **It links a record, it never replaces one** (design §AC rule 05). The
- * row keeps its id, so every verdict, wear count and earned range stays
- * attached — which is the difference between naming a piece and deleting
- * it to add a better one. Only the identity columns move, which is why
- * this does not go through `updateItem`: that rebuilds the whole row from
- * a `Garment`, including the estimated range, and P2.5 has no attribute
- * fields to rebuild it from.
+ * **It links a record, it never replaces one** (design §AC rule 05): the row
+ * keeps its id, so its verdicts and wear counts stay attached. Not through
+ * `updateItem`, which rebuilds the whole row from a `Garment`, and P2.5 has
+ * no attribute fields to rebuild it from.
  *
- * **Brand alone is a legitimate answer** (rule 04). A runner who knows it
- * is a Smartwool and not which Smartwool gets a brand and no
- * `product_id` — so no type, no social count, and the row stays on offer.
+ * **Brand alone is a legitimate answer** (rule 04): it gets no `product_id`,
+ * and keeps the tap list's name, which is how the later link tells it from a
+ * named model.
  *
- * `origin` flips to `manual` because the row is no longer what the
- * tap-list made: a person has told us what it is.
+ * **An unconfirmed runner names their own row and nothing shared** (D-113
+ * Q1): written as typed, and confirming owes the link (`linkTypedGarments`).
  *
- * **An unconfirmed runner names their own row and nothing shared** (design
- * 133, decision D-113 Q1): the brand and the model are written as typed,
- * no brand or product row is made, and confirming owes the link
- * (`linkTypedGarments`). A brand-only answer keeps the tap list's name,
- * which is how the link tells it from a named model. A confirmed runner's
- * answer is linked here, by the same `linkedColumns`, in the same write.
- *
- * **Held to the name shown** (#1407, design 325), when the press says
- * what the page showed: the write lands only while the piece still has
- * that brand and name. A repeat whose naming already landed answers the
- * piece as it stands; a piece renamed since is refused
- * (`changedSinceLoaded`), so a late copy never names it back.
+ * **Held to the name shown** (design 325), when the press says it: a repeat
+ * that already landed answers the piece as it stands, and a piece renamed
+ * since is refused, so a late copy never names it back.
  */
 export async function nameItem(
   db: PrimaryCoreDb,
@@ -264,12 +241,10 @@ async function writtenName(
 }
 
 /**
- * Whether the shared catalogue can take this row at all: a brand and a
- * name that both normalize to something ("?" does not). Anything else
- * would make `createOrGetBrand` or `resolveProduct` throw on every run, so
- * it stays as typed, unlinked, and is not retried — it is the runner's own
- * row and reads as they wrote it. A brand-only row's name is the tap
- * list's, which always normalizes, so one rule covers both.
+ * Whether the shared catalogue can take this row: a brand and a name that
+ * both normalize to something ("?" does not). Anything else would make
+ * `createOrGetBrand` or `resolveProduct` throw on every run, so it stays as
+ * typed and is not retried.
  */
 function isLinkable(row: TypedRow): boolean {
   return (
@@ -288,26 +263,17 @@ export const LINK_BATCH = 25;
 
 /**
  * Link every garment of this runner's that carries a typed brand and no
- * product. Nothing at all for a runner still unconfirmed: the debt is
- * owed only by a confirmation, and this says so rather than trusting it.
+ * product; nothing for a runner still unconfirmed.
  *
- * **Each row is its own.** A row the catalogue cannot take is skipped
- * (`isLinkable`), and a row that fails is reported with its id (law 7)
- * while the rest still link. Once the unlinkable are skipped, what is left
- * to fail is the database or a queue, so a failure is thrown after the
- * loop: the outbox row stays owed and the drain retries, re-reading only
- * what is still unlinked, and a row that keeps failing reaches the digest
- * as a terminal outbox row (law 6).
+ * **Each row is its own**: a failed row is reported with its id (law 7) while
+ * the rest still link, then the run throws, so the outbox row stays owed and
+ * the retry reads only what is still unlinked.
  *
  * **Counted** (`claimSharedRows`): past the runner's day's count of new
- * shared rows the run stops and answers when the count starts again, and
- * the handler owes the link from then.
+ * shared rows the run stops and answers when the count starts again.
  *
- * **Bounded** (design 232, SA-L16): at most `LINK_BATCH` garments a run,
- * since each costs several D1 calls and the run shares a cron
- * invocation's budget. Past it the answer is `more`, and the handler owes
- * the link again for the next drain, which re-reads only what is still
- * unlinked.
+ * **Bounded**: at most `LINK_BATCH` garments a run, since each costs several
+ * D1 calls from one cron invocation's budget. Past it the answer is `more`.
  */
 export async function linkTypedGarments(
   db: PrimaryCoreDb,
