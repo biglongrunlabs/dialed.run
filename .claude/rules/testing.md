@@ -81,6 +81,9 @@ coverage teardown fails with "no spec visits it", the fix is a step in the
 journey that owns that flow, or, for an endpoint with no page, a line in
 `e2e/a11y-coverage.json`'s `unvisited` with the reason.
 
+To re-record the transcripts, run `npm run e2e:ci -- --update-snapshots`
+and commit what it lists. A green update run is also your `e2e:ci` pass.
+
 A PR that changes what a user sees records its video from a throwaway
 spec in `e2e/scratch/` (gitignored), never from the journey (skill
 `pr-demo-video`). The video is for the reviewer; the table above carries
@@ -125,6 +128,11 @@ behaviour, not tests that merely execute it.
 - **CI runs one shard per entry** (`.github/workflows/mutation.yml` reads the
   array — never restate it there). A module joins the array in the PR that
   finishes it.
+- **Main's own run is nightly** (#2370, design 473), not on every merge: also
+  on a merge that changes the lockfile, the test setup or the mutation
+  settings, and by hand with `gh workflow run mutation.yml`. PRs and local
+  gates seed from its newest report, so a survivor no PR saw shows the next
+  morning as the "Mutation is red on main" issue.
 - **Run it per entry, never bare.** An entry is one glob, so a bare
   `stryker run` reads `"a/**/*.ts,!a/functions.ts"` as one path with a comma
   in it and silently measures a fraction of the scope. `npm run mutate` loops

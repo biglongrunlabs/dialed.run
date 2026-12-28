@@ -32,10 +32,9 @@ import { duplicateRunWhere, type Span } from "./overlap";
 export type RunRow = typeof runs.$inferSelect;
 
 /**
-Weather is never typed by a human on the default path (D-24): indoor runs
-never get conditions; outdoor runs with a location wait for the weather
-module; outdoor runs with no resolvable location are immediately eligible
-for the flagged manual-temp fallback.
+Indoor runs never get conditions; outdoor runs with a location wait for the
+weather module; outdoor runs without one are `failed` at once, the status
+R2b lets the runner pick a band for (`canSetConditions`).
 */
 export function initialWeatherStatus(
   draft: Pick<RunDraft, "indoor" | "lat" | "lng">,
@@ -47,9 +46,8 @@ export function initialWeatherStatus(
 
 /**
  * Where a run is stored as starting (STR-14): nowhere for an indoor run,
- * and otherwise its point rounded to the precision the weather works at —
- * before it is stored, which is also before it is sent, because the
- * provider is asked about the stored point. See `lib/coords.ts`.
+ * otherwise rounded before it is stored, which also covers what the weather
+ * provider is sent. See `lib/coords.ts`.
  */
 export function storedStart(draft: {
   indoor: boolean;
@@ -80,28 +78,22 @@ export async function findDuplicateRun(
 }
 
 /**
- * How many runs one runner may type in a day, Try again on a run's
- * weather included (the owner, 2026-11-23: the same number as a day's run
- * files). A number the owner may retune.
+ * How many runs one runner may type in a day. Try again on a run's weather
+ * counts too.
  */
 export const MANUAL_RUNS_PER_DAY = 30;
 
 const DAY_S = 24 * 60 * 60;
 
 /**
- * What a runner reads past the day's count: on the form for a new run,
- * and on a run's sheet for Try again. Literals, as the upload's are, and
- * a test pins each number to `MANUAL_RUNS_PER_DAY`.
+ * What a runner reads past the day's count. Literals: a test pins each
+ * number to `MANUAL_RUNS_PER_DAY`.
  */
 export const MANUAL_RUN_REFUSALS = {
   log: "That's all the runs you can type in today. You can log more tomorrow.",
   retry: "That's all the weather checks for today. You can try again tomorrow.",
 } as const;
 
-/**
- * Count one of the runner's typed runs or retries today, or refuse it
- * with the sentence they read.
- */
 async function spendManualRun(
   db: CoreDb,
   userId: string,
@@ -211,10 +203,6 @@ export async function createManualRun(
     : answeredRun(db, userId, await keyedTarget(db, keyed));
 }
 
-/**
- * The run a save's key made, if one has (`keyedRow`): refused when it has
- * gone since; nothing for a key that made none.
- */
 async function keyedRun(
   db: PrimaryCoreDb,
   userId: string,
@@ -228,10 +216,6 @@ async function keyedRun(
   return run === undefined ? undefined : createdRunOf(run);
 }
 
-/**
- * The run a key made, for a press that repeats it: refused when the run
- * has gone since (`answeredRow`).
- */
 async function answeredRun(
   db: PrimaryCoreDb,
   userId: string,
@@ -314,17 +298,15 @@ export async function getRun(
 }
 
 /**
- * How many runs a runner has — what disconnecting Strava keeps (T3b: "All
- * 186 runs, their outfits and verdicts"). Counted on `runs_user_started`.
+ * How many runs a runner has, counted on `runs_user_started`.
  */
 export async function countRuns(db: CoreDb, userId: string): Promise<number> {
   return db.$count(runs, eq(runs.userId, userId));
 }
 
 /**
- * A run's conditions as a screen draws them: the temperature, how wet, and
- * the zone the run's date is written in. Manual conditions included — a
- * runner who set a band sees it — and marked, so they read "SET BY YOU".
+ * A run's conditions as a screen draws them. A band the runner set is
+ * included, and marked `isSetByYou`.
  */
 export interface RunConditions extends Required<Pick<Conditions, "timeZone">> {
   tempC: number;
@@ -365,9 +347,8 @@ function asRunConditions(
 
 /**
  * What the runs list and run detail need of a run beyond its row: its
- * conditions, and its entry — a run with a verdict opens D, one with only
- * a kit opens A3 (round 22, R: *"A run with a verdict opens D; these are
- * the runs that aren't entries yet"*).
+ * conditions, and its entry. A run with a verdict opens D, one with only a
+ * kit opens A3.
  */
 export interface RunSummary {
   id: string;
@@ -377,9 +358,6 @@ export interface RunSummary {
   distanceM: number;
   indoor: boolean;
   weatherStatus: RunRow["weatherStatus"];
-  /**
-  Whether R2b may be offered — see `canSetConditions`.
-  */
   canSetConditions: boolean;
   /**
    * Whether the run has a place to ask the weather about. Without one, R
@@ -398,13 +376,10 @@ export interface RunSummary {
   */
   deviceName: string | undefined;
   /**
-   * The clock the run's start reads on, on every screen (P2a-02): the run's
-   * own zone, from its observation (R-96), else its runner's own clock
-   * (their place's zone, else their device's, #1110), else none, which a
-   * screen prints as UTC and says so. The device's zone is the one its
-   * cookie brought the server, never the browser's own at render: the
-   * list and run detail render on the server, and the parsed card and the
-   * duplicate receipt once said one time while they said another.
+   * The clock the run's start reads on, on every screen: the run's own zone
+   * from its observation, else its runner's, else none, which a screen
+   * prints as UTC and says so. Resolved on the server, never from the
+   * browser's zone at render, so no two screens disagree.
    */
   clockZone: string | undefined;
 }
@@ -498,10 +473,6 @@ async function conditionsFor(
   return conditions;
 }
 
-/**
- * Runs as the screens draw them: their conditions and their entries, read
- * for the whole list at once.
- */
 async function summariesOf(
   db: CoreDb,
   userId: string,
@@ -535,9 +506,8 @@ export async function summaryOfRun(
 }
 
 /**
- * The runs list (round 22, "R Runs list"): the runner's last fifty runs,
- * newest first, each with the badge its conditions earn and the door its
- * entry opens. Covered by `runs(user_id, started_at)`.
+ * The runner's newest `shown` runs, newest first. Covered by
+ * `runs(user_id, started_at)`.
  */
 export async function listRunSummaries(
   db: CoreDb,
@@ -554,8 +524,7 @@ export async function listRunSummaries(
 }
 
 /**
- * The runs list as R58·299 draws it: the newest `shown` runs, how many
- * there are in all (for "Show 50 more" and the end line), and the oldest
+ * The runs list: the newest runs, how many there are in all, and the oldest
  * listed month counted whole when the list stops inside it.
  */
 export interface RunListPage {
@@ -587,11 +556,9 @@ export async function listRunPage(
 const MONTH_REACH_S = 32 * 86_400;
 
 /**
- * The cut month's whole count. Only the oldest listed month can be cut:
- * the list is newest first, so every month above it is listed whole. Its
- * other runs are the ones at or before the oldest listed run's start and
- * within a month of it, each read on its own clock as the list reads its
- * own (P2a-02), so a run near midnight lands in the month it was run in.
+ * The cut month's whole count. The list is newest first, so only its oldest
+ * month can be cut. Each run is read on its own clock, as the list reads it,
+ * so a run near midnight lands in the month it was run in.
  */
 async function cutMonthOf(
   db: CoreDb,
@@ -616,10 +583,9 @@ async function cutMonthOf(
         ),
       ),
     );
-  // In code, not SQL, for two reasons. The listed runs the window holds
-  // are only the oldest and any started the same second (newest first),
-  // so the id filter throws away a row or two. And a run's clock comes
-  // from its observation, in DIALED_WEATHER, a join D1 cannot express.
+  // In code, not SQL: a run's clock comes from its observation, in
+  // DIALED_WEATHER, which D1 cannot join. The id filter drops the few runs in
+  // the window that are already listed.
   const before = window.filter((run) => !ids.has(run.id));
   const [conditions, home] = await Promise.all([
     conditionsFor(before),
@@ -640,9 +606,6 @@ async function cutMonthOf(
   return { month, count };
 }
 
-/**
-One run, as run detail draws it; nothing when it is not this runner's.
-*/
 export async function getRunSummary(
   db: CoreDb,
   userId: string,
@@ -653,12 +616,9 @@ export async function getRunSummary(
 }
 
 /**
- * The weather module's two writes, handed in so the rules around them can
- * be tested against a fake as well as the real thing. Both are
- * `modules/weather`'s own (`attachObservation`, `recordManualObservation`);
- * neither throws on a provider failure — a run the provider cannot answer
- * for stays `pending`, which is the reconciliation marker the hourly cron
- * re-drives (law 8c).
+ * `modules/weather`'s `attachObservation` and `recordManualObservation`,
+ * handed in so a test can pass a fake. Neither throws on a provider failure:
+ * the run stays `pending`, which the hourly cron re-drives (law 8c).
  */
 export interface WeatherWrites {
   /**
@@ -686,12 +646,6 @@ async function refetchWeather(
   await weather.attach(ulidSchema.parse(runId));
 }
 
-/**
- * The shape both of R2b's mutations share: load the run, refuse if it is
- * not this runner's or `isEligible` refuses it, otherwise make the write.
- * Extracted because the two calls were the same guard around a different
- * write, not two decisions.
- */
 async function didWriteEligibleRun(
   db: CoreDb,
   run: { userId: string; runId: string },
@@ -705,11 +659,9 @@ async function didWriteEligibleRun(
 }
 
 /**
- * R2b's "Try again": the weather gave up on this run, and the runner asks
- * once more. Only for a run with a place to ask about (`canRetryWeather`);
- * false otherwise. Each
- * try is one of the day's `MANUAL_RUNS_PER_DAY`; past it, a
- * `ControlRefusal`, and the run stays as it was.
+ * R2b's "Try again"; false for a run `canRetryWeather` refuses. Each try is
+ * one of the day's `MANUAL_RUNS_PER_DAY`; past it, a `ControlRefusal`, and
+ * the run stays as it was.
  */
 export async function didRetryRunWeather(
   db: CoreDb,
@@ -729,11 +681,9 @@ export async function didRetryRunWeather(
 }
 
 /**
- * R2b's "Set conditions": the runner picks a band, and the run is dated
- * into it with `source='manual'` — excluded from every aggregate, never a
- * number anyone typed (D-24, round 22). A run with no place takes one too
- * (Round 62 · 354). False for a run R2b may not be offered for, which
- * includes one whose weather has since arrived.
+ * R2b's "Set conditions": the band the runner picked, stored with
+ * `source='manual'` and so excluded from every aggregate (D-24). False for a
+ * run R2b may not be offered for, such as one whose weather has arrived.
  */
 export async function didSetRunConditions(
   db: CoreDb,
@@ -754,7 +704,7 @@ export async function didSetRunConditions(
 /**
  * What A1's correction did: the run moved; the weather for the new time
  * could not be had, so nothing moved; or the request was refused (not this
- * runner's run, or another day).
+ * runner's run, another day, or a start corrected since the card showed it).
  */
 export type RetimeOutcome = "moved" | "no-weather" | "refused";
 

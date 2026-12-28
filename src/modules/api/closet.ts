@@ -37,19 +37,10 @@ type WireOne = z.input<Schemas["one"]>;
 type WirePiece = WireList["data"][number];
 type WireDetail = WireOne["data"];
 
-/**
-What `listItems` answers, as the web's closet reads it.
-*/
 type ClosetListing = Awaited<ReturnType<typeof listItems>>;
 
-/**
-What `getItemDetailWithPairs` answers, as garment detail reads it.
-*/
 type PieceDetail = Awaited<ReturnType<typeof getItemDetailWithPairs>>;
 
-/**
-`/v1/closet/pieces`' filters, as its query parsed them.
-*/
 type ClosetQuery = Parameters<typeof listItems>[2];
 
 /**
@@ -67,9 +58,6 @@ function photoPath(itemId: string, version: string, size: PhotoSize): string {
   return `/v1/closet/pieces/${itemId}/photos/${size}?v=${version}`;
 }
 
-/**
-The app's paths to one version of a piece's photo, at each size the web serves.
-*/
 export function photoPathsOf(itemId: string, version: string) {
   return {
     thumb: photoPath(itemId, version, "thumb"),
@@ -80,7 +68,7 @@ export function photoPathsOf(itemId: string, version: string) {
 
 /**
  * `item`'s photo at each size the web serves, and whether it is still
- * being checked; `null` when it has none.
+ * being checked; `undefined` when it has none, so the wire leaves it out.
  */
 function photoOf(item: WardrobeItemRow): WirePiece["photo"] {
   const { id, photoKey } = item;
@@ -91,9 +79,6 @@ function photoOf(item: WardrobeItemRow): WirePiece["photo"] {
   };
 }
 
-/**
-What every piece the API answers holds, read from the closet's row.
-*/
 function coreOf(item: WardrobeItemRow) {
   return {
     id: item.id,
@@ -111,9 +96,6 @@ function coreOf(item: WardrobeItemRow) {
 
 type Attributes = WirePiece["stated"];
 
-/**
-The four attributes a piece is read by, each left out when nothing says.
-*/
 function attributesOf(attributes: {
   readonly weight: Attributes["weight"] | null;
   readonly fabric: Attributes["fabric"] | null;
@@ -130,9 +112,6 @@ function attributesOf(attributes: {
 
 type View = Omit<ClosetItemView, "reading">;
 
-/**
-A piece's record, or nothing for one the closet has none for.
-*/
 function recordOf(performance: View["performance"]): WirePiece["record"] {
   if (performance === undefined) return undefined;
   const { summary, buckets, pairsWith } = performance;
@@ -179,9 +158,6 @@ function pieceOf(view: View): Omit<WirePiece, "reading"> {
   };
 }
 
-/**
-The closet's list, as the wire writes it.
-*/
 function closetListOf(listing: ClosetListing): WireList {
   return {
     data: listing.items.map((view) => ({
@@ -194,9 +170,6 @@ function closetListOf(listing: ClosetListing): WireList {
 
 type Outcome = WireDetail["link"]["outcome"];
 
-/**
-What enrichment made of a piece's link, as the wire writes it.
-*/
 function outcomeOf(outcome: PieceDetail["linkDetail"]["outcome"]): Outcome {
   if (outcome === undefined) return undefined;
   switch (outcome.kind) {
@@ -221,9 +194,6 @@ function outcomeOf(outcome: PieceDetail["linkDetail"]["outcome"]): Outcome {
   }
 }
 
-/**
-One piece in full, as the wire writes it.
-*/
 function pieceDetailOf(detail: PieceDetail): WireOne {
   const { productDefaults, composition, linkDetail } = detail;
   return {

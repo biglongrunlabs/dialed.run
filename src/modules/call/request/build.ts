@@ -17,9 +17,6 @@ import {
 } from "./history";
 import { runnerFrom, type RunnerRow, runnerRowOf } from "./runner";
 
-/**
-What a Call is asked: the hour (epoch seconds), the effort if the runner gave one, and the hour's conditions.
-*/
 export interface CallAsk {
   hourStart: number;
   effort?: Effort | undefined;
@@ -36,17 +33,14 @@ export interface RequestDeps {
 }
 
 /**
- * Everything a request holds that is the runner's rather than the ask's,
- * and the names of the closet's pieces (design 361). A route reads this
- * first because the hour it asks for can depend on the runner's history
- * (their usual start), then makes the request with `callRequestFrom`.
+ * Everything a request holds that is the runner's rather than the ask's.
+ * `call/tab` reads it first, because the hour it asks for can depend on the
+ * runner's history (their usual start), then makes the request with
+ * `callRequestFrom`.
  */
 export interface RunnerHalf {
   half: Omit<CallRequest, keyof CallAsk>;
   names: ReadonlyMap<string, string>;
-  /**
-  The runner's profile row as the batch read it, or none without a profile.
-  */
   profile: RunnerRow | undefined;
 }
 
@@ -82,9 +76,6 @@ export async function runnerHalfOf(
   };
 }
 
-/**
-The request for an ask, over the runner's half.
-*/
 export function callRequestFrom(
   half: RunnerHalf["half"],
   ask: CallAsk,
@@ -97,9 +88,6 @@ export function callRequestFrom(
   };
 }
 
-/**
-The request the scorer takes for this runner and this ask.
-*/
 export async function callRequestFor(
   runnerId: string,
   ask: CallAsk,

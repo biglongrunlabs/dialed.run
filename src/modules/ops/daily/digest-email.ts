@@ -1,18 +1,12 @@
 /**
- * The morning digest by email (task 125 · OPS-11; Operator Screens D5),
- * wired by task 126's email hookups through `modules/email`.
+ * The morning digest by email (OPS-11; Operator Screens D5).
  *
- * **Every day, even at zero** (D5: "so a missing email is a broken
- * pipeline, never a quiet one"). Its body is the Desk's Today — the same
- * three numbers from the same read (`todayCounts`), so the email and the
- * Desk cannot disagree — and its one link goes there. What the digest's
- * checks found goes to Sentry, as before; D5 draws "no list of items —
- * the Desk has those".
+ * **Every day, even at zero**, so a missing email is a broken pipeline,
+ * never a quiet one. Its numbers are Today's own read (`todayCounts`), so
+ * the email and the Desk cannot disagree.
  *
- * To every operator (`ADMIN_USER_IDS`) whose address is confirmed, looked
- * up at send time like any runner, so the address is the one their
- * account holds (OPS-11). An operator whose address is not confirmed is
- * skipped, and Today says so (`DIGEST_UNCONFIRMED`).
+ * To every operator (`ADMIN_USER_IDS`) whose address is confirmed. One whose
+ * address is not is skipped, and Today says so (`DIGEST_UNCONFIRMED`).
  */
 import type { PrimaryCoreDb } from "../../../env";
 import { and, eq, inArray } from "drizzle-orm";
@@ -111,24 +105,15 @@ async function confirmedOf(
 }
 
 /**
- * Owe each operator with a confirmed address this morning's digest, in
- * one batch, then send it by the fast path; the drain retries a send that
- * fails.
+ * Owe each operator with a confirmed address this morning's digest, in one
+ * batch, then send it by the fast path; the drain retries a failed send.
  *
- * **Only to a confirmed address** (OPS-11). The digest tells its reader
- * what is waiting at the Desk, and an address nobody has proved is the
- * operator's may be somebody else's. An operator skipped for that is
- * recorded on the Desk instead (`DIGEST_UNCONFIRMED`, in the same batch),
- * which is where they will look when the email does not come.
+ * **Only to a confirmed address** (OPS-11): the digest says what is waiting
+ * at the Desk, and an unproved address may be somebody else's.
  *
- * **Once a day, however often the firing runs.** The outbox's key (the
- * day and the operator) collapses two firings that overlap, but the fast
- * path deletes the row the moment the send lands (`settleOutbox`), so a
- * firing re-run an hour later found no row and mailed every operator
- * again (review of PR #130). The day's mark outlives the row: it is
- * written in the same batch as the debts, so a digest is marked owed
- * exactly when it is, and it is a claim on the day, guarded in the
- * batch: a later firing, or one that overlaps, finds the day claimed and
+ * **Once a day, however often the firing runs.** The outbox's key cannot say
+ * so alone, because a sent row is deleted. The day's mark outlives it, and is
+ * a guarded claim in the debts' own batch, so a later or overlapping firing
  * writes and sends nothing.
  */
 export async function oweDigestEmail(
@@ -166,5 +151,7 @@ export async function oweDigestEmail(
     ...debts.map((debt) => outboxInsert(db, debt, now)),
   ]);
   if (!outcome.ok) return;
+  // loop-aborts -- `settleOutbox`, the live `settle`, reports a send that
+  // fails and never throws, so no operator's mail can cost the next one's
   for (const debt of debts) await mail.settle(db, debt, captureException);
 }

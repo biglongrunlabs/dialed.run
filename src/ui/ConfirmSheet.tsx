@@ -14,18 +14,12 @@ import { useControlAction } from "./use-control-action";
 import type { ControlAction } from "./use-control-action";
 
 /**
- * The confirm's own content — the question, its cost, the verb — carried
- * unchanged from `ConfirmLink` through `OpenConfirm` to `ConfirmSheet` (see
- * `OpenConfirm`'s `...sheet` rest spread below). One type rather than three
- * copies of the same five fields: a link that opens a sheet says nothing of
- * its own about what the sheet says.
+ * What a confirm says, shared by `ConfirmLink`, `OpenConfirm` and
+ * `ConfirmSheet`.
  */
 interface ConfirmContent {
   heading: string;
   body: ReactNode;
-  /**
-  "Delete" — and the pending label, "Deleting", is its own prop.
-  */
   verb: string;
   pendingVerb: string;
   /**
@@ -35,20 +29,14 @@ interface ConfirmContent {
 }
 
 /**
- * A text link that opens a `ConfirmSheet` for one action, bound to it.
- *
- * The sheet and its action exist only while it is open, so the action is
- * always about this link's subject (never "whichever photo was last
- * asked about"), and its status region is only on the page while there
- * is something to say — one region per screen, as rule 08 asks.
+ * A text link that opens a `ConfirmSheet`. The sheet and its action exist only
+ * while it is open, so the action is always about this link's subject and the
+ * screen gains a status region only then (rule 08).
  */
 /**
- * How loud the link is. `quiet` is the foot's small grey link (a report,
- * a run's undrawn delete); `owner` is D's "Delete this entry" under YOURS
- * (R55·213, R27): TYPE.body 600 in `--cold-text`, an owner's only action
- * on the screen, never as quiet as a stranger's report link. `sheet` is a
- * sheet footer's text action under its buttons, as W1's "Block without
- * reporting" (R55·214): centred at TYPE.body in --quiet, in a 44 row.
+ * How loud the link is: `quiet`, a small grey link at a screen's foot;
+ * `owner`, an owner's own delete, never as quiet as a stranger's report link;
+ * `sheet`, a text action under a sheet's buttons.
  */
 const CONFIRM_LINK_TONE: Readonly<Record<"quiet" | "owner" | "sheet", string>> =
   {
@@ -134,19 +122,12 @@ function OpenConfirm({
 }
 
 /**
- * A destructive action's confirm, in round 22's shape ("Y Retire
- * confirm"): the question as the heading, what it costs as the body, the
- * verb on an ink primary that repeats the verb that opened it and is its
- * in-flight label too, and **Keep it** — where focus lands.
+ * A destructive action's confirm. The question is the heading, the cost is the
+ * body, and focus lands on **Keep it**.
  *
- * *"No red and no pink: destruction isn't an alarm, and pink is the log
- * verb."* The action is a control, not a form: it waits behind its
- * in-flight label, and a failure is the control band under it (round 23,
- * item 9) with the sheet left open so Try again is right there.
- *
- * Built for task 128's deletes (an entry, a photo, a run), which have no
- * drawing of their own; they borrow the drawn garment confirm's grammar
- * rather than inventing one, and are listed as design deltas.
+ * No red and no pink: destruction isn't an alarm, and pink is the log verb. A
+ * failure shows in the band under the verb with the sheet left open, so Try
+ * again is right there.
  */
 export function ConfirmSheet({
   open,
@@ -164,9 +145,8 @@ export function ConfirmSheet({
     onClose: () => void;
   }
 >): JSX.Element {
-  // State rather than a ref, so the effect below re-runs once the button
-  // exists: on a sheet that mounts already open, the first pass of that
-  // effect runs before the ref callback has handed the button over.
+  // Held in state, which the button's ref callback sets: the effect below
+  // runs again once the button is in state, and focuses it then.
   const [keep, setKeep] = useState<HTMLButtonElement | undefined>();
 
   useEffect(() => {
@@ -206,9 +186,8 @@ export function ConfirmSheet({
           onClick={onClose}
           className={`target ${SECONDARY_PILL}`}
         >
-          {/* Refused, nothing here can be kept or retried: the sheet's way
-          out is Close (Round 60, #820). Delete stays, so the band is no
-          dead end. */}
+          {/* Refused, nothing here can be kept or retried, so the way out is
+              Close. */}
           {action.failure?.isRefused === true ? "Close" : "Keep it"}
         </button>
       </div>

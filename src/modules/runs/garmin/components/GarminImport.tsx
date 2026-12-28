@@ -24,9 +24,6 @@ import type {
   GarminPickerRow,
 } from "../service";
 
-/**
- * The two server functions, handed in by the route, in their own shapes.
- */
 export interface GarminImportActions {
   picker: () => Promise<GarminPicker | undefined>;
   importActivity: (input: {
@@ -53,7 +50,6 @@ const NOT_LOADED: ControlFailure = {
   message: "Garmin didn't answer.",
 };
 
-// Round 41 #87, G8: the import's own failure, in the list band's slot.
 const NOT_IMPORTED: ControlFailure = {
   kicker: "Not imported",
   message: "Garmin didn't answer. Nothing was imported.",
@@ -79,16 +75,11 @@ function rowLabel(
 }
 
 /**
- * Import from Garmin (plan 160, phase 1; design G3): a section of A1 under
- * the file well, for the one runner the Personal API key is for.
+ * Import from Garmin (plan 160): a section of A1 under the file well, for the
+ * one runner the Personal API key is for.
  *
- * IMPORT FROM GARMIN · LAST 10, a row per run — date · distance · time,
- * then "Garmin" — and IMPORT ›, or [IMPORTED] › opening the run it
- * became. It loads after A1 renders, so A1 never waits on Garmin.
- * Loading is three rows with breathing brackets; none is "No runs on
- * Garmin yet."; Garmin not answering is the §4a band with Try again. A
- * tap starts an ordinary import, and A1's own card takes it from there
- * (an activity already here comes back as A1's duplicate receipt).
+ * It loads after A1 renders, so A1 never waits on Garmin. A tap starts an
+ * ordinary import, and A1's own card takes it from there.
  */
 export function GarminImport({
   actions,
@@ -112,7 +103,6 @@ export function GarminImport({
     >
       <h2 id="garmin-import" className="m-0">
         <Mono step="xs" className="text-muted">
-          {/* The dot said as a comma (#1639's glyph check). */}
           <Dotted parts={["IMPORT FROM GARMIN", "LAST 10"]} />
         </Mono>
       </h2>
@@ -346,9 +336,7 @@ function PickerRow({
           className={`target inline-flex items-center ${MONO_CLASS.sm} text-muted no-underline`}
         >
           <Bracketed>Imported</Bracketed>
-          {/* A no-break space: in this flex link the chevron's span is a
-              flex item, which drops a leading ordinary space (#1135
-              RUNS-08), and Garmin Rulings 79 draws "[IMPORTED] ›". */}
+          {/* A no-break space: a flex item drops a leading ordinary space. */}
           <span aria-hidden="true">{"\u{00A0}›"}</span>
         </Link>
       )}

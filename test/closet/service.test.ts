@@ -6,6 +6,7 @@ import {
   outfitEntryItems,
   products,
   runs,
+  userProfiles,
   wardrobeItems,
 } from "../../src/db/schema-core";
 import { primaryCoreDb } from "../../src/env";
@@ -31,6 +32,7 @@ import {
 } from "../../src/modules/closet/ops";
 import { addFromTapList } from "../../src/modules/closet/tap-list";
 import { nowSeconds } from "../../src/lib/now";
+import { makeUser } from "../feed/helpers";
 
 function db() {
   return primaryCoreDb();
@@ -361,6 +363,28 @@ describe("performance stats: verdicts, mileage, pairs-with", () => {
     expect(
       detail.pairedItems.map((pair) => [pair.item.name, pair.count]),
     ).toStrictEqual([["Shorts", 3]]);
+  });
+
+  it("reads the runner's home zone for a retired piece alone, whose day is dated in it (#1618)", async () => {
+    const client = db();
+    const userId = await makeUser();
+    await client
+      .update(userProfiles)
+      .set({ timeZone: "America/Chicago" })
+      .where(eq(userProfiles.userId, userId));
+    const shirt = await createItem(client, userId, {
+      category: "top",
+      name: "Shirt",
+    });
+
+    const inUse = await getItemDetailWithPairs(client, userId, shirt.id);
+    expect(inUse.item.id).toBe(shirt.id);
+    expect(inUse.homeZone).toBeUndefined();
+
+    await retireItem(client, userId, shirt.id);
+    const retired = await getItemDetailWithPairs(client, userId, shirt.id);
+    expect(retired.item.id).toBe(shirt.id);
+    expect(retired.homeZone).toBe("America/Chicago");
   });
 
   it("gives a retired piece no pairs-with slot", async () => {

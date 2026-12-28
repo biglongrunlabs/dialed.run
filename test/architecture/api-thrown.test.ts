@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { ControlRefusal } from "../../src/lib/control-refusal";
+import { PhotoRefusedError } from "../../src/lib/photo-refusal";
 import { refusalOf } from "../../src/modules/api/thrown";
 import { DeniedLinkError } from "../../src/modules/closet/ops";
 import { UnusablePieceError } from "../../src/modules/feed/ops";
@@ -18,7 +19,14 @@ const sources: Record<string, string> = import.meta.glob(
 /**
 The classes `refusalOf` answers with a code.
 */
-const REFUSALS = ["ControlRefusal", "DeniedLinkError", "UnusablePieceError"];
+const REFUSALS = [
+  "ControlRefusal",
+  "DeniedLinkError",
+  "InvalidPhotoError",
+  "PhotoRefusedError",
+  "PhotoValidationError",
+  "UnusablePieceError",
+];
 
 /**
  * The classes that stay a reported 500, or that a row's own code answers
@@ -43,14 +51,13 @@ const NOT_MAPPED = [
   "ForbiddenError",
   "GarminUnavailable",
   "ImportUploadError",
-  "InvalidPhotoError",
   "ModelUnavailableError",
   "ModerationError",
   "ModerationShapeError",
   "NotFoundError",
   "NotVisibleError",
   "PageFetchError",
-  "PhotoValidationError",
+  "ProxyBusyError",
   "PublicSuffixError",
   "ResetLinkExpired",
   "RunNotFoundError",
@@ -100,6 +107,9 @@ describe("the API's thrown refusals", () => {
     expect(refusalOf(new DeniedLinkError())).toBe("LINK_DENIED");
     expect(refusalOf(new ControlRefusal("moved on"))).toBe("CONFLICT");
     expect(refusalOf(new UnusablePieceError("retired"))).toBe("CONFLICT");
+    expect(
+      refusalOf(new PhotoRefusedError("too big", { reason: "too-large" })),
+    ).toBe("PAYLOAD_TOO_LARGE");
     expect(refusalOf(new Error("broken"))).toBeUndefined();
     expect(refusalOf("broken")).toBeUndefined();
   });

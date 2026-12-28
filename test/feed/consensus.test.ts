@@ -36,6 +36,7 @@ import {
   makeUser,
   NOW,
   resetTables,
+  SETTLED_AGO,
 } from "./helpers";
 
 // The consensus scan is global (not scoped by user), and this pool shares
@@ -89,7 +90,7 @@ async function runner(
   place.next += 1;
   const lat = (place.next % 80) + 0.5;
   const lng = Math.floor(place.next / 80) + 0.5;
-  const at = NOW - (options.ago ?? HOUR);
+  const at = NOW - (options.ago ?? SETTLED_AGO);
   const userId = options.userId ?? (await makeUser());
   const itemIds = await Promise.all(
     (options.categories ?? ["top"]).map((category) =>
@@ -112,6 +113,7 @@ async function runner(
     ...(options.verdict !== undefined && { verdict: options.verdict }),
   });
   await makeObservation({
+    now: NOW,
     lat,
     lng,
     startedAt: at,
@@ -130,7 +132,7 @@ async function runnersIn(viewerId?: string): Promise<number> {
   return tally.runners;
 }
 
-async function runners(count: number, ago = HOUR): Promise<void> {
+async function runners(count: number, ago = SETTLED_AGO): Promise<void> {
   for (let index = 0; index < count; index += 1) {
     await runner({ ago });
   }
@@ -175,9 +177,14 @@ describe("matchTally: who matched", () => {
       userId: author,
       lat: 88,
       lng: 88,
-      startedAt: NOW - HOUR,
+      startedAt: NOW - SETTLED_AGO,
     });
-    await makeEntry({ userId: author, runId, createdAt: NOW - HOUR, itemIds });
+    await makeEntry({
+      userId: author,
+      runId,
+      createdAt: NOW - SETTLED_AGO,
+      itemIds,
+    });
     await makeManualBand(runId, 7);
 
     expect(await runnersIn()).toBe(0);
@@ -228,8 +235,8 @@ describe("matchTally: who matched", () => {
 
   it("counts the dialed runners apart, with the types they wore when dialed (round 47 #114, R49·137)", async () => {
     await runner({ verdict: 0, categories: ["top", "bottom"] });
-    await runner({ verdict: 0, categories: ["top", "bottom"], ago: 2 * HOUR });
-    await runner({ verdict: 0, categories: ["top", "gloves"], ago: 3 * HOUR });
+    await runner({ verdict: 0, categories: ["top", "bottom"], ago: 4 * HOUR });
+    await runner({ verdict: 0, categories: ["top", "gloves"], ago: 5 * HOUR });
     await runner({ verdict: -1, categories: ["top", "gloves"] });
     await runner({ categories: ["bottom"] });
 
@@ -245,13 +252,13 @@ describe("matchTally: who matched", () => {
             type: "longSleeve",
             runners: 3,
             group: "tops",
-            lastDialedAt: NOW - HOUR,
+            lastDialedAt: NOW - SETTLED_AGO,
           },
           {
             type: "shorts",
             runners: 2,
             group: "bottoms",
-            lastDialedAt: NOW - HOUR,
+            lastDialedAt: NOW - SETTLED_AGO,
           },
         ],
       },
@@ -261,7 +268,7 @@ describe("matchTally: who matched", () => {
   it("counts a runner dialed once, with only their dialed entry's kit", async () => {
     const userId = await runner({ verdict: 0, categories: ["top"] });
     await runner({ userId, verdict: 1, categories: ["shoes"] });
-    await runner({ verdict: 0, categories: ["top"], ago: 2 * HOUR });
+    await runner({ verdict: 0, categories: ["top"], ago: 4 * HOUR });
 
     expect(await matchTally(VIEWER, THREE_DAYS_AGO)).toStrictEqual({
       runners: 2,
@@ -273,7 +280,7 @@ describe("matchTally: who matched", () => {
             type: "longSleeve",
             runners: 2,
             group: "tops",
-            lastDialedAt: NOW - HOUR,
+            lastDialedAt: NOW - SETTLED_AGO,
           },
         ],
       },
@@ -284,10 +291,10 @@ describe("matchTally: who matched", () => {
     // Worn as an outer layer and as a top: C's rail puts tops first. And
     // dialed at three times: the tie-break reads the latest, whichever
     // order the rows arrive in.
-    await runner({ verdict: 0, layer: "outer", ago: 3 * HOUR });
-    await runner({ verdict: 0, layer: "base", ago: 5 * HOUR });
-    await runner({ verdict: 0, layer: "outer", ago: 2 * HOUR });
-    await runner({ verdict: 0, layer: "base", ago: 4 * HOUR });
+    await runner({ verdict: 0, layer: "outer", ago: 5 * HOUR });
+    await runner({ verdict: 0, layer: "base", ago: 7 * HOUR });
+    await runner({ verdict: 0, layer: "outer", ago: 4 * HOUR });
+    await runner({ verdict: 0, layer: "base", ago: 6 * HOUR });
 
     const tally = await matchTally(VIEWER, THREE_DAYS_AGO);
     expect(tally.dialed.types).toStrictEqual([
@@ -295,7 +302,7 @@ describe("matchTally: who matched", () => {
         type: "longSleeve",
         runners: 4,
         group: "tops",
-        lastDialedAt: NOW - 2 * HOUR,
+        lastDialedAt: NOW - 4 * HOUR,
       },
     ]);
   });
@@ -306,10 +313,10 @@ describe("matchTally: who matched", () => {
     await runner({ verdict: 0, type: "tee" });
     await runner({ verdict: 0, type: "tee" });
     await runner({ verdict: 0, type: "tee" });
-    await runner({ verdict: 0, type: "singlet", ago: 2 * HOUR });
-    await runner({ verdict: 0, type: "singlet", ago: 2 * HOUR });
-    await runner({ verdict: 0, ago: 3 * HOUR });
-    await runner({ verdict: 0, ago: 3 * HOUR });
+    await runner({ verdict: 0, type: "singlet", ago: 4 * HOUR });
+    await runner({ verdict: 0, type: "singlet", ago: 4 * HOUR });
+    await runner({ verdict: 0, ago: 5 * HOUR });
+    await runner({ verdict: 0, ago: 5 * HOUR });
 
     const tally = await matchTally(VIEWER, THREE_DAYS_AGO);
     expect(
@@ -327,8 +334,8 @@ describe("matchTally: who matched", () => {
     await runner({ verdict: 0, categories: ["gloves"] });
     await runner({ verdict: 0, categories: ["gloves"] });
     await runner({ verdict: 0, categories: ["gloves"] });
-    await runner({ verdict: 0, ago: 2 * HOUR });
-    await runner({ verdict: 0, ago: 2 * HOUR });
+    await runner({ verdict: 0, ago: 4 * HOUR });
+    await runner({ verdict: 0, ago: 4 * HOUR });
 
     const tally = await matchTally(VIEWER, THREE_DAYS_AGO);
     expect(
@@ -373,9 +380,10 @@ describe("matchTally: who matched", () => {
     // here 150 of each, so both reads cross the cap.
     const author = await makeUser();
     await makeObservation({
+      now: NOW,
       lat: 11,
       lng: 11,
-      startedAt: NOW,
+      startedAt: NOW - SETTLED_AGO,
       tempC: 8,
       feelsLikeC: 6,
     });
@@ -385,12 +393,12 @@ describe("matchTally: who matched", () => {
         userId: author,
         lat: 11,
         lng: 11,
-        startedAt: NOW,
+        startedAt: NOW - SETTLED_AGO,
       });
       await makeEntry({
         userId: author,
         runId,
-        createdAt: NOW - index,
+        createdAt: NOW - SETTLED_AGO - index,
         itemIds: [item],
       });
     }
@@ -411,9 +419,10 @@ describe("matchTally: who matched", () => {
     await runner({ ago: 2 * DAY });
     const author = await makeUser();
     await makeObservation({
+      now: NOW,
       lat: 12,
       lng: 12,
-      startedAt: NOW,
+      startedAt: NOW - SETTLED_AGO,
       tempC: 30,
       feelsLikeC: 30,
     });
@@ -422,9 +431,13 @@ describe("matchTally: who matched", () => {
         userId: author,
         lat: 12,
         lng: 12,
-        startedAt: NOW,
+        startedAt: NOW - SETTLED_AGO,
       });
-      await makeEntry({ userId: author, runId, createdAt: NOW - index });
+      await makeEntry({
+        userId: author,
+        runId,
+        createdAt: NOW - SETTLED_AGO - index,
+      });
     }
 
     expect(await runnersIn()).toBe(1);
@@ -659,9 +672,10 @@ describe("consensusAt", () => {
     // The newest hour the observation cache can hold (D-156); the owner
     // declined reading it as "now" (#1354).
     await makeObservation({
+      now: NOW,
       lat: 79,
       lng: 79,
-      startedAt: NOW - 3 * HOUR,
+      startedAt: NOW - SETTLED_AGO,
       tempC: 8,
       feelsLikeC: 7,
     });

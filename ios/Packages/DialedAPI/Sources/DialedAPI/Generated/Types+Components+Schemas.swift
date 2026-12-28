@@ -32,7 +32,11 @@ extension Components {
                     case notFound = "NOT_FOUND"
                     case methodNotAllowed = "METHOD_NOT_ALLOWED"
                     case conflict = "CONFLICT"
+                    case photosBeingChecked = "PHOTOS_BEING_CHECKED"
+                    case kitPhotosFull = "KIT_PHOTOS_FULL"
                     case payloadTooLarge = "PAYLOAD_TOO_LARGE"
+                    case photoTypeUnsupported = "PHOTO_TYPE_UNSUPPORTED"
+                    case photoUnreadable = "PHOTO_UNREADABLE"
                     case linkDenied = "LINK_DENIED"
                     case rateLimited = "RATE_LIMITED"
                     case dailyLimit = "DAILY_LIMIT"
@@ -9843,6 +9847,163 @@ extension Components {
             /// - Parameters:
             ///   - data:
             internal init(data: Components.Schemas.HealthRun.DataPayload) {
+                self.data = data
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case data
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/SetPiecePhoto`.
+        internal struct SetPiecePhoto: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/SetPiecePhoto/data`.
+            internal struct DataPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/SetPiecePhoto/data/version`.
+                internal var version: Swift.String
+                /// - Remark: Generated from `#/components/schemas/SetPiecePhoto/data/photo`.
+                internal struct PhotoPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/schemas/SetPiecePhoto/data/photo/thumb`.
+                    internal var thumb: Swift.String
+                    /// - Remark: Generated from `#/components/schemas/SetPiecePhoto/data/photo/card`.
+                    internal var card: Swift.String
+                    /// - Remark: Generated from `#/components/schemas/SetPiecePhoto/data/photo/full`.
+                    internal var full: Swift.String
+                    /// Creates a new `PhotoPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - thumb:
+                    ///   - card:
+                    ///   - full:
+                    internal init(
+                        thumb: Swift.String,
+                        card: Swift.String,
+                        full: Swift.String
+                    ) {
+                        self.thumb = thumb
+                        self.card = card
+                        self.full = full
+                    }
+                    internal enum CodingKeys: String, CodingKey {
+                        case thumb
+                        case card
+                        case full
+                    }
+                }
+                /// - Remark: Generated from `#/components/schemas/SetPiecePhoto/data/photo`.
+                internal var photo: Components.Schemas.SetPiecePhoto.DataPayload.PhotoPayload
+                /// Creates a new `DataPayload`.
+                ///
+                /// - Parameters:
+                ///   - version:
+                ///   - photo:
+                internal init(
+                    version: Swift.String,
+                    photo: Components.Schemas.SetPiecePhoto.DataPayload.PhotoPayload
+                ) {
+                    self.version = version
+                    self.photo = photo
+                }
+                internal enum CodingKeys: String, CodingKey {
+                    case version
+                    case photo
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/SetPiecePhoto/data`.
+            internal var data: Components.Schemas.SetPiecePhoto.DataPayload
+            /// Creates a new `SetPiecePhoto`.
+            ///
+            /// - Parameters:
+            ///   - data:
+            internal init(data: Components.Schemas.SetPiecePhoto.DataPayload) {
+                self.data = data
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case data
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/RemovePiecePhoto`.
+        internal struct RemovePiecePhoto: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/RemovePiecePhoto/data`.
+            internal struct DataPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/RemovePiecePhoto/data/id`.
+                internal var id: Swift.String
+                /// Creates a new `DataPayload`.
+                ///
+                /// - Parameters:
+                ///   - id:
+                internal init(id: Swift.String) {
+                    self.id = id
+                }
+                internal enum CodingKeys: String, CodingKey {
+                    case id
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/RemovePiecePhoto/data`.
+            internal var data: Components.Schemas.RemovePiecePhoto.DataPayload
+            /// Creates a new `RemovePiecePhoto`.
+            ///
+            /// - Parameters:
+            ///   - data:
+            internal init(data: Components.Schemas.RemovePiecePhoto.DataPayload) {
+                self.data = data
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case data
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/AddKitPhoto`.
+        internal struct AddKitPhoto: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/AddKitPhoto/data`.
+            internal struct DataPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/AddKitPhoto/data/id`.
+                internal var id: Swift.String
+                /// Creates a new `DataPayload`.
+                ///
+                /// - Parameters:
+                ///   - id:
+                internal init(id: Swift.String) {
+                    self.id = id
+                }
+                internal enum CodingKeys: String, CodingKey {
+                    case id
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/AddKitPhoto/data`.
+            internal var data: Components.Schemas.AddKitPhoto.DataPayload
+            /// Creates a new `AddKitPhoto`.
+            ///
+            /// - Parameters:
+            ///   - data:
+            internal init(data: Components.Schemas.AddKitPhoto.DataPayload) {
+                self.data = data
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case data
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/RemoveKitPhoto`.
+        internal struct RemoveKitPhoto: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/RemoveKitPhoto/data`.
+            internal struct DataPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/RemoveKitPhoto/data/id`.
+                internal var id: Swift.String
+                /// Creates a new `DataPayload`.
+                ///
+                /// - Parameters:
+                ///   - id:
+                internal init(id: Swift.String) {
+                    self.id = id
+                }
+                internal enum CodingKeys: String, CodingKey {
+                    case id
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/RemoveKitPhoto/data`.
+            internal var data: Components.Schemas.RemoveKitPhoto.DataPayload
+            /// Creates a new `RemoveKitPhoto`.
+            ///
+            /// - Parameters:
+            ///   - data:
+            internal init(data: Components.Schemas.RemoveKitPhoto.DataPayload) {
                 self.data = data
             }
             internal enum CodingKeys: String, CodingKey {

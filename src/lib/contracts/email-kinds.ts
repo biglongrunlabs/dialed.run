@@ -67,9 +67,6 @@ function reason() {
   return textUpTo(REASON_MAX).min(1);
 }
 
-/**
-A count of at least `least`.
-*/
 function count(least: number) {
   return z.int().min(least).lte(COUNT_MAX);
 }
@@ -83,12 +80,8 @@ function instant() {
 
 /**
  * One email kind: the literal that names it, plus whatever it carries.
- * Every variant below is this shape and nothing else — factored out because
- * `z.object({ kind: z.literal(k), ...fields })` repeated at every variant is
- * the DSL boilerplate `dupes` finds, not a design each kind actually shares.
- * `Kind` is inferred from the literal passed in, so `emailTemplateSchema`'s
- * discriminated union still narrows on it exactly as if it had been written
- * out by hand.
+ * `Kind` is inferred from the literal, so `emailTemplateSchema`'s
+ * discriminated union narrows on it.
  */
 function emailKind<Kind extends string, Fields extends z.core.$ZodShape>(
   kind: Kind,
@@ -106,17 +99,14 @@ export function verifyEmail() {
 }
 
 /**
- * Round 26 #11's "Email existing account": what a sign-up for a
- * registered address sends instead, so the page can say the same thing
- * whoever typed it.
+ * What a sign-up for a registered address, or a change to one, sends its
+ * holder instead of a link, so the page can say the same thing whoever
+ * typed it.
  */
 export function existingAccount() {
   return emailKind("existing_account", {});
 }
 
-/**
-ACC-4: the link that sets a new password. Sent now, like `verify_email`.
-*/
 /**
  * A token the reset email names as still working (design 346; Round 70
  * #411.8): a reset revokes none. The day it was last used is said on the
@@ -197,16 +187,13 @@ export const GARMENT_PHOTO_REMOVED =
   "We removed the photo of one of your pieces";
 
 /**
- * Round 27 #15/#20's "Email content removed": a moderator's Remove or a
- * copyright takedown (task 128 · SAF-8), telling the author what went and
- * the reason from the removal list, word for word. Account mail, so always
- * sent. A suspected-CSAM quarantine sends nothing (decision D-70).
+ * A moderator's Remove or a copyright takedown: what went, and the reason
+ * word for word. Account mail, so always sent. A suspected-CSAM quarantine
+ * sends nothing (D-70).
  *
- * `cause: "copyright_notice"` marks a copyright takedown (round 28 #8, R-140):
- * the email then says it answered a notice, as the bell row and the band
- * do, and gives no moderator's reason. Optional, and it must stay so
- * (law 9): a row the build before this wrote has no `cause` and is a
- * moderator's Remove as it always was.
+ * `cause: "copyright_notice"` says the removal answered a notice and quotes
+ * no moderator's reason. It must stay optional (law 9): a row with no
+ * `cause` is a moderator's Remove.
  */
 export function contentRemoved() {
   return emailKind("content_removed", {
@@ -220,8 +207,7 @@ export function contentRemoved() {
     cause: z.literal("copyright_notice").optional(),
     /**
      * The rule it broke, from the terms (C8, D-145): absent for a copyright
-     * notice, for the Desk's catch-all reason, and on a row owed before it
-     * existed (law 9).
+     * notice, and on a row owed before it existed (law 9).
      */
     rule: communityRuleSchema.optional(),
     /**
@@ -302,9 +288,8 @@ export const STRAVA_DISCONNECTED_LINE =
   "dialed.run is no longer connected to Strava, so run reminders have stopped.";
 
 /**
- * Round 27 #19's "Email Strava disconnected" (task 127 · STR-3): a
- * deauthorization arrived, the connection is gone, reminders have
- * stopped. It says nothing else — the event may not be the runner's.
+ * The email of a deauthorization. It says nothing beyond
+ * `STRAVA_DISCONNECTED_LINE`: the event may not be the runner's.
  */
 export function stravaDisconnected() {
   return emailKind("strava_disconnected", {});
@@ -404,8 +389,8 @@ export function exportReady() {
 }
 
 /**
- * Design 136 (D-117): an operator's alert that a report hid something as
- * an intimate image shared without consent, and when its removal is due
+ * Design 136 (D-117): an operator's alert that something was reported as
+ * an intimate image shared without consent, whether that hid it, and when its removal is due
  * (`dueAt`, epoch seconds, 48 hours on), in round 35 #58d's words.
  * Operator mail, so always sent.
  */
@@ -413,14 +398,17 @@ export function removalDue() {
   return emailKind("removal_due", {
     subject: z.enum(["entry", "photo"]),
     dueAt: instant(),
+    // Whether the report hid it, or only queued it for a person (design
+    // 232). Absent from one owed before this was said (law 9), which read
+    // as hidden.
+    isHidden: z.boolean().optional(),
   });
 }
 
 /**
- * Design 136 (D-117): an operator's alert that someone asked, through
- * `/takedown`, for an intimate image to come down. `isOurs` says whether
- * the link was one of ours (so Review shows the subject) or the operator
- * must find it. Placeholder words (design deltas item 58).
+ * An operator's alert of a `/takedown` request for an intimate image.
+ * `isOurs`: the link was one of ours, so Review shows the subject; else the
+ * operator must find it.
  */
 export function removalRequested() {
   return emailKind("removal_requested", {
@@ -430,10 +418,9 @@ export function removalRequested() {
 }
 
 /**
- * C6: an operator's reminder that a removal (a `/takedown` request or an
- * intimate-image report) is still undecided 8 hours before its 48 are
- * up. Once per removal per operator. Operator mail, so always sent.
- * Placeholder words (design deltas).
+ * An operator's reminder that a removal is still undecided 8 hours before
+ * its 48 are up. Once per removal per operator. Operator mail, so always
+ * sent.
  */
 export function removalReminder() {
   return emailKind("removal_reminder", {
@@ -442,12 +429,10 @@ export function removalReminder() {
 }
 
 /**
- * C6 for the removal requests not reminded of one by one: those that did
- * not alert one by one (the valve, or past the hour's one-by-one
- * allowance), and those past the firing's number of one-by-one reminders.
- * One per operator per firing of the hourly cron, saying how many
- * reached their 40th hour since the last. Operator mail, so always sent,
- * unless none of the requests it names is still undecided (#1467).
+ * The reminder for removal requests not reminded of one by one: those the
+ * valve or the hour's allowance quieted, and those past a firing's limit.
+ * One per operator per hourly firing, with how many reached their 40th
+ * hour; unsent if none is still undecided.
  */
 export function removalReminderSummary() {
   return emailKind("removal_reminder_summary", {
@@ -472,12 +457,11 @@ function receiptAboutSchema() {
 }
 
 /**
- * Design 136: the requester's receipt — what happens next and by when,
- * and whether the image is hidden (round 35 #58e). `confirmToken` is
- * design 137's: every receipt carries the link, which proves the address;
- * a request past the cap also waits for it before it hides anything.
- * Sent to the address they typed; they may have no account. Never shipped
- * before these fields, so `isHidden` is required.
+ * The requester's receipt: what happens next and by when, and whether the
+ * image is hidden. Its link proves the address, and a request past the cap
+ * waits for it before it hides anything; one confirmed, or decided by an
+ * operator, before the send gets a receipt with no link. Sent to the
+ * address they typed; they may have no account.
  */
 export function removalRequestReceived() {
   return emailKind("removal_request_received", {
@@ -512,14 +496,14 @@ export function removalRequestReceived() {
 }
 
 /**
- * Design 137: the site-wide valve shut — enough requests hid something in
- * the last hour that new ones hide nothing until it clears. One per
- * operator per hour, whatever trips it. Operator mail, so always sent.
+ * Requests are being quieted: enough hid something in the last hour that new
+ * ones hide nothing until it clears, or the hour's one-by-one alerts are
+ * spent. One per operator per hour, whichever it was. Operator mail, so
+ * always sent.
  *
- * R62·349's body names the hour's requests (`count`: every one filed,
- * owner 2026-12-01) and the two limits apart. They are optional and
- * `perHour` is still written, so either build reads the other's rows
- * (law 9).
+ * `count` (every request filed in the hour) and the two limits are
+ * optional, and `perHour` is still written, so either build reads the
+ * other's rows (law 9).
  */
 export function takedownValve() {
   return emailKind("takedown_valve", {

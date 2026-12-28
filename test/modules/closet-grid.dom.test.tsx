@@ -1550,6 +1550,11 @@ describe("ClosetGrid: the rail (R-94)", () => {
     expect(none).toHaveTextContent(
       "Nothing in your closet matches these filters. Clear filters",
     );
+    // A link in a sentence, so the inline exception (#1587).
+    expect(screen.getByRole("link", { name: "Clear filters" })).toHaveAttribute(
+      "data-target",
+      "inline",
+    );
     expect(screen.getByRole("link", { name: "Clear filters" })).toHaveAttribute(
       "href",
       "/closet",

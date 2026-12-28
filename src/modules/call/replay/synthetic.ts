@@ -33,11 +33,15 @@ import type { ReplayHistory } from "./case";
 /**
  * mulberry32: a small 32-bit PRNG, so a seed always gives the same
  * personas. Never `Math.random()`.
+ *
+ * `state` is not cut to 32 bits, because every step that reads it reads only
+ * the low 32. It stays exact for about 4.9 million draws from one seed
+ * (2 ** 53 over the constant); the personas take under ten thousand.
  */
 export function seededRandom(seed: number): () => number {
-  let state = seed >>> 0;
+  let state = seed;
   return () => {
-    state = (state + 0x6d_2b_79_f5) >>> 0;
+    state += 0x6d_2b_79_f5;
     let t = state;
     t = Math.imul(t ^ (t >>> 15), t | 1);
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
@@ -48,7 +52,7 @@ export function seededRandom(seed: number): () => number {
 type Random = () => number;
 
 /**
- * A number in [low, high), to a tenth.
+ * A number from low to high, to a tenth. Rounding can give `high` itself.
  */
 function tenthBetween(random: Random, low: number, high: number): number {
   return Math.round((low + random() * (high - low)) * 10) / 10;
@@ -110,7 +114,8 @@ function floorOf(piece: ClosetPiece): number {
 /**
  * How every persona dresses for a feel: in each group, the lightest piece
  * whose range holds it (the highest floor), and none where nothing does. A
- * piece with no estimate carries no thermal signal and is always worn.
+ * piece with no estimate fits every feel, but any fitting piece in its
+ * group with a floor is worn over it.
  */
 export function dressFor(
   closet: readonly ClosetPiece[],
@@ -261,9 +266,6 @@ function climateOf(spec: PersonaSpec, index: number): Climate {
   return isAway ? trip.climate : spec.climate;
 }
 
-/**
- * Half the runs dry, three in ten damp, two in ten wet.
- */
 export function precipFor(draw: number): PrecipClass {
   if (draw < 0.5) return "dry";
   return draw < 0.8 ? "damp" : "wet";
@@ -406,9 +408,6 @@ function personaFor(spec: PersonaSpec, random: Random): Persona {
   };
 }
 
-/**
- * The six personas for one seed. The same seed gives the same personas.
- */
 export function syntheticPersonas(seed: number): Persona[] {
   const random = seededRandom(seed);
   return SPECS.map((spec) => personaFor(spec, random));

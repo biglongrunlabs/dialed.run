@@ -4,17 +4,12 @@ import { optionalVerifiedUserId } from "../../modules/auth";
 import { reviewerPhotoResponse } from "../../modules/feed/entries";
 
 /**
- * The bytes behind a reported photo, for the review queue.
- *
- * Separate from `/feed/photo/$` because the rule is different, not looser:
- * that route asks whether the viewer may see the photo, and every photo in
- * this queue is hidden precisely because somebody reported it.
- * `reviewerPhotoResponse` requires an admin instead, and does it in a
- * module rather than here — a route may not branch, and a privilege test
- * in a loader is one no test can reach. The viewer is asked of
- * `optionalVerifiedUserId`, as the Desk's door is (D-113 Q5): an operator
- * whose address is unconfirmed is nobody here. That check, not `/desk`'s
- * `beforeLoad`, is this route's gate: `beforeLoad` is for pages.
+ * The bytes of a photo Review shows: a kit's, a garment's or a quarantined
+ * copy. Not `/feed/photo/$`, whose visibility rule refuses a hidden photo:
+ * `reviewerPhotoResponse` requires an admin instead. That check is this
+ * route's only gate, since `/desk`'s `beforeLoad` runs for pages alone.
+ * The viewer is `optionalVerifiedUserId`, so an operator whose address is
+ * unconfirmed is nobody here (D-113).
  */
 export const Route = createFileRoute("/desk/review-photo/$")({
   server: {

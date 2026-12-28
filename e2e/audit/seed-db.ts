@@ -8,7 +8,14 @@
  * `audit-` id, and `cleanAudit` clears them first. Review-queue rows have
  * minted ids, so the last seed's are kept beside its summary.
  */
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import path from "node:path";
 
 import type { Page } from "@playwright/test";
 import type { BatchItem } from "drizzle-orm/batch";
@@ -18,17 +25,30 @@ import { getPlatformProxy } from "wrangler";
 import { z } from "zod";
 
 import { user } from "../../src/db/schema-auth";
-import { reviewQueue, runs, userProfiles } from "../../src/db/schema-core";
+import {
+  brands,
+  reviewQueue,
+  runs,
+  userProfiles,
+} from "../../src/db/schema-core";
 import {
   manualConditions,
+  weatherForecasts,
   weatherObservations,
 } from "../../src/db/schema-weather";
 import { nowSeconds } from "../../src/lib/now";
+import { PUBLIC_PHOTOS_ORIGIN } from "../../src/lib/public-photos";
 import { withLocalDb } from "../support/local-db";
-import { deleteWhereLike, inBatches, insertsFor } from "./batching";
+import {
+  deleteWhereLike,
+  forecastsAt,
+  inBatches,
+  insertsFor,
+} from "./batching";
 import {
   MAYA,
   MAYA_ID,
+  adoptBrands,
   auditSeedSchema,
   buildDenseSeed,
   type AuditSeed,
@@ -36,9 +56,14 @@ import {
 } from "./dense-seed";
 import { renderPhotos } from "./photos";
 import { coreTables } from "./tables";
+import { insertObservation } from "../../test/weather-rows";
 
 const OUT_DIR = "node_modules/.cache/dialed-audit";
 const OUT = `${OUT_DIR}/seed.json`;
+/**
+The public copies' bytes, one file a key: what `servePublicPhotos` answers.
+*/
+const PUBLIC_DIR = `${OUT_DIR}/public-photos`;
 
 const storedSeed = z.strictObject({
   seed: auditSeedSchema,
@@ -57,9 +82,15 @@ export function readSeed(): AuditSeed {
   return readStored().seed;
 }
 
+/**
+ * Read on their own, not through `storedSeed`: a summary written before a
+ * field was added must not leave its queue rows behind.
+ */
 function lastQueueIds(): string[] {
   try {
-    return readStored().queueIds;
+    const parsed: unknown = JSON.parse(readFileSync(OUT, "utf8"));
+    return z.object({ queueIds: storedSeed.shape.queueIds }).parse(parsed)
+      .queueIds;
   } catch {
     // No earlier seed, or one from before the queue ids were kept.
     return [];
@@ -81,6 +112,7 @@ export async function cleanAudit(): Promise<void> {
       weather
         .delete(weatherObservations)
         .where(sql`${weatherObservations.id} like 'audit-%'`),
+      weather.delete(weatherForecasts).where(forecastsAt(MAYA)),
     ];
     for (let index = 0; index < runIds.length; index += 50) {
       const chunk = runIds.slice(index, index + 50);
@@ -101,7 +133,13 @@ export async function cleanAudit(): Promise<void> {
       ...deleteWhereLike(
         core,
         "user_id",
-        ["outfit_entries", "run_conditions", "runs", "wardrobe_items"],
+        [
+          "public_photos",
+          "outfit_entries",
+          "run_conditions",
+          "runs",
+          "wardrobe_items",
+        ],
         "audit-%",
       ),
       core.run(
@@ -190,27 +228,52 @@ function weatherInserts(
 ): BatchItem<"sqlite">[] {
   return [
     ...rows.observations.map((row) =>
-      db
-        .insert(weatherObservations)
-        .values(row)
-        .onConflictDoUpdate({
-          target: [
-            weatherObservations.latR,
-            weatherObservations.lngR,
-            weatherObservations.hourBucket,
-          ],
-          set: {
-            tempC: row.tempC,
-            feelsLikeC: row.feelsLikeC,
-            humidity: row.humidity,
-            windKph: row.windKph,
-            precipMm: row.precipMm,
-            condition: row.condition,
-          },
-        }),
+      insertObservation(db, row).onConflictDoUpdate({
+        target: [
+          weatherObservations.latR,
+          weatherObservations.lngR,
+          weatherObservations.hourBucket,
+        ],
+        set: {
+          tempC: row.tempC,
+          feelsLikeC: row.feelsLikeC,
+          humidity: row.humidity,
+          windKph: row.windKph,
+          precipMm: row.precipMm,
+          condition: row.condition,
+        },
+      }),
     ),
     ...rows.manual.map((row) => db.insert(manualConditions).values(row)),
+    ...rows.forecasts.map((row) => db.insert(weatherForecasts).values(row)),
   ];
+}
+
+function photoAt(
+  photos: ReadonlyMap<string, Uint8Array>,
+  key: string,
+): Uint8Array {
+  const bytes = photos.get(key);
+  if (bytes === undefined) throw new Error(`no photo drawn for ${key}`);
+  return bytes;
+}
+
+/**
+ * Answers the public photos' own domain from the seed's copies. The pages
+ * name production's bucket, which holds none of them and is never asked: a
+ * key the seed did not write is a 404 from here. On the context, so a
+ * spec's `page.unrouteAll` leaves it standing.
+ */
+export async function servePublicPhotos(page: Page): Promise<void> {
+  await page.context().route(`${PUBLIC_PHOTOS_ORIGIN}/**`, async (route) => {
+    const { pathname } = new URL(route.request().url());
+    const file = `${PUBLIC_DIR}/${path.basename(pathname)}`;
+    await route.fulfill(
+      existsSync(file)
+        ? { contentType: "image/jpeg", path: file }
+        : { status: 404 },
+    );
+  });
 }
 
 /**
@@ -220,7 +283,13 @@ function weatherInserts(
 export async function seedAudit(page: Page): Promise<AuditSeed> {
   const seed = buildDenseSeed(nowSeconds());
   await withLocalDb(async ({ core, weather }) => {
-    await inBatches(core, insertsFor(core, coreTables, seed.core));
+    const held = await core
+      .select({ id: brands.id, name: brands.name })
+      .from(brands);
+    await inBatches(
+      core,
+      insertsFor(core, coreTables, adoptBrands(seed.core, held)),
+    );
     await inBatches(weather, weatherInserts(weather, seed.weather));
   });
   mkdirSync(OUT_DIR, { recursive: true });
@@ -233,14 +302,19 @@ export async function seedAudit(page: Page): Promise<AuditSeed> {
     ),
   );
 
-  const photos = await renderPhotos(page, seed.objects);
+  const photos = await renderPhotos(page, [
+    ...seed.objects,
+    ...seed.publicObjects,
+  ]);
+  rmSync(PUBLIC_DIR, { recursive: true, force: true });
+  mkdirSync(PUBLIC_DIR, { recursive: true });
+  for (const { key } of seed.publicObjects) {
+    writeFileSync(`${PUBLIC_DIR}/${key}`, photoAt(photos, key));
+  }
   const media = await getPlatformProxy<Env>();
   try {
     for (const object of seed.objects) {
-      const bytes = photos.get(object.key);
-      if (bytes === undefined)
-        throw new Error(`no photo drawn for ${object.key}`);
-      await media.env.MEDIA.put(object.key, bytes, {
+      await media.env.MEDIA.put(object.key, photoAt(photos, object.key), {
         httpMetadata: { contentType: object.contentType },
       });
     }

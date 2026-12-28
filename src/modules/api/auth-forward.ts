@@ -49,17 +49,11 @@ export const FORWARDED_HEADERS = ["content-type", "cf-connecting-ip"] as const;
  */
 const AUTH_BASE_PATH = "/api/auth";
 
-/**
-The API's instance, as the forwarder uses it.
-*/
 export interface ForwardTarget {
   readonly handler: (request: Request) => Promise<Response>;
   readonly options: { readonly baseURL?: string | undefined };
 }
 
-/**
-What sign-in takes, parsed.
-*/
 interface Credentials {
   readonly email: string;
   readonly password: string;
@@ -155,9 +149,6 @@ export function retryAfterOf(
     : undefined;
 }
 
-/**
-The request the API's instance is sent for `path`.
-*/
 export function forwardedRequest(
   target: ForwardTarget,
   path: ForwardedPath,
@@ -205,9 +196,10 @@ function madeSession(bearer: string | null, body: unknown): string | undefined {
 
 /**
  * Signs `credentials` in through `target`: the user and the session's
- * bearer, or the catalog's refusal. Anything else throws, naming only
- * the status; a session it made that cannot be handed on is ended by
- * `endSession` first, by its raw token.
+ * bearer, or the catalog's refusal. A refusal the catalog does not know
+ * throws, naming only its status. An answer that cannot be handed on
+ * throws too, once `endSession` has ended the session it made, by its raw
+ * token.
  */
 export async function forwardSignIn(
   target: ForwardTarget,

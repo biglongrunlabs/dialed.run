@@ -1,14 +1,8 @@
 /**
- * The export ZIP's file format (task 126, ACC-10): how one cell is
- * written, how a `Sheet` turns into CSV text, and how the same sheet turns
- * into a README paragraph. Pure and generic over the row type, so
- * `export-sheets.ts`'s column tables and `export-files.ts`'s resolved
- * photos both build on this one `Sheet`/`Column` shape rather than two.
+ * The export ZIP's file format. One `Sheet` gives both the CSV and its
+ * README section, so the two can't name different columns.
  */
 
-/**
-What one cell may hold before it is written.
-*/
 type Cell = string | number | boolean | null | undefined;
 
 interface Column<TRow> {
@@ -36,9 +30,6 @@ export function iso(epochSeconds: number): string {
   return new Date(epochSeconds * 1000).toISOString();
 }
 
-/**
-`iso`, or an empty cell for a time the row does not have.
-*/
 export function isoIfSet(epochSeconds: number | null): string | undefined {
   return epochSeconds === null ? undefined : iso(epochSeconds);
 }
@@ -86,9 +77,6 @@ export function readmeSection<TRow>(sheet: Sheet<TRow>): string {
   return [`${sheet.file}: ${sheet.about}`, ...columns].join("\n");
 }
 
-/**
-Several names in one cell: a run's tags, an entry's photos.
-*/
 export function list(values: readonly string[]): string {
   return values.join("; ");
 }

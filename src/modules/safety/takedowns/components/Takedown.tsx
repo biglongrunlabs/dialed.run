@@ -29,9 +29,6 @@ const SUBJECT_LABELS: Readonly<Record<Subject, string>> = {
   entry: "A whole entry",
 };
 
-/**
-What the operator is told once the Desk has answered.
-*/
 export function takedownMessage(outcome: Outcome): string {
   return MESSAGES[outcome];
 }
@@ -43,11 +40,9 @@ const MESSAGES: Readonly<Record<Outcome, string>> = {
 };
 
 /**
- * A copyright takedown (task 128 · SAF-6; §1.2): a named photo or entry,
- * and the notice it answers. The object is hidden for 30 days (D-130:
- * a counter-notice can put it back, see Copyright holds), and the audit
- * row keeps who did it, what came down and the notice — the
- * record a DMCA counter-notice is answered from.
+ * A copyright takedown (SAF-6): a named photo or entry, and the notice it
+ * answers. The material is hidden for 30 days, not deleted, so a
+ * counter-notice can put it back (D-130).
  */
 export function Takedown({
   takeDown,
@@ -58,12 +53,10 @@ export function Takedown({
   const [subjectId, setSubjectId] = useState("");
   const [notice, setNotice] = useState("");
   const [said, setSaid] = useState("");
-  // One key for every try of a takedown, and a fresh one once the Desk
-  // has answered or the form is edited (law 8b): the key names the action
-  // the press records, so an edited form sent under the first press's key
-  // would be refused as that press. It travels in the submitted values, so
-  // Try again resends the press it saved, key and all, whatever the form
-  // says by then; only the next press of Take it down takes the new key.
+  // One key for every try of a takedown, and a fresh one once the Desk has
+  // answered or the form is edited (law 8b): an edited form under a key
+  // already recorded would be refused. The key is submitted with the
+  // values, so Try again resends the press it saved.
   const { idempotencyKey, rotate } = useIdempotencyKey();
   const edited =
     <T,>(set: (value: T) => void) =>
@@ -89,8 +82,6 @@ export function Takedown({
 
   return (
     <section aria-labelledby="desk-takedown" className="flex flex-col gap-6">
-      {/* A kicker, like its siblings under the queue, Copyright holds and
-          Quarantine (G-15; round 28 #8's "TAKEDOWN · FROM A NOTICE"). */}
       <h2 id="desk-takedown" className="m-0">
         <Mono step="xs" className="text-muted">
           Takedown

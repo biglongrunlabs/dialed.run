@@ -68,16 +68,15 @@ export interface RouteKnown {
 }
 
 /**
-Every route name kept, with no filter: what `knownRoutes` falls back to.
-*/
+ * Every route name kept, with no filter: for a test of the speed checks.
+ */
 export const isAnyRoute: RouteKnown = Object.assign(() => true, {
   sqlFilter: () => [],
 });
 
 /**
- * `RouteKnown` over the router `makeRouter` builds, on the first question.
- * A router that will not build is reported and every name is kept, as
- * before this check (law 5).
+ * `RouteKnown` over `makeRouter`'s router, built once, on the first question. A
+ * failed build is reported and keeps every name (law 5).
  */
 export function knownRoutes(
   makeRouter: () => RouteFinder,

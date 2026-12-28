@@ -36,14 +36,8 @@ import { Uncounted } from "../../ops/limits";
 type Db = ReturnType<typeof drizzle>;
 
 /**
- * One column, one row, for a `db.batch()` statement — never awaited here,
- * so the caller decides whether it rides a batch or is awaited alone.
- *
- * `claimFor` and `codeOfRequestStatement` had each written this out: select
- * one column, filtered to one row by `LIMIT 1`. `lib/sql/keyed-read.ts`'s
- * `firstColumnWhere` is the same read already awaited — not reusable here
- * because these two are batch statements, and awaiting one before `batch()`
- * sees it would run it outside the transaction it needs to land in.
+ * One column of one row, left unsent so it can ride a `db.batch()`.
+ * `lib/sql/keyed-read.ts`'s `firstColumnWhere` awaits, so it cannot.
  */
 function selectOneWhere<TColumn extends SQLiteColumn>(
   db: Db,
@@ -112,17 +106,13 @@ export async function inviteStanding(
 }
 
 /**
- * Spends `code` on the account about to be made as `userId` — the claim
- * the user create hook makes, before Better Auth writes the row.
+ * Spends `code` on the account about to be made as `userId`, before Better Auth
+ * writes the row.
  *
- * **Nothing is deleted.** A retried sign-up (the same address, a new id)
- * writes a second claim beside its first, and `usesOf` counts the address
- * once, so the retry is not refused by its own earlier attempt — and an
- * attempt still in flight keeps its claim, whichever of the two makes the
- * account. The claim is one conditional insert, so two sign-ups from
- * different addresses racing for a single-use code cannot both land: D1
- * runs them one after the other, and the second sees the first's hold.
- * The read after it, in the same batch, says whether this one did.
+ * Nothing is deleted: a retried sign-up writes a second claim beside its first,
+ * and `usesOf` counts the address once, so neither attempt refuses the other. The
+ * claim is one conditional insert, so two addresses racing for a single-use code
+ * cannot both land; the read in the same batch says whether this one did.
  */
 export async function redeemInvite(
   db: Db,
@@ -172,10 +162,8 @@ function claimFor(db: Db, userId: string) {
 }
 
 /**
- * The account a claim was for exists: the claim is a use for good. Called
- * from the user create hook's `after`, so deleting the account later
- * (PR 2b-2) never hands a single-use code back. Until it runs, the
- * account's address is what counts the use (`stillCounts`).
+ * The account a claim was for exists, so the claim is a use for good: deleting the
+ * account later never hands a single-use code back.
  */
 export function confirmRedemption(db: Db, userId: string, now = nowSeconds()) {
   const unconfirmed = and(
@@ -212,9 +200,6 @@ export async function forgetDeadClaims(
     );
 }
 
-/**
-One row of D7's Codes list.
-*/
 export interface DeskCode {
   readonly id: string;
   readonly code: string;
@@ -231,15 +216,18 @@ export interface DeskCode {
    */
   readonly revision: number;
   /**
+   * How many of its uses are spent, as sign-up counts them (`usesOf`): an
+   * account deleted since still spent one.
+   */
+  readonly uses: number;
+  /**
    * Who spent it, oldest first: their `@handle`, or the account's email
-   * before O0 is finished (round 26 #20).
+   * before O0 is finished (round 26 #20). Only accounts that still exist,
+   * so there may be fewer than `uses`.
    */
   readonly usedBy: readonly string[];
 }
 
-/**
-One row of D7's Requests list.
-*/
 export interface DeskRequest {
   readonly id: string;
   readonly email: string;
@@ -282,17 +270,13 @@ export interface AccessDesk {
 }
 
 /**
- * How many rows either list shows. The Desk is one operator's tool and
- * the invite stage is friends (D-38); past this, the oldest requests and
- * the newest codes are the ones that matter.
+ * How many rows either list shows. Requests past it are on the next page; codes
+ * past it are not listed.
  */
 export const DESK_LIST_LIMIT = 200;
 
 /**
- * D7 Access: a page of pending requests oldest first and how many are
- * waiting in all, and codes newest first with who spent them. One batch
- * of four reads; the used-by rows are grouped
- * onto their codes in code, which is a join's shape and not a filter.
+ * The ids of the codes the list shows, so only their redemptions are read.
  */
 function listedCodeIds(db: Db) {
   return db
@@ -302,23 +286,14 @@ function listedCodeIds(db: Db) {
     .limit(DESK_LIST_LIMIT);
 }
 
-/**
-Who spent a use: their `@handle`, or their email before O0.
-*/
 function spender(row: { username: string | null; email: string }): string {
   return row.username === null ? row.email : `@${row.username}`;
 }
 
 /**
- * A code's label as D7 draws it: "{address} (request)" for a code that
- * answered a request, read from the request at display time, and the
- * operator's own label otherwise.
- *
- * **Read, never stored.** The label used to be written with the address
- * in it, and account deletion's purge — which forgets the request by its
- * address — left the address behind on the code (review of PR #130). A
- * code whose request is gone shows the label it was made with, which a
- * request's code never has.
+ * A code's label as D7 draws it: "{address} (request)" for a code that answered a
+ * request, the operator's own label otherwise. Read, never stored, so deleting the
+ * request (the daily sweep, the account purge) takes the address off the code too.
  */
 function requestLabelOr(label: SQLiteColumn) {
   return sql<
@@ -362,6 +337,7 @@ function nextAfter(read: readonly DeskRequest[]): string | undefined {
 }
 
 export async function accessDesk(db: Db, after?: string): Promise<AccessDesk> {
+  const usesSpent = usesOf(inviteCodes.id, nowSeconds());
   const listed = inArray(inviteRedemptions.codeId, listedCodeIds(db));
   const [read, counted, codes, spent] = await db.batch([
     db
@@ -392,6 +368,7 @@ export async function accessDesk(db: Db, after?: string): Promise<AccessDesk> {
         createdAt: inviteCodes.createdAt,
         revokedAt: inviteCodes.revokedAt,
         revision: inviteCodes.revision,
+        uses: usesSpent.mapWith(Number),
       })
       .from(inviteCodes)
       .leftJoin(accessRequests, eq(accessRequests.id, inviteCodes.requestId))
@@ -498,24 +475,15 @@ export type InviteAnswer =
   { readonly code: string } | { readonly refused: string } | undefined;
 
 /**
- * D7's Send invite: mints a single-use code for a pending request —
- * which D7 labels "{address} (request)", as the board draws it — and
- * moves the request to invited — one batch, and a second press returns the code the first one minted
- * (`invite_codes.request_id` is unique).
+ * D7's Send invite: one batch mints a single-use code for a pending request, moves
+ * it to invited and owes its email (law 8c). A second press returns the first
+ * one's code (`invite_codes.request_id` is unique).
  *
- * **The email that carries it** ("Your dialed.run invite", round 26 #20)
- * is owed in the same batch (law 8c) and sent after the answer, through
- * the outbox. The code is minted before the batch so the email can name
- * it, and the email is owed only if that code was stored: if another
- * press won the race for this request, this batch's code never was, so
- * no email ever carries a code that does not exist.
+ * The email is owed only if this batch's code was stored, so a press that lost the
+ * race never sends a code that does not exist.
  *
- * **Held to the request the list showed**, by its `updatedAt`, as
- * Decline is: the read, the code and the move to invited all name the
- * ask at that time. A request answered since has its code, which a
- * second press is given; one declined and asked again since is pending
- * at a later time, and the press is refused, so the page reads the new
- * ask before anyone invites it.
+ * Held to the request the list showed, by its `updatedAt`: one declined and asked
+ * again since is refused, so the page reads the new ask before anyone invites it.
  */
 export async function inviteFromRequest(
   db: PrimaryCoreDb,
@@ -596,9 +564,6 @@ function codeOrRefusal(
   return undefined;
 }
 
-/**
-The request, if it is still waiting for an answer.
-*/
 function stillPending(db: Db, requestId: string) {
   return db
     .select({ id: accessRequests.id })
@@ -615,11 +580,6 @@ function codeOfRequestStatement(db: Db, requestId: string) {
   );
 }
 
-/**
- * The answer for a request that is not the pending ask the list showed:
- * the code an answered one already has (a second press, or a request
- * somebody else answered first), or a refusal for one asked again since.
- */
 async function codeOfRequest(
   db: Db,
   requestId: string,
@@ -652,9 +612,6 @@ function codeForRequest(
     .onConflictDoNothing({ target: inviteCodes.requestId });
 }
 
-/**
-The request as the list showed it, moved on — to invited, or declined.
-*/
 function settleShown(
   db: Db,
   shown: ShownRequest,
@@ -671,9 +628,6 @@ function markInvited(db: Db, shown: ShownRequest, now: number) {
   return settleShown(db, shown, "invited", now);
 }
 
-/**
-The request, still pending and last asked when the list showed it.
-*/
 function requestAsShown(shown: ShownRequest) {
   return and(
     pendingRequest(shown.requestId),
@@ -689,14 +643,10 @@ function pendingRequest(requestId: string) {
 }
 
 /**
- * D7's Decline: silent (round 26 #20) — nobody is told, and the address
- * may ask again, which puts it back on the list. Held to the request the
- * list showed, by its `updatedAt` (design 324, #1406): a re-ask moves it,
- * so a late duplicate of a Decline pressed before the address asked again
- * is refused rather than declining the new ask. The list read the time
- * after it was written, so an ask, a load, a Decline and a re-ask would
- * all have to fall in one second to share it. A request no longer
- * pending (answered, by this press or another) or gone is done.
+ * D7's Decline: silent, and the address may ask again. Held to the request the
+ * list showed, by its `updatedAt`, so a late duplicate pressed before a re-ask is
+ * refused rather than declining the new ask. A request no longer pending, or gone,
+ * is done.
  */
 export async function declineRequest(
   db: Db,
@@ -718,14 +668,10 @@ export async function declineRequest(
 }
 
 /**
- * D7's Revoke: at once, no confirm (round 26 #20). The code stops working
- * for anyone who has not already spent it. Held to the revision the list
- * showed (design 324, #1406), so a late duplicate of a Revoke pressed
- * before an Undo is refused and the code keeps working. Answers the
- * revision it wrote, which Undo holds to, or none when the code was
- * already revoked or is gone (#1380): the Desk offers Undo only for a
- * revoke its own press made, so a second operator's Undo cannot restore
- * a revoke they did not make.
+ * D7's Revoke, at once. Held to the revision the list showed, so a late duplicate
+ * pressed before an Undo is refused and the code keeps working. Answers the
+ * revision it wrote, or none when it wrote nothing: Undo is offered only for a
+ * revoke this press made, never for another operator's.
  */
 export async function revokeInviteCode(
   db: Db,
@@ -750,11 +696,9 @@ export async function revokeInviteCode(
 }
 
 /**
- * Revoke's undo: the code works again. Held to the revision this page's
- * own Revoke answered (#1347, #1418): each revoke writes its own, so a
- * late duplicate of an Undo, after the code was revoked again, even in
- * the same second, is refused and restores nothing. A code working
- * already (a retry of an Undo that landed) or gone is done.
+ * Revoke's undo, held to the revision that Revoke answered: a late duplicate after
+ * the code was revoked again, even in the same second, restores nothing. A code
+ * working already, or gone, is done.
  */
 export async function restoreInviteCode(
   db: Db,
@@ -772,16 +716,10 @@ export async function restoreInviteCode(
   if (typeof after?.revokedAt === "number") throw changedSinceLoaded();
 }
 
-/**
-Every revoke and restore moves a code's revision on by one.
-*/
 function nextRevision() {
   return sql`${inviteCodes.revision} + 1`;
 }
 
-/**
-The code, at the revision a press holds.
-*/
 function codeAt(press: Readonly<{ id: string; revision: number }>) {
   return and(
     eq(inviteCodes.id, press.id),

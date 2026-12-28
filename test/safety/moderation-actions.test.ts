@@ -45,6 +45,7 @@ import {
   type Report,
 } from "../../src/modules/feed/entries/retract";
 import { runDayOf } from "../../src/modules/feed/moderation/run-day";
+import { inDeviceZone } from "../../src/modules/notifications";
 import {
   photoResponse,
   reviewerPhotoResponse,
@@ -672,6 +673,12 @@ describe("the removal email names the run's day (round 40 C3)", () => {
     expect(contextsOf(report)).not.toContainEqual(
       expect.objectContaining({ surface: "removal-run-day" }),
     );
+  });
+
+  it("never dates it in the zone of the device the moderator removed it from", async () => {
+    expect(
+      await inDeviceZone("dialed_tz=Asia/Tokyo", () => owedDay(quiet)),
+    ).toBe("Thu, Sep 4");
   });
 
   it("reports a weather read that fails and still removes, dated in the runner's zone (law 5)", async () => {

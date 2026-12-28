@@ -48,13 +48,6 @@ Not a secret: a throwaway account on the local dev database.
 */
 const PASSPHRASE = ["a", "long", "enough", "passphrase"].join("-");
 
-/**
- * How often the journey asks for `/account/terms` (#1664). Even, because
- * the gate's p50 is the nearest rank, the lower of the middle two: with
- * four visits, three must come in high to move it.
- */
-const QUERY_GATE_VISITS = 4;
-
 test("request access -> an invite from the Desk -> create an account -> sign out -> a guarded page -> a wrong password -> a deep link -> log in and back to it", async ({
   page,
 }, testInfo) => {
@@ -103,7 +96,7 @@ test("request access -> an invite from the Desk -> create an account -> sign out
   // cut-off; under 18 is the server's refusal, in the band. Answered here
   // rather than for real, so the refusal's day-long cookie does not stop
   // the sign-up this journey goes on to make.
-  await scene(page, "Under 18: the server says no, in the band");
+  await scene(page, "Under 18: the server says no, and the page says so");
   await page.route("**/api/auth/sign-up/email", (route) =>
     route.fulfill({
       status: 403,
@@ -124,7 +117,7 @@ test("request access -> an invite from the Desk -> create an account -> sign out
   // Round 28 #9: Google says the same refusal in a band under its button,
   // NOT CREATED, with Request access and no Try again. The server's
   // refusal is answered here so the demo never reaches Google.
-  await scene(page, "Google with a refused code: the band under the button");
+  await scene(page, "Google with a refused code: the message under the button");
   await page.route("**/api/auth/sign-in/social", (route) =>
     route.fulfill({
       status: 400,
@@ -285,7 +278,7 @@ test("request access -> an invite from the Desk -> create an account -> sign out
   // Design 381: chosen by the session, not the link. Sign-up signed
   // nobody in, so the landing offers log-in, with the address filled,
   // then the feed.
-  await scene(page, "Confirmed, signed out: Log in, with the address filled");
+  await scene(page, "Confirmed, logged out: Log in, with the address filled");
   await expect(
     page.getByText(
       "Your address is confirmed. Log in and your runs can go on the feed.",
@@ -317,7 +310,7 @@ test("request access -> an invite from the Desk -> create an account -> sign out
   await expect(page.getByText("@admin is taken. Try another.")).toBeVisible({
     timeout: 15_000,
   });
-  await scene(page, "A free handle goes on to O1");
+  await scene(page, "A free username goes on to O1");
   await handleField.fill(`smoke_${String(Date.now()).slice(-8)}`);
   await page.getByRole("button", { name: "Next" }).click();
 
@@ -329,12 +322,12 @@ test("request access -> an invite from the Desk -> create an account -> sign out
 
   // #1386: log-in has nothing to offer a runner already signed in, so
   // the marketing site's "Log in" goes straight on to the feed.
-  await scene(page, "Signed in, Log in goes straight to the feed");
+  await scene(page, "Already logged in, Log in goes straight to the feed");
   await page.goto("/auth/login");
   await expect(page).toHaveURL(/\/feed$/u, { timeout: 15_000 });
 
   // Sign out lives at the foot of the settings index now (U1).
-  await scene(page, "Sign out, from the foot of settings");
+  await scene(page, "Log out, from the foot of settings");
   await page.goto("/onboarding/settings");
   await hydrated(page);
   await page.getByRole("button", { name: "Log out on this device" }).click();
@@ -347,7 +340,7 @@ test("request access -> an invite from the Desk -> create an account -> sign out
   ).toBeVisible();
 
   // A guarded page, signed out, goes to log-in carrying the way back.
-  await scene(page, "Signed out, the Call sends you to log in and back");
+  await scene(page, "Logged out, the Call sends you to log in and back");
   await page.goto("/call");
   await expect(page).toHaveURL(/\/auth\/login\?redirect=%2Fcall$/u, {
     timeout: 15_000,
@@ -368,7 +361,7 @@ test("request access -> an invite from the Desk -> create an account -> sign out
   // Au6 as round 33 draws it (R-128): Google's failure is a control
   // failure directly under its button, with Try again. Google's answer is
   // made to fail here so the demo never reaches Google.
-  await scene(page, "Au6 · Google didn't answer: the band under its button");
+  await scene(page, "Au6 · Google didn't answer: the message under its button");
   await page.route("**/api/auth/sign-in/social", (route) =>
     route.fulfill({ status: 502, body: "{}" }),
   );
@@ -411,7 +404,7 @@ test("request access -> an invite from the Desk -> create an account -> sign out
 
   // A deep link opened signed out — an emailed link to a feed page, say —
   // goes to log-in carrying its path and search, and lands back on it.
-  await scene(page, "Signed out, a link into the feed goes to log in");
+  await scene(page, "Logged out, a link into the feed goes to log in");
   await page.goto("/feed/search?q=smoke");
   await expect(page).toHaveURL(
     /\/auth\/login\?redirect=%2Ffeed%2Fsearch%3Fq%3Dsmoke$/u,
@@ -451,15 +444,8 @@ test("request access -> an invite from the Desk -> create an account -> sign out
   await page.goto("/closet");
   await expect(page).toHaveURL(/\/closet$/u, { timeout: 15_000 });
   // The prompt itself has nothing to ask, and sends the runner home.
-  // Asked QUERY_GATE_VISITS times, because this is the D1 query gate's
-  // only sample of the route (#1664): its redirect is answered as soon as
-  // its own loader throws, while the root loader's theme read may or may
-  // not have landed, so one visit counts 6 statements or, now and then, 7.
-  // Several visits give the gate a real median.
-  for (let visit = 0; visit < QUERY_GATE_VISITS; visit += 1) {
-    await page.goto("/account/terms");
-    await expect(page).not.toHaveURL(/\/account\/terms/u, { timeout: 15_000 });
-  }
+  await page.goto("/account/terms");
+  await expect(page).not.toHaveURL(/\/account\/terms/u, { timeout: 15_000 });
 
   // Au7 (D-155): the session lapses while a run is typed in. The save goes
   // to log-in carrying the form's noun and the way back, the notice says

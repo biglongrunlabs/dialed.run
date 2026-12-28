@@ -296,6 +296,9 @@ describe("03 · every tappable thing has a 44×44 hit area", () => {
       // The signed-out 404's "No account? Request access", on the phone
       // (Round 55 · 174).
       "src/modules/auth/components/SystemState.tsx",
+      // The closet's "Nothing in your closet matches these filters. Clear
+      // filters" (round 46 #109d).
+      "src/modules/closet/components/ClosetGrid.tsx",
       // "Change emails in Settings › Notifications." and "All notification
       // settings › (asks you to log in)" (round 26 #19).
       "src/modules/email/components/UnsubscribeLanding.tsx",

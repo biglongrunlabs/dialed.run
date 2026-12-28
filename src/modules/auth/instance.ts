@@ -12,9 +12,8 @@ import { WEB_SESSION } from "./session-life";
 export const auth = createAuth({
   ...sharedParts(),
   secret: env.BETTER_AUTH_SECRET,
-  // The deployment's own origin (OPS-4): callbacks are built from it, and
-  // its scheme decides secure cookies and rate limiting. `createAuth`
-  // refuses to build on an origin that would leave both off by mistake.
+  // Callbacks are built from it, and its scheme decides secure cookies and rate
+  // limiting.
   baseUrl: env.BETTER_AUTH_URL,
   google: googleCredentials(env.GOOGLE_CLIENT_ID, env.GOOGLE_CLIENT_SECRET),
   // TanStack Start's cookie writes, then the gates both instances keep.

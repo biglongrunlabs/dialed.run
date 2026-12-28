@@ -48,10 +48,18 @@ async function setEmailConfirmed(
 
 test("unconfirmed: Useful, Report and Follow open Confirm first, and Unfollow goes through", async ({
   page,
+  afterwards,
 }) => {
   const rows = seeded();
   const viewerId = await feedUserId();
   const { username, entryId } = await seedFollowedPost(rows, viewerId);
+  afterwards(async () => {
+    await withLocalDb(({ core }) =>
+      core.delete(reactions).where(eq(reactions.entryId, entryId)),
+    );
+    await removeSeeded(rows);
+  });
+
   // The mark the runner left while their address was confirmed.
   await withLocalDb(({ core }) =>
     core
@@ -61,134 +69,129 @@ test("unconfirmed: Useful, Report and Follow open Confirm first, and Unfollow go
   // One hairline band on Feed and You, and Useful and Report draw at full
   // strength and ask the server, whose refusal opens "Confirm your email
   // first".
+  // The feed account is every feed spec's, so it is confirmed again even if
+  // this test never gets to the line that does.
+  afterwards(() => setEmailConfirmed(viewerId, true));
   await setEmailConfirmed(viewerId, false);
-  try {
-    await page.goto(`/feed/entry/${entryId}`);
-    await hydrated(page);
-    await page.getByRole("button", { name: "Report this kit" }).click();
-    const reportSheet = page.getByRole("dialog", { name: /^Report /u });
-    await expect(reportSheet).toBeVisible();
-    await reportSheet
-      .getByRole("radio", { name: "It's an ad, or it's spam" })
-      .click();
-    await reportSheet.getByRole("button", { name: "Send report" }).click();
-    const confirmFirst = page.getByRole("dialog", {
-      name: "Confirm your email first",
-    });
-    await expect(confirmFirst).toBeVisible();
-    await expect(confirmFirst).toContainText(
-      "Reporting needs a confirmed email.",
-    );
-    await confirmFirst.getByRole("button", { name: "Not now" }).click();
-    await expect(confirmFirst).toBeHidden();
-    // Nothing was filed, and W1 says nothing of the kind: it is as it was.
-    await expect(page.getByText("Report sent.")).toHaveCount(0);
-    await expect(reportSheet).toBeVisible();
-    await reportSheet.getByRole("button", { name: "Close" }).click();
-    await expect(reportSheet).toBeHidden();
+  await page.goto(`/feed/entry/${entryId}`);
+  await hydrated(page);
+  await page.getByRole("button", { name: "Report this kit" }).click();
+  const reportSheet = page.getByRole("dialog", { name: /^Report /u });
+  await expect(reportSheet).toBeVisible();
+  await reportSheet
+    .getByRole("radio", { name: "It's an ad, or it's spam" })
+    .click();
+  await reportSheet.getByRole("button", { name: "Send report" }).click();
+  const confirmFirst = page.getByRole("dialog", {
+    name: "Confirm your email first",
+  });
+  await expect(confirmFirst).toBeVisible();
+  await expect(confirmFirst).toContainText(
+    "Reporting needs a confirmed email.",
+  );
+  await confirmFirst.getByRole("button", { name: "Not now" }).click();
+  await expect(confirmFirst).toBeHidden();
+  // Nothing was filed, and W1 says nothing of the kind: it is as it was.
+  await expect(page.getByText("Report sent.")).toHaveCount(0);
+  await expect(reportSheet).toBeVisible();
+  await reportSheet.getByRole("button", { name: "Close" }).click();
+  await expect(reportSheet).toBeHidden();
 
-    // One band at the top of Feed.
-    await bar(page).getByRole("link", { name: "Feed" }).click();
-    await expect(page.getByRole("heading", { name: "Feed" })).toBeVisible();
-    await hydrated(page);
-    const nag = page.getByRole("complementary", {
-      name: "Confirm your email",
-    });
-    await expect(nag).toContainText(
-      "Confirm your email to share runs with other runners.",
-    );
-    await expect(
-      nag.getByRole("button", { name: "Resend link" }),
-    ).toBeVisible();
+  // One band at the top of Feed.
+  await bar(page).getByRole("link", { name: "Feed" }).click();
+  await expect(page.getByRole("heading", { name: "Feed" })).toBeVisible();
+  await hydrated(page);
+  const nag = page.getByRole("complementary", {
+    name: "Confirm your email",
+  });
+  await expect(nag).toContainText(
+    "Confirm your email to share runs with other runners.",
+  );
+  await expect(nag.getByRole("button", { name: "Resend link" })).toBeVisible();
 
-    // Useful is refused, and nothing changes.
-    const cardUseful = page
-      .locator('[data-part="post"]')
-      .filter({ hasText: `@${username}` })
-      .getByRole("button", { name: /Useful/u });
-    await cardUseful.click();
-    await expect(confirmFirst).toBeVisible();
-    await expect(confirmFirst).toContainText(
-      "Marking runs Useful needs a confirmed email.",
-    );
-    await expect(
-      confirmFirst.getByRole("button", { name: "Not now" }),
-    ).toBeFocused();
-    await confirmFirst.getByRole("button", { name: "Not now" }).click();
-    await expect(confirmFirst).toBeHidden();
-    // Still the mark the confirmed runner left: nothing was sent. While
-    // their address is unconfirmed the count leaves it out, as it leaves
-    // out every runner not in standing (SA-L02); it counts again once
-    // they confirm.
-    await expect(cardUseful).toHaveAttribute("aria-pressed", "true");
-    await expect(cardUseful).not.toContainText("1");
+  // Useful is refused, and nothing changes.
+  const cardUseful = page
+    .locator('[data-part="post"]')
+    .filter({ hasText: `@${username}` })
+    .getByRole("button", { name: /Useful/u });
+  await cardUseful.click();
+  await expect(confirmFirst).toBeVisible();
+  await expect(confirmFirst).toContainText(
+    "Marking runs Useful needs a confirmed email.",
+  );
+  await expect(
+    confirmFirst.getByRole("button", { name: "Not now" }),
+  ).toBeFocused();
+  await confirmFirst.getByRole("button", { name: "Not now" }).click();
+  await expect(confirmFirst).toBeHidden();
+  // Still the mark the confirmed runner left: nothing was sent. While
+  // their address is unconfirmed the count leaves it out, as it leaves
+  // out every runner not in standing (SA-L02); it counts again once
+  // they confirm.
+  await expect(cardUseful).toHaveAttribute("aria-pressed", "true");
+  await expect(cardUseful).not.toContainText("1");
 
-    // The same band on You.
-    await bar(page).getByRole("link", { name: "You" }).click();
-    await expect(page.locator('[data-part="settings-button"]')).toBeVisible();
-    await expect(nag).toBeVisible();
+  // The same band on You.
+  await bar(page).getByRole("link", { name: "You" }).click();
+  await expect(page.locator('[data-part="settings-button"]')).toBeVisible();
+  await expect(nag).toBeVisible();
 
-    // Follow is a count other runners see, so it waits too; Unfollow only
-    // takes one away, so it does not (D-113 Q3). The sheet leads with
-    // round 35 #49's sentence.
-    await page.goto(`/feed/u/${username}`);
-    await hydrated(page);
-    await page.getByRole("button", { name: "Following" }).click();
-    const follow = page.getByRole("button", { name: "Follow" });
-    await expect(follow).toBeVisible();
-    await follow.click();
-    await expect(confirmFirst).toBeVisible();
-    await expect(confirmFirst).toContainText("We sent a link to");
-    await expect(confirmFirst).toContainText(
-      "Following runners needs a confirmed email.",
-    );
-    await confirmFirst.getByRole("button", { name: "Not now" }).click();
-    await expect(confirmFirst).toBeHidden();
-    // Nothing changed and nothing failed: the pill is as it was.
-    await expect(follow).toBeVisible();
-    await expect(page.getByText("Not following")).toHaveCount(0);
-  } finally {
-    await setEmailConfirmed(viewerId, true);
-  }
+  // Follow is a count other runners see, so it waits too; Unfollow only
+  // takes one away, so it does not (D-113 Q3). The sheet leads with
+  // round 35 #49's sentence.
+  await page.goto(`/feed/u/${username}`);
+  await hydrated(page);
+  await page.getByRole("button", { name: "Following" }).click();
+  const follow = page.getByRole("button", { name: "Follow" });
+  await expect(follow).toBeVisible();
+  await follow.click();
+  await expect(confirmFirst).toBeVisible();
+  await expect(confirmFirst).toContainText("We sent a link to");
+  await expect(confirmFirst).toContainText(
+    "Following runners needs a confirmed email.",
+  );
+  await confirmFirst.getByRole("button", { name: "Not now" }).click();
+  await expect(confirmFirst).toBeHidden();
+  // Nothing changed and nothing failed: the pill is as it was.
+  await expect(follow).toBeVisible();
+  await expect(page.getByText("Not following")).toHaveCount(0);
+  await setEmailConfirmed(viewerId, true);
 
-  try {
-    // Confirmed again, the same press goes through.
-    await page.reload();
-    await hydrated(page);
-    await page.getByRole("button", { name: "Follow" }).click();
-    await expect(page.getByRole("button", { name: "Following" })).toBeVisible();
-  } finally {
-    await withLocalDb(({ core }) =>
-      core.delete(reactions).where(eq(reactions.entryId, entryId)),
-    );
-    await removeSeeded(rows);
-  }
+  // Confirmed again, the same press goes through.
+  await page.reload();
+  await hydrated(page);
+  await page.getByRole("button", { name: "Follow" }).click();
+  // Pressed, not only "Following": that word is also what the pill says
+  // while the follow is in flight (#2213).
+  await expect(page.getByRole("button", { name: "Following" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
 });
 
 test("search never finds a runner who has not confirmed their address", async ({
   page,
+  afterwards,
 }) => {
   // A runner who has claimed a handle and not confirmed their address yet:
   // nobody finds them until they do (design 133, D-113 Q2).
   const rows = seeded();
+  afterwards(() => removeSeeded(rows));
+
   const waitingUsername = `wait_${String(Date.now()).slice(-8)}`;
   const waitingUserId = await seedRunner(rows, waitingUsername);
   await setEmailConfirmed(waitingUserId, false);
-  try {
-    await page.goto("/feed/search");
-    await hydrated(page);
-    await page.getByPlaceholder("Search by username").fill(waitingUsername);
-    // Drawn under the field, and said by the screen's one status region.
-    const nobody = `No runner found for @${waitingUsername}.`;
-    await expect(
-      page.getByRole("paragraph").filter({ hasText: nobody }),
-    ).toBeVisible();
-    await expect(
-      page.getByRole("status").filter({ hasText: nobody }),
-    ).toHaveText(nobody);
-  } finally {
-    await removeSeeded(rows);
-  }
+  await page.goto("/feed/search");
+  await hydrated(page);
+  await page.getByPlaceholder("Search by username").fill(waitingUsername);
+  // Drawn under the field, and said by the screen's one status region.
+  const nobody = `No runner found for @${waitingUsername}.`;
+  await expect(
+    page.getByRole("paragraph").filter({ hasText: nobody }),
+  ).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: nobody })).toHaveText(
+    nobody,
+  );
 });
 
 // The other side of the rule, at the phone's width: a confirmed runner is
@@ -196,20 +199,19 @@ test("search never finds a runner who has not confirmed their address", async ({
 // is checked in (#582).
 test("search finds a runner who has confirmed, as a row with Follow", async ({
   page,
+  afterwards,
 }) => {
   const rows = seeded();
+  afterwards(() => removeSeeded(rows));
+
   const username = `found_${String(Date.now()).slice(-8)}`;
   await seedRunner(rows, username);
-  try {
-    await page.setViewportSize(PHONE);
-    await page.goto("/feed/search");
-    await hydrated(page);
-    await page.getByPlaceholder("Search by username").fill(username);
+  await page.setViewportSize(PHONE);
+  await page.goto("/feed/search");
+  await hydrated(page);
+  await page.getByPlaceholder("Search by username").fill(username);
 
-    const row = page.getByRole("listitem").filter({ hasText: username });
-    await expect(row.getByRole("link", { name: username })).toBeVisible();
-    await expect(row.getByRole("button", { name: "Follow" })).toBeVisible();
-  } finally {
-    await removeSeeded(rows);
-  }
+  const row = page.getByRole("listitem").filter({ hasText: username });
+  await expect(row.getByRole("link", { name: username })).toBeVisible();
+  await expect(row.getByRole("button", { name: "Follow" })).toBeVisible();
 });

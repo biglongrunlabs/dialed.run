@@ -34,6 +34,7 @@ import {
   pointSpan,
   weatherHalfOf,
 } from "../../src/lib/contracts";
+import { insertObservation } from "../../test/weather-rows";
 
 /**
  * What the feed lane's conformance specs share: who the signed-in runner
@@ -259,8 +260,6 @@ async function seedObservation(
     lngR: place.lng,
     hourBucket: Math.floor(at / 3600),
     ...seededReadingColumns(reading),
-    source: "visualcrossing" as const,
-    fetchedAt: nowSeconds(),
   };
   await withLocalDb(async ({ weather }) => {
     // A run killed mid-spec leaves its reading behind, and the cache key
@@ -268,7 +267,7 @@ async function seedObservation(
     await weather
       .delete(weatherObservations)
       .where(cellIs(weatherObservations, observation));
-    await weather.insert(weatherObservations).values(observation);
+    await insertObservation(weather, observation);
   });
 }
 

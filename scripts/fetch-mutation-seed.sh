@@ -7,9 +7,9 @@
 # per shard, red or green (.github/workflows/mutation.yml). Every artifact
 # here comes from one run, so the shards agree on their sources.
 #
-# Not the run on the merge-base itself: `main` runs queue behind each other
-# and a newer push replaces a pending one, so most merge commits never get a
-# run. The newest measured `main` run whose commit this branch contains is
+# Not the run on the merge-base itself: `main` is measured once a night, and
+# on a merge only when it changes what the tests run on (#2370), so most
+# merge commits never get a run. The newest measured `main` run whose commit this branch contains is
 # the closest honest measurement. Guardrails checks each report's
 # fingerprint (stryker version, config, lockfile) and drops any kill whose
 # test file this branch changed, so an older run can't vouch for a newer
@@ -24,8 +24,8 @@ if ! runs=$(sh "$(dirname "$0")/main-mutation-runs.sh" HEAD "$looked"); then
 fi
 for run in $runs; do
   tried=$((tried + 1))
-  # A run from before the upload step, or one whose every shard crashed,
-  # has no artifact; try the next older one.
+  # A run that skipped because main had nothing new to measure, or one
+  # whose every shard crashed, has no artifact; try the next older one.
   if gh run download "$run" --pattern 'stryker-incremental-*' \
     --dir "$GUARDRAILS_SEED_DIR" 2>/dev/null; then
     exit 0

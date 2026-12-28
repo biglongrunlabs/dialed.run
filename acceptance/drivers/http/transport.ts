@@ -16,6 +16,8 @@ import { newUlid } from "../../../src/lib/ids";
 import { apiDeps, serveApi } from "../../../src/modules/api";
 import { attempt, fieldOf, refused, type Refusal } from "../../dsl";
 
+const NOT_FOUND = 404;
+
 export type Transport = (request: Request) => Promise<Response>;
 
 /**
@@ -96,6 +98,59 @@ export function writer(transport: Transport, bearer: string): Write {
       ...(body !== undefined && { body: JSON.stringify(body) }),
     });
     return answered(await transport(request));
+  };
+}
+
+/**
+What a `/v1` path does with a photo, as `bearer`'s holder.
+*/
+export interface Photos {
+  /**
+  A `POST` of `photo` as its row's form, with a key of its own: its body, or the problem it answered.
+  */
+  put(path: string, photo: File): Promise<unknown>;
+  /**
+  A `DELETE`: its body, or the problem it answered.
+  */
+  takeOff(path: string): Promise<unknown>;
+  /**
+  Whether a `GET` answers an image: a photo that is not found does not.
+  */
+  opens(path: string): Promise<boolean>;
+}
+
+export function photosOver(transport: Transport, bearer: string): Photos {
+  const authorization = `Bearer ${bearer}`;
+  return {
+    put: async (path, photo) => {
+      const form = new FormData();
+      form.set("photo", photo);
+      const request = new Request(`${API_ORIGIN}${path}`, {
+        method: "POST",
+        headers: { authorization, "idempotency-key": newUlid() },
+        body: form,
+      });
+      return answered(await transport(request));
+    },
+    takeOff: async (path) => {
+      const request = new Request(`${API_ORIGIN}${path}`, {
+        method: "DELETE",
+        headers: { authorization },
+      });
+      return answered(await transport(request));
+    },
+    opens: async (path) => {
+      const response = await transport(
+        new Request(`${API_ORIGIN}${path}`, { headers: { authorization } }),
+      );
+      if (response.ok) {
+        const { type, size } = await response.blob();
+        return type.startsWith("image/") && size > 0;
+      }
+      if (response.status === NOT_FOUND) return false;
+      await answered(response);
+      return false;
+    },
   };
 }
 

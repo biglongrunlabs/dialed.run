@@ -21,9 +21,9 @@ import { signOut } from "../../modules/auth/client";
 export const Route = createFileRoute("/account/leaving")({
   validateSearch: leavingSearch,
   loaderDeps: ({ search }) => ({ on: search.on, zone: search.zone }),
-  loader: async ({ deps }) => {
+  loader: async ({ deps, parentMatchPromise }) => {
     const view = await leavingQuery({ data: deps });
-    homeIfNothingToSay(view);
+    await homeIfNothingToSay(view, parentMatchPromise);
     return view;
   },
   component: LeavingPage,

@@ -4,11 +4,12 @@ import type { JSX } from "react";
 import { isAuthRequired } from "../../../../lib/auth-signal";
 import { whileFresh } from "../../../../lib/seen-revision";
 import { Mono, useControlAction } from "../../../../ui";
-import type { ControlFailure } from "../../../../ui";
 import { SignedOutPanel } from "../../../../ui/SignedOutPanel";
 import type { KeepResult, LeavingView } from "../deletion";
+import type { Refusal } from "../../components/ActionCard";
 import {
   ActionCard,
+  LogInAndReturn,
   LogInOrOpen,
   SignedInMark,
   useLogOutAction,
@@ -104,12 +105,12 @@ function KeepOrLeave({
   logOut: () => Promise<unknown>;
   onKept: () => Promise<void>;
 }>): JSX.Element {
-  const [isTooLate, setIsTooLate] = useState(false);
+  const [refusal, setRefusal] = useState<Refusal>();
   const keeping = useControlAction<[]>({
     action: async () => {
-      const kept = await keepAnswer(keep);
-      setIsTooLate(kept === "too-late");
-      if (kept === "kept") await onKept();
+      const refused = await keepRefusal(keep);
+      if (refused === undefined) await onKept();
+      else setRefusal(refused);
     },
     kicker: "Still scheduled",
   });
@@ -120,51 +121,60 @@ function KeepOrLeave({
       primaryLabel="Keep my account"
       primaryPendingLabel="Keeping"
       logOut={leaving}
-      refusal={isTooLate ? TOO_LATE : undefined}
+      refusal={refusal}
     >
       <p className="m-0 text-lead">
         It&apos;s set to be deleted on {day}, with everything in it. Keep it and
         your runs, closet, kits and verdicts come back as they were.
       </p>
-      {/* Round 28 #12: TYPE.small, muted, under a body that no longer
-          promises Strava back. */}
       <p className="m-0 text-small text-muted">{STRAVA_STAYS_DISCONNECTED}</p>
     </ActionCard>
   );
 }
 
 /**
- * Keep's answer, with "signed out" read as too late (owner, 2026-10-25).
- * The purge's claim deletes the runner's sessions in the batch that starts
- * it, and Keep's gate refuses a runner it has claimed as nobody, so on
- * this page a signed-out refusal means the purge has begun. Try again
- * cannot work then, so it says NOT KEPT rather than "You were signed out."
- * Any other failure is still a failure to keep, with its band and retry.
+ * The refusal Keep's answer shows, or nothing when the account is kept,
+ * with a signed-out refusal told apart from a failure: trying again
+ * cannot work without a session. The server gives one answer to a visitor
+ * whose session has ended and to a runner whose account the purge has
+ * claimed (it deletes their sessions as it starts), so this page cannot
+ * say which it was, and `SIGNED_OUT` is true of both. Any other failure is
+ * still a failure to keep, with its band and retry.
  */
-async function keepAnswer(
+async function keepRefusal(
   keep: () => Promise<KeepResult>,
-): Promise<KeepResult> {
+): Promise<Refusal | undefined> {
   try {
-    return await keep();
+    const answer = await keep();
+    return answer === "kept" ? undefined : TOO_LATE;
   } catch (error: unknown) {
-    if (isAuthRequired(error)) return "too-late";
+    if (isAuthRequired(error)) return SIGNED_OUT;
     throw error;
   }
 }
 
 /**
- * Keep pressed after the purge has begun: nothing can stop it now, so
- * round 40 C1's band takes Keep's place — kicker NOT KEPT, as O0's.
+ * Keep refused for good, with no Try again: the purge has begun, or the Desk closed
+ * the account for age.
  */
-export const TOO_LATE: ControlFailure = {
+export const TOO_LATE: Refusal = {
   kicker: "Not kept",
   message: "Your account is already being deleted. It can't be kept now.",
 };
 
 /**
- * What Keep does not bring back: the request revoked the Strava grant
- * (ACC-9, seam 5), and a kept account connects again itself. Built from
- * the Strava email's "Strava is disconnected"; round 28 #12 confirms it.
+ * Keep pressed with nobody signed in (owner, 2026-12-24): the kicker is
+ * Au7's, and Log in comes back here, where Keep is asked again.
+ */
+const SIGNED_OUT: Refusal = {
+  kicker: "You were logged out",
+  message:
+    "Log in again to keep your account. If you can't log in, it's already being deleted.",
+  wayOn: <LogInAndReturn />,
+};
+
+/**
+ * What Keep does not bring back: asking for the deletion revoked the Strava grant.
  */
 const STRAVA_STAYS_DISCONNECTED =
   "Strava is disconnected, and stays that way until you connect it again.";

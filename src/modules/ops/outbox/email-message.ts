@@ -30,13 +30,11 @@ import { checkReceipt, type ReceiptFor } from "../limits";
 export type EmailReceipt<K extends EmailKind> = ReceiptFor<CountedByEvery<K>>;
 
 /**
- * An email's message as a builder made it, which is the only email a debt
- * takes (`OwableMessage`). A class for its private constructor: an object
- * written out with the same `kind` and `payload` is not one, and neither
- * is a message read back from a row, so every email owed went through a
- * maker below, typed by the email table. What a row reads back stays as
- * wide as the wire (law 9). Each maker takes a receipt first, typed by
- * the table, so an email is built only where what bounds it was settled.
+ * An email's message as a builder made it, the only email a debt takes
+ * (`OwableMessage`). A class for its private constructor: neither a
+ * written-out object nor a message read back from a row is one, so every
+ * email owed went through a maker below, typed by the email table and
+ * handed the receipt that bounds it.
  */
 export class BuiltEmailMessage<K extends EmailOutboxKind> {
   /**
@@ -81,22 +79,16 @@ export type OwableMessage =
   | BuiltEmailMessage<"email">
   | BuiltEmailMessage<"operator_email">;
 
-/**
-One kind's message, as a debt may carry it.
-*/
 export type OwableMessageOf<K extends OutboxKind> = Extract<
   OwableMessage,
   { kind: K }
 >;
 
 /**
- * An email owed to an operator, as an outbox message (design 232): the
- * `operator_email` kind, drained ahead of every other email. `dedupeKey`
- * names "the same email", as `email`'s does; `about` what the send checks
- * again: for a reminder or a request's alert, the removal it is about
- * (#1419, #1836), for a report's alert, the subject, and for a reminder
- * summary, the requests it counts (#1467). `receipt` is what
- * bounds it, as the email table's row says.
+ * An email owed to an operator: the `operator_email` kind, drained ahead
+ * of every other email. `about` is what the send checks again: the removal
+ * a reminder or alert is about, the subject reported, or the requests a
+ * summary counts.
  */
 export function operatorEmailMessage<E extends OperatorEmail>(
   receipt: EmailReceipt<E["template"]["kind"]>,

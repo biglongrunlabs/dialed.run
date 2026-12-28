@@ -29,9 +29,6 @@ import { textUpTo } from "../../../lib/sized";
 
 type Db = ReturnType<typeof drizzle>;
 
-/**
-"It works once, for 24 hours" (round 26 #11).
-*/
 export const EMAIL_LINK_TTL_S = 24 * 60 * 60;
 
 /**
@@ -51,9 +48,6 @@ export type LinkPurpose = z.infer<typeof linkPurposeSchema>;
 export const CONFIRM_PURPOSES = ["verify", "change"] as const;
 export type ConfirmPurpose = (typeof CONFIRM_PURPOSES)[number];
 
-/**
-How long each purpose's link works.
-*/
 const LINK_TTL_S: Readonly<Record<LinkPurpose, number>> = {
   verify: EMAIL_LINK_TTL_S,
   change: EMAIL_LINK_TTL_S,
@@ -171,22 +165,15 @@ export interface ClaimedLink {
 }
 
 /**
- * A fresh link only where none is live (law 2, claim then work): written
- * when the runner has no link for this purpose, or over one
- * `replaceable` allows, and never over a live one. The link when this
- * claim wrote the row, `undefined` when it did not — so a second press
- * sends nothing. The Desk's deletion link is one at a time (round 64
- * #372).
+ * A fresh link only where none is live (law 2, claim then work): `undefined`
+ * when one is, so a second press sends nothing.
  *
- * **It lives only the send window** until `markLinkSent` (#1359). The
- * row carries no mark of whether its email went, so a claim that lived
- * its whole week from the start would hold the next press off for that
- * week whenever the send never finished. A sent mark would need a column,
- * and would let two presses at once both send; the window does neither.
+ * **It lives only the send window** until `markLinkSent`: the row does not say
+ * whether its email went, so a claim given its whole life at once would block the
+ * next press that long if the send never finished.
  *
- * **Held to `heldTo`** (#1379): the state the caller read that allows the
- * link, as SQL, checked by the claim itself, on the insert and on the
- * write over a link that ran out. A change since the read writes no link.
+ * **Held to `heldTo`**: the state the caller read that allows the link, checked
+ * again by the claim itself, on the insert and on the write over an old link.
  */
 export async function claimFreshEmailLink(
   db: Db,
@@ -362,11 +349,9 @@ function spendable(link: ReadLink, now: number) {
 
 /**
  * Spend a link (law 2), unsent, for the batch that writes the work it
- * authorises: guarded there, the spend and the work land together or not
- * at all, and nothing has to hand the link back. Two tabs opening one
- * link both read it unspent; only one spend lands. A link that ran out
- * since it was read is not spent. `heldTo`, where given, is the state the
- * caller read that allows the spend, as SQL, checked by the spend itself.
+ * authorises: guarded there, both land or neither does, and of two tabs only one
+ * spend lands. `heldTo` is the state the caller read that allows it, checked by
+ * the spend itself.
  */
 export function emailLinkSpend(
   db: Db,
@@ -381,10 +366,9 @@ export function emailLinkSpend(
 }
 
 /**
- * The read of whether this runner's address is confirmed, unsent — a seek
- * on `user`'s primary key, so at most one row — for a caller whose
- * `db.batch()` it rides in: the verification gate reads it beside the
- * terms gate's two (`auth/terms-gate.ts`).
+ * Whether this runner's address is confirmed, unsent, for a caller's
+ * `db.batch()`: the verification gate reads it beside the terms gate's rows
+ * (`auth/terms-gate.ts`).
  */
 export function emailConfirmationRead(
   // The wider handle `lib/sql/keyed-read` explains: every spelling of a
@@ -399,10 +383,8 @@ export function emailConfirmationRead(
 }
 
 /**
- * Whether this runner's address is confirmed: `true` or `false`, or
- * `undefined` when there is no such account. The one read of the fact;
- * the gate below decides what an absent account means.
- */
+`undefined` when there is no such account.
+*/
 export async function emailConfirmationOf(
   db: DrizzleD1Database<Record<string, unknown>>,
   userId: string,

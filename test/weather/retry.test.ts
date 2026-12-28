@@ -1,5 +1,6 @@
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
+import { ulid } from "ulidx";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -10,16 +11,18 @@ import {
   runs,
 } from "../../src/db/schema-core";
 import { env } from "../../src/env";
-import { newUlid, type Ulid } from "../../src/lib/ids";
+import { newUlid, ulidSchema, type Ulid } from "../../src/lib/ids";
 import { retryPendingWeather } from "../../src/modules/weather";
 import { handleScheduled } from "../../src/modules/dispatch";
 import {
   askedEpochs,
   mockVisualCrossing,
   pinNow,
+  visualCrossingObservationFixture,
 } from "./fixtures/visual-crossing-observation";
 import { gaveUpUpsert } from "../../src/modules/ops/gave-up/gave-up";
 import { nowSeconds } from "../../src/lib/now";
+import { upsertManualBand } from "../../src/modules/weather/store";
 import { gaveUpRow } from "../gave-up-rows";
 import { countRow } from "../rate-limit-rows";
 import { WEATHER_CALLS_PER_DAY } from "../../src/modules/weather/budget";
@@ -30,10 +33,18 @@ function coreDb() {
   return drizzle(env.DIALED_CORE);
 }
 
-async function insertPendingRun(
-  overrides: Partial<typeof runs.$inferInsert>,
-): Promise<Ulid> {
-  const id = newUlid();
+/**
+ * A run waiting for its weather, saved when it started unless `savedAt`
+ * says when: a run logged by hand says when it was saved in its id.
+ */
+async function insertPendingRun({
+  savedAt,
+  ...overrides
+}: Partial<typeof runs.$inferInsert> & {
+  readonly savedAt?: number;
+}): Promise<Ulid> {
+  const startedAt = overrides.startedAt ?? 1_768_485_600;
+  const id = ulidSchema.parse(ulid((savedAt ?? startedAt) * 1000));
   await coreDb()
     .insert(runs)
     .values({
@@ -194,6 +205,48 @@ describe("a Health run synced long after it ran (design 379)", () => {
   });
 });
 
+describe("a run logged by hand long after it was run (#2376)", () => {
+  it("has its five hours of tries from when it was saved", async () => {
+    await clearPendingRuns();
+    silenceWarn();
+    mockFetchJson({ unexpected: "shape" });
+    const startedAt = startedForWindowAge(48);
+    const saved = nowSeconds();
+    const runId = await insertPendingRun({
+      lat: 78.1,
+      lng: 38.1,
+      startedAt,
+      savedAt: saved,
+    });
+
+    pinNow(saved + 5 * HOUR - 1);
+    await retryPendingWeather(nothing);
+    expect(await statusOf(runId)).toBe("pending");
+
+    pinNow(saved + 5 * HOUR);
+    await retryPendingWeather(nothing);
+    expect(await statusOf(runId)).toBe("failed");
+    expect(await gaveUpRow("weather", runId)).toMatchObject({ tries: 5 });
+  });
+
+  it("does not take a phone's word for when its run was sent", async () => {
+    await clearPendingRuns();
+    silenceWarn();
+    mockFetchJson({ unexpected: "shape" });
+    const runId = await insertPendingRun({
+      source: "health",
+      lat: 78.3,
+      lng: 38.3,
+      startedAt: startedForWindowAge(48),
+      savedAt: nowSeconds(),
+    });
+
+    await retryPendingWeather(nothing);
+
+    expect(await statusOf(runId)).toBe("failed");
+  });
+});
+
 describe("ops.handleScheduled dispatches the weather retry cron", () => {
   it("writes its own heartbeat and reattaches pending runs", async () => {
     const runId = await insertPendingRun({ lat: 63.1, lng: 23.1 });
@@ -258,42 +311,6 @@ describe("retryPendingWeather counts what it actually did", () => {
       failed: 0,
     });
     expect(await statusOf(runId)).toBe("pending");
-  });
-
-  it("does not warn about exhaustion when nothing was exhausted", async () => {
-    await clearPendingRuns();
-    await insertPendingRun({
-      lat: 65.1,
-      lng: 25.1,
-      startedAt: startedForWindowAge(1),
-    });
-    mockFetchJson({ unexpected: "shape" });
-    const warn = silenceWarn();
-
-    await retryPendingWeather(nothing);
-
-    expect(warn).not.toHaveBeenCalledWith(
-      expect.stringContaining("exhausted"),
-      expect.anything(),
-    );
-  });
-
-  it("names the runs it gave up on", async () => {
-    await clearPendingRuns();
-    const runId = await insertPendingRun({
-      lat: 66.1,
-      lng: 26.1,
-      startedAt: startedForWindowAge(5),
-    });
-    mockFetchJson({ unexpected: "shape" });
-    const warn = silenceWarn();
-
-    await retryPendingWeather(nothing);
-
-    // The only trace an operator gets that a run stopped retrying.
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining("exhausted"), {
-      runIds: [runId],
-    });
   });
 
   it("gives up exactly at five hours, not a second before", async () => {
@@ -611,17 +628,12 @@ describe("the cap fails only what is still pending", () => {
       startedAt: startedForWindowAge(9),
     });
     mockVisualCrossing();
-    const warn = silenceWarn();
 
     const result = await retryPendingWeather(nothing);
 
     expect(result.failed).toBe(0);
     expect(await statusOf(runId)).toBe("attached");
     expect(await gaveUpRow("weather", runId)).toBeUndefined();
-    expect(warn).not.toHaveBeenCalledWith(
-      expect.stringContaining("exhausted"),
-      expect.anything(),
-    );
   });
 
   it("leaves a band saved since the read alone: not failed, not listed", async () => {
@@ -913,5 +925,173 @@ describe("one runner's many pending runs", () => {
     // The first runner's oldest are read, oldest first; their newest waits.
     expect(await statusOf(theirs[0] ?? newUlid())).not.toBe("pending");
     expect(await statusOf(theirs.at(-1) ?? newUlid())).toBe("pending");
+  });
+});
+
+/**
+One pass, and every line it logged at `log`.
+*/
+async function linesOfPass(): Promise<unknown[][]> {
+  silenceWarn();
+  const log = vi.spyOn(console, "log").mockImplementation(nothing);
+  await retryPendingWeather(nothing);
+  return log.mock.calls;
+}
+
+/**
+ * The hourly summary (#1889): one line a firing, from which an operator
+ * reads whether waiting runs were taken, recovered or failed, and why not.
+ */
+describe("the line each firing logs", () => {
+  const NOTHING_WAITING = {
+    limit: 50,
+    selected: 0,
+    attempted: 0,
+    attached: 0,
+    errored: 0,
+    awaitingHours: 0,
+    failures: {},
+    budgetDenied: 0,
+    stillPending: 0,
+    markedFailed: 0,
+    failedOnOneTry: 0,
+  };
+
+  function line(counts: Partial<typeof NOTHING_WAITING>) {
+    return [
+      ["[weather] retry cron: pass done", { ...NOTHING_WAITING, ...counts }],
+    ];
+  }
+
+  it("says so when nothing was waiting", async () => {
+    await clearPendingRuns();
+    expect(await linesOfPass()).toStrictEqual(line({}));
+  });
+
+  it("counts every way a run can come out of one pass", async () => {
+    await clearPendingRuns();
+    const spent = newUlid();
+    await coreDb()
+      .insert(rateLimits)
+      .values(
+        countRow("weather-runner", spent, WEATHER_CALLS_PER_DAY, nowSeconds()),
+      );
+    const startedAt = startedForWindowAge(1);
+    const answers: Readonly<Record<string, () => Promise<Response>>> = {
+      "75.1": () => Promise.resolve(new Response("", { status: 503 })),
+      "75.2": () => Promise.resolve(new Response("", { status: 503 })),
+      "75.3": () =>
+        Promise.reject(new DOMException("deadline", "TimeoutError")),
+      "75.4": () =>
+        Promise.resolve(Response.json(visualCrossingObservationFixture)),
+    };
+    for (const lat of [75.1, 75.2, 75.3, 75.4]) {
+      await insertPendingRun({ lat, lng: 35.1, startedAt });
+    }
+    await insertPendingRun({ userId: spent, lat: 75.5, lng: 35.1, startedAt });
+    // Its one hour is still inside the settling margin.
+    await insertPendingRun({ lat: 75.6, lng: 35.1, startedAt: nowSeconds() });
+    // Its runner set a band whose status write was lost: settled as that.
+    const banded = await insertPendingRun({ lat: 75.7, lng: 35.1, startedAt });
+    await upsertManualBand(banded, 4);
+    // Nowhere to ask about, so it is taken and not attempted.
+    await insertPendingRun({ startedAt });
+    vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      const lat = /timeline\/([\d.]+),/.exec(urlOf(input))?.[1] ?? "";
+      return answers[lat]?.() ?? Promise.reject(new TypeError(lat));
+    });
+
+    expect(await linesOfPass()).toStrictEqual(
+      line({
+        selected: 8,
+        attempted: 7,
+        attached: 2,
+        awaitingHours: 1,
+        failures: { "http-503": 2, timeout: 1 },
+        budgetDenied: 1,
+        stillPending: 6,
+      }),
+    );
+  });
+
+  it("counts a run whose attach threw, and one settled or deleted since the read", async () => {
+    await clearPendingRuns();
+    const startedAt = startedForWindowAge(1);
+    // Oldest first, so the first one's fetch is where the others change.
+    await insertPendingRun({ lat: 76.1, lng: 36.1, startedAt });
+    const settled = await insertPendingRun({
+      lat: 76.2,
+      lng: 36.1,
+      startedAt: startedAt + 60,
+    });
+    const deleted = await insertPendingRun({
+      lat: 76.3,
+      lng: 36.1,
+      startedAt: startedAt + 120,
+    });
+    const lost = await insertPendingRun({
+      lat: 76.4,
+      lng: 36.1,
+      startedAt: startedAt + 180,
+    });
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      if (urlOf(input).includes("76.1")) {
+        await coreDb()
+          .update(runs)
+          .set({ weatherStatus: "manual" })
+          .where(eq(runs.id, settled));
+        await coreDb().delete(runs).where(eq(runs.id, deleted));
+      }
+      return Response.json(visualCrossingObservationFixture);
+    });
+    await env.DIALED_CORE.exec(
+      `CREATE TRIGGER weather_settle_lost BEFORE UPDATE ON runs WHEN NEW.id = '${lost}' AND NEW.weather_status = 'attached' BEGIN SELECT RAISE(ABORT, 'weather_settle_lost'); END`,
+    );
+
+    let lines;
+    try {
+      lines = await linesOfPass();
+    } finally {
+      await env.DIALED_CORE.exec("DROP TRIGGER weather_settle_lost");
+    }
+
+    expect(lines).toStrictEqual(
+      line({
+        selected: 4,
+        attempted: 2,
+        attached: 1,
+        errored: 1,
+        stillPending: 1,
+      }),
+    );
+  });
+
+  it("tells a run given up on after its five hours from one that had a single try", async () => {
+    // Saved two days ago, so its window closed long since: it is pending
+    // because somebody pressed Retry.
+    await clearPendingRuns();
+    await insertPendingRun({
+      lat: 77.1,
+      lng: 37.1,
+      startedAt: startedForWindowAge(5),
+    });
+    const retried = await insertPendingRun({
+      lat: 77.2,
+      lng: 37.1,
+      startedAt: startedForWindowAge(48),
+    });
+    mockFetchJson({ unexpected: "shape" });
+
+    expect(await linesOfPass()).toStrictEqual(
+      line({
+        selected: 2,
+        attempted: 2,
+        failures: { "invalid-shape": 2 },
+        markedFailed: 2,
+        failedOnOneTry: 1,
+      }),
+    );
+    expect(await statusOf(retried)).toBe("failed");
+    expect(await gaveUpRow("weather", retried)).toMatchObject({ tries: 1 });
   });
 });

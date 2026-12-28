@@ -1,14 +1,12 @@
 /**
- * A request to remove an intimate image shared without consent (design
- * 136, decision D-117): the TAKE IT DOWN Act's path for someone who may
- * have no account. The form, the words and the reading of a pasted link,
- * shared by `/takedown` and the server, so neither restates the other.
+ * A request to remove an intimate image shared without consent (D-117): the
+ * TAKE IT DOWN Act's path for someone who may have no account. Shared by
+ * `/takedown` and the server, so neither restates the other.
  *
  * The Act's valid request has four parts, and the form asks for each: a
  * signature (the typed full name), where the image is (`location`), a
  * statement of good faith that it was shared without consent (`isAttested`),
- * and a way to reach the person asking (`email`). Placeholder words
- * throughout (design deltas item 58).
+ * and a way to reach the person asking (`email`).
  */
 import { z } from "zod";
 

@@ -17,10 +17,8 @@ import type { TokenLinkSent } from "../link";
 import { CREATE_WORDS } from "./CreateTokenSheet";
 
 /**
- * The owner's words (2026-12-13) for an account with no password, which
- * proves with an emailed link: the ask, its button, and what a press
- * that sent one (or found one live) says.
- */
+The button, and what a press says once a link is sent or found live.
+*/
 export const LINK_WORDS = {
   button: "Email me a link",
   sent: "Check your email. The link works once, within the hour.",
@@ -63,12 +61,8 @@ function useSendLink(
 }
 
 /**
- * API tokens for an account with no password (owner, 2026-12-11 and
- * 2026-12-13): in place of Create, the ask and "Email me a link". Once a
- * link is sent, or one is already live, the line that says to check the
- * email. Opened with a link that is spent, has run out or is not this
- * account's, that is said first. Past the hour's links to the address,
- * the band names when the next may go.
+ * In place of Create, for an account with no password: the ask and "Email me
+ * a link". A link already live reads the same as one just sent.
  */
 export function TokenLinkAsk({
   address,

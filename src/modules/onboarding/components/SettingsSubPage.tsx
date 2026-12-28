@@ -26,24 +26,20 @@ import { SwitchTagScope } from "./saved-switch";
 import { TotalsSwitch } from "./TotalsSwitch";
 
 /*
- * Its own file, apart from `Settings.tsx`, because the index route renders
- * `SettingsIndex` under its own `Page title` — and a screen has one h1
- * (Accessibility Contract rule 04). The sub-page frame's titled `Page`
- * sitting in the index's component file read as a second heading on that
- * screen to `one-h1-per-route`, which follows imports file by file.
+ * Its own file: the index route renders `Settings.tsx` under its own
+ * `Page title`, and `one-h1-per-route` follows imports file by file, so
+ * this titled `Page` there would count as a second h1.
  */
 
 /**
- * Where a sub-page's back link goes, and what it says. Settings, almost
- * always; the terms prompt from the account page a runner behind on the
- * terms reads, because there "the back link returns to the gate" (round 30
- * #4a, "‹ Terms").
+ * Where a sub-page's back link goes, and what it says: Settings by
+ * default, Account from Account's own pages, and the terms prompt from the
+ * account page a runner behind on the terms reads.
  */
 const BACKS = {
   settings: { link: { to: "/onboarding/settings" }, label: "Settings" },
   terms: { link: { to: "/account/terms" }, label: "Terms" },
-  // Account's own pages (email, password, username) go back to it, not
-  // past it to Settings (Round 62 · 361.2).
+  // Account's own pages go back to it, not past it to Settings.
   account: {
     link: { to: "/account/$section", params: { section: "sign-in" } },
     label: "Account",
@@ -75,17 +71,10 @@ export function SettingsBack({
 }
 
 /**
- * The frame every settings sub-page route wraps its one form in: the page
- * shell and the way back — round 22, item 20's "sub-pages keep [the tab
- * bar], with back."
- *
- * **Not the bell.** `BelledLayout` lives in `modules/notifications`, and a
- * module may only reach another module through its `index.ts`
- * (`no-cross-module-deep-imports`) — `BelledLayout` isn't part of that
- * barrel, only its route-file glue is. So each sub-page route still wraps
- * its own `<BelledLayout unreadCount={...}>` around this, the way
- * `modules/onboarding/functions.ts`'s `settingsSubPageData` keeps the
- * loader side of the same boundary.
+ * The frame every settings sub-page wraps its form in: the page shell and
+ * the way back. **Not the bell**: `BelledLayout` is `notifications`', and
+ * a module reaches another only through its `index.ts`, so each route
+ * wraps its own around this.
  */
 export function SettingsSubPage({
   title,
@@ -97,8 +86,6 @@ export function SettingsSubPage({
   children: ReactNode;
 }>): JSX.Element {
   return (
-    // The back link above the title, where Design 169.1 puts it, sharing
-    // its row with the phone's bell.
     <Page title={title} width="column" back={<SettingsBack to={back} />}>
       {children}
     </Page>
@@ -111,10 +98,6 @@ const SECTION_TITLES: Readonly<Record<SettingsSection, string>> = {
   calibration: "How you run",
 };
 
-/**
- * One of a sub-page's groups: a mono kicker over what it holds, as U1's
- * groups are headed.
- */
 function SubPageGroup({
   title,
   children,
@@ -155,15 +138,12 @@ type SectionPageProps = Readonly<{
    */
   markPrivacySeen: () => Promise<unknown>;
   /**
-   * How you run's form: O1's question, started on what is saved (#1134).
-   * Everything but the start, which this page reads from `current`.
+   * How you run's form, all but its start, which this page reads from
+   * `current`.
    */
   calibrate: Omit<CalibrateFormProps, "start">;
 }>;
 
-/**
- * One sub-page: its title, the way back, and its own small form.
- */
 export function SettingsSectionPage(props: SectionPageProps): JSX.Element {
   const { section, current, saveUnits, calibrate } = props;
   return (
@@ -189,33 +169,20 @@ export function SettingsSectionPage(props: SectionPageProps): JSX.Element {
   );
 }
 
-/**
- * The line that opens Privacy's switches, under the rule (Design 382):
- * the form keeps its Save, and these do not need one.
- */
 export const SWITCHES_HINT = "These switches save as you flip them.";
 
 /**
- * Privacy's three groups, each saving its own way (round 38 #61c, round
- * 41 #86b): WHO SEES NEW RUNS is a form with its Save, its legend the
- * group's kicker (round 42 #92); PUBLIC PROFILE and
- * ANONYMOUS TOTALS save on toggle, so they sit after the form's end,
- * outside it, under a rule. Design 382 (superseding R54·166.3) opens them
- * with `SWITCHES_HINT`, and draws SAVED beside the switch that last saved,
- * one tag for the page (`SwitchTagScope`). A failure in either is §4a's
- * NOT CHANGED in its own group, with NOT SAVED beside the switch. The
- * switches come after the form, so Tab never passes them between its
- * field and its Save.
+ * Privacy's three groups. WHO SEES NEW RUNS is a form with its Save;
+ * PUBLIC PROFILE and ANONYMOUS TOTALS save as they switch, so they sit
+ * after the form, outside it, and Tab never passes them between its field
+ * and its Save.
  *
  * **One status region for the page** (Accessibility Contract rule 08):
- * the form's "Privacy saved." and the switches' "Saved." or "Not changed"
- * all go to it, the latest said. The tags are for the eye only.
+ * the form's status and the switches' all go to it, the latest said.
  *
  * **The profile switch reaches into NEW RUNS**, so its saved state lives
  * here: the PUBLIC row shows only while the profile is public, and
- * turning the profile off can move a PUBLIC default to SHARED. NEW RUNS is
- * keyed by the profile's state, so it starts again from the saved default
- * whenever its rows change, never holding a pick it no longer offers.
+ * turning the profile off can move a PUBLIC default to SHARED.
  */
 function PrivacySections({
   current,
@@ -247,9 +214,8 @@ function PrivacySections({
             defaultAudience: privacy.savedDefault,
             publicProfile: privacy.profile.publicProfile,
           }}
-          // A form, so not read again after a refusal (design 321), as A3
-          // is not: the read would start it again and take its band away.
-          // The band says why, and a reload shows the default as it is.
+          // Not read again after a refusal: that would remount the form
+          // and take away the band that says why.
           saveSharing={async ({ data }) => {
             const saved = await saveSharing({
               data: {
@@ -294,11 +260,9 @@ function PrivacySections({
 }
 
 /**
- * What Privacy holds of its saved state between saves: the PUBLIC PROFILE
- * pair, the default they may move, and each control's revision (design
- * 321, #1403), kept from each save's answer. When the page is read again
- * (after a press refused for holding an old revision) it starts again
- * from what was read, so the next press holds the newer revisions.
+ * Privacy's saved state between saves, with each control's revision, kept
+ * from each save's answer. When the page is read again it starts from
+ * what was read, so the next press holds the newer revisions.
  */
 function usePrivacyState(current: CurrentSettings) {
   const [loaded, setLoaded] = useState(current);
@@ -347,9 +311,6 @@ function groupRevisionsOf(current: CurrentSettings) {
   return { publicProfile, publicCloset, defaultAudience };
 }
 
-/**
-The PUBLIC PROFILE pair, from what was read or what a save answered.
-*/
 function profileOf(
   state: Readonly<{ publicProfile: boolean; publicCloset: boolean }>,
 ) {
@@ -382,10 +343,8 @@ async function stampQuietly(stamp: () => Promise<unknown>): Promise<void> {
 }
 
 /**
- * PUBLIC PROFILE: round 41 #86b's switches under a handle, and before one
- * (round 42 #92) no switch — the line and "Pick a username" under the
- * kicker alone.
- * Once the sheet saves a handle, the switches appear, focused.
+ * PUBLIC PROFILE: with no handle, a line and "Pick a username" and no
+ * switch. Once the sheet saves a handle, the switches appear, focused.
  */
 function PublicProfileGroup({
   initialHandle,
@@ -425,18 +384,14 @@ function PublicProfileGroup({
   );
 }
 
-/**
-Round 38 #61c's rule between Privacy's groups, in --hairline-2.
-*/
 function GroupRule(): JSX.Element {
   return <hr className="m-0 border-0 border-t border-hairline-2" />;
 }
 
 /**
- * One page of a sectioned settings route — the account's (ACC-7, ACC-8,
- * ACC-11) — picked by its section: the section's title over its form.
- * The route builds every section's form and this shows the one asked for,
- * so the route holds no choice of its own.
+ * One page of a sectioned settings route. The caller builds every
+ * section's form and this shows the one asked for, so a route holds no
+ * choice of its own.
  */
 export function PickedSubPage<TSection extends string>({
   section,

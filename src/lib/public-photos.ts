@@ -44,9 +44,6 @@ export function newPublicPhotoKey(): string {
   );
 }
 
-/**
-The URL a copy is served at.
-*/
 export function publicPhotoUrl(origin: string, key: string): string {
   return `${origin}/${key}`;
 }

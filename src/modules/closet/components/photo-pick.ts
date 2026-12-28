@@ -13,7 +13,6 @@ import { dotted, type FileWell } from "../../../ui";
  */
 export function garmentPhotoCopy() {
   return {
-    // The dot drawn, a comma said (owner, 2026-12-10, #1639).
     kicker: dotted("Photo", "optional"),
     label: "Add a photo",
     wideLabel: "Drop a photo, or browse",

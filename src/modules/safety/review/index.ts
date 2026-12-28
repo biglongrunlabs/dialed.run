@@ -9,12 +9,15 @@ export {
 } from "./removed-fingerprints";
 export {
   enqueueForReview,
+  enqueueUnderBar,
   firstReportHidingAtOnce,
+  openedUnderBar,
   openRow,
   openSubject,
   pendingReviewCount,
   waitingBySource,
   releaseStaleClaims,
+  reopenForUnread,
   type ResolveOutcome,
   resolveReview,
   reviewResolution,

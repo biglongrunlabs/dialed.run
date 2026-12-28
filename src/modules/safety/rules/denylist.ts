@@ -1,13 +1,6 @@
 /**
- * Link hygiene for product URLs (packet §3).
- *
- * https-only is already enforced in 101, so this file owns the half that
- * was not: the denylist check, and the bare domain the UI renders next to
- * the link text so a runner can see where a link goes before following it.
- *
- * `rel="ugc nofollow"` belongs to whichever component renders the
- * anchor, not here — a function that returns a domain has no business
- * knowing about HTML attributes.
+ * The denylist check for product URLs (packet §3). The https-only rule and the
+ * domain shown beside a link are `lib/domain`'s.
  */
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 import type { drizzle } from "drizzle-orm/d1";
@@ -38,8 +31,8 @@ function db() {
 
 /**
  * A host and every parent domain above it: `shop.spam.example` is
- * `shop.spam.example` and `spam.example`. A denied row is a registrable
- * host (contracts), so denying it denies everything under it (design 163,
+ * `shop.spam.example` and `spam.example`. A denied row is a host, which may
+ * be a subdomain, and denying it denies everything under it (design 163,
  * owner Q2). The last label alone is never one: it is a TLD, and no
  * reviewer means "every .com".
  */
@@ -77,23 +70,15 @@ async function deniedAmong(
 }
 
 /**
- * Which of these links are denied: by their own domain, or by the domain
- * enrichment found they land on (R-176, design 171). The answer holds the
- * links exactly as given, so a caller asks `denied.has(url)`.
+ * Which of these links are denied, by their own domain or the one enrichment
+ * found they land on (R-176, design 171). Holds the links exactly as given.
  *
- * **The one rule** (design 163). The save's refusal and every surface that
- * shows a link ask this, so a link cannot be refused at save and shown
- * somewhere else, or the reverse — and a link that redirects somewhere
- * denied is refused and hidden exactly like one typed there.
+ * **The one rule** (design 163): a save's refusal and every surface that shows
+ * a link ask this, so the two cannot disagree. The handle is the caller's: a
+ * save reads the primary, a page its replica.
  *
- * The handle is the caller's: a save's refusal reads the primary, and a
- * page reads its replica (owner Q4), where a new denial lands within the
- * same minute its cache already accepts.
- *
- * A link we cannot parse, or that is not https, is never in the answer —
- * it is invalid, which is a different answer with a different message,
- * and conflating them would tell a runner their perfectly good link was
- * blocked. A batch with no valid link makes no read.
+ * A link that is not valid https is never in the answer: it is invalid, not
+ * blocked.
  */
 export async function deniedLinksOf(
   database: Db,
@@ -223,15 +208,9 @@ export async function denyDomain(
 }
 
 /**
- * Takes a domain off the denylist (#1166; owner, 2026-11-29): the row the
- * Desk showed, by its domain and when it was added, so a retried Undeny
- * cannot delete a newer denial of the same domain. Nothing references
- * the row, and every surface asks `deniedLinksOf` at each read, so a link
- * the denial hid shows again at its next read.
- *
- * Held to the row as shown (`heldDelete`): a denial already gone is done,
- * and a newer denial of the domain standing where the press looked is
- * refused, so the page reads it again.
+ * Takes a domain off the denylist, held to the row the Desk showed
+ * (`heldDelete`): a denial already gone is done, and a newer denial of the
+ * domain is refused, so a retried Undeny cannot delete it.
  */
 export async function undenyDomain(
   domain: string,
@@ -245,7 +224,6 @@ export async function undenyDomain(
   );
 }
 
-// The row a denial is: its domain, and when it was added.
 function denialAt(domain: string, createdAt: number) {
   return and(
     eq(domainDenylist.domain, domain),

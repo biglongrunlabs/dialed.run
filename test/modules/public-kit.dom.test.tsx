@@ -23,7 +23,7 @@ import {
   useSignedInAfterLoad,
 } from "../../src/modules/feed/public-web/components/PublicFrame";
 import type { PublicKit } from "../../src/modules/feed/public-web/public-kit-shape";
-import { ACTION_PILL, INK_PILL_INLINE } from "../../src/ui";
+import { ACTION_PILL_UNTIL_WIDE, BAR_INK_PILL } from "../../src/ui";
 
 /**
  * `/kit/<id>` and its not-public twin (round 41 #86c, #86f).
@@ -405,7 +405,7 @@ describe("the public kit, signed out", () => {
     );
     const ask = invite.getByRole("link", { name: "Request access" });
     expect(ask).toHaveAttribute("href", "https://dialed.run/invite");
-    // R55·219, R41: the ink card, its pill pink and full width.
+    // R55·219, R41: the ink card, with its pill.
     expect(document.querySelector("[data-part='invite']")).toHaveAttribute(
       "data-ground",
       "ink",
@@ -415,14 +415,14 @@ describe("the public kit, signed out", () => {
       "bg-ground",
       "p-5",
     );
-    // The pink pill (R61·334.1), 44 where it was 48, at the card's width.
+    // Pink below 720 and ink from there, where the bar shows the pink one
+    // (R62·343), hugging its words (R62·347.3).
     expect(ask).toHaveClass(
       "target",
-      "w-full",
       "no-underline",
-      ...ACTION_PILL.split(" "),
+      ...ACTION_PILL_UNTIL_WIDE.split(" "),
     );
-    expect(ask).not.toHaveClass("min-h-control");
+    expect(ask).not.toHaveClass("w-full");
     // R55·176: the cross-link is quiet text with a bold ink underlined link.
     const create = invite.getByRole("link", { name: "Create an account" });
     expect(create).toHaveAttribute("href", "/join");
@@ -532,11 +532,11 @@ describe("the public kit, once the browser knows who is looking", () => {
     expect(
       await screen.findByRole("link", { name: "Open in the app" }),
     ).toHaveAttribute("href", `/feed/entry/${ID}`);
-    // The ink pill beside the wordmark, hugging its words.
+    // The ink pill beside the wordmark, 44 in a bar (R62·347.1).
     expect(link("Open in the app")).toHaveClass(
       "target",
       "no-underline",
-      ...INK_PILL_INLINE.split(" "),
+      ...BAR_INK_PILL.split(" "),
     );
     // One slot, never both (round 42 #90).
     const bar = document.querySelector<HTMLElement>("[data-part='top-bar']");

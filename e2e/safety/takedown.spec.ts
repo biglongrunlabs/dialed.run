@@ -35,6 +35,7 @@ import {
 
 test("a copy posted again waits on Review, saying what it matched", async ({
   page,
+  afterwards,
 }) => {
   const runnerId = newUlid();
   const handle = handleOf("poster");
@@ -50,6 +51,24 @@ test("a copy posted again waits on Review, saying what it matched", async ({
   const copyRunId = newUlid();
   const copyEntryId = newUlid();
   const copyPhotoId = newUlid();
+  afterwards(async () => {
+    await withLocalDb(async ({ core }) => {
+      await core
+        .delete(reviewQueue)
+        .where(eq(reviewQueue.subjectId, copyPhotoId));
+      await core.delete(entryPhotos).where(eq(entryPhotos.id, copyPhotoId));
+      await core.delete(outfitEntries).where(eq(outfitEntries.id, copyEntryId));
+      await core.delete(runs).where(eq(runs.id, copyRunId));
+      await core
+        .delete(removedFingerprints)
+        .where(eq(removedFingerprints.id, keptId));
+      await core
+        .delete(moderationActions)
+        .where(eq(moderationActions.id, removalId));
+    });
+    await removeRunnerRows([runnerId]);
+  });
+
   const copyPhotoKey = `entries/${runnerId}/${copyEntryId}/${copyPhotoId}`;
 
   await seedRunnerRow(runnerId, handle);
@@ -114,42 +133,24 @@ test("a copy posted again waits on Review, saying what it matched", async ({
   });
   await putSamplePhotos([copyPhotoKey]);
 
-  try {
-    await signInAsOperator(page);
-    await page.goto("/desk/review");
-    await hydrated(page);
-    // Its Review row, by the row's own label: the photo may also show in
-    // an earlier run's "Matching photos".
-    const copy = queueRowFor(page, copyPhotoId);
-    await copy.scrollIntoViewIfNeeded();
-    await expect(copy.locator("[data-part='removed-match']")).toContainText(
-      "A close match to an image removed as intimate on",
-    );
-    await expect(copy.locator("[data-part='removed-match']")).toContainText(
-      "1 bit apart.",
-    );
-    await expect(copy).toContainText("[held on upload]");
-    // Round 41 #84: the removed original stands in as a frame, never shown.
-    const removedTile = copy.locator("[data-part='removed-tile']");
-    await expect(removedTile).toContainText(firstPhotoId);
-    await expect(removedTile).toContainText("1 bit · removed");
-    await expect(removedTile).toContainText(`@${handle}`);
-    await expect(removedTile.locator("img")).toHaveCount(0);
-  } finally {
-    await withLocalDb(async ({ core }) => {
-      await core
-        .delete(reviewQueue)
-        .where(eq(reviewQueue.subjectId, copyPhotoId));
-      await core.delete(entryPhotos).where(eq(entryPhotos.id, copyPhotoId));
-      await core.delete(outfitEntries).where(eq(outfitEntries.id, copyEntryId));
-      await core.delete(runs).where(eq(runs.id, copyRunId));
-      await core
-        .delete(removedFingerprints)
-        .where(eq(removedFingerprints.id, keptId));
-      await core
-        .delete(moderationActions)
-        .where(eq(moderationActions.id, removalId));
-    });
-    await removeRunnerRows([runnerId]);
-  }
+  await signInAsOperator(page);
+  await page.goto("/desk/review");
+  await hydrated(page);
+  // Its Review row, by the row's own label: the photo may also show in
+  // an earlier run's "Matching photos".
+  const copy = queueRowFor(page, copyPhotoId);
+  await copy.scrollIntoViewIfNeeded();
+  await expect(copy.locator("[data-part='removed-match']")).toContainText(
+    "A close match to an image removed as intimate on",
+  );
+  await expect(copy.locator("[data-part='removed-match']")).toContainText(
+    "1 bit apart.",
+  );
+  await expect(copy).toContainText("[held on upload]");
+  // Round 41 #84: the removed original stands in as a frame, never shown.
+  const removedTile = copy.locator("[data-part='removed-tile']");
+  await expect(removedTile).toContainText(firstPhotoId);
+  await expect(removedTile).toContainText("1 bit · removed");
+  await expect(removedTile).toContainText(`@${handle}`);
+  await expect(removedTile.locator("img")).toHaveCount(0);
 });
