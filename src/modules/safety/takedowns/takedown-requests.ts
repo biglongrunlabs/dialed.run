@@ -80,7 +80,7 @@ import {
 import { adminUserIds } from "../rules";
 import { REMOVAL_DUE_SECONDS, removalDueLabel } from "../rules";
 import { subjectCacheTagsOf } from "../rules";
-import { givenBackNotice, hiddenNotice } from "../notices";
+import { subjectAuthorNotice, givenBackNotice } from "../notices";
 import { otherPhotosOf, type OtherPhotos } from "../review";
 import { photoMatchesOf, type PhotoMatches } from "../review";
 import {
@@ -784,7 +784,13 @@ function holdNotice(
   subject: TakedownSubject,
   onlyIf: SQL,
 ): Promise<BatchItem<"sqlite">[]> {
-  return hiddenNotice(db, subject.subjectType, subject.subjectId, onlyIf);
+  return subjectAuthorNotice(
+    db,
+    "hidden",
+    subject.subjectType,
+    subject.subjectId,
+    onlyIf,
+  );
 }
 
 /**

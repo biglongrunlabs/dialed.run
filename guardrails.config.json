@@ -582,6 +582,11 @@
       "count": 1
     },
     {
+      "key": "test/architecture/workflow-jobs.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- two small interfaces, a workflow's jobs and closet's PairWith, that look alike only as lists of fields",
+      "reason": "Semantic clone detection reports skeletons. These two describe different things (a job in a CI workflow file, and a chip on a closet piece's page), share no field but by chance, and will change for different reasons; a shared type would tie a test helper to a feature module.",
+      "count": 1
+    },
+    {
       "key": "test/feed/helpers.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- the shape of a test factory, twice: params -> newUlid -> insert -> return id. The tables, columns and defaults differ, and merging them would mean one factory generic over its own row",
       "reason": "Semantic clone detection reports skeletons, so it matches two shapes whether or not they are the same idea. This one: the shape of a test factory, twice: params -> newUlid -> insert -> return id. The tables, columns and defaults differ, and merging them would mean one factory generic over its own row.",
       "count": 1

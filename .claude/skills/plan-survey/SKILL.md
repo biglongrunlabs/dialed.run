@@ -40,7 +40,7 @@ owner asks, not on a schedule they haven't set up.
 - Read the tracker into it. These are the build's inputs, read-only:
 
   ```sh
-  gh issue list -R ddteeter/dialed.run --state all --limit 500 \
+  gh issue list -R biglongrunlabs/dialed.run --state all --limit 500 \
     --json number,title,state,stateReason,labels,milestone,closedAt,createdAt,url > "$OUT/issues.json"
   npm run -s track -- list all --json > "$OUT/project.json"
   ```

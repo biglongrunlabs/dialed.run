@@ -9,7 +9,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Issues here are public and permanent. Leave out personal details, and report a security problem [privately](https://github.com/ddteeter/dialed.run/security/advisories/new) instead.
+        Issues here are public and permanent. Leave out personal details, and report a security problem [privately](https://github.com/biglongrunlabs/dialed.run/security/advisories/new) instead.
   - type: input
     id: trigger
     attributes:

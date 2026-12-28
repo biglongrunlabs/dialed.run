@@ -86,14 +86,14 @@ views {
     opt 'Approve' {
       // source: src/modules/feed/moderation/moderation.ts decideReview; src/modules/safety/review/review.ts resolveReview, openRow
       operator -> cf.app.feed.decideReview 'presses Approve'
-      // source: src/modules/safety/review/review.ts decide (db.batch), reviewResolution, heldFor, subjectWriters, approvedPhotoStatus, publishedOnApprove, decisionNotices, authorKeptNotice, automaticSources, notHeldByRequest, enqueueForReview; src/modules/safety/notices/notices.ts reporterNotices, keptNotice, screeningNotice, SCREENING_NOTICES
+      // source: src/modules/safety/review/review.ts decide (db.batch), reviewResolution, heldFor, subjectWriters, approvedPhotoStatus, publishedOnApprove, decisionNotices, authorKeptNotice, automaticSources, notHeldByRequest, enqueueForReview; src/modules/safety/notices/notices.ts reporterNotices, subjectAuthorNotice, hiddenForReview, screeningNotice, SCREENING_NOTICES
       cf.app.feed.decideReview -> cf.coreDb 'settles the row approved, puts the photo back, and tells the reporters and the author, in one batch' {
         notes '''
           **Guard: held to the row as shown,** and to no report that hides at once filed after the page was read. Such an Approve settles nothing, and the reloaded page shows the report. A report of any other reason filed since refuses nothing: the Approve lands, and its last write opens the row again, so a person reads that report too.
 
           A photo the screener answered for, or never will, is published, and one only reports too few to hide it put here stays as public as it was. Any other goes back to pending, for the screener to see first. A photo a copyright takedown hid, or a removal request still holds, stays where it is.
 
-          The notices are rows in the app. A reporter is told only of a report filed by the time the page was read. The author is told when enough reports to hide the photo last put the row in Review, whether or not they hid it, or when an automatic check held it and it is still held. They are never told while a removal request holds it: that request\'s own decision tells them.
+          The notices are rows in the app. A reporter is told only of a report filed by the time the page was read. The author is told when the photo is still hidden as the batch gives it back, by reports or by an automatic check that held it. They are never told while a removal request holds it: that request\'s own decision tells them.
         '''
       }
       // source: src/modules/dispatch/scheduled.ts runScreeningRetry; src/modules/safety/screening/retry.ts retryPendingScreenings; src/modules/safety/screening/screening.ts pendingEntryPhotos (50, random order); src/modules/ops/desk/crons.ts cronRegistry (15 * * * *)

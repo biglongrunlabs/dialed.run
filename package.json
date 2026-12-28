@@ -180,7 +180,7 @@
   "description": "A virtual wardrobe for runners: log what you wore, on which run, in which weather.",
   "repository": {
     "type": "git",
-    "url": "https://github.com/ddteeter/dialed.run.git"
+    "url": "https://github.com/biglongrunlabs/dialed.run.git"
   },
   "engines": {
     "node": "^24.20.0 || >=26",
