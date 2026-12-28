@@ -173,12 +173,14 @@ function positionFrom(lat: unknown, long: unknown): Position | undefined {
  * a GPS fix has no start position of its own, and is still an outdoor run
  * (#2273). A treadmill's records carry no place at all.
  */
-function firstFix(records: readonly RecordMesg[] = []): Position | undefined {
-  for (const { positionLat, positionLong } of records) {
-    const position = positionFrom(positionLat, positionLong);
-    if (position !== undefined) return position;
-  }
-  return undefined;
+function firstFix(
+  records: readonly RecordMesg[] | undefined,
+): Position | undefined {
+  const fix = records?.find(
+    (record) =>
+      positionFrom(record.positionLat, record.positionLong) !== undefined,
+  );
+  return positionFrom(fix?.positionLat, fix?.positionLong);
 }
 
 export const fitSource: RunSource = {

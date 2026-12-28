@@ -1555,6 +1555,32 @@ describe("A1: the parsed card", () => {
     expect(retime.mock.calls[2]?.[0].data.shownStartedAt).toBe(since);
   });
 
+  it("forgets what was typed once the start has moved, so a later re-read fills the field", async () => {
+    const user = setupUser();
+    const retime = vi
+      .fn<Retime>()
+      .mockResolvedValueOnce("moved")
+      .mockResolvedValue("refused");
+    const getOutcome = vi.fn<GetOutcome>(parsed());
+    await renderWithRouter(form({ getOutcome, retime }));
+    await user.upload(dropInput(), gpx());
+    await user.click(
+      await screen.findByRole("button", { name: "6:04 AM Change" }),
+    );
+    await user.clear(screen.getByLabelText("Start time"));
+    await user.type(screen.getByLabelText("Start time"), "07:34");
+    await user.click(screen.getByRole("button", { name: "Get weather" }));
+    await user.click(
+      await screen.findByRole("button", { name: "7:34 AM Changed" }),
+    );
+    getOutcome.mockImplementation(parsed({ startedAt: SAT_MORNING + 30 * 60 }));
+
+    await user.click(screen.getByRole("button", { name: "Get weather" }));
+
+    await screen.findByText(/The start time is 6:34 AM/u);
+    expect(screen.getByLabelText("Start time")).toHaveValue("06:34");
+  });
+
   it("treats a refused correction as a failure: nothing changed", async () => {
     const user = setupUser();
     const retime = vi.fn<Retime>(() => Promise.resolve("refused"));
