@@ -3,14 +3,9 @@ import type { JSX } from "react";
 import type { VerdictCoverage } from "../lib/contracts";
 
 /**
- * The two encoding channels design round 6 §AB settled, as the only two
- * components allowed to draw them.
- *
- * The question that decided it: *which axis has a non-hue channel it
- * actually wants?* Coverage is ordinal — none to all — and ink density
- * says that natively. Verdict is a direction around a centre, which
- * density cannot say at all. So coverage moved, and hue became verdict's
- * alone, everywhere and permanently.
+ * The two encoding channels. Coverage is ordinal, so ink density says it and
+ * hue never does; verdict is a direction around a centre, which density cannot
+ * say, so it takes position and hue.
  */
 
 /**
@@ -26,13 +21,8 @@ const COVERAGE_FILL: Readonly<Record<CoverageLevel, string>> = {
 };
 
 /**
- * A coverage swatch: solid, 135° hatch, or hairline.
- *
- * **Decorative, and deliberately.** *"The counts are there so the reading
- * never depends on the swatch"* — every caller prints the level as a word
- * or a number beside this, so the mark is redundancy rather than the
- * message. A screen reader that announced "partial, partial" would be
- * reading the same fact twice.
+ * A coverage swatch: solid, 135° hatch, or hairline. Decorative: every caller
+ * says the level in words beside it, so a reader is not told twice.
  */
 export function CoverageMark({
   level,
@@ -40,8 +30,7 @@ export function CoverageMark({
 }: Readonly<{
   level: CoverageLevel;
   /**
-   * `swatch` beside a word; `cell`, one band's cell in the Call's strip,
-   * filling its track (R55·231); `key`, the legend's 12 square.
+   * `swatch` sits beside a word; `cell` fills its track; `key` is a 12 square.
    */
   size?: keyof typeof COVERAGE_SIZE;
 }>): JSX.Element {
@@ -78,32 +67,21 @@ const EMPTY_SLOT = "border border-hairline-2";
 const VERDICT_INK: Readonly<Record<VerdictKind, string>> = {
   cold: "bg-action",
   dialed: "bg-teal",
-  // Full-strength ink, not `text-night/30`: opacity never encodes meaning
-  // (§AB rule 04), and the tint it replaced was both indistinguishable
-  // from its neighbours and under-contrast.
+  // Full-strength grey, never a tint: opacity never encodes meaning (§AB rule
+  // 04).
   warm: "bg-quiet",
 };
 
 /**
- * The three-slot verdict mark: **the position of the filled slot carries
- * the meaning, and hue repeats it.**
- *
- * The row this replaces had one channel — hue, on three identical dots,
- * with warm at 30% ink. That is a three-way distinction carried by colour
- * alone, which is the same failure §Forms & failure rules out for errors,
- * and the 30% made it a contrast failure as well.
- *
- * Decorative here because every caller names the verdict in words beside
- * it. Position, hue and the word are three redundant channels; this
- * component is two of them.
+ * The three-slot verdict mark: the filled slot's position carries the meaning
+ * and hue repeats it, so it never rests on colour alone. Decorative: every
+ * caller names the verdict in words beside it.
  */
 export function VerdictMark({
   kind,
 }: Readonly<{ kind: VerdictKind }>): JSX.Element {
   return (
-    // R55·209a, AB3's slots: square and 16 tall, 2 apart, an empty one a
-    // hairline outline, so the mark that carries the verdict by position
-    // is no longer the smallest thing in its row.
+    // An empty slot is outlined, so the filled one's position can be read.
     <span aria-hidden="true" data-verdict={kind} className="flex gap-0.5">
       {SLOTS.map((slot) => (
         <span

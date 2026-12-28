@@ -37,11 +37,9 @@ export type ImportExtension = (typeof IMPORT_EXTENSIONS)[number];
 const MEGABYTE = 1024 * 1024;
 
 /**
- * The most bytes a run file of each format may be (SA-L23; the owner,
- * 2026-11-18). A cap for each, because the formats are not the same size
- * for the same run: a `.fit` is the watch's own compact record, and ten
- * megabytes of one is days of running, where a `.gpx` or `.tcx` is text
- * and a long run recorded every second is tens of megabytes.
+ * The most bytes a run file of each format may be. A `.fit` is the watch's
+ * compact record, so ten megabytes is days of running; a `.gpx` or `.tcx` is
+ * text, and a long run can be tens of megabytes.
  */
 export const IMPORT_BYTE_CAPS = {
   fit: 10 * MEGABYTE,
@@ -50,25 +48,19 @@ export const IMPORT_BYTE_CAPS = {
 } as const satisfies Record<ImportExtension, number>;
 
 /**
- * The most any run file may be: the largest format's cap. What a request
- * is held to before its file's format is read (the upload's validator, the
- * request body's cap, a Garmin download). `checkUpload` then holds the
- * file to its own format's.
+ * The largest format's cap: what a request is held to before its file's
+ * format is read.
  *
  * Written out, not computed from the table: a call at this module's scope
- * moved every module's server-function stubs into the entry chunk, as a
- * template in the sentences below does (measured 2026-11-18, +33 kB). A
- * test pins it to the table's largest.
+ * moved every module's server-function stubs into the entry chunk (+33 kB).
+ * A test pins it to the table's largest.
  */
 export const MAX_IMPORT_BYTES = 25 * MEGABYTE;
 
 /**
- * The extension of a path, if it is one we can import — the last one, in
- * any case, so `RUN.GPX` reads and `run.gpx.zip` does not.
- *
- * The *rule* for what counts lives here, once. Callers decide what a miss
- * means: an upload refuses with copy the runner reads, while an unreadable
- * R2 key is an internal parse failure.
+ * The extension of a path, if it is one we can import: the last one, in any
+ * case, so `RUN.GPX` reads and `run.gpx.zip` does not. Callers decide what a
+ * miss means.
  */
 export function importExtensionOf(path: string): ImportExtension | undefined {
   const lower = path.toLowerCase();
@@ -76,12 +68,9 @@ export function importExtensionOf(path: string): ImportExtension | undefined {
 }
 
 /**
- * A1's sentences for a file refused before it is read (round 22, "A1 Parse
- * failed": *"wrong type → 'That's not a GPX, TCX or FIT file.'"*). `empty`
- * is the one the upload step always refused with. `tooLarge` names the
- * format and its cap, and for a text format says what to do instead (the
- * owner, 2026-11-18): the watch's own FIT file of the same run is far
- * smaller.
+ * A1's sentences for a file refused before it is read. A text format's
+ * `tooLarge` suggests FIT, because the watch's own file of the same run is
+ * far smaller.
  */
 export const UPLOAD_REFUSALS = {
   wrongType:
@@ -100,13 +89,9 @@ export const UPLOAD_REFUSALS = {
 } as const;
 
 /**
- * Whether a file can be sent, judged before a byte of it is read: the
- * extension it will be parsed as, or the sentence refusing it.
- *
- * Asked by the well, which marks the field and sends nothing, and by
- * `startImport`, which refuses the same file for the same reason if one
- * arrives anyway — one rule, run twice, as the Form Contract asks. The
- * extension rides along in the answer so the server never asks twice.
+ * Whether a file can be sent, judged before a byte of it is read. One rule,
+ * run twice: by the well, which then sends nothing, and by `startImport`,
+ * for a file that arrives anyway.
  */
 export type UploadCheck =
   | Readonly<{ ok: true; extension: ImportExtension }>

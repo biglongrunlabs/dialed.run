@@ -39,6 +39,7 @@ import { expect, scene, test } from "../support/demo";
 test.use({ storageState: storageStateFor("verdict") });
 import { withLocalDb } from "../support/local-db";
 import { nowSeconds } from "../../src/lib/now";
+import { insertObservation } from "../../test/weather-rows";
 
 /** Layout stamps html[data-hydrated] once React attaches; driving
  *  controlled inputs before that races hydration's state reset. */
@@ -83,7 +84,8 @@ test("log a verdict on your own run: pick it, flag an item, read the receipt", a
   // Seed a run and an un-verdicted entry owned by the account that just
   // signed up — the verdict screen is owner-only, so the rows have to
   // belong to this user rather than a fixture one.
-  const startedAt = nowSeconds() - 3600;
+  // Three hours back, so its hour has settled and its weather is in.
+  const startedAt = nowSeconds() - 3 * 3600;
   const priorStart = (daysAgo: number): number => startedAt - daysAgo * 86_400;
   await withLocalDb(async ({ core }) => {
     const [row] = await core
@@ -182,22 +184,18 @@ test("log a verdict on your own run: pick it, flag an item, read the receipt", a
       [observationId, startedAt],
       ...priors.map((prior) => [newUlid(), priorStart(prior.daysAgo)] as const),
     ] as const) {
-      await weather
-        .insert(weatherObservations)
-        .values({
-          id,
-          latR,
-          lngR,
-          hourBucket: Math.floor(at / 3600),
-          tempC: 6,
-          feelsLikeC: 4,
-          humidity: 70,
-          windKph: 12,
-          precipMm: 0,
-          condition: "clear",
-          source: "visualcrossing",
-          fetchedAt: at,
-        })
+      await insertObservation(weather, {
+        id,
+        latR,
+        lngR,
+        hourBucket: Math.floor(at / 3600),
+        tempC: 6,
+        feelsLikeC: 4,
+        humidity: 70,
+        windKph: 12,
+        precipMm: 0,
+        condition: "clear",
+      })
         // (lat_r, lng_r, hour_bucket) is the cache key and is UNIQUE, so a
         // re-run inside the same hour hits the row the last run left.
         // Upsert rather than insert: the spec has to be re-runnable, and

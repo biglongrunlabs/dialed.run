@@ -1,20 +1,15 @@
 /**
- * A public profile, read for the open web (round 41 #86d, D-151): what
- * `/@handle` shows to anyone, signed in or not.
+ * A public profile, read for the open web (D-151): what `/@handle` shows to
+ * anyone, signed in or not.
  *
  * **Two gates, neither with a viewer.** The runner: the handle's current
- * holder, with "Public profile" on and in standing — not banned, not
- * leaving, address confirmed (`runnerInStanding`, the floor H and search
- * stand on). The kits: through `worldVisibleEntry()` alone, the one
- * open-web rule. Every other reason a profile is not public — the switch
- * off, a ban, a leaving, a handle given up or never held — is the same
- * `undefined`, so the page cannot tell them apart (#86f).
+ * holder, with "Public profile" on and in standing (`runnerInStanding`). The
+ * kits: `worldVisibleEntry()` alone. Every reason a profile is not public is
+ * the same `undefined`, so the page cannot tell them apart.
  *
  * **An explicit pick.** Each kit row is built field by field into
- * `PublicKitRow`, with step 6's own helpers (the day, the conditions, the
- * verdict), and the rotation is the closet's own (`publicRotation`): names,
- * types and shoe mileage. The runner's id leaves beside the profile, for
- * the cache tags only, and never reaches the page.
+ * `PublicKitRow`. The runner's id leaves beside the profile, for the cache
+ * tags only, and never reaches the page.
  */
 import { and, desc, eq, isNotNull, type SQL } from "drizzle-orm";
 import type { DrizzleD1Database } from "drizzle-orm/d1";
@@ -157,9 +152,9 @@ async function kitRowsOf(database: Database, userId: string, limit: number) {
 type KitRow = Awaited<ReturnType<typeof kitRowsOf>>[number];
 
 /**
- * Each row as #86d draws it, with the kit's first photo as `/k` reads it.
- * The observations are read in one batch from the weather database, which
- * D1 cannot join to the core one (8c), so the pairing happens here.
+ * Each row as the profile draws it, with the kit's first photo as `/kit/<id>`
+ * reads it. The observations are read in one batch from the weather database,
+ * which D1 cannot join to the core one (8c), so the pairing happens here.
  */
 async function shapedRows(
   database: Database,

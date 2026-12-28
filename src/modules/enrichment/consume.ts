@@ -55,73 +55,47 @@ import {
   forgetProductProxyCall,
 } from "./spend-limit";
 
-/**
- * The concrete handle `coreDb()` returns, spelled out:
- * `lib/sql/keyed-read` takes the un-parameterised `DrizzleD1Database`, and the
- * generic `ReturnType<typeof drizzle>` other modules use is wider than it —
- * so this names the one type both sides accept.
- */
 type Db = DrizzleD1Database & { $client: D1Database };
 
 /**
  * The `dialed-enrichment` consumer: fetch → snapshot → ladder → write-back,
  * once per product, and safely more than once.
  *
- * **What a redelivery must not do is fetch again.** Fetching is the step
- * with a bill and a blocklist behind it, so a job that got as far as
- * storing the page and then failed — a D1 hiccup on the write-back, say —
- * must resume from the snapshot it already has. A snapshot fetched inside
- * `REUSE_WINDOW_MS` is therefore reused rather than refetched, which is the
- * idempotency the packet asks for ("dedupe on productId + snapshot") and
- * also what makes a duplicate message from the sweep cost nothing. A
- * snapshot whose `rung` is still `none` is reused whatever its age: stored
- * and not yet read to a write-back, or read with nothing found. So a job
- * put off with its page stored reads that page when it next runs, however
- * long it waited.
+ * **A redelivery must not fetch again**: a fetch has a bill and a blocklist
+ * behind it. So a snapshot fetched inside `REUSE_WINDOW_MS`, or one whose
+ * `rung` is still `none` at any age, is read instead, if it was stored after
+ * the link was added (`fetchedSinceAdded`).
  *
  * **A person's ask is the exception.** A paste or the Desk's Retry sends
- * `askedAt`, and that job reuses only a page stored since: one its own
- * earlier delivery stored. Anything older is fetched fresh.
+ * `askedAt`, and that job reuses only a page stored since.
  *
- * **Only a `pending` row is work.** `requestEnrichment` flips the row to
- * `pending` before sending, so `pending` is the claim: a message for a
- * `done` product is a redelivery after success, and a message for a `none`
- * one was sent without the row having flipped. Both are acked, and nothing
- * is read for them, but a `done` product whose `source_url` is a link it
- * has never read is asked for once more (`rereadIfOwed`): a delivery that
- * finished it and ended before asking leaves exactly that behind.
+ * **Only a `pending` row is work**: `requestEnrichment` flips the row before
+ * sending, so `pending` is the claim. Any other message is acked with
+ * nothing read, but a `done` product whose `source_url` it has never read is
+ * asked for once more (`rereadIfOwed`), for a delivery that ended before
+ * asking.
  *
  * **Which errors are terminal is the one judgement here.** A
- * `PageFetchError` is the page itself refusing — a 403 with no proxy, a
- * private host, an oversized body, a 404 — and no retry changes that, so
- * the row goes to `failed` and the message is acked (law 6: the failure is
- * on the row, where the closet can show it). So is an
- * `UnreadableAnswerError`: no model answer to read (not an object, no
- * content, or none in time), one try on the product, and the hourly
- * sweep's re-drive is the next one. So is anything thrown while the page
- * is fetched and stored — a network throw, a timeout, a D1 or R2 error
- * there — which `beforeStored` makes a `PageFetchError`, so each try is
- * one counted fetch. A D1 error in the reads before the fetch (the
- * product, its stored page, the counts) is thrown as itself, as is
- * anything else — a write-back conflict, a model HTTP or network error —
- * so the queue's own retry machinery owns it (law 3) and the DLQ handler
- * below marks the row when it gives up.
+ * `PageFetchError` (a refusing page, or what `beforeStored` makes one while
+ * the page is fetched and stored) and an `UnreadableAnswerError` are one
+ * failed try: the row goes to `failed` and the message is acked (law 6), and
+ * the hourly sweep re-drives it while `sweepOwed` says so. Anything else,
+ * such as a failed proxy count (`CountFailedError`), a D1 error before the
+ * fetch, a write-back conflict or a model HTTP error, is thrown for the
+ * queue's retries (law 3), and the DLQ handler below marks the row.
  */
 
 const REUSE_WINDOW_MS = 60 * 60 * 1000;
 
 /**
- * A page that refused us: the row goes to `failed`, and what the Desk's
- * Gave up will need is kept (R-119). One try, because a terminal failure
- * is not retried by the queue; the sweep's re-drives each add one more.
+ * A failure the queue does not retry (`isTerminalFailure`): the row goes to
+ * `failed`, with one try counted.
  *
- * **Listed only once the system stops retrying** (Operator Screens D6).
- * Inside its first day the sweep re-drives a failed product every hour,
- * so the failure is parked on the product (`extraction_error`, a try on
- * `extraction_tries`) and the sweep lists it when the day runs out
- * (`listAbandonedEnrichments`). Past the day — a fresh paste, an
- * operator's Retry — nothing will retry it, so it is listed now, in the
- * batch that fails it.
+ * **Listed only once the system stops retrying** (R-119). Inside the
+ * product's first day the failure is parked on it (`extraction_error`,
+ * `extraction_tries`), and `listAbandonedEnrichments` lists it when the day
+ * runs out. Past the day the sweep does not retry it, so it is listed now, in
+ * the batch that fails it.
  */
 async function markFailed(
   db: Db,
@@ -364,16 +338,14 @@ async function keepRead(
 }
 
 /**
- * A read that landed somewhere denied (R-176, design 171), or on the
- * shop's home page (`isHomeLanding`): nothing it found is kept, and the
- * product lets go of the link (design 364 §2). Back to `none`, so the next
- * save asks again — of the next link, which `source_url` now names, or of
- * the next runner's when this was the only one — and not `failed`, which
- * the sweep would re-drive into the same page every hour for a day.
+ * A read that landed somewhere denied (R-176), or on the shop's home page
+ * (`isHomeLanding`): nothing it found is kept, and the product lets go of
+ * the link. Back to `none`, so the next save asks again, and not `failed`,
+ * which the sweep would re-drive into the same page.
  *
- * `none` first: a delivery that ends between the two writes leaves the
- * link for the next read to drop again, where the other order would leave
- * a `pending` product with no link, which fails.
+ * `none` first: a delivery that ends between the two writes leaves the link
+ * for the next read to drop again, where the other order would leave a
+ * `pending` product with no link, which fails.
  */
 async function dropSource(
   db: PrimaryCoreDb,
@@ -388,17 +360,13 @@ async function dropSource(
 }
 
 /**
- * Fetch, store, record, extract, write back — the bytes go to R2 before
- * anything tries to understand them (D-31), and the row is written before
- * the ladder reads them (SA-M32), as `none` until `extractFrom` records
- * the rung that read it. A delivery that ends inside the ladder leaves a
- * stored page the next one reads again, rather than fetching it again.
+ * Fetch, store, record, extract, write back. The bytes and the row (as
+ * `none`) are written before the ladder reads them (D-31, SA-M32), so a
+ * delivery that ends inside the ladder leaves a page the next one reads
+ * without fetching.
  *
  * **Where the page landed is checked before anything is kept** (R-176): a
- * link that redirected to a denied site leaves no snapshot and no specs
- * behind, and is denied wherever it would show. One that landed on the
- * shop's home page (`isHomeLanding`) is let go the same way, before the
- * model is asked about a page of other products.
+ * denied site or the shop's home page leaves no snapshot and no specs.
  */
 async function fetchAndExtract(
   deps: EnrichmentDeps,
@@ -433,7 +401,7 @@ async function fetchAndExtract(
 
 /**
  * The fetch and the stored page, or nothing when the page landed
- * somewhere denied.
+ * somewhere denied or on the shop's home page.
  */
 async function fetchAndStore(
   deps: EnrichmentDeps,
@@ -546,11 +514,9 @@ async function processEnrichJob(
   if (row?.extractionStatus !== "pending") return;
 
   try {
-    // `String(null)` is "null", which is not a URL. A pending row with no
-    // URL cannot come from `requestEnrichment`, which requires one to flip
-    // the row; a hand-edited one goes through the same door as any other
-    // bad URL — a terminal `PageFetchError`, reported, and the row failed —
-    // rather than a private branch that fails it silently.
+    // `String(null)` is "null", which is not a URL. `requestEnrichment` never
+    // makes a pending row without one, so a hand-edited row fails here as any
+    // bad URL does, and is reported.
     const outcome = await extractPending(deps, job, row, String(row.sourceUrl));
     if (outcome === "deferred") return;
   } catch (error) {
@@ -569,13 +535,10 @@ async function processEnrichJob(
     }
     return;
   }
-  // A product the Desk listed as given up is off it, and one with a
-  // failure parked for listing has nothing left to list: the sweep's
-  // re-drive, or the queue's own retry, got there (R-119). After the
-  // write-back rather than in its batch, because `applyExtraction` is the
-  // products module's own write; a clear that fails throws, and the
-  // redelivery finds the product `done` and stops — leaving a row whose
-  // Retry finds nothing to claim and goes, which is the operator's to press.
+  // Off the Desk's Gave up, and nothing left parked to list (R-119). Not in
+  // the write-back's batch, which is the products module's own; if this fails,
+  // the redelivery finds the product `done` and leaves the row, which the
+  // operator's Retry clears.
   await deps.db.batch([
     gaveUpClear(deps.db, "enrichment", productId),
     deps.db
@@ -607,9 +570,6 @@ export async function handleEnrichmentBatch(
   });
 }
 
-/**
-The id a message is about, for Sentry.
-*/
 function contextOf(job: EnrichmentMessage): Record<string, string> {
   return job.type === "enrich"
     ? { productId: job.productId }
@@ -617,17 +577,13 @@ function contextOf(job: EnrichmentMessage): Record<string, string> {
 }
 
 /**
- * Law 6: a job that exhausted its retries lands on the row, where the
- * closet can show that enrichment gave up, in Sentry, and — once the
- * system stops retrying it — on the Desk's Gave up. Only a row still
- * `pending` is marked — a retry that finally succeeded before the DLQ
- * caught up must not be un-succeeded, nor listed as a failure. The read
- * decides; the update re-checks, in case the product finished in between.
+ * Law 6: a job that exhausted its retries lands on the row, in Sentry and,
+ * once the system stops retrying it, on the Desk's Gave up. Only a row still
+ * `pending` is marked, so a retry that succeeded first is not un-succeeded:
+ * the read decides, and the update re-checks.
  *
- * Inside the product's first day the sweep will re-drive it, so the dead
- * letter is parked like `markFailed`'s refusal — its tries counted, no
- * error, since the DLQ is not handed one — and listed when the day runs
- * out. Past it, it is listed in the batch that fails it.
+ * Inside the product's first day it is parked as `markFailed` parks one, with
+ * no error, since the DLQ is not handed one.
  */
 export async function handleEnrichmentDlqBatch(
   batch: MessageBatch,
@@ -685,14 +641,11 @@ export async function handleEnrichmentDlqBatch(
 }
 
 /**
- * Re-run the ladder over the latest stored page without refetching — the
- * mechanism that makes a better parser or a promoted fibre retroactive
- * (D-31, packet §6). Nothing when the product has never been snapshotted,
- * when the snapshot row points at an object that is not there, or when
- * the stored page is one the ladder refuses to read (a `PageFetchError`).
- *
- * The operator's own press, so its model call is not counted against the
- * hour's (owner, 2026-11-21).
+ * Re-run the ladder and the model over the latest stored page without
+ * refetching, so a better parser or model is retroactive (D-31). Nothing when
+ * there is no stored page to read, when the ladder refuses it (a
+ * `PageFetchError`), or when it does not agree with the product
+ * (`pageAgreement`).
  */
 export async function reextract(
   deps: EnrichmentDeps,

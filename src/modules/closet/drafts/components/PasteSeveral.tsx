@@ -4,9 +4,6 @@ import type { JSX } from "react";
 import { Dotted, QUIET_CANCEL } from "../../../../ui";
 import { severalParts } from "../view";
 
-/**
-"Paste several links": the quiet text control's look, at the 44px target.
-*/
 const SEVERAL_CLASS = `target ${QUIET_CANCEL}`;
 
 /**

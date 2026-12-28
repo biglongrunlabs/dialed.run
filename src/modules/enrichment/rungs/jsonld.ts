@@ -13,17 +13,12 @@ import { jsonLdAvailability, jsonLdCodes } from "./codes";
 import { openGraph, wordsOf } from "./og";
 
 /**
- * The JSON-LD rung: schema.org `Product`, which is the closest a product page
- * comes to telling us the truth on purpose.
- *
- * It is first in the ladder because it is *declared* rather than inferred — a
- * shop publishing it has said "this is the name, this is the brand", where
- * every other rung is us guessing from markup.
+ * The JSON-LD rung: schema.org `Product`, first in the ladder because it is
+ * the shop itself declaring the name and the brand.
  *
  * **Every field is a trust boundary and each is parsed alone.** This is JSON
- * from a page we do not control. Parsing the node as one object would mean a
- * shop that publishes `name: 42` loses its brand, image and material too;
- * per-field parsing drops the bad value and keeps the rest.
+ * from a page we do not control. Parsed as one object, a shop publishing
+ * `name: 42` would lose its brand and image too.
  */
 
 const LD_TYPE = "application/ld+json";
@@ -47,9 +42,6 @@ const LINKED = z.union([
  * costs one entry's read however long it is, and a bad entry later in it
  * does not cost the first.
  */
-/**
-A value, or the first of a list of them: JSON-LD writes either.
-*/
 function first(value: unknown): unknown {
   return Array.isArray(value) ? value[0] : value;
 }
@@ -59,14 +51,9 @@ function firstOf<T>(schema: z.ZodType<T>, value: unknown): T | undefined {
 }
 
 /**
- * The schema.org types that describe a product we can read.
- *
- * **`ProductGroup` is the one that matters and the one this first missed.**
- * It is the type for a product with variants — sizes and colours — which is
- * every garment. Nike, Arc'teryx and Smartwool all publish it, and a check
- * for `Product` alone rejected all three: the rung fell through to Open
- * Graph on exactly the pages carrying the richest declared data, silently
- * and on the majors rather than the indies.
+ * The schema.org types that describe a product we can read. `ProductGroup`
+ * is the type for a product with variants (sizes and colours), which most
+ * garments are, so `Product` alone would skip the richest pages.
  */
 const PRODUCT_TYPES = new Set(["product", "productgroup", "productmodel"]);
 
@@ -78,10 +65,6 @@ const PRODUCT_TYPES = new Set(["product", "productgroup", "productmodel"]);
  * segment is the only part that identifies it.
  */
 function localType(value: string): string {
-  // Index arithmetic rather than `split(...).pop() ?? ""`: split always
-  // returns at least one element, so that default is a branch nothing can
-  // reach. `lastIndexOf` returns -1 when the separator is absent, and
-  // slicing from 0 is exactly the right answer for a bare `Product`.
   const cut = Math.max(value.lastIndexOf(":"), value.lastIndexOf("/"));
   return value.slice(cut + 1).toLowerCase();
 }
@@ -190,20 +173,9 @@ function isNamedBy(
 }
 
 /**
- * Name, brand, category and image — and **not** `material`.
- *
- * The rung read `material` into a composition until 2026-09-14 (owner's
- * call). It answered on 2 of 22 real pages, the model answered on 22, and
- * on both of those two it said the same thing; meanwhile the parser behind
- * it had grown visibly weaker than the model — with the fibre gate off,
- * `88% PA 12% EL` parses as one material called `pa el`.
- *
- * So composition has one source now. What this rung is *for* is the cheap
- * declared facts, and there it is carrying the work: name on 19 of 22
- * pages and image on 21, read straight out of a payload the shop
- * published, in microseconds and for nothing. Asking a model what a page's
- * title is would be paying tokens and seconds to learn something stated in
- * a tag.
+ * The facts a product node declares. **Not** `material`: composition has
+ * one source, the model rung, which reads it better than a parse of this
+ * field did.
  */
 function productFrom(node: object): ExtractedProduct | undefined {
   const codes = jsonLdCodes(node);
@@ -213,8 +185,6 @@ function productFrom(node: object): ExtractedProduct | undefined {
     brand: firstOf(NAMED, Reflect.get(node, "brand")),
     categoryHint: textAt(node, "category"),
     imageUrl: firstOf(LINKED, Reflect.get(node, "image")),
-    // Declared too (design 364 §4): the codes that settle a match, and what
-    // the offers said of stock.
     codes: codes.length > 0 ? codes : undefined,
     availability: jsonLdAvailability(node),
     gender: audienceGender(audience),
@@ -222,8 +192,8 @@ function productFrom(node: object): ExtractedProduct | undefined {
 }
 
 /**
- * The oldest a `suggestedMinAge` may be and still name a kids' cut: an
- * adult's cut names 13 or more, when it names an age at all.
+ * A `suggestedMinAge` below this names a kids' cut: an adult's cut names 13
+ * or more, when it names an age at all.
  */
 const KIDS_BELOW_AGE = 13;
 

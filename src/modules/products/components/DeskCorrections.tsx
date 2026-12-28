@@ -61,11 +61,9 @@ export interface DeskCorrectionsProps {
 }
 
 /**
- * The Desk's Corrections queue (D-163, R48·130): one row per product,
- * field and suggested value, with the runners who sent it, most runners
- * first. Apply (chalk) writes the product; Decline (outline) asks for one
- * of three reasons inline, then Confirm. No Merge. Product names and notes
- * are runner-typed, so they are only ever React text.
+ * The Desk's Corrections queue (D-163, R48·130): one row per product, field
+ * and suggested value, most runners first. Product names and notes are
+ * runner-typed, so they are only ever React text.
  */
 export function DeskCorrections({
   queue,
@@ -223,10 +221,6 @@ function FilerLine({
 }
 
 /**
- * Apply (chalk), with Decline beside it. A name another product of the
- * brand has is refused, not failed: the line says what to do instead.
- */
-/**
  * Sends a decision to its server function. Decline has nothing to refuse,
  * so it answers as applied.
  */
@@ -254,15 +248,13 @@ const REFUSED_LINES: Readonly<
   applied: undefined,
   name_taken:
     "Another product of this brand already has that name. Decline it, and look in Duplicates.",
-  // The runner filed again since the page loaded (SA-L11).
+  // Filed again, declined or applied since the page loaded.
   changed: "That suggestion changed. Reload to see it.",
 };
 
 /**
- * The row's decision, one form: Apply (chalk) with Decline beside it, and
- * Decline's inline select, "No reason given" by default, then Confirm or
- * Cancel. A name another product of the brand has is refused, not failed:
- * the line says what to do instead.
+ * The row's decision, one form. A name another product of the brand has is
+ * refused, not failed: the line says what to do instead.
  */
 function DecisionBar({
   subject,
@@ -344,8 +336,7 @@ function DecisionBar({
           error={form.fieldErrors.reason}
         />
       ) : undefined}
-      {/* A refusal reads as every other one on the Desk: a kicker over
-          the sentence (G-20; NOT APPLIED, owner 2026-11-12). */}
+      {/* A refusal reads as every other on the Desk: a kicker over it. */}
       {refusedLine === undefined ? undefined : (
         <div role="status">
           <FailureBand

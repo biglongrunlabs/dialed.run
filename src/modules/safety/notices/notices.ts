@@ -1,11 +1,8 @@
 /**
- * The notices a report's life owes (C8; D-132, D-145): the author's when a
- * report hides their kit or photo and when a person leaves it up, and the
- * reporter's when a person decides. An automatic hold owes its author the
- * same two (D-162). Each is a bell row, the path a
- * removal's notice already takes, built here as statements for the batch
- * of the change it reports. A read that decides who is told runs first,
- * because a batch cannot branch on its own results.
+ * The notices a report (D-132, D-145) or an automatic hold (D-162) owes,
+ * built as statements for the batch of the change each one reports. A read
+ * that decides who is told runs first, because a batch cannot branch on
+ * its own results.
  *
  * **Suspected CSAM is silent** (D-70): a quarantine owes none of these,
  * which its callers decide by never asking for one.
@@ -43,9 +40,6 @@ import { heldPhotoStatus } from "../rules";
 
 type Db = ReturnType<typeof drizzle<Record<string, never>>>;
 
-/**
-Each outcome's notification kind.
-*/
 const OUTCOME_KIND = {
   removed: "report_removed",
   kept: "report_kept",
@@ -117,11 +111,6 @@ const authorOf: Record<
 };
 
 /**
-A notice's condition when its batch has none: always.
-*/
-const ALWAYS = sql`1`;
-
-/**
  * The author's notices about their reported kit or photo: each one's kind
  * and words, and what has to be true of the subject as its batch runs.
  *
@@ -176,6 +165,8 @@ export async function subjectAuthorNotice(
     ),
   );
 }
+
+const ALWAYS = sql`1`;
 
 /**
  * The hide notice to a named author, raised only where `onlyIf` holds in
@@ -260,10 +251,6 @@ export async function screeningNotice(
   );
 }
 
-/**
- * A kit photo's author, while `status` holds of the photo when it is
- * given. A primary-key probe.
- */
 function photoAuthorWhere(
   db: Db,
   photoId: string,
@@ -375,12 +362,9 @@ export async function reporterNotices(
 }
 
 /**
- * The reporters of the photos on a kit the Desk removed (R-162 b; owner,
- * 2026-10-24): what they reported went with the kit, so each is told
- * "We removed what you reported." of the photo they reported. Read before
- * the batch deletes the photos: the kit's photos (`entry_photos_idempotency`
- * prefix), each joined to its reports (`reports_subject`). Once per
- * reporter and photo, as above.
+ * The reporters of the photos on a kit the Desk removed (R-162): what they
+ * reported went with the kit, so each is told it was removed. Read before
+ * the batch deletes the photos.
  */
 export async function photoReporterNotices(
   db: Db,

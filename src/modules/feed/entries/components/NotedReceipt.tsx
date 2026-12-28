@@ -13,33 +13,14 @@ export interface NotedSentence {
 }
 
 /**
- * A3's Noted block — the receipt for a logged verdict.
+ * A3's Noted block: the receipt for a logged verdict. It takes the submit's
+ * place and the answer stays above it, read-only.
  *
- * Design round 20: *"Noted is a receipt, not a preview: it lands after Log
- * it in the submit's place, replacing share-toggle and submit; the verdict
- * row and chips stay, read-only, so the receipt is read against the
- * answer. No button in it — the tab bar is the exit."* The board marks the
- * region `data-state="after-log-it"`.
+ * Drawn only: the form's status region says `notedAnnouncement` when this
+ * lands, so a second region or a read block would say it twice (#1639).
  *
- * It used to replace the whole screen with a centred "Noted", the
- * sentence and a Done button, so the runner read the receipt with the
- * answer it was a receipt *for* gone.
- *
- * The teal surface is round 16's "the teal 'noted' block is the payoff: it
- * proves the logging did something" — `bg-teal`, the teal T1 keeps for
- * surfaces, with `accent-ink` on it because text on an accent is always
- * ink, inverted block or not.
- *
- * Not a status region of its own: A3 has one (rule 08), and the form's
- * says `notedAnnouncement` when this lands, so the save is reported once,
- * with the sentence, rather than as "Verdict saved." and then again here.
- * The region sits right after this block and keeps saying it while the
- * receipt shows, so the block is drawn only: read too, it was heard twice
- * (#1639 A11; #1123).
- *
- * With no sentence — the verdict saved, and only the record's count failed
- * to come back — the receipt is "Noted" alone. The save is what it
- * vouches for, and that happened.
+ * With no sentence, when the verdict saved but the record's count failed to
+ * come back, the receipt is "Noted" alone.
  */
 export function NotedReceipt({
   sentence,

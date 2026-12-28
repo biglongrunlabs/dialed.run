@@ -72,8 +72,7 @@ export function ConditionsBlock({
         <span aria-hidden="true" className="font-display text-display">
           {temp}
         </span>
-        {/* The text role, which resolves per ground: the surface teal on
-            the dark theme's chalk block was 1.5:1 (D1-03). */}
+        {/* The text role, not the surface teal: it resolves per ground. */}
         <Mono step="sm" className="text-dialed-text">
           <span aria-hidden="true">{precip}</span>
         </Mono>
@@ -157,9 +156,9 @@ function weatherShown(run: RowRun): WeatherShown {
 
 /**
  * What a screen reader is told as the weather changes under A1's card: the
- * breath ("Fetching weather") and the block arriving are both silent on
- * screen, and the runner's focus is elsewhere. In the row's own words where
- * it has them. A treadmill run has no weather to wait for, so nothing.
+ * waiting slot ("Fetching weather") and the block arriving are both silent
+ * on screen, and the runner's focus is elsewhere. In the row's own words
+ * where it has them. A treadmill run has no weather to wait for, so nothing.
  */
 const WEATHER_SAID: Readonly<Record<WeatherShown, string | undefined>> = {
   attached: "Weather found.",
@@ -292,10 +291,9 @@ function NoPlaceRow({
 
 /**
  * A run's conditions, in the states its weather can be in: arrived (the
- * ink block), still being asked for (the breath), indoor (a fact), never
- * came — "No conditions", with "Set ›" into R2b where the run can take a
- * band (round 22, "R Run before kit") — or never asked, for a run with no
- * place (Round 62 · 354).
+ * ink block), still being asked for (the outlined slot), indoor (a fact),
+ * never came ("No conditions", with "Set ›" into R2b where the run can take
+ * a band), or never asked, for a run with no place (Round 62 · 354).
  */
 export function ConditionsRow({
   run,

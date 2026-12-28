@@ -5,12 +5,10 @@ import type { RunnersMatched } from "../view";
 import { runnersWords, SCREEN_WORDS } from "../words";
 
 /**
- * B2's RUNNERS IN THESE CONDITIONS (Round 69, 367.4): E1's teal band,
- * retitled, matched on the Call hour's feels-like rather than now's. Its
- * one line is the dialed count and the window the match widened to, "4
- * OF 7 DIALED · LAST 3 DAYS" in MONO.sm, and the credit sits under the
- * band, as E1's does (D-144). Absent under five runners: the route hands
- * nothing in, and the screen draws nothing in its place.
+ * B2's RUNNERS IN THESE CONDITIONS, matched on the Call hour's feels-like
+ * rather than now's: the dialed count and the window the match widened to, with
+ * the weather credit under the band (D-144). Under five runners `call/tab`
+ * gives none and nothing is drawn.
  */
 export function CallConditions({
   runners,

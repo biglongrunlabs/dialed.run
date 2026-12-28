@@ -1,14 +1,13 @@
 /**
- * The unsubscribe link (round 26 #19): signed for one runner and one kind,
- * never expiring, and working without a session — "Opening it is the
- * unsubscribe: no confirm button and no 'are you sure'."
+ * The unsubscribe link: signed for one runner and one kind, never
+ * expiring, and working without a session. Opening it changes nothing
+ * (D-64, ./landing).
  *
- * HMAC-SHA256, keyed by its own secret (`UNSUBSCRIBE_SECRET`, owner
- * 2026-09-27), over `purpose|userId|kind` — the purpose label first, so a
- * signature made for this can never be replayed as anything else the
- * secret signs. Rotating the secret breaks every link in every inbox;
- * that is the cost of a link that needs no table. A missing secret
- * refuses every link (fail closed).
+ * HMAC-SHA256, keyed by its own secret (`UNSUBSCRIBE_SECRET`), over
+ * `purpose|userId|kind`: the purpose label first, so a signature made for
+ * this can never be replayed as anything else the secret signs. Rotating
+ * the secret breaks every link in every inbox; that is the cost of a link
+ * that needs no table. A missing secret refuses every link (fail closed).
  */
 import { z } from "zod";
 
@@ -21,15 +20,15 @@ import {
 } from "../../lib/contracts/email";
 
 /**
-The key's purpose label. Changing it invalidates every link ever sent.
+The signed message's purpose label. Changing it invalidates every link ever sent.
 */
 const PURPOSE = "dialed.run unsubscribe v1";
 
 const encoder = new TextEncoder();
 
 /**
- * The key: the auth secret itself, never extractable. Exported for its own
- * test — nothing else here hands the key out.
+ * The key made from `UNSUBSCRIBE_SECRET`, never extractable. Exported for
+ * its own test: nothing else here hands the key out.
  */
 export async function signingKey(secret: string): Promise<CryptoKey> {
   return hmacKey(secret, ["sign", "verify"]);

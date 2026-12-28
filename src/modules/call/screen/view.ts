@@ -57,8 +57,8 @@ export type CallTabView =
       */
       usual: string | undefined;
       /**
-      Whether the hour is read in UTC, the runner's zone being unknown.
-      */
+       * Whether the hour is read in UTC: the runner's zone is UTC or unknown.
+       */
       isUtc: boolean;
       effort: Effort;
       unit: TempUnit;

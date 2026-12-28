@@ -4,10 +4,6 @@ import { Icon, Mono } from "../../../ui";
 import { BELL_NUMBER_CAP } from "../bell-cap";
 import type { BellState } from "../bell-state";
 
-/**
- * A count as the bell draws it: digits, and `9+` past the cap (round 22,
- * item 13; round 26 #9: "The count is in digits").
- */
 function capped(count: number): string {
   return count > BELL_NUMBER_CAP
     ? `${String(BELL_NUMBER_CAP)}+`
@@ -15,9 +11,8 @@ function capped(count: number): string {
 }
 
 /**
- * A count as the bell's name says it: the digits, and past the cap the
- * words round 27 #25 gives — "more than 9" — since "9+" read aloud is
- * "nine plus" (R-141(1)).
+ * A count as the bell's name says it: "more than 9" past the cap, since "9+"
+ * read aloud is "nine plus".
  */
 function spoken(count: number): string {
   return count > BELL_NUMBER_CAP
@@ -39,8 +34,7 @@ function waitingSaid(count: number): string {
 type BellMark = "number" | "dot" | "quiet";
 
 /**
- * Which of S2a's three states the bell is in. The number wins over the dot
- * when both apply (round 22, item 13).
+ * The number wins over the dot when both apply.
  */
 function markOf(unreadCount: number, verdictsWaiting: number): BellMark {
   if (verdictsWaiting > 0) return "number";
@@ -48,20 +42,12 @@ function markOf(unreadCount: number, verdictsWaiting: number): BellMark {
 }
 
 /**
- * S2a's three states, as round 22 assigned them (item 13):
+ * The bell's three states: a number when runs are waiting for a verdict,
+ * because each one is a thing to do; a dot for anything else unread; nothing
+ * otherwise, with the glyph in `--muted`.
  *
- * - **A number** when runs are waiting for a verdict — *"It's a number
- *   because each one is a thing to do."*
- * - **A dot** for anything else unread — follows, useful, system notes.
- * - **Nothing** otherwise, and the glyph steps back to `--muted`.
- *
- * The count is as fresh as the page's own load (server-first per
- * CLAUDE.md). The glyph is the pack's `bell`, never an emoji, and it never
- * animates: *"the bell never rings, shakes or bounces. It changes state and
- * stops."*
- *
- * Both counts are required (FEED-3): every route loads `bellStateFn`, so
- * no bell is left able to draw only the dot.
+ * The count is as fresh as the page's own load. The bell never animates: it
+ * changes state and stops.
  */
 export function NotificationBell({
   unreadCount,
@@ -86,12 +72,9 @@ export function NotificationBell({
     <Link
       to="/notifications"
       data-state={mark}
-      // Centred in its 44 target, as the search glyph beside it is, so the
-      // desk bar's right-hand three share one line (#632) and the phone
-      // seat's glyph ends on the gutter (Design 169.1, `PhoneBell`). The
-      // mark rides the glyph's corner from a box of its own rather than
-      // lifting the glyph with it: `items-start` did that, and the bell
-      // sat 12px high.
+      // Centred in its 44 target, so it lines up with the search glyph beside
+      // it. The mark hangs from the glyph's own box: `items-start` lifted the
+      // glyph 12px with it.
       className={`target flex items-center justify-center no-underline ${
         mark === "quiet" ? "text-muted" : "text-ink"
       }`}
@@ -100,10 +83,8 @@ export function NotificationBell({
         <>
           <span data-slot="bell-glyph" className="relative flex">
             <Icon name="bell" size={20} />
-            {/* At the glyph's top-right, inside the 44, with a 2px ring in
-                whatever ground it sits on (R58·311): the badge belongs to
-                the target, so on the phone it may cross the gutter, and
-                "9+" is the widest it gets. */}
+            {/* The badge belongs to the 44 target, so on the phone it may
+                cross the gutter. "9+" is the widest it gets. */}
             {mark === "number" ? (
               <Mono
                 step="xs"

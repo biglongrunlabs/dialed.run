@@ -7,8 +7,7 @@
  * `onAPIError.onError` when one is set, which then replaces its own
  * logging of that error. Both pass every value through
  * `withoutBoundValues` before anything is written. A refusal Better Auth
- * answers on purpose (any status but a 500) is not logged, as Better Auth
- * logs it only at its debug level.
+ * answers on purpose (any status but a 500) is not logged.
  */
 import { isAPIError } from "better-auth/api";
 

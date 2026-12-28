@@ -28,17 +28,11 @@ export interface LadderResult {
 /**
  * Run every rung, keeping the best answer for each field.
  *
- * **The recorded rung is the deepest that contributed, not the highest.**
- * The design doc first said highest, and that is the less useful of the two.
- * The column's job is to tell a later reader whether re-running would help:
- * `reextract` exists so a better parser or a better model can be applied to
- * a stored snapshot (D-31), and a page whose every field came from JSON-LD
- * has nothing to gain from either. Recording "jsonld" because it supplied a
- * name, on a page where the composition came from a description, would hide
- * exactly the part that a later run could improve.
+ * **The recorded rung is the deepest that contributed, not the highest**: it
+ * tells a later reader whether re-running a better parser or model would help
+ * (D-31), and "jsonld" for a name would hide a field that came from lower.
  *
- * `none` means no rung found anything, which is a real answer: it is the
- * page that needs the model rung, and the one worth looking at by hand.
+ * `none` means no rung found anything: a page worth looking at by hand.
  */
 export function runLadder(url: URL, html: string): LadderResult {
   const extracted: ExtractedProduct = {};
@@ -56,20 +50,10 @@ export function runLadder(url: URL, html: string): LadderResult {
   // each variant's GTIN, and any one of them settles a match.
   if (codes.length > 0) extracted.codes = distinctCodes(codes);
 
-  // **The ladder does not produce a composition at all** (owner,
-  // 2026-09-14). A pass that read the page's text nodes for a percentage
-  // beside a known fibre used to fill it, and the eval retired it: it lost
-  // every section after the first on a multi-component garment, could not
-  // see `88% PA 12% EL`, and on one page answered with marketing copy —
-  // confidently, plausibly and wrongly. The Shopify rung's cued read of
-  // `body_html` went next, then the JSON-LD rung's `material` field, which
-  // answered on 2 of 22 real pages against the model's 22 and agreed with
-  // it on both.
-  //
-  // So `fabricComposition` has one source, and it is the model rung the
-  // consumer runs after this. What these rungs are for is the cheap
-  // declared facts — name on 19 of 22 pages, image on 21 — read out of a
-  // payload the shop published rather than inferred from its prose.
+  // **No rung here produces a composition**: `fabricComposition` has one
+  // source, the model the consumer runs after this. A pass over the page's
+  // text for percentages lost all but the first section of a garment, and
+  // once answered with marketing copy.
 
   return { extracted, rung };
 }

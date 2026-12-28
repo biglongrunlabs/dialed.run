@@ -1,7 +1,7 @@
 /**
  * The ops module's server functions: glue only (see
  * `test/architecture/server-functions-are-glue.test.ts`). The decisions
- * live in ./desk and ./desk-gate, where a test can reach them.
+ * live in ./desk, where a test can reach them.
  */
 import { createServerFn } from "@tanstack/react-start";
 
@@ -37,9 +37,6 @@ export const deskTodayQuery = createServerFn({ method: "GET" }).handler(
   },
 );
 
-/**
- * Today's Gave up rows (Operator Screens D6, a section of Today; R-119).
- */
 export const deskGaveUpQuery = createServerFn({ method: "GET" }).handler(
   async () => {
     requireAdmin(await verifiedUserId());
@@ -47,9 +44,6 @@ export const deskGaveUpQuery = createServerFn({ method: "GET" }).handler(
   },
 );
 
-/**
-The retry that fits a Gave up row's job.
-*/
 export const retryGaveUpAction = createServerFn({ method: "POST" })
   .validator((input: unknown) => gaveUpRetryInput.parse(input))
   .handler(async ({ data }) => {

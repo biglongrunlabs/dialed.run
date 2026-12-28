@@ -1,14 +1,11 @@
 /**
- * The Desk's answer to a handle the re-ask flagged (owner, D-97): the
- * review row offers **Rename** — the moderator's force-rename, with its
- * reasons list and the runner's O0 "USERNAME CHANGED BY A MODERATOR" — or
- * **Keep**, which says the handle is fine and clears the flag. A flagged
- * handle is never offered Remove: removing a person is a ban, and a name
- * is not a reason to close an account.
+ * The Desk's answer to a handle the re-ask flagged (D-97): **Rename**, the
+ * moderator's force-rename, or **Keep**, which clears the flag. Never Remove:
+ * removing a person is a ban, and a name is not a reason to close an account.
  *
- * Here, in `account`, because both halves are account's writes (the
- * handle and its verdict) settled beside safety's queue row: account may
- * import safety's barrel, and safety may not import account's.
+ * Here, in `account`, because both halves write account's columns (the handle
+ * and its verdict) beside safety's queue row. Safety's `functions.ts` calls
+ * it through account's `handles` door.
  */
 import { and, eq, inArray, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
@@ -194,15 +191,11 @@ const RENAMED = {
 } as const;
 
 /**
- * Keep or Rename on a review row. Only a row still open, about a runner,
- * is acted on. A row already settled, or gone, is answered as the queue
- * answers it (`already_resolved`, `not_found`), writing nothing; a row
- * about anything but a runner has no handle to keep or rename.
+ * Keep or Rename on a review row still open and about a runner; any other row
+ * is answered and nothing is written.
  *
- * The answer's type is inferred, not named here: safety's `HandleReview`
- * is the one statement of it, and the Review page's `reviewHandle` prop,
- * which the route hands this function's server function, holds the two
- * together.
+ * The answer's type is inferred: safety's `HandleReview` is the one statement
+ * of it, and the Review page's `reviewHandle` prop holds the two together.
  */
 export async function reviewFlaggedHandle(
   db: PrimaryCoreDb,

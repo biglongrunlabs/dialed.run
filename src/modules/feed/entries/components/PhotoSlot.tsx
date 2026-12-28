@@ -3,24 +3,15 @@ import { useCallback, useState, type JSX, type ReactNode } from "react";
 import { Mono, Spoken } from "../../../../ui";
 
 /**
- * Where a posted photo sits, and what it shows while it loads or when it
- * does not (R55·206, 207).
+ * Where a posted photo sits, and what it shows while it loads or fails.
+ * Loading, the slot holds the photo's ratio on `--photo`, so nothing jumps.
+ * Failed, it is hatched with "Photo didn't load", and `overlay` hides with
+ * the `img`.
  *
- * - **Loading**: the slot is `--photo` at the photo's ratio, so the card
- *   keeps its height and nothing jumps.
- * - **Failed**: it stays `--photo`, takes the system's one hatch
- *   (`.photo-hatch`) and MONO.xs "Photo didn't load" at the bottom left.
- *   The `img` is hidden, so there is no browser icon or outline, and
- *   `overlay` (the `1 / N` counter) hides with it.
- *
- * Ratios are 207's: 4:5 on the card and D, square on the public tile.
- *
- * **A photo can fail before React is listening.** The server sends the
- * `img`, the browser fetches it at once, and an error that lands before
- * hydration fires no `onError`. So on mount, an element that has already
- * finished with nothing to show is asked again: setting `src` re-runs the
- * fetch, and its `error` now reaches the handler. A photo that loaded has
- * a width and is left alone.
+ * **A photo can fail before React is listening.** An error that lands
+ * before hydration fires no `onError`, so on mount an element that has
+ * finished with nothing to show has its `src` set again: the fetch re-runs
+ * and its `error` reaches the handler.
  */
 export type PhotoShape = "portrait" | "square";
 
@@ -41,10 +32,8 @@ export function PhotoSlot({
 }: Readonly<{
   src: string;
   /**
-   * What the photo says. Nothing on a card, whose link already says the
-   * run; "Photo 1 of 2" in D's pager, whose list items were otherwise
-   * empty (#1633 A23, owner 2026-12-08), and "Photo 1 of 2 didn't load"
-   * there once it fails.
+   * What the photo says: nothing on a card, whose link already says the
+   * run; its place in the pager, and that it failed.
    */
   alt?: string | undefined;
   shape: PhotoShape;
@@ -121,13 +110,9 @@ export function PhotoSlot({
 }
 
 /**
- * A photo's place among several, bottom right in ink on a `--ground`
- * chip: the same on the card, D and the public tile (R55·207). Absent for
- * a lone photo (round 35 #53c).
- *
- * **Said "Photo 1 of 2"** (owner, 2026-12-03, #1124), where "1 / 2" was
- * read "1 slash 2". In a list of the photos (D's pager, `/kit`'s) the
- * list's own position already says it, so there it is drawn only.
+ * A photo's place among several, drawn "1 / 2" and said "Photo 1 of 2".
+ * Absent for a lone photo. In a list of the photos (`isListed`) it is drawn
+ * only, since each photo there says its own place.
  */
 export function PhotoCounter({
   index,

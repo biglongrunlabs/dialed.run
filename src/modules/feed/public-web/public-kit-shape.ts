@@ -151,13 +151,10 @@ type HeadMeta =
   | { title: string };
 
 /**
- * The page's head. Not public — every reason alike — is `noindex` and
- * nothing else, so it keeps the site's default card and words (round 41
- * #86f). A public kit is `noindex` too (D-53), previews as its own card,
- * and carries no description: round 41 #86c's was the caption's first 120
- * characters, and the caption is cut for v1 (D-167).
- * `origin` is the route's, because a preview fetches the image from
- * outside and needs it absolute.
+ * The page's head. Not public, for every reason alike, is `noindex` and
+ * nothing else, so it keeps the site's default card. A public kit is
+ * `noindex` too (D-53) and previews as its own card. `origin` is there because
+ * a preview fetches the image from outside and needs it absolute.
  */
 export function publicKitHead(
   kit: PublicKit | undefined,
@@ -187,10 +184,6 @@ export function kitOrNotFound({ kit }: PublicKitAnswer): PublicKit {
   return kit;
 }
 
-/**
- * What the page's server function answers: the kit, or none when it is
- * not public.
- */
 export interface PublicKitAnswer {
   readonly kit: PublicKit | undefined;
 }

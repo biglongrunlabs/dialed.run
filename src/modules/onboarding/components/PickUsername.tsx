@@ -5,9 +5,7 @@ import { SECONDARY_PILL, Sheet } from "../../../ui";
 
 /**
  * Settings › Privacy's PUBLIC PROFILE group before the runner has a
- * handle (round 42 #92): no switch, because the address is the handle.
- * The line says so, and "Pick a username" opens the username form in a
- * sheet; once it saves, the group becomes round 41 #86b's switch.
+ * handle: no switch, because the profile's address is the handle.
  */
 export const NO_HANDLE_LINE =
   "A public profile lives at your username. Pick one first.";
@@ -21,11 +19,6 @@ export type PickUsernameForm = (
   onClaimed: (username: string) => void,
 ) => ReactNode;
 
-/**
- * The line, the press and the sheet. `onClaimed` runs once the handle is
- * saved, and the group puts the switch in this one's place, so the sheet
- * goes with it.
- */
 export function NoHandleYet({
   pickUsername,
   onClaimed,

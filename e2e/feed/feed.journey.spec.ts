@@ -106,7 +106,7 @@ test("follow a runner, browse their feed, open a verdict, and mark it useful", a
       `share_${suffix.slice(-6)}_${String(index)}`,
     );
     const place = { lat: (3001 + index) / 100, lng: 70.01 };
-    const ranAt = now - (2 + index) * 3600;
+    const ranAt = now - (3 + index) * 3600;
     await seedEntry(consensus, {
       userId: sharer,
       place,

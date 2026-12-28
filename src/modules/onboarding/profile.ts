@@ -20,24 +20,16 @@ import type { PlaceStamps } from "./place-stamp";
 import { fillZoneInBackground, type SaveZoneDeps } from "./time-zone";
 
 /**
- * O1's write, and the first thing in the app to create a `user_profiles`
- * row at all.
+ * O1's write. An upsert, because nothing at signup creates the profile row, and
+ * an `UPDATE` with no row would silently affect nothing.
  *
- * **An upsert, not an update.** Nothing else writes this table — auth does
- * not touch it at signup — so a runner reaching O1 has no row, and an
- * `UPDATE` would silently affect nothing and leave them uncalibrated with
- * no error to show for it.
+ * The `set` clause names only the calibrated columns, so recalibrating from
+ * settings cannot reset the others.
  *
- * The `set` clause names only the calibrated columns on purpose:
- * `username`, `default_audience` and `onboarding_complete` are other
- * people's business, and recalibrating from settings must not reset them.
- *
- * **The place goes through `placeWrite`, the one writer of it** (FEED-5),
- * in the same batch as the rest: one answer, so it lands whole or not at
- * all. Its zone is not waited for (design 142): the place is saved with
- * no zone, and the lookup runs after, in the background. A calibration
- * that answered no place has nothing for it to write, asks for no zone,
- * and the stored place and zone are left alone.
+ * The place goes through `placeWrite`, the one writer of it (FEED-5), in the
+ * same batch: one answer, so it lands whole or not at all. Its zone is looked
+ * up after, in the background (design 142). A calibration with no place leaves
+ * the stored place and zone alone.
  */
 export async function saveCalibration(
   db: DrizzleD1Database,
@@ -182,21 +174,16 @@ function hasPlace({ cityLabel, lat, lng }: PlaceParts): boolean {
 }
 
 /**
- * What the place writer writes: the three columns `user_profiles` keeps a
- * place in, and a NULL zone (design 142).
+ * What the place writer writes: the three columns `user_profiles` keeps a place
+ * in, and a NULL zone (design 142).
  *
- * **Drizzle drops an `undefined` key from `set`**, so writing a new place
- * as `{ cityLabel, lat: undefined, lng: undefined }` left the *old*
- * coordinates under the new label: a runner who moved from Minneapolis to
- * a typed "Austin" kept Minneapolis's weather. So when any part of a place
- * arrives, the parts that did not are written as NULL (`orSqlNull`) — the
- * browser's location, say, arrives as coordinates with no label.
+ * Drizzle drops an `undefined` key from `set`, which would leave the old
+ * coordinates under a new label, so a part that did not arrive is written as
+ * NULL (`orSqlNull`).
  *
- * **The zone follows the same rule, and that is what keeps it derived.**
- * Every place written clears the zone, which `fillZoneInBackground` then
- * fills for the new coordinates. A changed place can never keep the old
- * city's zone, and a lookup that fails or never runs leaves the NULL the
- * hourly fill re-drives.
+ * Every place written clears the zone, so a changed place never keeps the old
+ * city's, and a lookup that fails or never runs leaves the NULL the hourly fill
+ * re-drives.
  */
 function placeColumns(place: PlaceParts) {
   const { cityLabel, lat, lng } = place;
@@ -209,15 +196,14 @@ function placeColumns(place: PlaceParts) {
 }
 
 /**
- * **The one writer of the profile's place** (FEED-5, design 142): it
- * writes `placeColumns`, which clear the zone with the place, as a
- * statement not yet sent — `savePlace` awaits it, `saveCalibration` batches it. Not `async` on
- * purpose: an async function returning a drizzle builder would resolve it,
- * which runs it, and the batch would get a result instead of a statement.
+ * The one writer of the profile's place (FEED-5, design 142), as a statement
+ * not yet sent: `savePlace` awaits it, `saveCalibration` batches it. Not
+ * `async` on purpose: an async function returning a drizzle builder would
+ * resolve it, which runs it, and the batch would get a result instead of a
+ * statement.
  *
- * An upsert for `saveCalibration`'s reason — nothing else creates this
- * row — and its `set` names only the place, so a runner's calibration,
- * units and sharing default are untouched.
+ * An upsert, since the runner may have no profile row yet. Its `set` names only
+ * the place.
  */
 function placeWrite(
   db: DrizzleD1Database,
@@ -258,11 +244,8 @@ export async function completeOnboarding(
 }
 
 /**
- * Whether this runner has finished onboarding.
- *
- * A missing row reads as *not complete*, which is the honest answer for an
- * account that has never reached O1 — and the common one, since the row is
- * created by O1 itself.
+ * Whether this runner has finished onboarding. A missing row reads as not
+ * complete: nothing at signup creates one.
  */
 // fallow-ignore-next-line code-duplication -- rhymes with feed/entries/share-default.ts's defaultAudienceFor: same select-by-userId-with-limit-1-then-??-default shape, but a different column with a different default (not-yet-onboarded vs public-by-default) that will evolve on its own product timeline
 export async function hasOnboarded(
@@ -301,19 +284,18 @@ export async function savePreferences(
 }
 
 /**
-Everything the settings screen shows, including what it does not edit.
+What `currentSettings` reads for the settings screens.
 */
 export interface CurrentSettings extends Preferences {
   /**
-   * Shown as a sentence, edited in O1. `undefined` for someone who reached
-   * settings without ever answering the calibration question — possible,
-   * because every step past O1 is skippable and O1 itself can be left by
-   * the back button.
+   * Edited in O1 and in Settings › How you run. `undefined` for someone who
+   * never answered the calibration question, which is possible because O1 can
+   * be left by the back button.
    */
   thermalLevel: number | undefined;
   /**
-   * Settings › Sharing's "Count my runs in anonymous totals" (D-108 D).
-   * On for a runner with no row, as the column's default is.
+   * Settings › Privacy's "Count my runs in anonymous totals" (D-108 D). On for
+   * a runner with no row, as the column's default is.
    */
   countInTotals: boolean;
   /**
@@ -341,9 +323,6 @@ export interface CurrentSettings extends Preferences {
   revisions: PrivacyRevisions;
 }
 
-/**
-The revision of each of Privacy's saved choices.
-*/
 export interface PrivacyRevisions {
   countInTotals: number;
   publicProfile: number;
@@ -354,18 +333,12 @@ export interface PrivacyRevisions {
 /**
  * What settings reads, in one query.
  *
- * **Defaults are applied here, not in the component.** The columns are
- * nullable — a profile predates the question, or the row does not exist at
- * all — and a `<select>` cannot render "no answer" for a required choice.
- * `defaultUnits` is what the rest of the app already falls back to
- * (`feed/conditions/units.ts` does the same), so settings shows the same Fahrenheit
- * and miles a feed reader is already seeing rather than a blank the save
- * would then have to invent a value for.
+ * Defaults are applied here, not in the component: the unit columns are
+ * nullable and the row may not exist, and the forms start on a value.
+ * `defaultUnits` is the rest of the app's fallback, so settings shows the units
+ * a reader already sees.
  *
- * The default audience is read from `default_audience` (design 131,
- * PR B). It is `NOT NULL DEFAULT 'runners'`, so its only missing case is a
- * missing row, and shared there is the contract's "shared by default". A
- * stored `groups`, which nothing can write yet, reads as private
+ * A stored `groups`, which nothing can write yet, reads as private
  * (`writableAudienceOf`).
  */
 export async function currentSettings(
@@ -416,9 +389,6 @@ function revisionsOf(
       };
 }
 
-/**
-The row's place, when it has coordinates to stand on.
-*/
 function savedPlace(
   row:
     | Pick<typeof userProfiles.$inferSelect, "cityLabel" | "lat" | "lng">

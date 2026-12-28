@@ -14,9 +14,6 @@ import { COUNT_MAX, textUpTo } from "./sized";
  * run (#565, design 334): `queryGateProblems`.
  */
 
-/**
-The response header a tallied request carries.
-*/
 export const QUERY_HEADER = "x-d1-queries";
 
 /**
@@ -146,9 +143,6 @@ const spreadSchema = z.strictObject({
   max: z.number().nonnegative().lte(COUNT_MAX),
 });
 
-/**
-A route's requests: how many, and statements, round trips and rows read, p50 and max.
-*/
 const routeSummarySchema = z.strictObject({
   count: z.number().int().positive().lte(COUNT_MAX),
   statements: spreadSchema,
@@ -188,10 +182,6 @@ function spreadOf(values: readonly number[]): Spread {
   };
 }
 
-/**
- * Each route's summary, by its readable name (`readableRoute`): the shape
- * the baseline stores.
- */
 export function summarize(lines: readonly QueryLine[]): QueryBaseline {
   const byRoute = Map.groupBy(lines, (line) => readableRoute(line.route));
   const routes: Record<string, z.infer<typeof routeSummarySchema>> = {};
@@ -208,16 +198,16 @@ export function summarize(lines: readonly QueryLine[]): QueryBaseline {
 }
 
 /**
- * How far a route's max may rise before the gate fails the run. Its p50
- * may not rise at all: three main CI runs on 2026-12-05 agreed on the p50
- * of 211 routes of 212, and the one that moved had changed. A max is one
- * request, and one route's moved by 2 between two of those runs.
+ * How far a route's max may rise before the gate fails the run: a max is one
+ * request, and moves between runs of the same code. The p50 is steady, so it
+ * may not rise at all.
  */
 export const QUERY_NOISE = 2;
 
 /**
-What the gate holds against the baseline: both are round trips' causes.
-*/
+ * What the gate holds against the baseline. Rows read is reported, never
+ * gated.
+ */
 const GATED = ["statements", "roundTrips"] as const;
 
 type Gated = (typeof GATED)[number];
@@ -242,9 +232,6 @@ export interface BaselineDiff {
   readonly gone: readonly string[];
 }
 
-/**
- * The routes in `from` that `other` does not have.
- */
 function routesMissingFrom(
   from: QueryBaseline,
   other: QueryBaseline,

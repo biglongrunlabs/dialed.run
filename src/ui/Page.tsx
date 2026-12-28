@@ -5,34 +5,16 @@ import { PhoneBell } from "./PhoneBell";
 import { useHydrated } from "./use-hydrated";
 
 /**
- * The column an authenticated page's content sits in, and its heading.
- *
- * Seven routes had written this out by hand — the same `mx-auto flex
- * w-full max-w-* flex-col gap-6 px-6 py-8` column and, in six of them, the
- * same `m-0 font-display text-3xl uppercase leading-none` heading. They
- * differed in three things and nothing else: how wide the column is, what
- * the heading says, and whether something sits opposite the heading.
- * Those three are the props.
- *
- * `Layout` is still the caller's to supply, and deliberately: it takes the
- * notification bell, which lives in `modules/notifications`, and `ui/` is
- * foundation that may not import from `modules/` (CLAUDE.md architecture
- * rules; enforced by dependency-cruiser). So a route wears `Layout` on the
- * outside and this on the inside.
+ * The column a page's content sits in, and its heading. The caller supplies
+ * the shell around it (`Layout`, `OnboardingShell` or the Desk's): `Layout`'s
+ * bell comes from `modules/`, which `ui/` may not import.
  */
 /**
- * The runner app's one column at width (Round 54 · 168.1): MEASURE.column,
- * **centred** in the window from 720 up, and the phone's own full width
- * below it. The cap starts at 720, not at the measure: DS4 has a phone
- * screen fluid from 320 to 719 ("nothing pins a width"), so a 620–719
- * window fills, and a full-bleed header (the Call's, P3's band) reaches
- * both edges there as on a 390 phone (#703 R2-ONB-03). It replaces DS3's
- * "left-aligned inside the page measure", and the 390 panel that run
- * detail, edit garment, notifications and the Call wore at width.
+ * The app's one column: MEASURE.column, centred, from 720 up, and full width
+ * below. The cap starts at 720, not at 620, so a 620–719 window fills and a
+ * full-bleed header reaches both edges.
  *
- * Exported because a screen that draws its own column (the feed's, a
- * garment's) is the same column, and a second copy of the class is how
- * the left-aligned one survived on half of them.
+ * Exported so a screen that draws its own column uses this one.
  */
 export const COLUMN = "mx-auto w-full wide:max-w-column";
 
@@ -46,27 +28,15 @@ export const COLUMN = "mx-auto w-full wide:max-w-column";
 type PageWidth = "column" | "page" | "panel" | "step" | "close" | "table";
 
 /**
- * An onboarding step: the phone's own width below 720, fluid as DS4 has
- * every phone screen ("nothing pins a width"), and from 720 the centred
- * column every other screen is (168.1; R56·245 withdrew 138a's 390 panel).
- * So a step on a 430 phone starts on the wordmark's gutter, not 20 inside
- * it (#703 R2-ONB-03). P3's close is the same width, with its band held to
- * the column (`NowGoRun`); the two stay separate names because #654 may
- * part them again.
+ * An onboarding step, and P3's close, take the same column as every other
+ * screen. The two names stay apart so their widths can part.
  */
 const STEP = COLUMN;
 
 /**
- * Gutters belong to the page, never to a column (R57·263, tokens.js
- * MEASURE_RULES): a 620 column is 620 of content, centred on the page's
- * axis (x=330 at 1280). So from 720 a column drops the phone's gutter,
- * and the measure alone sets its edge. The page measure has its gutters
- * inside it, so it keeps them.
- *
- * The phone's gutter is SPACE[5], 20, on every `Page` screen (R62·360,
- * tokens.js "Screen edge: SPACE[5] on phone"), so A1, A2 and A3 share one
- * content edge. The closet's 16 is the one exception (R55·185, kept by
- * R62·360), and a system state that replaces the closet keeps it.
+ * Gutters belong to the page, never to a column, so from 720 a column has none
+ * and the measure sets its edge. The page measure holds its gutters inside.
+ * The phone's is 20 on every width but `page`, which keeps the closet's 16.
  */
 const COLUMN_GUTTER_CLASS = "px-5 wide:px-0";
 
@@ -77,8 +47,8 @@ const WIDTH_CLASS: Readonly<Record<PageWidth, string>> = {
   panel: "mx-auto w-full max-w-panel px-5 wide:px-6",
   step: `${STEP} ${COLUMN_GUTTER_CLASS}`,
   close: `${STEP} ${COLUMN_GUTTER_CLASS}`,
-  // The Desk's tables, Runners, Codes and Review (Round 54 · 168.3): the
-  // whole width beside the rail, up to MEASURE.page, left-aligned.
+  // Every Desk page: the whole width beside the rail, up to MEASURE.page,
+  // left-aligned. `DeskShell` holds the column pages to 620 inside it.
   table: "max-w-page px-5 wide:px-6",
 };
 
@@ -104,14 +74,8 @@ export function Page({
   kicker?: ReactNode;
   width?: PageWidth | undefined;
   /**
-   * Sits opposite the heading, e.g. the "+ Add" link on Runs.
-   *
-   * Not named `action`: the typed-routing lint rule matches any `/…`
-   * literal *descended from* a `href`/`action` JSX attribute, which is
-   * `<form action="/url">` — the thing it exists to catch. A `<Link
-   * to="/runs/new">` passed through a prop of that name trips it, and the
-   * rule is right to be suspicious of the name rather than wrong about
-   * this case.
+   * Sits opposite the heading. Not named `action`: the typed-routing lint rule
+   * reads any `/…` literal under an `action` attribute as a form's URL.
    */
   headingAction?: ReactNode;
   /**
@@ -121,9 +85,8 @@ export function Page({
    */
   back?: ReactNode;
   /**
-   * Lands focus on the heading when the page mounts — for a screen arrived
-   * at from somewhere that said to read it again, as T1 is from a refused
-   * Strava receipt's Try again (round 39, #66). Off by default.
+   * Lands focus on the heading at mount, for a screen the runner was sent back
+   * to read again.
    */
   focusTitle?: boolean | undefined;
   children: ReactNode;

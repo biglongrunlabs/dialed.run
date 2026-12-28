@@ -10,14 +10,9 @@ export function handleText(username: string | null | undefined): string {
 }
 
 /**
- * Round 26 #7, "Handle placements": **one style — Archivo 600, "@"
- * included, lowercase as stored, never mono.** "A handle is a name, not
- * data", so it is never set in the measured-value face, and search, G and
- * H moved off mono to this.
- *
- * Lowercase is the stored form (the rule lowercases as typed), so nothing
- * here transforms it; size is the placement's, which is why this sets only
- * the weight and inherits the rest.
+ * A handle is a name, not data (round 26 #7): never mono, one weight
+ * everywhere. Lowercase is the stored form, and size is inherited from the
+ * placement.
  */
 export function Handle({
   username,

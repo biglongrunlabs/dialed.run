@@ -22,13 +22,9 @@ import { notificationTarget, type NotificationTarget } from "../target";
 type NotificationRow = Awaited<ReturnType<typeof listNotifications>>[number];
 
 /**
- * The server function, handed in rather than imported.
- *
- * `../functions` pulls TanStack Start's virtual server entry, and a file
- * that reaches it cannot be imported by any test — in either vitest
- * project, because the constraint is the import graph and not the runtime.
- * So the route wires it and this renders. The prop's shape is the server
- * function's own, so the route passes it with no wrapper.
+ * The server function is handed in by the route rather than imported:
+ * `../functions` pulls TanStack Start's virtual server entry, and no test
+ * can import a file that reaches it.
  */
 export interface NotificationListProps {
   notifications: readonly NotificationRow[];
@@ -41,31 +37,18 @@ export interface NotificationListProps {
     data: { through: { createdAt: number; id: string } };
   }) => Promise<unknown>;
   /**
-   * Whose clock the times read on: the home place's, or marked UTC (R-96).
+   * Whose clock the times read on: the home place's zone, else the
+   * device's, else marked UTC (R-96).
    */
   viewer: ViewerZone;
 }
 
 /**
- * Screen M, redrawn to S2c in round 22 (item 13) and to Round 55's 183
- * and 184.
+ * Screen M. Unread is the pink dot and ink, never a fill (184b). The row
+ * above the list stays once nothing is unread and reads ALL READ, so the
+ * list never jumps (184a).
  *
- * - **One `--panel` list** with hairline dividers: edge to edge on the
- *   phone, a hairline edge and RADIUS.card at desk (184b). **Unread is the
- *   pink dot and ink**, never a fill; read has no dot and is `--quiet`.
- * - **Every row is TYPE.body 400**, never underlined. A row that opens
- *   something is a link the row's width, ending in a `--muted` chevron; a
- *   row that opens nothing has none (183).
- * - **A 44 row above the list** (184a): the unread count in MONO.xs, and
- *   Mark all read at its right, on `useControlAction` (round 23, item 9):
- *   while it works its label breathes `[ Marking ]` and the rows stay as
- *   they are; on success the screen reloads; on failure the band says
- *   `Nothing marked`. Once nothing is unread the row stays and reads ALL
- *   READ, so the list never jumps.
- * - **Empty is S2b**, centred in the ruled panel (184c).
- *
- * `data-part` names are round 22's, so the conformance harness can find
- * the same regions on the board and here.
+ * `data-part` names are what the conformance spec finds the regions by.
  */
 export function NotificationList({
   notifications,
@@ -74,9 +57,7 @@ export function NotificationList({
 }: Readonly<NotificationListProps>) {
   return (
     <div className="flex flex-col gap-3">
-      {/* The phone's bell ends the first row (Design 169.1). A tab root's
-          title is TYPE.title in its own case (R58·286); TYPE.display is
-          the payoff. At 320 (reflow) the word may still break rather than
+      {/* `wrap-anywhere`: at 320 (reflow) the word may break rather than
           push the bell off the screen. */}
       <div className="flex items-start gap-3">
         <h1 className="m-0 min-w-0 flex-1 font-display text-title wrap-anywhere">
@@ -109,9 +90,7 @@ export function NotificationList({
 }
 
 /**
- * The list's one surface (184b): `--panel` with a hairline above and
- * below, edge to edge across the phone's 20 gutter; at desk a hairline
- * edge all round and RADIUS.card.
+ * `-mx-5` cancels the phone's 20 gutter, so the panel runs edge to edge.
  */
 const PANEL_CLASS =
   "m-0 -mx-5 border-y border-hairline bg-panel desk:mx-0 desk:overflow-hidden desk:rounded-card desk:border-x";
@@ -119,16 +98,12 @@ const PANEL_CLASS =
 const COUNT_CLASS = `${MONO_CLASS.xs} text-muted`;
 
 /**
- * 184a's row: the count at the left, Mark all read at the right while it
- * would clear something. An unread verdict reminder whose run still owes
- * one is not markable (the server leaves it unread), so it counts but is
- * offered no button that could only do nothing (PR #102 review).
+ * 184a's row. An unread reminder for a verdict still owed counts but is not
+ * markable, so it gets no button that could only do nothing.
  *
- * **Success is said, and focus stays on the screen** (#1120): the button
- * leaves once nothing is markable, so focus would fall to the page and a
- * reader would hear nothing. The region says "All marked read." (owner,
- * 2026-12-03), and focus goes to the count line, which stays and reads
- * ALL READ after the reload.
+ * The button leaves once nothing is markable, which would drop focus to the
+ * page in silence (#1120): so success is said, and focus goes to the count
+ * line, which stays.
  */
 function MarkAllRow({
   notifications,
@@ -234,10 +209,6 @@ function Quiet(): JSX.Element {
   );
 }
 
-/**
- * The row's two tones (183): unread is ink beside the dot, read is
- * `--quiet` with none. The row, link or not, is one shape.
- */
 const ROW_CLASS = {
   unread: "flex items-start gap-3 px-6 py-3 text-ink no-underline",
   read: "flex items-start gap-3 px-6 py-3 text-quiet no-underline",

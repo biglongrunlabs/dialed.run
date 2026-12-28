@@ -25,9 +25,6 @@ type Unblock = (input: {
   data: { userId: string; blockedAt: number };
 }) => Promise<unknown>;
 
-/**
-What W2 takes: the list, the press, and the clock its days are read on.
-*/
 type BlockedRunnersProps = Readonly<{
   blocked: readonly BlockedRunner[];
   unblock: Unblock;
@@ -130,7 +127,6 @@ export function BlockedRunners(props: BlockedRunnersProps): JSX.Element {
           )}
         </ListSection>
       </section>
-      {/* W2's tinted closing note, its first sentence back (P3-10). */}
       <p
         data-part="blocked-note"
         className="m-0 bg-tint p-4 text-body text-quiet"
@@ -142,10 +138,6 @@ export function BlockedRunners(props: BlockedRunnersProps): JSX.Element {
   );
 }
 
-/**
- * One line of what blocking does: its tag in a hanging column, then the
- * words, which wrap in their own column.
- */
 function Effect({
   tag,
   children,
@@ -160,9 +152,6 @@ function Effect({
   );
 }
 
-/**
-One row's runner, its day, and what its press reports to.
-*/
 type BlockedRowProps = Readonly<{
   runner: BlockedRunner;
   /**

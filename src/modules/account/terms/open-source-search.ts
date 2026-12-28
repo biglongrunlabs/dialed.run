@@ -1,13 +1,8 @@
 /**
- * `/open-source`'s decisions that run in the browser (plan C9; round 29
- * #9): the search, the collapse to three rows, and the words that depend
- * on a group. Nothing here imports the list itself — that is read on the
- * server (`./open-source`) — so the page's bundle carries none of it.
+ * The parts of `/open-source` that run in the browser. Nothing here may import
+ * the list (`./open-source`, server only), or the bundle would carry it.
  */
 
-/**
-One row: a package, a typeface, or a tool.
-*/
 export interface OpenSourcePiece {
   readonly name: string;
   /**
@@ -33,10 +28,6 @@ export interface OpenSourcePiece {
   readonly text?: string | undefined;
 }
 
-/**
-The words a group goes by: its short name in the contents and controls, and
-its h2.
-*/
 interface GroupLabels {
   /**
   The licence's short name, as the contents and its controls say it: "MIT",
@@ -44,24 +35,16 @@ interface GroupLabels {
   */
   readonly name: string;
   /**
-  The section's h2: "Projects under the MIT License" (R61·331), or the
-  tools' own heading.
+  The section's h2: "Projects under the MIT License".
   */
   readonly heading: string;
 }
 
-/**
-Every piece under one licence.
-*/
 export interface LicenceGroup extends GroupLabels {
-  /**
-  The section's id, which the contents link to.
-  */
   readonly id: string;
   /**
-   * `type`: the typefaces, which come first. `licence`: the packages that
-   * ship under one licence. `tools`: "Tools we build with", the tools that build the
-   * app and do not ship in it (design 151), each row naming its licence.
+   * `type` is the typefaces; `tools` build the app and do not ship in it, so
+   * each row names its own licence.
    */
   readonly kind: "type" | "licence" | "tools";
   /**
@@ -71,10 +54,6 @@ export interface LicenceGroup extends GroupLabels {
   readonly pieces: readonly OpenSourcePiece[];
 }
 
-/**
- * A group shows its first three rows until "Show all" opens it (round 29
- * #9).
- */
 export const COLLAPSED_ROWS = 3;
 
 /**
@@ -96,9 +75,6 @@ export function matchingGroups(
   });
 }
 
-/**
-How many pieces the groups hold between them: the lead's {N}.
-*/
 export function pieceCount(groups: readonly LicenceGroup[]): number {
   return groups.reduce((total, group) => total + group.pieces.length, 0);
 }
@@ -115,9 +91,8 @@ export function readLabel(group: LicenceGroup): string {
 }
 
 /**
- * The third-party notices a search leaves (R55·225): each whose words —
- * heading and text — contain what was typed, ignoring case and the spaces
- * around it. A blank search leaves them all.
+ * The third-party notices a search leaves, matched as `matchingGroups` does
+ * but against all its words, not a name.
  */
 export function matchingNotices<Notice>(
   notices: readonly Notice[],

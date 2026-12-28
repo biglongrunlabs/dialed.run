@@ -3,11 +3,9 @@ import type { JSX } from "react";
 import type { ClosetSearch } from "../inputs";
 
 /**
- * The rest of the closet's search, as hidden fields, for a no-script GET
- * form that changes one part of it: WORKS AT's span, or the sort. Read
- * off the search itself rather than listed field by field, so a filter
- * added to `ClosetSearch` rides along in every form the day it is added;
- * the list once named three and left `sort` and `type` behind.
+ * The rest of the closet's search, as hidden fields, for a no-script GET form
+ * that changes one part of it. Read off the search itself, not listed, so a
+ * new filter rides along.
  */
 export function HiddenSearch({
   search,
