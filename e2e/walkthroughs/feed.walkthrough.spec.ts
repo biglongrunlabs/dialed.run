@@ -80,7 +80,11 @@ test("the feed: find a runner, follow them, open their kit, mark it useful", asy
     say: "Their profile shows what they've shared: here, one run, and how it went. I'll follow them.",
   });
   await page.getByRole("button", { name: "Follow" }).click();
-  await expect(page.getByRole("button", { name: "Following" })).toBeVisible();
+  // Pressed, since "Following" is also the in-flight word (#2213).
+  await expect(page.getByRole("button", { name: "Following" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
   await scene(page, "Following", {
     say: "The button says Following now. Let's see what that does to the feed.",
   });
