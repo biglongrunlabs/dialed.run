@@ -8,7 +8,7 @@ import type ts from "typescript";
 
 import { applyEdits, editsFor } from "./edits";
 import { planChanges, type Files, type Plan } from "./plan";
-import { objectsHandedToReact, schemasBuiltInLoops } from "./review";
+import { builtOnceAnItem, objectsHandedToReact } from "./review";
 
 export interface Conversion {
   readonly plan: Plan;
@@ -44,7 +44,12 @@ export function convert(
     texts.set(file.fileName, applyEdits(file.text, edits));
   }
   const toReview = [
-    ...schemasBuiltInLoops(checker, sources, plan.changes, root),
+    ...builtOnceAnItem(
+      checker,
+      sources.filter((file) => !files.doesFollow(file)),
+      plan.changes,
+      root,
+    ),
     ...objectsHandedToReact(checker, plan.changes, root),
   ];
   return { plan, texts, toReview };

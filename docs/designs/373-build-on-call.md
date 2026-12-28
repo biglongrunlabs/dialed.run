@@ -113,10 +113,13 @@ So a build is free for everything but a zod object or union, and those
 cost a request 20 to 700 µs **if they are built once**. The rule for
 schemas is: **build once a request or call chain and pass it down; never
 build in a loop or a per-row function.** The codemod lists every
-reference to a converted schema that sits in a loop, an iterator
-callback, or a function called from one, and those are hoisted by hand
-(`tap-list.ts:79`, `closet/service.ts:1198,1233`, `drafts/service.ts:378`
-are known). Nothing is cached: a cache credits only the first test that
+loop and iterator callback that reaches a converted object, however many
+functions and components are between them (tests are left out), and a
+person hoists each whose items have no small limit. The first list went
+one call up only, and a review found a paste that built the link schema
+once a line and a page read that built every stored field's once a
+product; those two, the link reads and the listed words are built once
+now, and `test/lib/built-once.test.ts` counts the builds. Known in the shards still to come: `tap-list.ts:79`, `closet/service.ts:1198,1233` and `drafts/service.ts:378`. Nothing is cached: a cache credits only the first test that
 builds (design 283).
 
 **The garment union (#1707).** `garment-fields.ts` derives its lookups

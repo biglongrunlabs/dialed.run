@@ -515,7 +515,7 @@ describe("#2021 · the codemod builds a module-scope value on call", () => {
     ]);
   });
 
-  it("lists a schema built in a loop and an object handed to React", () => {
+  it("lists an object built once an item and one handed to React", () => {
     expect(
       run({
         "src/probe/a.tsx": `
@@ -546,14 +546,63 @@ describe("#2021 · the codemod builds a module-scope value on call", () => {
         `,
       }).toReview,
     ).toStrictEqual([
-      "a.tsx:11 row() is built in a loop",
-      "a.tsx:8 row() is built by one(), which a.tsx:12 calls in a loop",
+      "a.tsx:12 builds once an item, through one(): row()",
+      "a.tsx:11 builds once an item: row()",
       "a.tsx:15 labels() is a new object each render",
       "a.tsx:15 labels() is a new object each render",
       "a.tsx:18 labels() is a new object each render",
       "a.tsx:19 labels() is a new object each render",
       "a.tsx:20 labels() is a new object each render",
       "a.tsx:21 labels() is a new object each render",
+    ]);
+  });
+
+  it("follows a build up to its loop, through functions, constants and components", () => {
+    const { toReview } = run({
+      "src/probe/a.tsx": `
+        const TABLE = { a: "A" };
+        const OTHER = { b: "B" };
+        const WORD = "a";
+        function near(): string { return TABLE.a; }
+        const middle = (): string => near() + WORD;
+        function Cell(): null { middle(); return null; }
+        export function List({ rows }: { rows: string[] }) {
+          return rows.map((row) => <Cell key={ row } />);
+        }
+        export function both(rows: string[]): string[] {
+          for (const row of rows) { TABLE.a; OTHER.b; }
+          for (const value of Object.values(OTHER)) rows.push(value);
+          return rows.toSorted(() => near().length);
+        }
+      `,
+      "test/probe/a.test.ts": `
+        import { both } from "../../src/probe/a";
+        for (const rows of [["a"]]) both(rows);
+      `,
+    });
+    expect(toReview).toStrictEqual([
+      "a.tsx:9 builds once an item, through Cell(): table()",
+      "a.tsx:14 builds once an item, through near(): table()",
+      "a.tsx:12 builds once an item: table(), other()",
+    ]);
+  });
+
+  it("counts a default for a caller that leaves it out, and no type", () => {
+    const { toReview } = run({
+      "src/probe/a.ts": `
+        const TABLE = { a: "A" };
+        function look(key: string, from = TABLE): string { return key + from.a; }
+        function typed(from: typeof TABLE): string { return from.a; }
+        export function all(keys: string[]): void {
+          const once = TABLE;
+          for (const key of keys) look(key, once);
+          for (const key of keys) typed(once);
+          for (const key of keys) look(key);
+        }
+      `,
+    });
+    expect(toReview).toStrictEqual([
+      "a.ts:9 builds once an item, through look(): table()",
     ]);
   });
 

@@ -3,11 +3,13 @@
  * where a value built on every call costs something, or stops being the
  * same object.
  *
- * - **A schema built in a loop.** Building a zod object or union costs
+ * - **A value built once an item.** Building a zod object or union costs
  *   20 to 700 µs in workerd and parsing with one about 2, so a schema is
- *   built once a request and passed down. Listed: a converted schema
- *   read in a loop or an iterator's callback, or in a function called
- *   from one.
+ *   built once a request and passed down. Listed: each loop or iterator's
+ *   callback that reaches a converted object, however many functions and
+ *   components are between them, since a loop three calls up costs what
+ *   one beside the schema does. Tests are left out: what a test repeats,
+ *   no runner waits for, and its lines hid the ones that matter.
  * - **An object handed to React.** A prop or a hook argument that was
  *   one object is now a new one each render, which re-runs an effect or
  *   a memo that depends on it.
@@ -62,34 +64,56 @@ function isIteratorArgument(node: ts.Node): boolean {
 }
 
 /**
-The function whose body holds `node`, if any.
-*/
-function functionAround(node: ts.Node): ts.SignatureDeclaration | undefined {
-  let at = node.parent;
-  while (!ts.isSourceFile(at)) {
-    if (ts.isFunctionLike(at)) return at;
-    at = at.parent;
-  }
-  return undefined;
+ * What a function is known by where it is called: its own declaration, or
+ * the constant or property that holds it. A callback has none.
+ */
+function holderOf(fn: ts.SignatureDeclaration): ts.Node | undefined {
+  if (ts.isFunctionDeclaration(fn) || ts.isMethodDeclaration(fn)) return fn;
+  const { parent } = fn;
+  return ts.isVariableDeclaration(parent) || ts.isPropertyAssignment(parent)
+    ? parent
+    : undefined;
 }
 
 /**
- * Whether `node` runs once an item: it sits in a loop, or in a callback
- * an iterator method is given, within its own function.
+ * Where a node runs: the named function around it, whether once an item,
+ * and, inside a parameter's default, that parameter's place in the list.
  */
-function isRepeated(node: ts.Node): boolean {
-  let at = node.parent;
-  while (!ts.isSourceFile(at)) {
-    if (isLoop(at)) return true;
-    if (ts.isFunctionLike(at)) return isIteratorArgument(at);
-    at = at.parent;
-  }
-  return false;
+interface Setting {
+  readonly holder: ts.Node | undefined;
+  readonly isRepeated: boolean;
+  readonly defaultOf: number | undefined;
 }
 
-function isSchema(checker: ts.TypeChecker, change: Change): boolean {
-  const type = checker.getTypeAtLocation(change.declaration.name);
-  return checker.getPropertyOfType(type, "safeParse") !== undefined;
+/**
+Whether `node` is what a `for…of` walks, which is read once.
+*/
+function isWalkedBy(loop: ts.Node, node: ts.Node): boolean {
+  return ts.isForOfStatement(loop) && loop.expression === node;
+}
+
+/**
+ * The setting of `node`, climbing through callbacks to the first function
+ * that has a name. It is repeated when a loop's body, or a callback an
+ * iterator method is given, lies between them.
+ */
+function settingOf(node: ts.Node): Setting {
+  let isRepeated = isIteratorArgument(node);
+  let defaultOf: number | undefined;
+  let below = node;
+  let at = node.parent;
+  while (!ts.isSourceFile(at)) {
+    if (isLoop(at) && !isWalkedBy(at, below)) isRepeated = true;
+    if (ts.isFunctionLike(at)) {
+      const holder = holderOf(at);
+      if (holder !== undefined) return { holder, isRepeated, defaultOf };
+      if (isIteratorArgument(at)) isRepeated = true;
+    }
+    if (ts.isParameter(at)) defaultOf = at.parent.parameters.indexOf(at);
+    below = at;
+    at = at.parent;
+  }
+  return { holder: undefined, isRepeated, defaultOf };
 }
 
 function placeOf(node: ts.Node, root: string): string {
@@ -99,83 +123,112 @@ function placeOf(node: ts.Node, root: string): string {
 }
 
 /**
-Every call of a declared function in `sources`, by the function.
+Whether a use calls its function with an argument at `index`.
 */
-function callsOfFunctions(
+function doesPass(use: ts.Identifier, index: number): boolean {
+  const { parent } = use;
+  return (
+    ts.isCallExpression(parent) &&
+    parent.expression === use &&
+    parent.arguments.length > index
+  );
+}
+
+/**
+What an identifier names, through an import.
+*/
+function declarationOf(
+  checker: ts.TypeChecker,
+  node: ts.Identifier,
+): ts.Declaration | undefined {
+  const found = checker.getSymbolAtLocation(node);
+  return found === undefined || (found.flags & ts.SymbolFlags.Alias) === 0
+    ? found?.valueDeclaration
+    : checker.getAliasedSymbol(found).valueDeclaration;
+}
+
+/**
+Every use of a function, a component included, by what holds it.
+*/
+function usesOfFunctions(
   checker: ts.TypeChecker,
   sources: readonly ts.SourceFile[],
-  wanted: ReadonlySet<ts.Node>,
 ): Map<ts.Node, ts.Identifier[]> {
-  const calls = new Map<ts.Node, ts.Identifier[]>();
+  const uses = new Map<ts.Node, ts.Identifier[]>();
   const visit = (node: ts.Node): void => {
-    if (ts.isIdentifier(node) && !ts.isFunctionDeclaration(node.parent)) {
-      const found = checker.getSymbolAtLocation(node);
-      const symbol =
-        found === undefined || (found.flags & ts.SymbolFlags.Alias) === 0
-          ? found
-          : checker.getAliasedSymbol(found);
-      const declaration = symbol?.valueDeclaration;
-      if (declaration !== undefined && wanted.has(declaration)) {
-        calls.set(declaration, [...(calls.get(declaration) ?? []), node]);
+    if (ts.isImportDeclaration(node) || ts.isTypeNode(node)) return;
+    if (ts.isIdentifier(node)) {
+      const declaration = declarationOf(checker, node);
+      if (declaration !== undefined && declaration !== node.parent) {
+        uses.set(declaration, [...(uses.get(declaration) ?? []), node]);
       }
     }
     ts.forEachChild(node, visit);
   };
   for (const source of sources) ts.forEachChild(source, visit);
-  return calls;
+  return uses;
 }
 
 /**
-One read of a converted schema, and the function that builds it.
-*/
-interface Read {
-  readonly use: ts.Identifier;
-  readonly name: string;
-}
-
-/**
- * Each place a converted schema is built once an item: read in a loop, or
- * in a function a loop calls.
+ * The loops that reach `reads`, each with the function it calls to get
+ * there (none, for a read in the loop itself). The walk stops at a loop:
+ * what is above it only repeats the same fix.
  */
-export function schemasBuiltInLoops(
+function loopsAbove(
+  reads: readonly ts.Identifier[],
+  uses: ReadonlyMap<ts.Node, readonly ts.Identifier[]>,
+): Map<ts.Identifier, string | undefined> {
+  const loops = new Map<ts.Identifier, string | undefined>();
+  const seen = new Set<ts.Node>();
+  const follow = (use: ts.Identifier, called: string | undefined): void => {
+    const { holder, isRepeated, defaultOf } = settingOf(use);
+    if (isRepeated) {
+      loops.set(use, called);
+    } else if (holder !== undefined && !seen.has(holder)) {
+      // A default is built only for a caller that leaves it out, so the
+      // others are still to be followed from the function's own body.
+      if (defaultOf === undefined) seen.add(holder);
+      const above = (uses.get(holder) ?? []).filter(
+        (next) => defaultOf === undefined || !doesPass(next, defaultOf),
+      );
+      for (const next of above) follow(next, next.text);
+    }
+  };
+  for (const read of reads) follow(read, undefined);
+  return loops;
+}
+
+/**
+ * Each loop in `sources` that builds a converted object once an item, with
+ * the objects it builds. The caller leaves the tests out of `sources`.
+ */
+export function builtOnceAnItem(
   checker: ts.TypeChecker,
   sources: readonly ts.SourceFile[],
   changes: readonly Change[],
   root: string,
 ): string[] {
-  const reads = changes
-    .filter((change) => change.shape === "value" && isSchema(checker, change))
-    .flatMap((change) =>
-      change.uses
-        .filter((use) => ts.isIdentifier(use))
-        .map((use): Read => ({ use, name: change.builder })),
-    );
-  const direct = reads.filter(({ use }) => isRepeated(use));
-  const within: (Read & { readonly fn: ts.FunctionDeclaration })[] = [];
-  for (const read of reads) {
-    const fn = functionAround(read.use);
-    if (fn !== undefined && ts.isFunctionDeclaration(fn)) {
-      within.push({ ...read, fn });
+  const uses = usesOfFunctions(checker, sources);
+  const read = new Set(sources);
+  const found = new Map<string, Set<string>>();
+  for (const change of changes) {
+    if (change.shape !== "value" || !isObject(checker, change)) continue;
+    const reads = change.uses
+      .filter((use) => ts.isIdentifier(use))
+      .filter(
+        (use) =>
+          !ts.isTypeQueryNode(use.parent) && read.has(use.getSourceFile()),
+      );
+    for (const [loop, called] of loopsAbove(reads, uses)) {
+      const by = called === undefined ? "" : `, through ${called}()`;
+      const line = `${placeOf(loop, root)} builds once an item${by}`;
+      found.set(line, (found.get(line) ?? new Set()).add(change.builder));
     }
   }
-  const calls = callsOfFunctions(
-    checker,
-    sources,
-    new Set(within.map(({ fn }) => fn)),
-  );
-  return [
-    ...direct.map(
-      ({ use, name }) => `${placeOf(use, root)} ${name}() is built in a loop`,
-    ),
-    ...within.flatMap(({ use, name, fn }) =>
-      (calls.get(fn) ?? [])
-        .filter((call) => isRepeated(call) || isIteratorArgument(call))
-        .map(
-          (call) =>
-            `${placeOf(use, root)} ${name}() is built by ${fn.name?.text ?? "a function"}(), which ${placeOf(call, root)} calls in a loop`,
-        ),
-    ),
-  ];
+  return [...found].map(([line, builders]) => {
+    const calls = [...builders].map((name) => `${name}()`);
+    return `${line}: ${calls.join(", ")}`;
+  });
 }
 
 const PRIMITIVE =
