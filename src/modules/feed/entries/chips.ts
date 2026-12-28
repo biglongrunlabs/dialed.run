@@ -8,55 +8,28 @@ import { uiGroupFor } from "../groups";
 import type { GarmentRecord } from "./band-signals";
 
 /**
- * A3's "Anything specific?" chips — generated, never composed.
+ * A3's "Anything specific?" chips, generated, never composed: up to two
+ * garment flags, then tags by this runner's use in the band, filling to
+ * five. Chosen chips stay when the verdict changes.
  *
- * Design round 20, in full: *"the chips are generated, never composed.
- * Five, in two blocks: up to two per-garment flags — GARMENT + TOO MUCH or
- * NOT ENOUGH, direction set by the verdict (warm → too much, cold → not
- * enough, dialed → the weakest garment in this band, either direction),
- * garment picked by the weakest band record — then tags ranked by this
- * runner's use in the band, filling to five. MORE › opens A3b … Fine is the
- * default and is never a chip. Changing the verdict recomputes unchosen
- * chips; chosen chips stay."*
- *
- * Pure, and in one place, because the ruling leaves four things unsaid and
- * each is an assumption a later ruling may change — a one-function change
- * rather than a UI one. The four, each pinned by a test:
- *
- * 1. **"Weakest" is the lowest dialed share** (dialed ÷ runs in the band);
- *    ties go to the garment with more runs, the stronger evidence, then to
+ * 1. "Weakest" is the lowest dialed share; ties go to more runs, then to
  *    kit order.
- * 2. **A garment worn fewer than twice in this band is not suggested.**
- *    Round 21 confirmed all four and added this to the first: *"a garment
- *    needs ≥2 runs in the band to be 'weakest' — one bad run isn't a
- *    record. Below that it falls to 2 (not suggested)."* Never worn is the
- *    same answer from the other end: no record to be weak.
- * 3. **A dialed verdict suggests one garment** ("the weakest garment",
- *    singular), in the direction it has more often been off; one never off
- *    either way is not suggested at all. Warm and cold suggest up to two.
- * 4. **Before a verdict is chosen there are no garment chips** — their
- *    direction is set by the verdict, so there is nothing to set it by.
- *    Tags still fill to five.
- *
- * And one rule a later round added: **only a piece that sets warmth is
- * suggested** (Round 62 · 352): tops, bottoms, outer and hands/head, never
- * shoes or socks/extras, read from `uiGroupSetsWarmth`. The ruling names
- * warm and cold verdicts. A dialed verdict's one chip takes the same filter
- * — GUESS, Design 404 (#1567): a flag on shoes is a warmth claim whichever
- * way the verdict went. A chip the runner chose in A3b stays, whatever it
- * is on.
+ * 2. A garment worn fewer than twice in the band is not suggested: one bad
+ *    run is not a record.
+ * 3. A dialed verdict suggests only the weakest garment, in the direction it
+ *    has more often been off, or none if neither.
+ * 4. Before a verdict there are no suggested flags, since it sets their
+ *    direction.
+ * 5. Only a piece that sets warmth is suggested (`uiGroupSetsWarmth`). A
+ *    guess for a dialed verdict: the ruling names only warm and cold.
  */
 
 export type Flag = "too_much" | "not_enough";
 export type EntryTag = (typeof entryTags)[number];
 
 /**
- * The per-item flag as three visible choices, as A3b lists them.
- *
- * `"none"` rather than `""`: a radio's value is a real string and an empty
- * one reads as "no value" to the platform, which is a different thing from
- * "the runner chose not to flag this". The form maps it back to
- * `undefined`, which is what the contract stores.
+ * The per-item flag as A3b's three choices. `"none"` rather than `""`,
+ * which a radio reads as no value; the form maps it back to `undefined`.
  */
 export const ITEM_FLAG_OPTIONS = ["none", "too_much", "not_enough"] as const;
 export type ItemFlagChoice = (typeof ITEM_FLAG_OPTIONS)[number];
@@ -75,19 +48,10 @@ export type Chip =
   | { kind: "flag"; itemId: string; name: string; flag: Flag }
   | { kind: "tag"; tag: EntryTag };
 
-/**
-Five chips in all — the board draws five, and round 20 says so.
-*/
 export const CHIP_COUNT = 5;
 
-/**
-"Up to two per-garment flags."
-*/
 const MAX_SUGGESTED_FLAGS = 2;
 
-/**
-"A garment needs ≥2 runs in the band to be 'weakest'" (round 21).
-*/
 const MIN_RUNS_FOR_A_RECORD = 2;
 
 interface KitGarment {
@@ -155,10 +119,8 @@ function offDirection(record: GarmentRecord): Flag | undefined {
 }
 
 /**
- * The direction a warm or cold verdict sets — round 20's "warm → too much,
- * cold → not enough", on both steps of each side. A dialed verdict has no
- * entry here, which is how it reaches its own rule below: one table rather
- * than a `!== 0` and a `> 0` that could only ever agree.
+ * The flag a warm or cold verdict suggests. Dialed has no entry here,
+ * which is how it reaches its own rule below.
  */
 const DIRECTION_OF: Readonly<Record<number, Flag>> = {
   [-2]: "not_enough",
@@ -252,7 +214,7 @@ export function chipLabel(chip: Chip): string {
 }
 
 /**
-A tag in words — "cold first mile" — for the chips and for A3b's list.
+A tag in words — "cold first mile" — for the chips, A3b's list and the entry page.
 */
 export function tagLabel(tag: EntryTag): string {
   return tag.replaceAll("_", " ");

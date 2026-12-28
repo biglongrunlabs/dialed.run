@@ -10,9 +10,10 @@
  * only (docs/designs/126-accounts.md publishes the interface).
  *
  * **What a template carries is what it says**, not what the sender looks
- * up: a link, an address, a count. The one lookup is the recipient's
- * address for `{ userId }`, done at send time so a changed address is the
- * one written to.
+ * up: a link, an address, a count. The recipient's address for
+ * `{ userId }` is looked up at send time, so a changed address is the one
+ * written to, and a removal receipt's confirm token is minted then, so no
+ * live token rests in the outbox.
  */
 import { z } from "zod";
 

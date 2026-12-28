@@ -5,9 +5,9 @@ import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
 /**
  * A fixed-window counter's upsert, as the two `SET` expressions it needs:
  * a window `windowS` old starts over at one, anything younger counts one
- * more. Shared by the email send limit and the limit on tries at the
- * current password, which count different things in different tables and
- * must still start and end a window the same way.
+ * more. Shared by every count in `rate_limits` and the limit on tries at the
+ * current password, which are in different tables and must still start and
+ * end a window the same way.
  *
  * In one statement with the insert, so two requests at once cannot both
  * read four: the row as it is when the upsert lands decides.

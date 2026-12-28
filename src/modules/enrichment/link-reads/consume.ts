@@ -174,8 +174,6 @@ async function fetchAndStore(
   const key = await putPage(readSnapshotKey(row.id, Date.now()), page.html);
   await deps.db
     .update(linkReads)
-    // Where it landed, with the page, so a try that reads it back knows
-    // whether it was the brand's (design 364 §4).
     .set({ snapshotR2Key: key, landedUrl: page.finalUrl })
     .where(and(eq(linkReads.id, row.id), eq(linkReads.status, "pending")));
   return {
@@ -292,7 +290,6 @@ function markDone(
       status: "done",
       extracted: JSON.stringify(validExtracted(extracted)),
       snapshotR2Key: page.key,
-      // With its own page's landing, as the page's key is.
       landedUrl: page.landed,
       rung,
       tries: sql`NULL`,

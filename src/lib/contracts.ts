@@ -1,16 +1,11 @@
 /**
- * Shared contracts between lanes — the code form of docs/contracts.md.
- * Changing anything here follows the schema-change protocol in CLAUDE.md.
+ * Shared contracts between lanes, the code form of docs/contracts.md. A
+ * contract-shaped change stops and asks first (`.claude/rules/schema.md`).
  *
- * **A barrel, and nothing else.** The contracts live in `./contracts/`,
- * one file per section this file used to hold, and every importer keeps
- * reading them from here. The split is for the mutation ratchet, not for
- * readers: everything imports this file, so every mutant that runs at
- * module load re-runs every test that imports it, and one 1,055-line file
- * was one CI shard. Three shards of it run side by side instead.
- *
- * So nothing may be declared here. A barrel holds no mutants, which is the
- * only reason it can sit in whichever shard is lightest.
+ * **A barrel, and nothing else.** Everything imports this file, so a mutant
+ * that runs at module load here would re-run every test that does. Declare in
+ * `./contracts/`; with no mutants, this file can sit in any shard. Contracts
+ * not listed below are imported from their own file.
  */
 export * from "./contracts/common";
 export * from "./contracts/garments";

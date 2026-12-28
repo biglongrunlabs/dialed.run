@@ -11,13 +11,20 @@ import { env } from "../../src/env";
 import type { Audience } from "../../src/lib/contracts";
 import { queryCounts } from "../d1-spy";
 import type { QueryCounts } from "../d1-spy";
-import { deleteAllFrom, makeEntry, makeRun, NOW, resetTables } from "./helpers";
-import { HOUR, PLACE } from "./scaling-fixture";
+import {
+  deleteAllFrom,
+  makeEntry,
+  makeRun,
+  NOW,
+  resetTables,
+  SETTLED_AGO,
+} from "./helpers";
+import { PLACE } from "./scaling-fixture";
 
 /**
 Every seeded run starts here: under an hour, at `PLACE`, the cell `seedObservation()` fills.
 */
-export const STARTED = NOW - HOUR;
+export const STARTED = NOW - SETTLED_AGO;
 
 export function core() {
   return drizzle(env.DIALED_CORE);

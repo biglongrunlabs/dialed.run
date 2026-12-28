@@ -93,22 +93,14 @@ export interface ScheduledOutcome {
 
 /**
  * Cron entry (000 §10). Every cron writes its heartbeat row first, then
- * checks in with Sentry Crons around the work (OPS-3): `in_progress`, then
- * `ok` or `error`. The row says when a cron last ran to anyone reading the
- * database; the check-in says so to someone who is not, and is the only one
- * of the two that can notice a cron that stopped firing altogether. Nothing
- * reads the row for staleness, on purpose (design 162): a check inside the
- * daily firing would stop with it, and would report through the same
- * Sentry the check-ins already reach.
+ * checks in with Sentry Crons around the work: `in_progress`, then `ok` or
+ * `error`. The health check reads the rows to find a cron that has stopped; no
+ * check inside a firing does, because it would stop with it (design 162).
  *
- * `reporter` is a parameter so a test can read the check-ins and digest
- * events a firing produced. Production passes nothing and gets Sentry.
- * `upkeep` (`DailyUpkeep`) is spread over `liveUpkeep` (`Upkeep`):
- * production hands in only the two speed fields, which read the route tree
- * the Worker entry builds, and a test replaces any job. The jobs
- * `liveUpkeep` sets cannot be named `undefined`, so every firing runs them;
- * only the product link, the digest's mail and the speed checks can be
- * left out.
+ * `reporter` is a parameter so a test can read the check-ins and events a
+ * firing produced. Production passes none and gets Sentry. `upkeep` is spread
+ * over `liveUpkeep`: production hands in the two speed checks and the link
+ * opens' rollup, and a test replaces any job.
  */
 export async function handleScheduled(
   controller: ScheduledController,
@@ -168,61 +160,23 @@ export async function handleScheduled(
 }
 
 /**
- * The firings' work that belongs to other modules, and the two speed
- * checks. Every field is a seam: `liveUpkeep` holds the real jobs, and
- * `handleScheduled` spreads what it is handed (`DailyUpkeep`, every field
- * optional) over it, so a test replaces one job. The six jobs `liveUpkeep`
- * sets are required here, so none can be handed in as `undefined`; the
- * product link, the digest's mail, the speed checks and the link opens'
- * rollup can, and a firing without one goes on without it.
+ * The firings' jobs that belong to other modules, and the speed checks. Every
+ * field is a seam: `handleScheduled` spreads what it is handed (`DailyUpkeep`)
+ * over `liveUpkeep`, so a test replaces one job. A required field cannot be
+ * handed in as `undefined`; an optional one can.
  *
- * **Account deletion's purge** (task 126, ACC-9, `account/purge`) reports
- * what it could not finish into the digest's `account-deletion` lines
- * (law 6).
- *
- * **The digest's email** (OPS-11) is ops' own; it is a field so a test
- * can name the operators it goes to. Unset, it mails the live way
- * (`oweDigestEmail`'s default).
- *
- * **The data export's sweep** (task 126, ACC-10, `account/export-build`)
- * is the one hourly job here: it deletes expired ZIPs and re-sends
- * exports whose queue send was lost, and rides the `:00` firing so a lost
- * send costs a runner an hour, not a day.
- *
- * **The handle re-ask** (task 126 PR B, `account/handles`) rides the `:15`
- * firing beside photo screening, its sibling: handles claimed while
- * moderation could not answer are asked about again. It runs last, after
- * that firing's email drain, because its calls wait on moderation and the
- * mail should not.
- *
- * **The product link** (design 133, D-113 Q1, `closet`): the outbox rows a
- * confirmation owes are drained on the `:00` firing with it, so a newly
- * confirmed runner's garments link within the hour, and on the daily
- * firing's full drain. A product link drained with no linker stays owed
- * and is reported.
- *
- * **The auth rows' sweep** (`auth/expired-rows`): expired sessions and
- * spent password-try counts, deleted on the daily firing beside the send
- * limits' own sweep. **The answered access requests' sweep**
- * (`account/access`): requests invited or declined 90 days ago. **The
- * copyright holds' sweep** (D-130, `feed/moderation`): it restores what a
- * counter-notice saved on its 12th weekday and deletes what was held 30
- * days with none pending.
- *
- * **The speed digest** (design 165) and **the hourly speed checks** are
- * ops' own, and the two fields the Worker entry still hands in: each reads
- * the route names the tree could have written, and only the Worker entry
- * builds the router. They are fields too so a test fakes the Analytics
- * Engine SQL API rather than reach it. The digest is handed today's UTC
- * day, rolls up the days before it into the ops database and judges
- * yesterday (`speed-digest.ts`); the hourly checks ride the `:30` firing,
- * each finding its own event (`speedReport`).
- *
- * **The link opens' rollup** (design 364, `products/links`): the last
- * days of `/out`'s points into `product_link_clicks`, over the speed
- * rollup's SQL API token. Handed in by the Worker entry like the speed
- * digest (`liveLinkOpensRollup`), so a test fakes the SQL API rather than
- * reach it, and a firing without it goes on without it.
+ * - `digestMail`: a field so a test can name the operators. Unset, the digest
+ *   mails the live way (`oweDigestEmail`'s default).
+ * - `sweepExports`: on the hourly `:00` firing, so an export whose queue send
+ *   was lost costs a runner an hour, not a day.
+ * - `rescreenHandles`: on the `:15` firing, after its email drain, because its
+ *   calls wait on moderation and the mail should not.
+ * - `linkProducts`: bound into the `:00` firing's drain and the daily one.
+ *   Unset, a product link drained stays owed and is reported.
+ * - `speed`, `speedHourly` and `rollupLinkOpens`: handed in by the Worker entry,
+ *   and a firing without one goes on without it. The speed checks need the
+ *   router only that entry builds, and all three read the Analytics Engine SQL
+ *   API, which a test must not reach.
  */
 interface Upkeep {
   readonly purgeAccounts: (anomalies: string[]) => Promise<void>;
@@ -274,9 +228,6 @@ export function liveLinkOpensRollup(anomalies: string[]): Promise<void> {
   });
 }
 
-/**
-The outbox's handlers, with the product link bound to the one handed in.
-*/
 function handlersFor(upkeep: Upkeep): OutboxHandlers {
   return outboxHandlers(upkeep.linkProducts);
 }
@@ -408,14 +359,10 @@ async function runHourly(
 }
 
 /**
- * The event for one hourly cron's findings on one day. These findings
- * once went nowhere: the Worker entry drops the outcome, and only the
- * digest reported.
- *
- * Fingerprinted by cron and day, so the first finding of a day opens a
- * new issue and Sentry's default new-issue alert fires once, not 24
- * times. The tag is `digest: hourly`, never `daily`, so the every-event
- * rule on the daily digest (deployment §8) does not page on each hour.
+ * The event for one hourly cron's findings on one day. Fingerprinted by cron
+ * and day, so Sentry's new-issue alert fires once a day, not 24 times. Tagged
+ * `digest: hourly`, never `daily`, so the every-event rule on the daily digest
+ * (deployment §8) does not page on each hour.
  */
 export function hourlyReport(
   cronName: HourlyCron,
@@ -500,11 +447,9 @@ export function speedReports(
 }
 
 /**
- * The event for one hourly speed finding (design 165). Fingerprinted by
- * check, route, metric and day, so each regression is its own issue and
- * alerts once a day however many hours it lasts. Tagged `digest: hourly`
- * like the cron's own findings, so the daily digest's every-event rule
- * does not page on it.
+ * The event for one hourly speed finding. Fingerprinted by check, route, metric
+ * and day, so each regression is its own issue and alerts once a day. Tagged as
+ * `hourlyReport` is.
  */
 export function speedReport(finding: SpeedFinding, day: string): SentryReport {
   return anomalyReport(
@@ -515,11 +460,6 @@ export function speedReport(finding: SpeedFinding, day: string): SentryReport {
   );
 }
 
-/**
- * The shape every report shares: the findings joined into one context
- * field beside whatever names the source, the tags an alert rule matches,
- * and the fingerprint Sentry groups by.
- */
 function anomalyReport(
   source: Record<string, string>,
   tags: Record<string, string>,
@@ -562,9 +502,6 @@ async function reportBreakerTrips(reporter: CronReporter): Promise<void> {
   }
 }
 
-/**
-The event for one breaker at its ceiling, on one day.
-*/
 export function breakerReport(
   reading: CeilingReading,
   day: string,
@@ -614,11 +551,9 @@ function throwAny(failures: readonly unknown[]): void {
 }
 
 /**
- * Owed email rides every hourly firing (task 126, ACC-2), not only the
- * daily digest's drain: a reminder held back 20 minutes (task 127) should
- * go out within the quarter hour it falls due, not the next noon, and a
- * notice whose fast path failed should be retried within the hour. Three
- * firings a quarter apart put a due row at most 30 minutes from its send.
+ * Owed email rides every hourly firing, not only the daily digest's drain: the
+ * three are at :00, :15 and :30, so the next drain is at most 30 minutes away, and a
+ * notice whose fast path failed is retried within the hour.
  *
  * Each firing claims before it works (`drainOutbox`), so two overlapping
  * firings never send one row twice.
@@ -638,9 +573,10 @@ async function drainOwedEmail(anomalies: string[]): Promise<void> {
 /**
  * The public photo bucket's reconcile (D-153, design 163 step 8): copies
  * the publications no purge saw (a review's Approve, an unban, a photo
- * screened late), and deletes what a retraction's fast path missed. A
+ * screened late, "Keep my account", a copyright hold's restore, a declined
+ * removal request), and deletes what a retraction's fast path missed. A
  * delete found here is a copy that stayed public longer than it should
- * have, so the digest names the count.
+ * have, so the firing's report names the count.
  */
 export async function sweepPublicPhotoCopies(
   anomalies: string[],
@@ -671,13 +607,9 @@ async function runScreeningRetry(anomalies: string[]): Promise<void> {
 }
 
 /**
- * Two more reconciliations share this firing, both raised on PR #73 and
- * both the same shape as the screening retry: a durable marker exists, so
- * something has to re-read it.
- *
- * The hide that `fileReport` does in a third statement, if the worker
- * died before reaching it — the reports are written, the entry is still
- * visible, and nothing else would ever notice.
+ * The hide `fileReport` does after it writes the report, if the Worker died
+ * before reaching it: the reports are written, the subject is still visible,
+ * and nothing else would hide it.
  */
 async function reconcileReportHides(anomalies: string[]): Promise<void> {
   const reconciled = await reconcileUnhiddenReports(
@@ -705,19 +637,12 @@ async function releaseAbandonedClaims(anomalies: string[]): Promise<void> {
 }
 
 /**
- * How much is waiting on a person (task 106 §2).
+ * How much is waiting on a person, reported at any depth: the promise is that a
+ * person reads the queue within a day, so the failure is a queue nobody opened,
+ * not one that grew.
  *
- * Reported at ANY depth rather than past a threshold, and that is the
- * difference between this and the other digest checks. The others watch
- * for a system misbehaving, where a small number is noise; this one is a
- * queue whose whole promise is "a person reads it within a day", and the
- * failure mode is a queue nobody opened rather than a queue that grew.
- * One waiting report is worth saying out loud; zero says nothing, so the
- * digest stays quiet on the ordinary day.
- *
- * The number is safety's `pendingReviewCount`, which the Desk's Today
- * reads too, so the digest and Today cannot disagree (Operator Screens
- * D5) — and the digest does not pay for Today's other reads to get it.
+ * The number is safety's `pendingReviewCount`, which the Desk's Today reads
+ * too, so the two cannot disagree (Operator Screens D5).
  */
 async function checkReviewQueueDepth(anomalies: string[]): Promise<void> {
   const waiting = await pendingReviewCount();
@@ -754,15 +679,10 @@ async function checkQuietScreener(anomalies: string[]): Promise<void> {
 }
 
 /**
- * What the digest checks, one kind per line of the report.
- *
- * **The kind is what Sentry groups by** (OPS-2, audit finding 0.5). Every
- * digest used to be one `Error("daily digest anomalies")`, so every day
- * folded into the first day's issue, and Sentry's default alert — new
- * issues only — never fired again. Each kind now sends its own event,
- * fingerprinted by kind *and day*, so a new day is a new issue, and tagged
- * so an alert rule can match every digest event by tag whatever it groups
- * into. The rule itself is a deployment step (deployment plan §5).
+ * What the digest checks. Each kind sends its own event, fingerprinted by kind
+ * and day: Sentry's default alert fires on new issues only, so one shared issue
+ * would alert once and never again. The tags let an alert rule match every
+ * digest event whatever it groups into.
  */
 export const digestKinds = [
   "weather-backlog",
@@ -815,11 +735,9 @@ async function runDailyDigest(
   upkeep: Upkeep,
 ): Promise<string[]> {
   const db = primaryCoreDb();
-  // The generic outbox rides the same firing as the Strava one: drain
-  // first, so the backlog check counts only what is still owed.
-  // Keyed by kind and walked in `digestKinds` order, so the table cannot
-  // name a kind the list does not, nor leave one out: the compiler holds
-  // the keys to the union, and a missing entry is a call to `undefined`.
+  // Keyed by kind, so the compiler refuses a kind left out of the table or
+  // not in `digestKinds`. The outbox drains before its backlog check, so the
+  // check counts only what is still owed.
   const checks: Readonly<
     Record<DigestKind, (anomalies: string[]) => Promise<void>>
   > = {
@@ -873,8 +791,6 @@ async function runDailyDigest(
       return Promise.resolve();
     },
   };
-  // Threshold checks fill in as their features land:
-  // - failed-import rate (lane 102)
   const day = utcDay();
   const everything: string[] = [];
   // Each check runs whichever of the others throw (design 162): a weather

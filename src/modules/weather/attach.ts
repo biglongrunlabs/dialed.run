@@ -26,6 +26,7 @@ import {
   type SampleFailure,
   type SampleFailureCode,
 } from "./sample-failure";
+import { settlesAt } from "./settles";
 import {
   runHourKeys,
   lastSampledHourBucket,
@@ -43,27 +44,6 @@ type WeatherStatus = (typeof runs.$inferSelect)["weatherStatus"];
 const RETRY_BATCH_SIZE = 50;
 const HOUR_SECONDS = 60 * 60;
 const FAIL_AFTER_SECONDS = 5 * HOUR_SECONDS;
-
-/**
- * How long after an hour ends its weather is final enough to cache (D-156).
- *
- * The cache is shared — every runner in the cell that hour reads the same
- * row — and it is never refreshed, so whatever the first fetch got is that
- * hour's weather for good, and the training signal the Call will learn
- * from. Visual Crossing answers for the current or just-finished hour with
- * a value that can still be partly forecast, blended in until its station
- * observations arrive. Two hours is the margin the owner accepted for
- * those to settle; a run saved sooner attaches the hours already settled
- * and the hourly retry cron fills the rest.
- */
-const SETTLE_MARGIN_SECONDS = 2 * HOUR_SECONDS;
-
-/**
- * When an hour's weather may be fetched: the hour's end, plus the margin.
- */
-function settlesAt(hourBucket: number): number {
-  return (hourBucket + 1) * HOUR_SECONDS + SETTLE_MARGIN_SECONDS;
-}
 
 /**
  * Why a run's conditions gave up, for its Gave up row. The cron keeps no

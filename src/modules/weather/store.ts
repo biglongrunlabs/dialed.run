@@ -1,16 +1,10 @@
 /**
- * The `dialed-weather` cache: `(lat_r, lng_r, hour_bucket)` — 2dp rounding
- * (~1.1km) and hour-floor bucketing — is the whole budget story (docs/
- * tasks/103-weather.md): a cache hit never calls the provider, and two
- * points/times that round to the same key share one row.
+ * The `dialed-weather` cache, keyed `(lat_r, lng_r, hour_bucket)`: 2dp
+ * rounding (~1.1km) and the hour's floor. Points and times that round to the
+ * same key share one row, and a hit never calls the provider.
  *
- * **The cache holds real observations only** (review blocker B1). A band a
- * runner sets by hand (R2b, D-24) is theirs, for one run, and lives in
- * `manual_conditions` keyed by that run. Before that table existed the band
- * was written here, as a `source='manual'` row in the shared cell. Nothing
- * has written one since, and no production database has ever held one —
- * the app was never deployed with that code (OPS-14) — so the reads below
- * no longer step around them.
+ * **It holds real observations only** (B1). A band a runner sets by hand
+ * (R2b, D-24) is for one run, and lives in `manual_conditions`.
  */
 import { and, eq, inArray } from "drizzle-orm";
 
@@ -47,10 +41,8 @@ export function cacheKeyFor(lat: number, lng: number, at: Date): CacheKey {
 }
 
 /**
- * The cache-key predicate. Exported because `modules/feed` reads the same
- * table for its conditions strip and had grown its own copy of both this
- * and `cacheKeyFor` — two independent definitions of a key that has to
- * match exactly or every lookup silently returns nothing.
+ * The cache-key predicate. The key has to match exactly or a lookup silently
+ * returns nothing, so `./read` uses this one too.
  */
 export function matchesKey(key: CacheKey) {
   return and(
@@ -60,9 +52,6 @@ export function matchesKey(key: CacheKey) {
   );
 }
 
-/**
- * The observation at this cell, if one has been fetched.
- */
 export async function findObservationRow(
   key: CacheKey,
 ): Promise<ObservationRow | undefined> {
@@ -145,8 +134,7 @@ export async function upsertRealObservation(
 export async function upsertManualBand(
   runId: Ulid,
   tempC: number,
-  // R2b's sky (task 127, STR-12). Optional so a caller that predates the
-  // pick still writes a band; a later pick replaces it either way.
+  // R2b's sky. A band set again without one clears the old pick.
   sky?: ManualSky,
 ): Promise<void> {
   const stampedAt = nowSeconds();
@@ -252,13 +240,11 @@ export function toWeatherObservation(
  * Every distinct hour-bucket cache key a run touches, starting with its
  * start hour.
  *
- * **The write and the read share this walk, and must.** `attach.ts` calls it
- * to decide which hours to resolve, and `feed/conditions/conditions.ts` calls it to
- * decide which to read back. A second copy of the rounding or the cap would
- * let the two disagree silently: the reader would look for an hour the
- * writer never fetched, or stop before an hour it did. Capped: a plausible long run is a handful of hours, and the
- * cap stops a bad duration turning one attach into hundreds of upstream
- * calls.
+ * **The write and the read share this walk, and must**: `attach.ts` decides
+ * by it which hours to resolve, and `run-conditions.ts` which to read back.
+ * A second copy of the rounding or the cap would let the two disagree
+ * silently. Capped, so a bad duration cannot turn one attach into hundreds
+ * of upstream calls.
  */
 const MAX_SAMPLED_HOURS = 6;
 

@@ -46,9 +46,6 @@ const DEPTH_MAX = 32;
 const ISSUES_MAX = 100;
 const LIMIT_MAX = 100_000;
 
-/**
-One parameter that failed: where, and zod's code for why.
-*/
 const apiIssueSchema = z.object({
   path: listUpTo(textUpTo(WORD_MAX), DEPTH_MAX),
   code: textUpTo(WORD_MAX),

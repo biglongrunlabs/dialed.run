@@ -1,18 +1,11 @@
 /**
- * A runner's rotation, for their public profile (round 41 #86d, D-151):
- * what `/@handle` shows of the closet when its runner turned on "Show my
- * closet".
+ * A runner's rotation, for their public profile when "Show my closet" is on
+ * (D-151).
  *
- * **Only what the closet already says about a piece**: its name, its
- * type, and — for shoes alone — the mileage the closet adds up for it.
- * Never how often it is worn, by week or by weekday (a routine), never
- * which runs it was on, and never a flag or a note, which live on the
- * entries, not here. The caller decides whether the rotation is shown at
- * all; this reads it.
- *
- * In `closet` because the type words and the mileage are the closet's:
- * the feed reads them through this module's index rather than a second
- * copy of either.
+ * **Only what the closet already says about a piece**: its name, its type,
+ * and, for shoes alone, its mileage. Never how often it is worn (a routine),
+ * which runs it was on, or a flag or a note. The caller decides whether the
+ * rotation is shown at all.
  */
 import { desc, eq } from "drizzle-orm";
 
@@ -25,10 +18,9 @@ import { computeUserPerformance } from "./service";
 import { typeWordOf } from "./type-labels";
 
 /**
- * One piece as the rotation lists it: the closet's name for it, brand and
- * model ("Nike Pegasus 41"), and beside it its type ("Tights"), or when it
- * is a pair of shoes its mileage, "412 mi" drawn and "412 miles" said
- * (#1581).
+ * One piece as the rotation lists it: its brand and model ("Nike Pegasus
+ * 41"), and beside it its type ("Tights"), or when it is a pair of shoes
+ * its mileage, "412 mi" drawn and "412 miles" said (#1581).
  */
 export interface RotationPiece {
   readonly name: string;

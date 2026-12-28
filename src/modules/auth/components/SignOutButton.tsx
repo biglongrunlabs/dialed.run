@@ -169,9 +169,6 @@ function SignOutRow({
   );
 }
 
-/**
-The Desk bar's: mono capitals, underlined, flush with the bar's right edge.
-*/
 function DeskBarSignOut({
   control,
 }: Readonly<{ control: SignOutControl }>): JSX.Element {

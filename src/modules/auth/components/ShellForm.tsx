@@ -9,12 +9,9 @@ import {
 import type { FormShell } from "../../../ui";
 
 /**
- * The Form Contract's frame, once, for the account's small forms — forgot,
- * reset, change password: the status region and the summary at the head,
- * the fields, the band directly above the one submit.
- *
- * `kicker` is the band's first words: the contract's "Nothing saved" by
- * default, and "Not sent" for a form whose thing is an email.
+ * The Form Contract's frame for the account's small forms: forgot, reset,
+ * change password. `kicker` opens the band; a form whose thing is an email says
+ * "Not sent".
  */
 export function ShellForm({
   form,

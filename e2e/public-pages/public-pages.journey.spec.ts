@@ -35,6 +35,7 @@ import { nowSeconds } from "../../src/lib/now";
 import { accountEmail, storageStateFor } from "../support/accounts";
 import { expect, hydrated, scene, test } from "../support/demo";
 import { withLocalDb } from "../support/local-db";
+import { insertObservation } from "../../test/weather-rows";
 
 test.use({ storageState: storageStateFor("public-pages") });
 
@@ -74,7 +75,8 @@ test("make a kit and a profile public, see them as a stranger, take the kit back
   const itemId = newUlid();
   const runId = newUlid();
   const entryId = newUlid();
-  const startedAt = nowSeconds() - 3600;
+  // Three hours back, so its hour has settled and its weather is in.
+  const startedAt = nowSeconds() - 3 * 3600;
 
   const handle = await withLocalDb(async ({ core, weather }) => {
     const [row] = await core
@@ -127,30 +129,24 @@ test("make a kit and a profile public, see them as a stranger, take the kit back
     // Seeded, never stubbed: the observation at the run's rounded place
     // and hour is what the conditions read. Upserted, so a re-run inside
     // the same hour re-seeds rather than collides.
-    await weather
-      .insert(weatherObservations)
-      .values({
-        id: newUlid(),
-        latR: LAT_R,
-        lngR: LNG_R,
-        hourBucket: Math.floor(startedAt / 3600),
-        tempC: 6,
-        feelsLikeC: 4,
-        humidity: 70,
-        windKph: 12,
-        precipMm: 0,
-        condition: "clear",
-        source: "visualcrossing",
-        fetchedAt: startedAt,
-      })
-      .onConflictDoUpdate({
-        target: [
-          weatherObservations.latR,
-          weatherObservations.lngR,
-          weatherObservations.hourBucket,
-        ],
-        set: { tempC: 6, feelsLikeC: 4, source: "visualcrossing" },
-      });
+    await insertObservation(weather, {
+      latR: LAT_R,
+      lngR: LNG_R,
+      hourBucket: Math.floor(startedAt / 3600),
+      tempC: 6,
+      feelsLikeC: 4,
+      humidity: 70,
+      windKph: 12,
+      precipMm: 0,
+      condition: "clear",
+    }).onConflictDoUpdate({
+      target: [
+        weatherObservations.latR,
+        weatherObservations.lngR,
+        weatherObservations.hourBucket,
+      ],
+      set: { tempC: 6, feelsLikeC: 4, source: "visualcrossing" },
+    });
     return profile.username;
   });
 

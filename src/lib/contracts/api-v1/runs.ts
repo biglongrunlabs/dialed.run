@@ -1,19 +1,15 @@
 /**
- * A run as the read API answers it (design 346 §Endpoints), on
- * `/v1/pieces/{pieceId}/runs` and `/v1/runs`: what a caller parses, and
- * the queries the two take.
+ * A run as the read API answers it, and the queries its two lists take.
  *
- * **One schema per scope**, as `./reads` says: `everything` reads a run's
- * title and `shared_and_public` never does (D-197: only the runner sees
- * it), and that scope's run is what another signed-in runner sees of it
- * in the app. No temperature, feels-like, wind or sky leaves the API: a
- * run carries its `band` and its `verdict`.
+ * **One schema per scope**, as `./reads` says: `shared_and_public` is what
+ * another signed-in runner sees of the run in the app, and never its title
+ * (D-197). A run carries its `band` and its `verdict`, and no temperature,
+ * feels-like, wind or sky.
  *
- * Every leaf is bounded where it is built, and each schema is built on
- * call, not at module load (design 363).
+ * Every leaf is bounded where it is built, and each schema is built on call.
  *
- * A contract between deploys and with every caller: within `/v1/` a member
- * is never renamed or repurposed, and only new optional members are added.
+ * A contract with every caller: within `/v1/` a member is never renamed or
+ * repurposed, and only new optional members are added.
  */
 import { z } from "zod";
 
@@ -75,21 +71,15 @@ const WHEN_MAX = 40;
 const DAY_S = 86_400;
 
 /**
- * A run cursor's length: a ten-digit start, a dot and a 26-character id
- * in base64, unpadded. Its text is digits, a dot and a ULID's characters,
- * none of which encodes to `+` or `/`, so it is letters and digits alone.
+ * A run cursor's length: a ten-digit start, a dot and a 26-character id in
+ * base64, unpadded. None of those characters encodes to `+` or `/`.
  */
 export const RUN_CURSOR_LENGTH = 50;
 
-/**
-The digits a cursor's start is padded to.
-*/
 const START_DIGITS = 10;
 
 /**
- * Each verdict's wire word (design 130): fixed for v1, and not the
- * stored tokens. Typed over the scale's values, so a sixth verdict does
- * not compile without a word.
+ * Each verdict's wire word: fixed for v1, and not `verdictScale`'s tokens.
  */
 export function verdictWords() {
   return {
@@ -101,9 +91,6 @@ export function verdictWords() {
   } as const satisfies Record<VerdictValue, string>;
 }
 
-/**
-Each wire word's verdict: `verdictWords` read back.
-*/
 export function verdictValues() {
   return {
     way_cold: -2,
@@ -127,8 +114,8 @@ export function runCursorOf(startedAt: number, id: string): string {
 }
 
 /**
- * A `cursor` as a run query gives it, as the sort key it names. One the
- * API did not make is refused as `cursor` (a 400).
+ * A run query's `cursor`, as its sort key. One the API did not make is a
+ * 400.
  */
 export function runCursorSchema() {
   return z
@@ -155,8 +142,6 @@ export function runCursorSchema() {
  * same.
  */
 export function whenSchema(edge: "from" | "through") {
-  // Each end's own reading, by name: the second of a day it stands for,
-  // and whether a fraction moves it to the next second.
   const { daySecond, isNextPastFraction } = {
     from: { daySecond: 0, isNextPastFraction: true },
     through: { daySecond: DAY_S - 1, isNextPastFraction: false },
@@ -202,11 +187,9 @@ export function runsQueryShape() {
 }
 
 /**
- * A run's measures, each held to what a run at its writers' bound
- * (`../runs`) answers in the member's unit, so a run the app stored is
- * one the API can answer. A distance's bound is the whole unit at or
- * past its own, which the hundredth the API rounds to cannot pass; a
- * climb's is the measures door's own rounding of the bound.
+ * A run's measures, each held to what `../runs`' own bound comes to in the
+ * member's unit, so any stored run is one the API can answer. A distance's
+ * bound is rounded up, so the API's rounding cannot pass it.
  */
 function distanceIn(unit: DistanceUnit) {
   return z
@@ -228,26 +211,21 @@ function climbIn(unit: DistanceUnit) {
 }
 
 /**
- * A run's band, or none: which band, and where it came from. `source` is
- * the scope's to say: the weather at the run, or the runner's own pick.
+ * A run's band, or none. `source` is the weather at the run, or the
+ * runner's own pick.
  */
 function bandShape<Source extends z.ZodType>(source: Source) {
   return z.strictObject({ id: bandIdSchema(), source }).nullable();
 }
 
-/**
-A kit's piece under every scope: which piece it is, and its name.
-*/
 function pieceShape() {
   return { id: apiIdSchema(), name: z.string().max(GARMENT_NAME_MAX) };
 }
 
 /**
- * A run's members under every scope (design 346 §Endpoints), its kit
- * made of `piece`. `startedAt` is written in `timeZone` with its offset,
- * or in UTC when there is none or that offset has seconds; `entryUrl` is
- * present on a `public` run alone. `shared_and_public` narrows three of
- * them (`sharedShape`).
+ * A run's members under every scope. `startedAt` is written in `timeZone`,
+ * or in UTC when there is none or its offset has seconds; `entryUrl` is on
+ * a `public` run alone.
  */
 function runShape<Piece extends z.ZodType>(piece: Piece) {
   const { mi, km } = distanceUnitSchema.enum;
@@ -273,9 +251,8 @@ function runShape<Piece extends z.ZodType>(piece: Piece) {
 }
 
 /**
- * A run under `everything`: every member, and the three only its runner
- * sees in the app. Its title comes after its zone, its effort after
- * `indoor`, and each piece of its kit has its flag.
+ * A run under `everything`, with the three members only its runner sees in
+ * the app: the title, the effort and each piece's flag.
  */
 function ownShape() {
   const piece = z.strictObject({
@@ -301,12 +278,10 @@ function ownShape() {
 }
 
 /**
- * A run under `shared_and_public`: what another signed-in runner sees of
- * a shared kit in the app (owner, 2026-12-18 and 2026-12-19). It has no
- * `title` (D-197), no `effort` and no piece's `flag`. Its `movingS` and
- * `elevation` are always `null`, and its `band` is the weather's at the
- * run or none, never the runner's own pick: the app shows another runner
- * none of the three on a shared kit.
+ * A run under `shared_and_public`: what another signed-in runner sees of a
+ * shared kit in the app. So no `title` (D-197), `effort` or `flag`;
+ * `movingS` and `elevation` are always `null`; and `band` is never the
+ * runner's own pick.
  */
 function sharedShape() {
   return {
@@ -330,16 +305,8 @@ export function runSchemas(names: ApiSchemaNames = apiSchemaNames()) {
 
 type RunSchemas = ReturnType<typeof runSchemas>;
 
-/**
-A run as the API builds it under `everything`: every member.
-*/
 export type ApiRun = z.infer<RunSchemas["everything"]>;
 
-/**
- * A run as the API builds it under `shared_and_public`: without its
- * title, its effort and its pieces' flags, its moving time and climb
- * `null`, and its band the weather's alone.
- */
 export type ApiSharedRun = z.infer<RunSchemas["shared_and_public"]>;
 
 /**
@@ -389,9 +356,6 @@ export function apiStart(
   return local.length === START_LENGTH ? local : utc;
 }
 
-/**
-A page of runs, newest first, by scope, over `runs`.
-*/
 export function runsPageSchemas(runs: RunSchemas = runSchemas()) {
   return pagesByScope(runs, RUN_CURSOR_LENGTH);
 }

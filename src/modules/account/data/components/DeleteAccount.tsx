@@ -26,11 +26,6 @@ import {
 import { PasswordField } from "../../../../ui/PasswordField";
 import type { DeletionResult } from "../deletion";
 
-/**
- * What `DeleteAccount` and its `DeleteSheet` both take: the sheet is the
- * confirm step, so every seam that reaches the server or the reauth flow is
- * theirs in common — only how the sheet opens and closes differs.
- */
 interface DeleteAccountSeams {
   hasPassword: boolean;
   request: (input: {
@@ -52,10 +47,8 @@ interface DeleteAccountSeams {
 }
 
 /**
- * U1's last row, "Delete account" (ACC-9; round 27 #14): set apart by a
- * 2px rule, its verb in the action colour, and a sheet that asks once
- * more — with the current password, or, for an account made with Google,
- * a fresh Google sign-in.
+ * U1's "Delete account" row, and the sheet that asks once more, with the current
+ * password or a fresh Google sign-in.
  */
 export function DeleteAccount({
   hasPassword,
@@ -89,13 +82,10 @@ export function DeleteAccount({
       <h2 className="m-0 text-muted">
         <Mono step="xs">Leave</Mono>
       </h2>
-      {/* Round 52 #160: one button, named by its title and described by
-          its sentence, and the word at the right edge is for the eye
-          only. The button lies over the row and holds no text of its own:
-          with the sentence inside it, its visible text was more than its
-          name, which is WCAG 2.5.3's failure (axe,
-          label-content-name-mismatch). The row's words are hidden from
-          the reading order so they are heard once, through the button. */}
+      {/* The button lies over the row and holds no text: with the sentence
+          inside it, its visible text would be more than its name (WCAG
+          2.5.3). The row's words are aria-hidden, so they are heard once,
+          through the button. */}
       <div className="relative flex items-center justify-between gap-3 py-3">
         <button
           type="button"
@@ -114,7 +104,6 @@ export function DeleteAccount({
             Deleted after 7 days. Log in before then to keep it.
           </span>
         </span>
-        {/* R55·182.1: the label is ink, and the verb carries the danger. */}
         <span
           aria-hidden="true"
           className="shrink-0 text-body font-bold text-cold-text"
@@ -141,11 +130,8 @@ export function DeleteAccount({
 }
 
 /**
- * A refusal the server gave, where `useFormSubmit` lands a field's issue
- * — as ChangeEmail does. Two fields can be refused: the current password,
- * and for an account with none the Google sign-in that stands in for it
- * (`REAUTH`). Either way the submission is over and nothing was
- * scheduled, so the status says "Nothing saved", never "scheduled".
+ * A refusal the server gave, shaped as a field's issue so `useFormSubmit` lands it
+ * on the field and says "Nothing saved": nothing was scheduled.
  */
 class Refused extends Error {
   readonly issues: readonly { path: string[]; message: string }[];
@@ -156,9 +142,8 @@ class Refused extends Error {
 }
 
 /**
- * The "field" a Google-only account proves itself with: the group that
- * holds "Continue with Google" (round 27 #14: "the field is replaced by
- * 'Continue with Google'"). Named, so the refusal focuses it.
+ * The "field" of an account with no password: the group holding "Continue with
+ * Google". Named, so a refusal focuses it.
  */
 const REAUTH = "reauth";
 
@@ -211,12 +196,9 @@ function DeleteSheet({
     },
   });
 
-  // "Keep it" is focused, as every destructive confirm's safe answer is
-  // (ConfirmSheet's pattern: state, so this runs once the button exists).
-  // Except back from Google (round 40 C1): the runner pressed Delete my
-  // account, was sent to sign in again, and came back to finish — so the
-  // focus is on the press they came back to make, with no message, and
-  // nothing is sent until they make it.
+  // "Keep it" is focused, as every destructive confirm's safe answer is.
+  // Except back from Google: the runner returned to finish, so focus is on
+  // Delete my account, and nothing is sent until they press it.
   useEffect(() => {
     (isReturningFromGoogle ? confirm : keep)?.focus();
   }, [confirm, keep, isReturningFromGoogle]);
@@ -285,8 +267,6 @@ function DeleteSheet({
             setKeep(node ?? undefined);
           }}
           onClick={onClose}
-          // The secondary beside the ink pill, the same 48 (R54·164a, 167;
-          // #697 R2-SHELL-05).
           className={`target ${SECONDARY_PILL}`}
         >
           Keep it

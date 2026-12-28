@@ -60,9 +60,6 @@ function heldRows(db: Db, userId: string) {
     .limit(PHOTOS_HELD_AT_ONCE);
 }
 
-/**
-The runner's kit photos still waiting to be screened.
-*/
 function kitPhotosWaiting(db: Db, userId: string) {
   const waiting = and(
     eq(entryPhotos.screenStatus, "pending"),
@@ -76,9 +73,6 @@ function kitPhotosWaiting(db: Db, userId: string) {
     .limit(PHOTOS_HELD_AT_ONCE);
 }
 
-/**
-The runner's garment photos still waiting to be screened.
-*/
 function garmentPhotosWaiting(db: Db, userId: string) {
   const waiting = and(
     eq(wardrobeItems.userId, userId),

@@ -1,15 +1,13 @@
 /**
  * Requests to remove an intimate image shared without consent, from
- * someone who may have no account (design 136, decision D-117): the TAKE
- * IT DOWN Act's signed-out path, beside the in-app `intimate` report.
+ * someone who may have no account (D-117): the TAKE IT DOWN Act's
+ * signed-out path, beside the in-app `intimate` report.
  *
- * **A request whose link is ours hides it at once** (round 35 #58e, the
- * owner's call over D-117's first answer): "A valid request hides the
- * image at once, as a W1 report of the reason does." A link that is not
- * ours names nothing to hide. Every operator is emailed, and a person
- * decides within the 48 hours its `dueAt` keeps. The decision is
- * `feed`'s (`decideRemovalRequest`), because taking something down is;
- * a Decline gives the subject back through `releaseHoldWrites`.
+ * A request whose link is ours hides it at once, unless an abuse limit
+ * (`./takedown-limits`) stops it. A person decides within the 48 hours
+ * its `dueAt` keeps. The decision is `feed`'s (`decideRemovalRequest`),
+ * because taking something down is; a Decline gives the subject back
+ * through `releaseHoldWrites`.
  */
 import type { PrimaryCoreDb } from "../../../env";
 import {
@@ -112,9 +110,9 @@ type Db = ReturnType<typeof drizzle<Record<string, never>>>;
 
 /**
  * An email owed once for each row of `from.table` that `from.where`
- * matches as the statement runs: `ops`' `outboxInsertWhere`, handed in
- * as `oweInCore` is, since `ops` imports this module. Every condition
- * here is one request's own row, so a debt is owed once or not at all.
+ * matches as the statement runs: `ops`' `oweInCoreWhere`, handed in
+ * since `ops` imports this module. Every condition here is one request's
+ * own row, so a debt is owed once or not at all.
  */
 export type OweEmailWhere = (
   message: OwableMessage,
@@ -137,8 +135,7 @@ export type TakedownRequestResult =
 /**
  * What a request needs beyond its form: the Turnstile answer, checked by
  * `verify` (`ops`', handed in, since `ops` imports this module), the
- * visitor's address the limit counts, and whether this deployment limits
- * at all (a real https one does, as Au5's request does).
+ * address the visitor's limit counts, and whether this deployment limits.
  */
 export interface TakedownRequestInput<
   Attempt extends CheckableAttempt,
@@ -162,40 +159,26 @@ export interface TakedownRequestDeps<Attempt extends CheckableAttempt> {
   readonly purge: PurgeTags;
 }
 
-/**
-What a request's attempt must carry: the token Turnstile is asked about.
-*/
 interface CheckableAttempt {
   readonly token: string | undefined;
 }
 
 /**
- * File a request: a token Turnstile could accept, checked here and
- * refused as Turnstile would refuse it (a form sent before its widget
- * loaded spends nothing), then the visitor's count, then Turnstile, then
- * the requester's count, then one batch of the row, one alert per operator
- * and the requester's receipt — so a request is never recorded without
- * the emails that make its 48 hours someone's job (law 8c). Past the
- * visitor's count, Turnstile is never asked; the requester's count waits
- * for Turnstile, so a visitor who cannot pass it cannot spend a
- * requester's receipts.
+ * File a request. The order is the design: a token Turnstile could never
+ * accept is refused before anything is spent; the visitor's count comes
+ * before Turnstile, so a visitor past it costs no check; the requester's
+ * count comes after, so a visitor who cannot pass Turnstile cannot spend a
+ * requester's receipts. The row, the alerts and the receipt are one batch,
+ * so a request is never recorded without the emails that make its 48 hours
+ * someone's job (law 8c).
  *
  * **A repeat is the first request** (law 8b): the form's key, scoped to
  * the address, finds it, and nothing is written or sent again.
  *
- * **The row decides what the request does** (design 137): its insert
- * writes `hold_state` from the limits as they stand when it runs, then
- * `held_at` only where that state may hide and the link names something
- * a hold moves or already out of public view, and `hid_at` where it is
- * this request that hides it. Every other statement in the
- * batch — the hide, the author's notice, the alerts and the receipt's
- * words — is conditional on the row as written, so what requests sent
- * together do is counted one after another.
- *
- * **The visitor's count is its own write**, before the batch: one email
- * address per request would need its condition three times. A count
- * whose batch then fails costs the visitor one of their hourly sends and
- * nothing else.
+ * **The row decides what the request does** (`decisionWrites`): the limits
+ * are read as its insert runs, and every other statement is conditional on
+ * the row as written, so requests sent together are counted one after
+ * another.
  */
 export async function fileTakedownRequest<Attempt extends CheckableAttempt>(
   db: PrimaryCoreDb,
@@ -276,26 +259,22 @@ export async function fileTakedownRequest<Attempt extends CheckableAttempt>(
 /**
  * What a request does, written on its own row (`row`) right after the
  * insert or the confirm's claim has recorded the limits' state, in the
- * same batch (design 137):
+ * same batch. In order, since each statement counts what the ones before
+ * it wrote:
  *
- * 0. the state `held` for one the valve quieted whose subject is already
- *    out of public view: it hides nothing new, so it holds that subject
- *    whatever the valve says, and its alert follows 2 and 3;
- * 1. `held_at`, where that state may hide and the subject is one a hold
- *    moves or one already out of public view; and `hid_at` beside it
- *    where the subject is still public, so this request is the one that
- *    hides it (the hold runs after these, in the same batch);
- * 2. `alerted_at`, where it may act but newly hid nothing (it held a
- *    subject already out of public view, or nothing) and the hour's
- *    one-by-one alerts have room;
- * 3. the state `valve` for one that held nothing past that room. One that
- *    holds its subject keeps `held` and `held_at`; both owe the valve's
- *    hourly alert (`row.owesSummary`);
- * 4. no state for a link that is not ours, which holds nothing;
- * 5. `declined`, with the block's reason and no operator, for a blocked
- *    requester's: it is recorded, and waits for nobody.
- *
- * One statement each, so each counts what the one before it wrote.
+ * - the valve quieted it but its subject is already out of public view:
+ *   `held`, since it hides nothing new;
+ * - it may act on a subject a hold moves, or one already out of view:
+ *   `held_at`, and `hid_at` too where the subject is still public, so this
+ *   request is the one that hides it (the hold itself runs after these);
+ * - it may act but newly hid nothing, and the hour's one-by-one alerts
+ *   have room: `alerted_at`;
+ * - it held nothing and there was no room: `valve`. One that holds its
+ *   subject stays `held`; both owe the valve's hourly alert
+ *   (`row.owesSummary`);
+ * - it may still act but its link is not ours: no state;
+ * - its requester is blocked: `declined` with the block's reason and no
+ *   operator, so it is recorded and waits for nobody.
  */
 function decisionWrites(
   db: Db,
@@ -309,8 +288,8 @@ function decisionWrites(
     ...(subject === undefined
       ? []
       : [
-          // batch-unguarded -- one case of the five above, one statement each:
-          // only a request the valve passed whose subject is already out of
+          // batch-unguarded -- one case of those above, one statement each:
+          // only a request the valve quieted whose subject is already out of
           // view is held here, and the statements after it read what this one
           // wrote
           db
@@ -374,9 +353,9 @@ function decisionWrites(
 
 /**
  * What the request's row, once written, does in the same batch: its
- * decisions (`decisionWrites`), then the hold where it hid, then the
- * author's notice where it newly hid. Read before the batch, as the
- * notice's recipient is.
+ * decisions, then the hold where it held its subject, then the author's
+ * notice where it newly hid it. Async because the notice's recipient is
+ * read before the batch.
  */
 async function rowActs(
   db: Db,
@@ -395,11 +374,9 @@ async function rowActs(
 }
 
 /**
- * What a batch asks of the request it wrote, as predicates on that one
- * row (its id), so every statement after the insert or the confirm's
- * claim acts on the row as that statement left it. `also` narrows each
- * to the batch's own write (the confirm's moment); filing needs none,
- * since its row is new.
+ * Predicates on the one request a batch wrote, so later statements act on
+ * the row as written. `also` narrows each to the confirm's own moment;
+ * filing needs none, since its row is new.
  */
 function rowOf(id: string, also: SQL = sql`1`) {
   const row = (condition: SQL) =>
@@ -410,7 +387,7 @@ function rowOf(id: string, also: SQL = sql`1`) {
     */
     written: row(sql`1`),
     /**
-    It hid its subject at `now`.
+    It held its subject at `now`, already out of public view or not.
     */
     hid: (now: number) => row(sql`${takedownRequests.heldAt} = ${now}`),
     /**
@@ -418,7 +395,7 @@ function rowOf(id: string, also: SQL = sql`1`) {
     */
     newlyHid: (now: number) => row(sql`${takedownRequests.hidAt} = ${now}`),
     /**
-    It hid nothing at `now` (`is not`, so an unset `held_at` answers true).
+    It held nothing at `now` (`is not`, so an unset `held_at` answers true).
     */
     hidNothing: (now: number) =>
       row(sql`${takedownRequests.heldAt} is not ${now}`),
@@ -454,9 +431,6 @@ function holds(condition: SQL): SQL {
   return sql`exists (select 1 from ${takedownRequests} where ${condition})`;
 }
 
-/**
-An email owed where the request's own row meets `condition`.
-*/
 function owedWhere(
   oweWhere: OweEmailWhere,
   message: OwableMessage,
@@ -466,10 +440,11 @@ function owedWhere(
 }
 
 /**
- * Whether the request's subject is one a hold moves, or one a report
- * already hid, so a request about a kit already in review still pins it
- * there (`review.ts`'s `notHeldByRequest`). A link that is not ours, a
- * subject that does not exist and a removal all answer false.
+ * Whether the request's subject is one it pins: one a hold moves, one
+ * already hidden for review, or one removed (`HOLD_OR_REVIEW`), so a
+ * request about a kit already in review still pins it there
+ * (`review.ts`'s `notHeldByRequest`). False for a subject that does not
+ * exist.
  */
 function subjectHoldable(subject: TakedownSubject): SQL {
   const { table, where } = holdable(subject, HOLD_OR_REVIEW);
@@ -484,10 +459,11 @@ function subjectOutOfView(subject: TakedownSubject): SQL {
 }
 
 /**
- * Whether the subject is in a state a hold moves from and on view: still
- * public, and a photo only while its kit is too. A photo still passed on
- * a kit out of view is out of view, so a request holds it without
- * hiding anything new (`holdWrites` then hides the photo's own row).
+ * Whether a hold would newly hide the subject: it is in a state a hold
+ * moves from (a photo not yet screened included), and a photo only while
+ * its kit is public. A photo still passed on a kit out of view is out of
+ * view, so a request holds it without hiding anything new (`holdWrites`
+ * then hides the photo's own row).
  */
 function subjectPublic(subject: TakedownSubject): SQL {
   const { table, where } = holdable(subject);
@@ -529,11 +505,10 @@ async function purgeIfHeld(
 
 /**
  * The requester's receipt, in the words the row as written earns: hidden
- * where it hid, waiting where it waits on its confirm, and otherwise
- * received. Every one carries the confirm link, which proves the address,
- * and says what the request is about (`aboutOf`). One dedupe key, and exactly one of the three conditions holds;
- * the plain receipt is owed first, so a second debt on the key (which
- * takes over the row's id and keeps its words) could never carry it.
+ * where it held its subject, waiting where it waits on its confirm, and
+ * otherwise received. Exactly one of the three conditions holds. They share
+ * one dedupe key, and a second debt on a key keeps the first one's words, so
+ * the plain receipt comes first: were two ever to hold, it is the one sent.
  */
 function receipts(
   oweWhere: OweEmailWhere,
@@ -561,9 +536,8 @@ function receipts(
             kind: "removal_request_received",
             dueAt: request.dueAt,
             isHidden: words.isHidden,
-            // SA-L18: the request, not a token; the token is minted when
-            // the receipt is sent (`mintReceiptConfirmToken`), and only
-            // while the request is pending and unconfirmed.
+            // The request, not a token, so no live token rests in the outbox
+            // (`mintReceiptConfirmToken`).
             confirmRequestId: request.id,
             waits: words.waits,
             about: aboutOf(request.subject),
@@ -598,14 +572,11 @@ function aboutOf(subject: TakedownSubject | undefined) {
 }
 
 /**
- * SA-L18: the confirm token a receipt's link carries, minted when the
- * receipt is sent rather than when the request is filed, so the outbox row
- * that owes it never holds a live token. Only its hash is written, and
- * only while the request is unconfirmed and pending, or a blocked
- * requester's (design 137: its receipt is any other's): `undefined` once
- * it was confirmed or decided, and the receipt then goes without the
- * link. A second send mints again, and the last token sent is the one
- * that works.
+ * The confirm token a receipt's link carries, minted when the receipt is
+ * sent, so the outbox row never holds a live one. A blocked requester gets
+ * one too, so their receipt looks like any other's. `undefined` once
+ * confirmed or decided: the receipt then has no link. A second send mints
+ * again, and only the last token works.
  */
 export async function mintReceiptConfirmToken(
   // Any dialed-core handle: the outbox's drain asks with its own.
@@ -632,10 +603,9 @@ export async function mintReceiptConfirmToken(
 }
 
 /**
- * Design 163: a kit a request hid leaves the edge now, not within the
- * TTL — the open web's `/kit/<id>` is a link `/takedown` takes. So does a
- * held photo's kit, whose page shows it, and the purge deletes the
- * photo's public copy (D-153, design 163 step 8).
+ * A kit a request hid leaves the edge now, not within the TTL. So does a
+ * held photo's kit, whose page shows it, and the purge deletes the photo's
+ * public copy (D-153).
  */
 async function purgeHeld(
   db: Db,
@@ -646,9 +616,8 @@ async function purgeHeld(
 }
 
 /**
- * When the visitor's hourly tries run out, the moment they return;
- * nothing when this deployment does not limit or the visitor may try.
- * Counted before Turnstile is asked, so a visitor past it costs no check.
+ * When the visitor's hourly tries return, if they have run out; nothing
+ * when this deployment does not limit or the visitor may try.
  */
 async function visitorCount(
   db: Db,
@@ -670,14 +639,10 @@ async function visitorCount(
 }
 
 /**
- * When the requester's receipts run out, the moment they return; else
- * the receipt the request's emails are built with: the requester's
- * count, or, where this deployment does not limit, the reason none was
- * made. The receipts are counted by `inboxKey`, so every address
- * that reaches one inbox shares one allowance. Counting is the write that
- * spends a send. It lands before the filing's batch, as the visitor's
- * count does, and a limit counts attempts: a filing whose batch fails has
- * spent its count.
+ * When the requester's receipts return, if they have run out; else the
+ * receipt the request's emails are built with. Counted by `inboxKey`,
+ * so every address that reaches one inbox shares one allowance. A limit
+ * counts attempts: a filing whose batch then fails has spent its count.
  */
 async function requestCount(
   db: Db,
@@ -742,14 +707,11 @@ async function requestsThisHour(db: PrimaryCoreDb, now: number, id: string) {
 }
 
 /**
- * The valve's one alert per operator in an hour from the first (design
- * 137), where the request was quieted (`onlyIf`). Each operator's alert
- * is counted (`takedown-valve`), only where the request was quieted, and
- * owed only while that count allows: the first the valve quiets alerts,
- * and those it quiets in the hour after wait for the Desk, even once the
- * first has been sent. The count's hour runs from the first alert; the
- * dedupe key is the clock hour, so two at once still owe one row.
- * `count` is the hour's requests (`requestsThisHour`).
+ * The valve's one alert per operator in an hour, where the request was
+ * quieted (`onlyIf`). The count's hour runs from the first alert, so later
+ * ones wait for the Desk even once the first has been sent; the dedupe key
+ * is the clock hour, so two at once still owe one row. `hourOf.count` is
+ * the hour's requests (`requestsThisHour`).
  */
 function valveAlerts(
   db: Db,
@@ -790,15 +752,11 @@ function valveAlerts(
 }
 
 /**
- * Hide what a request's link names, in the request's own batch, into the
- * state a report's hide uses: `hidden_pending_review`, "not public, a
- * person will look". Only from a public state — never over a removal,
- * and never over a photo the classifier flagged — so a request can take
- * a subject out of sight and never bring one back; and only where the
- * row as written says it held (`onlyIf`). Where it held a subject already
- * out of view this matches nothing, but for a photo still passed on a kit
- * out of view, which it hides, so the photo stays hidden when the kit
- * comes back, until the request is decided.
+ * Hide what a request's link names, in the request's own batch and only
+ * where its row says it held (`onlyIf`). Only from the states `HOLD_FROM`
+ * lists, never over a removal or a photo the classifier flagged, so a
+ * request can never bring a subject back. A photo still passed on a kit out
+ * of view is hidden too, so it stays hidden if the kit comes back.
  */
 function holdWrites(
   db: Db,
@@ -816,14 +774,10 @@ function holdWrites(
 }
 
 /**
- * The author's notice that a request hid their kit or photo (R-163; owner,
- * 2026-10-24): the hide notice a report's hide sends (D-145), unchanged,
- * raised where the row says it hid (`onlyIf`). The author is read before
- * the batch, which cannot branch. `hid_at` is stamped only where the
- * subject was still public in the same batch, so a subject a report
- * already hid, or a removal already took, is not told it was hidden
- * again. Suspected CSAM is not known yet when a request lands; the
- * quarantine that may follow tells nobody anything more (D-70).
+ * The author's notice that a request hid their kit or photo: the one a
+ * report's hide sends (D-145). `onlyIf` is the newly hid condition, so a
+ * subject already hidden or removed is not announced again. A quarantine
+ * that may follow tells nobody anything more (D-70).
  */
 function holdNotice(
   db: Db,
@@ -835,10 +789,10 @@ function holdNotice(
 
 /**
  * A subject in one of `states`, and the row it names: by default those a
- * hold moves from (the hold's own `where`, `visibilityWrites`, so the
- * notice and the hide cannot disagree about what "public" is), or
- * `HOLD_OR_REVIEW`, which adds a subject a report already hid, or `HELD`,
- * which a give-back moves from.
+ * hold moves from (as `visibilityWrites` reads them, so the notice and the
+ * hide cannot disagree about what "public" is), or `HOLD_OR_REVIEW`, which
+ * adds a subject already hidden or removed, or `HELD`, which a
+ * give-back moves from.
  */
 function holdable(
   subject: TakedownSubject,
@@ -902,18 +856,15 @@ export function stillPendingHold(db: Db, requestId: string, asShown: SQL) {
   };
 }
 
-/**
-Each subject type's table, and its id.
-*/
 const SUBJECT_ROWS = {
   entry: { table: outfitEntries, id: outfitEntries.id },
   photo: { table: entryPhotos, id: entryPhotos.id },
 } as const;
 
 /**
- * A Decline's give-back, for the decision's batch: the subject the
- * request hid goes back to what an approval leaves (`ok`, and a photo to
- * `pending`, never `pass`, as `resolveReview` does) — but only when
+ * A Decline's give-back, for the decision's batch: a kit the request held
+ * goes back to `ok`, and a photo to `pending`, never `pass`, so it is
+ * screened again before anyone else sees it. Only when
  *
  * - this request is the one just declined (`declinedAt` is the
  *   decision's moment, so a batch whose claim did not land restores
@@ -985,8 +936,9 @@ function rowsWhere(
 }
 
 /**
- * The states a hold may start from: public, never a removal, and never a
- * photo the classifier flagged.
+ * The states a hold may start from: a public kit, and a photo that is
+ * public or still to be screened. Never a removal, and never a photo the
+ * classifier flagged.
  */
 const HOLD_FROM_STATUS = { entry: "ok" } as const;
 
@@ -1043,8 +995,7 @@ function moved(
 }
 
 /**
- * One subject's visibility, held or given back, per subject type: the
- * column, the state a hold leaves, and what a give-back restores.
+ * One subject's visibility, held or given back, per subject type.
  */
 const visibilityWrites: Record<
   TakedownSubject["subjectType"],
@@ -1075,18 +1026,16 @@ const visibilityWrites: Record<
 export type TakedownConfirmResult = "confirmed" | "decided" | "not_found";
 
 /**
- * A requester's confirm (design 137), which proves the request's address:
+ * A requester's confirm, which proves the request's address:
  * `confirmed_at` is what Block and decline all reads. A request past the
- * cap also waited for it, and now does what it would have done at filing — hides a link of
- * ours and alerts the operators — unless the valve has shut since, when it
- * owes the valve's alert instead. A repeat is the first confirm; a
- * request already decided stays decided.
+ * cap waited for it, and now does what it would have done at filing, by
+ * the block and the valve as they stand when the claim runs. A repeat is
+ * the first confirm; a request already decided stays decided.
  *
- * The claim (`confirmed_at` still NULL, the request still pending)
- * writes what the confirm does, from the valve as it stands when the
- * claim runs, and every other statement in the batch acts only where
- * this claim landed — so a confirm that races itself sends each alert
- * once, and one that races a decision does nothing.
+ * Every other statement in the batch acts only where this claim landed
+ * (`confirmed_at` still NULL, the request still pending), so a confirm
+ * that races itself sends each alert once, and one that races a decision
+ * does nothing.
  */
 export async function confirmTakedownRequest(
   db: PrimaryCoreDb,
@@ -1101,8 +1050,7 @@ export async function confirmTakedownRequest(
   );
   if (request === undefined) return "not_found";
   // A blocked requester's link answers as any other's, and does nothing:
-  // its request is not pending, so the claim below lands nowhere and the
-  // batch held to it writes nothing.
+  // its request is not pending, so the claim below lands nowhere.
   const isBlocked = request.holdState === "blocked";
   if (!isBlocked && request.status !== "pending") return "decided";
   if (request.confirmedAt !== null) return "confirmed";
@@ -1143,7 +1091,6 @@ export async function confirmTakedownRequest(
       .set({ confirmedAt: now, holdState: state })
       .where(claim),
     ...acts,
-    // Owed only where this confirm's claim landed, once.
     ...operatorAlerts(
       effects.oweWhere,
       new Uncounted("claimed"),
@@ -1157,10 +1104,9 @@ export async function confirmTakedownRequest(
 }
 
 /**
- * One pending request as Review shows it: what was asked, by whom, and
- * how long is left. `subject` is what the link points at when it is ours,
- * read again from `location` so Review can link the photo by its key (or
- * the photo filing recorded, for a public copy's URL: `./request-subject`).
+ * One pending request as Review shows it. `subject` is what it is about
+ * when that is ours: the photo filing recorded, else what `location`
+ * names (`requestSubjectsOf`).
  */
 export interface PendingTakedownRequest {
   readonly id: string;
@@ -1183,7 +1129,7 @@ export interface PendingTakedownRequest {
   readonly dueAt: number;
   readonly due: string;
   /**
-  What filing decided (design 137); `undefined` for a link that is not ours, which hides nothing.
+  What the limits decided; `undefined` for a link that is not ours whose operators were alerted one by one.
   */
   readonly holdState: HoldState | undefined;
   /**
@@ -1216,10 +1162,8 @@ export interface PendingTakedownRequest {
 }
 
 /**
- * A requester's open set as Review shows it and Block and decline all is
- * held to (owner, 2026-12-12): how many requests are in it, and when the
- * newest was filed. Counted across every page, so the question's "all N"
- * is the number the press declines.
+ * A requester's open set, which Block and decline all is held to. Counted
+ * across every page, so the question's "all N" is what the press declines.
  */
 export interface RequesterOpen {
   readonly count: number;
@@ -1241,17 +1185,12 @@ The requests of a set read for what moved since the page, beside the press's own
 const MOVED_SET = "requester_moved";
 
 /**
- * No request with both the pressed request's keys filed or settled in a
- * second after the one the page read its open set in: a count and a
- * newest time alone match a set whose members changed, one settled and
- * another filed. The settled half is what does the work: a filing after
- * the read raises the newest time already, and its half stays only so
- * the guard reads as what it means. Within the read's own second the
- * count and newest time still hold the press, since a request is filed
- * and read in one second as a matter of course. A pending request is never deleted (retention
- * takes only resolved ones, by `resolved_at`), so none leaves the set
- * unseen. With either key missing, `=` is never true, and the set is the
- * request alone, held by its own pending claim.
+ * No request with both the pressed request's keys was filed or settled in
+ * a second after `readAt`. The count and newest time alone can still match
+ * once one was settled and another filed in the read's own second; within
+ * that second only those two hold the press. A pending request is never
+ * deleted, so none leaves the set unseen. With either key missing, `=` is
+ * never true: the set is the request alone, held by its own pending claim.
  */
 function noneMovedSince(
   request: Readonly<{ requesterKey: string | null; ipKey: string | null }>,
@@ -1265,13 +1204,10 @@ function noneMovedSince(
 }
 
 /**
- * A request's open set (design 137), counted: the pending requests Block
- * and decline all declines with it, which are those sharing both its keys
- * as filed, itself among them while it is pending. With either key
- * missing, it alone. `of` is a request read (Block's) or the listed row's
- * own columns (Review's), so both count one set. Each count is a search
- * by one of its keys' indexes (`takedown_requests_ip_status` as SQLite
- * plans it): a flood is read once per row it lists.
+ * A request's open set, counted: the pending requests sharing both its
+ * keys as filed, or it alone when either key is missing. `of` is a request
+ * read (Block's) or the listed row's own columns (Review's), so both count
+ * one set. Each count is a search by a key's index, once per listed row.
  */
 function requesterOpenOf(
   of: Readonly<{ requesterKey: unknown; ipKey: unknown; createdAt: unknown }>,
@@ -1286,10 +1222,8 @@ function requesterOpenOf(
 }
 
 /**
- * What Review reads of a pending request: what it shows, whether it has
- * a network key, whether it was confirmed, and its requester's open set.
- * Not the confirm token's hash. Built on call, so its SQL is not made at
- * module load.
+ * What Review reads of a pending request: never the confirm token's hash.
+ * Built on call, so its SQL is not made at module load.
  */
 function listedColumns() {
   return {
@@ -1353,12 +1287,10 @@ function listedRows(db: Db, limit: number, after: string | undefined) {
 }
 
 /**
- * One page of Review's removal requests (owner, 2026-11-24): `limit` of
- * them after `after`, the page after this one as `next` (nothing on the
- * last), and how many pending requests come `before` it. Keyed, not
- * counted, so a request decided or lapsed since moves no other past the
- * page's place. A request confirmed since moves from waiting to may act,
- * at its own due time, and a pass from the top reaches it there.
+ * One page of Review's removal requests. Keyed, not counted, so a request
+ * decided or lapsed since moves no other past the page's place. One
+ * confirmed since moves up to those that may act, where a pass from the
+ * top reaches it.
  */
 export async function pendingTakedownPage(
   db: Db,
@@ -1413,9 +1345,6 @@ export async function pendingTakedownRequests(
   return describedRows(db, await listedRows(db, limit, undefined), now);
 }
 
-/**
-What Review shows of each row read, and the others listed beside it.
-*/
 async function describedRows(
   db: Db,
   rows: Awaited<ReturnType<typeof listedRows>>,
@@ -1483,11 +1412,10 @@ export function lapsedBySweep(): SQL {
 }
 
 /**
- * A request still waiting on its confirm once its 48 hours are past is
- * declined, with no operator and no email: its link has lapsed, and it
- * hid nothing, so it gives nothing back. Re-runnable (law 1). Not one
- * whose Take it down is on record (`takedownOnRecord`): its decision is
- * still to be claimed, by a repeat of that press or a fresh one, and the
+ * Declines, by no operator and with no email, each request still waiting
+ * on its confirm (`hold_state` 'confirm') past its 48 hours: it hid
+ * nothing, so it gives nothing back. Re-runnable (law 1). Skips one whose
+ * Take it down is on record: that decision is still to be claimed, and the
  * requester told.
  */
 export async function declineLapsedRequests(
@@ -1572,26 +1500,19 @@ export type BlockResult =
   | { readonly status: "not_found" };
 
 /**
- * Block and decline all (design 137), for a request still pending: it is
- * declined with no outcome email, and with it the pending requests that
- * share both its address's key and its network's — none when it has no
- * network key. What each hid is given back. Its network's key goes into
- * `takedown_blocks`, and its address's key only when this request itself
- * was confirmed from its receipt's link, so what they file next is
- * recorded and does nothing.
+ * Block and decline all, for a request still pending: it and the pending
+ * requests sharing both its keys are declined with no outcome email, and
+ * what each hid is given back. Its network's key is blocked, and its
+ * address's only when this request was confirmed from its receipt's link.
  *
- * One batch, held to the pressed request still pending when it lands: its
- * decline first, then the others' and the blocks, each only where that
- * decline landed, then the give-backs, so each sees none of these pending
- * on its subject. A request a Take it down was recorded for is declined
- * by none of them. The answer is
- * read back, so it counts what the batch declined.
+ * One batch: the pressed request's decline first, then the others' and the
+ * blocks, each only where that one landed, then the give-backs, so each
+ * sees none of these still pending on its subject. A request with a Take it
+ * down on record is not declined.
  *
- * **Held to what the page showed** (`shown`): whether the request was
- * confirmed, which decides whether its address is blocked, and its
- * requester's open set (`RequesterOpen`), which is what the question
- * named. A press after either moved declines and blocks nothing, and is
- * refused as changed, so the page reloads and asks again.
+ * **Held to what the page showed** (`shown`): a press after the request was
+ * confirmed or its open set moved changes nothing and is refused, so the
+ * page reloads and asks again.
  */
 export async function blockAndDeclineAll(
   db: PrimaryCoreDb,
@@ -1625,8 +1546,8 @@ export async function blockAndDeclineAll(
   // The pressed request declined by this batch's own first statement:
   // what every other statement is held to.
   const pressedOpen = and(eq(takedownRequests.id, request.id), declinedHere);
-  // The rest of the open set as it stands; the pressed request's decline
-  // is held to the set still being the one the page showed.
+  // The pressed request's decline is held to its open set, itself included,
+  // still being the one the page showed.
   const open = requesterOpenOf(request);
   const asShown = and(
     sql`${open.openCount} = ${pressed.shown.count}`,

@@ -1,6 +1,7 @@
 /**
- * What the app asks at launch (design 378, #1911), through the same
- * `ops/` functions the web's server functions call.
+ * What the app reads of the signed-in runner's own account (designs 378
+ * and 383), through the same `ops/` functions the web's server functions
+ * call.
  */
 import type { z } from "zod";
 
@@ -22,9 +23,6 @@ interface InSession {
   readonly session: ApiSession;
 }
 
-/**
-`GET /v1/account`.
-*/
 export async function accountAnswer({
   session,
 }: InSession): Promise<z.input<ReturnType<typeof apiAccountSchema>>> {
@@ -32,9 +30,6 @@ export async function accountAnswer({
   return { email, emailConfirmed: isVerified };
 }
 
-/**
-`GET /v1/account/preferences`.
-*/
 export async function accountPreferences({
   session,
 }: InSession): Promise<z.input<ReturnType<typeof apiPreferencesSchema>>> {
@@ -56,18 +51,12 @@ export async function accountGate({
   return { gate };
 }
 
-/**
-`GET /v1/account/onboarding`.
-*/
 export async function onboardingAnswer({
   session,
 }: InSession): Promise<z.input<ReturnType<typeof apiOnboardingSchema>>> {
   return { required: await requiresOnboarding(coreDb(), session.userId) };
 }
 
-/**
-`GET /v1/account/totals`.
-*/
 export async function accountTotals({
   session,
 }: InSession): Promise<z.input<ReturnType<typeof apiAccountTotalsSchema>>> {

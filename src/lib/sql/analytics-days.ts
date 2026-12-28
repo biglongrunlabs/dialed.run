@@ -1,24 +1,20 @@
 /**
- * What every daily rollup out of Analytics Engine shares: the speed
- * rollup's (design 165) and the link opens' (design 364). Each firing
- * rolls up the last few UTC days, not just yesterday, so a day the SQL API
- * could not answer is filled in by the next firing; a day is the SQL
- * API's `Etc/UTC` day; and what a day could not do is one line in the
- * daily digest, which costs the other days nothing.
+ * What the daily rollups out of Analytics Engine share. Each firing rolls up
+ * the last few UTC days, so a day the SQL API could not answer is filled in by
+ * the next firing.
  *
  * Analytics Engine samples at volume, so a figure is weighted by
- * `_sample_interval`, and its SQL API answers JSON whose numbers may come
- * back as strings.
+ * `_sample_interval`, and its SQL API may answer numbers as strings.
  */
 import { z } from "zod";
 
 import { listUpTo, textUpTo } from "../sized";
 
 /**
- * Whether `day` is a UTC day, `YYYY-MM-DD`. The only thing ever put into
- * the SQL text, so it is checked before it is: a query is a string, not a
- * prepared statement. The pattern is built on call, not at module scope,
- * so its mutants are not static ones (design 363).
+ * Whether `day` is a UTC day, `YYYY-MM-DD`. A day is spelt into the SQL text,
+ * which is a string and not a prepared statement, so it is checked first. The
+ * pattern is built on call, not at module scope, so its mutants are not static
+ * ones.
  */
 function isDay(day: string): boolean {
   return /^\d{4}-\d{2}-\d{2}$/u.test(day);
@@ -31,9 +27,6 @@ export class BadDayError extends Error {
   }
 }
 
-/**
- * The day after `day`, `YYYY-MM-DD`.
- */
 export function nextDay(day: string): string {
   if (!isDay(day)) throw new BadDayError(day);
   const next = new Date(`${day}T00:00:00Z`);
@@ -41,9 +34,6 @@ export function nextDay(day: string): string {
   return next.toISOString().slice(0, 10);
 }
 
-/**
- * The UTC day `count` days before `day`.
- */
 export function dayBefore(day: string, count: number): string {
   const date = new Date(`${day}T00:00:00Z`);
   date.setUTCDate(date.getUTCDate() - count);
@@ -59,9 +49,6 @@ export function daysBefore(today: string, count: number): string[] {
   );
 }
 
-/**
- * The SQL lines that hold a query to one UTC day, its end excluded.
- */
 export function dayWindow(day: string): readonly [string, string] {
   const end = nextDay(day);
   return [
@@ -85,8 +72,8 @@ export const FIGURE_TEXT_MAX = 64;
 /**
  * A number as the SQL API may send it. Its docs show values as strings
  * and do not say which types come back as numbers, so both are taken; a
- * string that is not a plain decimal is refused, and so is a figure past
- * `FIGURE_MAX`.
+ * string that is not a decimal, with or without an exponent, is refused,
+ * and so is a figure past `FIGURE_MAX`.
  */
 export const analyticsNumber = z
   .union([
@@ -109,9 +96,6 @@ export function answerSchema<TRow extends z.ZodType>(
   return z.object({ data: listUpTo(row, maxRows) });
 }
 
-/**
- * Runs one query against the SQL API and returns its parsed JSON.
- */
 export type AnalyticsQuery = (sql: string) => Promise<unknown>;
 
 /**

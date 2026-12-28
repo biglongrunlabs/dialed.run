@@ -21,6 +21,7 @@ import { storageStateFor } from "../support/accounts";
 import { expect, test } from "../support/a11y";
 import { hydrated } from "../support/demo";
 import { withLocalDb } from "../support/local-db";
+import { insertObservation } from "../../test/weather-rows";
 
 test.use({ storageState: storageStateFor("verdict") });
 
@@ -93,30 +94,24 @@ test("DS2 · two runs with no outfit are a queue: 1–5 sets the verdict, Enter 
       // Upsert: an observation is keyed by rounded place and hour, so a
       // second run of this spec on the same local database would collide
       // rather than re-seed.
-      await weather
-        .insert(weatherObservations)
-        .values({
-          id: newUlid(),
-          latR,
-          lngR,
-          hourBucket: Math.floor(at / 3600),
-          tempC: 6,
-          feelsLikeC: 4,
-          humidity: 70,
-          windKph: 12,
-          precipMm: 0,
-          condition: "clear",
-          source: "visualcrossing",
-          fetchedAt: at,
-        })
-        .onConflictDoUpdate({
-          target: [
-            weatherObservations.latR,
-            weatherObservations.lngR,
-            weatherObservations.hourBucket,
-          ],
-          set: { tempC: 6, feelsLikeC: 4 },
-        });
+      await insertObservation(weather, {
+        latR,
+        lngR,
+        hourBucket: Math.floor(at / 3600),
+        tempC: 6,
+        feelsLikeC: 4,
+        humidity: 70,
+        windKph: 12,
+        precipMm: 0,
+        condition: "clear",
+      }).onConflictDoUpdate({
+        target: [
+          weatherObservations.latR,
+          weatherObservations.lngR,
+          weatherObservations.hourBucket,
+        ],
+        set: { tempC: 6, feelsLikeC: 4 },
+      });
     }
     await core.insert(wardrobeItems).values({
       id: prior.itemId,

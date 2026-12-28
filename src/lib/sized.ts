@@ -17,10 +17,6 @@ export function textUpTo(max: number, error?: string) {
   return z.string().max(max, { error, abort: true });
 }
 
-/**
- * A list of at most `max` of `item`. A longer one is refused in `error`,
- * or in zod's own words when none is given.
- */
 export function listUpTo<T extends z.ZodType>(
   item: T,
   max: number,
@@ -70,9 +66,7 @@ export const PROVIDER_ID_MAX = 1_000_000_000_000_000;
 export const OBJECT_KEY_MAX = 1024;
 
 /**
- * The longest address any field takes: 254 characters, the most a mail
- * path can carry (RFC 5321). One number for every schema that reads an
- * address.
+ * The longest email address a mail path can carry: 254 characters (RFC 5321).
  */
 export const EMAIL_MAX_LENGTH = 254;
 

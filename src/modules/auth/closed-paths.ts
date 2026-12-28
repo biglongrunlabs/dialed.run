@@ -1,22 +1,18 @@
 /**
- * Better Auth's routed endpoints that the app answers 404 (`disabledPaths`).
+ * Better Auth's routed endpoints that the app answers 404 (`disabledPaths`):
+ * actions the app does through its own server functions, with its own
+ * checks, or does not do at all, so HTTP is no second way to do them. Only
+ * the router reads this list, so `auth.api.changePassword` and
+ * `auth.api.verifyPassword` still work on the server.
  *
- * The browser calls seven of Better Auth's paths (`./credentials`); the
- * server calls two more through `auth.api`, which never passes the router,
- * so they keep working when their HTTP path is closed. Everything else
- * Better Auth mounts is an action the app does through its own server
- * functions, with its own checks, or does not do at all — so over HTTP it
- * is closed rather than left as a second way to do it.
+ * `test/auth/closed-paths.test.ts` fails on a routed path that is neither
+ * here nor on its allow-list, so an endpoint a Better Auth upgrade mounts
+ * is a decision, not a default.
  *
- * `test/auth/closed-paths.test.ts` lists every routed path and fails on
- * one that is neither here nor on its allow-list, so a Better Auth upgrade
- * that mounts a new endpoint is a decision, not a default.
- *
- * A parameterised route (`/reset-password/:token`, `/callback/:id`) cannot
- * be closed here: the router compares the request's own path with this
- * list. `./auth-route` serves the first never and the second only for a
- * configured provider; both stay on the test's allow-list with their
- * reasons.
+ * A parameterised route cannot be closed here, because the router compares
+ * the request's own path with this list. `./auth-route` never serves
+ * `/reset-password/:token`, and serves `/callback/:id` only for a
+ * configured provider.
  */
 import { CHANGE_PASSWORD_PATH } from "./breached-password";
 

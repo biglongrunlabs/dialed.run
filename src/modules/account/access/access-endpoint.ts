@@ -41,9 +41,7 @@ function formSchema() {
 }
 
 /**
- * The error codes the marketing site's `/invite` draws: round 31's three,
- * and Round 51 · 154.2's `note_too_long`, with which `/invite` keeps both
- * fields and says "Keep it under {cap} characters." under the note.
+ * The error codes the marketing site's `/invite` draws.
  */
 type InviteError =
   "turnstile" | "invalid_email" | "note_too_long" | "rate_limited";
@@ -129,10 +127,8 @@ export async function receiveAccessRequest(
     deps.mail,
   );
   switch (result.status) {
-    // Round 51 · 154.1 (#528): a request from a blocked state is taken
-    // and gets the same answer, so the answer doesn't reveal the gate.
-    // The ask waits on the link it sent; the sent page is the marketing
-    // site's to show.
+    // A request from a blocked state gets the same answer, so the answer
+    // doesn't reveal the gate.
     case "sent": {
       return seeOther(`${MARKETING_INVITE_URL}/sent`);
     }

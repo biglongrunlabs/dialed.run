@@ -12,13 +12,10 @@ export function nearness(a: string, b: string): number {
 }
 
 /**
- * The words two names share, as a share of the shorter name's
- * (`nearness`) and of both names' words together: the second breaks a
- * tie the first makes when a short name sits whole in several longer
- * ones, so "Rover Tee" is nearer "Rover Tee" than "Rover Tee Long
- * Sleeve". It ranks names as the share of their distinct words would
- * (shared / (all - shared) rises with shared / all), and is read only past
- * `NEAR`, where the names share a word, so it is never 0 / 0.
+ * The words two names share, as a share of the shorter name's (`nearness`)
+ * and of both names' words together. The second breaks the first's ties:
+ * "Rover Tee" is nearer "Rover Tee" than "Rover Tee Long Sleeve". It is
+ * read only past `NEAR`, where the names share a word, so never as 0 / 0.
  */
 function sharedOf(a: string, b: string) {
   const left = wordsOf(a);
@@ -72,9 +69,9 @@ export type Scored<TProduct> = Readonly<{
 }>;
 
 /**
- * The brand's products nearest the name, nearest first (then by fewest
- * words apart, then by name, so the model sees the same list for the same
- * catalogue), and only those past `NEAR`.
+ * The brand's products nearest the name, nearest first (then by the
+ * larger share of both names' words, then by name, so the model sees the
+ * same list for the same catalogue), and only those past `NEAR`.
  */
 export function nearest<
   TProduct extends Readonly<{ id: string; name: string }>,

@@ -1,7 +1,6 @@
 /**
- * Follow graph. `follows(follower_id, followee_id)` is the only table;
- * follower counts/following counts are COUNT(*) queries against its
- * covering index (docs/contracts.md) — no denormalized counters.
+ * Follow graph. Counts are COUNT queries on `follows`'s indexes, with no
+ * denormalized counters.
  */
 import { and, eq, exists, sql } from "drizzle-orm";
 
@@ -104,9 +103,6 @@ export async function unfollow(
   );
 }
 
-/**
-When `followerId` followed `followeeId`, or nothing while they don't.
-*/
 export async function followedSince(
   followerId: string,
   followeeId: string,

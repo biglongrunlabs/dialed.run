@@ -1,11 +1,8 @@
 /**
- * The data export's hourly upkeep (task 126, ACC-10), on the `:00`
- * firing: expired ZIPs deleted, old failures forgotten, and exports whose
- * queue send was lost sent again.
- *
- * Re-runnable from any point (law 1) and claim-then-work (law 2). Not in
- * the account barrel, and called by nothing in `ops` (the cycle the
- * purge documents): the dispatch runs it on the hourly firing.
+ * The data export's hourly upkeep: expired ZIPs deleted, old failures
+ * forgotten, lost sends sent again. Re-runnable from any point (law 1). Run
+ * by the dispatch, never from `ops`, which would be the import cycle
+ * `purge.ts` describes.
  */
 import { and, asc, eq, inArray, lt, lte, or } from "drizzle-orm";
 
@@ -20,8 +17,8 @@ import { exportKeyFor, type ExportQueue } from "../data";
 type Report = (error: unknown, context: Record<string, string>) => void;
 
 /**
-Rows one firing expires, and rows it re-sends, at most.
-*/
+ * Rows each step here takes in one firing, at most.
+ */
 export const EXPORT_SWEEP_CAP = 50;
 
 /**
@@ -73,16 +70,13 @@ Exports that ended without a ZIP to offer: failed, or too large to build.
 const FINISHED_UNBUILT = ["failed", "too-large"] as const;
 
 /**
- * A failure's row (or a too-large one's) lives as long as a ready one would have: the page says
- * "didn't work" until the runner asks again, or a week passes. Then its
- * ZIP goes, and after it the row.
+ * A failed or too-large row is forgotten a week after it was asked for; until
+ * then the page can say what happened.
  *
- * **A failed export can hold a whole ZIP**: the last build's `put` may
- * have finished before its ready batch failed and the queue gave up. So
- * the claim's key is deleted too (a row never claimed has none). The ZIP
- * first: an R2 failure leaves the row, and the next firing tries both
- * again — a delete of a key already gone is a no-op, so no claim is
- * needed to re-run it.
+ * **A failed export can hold a whole ZIP**: the last build's `put` may have
+ * finished before its ready batch failed. So its ZIP goes too, and first: an
+ * R2 failure leaves the row for the next firing, and deleting a key already
+ * gone is a no-op, so no claim is needed.
  */
 async function forgetFailures(
   anomalies: string[],
@@ -193,8 +187,8 @@ async function expireExports(
 
 /**
  * Re-send what a lost send or a lost message stranded: `pending` past the
- * stall window, `building` past the lease (law 8c). The consumer claims
- * before it works, so a duplicate costs one no-op delivery.
+ * stall window, `building` past the lease (law 8c). A duplicate is safe: only
+ * the build holding the row's claim can finish, so it sends no second email.
  */
 async function resendStalled(
   anomalies: string[],

@@ -50,10 +50,8 @@ function itemLabel(view: ClosetItemView): string {
 const itemKey = (view: ClosetItemView): string => view.item.id;
 
 /**
- * The flat grid's order: every active piece, then every retired one —
- * round 22, item 16: retired tiles are *"sorted last"*. Within each, the
- * derived UI groups in screen C's order, so like still sits by like
- * without a heading over each; within a group, the order the rows came.
+ * The flat grid's order: every active piece, then every retired one; within
+ * each, the UI groups in screen C's order, then the order the rows came.
  */
 function gridOrder(items: readonly ClosetItemView[]): ClosetItemView[] {
   return items.toSorted(
@@ -64,9 +62,8 @@ function gridOrder(items: readonly ClosetItemView[]): ClosetItemView[] {
 }
 
 /**
- * SORT: MOST DIALED (R-185): still every active piece before every
- * retired one (R46·109m), and within each the order `compareMostDialed`
- * gives; pieces it holds equal keep the group order.
+ * SORT: MOST DIALED: still active before retired, then `compareMostDialed`;
+ * pieces it holds equal keep the group order.
  */
 function mostDialedOrder(items: readonly ClosetItemView[]): ClosetItemView[] {
   return gridOrder(items).toSorted(
@@ -76,9 +73,6 @@ function mostDialedOrder(items: readonly ClosetItemView[]): ClosetItemView[] {
   );
 }
 
-/**
-Board C's badges over the tiles in view (`badges.ts`).
-*/
 function badgesOf(visible: readonly ClosetItemView[]) {
   return tileBadges(
     visible.map((view) => ({
@@ -89,36 +83,23 @@ function badgesOf(visible: readonly ClosetItemView[]) {
   );
 }
 
-/**
-`47 pieces` — the heading follows what the grid is showing.
-*/
 function piecesHeading(count: number): string {
   return count === 1 ? "1 piece" : `${String(count)} pieces`;
 }
 
 /**
- * Adding a garment is the grid's dashed cell (§6c.10: *"never a bar
- * action"*), and it is the last cell of the grid whatever the grid holds.
- *
- * Round 55 · 187: it follows the last tile when that row has room, at the
- * row's height. When the count fills the last row, it is one 56-tall
- * dashed row across the grid, "+ Add a piece", and an empty closet ends
- * the same way.
+ * Adding a garment is always the grid's last cell: after the last tile when
+ * that row has room, else a dashed row of its own across the grid, as in an
+ * empty closet.
  */
 const ADD_CLASS =
   "target flex h-full items-center justify-center gap-2 rounded-tile border border-dashed border-hairline-2 p-3 text-body font-bold text-ink no-underline";
 
 /**
- * The Add cell's class: a row of its own when the last row is full, and
- * not drawn while the grid is emptying.
- *
- * **Emptying** is a switch in which every tile on screen is leaving, such
- * as one group to another. The collapse folds every row away, so with
- * nothing left above it the cell rode up into the first cell for the
- * whole collapse, and the runner saw Add where their first piece had been
- * (#1736). The cell is in no surface of the doctrine's map, so it gets no
- * move of its own to hide that. It is simply not drawn until the new
- * tiles are, and then it is drawn in its place after them.
+ * The Add cell's class: its own row when the last row is full, and not
+ * drawn while every tile on screen is leaving. The collapse folds the rows
+ * away, so the cell would ride up into the first cell; the motion doctrine
+ * gives it no move of its own, so it waits for the new tiles.
  */
 function addClass(isRow: boolean, isEmptying: boolean): string | undefined {
   if (isEmptying) return isRow ? "invisible col-span-full" : "invisible";
@@ -143,18 +124,13 @@ function AddTile({
 }
 
 /**
- * A tile whose photo is being checked (R-69, round 27 #21) is tagged
- * `[CHECKING]`, as round 38 #64 amends `[ONLY YOU]`: it names a state, not
- * an audience, now that private means other runners (D-121). The brackets
- * are hidden from assistive tech and this sentence is said instead, as
- * `[UNDER REVIEW]` does. The garment's own page says who can't see it.
+ * What is said in place of a tile's `[CHECKING]`, whose brackets are hidden
+ * from assistive tech. The tag names a state, not an audience: private
+ * means other runners (D-121).
  */
 export const CHECKING_NAME =
   "Being checked, other runners can't see this photo";
 
-/**
-The word in a photo-less tile: the piece's type, or else its category.
-*/
 function tileWord(view: ClosetItemView): string {
   const type = garmentTypeOf(view.item.type);
   return type === undefined
@@ -163,14 +139,10 @@ function tileWord(view: ClosetItemView): string {
 }
 
 /**
- * The tile's well (Round 55 · 187, 188): square, the photo cropped to fill
- * it, or the hatch that means "no photo" with the piece's category word
- * in it, so a page of starters is still readable. Every tile's well is the
- * same square, so a mixed grid keeps its rows. The word is the piece's
- * type once its product has said one (R-33: `HALF-ZIP`), and its
- * category until then. The tags ride it as board
- * C's pills, top left. Decorative: the tile's link already names the
- * piece, so the word is hidden from assistive tech.
+ * The tile's well: always square, so a mixed grid keeps its rows. With no
+ * photo it is the hatch, with the piece's type in it, or its category while
+ * its product has named none. That word is hidden from assistive tech,
+ * since the tile's link names the piece.
  */
 function TilePhoto({
   view,
@@ -207,8 +179,7 @@ function TilePhoto({
 }
 
 /**
-The tile's tags, `[GENERIC]`, `[RETIRED]`, `[READING]` and `[CHECKING]`, as pills on its photo.
-`[READING]` is a piece saved while its link was still being read (Design 390.2), until the read is done.
+`[READING]` is a piece saved while its link was still being read, until the read is done.
 */
 function TileTags({
   view,
@@ -257,10 +228,8 @@ function TileTags({
 }
 
 /**
- * Board C's computed badges as it draws them: MOST DIALED on hi-viz,
- * RETIRE? on pink, first among the pills. Pink is action, and RETIRE? is
- * one the closet suggests.
- */
+Board C's badges. RETIRE? is pink because pink is action, and this is one the closet suggests.
+*/
 const TILE_BADGE = {
   mostDialed: { label: "Most dialed", className: "bg-hi-viz" },
   retire: { label: "Retire?", className: "bg-action" },
@@ -336,21 +305,17 @@ function TileRecord({
           <DialedCount summary={summary} />
           {miles === undefined ? undefined : (
             <>
-              {/* The dot said as a comma (#1639's glyph check). */}
               <Dot />
-              {/* "412 miles" said, not "412 m i" (#1581). */}
               <Spoken {...miles} />
             </>
           )}
         </Mono>
       </span>
-      {/* **Muted, never teal.** T2: teal means *dialed* — a verdict — and
-          a garment's working range is not one. Board C draws the band line
-          in `--muted`, and round 16 says coverage is monochrome. */}
+      {/* **Muted, never teal**: teal means *dialed*, a verdict, and a
+          working range is not one. */}
       {range === undefined ? (
-        // R58·273: the slot keeps its height, empty, so a row is one
-        // height (187) and nothing is printed (189). A space at the
-        // line's own step holds it, unseen and unheard.
+        // The empty slot holds its height with a space at the line's own
+        // step, so every row is one height.
         <span
           data-part="tile-range"
           data-state="empty"
@@ -398,15 +363,10 @@ interface TileProps {
 }
 
 /**
- * One garment's tile, as board C draws it: the photo, then the name, the
- * record, and the range with the mileage.
- *
- * A retired tile is otherwise **the same tile, no dimming**: *"retired is
- * a fact, not a disabled state."* The photo sits above the name on screen
- * but after it in the markup (`order-first`), so the link's accessible
- * name still starts with what the piece is called. MOST DIALED and
- * RETIRE?, the board's computed badges (R-185), ride the photo with the
- * tags.
+ * One garment's tile. A retired tile is the same tile, with no dimming:
+ * retired is a fact, not a disabled state. The photo sits above the name on
+ * screen but after it in the markup (`order-first`), so the link's
+ * accessible name still starts with what the piece is called.
  */
 function Tile({
   view,
@@ -449,13 +409,8 @@ interface TilesProps {
 }
 
 /**
- * The grid itself, and the two moves the doctrine gives it.
- *
- * It renders `shown` rather than `items` so a tile that has stopped
- * matching — a retired piece when the switch goes off — is still on
- * screen while it collapses. That is the whole of "retire, don't delete"
- * expressed as a move: the tile folds shut where it stood instead of
- * blinking out, and the rest reflow into the space.
+ * Renders `shown` rather than `items`, so a tile that has stopped matching
+ * stays on screen while it folds shut, and the rest reflow into the space.
  */
 function Tiles({
   items,
@@ -464,9 +419,8 @@ function Tiles({
   distanceUnit,
 }: Readonly<TilesProps>): JSX.Element {
   const { shown, leaving, listRef } = useListMotion(items, itemKey);
-  // The tiles on screen, not the filter's: while the old ones collapse,
-  // Add keeps the shape it has beside them, and takes the new count's
-  // when the new tiles are drawn (#1736).
+  // The tiles on screen, not the filter's: Add keeps its shape beside the
+  // old ones until the new are drawn.
   const isRowFull = useIsRowFull(listRef, shown.length);
   const isEmptying =
     shown.length > 0 && shown.every((view) => leaving.has(view.item.id));
@@ -475,11 +429,8 @@ function Tiles({
       role="list"
       ref={listRef}
       data-part="grid"
-      // DS3's reflow rule for a grid of garments, verbatim: "grids of runs
-      // or garments go from 2 tracks to `auto-fill, minmax(180px, 1fr)`".
-      // Two tracks on the phone at every count (Round 55 · 188): two
-      // 180px tracks and the gap do not fit 358px, so auto-fill alone
-      // gave one.
+      // Two fixed tracks on the phone: two 180px tracks and the gap do not
+      // fit 358px, so auto-fill alone gives one.
       className="isolate m-0 grid list-none grid-cols-2 gap-3 p-0 wide:grid-cols-[repeat(auto-fill,minmax(180px,1fr))]"
     >
       {shown.map((view) => (
@@ -510,13 +461,7 @@ export interface ClosetGridProps {
   The runner's unit: every range on the screen is in it.
   */
   tempUnit: TempUnit;
-  /**
-  The runner's distance unit, for each tile's mileage.
-  */
   distanceUnit: DistanceUnit;
-  /**
-  The rail's filters, as the route's search holds them.
-  */
   search?: ClosetSearch | undefined;
   /**
   The rail's hydrated navigation, to the whole next search; the route's
@@ -580,11 +525,9 @@ export function closetScreen(
 }
 
 /**
- * The heading's parts: `47 pieces`, or once a group is set `14 · Tops` —
- * one rule for all six, since "Hands / head" has no plural (owner,
- * 2026-11-05) — and once a type is, `3 · Half-zip` by the same rule
- * (Design 409, round 70). Rendered by `Dotted`, so the dot is drawn and
- * said as a comma (#1639's glyph check).
+ * The heading's parts: `47 pieces`, or `14 · Tops` once a group is set, or
+ * `3 · Half-zip` once a type is. One rule for every group, since "Hands /
+ * head" has no plural.
  */
 export function closetHeading(
   count: number,
@@ -629,10 +572,8 @@ function FilteredLine({
 }
 
 /**
- * The filters matched nothing (owner, 2026-11-05; round 46 #109d): the
- * line above the grid in body text, and the way back is one link that
- * resets all three groups. The Add tile keeps its cell.
- */
+The filters matched nothing. One link clears them all; the Add tile stays.
+*/
 function NoMatches({ onClear }: Readonly<{ onClear: () => void }>) {
   return (
     <p data-part="no-matches" className="m-0 text-body text-quiet">
@@ -652,10 +593,9 @@ function NoMatches({ onClear }: Readonly<{ onClear: () => void }>) {
 }
 
 /**
- * #109d: after Clear filters, focus goes to the header count — `0 pieces`
- * no longer, but whatever it now says — so a screen reader hears what the
- * clear did. Armed by the click and spent when the search it changed
- * arrives, because the heading is not worth moving to until it is true.
+ * After Clear filters, focus goes to the heading, so a screen reader hears
+ * the new count. Armed by the click, spent when the new search arrives: the
+ * heading is stale until then.
  */
 function useFocusAfterClear(search: ClosetSearch) {
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -677,16 +617,14 @@ function useFocusAfterClear(search: ClosetSearch) {
 }
 
 /**
-The switch's name at every width (round 71 #423, amending R54·166.3).
+The switch's accessible name at every width.
 */
 const showRetired = (count: number): string =>
   `Show retired (${String(count)})`;
 
 /**
- * Where the Retired switch sits: in the heading row from 720 up, and
- * below it at the chip row's end (R58·272), heading and bell owning row
- * one. Two copies, each `hidden` on the other side of 720, as the bar's
- * Request access is: only one is ever drawn or heard.
+ * In the heading row from 720 up, at the chip row's end below it. Two
+ * copies, each `hidden` on the other side of 720, so one is drawn or heard.
  */
 const RETIRED_SWITCH_SPOT = {
   heading: {
@@ -716,13 +654,11 @@ function RetiredSwitch({
   return (
     <label data-part="retired-switch" className={`target ${className}`}>
       {label(count)}
-      {/* R54·166.3: it changes the view the moment it moves, so a switch,
-          drawn from the shared set, at the label's right. */}
+      {/* It changes the view the moment it moves, so a switch. */}
       <input
         type="checkbox"
         role="switch"
-        // One name at every width, the count in it: "Retired (N)" alone
-        // does not say what it does (round 71 #423, amending R54·166.3).
+        // "Retired (N)", the phone's label, does not say what it does.
         aria-label={showRetired(count)}
         className="control-switch"
         checked={isOn}
@@ -757,9 +693,6 @@ function GenericNudge({
   );
 }
 
-/**
-The closet's page: MEASURE.page, centred, in the 16 phone gutter.
-*/
 const PAGE_CLASS =
   "mx-auto flex w-full max-w-page flex-col gap-6 px-4 py-6 wide:px-6";
 
@@ -777,18 +710,12 @@ function useDeletedStatus(deleted: string | undefined): string {
 }
 
 /**
- * Screen C — round 22, item 16's flat grid (a heading row of `47 pieces`
- * and a `Show retired` switch, retired tiles last), and round 16's rail of
- * three filter groups beside it at desk, which R-94 made all-or-nothing:
- * it is here whole. Below desk the same groups are chips above the grid.
+ * Screen C: the grid, with its filters as a rail beside it at desk and as
+ * chips above it below desk.
  *
- * **The empty closet is the statement, one line and the Add tile**
- * (ruling 16), in the same places: the heading says `[ NOTHING IN HERE YET
- * ]` where the count would be, and the grid holds only the tile. One
- * heading either way, because a screen has one (Accessibility Contract
- * rule 04). An empty closet has no switch and no filters: there is
- * nothing retired to show and nothing to narrow, and a rail of zeros is
- * the rail-of-air DS5 forbids.
+ * **An empty closet** keeps one heading, `[ NOTHING IN HERE YET ]` in the
+ * count's place, one line and the Add tile. It has no switch and no
+ * filters: there is nothing to show or narrow.
  */
 export function ClosetGrid({
   listing,
@@ -799,12 +726,10 @@ export function ClosetGrid({
   search: routed = NO_SEARCH,
   onSearch,
 }: Readonly<ClosetGridProps>) {
-  // The router hands every route the whole query, its own parsed fields
-  // merged over the raw ones, so a GET from WORKS AT's form still carries
-  // `lowest`, `highest` and `unit` here beside the Celsius they made, and
-  // every link built from it would carry them on — `Any` landing on a URL
-  // that brings the span straight back (e2e, design 174). Parsed again,
-  // which keeps what they made and drops them.
+  // The router merges a route's parsed search over the raw query, so a GET
+  // from WORKS AT's form still carries `lowest`, `highest` and `unit` here,
+  // and links would bring a cleared span back. Parsing again keeps the
+  // Celsius and drops them.
   const search = closetSearch({ ...routed });
   const [isRetiredShown, setRetiredShown] = useState(initialShowRetired);
   const said = useDeletedStatus(deleted);
@@ -835,10 +760,9 @@ export function ClosetGrid({
   };
 
   return (
-    // Round 54 · 168.2: the closet is the column rule's exception, its grid
-    // on MEASURE.page and centred. The rail's track only exists beside a
-    // rail: an empty closet has none, and an empty track still cost its gap
-    // (C-10). Round 55 · 185 keeps the 16 phone gutter.
+    // The closet is the column rule's exception: its grid is on
+    // MEASURE.page. No rail track in an empty closet, where it would still
+    // cost its gap.
     <div
       className={
         isEmpty
@@ -846,11 +770,9 @@ export function ClosetGrid({
           : `${PAGE_CLASS} desk:grid desk:grid-cols-[max-content_minmax(0,1fr)] desk:grid-rows-[auto_1fr] desk:items-start desk:gap-x-8`
       }
     >
-      {/* The heading first in the DOM, the rail after it (#1127, the
-          owner's call, 2026-12-03): moving by heading reaches the h1
-          before the rail's h2s. The grid still draws the rail at the left
-          across both rows; the `1fr` row takes its height, so a tall rail
-          never pushes the tiles down from the heading. */}
+      {/* The heading before the rail in the DOM, so moving by heading
+          reaches the h1 before the rail's h2s. The `1fr` row takes the
+          rail's height, so a tall rail never pushes the tiles down. */}
       <div className="flex min-w-0 flex-col gap-6 desk:col-start-2 desk:row-start-1">
         {/* `sr-only` while empty rather than hidden: out of the column's
             gap, and still in the accessibility tree, so the sentence that
@@ -868,8 +790,7 @@ export function ClosetGrid({
               tabIndex={-1}
               className="m-0 font-display text-title"
             >
-              {/* Neither the count nor the empty line said which page this
-                  is (#1635 A39, owner, 2026-12-08). */}
+              {/* The count alone does not say which page this is. */}
               <span className="sr-only">Closet, </span>
               {isEmpty ? (
                 <Bracketed>Nothing in here yet</Bracketed>
@@ -883,8 +804,6 @@ export function ClosetGrid({
                 />
               )}
             </h1>
-            {/* From 720 the Retired switch, then the phone's bell, the
-                row's last thing (Design 169.1). */}
             <div className="flex items-center gap-3">
               {retiredSwitch("heading")}
               <PhoneBell gutter={16} />
@@ -897,7 +816,6 @@ export function ClosetGrid({
             </p>
           ) : undefined}
           {isEmpty ? undefined : (
-            // Board C: the nudge, and SORT at the row's right.
             <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
               <GenericNudge visible={screen.visible} />
               <ClosetSortControl search={search} onSearch={onSearch} />

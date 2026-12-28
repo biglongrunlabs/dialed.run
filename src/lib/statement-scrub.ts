@@ -14,10 +14,6 @@ import { createMiddleware } from "@tanstack/react-start";
 
 import { withoutBoundValues } from "./statement-error";
 
-/**
- * What the middleware does with what `next` gave: the result, or the error
- * rethrown without bound values.
- */
 export async function scrubbed<TResult>(
   next: () => Promise<TResult>,
 ): Promise<TResult> {
@@ -28,9 +24,6 @@ export async function scrubbed<TResult>(
   }
 }
 
-/**
-The middleware's server half: `next`, scrubbed.
-*/
 export function scrubNext<TResult>({
   next,
 }: {

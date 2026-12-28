@@ -20,9 +20,6 @@ export type Match =
   | { readonly found: "method"; readonly allow: readonly Method[] }
   | { readonly found: "none" };
 
-/**
-The path's parameters a match carries, leaving out an optional one it does not.
-*/
 function paramsOf(found: URLPatternResult): Record<string, string> {
   const params: Record<string, string> = {};
   for (const [name, value] of Object.entries(found.pathname.groups)) {

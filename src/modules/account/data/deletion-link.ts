@@ -73,9 +73,6 @@ type Db = ReturnType<typeof drizzle>;
 
 const DELETE = ["delete"] as const;
 
-/**
-The page the deletion link opens.
-*/
 export function deletionLinkUrl(origin: string, token: string): string {
   return `${origin}/account/deletion?${new URLSearchParams({ token }).toString()}`;
 }
@@ -89,11 +86,6 @@ interface ClosedAccount {
   readonly bannedAt: number;
 }
 
-/**
- * The account, while it is closed: its own address, its handle, if it
- * has one, and when it was closed. Anything else — open, or gone — is
- * `undefined`.
- */
 async function closedAccountOf(
   db: Db,
   userId: string,
@@ -117,26 +109,18 @@ export interface SendResult {
 }
 
 /**
- * The Desk's "Send deletion link" (round 64 #372): for a closed account
- * with no deletion scheduled and no link live, a fresh link to its own
- * address. `db` is the primary's: this read authorises the write.
+ * The Desk's "Send deletion link". `db` is the primary's: this read
+ * authorises the write.
  *
- * **Held to the closure the Desk showed** (#1406): `seenBannedAt` is the
- * closure on the operator's page, and the read and the claim both hold to
- * it, so a late duplicate of a press made under an earlier closure sends
- * nothing under a later one. Every refusal — reopened or closed again
- * since, a deletion scheduled, a link live — is the page being behind
- * (it offers the pill only when none of those holds), so it throws the
- * band's "This changed since the page loaded." and the page reads itself
- * again.
+ * **Held to the closure the Desk showed**: the read and the claim both hold
+ * to `seenBannedAt`, so a late duplicate of a press made under an earlier
+ * closure sends nothing under a later one. Every refusal means the page is
+ * behind, so it throws `changedSinceLoaded` and the page reads itself again.
  *
- * The link goes straight after the write, never through the outbox,
- * which would hold the live link (as the confirm links). A send that
- * fails withdraws this link, so the Desk's row reads NOT SENT and the
- * next press sends a fresh one (law 8c): the error is the operator's to
- * see. A send that never finished — the Worker stopped, or the withdrawal
- * failed — leaves a link that lives only the send window (#1359), so the
- * next press after it sends; one that went lives its week from the press.
+ * The link never goes through the outbox, which would store a live link. A
+ * send that fails withdraws the link and throws, for the operator to see. A
+ * send that never finished leaves a link that lives only the send window
+ * (`claimFreshEmailLink`), so it can't hold the next press off for a week.
  */
 export async function sendDeletionLink(
   db: PrimaryCoreDb,
@@ -198,9 +182,8 @@ function deleteLinkOf(userId: string): SQL {
 }
 
 /**
- * The link's page (round 64 #374.3): the ask while the link can be spent,
- * what it did once it has, or that it doesn't work. `handle` is absent
- * for a runner closed before they picked one.
+ * The link's page. `handle` is absent for a runner closed before they
+ * picked one.
  */
 export type DeletionLanding =
   | {
@@ -219,9 +202,6 @@ const EXPIRED: DeletionLanding = { state: "expired" };
  */
 const SPENT = "link-spent";
 
-/**
-A link that can still be spent, with what its page says about the account.
-*/
 interface Spendable {
   readonly link: ReadLink<"delete">;
   readonly zone: ViewerZone;
@@ -252,9 +232,6 @@ async function spendableOrEnd(
     : EXPIRED;
 }
 
-/**
- * A spent link's page: the day its deletion lands, while it is pending.
- */
 function usedEnd(
   pending: { purgeAfter: number } | undefined,
   zone: ViewerZone,
@@ -283,9 +260,6 @@ export async function readDeletionLanding(
       };
 }
 
-/**
-What spending the link does after it lands: the email sent, Strava disconnected.
-*/
 export type DeletionLinkEffects = Pick<
   DeletionEffects,
   "keepAlive" | "report" | "settle" | "disconnectStrava"
@@ -535,11 +509,10 @@ export function reopenDeletionWrites(
 }
 
 /**
- * Each listed account's deletion link, for the Desk's panel: when it
- * runs out, whether it was used, and when it was read (#1469), taken
- * after the read: a link claimed before it runs out within the send
- * window of then, whenever the page's own time was taken. One read over
- * a chunk of ids, on the `(user_id, purpose)` index.
+ * A deletion link's state, for the Desk's panel. `readAt` is taken after the
+ * read, not with the page's own time: a link whose email has not gone always
+ * runs out within the send window of it, which is how the panel tells it
+ * from a sent one.
  */
 export interface DeletionLinkState {
   readonly expiresAt: number;

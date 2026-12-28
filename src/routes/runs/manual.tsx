@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
+import { requireSession } from "../../modules/auth/functions";
 import { viewerUnitsQuery } from "../../modules/feed/functions";
 import { BelledLayout } from "../../modules/notifications/components/BelledLayout";
 import { bellStateFn } from "../../modules/notifications/functions";
@@ -12,6 +13,7 @@ import { Page } from "../../ui";
 export const Route = createFileRoute("/runs/manual")({
   staticData: { title: "Log a run" },
   validateSearch: newRunSearch,
+  beforeLoad: ({ location }) => requireSession(location),
   loader: async () => {
     const [bell, units] = await Promise.all([
       bellStateFn(),

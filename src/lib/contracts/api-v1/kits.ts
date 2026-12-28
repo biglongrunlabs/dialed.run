@@ -225,9 +225,8 @@ function kitSchema(conditions: ConditionsSchema) {
 }
 
 /**
- * A page of the Following feed, newest first: `next` is the following
- * page's cursor, absent on the last. `following` is how many runners the
- * viewer follows, which tells an empty feed from one with nobody in it.
+ * A page of the Following feed, newest first; no `next` on the last.
+ * `following` tells an empty feed from one with nobody in it.
  */
 function feedSchema(conditions: ConditionsSchema) {
   const card = z.strictObject({
@@ -260,9 +259,6 @@ export function dataOf<Data extends z.ZodType>(data: Data) {
   return z.strictObject({ data });
 }
 
-/**
-The answers that hold a run's conditions, over one schema of them.
-*/
 export function kitSchemas(names: ApiSchemaNames = apiSchemaNames()) {
   const conditions = named(names, "RunConditions", conditionsSchema());
   // No `kit` when no kit of the runner's is near.
@@ -299,9 +295,6 @@ export function runRemovalsQueryShape() {
   return { since: whenSchema("from").optional() };
 }
 
-/**
-`POST /v1/kits`' body: the run, and what was worn on it.
-*/
 export function newKitBodySchema() {
   return z.strictObject({
     runId: apiIdSchema(),
@@ -309,9 +302,6 @@ export function newKitBodySchema() {
   });
 }
 
-/**
-The kit an attach made or a verdict was saved on.
-*/
 export function kitIdSchema() {
   return dataOf(z.strictObject({ id: apiIdSchema() }));
 }
@@ -344,9 +334,6 @@ export function bandQueryShape() {
   return { bandFloorC: celsiusQuery() };
 }
 
-/**
-A band, and a kit to leave out of its own history.
-*/
 export function bandHistoryQueryShape() {
   return { ...bandQueryShape(), excludeKitId: apiIdSchema().optional() };
 }
