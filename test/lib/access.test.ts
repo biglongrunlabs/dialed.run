@@ -45,6 +45,11 @@ describe("the invite code", () => {
     expect(normalizeInviteCode("DIAL-7K3P-2QXM")).toBe("DIAL-7K3P-2QXM");
   });
 
+  it("takes DIAL with a space, or nothing, after it (#2290)", () => {
+    expect(normalizeInviteCode("DIAL 7K3P 2QXM")).toBe("DIAL-7K3P-2QXM");
+    expect(normalizeInviteCode("dial7k3p2qxm")).toBe("DIAL-7K3P-2QXM");
+  });
+
   it("puts the middle hyphen where it goes, typed or not", () => {
     expect(normalizeInviteCode("DIAL-7K3P2QXM")).toBe("DIAL-7K3P-2QXM");
     expect(normalizeInviteCode("7k3p2qxm")).toBe("DIAL-7K3P-2QXM");

@@ -2,11 +2,8 @@ import { Link } from "@tanstack/react-router";
 import type { JSX } from "react";
 
 /**
- * A Desk list's way past its page and back (owner, 2026-11-24): "Next
- * {n} →" while there is a next page, and the back label from any page but
- * the first, each re-reading the list's own route with a new `after`. A
- * page with a next one is always full, so `shown` is the page's size.
- * Drawn as ink underlined targets on one wrapping line.
+ * A Desk list's links to its next page and back to its first. A page with a
+ * next one is always full, so `shown` is the page's size.
  */
 export function PageLinks({
   to,

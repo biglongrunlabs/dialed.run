@@ -1,5 +1,6 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 import { PostCard } from "../../src/modules/feed/following/components/PostCard";
@@ -361,19 +362,24 @@ describe("PostCard: Useful", () => {
 
   it("hides the heart from a screen reader — the pressed state says it", async () => {
     await card({ usefulCount: 3, authorUsername: "trail_7" });
-    // The drawn words first, count and all (WCAG 2.5.3), then whose run.
-    expect(useful()).toHaveAccessibleName("3 Useful, @trail_7’s run");
+    // The drawn words first, count and all (WCAG 2.5.3), then whose run
+    // and when: two cards may be one runner's (#1585).
+    expect(useful()).toHaveAccessibleName(
+      "3 Useful, @trail_7’s run, 2 hours ago",
+    );
     expect(useful()).not.toHaveAttribute("aria-describedby");
   });
 
   it("names no zero when nobody has marked it", async () => {
     await card({ usefulCount: 0 });
-    expect(useful()).toHaveAccessibleName("Useful, a runner’s run");
+    expect(useful()).toHaveAccessibleName(
+      "Useful, a runner’s run, 2 hours ago",
+    );
   });
 
   it("calls the viewer's own post their run", async () => {
     await card({ isOwn: true, authorUsername: "me", usefulCount: 1 });
-    expect(useful()).toHaveAccessibleName("1 Useful, your run");
+    expect(useful()).toHaveAccessibleName("1 Useful, your run, 2 hours ago");
   });
 
   it("asks to mark it, waits behind [ Noting ], then shows the server's count", async () => {
@@ -409,8 +415,78 @@ describe("PostCard: Useful", () => {
       expect(button).toHaveTextContent(/^♥5 Useful\[Noting\]$/u);
     });
     // The name follows the server's count, as the drawn words do.
-    expect(button).toHaveAccessibleName("5 Useful, a runner’s run");
+    expect(button).toHaveAccessibleName(
+      "5 Useful, a runner’s run, 2 hours ago",
+    );
     expect(button).not.toHaveAttribute("aria-busy");
+  });
+
+  it("shows what the page reads next, over a press's own answer (#2276)", async () => {
+    // Marked on the run's own page while this card was kept: the feed read
+    // again brings the mark, and the press then takes it back.
+    const user = userEvent.setup();
+    const set = vi.fn<Setter>(({ data }) =>
+      Promise.resolve({ status: "set", useful: data.useful, count: 7 }),
+    );
+    const reads = [
+      { usefulCount: 2, viewerHasReacted: false },
+      { usefulCount: 3, viewerHasReacted: true },
+      { usefulCount: 3, viewerHasReacted: false },
+      { usefulCount: 3, viewerHasReacted: true },
+    ];
+    function Feed() {
+      const [read, setRead] = useState(0);
+      return (
+        <>
+          <button
+            type="button"
+            onClick={() => {
+              setRead(read + 1);
+            }}
+          >
+            Read again
+          </button>
+          <PostCard
+            item={feedItem({ entryId: "01A", ...reads[read] })}
+            units={MILES}
+            now={NOW}
+            setUseful={set}
+            onStatus={vi.fn()}
+          />
+        </>
+      );
+    }
+    await renderFeedScreen(<Feed />);
+    const readAgain = screen.getByRole("button", { name: "Read again" });
+
+    await user.click(readAgain);
+    await waitFor(() => {
+      expect(useful()).toHaveTextContent(/^♥3 Useful\[Noting\]$/u);
+    });
+    expect(useful()).toHaveAttribute("aria-pressed", "true");
+
+    await user.click(useful());
+    expect(set).toHaveBeenCalledWith({
+      data: { entryId: "01A", useful: false },
+    });
+    await waitFor(() => {
+      expect(useful()).toHaveTextContent(/^♥7 Useful\[Noting\]$/u);
+    });
+
+    // The mark alone moved: still a newer read than the press's.
+    await user.click(readAgain);
+    await waitFor(() => {
+      expect(useful()).toHaveTextContent(/^♥3 Useful\[Noting\]$/u);
+    });
+    expect(useful()).toHaveAttribute("aria-pressed", "false");
+
+    // Marked again elsewhere: the very read the press answered over, whose
+    // old answer stays gone.
+    await user.click(readAgain);
+    await waitFor(() => {
+      expect(useful()).toHaveAttribute("aria-pressed", "true");
+    });
+    expect(useful()).toHaveTextContent(/^♥3 Useful\[Noting\]$/u);
   });
 
   it("asks to take it back, and shows what the server then has", async () => {

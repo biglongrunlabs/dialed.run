@@ -216,8 +216,14 @@ describe("rescreenHandles", () => {
         .where(eq(userProfiles.userId, userId)),
     );
 
-    await rescreenHandles(db, answering("flagged").rescreen, [], 5000);
+    const failures = await rescreenHandles(
+      db,
+      answering("flagged").rescreen,
+      [],
+      5000,
+    );
 
+    expect(failures).toStrictEqual([]);
     expect(rename.fired()).toBe(true);
     expect(await screenOf(userId)).toStrictEqual({
       username: "loud_mile",
@@ -357,8 +363,9 @@ describe("rescreenHandles", () => {
         return verdict;
       };
 
-      await rescreenHandles(db, rescreen, [], 5000);
+      const failures = await rescreenHandles(db, rescreen, [], 5000);
 
+      expect(failures).toStrictEqual([]);
       const row = await screenOf(userId);
       expect(row?.username).toBe("second_pick");
       expect(row?.screen).toBe("unknown");

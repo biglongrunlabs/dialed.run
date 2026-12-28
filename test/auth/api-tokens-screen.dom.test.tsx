@@ -779,6 +779,36 @@ describe("ApiTokens: shown once (Round 30 #6d, Round 70 #411.5–.6)", () => {
     expect(onChanged).toHaveBeenCalled();
   });
 
+  it("goes back to the page's ask for an account with no password, whose link is spent (#2286)", async () => {
+    const { user, create, revoke, onChanged } = await page({
+      hasPassword: false,
+      link: LINK,
+      linkState: "live",
+    });
+    create.mockResolvedValueOnce({
+      status: "replayed",
+      token: token({ id: "01OLD", name: "Home sheet" }),
+    });
+    const sheet = await screen.findByRole("dialog", { name: "Create a token" });
+    await user.type(within(sheet).getByLabelText("Name"), "Home sheet");
+    await user.click(
+      within(sheet).getByRole("button", { name: "Create token" }),
+    );
+    const replay = await screen.findByRole("dialog", { name: "Home sheet" });
+    onChanged.mockClear();
+    await user.click(
+      within(replay).getByRole("button", { name: "Revoke and create another" }),
+    );
+
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+    expect(revoke).toHaveBeenCalledWith({ data: { tokenId: "01OLD" } });
+    expect(onChanged).toHaveBeenCalledOnce();
+    expect(pageStatus()).toHaveTextContent(/^Revoked Home sheet\.$/u);
+    expect(document.querySelector("[data-part='api-tokens']")).toHaveFocus();
+  });
+
   it("says on ALREADY MADE when its token was revoked since", async () => {
     const { user, create } = await page();
     const revokedAt = nowSeconds() - DAY;

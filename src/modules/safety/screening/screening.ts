@@ -1,25 +1,16 @@
 /**
  * Photo screening (packet §1): classify a photo before strangers see it.
  *
- * **Fail open for the owner, closed for the public**, and that is a column
- * rather than a branch. `screen_status` starts at `pending`; the owner's
- * own reads ignore it, every public read requires `pass`. So a classifier
- * outage degrades to "nobody else sees it yet" and never to a wrong answer
- * and never to a failed save (law 5). Lane 107 retired a whole
- * deterministic path over exactly this: degradation that produces a WRONG
- * answer is worse than degradation that produces none.
+ * **Fail open for the owner, closed for the public.** `screen_status` starts
+ * at `pending`; the owner's own reads ignore it, every public read requires
+ * `pass`. So a classifier outage degrades to "nobody else sees it yet",
+ * never to a wrong answer or a failed save (law 5).
  *
- * **The retry is reconciliation, not a queue** (law 8c). `pending` is
- * already the durable "not finished" marker, and the `screening-retry`
- * cron re-drives anything still wearing it — so a half-completed screening
- * heals itself, exactly as the weather path does. An outbox here would be
- * the over-engineered version.
+ * **The retry is reconciliation, not a queue** (law 8c): `pending` is the
+ * durable "not finished" marker, and the `screening-retry` cron re-drives
+ * anything still wearing it.
  *
- * The classifier is injected rather than imported. Not for testability as
- * such — for the fact that the eval and production must run the same
- * decision, and that a test must be able to make the upstream fail on
- * demand, which is the path least likely to be exercised in real life and
- * most important to get right.
+ * The classifier is injected so a test can make the upstream fail on demand.
  */
 import { and, eq, exists, inArray, isNotNull, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
@@ -110,8 +101,9 @@ export type Classify = (
 export type PhotoReceipt = Receipt<"photo-runner">;
 
 /**
- * `held_back`: a flag over the classifier breaker's ceiling (design 164),
- * left `pending` with nothing written, as an outage leaves it.
+ * `held_back`: a flag over the classifier breaker's ceiling (design 164).
+ * The photo is left `pending`, as an outage leaves it, with only its
+ * screening written.
  */
 export type ScreenOutcome =
   "pass" | "review" | "flagged" | "held_back" | "deferred";
@@ -167,8 +159,8 @@ export async function deferOnFailure<T, const F>(
  *
  * Returns `deferred` when there is no classifier, or when it could not
  * answer — the row stays `pending`, the owner keeps seeing their photo,
- * and the cron will try again. **This never throws** (law 5): the callers
- * are the uploads, whose photo is already saved, and a runner's save must
+ * and the cron will try again. **This never throws** (law 5): an upload
+ * that calls it has already saved the photo, and a runner's save must
  * not fail for a reason that has nothing to do with them. A failure that
  * is not the classifier's is reported (`deferOnFailure`).
  */
@@ -197,11 +189,8 @@ async function screenAndRecord(
   holdsOf: () => CategoryScores | undefined,
   report: Report,
 ): Promise<ScreenOutcome> {
-  // **No classifier is a state, not a stand-in.** Both upload paths used
-  // to pass a fake that rejected with a message nothing read — two copies
-  // of one idea, and a mutant could empty the message without any test
-  // noticing. An absent classifier answers the same way a broken one
-  // does, and says so here once.
+  // **No classifier is a state, not an error**: it answers as a broken one
+  // does.
   if (!classify) return "deferred";
   // No thresholds is the same state (`../thresholds`): nothing to decide
   // against, so the photo waits, and the hourly sweep screens it once the
@@ -209,13 +198,10 @@ async function screenAndRecord(
   const holds = holdsOf();
   if (holds === undefined) return "deferred";
 
-  // The call is made OUTSIDE the try and only the await is inside, and the
-  // narrowness is the point: a try around the call would also swallow the
-  // guard above going wrong, which made that guard a branch no test could
-  // distinguish — skipping it called `undefined(…)` in the same try and
-  // produced the same `deferred`. A classifier that throws synchronously
-  // rather than rejecting is a bug in this repo, not an upstream outage,
-  // and surfaces as one: in Sentry, through `screenPhoto`'s report.
+  // The call is made OUTSIDE the try and only the await is inside: a
+  // classifier that throws synchronously rather than rejecting is a bug in
+  // this repo, not an outage, and must reach Sentry through `screenPhoto`'s
+  // report.
   const answer = classify(receipt, {
     bytes: photo.bytes,
     contentType: photo.contentType,
@@ -250,18 +236,12 @@ async function screenAndRecord(
     return "held_back";
   }
 
-  // One batch: the verdict, the visibility it implies, and the row that
-  // puts it in front of a person are one fact. A gap between them leaves a
-  // photo screened-but-still-pending (harmless, the sweep redoes it),
-  // visible-but-unrecorded (not harmless, because nothing would remember
-  // why), or — the one this lane shipped and had to come back for —
-  // hidden with nobody told.
-  // A flag that hides a kit photo tells its author (D-162), read before
-  // the batch that hides it.
-  // The Review row and the notice are held to the photo still being
-  // there, as the screening row is (design 278): a runner can delete the
-  // photo while the classifier answers, and nobody is asked about, or
-  // told of, a photo that has gone.
+  // One batch: the verdict, the visibility it implies, and the row that puts
+  // it in front of a person are one fact, and a gap could leave a photo
+  // hidden with nobody told. The Review row and the notice (D-162) are held
+  // to the photo still being there (design 278): a runner can delete it
+  // while the classifier answers. The author is read before the batch that
+  // hides it.
   const told = await holdNoticeFor(photo, decision);
   await db().batch([
     // batch-unguarded -- it writes nothing for a photo deleted while the
@@ -300,9 +280,10 @@ function holdNoticeFor(
  * The verdict's row, written only while the photo it describes still
  * exists (design 157): an `INSERT … SELECT` from the photo's own row, so a
  * classifier answer that lands after its runner deleted the photo writes
- * nothing, and no screening outlives its photo. Every delete of a photo
- * takes its screenings in the same batch (`screeningDeletes`); in D1's
- * serialised batches the two cannot interleave.
+ * nothing. A delete of a photo takes its screenings in the same batch
+ * (`screeningDeletes`), and D1's serialised batches cannot interleave; the
+ * account purge is the exception, clearing them in a batch ahead of the
+ * photos'.
  *
  * `scores` are the raw ones, kept so a threshold can be re-tuned against
  * real numbers after launch without re-classifying anything.
@@ -401,11 +382,11 @@ export function photoStillThere(
 }
 
 /**
- * What goes when a garment's photo does — replaced, removed by its owner,
- * or the garment deleted (design 157): what the screener said of it, and
- * any review still open on it, settled as removed by its owner, as a kit
- * photo's is when its runner deletes it. Statements for the caller's
- * batch, ahead of the write that takes the photo.
+ * What goes when a garment's photo does (design 157): replaced, removed by
+ * its owner or the Desk, or the garment deleted. What the screener said of
+ * it goes, and any review still open on it is settled as removed by
+ * `ownerId`, which is the operator when the Desk removes it. Statements for
+ * the caller's batch, ahead of the write that takes the photo.
  */
 export function garmentPhotoForgotten(
   database: ReturnType<typeof drizzle>,
@@ -445,20 +426,13 @@ export function screeningDeletes(
  * What the reviewer is asked to look at, which is not the same set as what
  * gets hidden.
  *
- * **`flag` and `review` both queue; only `flag` hides.** That was R-65:
- * `review_queue.source` has carried a `"classifier"` variant since this
- * table existed and nothing ever wrote one, so a photo the model hid was
- * hidden with no one told — the same write-only shape as the `screen_status`
- * bug this lane already fixed, one table over. Queueing both bands is what
- * makes the middle band worth having: a reviewer disagreeing with a
- * borderline score is the only calibration signal that comes from real
- * photos rather than from ones we picked for the eval.
+ * **`flag` and `review` both queue; only `flag` hides.** A reviewer
+ * disagreeing with a borderline score is the only calibration signal that
+ * comes from real photos.
  *
- * **Garment photos too** (design 157, reversing R-69's first shape). A
- * garment photo nobody but its owner sees still has to reach a person: a
- * flagged one otherwise stayed hidden for good with nobody deciding, and
- * suspected CSAM in a closet must be quarantinable like any other. It
- * queues by the garment's id, as a `garment` subject.
+ * **Garment photos too** (design 157), as a `garment` subject: a flagged one
+ * would otherwise stay hidden with nobody deciding, and suspected CSAM in a
+ * closet must be quarantinable like any other.
  */
 function queueWritesFor(photo: PhotoToScreen, decision: ScreenDecision) {
   // A pass that lands after the photo went to the Desk as stuck (D-157)
@@ -501,17 +475,11 @@ function stillScreened(photo: PhotoToScreen) {
   return db().select({ id: table.id }).from(table).where(where);
 }
 
-/**
-Which queue subject a photo of each scope is.
-*/
 export const queueSubjectOf = {
   entry: "photo",
   garment: "garment",
 } as const satisfies Record<PhotoScope, string>;
 
-/**
-Which outcome each decision reports to the caller.
-*/
 const outcomeOf: Record<ScreenDecision, ScreenOutcome> = {
   pass: "pass",
   review: "review",
@@ -527,9 +495,7 @@ const outcomeOf: Record<ScreenDecision, ScreenOutcome> = {
  * some query would eventually forget to check.
  */
 function visibilityWrite(photo: PhotoToScreen, decision: ScreenDecision) {
-  // `review` publishes. That is the band's whole point: the runner is not
-  // charged for our uncertainty, and the reviewer looks at a photo that is
-  // already live rather than at one being held for them.
+  // `review` publishes: the runner is not charged for our uncertainty.
   const status = decision === "flag" ? "hidden_pending_review" : "pass";
   return photo.scope === "entry"
     ? entryVisibilityWrite(photo.photoId, status)
@@ -616,15 +582,13 @@ export interface PendingPhoto {
 }
 
 /**
- * Entry photos still waiting on a verdict, in random order — what the
- * `screening-retry` sweep works through. Random (design 232, as the
- * time-zone fill reads), so photos that never get an answer cannot hold
- * every firing's read and leave the newer ones unscreened.
+ * Entry photos still waiting on a verdict, in random order: what the
+ * `screening-retry` sweep works through. Random (design 232), so photos that
+ * never get an answer cannot hold every firing's read and leave the newer
+ * ones unscreened.
  *
- * Bounded, because a cron firing should do a bounded amount of work and
- * the next one is fifteen minutes away. A backlog drains over several
- * firings rather than one firing timing out and achieving nothing, which
- * is the failure mode an unbounded sweep has.
+ * Bounded, so a backlog drains over several hourly firings rather than one
+ * firing timing out and achieving nothing.
  */
 export async function pendingEntryPhotos(limit = 50): Promise<PendingPhoto[]> {
   const rows = await db()
@@ -665,21 +629,13 @@ export async function pendingGarmentPhotos(
     )
     .orderBy(sql`random()`)
     .limit(limit);
-  // The WHERE already excludes a null photo_key; the mapping below
-  // narrows the type rather than re-deciding it.
   return rows.flatMap((row) => pendingGarmentFrom(row));
 }
 
 /**
- * One garment row as the sweep's reading list sees it, or nothing.
- *
- * Exported and returning a list rather than written inline as a ternary,
- * because the empty half is unreachable through the query that calls it —
- * `isNotNull` lives in the WHERE, since a closet is mostly garments
- * without photos and scanning the marked ones instead of all of them is
- * the difference D1 bills for. A named function can be asked the question
- * directly; an unreachable branch inside a `.map` cannot be asked
- * anything.
+ * One garment row as the sweep's reading list sees it, or nothing. Exported
+ * because the empty half is unreachable through the query above, whose WHERE
+ * excludes a null `photo_key`, so a test asks it directly.
  */
 export function pendingGarmentFrom(row: {
   id: string;

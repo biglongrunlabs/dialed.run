@@ -171,6 +171,21 @@ describe("following rings the bell (D-168)", () => {
     expect(unread).toHaveLength(1);
   });
 
+  it("counts a refollow 30 days on as the one follower while the row is unread (#2289)", async () => {
+    const you = await makeVerifiedUser();
+    const ada = await makeUser({ username: "ada" });
+    const followedAt = await follow(ada, you);
+    await unfollow(ada, { userId: you, followedAt });
+    await core()
+      .update(followNotices)
+      .set({ rungAt: nowSeconds() - RING_QUIET_SECONDS - 1 })
+      .where(eq(followNotices.followerId, ada));
+    await follow(ada, you);
+    const rows = await bellOf(you);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ body: "@ada followed you.", linkId: ada });
+  });
+
   it("stays quiet a moment short of 30 days", async () => {
     const you = await makeVerifiedUser();
     const ada = await makeUser({ username: "ada" });

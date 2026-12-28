@@ -1,19 +1,14 @@
 /**
- * The runner's own runs, as the Call's personal layer reads them (design
- * 303): every run with a verdict and settled weather, each with what
- * was worn on it.
+ * The runner's own runs, as the Call's personal layer reads them: every run
+ * with a verdict and settled weather, each with what was worn on it.
  *
- * Read from `run_conditions`, the copy of each run's judged conditions in
- * core (D-175), so nothing here crosses to the weather database and
- * `judged_feels_like_c` is the schema's own column: `judgedFeelsLikeC` in
- * SQL, pinned to the function by `test/feed/run-conditions-pin.test.ts`.
- * The copy holds a run's weather once every hour of it has settled
- * (D-156). The Call tab's ladder counts the same runs through the same
- * clause, `countedConditionsOf` (#1164).
+ * Read from `run_conditions`, the copy in core of each run's judged conditions
+ * (D-175), so nothing here crosses to the weather database.
+ * `test/feed/run-conditions-pin.test.ts` pins its SQL feel to
+ * `judgedFeelsLikeC`.
  *
- * The runner's own layer: typed-weather runs count (owner, 2026-11-26,
- * #1103), private runs count, and nothing here reads an audience or a
- * moderation state. The cohort is counted elsewhere.
+ * This is the runner's own layer: typed-weather and private runs count, and
+ * nothing here reads an audience or a moderation state.
  */
 import { and, asc, desc, eq, isNotNull } from "drizzle-orm";
 import { z } from "zod";
@@ -74,13 +69,11 @@ export function countedRunsOf(db: CoreDb, runnerId: string) {
 }
 
 /**
- * Every piece on every kit of the runner's, by run, with the garment's
- * category and layer as they are today (design 303, Q6). Retired
- * garments are here: retiring a piece does not unwear it. A kit row whose
- * garment is gone joins to nothing and is left out.
+ * Every piece on every kit of the runner's, with the garment's category and
+ * layer as they are today. Retired garments are here: retiring a piece does not
+ * unwear it.
  *
- * The piece's id is the garment's, the one `id` this reads: two joined
- * `id` columns would come back as one.
+ * Select one `id` only: two joined `id` columns would come back as one.
  */
 export function wornPiecesOf(db: CoreDb, runnerId: string) {
   return wornJoined(db)
@@ -89,9 +82,8 @@ export function wornPiecesOf(db: CoreDb, runnerId: string) {
 }
 
 /**
- * Whether the runner has given any verdict at all, counted or not, on
- * `entries_user_created`. C0b asks it only of a runner with nothing
- * counted, to say why none counts (Round 62, 362; design 361).
+ * Whether the runner has given any verdict, counted or not: with none counted,
+ * the screen says why.
  */
 export async function hasAnyVerdict(
   db: CoreDb,
@@ -117,11 +109,9 @@ type CountedRunRow = Awaited<ReturnType<typeof countedRunsOf>>[number];
 type WornPieceRow = Awaited<ReturnType<typeof wornPiecesOf>>[number];
 
 /**
- * What a counted run's copy must hold. The statement's filters make each
- * of these present for every row the app's writers wrote, and the columns
- * are nullable all the same, so the row is parsed: a copy with half its
- * weather, or a verdict off the scale, is left out of the history and
- * reported, and the Call is built from the rest (owner, 2026-11-27).
+ * What a counted run's copy must hold. The columns are nullable, so the row is
+ * parsed: a copy with half its weather, or a verdict off the scale, is left out
+ * and reported.
  */
 const judged = z.object({
   judgedFeelsLikeC: celsius(),
@@ -156,14 +146,10 @@ export interface DroppedRun {
 }
 
 /**
- * The history, in the order the runs came: each counted run with the
- * pieces worn on it, in the order the pieces came. A run with no pieces
- * is still a verdict in its band.
- *
- * A run whose copy fails its parse is not a verdict the Call can count:
- * it is left out, `report` is told, and the rest are the history. One
- * broken row costs the runner one run, not the Call (law 5), and is seen
- * where the caller reports it (law 6).
+ * The history, in the order the runs came. A run with no pieces is still a
+ * verdict in its band. A run whose copy fails its parse is left out and
+ * `report` is told: one broken row costs the runner one run, not the Call (laws
+ * 5 and 6).
  */
 export function historyFrom(
   counted: readonly CountedRunRow[],

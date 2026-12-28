@@ -18,6 +18,7 @@ example: read it before writing a flow.
 | `model.c4`               | the people, the systems we call, each module's entry points, a flow's arrows |
 | `overview.c4`            | the views of structure                                                       |
 | `flows/<flow>.c4`        | one flow's views: its story, its recovery view, sub-stories                  |
+| `likec4.config.json`     | the site's name, and that it opens on `index`                                |
 
 ## What is generated
 
@@ -212,6 +213,45 @@ flow with no asynchronous hop needs no recovery view. A recovery view has
 no step budget; if its sequence render stops being readable, split it by
 failure.
 
+## Where a view goes in the reading order
+
+The site tells one story: from the whole system down to one flow, and from
+the critical flows to the less critical (owner, 2026-12-28, #2429). It
+opens on `index`, whose description names the order and links to every
+flow. A view's group is its folder, and its place there is its `order`:
+
+```
+views '4. The closet and its products' {
+  dynamic view linkReadStory {
+    title 'A pasted link is read before the piece is named'
+    order 1
+```
+
+`order` goes right after the title, before the first `include`. To place a
+new flow:
+
+1. **Pick the group by who the flow serves**, not by the module that runs
+   it. The groups are the folder names in `flows/*.c4` and `overview.c4`.
+   `7. How work survives failure` is for a pattern the other flows rely
+   on, not for one flow's recovery. A flow that fits no group needs a new
+   one, and the groups are the owner's: ask.
+2. **Pick its `order` by what a runner loses if it breaks**, most first. A
+   sub-story comes right after its story. Renumber the views after it.
+3. **Its recovery view goes in `'<group> / When a step is lost'`**, in a
+   `views` block of its own, ordered there as the flows are in the group.
+   LikeC4's menu lists a folder above the views beside it, whatever their
+   order.
+4. **Link it.** Add the story to its group's line in `index`'s
+   description (`[[view:<id>]]`). If it does part of what a runner does to
+   log a run, also link that step of `logRunStory` to it with
+   `navigateTo`, and take out its "no flow of its own yet".
+
+No `/` in a title: LikeC4 reads it as a folder. Never rename a view's id to
+fit the order; the docs link to it.
+`test/architecture/diagram-order.node.test.ts` fails on a view with no
+folder or no order, on two with the same order, on a recovery view outside
+its folder, and on a view no link reaches from `index`.
+
 **The overview is not yours to grow.** `overview.c4` names what it
 includes. A new queue, bucket or database arrives by generation and joins
 `platform` on its own; a new external system joins `index`. Render both
@@ -262,10 +302,10 @@ how to attach `diagrams.demo.mp4`.
 
 ## The published site
 
-`main`'s model is public at https://ddteeter.github.io/dialed.run/
+`main`'s model is public at https://architecture.dialed.run/
 (`.github/workflows/diagrams-pages.yml`, `npm run diagrams:site`). A merge
 that changes `docs/diagrams/` republishes it; nothing else is needed. A
-view is linked as `https://ddteeter.github.io/dialed.run/#/view/<id>/`,
+view is linked as `https://architecture.dialed.run/#/view/<id>/`,
 so renaming a view breaks the links to it in `docs/architecture.md`:
 update them in the same PR. Being public is why auth internals are not
 drawn.

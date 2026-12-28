@@ -242,6 +242,33 @@ describe("/takedown", () => {
     expect(part("form")).toBeNull();
   });
 
+  it("resends the same request under its key, and a corrected one under its own (#2288)", async () => {
+    const request = vi
+      .fn<RequestFn>()
+      .mockRejectedValue(new TypeError("offline"));
+    await renderWithRouter(
+      <TakedownRequest siteKey={undefined} request={request} />,
+    );
+    const user = userEvent.setup();
+    await fillIn(user);
+    const keyOf = (call: number) =>
+      request.mock.calls[call]?.[0].data.idempotencyKey;
+    const press = async (name: string, sent: number) => {
+      await user.click(await screen.findByRole("button", { name }));
+      await waitFor(() => {
+        expect(request).toHaveBeenCalledTimes(sent);
+      });
+    };
+    await press("Send the request", 1);
+    await press("Try again", 2);
+    expect(keyOf(1)).toBe(keyOf(0));
+
+    await user.type(screen.getByLabelText("Link to the image"), "2");
+    await press("Send the request", 3);
+    expect(keyOf(2)).toStrictEqual(A_KEY);
+    expect(keyOf(2)).not.toBe(keyOf(0));
+  });
+
   it("sends the poster's username as a handle, its @ and case forgiven (round 37 #59g)", async () => {
     const request = vi
       .fn<RequestFn>()
@@ -1063,7 +1090,7 @@ describe("Review · removal requests", () => {
     }
   });
 
-  it("describes each decision by its own request's head, heard (#1125)", async () => {
+  it("describes each decision, and the way to the kit, by its own request's head, when it is due and who filed it (#1125, #1585)", async () => {
     await renderWithRouter(
       <RemovalRequests
         onChanged={vi.fn()}
@@ -1074,6 +1101,7 @@ describe("Review · removal requests", () => {
             id: "01JREQUEST0000000000000002",
             subject: undefined,
             holdState: undefined,
+            requesterEmail: "ann@example.com",
           }),
         ]}
         decide={vi.fn<DecideFn>()}
@@ -1084,8 +1112,8 @@ describe("Review · removal requests", () => {
       .getAllByRole("listitem")
       .filter((row) => row.dataset.part === "removal-request");
     const heads = [
-      `entry, ${ENTRY_SHORT}, @tomasz_k. From the takedown form.`,
-      "An outside link. From the takedown form.",
+      `entry, ${ENTRY_SHORT}, @tomasz_k. From the takedown form. due in 1 hour sam@example.com`,
+      "An outside link. From the takedown form. due in 1 hour ann@example.com",
     ];
     expect(bars).toHaveLength(heads.length);
     for (const [index, row] of bars.entries()) {
@@ -1095,7 +1123,31 @@ describe("Review · removal requests", () => {
         ).toHaveAccessibleDescription(heads[index] ?? "");
       }
     }
+    expect(
+      screen.getByRole("link", { name: "Open the kit" }),
+    ).toHaveAccessibleDescription(heads[0] ?? "");
   });
+
+  it.each(["Decline", "Block and decline all"])(
+    "describes the answer to %s as the press that asked (#1585)",
+    async (name) => {
+      await renderWithRouter(
+        <RemovalRequests
+          onChanged={vi.fn()}
+          asOf={0}
+          requests={[pending({ holdState: undefined })]}
+          decide={vi.fn<DecideFn>()}
+          block={vi.fn<BlockFn>()}
+        />,
+      );
+      const user = userEvent.setup();
+      await user.click(screen.getByRole("button", { name }));
+      expect(screen.getByRole("button", { name: "Cancel" })).toBeVisible();
+      expect(screen.getByRole("button", { name })).toHaveAccessibleDescription(
+        `entry, ${ENTRY_SHORT}. From the takedown form. due in 1 hour sam@example.com`,
+      );
+    },
+  );
 
   it("puts a failed Take it down's band above the bar, the bar still one row (P3-01)", async () => {
     const decide = vi

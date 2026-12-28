@@ -7,7 +7,10 @@ export default spec(
   "each verdict given is one fewer to go before the first Call",
   { surfaces: ["api"] },
   async ({ runner, world, expect }) => {
-    expect(await runner.call.verdictsToGo()).toBe(CALL_THRESHOLD);
+    expect(await runner.call.verdictsToGo()).toStrictEqual({
+      left: CALL_THRESHOLD,
+      of: CALL_THRESHOLD,
+    });
 
     await judgedAt(world, runner, {
       feelsLikeC: 12,
@@ -17,6 +20,9 @@ export default spec(
       verdict: 0,
     });
 
-    expect(await runner.call.verdictsToGo()).toBe(CALL_THRESHOLD - 2);
+    expect(await runner.call.verdictsToGo()).toStrictEqual({
+      left: CALL_THRESHOLD - 2,
+      of: CALL_THRESHOLD,
+    });
   },
 );

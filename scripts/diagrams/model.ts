@@ -26,6 +26,7 @@ import {
   type AuditView,
   type ElementFacts,
 } from "./audit";
+import type { ViewPlace } from "./order";
 import type { StepFacts, ViewFacts } from "./record";
 
 const node = z.looseObject({ $type: z.string() });
@@ -143,6 +144,14 @@ function documentsOf(likec4: LikeC4): Document[] {
   });
 }
 
+/**
+Every view of the computed model, in LikeC4's own order.
+*/
+async function viewsOf(likec4: LikeC4) {
+  const model = await likec4.computedModel();
+  return [...model.views()];
+}
+
 interface ReadStory {
   readonly story: Story;
   /**
@@ -178,8 +187,7 @@ async function readStories(
     });
 
   const drawn = new Map<string, number>();
-  const model = await likec4.computedModel();
-  const views = [...model.views()];
+  const views = await viewsOf(likec4);
   for (const view of views) {
     if (view.$view._type === "dynamic") {
       drawn.set(view.id, view.$view.edges.length);
@@ -248,10 +256,11 @@ function stepFactsOf(edge: ComputedEdge): StepFacts {
  * but a bare step.
  */
 export async function viewFactsIn(likec4: LikeC4): Promise<ViewFacts[]> {
-  const model = await likec4.computedModel();
-  return [...model.views()].map((view) => {
+  const views = await viewsOf(likec4);
+  return views.map((view) => {
     const computed = view.$view;
-    const title = computed.title ?? computed.id;
+    // The view's own title: the computed one has its folder in front.
+    const title = view.title ?? computed.id;
     if (computed._type !== "dynamic") {
       return {
         id: computed.id,
@@ -282,6 +291,42 @@ export async function readViewFacts(dir: string): Promise<ViewFacts[]> {
   return viewFactsIn(await LikeC4.fromWorkspace(dir, { logger: false }));
 }
 
+const VIEW_LINK = /\[\[view:([^\]|]+)/gu;
+
+/**
+ * Every view's place in the site's reading order, as
+ * `scripts/diagrams/order.ts` checks it: its folders, its `order`, and the
+ * views it links to from its description, its elements and its steps.
+ */
+export async function viewPlacesIn(likec4: LikeC4): Promise<ViewPlace[]> {
+  const views = await viewsOf(likec4);
+  return views.map((view) => {
+    const computed = view.$view;
+    const described = textOf(computed.description).matchAll(VIEW_LINK);
+    return {
+      id: computed.id,
+      folders: view.folder.isRoot
+        ? []
+        : view.folder.breadcrumbs.map((folder) => folder.title),
+      order: computed.order ?? undefined,
+      links: [
+        ...[...described].map((link) => link[1]),
+        ...computed.nodes.map((node) => node.navigateTo),
+        ...computed.edges.map((edge) => edge.navigateTo),
+      ].filter((link) => typeof link === "string"),
+    };
+  });
+}
+
+/**
+ * The place of every view in `docs/diagrams`. Run from the repo root.
+ */
+export async function readViewPlaces(): Promise<ViewPlace[]> {
+  return viewPlacesIn(
+    await LikeC4.fromWorkspace("docs/diagrams", { logger: false }),
+  );
+}
+
 function repoRelative(fsPath: string): string {
   return path.relative(process.cwd(), fsPath);
 }
@@ -307,10 +352,10 @@ export async function auditViewsIn(
   fileOf: (fsPath: string) => string,
 ): Promise<AuditView[]> {
   const read = await readStories(likec4, fileOf);
-  const model = await likec4.computedModel();
-  const views = [...model.views()];
+  const views = await viewsOf(likec4);
   return read.map(({ story, arrows }) => {
-    const view = views.find(({ id }) => id === story.view)?.$view;
+    const found = views.find(({ id }) => id === story.view);
+    const view = found?.$view;
     if (view?._type !== "dynamic") {
       throw new Error(`${story.view} is not a dynamic view LikeC4 computed.`);
     }
@@ -322,7 +367,7 @@ export async function auditViewsIn(
     return {
       view: story.view,
       file: story.file,
-      title: view.title ?? view.id,
+      title: found?.title ?? view.id,
       steps: joinSteps(story, arrows, edges, framesOf(view.flow)),
       elements: view.nodes.map((node) => ({
         id: node.id,

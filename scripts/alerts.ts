@@ -40,9 +40,18 @@ import {
 const run = promisify(execFile);
 
 /**
-The repositories whose alerts this reads, all under the Project's owner.
+The repositories whose alerts this reads, both under this checkout's owner.
 */
 const REPOS = ["dialed.run", "dialed.run-site"] as const;
+
+/**
+`gh api` fills this in from this checkout.
+*/
+const CHECKOUT_OWNER = "{owner}";
+
+function repoPath(repo: string, rest: string): string {
+  return `repos/${CHECKOUT_OWNER}/${repo}/${rest}`;
+}
 
 const NO_ANALYSIS = "no analysis found";
 
@@ -60,7 +69,7 @@ async function ghJson(args: readonly string[]): Promise<unknown> {
 }
 
 function listPath(repo: string, kind: string): string {
-  return `repos/${PROJECT_OWNER}/${repo}/${kind}/alerts?state=open&per_page=100`;
+  return repoPath(repo, `${kind}/alerts?state=open&per_page=100`);
 }
 
 /**
@@ -90,7 +99,7 @@ async function triagesOf(repo: string): Promise<Triage[]> {
       "api",
       "-H",
       "Accept: application/vnd.github.raw+json",
-      `repos/${PROJECT_OWNER}/${repo}/contents/package-lock.json`,
+      repoPath(repo, "contents/package-lock.json"),
     ]),
   ]);
   const lockfile = parseLockfile(lock);

@@ -56,6 +56,7 @@ import {
 } from "./dense-seed";
 import { renderPhotos } from "./photos";
 import { coreTables } from "./tables";
+import { insertObservation } from "../../test/weather-rows";
 
 const OUT_DIR = "node_modules/.cache/dialed-audit";
 const OUT = `${OUT_DIR}/seed.json`;
@@ -227,24 +228,21 @@ function weatherInserts(
 ): BatchItem<"sqlite">[] {
   return [
     ...rows.observations.map((row) =>
-      db
-        .insert(weatherObservations)
-        .values(row)
-        .onConflictDoUpdate({
-          target: [
-            weatherObservations.latR,
-            weatherObservations.lngR,
-            weatherObservations.hourBucket,
-          ],
-          set: {
-            tempC: row.tempC,
-            feelsLikeC: row.feelsLikeC,
-            humidity: row.humidity,
-            windKph: row.windKph,
-            precipMm: row.precipMm,
-            condition: row.condition,
-          },
-        }),
+      insertObservation(db, row).onConflictDoUpdate({
+        target: [
+          weatherObservations.latR,
+          weatherObservations.lngR,
+          weatherObservations.hourBucket,
+        ],
+        set: {
+          tempC: row.tempC,
+          feelsLikeC: row.feelsLikeC,
+          humidity: row.humidity,
+          windKph: row.windKph,
+          precipMm: row.precipMm,
+          condition: row.condition,
+        },
+      }),
     ),
     ...rows.manual.map((row) => db.insert(manualConditions).values(row)),
     ...rows.forecasts.map((row) => db.insert(weatherForecasts).values(row)),

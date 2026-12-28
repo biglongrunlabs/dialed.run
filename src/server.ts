@@ -45,11 +45,11 @@ import { routeTree } from "./routeTree.gen";
 const startFetch = createStartHandler(defaultStreamHandler);
 
 /**
- * Design 165: every request logs its route id and how long it took. The
- * namer reads the route tree on the first request, not here.
+ * Design 165: each request the app or the API answers logs its route id and
+ * how long it took. A refused host, a server-function path with no id and
+ * an over-size body are answered before the timer. The namer reads the
+ * route tree on the first request, not here.
  */
-// Design 165: requests are named by TanStack's own matcher, on a router
-// built at the first request and kept.
 const timing = timingDeps(requestNamer(() => createRouter({ routeTree })));
 
 // SA-M34: the speed checks and the rollup keep only route names this tree
@@ -63,26 +63,17 @@ export default {
       // security headers, set here so no route can forget them. Static
       // assets never reach this; public/_headers covers them. A thrown
       // error gets none: the platform answers it with its own error page.
-      // The nonce goes to the framework as request context, where
-      // router.tsx reads it onto every inline script, and to the CSP that
-      // admits exactly those scripts.
       //
-      // Design 143: the request is one D1 scope, so its reads share a
+      // `context` carries the CSP nonce, which router.tsx puts on every
+      // inline script. An open-web path gets none and its page leaves with
+      // no cookie, since the edge may store it and hand it to the next
+      // visitor; its policy names its scripts' hashes instead (design 163).
+      //
+      // The app's request is one D1 scope (design 143): its reads share a
       // session that may be a read replica, started from the device's and
-      // the runner's bookmarks; the newest one goes back in the `d1b`
-      // cookie.
-      //
-      // A public page (design 163) leaves with no cookie, since the edge
-      // may store it and hand it to the next visitor, and with no nonce,
-      // for the same reason: an open-web path is rendered without one,
-      // and its policy names its scripts' hashes instead.
-      //
-      // Design 165: the response is timed by route id, logged and written
-      // to VITALS. The same name labels the request's D1 query count, on
-      // a dev server that counts them (design 182).
-      //
-      // #1110: the device's zone cookie scopes the request too, so a
-      // runner with no place reads their own times on their device's clock.
+      // the runner's bookmarks, and the newest one goes back in the
+      // `__Host-d1b` cookie. The device's zone cookie scopes it too, so a
+      // runner with no place reads times on their device's clock.
       //
       // SA-L05: a body is bounded before anything reads it (body-cap.ts).
       const url = new URL(request.url);
@@ -158,12 +149,10 @@ export default {
   },
   async scheduled(controller): Promise<void> {
     try {
-      // The other modules' jobs are the dispatch's own imports (design
-      // 253). The speed checks are handed in because they read the route
-      // names this tree could have written, and only this file builds the
-      // router (design 165). A job that reads the Cloudflare API with the
-      // account token is handed in here too, so a test of a firing never
-      // calls it: the speed checks, and the link opens' rollup (design 364).
+      // Only these jobs are handed in; the rest are the dispatch's own
+      // imports. The speed checks need the router only this file builds, and
+      // a job that reads the Cloudflare API with the account token must
+      // never be called by a test of a firing.
       await handleScheduled(controller, {
         upkeep: {
           rollupLinkOpens: liveLinkOpensRollup,

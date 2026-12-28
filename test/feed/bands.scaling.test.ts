@@ -18,10 +18,16 @@ import {
 import { garmentBandCountOrNone } from "../../src/modules/feed/consensus/garment-bands";
 import { queryCounts } from "../d1-spy";
 import type { QueryCounts } from "../d1-spy";
-import { makeItem, makeRun, makeUser, NOW, resetTables } from "./helpers";
+import {
+  makeItem,
+  makeRun,
+  makeUser,
+  NOW,
+  resetTables,
+  SETTLED_AGO,
+} from "./helpers";
 import {
   BAND_FLOOR_C,
-  HOUR,
   observationWalk,
   PLACE,
   seedEntry,
@@ -63,7 +69,12 @@ async function seedWorld(count: number): Promise<World> {
 A run of the runner's at `PLACE`, in the seeded hour, with no entry yet.
 */
 function runWithNoEntry(userId: string): Promise<string> {
-  return makeRun({ userId, ...PLACE, startedAt: NOW - HOUR, durationS: 60 });
+  return makeRun({
+    userId,
+    ...PLACE,
+    startedAt: NOW - SETTLED_AGO,
+    durationS: 60,
+  });
 }
 
 /**

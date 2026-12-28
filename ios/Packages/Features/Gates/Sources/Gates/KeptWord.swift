@@ -10,9 +10,11 @@ struct KeptWord {
     try? String(contentsOf: file, encoding: .utf8)
   }
 
-  /// A full phone keeps nothing, and the server is asked at each start anyway.
-  func keep(_ word: String) {
+  /// Nothing is kept of no word, nor on a full phone, and the server is asked at
+  /// each start anyway.
+  func keep(_ word: String?) {
     forget()
+    guard let word else { return }
     try? FileManager.default.createDirectory(
       at: file.deletingLastPathComponent(), withIntermediateDirectories: true
     )

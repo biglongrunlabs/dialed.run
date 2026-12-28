@@ -2893,6 +2893,28 @@ describe("handleEnrichmentBatch: a page is applied only when it agrees with the 
       name: "Bislett Pants",
     });
     expect(row.fabricComposition).toBeNull();
+    // The page's own name settles it, so no model is paid (#2289), and the
+    // page is recorded as read.
+    expect(deps.model.extract).not.toHaveBeenCalled();
+    const [snapshot] = await snapshotsOf(productId);
+    expect(snapshot?.rung).not.toBe("none");
+    expect(snapshot?.rung).not.toBe("llm");
+  });
+
+  it("asks the model about a page with no name, and weighs the name it finds (#2289)", async () => {
+    const { productId } = await pendingNamedApart();
+    await storedPage(productId, 0, "none", "<p>Fits true to size.</p>");
+    const base = depsWith(serving(PAGE));
+    const extract = vi.fn(() =>
+      Promise.resolve({ name: "Repeat Merino Tech Tee" }),
+    );
+
+    expect(
+      await reextract({ ...base, model: { extract } }, productId),
+    ).toBeUndefined();
+
+    expect(extract).toHaveBeenCalledTimes(1);
+    expect(await rowOf(productId)).toMatchObject({ name: "Bislett Pants" });
   });
 });
 

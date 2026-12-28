@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import type { JSX, ReactNode } from "react";
 
 import { monthDayLabel } from "../../../../lib/dates";
@@ -25,9 +25,6 @@ type Unblock = (input: {
   data: { userId: string; blockedAt: number };
 }) => Promise<unknown>;
 
-/**
-What W2 takes: the list, the press, and the clock its days are read on.
-*/
 type BlockedRunnersProps = Readonly<{
   blocked: readonly BlockedRunner[];
   unblock: Unblock;
@@ -130,7 +127,6 @@ export function BlockedRunners(props: BlockedRunnersProps): JSX.Element {
           )}
         </ListSection>
       </section>
-      {/* W2's tinted closing note, its first sentence back (P3-10). */}
       <p
         data-part="blocked-note"
         className="m-0 bg-tint p-4 text-body text-quiet"
@@ -142,10 +138,6 @@ export function BlockedRunners(props: BlockedRunnersProps): JSX.Element {
   );
 }
 
-/**
- * One line of what blocking does: its tag in a hanging column, then the
- * words, which wrap in their own column.
- */
 function Effect({
   tag,
   children,
@@ -160,9 +152,6 @@ function Effect({
   );
 }
 
-/**
-One row's runner, its day, and what its press reports to.
-*/
 type BlockedRowProps = Readonly<{
   runner: BlockedRunner;
   /**
@@ -183,6 +172,7 @@ type BlockedRowProps = Readonly<{
  */
 function BlockedRow(props: BlockedRowProps): JSX.Element {
   const { runner, announce } = props;
+  const handleId = useId();
   const control = useControlAction<[]>({
     action: () =>
       whileFresh(
@@ -216,7 +206,7 @@ function BlockedRow(props: BlockedRowProps): JSX.Element {
         {/* Shrinks and truncates, so the longest handle a runner can
             pick never pushes Unblock off the screen (P3-09). */}
         <span className="flex min-w-0 flex-1 flex-col gap-1">
-          <span className="truncate font-bold">
+          <span id={handleId} className="truncate font-bold">
             {runner.username === undefined ? "A runner" : `@${runner.username}`}
           </span>
           <Mono step="xs" className="text-muted">
@@ -226,6 +216,7 @@ function BlockedRow(props: BlockedRowProps): JSX.Element {
         <button
           className="target shrink-0 cursor-pointer rounded-pill border border-hairline bg-transparent px-4 text-ink dark:border-hairline-2"
           type="button"
+          aria-describedby={handleId}
           {...inFlight(control.pending)}
           onClick={() => {
             void control.run();

@@ -1,32 +1,27 @@
 /**
- * `/takedown`'s abuse limits (design 137; owner, 2026-10-10): what a new
- * request is allowed to do, decided by the request's own insert from
- * three counts it makes as it is written.
+ * `/takedown`'s abuse limits (design 137): what a new request may do.
  *
- * - **Blocked** — either of the requester's keys is in `takedown_blocks`.
- *   Recorded, with the ordinary receipt, and nothing more: no hide, no
- *   alert. The requester learns nothing from it.
- * - **Valve** — `TAKEDOWN_VALVE_PER_HOUR` requests have hidden something
- *   in the last hour, site-wide. Recorded, hiding nothing and alerting
- *   no one per request; the operators get one alert per hour instead.
- * - **Confirm** — this requester (either key) already has
- *   `TAKEDOWN_CAP` open requests. It waits for the confirm link in the
- *   receipt before it hides anything or alerts anyone.
- * - Otherwise it does what design drew: hides a link of ours at once and
- *   alerts every operator.
+ * - **Blocked**: either of the requester's keys is in `takedown_blocks`.
+ *   Recorded, with the ordinary receipt, and no hide or alert, so the
+ *   requester learns nothing from it.
+ * - **Valve**: requests have newly hidden something on
+ *   `TAKEDOWN_VALVE_PER_HOUR` kits in the last hour, site-wide. A request
+ *   about any other kit hides nothing new, and the operators get one alert
+ *   an hour instead of one a request.
+ * - **Confirm**: this requester (either key) already has `TAKEDOWN_CAP`
+ *   open requests, so it waits for the receipt's confirm link before it
+ *   hides or alerts.
+ * - Otherwise it hides a link of ours at once and alerts every operator.
  *
  * **Decided as written, not before.** Each limit is SQL in the statement
- * that records the request (or its confirm), and a batch is one
- * transaction run after the one before it, so requests sent together are
- * counted one after another: the eleventh sees the ten before it.
+ * that records the request (or its confirm), and batches run one after
+ * another, so requests sent together are counted one by one.
  *
- * **Alerts have their own allowance.** A request that newly hid nothing —
- * a link that is not ours, one naming nothing a hold could move, or one
- * holding a subject already out of public view — alerts every operator
- * one by one only while fewer than `TAKEDOWN_ALERTS_PER_HOUR` such alerts
- * went out in the hour, site-wide; past that it owes the valve's hourly
- * alert, and one that holds its subject still holds it. Such requests
- * never count toward the valve, which counts hides.
+ * **Alerts have their own allowance.** A request that newly hid nothing
+ * never counts toward the valve, and alerts one by one only while fewer
+ * than `TAKEDOWN_ALERTS_PER_HOUR` such alerts went out in the hour; past
+ * that it owes the valve's hourly alert. One that holds a subject already
+ * out of view still holds it.
  */
 import { and, eq, gte, inArray, or, sql, type SQL } from "drizzle-orm";
 
@@ -44,14 +39,14 @@ Open requests one requester may have before a new one waits for a confirm.
 export const TAKEDOWN_CAP = 2;
 
 /**
-Hides in an hour, site-wide, past which new requests hide nothing.
-*/
+ * Kits newly hidden on in an hour, site-wide, past which a request about
+ * any other kit hides nothing new.
+ */
 export const TAKEDOWN_VALVE_PER_HOUR = 10;
 
 /**
  * One-by-one alerts in an hour, site-wide, for requests that hid nothing:
- * the valve's own number (owner, 2026-11-21), which is the one its
- * hourly alert names.
+ * the valve's own number.
  */
 export const TAKEDOWN_ALERTS_PER_HOUR = TAKEDOWN_VALVE_PER_HOUR;
 
@@ -75,9 +70,6 @@ function keysOf(keys: RequesterKeys): [string] | [string, string] {
     : [keys.requesterKey, keys.ipKey];
 }
 
-/**
-A requester's rows, by either key.
-*/
 function requesterMatches(keys: RequesterKeys) {
   return keys.ipKey === undefined
     ? eq(takedownRequests.requesterKey, keys.requesterKey)
@@ -101,9 +93,6 @@ export function holdStateSql(
   return sql`(case when ${blockedSql(keys)} then 'blocked' when ${valveShutSql(now, subject)} then 'valve' when ${open} >= ${TAKEDOWN_CAP} then 'confirm' else 'held' end)`;
 }
 
-/**
-Whether either of the requester's keys is in `takedown_blocks`, as the statement runs.
-*/
 export function blockedSql(keys: RequesterKeys): SQL {
   return sql`exists (select 1 from ${takedownBlocks} where ${inArray(takedownBlocks.key, keysOf(keys))})`;
 }

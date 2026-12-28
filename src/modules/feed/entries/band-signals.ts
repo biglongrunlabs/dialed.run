@@ -26,15 +26,9 @@ export interface GarmentRecord {
 }
 
 /**
- * What A3's generated chips are chosen from (design round 20): each kit
- * garment's record in the run's band, and how often this runner has used
- * each tag there.
- *
- * *"Up to two per-garment flags … garment picked by the weakest band
- * record — then tags ranked by this runner's use in the band."* Both halves
- * are the runner's own history, read over the same in-band entries the
- * history line counts, so the chips and the line beneath the row can never
- * disagree about what "this band" contains.
+ * What A3's generated chips are chosen from: each kit garment's record in
+ * the run's band, and how often this runner used each tag there. Read over
+ * the same entries the history line counts, so the two agree.
  */
 export interface BandSignals {
   garments: Readonly<Record<string, GarmentRecord>>;
@@ -127,13 +121,9 @@ export async function bandSignals(
 }
 
 /**
- * The signals for one entry's own kit, as A3 asks for them.
- *
- * The kit is read here, scoped to the owner **in SQL**, rather than passed
- * in: a route may not `.map(` (it must stay glue), and a caller-supplied
- * list of item ids would let anyone ask for the band record of garments
- * that are not theirs. Someone else's entry reads as a kit of nothing. The
- * entry itself is left out of its own record — it is the one being judged.
+ * The signals for one entry's own kit, that entry left out. The kit is read
+ * here, scoped to the owner in SQL, because a caller-supplied list of item
+ * ids would let anyone ask for the record of garments that are not theirs.
  */
 export async function bandSignalsForEntry(
   userId: string,

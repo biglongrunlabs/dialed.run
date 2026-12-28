@@ -60,10 +60,6 @@ export interface CallTabDeps {
   deviceZone: () => Promise<string | undefined>;
 }
 
-/**
-A rung of YOUR COVERAGE, from its band: the ladder has every band in the
-runner's range, gaps included.
-*/
 function rungOf(band: CoverageBand): CoverageRung {
   return {
     bandFloorC: band.bandFloorC,
@@ -114,8 +110,8 @@ export async function callTab(
       });
     },
   });
-  // The profile row came with the runs, in one batch: the units, the
-  // clock and the home are read from it rather than asked for again.
+  // The profile row came with the runs, in one batch: the units and the home
+  // are read from it, and the clock too when it holds a zone.
   const units = unitsOf(profile);
   const bands = await coverageLadder(userId, units.temp);
   const coverage = bands.map((band) => rungOf(band));

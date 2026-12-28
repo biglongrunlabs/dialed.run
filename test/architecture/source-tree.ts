@@ -1,0 +1,219 @@
+/**
+ * `src/` as parsed code, for an architecture test whose rule is about the
+ * code's shape: who imports a name, what a call is given, what a function
+ * reaches (#1663, design 506). `source-text.ts` is for a rule about text.
+ *
+ * Each file is parsed once, and only when a test asks for it. A test asks
+ * for the files that hold a word (`naming`), so it parses a few dozen
+ * rather than the thousand there are.
+ *
+ * It reads syntax and knows no types: a name is followed through imports
+ * and re-exports, and never through a parameter or an object's property.
+ *
+ * For the `node` project: the workers pool cannot load the compiler.
+ */
+import { globSync, readFileSync } from "node:fs";
+import path from "node:path";
+
+import ts from "typescript";
+
+import { parse, pickNodes } from "../../scripts/diagrams/syntax";
+import { isInstrumented } from "./source-text";
+
+/**
+ * A module's path from the repository's root, with no extension and no
+ * `/index` (`src/db/schema-core`), or a package's name as written.
+ */
+function moduleNamed(from: string, specifier: string): string {
+  const rooted = specifier.startsWith("@/")
+    ? specifier.replace("@/", "src/")
+    : specifier;
+  const isRelative = rooted.startsWith(".");
+  if (!isRelative && rooted === specifier) return specifier;
+  return path.posix
+    .normalize(
+      isRelative ? path.posix.join(path.posix.dirname(from), rooted) : rooted,
+    )
+    .replace(/\.[jt]sx?$/u, "")
+    .replace(/\/index$/u, "");
+}
+
+/**
+One name a file takes from a module.
+*/
+export interface Taken {
+  readonly from: string;
+  /**
+  The name the module exports it by; `*` for the whole module.
+  */
+  readonly name: string;
+  /**
+  What the file calls it; undefined when it only hands it on, or takes
+  the module with no name.
+  */
+  readonly local: string | undefined;
+  /**
+  The name the file exports it by, when it hands it on.
+  */
+  readonly exported: string | undefined;
+}
+
+type Names = Omit<Taken, "from">;
+
+const WHOLE: Names = { name: "*", local: undefined, exported: undefined };
+
+function importedNames(clause: ts.ImportClause | undefined): Names[] {
+  if (clause === undefined) return [WHOLE];
+  const { name, namedBindings } = clause;
+  const names: Names[] =
+    name === undefined
+      ? []
+      : [{ name: "default", local: name.text, exported: undefined }];
+  if (namedBindings === undefined) return names;
+  if (ts.isNamespaceImport(namedBindings)) {
+    return [...names, { ...WHOLE, local: namedBindings.name.text }];
+  }
+  return [
+    ...names,
+    ...namedBindings.elements.map((element) => ({
+      name: (element.propertyName ?? element.name).text,
+      local: element.name.text,
+      exported: undefined,
+    })),
+  ];
+}
+
+function reExportedNames(clause: ts.NamedExportBindings | undefined): Names[] {
+  if (clause === undefined) return [{ ...WHOLE, exported: "*" }];
+  if (ts.isNamespaceExport(clause)) {
+    return [{ ...WHOLE, exported: clause.name.text }];
+  }
+  return clause.elements.map((element) => ({
+    name: (element.propertyName ?? element.name).text,
+    local: undefined,
+    exported: element.name.text,
+  }));
+}
+
+function isImportCall(node: ts.Node): node is ts.CallExpression {
+  return (
+    ts.isCallExpression(node) &&
+    node.expression.kind === ts.SyntaxKind.ImportKeyword
+  );
+}
+
+/**
+The module a node names, and what it takes from it.
+*/
+function namesAt(
+  node: ts.Node,
+): { module: ts.Node | undefined; names: Names[] } | undefined {
+  if (ts.isImportDeclaration(node)) {
+    return {
+      module: node.moduleSpecifier,
+      names: importedNames(node.importClause),
+    };
+  }
+  if (ts.isExportDeclaration(node)) {
+    return {
+      module: node.moduleSpecifier,
+      names: reExportedNames(node.exportClause),
+    };
+  }
+  if (isImportCall(node)) return { module: node.arguments[0], names: [WHOLE] };
+  if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument)) {
+    return { module: node.argument.literal, names: [WHOLE] };
+  }
+  return undefined;
+}
+
+/**
+ * Everything a file takes from another module, however it is written: an
+ * import, a re-export, `import(…)`, or a type's `import("…")`.
+ */
+export function takenBy(file: ts.SourceFile): Taken[] {
+  return pickNodes(file, (node) => {
+    const at = namesAt(node);
+    if (at?.module === undefined || !ts.isStringLiteralLike(at.module)) {
+      return;
+    }
+    const from = moduleNamed(file.fileName, at.module.text);
+    return at.names.map((names) => ({ from, ...names }));
+  }).flat();
+}
+
+/**
+Whether `expression` is `name` of the module at `from`, under any name the
+file gives it: imported, renamed, or read off the whole module.
+*/
+export function isNameOf(
+  expression: ts.Expression,
+  taken: readonly Taken[],
+  { from, name }: { readonly from: string; readonly name: string },
+): boolean {
+  const isHeldBy = (local: string, wanted: string): boolean =>
+    taken.some(
+      (one) => one.from === from && one.local === local && one.name === wanted,
+    );
+  return ts.isIdentifier(expression)
+    ? isHeldBy(expression.text, name)
+    : ts.isPropertyAccessExpression(expression) &&
+        ts.isIdentifier(expression.expression) &&
+        expression.name.text === name &&
+        isHeldBy(expression.expression.text, "*");
+}
+
+export class SourceTree {
+  private readonly parsed = new Map<string, ts.SourceFile>();
+  private readonly texts: ReadonlyMap<string, string>;
+
+  constructor(texts: Readonly<Record<string, string>>) {
+    this.texts = new Map(Object.entries(texts));
+  }
+
+  get paths(): string[] {
+    return Array.from(this.texts, ([at]) => at);
+  }
+
+  /**
+  The file at `at`, parsed; undefined when the tree has none.
+  */
+  file(at: string): ts.SourceFile | undefined {
+    const text = this.texts.get(at);
+    if (text === undefined) return undefined;
+    const file = this.parsed.get(at) ?? parse(at, text);
+    this.parsed.set(at, file);
+    return file;
+  }
+
+  /**
+  The file of a module `takenBy` names.
+  */
+  module(from: string): ts.SourceFile | undefined {
+    const at = [".ts", ".tsx", "/index.ts", "/index.tsx"]
+      .map((end) => `${from}${end}`)
+      .find((candidate) => this.texts.has(candidate));
+    return at === undefined ? undefined : this.file(at);
+  }
+
+  /**
+   * Each file whose text holds `word`, parsed. The word only saves parsing
+   * the rest: what the file does with it is the test's to read.
+   */
+  naming(word: string): ts.SourceFile[] {
+    return this.paths
+      .filter((at) => this.texts.get(at)?.includes(word) === true)
+      .flatMap((at) => this.file(at) ?? []);
+  }
+}
+
+/**
+ * What the app ships, less any file Stryker is rewriting
+ * (`isInstrumented` says why).
+ */
+export function appTree(): SourceTree {
+  const texts = globSync("src/**/*.{ts,tsx}")
+    .map((at) => [at, readFileSync(at, "utf8")] as const)
+    .filter(([, text]) => !isInstrumented(text));
+  return new SourceTree(Object.fromEntries(texts));
+}

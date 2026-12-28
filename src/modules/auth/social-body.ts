@@ -18,9 +18,6 @@ import { textUpTo } from "../../lib/sized";
 import { claimLimit } from "../ops/limits";
 import { GOOGLE_BUSY } from "./auth-copy";
 
-/**
-The path whose body this holds.
-*/
 const SOCIAL_SIGN_IN_PATH = "/sign-in/social";
 
 /**
@@ -42,9 +39,6 @@ const socialBody = z.strictObject({
   requestSignUp: z.boolean().optional(),
 });
 
-/**
-The message a refused body is answered with.
-*/
 export const SOCIAL_BODY_REFUSED = "Unexpected sign-in request";
 
 /**

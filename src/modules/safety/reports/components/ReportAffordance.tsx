@@ -4,9 +4,8 @@ import { useCallback, useRef, useState } from "react";
 import { ReportSheet, type ReportSubject } from "./ReportSheet";
 
 /**
- * The foot link's words, from the round-22 frames: D's *"Report this
- * entry"* and H's *"Report or block @rk_miles"* — a profile is the one
- * subject W1 offers the block on, so its link says so.
+ * The foot link's words. A profile is the one subject W1 offers the block
+ * on, so its link says so.
  */
 function reportLabel(subject: ReportSubject): string {
   return subject.type === "profile"
@@ -15,35 +14,20 @@ function reportLabel(subject: ReportSubject): string {
 }
 
 /**
- * The "Report" control and the sheet it opens, as one thing a route can
- * hand to a screen it does not own.
+ * The "Report" control and the sheet it opens, as a node a route hands to
+ * a screen in `modules/feed`: one module's component may not deep-import
+ * another's, and `modules/safety`'s barrel would drag drizzle into the
+ * client bundle. The decisions live here because a route may not branch
+ * (`server-functions-are-glue`).
  *
- * **Why this exists at all is a boundary, not a preference.** W1 belongs
- * on entries and profiles, which live in `modules/feed` — and
- * dependency-cruiser forbids one module's component deep-importing
- * another's, while the `modules/safety` barrel reaches D1 and would drag
- * drizzle into the client bundle if a component pulled it. So the route
- * composes this and passes it down as a node, and `EntryDetail` renders
- * whatever it is given without knowing what a report is.
+ * **Report waits for a confirmed address** (SAF-15, D-113), and the server
+ * decides that: the link opens W1 for everyone, because the page's own
+ * answer is only as fresh as its loader.
  *
- * **The decisions live here rather than in the route**, because a route
- * may not branch (`server-functions-are-glue`) and a decision there is
- * one no test can reach. There are two: whether to offer reporting at
- * all, and whether to offer the block alongside it.
- *
- * **Report waits for a confirmed address** (round 26 #11; SAF-15, seam
- * 7). The link draws at full strength and opens W1 for everyone, and the
- * server decides: its refusal opens the root's "Confirm your email first"
- * (D-113) over a W1 left as it was — never "Report sent." A page's own
- * answer about the address is as old as its loader, so it is never what
- * decides.
- *
- * **It can be open on arrival** (`isAsked`, #2164): the page's address
- * asked for the sheet. Closing it unfiled is answered once
- * (`onAnswered`), so the page can take the ask off its address and a
- * reload shows the page. A report that was filed is not: a new address
- * loads the page again, and the entry, hidden from its reporter now, would
- * turn them away the moment they sent it.
+ * **It can be open on arrival** (`isAsked`, #2164). Closing it unfiled
+ * calls `onAnswered` once, so the page can take the ask off its address. A
+ * filed report does not: a new address reloads the page, and the entry,
+ * now hidden from its reporter, would turn them away.
  */
 export function ReportAffordance({
   subject,
@@ -85,22 +69,14 @@ export function ReportAffordance({
     },
     [lastClose],
   );
-  // Flips on every opening, and keys the sheet by it: every report starts
-  // from an empty sheet, so ✕ really is "discard" (round 22, item 21)
-  // rather than "hide what you had chosen until next time". A flip is
-  // enough — the key only has to differ from the last opening's. A count
-  // could run either way unobserved, and a flip with a starting value
-  // could start from either; this one starts unset.
+  // Flips on every opening and keys the sheet, so every report starts from
+  // an empty one and ✕ really is "discard". It only has to differ from the
+  // last opening's.
   const [generation, setGeneration] = useState<boolean>();
 
-  // Signed out, or looking at your own: no report control. Reporting your
-  // own entry does nothing, and offering it reads as a bug — while a
-  // signed-out reporter has no identity for the distinct-reporter count
-  // to be counted against, which is the rule the whole threshold rests on.
-  //
-  // No `authorId !== undefined` in front of the second arm. `viewerId` is
-  // known defined by the first, so an absent author can never equal it —
-  // the extra check was a condition no input could make false on its own.
+  // No report control when signed out, since the hide threshold counts
+  // distinct accounts, or on your own thing. An absent author never equals
+  // `viewerId`, which is defined by here.
   if (viewerId === undefined || subject.authorId === viewerId) return undefined;
 
   function close(): void {
@@ -116,9 +92,8 @@ export function ReportAffordance({
 
   return (
     <>
-      {/* A text link at the foot of D and H (round 22, items 10, 12 and
-          21): small, --label, underlined — never a button-shaped thing a
-          reader might take for part of the entry. */}
+      {/* A text link, never a button shape a reader might take for part of
+          the entry (round 22). */}
       <button
         ref={linkRef}
         type="button"
@@ -133,16 +108,13 @@ export function ReportAffordance({
       <ReportSheet
         key={String(generation)}
         open={isOpen}
-        // `ReportSheet` calls `onFiled` and then `onClose` on success, so
-        // the closing is `close`'s alone, and `onFiled` only settles the
-        // ask. A screen that wants to refresh after a report takes that up
-        // with `ReportSheet` directly.
+        // On success `ReportSheet` calls `onFiled` and then `onClose`, so
+        // `onFiled` only settles the ask and `close` does the closing.
         onClose={close}
         subject={subject}
         // A block needs somebody to block. An entry report names the
-        // entry, not its author, so the checkbox is offered only where
-        // the subject IS a person — the same rule `fileReport` enforces
-        // on the write side.
+        // entry, not its author, so blocking is offered only where the
+        // subject is a person; `blockWrites` holds the write side.
         canBlock={subject.type === "profile" && subject.authorId !== undefined}
         fileReport={fileReport}
         blockRunner={blockRunner}

@@ -14,6 +14,13 @@ import { nowSeconds } from "../../../src/lib/now";
 import { firstColumnWhere } from "../../../src/lib/sql/keyed-read";
 import { withLocalDb } from "../local-db";
 import type { RunnerSession } from "../seed-accounts";
+import {
+  parseBody,
+  runnerSchema,
+  type Scenario,
+  type SeededIds,
+  type SeedWorld,
+} from "./scenario";
 import { SEED_HOME, seedPastWeather } from "./weather";
 
 /**
@@ -86,6 +93,22 @@ export async function onboard(
   await withLocalDb(({ core }) =>
     core.update(userProfiles).set({ cityLabel: address, timeZone }).where(mine),
   );
+}
+
+/**
+ * A scenario that acts as the runner its body names, onboarded at home
+ * before `work` starts.
+ */
+export function atHomeScenario(
+  work: (runner: RunnerSession, world: SeedWorld) => Promise<SeededIds>,
+): Scenario {
+  return async (world, body) => {
+    const { userId } = parseBody(runnerSchema, body);
+    return world.asRunner(userId, async (runner) => {
+      await onboard(runner, { atHome: true });
+      return work(runner, world);
+    });
+  };
 }
 
 /**

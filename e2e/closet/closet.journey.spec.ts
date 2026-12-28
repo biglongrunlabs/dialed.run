@@ -106,12 +106,16 @@ test("add garments with product identity -> detail in round 22's order -> retire
   await hydrated(page);
   // Design 390.1: this one has its shop page. Pasted without its scheme,
   // it is read with https:// (round 43 #93), and F opens on it, the link
-  // leading and every field open while the page is read (390.2).
+  // leading and every field open while the page is read (390.2). A
+  // `.invalid` host is nobody's (RFC 2606), so no shop is asked, and the
+  // read fails as it does for a shop that refuses us (#2435).
   await scene(page, "F · the product link leads: paste it, and F opens on it");
-  await page.getByLabel("Paste a product link").fill("patagonia.com/houdini");
+  await page
+    .getByLabel("Paste a product link")
+    .fill("patagonia.invalid/houdini");
   await page.getByRole("button", { name: "Continue" }).click();
   const link = page.getByLabel(/Product link/);
-  await expect(link).toHaveValue("https://patagonia.com/houdini");
+  await expect(link).toHaveValue("https://patagonia.invalid/houdini");
   // What the runner sets is theirs: a read that lands meanwhile fills
   // only what is still empty, so the steps below hold either way.
   await page.getByLabel("Category").selectOption("top");
@@ -211,7 +215,7 @@ test("add garments with product identity -> detail in round 22's order -> retire
   const garmentPath = new URL(page.url()).pathname;
   await expect(shopPage).toHaveAttribute(
     "href",
-    `${garmentPath.replace(/^\/closet\//u, "/out/g_")}?d=patagonia.com`,
+    `${garmentPath.replace(/^\/closet\//u, "/out/g_")}?d=patagonia.invalid`,
   );
   // The domain beside the link, not the enrichment line's Site under it:
   // that one says the same host once enrichment lands, and whether it has
@@ -220,7 +224,7 @@ test("add garments with product identity -> detail in round 22's order -> retire
     page
       .locator("[data-part='shop-page'] span")
       .filter({ has: shopPage })
-      .getByText("patagonia.com", { exact: true }),
+      .getByText("patagonia.invalid", { exact: true }),
   ).toBeVisible();
   // Round 22's well: Remove takes the photo away — row and storage — and
   // with no photo, detail has no well at all.
@@ -238,9 +242,19 @@ test("add garments with product identity -> detail in round 22's order -> retire
   await expect(
     page.getByRole("link", { name: /Nike Pegasus 41/ }),
   ).toBeVisible();
-  await expect(
-    page.getByRole("link", { name: /Patagonia Houdini Jacket/ }),
-  ).toBeVisible();
+  const houdini = page.getByRole("link", { name: /Patagonia Houdini Jacket/ });
+  await expect(houdini).toBeVisible();
+  // Its tile says [READING] until the read of its link ends, and when that
+  // is, is not ours to say. The transcript is read off this page at the
+  // end, so wait for the read here (#2435). The page shows it on a load.
+  await expect(async () => {
+    await page.reload();
+    await hydrated(page);
+    await expect(houdini).toBeVisible();
+    await expect(houdini.locator("[data-part='reading-tag']")).toHaveCount(0, {
+      timeout: 1000,
+    });
+  }).toPass({ timeout: 60_000 });
 
   // Board C's tile (round 27 #31b, round 47 #115-117): the photo's place
   // at 4:5, hatched while there is none, then the name, the record and

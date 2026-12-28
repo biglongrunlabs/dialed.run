@@ -72,9 +72,6 @@ function confidenceRows(
   });
 }
 
-/**
- * The source as the report names it.
- */
 const SOURCE_LABELS: Readonly<Record<ReplaySource, string>> = {
   "v1-history": "v1 history (rebuilt)",
   "logged-calls": "logged Calls",

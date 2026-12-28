@@ -1,12 +1,13 @@
 /**
- * The door of `feed/conditions` (design 240, 249): the names the rest of
- * `feed` and `src/server.ts` import from it.
+ * The door of `feed/conditions` (design 240, 249): the names the rest of `feed`
+ * and the `call` module import from it.
  */
 export {
   conditionsAt,
+  conditionsOrNone,
+  entryConditionsOrNone,
   nowReadingFor,
   observationsForEntries,
-  observationsForRuns,
   type Conditions,
   type NowReading,
 } from "./conditions";

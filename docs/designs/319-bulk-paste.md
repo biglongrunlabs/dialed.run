@@ -53,11 +53,11 @@ created_at)`, UNIQUE
 state is derived when the list loads, from the read through 24a's
 `startingValuesFrom`, the same mapping that fills F:
 
-| state     | when                                                    |
-| --------- | ------------------------------------------------------- |
-| FILLED    | the read is done and gives category and type            |
-| READING   | the read is pending and under 2 minutes old             |
-| NEEDS YOU | no read, failed, done without a type, or 2 minutes gone |
+| state     | when                                         |
+| --------- | -------------------------------------------- |
+| FILLED    | the read is done and gives category and type |
+| READING   | the read is pending (design 480)             |
+| NEEDS YOU | no read, failed, or done without a type      |
 
 **Caps** (owner, 2026-12-01): 50 links a paste (390.4's "up to 50"); at
 most **100 open drafts** a runner, a paste past it drafting the room left

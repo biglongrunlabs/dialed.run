@@ -8,12 +8,9 @@ import { viewsOf, type ClosetItemView } from "./service";
 type Db = ReturnType<typeof drizzle>;
 
 /**
- * Every piece in the closet, by the group screen C files it in, each
- * group whole and in `nearbyOrder` (Round 56 · 248). The group is the
- * view's own `uiGroup`, C's filing, so a top worn as an outer layer is
- * in Outer here as there, and the card cannot count what C will not show.
- * The card shows five and counts the rest; a group with no pieces is
- * absent.
+ * Every piece in the closet by the group screen C files it in (the view's
+ * own `uiGroup`), each group whole and in `nearbyOrder`, so a top worn as an
+ * outer layer is in Outer here as there. A group with no pieces is absent.
  */
 export type ClosetNearby = Partial<Record<UiGroup, ClosetItemView[]>>;
 
@@ -34,16 +31,11 @@ export function nearbyOrder(a: ClosetItemView, b: ClosetItemView): number {
 }
 
 /**
- * The runner's whole closet, in one read by a runner's index, in no
- * order: `nearbyOrder` decides the whole order, ties included, so an
- * `ORDER BY` would only add a sort.
+ * The runner's whole closet, in no order: `nearbyOrder` decides it all.
  *
- * **The groups are ordered in code, and that is the one exception
- * the D1 rule allows**: "most worn" is the runs history, which
- * `viewsOf` already reads for every piece (`computeUserPerformance`) and
- * no column holds, so no `ORDER BY` here could say it. The rows scanned
- * are the closet's either way; the old statement's window functions read
- * all of them too.
+ * **Ordered in code, an exception to the D1 rule**: "most worn" comes from
+ * the runs history, which `viewsOf` already reads for every piece and no
+ * column holds, so no `ORDER BY` here could say it.
  */
 export function nearbyStatement(db: Db, userId: string, exceptItemId?: string) {
   return db

@@ -67,10 +67,8 @@ const FOOT_LINK_CLASS =
 // words (R62·347.3, which supersedes R41's full width), and the ink pill
 // from 720, where the bar shows the pink one (R62·343).
 const INVITE_PILL_CLASS = `target ${ACTION_PILL_UNTIL_WIDE} no-underline`;
-// The not-public page's way to the site: pink at 600 (R41 #86f, R55·219).
 const WHAT_IS_CLASS =
   "target inline-flex items-center self-start font-semibold text-cold-text underline underline-offset-4";
-// A quiet line with a bold ink underlined link (R55·176's cross-links).
 const CROSS_LINK_CLASS = "font-bold text-ink underline underline-offset-4";
 
 /**
@@ -81,9 +79,6 @@ const CROSS_LINK_CLASS = "font-bold text-ink underline underline-offset-4";
 export type AppPage =
   { readonly entryId: string } | { readonly handle: string };
 
-/**
- * The way into the app, signed in: the bar's one slot, in ink.
- */
 function IntoApp({
   page,
   label,
@@ -123,19 +118,12 @@ const MEASURE = {
 } as const;
 
 /**
- * One content edge (R57·263): gutters belong to the page, never a column.
- * Below 720 each part keeps the bar's and the footer's 20, so the body
- * starts on their edge (FEED-01, R2-FEED-07's phone half); from 720 the
- * column is 620 of content, as `Page`'s column is, and at the desk the
- * split's own 24 is the page's gutter, so the rail ends on the same edge
- * the list starts on the other side of, not 24 past it.
+ * One content edge: gutters belong to the page, never a column. On the phone
+ * each part keeps the bar's 20; from 720 the measure or the split's own
+ * padding is the gutter, so a part adds none.
  */
 const PART_GUTTER = "px-5 wide:px-0";
 
-/**
- * A public page's own address and what its foot's Report link says, from
- * the page it is: `/kit/<id>` a kit, `/@<handle>` a profile.
- */
 function reportOf(
   page: AppPage,
   origin: string,
@@ -146,9 +134,8 @@ function reportOf(
 }
 
 /**
- * The page's one heading, and what sits with it: a kicker above (#86f's
- * 404) and something beside (#86c's day). One `<h1>`, in the frame, for
- * every page: a route renders one page or the other.
+ * The page's one `<h1>`, and what sits above (`kicker`) and beside it. In the
+ * frame, so no page draws a second.
  */
 interface FrameHeading {
   readonly text: ReactNode;
@@ -294,10 +281,9 @@ export function RunnerFrame({
 }
 
 /**
- * `@handle`, which may break only after an underscore, never inside a
- * word (R55·218a): a `<wbr>` after each "_". Drawn for the eye and said
- * once, whole: the pieces between the breaks are separate text runs, and a
- * screen reader walking them heard "at, public, underscore, pages".
+ * `@handle`, breaking only after an underscore, by a `<wbr>`. Drawn for the
+ * eye and said once, whole, because a screen reader reads the pieces between
+ * the breaks as separate runs.
  */
 function BreakableHandle({ handle }: Readonly<{ handle: string }>) {
   return (
@@ -322,17 +308,13 @@ function BreakableHandle({ handle }: Readonly<{ handle: string }>) {
 }
 
 /**
- * A titled list of named pieces — THE KIT · N on `/k`, IN USE · N and the
- * rest on `/@handle` — or nothing when there are none: the title and the
- * count in MONO.xs, then the pieces ruled, a hairline under the title and
- * one under each (R55·218d, 219), drawn by `row` in `itemClassName`.
- * `level` is the heading's place in its page. Two pieces can share a name;
- * their place in the list cannot, so the key is both.
+ * A titled, ruled list of named pieces, with their count, on `/kit/<id>` and
+ * `/@handle`, or nothing when there are none. `level` is the heading's place
+ * in its page. Two pieces can share a name, so the key carries the place too.
  *
- * A long group can fold (R55·218d), with no script, since these pages are
- * cached and work without it: `fold: "after-five"` shows the first five
- * and closes on "+ N more", which opens the rest in place (a group of six
- * shows all six); `fold: "all"` is Retired, one line until opened.
+ * A long group folds with `<details>`, not a script, since these pages are
+ * cached and work without one: `"after-five"` shows five, then "+ N more" (a
+ * group of six shows all six); `"all"` is one line until opened.
  */
 export function PieceSection<Piece extends { readonly name: string }>({
   title,
@@ -354,7 +336,7 @@ export function PieceSection<Piece extends { readonly name: string }>({
   const heading = (
     <Heading className="m-0">
       <Mono step="xs" className="text-muted">
-        {/* The dot drawn, a comma said (owner, 2026-12-10, #1639). */}
+        {/* The dot drawn, a comma said. */}
         <Dotted parts={[title, String(pieces.length)]} />
       </Mono>
     </Heading>
@@ -402,9 +384,6 @@ const FOLD_CHEVRON_CLASS = "text-muted group-open:rotate-90";
 const MORE_SUMMARY_CLASS =
   "target inline-flex cursor-pointer list-none items-center pt-2 text-body font-bold text-cold-text [&::-webkit-details-marker]:hidden";
 
-/**
- * The ruled rows: a hairline above the first, and each row's own below.
- */
 function PieceList<Piece extends { readonly name: string }>({
   pieces,
   itemClassName,
@@ -429,11 +408,8 @@ function PieceList<Piece extends { readonly name: string }>({
 }
 
 /**
- * The pitch (round 41 #86c), for the signed out only: the default card's
- * line, what the app does, and the two ways in. Sign-up is by invite, so
- * the primary asks for access on the marketing site, in the words every
- * marketing page and the app's own Landing use (Round 53 · 163d, #612);
- * a code goes to `/join`.
+ * The pitch, for the signed out only. Sign-up is by invite, so the primary
+ * asks for access on the marketing site; a code goes to `/join`.
  */
 export function Invite() {
   return (
@@ -469,12 +445,10 @@ export function Invite() {
 }
 
 /**
- * Any public path's not-public page (round 41 #86f): the same page
- * whatever the reason, built from the URL and nothing else, saying what
- * pages at this path show and never what this one was. `/kit/<id>` names
- * the kit's id and `/@handle` its handle, which is never echoed: the page
- * only uses it, in the browser, for "Look in the app" — the bar's slot
- * signed in, to the app's own page, which runs its own check.
+ * Any public path's not-public page: the same whatever the reason, built from
+ * the URL and nothing else, never saying what this one was. The id or handle
+ * is not echoed; only "Look in the app" uses it, and that page runs its own
+ * check.
  */
 export function NotPublicPage({
   page,

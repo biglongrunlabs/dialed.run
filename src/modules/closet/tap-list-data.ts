@@ -1,17 +1,11 @@
 /**
- * The tap-list table itself — data, kept apart from the behaviour that
- * reads it (`./tap-list`).
+ * The tap-list table itself, kept apart from the behaviour that reads it
+ * (`./tap-list`): every row of a table has the shape of every other, so the
+ * clone detector reads it as one duplicate, and `.fallowrc.jsonc` ignores
+ * this file without also ignoring `addFromTapList`.
  *
- * Split out for two reasons. It is a table, so every row necessarily has
- * the shape of every other row, and a semantic clone detector reads the
- * whole thing as one 52-line duplicate; `.fallowrc.jsonc` can ignore this
- * file without also blinding itself to `addFromTapList` (R-34). And it is
- * the file design will hand edits to when P2 changes, which is a different
- * kind of change from touching the write path.
- *
- * Hand-curated, not learned (docs/product.md O3): the five-ish things most
- * runners in each band actually reach for, as generic (no product link)
- * placeholders — the whole point of D-27's upgrade path.
+ * Hand-curated, not learned (docs/product.md O3): generic placeholders with
+ * no product link, which a runner can name later (D-27).
  */
 import type { Garment } from "../../lib/contracts";
 
@@ -39,47 +33,23 @@ function entry(
 }
 
 /**
- * No entry carries a `type`, and the row label is not one.
- *
- * The first version set one per row, on the reasoning that a tap-list row
- * *is* a type. Design's Z screen says otherwise and is right: type is a
- * property of the **product**, written on match or by enrichment, and a
- * tap-list save creates a generic garment with no product. "Long sleeve
- * base layer" is a label for a thing to tap, the same way "Green L/S Crew"
- * is a name someone typed — reading either as a type is the parser design
- * rules out, which "fails invisibly and can't be corrected by the person
- * looking at the wrong answer".
- *
- * These pieces gain a type the moment the runner names one (P2.5), which
- * is the second thing naming buys and the one they can see immediately —
- * the piece appears in a filter it was invisible to a moment ago.
+ * No entry carries a `type`, and the row label is not one: a type comes from
+ * the runner or from a linked product, and these garments have no product.
+ * Do not parse one out of the name. A piece can gain a type when the runner
+ * names it (P2.5).
  */
 /**
- * The one canonical list (design round 6, `Remaining Screens.dc.html` §AA).
+ * The one canonical list.
  *
- * **The band orders this list and sets where it folds. It never removes a
- * row.** Three disjoint per-band lists is what this used to be, and the
- * argument against it is one sentence from the artboard: *a Minneapolis
- * runner owns tights and a singlet*. One band per person is a season, not
- * a wardrobe — so a January row and a July row sit in the same list, and
- * mittens fall behind the fold in Phoenix rather than out of existence.
+ * **The band orders this list, and so decides which rows fall past the
+ * fold. It never removes a row**: a Minneapolis runner owns tights and a
+ * singlet. `rank` is a position per band, not a score, so every band ranks
+ * every row.
  *
- * `rank` is the position per band, lowest first. Ranks are per-band
- * *orderings* rather than scores, so every band ranks every row.
- *
- * **Design named the 14 rows above the fold and specified 24 in total.**
- * The 18 here are those 14 plus the four distinct rows the previous
- * per-band lists carried that the artboard does not name. The remaining
- * six are unspecified content, not unspecified structure — see
- * `docs/deferred.md` R-49. The fold works at any length; the disclosure
- * states the real remainder.
- *
- * **A function, not a module-scope constant (#1048).** Every mutant in a
- * table built at import is static: Stryker can't tell which tests read
- * it, so each one re-runs the whole suite, and on a cold run most of them
- * timed out. Built on call, each mutant runs only the tests that call
- * this. Each call returns a fresh array, so no caller can reorder
- * another's.
+ * **A function, not a module-scope constant.** Every mutant in a table built
+ * at import is static: Stryker can't tell which tests read it, so each one
+ * re-runs the whole suite. Each call returns a fresh array, so no caller can
+ * reorder another's.
  */
 export function tapList(): readonly TapListEntry[] {
   return [

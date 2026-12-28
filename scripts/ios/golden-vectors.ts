@@ -32,6 +32,7 @@ import {
   formatWind,
   paceForms,
   paceUnit,
+  rangeForms,
   spokenDuration,
   thermalOffsetSaid,
   wholeDistanceForms,
@@ -40,18 +41,21 @@ import {
 import {
   garmentCategories,
   garmentCategoryLabels,
+  uiGroupLabels,
   uiGroups,
 } from "../../src/lib/contracts/garments";
 import {
   distanceUnitSchema,
   tempUnitSchema,
 } from "../../src/lib/contracts/profile";
+import { effortSchema, effortWords } from "../../src/lib/contracts/runs";
 import {
   bandFloorC,
   bandFloorOf,
   bandLabel,
   bandMiddleC,
   formatTemp,
+  PRECIP_WORD,
   tempInUnit,
   thermalOffsetLabel,
   unitToC,
@@ -64,7 +68,27 @@ import {
   runDayOf,
   runZoneOf,
 } from "../../src/lib/dates";
+import { chipPlaceName, regionsAbbreviatedAs } from "../../src/lib/place-name";
+import { CALL_DAYS } from "../../src/modules/call/ask";
+import {
+  clockWords,
+  countedWords,
+  DAY_WORDS,
+  effortLineWords,
+  moreWords,
+  pillWords,
+  runnersWords,
+  SCREEN_WORDS,
+  whenWords,
+} from "../../src/modules/call/screen/words";
 import { garmentTypeLabels } from "../../src/modules/closet/type-labels";
+import { SHARE_WORDS } from "../../src/modules/feed/consensus/bar-share";
+import {
+  feelsConditions,
+  matchedConditions,
+  sameConditionsSaid,
+} from "../../src/modules/feed/consensus/conditions-words";
+import { postedLabel } from "../../src/modules/feed/posted";
 import { verdictHue, verdictTextHue } from "../../src/ui/verdict-hue";
 
 type Value = string | number | boolean;
@@ -205,7 +229,8 @@ function answered(answer: Value | Forms): Vector {
  */
 function roleIn(classes: string, prefix: "bg-" | "text-"): string {
   const role = classes.split(" ").find((name) => name.startsWith(prefix));
-  if (role === undefined) throw new Error(`no ${prefix}… class in "${classes}"`);
+  if (role === undefined)
+    throw new Error(`no ${prefix}… class in "${classes}"`);
   return role.slice(prefix.length);
 }
 
@@ -382,6 +407,182 @@ function closet(): Readonly<Record<string, readonly Vector[]>> {
 }
 
 /**
+ * What the Call's screen words for itself. The rest of a Call is sentences
+ * the API sends. `logRun` is the shell's word, and `pick` has no use where
+ * the time picker is the system's. `noPlaceBody` needs to know the runner
+ * has no place, which `GET /v1/call` does not say.
+ */
+function call(): Readonly<Record<string, readonly Vector[]>> {
+  const elsewhere = new Set(["logRun", "noPlaceBody", "pick"]);
+  const times = ["00:00", "04:00", "06:15", "11:45", "12:00", "13:05", "22:00"];
+  const inUtc = [false, true];
+  return {
+    words: Object.entries(SCREEN_WORDS)
+      .filter(([key]) => !elsewhere.has(key))
+      .map(([key, out]) => ({ key, out })),
+    dayWords: CALL_DAYS.map((day) => ({ day, out: DAY_WORDS[day] })),
+    effortWords: effortSchema.options.map((effort) => ({
+      effort,
+      out: effortWords[effort],
+    })),
+    clockWords: times.flatMap((at) =>
+      inUtc.map((isUtc) => ({ time: at, isUtc, out: clockWords(at, isUtc) })),
+    ),
+    pillWords: CALL_DAYS.flatMap((day) =>
+      inUtc.map((isUtc) => ({
+        day,
+        time: "06:15",
+        isUtc,
+        ...pillWords(day, "06:15", isUtc),
+      })),
+    ),
+    whenWords: effortSchema.options.map((effort) => ({
+      day: "tomorrow",
+      time: "06:15",
+      isUtc: false,
+      effort,
+      ...whenWords("tomorrow", "06:15", false, effort),
+    })),
+    effortLineWords: TEMP_UNITS.map((unit) => ({
+      unit,
+      ...effortLineWords(unit),
+    })),
+    moreWords: [1, 2, 7].map((count) => ({ count, ...moreWords(count) })),
+    countedWords: [0, 4, 14].map((counted) => ({
+      counted,
+      threshold: 15,
+      out: countedWords(counted, 15),
+    })),
+    runnersWords: ([3, 14] as const).map((windowDays) => {
+      const runners = { runners: 7, dialed: 4, windowDays };
+      return { ...runners, ...runnersWords(runners) };
+    }),
+  };
+}
+
+/**
+ * How long before it is read a run was: inside a minute, either side of an
+ * hour, the days a name changes on, and a phone's clock that is behind.
+ */
+const AGES_S = [
+  -90, 0, 59, 60, 119, 3599, 3600, 7199, 43_200, 86_400, 172_800, 518_400,
+  604_800, 2_592_000,
+];
+
+/**
+ * A run inside one hour, one that reads as a single temperature in one unit
+ * alone, one across zero, and one below it.
+ */
+const RANGES = [
+  { minC: 5, maxC: 5 },
+  { minC: 4.6, maxC: 5.4 },
+  { minC: 3.3, maxC: 7.8 },
+  { minC: -2.5, maxC: 1 },
+  { minC: -20, maxC: -17.8 },
+];
+
+/**
+ * A post's posted line and its weather.
+ */
+function feed(): Readonly<Record<string, readonly Vector[]>> {
+  return {
+    postedLabel: INSTANTS.flatMap((nowEpochSeconds) =>
+      AGES_S.flatMap((age) =>
+        ["America/Chicago", "Asia/Kathmandu"].map((timeZone) => ({
+          epochSeconds: nowEpochSeconds - age,
+          nowEpochSeconds,
+          timeZone,
+          ...postedLabel(nowEpochSeconds - age, nowEpochSeconds, timeZone),
+        })),
+      ),
+    ),
+    rangeForms: RANGES.flatMap((range) =>
+      TEMP_UNITS.map((unit) => ({
+        ...range,
+        unit,
+        ...rangeForms(range.minC, range.maxC, unit),
+      })),
+    ),
+    precipWords: Object.entries(PRECIP_WORD).map(([precip, out]) => ({
+      precip,
+      out,
+    })),
+  };
+}
+
+const PRECIPS = ["dry", "damp", "wet"] as const;
+
+const LETTERS = Array.from({ length: 26 }, (_, index) =>
+  String.fromCodePoint(65 + index),
+);
+
+/**
+ * Every region the web abbreviates, found by asking for each code of two or
+ * three letters, so none is listed twice.
+ */
+function abbreviatedRegions(): readonly string[] {
+  const pairs = LETTERS.flatMap((a) => LETTERS.map((b) => `${a}${b}`));
+  const codes = [
+    ...pairs,
+    ...pairs.flatMap((pair) => LETTERS.map((c) => `${pair}${c}`)),
+  ];
+  return codes.flatMap((code) => regionsAbbreviatedAs(code));
+}
+
+/**
+ * Names whose parts are few, blank, or a county or district.
+ */
+const PLACES = [
+  "Portland",
+  "Singapore, Singapore",
+  "Oslo, Oslo, Norway",
+  "Minneapolis, MN, United States",
+  "Minneapolis, Hennepin County, Minnesota, United States",
+  "Portland, , Oregon , USA",
+  "Washington, District of Columbia, United States",
+  "Countyline, Ohio, United States of America",
+  "",
+];
+
+/**
+ * What Your conditions says, and how it names a place.
+ */
+function conditions(): Readonly<Record<string, readonly Vector[]>> {
+  return {
+    words: RANGES.flatMap((range) =>
+      TEMP_UNITS.flatMap((temp) =>
+        PRECIPS.map((precip) => {
+          const band = { ...range, feelsC: range.minC, precip };
+          const units = { temp, distance: "mi" } as const;
+          return {
+            ...band,
+            unit: temp,
+            matched: matchedConditions(band, units),
+            feels: feelsConditions(band, units),
+            sameSaid: sameConditionsSaid(band, undefined, units),
+            sameInWindowSaid: sameConditionsSaid(band, 14, units),
+          };
+        }),
+      ),
+    ),
+    shareWords: Object.entries(SHARE_WORDS).map(([share, out]) => ({
+      share,
+      out,
+    })),
+    groupLabels: Object.entries(uiGroupLabels()).map(([group, out]) => ({
+      group,
+      out,
+    })),
+    placeNames: [
+      ...PLACES,
+      ...["United States", "Canada", "Australia", "France"].flatMap((country) =>
+        abbreviatedRegions().map((region) => `Springfield, ${region}, ${country}`),
+      ),
+    ].map((address) => ({ address, out: chipPlaceName(address) })),
+  };
+}
+
+/**
  * Where the files go, from the repo's root.
  */
 export const GOLDEN_FOLDER =
@@ -391,7 +592,17 @@ export const GOLDEN_FOLDER =
  * Every file's name and its text.
  */
 export function goldenFiles(): ReadonlyMap<string, string> {
-  const subjects = { audience, closet, days, measures, temperature, verdicts };
+  const subjects = {
+    audience,
+    call,
+    closet,
+    conditions,
+    days,
+    feed,
+    measures,
+    temperature,
+    verdicts,
+  };
   return new Map(
     Object.entries(subjects).map(([name, vectors]) => [
       `${name}.json`,

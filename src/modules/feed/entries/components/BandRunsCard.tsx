@@ -87,9 +87,8 @@ function BandRunRow({
           <VerdictChip verdict={run.verdict} part="verdict-badge" />
         </span>
       </span>
-      {/* A ruled list, TYPE.small, a hairline between, each name wrapping
-          whole words and never truncated (Round 62 · 353.2, #1140): the
-          outlined pills broke a long name mid-word into a lozenge. */}
+      {/* A ruled list, so a long name wraps by whole words and is never
+          truncated. */}
       {run.pieces.length === 0 ? undefined : (
         <ul
           role="list"

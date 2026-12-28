@@ -1,5 +1,6 @@
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 
+import { requireSession } from "../../modules/auth/functions";
 import { BelledLayout } from "../../modules/notifications/components/BelledLayout";
 import { bellStateFn } from "../../modules/notifications/functions";
 import { withBell } from "../../modules/notifications/client";
@@ -15,6 +16,7 @@ export const Route = createFileRoute("/runs/strava")({
   staticData: { title: "Strava" },
   // `again`: back from a refused receipt's Try again (round 39 #66).
   validateSearch: tryAgainSearch,
+  beforeLoad: ({ location }) => requireSession(location),
   loader: async () => withBell(getStravaStatusFn(), bellStateFn()),
   component: StravaPage,
 });

@@ -87,20 +87,19 @@ export interface ConsumerDeps {
   captureException: (error: unknown, context: Record<string, string>) => void;
   /**
   `modules/weather`'s `attachObservation`: one attempt at an imported run's
-  conditions, made once the import is done. Required, so a queue entry that
-  forgets it does not compile — leaving it out once left every imported
-  run waiting up to an hour on the retry cron.
+  conditions, made once the import is done. Required, because without it
+  every imported run waits for the hourly retry.
   */
   attachObservation: (runId: Ulid) => Promise<unknown>;
   /**
-  Present when Strava credentials are configured; the revoke job is a
-  no-op without them.
+  Present when Strava credentials are configured. Without them a revoke job
+  is reported and dropped, since a retry would not help.
   */
   stravaApi?: Pick<StravaApi, "revoke"> | undefined;
   /**
-   * Owes an outbox row in the caller's batch — the deauthorization's email
-   * (task 126). ops' `outboxInsert`, handed in by the queue entry, since
-   * `ops` imports this module and so cannot be imported by it.
+   * Owes an outbox row in the caller's batch: the deauthorization's email, a
+   * reminder's, and a failed import's file expiry. The queue entry hands in
+   * ops' `oweInCore`.
    */
   owe: Owe;
   /**
@@ -240,12 +239,10 @@ async function withPendingOnThrow(
 const FAILED_IMPORT_FILE_DAYS = 30;
 
 /**
- * A read file's deletion (decision D-116, replacing D-110's "kept as long
- * as the run"). Once the run row holds what was read, the file is only a
- * full GPS track — usually starting at a front door — that nothing reads
- * again. Owed in the batch that concludes the import, so the conclusion
- * never lands without it (law 8c), and paid straight after that batch;
- * if the delete fails, the row is the drain's.
+ * A read file's deletion (D-116). Once the run row holds what was read, the
+ * file is only a GPS track, usually starting at a front door. Owed in the
+ * batch that concludes the import (law 8c); if the delete then fails, the
+ * drain has the row.
  */
 function fileGoes(
   deps: Pick<ConsumerDeps, "oweFileDelete">,
@@ -335,13 +332,9 @@ async function failImport(
 }
 
 /**
- * The sentence the runner is shown when an import fails.
- *
- * A `RunParseError`'s message is already that sentence. Anything else (a
- * library's own error, a failed read of the stored file) is the generic
- * one (SA-L17): its message was written for a developer, and the consumer
- * reports it to Sentry instead. Exported so both halves are observable —
- * the same shape as `reasonFrom` in `modules/closet`.
+ * The sentence the runner is shown when an import fails. Only a
+ * `RunParseError`'s message was written for them; any other error's was
+ * written for a developer, so they get the generic one (SA-L17).
  */
 export function importFailureReason(error: unknown): string {
   return error instanceof RunParseError ? error.message : PARSE_FAILURE_MESSAGE;
@@ -382,16 +375,11 @@ async function processImportJob(
     });
     return;
   }
-  // One gate, not two. There used to be a terminal-status check here as
-  // well, reading `importRow.status` that the select above had already
-  // fetched — but the claim's own `WHERE status IN ('pending',
-  // 'processing')` refuses exactly the same rows, and it refuses them at
-  // write time rather than from a value that may already be stale. A
-  // redelivery of completed work claims nothing and stops here.
+  // No terminal-status check here: the claim's own `WHERE` refuses a
+  // concluded row at write time, where `importRow.status` may be stale.
   //
-  // Past the parse limit, only the message holding the row fails it: one
-  // another message holds is that message's to conclude, and
-  // `failImport`'s guard refuses it.
+  // Past the parse limit, only the message holding the row fails it:
+  // `failImport`'s guard refuses a row another message holds.
   if (importRow.status === "processing" && attempts > MAX_PARSE_DELIVERIES) {
     await failImport(deps, importRow, job, DEAD_IMPORT_REASON);
     return;
@@ -624,31 +612,18 @@ const STRAVA_REMINDER_BODY =
  */
 const REMINDER_DECISIONS = 3;
 
-/**
- * The work the webhook used to do before it could reply. Doing it here
- * costs nothing extra: the consumer has to be idempotent regardless,
- * because queue delivery is at-least-once.
- */
 async function processReminderJob(
   deps: ConsumerDeps,
   job: ReminderJob,
   decisionsLeft = REMINDER_DECISIONS,
 ): Promise<void> {
-  // Resolve the athlete first, then write both rows together.
+  // The claim and what it stands for land in one batch: a claim alone
+  // would mark the event processed and lose the reminder, since a
+  // redelivery stops at the claim.
   //
-  // Claim-then-notify was two separate writes with a gap: if the claim
-  // landed and the notification did not, the event was permanently marked
-  // processed and the reminder was lost — redelivery would hit the claim
-  // and return. Batching them closes that, and both writes are safe to
-  // repeat anyway (INSERT OR IGNORE on the event key; the notification is
-  // UNIQUE on user+kind+subject), which is what makes at-least-once
-  // delivery harmless here.
-  //
-  // A claimed event is done, whatever it did: the claim lands in the same
-  // batch as the bell row (and the email it owes) or as the pairing with
-  // an upload. Stop before branching — a redelivery after a pairing would
-  // otherwise find the run paired, so no longer "unpaired", and write a
-  // stale reminder and owe an email for a run already in the log.
+  // So a claimed event is done, whatever it did. Stop before branching: a
+  // redelivery after a pairing would find no unpaired run, write a stale
+  // reminder and owe an email for a run already in the log.
   if (await isClaimed(deps.db, job)) return;
   // Undecided after every decision this delivery had: the queue is the
   // retry (law 3), and the redelivery decides it afresh.
@@ -891,8 +866,7 @@ async function processRevokeJob(
   if (pending === undefined) return; // already revoked, or cancelled
 
   await deps.stravaApi.revoke(pending.refreshToken);
-  // Only after Strava confirms. A failure above throws, the queue retries,
-  // and the row stays — which is the whole point of writing it down.
+  // Only after Strava confirms: if the revoke throws, the row stays.
   await deps.db
     .delete(stravaRevocations)
     .where(eq(stravaRevocations.id, job.revocationId));

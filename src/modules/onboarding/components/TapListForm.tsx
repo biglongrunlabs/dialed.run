@@ -46,64 +46,30 @@ function isCrossingEnough(before: number, after: number): boolean {
 }
 
 /**
- * The ink inversion a tapped row wears, and the outline an untapped one
- * does.
+ * A tapped row is ink, never a hue: pink, teal and grey mean cold, dialed
+ * and warm everywhere (§AB), and `tap-list-form.dom.test.tsx` asserts both
+ * states.
  *
- * Held as constants rather than written inline because the mark is a
- * *rule*, not a look: design round 6 §AB settled that pink, teal and grey
- * mean cold, dialed and warm everywhere and permanently, so a tick cannot
- * be a hue. What is left is ink — the chip fills, the text reverses — and
- * `tap-list-form.dom.test.tsx` asserts both states so a later restyle
- * cannot quietly reintroduce a coloured tick.
- *
- * **Both carry a 1px border** (#630 P1-07): ink on ink when tapped, so a
- * chip keeps its width and its neighbours do not creep left under the
- * finger, nor a chip near a line's end change rows.
+ * **Both carry a 1px border**, so a tapped chip keeps its width and its
+ * neighbours do not move under the finger.
  */
 const CHIP_ON = `target relative flex items-center justify-center rounded-pill border border-ink bg-ink px-3 py-2 text-ground has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink ${INK_HOVER_CLASS}`;
 const CHIP_OFF =
   "target relative flex items-center justify-center rounded-pill border border-hairline px-3 py-2 text-quiet has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink";
 
 /**
- * Screen O3 — "tap what you own", the one list.
+ * Screen O3, "tap what you own" (design §AA).
  *
- * Design round 6 (`Remaining Screens.dc.html` §AA) addressed lane 105 in
- * six numbered rules, and five of them are visible here:
+ * - **One list, never filtered.** The rows arrive in band order; the
+ *   screen only folds them, and the disclosure states the real remainder.
+ * - **Nothing arrives ticked.** There is deliberately no prop for a
+ *   starting selection.
+ * - **Next is never disabled**: that drops focus and stops announcing
+ *   (§Forms & failure). A zero-tap Next gets `tapListSelectionSchema`'s
+ *   message, which names the way out.
  *
- * 1. **One list, never three.** The rows arrive already ordered; this
- *    screen does no filtering of its own, because *no row is ever absent* —
- *    a Minneapolis runner owns tights and a singlet, and one band per
- *    person is a season rather than a wardrobe.
- * 2. **The band is the sort key**, applied before the list gets here.
- * 3. **Fold at `fold`, and the disclosure states the remainder.** It states
- *    the real one: design specified 24 rows and named 14, and the table
- *    holds 18 today (R-49), so a hardcoded "10 more" would have been a lie
- *    the moment the missing six landed.
- * 4. **Nothing arrives ticked.** There is deliberately no prop for a
- *    starting selection — the state begins empty and is derived from taps
- *    only. With O2 cut, the screen opens at zero every time, and a seed
- *    prop is how that quietly stops being true.
- * 6. **`CLOSET: {n} PIECES`**, counting taps. The old "12 pieces" was a
- *    mock, not a target.
- *
- * Rule 5 — a photo-derived row rendering ticked, non-toggling and tagged
- * `FROM PHOTO` — belongs to O2, which is cut from v1. It is not
- * half-implemented here: every row is a toggle, and the difference design
- * insists on ("it must look like one") is a thing to build when the rows
- * that need it exist.
- *
- * **Next is live from the first tap, and the zero-tap state is a sentence
- * rather than a grey button.** The artboard draws Next inert until
- * something is ticked; §Forms & failure forbids the `disabled` attribute
- * on a submit, because it drops focus and stops announcing. So a zero-tap
- * Next lands on `tapListSelectionSchema`'s own message — "Tap what you
- * own, or skip for now." — which names the way out that the grey button
- * could only imply.
- *
- * No `FormErrorSummary`: it renders at two or more field errors and this
- * form has one field, so it could never appear. The primitive is not
- * hand-rolled anywhere — it is simply not reachable from a single-field
- * form.
+ * No `FormErrorSummary`: it needs two field errors, and this form has one
+ * field.
  */
 export function TapListForm({
   entries,
@@ -113,15 +79,12 @@ export function TapListForm({
   onSkip,
 }: Readonly<{
   /**
-   * The whole list, already in the runner's band order. Ordering happens
-   * server-side (`tapListFor`) because reaching `modules/closet` from a
-   * component would drag `db/schema` into the client bundle — the trap
-   * CLAUDE.md records twice.
+   * The whole list, already in the runner's band order. Ordered
+   * server-side (`tapListFor`), because a component that reached
+   * `modules/closet` by value would drag `db/schema` into the client
+   * bundle.
    */
   entries: readonly TapListEntry[];
-  /**
-  How many rows sit above the fold. The rest are one tap behind a disclosure.
-  */
   fold: number;
   saveTapList: (input: { data: TapListSelection }) => Promise<unknown>;
   /**
@@ -129,16 +92,13 @@ export function TapListForm({
   */
   onSaved: () => void | Promise<void>;
   /**
-   * Every step past O1 is skippable and a runner who bails still has a
-   * working app (packet requirement 4). Skip writes nothing — it is not a
-   * submit with an empty payload.
+   * Skip writes nothing: it is not a submit with an empty payload.
    */
   onSkip: () => void;
 }>): JSX.Element {
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
   const [expanded, setExpanded] = useState(false);
-  // One press's key, kept for every retry of it and never rotated: the
-  // press is made once, and a second Next before the page has gone (#1254)
+  // One key, never rotated: a second Next before the page has gone
   // answers the pieces the first made rather than adding them again.
   const { idempotencyKey } = useIdempotencyKey();
 
@@ -211,10 +171,6 @@ export function TapListForm({
       </fieldset>
 
       <div className="flex items-center justify-between border-t border-hairline pt-3">
-        {/* A count is a measured value, so it is mono — and the words are
-            written in normal case because `Mono` uppercases in CSS, which
-            keeps the accessible name readable. One is "1 piece" (owner,
-            2026-11-30, #1348). */}
         <Mono>Closet: {counted(ticked.size, "piece", "pieces")}</Mono>
         <Mono className="text-muted">
           {ticked.size >= ENOUGH_TO_START
@@ -241,19 +197,11 @@ export function TapListForm({
 }
 
 /**
- * One offer.
+ * One offer: a real checkbox inside its label, so a reader hears the name
+ * and the checked state, and the drawn `+` and `✓` are `aria-hidden`.
  *
- * A real `<input type="checkbox">` inside its label, visually hidden: a
- * multi-select from a fixed set is what a checkbox group *is*, and a
- * screen reader announces "Running tights, checkbox, checked" without the
- * screen having to say so twice. The `+` and `✓` the artboard draws are
- * therefore decoration — `aria-hidden`, because the checked state is
- * already spoken and hearing "check mark" after it is noise.
- *
- * `field()` is spread for the same reason `ChoiceList` spreads it: it
- * carries `aria-invalid`/`aria-describedby` so the group's one message is
- * announced with the control, and `onInput`, which clears that message the
- * moment a runner does the thing it asked for.
+ * `field()` carries the group's message to each control, and the
+ * `onInput` that clears it.
  */
 function TapChip({
   label,
@@ -268,13 +216,9 @@ function TapChip({
 }>): JSX.Element {
   return (
     <label className={isOn ? CHIP_ON : CHIP_OFF}>
-      {/* The control fills the chip rather than being `sr-only`. Both
-          versions work for a person — clicking a label toggles its input
-          either way — but `sr-only` clips the input to a 1px corner, so a
-          pointer aimed at the chip lands on the `+` span instead of on the
-          checkbox. That is the standard styled-checkbox shape, and the
-          onboarding demo is what found it: Playwright clicks the control,
-          not the label, and reported the span intercepting. */}
+      {/* Fills the chip rather than being `sr-only`, which clips the
+          input to a corner, so a pointer aimed at the chip would land on
+          the `+` instead of the control. */}
       <input
         {...field("keys")}
         type="checkbox"

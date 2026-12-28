@@ -11,17 +11,11 @@ import { CallScreen } from "./CallScreen";
 import { CoverageRungs } from "./CoverageRungs";
 
 /**
- * The Call tab (design 361), in its two states, under one plain title.
+ * The Call tab, in its two states: C0b's count below the threshold, the Call
+ * over it.
  *
- * "The Call" is the tab's title and not a heading (Round 69, 371.1): the
- * verb with its tag, or C0b's count, is the screen's one `h1`. The title
- * row ends in the phone's bell, as K's did (Design 169.1).
- *
- * - **Below the threshold** (363.5): C0b's card, YOUR COVERAGE, then
- *   "Log a run". MEANWHILE and K's "The Call arrives in the next
- *   release." are gone.
- * - **Over it**: C0's header (366.4), then the Call for the hour asked
- *   with B2's runners block in its slot (367.4), then YOUR COVERAGE.
+ * "The Call" is the tab's title and not a heading: the verb with its tag, or
+ * C0b's count, is the screen's one `h1`.
  */
 export function CallTab({
   tab,

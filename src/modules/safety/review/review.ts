@@ -1,11 +1,6 @@
 /**
- * The review queue: one row per thing awaiting a person, and the guards
- * that keep two open tabs from both resolving it (SA-L11).
- *
- * The packet asks for "zero standing moderation workload", which is a claim
- * about volume, not about rigour — everything that lands here waits for a
- * human, and the daily digest reports how deep it is so an empty queue is a
- * fact rather than an assumption.
+ * The review queue: one row per thing awaiting a person, and the guards that
+ * keep two open tabs from both resolving it (SA-L11).
  */
 import {
   and,
@@ -61,7 +56,11 @@ import {
   reportReasonSchema,
 } from "../rules";
 import type { ReportReason, ReportSubjectType } from "../rules";
-import { keptNotice, reporterNotices, screeningNotice } from "../notices";
+import {
+  subjectAuthorNotice,
+  reporterNotices,
+  screeningNotice,
+} from "../notices";
 import { otherPhotosOf, type OtherPhotos } from "./other-photos";
 import { photoMatchesOf, type PhotoMatches } from "./photo-matches";
 import { removedMatchesOf, type RemovedImage } from "./removed-fingerprints";
@@ -77,9 +76,6 @@ function db() {
   return coreDb();
 }
 
-/**
-Why a row is in the queue, read from the column so a new source is one edit.
-*/
 export type ReviewSource = (typeof reviewQueue.$inferSelect)["source"];
 
 /**
@@ -90,9 +86,6 @@ export type ReviewSource = (typeof reviewQueue.$inferSelect)["source"];
 export type ReviewSubjectType =
   (typeof reviewQueue.$inferSelect)["subjectType"];
 
-/**
-What a queue row is about and why, read from the table's own columns.
-*/
 export type EnqueueInput = Pick<
   typeof reviewQueue.$inferInsert,
   "subjectType" | "subjectId" | "source" | "hid"
@@ -156,14 +149,9 @@ export function reopenForUnread<TSchema extends Record<string, unknown>>(
 }
 
 /**
- * Builds the queue write **without executing it**, so a caller can put it
- * in the same `db.batch()` as the hide it accompanies.
- *
- * Returning an un-awaited builder is the footgun CLAUDE.md spells out: a
- * drizzle builder is thenable, and one that is neither awaited nor passed
- * to `batch()` silently does nothing. Every caller here hands it to a
- * batch; the return type is what stops someone calling this and walking
- * away.
+ * Builds the queue write **without executing it**, for the caller's
+ * `db.batch()` beside the hide it accompanies. A builder neither awaited nor
+ * batched silently does nothing.
  */
 export function enqueueForReview<TSchema extends Record<string, unknown>>(
   database: DrizzleD1Database<TSchema>,
@@ -229,10 +217,8 @@ export function enqueueForReview<TSchema extends Record<string, unknown>>(
           onlyIf,
         ),
       )
-      // UNIQUE(subject_type, subject_id): a subject already queued stays one
-      // decision. Re-opening a resolved row is deliberate — a subject
-      // approved last week and reported again today needs looking at again,
-      // and the reviewer should see it as pending rather than as settled.
+      // UNIQUE(subject_type, subject_id): one decision per subject. Re-opening
+      // a resolved row is deliberate: a new report needs a new look.
       .onConflictDoUpdate({
         target: [reviewQueue.subjectType, reviewQueue.subjectId],
         set: {
@@ -253,10 +239,8 @@ export function enqueueForReview<TSchema extends Record<string, unknown>>(
           // (`hid` 1), so a later report can bring a row into its count
           // and never take one out.
           hid: sql`(case when ${stillCountedHide} then 1 else ${orSqlNull(input.hid)} end)`,
-          // Cleared, not left alone: this row is being re-opened, and a
-          // stale reviewer stamped on a pending decision would read as
-          // "someone already looked at this". An `undefined` here would
-          // silently keep the old values (see lib/sql/sql-null).
+          // Cleared: a stale reviewer on a pending decision would read as
+          // already looked at. `undefined` would silently keep the old values.
           resolvedBy: orSqlNull(undefined),
           resolvedAt: orSqlNull(undefined),
           claimedAt: orSqlNull(undefined),
@@ -267,20 +251,12 @@ export function enqueueForReview<TSchema extends Record<string, unknown>>(
 }
 
 /**
- * Closes any open decision about subjects that are about to stop existing
- * — a runner deleting what they posted (task 128 · SAF-3) — as `removed`,
- * stamped with who removed them. Built, not run, so it rides in the same
- * batch as the delete.
+ * Closes any open decision about subjects about to be deleted, as `removed`.
+ * Built, not run, so it rides in the delete's batch.
  *
- * **Settled rather than deleted, because the row is the marker.**
- * `reconcileUnhiddenReports` re-queues any subject over the report
- * threshold that has no queue row at all; deleting the row would have the
- * next sweep queue a decision about nothing. A settled row says what
- * happened, and a reviewer's open tab finds it already resolved.
- *
- * `subjectIds` is a list or a subquery (`inArray` takes either), so a
- * caller deleting "every entry of this runner's" never has to read the
- * ids into memory first.
+ * **Settled rather than deleted:** `reconcileUnhiddenReports` re-queues any
+ * subject over the threshold with no queue row, so deleting the row would
+ * queue a decision about nothing.
  */
 export function settleOpenReviews(
   database: ReturnType<typeof drizzle>,
@@ -321,12 +297,8 @@ export function settleOpenReviews(
 }
 
 /**
- * What the reviewer is actually looking at.
- *
- * **A ULID is not a subject.** The queue carried a type and an id, so
- * "Approve" was being pressed on an identifier — and for the one subject
- * that matters most, a reported photo, there was nothing on screen at all.
- * A `label` where words are the content and `photoKeys` where pixels are.
+ * What the reviewer is looking at: a `label` where words are the content,
+ * `photoKeys` where pixels are.
  */
 export interface QueueSubject {
   label?: string | undefined;
@@ -338,10 +310,10 @@ export interface QueueSubject {
    */
   handleFlagged?: boolean | undefined;
   /**
-   * The handle of the runner who posted a reported entry or photo — what
-   * round 29 #3's quiet line under the CSAM second press names ("@n8's
-   * account stays open"). Absent for a product or a profile, and for an
-   * author with no handle yet.
+   * The handle of the runner whose entry, photo or garment the row is
+   * about — what round 29 #3's quiet line under the CSAM second press
+   * names ("@n8's account stays open"). Absent for a product or a profile,
+   * and for a runner with no handle yet.
    */
   owner?: string | undefined;
   /**
@@ -358,11 +330,6 @@ export interface QueueSubject {
   kitId?: string | undefined;
 }
 
-/**
- * A garment as round 42 #88's line names it: the closet's name for it,
- * its category's word, and whether it is in use or retired — the
- * rotation's words.
- */
 export function garmentLineOf(garment: {
   name: string;
   brand: string | null;
@@ -395,19 +362,15 @@ export interface QueueRow {
    */
   readAt: number;
   /**
-   * How many distinct people reported this subject, and what they said was
-   * wrong with it.
-   *
-   * **Both are the review screen's whole content.** Without them a row is
-   * a subject type and a ULID, and a reviewer pressing Approve is
-   * approving an identifier. Zero and empty are the honest answer for a
-   * classifier-sourced row, which nobody reported.
+   * How many distinct people reported this subject, and why. Zero and empty
+   * for a row nobody reported.
    */
   reporterCount: number;
   reasons: readonly ReportReason[];
   /**
    * When the TAKE IT DOWN Act's 48 hours run out (design 136): from the
-   * first report of a reason that hides at once. Absent for any other row.
+   * first report of a reason that hides at once in the row's current
+   * opening (`inThisOpening`). Absent for any other row.
    */
   dueAt?: number | undefined;
   /**
@@ -417,9 +380,9 @@ export interface QueueRow {
    */
   due?: string | undefined;
   /**
-   * The same runner's other photos (D-117, R-145 c), on a row an
-   * intimate-image report started — the reasonable effort on copies.
-   * Absent on every other row.
+   * The same runner's other photos (D-117, R-145 c), on an entry's or a
+   * photo's row that an intimate-image report or a fingerprint match started:
+   * the reasonable effort on copies. Absent on every other row.
    */
   otherPhotos?: OtherPhotos | undefined;
   /**
@@ -453,16 +416,12 @@ export function reviewUndecided(): SQL {
 
 /**
  * The first report of a reason that hides at once (design 136), as an
- * aggregate over a subject's reports; NULL when there is none. Both the
- * review row's clock and the reconcile sweep's second way over the bar
- * read it, so it is written once. Built on call, not at module scope.
+ * aggregate over a subject's reports; NULL when there is none. Built on call,
+ * not at module scope.
  *
- * **Only the reports in the row's current opening** (#1466,
- * `inThisOpening`): a row reopened after an Approve runs its 48 hours
- * from the report that reopened it, not from one a person already
- * decided. Every caller joins `review_queue` to the reports, so the row
- * is in reach; with no row (the reconcile sweep's LEFT join) or no
- * Approve, every report counts.
+ * Only reports in the row's current opening count (`inThisOpening`), so a row
+ * reopened after an Approve gets a fresh 48 hours. The caller must join
+ * `review_queue` to the reports.
  */
 export function firstReportHidingAtOnce(): SQL<number | null> {
   const onTheClock = inArray(reports.reason, [...reasonsOnTheClock]);
@@ -472,18 +431,12 @@ export function firstReportHidingAtOnce(): SQL<number | null> {
 }
 
 /**
- * What is waiting, oldest first, served by `review_queue_status_created`;
- * then every row on the removal clock the page's `limit` cut, so a deadline
- * is never behind the limit.
+ * What is waiting, oldest first, then every row on the removal clock that the
+ * page's `limit` cut.
  *
- * `limit` is a real bound rather than a courtesy: the page renders rows and
- * a solo operator reads them, so an unbounded read would be billing D1 for
- * rows nobody looks at. **The clock's read takes no bound.** Each of its
- * rows has 48 hours to be decided, so none of them is a row nobody needs
- * to look at, and a cut there would let a pile of them push a later one
- * off the page however pressing it is. It scans no more than a bounded
- * read would: its order is an aggregate, so a `LIMIT` would still read
- * every pending row first.
+ * **The clock's read takes no bound:** each of its rows is due within 48
+ * hours, so none may fall off the page. A `LIMIT` would save nothing, since
+ * ordering by an aggregate reads every pending row first.
  */
 export async function pendingReviewQueue(options?: {
   readonly limit?: number | undefined;
@@ -502,7 +455,6 @@ export async function pendingReviewQueue(options?: {
   const onThePage = new Set(page.map((row) => row.id));
   const rows = [...page, ...onTheClock.filter((row) => !onThePage.has(row.id))];
 
-  // No read needs another's answer, so they go together.
   const [subjects, found] = await Promise.all([
     subjectsFor(rows),
     copiesOrUnchecked(rows, copies),
@@ -561,8 +513,8 @@ async function copiesOrUnchecked(
 
 /**
  * The searches for copies of the rows' subjects: the same runner's other
- * photos and any runner's matching ones on a row an intimate-image report
- * started, and the removed images near a fingerprint match.
+ * photos and any runner's matching ones, on a row `copiesSubjectOf` names, and
+ * the removed images near a fingerprint match.
  */
 async function readCopies(rows: readonly PendingRow[]) {
   const subjects = rows.flatMap((row) => copiesSubjectOf(row));
@@ -609,14 +561,9 @@ function copiesOf(
 }
 
 /**
- * Pending rows with their reports, ordered and bounded by the caller.
- *
- * **One joined, grouped read rather than a second pass over the ids.**
- * The reports are what the reviewer is being asked about, so they are not
- * a detail to fetch afterwards. LEFT, because a classifier-sourced row has
- * no reports at all and must still appear. `group_concat` is SQLite's only
- * way to bring a set back in one column; it is parsed rather than trusted
- * on the way out.
+ * Pending rows with their reports, ordered and bounded by the caller. LEFT,
+ * because a row nobody reported must still appear. `group_concat` is parsed on
+ * the way out (`reasonsFrom`).
  */
 function pendingRows(also?: SQL) {
   return db()
@@ -687,9 +634,9 @@ export function subjectOwner(): SQL {
 }
 
 /**
- * A row an intimate-image report or a fingerprint match (D-147) started,
- * as the subject whose copies it lists (D-117); nothing for any other row.
- * Only an entry or a photo can carry either.
+ * A row an intimate-image report or a fingerprint match (D-147) started, as
+ * the subject whose copies it lists (D-117); nothing for any other row. Only
+ * an entry or a photo is searched for: a garment's fingerprint row is not.
  */
 function copiesSubjectOf(row: {
   subjectType: ReviewSubjectType;
@@ -719,41 +666,19 @@ function removalClock(
 }
 
 /**
- * The content behind one page of queue rows, in one batch.
- *
- * Four reads rather than a chain: a reported photo is looked up by its own
- * id and a reported entry by its entry id, so neither needs the other's
- * row first. Names come from the two tables that have them. A photo's or
- * an entry's author is joined into the same read — primary-key probes,
- * never a second round trip — because the CSAM question names whose
- * account stays open (round 29 #3).
+ * The content behind one page of queue rows, in one batch: no read needs
+ * another's row first. The owner is joined into the same reads, because the
+ * CSAM question names whose account stays open.
  */
 async function subjectsFor(
   rows: readonly { subjectType: ReviewSubjectType; subjectId: string }[],
 ): Promise<Map<string, QueueSubject>> {
-  // **Every id is offered to every table, and the keys sort it out.** The
-  // four lookups used to be filtered by subject type first, which read as
-  // correctness and was not: what stops a product's row being read as a
-  // runner's is that `found` is keyed `type:id`, so a lookup that matched
-  // the wrong table lands under a key nothing asks for. With the filter
-  // gone that is the only thing holding it up, which is where it should
-  // have been all along — and the filter's own predicate was a branch no
-  // input could distinguish, because it never decided anything.
+  // Every id is offered to every table: `found` is keyed `type:id`, so a
+  // lookup that matched the wrong table lands under a key nothing asks for.
   //
-  // The cost is a few extra index probes a row. The ids go as one JSON
-  // list a statement (`inJsonList`), not one bound value each: D1 refuses
-  // a statement past 100, and the page can be longer than that.
-  // **Four selects in one batch rather than one UNION**, asked on PR #73.
-  // Drizzle does expose `union`/`unionAll` for SQLite, so the tool is
-  // there; it is the wrong shape for this. A UNION requires every arm to
-  // have the same column list, and these four do not describe the same
-  // thing — a photo's key, an entry's photos in posted order, a runner's
-  // display name, a product's brand and name. Forcing them into one row
-  // shape means padding each arm with nulls for the other three's columns
-  // and adding a discriminator column to tell them apart again, so the
-  // types get worse (every field nullable) and the code gets longer at
-  // both ends. `db.batch()` already makes this one round trip, which is
-  // the only thing a UNION would have bought.
+  // The ids go as one JSON list a statement (`inJsonList`), not one bound
+  // value each: D1 refuses a statement past 100, and the page can be longer
+  // than that.
   const subjectIds = rows.map((row) => row.subjectId);
   const database = db();
   const garmentsWithPhoto = and(
@@ -849,10 +774,8 @@ async function subjectsFor(
       kitId: row.kitId ?? undefined,
     });
   }
-  // An entry's photos, grouped before its subject is written, so every
-  // reported entry is one row of `entryRows` (the profile join is LEFT, so
-  // an author with no profile row loses nothing) and its photos are a
-  // lookup rather than a second subject to merge into.
+  // Grouped first, so each reported entry is one row of `entryRows` and its
+  // photos are a lookup.
   const photosOf = Map.groupBy(entryPhotoRows, (row) => row.entryId);
   for (const row of entryRows) {
     found.set(`entry:${row.id}`, {
@@ -886,23 +809,11 @@ async function subjectsFor(
 }
 
 /**
- * `group_concat`'s comma-joined string as the reasons it stands for.
- *
- * Parsed, not split and trusted: this comes back out of SQLite as one
- * opaque column, and a value that is not a reason this app knows about
- * would otherwise reach a label lookup and render as nothing. Anything
- * unrecognised is dropped rather than shown, because a reviewer reading a
- * blank line cannot tell it from a reason with no words.
+ * `group_concat`'s comma-joined string as the reasons it stands for. A value
+ * that is no known reason is dropped: a reviewer cannot read a blank line.
  */
 export function reasonsFrom(concatenated: string | null): ReportReason[] {
-  // Null explicitly, rather than `?? ""` and letting the split produce a
-  // list of one empty string that the parse then drops. Both reach the
-  // same answer, which is what made the fallback untestable — and a row
-  // nobody reported is a real case, not a defensive one.
   if (concatenated === null) return [];
-  // One rule, asked once. A `known` Set in front of a `.parse()` was two
-  // spellings of the same question, and the Set made the parse
-  // unreachable on the only input that could have thrown.
   return concatenated.split(",").flatMap((value) => {
     const parsed = reportReasonSchema.safeParse(value);
     return parsed.success ? parsed.data : [];
@@ -910,10 +821,8 @@ export function reasonsFrom(concatenated: string | null): ReportReason[] {
 }
 
 /**
- * How many decisions are waiting. The daily digest reports this (packet
- * §2), which is the difference between "the queue is empty" and "nobody has
- * looked at the queue". It counts the rows Review shows, so a closed
- * account's are not among them.
+ * How many decisions are waiting, for the daily digest and Today: the rows
+ * Review shows (`waitingOnReview`).
  */
 export async function pendingReviewCount(): Promise<number> {
   const ids = await columnWhere(
@@ -926,9 +835,9 @@ export async function pendingReviewCount(): Promise<number> {
 }
 
 /**
- * Why a photo still pending a day after upload is in the queue (D-157,
- * design 167): storage had nothing to screen, or the classifier has not
- * answered. A verdict that finally lands settles exactly these.
+ * Why a photo still pending a day after upload is in the queue (D-157, design
+ * 167): storage had nothing to screen, or the classifier has not answered. A
+ * pass that finally lands settles exactly these.
  */
 export const stuckSources = [
   "missing_file",
@@ -970,20 +879,17 @@ export function waitingBySource(database: ReturnType<typeof drizzle>) {
 export type ClaimOutcome = "claimed" | "already_taken";
 
 /**
- * Claims a pending row for this reviewer, reporting whether the claim
- * landed (law 2: operate only on rows the update actually claimed).
+ * Claims a pending row for this reviewer, reporting whether the claim landed
+ * (law 2: operate only on rows the update actually claimed).
  *
- * The burst release's (design 164): it claims each row before approving
- * it, so a row another tab took in the meantime is left to it. A decision
- * from the Review page takes no claim; its batch holds to the row as it
- * read it instead (`resolveReview`, SA-L11), which is what keeps
- * "approve" on a stale tab from undoing a "remove" from the fresh one.
+ * The burst release's (design 164): it claims each row before approving it, so
+ * a row decided or re-opened for another cause in the meantime is left alone.
+ * A decision from the Review page takes no claim; its batch holds to the row
+ * as it read it (`resolveReview`, SA-L11).
  *
- * **The claim expires.** It is a lock held by a browser tab, and a tab can
- * be closed, crash, or simply be walked away from — so `claimedAt` stamps
- * it and `releaseStaleClaims` hands it back. Without that a single
- * abandoned tab silently removed a row from the queue forever, which is
- * law 6's silent permanent failure wearing a very ordinary hat.
+ * **The claim expires.** A release that dies between claim and approval would
+ * otherwise hide the row from the queue for good, so `claimedAt` stamps it and
+ * `releaseStaleClaims` hands it back.
  */
 export async function claimForReview(
   queueId: string,
@@ -995,8 +901,7 @@ export async function claimForReview(
     .set({
       status: "reviewing",
       resolvedBy: reviewerId,
-      // The claim's expiry clock. Without it the claim had no end: see
-      // `releaseStaleClaims`.
+      // The claim's expiry clock (`releaseStaleClaims`).
       claimedAt: nowSeconds(),
     })
     .where(
@@ -1011,13 +916,9 @@ export async function claimForReview(
 }
 
 /**
- * How long a reviewer may hold a row before the queue takes it back.
- *
- * Thirty minutes: long enough that nobody loses a row they are actually
- * reading — a reviewer deciding on one photo is working in seconds, not
- * hours — and short enough that a closed tab costs one sweep rather than a
- * permanent disappearance. It is a lease, not a deadline: a reviewer still
- * holding the tab simply re-claims.
+ * How long a claim may stand before the queue takes the row back. A burst
+ * release claims a row and approves it at once, so a claim this old is one
+ * whose release died. It is a lease: the row returns to `pending`.
  */
 export const claimLeaseSeconds = 30 * 60;
 
@@ -1026,18 +927,13 @@ export interface ReleaseReport {
 }
 
 /**
- * Hands back rows whose reviewer never came back (law 2's other half).
+ * Hands back rows whose claim outlived its lease: a burst release that stopped
+ * before it approved them. A row in `reviewing` shows in neither
+ * `pendingReviewQueue` nor the digest's count, so without this nobody would
+ * learn it was waiting.
  *
- * Claiming is the easy half and the one that was built; releasing is the
- * half that decides whether the queue is honest. A row stuck in
- * `reviewing` is invisible to `pendingReviewQueue` and counts for nothing
- * in the digest's depth, so an abandoned tab does not merely delay a
- * decision — it removes the subject from the only two places anyone would
- * ever notice it was waiting. Raised on PR #73.
- *
- * `resolvedBy` is cleared with the status: leaving the old reviewer's id
- * on a row that is pending again would read as "someone looked at this",
- * which is the exact thing that was not true.
+ * `resolvedBy` is cleared with the status: a pending row that names a reviewer
+ * would read as already looked at.
  */
 export async function releaseStaleClaims(
   now: number = nowSeconds(),
@@ -1106,13 +1002,6 @@ export type HandleReview =
   | { readonly outcome: Exclude<HandleReviewOutcome, "moved"> }
   | { readonly outcome: "moved"; readonly username: string };
 
-/**
- * What `openRow` hands back: the subject to act on, or the reason there is
- * nothing to act on. Named rather than written inline so the signature is
- * one line — a multi-line return type put the function's body and its own
- * parameter list into different clone spans, which is not a thing a reader
- * should have to think about.
- */
 type OpenRow =
   | "not_found"
   | "already_resolved"
@@ -1133,24 +1022,16 @@ type OpenRow =
       isUnderBar: boolean;
       /**
        * The row still as read: what a decision's settle holds to
-       * (`stillAsShown`), handed to account's Keep and Rename with it.
+       * (`stillAsShown`), handed with it to account's Keep and Rename and to
+       * feed's `clearMissingPhoto`.
        */
       unchanged: SQL;
     };
 
 /**
- * The row this decision is about, or the reason there isn't one.
- *
- * Split out of `resolveReview` so the outcome branching lives next to the
- * read that produces it, and so the caller reads as "load, then write"
- * rather than opening with eight lines of column list.
- *
- * Three answers rather than a boolean, because the review page says
- * something different for each: a stale tab whose row someone else already
- * settled is not the same as a link to a row that is gone.
- *
- * Exported for account's flagged-handle decision (D-97), which answers
- * the same three ways.
+ * The row this decision is about, or the reason there isn't one: the page says
+ * something different for a row already settled and one that is gone. Exported
+ * for account's and feed's own queue decisions.
  */
 export async function openRow(
   queueId: string,
@@ -1187,7 +1068,8 @@ export async function openRow(
  * The row not re-opened since it was read or shown (SA-L11): what a
  * decision's settle also holds to, so a report that re-opened the row in
  * between is left for a person rather than settled on what was read
- * before it. Account's Keep and Rename get it on the row they read.
+ * before it. Account's Keep and Rename and feed's `clearMissingPhoto` get
+ * it on the row they read.
  */
 function stillAsShown(row: AsShown): SQL {
   return sql`${reviewQueue.openedAt} is ${row.openedAt} and ${reviewQueue.source} = ${row.source}`;
@@ -1208,14 +1090,8 @@ export interface ShownRow {
   readonly readAt: number;
 }
 
-/**
-What a decision is held to of the row a page showed.
-*/
 type AsShown = Pick<ShownRow, "openedAt" | "source">;
 
-/**
-Whether a row is still the one a page showed.
-*/
 function isAsShown(row: AsShown, shown: AsShown): boolean {
   return row.openedAt === shown.openedAt && row.source === shown.source;
 }
@@ -1226,7 +1102,7 @@ function isAsShown(row: AsShown, shown: AsShown): boolean {
  * holds to this. Of two decisions that read the same row, the first batch
  * lands whole and the second writes nothing; two identical ones from one
  * reviewer in one second write the same thing twice. Exported for
- * account's Keep on a flagged handle, whose batch has the same shape.
+ * account's Keep and Rename on a flagged handle.
  */
 export function settledHere(
   queueId: string,
@@ -1297,16 +1173,13 @@ interface OpenSubject {
 }
 
 /**
- * Resolves a claimed row and applies the decision to the subject.
+ * Applies a decision to an open row and its subject.
  *
- * **One batch**, for the same reason the hide was: the queue row and the
- * subject's visibility are one decision, and a failure between them leaves
- * a subject removed with nothing recording why, or approved with the queue
- * still showing it as open.
+ * **One batch:** the queue row and the subject's visibility are one decision,
+ * and a failure between them would leave a subject removed with nothing
+ * recording why, or approved with the row still open.
  *
- * Approving restores `ok` rather than restoring "whatever it was", and that
- * is safe precisely because the hide never touched the audience — the
- * runner's own sharing choice survived the whole round trip untouched.
+ * Approving never restores the audience, because the hide never touched it.
  */
 export async function resolveReview(
   queueId: string,
@@ -1347,14 +1220,7 @@ async function decide(
   const row = await openRow(queueId, shown);
   if (typeof row === "string") return row;
 
-  // A read that decides what to write goes before the batch, not inside
-  // it — a batch cannot branch on its own results.
-  // `as const` is load-bearing: it makes TypeScript read this literal as
-  // the non-empty tuple `db.batch()` asks for, where a plain array
-  // literal widens and does not fit. That is why there is no narrowing
-  // helper here any more — the one that was here threw on an empty array
-  // that could not happen, and an unreachable throw is a branch no test
-  // can reach.
+  // `as const` keeps `status` a literal type, which `settledHere` asks for.
   const settled = {
     reviewerId,
     status: decision === "approve" ? "approved" : "removed",
@@ -1384,8 +1250,10 @@ async function decide(
       settled.at,
       isRelease ? "release" : readAt,
     ).returning({ id: reviewQueue.id }),
-    ...subjectWritesFor(row, decision, isRelease, here),
+    // Before the subject's write: an author is told "left up" of what is
+    // still hidden when this runs.
     ...told,
+    ...subjectWritesFor(row, decision, isRelease, here),
     // Last: what it opens again, the statements above hold to settled.
     ...(isSubjectLeftUp(row, decision)
       ? [reopenForUnread(db(), row, { here, readAt })]
@@ -1407,17 +1275,13 @@ function isSubjectLeftUp(
 }
 
 /**
- * What a decision's settle holds to: the row as shown, and, for an
- * Approve a page sent, no report of a reason that hides at once filed on
- * its subject after the second the page was read (owner, 2026-11-23): one
- * filed by then is one the page could show. Such an Approve settles
- * nothing, and the reloaded page shows the report. A report of any other
- * reason refuses no decision (owner, 2026-11-22): the row opens again for
- * it (`reopenForUnread`). A burst release's
- * Approve holds to no such report at all, whenever filed, nor to any
- * report on a row an automatic check opened: a release never approves
- * either (`release.ts`), and its settle reads that again, so a report
- * landing between its read and its claim leaves the row for a person.
+ * What a decision's settle holds to: the row as shown, and, for an Approve a
+ * page sent, no report of a reason that hides at once filed after the second
+ * the page was read: one the page could not have shown. A report of any other
+ * reason refuses no decision: the row opens again for it (`reopenForUnread`).
+ * A burst release's Approve holds to no such report at all, whenever filed,
+ * nor to any report on a row an automatic check opened: a release never
+ * approves either.
  */
 function heldFor(
   unchanged: SQL,
@@ -1521,7 +1385,13 @@ async function authorKeptNotice(
   onlyIf: SQL,
 ): Promise<BatchItem<"sqlite">[]> {
   if (source === "reports") {
-    return keptNotice(primaryCoreDb(), subjectType, subjectId, onlyIf);
+    return subjectAuthorNotice(
+      primaryCoreDb(),
+      "kept",
+      subjectType,
+      subjectId,
+      onlyIf,
+    );
   }
   return automaticSources.has(source)
     ? screeningNotice(primaryCoreDb(), subjectId, "kept", onlyIf)
@@ -1561,13 +1431,9 @@ export async function wasFlaggedAutomatically(
 }
 
 /**
- * The queue row settled as `status`, as a statement for the caller's
- * batch — `resolveReview`'s own, and account's for a flagged handle's
- * Keep or Rename (D-97), whose subject writes are account's to make.
- * `onlyIf` holds it back unless the change it records happens in the same
- * batch: a force-rename that lost a race settles nothing (R-121). Only an
- * open row is settled, whatever `onlyIf` says (SA-L11): a decision never
- * overwrites one already made.
+ * The queue row settled as `status`, as a statement for the caller's batch.
+ * `onlyIf` holds it back unless the change it records lands in the same batch
+ * (R-121). Only an open row is ever settled (SA-L11).
  */
 export function reviewResolution(
   database: ReturnType<typeof drizzle>,
@@ -1650,14 +1516,8 @@ function isLeftPublic(
 }
 
 /**
- * Keyed by subject type rather than written as a chain of `if`s.
- *
- * Two reasons, and the second is the one that matters. `Record<
- * ReportSubjectType, …>` makes a new subject type a compile error here
- * instead of a silent no-op. And the `profile` branch is unobservable
- * from the outside — it writes nothing, so a test cannot tell a wrong
- * branch from the right one, and the `if` that guarded it survived every
- * mutation. A lookup has no branch to get wrong.
+ * Keyed by subject type, so a new `ReviewSubjectType` is a compile error here
+ * rather than a silent no-op.
  */
 const subjectWriters: Record<
   ReviewSubjectType,
@@ -1684,9 +1544,7 @@ const subjectWriters: Record<
       and(ne(outfitEntries.moderationStatus, "removed"), here),
     ),
   ],
-  // Hidden products drop out of autocomplete and linked garments fall
-  // back to their own text fields (packet §2) — the column 000 reserved
-  // for exactly this.
+  // Hidden products drop out of autocomplete (packet §2).
   product: (subjectId, decision, _photoOnApprove, here) => [
     // batch-unguarded -- the product moves only where the settle before it
     // landed (`here`), and one deleted since has no row to move
@@ -1700,22 +1558,15 @@ const subjectWriters: Record<
   // Deliberately nothing: removing a person is a ban, which has its own
   // path and its own notice.
   profile: () => [],
-  // Approve sends a photo back to `pending`, NOT to `pass`: it can reach
-  // this queue never having been screened, and `pass` would publish bytes
-  // no classifier saw. Remove settles as `flagged`, which nothing else
-  // writes. Entry photos only — a garment photo lives in
-  // `wardrobe_items.visibility` and a private closet has no strangers to
-  // report it. Owner's call, 2026-09-15; the reasoning is in
-  // docs/designs/106-trust-safety.md.
+  // Approve sends a photo back to `pending`, NOT to `pass`: it can reach this
+  // queue never having been screened, and `pass` would publish bytes no
+  // classifier saw. Remove settles as `flagged`.
   //
-  // Two sources publish instead. A photo the classifier never answered for
-  // a day after upload (D-157, design 167): the row exists because nothing
-  // will screen it, so back to `pending` would only bring it back tomorrow
-  // (owner, 2026-10-31). And a photo the classifier did answer for: its
-  // row is the classifier's answer, so screening it again gives the same
-  // answer and the same row. A person has looked at either now, and their
-  // Approve publishes it (owner, 2026-11-21). A burst release is an Approve
-  // nobody looked at, so it sends either back to `pending`.
+  // Two sources publish instead, since a person has now looked: `unscreened`,
+  // which the classifier had not answered a day after upload (D-157), so
+  // `pending` would only bring it back tomorrow; and `classifier`, which would
+  // only get the same answer again. A burst release is an Approve nobody
+  // looked at, so it sends either back to `pending`.
   photo: (subjectId, decision, photoOnApprove, here) => [
     // batch-unguarded -- the photo moves only where the settle before it landed
     // (`here`); one a takedown holds or a pending removal request holds is
@@ -1785,9 +1636,10 @@ type ApprovedPhotoStatus = typeof publicPhotoStatus | "pending";
 
 /**
  * Where Approve leaves an entry photo: `pass` when a person approved it
- * and the classifier already answered for it or never will (a
- * `classifier` or an `unscreened` row); `pending` for every other source,
- * and for any row a burst release approves, so the screener still sees it.
+ * and the classifier already answered for it, or had not a day after
+ * upload (a `classifier` or an `unscreened` row); `pending` for every
+ * other source, and for any row a burst release approves, so the screener
+ * still sees it.
  */
 function approvedPhotoStatus(
   source: ReviewSource,
@@ -1798,29 +1650,11 @@ function approvedPhotoStatus(
     : "pending";
 }
 
-/**
-The sources whose Approve publishes a kit photo.
-*/
 const publishedOnApprove: ReadonlySet<ReviewSource> = new Set([
   "classifier",
   "unscreened",
 ]);
 
-/**
- * One column set on the row a report named.
- *
- * Three writers above differ only in table, column and the pair of
- * values, and repeating `update(…).set(…).where(eq(…))` around each made
- * them one shape the clone detector was right to flag. Extracting the
- * ternary alone did not fix it, because the skeleton itself was the
- * repeat.
- *
- * `SQLiteUpdateSetSource<T>` is what keeps this honest: the values are
- * still checked against the table's own columns, so a typo in a column
- * name or a value outside an enum is a compile error here exactly as it
- * was inline. A `Record<string, string>` would have removed the clone by
- * removing the type safety.
- */
 function setOnSubject<T extends SQLiteTable & { id: SQLiteColumn }>(
   table: T,
   subjectId: string,
@@ -1833,15 +1667,6 @@ function setOnSubject<T extends SQLiteTable & { id: SQLiteColumn }>(
     .where(and(eq(table.id, subjectId), onlyIf));
 }
 
-/**
- * Which of two column values a decision means.
- *
- * Written once rather than three times, and that is what the three
- * writers above have in common — a different table, a different column
- * and a different pair of values each, but one rule for choosing between
- * them. Repeating the ternary made the three read as one shape the clone
- * detector was right to flag; naming it leaves each writer a line.
- */
 function onDecision<T extends string>(
   decision: ReviewDecision,
   approved: T,

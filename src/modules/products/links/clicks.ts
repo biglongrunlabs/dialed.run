@@ -15,9 +15,6 @@
  */
 export const LINK_OPENS_DATASET = "dialed_link_opens";
 
-/**
- * One open of a garment's link: the garment, and its product.
- */
 export type LinkOpen = Readonly<{
   garmentId: string;
   productId: string;

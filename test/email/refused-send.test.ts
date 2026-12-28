@@ -225,7 +225,7 @@ describe("a refused email in the outbox", () => {
     );
     expect(anomalies).toStrictEqual([
       "1 email outbox row(s) were owed; 0 settled",
-      `1 email outbox row(s) closed unsent: the sender refused the address ${String(OUTBOX_REFUSED_ATTEMPTS)} times`,
+      `1 email outbox row(s) closed unsent: the sender refused the address on drain try ${String(OUTBOX_REFUSED_ATTEMPTS)} or later`,
     ]);
   });
 
@@ -244,7 +244,7 @@ describe("a refused email in the outbox", () => {
     expect(await rowById(id)).toBeUndefined();
     expect(anomalies).toStrictEqual([
       "1 of 1 email outbox row(s) did not settle",
-      `1 email outbox row(s) closed unsent: the sender refused the address ${String(OUTBOX_REFUSED_ATTEMPTS)} times`,
+      `1 email outbox row(s) closed unsent: the sender refused the address on drain try ${String(OUTBOX_REFUSED_ATTEMPTS)} or later`,
     ]);
   });
 

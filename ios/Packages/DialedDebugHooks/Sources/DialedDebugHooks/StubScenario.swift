@@ -35,6 +35,47 @@
     /// The same, until the closet is asked for a second time. Its photos wait
     /// for that too.
     case closetComesBack
+    /// Two pages of posts, with each part a card can have and lack.
+    case feedFull
+    case feedNobody
+    /// The runner follows people, and none has shared a run.
+    case feedQuiet
+    case feedLoading
+    case feedOffline
+    /// The first page comes, and the one after it does not.
+    case feedNoMore
+    /// The same, but it takes long enough to scroll away meanwhile.
+    case feedNoMoreLate
+    /// The feed is there, and none of its runs is any more.
+    case feedRunGone
+    /// The first photo does not come. Each time the feed is read again there
+    /// are three more runs on top, and photos come.
+    case feedGrows
+    /// The feed comes, the second read of it has no signal, and the next has.
+    case feedDrops
+    /// Twenty runs, and every second read of them has no signal.
+    case feedLong
+    /// Your conditions, which a runner who follows nobody opens on.
+    case conditionsLoading
+    case conditionsOffline
+    case conditionsNoCity
+    case conditionsNoWeather
+    case conditionsTooFew
+    case conditionsMatched
+    case conditionsWidened
+    case callLearning
+    /// One verdict short, and then the first Call. The feed is `feedFull`'s.
+    case callFirst
+    /// Verdicts given, and none on a run with conditions.
+    case callNoneCounted
+    /// Everything a Call can have.
+    case callConfident
+    case callBorrowed
+    case callNoForecast
+    case callLoading
+    case callOffline
+    /// A Call, and then no signal for the next ask.
+    case callThenOffline
 
     var startsSignedIn: Bool {
       switch self {

@@ -1,0 +1,56 @@
+document
+banner
+link, dialed.run
+dialed.run
+end of link, dialed.run
+navigation, Main
+list
+listitem, level 1, position 1, set size 4
+link, Feed
+end of listitem, level 1, position 1, set size 4
+listitem, level 1, position 2, set size 4
+link, Closet, current item
+end of listitem, level 1, position 2, set size 4
+listitem, level 1, position 3, set size 4
+link, Call
+end of listitem, level 1, position 3, set size 4
+listitem, level 1, position 4, set size 4
+link, You
+end of listitem, level 1, position 4, set size 4
+end of list
+end of navigation, Main
+link, Find a runner
+link, Notifications
+Notifications
+end of link, Notifications
+button, Log a run
+Log a run
+end of button, Log a run
+end of banner
+main
+status
+link, Closet
+paragraph
+Top, Jacket
+end of paragraph
+heading, Harrier Relay Shell, level 1
+link, Shop page
+harrier.invalid
+paragraph
+Reading the page
+,
+Usually under a minute
+end of paragraph
+No runs yet
+paragraph
+Untested
+end of paragraph
+button, Wrong? Suggest a correction, Harrier Relay Shell, has popup dialog
+Wrong?
+end of button, Wrong? Suggest a correction, Harrier Relay Shell, has popup dialog
+link, Edit, Harrier Relay Shell
+button, Retire, Harrier Relay Shell
+button, Delete, Harrier Relay Shell
+end of main
+status
+end of document

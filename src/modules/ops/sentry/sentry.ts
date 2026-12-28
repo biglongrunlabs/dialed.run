@@ -9,18 +9,14 @@ import { errorKind, repeatGate, type RepeatGate } from "./repeats";
 /**
  * Keeps the invocation alive until a promise settles.
  *
- * **Why every Toucan gets one** (audit finding 0.4). Toucan sends its event
- * with a plain `fetch`, and it only hands that fetch to `waitUntil` when a
- * `context` is passed in (`toucan-js` dist, the `makeFetchTransport`
- * branch). Without it, every caller here either rethrows or returns
- * straight after reporting, the invocation ends, and the runtime is free to
- * cancel the send — so an error could be "reported" and never arrive.
+ * Toucan sends with a plain `fetch` and hands it to `waitUntil` only when it is
+ * given a `context`. Without one, a caller that returns or rethrows straight
+ * after reporting ends the invocation, and the runtime may cancel the send.
  *
- * `waitUntil` is the `cloudflare:workers` export rather than a threaded
- * `ctx`, because reports come from deep inside queue consumers and cron
- * checks where no `ctx` is in reach, and a missed thread would fail
- * silently in exactly the way this fixes. It is a *required* parameter
- * below so the compiler, not a reviewer, holds every caller to it.
+ * It is a required parameter below, so the compiler holds every caller to it.
+ * `waitUntil` is the `cloudflare:workers` export rather than a threaded `ctx`,
+ * because reports come from queue consumers and cron checks with no `ctx` in
+ * reach.
  */
 export type KeepAlive = (promise: Promise<unknown>) => void;
 
@@ -39,10 +35,8 @@ export interface SentryReport {
 }
 
 /**
- * Which deployment an event came from. Sentry filters and alerts on it, and
- * without it a local dev server or a CI run holding a real DSN files its
- * errors alongside production's — which is how the owner got paged by a
- * laptop.
+ * Which deployment an event came from. Sentry filters and alerts on it, so a
+ * laptop or a CI run holding a real DSN is not taken for production.
  */
 export type SentryEnvironment = "production" | "development";
 
@@ -63,12 +57,10 @@ export interface SentryTarget {
 /**
  * The environment a Worker serving this origin is.
  *
- * Production is recognised, not assumed: `BETTER_AUTH_URL` is
- * `https://dialed.run` only in `wrangler.jsonc`'s production vars, and dev
- * and CI set it to their localhost. Anything that is not exactly the
- * production origin — including an unset var — is development, so a
- * misconfigured deploy errs towards being filtered out of alerts rather
- * than a laptop erring into them.
+ * Production is recognised, not assumed: `BETTER_AUTH_URL` is `PUBLIC_ORIGIN`
+ * only in `wrangler.jsonc`'s production vars, and dev and CI override it with
+ * their localhost. Anything else, an unset var included, is development, so a
+ * misconfigured deploy drops out of alerts rather than a laptop landing in them.
  */
 export function sentryEnvironmentFor(
   origin: string | undefined,
@@ -109,23 +101,14 @@ function toucanFor(
     : new Toucan({ dsn, ...tagged, context: { waitUntil: keepAlive } });
 }
 
-/**
-Whether a target has a DSN to send to.
-*/
 function isSending(target: SentryTarget): boolean {
   return target.dsn !== undefined && target.dsn !== "";
 }
 
 /**
  * The reporting decision, with the target and the keep-alive handed in rather
- * than read.
- *
- * Split out because both halves matter and only one is reachable through
- * `captureException`: `SENTRY_DSN` comes from the Worker's bindings, which
- * a test cannot change from inside the isolate, so the Toucan path could
- * never be exercised through the env-reading shell. With both as
- * parameters, "an unset DSN must never fail the app", "a set DSN actually
- * sends" and "the send outlives the invocation" are all testable.
+ * than read: a test cannot change the Worker's `SENTRY_DSN` binding, so through
+ * `captureException` alone the sending path could not be tested.
  */
 export function reportException(
   target: SentryTarget,
@@ -178,10 +161,9 @@ export function exceptionReporter(
 }
 
 /**
- * Error reporting (CLAUDE.md law 7): context enough to act on, never
- * tokens, file contents, or request bodies. No-op locally when
- * SENTRY_DSN is unset — a missing reporter must never fail the app.
- * `exceptionReporter` over this isolate's gate and the Worker's target.
+ * Error reporting (law 7): context enough to act on, never tokens, file
+ * contents, or request bodies. With no `SENTRY_DSN` it logs to the console
+ * instead: a missing reporter must never fail the app.
  */
 export const captureException = exceptionReporter(
   repeatGate(),
@@ -229,7 +211,8 @@ export const captureRequestException = requestReporter(
 /**
  * A report a caller has already decided to send once, with its own
  * fingerprint (the read API's revoked-token report, design 346): no
- * repeat gate, since the caller's own claim holds it to one an hour.
+ * repeat gate, since the caller's own claim holds it to one an hour a
+ * runner.
  */
 export function captureReport(error: unknown, report: SentryReport): void {
   reportException(workerTarget(), waitUntil, error, report);
@@ -255,10 +238,9 @@ export interface CheckIn {
 }
 
 /**
- * Minutes Sentry waits past the schedule before calling a firing missed,
- * and the longest a firing may run before it is called failed. Every cron
- * here finishes in seconds; the margins are about Cloudflare's own
- * scheduling jitter, not our runtime.
+ * Minutes Sentry waits past the schedule before calling a firing missed, which
+ * allows for Cloudflare's scheduling jitter, and the longest a firing may run
+ * before it is called failed.
  */
 const CHECKIN_MARGIN_MINUTES = 5;
 const MAX_RUNTIME_MINUTES = 10;

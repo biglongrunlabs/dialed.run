@@ -26,15 +26,11 @@ Puts a sentence in the screen's status region.
 */
 export type Announce = (status: string) => void;
 
-/**
- * The kicker every failed resend wears: the link is the thing not sent.
- */
 const NOT_SENT = "Not sent";
 
 /**
- * Round 26 #11's rate-limit band, naming when the next link can go on the
- * viewer's clock: the home zone signed in, the device's signed out (Au4;
- * R47·111), marked UTC when that is the clock.
+ * The rate-limit band, on the viewer's clock: the home zone signed in, the
+ * device's signed out.
  */
 export function limitedMessage(
   until: number,
@@ -54,9 +50,6 @@ export function visitorLimitedMessage(
   return `Too many links from here this hour. You can send another at ${viewerClockLabel(until, viewer)}.`;
 }
 
-/**
-The band's sentence for a refused Resend.
-*/
 function refusalMessage(
   refusal: Exclude<ResendAnswer, { status: "sent" }>,
   viewer: ViewerZone | undefined,
@@ -98,10 +91,6 @@ export function ResendLink({
    */
   viewer: ViewerZone | undefined;
   resend: (input: { data: { email: string } }) => Promise<ResendAnswer>;
-  /**
-   * Which of the three looks: the check-email page's ink link, the
-   * confirm band's `--cold-text` link (R55·211, R29), or the sheet's pill.
-   */
   look?: keyof typeof RESEND_LOOK | undefined;
   /**
   Says the link's status in the screen's own region, instead of one here.
@@ -177,18 +166,12 @@ export function ResendLink({
 }
 
 /**
- * Each is a 44 target, written at the element (rule 03 reads it there).
- * The looks: the page's text link, and on the sheet the ink pill — the
- * sheet's primary, over Not now's hairline pill, as every sheet's pair is
- * (R58·270, D-186), each the sheet's width.
+ * Each look's 44 target is written at the element, where rule 03 reads it. The
+ * pill is ink because Resend is the sheet's primary, over Not now's hairline.
  */
 export const RESEND_LINK =
   "cursor-pointer border-none bg-transparent p-0 text-body font-semibold text-ink underline underline-offset-4";
 export const RESEND_PILL = INK_PILL;
-/**
- * The confirm band's link: R29 draws it 600 in the cold pink, underlined,
- * on the sentence's line (R55·211).
- */
 export const RESEND_BAND_LINK =
   "cursor-pointer border-none bg-transparent p-0 font-semibold text-cold-text underline underline-offset-4";
 
@@ -199,9 +182,8 @@ const RESEND_LOOK = {
 } as const;
 
 /**
- * The sheet's other answer, Not now: the hairline pill under Resend's ink
- * one (R58·270), a full-width pair (round 29 #11's board; B-11). It lives
- * beside the pill so the pair is read where it is written.
+ * The sheet's other answer, Not now: beside Resend's pill so the pair is read
+ * where it is written.
  */
 export function PillButton({
   label,
@@ -226,10 +208,6 @@ export function PillButton({
 
 const SENT_SENTENCE = "A new link is on its way. The old one no longer works.";
 
-/**
- * The screen's one announcement: the band's words when the hour's links
- * are used up, the failure's when the send failed, "Sent" when it went.
- */
 function statusOf(
   failed: string,
   isSent: boolean,

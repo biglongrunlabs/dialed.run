@@ -4,10 +4,8 @@ import type { JSX } from "react";
 import { dotted, MONO_CLASS, Spoken } from "../../../../ui";
 
 /**
- * "STRAVA REMINDERS · ON ›", on a line under the runs list's title (Round
- * 55 · 235c), where it was a muted link alone under the list that read
- * as the empty state's second action. Not configured, there is nothing to
- * turn on, so no line — never a dead control.
+ * "STRAVA REMINDERS · ON ›" under the runs list's title. Not configured,
+ * there is nothing to turn on, so no line.
  */
 export function StravaRemindersLine({
   configured,

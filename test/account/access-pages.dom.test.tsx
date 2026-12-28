@@ -806,6 +806,18 @@ describe("D7 · Access", () => {
     expect(j.getByText("2d")).toBeVisible();
   });
 
+  it("describes Send invite and Decline by the address they act on (#1585)", async () => {
+    await desk();
+    for (const email of ["sam@example.com", "j@example.com"]) {
+      const row = within(rowOf(email));
+      for (const name of ["Send invite", "Decline"]) {
+        expect(row.getByRole("button", { name })).toHaveAccessibleDescription(
+          email,
+        );
+      }
+    }
+  });
+
   it("counts every request waiting, not the ones on the page", async () => {
     await desk({ desk: { ...DESK, waiting: 1204 } });
     expect(
@@ -891,7 +903,7 @@ describe("D7 · Access", () => {
     expect(codes.getAllByRole("heading", { level: 1 })).toHaveLength(1);
   });
 
-  it("keeps the new-code form to the column and wraps a long address (168.3, N3-09)", async () => {
+  it("keeps the new-code form to the column and wraps a long address or note (168.3, N3-09)", async () => {
     await desk();
     // Only the code table takes the width; its form keeps the column.
     expect(
@@ -903,6 +915,8 @@ describe("D7 · Access", () => {
     expect(within(rowOf("sam@example.com")).getByText("3d")).toHaveClass(
       "shrink-0",
     );
+    // A note can be one long link, which would push a phone sideways (#535).
+    expect(screen.getByText("Winter runner.")).toHaveClass("wrap-anywhere");
   });
 
   it("tags a request from a blocked state, and has no Send invite for it, only why", async () => {
@@ -1440,6 +1454,22 @@ describe("D7 · Access", () => {
       expect(screen.queryByRole("textbox", { name: "Invite link" })).toBeNull();
     });
     expect(statusOf("codes")).toHaveTextContent("Link copied.");
+  });
+
+  it("describes Copy link, Revoke and Undo by their code (#1585)", async () => {
+    const { user } = await desk({ desk: TWO_LIVE });
+    for (const code of ["DIAL-TR8K", "DIAL-ROAD"]) {
+      const row = within(rowOf(code));
+      expect(
+        row.getByRole("button", { name: "Copy link" }),
+      ).toHaveAccessibleDescription(code);
+      const revoke = row.getByRole("button", { name: "Revoke" });
+      expect(revoke).toHaveAccessibleDescription(code);
+      await user.click(revoke);
+      expect(
+        await row.findByRole("button", { name: "Undo" }),
+      ).toHaveAccessibleDescription(code);
+    }
   });
 
   it("revokes at once, the row staying put with REVOKED and Undo, which puts the code back (round 28 #9)", async () => {

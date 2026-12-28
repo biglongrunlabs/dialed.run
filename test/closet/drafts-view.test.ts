@@ -8,6 +8,7 @@ import {
   assertDrafted,
   countLine,
   DRAFTS_POLL_MS,
+  LATE_DRAFTS_POLL_MS,
   draftLink,
   draftOf,
   draftOrBack,
@@ -156,18 +157,42 @@ describe("waitingDrafts", () => {
 });
 
 describe("draftsPollMs", () => {
+  const listOf = (drafts: readonly DraftRow[]) => ({
+    drafts,
+    viewer: { homeZone: undefined },
+  });
+  const inTime: DraftRow = {
+    ...row("reading"),
+    read: { id: "r1", state: "pending" },
+  };
+
   it("asks again every few seconds while a draft is reading, and not otherwise", () => {
     expect(DRAFTS_POLL_MS).toBe(3000);
-    const listOf = (drafts: readonly DraftRow[]) => ({
-      drafts,
-      viewer: { homeZone: undefined },
-    });
-    const reading = listOf([row("filled"), row("reading")]);
+    const reading = listOf([row("filled"), inTime]);
     const done = listOf([row("filled"), row("needs-you")]);
     expect(draftsPollMs(reading)).toBe(3000);
     expect(draftsPollMs(done)).toBe(false);
     expect(draftsPollMs(listOf([]))).toBe(false);
     expect(draftsPollMs(undefined)).toBe(false);
+  });
+
+  it("asks every half minute once every read still owed is past its two minutes (#2392)", () => {
+    expect(LATE_DRAFTS_POLL_MS).toBe(30_000);
+    const missed: DraftRow = {
+      ...row("reading"),
+      read: { id: "r2", state: "missed" },
+    };
+    const filled: DraftRow = {
+      ...row("reading"),
+      read: { id: "r3", state: "filled" },
+    };
+    const late = listOf([row("filled"), missed]);
+    expect(draftsPollMs(late)).toBe(30_000);
+    expect(draftsPollMs(listOf([filled]))).toBe(30_000);
+    // A READING row always carries its read; one without is asked slowly.
+    const bare = listOf([row("reading")]);
+    expect(draftsPollMs(bare)).toBe(30_000);
+    expect(draftsPollMs(listOf([missed, inTime]))).toBe(3000);
   });
 });
 
@@ -294,10 +319,12 @@ describe("draftLink", () => {
     });
   });
 
-  it("opens a read that ended with what it found, and no poll", () => {
+  // READING on the list may be past the two minutes F waits (#2392): no
+  // poll means nothing fills over what the runner types.
+  it("opens a read past its two minutes, or ended, with what it found and no poll", () => {
     for (const state of ["filled", "missed"] as const) {
       const done = {
-        ...row("needs-you", { brand: "Bandit" }),
+        ...row("reading", { brand: "Bandit" }),
         read: { id: "r2", state },
       };
       expect(draftLink(done, poll, CHICAGO)).toStrictEqual({

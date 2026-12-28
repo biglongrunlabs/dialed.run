@@ -67,12 +67,9 @@ type Request = (input: {
 }) => Promise<TakedownRequestResult>;
 
 /**
- * `/takedown` (design 136, decision D-117): how to ask for an intimate
- * image shared without consent to come down, for anyone, with or without
- * an account. Round 35 #58e draws it: Au5's composition — Turnstile
- * directly above the primary, one receipt. The grey words the board draws
- * in each field are its hint here, since a field never carries a
- * placeholder.
+ * `/takedown` (D-117): how to ask for an intimate image shared without
+ * consent to come down, for anyone, with or without an account. The board's
+ * grey words are hints, since a field never carries a placeholder.
  */
 export function TakedownRequest({
   siteKey,
@@ -88,12 +85,16 @@ export function TakedownRequest({
 }>): JSX.Element {
   const [draft, setDraft] = useState({ ...BLANK, location });
   const { email, signature, posterUsername, isAttested } = draft;
+  const { idempotencyKey, rotate } = useIdempotencyKey();
   const edit =
     <Key extends keyof Draft>(key: Key) =>
     (value: Draft[Key]) => {
       setDraft((before) => ({ ...before, [key]: value }));
+      // A changed request is another one. Under the first one's key a
+      // corrected link was answered with "We have your request", and the
+      // wrong link kept, when the first answer was lost (#2288).
+      rotate();
     };
-  const { idempotencyKey } = useIdempotencyKey();
   const [outcome, setOutcome] = useState<TakedownRequestResult>();
   // A token works once: each request takes it, and the widget answers again.
   const turnstile = useTurnstileToken();
@@ -105,7 +106,6 @@ export function TakedownRequest({
       request({ data: { ...values, turnstileToken: turnstile.take() } }),
     onSuccess: setOutcome,
   });
-  // The receipt takes the panel's title (R55·181).
   if (outcome?.status === "received") return <Receipt email={email} />;
   const plainField = (
     key: "location" | "posterUsername" | "description",

@@ -10,15 +10,12 @@ import { bellStateFn } from "../modules/notifications/functions";
 import { requiresOnboardingQuery } from "../modules/onboarding/functions";
 
 /**
- * The marketing page, and the door into onboarding (R-52).
+ * The landing page, and the door into onboarding (R-52).
  *
  * A signed-in runner who has not finished onboarding is sent to O1 from
- * here rather than only at signup, because every step past O1 is skippable
- * and bailing therefore has to be recoverable — a one-shot redirect at
- * account creation strands the exact person the skippable design invites.
- * A signed-out visitor is never redirected: this is the only page they can
- * see. A runner with no handle never gets this far: the root route sends
- * them to O0 first, whatever else is unfinished (round 26 #7).
+ * here, not only at signup: every step past O1 is skippable, so bailing
+ * has to be recoverable. A signed-out visitor is never redirected. The
+ * root route has already sent a runner with no handle to O0.
  */
 export const Route = createFileRoute("/")({
   loader: async () => {

@@ -1,7 +1,8 @@
 /**
  * What replay measures (design 194, "Engine releases"). Every measure is a
- * count of hits over a count of cases it could judge, so two versions are
- * compared on the same footing and an empty measure is visibly empty.
+ * count of hits over a count of what it could judge (cases, or for dialed
+ * agreement the groups worn), so two versions are compared on the same
+ * footing and an empty measure is visibly empty.
  */
 import type { UiGroup, VerdictValue } from "../../../lib/contracts";
 import type { TempRange } from "../../../lib/contracts/thermal";
@@ -20,9 +21,9 @@ export interface Share {
 }
 
 /**
- * Direction on misses. `noCall` counts the cases it could not judge: the
- * Call offered no kit, or no piece on either side carried an estimate.
- * They are kept apart from misses, so they sit outside `of`.
+ * Direction on misses. `noCall` counts the cases it could not judge: the Call
+ * offered no kit, or no group of pieces could be compared. They are kept apart
+ * from misses, so they sit outside `of`.
  */
 export interface DirectionShare extends Share {
   noCall: number;

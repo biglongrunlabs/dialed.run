@@ -3,11 +3,11 @@ import XCTest
 /// Log in (iOS-2 item 1; design 415).
 final class SignInScreenTests: XCTestCase {
   @MainActor
-  func testSigningInOpensTheCloset() {
+  func testSigningInOpensTheFeed() {
     let page = launchStubbed("signedOut", on: "logIn")
     keepScreenshot(of: page.app, "log in")
     signIn(page)
-    expect(page.screen("closet"), "the closet", within: .session)
+    expect(page.screen("feed"), "the feed", within: .session)
     XCTAssertFalse(page.screen("logIn").exists)
   }
 

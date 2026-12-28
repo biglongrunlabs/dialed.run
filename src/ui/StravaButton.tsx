@@ -7,27 +7,19 @@ import { PendingLabel } from "./form";
 import { Mono } from "./Mono";
 
 /**
- * Strava's official "Connect with Strava" button (task 127, STR-7; design
- * round 26, item 21), for T1 and O3 — which is why it lives here: two
- * modules draw it, and neither may reach into the other.
+ * Strava's official "Connect with Strava" button. Draw it through
+ * `StravaConsent`, which puts the disclosure in front of it.
  *
- * **The button is the link.** Strava's orange asset, 48 tall and
- * unaltered, used as the image file (`public/strava/`, with Strava's terms
- * beside it), wrapped in our `<a>` — whose accessible name is the image's
- * alt, "Connect with Strava". Focus is rule 06 in the square style, which
- * `ui/a11y.css` gives every link. It leaves through `/runs/strava-connect`,
- * which mints the OAuth nonce and redirects to Strava's `/oauth/authorize`;
- * `reloadDocument`, because that is a server redirect and not a screen.
+ * Strava's terms (`public/strava/NOTICE.txt`) forbid altering the asset, so it
+ * is used as the image file, 48 tall, and the in-flight words show beside it,
+ * never on it. There is no "Powered by Strava" mark because we show no Strava
+ * data.
  *
- * **While OAuth is in flight our brackets show beside it** — `[ Connecting
- * ]` — and the asset never changes: we never swap Strava's label, and
- * there is no "Powered by Strava" mark because we show no Strava data.
+ * `reloadDocument`, because `/runs/strava-connect` is a server redirect and
+ * not a screen.
  *
- * `data-part="strava-button"` is the one palette exemption besides the
- * Google button: its orange is Strava's, not T1's.
- *
- * `from` names a screen other than T1 the trip started on (P3), so a
- * refused receipt's Try again goes back there (round 39, #66).
+ * `from` names a screen other than T1 the trip started on (P3), so a refused
+ * receipt's Try again goes back there.
  */
 export function StravaButton({
   from,

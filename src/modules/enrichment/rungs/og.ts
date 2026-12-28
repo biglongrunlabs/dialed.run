@@ -4,23 +4,13 @@ import { readPage, type PageRead } from "../html";
 
 /**
  * The Open Graph rung: the last deterministic one, and the least ambitious.
+ * OG tags exist so a link renders nicely in a chat app, so almost every
+ * page has them and they carry little. This rung is what stops a page
+ * yielding *nothing*.
  *
- * OG tags exist so a link renders nicely in a chat app, which is why almost
- * every page has them and why they carry so little — a title, an image, a
- * description written for a preview card. There is no `material`, no brand
- * field, no composition. This rung is what stops a page yielding *nothing*.
- *
- * **It does not read `og:description`, deliberately.** A description is
- * marketing prose, and a composition parser asked only for a percentage beside
- * words — "20% off" would become a fibre called `off`. Telling a composition
- * from a discount is a semantic judgement, so prose belongs to the model
- * rung and this one stays with what is declared.
- *
- * **Read through the tokenizer, not a pattern** — see `../html.ts` for the
- * measurement. `content=["']([^"']*)["']` stopped at the first apostrophe,
- * so `Men's WoolTech Half Tights` reached the row as `Men` on nine of the
- * 22 eval pages, and `Arc'teryx` as `Arc`. A meta tag's attributes come
- * out of the tokenizer in any order, in either quote, decoded.
+ * **It does not read `og:description`, deliberately.** That is marketing
+ * prose, where telling a composition from "20% off" is a semantic
+ * judgement, so it belongs to the model rung.
  */
 
 const OG = "og:";
@@ -66,10 +56,6 @@ function pageName(
   return wordsOf(ogTitle).some((word) => known.has(word)) ? ogTitle : title;
 }
 
-/**
-The letters-and-digits runs, in lower case: split at every other
-character, with the empty strings between two of them dropped.
-*/
 export function wordsOf(text: string): string[] {
   return text
     .toLowerCase()
@@ -83,10 +69,9 @@ export const openGraphExtractor: PageExtractor = {
     const page = readPage(html);
     const tags = openGraph(page.metas);
     const name = pageName(url, tags.get("title"), page.title);
-    // `og:site_name` is the shop, which is the brand often enough to be
-    // worth taking and wrong often enough to be worth saying so: on a
-    // multi-brand retailer it is the retailer. A later rung, or a human,
-    // overrides it — extraction only ever fills what is blank.
+    // `og:site_name` is the shop: often the brand, but on a multi-brand
+    // retailer it is the retailer. The rungs before this one win, so it
+    // counts only where they name no brand.
     const brand = tags.get("site_name");
     const imageUrl = tags.get("image");
 

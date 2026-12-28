@@ -1,24 +1,16 @@
 /**
- * What the read API answers (design 346 §Endpoints), as a caller parses
- * it. Every list is `{ data, next, scope }`, `next` absent on the last
- * page, and one object `{ data, scope }`; members are camelCase; instants are ISO 8601.
+ * What the read API answers, as a caller parses it.
  *
- * **One schema per scope.** A token's scope (`everything` or
- * `shared_and_public`) decides what it reads, and each scope's shape is
- * pinned on its own (`test/lib/api-v1-reads.test.ts`), so a field added later
- * is given to a scope on purpose. The API parses each answer through its
- * scope's schema before sending it: a strict object refuses a member it
- * does not name, so a field one scope must not see cannot leak by a
- * slip in a read.
+ * **One schema per scope.** A token's scope decides what it reads, and each
+ * scope's shape is pinned on its own (`test/lib/api-v1-reads.test.ts`), so a
+ * new field is given to a scope on purpose. Each answer is parsed through
+ * its scope's schema before it is sent: a strict object refuses a member it
+ * does not name, so a slip in a read cannot leak one.
  *
- * Every leaf is bounded where it is built (a string's length or enum, a
- * number's range, an array's size): the shapes are also the API's
- * contract with callers, and nothing in them is open.
+ * Every leaf is bounded where it is built, and each schema is built on call.
  *
- * Each schema is built on call, not at module load (design 363).
- *
- * A contract between deploys and with every caller: within `/v1/` a member
- * is never renamed or repurposed, and only new optional members are added.
+ * A contract with every caller: within `/v1/` a member is never renamed or
+ * repurposed, and only new optional members are added.
  */
 import { z } from "zod";
 
@@ -35,7 +27,7 @@ The most rows a page holds, and how many a page holds when `limit` is not given.
 export const PAGE_MAX = 200;
 
 /**
-A ULID's length: every id the API names is one.
+A ULID's length.
 */
 const ID_LENGTH = 26;
 
@@ -77,7 +69,7 @@ const ULID = /^[0-9A-HJKMNP-TV-Z]+$/u;
 const BASE64URL = /^[\w-]+$/u;
 
 /**
-An id as a path parameter: a ULID, refused with a 404 otherwise.
+An id that is a ULID. A path parameter that is not one is a 404.
 */
 export function apiIdSchema() {
   return z.string().min(ID_LENGTH).max(ID_LENGTH).regex(ULID);
@@ -87,16 +79,10 @@ export function instantSchema() {
   return z.iso.datetime().max(INSTANT_LENGTH);
 }
 
-/**
-An instant in unix seconds, as the API writes it.
-*/
 export function apiInstant(seconds: number): string {
   return new Date(seconds * 1000).toISOString();
 }
 
-/**
-An instant that may not be there: the API's instant, or nothing.
-*/
 export function apiInstantIfAny(
   seconds: number | undefined,
 ): string | undefined {
@@ -113,15 +99,11 @@ export function apiNull(): null {
 
 /**
  * The names the OpenAPI document gives the schemas more than one answer
- * holds (design 346, PR 5): a registry of its own, never zod's global
- * one, since every schema here is built on call and a second build would
- * register each id again. The document's build makes one, hands it to
- * the operation table, and reads it back with
- * `z.toJSONSchema(answer, { metadata: names })`, which then writes a
- * `$ref` to `#/$defs/<id>` wherever a named schema stands.
+ * holds. Never zod's global registry: every schema here is built on call,
+ * and a second build would register each id again.
  *
- * An id is never a row's id followed by a scope (`PieceEverything`):
- * the document names each row's answer that way.
+ * Never name one for a row's id followed by a scope (`PieceEverything`): the
+ * document names each row's answer that way.
  */
 export type ApiSchemaNames = z.core.$ZodRegistry<{ id: string }>;
 
@@ -129,9 +111,6 @@ export function apiSchemaNames(): ApiSchemaNames {
   return z.registry<{ id: string }>();
 }
 
-/**
-`schema`, named `id` in `names`.
-*/
 export function named<Schema extends z.ZodType>(
   names: ApiSchemaNames,
   id: string,
@@ -141,18 +120,11 @@ export function named<Schema extends z.ZodType>(
   return schema;
 }
 
-/**
-What an answer holds, for each scope a token may have.
-*/
 interface ByScope<Everything, SharedAndPublic> {
   readonly everything: Everything;
   readonly shared_and_public: SharedAndPublic;
 }
 
-/**
- * Each scope's schema, named for the document: `<name>Everything` and
- * `<name>SharedAndPublic`.
- */
 export function namedByScope<
   Everything extends z.ZodType,
   SharedAndPublic extends z.ZodType,
@@ -179,9 +151,8 @@ export function cursorOf(id: string): string {
 }
 
 /**
- * A `cursor` and `limit` as a query gives them. A cursor that is not one
- * the API makes, or does not decode to an id, is refused as `cursor` (a
- * 400), as is a `limit` that is not a whole number from 1 to `PAGE_MAX`.
+ * A `cursor` and `limit` as a query gives them. A cursor the API does not
+ * make, or one that decodes to no id, is a 400.
  */
 export function pageQueryShape() {
   return {
@@ -196,9 +167,6 @@ export function pageQueryShape() {
   };
 }
 
-/**
-A `limit` as a query gives it: a whole number from 1 to `PAGE_MAX`.
-*/
 export function limitSchema() {
   return z
     .string()
@@ -208,10 +176,6 @@ export function limitSchema() {
     .pipe(z.number().int().min(1).max(PAGE_MAX));
 }
 
-/**
- * A page of `item` under `scope`: at most `PAGE_MAX` of them, and the
- * following page's cursor, absent on the last page.
- */
 export function pageSchema<S extends ApiTokenScope, Item extends z.ZodType>(
   scope: S,
   item: Item,
@@ -244,9 +208,8 @@ export function pagesByScope<
 }
 
 /**
- * What every piece the API answers holds, whoever reads it (design 374,
- * the owner's ruling 2): a token's piece here, and the app's closet
- * piece (`./closet.ts`), which extends it.
+ * What every piece the API answers holds; the app's closet piece
+ * (`./closet.ts`) extends it.
  */
 export function pieceCoreShape() {
   return {
@@ -265,10 +228,8 @@ export function pieceCoreShape() {
 }
 
 /**
- * A piece (design 130 §Pieces, design 346's indicators): the closet's
- * facts, and whether it is on a shared run, on a public run, and whether
- * its runner's closet is public on the web. Its model follows its brand,
- * as it always has on the wire.
+ * A piece as a token reads it. `model` follows `brand` because it always has
+ * on the wire.
  */
 function pieceShape() {
   const { id, name, brand, ...core } = pieceCoreShape();
@@ -301,17 +262,10 @@ export type ApiPiece = z.infer<
 
 type PieceSchemas = ReturnType<typeof pieceSchemas>;
 
-/**
- * `/v1/pieces`: a page of the closet, newest first, by scope, over
- * `pieces`.
- */
 export function piecesPageSchemas(pieces: PieceSchemas = pieceSchemas()) {
   return pagesByScope(pieces, CURSOR_MAX);
 }
 
-/**
-`/v1/pieces/{pieceId}`: one piece, by scope, over `pieces`.
-*/
 export function onePieceSchemas(pieces: PieceSchemas = pieceSchemas()) {
   return {
     everything: z.strictObject({
