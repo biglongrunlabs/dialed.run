@@ -7,6 +7,7 @@ import {
   RUN_METERS_MAX,
   RUN_SECONDS_MAX,
 } from "../../../src/lib/contracts/runs";
+import { ROW_ID_MAX } from "../../../src/lib/ids";
 import { type CorpusInput, valuesOf, whole } from "./input";
 
 const RUN_ID = "01KB3WZ5R0A1B2C3D4E5F6G7H8";
@@ -148,6 +149,28 @@ const pieceInputs = [
     "colder than it can be for": -150.5,
     "a temperature that is text": "5",
   }),
+  ...topWith("estTempHighC", {
+    "the warmest it is for": 150,
+    "warmer than it can be for": 150.5,
+  }),
+  ...topWith("productId", {
+    "a product's id": PIECE_ID,
+    "the longest product's id": "p".repeat(ROW_ID_MAX),
+    "a product's id one character too long": "p".repeat(ROW_ID_MAX + 1),
+  }),
+  ...topWith("colorName", { "a color name that is not one": "obsidian" }),
+  ...topWith("visibilityLevel", {
+    "a visibility that is not one": "invisible",
+  }),
+  ...topWith("gender", {
+    "a cut for children": "kids",
+    "a cut that is not one": "any",
+  }),
+  ...topWith("layer", { "a layer that is not one": "middle" }),
+  ...topWith("weight", { "a weight that is not one": "featherweight" }),
+  ...topWith("fabric", { "a fabric that is not one": "chainmail" }),
+  ...topWith("windResistant", { "wind resistance in words": "true" }),
+  ...topWith("waterResistant", { "water resistance in words": "true" }),
 ];
 
 /**

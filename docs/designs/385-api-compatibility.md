@@ -16,7 +16,7 @@ rules to zod's.
 with an earlier one through oasdiff and fails on a break. I ran 36 kinds of
 change through oasdiff 1.43.0. An enum that gains a value is not reported,
 because ours are open (the plan's step 2). Its default levels are wrong for us
-in two places, which `scripts/api-compat/levels.txt` corrects:
+in four places, which `scripts/api-compat/levels.txt` corrects:
 
 - **A new kind in an open `oneOf`** is an error by default, and oasdiff does not
   see the `{}` beside it. It goes to info: the drift test already refuses a
@@ -24,19 +24,37 @@ in two places, which `scripts/api-compat/levels.txt` corrects:
   #2135) would fail the check.
 - **A removed query parameter** is a warning by default. It goes to error,
   since our rows answer 400 to a parameter they do not declare.
+- **A kind or an enum value that is gone or renamed in an answer** is info by
+  default. It goes to error: an installed app reads the new one without
+  failing, and can show nothing for it.
+- **A changed pattern on what the app sends** is a warning by default, because
+  oasdiff cannot tell a pattern that takes less from one that takes more. It
+  goes to error, so each is looked at. A looser one is an accepted line.
 
-The script first proves itself on six changes whose answers are known, so an
-oasdiff release or a level that stopped telling them apart fails the job. A
+**A body's union members are components**, as an answer's are
+(`AddClosetPieceBodyGarmentTop`), but closed. oasdiff pairs components by name.
+Members written in place it cannot pair once a change reaches all eight garment
+categories, so it reported eight removed and eight added: a safe change failed,
+and the line that accepted it would have let a real break through.
+
+The script first proves itself on changes whose answers are known, at least one
+for each line of `levels.txt`, so an oasdiff release or a level that stopped
+telling them apart fails the job. A
 break made on purpose is one line in `openapi/accepted-breaks.md`.
 
 Not caught, and harmless to an installed app: a renamed `operationId`, an
 optional member removed, a new problem code on a status it already answers.
 
+Not caught, and not harmless: a rule zod holds in a refinement, such as
+`productUrl`'s link check. It is not in `v1.json`, so no level can see it. The
+corpus shows it, in the diff of its verdicts.
+
 **The corpus** is `openapi/validation-corpus.json`: inputs written by hand in
 `test/api/validation-corpus/`, each with the verdict of the operation's
 own schema (no issues, or each issue's path and code). `npm run openapi`
 writes it beside the contract. A test fails while an operation the app calls
-takes a member with no refused input. The token's rows are left out: the app
+takes a member with no refused input, members inside a garment or a list among
+them. The token's rows are left out: the app
 never calls them. PLAT-13 replays it. zod counts a length in code points, and
 Swift's `String.count` does not, so the corpus has a password of flags at the
 limit and one past it.
@@ -61,12 +79,14 @@ these paths, so a pull request that touches none of them would wait for it forev
 ## Contract touches
 
 Schema, routes, bindings, screens: **none**. No answer or input of `/v1`
-changes.
+changes. `v1.json` names the eight garment bodies as components, so the Swift
+client is generated again; `api:compat` finds no break in it.
 
 ## Test plan
 
 - `test/api/validation-corpus.test.ts` (vitest, worker): the committed file is
-  the schemas' verdicts; every member the app sends has a refused input; no
+  the schemas' verdicts; every member the app sends, at any depth, has a
+  refused input; no
   input for a part its row does not read; names are unique.
 - `scripts/api-compat.sh` is tested by its own probes on every run. By hand: a
   removed response member fails, the pending `/v1` branches pass, and a bad

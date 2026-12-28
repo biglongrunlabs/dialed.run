@@ -1814,915 +1814,43 @@
                   "garment": {
                     "oneOf": [
                       {
-                        "type": "object",
-                        "properties": {
-                          "name": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 80
-                          },
-                          "brand": {
-                            "type": "string",
-                            "maxLength": 60
-                          },
-                          "size": {
-                            "type": "string",
-                            "maxLength": 20
-                          },
-                          "color": {
-                            "type": "string",
-                            "maxLength": 30
-                          },
-                          "colorName": {
-                            "type": "string",
-                            "enum": [
-                              "black",
-                              "white",
-                              "grey",
-                              "navy",
-                              "brown",
-                              "beige",
-                              "red",
-                              "orange",
-                              "yellow",
-                              "green",
-                              "blue",
-                              "purple",
-                              "pink"
-                            ]
-                          },
-                          "colorHex": {
-                            "type": "string",
-                            "maxLength": 7,
-                            "pattern": "#[0-9a-f]{6}"
-                          },
-                          "visibilityLevel": {
-                            "type": "string",
-                            "enum": [
-                              "plain",
-                              "reflective",
-                              "hi_viz"
-                            ]
-                          },
-                          "productUrl": {
-                            "type": "string",
-                            "maxLength": 2048
-                          },
-                          "productId": {
-                            "type": "string",
-                            "maxLength": 64
-                          },
-                          "gender": {
-                            "type": "string",
-                            "enum": [
-                              "men",
-                              "women",
-                              "unisex",
-                              "kids"
-                            ]
-                          },
-                          "estTempLowC": {
-                            "type": "number",
-                            "minimum": -150,
-                            "maximum": 150
-                          },
-                          "estTempHighC": {
-                            "type": "number",
-                            "minimum": -150,
-                            "maximum": 150
-                          },
-                          "layer": {
-                            "type": "string",
-                            "enum": [
-                              "base",
-                              "mid",
-                              "outer"
-                            ]
-                          },
-                          "weight": {
-                            "type": "string",
-                            "enum": [
-                              "light",
-                              "mid",
-                              "heavy"
-                            ]
-                          },
-                          "fabric": {
-                            "type": "string",
-                            "enum": [
-                              "synthetic",
-                              "merino",
-                              "cotton",
-                              "blend",
-                              "down"
-                            ]
-                          },
-                          "windResistant": {
-                            "type": "boolean"
-                          },
-                          "waterResistant": {
-                            "type": "boolean"
-                          },
-                          "category": {
-                            "type": "string",
-                            "const": "top"
-                          },
-                          "type": {
-                            "type": "string",
-                            "enum": [
-                              "singlet",
-                              "tee",
-                              "longSleeve",
-                              "halfZip",
-                              "jacket",
-                              "vest",
-                              "sportsBra"
-                            ]
-                          }
-                        },
-                        "required": [
-                          "name",
-                          "category"
-                        ],
-                        "additionalProperties": false
+                        "$ref": "#/components/schemas/AddClosetPieceBodyGarmentTop"
                       },
                       {
-                        "type": "object",
-                        "properties": {
-                          "name": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 80
-                          },
-                          "brand": {
-                            "type": "string",
-                            "maxLength": 60
-                          },
-                          "size": {
-                            "type": "string",
-                            "maxLength": 20
-                          },
-                          "color": {
-                            "type": "string",
-                            "maxLength": 30
-                          },
-                          "colorName": {
-                            "type": "string",
-                            "enum": [
-                              "black",
-                              "white",
-                              "grey",
-                              "navy",
-                              "brown",
-                              "beige",
-                              "red",
-                              "orange",
-                              "yellow",
-                              "green",
-                              "blue",
-                              "purple",
-                              "pink"
-                            ]
-                          },
-                          "colorHex": {
-                            "type": "string",
-                            "maxLength": 7,
-                            "pattern": "#[0-9a-f]{6}"
-                          },
-                          "visibilityLevel": {
-                            "type": "string",
-                            "enum": [
-                              "plain",
-                              "reflective",
-                              "hi_viz"
-                            ]
-                          },
-                          "productUrl": {
-                            "type": "string",
-                            "maxLength": 2048
-                          },
-                          "productId": {
-                            "type": "string",
-                            "maxLength": 64
-                          },
-                          "gender": {
-                            "type": "string",
-                            "enum": [
-                              "men",
-                              "women",
-                              "unisex",
-                              "kids"
-                            ]
-                          },
-                          "estTempLowC": {
-                            "type": "number",
-                            "minimum": -150,
-                            "maximum": 150
-                          },
-                          "estTempHighC": {
-                            "type": "number",
-                            "minimum": -150,
-                            "maximum": 150
-                          },
-                          "layer": {
-                            "type": "string",
-                            "enum": [
-                              "base",
-                              "mid",
-                              "outer"
-                            ]
-                          },
-                          "weight": {
-                            "type": "string",
-                            "enum": [
-                              "light",
-                              "mid",
-                              "heavy"
-                            ]
-                          },
-                          "fabric": {
-                            "type": "string",
-                            "enum": [
-                              "synthetic",
-                              "merino",
-                              "cotton",
-                              "blend",
-                              "down"
-                            ]
-                          },
-                          "windResistant": {
-                            "type": "boolean"
-                          },
-                          "waterResistant": {
-                            "type": "boolean"
-                          },
-                          "category": {
-                            "type": "string",
-                            "const": "bottom"
-                          },
-                          "type": {
-                            "type": "string",
-                            "enum": [
-                              "shorts",
-                              "halfTights",
-                              "tights"
-                            ]
-                          }
-                        },
-                        "required": [
-                          "name",
-                          "category"
-                        ],
-                        "additionalProperties": false
+                        "$ref": "#/components/schemas/AddClosetPieceBodyGarmentBottom"
                       },
                       {
-                        "type": "object",
-                        "properties": {
-                          "name": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 80
-                          },
-                          "brand": {
-                            "type": "string",
-                            "maxLength": 60
-                          },
-                          "size": {
-                            "type": "string",
-                            "maxLength": 20
-                          },
-                          "color": {
-                            "type": "string",
-                            "maxLength": 30
-                          },
-                          "colorName": {
-                            "type": "string",
-                            "enum": [
-                              "black",
-                              "white",
-                              "grey",
-                              "navy",
-                              "brown",
-                              "beige",
-                              "red",
-                              "orange",
-                              "yellow",
-                              "green",
-                              "blue",
-                              "purple",
-                              "pink"
-                            ]
-                          },
-                          "colorHex": {
-                            "type": "string",
-                            "maxLength": 7,
-                            "pattern": "#[0-9a-f]{6}"
-                          },
-                          "visibilityLevel": {
-                            "type": "string",
-                            "enum": [
-                              "plain",
-                              "reflective",
-                              "hi_viz"
-                            ]
-                          },
-                          "productUrl": {
-                            "type": "string",
-                            "maxLength": 2048
-                          },
-                          "productId": {
-                            "type": "string",
-                            "maxLength": 64
-                          },
-                          "gender": {
-                            "type": "string",
-                            "enum": [
-                              "men",
-                              "women",
-                              "unisex",
-                              "kids"
-                            ]
-                          },
-                          "estTempLowC": {
-                            "type": "number",
-                            "minimum": -150,
-                            "maximum": 150
-                          },
-                          "estTempHighC": {
-                            "type": "number",
-                            "minimum": -150,
-                            "maximum": 150
-                          },
-                          "category": {
-                            "type": "string",
-                            "const": "headwear"
-                          },
-                          "type": {
-                            "type": "string",
-                            "enum": [
-                              "cap",
-                              "beanie",
-                              "headband"
-                            ]
-                          },
-                          "weight": {
-                            "type": "string",
-                            "enum": [
-                              "light",
-                              "mid",
-                              "heavy"
-                            ]
-                          },
-                          "fabric": {
-                            "type": "string",
-                            "enum": [
-                              "synthetic",
-                              "merino",
-                              "cotton",
-                              "blend",
-                              "down"
-                            ]
-                          },
-                          "windResistant": {
-                            "type": "boolean"
-                          }
-                        },
-                        "required": [
-                          "name",
-                          "category"
-                        ],
-                        "additionalProperties": false
+                        "$ref": "#/components/schemas/AddClosetPieceBodyGarmentHeadwear"
                       },
                       {
-                        "type": "object",
-                        "properties": {
-                          "name": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 80
-                          },
-                          "brand": {
-                            "type": "string",
-                            "maxLength": 60
-                          },
-                          "size": {
-                            "type": "string",
-                            "maxLength": 20
-                          },
-                          "color": {
-                            "type": "string",
-                            "maxLength": 30
-                          },
-                          "colorName": {
-                            "type": "string",
-                            "enum": [
-                              "black",
-                              "white",
-                              "grey",
-                              "navy",
-                              "brown",
-                              "beige",
-                              "red",
-                              "orange",
-                              "yellow",
-                              "green",
-                              "blue",
-                              "purple",
-                              "pink"
-                            ]
-                          },
-                          "colorHex": {
-                            "type": "string",
-                            "maxLength": 7,
-                            "pattern": "#[0-9a-f]{6}"
-                          },
-                          "visibilityLevel": {
-                            "type": "string",
-                            "enum": [
-                              "plain",
-                              "reflective",
-                              "hi_viz"
-                            ]
-                          },
-                          "productUrl": {
-                            "type": "string",
-                            "maxLength": 2048
-                          },
-                          "productId": {
-                            "type": "string",
-                            "maxLength": 64
-                          },
-                          "gender": {
-                            "type": "string",
-                            "enum": [
-                              "men",
-                              "women",
-                              "unisex",
-                              "kids"
-                            ]
-                          },
-                          "estTempLowC": {
-                            "type": "number",
-                            "minimum": -150,
-                            "maximum": 150
-                          },
-                          "estTempHighC": {
-                            "type": "number",
-                            "minimum": -150,
-                            "maximum": 150
-                          },
-                          "category": {
-                            "type": "string",
-                            "const": "neckwear"
-                          },
-                          "type": {
-                            "type": "string",
-                            "enum": [
-                              "neckGaiter"
-                            ]
-                          },
-                          "weight": {
-                            "type": "string",
-                            "enum": [
-                              "light",
-                              "mid",
-                              "heavy"
-                            ]
-                          },
-                          "fabric": {
-                            "type": "string",
-                            "enum": [
-                              "synthetic",
-                              "merino",
-                              "cotton",
-                              "blend",
-                              "down"
-                            ]
-                          }
-                        },
-                        "required": [
-                          "name",
-                          "category"
-                        ],
-                        "additionalProperties": false
+                        "$ref": "#/components/schemas/AddClosetPieceBodyGarmentNeckwear"
                       },
                       {
-                        "type": "object",
-                        "properties": {
-                          "name": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 80
-                          },
-                          "brand": {
-                            "type": "string",
-                            "maxLength": 60
-                          },
-                          "size": {
-                            "type": "string",
-                            "maxLength": 20
-                          },
-                          "color": {
-                            "type": "string",
-                            "maxLength": 30
-                          },
-                          "colorName": {
-                            "type": "string",
-                            "enum": [
-                              "black",
-                              "white",
-                              "grey",
-                              "navy",
-                              "brown",
-                              "beige",
-                              "red",
-                              "orange",
-                              "yellow",
-                              "green",
-                              "blue",
-                              "purple",
-                              "pink"
-                            ]
-                          },
-                          "colorHex": {
-                            "type": "string",
-                            "maxLength": 7,
-                            "pattern": "#[0-9a-f]{6}"
-                          },
-                          "visibilityLevel": {
-                            "type": "string",
-                            "enum": [
-                              "plain",
-                              "reflective",
-                              "hi_viz"
-                            ]
-                          },
-                          "productUrl": {
-                            "type": "string",
-                            "maxLength": 2048
-                          },
-                          "productId": {
-                            "type": "string",
-                            "maxLength": 64
-                          },
-                          "gender": {
-                            "type": "string",
-                            "enum": [
-                              "men",
-                              "women",
-                              "unisex",
-                              "kids"
-                            ]
-                          },
-                          "estTempLowC": {
-                            "type": "number",
-                            "minimum": -150,
-                            "maximum": 150
-                          },
-                          "estTempHighC": {
-                            "type": "number",
-                            "minimum": -150,
-                            "maximum": 150
-                          },
-                          "category": {
-                            "type": "string",
-                            "const": "gloves"
-                          },
-                          "type": {
-                            "type": "string",
-                            "enum": [
-                              "gloves"
-                            ]
-                          },
-                          "weight": {
-                            "type": "string",
-                            "enum": [
-                              "light",
-                              "mid",
-                              "heavy"
-                            ]
-                          },
-                          "windResistant": {
-                            "type": "boolean"
-                          },
-                          "waterResistant": {
-                            "type": "boolean"
-                          }
-                        },
-                        "required": [
-                          "name",
-                          "category"
-                        ],
-                        "additionalProperties": false
+                        "$ref": "#/components/schemas/AddClosetPieceBodyGarmentGloves"
                       },
                       {
-                        "type": "object",
-                        "properties": {
-                          "name": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 80
-                          },
-                          "brand": {
-                            "type": "string",
-                            "maxLength": 60
-                          },
-                          "size": {
-                            "type": "string",
-                            "maxLength": 20
-                          },
-                          "color": {
-                            "type": "string",
-                            "maxLength": 30
-                          },
-                          "colorName": {
-                            "type": "string",
-                            "enum": [
-                              "black",
-                              "white",
-                              "grey",
-                              "navy",
-                              "brown",
-                              "beige",
-                              "red",
-                              "orange",
-                              "yellow",
-                              "green",
-                              "blue",
-                              "purple",
-                              "pink"
-                            ]
-                          },
-                          "colorHex": {
-                            "type": "string",
-                            "maxLength": 7,
-                            "pattern": "#[0-9a-f]{6}"
-                          },
-                          "visibilityLevel": {
-                            "type": "string",
-                            "enum": [
-                              "plain",
-                              "reflective",
-                              "hi_viz"
-                            ]
-                          },
-                          "productUrl": {
-                            "type": "string",
-                            "maxLength": 2048
-                          },
-                          "productId": {
-                            "type": "string",
-                            "maxLength": 64
-                          },
-                          "gender": {
-                            "type": "string",
-                            "enum": [
-                              "men",
-                              "women",
-                              "unisex",
-                              "kids"
-                            ]
-                          },
-                          "estTempLowC": {
-                            "type": "number",
-                            "minimum": -150,
-                            "maximum": 150
-                          },
-                          "estTempHighC": {
-                            "type": "number",
-                            "minimum": -150,
-                            "maximum": 150
-                          },
-                          "category": {
-                            "type": "string",
-                            "const": "socks"
-                          },
-                          "type": {
-                            "type": "string",
-                            "enum": [
-                              "socks"
-                            ]
-                          },
-                          "weight": {
-                            "type": "string",
-                            "enum": [
-                              "light",
-                              "mid",
-                              "heavy"
-                            ]
-                          },
-                          "fabric": {
-                            "type": "string",
-                            "enum": [
-                              "synthetic",
-                              "merino",
-                              "cotton",
-                              "blend",
-                              "down"
-                            ]
-                          }
-                        },
-                        "required": [
-                          "name",
-                          "category"
-                        ],
-                        "additionalProperties": false
+                        "$ref": "#/components/schemas/AddClosetPieceBodyGarmentSocks"
                       },
                       {
-                        "type": "object",
-                        "properties": {
-                          "name": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 80
-                          },
-                          "brand": {
-                            "type": "string",
-                            "maxLength": 60
-                          },
-                          "size": {
-                            "type": "string",
-                            "maxLength": 20
-                          },
-                          "color": {
-                            "type": "string",
-                            "maxLength": 30
-                          },
-                          "colorName": {
-                            "type": "string",
-                            "enum": [
-                              "black",
-                              "white",
-                              "grey",
-                              "navy",
-                              "brown",
-                              "beige",
-                              "red",
-                              "orange",
-                              "yellow",
-                              "green",
-                              "blue",
-                              "purple",
-                              "pink"
-                            ]
-                          },
-                          "colorHex": {
-                            "type": "string",
-                            "maxLength": 7,
-                            "pattern": "#[0-9a-f]{6}"
-                          },
-                          "visibilityLevel": {
-                            "type": "string",
-                            "enum": [
-                              "plain",
-                              "reflective",
-                              "hi_viz"
-                            ]
-                          },
-                          "productUrl": {
-                            "type": "string",
-                            "maxLength": 2048
-                          },
-                          "productId": {
-                            "type": "string",
-                            "maxLength": 64
-                          },
-                          "gender": {
-                            "type": "string",
-                            "enum": [
-                              "men",
-                              "women",
-                              "unisex",
-                              "kids"
-                            ]
-                          },
-                          "estTempLowC": {
-                            "type": "number",
-                            "minimum": -150,
-                            "maximum": 150
-                          },
-                          "estTempHighC": {
-                            "type": "number",
-                            "minimum": -150,
-                            "maximum": 150
-                          },
-                          "category": {
-                            "type": "string",
-                            "const": "shoes"
-                          },
-                          "type": {
-                            "type": "string",
-                            "enum": [
-                              "shoes"
-                            ]
-                          },
-                          "waterResistant": {
-                            "type": "boolean"
-                          }
-                        },
-                        "required": [
-                          "name",
-                          "category"
-                        ],
-                        "additionalProperties": false
+                        "$ref": "#/components/schemas/AddClosetPieceBodyGarmentShoes"
                       },
                       {
-                        "type": "object",
-                        "properties": {
-                          "name": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 80
-                          },
-                          "brand": {
-                            "type": "string",
-                            "maxLength": 60
-                          },
-                          "size": {
-                            "type": "string",
-                            "maxLength": 20
-                          },
-                          "color": {
-                            "type": "string",
-                            "maxLength": 30
-                          },
-                          "colorName": {
-                            "type": "string",
-                            "enum": [
-                              "black",
-                              "white",
-                              "grey",
-                              "navy",
-                              "brown",
-                              "beige",
-                              "red",
-                              "orange",
-                              "yellow",
-                              "green",
-                              "blue",
-                              "purple",
-                              "pink"
-                            ]
-                          },
-                          "colorHex": {
-                            "type": "string",
-                            "maxLength": 7,
-                            "pattern": "#[0-9a-f]{6}"
-                          },
-                          "visibilityLevel": {
-                            "type": "string",
-                            "enum": [
-                              "plain",
-                              "reflective",
-                              "hi_viz"
-                            ]
-                          },
-                          "productUrl": {
-                            "type": "string",
-                            "maxLength": 2048
-                          },
-                          "productId": {
-                            "type": "string",
-                            "maxLength": 64
-                          },
-                          "gender": {
-                            "type": "string",
-                            "enum": [
-                              "men",
-                              "women",
-                              "unisex",
-                              "kids"
-                            ]
-                          },
-                          "estTempLowC": {
-                            "type": "number",
-                            "minimum": -150,
-                            "maximum": 150
-                          },
-                          "estTempHighC": {
-                            "type": "number",
-                            "minimum": -150,
-                            "maximum": 150
-                          },
-                          "category": {
-                            "type": "string",
-                            "const": "accessory"
-                          },
-                          "type": {
-                            "type": "string",
-                            "enum": [
-                              "sunglasses",
-                              "armSleeves"
-                            ]
-                          }
-                        },
-                        "required": [
-                          "name",
-                          "category"
-                        ],
-                        "additionalProperties": false
+                        "$ref": "#/components/schemas/AddClosetPieceBodyGarmentAccessory"
                       }
-                    ]
+                    ],
+                    "discriminator": {
+                      "propertyName": "category",
+                      "mapping": {
+                        "top": "#/components/schemas/AddClosetPieceBodyGarmentTop",
+                        "bottom": "#/components/schemas/AddClosetPieceBodyGarmentBottom",
+                        "headwear": "#/components/schemas/AddClosetPieceBodyGarmentHeadwear",
+                        "neckwear": "#/components/schemas/AddClosetPieceBodyGarmentNeckwear",
+                        "gloves": "#/components/schemas/AddClosetPieceBodyGarmentGloves",
+                        "socks": "#/components/schemas/AddClosetPieceBodyGarmentSocks",
+                        "shoes": "#/components/schemas/AddClosetPieceBodyGarmentShoes",
+                        "accessory": "#/components/schemas/AddClosetPieceBodyGarmentAccessory"
+                      }
+                    }
                   }
                 },
                 "required": [
@@ -8063,6 +7191,915 @@
         "required": [
           "data"
         ]
+      },
+      "AddClosetPieceBodyGarmentTop": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "brand": {
+            "type": "string",
+            "maxLength": 60
+          },
+          "size": {
+            "type": "string",
+            "maxLength": 20
+          },
+          "color": {
+            "type": "string",
+            "maxLength": 30
+          },
+          "colorName": {
+            "type": "string",
+            "enum": [
+              "black",
+              "white",
+              "grey",
+              "navy",
+              "brown",
+              "beige",
+              "red",
+              "orange",
+              "yellow",
+              "green",
+              "blue",
+              "purple",
+              "pink"
+            ]
+          },
+          "colorHex": {
+            "type": "string",
+            "maxLength": 7,
+            "pattern": "#[0-9a-f]{6}"
+          },
+          "visibilityLevel": {
+            "type": "string",
+            "enum": [
+              "plain",
+              "reflective",
+              "hi_viz"
+            ]
+          },
+          "productUrl": {
+            "type": "string",
+            "maxLength": 2048
+          },
+          "productId": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "gender": {
+            "type": "string",
+            "enum": [
+              "men",
+              "women",
+              "unisex",
+              "kids"
+            ]
+          },
+          "estTempLowC": {
+            "type": "number",
+            "minimum": -150,
+            "maximum": 150
+          },
+          "estTempHighC": {
+            "type": "number",
+            "minimum": -150,
+            "maximum": 150
+          },
+          "layer": {
+            "type": "string",
+            "enum": [
+              "base",
+              "mid",
+              "outer"
+            ]
+          },
+          "weight": {
+            "type": "string",
+            "enum": [
+              "light",
+              "mid",
+              "heavy"
+            ]
+          },
+          "fabric": {
+            "type": "string",
+            "enum": [
+              "synthetic",
+              "merino",
+              "cotton",
+              "blend",
+              "down"
+            ]
+          },
+          "windResistant": {
+            "type": "boolean"
+          },
+          "waterResistant": {
+            "type": "boolean"
+          },
+          "category": {
+            "type": "string",
+            "const": "top"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "singlet",
+              "tee",
+              "longSleeve",
+              "halfZip",
+              "jacket",
+              "vest",
+              "sportsBra"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "category"
+        ],
+        "additionalProperties": false
+      },
+      "AddClosetPieceBodyGarmentBottom": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "brand": {
+            "type": "string",
+            "maxLength": 60
+          },
+          "size": {
+            "type": "string",
+            "maxLength": 20
+          },
+          "color": {
+            "type": "string",
+            "maxLength": 30
+          },
+          "colorName": {
+            "type": "string",
+            "enum": [
+              "black",
+              "white",
+              "grey",
+              "navy",
+              "brown",
+              "beige",
+              "red",
+              "orange",
+              "yellow",
+              "green",
+              "blue",
+              "purple",
+              "pink"
+            ]
+          },
+          "colorHex": {
+            "type": "string",
+            "maxLength": 7,
+            "pattern": "#[0-9a-f]{6}"
+          },
+          "visibilityLevel": {
+            "type": "string",
+            "enum": [
+              "plain",
+              "reflective",
+              "hi_viz"
+            ]
+          },
+          "productUrl": {
+            "type": "string",
+            "maxLength": 2048
+          },
+          "productId": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "gender": {
+            "type": "string",
+            "enum": [
+              "men",
+              "women",
+              "unisex",
+              "kids"
+            ]
+          },
+          "estTempLowC": {
+            "type": "number",
+            "minimum": -150,
+            "maximum": 150
+          },
+          "estTempHighC": {
+            "type": "number",
+            "minimum": -150,
+            "maximum": 150
+          },
+          "layer": {
+            "type": "string",
+            "enum": [
+              "base",
+              "mid",
+              "outer"
+            ]
+          },
+          "weight": {
+            "type": "string",
+            "enum": [
+              "light",
+              "mid",
+              "heavy"
+            ]
+          },
+          "fabric": {
+            "type": "string",
+            "enum": [
+              "synthetic",
+              "merino",
+              "cotton",
+              "blend",
+              "down"
+            ]
+          },
+          "windResistant": {
+            "type": "boolean"
+          },
+          "waterResistant": {
+            "type": "boolean"
+          },
+          "category": {
+            "type": "string",
+            "const": "bottom"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "shorts",
+              "halfTights",
+              "tights"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "category"
+        ],
+        "additionalProperties": false
+      },
+      "AddClosetPieceBodyGarmentHeadwear": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "brand": {
+            "type": "string",
+            "maxLength": 60
+          },
+          "size": {
+            "type": "string",
+            "maxLength": 20
+          },
+          "color": {
+            "type": "string",
+            "maxLength": 30
+          },
+          "colorName": {
+            "type": "string",
+            "enum": [
+              "black",
+              "white",
+              "grey",
+              "navy",
+              "brown",
+              "beige",
+              "red",
+              "orange",
+              "yellow",
+              "green",
+              "blue",
+              "purple",
+              "pink"
+            ]
+          },
+          "colorHex": {
+            "type": "string",
+            "maxLength": 7,
+            "pattern": "#[0-9a-f]{6}"
+          },
+          "visibilityLevel": {
+            "type": "string",
+            "enum": [
+              "plain",
+              "reflective",
+              "hi_viz"
+            ]
+          },
+          "productUrl": {
+            "type": "string",
+            "maxLength": 2048
+          },
+          "productId": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "gender": {
+            "type": "string",
+            "enum": [
+              "men",
+              "women",
+              "unisex",
+              "kids"
+            ]
+          },
+          "estTempLowC": {
+            "type": "number",
+            "minimum": -150,
+            "maximum": 150
+          },
+          "estTempHighC": {
+            "type": "number",
+            "minimum": -150,
+            "maximum": 150
+          },
+          "category": {
+            "type": "string",
+            "const": "headwear"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "cap",
+              "beanie",
+              "headband"
+            ]
+          },
+          "weight": {
+            "type": "string",
+            "enum": [
+              "light",
+              "mid",
+              "heavy"
+            ]
+          },
+          "fabric": {
+            "type": "string",
+            "enum": [
+              "synthetic",
+              "merino",
+              "cotton",
+              "blend",
+              "down"
+            ]
+          },
+          "windResistant": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "category"
+        ],
+        "additionalProperties": false
+      },
+      "AddClosetPieceBodyGarmentNeckwear": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "brand": {
+            "type": "string",
+            "maxLength": 60
+          },
+          "size": {
+            "type": "string",
+            "maxLength": 20
+          },
+          "color": {
+            "type": "string",
+            "maxLength": 30
+          },
+          "colorName": {
+            "type": "string",
+            "enum": [
+              "black",
+              "white",
+              "grey",
+              "navy",
+              "brown",
+              "beige",
+              "red",
+              "orange",
+              "yellow",
+              "green",
+              "blue",
+              "purple",
+              "pink"
+            ]
+          },
+          "colorHex": {
+            "type": "string",
+            "maxLength": 7,
+            "pattern": "#[0-9a-f]{6}"
+          },
+          "visibilityLevel": {
+            "type": "string",
+            "enum": [
+              "plain",
+              "reflective",
+              "hi_viz"
+            ]
+          },
+          "productUrl": {
+            "type": "string",
+            "maxLength": 2048
+          },
+          "productId": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "gender": {
+            "type": "string",
+            "enum": [
+              "men",
+              "women",
+              "unisex",
+              "kids"
+            ]
+          },
+          "estTempLowC": {
+            "type": "number",
+            "minimum": -150,
+            "maximum": 150
+          },
+          "estTempHighC": {
+            "type": "number",
+            "minimum": -150,
+            "maximum": 150
+          },
+          "category": {
+            "type": "string",
+            "const": "neckwear"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "neckGaiter"
+            ]
+          },
+          "weight": {
+            "type": "string",
+            "enum": [
+              "light",
+              "mid",
+              "heavy"
+            ]
+          },
+          "fabric": {
+            "type": "string",
+            "enum": [
+              "synthetic",
+              "merino",
+              "cotton",
+              "blend",
+              "down"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "category"
+        ],
+        "additionalProperties": false
+      },
+      "AddClosetPieceBodyGarmentGloves": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "brand": {
+            "type": "string",
+            "maxLength": 60
+          },
+          "size": {
+            "type": "string",
+            "maxLength": 20
+          },
+          "color": {
+            "type": "string",
+            "maxLength": 30
+          },
+          "colorName": {
+            "type": "string",
+            "enum": [
+              "black",
+              "white",
+              "grey",
+              "navy",
+              "brown",
+              "beige",
+              "red",
+              "orange",
+              "yellow",
+              "green",
+              "blue",
+              "purple",
+              "pink"
+            ]
+          },
+          "colorHex": {
+            "type": "string",
+            "maxLength": 7,
+            "pattern": "#[0-9a-f]{6}"
+          },
+          "visibilityLevel": {
+            "type": "string",
+            "enum": [
+              "plain",
+              "reflective",
+              "hi_viz"
+            ]
+          },
+          "productUrl": {
+            "type": "string",
+            "maxLength": 2048
+          },
+          "productId": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "gender": {
+            "type": "string",
+            "enum": [
+              "men",
+              "women",
+              "unisex",
+              "kids"
+            ]
+          },
+          "estTempLowC": {
+            "type": "number",
+            "minimum": -150,
+            "maximum": 150
+          },
+          "estTempHighC": {
+            "type": "number",
+            "minimum": -150,
+            "maximum": 150
+          },
+          "category": {
+            "type": "string",
+            "const": "gloves"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "gloves"
+            ]
+          },
+          "weight": {
+            "type": "string",
+            "enum": [
+              "light",
+              "mid",
+              "heavy"
+            ]
+          },
+          "windResistant": {
+            "type": "boolean"
+          },
+          "waterResistant": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "category"
+        ],
+        "additionalProperties": false
+      },
+      "AddClosetPieceBodyGarmentSocks": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "brand": {
+            "type": "string",
+            "maxLength": 60
+          },
+          "size": {
+            "type": "string",
+            "maxLength": 20
+          },
+          "color": {
+            "type": "string",
+            "maxLength": 30
+          },
+          "colorName": {
+            "type": "string",
+            "enum": [
+              "black",
+              "white",
+              "grey",
+              "navy",
+              "brown",
+              "beige",
+              "red",
+              "orange",
+              "yellow",
+              "green",
+              "blue",
+              "purple",
+              "pink"
+            ]
+          },
+          "colorHex": {
+            "type": "string",
+            "maxLength": 7,
+            "pattern": "#[0-9a-f]{6}"
+          },
+          "visibilityLevel": {
+            "type": "string",
+            "enum": [
+              "plain",
+              "reflective",
+              "hi_viz"
+            ]
+          },
+          "productUrl": {
+            "type": "string",
+            "maxLength": 2048
+          },
+          "productId": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "gender": {
+            "type": "string",
+            "enum": [
+              "men",
+              "women",
+              "unisex",
+              "kids"
+            ]
+          },
+          "estTempLowC": {
+            "type": "number",
+            "minimum": -150,
+            "maximum": 150
+          },
+          "estTempHighC": {
+            "type": "number",
+            "minimum": -150,
+            "maximum": 150
+          },
+          "category": {
+            "type": "string",
+            "const": "socks"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "socks"
+            ]
+          },
+          "weight": {
+            "type": "string",
+            "enum": [
+              "light",
+              "mid",
+              "heavy"
+            ]
+          },
+          "fabric": {
+            "type": "string",
+            "enum": [
+              "synthetic",
+              "merino",
+              "cotton",
+              "blend",
+              "down"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "category"
+        ],
+        "additionalProperties": false
+      },
+      "AddClosetPieceBodyGarmentShoes": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "brand": {
+            "type": "string",
+            "maxLength": 60
+          },
+          "size": {
+            "type": "string",
+            "maxLength": 20
+          },
+          "color": {
+            "type": "string",
+            "maxLength": 30
+          },
+          "colorName": {
+            "type": "string",
+            "enum": [
+              "black",
+              "white",
+              "grey",
+              "navy",
+              "brown",
+              "beige",
+              "red",
+              "orange",
+              "yellow",
+              "green",
+              "blue",
+              "purple",
+              "pink"
+            ]
+          },
+          "colorHex": {
+            "type": "string",
+            "maxLength": 7,
+            "pattern": "#[0-9a-f]{6}"
+          },
+          "visibilityLevel": {
+            "type": "string",
+            "enum": [
+              "plain",
+              "reflective",
+              "hi_viz"
+            ]
+          },
+          "productUrl": {
+            "type": "string",
+            "maxLength": 2048
+          },
+          "productId": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "gender": {
+            "type": "string",
+            "enum": [
+              "men",
+              "women",
+              "unisex",
+              "kids"
+            ]
+          },
+          "estTempLowC": {
+            "type": "number",
+            "minimum": -150,
+            "maximum": 150
+          },
+          "estTempHighC": {
+            "type": "number",
+            "minimum": -150,
+            "maximum": 150
+          },
+          "category": {
+            "type": "string",
+            "const": "shoes"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "shoes"
+            ]
+          },
+          "waterResistant": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "category"
+        ],
+        "additionalProperties": false
+      },
+      "AddClosetPieceBodyGarmentAccessory": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "brand": {
+            "type": "string",
+            "maxLength": 60
+          },
+          "size": {
+            "type": "string",
+            "maxLength": 20
+          },
+          "color": {
+            "type": "string",
+            "maxLength": 30
+          },
+          "colorName": {
+            "type": "string",
+            "enum": [
+              "black",
+              "white",
+              "grey",
+              "navy",
+              "brown",
+              "beige",
+              "red",
+              "orange",
+              "yellow",
+              "green",
+              "blue",
+              "purple",
+              "pink"
+            ]
+          },
+          "colorHex": {
+            "type": "string",
+            "maxLength": 7,
+            "pattern": "#[0-9a-f]{6}"
+          },
+          "visibilityLevel": {
+            "type": "string",
+            "enum": [
+              "plain",
+              "reflective",
+              "hi_viz"
+            ]
+          },
+          "productUrl": {
+            "type": "string",
+            "maxLength": 2048
+          },
+          "productId": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "gender": {
+            "type": "string",
+            "enum": [
+              "men",
+              "women",
+              "unisex",
+              "kids"
+            ]
+          },
+          "estTempLowC": {
+            "type": "number",
+            "minimum": -150,
+            "maximum": 150
+          },
+          "estTempHighC": {
+            "type": "number",
+            "minimum": -150,
+            "maximum": 150
+          },
+          "category": {
+            "type": "string",
+            "const": "accessory"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "sunglasses",
+              "armSleeves"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "category"
+        ],
+        "additionalProperties": false
       },
       "ClosetPieceBands": {
         "type": "object",

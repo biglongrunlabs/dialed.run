@@ -2561,6 +2561,254 @@
             "code": "invalid_type"
           }
         ]
+      },
+      {
+        "name": "the warmest it is for",
+        "part": "body",
+        "input": {
+          "garment": {
+            "category": "top",
+            "name": "Merino tee",
+            "estTempHighC": 150
+          }
+        },
+        "issues": []
+      },
+      {
+        "name": "warmer than it can be for",
+        "part": "body",
+        "input": {
+          "garment": {
+            "category": "top",
+            "name": "Merino tee",
+            "estTempHighC": 150.5
+          }
+        },
+        "issues": [
+          {
+            "path": [
+              "garment",
+              "estTempHighC"
+            ],
+            "code": "too_big"
+          }
+        ]
+      },
+      {
+        "name": "a product's id",
+        "part": "body",
+        "input": {
+          "garment": {
+            "category": "top",
+            "name": "Merino tee",
+            "productId": "01KB3WZ5R0A1B2C3D4E5F6G7J9"
+          }
+        },
+        "issues": []
+      },
+      {
+        "name": "the longest product's id",
+        "part": "body",
+        "input": {
+          "garment": {
+            "category": "top",
+            "name": "Merino tee",
+            "productId": "pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp"
+          }
+        },
+        "issues": []
+      },
+      {
+        "name": "a product's id one character too long",
+        "part": "body",
+        "input": {
+          "garment": {
+            "category": "top",
+            "name": "Merino tee",
+            "productId": "ppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp"
+          }
+        },
+        "issues": [
+          {
+            "path": [
+              "garment",
+              "productId"
+            ],
+            "code": "too_big"
+          }
+        ]
+      },
+      {
+        "name": "a color name that is not one",
+        "part": "body",
+        "input": {
+          "garment": {
+            "category": "top",
+            "name": "Merino tee",
+            "colorName": "obsidian"
+          }
+        },
+        "issues": [
+          {
+            "path": [
+              "garment",
+              "colorName"
+            ],
+            "code": "invalid_value"
+          }
+        ]
+      },
+      {
+        "name": "a visibility that is not one",
+        "part": "body",
+        "input": {
+          "garment": {
+            "category": "top",
+            "name": "Merino tee",
+            "visibilityLevel": "invisible"
+          }
+        },
+        "issues": [
+          {
+            "path": [
+              "garment",
+              "visibilityLevel"
+            ],
+            "code": "invalid_value"
+          }
+        ]
+      },
+      {
+        "name": "a cut for children",
+        "part": "body",
+        "input": {
+          "garment": {
+            "category": "top",
+            "name": "Merino tee",
+            "gender": "kids"
+          }
+        },
+        "issues": []
+      },
+      {
+        "name": "a cut that is not one",
+        "part": "body",
+        "input": {
+          "garment": {
+            "category": "top",
+            "name": "Merino tee",
+            "gender": "any"
+          }
+        },
+        "issues": [
+          {
+            "path": [
+              "garment",
+              "gender"
+            ],
+            "code": "invalid_value"
+          }
+        ]
+      },
+      {
+        "name": "a layer that is not one",
+        "part": "body",
+        "input": {
+          "garment": {
+            "category": "top",
+            "name": "Merino tee",
+            "layer": "middle"
+          }
+        },
+        "issues": [
+          {
+            "path": [
+              "garment",
+              "layer"
+            ],
+            "code": "invalid_value"
+          }
+        ]
+      },
+      {
+        "name": "a weight that is not one",
+        "part": "body",
+        "input": {
+          "garment": {
+            "category": "top",
+            "name": "Merino tee",
+            "weight": "featherweight"
+          }
+        },
+        "issues": [
+          {
+            "path": [
+              "garment",
+              "weight"
+            ],
+            "code": "invalid_value"
+          }
+        ]
+      },
+      {
+        "name": "a fabric that is not one",
+        "part": "body",
+        "input": {
+          "garment": {
+            "category": "top",
+            "name": "Merino tee",
+            "fabric": "chainmail"
+          }
+        },
+        "issues": [
+          {
+            "path": [
+              "garment",
+              "fabric"
+            ],
+            "code": "invalid_value"
+          }
+        ]
+      },
+      {
+        "name": "wind resistance in words",
+        "part": "body",
+        "input": {
+          "garment": {
+            "category": "top",
+            "name": "Merino tee",
+            "windResistant": "true"
+          }
+        },
+        "issues": [
+          {
+            "path": [
+              "garment",
+              "windResistant"
+            ],
+            "code": "invalid_type"
+          }
+        ]
+      },
+      {
+        "name": "water resistance in words",
+        "part": "body",
+        "input": {
+          "garment": {
+            "category": "top",
+            "name": "Merino tee",
+            "waterResistant": "true"
+          }
+        },
+        "issues": [
+          {
+            "path": [
+              "garment",
+              "waterResistant"
+            ],
+            "code": "invalid_type"
+          }
+        ]
       }
     ],
     "removePiecePhoto": [

@@ -7966,2081 +7966,73 @@ internal enum Operations {
                 internal struct JsonPayload: Codable, Hashable, Sendable {
                     /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment`.
                     internal enum GarmentPayload: Codable, Hashable, Sendable {
-                        /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case1`.
-                        internal struct Case1Payload: Codable, Hashable, Sendable {
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case1/name`.
-                            internal var name: Swift.String
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case1/brand`.
-                            internal var brand: Swift.String?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case1/size`.
-                            internal var size: Swift.String?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case1/color`.
-                            internal var color: Swift.String?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case1/colorName`.
-                            internal enum ColorNamePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case black = "black"
-                                case white = "white"
-                                case grey = "grey"
-                                case navy = "navy"
-                                case brown = "brown"
-                                case beige = "beige"
-                                case red = "red"
-                                case orange = "orange"
-                                case yellow = "yellow"
-                                case green = "green"
-                                case blue = "blue"
-                                case purple = "purple"
-                                case pink = "pink"
-                            }
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case1/colorName`.
-                            internal var colorName: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case1Payload.ColorNamePayload?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case1/colorHex`.
-                            internal var colorHex: Swift.String?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case1/visibilityLevel`.
-                            internal enum VisibilityLevelPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case plain = "plain"
-                                case reflective = "reflective"
-                                case hiViz = "hi_viz"
-                            }
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case1/visibilityLevel`.
-                            internal var visibilityLevel: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case1Payload.VisibilityLevelPayload?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case1/productUrl`.
-                            internal var productUrl: Swift.String?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case1/productId`.
-                            internal var productId: Swift.String?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case1/gender`.
-                            internal enum GenderPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case men = "men"
-                                case women = "women"
-                                case unisex = "unisex"
-                                case kids = "kids"
-                            }
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case1/gender`.
-                            internal var gender: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case1Payload.GenderPayload?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case1/estTempLowC`.
-                            internal var estTempLowC: Swift.Double?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case1/estTempHighC`.
-                            internal var estTempHighC: Swift.Double?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case1/layer`.
-                            internal enum LayerPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case base = "base"
-                                case mid = "mid"
-                                case outer = "outer"
-                            }
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case1/layer`.
-                            internal var layer: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case1Payload.LayerPayload?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case1/weight`.
-                            internal enum WeightPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case light = "light"
-                                case mid = "mid"
-                                case heavy = "heavy"
-                            }
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case1/weight`.
-                            internal var weight: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case1Payload.WeightPayload?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case1/fabric`.
-                            internal enum FabricPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case synthetic = "synthetic"
-                                case merino = "merino"
-                                case cotton = "cotton"
-                                case blend = "blend"
-                                case down = "down"
-                            }
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case1/fabric`.
-                            internal var fabric: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case1Payload.FabricPayload?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case1/windResistant`.
-                            internal var windResistant: Swift.Bool?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case1/waterResistant`.
-                            internal var waterResistant: Swift.Bool?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case1/category`.
-                            internal enum CategoryPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case top = "top"
-                            }
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case1/category`.
-                            internal var category: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case1Payload.CategoryPayload
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case1/type`.
-                            internal enum _TypePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case singlet = "singlet"
-                                case tee = "tee"
-                                case longSleeve = "longSleeve"
-                                case halfZip = "halfZip"
-                                case jacket = "jacket"
-                                case vest = "vest"
-                                case sportsBra = "sportsBra"
-                            }
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case1/type`.
-                            internal var _type: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case1Payload._TypePayload?
-                            /// Creates a new `Case1Payload`.
-                            ///
-                            /// - Parameters:
-                            ///   - name:
-                            ///   - brand:
-                            ///   - size:
-                            ///   - color:
-                            ///   - colorName:
-                            ///   - colorHex:
-                            ///   - visibilityLevel:
-                            ///   - productUrl:
-                            ///   - productId:
-                            ///   - gender:
-                            ///   - estTempLowC:
-                            ///   - estTempHighC:
-                            ///   - layer:
-                            ///   - weight:
-                            ///   - fabric:
-                            ///   - windResistant:
-                            ///   - waterResistant:
-                            ///   - category:
-                            ///   - _type:
-                            internal init(
-                                name: Swift.String,
-                                brand: Swift.String? = nil,
-                                size: Swift.String? = nil,
-                                color: Swift.String? = nil,
-                                colorName: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case1Payload.ColorNamePayload? = nil,
-                                colorHex: Swift.String? = nil,
-                                visibilityLevel: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case1Payload.VisibilityLevelPayload? = nil,
-                                productUrl: Swift.String? = nil,
-                                productId: Swift.String? = nil,
-                                gender: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case1Payload.GenderPayload? = nil,
-                                estTempLowC: Swift.Double? = nil,
-                                estTempHighC: Swift.Double? = nil,
-                                layer: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case1Payload.LayerPayload? = nil,
-                                weight: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case1Payload.WeightPayload? = nil,
-                                fabric: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case1Payload.FabricPayload? = nil,
-                                windResistant: Swift.Bool? = nil,
-                                waterResistant: Swift.Bool? = nil,
-                                category: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case1Payload.CategoryPayload,
-                                _type: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case1Payload._TypePayload? = nil
-                            ) {
-                                self.name = name
-                                self.brand = brand
-                                self.size = size
-                                self.color = color
-                                self.colorName = colorName
-                                self.colorHex = colorHex
-                                self.visibilityLevel = visibilityLevel
-                                self.productUrl = productUrl
-                                self.productId = productId
-                                self.gender = gender
-                                self.estTempLowC = estTempLowC
-                                self.estTempHighC = estTempHighC
-                                self.layer = layer
-                                self.weight = weight
-                                self.fabric = fabric
-                                self.windResistant = windResistant
-                                self.waterResistant = waterResistant
-                                self.category = category
-                                self._type = _type
-                            }
-                            internal enum CodingKeys: String, CodingKey {
-                                case name
-                                case brand
-                                case size
-                                case color
-                                case colorName
-                                case colorHex
-                                case visibilityLevel
-                                case productUrl
-                                case productId
-                                case gender
-                                case estTempLowC
-                                case estTempHighC
-                                case layer
-                                case weight
-                                case fabric
-                                case windResistant
-                                case waterResistant
-                                case category
-                                case _type = "type"
-                            }
-                            internal init(from decoder: any Swift.Decoder) throws {
-                                let container = try decoder.container(keyedBy: CodingKeys.self)
-                                self.name = try container.decode(
-                                    Swift.String.self,
-                                    forKey: .name
-                                )
-                                self.brand = try container.decodeIfPresent(
-                                    Swift.String.self,
-                                    forKey: .brand
-                                )
-                                self.size = try container.decodeIfPresent(
-                                    Swift.String.self,
-                                    forKey: .size
-                                )
-                                self.color = try container.decodeIfPresent(
-                                    Swift.String.self,
-                                    forKey: .color
-                                )
-                                self.colorName = try container.decodeIfPresent(
-                                    Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case1Payload.ColorNamePayload.self,
-                                    forKey: .colorName
-                                )
-                                self.colorHex = try container.decodeIfPresent(
-                                    Swift.String.self,
-                                    forKey: .colorHex
-                                )
-                                self.visibilityLevel = try container.decodeIfPresent(
-                                    Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case1Payload.VisibilityLevelPayload.self,
-                                    forKey: .visibilityLevel
-                                )
-                                self.productUrl = try container.decodeIfPresent(
-                                    Swift.String.self,
-                                    forKey: .productUrl
-                                )
-                                self.productId = try container.decodeIfPresent(
-                                    Swift.String.self,
-                                    forKey: .productId
-                                )
-                                self.gender = try container.decodeIfPresent(
-                                    Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case1Payload.GenderPayload.self,
-                                    forKey: .gender
-                                )
-                                self.estTempLowC = try container.decodeIfPresent(
-                                    Swift.Double.self,
-                                    forKey: .estTempLowC
-                                )
-                                self.estTempHighC = try container.decodeIfPresent(
-                                    Swift.Double.self,
-                                    forKey: .estTempHighC
-                                )
-                                self.layer = try container.decodeIfPresent(
-                                    Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case1Payload.LayerPayload.self,
-                                    forKey: .layer
-                                )
-                                self.weight = try container.decodeIfPresent(
-                                    Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case1Payload.WeightPayload.self,
-                                    forKey: .weight
-                                )
-                                self.fabric = try container.decodeIfPresent(
-                                    Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case1Payload.FabricPayload.self,
-                                    forKey: .fabric
-                                )
-                                self.windResistant = try container.decodeIfPresent(
-                                    Swift.Bool.self,
-                                    forKey: .windResistant
-                                )
-                                self.waterResistant = try container.decodeIfPresent(
-                                    Swift.Bool.self,
-                                    forKey: .waterResistant
-                                )
-                                self.category = try container.decode(
-                                    Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case1Payload.CategoryPayload.self,
-                                    forKey: .category
-                                )
-                                self._type = try container.decodeIfPresent(
-                                    Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case1Payload._TypePayload.self,
-                                    forKey: ._type
-                                )
-                                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                    "name",
-                                    "brand",
-                                    "size",
-                                    "color",
-                                    "colorName",
-                                    "colorHex",
-                                    "visibilityLevel",
-                                    "productUrl",
-                                    "productId",
-                                    "gender",
-                                    "estTempLowC",
-                                    "estTempHighC",
-                                    "layer",
-                                    "weight",
-                                    "fabric",
-                                    "windResistant",
-                                    "waterResistant",
-                                    "category",
-                                    "type"
-                                ])
-                            }
+                        /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/AddClosetPieceBodyGarmentAccessory`.
+                        case accessory(Components.Schemas.AddClosetPieceBodyGarmentAccessory)
+                        /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/AddClosetPieceBodyGarmentBottom`.
+                        case bottom(Components.Schemas.AddClosetPieceBodyGarmentBottom)
+                        /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/AddClosetPieceBodyGarmentGloves`.
+                        case gloves(Components.Schemas.AddClosetPieceBodyGarmentGloves)
+                        /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/AddClosetPieceBodyGarmentHeadwear`.
+                        case headwear(Components.Schemas.AddClosetPieceBodyGarmentHeadwear)
+                        /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/AddClosetPieceBodyGarmentNeckwear`.
+                        case neckwear(Components.Schemas.AddClosetPieceBodyGarmentNeckwear)
+                        /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/AddClosetPieceBodyGarmentShoes`.
+                        case shoes(Components.Schemas.AddClosetPieceBodyGarmentShoes)
+                        /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/AddClosetPieceBodyGarmentSocks`.
+                        case socks(Components.Schemas.AddClosetPieceBodyGarmentSocks)
+                        /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/AddClosetPieceBodyGarmentTop`.
+                        case top(Components.Schemas.AddClosetPieceBodyGarmentTop)
+                        internal enum CodingKeys: String, CodingKey {
+                            case category
                         }
-                        /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case1`.
-                        case case1(Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case1Payload)
-                        /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case2`.
-                        internal struct Case2Payload: Codable, Hashable, Sendable {
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case2/name`.
-                            internal var name: Swift.String
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case2/brand`.
-                            internal var brand: Swift.String?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case2/size`.
-                            internal var size: Swift.String?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case2/color`.
-                            internal var color: Swift.String?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case2/colorName`.
-                            internal enum ColorNamePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case black = "black"
-                                case white = "white"
-                                case grey = "grey"
-                                case navy = "navy"
-                                case brown = "brown"
-                                case beige = "beige"
-                                case red = "red"
-                                case orange = "orange"
-                                case yellow = "yellow"
-                                case green = "green"
-                                case blue = "blue"
-                                case purple = "purple"
-                                case pink = "pink"
-                            }
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case2/colorName`.
-                            internal var colorName: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case2Payload.ColorNamePayload?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case2/colorHex`.
-                            internal var colorHex: Swift.String?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case2/visibilityLevel`.
-                            internal enum VisibilityLevelPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case plain = "plain"
-                                case reflective = "reflective"
-                                case hiViz = "hi_viz"
-                            }
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case2/visibilityLevel`.
-                            internal var visibilityLevel: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case2Payload.VisibilityLevelPayload?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case2/productUrl`.
-                            internal var productUrl: Swift.String?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case2/productId`.
-                            internal var productId: Swift.String?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case2/gender`.
-                            internal enum GenderPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case men = "men"
-                                case women = "women"
-                                case unisex = "unisex"
-                                case kids = "kids"
-                            }
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case2/gender`.
-                            internal var gender: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case2Payload.GenderPayload?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case2/estTempLowC`.
-                            internal var estTempLowC: Swift.Double?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case2/estTempHighC`.
-                            internal var estTempHighC: Swift.Double?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case2/layer`.
-                            internal enum LayerPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case base = "base"
-                                case mid = "mid"
-                                case outer = "outer"
-                            }
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case2/layer`.
-                            internal var layer: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case2Payload.LayerPayload?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case2/weight`.
-                            internal enum WeightPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case light = "light"
-                                case mid = "mid"
-                                case heavy = "heavy"
-                            }
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case2/weight`.
-                            internal var weight: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case2Payload.WeightPayload?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case2/fabric`.
-                            internal enum FabricPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case synthetic = "synthetic"
-                                case merino = "merino"
-                                case cotton = "cotton"
-                                case blend = "blend"
-                                case down = "down"
-                            }
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case2/fabric`.
-                            internal var fabric: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case2Payload.FabricPayload?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case2/windResistant`.
-                            internal var windResistant: Swift.Bool?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case2/waterResistant`.
-                            internal var waterResistant: Swift.Bool?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case2/category`.
-                            internal enum CategoryPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case bottom = "bottom"
-                            }
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case2/category`.
-                            internal var category: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case2Payload.CategoryPayload
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case2/type`.
-                            internal enum _TypePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case shorts = "shorts"
-                                case halfTights = "halfTights"
-                                case tights = "tights"
-                            }
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case2/type`.
-                            internal var _type: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case2Payload._TypePayload?
-                            /// Creates a new `Case2Payload`.
-                            ///
-                            /// - Parameters:
-                            ///   - name:
-                            ///   - brand:
-                            ///   - size:
-                            ///   - color:
-                            ///   - colorName:
-                            ///   - colorHex:
-                            ///   - visibilityLevel:
-                            ///   - productUrl:
-                            ///   - productId:
-                            ///   - gender:
-                            ///   - estTempLowC:
-                            ///   - estTempHighC:
-                            ///   - layer:
-                            ///   - weight:
-                            ///   - fabric:
-                            ///   - windResistant:
-                            ///   - waterResistant:
-                            ///   - category:
-                            ///   - _type:
-                            internal init(
-                                name: Swift.String,
-                                brand: Swift.String? = nil,
-                                size: Swift.String? = nil,
-                                color: Swift.String? = nil,
-                                colorName: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case2Payload.ColorNamePayload? = nil,
-                                colorHex: Swift.String? = nil,
-                                visibilityLevel: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case2Payload.VisibilityLevelPayload? = nil,
-                                productUrl: Swift.String? = nil,
-                                productId: Swift.String? = nil,
-                                gender: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case2Payload.GenderPayload? = nil,
-                                estTempLowC: Swift.Double? = nil,
-                                estTempHighC: Swift.Double? = nil,
-                                layer: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case2Payload.LayerPayload? = nil,
-                                weight: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case2Payload.WeightPayload? = nil,
-                                fabric: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case2Payload.FabricPayload? = nil,
-                                windResistant: Swift.Bool? = nil,
-                                waterResistant: Swift.Bool? = nil,
-                                category: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case2Payload.CategoryPayload,
-                                _type: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case2Payload._TypePayload? = nil
-                            ) {
-                                self.name = name
-                                self.brand = brand
-                                self.size = size
-                                self.color = color
-                                self.colorName = colorName
-                                self.colorHex = colorHex
-                                self.visibilityLevel = visibilityLevel
-                                self.productUrl = productUrl
-                                self.productId = productId
-                                self.gender = gender
-                                self.estTempLowC = estTempLowC
-                                self.estTempHighC = estTempHighC
-                                self.layer = layer
-                                self.weight = weight
-                                self.fabric = fabric
-                                self.windResistant = windResistant
-                                self.waterResistant = waterResistant
-                                self.category = category
-                                self._type = _type
-                            }
-                            internal enum CodingKeys: String, CodingKey {
-                                case name
-                                case brand
-                                case size
-                                case color
-                                case colorName
-                                case colorHex
-                                case visibilityLevel
-                                case productUrl
-                                case productId
-                                case gender
-                                case estTempLowC
-                                case estTempHighC
-                                case layer
-                                case weight
-                                case fabric
-                                case windResistant
-                                case waterResistant
-                                case category
-                                case _type = "type"
-                            }
-                            internal init(from decoder: any Swift.Decoder) throws {
-                                let container = try decoder.container(keyedBy: CodingKeys.self)
-                                self.name = try container.decode(
-                                    Swift.String.self,
-                                    forKey: .name
-                                )
-                                self.brand = try container.decodeIfPresent(
-                                    Swift.String.self,
-                                    forKey: .brand
-                                )
-                                self.size = try container.decodeIfPresent(
-                                    Swift.String.self,
-                                    forKey: .size
-                                )
-                                self.color = try container.decodeIfPresent(
-                                    Swift.String.self,
-                                    forKey: .color
-                                )
-                                self.colorName = try container.decodeIfPresent(
-                                    Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case2Payload.ColorNamePayload.self,
-                                    forKey: .colorName
-                                )
-                                self.colorHex = try container.decodeIfPresent(
-                                    Swift.String.self,
-                                    forKey: .colorHex
-                                )
-                                self.visibilityLevel = try container.decodeIfPresent(
-                                    Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case2Payload.VisibilityLevelPayload.self,
-                                    forKey: .visibilityLevel
-                                )
-                                self.productUrl = try container.decodeIfPresent(
-                                    Swift.String.self,
-                                    forKey: .productUrl
-                                )
-                                self.productId = try container.decodeIfPresent(
-                                    Swift.String.self,
-                                    forKey: .productId
-                                )
-                                self.gender = try container.decodeIfPresent(
-                                    Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case2Payload.GenderPayload.self,
-                                    forKey: .gender
-                                )
-                                self.estTempLowC = try container.decodeIfPresent(
-                                    Swift.Double.self,
-                                    forKey: .estTempLowC
-                                )
-                                self.estTempHighC = try container.decodeIfPresent(
-                                    Swift.Double.self,
-                                    forKey: .estTempHighC
-                                )
-                                self.layer = try container.decodeIfPresent(
-                                    Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case2Payload.LayerPayload.self,
-                                    forKey: .layer
-                                )
-                                self.weight = try container.decodeIfPresent(
-                                    Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case2Payload.WeightPayload.self,
-                                    forKey: .weight
-                                )
-                                self.fabric = try container.decodeIfPresent(
-                                    Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case2Payload.FabricPayload.self,
-                                    forKey: .fabric
-                                )
-                                self.windResistant = try container.decodeIfPresent(
-                                    Swift.Bool.self,
-                                    forKey: .windResistant
-                                )
-                                self.waterResistant = try container.decodeIfPresent(
-                                    Swift.Bool.self,
-                                    forKey: .waterResistant
-                                )
-                                self.category = try container.decode(
-                                    Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case2Payload.CategoryPayload.self,
-                                    forKey: .category
-                                )
-                                self._type = try container.decodeIfPresent(
-                                    Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case2Payload._TypePayload.self,
-                                    forKey: ._type
-                                )
-                                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                    "name",
-                                    "brand",
-                                    "size",
-                                    "color",
-                                    "colorName",
-                                    "colorHex",
-                                    "visibilityLevel",
-                                    "productUrl",
-                                    "productId",
-                                    "gender",
-                                    "estTempLowC",
-                                    "estTempHighC",
-                                    "layer",
-                                    "weight",
-                                    "fabric",
-                                    "windResistant",
-                                    "waterResistant",
-                                    "category",
-                                    "type"
-                                ])
-                            }
-                        }
-                        /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case2`.
-                        case case2(Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case2Payload)
-                        /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case3`.
-                        internal struct Case3Payload: Codable, Hashable, Sendable {
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case3/name`.
-                            internal var name: Swift.String
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case3/brand`.
-                            internal var brand: Swift.String?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case3/size`.
-                            internal var size: Swift.String?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case3/color`.
-                            internal var color: Swift.String?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case3/colorName`.
-                            internal enum ColorNamePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case black = "black"
-                                case white = "white"
-                                case grey = "grey"
-                                case navy = "navy"
-                                case brown = "brown"
-                                case beige = "beige"
-                                case red = "red"
-                                case orange = "orange"
-                                case yellow = "yellow"
-                                case green = "green"
-                                case blue = "blue"
-                                case purple = "purple"
-                                case pink = "pink"
-                            }
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case3/colorName`.
-                            internal var colorName: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case3Payload.ColorNamePayload?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case3/colorHex`.
-                            internal var colorHex: Swift.String?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case3/visibilityLevel`.
-                            internal enum VisibilityLevelPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case plain = "plain"
-                                case reflective = "reflective"
-                                case hiViz = "hi_viz"
-                            }
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case3/visibilityLevel`.
-                            internal var visibilityLevel: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case3Payload.VisibilityLevelPayload?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case3/productUrl`.
-                            internal var productUrl: Swift.String?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case3/productId`.
-                            internal var productId: Swift.String?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case3/gender`.
-                            internal enum GenderPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case men = "men"
-                                case women = "women"
-                                case unisex = "unisex"
-                                case kids = "kids"
-                            }
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case3/gender`.
-                            internal var gender: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case3Payload.GenderPayload?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case3/estTempLowC`.
-                            internal var estTempLowC: Swift.Double?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case3/estTempHighC`.
-                            internal var estTempHighC: Swift.Double?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case3/category`.
-                            internal enum CategoryPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case headwear = "headwear"
-                            }
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case3/category`.
-                            internal var category: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case3Payload.CategoryPayload
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case3/type`.
-                            internal enum _TypePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case cap = "cap"
-                                case beanie = "beanie"
-                                case headband = "headband"
-                            }
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case3/type`.
-                            internal var _type: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case3Payload._TypePayload?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case3/weight`.
-                            internal enum WeightPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case light = "light"
-                                case mid = "mid"
-                                case heavy = "heavy"
-                            }
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case3/weight`.
-                            internal var weight: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case3Payload.WeightPayload?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case3/fabric`.
-                            internal enum FabricPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case synthetic = "synthetic"
-                                case merino = "merino"
-                                case cotton = "cotton"
-                                case blend = "blend"
-                                case down = "down"
-                            }
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case3/fabric`.
-                            internal var fabric: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case3Payload.FabricPayload?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case3/windResistant`.
-                            internal var windResistant: Swift.Bool?
-                            /// Creates a new `Case3Payload`.
-                            ///
-                            /// - Parameters:
-                            ///   - name:
-                            ///   - brand:
-                            ///   - size:
-                            ///   - color:
-                            ///   - colorName:
-                            ///   - colorHex:
-                            ///   - visibilityLevel:
-                            ///   - productUrl:
-                            ///   - productId:
-                            ///   - gender:
-                            ///   - estTempLowC:
-                            ///   - estTempHighC:
-                            ///   - category:
-                            ///   - _type:
-                            ///   - weight:
-                            ///   - fabric:
-                            ///   - windResistant:
-                            internal init(
-                                name: Swift.String,
-                                brand: Swift.String? = nil,
-                                size: Swift.String? = nil,
-                                color: Swift.String? = nil,
-                                colorName: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case3Payload.ColorNamePayload? = nil,
-                                colorHex: Swift.String? = nil,
-                                visibilityLevel: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case3Payload.VisibilityLevelPayload? = nil,
-                                productUrl: Swift.String? = nil,
-                                productId: Swift.String? = nil,
-                                gender: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case3Payload.GenderPayload? = nil,
-                                estTempLowC: Swift.Double? = nil,
-                                estTempHighC: Swift.Double? = nil,
-                                category: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case3Payload.CategoryPayload,
-                                _type: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case3Payload._TypePayload? = nil,
-                                weight: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case3Payload.WeightPayload? = nil,
-                                fabric: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case3Payload.FabricPayload? = nil,
-                                windResistant: Swift.Bool? = nil
-                            ) {
-                                self.name = name
-                                self.brand = brand
-                                self.size = size
-                                self.color = color
-                                self.colorName = colorName
-                                self.colorHex = colorHex
-                                self.visibilityLevel = visibilityLevel
-                                self.productUrl = productUrl
-                                self.productId = productId
-                                self.gender = gender
-                                self.estTempLowC = estTempLowC
-                                self.estTempHighC = estTempHighC
-                                self.category = category
-                                self._type = _type
-                                self.weight = weight
-                                self.fabric = fabric
-                                self.windResistant = windResistant
-                            }
-                            internal enum CodingKeys: String, CodingKey {
-                                case name
-                                case brand
-                                case size
-                                case color
-                                case colorName
-                                case colorHex
-                                case visibilityLevel
-                                case productUrl
-                                case productId
-                                case gender
-                                case estTempLowC
-                                case estTempHighC
-                                case category
-                                case _type = "type"
-                                case weight
-                                case fabric
-                                case windResistant
-                            }
-                            internal init(from decoder: any Swift.Decoder) throws {
-                                let container = try decoder.container(keyedBy: CodingKeys.self)
-                                self.name = try container.decode(
-                                    Swift.String.self,
-                                    forKey: .name
-                                )
-                                self.brand = try container.decodeIfPresent(
-                                    Swift.String.self,
-                                    forKey: .brand
-                                )
-                                self.size = try container.decodeIfPresent(
-                                    Swift.String.self,
-                                    forKey: .size
-                                )
-                                self.color = try container.decodeIfPresent(
-                                    Swift.String.self,
-                                    forKey: .color
-                                )
-                                self.colorName = try container.decodeIfPresent(
-                                    Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case3Payload.ColorNamePayload.self,
-                                    forKey: .colorName
-                                )
-                                self.colorHex = try container.decodeIfPresent(
-                                    Swift.String.self,
-                                    forKey: .colorHex
-                                )
-                                self.visibilityLevel = try container.decodeIfPresent(
-                                    Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case3Payload.VisibilityLevelPayload.self,
-                                    forKey: .visibilityLevel
-                                )
-                                self.productUrl = try container.decodeIfPresent(
-                                    Swift.String.self,
-                                    forKey: .productUrl
-                                )
-                                self.productId = try container.decodeIfPresent(
-                                    Swift.String.self,
-                                    forKey: .productId
-                                )
-                                self.gender = try container.decodeIfPresent(
-                                    Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case3Payload.GenderPayload.self,
-                                    forKey: .gender
-                                )
-                                self.estTempLowC = try container.decodeIfPresent(
-                                    Swift.Double.self,
-                                    forKey: .estTempLowC
-                                )
-                                self.estTempHighC = try container.decodeIfPresent(
-                                    Swift.Double.self,
-                                    forKey: .estTempHighC
-                                )
-                                self.category = try container.decode(
-                                    Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case3Payload.CategoryPayload.self,
-                                    forKey: .category
-                                )
-                                self._type = try container.decodeIfPresent(
-                                    Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case3Payload._TypePayload.self,
-                                    forKey: ._type
-                                )
-                                self.weight = try container.decodeIfPresent(
-                                    Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case3Payload.WeightPayload.self,
-                                    forKey: .weight
-                                )
-                                self.fabric = try container.decodeIfPresent(
-                                    Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case3Payload.FabricPayload.self,
-                                    forKey: .fabric
-                                )
-                                self.windResistant = try container.decodeIfPresent(
-                                    Swift.Bool.self,
-                                    forKey: .windResistant
-                                )
-                                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                    "name",
-                                    "brand",
-                                    "size",
-                                    "color",
-                                    "colorName",
-                                    "colorHex",
-                                    "visibilityLevel",
-                                    "productUrl",
-                                    "productId",
-                                    "gender",
-                                    "estTempLowC",
-                                    "estTempHighC",
-                                    "category",
-                                    "type",
-                                    "weight",
-                                    "fabric",
-                                    "windResistant"
-                                ])
-                            }
-                        }
-                        /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case3`.
-                        case case3(Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case3Payload)
-                        /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case4`.
-                        internal struct Case4Payload: Codable, Hashable, Sendable {
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case4/name`.
-                            internal var name: Swift.String
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case4/brand`.
-                            internal var brand: Swift.String?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case4/size`.
-                            internal var size: Swift.String?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case4/color`.
-                            internal var color: Swift.String?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case4/colorName`.
-                            internal enum ColorNamePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case black = "black"
-                                case white = "white"
-                                case grey = "grey"
-                                case navy = "navy"
-                                case brown = "brown"
-                                case beige = "beige"
-                                case red = "red"
-                                case orange = "orange"
-                                case yellow = "yellow"
-                                case green = "green"
-                                case blue = "blue"
-                                case purple = "purple"
-                                case pink = "pink"
-                            }
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case4/colorName`.
-                            internal var colorName: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case4Payload.ColorNamePayload?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case4/colorHex`.
-                            internal var colorHex: Swift.String?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case4/visibilityLevel`.
-                            internal enum VisibilityLevelPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case plain = "plain"
-                                case reflective = "reflective"
-                                case hiViz = "hi_viz"
-                            }
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case4/visibilityLevel`.
-                            internal var visibilityLevel: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case4Payload.VisibilityLevelPayload?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case4/productUrl`.
-                            internal var productUrl: Swift.String?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case4/productId`.
-                            internal var productId: Swift.String?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case4/gender`.
-                            internal enum GenderPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case men = "men"
-                                case women = "women"
-                                case unisex = "unisex"
-                                case kids = "kids"
-                            }
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case4/gender`.
-                            internal var gender: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case4Payload.GenderPayload?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case4/estTempLowC`.
-                            internal var estTempLowC: Swift.Double?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case4/estTempHighC`.
-                            internal var estTempHighC: Swift.Double?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case4/category`.
-                            internal enum CategoryPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case neckwear = "neckwear"
-                            }
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case4/category`.
-                            internal var category: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case4Payload.CategoryPayload
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case4/type`.
-                            internal enum _TypePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case neckGaiter = "neckGaiter"
-                            }
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case4/type`.
-                            internal var _type: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case4Payload._TypePayload?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case4/weight`.
-                            internal enum WeightPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case light = "light"
-                                case mid = "mid"
-                                case heavy = "heavy"
-                            }
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case4/weight`.
-                            internal var weight: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case4Payload.WeightPayload?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case4/fabric`.
-                            internal enum FabricPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case synthetic = "synthetic"
-                                case merino = "merino"
-                                case cotton = "cotton"
-                                case blend = "blend"
-                                case down = "down"
-                            }
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case4/fabric`.
-                            internal var fabric: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case4Payload.FabricPayload?
-                            /// Creates a new `Case4Payload`.
-                            ///
-                            /// - Parameters:
-                            ///   - name:
-                            ///   - brand:
-                            ///   - size:
-                            ///   - color:
-                            ///   - colorName:
-                            ///   - colorHex:
-                            ///   - visibilityLevel:
-                            ///   - productUrl:
-                            ///   - productId:
-                            ///   - gender:
-                            ///   - estTempLowC:
-                            ///   - estTempHighC:
-                            ///   - category:
-                            ///   - _type:
-                            ///   - weight:
-                            ///   - fabric:
-                            internal init(
-                                name: Swift.String,
-                                brand: Swift.String? = nil,
-                                size: Swift.String? = nil,
-                                color: Swift.String? = nil,
-                                colorName: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case4Payload.ColorNamePayload? = nil,
-                                colorHex: Swift.String? = nil,
-                                visibilityLevel: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case4Payload.VisibilityLevelPayload? = nil,
-                                productUrl: Swift.String? = nil,
-                                productId: Swift.String? = nil,
-                                gender: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case4Payload.GenderPayload? = nil,
-                                estTempLowC: Swift.Double? = nil,
-                                estTempHighC: Swift.Double? = nil,
-                                category: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case4Payload.CategoryPayload,
-                                _type: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case4Payload._TypePayload? = nil,
-                                weight: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case4Payload.WeightPayload? = nil,
-                                fabric: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case4Payload.FabricPayload? = nil
-                            ) {
-                                self.name = name
-                                self.brand = brand
-                                self.size = size
-                                self.color = color
-                                self.colorName = colorName
-                                self.colorHex = colorHex
-                                self.visibilityLevel = visibilityLevel
-                                self.productUrl = productUrl
-                                self.productId = productId
-                                self.gender = gender
-                                self.estTempLowC = estTempLowC
-                                self.estTempHighC = estTempHighC
-                                self.category = category
-                                self._type = _type
-                                self.weight = weight
-                                self.fabric = fabric
-                            }
-                            internal enum CodingKeys: String, CodingKey {
-                                case name
-                                case brand
-                                case size
-                                case color
-                                case colorName
-                                case colorHex
-                                case visibilityLevel
-                                case productUrl
-                                case productId
-                                case gender
-                                case estTempLowC
-                                case estTempHighC
-                                case category
-                                case _type = "type"
-                                case weight
-                                case fabric
-                            }
-                            internal init(from decoder: any Swift.Decoder) throws {
-                                let container = try decoder.container(keyedBy: CodingKeys.self)
-                                self.name = try container.decode(
-                                    Swift.String.self,
-                                    forKey: .name
-                                )
-                                self.brand = try container.decodeIfPresent(
-                                    Swift.String.self,
-                                    forKey: .brand
-                                )
-                                self.size = try container.decodeIfPresent(
-                                    Swift.String.self,
-                                    forKey: .size
-                                )
-                                self.color = try container.decodeIfPresent(
-                                    Swift.String.self,
-                                    forKey: .color
-                                )
-                                self.colorName = try container.decodeIfPresent(
-                                    Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case4Payload.ColorNamePayload.self,
-                                    forKey: .colorName
-                                )
-                                self.colorHex = try container.decodeIfPresent(
-                                    Swift.String.self,
-                                    forKey: .colorHex
-                                )
-                                self.visibilityLevel = try container.decodeIfPresent(
-                                    Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case4Payload.VisibilityLevelPayload.self,
-                                    forKey: .visibilityLevel
-                                )
-                                self.productUrl = try container.decodeIfPresent(
-                                    Swift.String.self,
-                                    forKey: .productUrl
-                                )
-                                self.productId = try container.decodeIfPresent(
-                                    Swift.String.self,
-                                    forKey: .productId
-                                )
-                                self.gender = try container.decodeIfPresent(
-                                    Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case4Payload.GenderPayload.self,
-                                    forKey: .gender
-                                )
-                                self.estTempLowC = try container.decodeIfPresent(
-                                    Swift.Double.self,
-                                    forKey: .estTempLowC
-                                )
-                                self.estTempHighC = try container.decodeIfPresent(
-                                    Swift.Double.self,
-                                    forKey: .estTempHighC
-                                )
-                                self.category = try container.decode(
-                                    Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case4Payload.CategoryPayload.self,
-                                    forKey: .category
-                                )
-                                self._type = try container.decodeIfPresent(
-                                    Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case4Payload._TypePayload.self,
-                                    forKey: ._type
-                                )
-                                self.weight = try container.decodeIfPresent(
-                                    Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case4Payload.WeightPayload.self,
-                                    forKey: .weight
-                                )
-                                self.fabric = try container.decodeIfPresent(
-                                    Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case4Payload.FabricPayload.self,
-                                    forKey: .fabric
-                                )
-                                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                    "name",
-                                    "brand",
-                                    "size",
-                                    "color",
-                                    "colorName",
-                                    "colorHex",
-                                    "visibilityLevel",
-                                    "productUrl",
-                                    "productId",
-                                    "gender",
-                                    "estTempLowC",
-                                    "estTempHighC",
-                                    "category",
-                                    "type",
-                                    "weight",
-                                    "fabric"
-                                ])
-                            }
-                        }
-                        /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case4`.
-                        case case4(Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case4Payload)
-                        /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case5`.
-                        internal struct Case5Payload: Codable, Hashable, Sendable {
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case5/name`.
-                            internal var name: Swift.String
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case5/brand`.
-                            internal var brand: Swift.String?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case5/size`.
-                            internal var size: Swift.String?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case5/color`.
-                            internal var color: Swift.String?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case5/colorName`.
-                            internal enum ColorNamePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case black = "black"
-                                case white = "white"
-                                case grey = "grey"
-                                case navy = "navy"
-                                case brown = "brown"
-                                case beige = "beige"
-                                case red = "red"
-                                case orange = "orange"
-                                case yellow = "yellow"
-                                case green = "green"
-                                case blue = "blue"
-                                case purple = "purple"
-                                case pink = "pink"
-                            }
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case5/colorName`.
-                            internal var colorName: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case5Payload.ColorNamePayload?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case5/colorHex`.
-                            internal var colorHex: Swift.String?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case5/visibilityLevel`.
-                            internal enum VisibilityLevelPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case plain = "plain"
-                                case reflective = "reflective"
-                                case hiViz = "hi_viz"
-                            }
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case5/visibilityLevel`.
-                            internal var visibilityLevel: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case5Payload.VisibilityLevelPayload?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case5/productUrl`.
-                            internal var productUrl: Swift.String?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case5/productId`.
-                            internal var productId: Swift.String?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case5/gender`.
-                            internal enum GenderPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case men = "men"
-                                case women = "women"
-                                case unisex = "unisex"
-                                case kids = "kids"
-                            }
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case5/gender`.
-                            internal var gender: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case5Payload.GenderPayload?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case5/estTempLowC`.
-                            internal var estTempLowC: Swift.Double?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case5/estTempHighC`.
-                            internal var estTempHighC: Swift.Double?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case5/category`.
-                            internal enum CategoryPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case gloves = "gloves"
-                            }
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case5/category`.
-                            internal var category: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case5Payload.CategoryPayload
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case5/type`.
-                            internal enum _TypePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case gloves = "gloves"
-                            }
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case5/type`.
-                            internal var _type: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case5Payload._TypePayload?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case5/weight`.
-                            internal enum WeightPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case light = "light"
-                                case mid = "mid"
-                                case heavy = "heavy"
-                            }
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case5/weight`.
-                            internal var weight: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case5Payload.WeightPayload?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case5/windResistant`.
-                            internal var windResistant: Swift.Bool?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case5/waterResistant`.
-                            internal var waterResistant: Swift.Bool?
-                            /// Creates a new `Case5Payload`.
-                            ///
-                            /// - Parameters:
-                            ///   - name:
-                            ///   - brand:
-                            ///   - size:
-                            ///   - color:
-                            ///   - colorName:
-                            ///   - colorHex:
-                            ///   - visibilityLevel:
-                            ///   - productUrl:
-                            ///   - productId:
-                            ///   - gender:
-                            ///   - estTempLowC:
-                            ///   - estTempHighC:
-                            ///   - category:
-                            ///   - _type:
-                            ///   - weight:
-                            ///   - windResistant:
-                            ///   - waterResistant:
-                            internal init(
-                                name: Swift.String,
-                                brand: Swift.String? = nil,
-                                size: Swift.String? = nil,
-                                color: Swift.String? = nil,
-                                colorName: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case5Payload.ColorNamePayload? = nil,
-                                colorHex: Swift.String? = nil,
-                                visibilityLevel: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case5Payload.VisibilityLevelPayload? = nil,
-                                productUrl: Swift.String? = nil,
-                                productId: Swift.String? = nil,
-                                gender: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case5Payload.GenderPayload? = nil,
-                                estTempLowC: Swift.Double? = nil,
-                                estTempHighC: Swift.Double? = nil,
-                                category: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case5Payload.CategoryPayload,
-                                _type: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case5Payload._TypePayload? = nil,
-                                weight: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case5Payload.WeightPayload? = nil,
-                                windResistant: Swift.Bool? = nil,
-                                waterResistant: Swift.Bool? = nil
-                            ) {
-                                self.name = name
-                                self.brand = brand
-                                self.size = size
-                                self.color = color
-                                self.colorName = colorName
-                                self.colorHex = colorHex
-                                self.visibilityLevel = visibilityLevel
-                                self.productUrl = productUrl
-                                self.productId = productId
-                                self.gender = gender
-                                self.estTempLowC = estTempLowC
-                                self.estTempHighC = estTempHighC
-                                self.category = category
-                                self._type = _type
-                                self.weight = weight
-                                self.windResistant = windResistant
-                                self.waterResistant = waterResistant
-                            }
-                            internal enum CodingKeys: String, CodingKey {
-                                case name
-                                case brand
-                                case size
-                                case color
-                                case colorName
-                                case colorHex
-                                case visibilityLevel
-                                case productUrl
-                                case productId
-                                case gender
-                                case estTempLowC
-                                case estTempHighC
-                                case category
-                                case _type = "type"
-                                case weight
-                                case windResistant
-                                case waterResistant
-                            }
-                            internal init(from decoder: any Swift.Decoder) throws {
-                                let container = try decoder.container(keyedBy: CodingKeys.self)
-                                self.name = try container.decode(
-                                    Swift.String.self,
-                                    forKey: .name
-                                )
-                                self.brand = try container.decodeIfPresent(
-                                    Swift.String.self,
-                                    forKey: .brand
-                                )
-                                self.size = try container.decodeIfPresent(
-                                    Swift.String.self,
-                                    forKey: .size
-                                )
-                                self.color = try container.decodeIfPresent(
-                                    Swift.String.self,
-                                    forKey: .color
-                                )
-                                self.colorName = try container.decodeIfPresent(
-                                    Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case5Payload.ColorNamePayload.self,
-                                    forKey: .colorName
-                                )
-                                self.colorHex = try container.decodeIfPresent(
-                                    Swift.String.self,
-                                    forKey: .colorHex
-                                )
-                                self.visibilityLevel = try container.decodeIfPresent(
-                                    Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case5Payload.VisibilityLevelPayload.self,
-                                    forKey: .visibilityLevel
-                                )
-                                self.productUrl = try container.decodeIfPresent(
-                                    Swift.String.self,
-                                    forKey: .productUrl
-                                )
-                                self.productId = try container.decodeIfPresent(
-                                    Swift.String.self,
-                                    forKey: .productId
-                                )
-                                self.gender = try container.decodeIfPresent(
-                                    Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case5Payload.GenderPayload.self,
-                                    forKey: .gender
-                                )
-                                self.estTempLowC = try container.decodeIfPresent(
-                                    Swift.Double.self,
-                                    forKey: .estTempLowC
-                                )
-                                self.estTempHighC = try container.decodeIfPresent(
-                                    Swift.Double.self,
-                                    forKey: .estTempHighC
-                                )
-                                self.category = try container.decode(
-                                    Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case5Payload.CategoryPayload.self,
-                                    forKey: .category
-                                )
-                                self._type = try container.decodeIfPresent(
-                                    Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case5Payload._TypePayload.self,
-                                    forKey: ._type
-                                )
-                                self.weight = try container.decodeIfPresent(
-                                    Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case5Payload.WeightPayload.self,
-                                    forKey: .weight
-                                )
-                                self.windResistant = try container.decodeIfPresent(
-                                    Swift.Bool.self,
-                                    forKey: .windResistant
-                                )
-                                self.waterResistant = try container.decodeIfPresent(
-                                    Swift.Bool.self,
-                                    forKey: .waterResistant
-                                )
-                                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                    "name",
-                                    "brand",
-                                    "size",
-                                    "color",
-                                    "colorName",
-                                    "colorHex",
-                                    "visibilityLevel",
-                                    "productUrl",
-                                    "productId",
-                                    "gender",
-                                    "estTempLowC",
-                                    "estTempHighC",
-                                    "category",
-                                    "type",
-                                    "weight",
-                                    "windResistant",
-                                    "waterResistant"
-                                ])
-                            }
-                        }
-                        /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case5`.
-                        case case5(Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case5Payload)
-                        /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case6`.
-                        internal struct Case6Payload: Codable, Hashable, Sendable {
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case6/name`.
-                            internal var name: Swift.String
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case6/brand`.
-                            internal var brand: Swift.String?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case6/size`.
-                            internal var size: Swift.String?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case6/color`.
-                            internal var color: Swift.String?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case6/colorName`.
-                            internal enum ColorNamePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case black = "black"
-                                case white = "white"
-                                case grey = "grey"
-                                case navy = "navy"
-                                case brown = "brown"
-                                case beige = "beige"
-                                case red = "red"
-                                case orange = "orange"
-                                case yellow = "yellow"
-                                case green = "green"
-                                case blue = "blue"
-                                case purple = "purple"
-                                case pink = "pink"
-                            }
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case6/colorName`.
-                            internal var colorName: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case6Payload.ColorNamePayload?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case6/colorHex`.
-                            internal var colorHex: Swift.String?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case6/visibilityLevel`.
-                            internal enum VisibilityLevelPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case plain = "plain"
-                                case reflective = "reflective"
-                                case hiViz = "hi_viz"
-                            }
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case6/visibilityLevel`.
-                            internal var visibilityLevel: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case6Payload.VisibilityLevelPayload?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case6/productUrl`.
-                            internal var productUrl: Swift.String?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case6/productId`.
-                            internal var productId: Swift.String?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case6/gender`.
-                            internal enum GenderPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case men = "men"
-                                case women = "women"
-                                case unisex = "unisex"
-                                case kids = "kids"
-                            }
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case6/gender`.
-                            internal var gender: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case6Payload.GenderPayload?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case6/estTempLowC`.
-                            internal var estTempLowC: Swift.Double?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case6/estTempHighC`.
-                            internal var estTempHighC: Swift.Double?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case6/category`.
-                            internal enum CategoryPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case socks = "socks"
-                            }
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case6/category`.
-                            internal var category: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case6Payload.CategoryPayload
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case6/type`.
-                            internal enum _TypePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case socks = "socks"
-                            }
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case6/type`.
-                            internal var _type: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case6Payload._TypePayload?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case6/weight`.
-                            internal enum WeightPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case light = "light"
-                                case mid = "mid"
-                                case heavy = "heavy"
-                            }
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case6/weight`.
-                            internal var weight: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case6Payload.WeightPayload?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case6/fabric`.
-                            internal enum FabricPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case synthetic = "synthetic"
-                                case merino = "merino"
-                                case cotton = "cotton"
-                                case blend = "blend"
-                                case down = "down"
-                            }
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case6/fabric`.
-                            internal var fabric: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case6Payload.FabricPayload?
-                            /// Creates a new `Case6Payload`.
-                            ///
-                            /// - Parameters:
-                            ///   - name:
-                            ///   - brand:
-                            ///   - size:
-                            ///   - color:
-                            ///   - colorName:
-                            ///   - colorHex:
-                            ///   - visibilityLevel:
-                            ///   - productUrl:
-                            ///   - productId:
-                            ///   - gender:
-                            ///   - estTempLowC:
-                            ///   - estTempHighC:
-                            ///   - category:
-                            ///   - _type:
-                            ///   - weight:
-                            ///   - fabric:
-                            internal init(
-                                name: Swift.String,
-                                brand: Swift.String? = nil,
-                                size: Swift.String? = nil,
-                                color: Swift.String? = nil,
-                                colorName: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case6Payload.ColorNamePayload? = nil,
-                                colorHex: Swift.String? = nil,
-                                visibilityLevel: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case6Payload.VisibilityLevelPayload? = nil,
-                                productUrl: Swift.String? = nil,
-                                productId: Swift.String? = nil,
-                                gender: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case6Payload.GenderPayload? = nil,
-                                estTempLowC: Swift.Double? = nil,
-                                estTempHighC: Swift.Double? = nil,
-                                category: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case6Payload.CategoryPayload,
-                                _type: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case6Payload._TypePayload? = nil,
-                                weight: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case6Payload.WeightPayload? = nil,
-                                fabric: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case6Payload.FabricPayload? = nil
-                            ) {
-                                self.name = name
-                                self.brand = brand
-                                self.size = size
-                                self.color = color
-                                self.colorName = colorName
-                                self.colorHex = colorHex
-                                self.visibilityLevel = visibilityLevel
-                                self.productUrl = productUrl
-                                self.productId = productId
-                                self.gender = gender
-                                self.estTempLowC = estTempLowC
-                                self.estTempHighC = estTempHighC
-                                self.category = category
-                                self._type = _type
-                                self.weight = weight
-                                self.fabric = fabric
-                            }
-                            internal enum CodingKeys: String, CodingKey {
-                                case name
-                                case brand
-                                case size
-                                case color
-                                case colorName
-                                case colorHex
-                                case visibilityLevel
-                                case productUrl
-                                case productId
-                                case gender
-                                case estTempLowC
-                                case estTempHighC
-                                case category
-                                case _type = "type"
-                                case weight
-                                case fabric
-                            }
-                            internal init(from decoder: any Swift.Decoder) throws {
-                                let container = try decoder.container(keyedBy: CodingKeys.self)
-                                self.name = try container.decode(
-                                    Swift.String.self,
-                                    forKey: .name
-                                )
-                                self.brand = try container.decodeIfPresent(
-                                    Swift.String.self,
-                                    forKey: .brand
-                                )
-                                self.size = try container.decodeIfPresent(
-                                    Swift.String.self,
-                                    forKey: .size
-                                )
-                                self.color = try container.decodeIfPresent(
-                                    Swift.String.self,
-                                    forKey: .color
-                                )
-                                self.colorName = try container.decodeIfPresent(
-                                    Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case6Payload.ColorNamePayload.self,
-                                    forKey: .colorName
-                                )
-                                self.colorHex = try container.decodeIfPresent(
-                                    Swift.String.self,
-                                    forKey: .colorHex
-                                )
-                                self.visibilityLevel = try container.decodeIfPresent(
-                                    Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case6Payload.VisibilityLevelPayload.self,
-                                    forKey: .visibilityLevel
-                                )
-                                self.productUrl = try container.decodeIfPresent(
-                                    Swift.String.self,
-                                    forKey: .productUrl
-                                )
-                                self.productId = try container.decodeIfPresent(
-                                    Swift.String.self,
-                                    forKey: .productId
-                                )
-                                self.gender = try container.decodeIfPresent(
-                                    Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case6Payload.GenderPayload.self,
-                                    forKey: .gender
-                                )
-                                self.estTempLowC = try container.decodeIfPresent(
-                                    Swift.Double.self,
-                                    forKey: .estTempLowC
-                                )
-                                self.estTempHighC = try container.decodeIfPresent(
-                                    Swift.Double.self,
-                                    forKey: .estTempHighC
-                                )
-                                self.category = try container.decode(
-                                    Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case6Payload.CategoryPayload.self,
-                                    forKey: .category
-                                )
-                                self._type = try container.decodeIfPresent(
-                                    Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case6Payload._TypePayload.self,
-                                    forKey: ._type
-                                )
-                                self.weight = try container.decodeIfPresent(
-                                    Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case6Payload.WeightPayload.self,
-                                    forKey: .weight
-                                )
-                                self.fabric = try container.decodeIfPresent(
-                                    Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case6Payload.FabricPayload.self,
-                                    forKey: .fabric
-                                )
-                                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                    "name",
-                                    "brand",
-                                    "size",
-                                    "color",
-                                    "colorName",
-                                    "colorHex",
-                                    "visibilityLevel",
-                                    "productUrl",
-                                    "productId",
-                                    "gender",
-                                    "estTempLowC",
-                                    "estTempHighC",
-                                    "category",
-                                    "type",
-                                    "weight",
-                                    "fabric"
-                                ])
-                            }
-                        }
-                        /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case6`.
-                        case case6(Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case6Payload)
-                        /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case7`.
-                        internal struct Case7Payload: Codable, Hashable, Sendable {
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case7/name`.
-                            internal var name: Swift.String
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case7/brand`.
-                            internal var brand: Swift.String?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case7/size`.
-                            internal var size: Swift.String?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case7/color`.
-                            internal var color: Swift.String?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case7/colorName`.
-                            internal enum ColorNamePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case black = "black"
-                                case white = "white"
-                                case grey = "grey"
-                                case navy = "navy"
-                                case brown = "brown"
-                                case beige = "beige"
-                                case red = "red"
-                                case orange = "orange"
-                                case yellow = "yellow"
-                                case green = "green"
-                                case blue = "blue"
-                                case purple = "purple"
-                                case pink = "pink"
-                            }
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case7/colorName`.
-                            internal var colorName: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case7Payload.ColorNamePayload?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case7/colorHex`.
-                            internal var colorHex: Swift.String?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case7/visibilityLevel`.
-                            internal enum VisibilityLevelPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case plain = "plain"
-                                case reflective = "reflective"
-                                case hiViz = "hi_viz"
-                            }
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case7/visibilityLevel`.
-                            internal var visibilityLevel: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case7Payload.VisibilityLevelPayload?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case7/productUrl`.
-                            internal var productUrl: Swift.String?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case7/productId`.
-                            internal var productId: Swift.String?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case7/gender`.
-                            internal enum GenderPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case men = "men"
-                                case women = "women"
-                                case unisex = "unisex"
-                                case kids = "kids"
-                            }
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case7/gender`.
-                            internal var gender: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case7Payload.GenderPayload?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case7/estTempLowC`.
-                            internal var estTempLowC: Swift.Double?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case7/estTempHighC`.
-                            internal var estTempHighC: Swift.Double?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case7/category`.
-                            internal enum CategoryPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case shoes = "shoes"
-                            }
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case7/category`.
-                            internal var category: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case7Payload.CategoryPayload
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case7/type`.
-                            internal enum _TypePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case shoes = "shoes"
-                            }
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case7/type`.
-                            internal var _type: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case7Payload._TypePayload?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case7/waterResistant`.
-                            internal var waterResistant: Swift.Bool?
-                            /// Creates a new `Case7Payload`.
-                            ///
-                            /// - Parameters:
-                            ///   - name:
-                            ///   - brand:
-                            ///   - size:
-                            ///   - color:
-                            ///   - colorName:
-                            ///   - colorHex:
-                            ///   - visibilityLevel:
-                            ///   - productUrl:
-                            ///   - productId:
-                            ///   - gender:
-                            ///   - estTempLowC:
-                            ///   - estTempHighC:
-                            ///   - category:
-                            ///   - _type:
-                            ///   - waterResistant:
-                            internal init(
-                                name: Swift.String,
-                                brand: Swift.String? = nil,
-                                size: Swift.String? = nil,
-                                color: Swift.String? = nil,
-                                colorName: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case7Payload.ColorNamePayload? = nil,
-                                colorHex: Swift.String? = nil,
-                                visibilityLevel: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case7Payload.VisibilityLevelPayload? = nil,
-                                productUrl: Swift.String? = nil,
-                                productId: Swift.String? = nil,
-                                gender: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case7Payload.GenderPayload? = nil,
-                                estTempLowC: Swift.Double? = nil,
-                                estTempHighC: Swift.Double? = nil,
-                                category: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case7Payload.CategoryPayload,
-                                _type: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case7Payload._TypePayload? = nil,
-                                waterResistant: Swift.Bool? = nil
-                            ) {
-                                self.name = name
-                                self.brand = brand
-                                self.size = size
-                                self.color = color
-                                self.colorName = colorName
-                                self.colorHex = colorHex
-                                self.visibilityLevel = visibilityLevel
-                                self.productUrl = productUrl
-                                self.productId = productId
-                                self.gender = gender
-                                self.estTempLowC = estTempLowC
-                                self.estTempHighC = estTempHighC
-                                self.category = category
-                                self._type = _type
-                                self.waterResistant = waterResistant
-                            }
-                            internal enum CodingKeys: String, CodingKey {
-                                case name
-                                case brand
-                                case size
-                                case color
-                                case colorName
-                                case colorHex
-                                case visibilityLevel
-                                case productUrl
-                                case productId
-                                case gender
-                                case estTempLowC
-                                case estTempHighC
-                                case category
-                                case _type = "type"
-                                case waterResistant
-                            }
-                            internal init(from decoder: any Swift.Decoder) throws {
-                                let container = try decoder.container(keyedBy: CodingKeys.self)
-                                self.name = try container.decode(
-                                    Swift.String.self,
-                                    forKey: .name
-                                )
-                                self.brand = try container.decodeIfPresent(
-                                    Swift.String.self,
-                                    forKey: .brand
-                                )
-                                self.size = try container.decodeIfPresent(
-                                    Swift.String.self,
-                                    forKey: .size
-                                )
-                                self.color = try container.decodeIfPresent(
-                                    Swift.String.self,
-                                    forKey: .color
-                                )
-                                self.colorName = try container.decodeIfPresent(
-                                    Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case7Payload.ColorNamePayload.self,
-                                    forKey: .colorName
-                                )
-                                self.colorHex = try container.decodeIfPresent(
-                                    Swift.String.self,
-                                    forKey: .colorHex
-                                )
-                                self.visibilityLevel = try container.decodeIfPresent(
-                                    Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case7Payload.VisibilityLevelPayload.self,
-                                    forKey: .visibilityLevel
-                                )
-                                self.productUrl = try container.decodeIfPresent(
-                                    Swift.String.self,
-                                    forKey: .productUrl
-                                )
-                                self.productId = try container.decodeIfPresent(
-                                    Swift.String.self,
-                                    forKey: .productId
-                                )
-                                self.gender = try container.decodeIfPresent(
-                                    Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case7Payload.GenderPayload.self,
-                                    forKey: .gender
-                                )
-                                self.estTempLowC = try container.decodeIfPresent(
-                                    Swift.Double.self,
-                                    forKey: .estTempLowC
-                                )
-                                self.estTempHighC = try container.decodeIfPresent(
-                                    Swift.Double.self,
-                                    forKey: .estTempHighC
-                                )
-                                self.category = try container.decode(
-                                    Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case7Payload.CategoryPayload.self,
-                                    forKey: .category
-                                )
-                                self._type = try container.decodeIfPresent(
-                                    Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case7Payload._TypePayload.self,
-                                    forKey: ._type
-                                )
-                                self.waterResistant = try container.decodeIfPresent(
-                                    Swift.Bool.self,
-                                    forKey: .waterResistant
-                                )
-                                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                    "name",
-                                    "brand",
-                                    "size",
-                                    "color",
-                                    "colorName",
-                                    "colorHex",
-                                    "visibilityLevel",
-                                    "productUrl",
-                                    "productId",
-                                    "gender",
-                                    "estTempLowC",
-                                    "estTempHighC",
-                                    "category",
-                                    "type",
-                                    "waterResistant"
-                                ])
-                            }
-                        }
-                        /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case7`.
-                        case case7(Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case7Payload)
-                        /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case8`.
-                        internal struct Case8Payload: Codable, Hashable, Sendable {
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case8/name`.
-                            internal var name: Swift.String
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case8/brand`.
-                            internal var brand: Swift.String?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case8/size`.
-                            internal var size: Swift.String?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case8/color`.
-                            internal var color: Swift.String?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case8/colorName`.
-                            internal enum ColorNamePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case black = "black"
-                                case white = "white"
-                                case grey = "grey"
-                                case navy = "navy"
-                                case brown = "brown"
-                                case beige = "beige"
-                                case red = "red"
-                                case orange = "orange"
-                                case yellow = "yellow"
-                                case green = "green"
-                                case blue = "blue"
-                                case purple = "purple"
-                                case pink = "pink"
-                            }
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case8/colorName`.
-                            internal var colorName: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case8Payload.ColorNamePayload?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case8/colorHex`.
-                            internal var colorHex: Swift.String?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case8/visibilityLevel`.
-                            internal enum VisibilityLevelPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case plain = "plain"
-                                case reflective = "reflective"
-                                case hiViz = "hi_viz"
-                            }
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case8/visibilityLevel`.
-                            internal var visibilityLevel: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case8Payload.VisibilityLevelPayload?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case8/productUrl`.
-                            internal var productUrl: Swift.String?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case8/productId`.
-                            internal var productId: Swift.String?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case8/gender`.
-                            internal enum GenderPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case men = "men"
-                                case women = "women"
-                                case unisex = "unisex"
-                                case kids = "kids"
-                            }
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case8/gender`.
-                            internal var gender: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case8Payload.GenderPayload?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case8/estTempLowC`.
-                            internal var estTempLowC: Swift.Double?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case8/estTempHighC`.
-                            internal var estTempHighC: Swift.Double?
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case8/category`.
-                            internal enum CategoryPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case accessory = "accessory"
-                            }
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case8/category`.
-                            internal var category: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case8Payload.CategoryPayload
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case8/type`.
-                            internal enum _TypePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case sunglasses = "sunglasses"
-                                case armSleeves = "armSleeves"
-                            }
-                            /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case8/type`.
-                            internal var _type: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case8Payload._TypePayload?
-                            /// Creates a new `Case8Payload`.
-                            ///
-                            /// - Parameters:
-                            ///   - name:
-                            ///   - brand:
-                            ///   - size:
-                            ///   - color:
-                            ///   - colorName:
-                            ///   - colorHex:
-                            ///   - visibilityLevel:
-                            ///   - productUrl:
-                            ///   - productId:
-                            ///   - gender:
-                            ///   - estTempLowC:
-                            ///   - estTempHighC:
-                            ///   - category:
-                            ///   - _type:
-                            internal init(
-                                name: Swift.String,
-                                brand: Swift.String? = nil,
-                                size: Swift.String? = nil,
-                                color: Swift.String? = nil,
-                                colorName: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case8Payload.ColorNamePayload? = nil,
-                                colorHex: Swift.String? = nil,
-                                visibilityLevel: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case8Payload.VisibilityLevelPayload? = nil,
-                                productUrl: Swift.String? = nil,
-                                productId: Swift.String? = nil,
-                                gender: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case8Payload.GenderPayload? = nil,
-                                estTempLowC: Swift.Double? = nil,
-                                estTempHighC: Swift.Double? = nil,
-                                category: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case8Payload.CategoryPayload,
-                                _type: Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case8Payload._TypePayload? = nil
-                            ) {
-                                self.name = name
-                                self.brand = brand
-                                self.size = size
-                                self.color = color
-                                self.colorName = colorName
-                                self.colorHex = colorHex
-                                self.visibilityLevel = visibilityLevel
-                                self.productUrl = productUrl
-                                self.productId = productId
-                                self.gender = gender
-                                self.estTempLowC = estTempLowC
-                                self.estTempHighC = estTempHighC
-                                self.category = category
-                                self._type = _type
-                            }
-                            internal enum CodingKeys: String, CodingKey {
-                                case name
-                                case brand
-                                case size
-                                case color
-                                case colorName
-                                case colorHex
-                                case visibilityLevel
-                                case productUrl
-                                case productId
-                                case gender
-                                case estTempLowC
-                                case estTempHighC
-                                case category
-                                case _type = "type"
-                            }
-                            internal init(from decoder: any Swift.Decoder) throws {
-                                let container = try decoder.container(keyedBy: CodingKeys.self)
-                                self.name = try container.decode(
-                                    Swift.String.self,
-                                    forKey: .name
-                                )
-                                self.brand = try container.decodeIfPresent(
-                                    Swift.String.self,
-                                    forKey: .brand
-                                )
-                                self.size = try container.decodeIfPresent(
-                                    Swift.String.self,
-                                    forKey: .size
-                                )
-                                self.color = try container.decodeIfPresent(
-                                    Swift.String.self,
-                                    forKey: .color
-                                )
-                                self.colorName = try container.decodeIfPresent(
-                                    Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case8Payload.ColorNamePayload.self,
-                                    forKey: .colorName
-                                )
-                                self.colorHex = try container.decodeIfPresent(
-                                    Swift.String.self,
-                                    forKey: .colorHex
-                                )
-                                self.visibilityLevel = try container.decodeIfPresent(
-                                    Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case8Payload.VisibilityLevelPayload.self,
-                                    forKey: .visibilityLevel
-                                )
-                                self.productUrl = try container.decodeIfPresent(
-                                    Swift.String.self,
-                                    forKey: .productUrl
-                                )
-                                self.productId = try container.decodeIfPresent(
-                                    Swift.String.self,
-                                    forKey: .productId
-                                )
-                                self.gender = try container.decodeIfPresent(
-                                    Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case8Payload.GenderPayload.self,
-                                    forKey: .gender
-                                )
-                                self.estTempLowC = try container.decodeIfPresent(
-                                    Swift.Double.self,
-                                    forKey: .estTempLowC
-                                )
-                                self.estTempHighC = try container.decodeIfPresent(
-                                    Swift.Double.self,
-                                    forKey: .estTempHighC
-                                )
-                                self.category = try container.decode(
-                                    Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case8Payload.CategoryPayload.self,
-                                    forKey: .category
-                                )
-                                self._type = try container.decodeIfPresent(
-                                    Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case8Payload._TypePayload.self,
-                                    forKey: ._type
-                                )
-                                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                    "name",
-                                    "brand",
-                                    "size",
-                                    "color",
-                                    "colorName",
-                                    "colorHex",
-                                    "visibilityLevel",
-                                    "productUrl",
-                                    "productId",
-                                    "gender",
-                                    "estTempLowC",
-                                    "estTempHighC",
-                                    "category",
-                                    "type"
-                                ])
-                            }
-                        }
-                        /// - Remark: Generated from `#/paths/v1/closet/pieces/POST/requestBody/json/garment/case8`.
-                        case case8(Operations.AddClosetPiece.Input.Body.JsonPayload.GarmentPayload.Case8Payload)
                         internal init(from decoder: any Swift.Decoder) throws {
-                            var errors: [any Swift.Error] = []
-                            do {
-                                self = .case1(try .init(from: decoder))
-                                return
-                            } catch {
-                                errors.append(error)
-                            }
-                            do {
-                                self = .case2(try .init(from: decoder))
-                                return
-                            } catch {
-                                errors.append(error)
-                            }
-                            do {
-                                self = .case3(try .init(from: decoder))
-                                return
-                            } catch {
-                                errors.append(error)
-                            }
-                            do {
-                                self = .case4(try .init(from: decoder))
-                                return
-                            } catch {
-                                errors.append(error)
-                            }
-                            do {
-                                self = .case5(try .init(from: decoder))
-                                return
-                            } catch {
-                                errors.append(error)
-                            }
-                            do {
-                                self = .case6(try .init(from: decoder))
-                                return
-                            } catch {
-                                errors.append(error)
-                            }
-                            do {
-                                self = .case7(try .init(from: decoder))
-                                return
-                            } catch {
-                                errors.append(error)
-                            }
-                            do {
-                                self = .case8(try .init(from: decoder))
-                                return
-                            } catch {
-                                errors.append(error)
-                            }
-                            throw Swift.DecodingError.failedToDecodeOneOfSchema(
-                                type: Self.self,
-                                codingPath: decoder.codingPath,
-                                errors: errors
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            let discriminator = try container.decode(
+                                Swift.String.self,
+                                forKey: .category
                             )
+                            switch discriminator {
+                            case "accessory":
+                                self = .accessory(try .init(from: decoder))
+                            case "bottom":
+                                self = .bottom(try .init(from: decoder))
+                            case "gloves":
+                                self = .gloves(try .init(from: decoder))
+                            case "headwear":
+                                self = .headwear(try .init(from: decoder))
+                            case "neckwear":
+                                self = .neckwear(try .init(from: decoder))
+                            case "shoes":
+                                self = .shoes(try .init(from: decoder))
+                            case "socks":
+                                self = .socks(try .init(from: decoder))
+                            case "top":
+                                self = .top(try .init(from: decoder))
+                            default:
+                                throw Swift.DecodingError.unknownOneOfDiscriminator(
+                                    discriminatorKey: CodingKeys.category,
+                                    discriminatorValue: discriminator,
+                                    codingPath: decoder.codingPath
+                                )
+                            }
                         }
                         internal func encode(to encoder: any Swift.Encoder) throws {
                             switch self {
-                            case let .case1(value):
+                            case let .accessory(value):
                                 try value.encode(to: encoder)
-                            case let .case2(value):
+                            case let .bottom(value):
                                 try value.encode(to: encoder)
-                            case let .case3(value):
+                            case let .gloves(value):
                                 try value.encode(to: encoder)
-                            case let .case4(value):
+                            case let .headwear(value):
                                 try value.encode(to: encoder)
-                            case let .case5(value):
+                            case let .neckwear(value):
                                 try value.encode(to: encoder)
-                            case let .case6(value):
+                            case let .shoes(value):
                                 try value.encode(to: encoder)
-                            case let .case7(value):
+                            case let .socks(value):
                                 try value.encode(to: encoder)
-                            case let .case8(value):
+                            case let .top(value):
                                 try value.encode(to: encoder)
                             }
                         }
@@ -14010,21 +12002,33 @@ internal enum Operations {
                     internal var runId: Swift.String
                     /// - Remark: Generated from `#/paths/v1/kits/POST/requestBody/json/pieceIds`.
                     internal var pieceIds: [Swift.String]
+                    /// - Remark: Generated from `#/paths/v1/kits/POST/requestBody/json/visibility`.
+                    internal enum VisibilityPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                        case _private = "private"
+                        case shared = "shared"
+                        case _public = "public"
+                    }
+                    /// - Remark: Generated from `#/paths/v1/kits/POST/requestBody/json/visibility`.
+                    internal var visibility: Operations.AttachKit.Input.Body.JsonPayload.VisibilityPayload?
                     /// Creates a new `JsonPayload`.
                     ///
                     /// - Parameters:
                     ///   - runId:
                     ///   - pieceIds:
+                    ///   - visibility:
                     internal init(
                         runId: Swift.String,
-                        pieceIds: [Swift.String]
+                        pieceIds: [Swift.String],
+                        visibility: Operations.AttachKit.Input.Body.JsonPayload.VisibilityPayload? = nil
                     ) {
                         self.runId = runId
                         self.pieceIds = pieceIds
+                        self.visibility = visibility
                     }
                     internal enum CodingKeys: String, CodingKey {
                         case runId
                         case pieceIds
+                        case visibility
                     }
                     internal init(from decoder: any Swift.Decoder) throws {
                         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -14036,9 +12040,14 @@ internal enum Operations {
                             [Swift.String].self,
                             forKey: .pieceIds
                         )
+                        self.visibility = try container.decodeIfPresent(
+                            Operations.AttachKit.Input.Body.JsonPayload.VisibilityPayload.self,
+                            forKey: .visibility
+                        )
                         try decoder.ensureNoAdditionalProperties(knownKeys: [
                             "runId",
-                            "pieceIds"
+                            "pieceIds",
+                            "visibility"
                         ])
                     }
                 }
@@ -15008,6 +13017,631 @@ internal enum Operations {
             /// - Throws: An error if `self` is not `.internalServerError`.
             /// - SeeAlso: `.internalServerError`.
             internal var internalServerError: Operations.Kit.Output.InternalServerError {
+                get throws {
+                    switch self {
+                    case let .internalServerError(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "internalServerError",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Undocumented response.
+            ///
+            /// A response with a code that is not documented in the OpenAPI document.
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        internal enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case applicationProblemJson
+            case other(Swift.String)
+            internal init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                case "application/problem+json":
+                    self = .applicationProblemJson
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            internal var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                case .applicationProblemJson:
+                    return "application/problem+json"
+                }
+            }
+            internal static var allCases: [Self] {
+                [
+                    .json,
+                    .applicationProblemJson
+                ]
+            }
+        }
+    }
+    /// - Remark: HTTP `PUT /v1/kits/{kitId}/pieces`.
+    /// - Remark: Generated from `#/paths//v1/kits/{kitId}/pieces/put(changeKitPieces)`.
+    internal enum ChangeKitPieces {
+        internal static let id: Swift.String = "changeKitPieces"
+        internal struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/v1/kits/{kitId}/pieces/PUT/path`.
+            internal struct Path: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/kits/{kitId}/pieces/PUT/path/kitId`.
+                internal var kitId: Swift.String
+                /// Creates a new `Path`.
+                ///
+                /// - Parameters:
+                ///   - kitId:
+                internal init(kitId: Swift.String) {
+                    self.kitId = kitId
+                }
+            }
+            internal var path: Operations.ChangeKitPieces.Input.Path
+            /// - Remark: Generated from `#/paths/v1/kits/{kitId}/pieces/PUT/header`.
+            internal struct Headers: Sendable, Hashable {
+                internal var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.ChangeKitPieces.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                internal init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.ChangeKitPieces.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            internal var headers: Operations.ChangeKitPieces.Input.Headers
+            /// - Remark: Generated from `#/paths/v1/kits/{kitId}/pieces/PUT/requestBody`.
+            internal enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/kits/{kitId}/pieces/PUT/requestBody/json`.
+                internal struct JsonPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/paths/v1/kits/{kitId}/pieces/PUT/requestBody/json/pieceIds`.
+                    internal var pieceIds: [Swift.String]
+                    /// - Remark: Generated from `#/paths/v1/kits/{kitId}/pieces/PUT/requestBody/json/visibility`.
+                    internal enum VisibilityPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                        case _private = "private"
+                        case shared = "shared"
+                        case _public = "public"
+                    }
+                    /// - Remark: Generated from `#/paths/v1/kits/{kitId}/pieces/PUT/requestBody/json/visibility`.
+                    internal var visibility: Operations.ChangeKitPieces.Input.Body.JsonPayload.VisibilityPayload?
+                    /// - Remark: Generated from `#/paths/v1/kits/{kitId}/pieces/PUT/requestBody/json/revision`.
+                    internal var revision: Swift.Int
+                    /// Creates a new `JsonPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - pieceIds:
+                    ///   - visibility:
+                    ///   - revision:
+                    internal init(
+                        pieceIds: [Swift.String],
+                        visibility: Operations.ChangeKitPieces.Input.Body.JsonPayload.VisibilityPayload? = nil,
+                        revision: Swift.Int
+                    ) {
+                        self.pieceIds = pieceIds
+                        self.visibility = visibility
+                        self.revision = revision
+                    }
+                    internal enum CodingKeys: String, CodingKey {
+                        case pieceIds
+                        case visibility
+                        case revision
+                    }
+                    internal init(from decoder: any Swift.Decoder) throws {
+                        let container = try decoder.container(keyedBy: CodingKeys.self)
+                        self.pieceIds = try container.decode(
+                            [Swift.String].self,
+                            forKey: .pieceIds
+                        )
+                        self.visibility = try container.decodeIfPresent(
+                            Operations.ChangeKitPieces.Input.Body.JsonPayload.VisibilityPayload.self,
+                            forKey: .visibility
+                        )
+                        self.revision = try container.decode(
+                            Swift.Int.self,
+                            forKey: .revision
+                        )
+                        try decoder.ensureNoAdditionalProperties(knownKeys: [
+                            "pieceIds",
+                            "visibility",
+                            "revision"
+                        ])
+                    }
+                }
+                /// - Remark: Generated from `#/paths/v1/kits/{kitId}/pieces/PUT/requestBody/content/application\/json`.
+                case json(Operations.ChangeKitPieces.Input.Body.JsonPayload)
+            }
+            internal var body: Operations.ChangeKitPieces.Input.Body
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - path:
+            ///   - headers:
+            ///   - body:
+            internal init(
+                path: Operations.ChangeKitPieces.Input.Path,
+                headers: Operations.ChangeKitPieces.Input.Headers = .init(),
+                body: Operations.ChangeKitPieces.Input.Body
+            ) {
+                self.path = path
+                self.headers = headers
+                self.body = body
+            }
+        }
+        internal enum Output: Sendable, Hashable {
+            internal struct Ok: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/kits/{kitId}/pieces/PUT/responses/200/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/kits/{kitId}/pieces/PUT/responses/200/content/application\/json`.
+                    case json(Components.Schemas.ChangeKitPieces)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Components.Schemas.ChangeKitPieces {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.ChangeKitPieces.Output.Ok.Body
+                /// Creates a new `Ok`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.ChangeKitPieces.Output.Ok.Body) {
+                    self.body = body
+                }
+            }
+            /// OK
+            ///
+            /// - Remark: Generated from `#/paths//v1/kits/{kitId}/pieces/put(changeKitPieces)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Operations.ChangeKitPieces.Output.Ok)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            internal var ok: Operations.ChangeKitPieces.Output.Ok {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct BadRequest: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/kits/{kitId}/pieces/PUT/responses/400/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/kits/{kitId}/pieces/PUT/responses/400/content/application\/problem+json`.
+                    case applicationProblemJson(Components.Schemas.Problem)
+                    /// The associated value of the enum case if `self` is `.applicationProblemJson`.
+                    ///
+                    /// - Throws: An error if `self` is not `.applicationProblemJson`.
+                    /// - SeeAlso: `.applicationProblemJson`.
+                    internal var applicationProblemJson: Components.Schemas.Problem {
+                        get throws {
+                            switch self {
+                            case let .applicationProblemJson(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.ChangeKitPieces.Output.BadRequest.Body
+                /// Creates a new `BadRequest`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.ChangeKitPieces.Output.BadRequest.Body) {
+                    self.body = body
+                }
+            }
+            /// INVALID_REQUEST
+            ///
+            /// - Remark: Generated from `#/paths//v1/kits/{kitId}/pieces/put(changeKitPieces)/responses/400`.
+            ///
+            /// HTTP response code: `400 badRequest`.
+            case badRequest(Operations.ChangeKitPieces.Output.BadRequest)
+            /// The associated value of the enum case if `self` is `.badRequest`.
+            ///
+            /// - Throws: An error if `self` is not `.badRequest`.
+            /// - SeeAlso: `.badRequest`.
+            internal var badRequest: Operations.ChangeKitPieces.Output.BadRequest {
+                get throws {
+                    switch self {
+                    case let .badRequest(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "badRequest",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct Unauthorized: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/kits/{kitId}/pieces/PUT/responses/401/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/kits/{kitId}/pieces/PUT/responses/401/content/application\/problem+json`.
+                    case applicationProblemJson(Components.Schemas.Problem)
+                    /// The associated value of the enum case if `self` is `.applicationProblemJson`.
+                    ///
+                    /// - Throws: An error if `self` is not `.applicationProblemJson`.
+                    /// - SeeAlso: `.applicationProblemJson`.
+                    internal var applicationProblemJson: Components.Schemas.Problem {
+                        get throws {
+                            switch self {
+                            case let .applicationProblemJson(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.ChangeKitPieces.Output.Unauthorized.Body
+                /// Creates a new `Unauthorized`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.ChangeKitPieces.Output.Unauthorized.Body) {
+                    self.body = body
+                }
+            }
+            /// AUTH_REQUIRED
+            ///
+            /// - Remark: Generated from `#/paths//v1/kits/{kitId}/pieces/put(changeKitPieces)/responses/401`.
+            ///
+            /// HTTP response code: `401 unauthorized`.
+            case unauthorized(Operations.ChangeKitPieces.Output.Unauthorized)
+            /// The associated value of the enum case if `self` is `.unauthorized`.
+            ///
+            /// - Throws: An error if `self` is not `.unauthorized`.
+            /// - SeeAlso: `.unauthorized`.
+            internal var unauthorized: Operations.ChangeKitPieces.Output.Unauthorized {
+                get throws {
+                    switch self {
+                    case let .unauthorized(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "unauthorized",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct Forbidden: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/kits/{kitId}/pieces/PUT/responses/403/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/kits/{kitId}/pieces/PUT/responses/403/content/application\/problem+json`.
+                    case applicationProblemJson(Components.Schemas.Problem)
+                    /// The associated value of the enum case if `self` is `.applicationProblemJson`.
+                    ///
+                    /// - Throws: An error if `self` is not `.applicationProblemJson`.
+                    /// - SeeAlso: `.applicationProblemJson`.
+                    internal var applicationProblemJson: Components.Schemas.Problem {
+                        get throws {
+                            switch self {
+                            case let .applicationProblemJson(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.ChangeKitPieces.Output.Forbidden.Body
+                /// Creates a new `Forbidden`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.ChangeKitPieces.Output.Forbidden.Body) {
+                    self.body = body
+                }
+            }
+            /// ACCOUNT_LEAVING, TERMS_NOT_ACCEPTED
+            ///
+            /// - Remark: Generated from `#/paths//v1/kits/{kitId}/pieces/put(changeKitPieces)/responses/403`.
+            ///
+            /// HTTP response code: `403 forbidden`.
+            case forbidden(Operations.ChangeKitPieces.Output.Forbidden)
+            /// The associated value of the enum case if `self` is `.forbidden`.
+            ///
+            /// - Throws: An error if `self` is not `.forbidden`.
+            /// - SeeAlso: `.forbidden`.
+            internal var forbidden: Operations.ChangeKitPieces.Output.Forbidden {
+                get throws {
+                    switch self {
+                    case let .forbidden(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "forbidden",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct NotFound: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/kits/{kitId}/pieces/PUT/responses/404/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/kits/{kitId}/pieces/PUT/responses/404/content/application\/problem+json`.
+                    case applicationProblemJson(Components.Schemas.Problem)
+                    /// The associated value of the enum case if `self` is `.applicationProblemJson`.
+                    ///
+                    /// - Throws: An error if `self` is not `.applicationProblemJson`.
+                    /// - SeeAlso: `.applicationProblemJson`.
+                    internal var applicationProblemJson: Components.Schemas.Problem {
+                        get throws {
+                            switch self {
+                            case let .applicationProblemJson(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.ChangeKitPieces.Output.NotFound.Body
+                /// Creates a new `NotFound`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.ChangeKitPieces.Output.NotFound.Body) {
+                    self.body = body
+                }
+            }
+            /// NOT_FOUND
+            ///
+            /// - Remark: Generated from `#/paths//v1/kits/{kitId}/pieces/put(changeKitPieces)/responses/404`.
+            ///
+            /// HTTP response code: `404 notFound`.
+            case notFound(Operations.ChangeKitPieces.Output.NotFound)
+            /// The associated value of the enum case if `self` is `.notFound`.
+            ///
+            /// - Throws: An error if `self` is not `.notFound`.
+            /// - SeeAlso: `.notFound`.
+            internal var notFound: Operations.ChangeKitPieces.Output.NotFound {
+                get throws {
+                    switch self {
+                    case let .notFound(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "notFound",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct Conflict: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/kits/{kitId}/pieces/PUT/responses/409/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/kits/{kitId}/pieces/PUT/responses/409/content/application\/problem+json`.
+                    case applicationProblemJson(Components.Schemas.Problem)
+                    /// The associated value of the enum case if `self` is `.applicationProblemJson`.
+                    ///
+                    /// - Throws: An error if `self` is not `.applicationProblemJson`.
+                    /// - SeeAlso: `.applicationProblemJson`.
+                    internal var applicationProblemJson: Components.Schemas.Problem {
+                        get throws {
+                            switch self {
+                            case let .applicationProblemJson(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.ChangeKitPieces.Output.Conflict.Body
+                /// Creates a new `Conflict`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.ChangeKitPieces.Output.Conflict.Body) {
+                    self.body = body
+                }
+            }
+            /// CONFLICT
+            ///
+            /// - Remark: Generated from `#/paths//v1/kits/{kitId}/pieces/put(changeKitPieces)/responses/409`.
+            ///
+            /// HTTP response code: `409 conflict`.
+            case conflict(Operations.ChangeKitPieces.Output.Conflict)
+            /// The associated value of the enum case if `self` is `.conflict`.
+            ///
+            /// - Throws: An error if `self` is not `.conflict`.
+            /// - SeeAlso: `.conflict`.
+            internal var conflict: Operations.ChangeKitPieces.Output.Conflict {
+                get throws {
+                    switch self {
+                    case let .conflict(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "conflict",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct ContentTooLarge: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/kits/{kitId}/pieces/PUT/responses/413/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/kits/{kitId}/pieces/PUT/responses/413/content/application\/problem+json`.
+                    case applicationProblemJson(Components.Schemas.Problem)
+                    /// The associated value of the enum case if `self` is `.applicationProblemJson`.
+                    ///
+                    /// - Throws: An error if `self` is not `.applicationProblemJson`.
+                    /// - SeeAlso: `.applicationProblemJson`.
+                    internal var applicationProblemJson: Components.Schemas.Problem {
+                        get throws {
+                            switch self {
+                            case let .applicationProblemJson(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.ChangeKitPieces.Output.ContentTooLarge.Body
+                /// Creates a new `ContentTooLarge`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.ChangeKitPieces.Output.ContentTooLarge.Body) {
+                    self.body = body
+                }
+            }
+            /// PAYLOAD_TOO_LARGE
+            ///
+            /// - Remark: Generated from `#/paths//v1/kits/{kitId}/pieces/put(changeKitPieces)/responses/413`.
+            ///
+            /// HTTP response code: `413 contentTooLarge`.
+            case contentTooLarge(Operations.ChangeKitPieces.Output.ContentTooLarge)
+            /// The associated value of the enum case if `self` is `.contentTooLarge`.
+            ///
+            /// - Throws: An error if `self` is not `.contentTooLarge`.
+            /// - SeeAlso: `.contentTooLarge`.
+            internal var contentTooLarge: Operations.ChangeKitPieces.Output.ContentTooLarge {
+                get throws {
+                    switch self {
+                    case let .contentTooLarge(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "contentTooLarge",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct TooManyRequests: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/kits/{kitId}/pieces/PUT/responses/429/headers`.
+                internal struct Headers: Sendable, Hashable {
+                    /// How many seconds to wait before trying again.
+                    ///
+                    /// - Remark: Generated from `#/paths/v1/kits/{kitId}/pieces/PUT/responses/429/headers/Retry-After`.
+                    internal var retryAfter: Swift.Int
+                    /// Creates a new `Headers`.
+                    ///
+                    /// - Parameters:
+                    ///   - retryAfter: How many seconds to wait before trying again.
+                    internal init(retryAfter: Swift.Int) {
+                        self.retryAfter = retryAfter
+                    }
+                }
+                /// Received HTTP response headers
+                internal var headers: Operations.ChangeKitPieces.Output.TooManyRequests.Headers
+                /// - Remark: Generated from `#/paths/v1/kits/{kitId}/pieces/PUT/responses/429/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/kits/{kitId}/pieces/PUT/responses/429/content/application\/problem+json`.
+                    case applicationProblemJson(Components.Schemas.Problem)
+                    /// The associated value of the enum case if `self` is `.applicationProblemJson`.
+                    ///
+                    /// - Throws: An error if `self` is not `.applicationProblemJson`.
+                    /// - SeeAlso: `.applicationProblemJson`.
+                    internal var applicationProblemJson: Components.Schemas.Problem {
+                        get throws {
+                            switch self {
+                            case let .applicationProblemJson(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.ChangeKitPieces.Output.TooManyRequests.Body
+                /// Creates a new `TooManyRequests`.
+                ///
+                /// - Parameters:
+                ///   - headers: Received HTTP response headers
+                ///   - body: Received HTTP response body
+                internal init(
+                    headers: Operations.ChangeKitPieces.Output.TooManyRequests.Headers,
+                    body: Operations.ChangeKitPieces.Output.TooManyRequests.Body
+                ) {
+                    self.headers = headers
+                    self.body = body
+                }
+            }
+            /// RATE_LIMITED
+            ///
+            /// - Remark: Generated from `#/paths//v1/kits/{kitId}/pieces/put(changeKitPieces)/responses/429`.
+            ///
+            /// HTTP response code: `429 tooManyRequests`.
+            case tooManyRequests(Operations.ChangeKitPieces.Output.TooManyRequests)
+            /// The associated value of the enum case if `self` is `.tooManyRequests`.
+            ///
+            /// - Throws: An error if `self` is not `.tooManyRequests`.
+            /// - SeeAlso: `.tooManyRequests`.
+            internal var tooManyRequests: Operations.ChangeKitPieces.Output.TooManyRequests {
+                get throws {
+                    switch self {
+                    case let .tooManyRequests(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "tooManyRequests",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct InternalServerError: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/kits/{kitId}/pieces/PUT/responses/500/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/kits/{kitId}/pieces/PUT/responses/500/content/application\/problem+json`.
+                    case applicationProblemJson(Components.Schemas.Problem)
+                    /// The associated value of the enum case if `self` is `.applicationProblemJson`.
+                    ///
+                    /// - Throws: An error if `self` is not `.applicationProblemJson`.
+                    /// - SeeAlso: `.applicationProblemJson`.
+                    internal var applicationProblemJson: Components.Schemas.Problem {
+                        get throws {
+                            switch self {
+                            case let .applicationProblemJson(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.ChangeKitPieces.Output.InternalServerError.Body
+                /// Creates a new `InternalServerError`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.ChangeKitPieces.Output.InternalServerError.Body) {
+                    self.body = body
+                }
+            }
+            /// INTERNAL
+            ///
+            /// - Remark: Generated from `#/paths//v1/kits/{kitId}/pieces/put(changeKitPieces)/responses/500`.
+            ///
+            /// HTTP response code: `500 internalServerError`.
+            case internalServerError(Operations.ChangeKitPieces.Output.InternalServerError)
+            /// The associated value of the enum case if `self` is `.internalServerError`.
+            ///
+            /// - Throws: An error if `self` is not `.internalServerError`.
+            /// - SeeAlso: `.internalServerError`.
+            internal var internalServerError: Operations.ChangeKitPieces.Output.InternalServerError {
                 get throws {
                     switch self {
                     case let .internalServerError(response):

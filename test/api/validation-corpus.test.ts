@@ -31,13 +31,50 @@ function appRows(): readonly Operation[] {
 }
 
 /**
+How a path writes any of a list's items.
+*/
+const ITEM = "*";
+
+/**
+ * Every member a schema takes, by its path from `at`: an object's, those
+ * inside them, a list's items, and what any option of a union takes.
+ */
+function membersUnder(node: unknown, at: readonly string[]): readonly string[] {
+  const schema = jsonSchemaNode.safeParse(node);
+  if (!schema.success) return [];
+  const { properties = {}, items, anyOf = [], oneOf = [] } = schema.data;
+  return [
+    ...Object.entries(properties).flatMap(([name, member]) => [
+      [...at, name].join("."),
+      ...membersUnder(member, [...at, name]),
+    ]),
+    ...(items === undefined
+      ? []
+      : [[...at, ITEM].join("."), ...membersUnder(items, [...at, ITEM])]),
+    ...[...anyOf, ...oneOf].flatMap((option) => membersUnder(option, at)),
+  ];
+}
+
+const jsonSchemaNode = z.object({
+  properties: z.record(z.string(), z.unknown()).optional(),
+  items: z.unknown().optional(),
+  anyOf: z.array(z.unknown()).optional(),
+  oneOf: z.array(z.unknown()).optional(),
+});
+
+/**
  * The members a part of a row takes: none for a part it does not read, and
  * none for a form, whose file JSON cannot hold.
  */
 function membersOf(row: Operation, part: CorpusPart): readonly string[] {
   if (part === "body" && row.files !== undefined) return [];
   const schema = row[part];
-  return schema instanceof z.ZodObject ? Object.keys(schema.shape) : [];
+  if (schema === undefined) return [];
+  const written = z.toJSONSchema(schema, {
+    io: "input",
+    unrepresentable: "any",
+  });
+  return [...new Set(membersUnder(written, []))];
 }
 
 function issuesOf(row: Operation, { part, input }: CorpusInput) {
@@ -68,7 +105,11 @@ function gapsIn(row: Operation): readonly string[] {
     const issues = given.flatMap((entry) => entry.issues);
     const isAccepted = given.some((entry) => entry.issues.length === 0);
     const isClosed = issues.some(({ code }) => code === "unrecognized_keys");
-    const refused = new Set(issues.map(({ path }) => path[0]));
+    const refused = new Set(
+      issues.map(({ path }) =>
+        path.map((step) => (/^\d+$/.test(step) ? ITEM : step)).join("."),
+      ),
+    );
     return [
       ...(isAccepted ? [] : ["accepted"]),
       ...(isClosed ? [] : ["unrecognized_keys"]),

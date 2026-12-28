@@ -8,7 +8,7 @@
 # oasdiff must be on the PATH, or named by OASDIFF: the workflow installs
 # the release it pins, and on a Mac `brew install oasdiff` does.
 #
-# scripts/api-compat/levels.txt moves three of oasdiff's levels, and
+# scripts/api-compat/levels.txt moves some of oasdiff's levels, and
 # takes no comments, so why is here:
 #
 # - response-property-one-of-added and response-body-one-of-added, to
@@ -17,8 +17,16 @@
 #   and not of a `oneOf`. test/api/openapi-drift.test.ts holds the
 #   document to it ("answers nothing a later deploy's answer would be
 #   refused at").
+# - response-property-one-of-removed, response-body-one-of-removed and
+#   response-property-enum-value-removed, to err: a kind or a value that
+#   is gone or renamed is one an installed app has a screen for and no
+#   longer gets. It reads the new one without failing, and can show
+#   nothing for it.
 # - request-parameter-removed, to err: a row refuses a parameter it does
 #   not declare, so an app that still sends one gets a 400.
+# - request-parameter-pattern-changed and request-property-pattern-changed,
+#   to err: oasdiff cannot tell a pattern that takes less from one that
+#   takes more, so each is asked about.
 #
 # A break made on purpose is a line in openapi/accepted-breaks.md.
 #
@@ -67,18 +75,38 @@ probe() {
 }
 
 thing='.components.schemas.Thing'
+shapes='(.components.schemas | .ShapeRound, .ShapeSquare)'
+answer='.paths["/outcome"].get.responses["200"].content["application/json"].schema'
+lost='{"$ref": "#/components/schemas/Lost"}'
+body='.paths["/thing"].post.requestBody.content["application/json"].schema'
 probe 1 "a removed response member" \
   "del($thing.properties.name) | $thing.required -= [\"name\"]"
 probe 1 "a removed query parameter" \
   '.paths["/thing"].get.parameters = []'
 probe 1 "a tightened query parameter" \
   '.paths["/thing"].get.parameters[0].schema.maxLength = 3'
+probe 1 "a changed pattern of a query parameter" \
+  '.paths["/thing"].get.parameters[1].schema.pattern = "^[0-9]{2}:00$"'
+probe 1 "a changed pattern of a body's member" \
+  "$body.properties.code.pattern = \"^[a-c]+$\""
+probe 1 "a value of an open enum renamed" \
+  "$thing.properties.color.anyOf[0].enum = [\"blue\"]"
+probe 1 "a kind of an open oneOf renamed" \
+  "$thing.properties.outcome.anyOf[0].oneOf = [$lost]"
+probe 1 "an answer's kind renamed" "$answer.oneOf = [$lost]"
+probe 1 "a member taken from every kind a body may be" \
+  "$shapes |= del(.properties.note)"
+probe 1 "a tighter member in every kind a body may be" \
+  "$shapes |= (.properties.name.maxLength = 3)"
+probe 0 "a new optional member in every kind a body may be" \
+  "$shapes |= (.properties.size = {type: \"string\"})"
 probe 0 "a new response member" \
   "$thing.properties.extra = {type: \"string\"}"
 probe 0 "a new value of an open enum" \
   "$thing.properties.color.anyOf[0].enum += [\"blue\"]"
 probe 0 "a new kind of an open oneOf" \
-  "$thing.properties.outcome.anyOf[0].oneOf += [{\"\$ref\": \"#/components/schemas/Lost\"}]"
+  "$thing.properties.outcome.anyOf[0].oneOf += [$lost]"
+probe 0 "a new kind of an answer" "$answer.oneOf += [$lost]"
 
 if [ "$#" -eq 0 ]; then set -- "$(git merge-base origin/main HEAD)"; fi
 broke=0

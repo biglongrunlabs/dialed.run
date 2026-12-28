@@ -723,6 +723,70 @@ describe("a row that takes a body", () => {
     });
   });
 
+  it("writes the members of a union in its body as closed components", () => {
+    const top = z.strictObject({
+      category: z.literal("top"),
+      name: z.string().max(9).default("Tee"),
+    });
+    const shoes = z.strictObject({
+      category: z.literal("shoes"),
+      drop: z.number().optional(),
+    });
+    const garment = z.discriminatedUnion("category", [top, shoes]);
+    const { paths, components } = documentOf([
+      { ...signIn, body: z.strictObject({ garments: z.array(garment) }) },
+    ]);
+
+    expect(paths["/v1/sign-in"]?.post?.requestBody).toStrictEqual({
+      required: true,
+      content: {
+        "application/json": {
+          schema: {
+            type: "object",
+            properties: {
+              garments: {
+                type: "array",
+                items: {
+                  oneOf: [
+                    { $ref: "#/components/schemas/SignInBodyGarmentsTop" },
+                    { $ref: "#/components/schemas/SignInBodyGarmentsShoes" },
+                  ],
+                  discriminator: {
+                    propertyName: "category",
+                    mapping: {
+                      top: "#/components/schemas/SignInBodyGarmentsTop",
+                      shoes: "#/components/schemas/SignInBodyGarmentsShoes",
+                    },
+                  },
+                },
+              },
+            },
+            required: ["garments"],
+            additionalProperties: false,
+          },
+        },
+      },
+    });
+    expect(components.schemas.SignInBodyGarmentsTop).toStrictEqual({
+      type: "object",
+      properties: {
+        category: { type: "string", const: "top" },
+        name: { type: "string", maxLength: 9, default: "Tee" },
+      },
+      required: ["category"],
+      additionalProperties: false,
+    });
+    expect(components.schemas.SignInBodyGarmentsShoes).toStrictEqual({
+      type: "object",
+      properties: {
+        category: { type: "string", const: "shoes" },
+        drop: { type: "number" },
+      },
+      required: ["category"],
+      additionalProperties: false,
+    });
+  });
+
   it("answers a body past the ceiling, and a row without one does not", () => {
     expect(statusesOf(signIn)).toContainEqual(["413", "PAYLOAD_TOO_LARGE"]);
     expect(statusesOf(meta).map(([status]) => status)).not.toContain("413");
