@@ -20,6 +20,11 @@ them are generated from `wrangler.jsonc` and the cron registry
 (`docs/diagrams/structure.generated.c4`), so they cannot differ from what
 is bound.
 
+The site opens on `index`, and its description gives the order to read the
+rest in. [`logRunStory`](https://architecture.dialed.run/#/view/logRunStory/)
+comes next: what a runner does to log a run, with a link from each step to
+the flow behind it.
+
 Two things on the edge of the picture are not drawn, because no element
 kind fits them. Public pages (`/kit/<id>`, `/@handle`, the kit's card) are
 served from Workers Caching for 60 seconds by `Cache-Tag`, and the Worker

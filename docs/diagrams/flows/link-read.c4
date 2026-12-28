@@ -1,6 +1,7 @@
-views {
+views '4. The closet and its products' {
   dynamic view linkReadStory {
     title 'A pasted link is read before the piece is named'
+    order 1
 
     include
       runner with {
@@ -165,6 +166,7 @@ views {
 
   dynamic view linkReadMatch {
     title 'A read\'s page finds the product it is'
+    order 2
 
     include
       cf.coreDb with {
@@ -227,9 +229,12 @@ views {
       navigateTo enrichmentStory
     }
   }
+}
 
+views '4. The closet and its products / When a step is lost' {
   dynamic view linkReadRecovery {
     title 'When a link\'s read is lost'
+    order 1
 
     include
       cf.coreDb with {
