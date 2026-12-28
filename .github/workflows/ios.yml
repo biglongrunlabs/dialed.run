@@ -186,6 +186,11 @@ jobs:
           sleep 2
           status=0
           for plan in Hosted Screens; do
+            # The hosted tests read the screen from inside the app, which needs this on.
+            # The screen tests fail to start with it on.
+            reading=false
+            [ "$plan" != Hosted ] || reading=true
+            xcrun simctl spawn "$udid" defaults write com.apple.Accessibility ApplicationAccessibilityEnabled -bool "$reading"
             xcodebuild test-without-building -project ios/Dialed.xcodeproj \
               -scheme Dialed -testPlan "$plan" -destination "id=$udid" \
               -derivedDataPath "$DERIVED" \
