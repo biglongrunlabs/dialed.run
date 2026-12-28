@@ -4,7 +4,7 @@
 
 ## Problem
 
-The iOS app ships three font families, and will ship Swift packages. Each
+The iOS app ships three font families and four Swift packages. Each
 licence asks that its notice reach the person holding the copy. The app opens
 the website's `/open-source` for this (P-05, S-10), and that page lists only
 what the web ships.
