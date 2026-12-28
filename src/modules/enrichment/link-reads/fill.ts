@@ -131,7 +131,7 @@ export function fillFromProduct(product: ProductFacts): LinkFill {
  */
 export function storedExtraction(
   raw: string | null,
-  extracted = extractedProductSchema,
+  extracted = extractedProductSchema(),
 ): ExtractedProduct {
   try {
     const parsed = extracted.safeParse(JSON.parse(String(raw)));

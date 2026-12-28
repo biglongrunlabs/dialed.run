@@ -24,7 +24,7 @@ import { celsius, EMAIL_MAX_LENGTH, textUpTo } from "../sized";
 import {
   ACCESS_NOTE_MAX,
   INVITE_TYPED_MAX,
-  IS_SIGN_UP_INVITE_ONLY,
+  isSignUpInviteOnly,
   inviteCodeField,
 } from "./access";
 import { birthDateField } from "./age";
@@ -263,7 +263,7 @@ const garmentBase = z.strictObject({
   colorName: colorNameSchema.optional(),
   colorHex: colorHexSchema.optional(),
   visibilityLevel: garmentVisibilitySchema.optional(),
-  productUrl: productLinkSchema.optional(),
+  productUrl: productLinkSchema().optional(),
   productId: textUpTo(ROW_ID_MAX).optional(),
   /**
    * The cut the runner chose on F (design 369 §4): absent is none. Kept
@@ -375,16 +375,16 @@ function newPasswordField() {
 export function signUpSchemaFor(isInviteOnly: boolean) {
   return z.object({
     inviteCode: isInviteOnly
-      ? inviteCodeField
+      ? inviteCodeField()
       : textUpTo(INVITE_TYPED_MAX).optional(),
-    birthDate: birthDateField,
+    birthDate: birthDateField(),
     email: emailField(),
     password: newPasswordField(),
   });
 }
 
 export function signUpSchema() {
-  return signUpSchemaFor(IS_SIGN_UP_INVITE_ONLY);
+  return signUpSchemaFor(isSignUpInviteOnly());
 }
 
 /**

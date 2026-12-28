@@ -2,7 +2,7 @@ import type { JSX } from "react";
 
 import { distanceUnitSchema, tempUnitSchema } from "../../../lib/contracts";
 import type { DistanceUnit, TempUnit } from "../../../lib/contracts";
-import { UNIT_NAMES } from "../../../lib/contracts/measures";
+import { unitNames } from "../../../lib/contracts/measures";
 import { ChoiceList } from "../../../ui";
 import type { FieldProps } from "../../../ui";
 
@@ -17,7 +17,7 @@ export const UNIT_LABELS = {
 
 /**
  * The segments' own words. Drawn only: each is said by its word,
- * "Fahrenheit" or "miles" (`UNIT_NAMES`), where a reader would spell the
+ * "Fahrenheit" or "miles" (`unitNames()`), where a reader would spell the
  * symbol out.
  */
 const TEMP_LABELS: Readonly<Record<TempUnit, string>> = {
@@ -66,9 +66,9 @@ export function UnitFields({
         optionStep="sm"
         field={field}
         value={tempUnit}
-        options={tempUnitSchema.options}
+        options={tempUnitSchema().options}
         optionLabels={TEMP_LABELS}
-        optionSaid={UNIT_NAMES.temp}
+        optionSaid={unitNames().temp}
         onChange={onTempUnit}
         error={errors.tempUnit}
       />
@@ -81,9 +81,9 @@ export function UnitFields({
         optionStep="sm"
         field={field}
         value={distanceUnit}
-        options={distanceUnitSchema.options}
+        options={distanceUnitSchema().options}
         optionLabels={DISTANCE_LABELS}
-        optionSaid={UNIT_NAMES.distance}
+        optionSaid={unitNames().distance}
         onChange={onDistanceUnit}
         error={errors.distanceUnit}
       />

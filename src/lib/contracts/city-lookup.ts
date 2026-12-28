@@ -54,14 +54,16 @@ export type CityLookup =
  * (Design 410); absent, Find orders by population alone. It is only
  * compared with each city's zone, never kept.
  */
-export const cityLookupInput = z.object({
-  label: z
-    .string()
-    .trim()
-    .min(1, { error: "Type the city you run in." })
-    .max(120, { error: "Type just the city and its state or country." }),
-  timeZone: z.string().max(64).optional(),
-});
+export function cityLookupInput() {
+  return z.object({
+    label: z
+      .string()
+      .trim()
+      .min(1, { error: "Type the city you run in." })
+      .max(120, { error: "Type just the city and its state or country." }),
+    timeZone: z.string().max(64).optional(),
+  });
+}
 
 /**
  * Quotes what was typed, so the runner can see the typo.
@@ -86,7 +88,9 @@ export function profileLongitude() {
  * Find's stamp on a place, as Use this hands it back: hex, bounded, and
  * checked by the place writers rather than here.
  */
-export const placeStampSchema = z.string().max(64);
+export function placeStampSchema() {
+  return z.string().max(64);
+}
 
 /**
  * What Your conditions' Use this sends: a place Find found, under Find's
@@ -97,7 +101,7 @@ export function placeInput() {
     cityLabel: z.string().trim().min(1).max(200),
     lat: profileLatitude(),
     lng: profileLongitude(),
-    stamp: placeStampSchema,
+    stamp: placeStampSchema(),
   });
 }
 export type Place = z.infer<ReturnType<typeof placeInput>>;

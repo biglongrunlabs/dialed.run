@@ -10,7 +10,7 @@ import type { drizzle } from "drizzle-orm/d1";
 import { accessAsks, accessRequests } from "../../../db/schema-core";
 import {
   ACCESS_CONFIRM_HOURS,
-  IS_SIGN_UP_INVITE_ONLY,
+  isSignUpInviteOnly,
 } from "../../../lib/contracts/access";
 import type { BlockedRegion, FormRefusal } from "../../../lib/contracts/access";
 import { confirmTokenHash, newConfirmToken } from "../../../lib/confirm-token";
@@ -56,7 +56,7 @@ export function accessGate(
   closedAddressSecret?: string,
 ) {
   return {
-    isInviteOnly: IS_SIGN_UP_INVITE_ONLY,
+    isInviteOnly: isSignUpInviteOnly(),
     checksAge: true,
     // Read from the request's own scope, which the Worker opens; a
     // sign-up outside one is refused (design 370 §A4).

@@ -1,13 +1,13 @@
 import {
-  ADDRESS_CLOSED_CODE,
+  addressClosedCode,
   addressClosedCopy,
   ACCESS_CODES,
   INVITE_COPY,
-  REGION_BLOCKED_CODE,
+  regionBlockedCode,
   regionBlockedCopy,
-  TURNSTILE_REFUSED_LINE,
+  turnstileRefusedLine,
 } from "../../lib/contracts/access";
-import { AGE_CODES, AGE_COPY } from "../../lib/contracts/age";
+import { AGE_CODES, ageCopy } from "../../lib/contracts/age";
 import type { ControlFailure, FormFailure } from "../../ui";
 
 /**
@@ -144,7 +144,7 @@ export const GOOGLE_BUSY = "google_busy";
  */
 const AGE_REFUSED_BAND: AuthBand = {
   kicker: NOT_CREATED,
-  message: AGE_COPY.refused,
+  message: ageCopy().refused,
   retry: false,
 };
 
@@ -195,9 +195,9 @@ export function googleRefusals(): ReadonlyMap<string | undefined, AuthBand> {
       },
     ],
     [AGE_CODES.refused, AGE_REFUSED_BAND],
-    [REGION_BLOCKED_CODE, regionBlockedBand()],
+    [regionBlockedCode(), regionBlockedBand()],
     [
-      ADDRESS_CLOSED_CODE,
+      addressClosedCode(),
       {
         kicker: NOT_CREATED,
         message: addressClosedCopy(),
@@ -255,7 +255,7 @@ Turnstile's refusal, as a band says it.
 export function turnstileRefused(): AccessRefused {
   return new AccessRefused({
     kicker: NOT_SENT,
-    message: TURNSTILE_REFUSED_LINE,
+    message: turnstileRefusedLine(),
   });
 }
 

@@ -13,7 +13,9 @@
  * `wrangler.jsonc`'s `PUBLIC_PHOTOS_ORIGIN` is the switch that turns
  * copying on, and `test/bindings-conformance.test.ts` holds it to this.
  */
-export const PRODUCTION_PHOTOS_ORIGIN = "https://photos.dialed.run";
+export function productionPhotosOrigin() {
+  return "https://photos.dialed.run";
+}
 
 /**
  * Each copy's own `Cache-Control`: at most a minute at the edge or in a
@@ -24,7 +26,9 @@ export const PRODUCTION_PHOTOS_ORIGIN = "https://photos.dialed.run";
  * says (deployment.md §2). The rule makes a copy cacheable, and with it
  * scannable; this header bounds how long it stays.
  */
-export const PUBLIC_PHOTO_CACHE_CONTROL = "public, max-age=60";
+export function publicPhotoCacheControl() {
+  return "public, max-age=60";
+}
 
 /**
 How many random bytes a key carries: 128 bits.
@@ -50,14 +54,14 @@ export function publicPhotoUrl(origin: string, key: string): string {
 
 /**
  * The key a link names, when it is one of the bucket's own URLs (a removal
- * request may paste one, design 163): on `PRODUCTION_PHOTOS_ORIGIN` exactly,
+ * request may paste one, design 163): on `productionPhotosOrigin()` exactly,
  * its path one key of `newPublicPhotoKey`'s shape and nothing else. Any
  * other host, path or text is no key.
  */
 export function publicPhotoKeyOf(location: string): string | undefined {
   if (!URL.canParse(location)) return undefined;
   const url = new URL(location);
-  if (url.origin !== PRODUCTION_PHOTOS_ORIGIN) return undefined;
+  if (url.origin !== productionPhotosOrigin()) return undefined;
   // One path segment of lowercase hex, as long as a key's two digits a byte.
   const key = /^\/([0-9a-f]+)$/u.exec(url.pathname)?.[1];
   return key?.length === KEY_BYTES * 2 ? key : undefined;

@@ -48,7 +48,7 @@ import type {
   itemFlagSchema,
 } from "../../../lib/contracts";
 import { kitCacheTags, type PurgeTags } from "../../../lib/cache-tags";
-import { WORLD_AUDIENCE_NAME } from "../../../lib/contracts";
+import { worldAudienceName } from "../../../lib/contracts";
 import { ForbiddenError, NotFoundError } from "../../../lib/errors";
 import { readInChunks } from "../../../lib/chunked";
 import { forIds } from "../../../lib/for-ids";
@@ -80,7 +80,7 @@ import { nowSeconds } from "../../../lib/now";
 import { changedSinceLoaded } from "../../../lib/seen-revision";
 
 type EntryTag = (typeof entryTags)[number];
-type ItemFlag = z.infer<typeof itemFlagSchema>;
+type ItemFlag = z.infer<ReturnType<typeof itemFlagSchema>>;
 
 function db() {
   return coreDb();
@@ -498,8 +498,8 @@ export async function submitVerdict(
   // not-public page cached at its path. Either way the edge is told, and
   // a kit that was never PUBLIC has nothing there to purge.
   if (
-    audience === WORLD_AUDIENCE_NAME ||
-    owned.audience === WORLD_AUDIENCE_NAME
+    audience === worldAudienceName() ||
+    owned.audience === worldAudienceName()
   ) {
     purge(kitCacheTags(input.userId, input.entryId));
   }

@@ -151,7 +151,7 @@ export async function deskKitFor(
   const [kit] = kits;
   if (kit === undefined) return undefined;
   const { runId, feelsLikeC, moisture, runnerZone, run, ...rest } = kit;
-  const unit = tempUnitSchema.safeParse(units[0]?.tempUnit);
+  const unit = tempUnitSchema().safeParse(units[0]?.tempUnit);
   return {
     ...rest,
     handle: kit.handle ?? undefined,
@@ -166,7 +166,7 @@ export async function deskKitFor(
             feelsLikeC: feelsLikeC ?? undefined,
             moisture: moisture ?? undefined,
           },
-    tempUnit: unit.success ? unit.data : defaultUnits.temp,
+    tempUnit: unit.success ? unit.data : defaultUnits().temp,
     photos,
     garments: garments.map(({ id, name, brand, category }) => ({
       id,

@@ -40,7 +40,7 @@ export function calibrationInput() {
   return (
     z
       .object({
-        thermalLevel: thermalLevelSchema,
+        thermalLevel: thermalLevelSchema(),
         /**
          * Find's name for the city the runner confirmed (`cityName` in
          * `modules/weather`): a label for a human, never parsed into
@@ -57,9 +57,9 @@ export function calibrationInput() {
         /**
          * Find's stamp on the city (`place-stamp.ts`), handed back with it.
          */
-        stamp: placeStampSchema.optional(),
-        tempUnit: tempUnitSchema.optional(),
-        distanceUnit: distanceUnitSchema.optional(),
+        stamp: placeStampSchema().optional(),
+        tempUnit: tempUnitSchema().optional(),
+        distanceUnit: distanceUnitSchema().optional(),
       })
       // A label with no coordinates is typed text nobody found, since a found
       // city arrives with where it is. Refused here rather than in the form, so
@@ -79,8 +79,8 @@ export type Calibration = z.infer<ReturnType<typeof calibrationInput>>;
  * shows units the person already has, so an absent one would mean nothing.
  */
 export const unitsInput = z.object({
-  tempUnit: tempUnitSchema,
-  distanceUnit: distanceUnitSchema,
+  tempUnit: tempUnitSchema(),
+  distanceUnit: distanceUnitSchema(),
 });
 
 /**
@@ -95,7 +95,7 @@ export const sharingInput = z.object({
    * The writable subset (D-109), so nothing can make `groups` a default before
    * groups ship.
    */
-  defaultAudience: writableAudienceSchema,
+  defaultAudience: writableAudienceSchema(),
 });
 export type UnitsChoice = z.infer<typeof unitsInput>;
 export type SharingChoice = z.infer<typeof sharingInput>;
@@ -127,7 +127,7 @@ export const PUBLIC_DEFAULT_NEEDS_PROFILE =
  */
 export const sharingDefaultRule = z
   .object({
-    defaultAudience: writableAudienceSchema,
+    defaultAudience: writableAudienceSchema(),
     publicProfile: z.boolean(),
   })
   .refine(

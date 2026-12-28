@@ -111,32 +111,34 @@ describe("toStrictSchema", () => {
 /**
 What the model is asked for: the contract minus codes and stock. See `chat-completions.ts`.
 */
-const ASKED_FOR = extractedProductSchema.omit({
-  codes: true,
-  availability: true,
-});
+function askedFor() {
+  return extractedProductSchema().omit({
+    codes: true,
+    availability: true,
+  });
+}
 
 describe("strictSchemaFor", () => {
   it("derives the contract's own field names, so a new field is asked for", () => {
     // The reason this is derived and not written out: a field added to the
     // contract and forgotten here is one the model is never asked for, and
     // nothing fails.
-    const schema = strictSchemaFor(ASKED_FOR);
-    expect(requiredOf(schema)).toStrictEqual(Object.keys(ASKED_FOR.shape));
+    const schema = strictSchemaFor(askedFor());
+    expect(requiredOf(schema)).toStrictEqual(Object.keys(askedFor().shape));
   });
 
   it("asks for no length or count, which the parse back holds, and keeps every other limit", () => {
-    const written = JSON.stringify(strictSchemaFor(ASKED_FOR));
+    const written = JSON.stringify(strictSchemaFor(askedFor()));
     expect(written).not.toContain('"maxLength"');
     expect(written).not.toContain('"maxItems"');
     expect(written).toContain('"minItems":1');
     expect(written).toContain('"maximum":100');
-    const name = z.toJSONSchema(extractedProductSchema.shape.name);
+    const name = z.toJSONSchema(extractedProductSchema().shape.name);
     expect(JSON.stringify(name)).toContain('"maxLength"');
   });
 
   it("keeps the enums the contract declares", () => {
-    const schema = strictSchemaFor(ASKED_FOR);
+    const schema = strictSchemaFor(askedFor());
     expect(propertyOf(schema, "weight")).toStrictEqual({
       anyOf: [
         { type: "string", enum: ["light", "mid", "heavy"] },

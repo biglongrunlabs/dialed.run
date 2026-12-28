@@ -119,7 +119,7 @@ export const RATE_LIMIT_KINDS_BY_SUBJECT = {
     "takedown-valve",
   ],
   /**
-   * `GLOBAL_SUBJECT`, a count kept across everyone:
+   * `globalSubject()`, a count kept across everyone:
    *
    * - `page-fetch` — enrichment's page fetches;
    * - `proxy-call` — enrichment's proxy calls;
@@ -167,4 +167,6 @@ export type RateLimitKind = (typeof RATE_LIMIT_KINDS)[number];
 /**
 The subject of a count kept across everyone rather than per address or runner.
 */
-export const GLOBAL_SUBJECT = "global";
+export function globalSubject() {
+  return "global";
+}

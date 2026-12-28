@@ -64,7 +64,7 @@ export function coordinatesInput() {
 
 export const itemFlagInput = z.object({
   itemId: ulidSchema,
-  flag: itemFlagSchema.optional(),
+  flag: itemFlagSchema().optional(),
 });
 
 /**
@@ -74,17 +74,17 @@ export const itemFlagInput = z.object({
  */
 export const submitVerdictInput = z.object({
   entryId: ulidSchema,
-  verdict: verdictSchema,
+  verdict: verdictSchema(),
   // The writable subset, so nothing can store `groups` before groups ship
   // (D-109, design 131).
-  audience: writableAudienceSchema,
+  audience: writableAudienceSchema(),
   // No `caption`: the kit caption is cut for v1 (D-167). The column
   // stays, and an input that still sends one has it stripped here.
-  tags: z.array(entryTagSchema).max(entryTagSchema.options.length),
+  tags: z.array(entryTagSchema()).max(entryTagSchema().options.length),
   itemFlags: z.array(itemFlagInput).max(MAX_KIT_ITEMS),
   // Sent only when the runner tapped an effort (G5): the run already holds
   // the watch's prefill, so a tap is the only change there is to save.
-  effort: effortSchema.optional(),
+  effort: effortSchema().optional(),
   // The entry's revision as A3 loaded it (design 321, #1404): the save
   // lands only on that revision, so a late duplicate of an older save
   // cannot re-share a kit made PRIVATE since, or revert its verdict.

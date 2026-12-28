@@ -46,7 +46,7 @@ export function linesOf(text: string): PastedLines {
   const overCap: string[] = [];
   const seen = new Set<string>();
   // One schema for the paste, not one a line (design 373).
-  const productLink = productLinkSchema;
+  const productLink = productLinkSchema();
   for (const raw of text.split(/\r?\n/u)) {
     const line = raw.trim();
     if (line === "") continue;

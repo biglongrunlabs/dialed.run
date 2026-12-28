@@ -32,8 +32,8 @@ function pieceFacts(facts: PieceFacts): PieceFact[] {
 
 function flagFacts(facts: PieceFacts): PieceFact[] {
   return facts.counts.flatMap((count) =>
-    itemFlagSchema.options
-      .filter((flag) => count.flags[flag] > 0)
+    itemFlagSchema()
+      .options.filter((flag) => count.flags[flag] > 0)
       .map((flag) => ({
         kind: "personal-flag",
         pieceId: facts.pieceId,

@@ -17,11 +17,11 @@ import {
   httpsUrlProblem,
   httpsUrlSchema,
   MAX_PRODUCT_LINK_LENGTH,
-  PRODUCT_LINK_TOO_LONG,
+  productLinkTooLong,
   productLinkProblem,
   productLinkSchema,
   itemFlagSchema,
-  TRACKING_PARAMETERS,
+  trackingParameters,
   latitudeSchema,
   layerSchema,
   longitudeSchema,
@@ -111,18 +111,18 @@ describe("enums admit exactly their members", () => {
     ]);
   });
   it("effort", () => {
-    expectEnum(effortSchema, ["easy", "steady", "workout", "race"]);
+    expectEnum(effortSchema(), ["easy", "steady", "workout", "race"]);
   });
   it("item flag", () => {
-    expectEnum(itemFlagSchema, ["too_much", "not_enough"]);
+    expectEnum(itemFlagSchema(), ["too_much", "not_enough"]);
   });
   it("entry tag", () => {
     // The tag list is a product vocabulary; a member vanishing silently
     // would drop a filter the feed offers.
-    expect(entryTagSchema.safeParse("cold_first_mile").success).toBe(true);
-    expect(entryTagSchema.safeParse("hands_sweaty").success).toBe(true);
-    expect(entryTagSchema.safeParse("").success).toBe(false);
-    expect(entryTagSchema.safeParse("rain").success).toBe(false);
+    expect(entryTagSchema().safeParse("cold_first_mile").success).toBe(true);
+    expect(entryTagSchema().safeParse("hands_sweaty").success).toBe(true);
+    expect(entryTagSchema().safeParse("").success).toBe(false);
+    expect(entryTagSchema().safeParse("rain").success).toBe(false);
   });
   it("performance bucket", () => {
     expect(performanceBucketSchema.safeParse("").success).toBe(false);
@@ -143,10 +143,10 @@ function isAcceptedAt(field: string, length: number): boolean {
 
 describe("string fields hold their declared length", () => {
   it("brand name is 1..60", () => {
-    expectLength(brandNameSchema, 60);
+    expectLength(brandNameSchema(), 60);
   });
   it("product name is 1..120", () => {
-    expectLength(productNameSchema, 120);
+    expectLength(productNameSchema(), 120);
   });
   it("garment name is 1..80, and the other identity fields are shorter", () => {
     expect(isAcceptedAt("name", 80)).toBe(true);
@@ -163,12 +163,12 @@ describe("string fields hold their declared length", () => {
 
 describe("numeric ranges hold both ends", () => {
   it("verdict is -2..2 and whole", () => {
-    expectRange(verdictSchema, { min: -2, max: 2 });
-    expect(verdictSchema.safeParse(1.5).success).toBe(false);
+    expectRange(verdictSchema(), { min: -2, max: 2 });
+    expect(verdictSchema().safeParse(1.5).success).toBe(false);
   });
   it("thermal level is -2..2 and whole", () => {
-    expectRange(thermalLevelSchema, { min: -2, max: 2 });
-    expect(thermalLevelSchema.safeParse(0.5).success).toBe(false);
+    expectRange(thermalLevelSchema(), { min: -2, max: 2 });
+    expect(thermalLevelSchema().safeParse(0.5).success).toBe(false);
   });
   it("latitude is -90..90", () => {
     expectRange(latitudeSchema(), { min: -90, max: 90 });
@@ -193,36 +193,42 @@ function urlWithScheme(scheme: string): string {
 
 describe("httpsUrlSchema", () => {
   it("takes https and refuses every other scheme", () => {
-    expect(httpsUrlSchema.safeParse("https://janji.com/rover").success).toBe(
+    expect(httpsUrlSchema().safeParse("https://janji.com/rover").success).toBe(
       true,
     );
-    expect(httpsUrlSchema.safeParse(urlWithScheme("http")).success).toBe(false);
-    expect(httpsUrlSchema.safeParse(urlWithScheme("ftp")).success).toBe(false);
+    expect(httpsUrlSchema().safeParse(urlWithScheme("http")).success).toBe(
+      false,
+    );
+    expect(httpsUrlSchema().safeParse(urlWithScheme("ftp")).success).toBe(
+      false,
+    );
     // `javascript:` is why this is a scheme allowlist rather than a
     // "starts with http" check — the value reaches an href.
-    expect(httpsUrlSchema.safeParse("javascript:alert(1)").success).toBe(false);
+    expect(httpsUrlSchema().safeParse("javascript:alert(1)").success).toBe(
+      false,
+    );
   });
 
   it("refuses a string that is not a URL at all", () => {
-    expect(httpsUrlSchema.safeParse("not a url").success).toBe(false);
-    expect(httpsUrlSchema.safeParse("").success).toBe(false);
+    expect(httpsUrlSchema().safeParse("not a url").success).toBe(false);
+    expect(httpsUrlSchema().safeParse("").success).toBe(false);
   });
 
   it("refuses a host with no dot, which is no shop's page", () => {
-    expect(httpsUrlSchema.safeParse("https://janji").success).toBe(false);
-    expect(httpsUrlSchema.safeParse("https://j.co").success).toBe(true);
+    expect(httpsUrlSchema().safeParse("https://janji").success).toBe(false);
+    expect(httpsUrlSchema().safeParse("https://j.co").success).toBe(true);
   });
 
   it("says which of round 43's two things was wrong, once", () => {
     const notALink = "That isn't a link. Paste the address of the shop's page.";
     for (const value of ["not a url", "https://janji", "javascript:alert(1)"]) {
-      expect(httpsUrlSchema.safeParse(value).error?.issues).toEqual([
+      expect(httpsUrlSchema().safeParse(value).error?.issues).toEqual([
         expect.objectContaining({ message: notALink }),
       ]);
     }
     for (const scheme of ["http", "ftp"]) {
       expect(
-        httpsUrlSchema.safeParse(urlWithScheme(scheme)).error?.issues,
+        httpsUrlSchema().safeParse(urlWithScheme(scheme)).error?.issues,
       ).toEqual([
         expect.objectContaining({
           message: "Use a link that starts with https://.",
@@ -261,7 +267,7 @@ describe("a product link is somebody else's page (SA-L14)", () => {
     expect(productLinkProblem(link)).toBe(
       "That's a dialed.run page. Paste the address of the shop's page.",
     );
-    expect(productLinkSchema.safeParse(link).success).toBe(false);
+    expect(productLinkSchema().safeParse(link).success).toBe(false);
   });
 
   it.each(["https://notdialed.run/x", "https://dialed.running.com/x"])(
@@ -274,10 +280,10 @@ describe("a product link is somebody else's page (SA-L14)", () => {
 
 describe("productLinkSchema (D-166)", () => {
   it("takes https exactly as typed: no `URL` normalisation, no trailing slash", () => {
-    expect(productLinkSchema.parse("https://janji.com/rover")).toBe(
+    expect(productLinkSchema().parse("https://janji.com/rover")).toBe(
       "https://janji.com/rover",
     );
-    expect(productLinkSchema.parse("https://janji.com")).toBe(
+    expect(productLinkSchema().parse("https://janji.com")).toBe(
       "https://janji.com",
     );
   });
@@ -285,15 +291,15 @@ describe("productLinkSchema (D-166)", () => {
   it("takes an explicit http:// and gives it back on https", () => {
     // Owner, 2026-11-06: "only a non-URL errors". The output is still
     // https only, so nothing downstream ever sees http.
-    expect(productLinkSchema.parse(`${urlWithScheme("http")}/rover?c=1`)).toBe(
-      "https://janji.com/rover?c=1",
-    );
+    expect(
+      productLinkSchema().parse(`${urlWithScheme("http")}/rover?c=1`),
+    ).toBe("https://janji.com/rover?c=1");
     // Either case of the scheme, and only the scheme moves.
-    expect(productLinkSchema.parse(`${urlWithScheme("HTTP")}/Rover`)).toBe(
+    expect(productLinkSchema().parse(`${urlWithScheme("HTTP")}/Rover`)).toBe(
       "https://janji.com/Rover",
     );
     // A path that merely contains "http:" is not rewritten.
-    expect(productLinkSchema.parse("https://janji.com/http:x")).toBe(
+    expect(productLinkSchema().parse("https://janji.com/http:x")).toBe(
       "https://janji.com/http:x",
     );
   });
@@ -307,7 +313,7 @@ describe("productLinkSchema (D-166)", () => {
     " https://nike.com/x",
     "https:nike.com/go/https://x.example",
   ])("refuses %s, which is not a scheme and then exactly //", (value) => {
-    expect(productLinkSchema.safeParse(value).error?.issues).toEqual([
+    expect(productLinkSchema().safeParse(value).error?.issues).toEqual([
       expect.objectContaining({
         message: "Use a link that starts with https://.",
       }),
@@ -315,7 +321,7 @@ describe("productLinkSchema (D-166)", () => {
   });
 
   it("takes either case of the scheme before its //", () => {
-    expect(productLinkSchema.parse("HTTPS://janji.com/x")).toBe(
+    expect(productLinkSchema().parse("HTTPS://janji.com/x")).toBe(
       "HTTPS://janji.com/x",
     );
   });
@@ -323,13 +329,13 @@ describe("productLinkSchema (D-166)", () => {
   it("still refuses a non-link and a scheme that is not the web's", () => {
     const notALink = "That isn't a link. Paste the address of the shop's page.";
     for (const value of ["not a url", "https://janji", "javascript:alert(1)"]) {
-      expect(productLinkSchema.safeParse(value).error?.issues).toEqual([
+      expect(productLinkSchema().safeParse(value).error?.issues).toEqual([
         expect.objectContaining({ message: notALink }),
       ]);
     }
     for (const scheme of ["ftp", "ws"]) {
       expect(
-        productLinkSchema.safeParse(urlWithScheme(scheme)).error?.issues,
+        productLinkSchema().safeParse(urlWithScheme(scheme)).error?.issues,
       ).toEqual([
         expect.objectContaining({
           message: "Use a link that starts with https://.",
@@ -343,7 +349,7 @@ describe("productLinkSchema (D-166)", () => {
 A product link with this query, parsed.
 */
 function link(query: string): string {
-  return productLinkSchema.parse(`https://shop.example/p/rover${query}`);
+  return productLinkSchema().parse(`https://shop.example/p/rover${query}`);
 }
 
 describe("productLinkSchema: the known tracking parameters removed on save", () => {
@@ -394,14 +400,14 @@ describe("productLinkSchema: the known tracking parameters removed on save", () 
   });
 
   it("removes them from an http link it moves to https", () => {
-    expect(productLinkSchema.parse("http://shop.example/p?utm_id=1")).toBe(
+    expect(productLinkSchema().parse("http://shop.example/p?utm_id=1")).toBe(
       "https://shop.example/p",
     );
   });
 
   it("is this table", () => {
-    expect(TRACKING_PARAMETERS.prefix).toBe("utm_");
-    expect([...TRACKING_PARAMETERS.names]).toStrictEqual([
+    expect(trackingParameters().prefix).toBe("utm_");
+    expect([...trackingParameters().names]).toStrictEqual([
       "gclid",
       "gclsrc",
       "gbraid",
@@ -593,14 +599,14 @@ describe("a product link's length (SA-M17)", () => {
       productLinkProblem(linkOfLength(MAX_PRODUCT_LINK_LENGTH)),
     ).toBeUndefined();
     expect(productLinkProblem(linkOfLength(MAX_PRODUCT_LINK_LENGTH + 1))).toBe(
-      PRODUCT_LINK_TOO_LONG,
+      productLinkTooLong(),
     );
     expect(
-      productLinkSchema.safeParse(linkOfLength(MAX_PRODUCT_LINK_LENGTH + 1)),
+      productLinkSchema().safeParse(linkOfLength(MAX_PRODUCT_LINK_LENGTH + 1)),
     ).toMatchObject({
       success: false,
     });
-    expect(PRODUCT_LINK_TOO_LONG).toBe(
+    expect(productLinkTooLong()).toBe(
       "That link is too long. Paste the shop page's address.",
     );
   });

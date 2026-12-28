@@ -25,7 +25,7 @@ export function textAt(source: unknown, key: string): string | undefined {
  * Read from the schema: a field listed there and forgotten here would be one
  * the ladder silently never passes on.
  */
-const FIELDS = Object.keys(extractedProductSchema.shape);
+const FIELDS = Object.keys(extractedProductSchema().shape);
 
 /**
  * Assembling what a rung found.

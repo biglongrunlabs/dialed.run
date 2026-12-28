@@ -18,7 +18,7 @@ import {
 export function valueWords(field: CorrectionField, value: string): string {
   switch (field) {
     case "gender": {
-      return GENDER_LABELS[productGenderSchema.parse(value)];
+      return GENDER_LABELS[productGenderSchema().parse(value)];
     }
     case "weight": {
       return WEIGHT_LABELS[weightSchema.parse(value)];
@@ -28,7 +28,7 @@ export function valueWords(field: CorrectionField, value: string): string {
     }
     case "wind":
     case "water": {
-      return YES_NO_LABELS[yesNoSchema.parse(value)];
+      return YES_NO_LABELS[yesNoSchema().parse(value)];
     }
     default: {
       return value;

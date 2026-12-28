@@ -8,7 +8,7 @@ import {
   takedownRequests,
 } from "../../src/db/schema-core";
 import { env } from "../../src/env";
-import { STORED_REPORT_REASONS } from "../../src/lib/contracts/report-reasons";
+import { storedReportReasons } from "../../src/lib/contracts/report-reasons";
 import { newUlid } from "../../src/lib/ids";
 import { pendingReviewQueue } from "../../src/modules/safety/review/review";
 import {
@@ -75,7 +75,7 @@ async function kit(): Promise<{ entryId: string; photoId: string }> {
 A reason a report may be stored with: the first.
 */
 function aReason() {
-  return STORED_REPORT_REASONS[0];
+  return storedReportReasons()[0];
 }
 
 /**

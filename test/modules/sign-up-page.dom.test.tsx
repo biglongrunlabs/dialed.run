@@ -22,7 +22,7 @@ import { DURATION } from "../../src/ui/motion";
 import {
   INVITE_COPY,
   regionBlockedCopy,
-  TURNSTILE_REFUSED_LINE,
+  turnstileRefusedLine,
 } from "../../src/lib/contracts/access";
 import { signUpSchema } from "../../src/lib/contracts";
 import { AUTH_COPY, NOT_CREATED } from "../../src/modules/auth/auth-copy";
@@ -308,10 +308,10 @@ describe("Au2 · submitting with a code", () => {
       return found;
     });
     expect(band).toHaveTextContent("Not sent");
-    expect(band).toHaveTextContent(TURNSTILE_REFUSED_LINE);
+    expect(band).toHaveTextContent(turnstileRefusedLine());
     expect(band).not.toHaveTextContent("Not logged in");
     expect(screen.getByRole("status")).toHaveTextContent(
-      `Not sent. ${TURNSTILE_REFUSED_LINE}`,
+      `Not sent. ${turnstileRefusedLine()}`,
     );
   });
 });
@@ -455,7 +455,7 @@ describe("one band at a time (Round 55 · 177)", () => {
     });
     expect(part("failure-band")).toBeNull();
     expect(screen.getByRole("status")).not.toHaveTextContent(
-      TURNSTILE_REFUSED_LINE,
+      turnstileRefusedLine(),
     );
     // The form's primary is itself again, not the form band's Try again.
     expect(
@@ -465,7 +465,7 @@ describe("one band at a time (Round 55 · 177)", () => {
     // Pressing the form again clears Google's band.
     await user.click(screen.getByRole("button", { name: "Create account" }));
     await waitFor(() => {
-      expect(part("failure-band")).toHaveTextContent(TURNSTILE_REFUSED_LINE);
+      expect(part("failure-band")).toHaveTextContent(turnstileRefusedLine());
     });
     expect(part("control-failure")).toBeNull();
   });
@@ -551,7 +551,7 @@ describe("Au2 · Google in the invite stage", () => {
     );
     const band = await waitFor(() => {
       const found = part("control-failure");
-      expect(found).toHaveTextContent(TURNSTILE_REFUSED_LINE);
+      expect(found).toHaveTextContent(turnstileRefusedLine());
       return found;
     });
     // A refusal with words of its own keeps them: only a band that would

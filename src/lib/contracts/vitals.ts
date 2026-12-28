@@ -101,7 +101,9 @@ export const MAX_METRICS_PER_BEACON = 20;
  * this. A string because `sendBeacon` takes one, and the typed router has
  * no say over a request that is not a navigation.
  */
-export const VITALS_PATH = "/api/vitals";
+export function vitalsPath() {
+  return "/api/vitals";
+}
 
 /**
  * The shape of a route id (`/runs/$runId`, `/@{$handle}`): which ids exist
@@ -111,43 +113,55 @@ export const VITALS_PATH = "/api/vitals";
  * it becomes the data point's index and Analytics Engine drops a point
  * whose index is over 96 bytes; the longest real id is under 30.
  */
-const ROUTE_ID = /^\/[\w$@{}./-]{0,95}$/;
+function routeId() {
+  return /^\/[\w$@{}./-]{0,95}$/;
+}
 const ROUTE_ID_MAX = 96;
 
-const OUT_OF_RANGE = "value out of range";
-const PARTS_MISMATCH = "parts do not match the metric";
+function outOfRange() {
+  return "value out of range";
+}
+function partsMismatch() {
+  return "parts do not match the metric";
+}
 
 /**
  * One metric, parsed on its own. The browser drops a metric that fails it
  * rather than send a beacon the endpoint would refuse whole.
  */
 // One part's time, held like the metric's own.
-const partSchema = amountUpTo(LONGEST_MS, PARTS_MISMATCH);
+function partSchema() {
+  return amountUpTo(LONGEST_MS, partsMismatch());
+}
 
-export const vitalMetricSchema = z
-  .strictObject({
-    name: z.enum(VITAL_METRIC_NAMES),
-    // A timing or a score, held to the longest any metric takes before
-    // its own row is read. Past that the refusal is the row's own
-    // sentence, said once: the row's range is not asked as well.
-    value: amountUpTo(LONGEST_MS, OUT_OF_RANGE),
-    parts: listUpTo(partSchema, MOST_PARTS, PARTS_MISMATCH).default([]),
-  })
-  .refine(({ name, value }) => value <= VITAL_METRICS[name].max, {
-    error: OUT_OF_RANGE,
-  })
-  .refine(
-    ({ name, parts }) =>
-      parts.length === VITAL_METRICS[name].parts.length &&
-      parts.every((part) => part <= VITAL_METRICS[name].max),
-    { error: PARTS_MISMATCH },
-  );
+export function vitalMetricSchema() {
+  return z
+    .strictObject({
+      name: z.enum(VITAL_METRIC_NAMES),
+      // A timing or a score, held to the longest any metric takes before
+      // its own row is read. Past that the refusal is the row's own
+      // sentence, said once: the row's range is not asked as well.
+      value: amountUpTo(LONGEST_MS, outOfRange()),
+      parts: listUpTo(partSchema(), MOST_PARTS, partsMismatch()).default([]),
+    })
+    .refine(({ name, value }) => value <= VITAL_METRICS[name].max, {
+      error: outOfRange(),
+    })
+    .refine(
+      ({ name, parts }) =>
+        parts.length === VITAL_METRICS[name].parts.length &&
+        parts.every((part) => part <= VITAL_METRICS[name].max),
+      { error: partsMismatch() },
+    );
+}
 
-export const vitalsPayloadSchema = z.strictObject({
-  route: textUpTo(ROUTE_ID_MAX).regex(ROUTE_ID),
-  navigationType: z.enum(NAVIGATION_TYPES),
-  device: z.enum(DEVICE_WIDTHS),
-  metrics: z.array(vitalMetricSchema).min(1).max(MAX_METRICS_PER_BEACON),
-});
+export function vitalsPayloadSchema() {
+  return z.strictObject({
+    route: textUpTo(ROUTE_ID_MAX).regex(routeId()),
+    navigationType: z.enum(NAVIGATION_TYPES),
+    device: z.enum(DEVICE_WIDTHS),
+    metrics: z.array(vitalMetricSchema()).min(1).max(MAX_METRICS_PER_BEACON),
+  });
+}
 
-export type VitalsPayload = z.infer<typeof vitalsPayloadSchema>;
+export type VitalsPayload = z.infer<ReturnType<typeof vitalsPayloadSchema>>;

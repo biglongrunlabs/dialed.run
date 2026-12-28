@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  CORRECTION_FIELD_NOUNS,
+  correctionFieldNouns,
   CORRECTION_FIELDS,
   correctionFieldsFor,
-  DECLINE_REASON_LABELS,
+  declineReasonLabels,
   DECLINE_REASONS,
   declineCorrectionSchema,
   CORRECTION_VALUE_MAX,
@@ -21,7 +21,7 @@ const base = () => ({
 });
 
 function messagesFor(field: string, value: string, note?: string) {
-  const parsed = fileCorrectionSchema.safeParse({
+  const parsed = fileCorrectionSchema().safeParse({
     ...base(),
     field,
     value,
@@ -45,13 +45,13 @@ describe("WRONG?'s schema (R48·129)", () => {
       "composition",
       "link",
     ]);
-    expect(Object.keys(CORRECTION_FIELD_NOUNS)).toStrictEqual([
+    expect(Object.keys(correctionFieldNouns())).toStrictEqual([
       ...CORRECTION_FIELDS,
     ]);
   });
 
   it("names each field as a sentence does", () => {
-    expect(CORRECTION_FIELD_NOUNS).toStrictEqual({
+    expect(correctionFieldNouns()).toStrictEqual({
       name: "name",
       gender: "gender",
       weight: "weight",
@@ -64,7 +64,7 @@ describe("WRONG?'s schema (R48·129)", () => {
   });
 
   it("reports a wrong value as a custom issue on the value", () => {
-    const parsed = fileCorrectionSchema.safeParse({
+    const parsed = fileCorrectionSchema().safeParse({
       ...base(),
       field: "name",
       value: " ",
@@ -86,7 +86,7 @@ describe("WRONG?'s schema (R48·129)", () => {
       ["link", "https://janji.com/afo", "https://janji.com/afo"],
     ];
     for (const [field, value, stored] of ok) {
-      const parsed = fileCorrectionSchema.parse({ ...base(), field, value });
+      const parsed = fileCorrectionSchema().parse({ ...base(), field, value });
       expect(parsed.value).toBe(stored);
       expect(parsed.field).toBe(field);
     }
@@ -126,7 +126,7 @@ describe("WRONG?'s schema (R48·129)", () => {
   });
 
   it("trims the note, and counts 280 after the trim", () => {
-    const note = fileCorrectionSchema.parse({
+    const note = fileCorrectionSchema().parse({
       ...base(),
       field: "wind",
       value: "yes",
@@ -160,7 +160,7 @@ describe("a filed link and the Desk's key (SA-M39)", () => {
     const value = linkOf(CORRECTION_VALUE_MAX);
     expect(messagesFor("link", value)).toBeUndefined();
     expect(
-      correctionKeySchema.safeParse({
+      correctionKeySchema().safeParse({
         productId: newUlid(),
         field: "link",
         value,
@@ -173,7 +173,7 @@ describe("a filed link and the Desk's key (SA-M39)", () => {
       [["value", "Keep the link to 2048 characters."]],
     );
     expect(
-      correctionKeySchema.safeParse({
+      correctionKeySchema().safeParse({
         productId: newUlid(),
         field: "link",
         value: linkOf(CORRECTION_VALUE_MAX + 1),
@@ -195,7 +195,7 @@ describe("Decline's reasons (R48·130)", () => {
       "maker_says_otherwise",
       "not_enough",
     ]);
-    expect(DECLINE_REASON_LABELS).toStrictEqual({
+    expect(declineReasonLabels()).toStrictEqual({
       none: "No reason given",
       maker_says_otherwise: "The brand's page says otherwise",
       not_enough: "Not enough to go on",
@@ -205,17 +205,17 @@ describe("Decline's reasons (R48·130)", () => {
   it("needs one of them, and a key", () => {
     const key = { productId: newUlid(), field: "weight", value: "light" };
     expect(
-      declineCorrectionSchema.parse({ ...key, reason: "none" }).reason,
+      declineCorrectionSchema().parse({ ...key, reason: "none" }).reason,
     ).toBe("none");
     expect(
-      declineCorrectionSchema.safeParse({ ...key, reason: "other" }).success,
+      declineCorrectionSchema().safeParse({ ...key, reason: "other" }).success,
     ).toBe(false);
     expect(
-      declineCorrectionSchema.safeParse({ ...key, value: "", reason: "none" })
+      declineCorrectionSchema().safeParse({ ...key, value: "", reason: "none" })
         .success,
     ).toBe(false);
     expect(
-      declineCorrectionSchema.safeParse({
+      declineCorrectionSchema().safeParse({
         ...key,
         value: "x".repeat(2049),
         reason: "none",

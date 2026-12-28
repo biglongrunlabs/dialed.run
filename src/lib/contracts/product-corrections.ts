@@ -38,9 +38,11 @@ export const CORRECTION_FIELDS = [
 export type CorrectionField = (typeof CORRECTION_FIELDS)[number];
 
 // WRONG?'s question, unanswered (round 71 #416): the summary says what to do.
-const correctionFieldSchema = z.enum(CORRECTION_FIELDS, {
-  error: "Choose what's wrong.",
-});
+function correctionFieldSchema() {
+  return z.enum(CORRECTION_FIELDS, {
+    error: "Choose what's wrong.",
+  });
+}
 
 /**
  * The garment attribute a field corrects, where only some categories have
@@ -48,18 +50,20 @@ const correctionFieldSchema = z.enum(CORRECTION_FIELDS, {
  * states no weight and an accessory no wind or water, so WRONG? does not
  * offer them.
  */
-const CATEGORY_ATTRIBUTES: Readonly<
+function categoryAttributes(): Readonly<
   Record<CorrectionField, GarmentAttributeKey | undefined>
-> = {
-  name: undefined,
-  gender: undefined,
-  weight: "weight",
-  fabric: "fabric",
-  wind: "windResistant",
-  water: "waterResistant",
-  composition: undefined,
-  link: undefined,
-};
+> {
+  return {
+    name: undefined,
+    gender: undefined,
+    weight: "weight",
+    fabric: "fabric",
+    wind: "windResistant",
+    water: "waterResistant",
+    composition: undefined,
+    link: undefined,
+  };
+}
 
 /**
  * The fields a piece of this category can be corrected on, in the sheet's
@@ -70,7 +74,7 @@ export function correctionFieldsFor(
   category: GarmentCategory,
 ): readonly CorrectionField[] {
   return CORRECTION_FIELDS.filter((field) => {
-    const attribute = CATEGORY_ATTRIBUTES[field];
+    const attribute = categoryAttributes()[field];
     return attribute === undefined || hasGarmentAttribute(category, attribute);
   });
 }
@@ -80,7 +84,9 @@ export function correctionFieldsFor(
  * which the sheet never offers: a stale sheet, after the piece's category
  * changed in another tab, is the one way to meet it.
  */
-export const CORRECTION_FIELD_NOT_ON_PIECE = "This piece doesn't have that.";
+export function correctionFieldNotOnPiece() {
+  return "This piece doesn't have that.";
+}
 
 /**
  * Where a correction is: waiting for the Desk, or decided. One waiting row
@@ -91,7 +97,9 @@ export const CORRECTION_STATUSES = ["waiting", "applied", "declined"] as const;
 /**
  * Wind and water are Yes / No (R48·129c), stored as the words.
  */
-export const yesNoSchema = z.enum(["yes", "no"]);
+export function yesNoSchema() {
+  return z.enum(["yes", "no"]);
+}
 
 /**
  * The longest a name and a composition may be (R48·129c). The product
@@ -139,11 +147,11 @@ export const CORRECTION_VALUE_MAX = 2048;
 function correctionValueSchemas() {
   return {
     name: textValue(CORRECTION_NAME_MAX, "name"),
-    gender: productGenderSchema,
+    gender: productGenderSchema(),
     weight: z.enum(weightSchema.options, { error: "Pick a weight." }),
     fabric: z.enum(fabricSchema.options, { error: "Pick a fabric." }),
-    wind: z.enum(yesNoSchema.options, { error: "Pick yes or no." }),
-    water: z.enum(yesNoSchema.options, { error: "Pick yes or no." }),
+    wind: z.enum(yesNoSchema().options, { error: "Pick yes or no." }),
+    water: z.enum(yesNoSchema().options, { error: "Pick yes or no." }),
     composition: textValue(CORRECTION_COMPOSITION_MAX, "composition"),
     link: z
       .string()
@@ -151,15 +159,17 @@ function correctionValueSchemas() {
         CORRECTION_VALUE_MAX,
         `Keep the link to ${String(CORRECTION_VALUE_MAX)} characters.`,
       )
-      .pipe(httpsUrlSchema),
+      .pipe(httpsUrlSchema()),
   } satisfies Record<CorrectionField, z.ZodType<string>>;
 }
 
 /**
  * The field as a sentence names it: "We fixed the {field} on {product}."
  */
-export const CORRECTION_FIELD_NOUNS: Readonly<Record<CorrectionField, string>> =
-  {
+export function correctionFieldNouns(): Readonly<
+  Record<CorrectionField, string>
+> {
+  return {
     name: "name",
     gender: "gender",
     weight: "weight",
@@ -169,50 +179,59 @@ export const CORRECTION_FIELD_NOUNS: Readonly<Record<CorrectionField, string>> =
     composition: "composition",
     link: "link",
   };
+}
 
-const correctionNoteSchema = z
-  .string()
-  .trim()
-  .max(
-    CORRECTION_NOTE_MAX,
-    `Keep it to ${String(CORRECTION_NOTE_MAX)} characters.`,
-  );
+function correctionNoteSchema() {
+  return z
+    .string()
+    .trim()
+    .max(
+      CORRECTION_NOTE_MAX,
+      `Keep it to ${String(CORRECTION_NOTE_MAX)} characters.`,
+    );
+}
 
 /**
  * One field's value, checked by that field's own schema, with its issues
  * reported on `value` so the sheet marks the input it came from.
  */
-const correctionEntrySchema = z
-  .object({
-    field: correctionFieldSchema,
-    value: z.string(),
-  })
-  .transform((entry, context) => {
-    const parsed = correctionValueSchemas()[entry.field].safeParse(entry.value);
-    if (parsed.success) return { field: entry.field, value: parsed.data };
-    for (const issue of parsed.error.issues) {
-      context.addIssue({
-        code: "custom",
-        message: issue.message,
-        path: ["value"],
-      });
-    }
-    return z.NEVER;
-  });
+function correctionEntrySchema() {
+  return z
+    .object({
+      field: correctionFieldSchema(),
+      value: z.string(),
+    })
+    .transform((entry, context) => {
+      const parsed = correctionValueSchemas()[entry.field].safeParse(
+        entry.value,
+      );
+      if (parsed.success) return { field: entry.field, value: parsed.data };
+      for (const issue of parsed.error.issues) {
+        context.addIssue({
+          code: "custom",
+          message: issue.message,
+          path: ["value"],
+        });
+      }
+      return z.NEVER;
+    });
+}
 
 /**
  * WRONG?'s sheet (R48·129), as the server function takes it and the sheet
  * checks it first: one field and its value, from a garment the runner
  * owns. One schema, run on both sides.
  */
-export const fileCorrectionSchema = z
-  .object({
-    productId: ulidSchema,
-    garmentId: ulidSchema,
-    note: correctionNoteSchema.optional(),
-    idempotencyKey: ulidSchema,
-  })
-  .and(correctionEntrySchema);
+export function fileCorrectionSchema() {
+  return z
+    .object({
+      productId: ulidSchema,
+      garmentId: ulidSchema,
+      note: correctionNoteSchema().optional(),
+      idempotencyKey: ulidSchema,
+    })
+    .and(correctionEntrySchema());
+}
 
 /**
  * Decline's reasons (R48·130): the 104 select, inline, "No reason given"
@@ -227,37 +246,47 @@ export const DECLINE_REASONS = [
 
 export type DeclineReason = (typeof DECLINE_REASONS)[number];
 
-export const declineReasonSchema = z.enum(DECLINE_REASONS);
+export function declineReasonSchema() {
+  return z.enum(DECLINE_REASONS);
+}
 
-export const DECLINE_REASON_LABELS: Readonly<Record<DeclineReason, string>> = {
-  none: "No reason given",
-  maker_says_otherwise: "The brand's page says otherwise",
-  not_enough: "Not enough to go on",
-};
+export function declineReasonLabels(): Readonly<Record<DeclineReason, string>> {
+  return {
+    none: "No reason given",
+    maker_says_otherwise: "The brand's page says otherwise",
+    not_enough: "Not enough to go on",
+  };
+}
 
 /**
  * A queue row on the Desk (R48·130): the product, field and value that
  * every runner in it suggested.
  */
-export const correctionKeySchema = z.object({
-  productId: ulidSchema,
-  field: correctionFieldSchema,
-  value: z.string().min(1).max(CORRECTION_VALUE_MAX),
-});
+export function correctionKeySchema() {
+  return z.object({
+    productId: ulidSchema,
+    field: correctionFieldSchema(),
+    value: z.string().min(1).max(CORRECTION_VALUE_MAX),
+  });
+}
 
 /**
  * Decline, with one of its three reasons.
  */
-export const declineCorrectionSchema = correctionKeySchema.extend({
-  reason: declineReasonSchema,
-});
+export function declineCorrectionSchema() {
+  return correctionKeySchema().extend({
+    reason: declineReasonSchema(),
+  });
+}
 
 /**
  * A queue row's decision as the Desk's one form sends it: Apply, or
  * Decline with its reason. The row's form dispatches on `decision` to the
  * two server functions, which each take their own schema above.
  */
-export const correctionDecisionSchema = z.discriminatedUnion("decision", [
-  correctionKeySchema.extend({ decision: z.literal("apply") }),
-  declineCorrectionSchema.extend({ decision: z.literal("decline") }),
-]);
+export function correctionDecisionSchema() {
+  return z.discriminatedUnion("decision", [
+    correctionKeySchema().extend({ decision: z.literal("apply") }),
+    declineCorrectionSchema().extend({ decision: z.literal("decline") }),
+  ]);
+}

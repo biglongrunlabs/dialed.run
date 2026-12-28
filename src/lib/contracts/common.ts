@@ -16,8 +16,9 @@ import { textUpTo } from "../sized";
  * U+FEFF). The zero-width joiner and non-joiner stay: Persian, several
  * Indic scripts and emoji sequences are spelt with them.
  */
-const HIDDEN_CONTROLS =
-  /[\u{202A}-\u{202E}\u{2066}-\u{2069}\u{200E}\u{200F}\u{61C}\u{200B}\u{2060}\u{FEFF}]/gu;
+function hiddenControls() {
+  return /[\u{202A}-\u{202E}\u{2066}-\u{2069}\u{200E}\u{200F}\u{61C}\u{200B}\u{2060}\u{FEFF}]/gu;
+}
 
 /**
  * A name with its hidden controls taken out, so it reads in the line it
@@ -25,7 +26,7 @@ const HIDDEN_CONTROLS =
  * field's length is checked.
  */
 export function withoutHiddenControls(value: string): string {
-  return value.replaceAll(HIDDEN_CONTROLS, "");
+  return value.replaceAll(hiddenControls(), "");
 }
 
 /**
@@ -58,7 +59,7 @@ function linkProblem(
   if (isOwnHost(url.hostname)) {
     return "That's a dialed.run page. Paste the address of the shop's page.";
   }
-  return schemes.has(url.protocol) && SCHEME_THEN_SLASHES.test(value)
+  return schemes.has(url.protocol) && schemeThenSlashes().test(value)
     ? undefined
     : "Use a link that starts with https://.";
 }
@@ -83,10 +84,16 @@ function isOutsizedHost(hostname: string): boolean {
  * way on its own and as an `href` on one of our pages only when both
  * slashes are there, so nothing else is taken.
  */
-const SCHEME_THEN_SLASHES = /^https?:\/\/(?!\/)/iu;
+function schemeThenSlashes() {
+  return /^https?:\/\/(?!\/)/iu;
+}
 
-const HTTPS_ONLY: ReadonlySet<string> = new Set(["https:"]);
-const WEB_SCHEMES: ReadonlySet<string> = new Set(["https:", "http:"]);
+function httpsOnly(): ReadonlySet<string> {
+  return new Set(["https:"]);
+}
+function webSchemes(): ReadonlySet<string> {
+  return new Set(["https:", "http:"]);
+}
 
 /**
  * An https URL and nothing else: what the build reads or fetches itself,
@@ -95,7 +102,7 @@ const WEB_SCHEMES: ReadonlySet<string> = new Set(["https:", "http:"]);
  * contract as JSON Schema, and a transform cannot be written there.
  */
 export function httpsUrlProblem(value: string): string | undefined {
-  return linkProblem(value, HTTPS_ONLY);
+  return linkProblem(value, httpsOnly());
 }
 
 /**
@@ -104,12 +111,12 @@ export function httpsUrlProblem(value: string): string | undefined {
  */
 export const MAX_PRODUCT_LINK_LENGTH = 2048;
 
-export const httpsUrlSchema = textUpTo(MAX_PRODUCT_LINK_LENGTH).superRefine(
-  (value, context) => {
+export function httpsUrlSchema() {
+  return textUpTo(MAX_PRODUCT_LINK_LENGTH).superRefine((value, context) => {
     const problem = httpsUrlProblem(value);
     if (problem !== undefined) context.addIssue(problem);
-  },
-);
+  });
+}
 
 /**
  * A product link a runner typed (F's link, a product's source page).
@@ -117,7 +124,7 @@ export const httpsUrlSchema = textUpTo(MAX_PRODUCT_LINK_LENGTH).superRefine(
  * 2026-11-06, D-166; round 43 #93 as round 48 re-read it: "only a non-URL
  * errors"). The parsed value is still https only, so every reader of it —
  * an `href`, the enrichment fetch — sees nothing else. **The known
- * tracking parameters in `TRACKING_PARAMETERS` are removed on save**;
+ * tracking parameters in `trackingParameters()` are removed on save**;
  * the rest of the query stays, including any the table does not name.
  *
  * `productLinkProblem` is the check itself, as the one sentence a runner
@@ -126,15 +133,16 @@ export const httpsUrlSchema = textUpTo(MAX_PRODUCT_LINK_LENGTH).superRefine(
  */
 export function productLinkProblem(value: string): string | undefined {
   return value.length > MAX_PRODUCT_LINK_LENGTH
-    ? PRODUCT_LINK_TOO_LONG
-    : linkProblem(value, WEB_SCHEMES);
+    ? productLinkTooLong()
+    : linkProblem(value, webSchemes());
 }
 
 /**
 The sentence for a link past it (owner, 2026-11-16).
 */
-export const PRODUCT_LINK_TOO_LONG =
-  "That link is too long. Paste the shop page's address.";
+export function productLinkTooLong() {
+  return "That link is too long. Paste the shop page's address.";
+}
 
 /**
  * The same link on https. Only the scheme moves: the rest is the runner's
@@ -144,10 +152,12 @@ export const PRODUCT_LINK_TOO_LONG =
 function upgraded(value: string): string {
   // Runs only on a value the refinement passed, so its scheme is one of
   // the two, in either case.
-  return value.replace(HTTP_SCHEME, "https:");
+  return value.replace(httpScheme(), "https:");
 }
 
-const HTTP_SCHEME = /^http:/iu;
+function httpScheme() {
+  return /^http:/iu;
+}
 
 /**
  * The known tracking and identifying parameters removed from a product
@@ -156,62 +166,64 @@ const HTTP_SCHEME = /^http:/iu;
  * Every other parameter stays, `ref` and `tag` among them, since a shop
  * may need it to find the page.
  */
-export const TRACKING_PARAMETERS = {
-  prefix: "utm_",
-  names: new Set([
-    // Ad and search click ids.
-    "gclid",
-    "gclsrc",
-    "gbraid",
-    "wbraid",
-    "dclid",
-    "gad_source",
-    "srsltid",
-    "fbclid",
-    "msclkid",
-    "ttclid",
-    "twclid",
-    "li_fat_id",
-    "yclid",
-    "ysclid",
-    "igshid",
-    "epik",
-    "rdt_cid",
-    "_gl",
-    "_ga",
-    // Mail and subscriber ids.
-    "mc_cid",
-    "mc_eid",
-    "_hsenc",
-    "_hsmi",
-    "mkt_tok",
-    "_kx",
-    "ck_subscriber_id",
-    "ml_subscriber",
-    "ml_subscriber_hash",
-    "oly_enc_id",
-    "oly_anon_id",
-    "vero_id",
-    "vero_conv",
-    "_bta_tid",
-    "_bta_c",
-    // Affiliate network ids.
-    "irclickid",
-    "irgwc",
-    "cjevent",
-    "cjdata",
-    "awc",
-    "sscid",
-    "ranmid",
-    "raneaid",
-    "ransiteid",
-    "ranlinkid",
-    "clickref",
-  ]),
-} as const;
+export function trackingParameters() {
+  return {
+    prefix: "utm_",
+    names: new Set([
+      // Ad and search click ids.
+      "gclid",
+      "gclsrc",
+      "gbraid",
+      "wbraid",
+      "dclid",
+      "gad_source",
+      "srsltid",
+      "fbclid",
+      "msclkid",
+      "ttclid",
+      "twclid",
+      "li_fat_id",
+      "yclid",
+      "ysclid",
+      "igshid",
+      "epik",
+      "rdt_cid",
+      "_gl",
+      "_ga",
+      // Mail and subscriber ids.
+      "mc_cid",
+      "mc_eid",
+      "_hsenc",
+      "_hsmi",
+      "mkt_tok",
+      "_kx",
+      "ck_subscriber_id",
+      "ml_subscriber",
+      "ml_subscriber_hash",
+      "oly_enc_id",
+      "oly_anon_id",
+      "vero_id",
+      "vero_conv",
+      "_bta_tid",
+      "_bta_c",
+      // Affiliate network ids.
+      "irclickid",
+      "irgwc",
+      "cjevent",
+      "cjdata",
+      "awc",
+      "sscid",
+      "ranmid",
+      "raneaid",
+      "ransiteid",
+      "ranlinkid",
+      "clickref",
+    ]),
+  } as const;
+}
 
 /**
- * The link with the parameters `TRACKING_PARAMETERS` names gone. Each kept piece of the
+ * The link with the parameters `trackingParameters()` names gone. Each kept piece of the
  * query, and the fragment, stay exactly as typed and in order; a query
  * left with nothing loses its `?`.
  */
@@ -221,7 +233,7 @@ function withoutTracking(value: string): string {
   const question = beforeHash.indexOf("?");
   if (question === -1) return value;
   // The list once for the link, not once for each piece of its query.
-  const tracking = TRACKING_PARAMETERS;
+  const tracking = trackingParameters();
   const kept = beforeHash
     .slice(question + 1)
     .split("&")
@@ -232,18 +244,17 @@ function withoutTracking(value: string): string {
 
 function isTrackingParameter(
   piece: string,
-  tracking: typeof TRACKING_PARAMETERS,
+  tracking: ReturnType<typeof trackingParameters>,
 ): boolean {
   const lower = upTo(piece, "=").toLowerCase();
   return tracking.names.has(lower) || lower.startsWith(tracking.prefix);
 }
 
-export const productLinkSchema = textUpTo(
-  MAX_PRODUCT_LINK_LENGTH,
-  PRODUCT_LINK_TOO_LONG,
-)
-  .superRefine((value, context) => {
-    const problem = productLinkProblem(value);
-    if (problem !== undefined) context.addIssue(problem);
-  })
-  .transform((value) => upgraded(withoutTracking(value)));
+export function productLinkSchema() {
+  return textUpTo(MAX_PRODUCT_LINK_LENGTH, productLinkTooLong())
+    .superRefine((value, context) => {
+      const problem = productLinkProblem(value);
+      if (problem !== undefined) context.addIssue(problem);
+    })
+    .transform((value) => upgraded(withoutTracking(value)));
+}

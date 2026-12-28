@@ -27,7 +27,7 @@
 import type { drizzle } from "drizzle-orm/d1";
 
 import {
-  GLOBAL_SUBJECT,
+  globalSubject,
   type RateLimitKind,
 } from "../../lib/contracts/rate-limits";
 import { nowSeconds } from "../../lib/now";
@@ -80,7 +80,7 @@ function claimGlobal<K extends RateLimitKind>(
 ) {
   return claimWithin(
     db,
-    { kind, subject: GLOBAL_SUBJECT, limit, windowS },
+    { kind, subject: globalSubject(), limit, windowS },
     now,
   );
 }

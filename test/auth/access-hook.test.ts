@@ -15,12 +15,12 @@ import {
 } from "../../src/db/schema-core";
 import { primaryCoreDb } from "../../src/env";
 import {
-  ADDRESS_CLOSED_CODE,
+  addressClosedCode,
   INVITE_COPY,
   INVITE_TYPED_MAX,
-  REGION_BLOCKED_CODE,
+  regionBlockedCode,
   regionBlockedCopy,
-  TURNSTILE_REFUSED_LINE,
+  turnstileRefusedLine,
   mintInviteCode,
 } from "../../src/lib/contracts/access";
 import { newUlid } from "../../src/lib/ids";
@@ -392,7 +392,7 @@ describe("email sign-up through the gate", () => {
     expect(response.status).toBe(403);
     expect(await refusal(response)).toStrictEqual({
       code: "TURNSTILE_REFUSED",
-      message: TURNSTILE_REFUSED_LINE,
+      message: turnstileRefusedLine(),
     });
     expect(attempts).toStrictEqual([
       {
@@ -842,7 +842,7 @@ describe("the region gate", () => {
       );
       expect(response.status).toBe(403);
       expect(await refusal(response)).toStrictEqual({
-        code: REGION_BLOCKED_CODE,
+        code: regionBlockedCode(),
         message: regionBlockedCopy(),
       });
       expect(attempts).toStrictEqual([]);
@@ -874,7 +874,7 @@ describe("the region gate", () => {
     );
     expect(started.status).toBe(200);
     expect(landing?.pathname).toBe("/auth/signup");
-    expect(landing?.searchParams.get("error")).toBe(REGION_BLOCKED_CODE);
+    expect(landing?.searchParams.get("error")).toBe(regionBlockedCode());
     expect(await accountFor(email)).toBeUndefined();
   });
 
@@ -1021,7 +1021,7 @@ describe("a closed address", () => {
     );
 
     expect(landing?.pathname).toBe("/auth/signup");
-    expect(landing?.searchParams.get("error")).toBe(ADDRESS_CLOSED_CODE);
+    expect(landing?.searchParams.get("error")).toBe(addressClosedCode());
     expect(await accountFor(email)).toBeUndefined();
   });
 

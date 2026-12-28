@@ -37,7 +37,7 @@ import {
   weatherObservations,
 } from "../../src/db/schema-weather";
 import { nowSeconds } from "../../src/lib/now";
-import { PRODUCTION_PHOTOS_ORIGIN } from "../../src/lib/public-photos";
+import { productionPhotosOrigin } from "../../src/lib/public-photos";
 import { withLocalDb } from "../support/local-db";
 import {
   deleteWhereLike,
@@ -267,7 +267,7 @@ function photoAt(
 export async function servePublicPhotos(page: Page): Promise<void> {
   await page
     .context()
-    .route(`${PRODUCTION_PHOTOS_ORIGIN}/**`, async (route) => {
+    .route(`${productionPhotosOrigin()}/**`, async (route) => {
       const { pathname } = new URL(route.request().url());
       const file = `${PUBLIC_DIR}/${path.basename(pathname)}`;
       await route.fulfill(

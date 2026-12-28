@@ -56,7 +56,9 @@ export function parseWordList(text: string): string[] {
     .filter((line) => line !== "");
 }
 
-export const PROFANE_WORDS: readonly string[] = parseWordList(wordList);
+export function profaneWords(): readonly string[] {
+  return parseWordList(wordList);
+}
 
 /**
 [a-z0-9] only: the handle's alphabet, less `_`, which never carries meaning.
@@ -75,17 +77,19 @@ function compact(text: string): string {
  * list can still be re-vendored whole; what gets past this, the
  * moderation check reads in context.
  */
-export const INNOCENT_IN_HANDLES: ReadonlySet<string> = new Set([
-  "dick",
-  "escort",
-  "hooker",
-  "scat",
-  "suck",
-  "sucks",
-  "tit",
-  "twinkie",
-  "xx",
-]);
+export function innocentInHandles(): ReadonlySet<string> {
+  return new Set([
+    "dick",
+    "escort",
+    "hooker",
+    "scat",
+    "suck",
+    "sucks",
+    "tit",
+    "twinkie",
+    "xx",
+  ]);
+}
 
 /**
  * The words a handle is checked against: the list, compacted, less the
@@ -93,11 +97,11 @@ export const INNOCENT_IN_HANDLES: ReadonlySet<string> = new Set([
  * whoever checks many names builds it once for all of them.
  */
 export function listedWords(): ReadonlySet<string> {
-  const innocent = INNOCENT_IN_HANDLES;
+  const innocent = innocentInHandles();
   return new Set(
-    PROFANE_WORDS.map((word) => compact(word)).filter(
-      (word) => !innocent.has(word),
-    ),
+    profaneWords()
+      .map((word) => compact(word))
+      .filter((word) => !innocent.has(word)),
   );
 }
 

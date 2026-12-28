@@ -5,9 +5,9 @@ import {
   audienceWord,
   audiences,
   isStrangerAudience,
-  SHARED_AUDIENCE,
+  sharedAudience,
   strangerAudiences,
-  WORLD_AUDIENCE_NAME,
+  worldAudienceName,
   writableAudienceOf,
   writableAudienceSchema,
 } from "../../src/lib/contracts";
@@ -19,45 +19,45 @@ import {
 
 describe("audienceSchema", () => {
   it("is built from the tuple drizzle reads, in order", () => {
-    expect(audienceSchema.options).toEqual(audiences);
+    expect(audienceSchema().options).toEqual(audiences);
     expect(audiences).toEqual(["private", "groups", "runners", "world"]);
   });
 
   it("parses every stored audience and nothing else", () => {
     for (const audience of audiences) {
-      expect(audienceSchema.parse(audience)).toBe(audience);
+      expect(audienceSchema().parse(audience)).toBe(audience);
     }
-    expect(audienceSchema.safeParse("public").success).toBe(false);
-    expect(audienceSchema.safeParse(true).success).toBe(false);
+    expect(audienceSchema().safeParse("public").success).toBe(false);
+    expect(audienceSchema().safeParse(true).success).toBe(false);
   });
 });
 
 describe("writableAudienceSchema", () => {
   it("is the launch subset of the stored audiences", () => {
-    expect(writableAudienceSchema.options).toEqual([
+    expect(writableAudienceSchema().options).toEqual([
       "private",
       "runners",
       "world",
     ]);
-    for (const audience of writableAudienceSchema.options) {
+    for (const audience of writableAudienceSchema().options) {
       expect(audiences).toContain(audience);
     }
   });
 
   it("refuses groups until groups ship", () => {
-    expect(writableAudienceSchema.safeParse("groups").success).toBe(false);
-    expect(writableAudienceSchema.parse("private")).toBe("private");
-    expect(writableAudienceSchema.parse("runners")).toBe("runners");
-    expect(writableAudienceSchema.parse("world")).toBe("world");
+    expect(writableAudienceSchema().safeParse("groups").success).toBe(false);
+    expect(writableAudienceSchema().parse("private")).toBe("private");
+    expect(writableAudienceSchema().parse("runners")).toBe("runners");
+    expect(writableAudienceSchema().parse("world")).toBe("world");
   });
 });
 
 describe("the stranger audiences (D-151)", () => {
   it("are SHARED and PUBLIC, both writable", () => {
-    expect(strangerAudiences).toEqual(["runners", "world"]);
-    expect(WORLD_AUDIENCE_NAME).toBe("world");
-    for (const audience of strangerAudiences) {
-      expect(writableAudienceSchema.safeParse(audience).success).toBe(true);
+    expect(strangerAudiences()).toEqual(["runners", "world"]);
+    expect(worldAudienceName()).toBe("world");
+    for (const audience of strangerAudiences()) {
+      expect(writableAudienceSchema().safeParse(audience).success).toBe(true);
     }
   });
 
@@ -79,7 +79,7 @@ describe("writableAudienceOf", () => {
 
 describe("SHARED_AUDIENCE", () => {
   it("is runners, SHARED on screen", () => {
-    expect(SHARED_AUDIENCE).toBe("runners");
+    expect(sharedAudience()).toBe("runners");
   });
 });
 
@@ -99,7 +99,7 @@ describe("audienceWord", () => {
       runners: "shared",
       world: "public",
     });
-    expect(audienceWord[SHARED_AUDIENCE]).toBe("shared");
+    expect(audienceWord[sharedAudience()]).toBe("shared");
     expect(Object.values(audienceWord)).not.toContain("runners");
   });
 });

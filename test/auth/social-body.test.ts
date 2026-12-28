@@ -7,7 +7,7 @@ import { z } from "zod";
 import { verification } from "../../src/db/schema-auth";
 import { rateLimits } from "../../src/db/schema-core";
 import { env } from "../../src/env";
-import { GLOBAL_SUBJECT } from "../../src/lib/contracts/rate-limits";
+import { globalSubject } from "../../src/lib/contracts/rate-limits";
 import { nowSeconds } from "../../src/lib/now";
 import { MAX_RETURN_PATH } from "../../src/lib/return-path";
 import { GOOGLE_BUSY } from "../../src/modules/auth/auth-copy";
@@ -201,7 +201,7 @@ describe("the hour's Google sign-in starts", () => {
       .select({ subject: rateLimits.subject, count: rateLimits.count })
       .from(rateLimits)
       .where(startCount);
-    expect(row).toStrictEqual({ subject: GLOBAL_SUBJECT, count: 2 });
+    expect(row).toStrictEqual({ subject: globalSubject(), count: 2 });
   });
 
   it(`let the ${String(GOOGLE_STARTS_PER_HOUR)}th start through and refuse the next, with no row written, until the hour is over`, async () => {
@@ -211,7 +211,7 @@ describe("the hour's Google sign-in starts", () => {
       .values(
         countRow(
           "google-start",
-          GLOBAL_SUBJECT,
+          globalSubject(),
           GOOGLE_STARTS_PER_HOUR - 1,
           now,
         ),

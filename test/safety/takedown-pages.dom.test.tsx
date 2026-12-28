@@ -15,7 +15,7 @@ import userEvent from "@testing-library/user-event";
 import type { ReactElement } from "react";
 import { afterEach, describe, expect, it, vi, type Mock } from "vitest";
 
-import { TURNSTILE_REFUSED_LINE } from "../../src/lib/contracts/access";
+import { turnstileRefusedLine } from "../../src/lib/contracts/access";
 import { changedSinceLoaded } from "../../src/lib/seen-revision";
 import { ulidSchema } from "../../src/lib/ids";
 import { RemovalRequests } from "../../src/modules/safety/takedowns/components/RemovalRequests";
@@ -388,7 +388,7 @@ describe("/takedown", () => {
       return found;
     });
     expect(band).toHaveTextContent("Not sent");
-    expect(band).toHaveTextContent(TURNSTILE_REFUSED_LINE);
+    expect(band).toHaveTextContent(turnstileRefusedLine());
     await user.click(
       within(band ?? document.body).getByRole("button", { name: "Try again" }),
     );

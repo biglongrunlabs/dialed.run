@@ -55,7 +55,7 @@ import {
   bandLabel,
   bandMiddleC,
   formatTemp,
-  PRECIP_WORD,
+  precipWord,
   tempInUnit,
   thermalOffsetLabel,
   unitToC,
@@ -100,8 +100,8 @@ type Value = string | number | boolean;
  */
 type Vector = Readonly<Record<string, Value | undefined>>;
 
-const TEMP_UNITS = tempUnitSchema.options;
-const DISTANCE_UNITS = distanceUnitSchema.options;
+const TEMP_UNITS = tempUnitSchema().options;
+const DISTANCE_UNITS = distanceUnitSchema().options;
 
 /**
  * Halves on both sides of zero, the values either side of them, and the
@@ -421,9 +421,9 @@ function call(): Readonly<Record<string, readonly Vector[]>> {
       .filter(([key]) => !elsewhere.has(key))
       .map(([key, out]) => ({ key, out })),
     dayWords: CALL_DAYS.map((day) => ({ day, out: DAY_WORDS[day] })),
-    effortWords: effortSchema.options.map((effort) => ({
+    effortWords: effortSchema().options.map((effort) => ({
       effort,
-      out: effortWords[effort],
+      out: effortWords()[effort],
     })),
     clockWords: times.flatMap((at) =>
       inUtc.map((isUtc) => ({ time: at, isUtc, out: clockWords(at, isUtc) })),
@@ -436,7 +436,7 @@ function call(): Readonly<Record<string, readonly Vector[]>> {
         ...pillWords(day, "06:15", isUtc),
       })),
     ),
-    whenWords: effortSchema.options.map((effort) => ({
+    whenWords: effortSchema().options.map((effort) => ({
       day: "tomorrow",
       time: "06:15",
       isUtc: false,
@@ -503,7 +503,7 @@ function feed(): Readonly<Record<string, readonly Vector[]>> {
         ...rangeForms(range.minC, range.maxC, unit),
       })),
     ),
-    precipWords: Object.entries(PRECIP_WORD).map(([precip, out]) => ({
+    precipWords: Object.entries(precipWord()).map(([precip, out]) => ({
       precip,
       out,
     })),
@@ -576,7 +576,9 @@ function conditions(): Readonly<Record<string, readonly Vector[]>> {
     placeNames: [
       ...PLACES,
       ...["United States", "Canada", "Australia", "France"].flatMap((country) =>
-        abbreviatedRegions().map((region) => `Springfield, ${region}, ${country}`),
+        abbreviatedRegions().map(
+          (region) => `Springfield, ${region}, ${country}`,
+        ),
       ),
     ].map((address) => ({ address, out: chipPlaceName(address) })),
   };

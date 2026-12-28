@@ -129,7 +129,7 @@ export function CityFinder({
     setFound(undefined);
     setMessage(undefined);
     setHasFailed(false);
-    const parsed = cityLookupInput.safeParse({
+    const parsed = cityLookupInput().safeParse({
       label: value,
       // run-zone -- the browser's own zone on purpose, not a run's time:
       // Find offers the cities in it first (Design 410, #1654)

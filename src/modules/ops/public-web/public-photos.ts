@@ -52,7 +52,7 @@ import { deleteKeys } from "../../../lib/sql/r2-delete";
 import { nowSeconds } from "../../../lib/now";
 import {
   newPublicPhotoKey,
-  PUBLIC_PHOTO_CACHE_CONTROL,
+  publicPhotoCacheControl,
   publicPhotoUrl,
 } from "../../../lib/public-photos";
 import { publicPhotoStatus, worldVisibleEntry } from "../../safety/rules";
@@ -265,7 +265,7 @@ async function copy(deps: PublicPhotoDeps, photo: Owed): Promise<void> {
   await deps.bucket.put(key, await object.arrayBuffer(), {
     httpMetadata: {
       ...object.httpMetadata,
-      cacheControl: PUBLIC_PHOTO_CACHE_CONTROL,
+      cacheControl: publicPhotoCacheControl(),
     },
   });
   const landed = await deps.db

@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  INNOCENT_IN_HANDLES,
+  innocentInHandles,
   isProfaneHandle,
   parseWordList,
-  PROFANE_WORDS,
+  profaneWords,
   isListedName,
   listedWords,
   readBackDigits,
@@ -20,16 +20,16 @@ function asHandle(word: string): string {
 
 describe("isProfaneHandle", () => {
   it("refuses every listed word, as a whole handle, but the innocent ones", () => {
-    for (const word of PROFANE_WORDS) {
+    for (const word of profaneWords()) {
       const handle = asHandle(word);
       expect(isProfaneHandle(handle), word).toBe(
-        !INNOCENT_IN_HANDLES.has(handle),
+        !innocentInHandles().has(handle),
       );
     }
   });
 
   it("lets the words that are innocent in a handle through, whole or as a part", () => {
-    expect([...INNOCENT_IN_HANDLES]).toStrictEqual([
+    expect([...innocentInHandles()]).toStrictEqual([
       "dick",
       "escort",
       "hooker",
@@ -41,9 +41,9 @@ describe("isProfaneHandle", () => {
       "xx",
     ]);
     // Each is on the vendored list — otherwise it has no business here.
-    for (const word of INNOCENT_IN_HANDLES) {
+    for (const word of innocentInHandles()) {
       expect(
-        PROFANE_WORDS.map((listed) => asHandle(listed)),
+        profaneWords().map((listed) => asHandle(listed)),
         word,
       ).toContain(word);
     }
@@ -135,7 +135,7 @@ describe("the vendored list", () => {
   /**
    * The list is a text file bundled at build time, so nothing but this
    * notices if a re-vendor goes wrong: a file saved empty, an entry lost to
-   * a bad merge, a word edited by hand where `INNOCENT_IN_HANDLES` is the
+   * a bad merge, a word edited by hand where `innocentInHandles()` is the
    * place for it. Each of those lets words through silently. So the count
    * and the content are pinned, the content as a checksum of the parsed
    * entries joined by newlines — after parsing, so line endings and the
@@ -145,10 +145,10 @@ describe("the vendored list", () => {
    * `docs/legal/third-party-notices.md`'s fetch date with them.
    */
   it("holds the 402 entries it was vendored with, unedited", async () => {
-    expect(PROFANE_WORDS).toHaveLength(402);
+    expect(profaneWords()).toHaveLength(402);
     const digest = await crypto.subtle.digest(
       "SHA-256",
-      new TextEncoder().encode(PROFANE_WORDS.join("\n")),
+      new TextEncoder().encode(profaneWords().join("\n")),
     );
     expect(Buffer.from(digest).toString("hex")).toBe(
       "2a52c3c03662ec179f7ca1cfd78c561d27807922f9285e8ed8f7aaaedaa70810",

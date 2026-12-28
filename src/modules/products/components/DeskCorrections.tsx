@@ -6,7 +6,7 @@ import type { z } from "zod";
 
 import {
   correctionDecisionSchema,
-  DECLINE_REASON_LABELS,
+  declineReasonLabels,
   DECLINE_REASONS,
   declineReasonSchema,
 } from "../../../lib/contracts/product-corrections";
@@ -233,7 +233,7 @@ function FilerLine({
  * so it answers as applied.
  */
 async function decide(
-  values: z.output<typeof correctionDecisionSchema>,
+  values: z.output<ReturnType<typeof correctionDecisionSchema>>,
   apply: DeskCorrectionsProps["apply"],
   decline: DeskCorrectionsProps["decline"],
 ): Promise<ApplyOutcome> {
@@ -284,7 +284,7 @@ function DecisionBar({
   const [refusedLine, setRefusedLine] = useState<string | undefined>();
   const form = useFormSubmit({
     carry: "page",
-    schema: correctionDecisionSchema,
+    schema: correctionDecisionSchema(),
     action: (values) => decide(values, apply, decline),
     onSuccess: () => router.invalidate(),
     successMessage: isDeclining ? "Declined." : "Applied.",
@@ -342,8 +342,8 @@ function DecisionBar({
           name="reason"
           label="Reason"
           options={DECLINE_REASONS}
-          optionLabels={DECLINE_REASON_LABELS}
-          schema={declineReasonSchema}
+          optionLabels={declineReasonLabels()}
+          schema={declineReasonSchema()}
           value={reason}
           onChange={setReason}
           field={form.field}

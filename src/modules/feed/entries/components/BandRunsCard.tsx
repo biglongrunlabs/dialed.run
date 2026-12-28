@@ -4,7 +4,7 @@ import type { Units } from "../../../../lib/contracts";
 import { measuredLine } from "../../../../lib/contracts/measures";
 import {
   formatTemp,
-  PRECIP_WORD,
+  precipWord,
   precipClassOf,
 } from "../../../../lib/contracts/temperature";
 import { Mono, RailCard, Spoken, VerdictChip } from "../../../../ui";
@@ -81,7 +81,7 @@ function BandRunRow({
       <span className="flex items-center gap-3">
         <span className="text-body font-semibold">{run.day}</span>
         <Mono step="xs" className="text-muted">
-          {`${formatTemp(run.conditions.tempC, units.temp)} ${PRECIP_WORD[precipClassOf(run.conditions.precipMm)]}`}
+          {`${formatTemp(run.conditions.tempC, units.temp)} ${precipWord()[precipClassOf(run.conditions.precipMm)]}`}
         </Mono>
         <span className="ml-auto">
           <VerdictChip verdict={run.verdict} part="verdict-badge" />

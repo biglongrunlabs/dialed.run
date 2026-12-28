@@ -21,7 +21,7 @@ import {
   productSnapshots,
   productLinks,
 } from "../../src/db/schema-core";
-import { GLOBAL_SUBJECT } from "../../src/lib/contracts/rate-limits";
+import { globalSubject } from "../../src/lib/contracts/rate-limits";
 import { env, primaryCoreDb } from "../../src/env";
 import { newUlid } from "../../src/lib/ids";
 import {
@@ -1788,7 +1788,7 @@ async function spentAlready(kind: GlobalSpend, count: number) {
     .insert(rateLimits)
     .values({
       kind,
-      subject: GLOBAL_SUBJECT,
+      subject: globalSubject(),
       windowStartedAt: nowSeconds(),
       count,
     })
@@ -1799,7 +1799,7 @@ async function spentAlready(kind: GlobalSpend, count: number) {
 }
 
 async function limitCountOf(kind: GlobalSpend): Promise<number | undefined> {
-  const subject = GLOBAL_SUBJECT;
+  const subject = globalSubject();
   const [row] = await db()
     .select({ count: rateLimits.count })
     .from(rateLimits)

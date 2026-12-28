@@ -109,7 +109,7 @@ describe("the fields that strip them", () => {
   });
 
   it("a name correction", () => {
-    const parsed = fileCorrectionSchema.parse({
+    const parsed = fileCorrectionSchema().parse({
       productId: newUlid(),
       garmentId: newUlid(),
       idempotencyKey: newUlid(),
@@ -121,7 +121,7 @@ describe("the fields that strip them", () => {
 
   it("refuses a name correction that is nothing but them", () => {
     expect(
-      fileCorrectionSchema.safeParse({
+      fileCorrectionSchema().safeParse({
         productId: newUlid(),
         garmentId: newUlid(),
         idempotencyKey: newUlid(),

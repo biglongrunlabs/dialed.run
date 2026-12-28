@@ -31,7 +31,7 @@ export function unitsFromLocale(
   acceptLanguage: string | null | undefined,
 ): Units {
   const region = regionOf(acceptLanguage);
-  if (region === undefined) return defaultUnits;
+  if (region === undefined) return defaultUnits();
   return {
     temp: FAHRENHEIT_REGIONS.has(region) ? "f" : "c",
     distance: MILES_REGIONS.has(region) ? "mi" : "km",

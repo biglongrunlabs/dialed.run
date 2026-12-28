@@ -93,8 +93,8 @@ export function whenWords(
 ): { shown: string; said: string } {
   const pill = pillWords(day, at, isUtc);
   return {
-    shown: `${pill.shown} · ${effortWords[effort]}`,
-    said: `${pill.said}, ${effortWords[effort].toLowerCase()}`,
+    shown: `${pill.shown} · ${effortWords()[effort]}`,
+    said: `${pill.said}, ${effortWords()[effort].toLowerCase()}`,
   };
 }
 

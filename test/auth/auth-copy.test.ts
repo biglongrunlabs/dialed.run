@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import {
   ACCESS_CODES,
-  ADDRESS_CLOSED_CODE,
+  addressClosedCode,
   INVITE_COPY,
-  TURNSTILE_REFUSED_LINE,
+  turnstileRefusedLine,
 } from "../../src/lib/contracts/access";
 import {
   AUTH_COPY,
@@ -76,7 +76,7 @@ describe("authFailure", () => {
         turnstileRefused(),
         NOT_CREATED,
       ),
-    ).toMatchObject({ kicker: NOT_SENT, message: TURNSTILE_REFUSED_LINE });
+    ).toMatchObject({ kicker: NOT_SENT, message: turnstileRefusedLine() });
     expect(NOT_SENT).toBe("Not sent");
   });
 
@@ -149,12 +149,12 @@ describe("googleRefusals()", () => {
   });
 
   it("says a closed address makes no account, with no Try again (SA-L09)", () => {
-    expect(googleRefusals().get(ADDRESS_CLOSED_CODE)).toStrictEqual({
+    expect(googleRefusals().get(addressClosedCode())).toStrictEqual({
       kicker: NOT_CREATED,
       message: "This address can't be used to make an account.",
       retry: false,
     });
-    expect(ADDRESS_CLOSED_CODE).toBe("ADDRESS_CLOSED");
+    expect(addressClosedCode()).toBe("ADDRESS_CLOSED");
   });
 
   it("says the hour's Google sign-ins are taken in the Google band, with no Try again", () => {
@@ -277,12 +277,12 @@ describe("authStatus", () => {
   it("says a band's own kicker", () => {
     expect(
       authStatus({
-        status: `Nothing saved. ${TURNSTILE_REFUSED_LINE}`,
-        band: { kicker: NOT_SENT, message: TURNSTILE_REFUSED_LINE },
+        status: `Nothing saved. ${turnstileRefusedLine()}`,
+        band: { kicker: NOT_SENT, message: turnstileRefusedLine() },
         google: undefined,
         kicker: AUTH_KICKER,
       }),
-    ).toBe(`Not sent. ${TURNSTILE_REFUSED_LINE}`);
+    ).toBe(`Not sent. ${turnstileRefusedLine()}`);
   });
 
   it("lets the band fall quiet once the form's sentence has cleared (R-179)", () => {

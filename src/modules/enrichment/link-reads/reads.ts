@@ -105,7 +105,7 @@ export async function readProductLink(
   now = nowSeconds(),
 ): Promise<LinkRead> {
   try {
-    const link = productLinkSchema.safeParse(url);
+    const link = productLinkSchema().safeParse(url);
     if (!link.success) return { state: "unread", reason: "not-a-link" };
     if (await deps.isDenied(link.data)) {
       return { state: "unread", reason: "denied" };
@@ -235,7 +235,7 @@ async function answerOf(
   now: number,
 ): Promise<StartingValues> {
   const hits = await productHitsOf(db, productIdsOf([row]));
-  return answerFor(row, { hits, extraction: extractedProductSchema }, now);
+  return answerFor(row, { hits, extraction: extractedProductSchema() }, now);
 }
 
 /**
@@ -277,7 +277,7 @@ async function valuesOfRows(
 ): Promise<Map<string, ReadFill>> {
   const hits = await productHitsOf(db, productIdsOf(rows));
   // One schema for the page of reads, not one a read (design 373).
-  const extraction = extractedProductSchema;
+  const extraction = extractedProductSchema();
   return new Map(
     rows.map((row): [string, ReadFill] => [
       row.id,
@@ -311,7 +311,7 @@ What every answer of one batch shares.
 */
 interface AnswerParts {
   readonly hits: ReadonlyMap<string, ProductHit>;
-  readonly extraction: typeof extractedProductSchema;
+  readonly extraction: ReturnType<typeof extractedProductSchema>;
 }
 
 /**

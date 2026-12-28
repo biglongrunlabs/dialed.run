@@ -9,7 +9,7 @@ import {
   INVITE_COPY,
   regionBlockedCopy,
   signInLimitedCode,
-  TURNSTILE_REFUSED_LINE,
+  turnstileRefusedLine,
   signInLimitedMessage,
 } from "../../src/lib/contracts/access";
 import { LAST_SECOND } from "../../src/lib/sized";
@@ -321,7 +321,7 @@ describe("signUp", () => {
     expect(thrown).toBeInstanceOf(AccessRefused);
     expect(thrown).toMatchObject({
       kicker: "Not sent",
-      message: TURNSTILE_REFUSED_LINE,
+      message: turnstileRefusedLine(),
     });
   });
 
@@ -587,7 +587,7 @@ describe("googleConsentUrl", () => {
           turnstileToken: undefined,
         }),
       ),
-    ).toMatchObject({ kicker: "Not sent", message: TURNSTILE_REFUSED_LINE });
+    ).toMatchObject({ kicker: "Not sent", message: turnstileRefusedLine() });
   });
 
   it("reads a breach code as the status, not a field (Google has no password)", async () => {

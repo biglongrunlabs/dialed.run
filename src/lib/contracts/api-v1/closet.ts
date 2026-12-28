@@ -196,7 +196,7 @@ function defaultsSchema() {
 }
 
 function compositionSchema() {
-  const parts = z.array(fabricPartSchema).max(EXTRACTED_LIST_MAX);
+  const parts = z.array(fabricPartSchema()).max(EXTRACTED_LIST_MAX);
   const verbatim = z.string().max(COMPOSITION_MAX).optional();
   return z.strictObject({ verbatim, parts });
 }

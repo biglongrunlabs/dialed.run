@@ -69,7 +69,7 @@ function idOf(floorC: number, ceilingC: number): string {
  */
 export function apiBands(): readonly ApiBand[] {
   const steps = floors();
-  const unit = tempUnitSchema.enum;
+  const unit = tempUnitSchema().enum;
   return steps.slice(0, -1).map((floorC, index) => {
     const ceilingC = Number(steps[index + 1]);
     return {

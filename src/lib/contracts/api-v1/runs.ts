@@ -228,7 +228,7 @@ function pieceShape() {
  * a `public` run alone.
  */
 function runShape<Piece extends z.ZodType>(piece: Piece) {
-  const { mi, km } = distanceUnitSchema.enum;
+  const { mi, km } = distanceUnitSchema().enum;
   return {
     id: apiIdSchema(),
     startedAt: z.iso.datetime({ offset: true }).max(START_LENGTH),
@@ -257,7 +257,7 @@ function runShape<Piece extends z.ZodType>(piece: Piece) {
 function ownShape() {
   const piece = z.strictObject({
     ...pieceShape(),
-    flag: itemFlagSchema.nullable(),
+    flag: itemFlagSchema().nullable(),
   });
   const { id, startedAt, timeZone, band, ...rest } = runShape(piece);
   const { distance, durationS, movingS, elevation, indoor, ...last } = rest;
@@ -271,7 +271,7 @@ function ownShape() {
     movingS,
     elevation,
     indoor,
-    effort: effortSchema.nullable(),
+    effort: effortSchema().nullable(),
     band,
     ...last,
   };

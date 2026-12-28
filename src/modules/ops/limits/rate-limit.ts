@@ -13,7 +13,7 @@ import type { SQL } from "drizzle-orm";
 import type { drizzle } from "drizzle-orm/d1";
 
 import { rateLimits } from "../../../db/schema-core";
-import { SIGN_IN_TRIES, SIGN_IN_WINDOW_S } from "../../../lib/contracts/access";
+import { SIGN_IN_TRIES, signInWindowS } from "../../../lib/contracts/access";
 import { API_TOKENS_MADE_PER_DAY } from "../../../lib/contracts/api-tokens";
 import { EMAIL_SENDS_PER_HOUR } from "../../../lib/contracts/email";
 import {
@@ -135,7 +135,7 @@ export function rateLimitSweepRules(now: number): readonly SQL[] {
     sql`${rateLimits.kind} = ${kind} and ${rateLimits.windowStartedAt} < ${cutoff}`;
   return [
     lt(rateLimits.windowStartedAt, now - SEND_WINDOW_S - RATE_LIMIT_KEPT_S),
-    ofKindBefore("sign-in", now - SIGN_IN_WINDOW_S - SHORT_KEPT_S),
+    ofKindBefore("sign-in", now - signInWindowS() - SHORT_KEPT_S),
     ofKindBefore("verify", now - SEND_WINDOW_S - SHORT_KEPT_S),
   ];
 }
@@ -521,7 +521,7 @@ export async function claimRunnerChange(
 
 /**
  * Count one email sign-in for the typed address, and say whether it may
- * be tried: `SIGN_IN_TRIES` in `SIGN_IN_WINDOW_S`, the address lowercased
+ * be tried: `SIGN_IN_TRIES` in `signInWindowS()`, the address lowercased
  * as Better Auth looks it up.
  */
 export async function claimSignInTry(
@@ -534,7 +534,7 @@ export async function claimSignInTry(
     "sign-in",
     sendSubject(address),
     SIGN_IN_TRIES,
-    SIGN_IN_WINDOW_S,
+    signInWindowS(),
     now,
   );
 }

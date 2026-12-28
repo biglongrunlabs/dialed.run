@@ -12,7 +12,7 @@ import {
 } from "../../db/schema-core";
 import { coreDb, primaryCoreDb } from "../../env";
 import {
-  CORRECTION_FIELD_NOT_ON_PIECE,
+  correctionFieldNotOnPiece,
   correctionFieldsFor,
   type CorrectionField,
 } from "../../lib/contracts/product-corrections";
@@ -59,8 +59,8 @@ export class FieldNotOnPieceError extends Error {
   readonly issues: FieldRefusalOnTheWire["issues"];
 
   constructor() {
-    super(CORRECTION_FIELD_NOT_ON_PIECE);
-    this.issues = [{ path: ["field"], message: CORRECTION_FIELD_NOT_ON_PIECE }];
+    super(correctionFieldNotOnPiece());
+    this.issues = [{ path: ["field"], message: correctionFieldNotOnPiece() }];
   }
 }
 

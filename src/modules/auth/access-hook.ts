@@ -28,22 +28,22 @@ import { z } from "zod";
 import {
   ACCESS_CODES,
   ACCESS_HEADERS,
-  ADDRESS_CLOSED_CODE,
+  addressClosedCode,
   addressClosedCopy,
   INVITE_COPY,
   INVITE_TYPED_MAX,
-  REGION_BLOCKED_CODE,
+  regionBlockedCode,
   regionBlockedCopy,
-  TURNSTILE_REFUSED_LINE,
+  turnstileRefusedLine,
   inviteCodeField,
   type BlockedRegion,
 } from "../../lib/contracts/access";
 import {
   AGE_CODES,
-  AGE_COPY,
-  AGE_REFUSED_COOKIE,
-  AGE_REFUSED_SECONDS,
-  BIRTH_DATE_HEADER,
+  ageCopy,
+  ageRefusedCookie,
+  ageRefusedSeconds,
+  birthDateHeader,
   birthDateField,
   isOldEnough,
   isoDayOf,
@@ -113,7 +113,7 @@ function refuse(code: keyof typeof ACCESS_CODES): never {
   if (code === "turnstile") {
     throw new APIError("FORBIDDEN", {
       code: ACCESS_CODES.turnstile,
-      message: TURNSTILE_REFUSED_LINE,
+      message: turnstileRefusedLine(),
     });
   }
   throw new APIError("BAD_REQUEST", {
@@ -173,7 +173,7 @@ function codeFrom(
 ): { ok: true; code: string } | { ok: false; refusal: "missing" | "invalid" } {
   const typed = headers?.get(ACCESS_HEADERS.inviteCode) ?? "";
   if (typed === "") return { ok: false, refusal: "missing" };
-  const parsed = inviteCodeField.safeParse(typed);
+  const parsed = inviteCodeField().safeParse(typed);
   return parsed.success
     ? { ok: true, code: parsed.data }
     : { ok: false, refusal: "invalid" };
@@ -192,15 +192,15 @@ export interface HookRequest {
 
 /**
  * The age refusal, which also sets the cookie that holds it for a day
- * (`AGE_REFUSED_COOKIE`): Secure and HttpOnly, as nothing in the page
+ * (`ageRefusedCookie()`): Secure and HttpOnly, as nothing in the page
  * needs to read it — only this gate does.
  */
 function refuseAge(): never {
   throw new APIError(
     "FORBIDDEN",
-    { code: AGE_CODES.refused, message: AGE_COPY.refused },
+    { code: AGE_CODES.refused, message: ageCopy().refused },
     {
-      "set-cookie": `${AGE_REFUSED_COOKIE}=1; Max-Age=${String(AGE_REFUSED_SECONDS)}; Path=/; HttpOnly; Secure; SameSite=Lax`,
+      "set-cookie": `${ageRefusedCookie()}=1; Max-Age=${String(ageRefusedSeconds())}; Path=/; HttpOnly; Secure; SameSite=Lax`,
     },
   );
 }
@@ -214,7 +214,7 @@ function refuseAge(): never {
 function refuseBlockedRegion(region: BlockedRegion | undefined): void {
   if (region !== undefined) {
     throw new APIError("FORBIDDEN", {
-      code: REGION_BLOCKED_CODE,
+      code: regionBlockedCode(),
       message: regionBlockedCopy(),
     });
   }
@@ -229,7 +229,7 @@ function refuseBlockedRegion(region: BlockedRegion | undefined): void {
  */
 function refuseClosedAddress(): never {
   throw new APIError("FORBIDDEN", {
-    code: ADDRESS_CLOSED_CODE,
+    code: addressClosedCode(),
     message: addressClosedCopy(),
   });
 }
@@ -252,7 +252,7 @@ function blockedRegionFor(gate: AccessGate): BlockedRegion | undefined {
 function refuseMissingAge(): never {
   throw new APIError("BAD_REQUEST", {
     code: AGE_CODES.missing,
-    message: AGE_COPY.missing,
+    message: ageCopy().missing,
   });
 }
 
@@ -265,7 +265,7 @@ function wasRefusedBefore(headers: Headers | undefined): boolean {
     headers
       ?.get("cookie")
       ?.split(";")
-      .some((cookie) => cookie.trim().startsWith(`${AGE_REFUSED_COOKIE}=`)) ===
+      .some((cookie) => cookie.trim().startsWith(`${ageRefusedCookie()}=`)) ===
     true
   );
 }
@@ -283,9 +283,9 @@ async function admitAge(
   headers: Headers | undefined,
 ): Promise<void> {
   if (wasRefusedBefore(headers)) refuseAge();
-  const typed = headers?.get(BIRTH_DATE_HEADER) ?? "";
+  const typed = headers?.get(birthDateHeader()) ?? "";
   if (typed === "" && kind === "google") return;
-  const parsed = birthDateField.safeParse(typed);
+  const parsed = birthDateField().safeParse(typed);
   // One sentence for every unusable date. The email form's own schema has
   // already said which; a Google press sends the date unchecked.
   if (!parsed.success) refuseMissingAge();

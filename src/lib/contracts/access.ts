@@ -12,7 +12,9 @@ import { APPEAL_ADDRESS } from "./contact";
  * **The one flag.** On, sign-up needs a code, by email and Google alike;
  * off, it is open. Flipping it is the owner's call (D-38).
  */
-export const IS_SIGN_UP_INVITE_ONLY = true;
+export function isSignUpInviteOnly() {
+  return true;
+}
 
 /**
  * How long the Desk's Revoke can be undone. Until then an owed invite email
@@ -24,14 +26,18 @@ export const REVOKE_UNDO_S = 10;
  * The characters a code is made of: no 0/O and no 1/I, so a code read
  * aloud or off a screen cannot be mistyped into a different one.
  */
-export const INVITE_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
+export function inviteAlphabet() {
+  return "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
+}
 
 /**
  * `DIAL-` and two groups of four, `DIAL-7KQ2-M9XP`: 32^8 codes (40 bits),
  * out of reach of guessing online. The field takes it with or without the
  * middle hyphen.
  */
-export const INVITE_PREFIX = "DIAL-";
+export function invitePrefix() {
+  return "DIAL-";
+}
 const INVITE_GROUP_LENGTH = 4;
 const INVITE_GROUPS = 2;
 
@@ -40,9 +46,9 @@ const INVITE_GROUPS = 2;
  * its mutants run only against the tests that check one.
  */
 function inviteShape(): RegExp {
-  const group = `[${INVITE_ALPHABET}]{${String(INVITE_GROUP_LENGTH)}}`;
+  const group = `[${inviteAlphabet()}]{${String(INVITE_GROUP_LENGTH)}}`;
   return new RegExp(
-    `^${INVITE_PREFIX}${Array.from({ length: INVITE_GROUPS }, () => group).join("-")}$`,
+    `^${invitePrefix()}${Array.from({ length: INVITE_GROUPS }, () => group).join("-")}$`,
   );
 }
 
@@ -71,9 +77,9 @@ export const INVITE_COPY = {
  */
 export function normalizeInviteCode(typed: string): string {
   const compact = typed.replaceAll(/[\s-]/gu, "").toUpperCase();
-  const word = INVITE_PREFIX.replace("-", "");
+  const word = invitePrefix().replace("-", "");
   const body = compact.startsWith(word) ? compact.slice(word.length) : compact;
-  return `${INVITE_PREFIX}${grouped(body)}`;
+  return `${invitePrefix()}${grouped(body)}`;
 }
 
 /**
@@ -85,10 +91,12 @@ export const INVITE_TYPED_MAX = 64;
 /**
 The field, as the form and the server parse it.
 */
-export const inviteCodeField = textUpTo(INVITE_TYPED_MAX, INVITE_COPY.invalid)
-  .min(1, INVITE_COPY.missing)
-  .transform(normalizeInviteCode)
-  .refine((code) => inviteShape().test(code), INVITE_COPY.invalid);
+export function inviteCodeField() {
+  return textUpTo(INVITE_TYPED_MAX, INVITE_COPY.invalid)
+    .min(1, INVITE_COPY.missing)
+    .transform(normalizeInviteCode)
+    .refine((code) => inviteShape().test(code), INVITE_COPY.invalid);
+}
 
 /**
  * A fresh code, from `random` (`crypto.getRandomValues` in production, a
@@ -102,9 +110,9 @@ export function mintInviteCode(
   const bytes = random(INVITE_GROUP_LENGTH * INVITE_GROUPS);
   const body = Array.from(
     bytes,
-    (byte) => INVITE_ALPHABET[byte % INVITE_ALPHABET.length],
+    (byte) => inviteAlphabet()[byte % inviteAlphabet().length],
   ).join("");
-  return `${INVITE_PREFIX}${grouped(body)}`;
+  return `${invitePrefix()}${grouped(body)}`;
 }
 
 /**
@@ -123,8 +131,9 @@ export const ACCESS_CONFIRM_HOURS = 48;
 /**
  * What a public form says when Turnstile refused the browser.
  */
-export const TURNSTILE_REFUSED_LINE =
-  "We couldn't check this browser. Reload the page and try again.";
+export function turnstileRefusedLine() {
+  return "We couldn't check this browser. Reload the page and try again.";
+}
 
 /**
  * **The blocked US states** (D-141, R-159): no new account from a request
@@ -190,14 +199,18 @@ export function regionInviteRefusal(code: BlockedRegion): string {
  * The code the server's refusal carries, which Au2 reads to say it in a
  * band, and Google's round trip brings back as `?error=REGION_BLOCKED`.
  */
-export const REGION_BLOCKED_CODE = "REGION_BLOCKED";
+export function regionBlockedCode() {
+  return "REGION_BLOCKED";
+}
 
 /**
  * An address an operator closed makes no account, even once purged (SA-L09).
  * Only Google's round trip says so, to a runner who has shown they hold the
  * address; the email form answers as for a registered one.
  */
-export const ADDRESS_CLOSED_CODE = "ADDRESS_CLOSED";
+export function addressClosedCode() {
+  return "ADDRESS_CLOSED";
+}
 export function addressClosedCopy(): string {
   return "This address can't be used to make an account.";
 }
@@ -207,16 +220,18 @@ export function addressClosedCopy(): string {
  * edge writes and a client cannot. A request without one (local dev, a test,
  * a call from the server) is not placed anywhere.
  */
-const placedRequestSchema = z.object({
-  cf: z.object({ country: textUpTo(8), regionCode: textUpTo(8) }),
-});
+function placedRequestSchema() {
+  return z.object({
+    cf: z.object({ country: textUpTo(8), regionCode: textUpTo(8) }),
+  });
+}
 
 /**
  * **The one gate** on where a new account may come from. A request that
  * cannot be placed is not blocked.
  */
 export function blockedRegionOf(request: unknown): BlockedRegion | undefined {
-  const placed = placedRequestSchema.safeParse(request).data?.cf;
+  const placed = placedRequestSchema().safeParse(request).data?.cf;
   if (placed?.country !== "US") return undefined;
   return isBlockedRegion(placed.regionCode) ? placed.regionCode : undefined;
 }
@@ -240,7 +255,7 @@ export type FormRefusal =
  */
 export function refusalMessage(result: FormRefusal): string {
   return result.status === "refused"
-    ? TURNSTILE_REFUSED_LINE
+    ? turnstileRefusedLine()
     : // A signed-out visitor: the device's clock (Au5; R47·111), marked UTC
       // when that is what it resolves to, as it does on the server.
       `Too many requests from here. You can send another at ${viewerClockLabel(result.until, undefined)}.`;
@@ -251,7 +266,9 @@ export function refusalMessage(result: FormRefusal): string {
  * the widget could not run. One schema, so request access and `/takedown` cap
  * it alike; sign-up sends its own in a header (`ACCESS_HEADERS`).
  */
-export const turnstileTokenSchema = z.string().max(2048).optional();
+export function turnstileTokenSchema() {
+  return z.string().max(2048).optional();
+}
 
 /**
  * The headers sign-up carries its code and Turnstile token in. Better
@@ -281,7 +298,9 @@ export const ACCESS_CODES = {
  * clears the count.
  */
 export const SIGN_IN_TRIES = 10;
-export const SIGN_IN_WINDOW_S = 15 * 60;
+export function signInWindowS() {
+  return 15 * 60;
+}
 
 /**
  * The refusal a sign-in past the limit carries, with `until`: when the
@@ -303,7 +322,9 @@ export function signInLimitedMessage(until: number): string {
  * The code `safety/runners/ban-gate.ts` refuses a sign-in with. Here so the
  * forms can read it without importing the server's auth plugin.
  */
-export const ACCOUNT_CLOSED_CODE = "ACCOUNT_CLOSED";
+export function accountClosedCode() {
+  return "ACCOUNT_CLOSED";
+}
 
 /**
  * The band for a closed account. It gives no date and no reason: the ban

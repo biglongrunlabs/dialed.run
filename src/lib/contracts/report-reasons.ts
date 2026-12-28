@@ -54,8 +54,10 @@ export type ReportReason = EntryReportReason | ProfileReportReason;
  * The stored values, once each, in W1's order and then a profile's own:
  * the column's enum and the parser's.
  */
-export const STORED_REPORT_REASONS = nonEmpty([
-  ...new Set<ReportReason>(
-    [...reportReasons, ...profileReportReasons].map((reason) => reason.value),
-  ),
-]);
+export function storedReportReasons() {
+  return nonEmpty([
+    ...new Set<ReportReason>(
+      [...reportReasons, ...profileReportReasons].map((reason) => reason.value),
+    ),
+  ]);
+}
