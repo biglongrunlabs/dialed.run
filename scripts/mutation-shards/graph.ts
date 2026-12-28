@@ -303,13 +303,37 @@ function isIgnoredByWatch(literal: ts.Node): boolean {
 }
 
 /**
+Whether a literal is a folder a file takes off a path it already has:
+`path.replace("src/", "")`. What is left no longer names the folder, so the
+file opens nothing by it (#2371). A folder it puts in, looks for or filters
+by still counts: a test may walk the tree and keep what is under it.
+*/
+function isTakenOff(literal: ts.Node): boolean {
+  const { parent } = literal;
+  if (!ts.isCallExpression(parent) || !ts.isStringLiteralLike(literal)) {
+    return false;
+  }
+  const [searched, put] = parent.arguments;
+  return (
+    ts.isPropertyAccessExpression(parent.expression) &&
+    /^replace(?:All)?$/u.test(parent.expression.name.text) &&
+    searched === literal &&
+    literal.text.endsWith("/") &&
+    put !== undefined &&
+    ts.isStringLiteralLike(put) &&
+    put.text === ""
+  );
+}
+
+/**
 A file's string literals and the text pieces of its template literals:
 where a path it reads at runtime is named (design 360).
 */
 export function pathLiterals(path: string, text: string): string[] {
   return pickNodes(parse(path, text), (node) =>
     (ts.isStringLiteralLike(node) || ts.isTemplateLiteralToken(node)) &&
-    !isIgnoredByWatch(node)
+    !isIgnoredByWatch(node) &&
+    !isTakenOff(node)
       ? node.text
       : undefined,
   );

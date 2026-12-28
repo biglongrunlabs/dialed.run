@@ -1,5 +1,6 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
 
+import { requireSession } from "../../modules/auth/functions";
 import { viewerUnitsQuery } from "../../modules/feed/functions";
 import { BelledLayout } from "../../modules/notifications/components/BelledLayout";
 import { bellStateFn } from "../../modules/notifications/functions";
@@ -27,8 +28,10 @@ At desk it starts where A2's does, an empty rail's track to its right
 export const Route = createFileRoute("/runs/new")({
   // D-102's name for the page, in round 30 #4b's words.
   staticData: { savedPage: "Log a run", title: "Log a run" },
-  // fallow-ignore-next-line code-duplication -- two signed-in routes with a Promise.all loader and a BelledLayout shell are the same route shape by mandate: createFileRoute + loader + useLoaderData + shell is exactly what server-functions-are-glue requires a route to be, and the branching that would make them differ is what it forbids
+  validateSearch: newRunSearch,
+  beforeLoad: ({ location }) => requireSession(location),
   loader: async () => {
+    // fallow-ignore-next-line code-duplication -- two signed-in routes with a Promise.all loader and a BelledLayout shell are the same route shape by mandate: createFileRoute + loader + useLoaderData + shell is exactly what server-functions-are-glue requires a route to be, and the branching that would make them differ is what it forbids
     const [units, bell, hasGarmin] = await Promise.all([
       viewerUnitsQuery(),
       bellStateFn(),
@@ -37,7 +40,6 @@ export const Route = createFileRoute("/runs/new")({
     ]);
     return { units, bell, hasGarmin };
   },
-  validateSearch: newRunSearch,
   component: NewRunPage,
 });
 

@@ -14,7 +14,7 @@ export { countOf, countWhere } from "./count-where";
 export { countedConditionsOf } from "./counted";
 export { outfitEntriesSelect } from "./entries-query";
 export { garmentNamesByIds } from "./garment-names";
-export { recentOwnEntries } from "./own-history";
+export { HISTORY_LIMIT, recentOwnEntries } from "./own-history";
 export {
   clearEntryHalves,
   deleteRunCopies,

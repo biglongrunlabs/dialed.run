@@ -294,3 +294,27 @@ test("reflow names a word too long to wrap", async ({ page, a11y }) => {
     ),
   ).toStrictEqual(["image-alt img.phone", "reflow p.word"]);
 });
+
+/**
+ * What the clean-ups registered with `afterwards` (#2150) did, for the
+ * test after them to read. A clean-up after a test that times out can't be
+ * shown here: Playwright counts a timeout as a failure `test.fail` does not
+ * cover.
+ */
+const cleaned: string[] = [];
+
+test.fail("a clean-up that fails fails its test", ({ page, afterwards }) => {
+  const clean = (what: string) => async () => {
+    await expect(page.locator("body")).toBeAttached();
+    cleaned.push(what);
+  };
+  cleaned.length = 0;
+  afterwards(clean("registered first"));
+  afterwards(() => Promise.reject(new Error("a clean-up that fails")));
+  afterwards(clean("registered last"));
+  expect(cleaned).toStrictEqual([]);
+});
+
+test("and stops none of the others, the last registered first", () => {
+  expect(cleaned).toStrictEqual(["registered last", "registered first"]);
+});
