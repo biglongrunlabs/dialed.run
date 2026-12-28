@@ -1,5 +1,6 @@
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
+import { ulid } from "ulidx";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -10,7 +11,7 @@ import {
   runs,
 } from "../../src/db/schema-core";
 import { env } from "../../src/env";
-import { newUlid, type Ulid } from "../../src/lib/ids";
+import { newUlid, ulidSchema, type Ulid } from "../../src/lib/ids";
 import { retryPendingWeather } from "../../src/modules/weather";
 import { handleScheduled } from "../../src/modules/dispatch";
 import {
@@ -32,10 +33,18 @@ function coreDb() {
   return drizzle(env.DIALED_CORE);
 }
 
-async function insertPendingRun(
-  overrides: Partial<typeof runs.$inferInsert>,
-): Promise<Ulid> {
-  const id = newUlid();
+/**
+ * A run waiting for its weather, saved when it started unless `savedAt`
+ * says when: a run logged by hand says when it was saved in its id.
+ */
+async function insertPendingRun({
+  savedAt,
+  ...overrides
+}: Partial<typeof runs.$inferInsert> & {
+  readonly savedAt?: number;
+}): Promise<Ulid> {
+  const startedAt = overrides.startedAt ?? 1_768_485_600;
+  const id = ulidSchema.parse(ulid((savedAt ?? startedAt) * 1000));
   await coreDb()
     .insert(runs)
     .values({
@@ -193,6 +202,48 @@ describe("a Health run synced long after it ran (design 379)", () => {
 
     expect(await statusOf(fresh)).toBe("pending");
     expect(await statusOf(spent)).toBe("failed");
+  });
+});
+
+describe("a run logged by hand long after it was run (#2376)", () => {
+  it("has its five hours of tries from when it was saved", async () => {
+    await clearPendingRuns();
+    silenceWarn();
+    mockFetchJson({ unexpected: "shape" });
+    const startedAt = startedForWindowAge(48);
+    const saved = nowSeconds();
+    const runId = await insertPendingRun({
+      lat: 78.1,
+      lng: 38.1,
+      startedAt,
+      savedAt: saved,
+    });
+
+    pinNow(saved + 5 * HOUR - 1);
+    await retryPendingWeather(nothing);
+    expect(await statusOf(runId)).toBe("pending");
+
+    pinNow(saved + 5 * HOUR);
+    await retryPendingWeather(nothing);
+    expect(await statusOf(runId)).toBe("failed");
+    expect(await gaveUpRow("weather", runId)).toMatchObject({ tries: 5 });
+  });
+
+  it("does not take a phone's word for when its run was sent", async () => {
+    await clearPendingRuns();
+    silenceWarn();
+    mockFetchJson({ unexpected: "shape" });
+    const runId = await insertPendingRun({
+      source: "health",
+      lat: 78.3,
+      lng: 38.3,
+      startedAt: startedForWindowAge(48),
+      savedAt: nowSeconds(),
+    });
+
+    await retryPendingWeather(nothing);
+
+    expect(await statusOf(runId)).toBe("failed");
   });
 });
 
@@ -1015,17 +1066,16 @@ describe("the line each firing logs", () => {
     );
   });
 
-  it("tells a run given up on after its five hours from one logged too late to have them", async () => {
-    // A run logged by hand has no import, so its window opened when its
-    // hour settled, not when it was saved. Saved two days on, it is failed
-    // by the first pass that cannot fetch, after the save's try and this.
+  it("tells a run given up on after its five hours from one that had a single try", async () => {
+    // Saved two days ago, so its window closed long since: it is pending
+    // because somebody pressed Retry.
     await clearPendingRuns();
     await insertPendingRun({
       lat: 77.1,
       lng: 37.1,
       startedAt: startedForWindowAge(5),
     });
-    const late = await insertPendingRun({
+    const retried = await insertPendingRun({
       lat: 77.2,
       lng: 37.1,
       startedAt: startedForWindowAge(48),
@@ -1041,7 +1091,7 @@ describe("the line each firing logs", () => {
         failedOnOneTry: 1,
       }),
     );
-    expect(await statusOf(late)).toBe("failed");
-    expect(await gaveUpRow("weather", late)).toMatchObject({ tries: 1 });
+    expect(await statusOf(retried)).toBe("failed");
+    expect(await gaveUpRow("weather", retried)).toMatchObject({ tries: 1 });
   });
 });

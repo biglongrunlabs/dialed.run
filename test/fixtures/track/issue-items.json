@@ -1,16 +1,21 @@
 {
   "data": {
-    "repository": {
-      "issue": {
-        "id": "I_kwDOUJJKOM8AAAABdMv7sQ",
-        "projectItems": {
-          "nodes": [
-            {
-              "id": "PVTI_lAHOAAUOcc4BqjuazhGuU48",
-              "project": { "id": "PVT_kwHOAAUOcc4Bqjua" }
-            }
-          ]
-        }
+    "node": {
+      "items": {
+        "pageInfo": {
+          "hasPreviousPage": false,
+          "startCursor": "Y3Vyc29yOnYyOpKqMDAwMDAwMDAuNc4RrlOP"
+        },
+        "nodes": [
+          {
+            "id": "PVTI_lAHOAAUOcc4BqjuazhGuU48",
+            "content": { "number": 358, "repository": { "name": "dialed.run" } }
+          },
+          {
+            "id": "PVTI_lAHOAAUOcc4BqjuazhK182A",
+            "content": { "number": 952, "repository": { "name": "dialed.run" } }
+          }
+        ]
       }
     }
   }
