@@ -284,7 +284,7 @@ describe("the issue chooser", () => {
 
   it("sends a security report to private reporting, as SECURITY.md does", () => {
     expect(config).toMatch(
-      /^ {4}url: https:\/\/github\.com\/ddteeter\/dialed\.run\/security\/advisories\/new$/m,
+      /^ {4}url: https:\/\/github\.com\/biglongrunlabs\/dialed\.run\/security\/advisories\/new$/m,
     );
   });
 });
