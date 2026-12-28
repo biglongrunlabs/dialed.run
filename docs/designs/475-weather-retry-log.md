@@ -37,16 +37,12 @@ lists them.
 
 ## A run logged by hand long after it was run
 
-Confirmed, and now pinned by a test. With no import, the window opens when the
-run's last hour settles, not at the save. A run saved more than five hours after
-that is failed by the first hourly pass that cannot attach it: the save's own
-try, then one more. `failedOnOneTry` counts it.
-
-A full window needs no schema change: the save's time is in the run's ULID, and
-in its `idempotency_keys` row. The cost is that the runner can set conditions by
-hand only once a run is `failed`, so they would wait up to five hours for that
-instead of one. Recommended, but it changes what a runner sees, so it is the
-owner's call and is not in this change.
+#1889 confirmed that such a run had one hourly try, because its window opened
+when its last hour settled and not at the save. The owner ruled that it gets the
+full five hours (2026-12-26, #2376): its window now opens at the save, read from
+the run's own id, so there is no schema change and no query. The accepted cost
+is that a runner can set conditions by hand only once a run is `failed`, so they
+may wait up to five hours for that. `failedOnOneTry` now counts Retries alone.
 
 ## Contract touches
 
