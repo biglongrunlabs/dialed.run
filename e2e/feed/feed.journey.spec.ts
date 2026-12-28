@@ -237,7 +237,11 @@ test("follow a runner, browse their feed, open a verdict, and mark it useful", a
   // Follow them: the label waits for the server, then flips.
   await scene(page, "Following is what puts them in the feed");
   await page.getByRole("button", { name: "Follow" }).click();
-  await expect(page.getByRole("button", { name: "Following" })).toBeVisible();
+  // Pressed, since "Following" is also the in-flight word (#2213).
+  await expect(page.getByRole("button", { name: "Following" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
 
   // Back to the feed — now it opens on Following, and their public
   // entry is a v1 card: author and badge, strip, Useful.
