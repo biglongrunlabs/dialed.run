@@ -5,9 +5,8 @@ import { sessionFromRequest } from "../../modules/auth";
 import { itemPhotoResponse } from "../../modules/closet/ops";
 
 /**
- * Owner-scoped cached photo GET (packet §5 + design doc open question #3:
- * private for now — revisit if another lane needs garment photos). 404 for
- * both "no such item" and "not yours" so existence never leaks.
+ * The runner's own garment photo. "No such item" and "not yours" are the
+ * same 404, so a piece's existence never leaks.
  */
 export const Route = createFileRoute("/closet/photo/$itemId/$size")({
   server: {

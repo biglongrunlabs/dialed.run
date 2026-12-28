@@ -1,8 +1,7 @@
 /**
- * An id as the Desk's rows show it (R55·197, 198): its first and last four
- * characters, "01M7…BGCG", so a row's head and a photo's caption stay one
- * line. The whole id stays in reach, as a title and an accessible name,
- * wherever a short one is drawn. Anything short enough already is whole.
+ * An id as the Desk's rows show it: its first and last four characters,
+ * "01M7…BGCG", so a row's head and a photo's caption stay one line. Anything
+ * short enough already is whole.
  */
 export function shortId(id: string): string {
   return id.length <= SHORT_KEEPS + 1

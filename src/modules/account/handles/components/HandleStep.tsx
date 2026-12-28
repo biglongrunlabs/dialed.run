@@ -4,12 +4,9 @@ import { Mono, OnboardingProgress } from "../../../../ui";
 import type { RenameNotice } from "../username";
 
 /*
- * Its own file, apart from `HandleForm.tsx`, because Settings › Username
- * renders the form under `SettingsSubPage`'s own heading — and a screen has
- * one h1 (Accessibility Contract rule 04), which `one-h1-per-route` counts
- * file by file along the imports. For the same reason O0's two heads —
- * the first pick and a moderator's re-pick — are one heading here whose
- * words change, not two components with a heading each.
+ * Apart from `HandleForm.tsx` because Settings › Username renders the form
+ * under its own h1, and `one-h1-per-route` counts headings file by file
+ * along the imports. So O0's two heads are one heading whose words change.
  */
 
 /**
@@ -22,13 +19,8 @@ export function renamedLine(notice: RenameNotice): string {
 }
 
 /**
- * O0's head (round 26 #7; round 47 #120): the bar and step kicker over
- * the question, "STEP 1 OF 3 · What should runners call you?". The page's
- * own heading, because the re-pick below swaps both kicker and question.
- *
- * With a `notice`, it is the re-pick a moderator's rename owes (ACC-12;
- * round 27 #16): "USERNAME CHANGED BY A MODERATOR · Pick a new username",
- * and the sentence saying what was taken and why.
+ * O0's head. With a `notice` it is the re-pick a moderator's rename owes,
+ * which swaps both the kicker and the question.
  */
 export function HandleStep({
   notice,

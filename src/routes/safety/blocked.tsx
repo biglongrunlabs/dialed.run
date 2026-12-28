@@ -7,11 +7,6 @@ import {
   viewerZoneFn,
 } from "../../modules/notifications/functions";
 import { SettingsSubPage } from "../../modules/onboarding/components/SettingsSubPage";
-// Deep-imported, NOT via `modules/safety`'s barrel. The barrel reaches
-// blocks.ts -> db/schema-core -> drizzle and src/env -> cloudflare:workers,
-// and a route is in the client bundle: importing it here failed the build
-// outright (CLAUDE.md's worked example) and put drizzle in the browser
-// chunk. Every other route deep-imports its component for the same reason.
 import { BlockedRunners } from "../../modules/safety/reports/components/BlockedRunners";
 import {
   blockedRunnersQuery,
@@ -34,11 +29,6 @@ export const Route = createFileRoute("/safety/blocked")({
   component: BlockedPage,
 });
 
-/**
- * A Settings sub-page like the others reached from that index (#632 B-02):
- * the bell, so the bar keeps its shape and the title stays put, and the
- * way back to Settings.
- */
 function BlockedPage() {
   const { blocked, bell, viewer } = Route.useLoaderData();
   const router = useRouter();

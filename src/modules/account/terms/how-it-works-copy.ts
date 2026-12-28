@@ -37,9 +37,6 @@ export const SECTIONS = [
   { id: "questions", title: "Questions" },
 ] as const;
 
-/**
-Each step is written as `[lead, body]`: the bold opening, then the rest of it.
-*/
 const STEP_WORDS = [
   [
     "Fill your closet.",

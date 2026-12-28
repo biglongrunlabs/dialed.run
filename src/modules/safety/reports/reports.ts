@@ -1,18 +1,13 @@
 /**
- * Report → hide → review (packet §2).
+ * Report, hide, review. Two different hides:
  *
- * Two hides, not one, and they are different mechanisms:
- *
- * - **Reporter-scoped, immediately.** W1 promises "The entry is hidden from
- *   your feed straight away, whatever we decide", and that promise is what
- *   makes filing a report cost the reporter nothing. It needs no column and
- *   no extra table: a row in `reports` *is* the hide, because the reader's
- *   own feed filters out subjects they have reported.
- * - **Global, at the threshold.** Three distinct reporters flips the
- *   subject to `hidden_pending_review`. A person has it to read from the
- *   first report (owner, 2026-12-24), hidden or not. Nothing
- *   is removed and nothing is counted against anyone — the artboard's "no
- *   automated takedowns" stance holds, because a person still decides.
+ * - **For the reporter, immediately.** W1 promises the entry is hidden from
+ *   their feed whatever we decide. The row in `reports` *is* that hide:
+ *   the reader's own feed filters out what they have reported.
+ * - **For everyone, at the bar.** Enough distinct reporters for the reasons
+ *   filed (config, `moderationThresholds`) flips the subject to
+ *   `hidden_pending_review`. A person has it to read from the first report
+ *   (owner, 2026-12-24), hidden or not. Nothing is removed: a person decides.
  */
 import {
   and,
@@ -92,10 +87,9 @@ import {
 } from "./reportable";
 
 /**
- * Owes an outbox row in the caller's batch — the operators' removal alert
- * (design 136). `ops`' `outboxInsert`, handed in by the server function and
- * the hourly firing, since `ops` imports this module and so cannot be
- * imported by it (the runs consumer's `owe`, for the same reason).
+ * Owes an outbox row in the caller's batch: the operators' removal alert.
+ * `ops/outbox`'s `oweInCore`, handed in by the server function and the
+ * hourly firing.
  */
 export type OweEmail = (message: OwableMessage) => BatchItem<"sqlite">;
 
@@ -148,11 +142,8 @@ export interface FileReportInput {
   reason: ReportReason;
   note?: string | undefined;
   /**
-   * W1's "Block them as well". Handled here rather than by the caller, for
-   * two reasons: a route file may not branch (`server-functions-are-glue`
-   * forbids it, and a decision there is one no test can reach), and
-   * blocking-with-a-report is one intent that should not be able to
-   * half-happen.
+   * W1's "Block them as well". Decided here, not by the caller: a route may
+   * not branch, and the block must not land without its report.
    */
   alsoBlock?: boolean | undefined;
 }
@@ -167,44 +158,36 @@ export type FileReportResult =
   | {
       readonly status: "filed";
       /**
-      Distinct people who have now reported this subject.
+      Distinct people who reported this subject since it was last approved.
       */
       reporterCount: number;
       /**
-      Whether this report is what crossed the threshold.
-      */
+       * The subject is at its bar and the limits let it hide. True too for a
+       * subject already hidden, and for a profile or a product, which only queue.
+       */
       hiddenPendingReview: boolean;
     }
   | { readonly status: "not_found" }
   | { readonly status: "limited" };
 
 /**
- * Files a report, puts its subject in front of a person, and hides it
- * globally if this is the third distinct person to object.
+ * Files a report, puts its subject in front of a person, and hides it from
+ * everyone once enough distinct people have reported it for the reasons filed.
  *
- * **A repeat report is not an error.** Law 8b: a double-click, a replayed
- * POST and a retry over a flaky connection are indistinguishable from a
- * genuine second submission, and W1 gives the reporter no feedback that
- * would let them tell either. `onConflictDoNothing` against the UNIQUE
- * index makes the second one a no-op that still returns the truth about
- * where the subject stands: a call that added no reporter hides nothing,
- * re-opens nothing and owes nothing (SA-M21), so a decision a person made
- * on the subject stands against the same reporter's repeat.
+ * **A repeat report is not an error** (law 8b): a replayed POST looks the
+ * same as a second submission. The UNIQUE index makes it a no-op that hides,
+ * re-opens and owes nothing, so a decision a person made stands against the
+ * same reporter's repeat. The one exception is a report that takes the first
+ * one's place (`takesPlace`).
  *
- * **It names something the reporter can see** (SA-M10): a subject that
- * does not exist, or a kit that is neither theirs nor shared, is
- * `not_found` and writes nothing. And it is counted: past
- * `REPORTS_PER_DAY` a call is `limited`, and past `AT_ONCE_HIDES_PER_DAY`
- * a reason that hides at once is filed and queued for a person (with its
- * alert) but hides nothing.
+ * A subject the reporter cannot see is `not_found` and writes nothing. Past
+ * `REPORTS_PER_DAY` a call is `limited`; past `AT_ONCE_HIDES_PER_DAY` a
+ * reason that hides at once is still filed, queued and alerted, but hides
+ * nothing.
  *
- * **It waits for a confirmed address** (round 26 #11; SAF-15, seam 7):
- * report is one of the things that "trusts the address". The
- * distinct-reporter threshold counts accounts, and an address nobody has
- * confirmed costs nothing to make — three of them would be a takedown on
- * demand. So an unconfirmed reporter is refused before anything is
- * written, the block a report may carry included — by the server
- * function's gate, `verifiedUserId` (design 133, D-113), before this runs.
+ * **The caller must have gated on `verifiedUserId`** (D-113): the bar counts
+ * accounts, and unconfirmed ones cost nothing to make, so without the gate
+ * a few of them would be a takedown on demand.
  */
 export async function fileReport(
   input: FileReportInput,
@@ -267,15 +250,11 @@ export async function fileReport(
     })
     .returning({ id: reports.id, createdAt: reports.createdAt });
 
-  // Only a profile can be blocked — a report against an entry names the
-  // entry, and blocking its author would need a lookup the reporter never
-  // asked for. W1 offers the checkbox only where there is somebody to
-  // block, and `blockWrites` is the same rule on the write side: it blocks
-  // only an id with a profile (design 232), so a kit's id blocks nothing.
-  // In the report's batch (#1472): a Worker that stops after the report
-  // cannot leave its block unwritten, since a retry is a repeat and stops
-  // before writing. Held to this report having landed, so a twin that
-  // lost the report's UNIQUE index blocks nothing either.
+  // Only a profile can be blocked: `blockWrites` writes nothing for an id
+  // with no profile, so a kit's id blocks nobody. In the report's batch,
+  // because a retry is a repeat and stops before writing, so a block left out
+  // would never be written. Held to this report having landed, so a twin that
+  // lost the UNIQUE index blocks nothing either.
   const landed = sql`exists (select 1 from ${reports} where ${reports.id} = ${reportId})`;
   const blocking =
     input.alsoBlock === true
@@ -294,14 +273,10 @@ export async function fileReport(
     ...blocking,
   ]);
 
-  // One filing is one row, one reason: a single row selected, and the
-  // UNIQUE index drops a repeat. So `added` holds this report or nothing,
-  // whose time is what the hide below opens the row at.
-  // Nothing landed: a twin's report did first, and this is its repeat,
-  // which adds nobody and so changes nothing (SA-M21: the hourly sweep
-  // still finishes a hide a crash left undone, by its own marker). Or the
-  // subject stopped being one this reporter may report as the filing ran,
-  // and the answer is the one the read would now give.
+  // `added` holds this report, whose time is what the hide below opens the
+  // row at, or nothing: a twin's report did first and this is its repeat,
+  // which changes nothing, or the subject stopped being one this reporter may
+  // report as the filing ran.
   const [filedRow] = added;
   if (filedRow === undefined) {
     return (await repeatOf(input)) ?? { status: "not_found" };
@@ -310,10 +285,9 @@ export async function fileReport(
   const filed = await filedReasonsOf(input);
   const reporterCount = filed.length;
 
-  // The reasons set the bar (design 136, D-117), and the bar is config
-  // (`./thresholds`), one person when it is missing: the lowest bar of
-  // the reasons filed, whatever order they came in (design 232), which is
-  // the sweep's rule too.
+  // The reasons set the bar (D-117), from config (`../screening/thresholds`),
+  // one person when it is missing: the lowest bar of the reasons filed,
+  // whatever order they came in, as the sweep asks.
   if (reporterCount < fewestReportersToHide(filed, moderationThresholds())) {
     return { status: "filed", reporterCount, hiddenPendingReview: false };
   }
@@ -427,10 +401,10 @@ async function atOnceReportBefore(
 }
 
 /**
- * A report this reporter already filed on this subject, answered as the
- * first was answered, whatever has changed since: a replay of a report
- * that also blocked its subject is not refused for the block it made,
- * and nothing is counted, hidden or re-opened (law 8b). One that takes
+ * A repeat of a report this reporter already filed on this subject is
+ * answered `filed`, whatever has changed since: a replay of a report that
+ * also blocked its subject is not refused for the block it made, and
+ * nothing is counted, hidden or re-opened (law 8b). One that takes
  * the first one's place is no repeat (`takesPlace`).
  */
 async function repeatOf(
@@ -476,8 +450,9 @@ export interface ReconcileReport {
   */
   found: number;
   /**
-   * Of those, the ones this sweep hid and queued. Past the report
-   * breaker's ceiling the rest only queue (design 164).
+   * Of those, the ones the report breaker let this sweep hide, a profile or
+   * a product included though it only queues. Past the breaker's ceiling the
+   * rest only queue.
    */
   hidden: number;
 }
@@ -486,19 +461,13 @@ export interface ReconcileReport {
  * Hides anything that crossed the report threshold and never got hidden
  * (law 8c, the reconciliation half).
  *
- * **The hole this closes.** `fileReport` inserts the report, counts the
- * reporters, and only then hides — three statements with two gaps, and D1
- * has no transaction spanning them. A worker that dies in either gap
- * leaves the third report durably written and the entry still visible,
- * with nothing to re-drive it: the count is derived, so nothing anywhere
- * is wearing a "not finished" marker. Raised on PR #73, and correct — the
- * window is small and the consequence is the one thing this lane exists to
- * prevent.
+ * `fileReport` files the report, counts the reporters and only then hides,
+ * and D1 has no transaction over the three. A Worker that stops in between
+ * leaves a subject at its bar still visible.
  *
- * **The marker is the queue row, not a new column.** `hidePendingReview`
- * writes the queue row beside what it decided (the hide, or only the row
- * where the breaker held the hide back), so three states say it never ran
- * for reports that reached the bar:
+ * **The marker is the Review row.** `hidePendingReview` writes it beside what
+ * it decided (the hide, or only the row where the breaker held the hide back),
+ * so three states say it never ran for reports that reached the bar:
  *
  * - no queue row at all;
  * - a row still as a report under the bar opened it;
@@ -507,9 +476,7 @@ export interface ReconcileReport {
  *   its Approve can share one, and this never re-hides something a person
  *   deliberately let stand. A row settled with no time recorded is left.
  *
- * Bounded, like every other sweep here: this runs hourly beside the
- * screening retry, and a backlog that cannot be cleared in one firing is
- * cleared over several.
+ * Bounded: a backlog clears over several hourly runs.
  */
 export async function reconcileUnhiddenReports(
   owe: typeof oweInCoreWhere,
@@ -548,8 +515,7 @@ export async function reconcileUnhiddenReports(
     })
     .from(reports)
     .leftJoin(reviewQueue, reportsOnQueueRow())
-    // Filtered in SQL rather than after the fact, so D1 is not billed for
-    // reading back every settled subject this app will ever accumulate.
+    // The three states that say a hide never ran for them (above).
     .where(or(isNull(reviewQueue.id), queuedUnderBar, reportedSinceApproved))
     .groupBy(reports.subjectType, reports.subjectId)
     .having(or(enoughReporters, isNotNull(firstAtOnce)))
@@ -715,9 +681,7 @@ function stillUndecided(subject: ReportedSubject): SQL {
 }
 
 /**
- * The join condition between a queue row and the reports filed on its
- * subject: same type, same id. The reconcile sweep and the removal reminder
- * each join the two this way; the join kind (left or inner) stays the
+ * Joins a queue row to the reports on its subject. The join kind stays the
  * caller's, because it decides which rows survive.
  */
 export function reportsOnQueueRow(): SQL | undefined {
@@ -745,14 +709,8 @@ export function forgetReportNotes(
 }
 
 /**
- * The predicate every subject-keyed read shares: this type, this id.
- *
- * Three reads were building it inline — the reporter count, the queue
- * lookup, and the hide — and a clone detector is right that they are one
- * idea. The columns stay arguments for the reason `lib/sql/keyed-read.ts`
- * gives: which column a query touches decides whether SQLite answers from
- * an index, and D1 bills rows scanned, so that choice stays visible at the
- * call site rather than being picked by a helper.
+ * This type, this id. The columns are arguments so the call site shows which
+ * index the query can use: D1 bills rows scanned.
  */
 function subjectMatches(
   typeColumn: SQLiteColumn,
@@ -764,28 +722,18 @@ function subjectMatches(
 }
 
 /**
- * How many distinct people have reported this subject.
- *
- * Reads `reporter_id` alone, which the `reports_subject` index does not
- * carry — but the alternative is `select *`, and D1 bills rows scanned.
- * The count is small by construction: a subject with enough reports to
- * matter is already hidden and already in front of a person.
+ * How many distinct people have ever reported this subject, reports an
+ * Approve has answered included.
  */
 export async function distinctReporterCount(
   subjectType: ReportSubjectType,
   subjectId: string,
 ): Promise<number> {
   const reporters = await reporterIdsOf(db(), subjectType, subjectId);
-  // The UNIQUE index already guarantees one row per reporter, so the row
-  // count *is* the distinct count. Deduplicating here as well would be a
-  // second answer to a question the schema has already settled.
+  // One row per reporter, by the UNIQUE index, so the rows are the count.
   return reporters.length;
 }
 
-/**
- * "This person reported something of this type" — the other predicate this
- * table is read by, named for symmetry with `subjectMatches`.
- */
 function reportedBy(
   reporterId: string,
   subjectType: ReportSubjectType,
@@ -797,12 +745,8 @@ function reportedBy(
 }
 
 /**
- * The subject ids this viewer has reported, so their own feed can drop them
- * — W1's "hidden from your feed straight away".
- *
- * Returns ids for one subject type at a time because the caller is always
- * filtering one list: a feed of entries, a grid of photos. Mixing types
- * would hand the caller a set it has to re-filter.
+ * The subject ids of one type this viewer has reported. For tests: the
+ * feed's own filter is `notReportedBy` in `rules/visibility.ts`.
  */
 export async function reportedSubjectIdsFor(
   reporterId: string,
@@ -817,11 +761,10 @@ export async function reportedSubjectIdsFor(
 }
 
 /**
- * Whether a report may hide its subject now (design 164): always for a
- * reason that hides at once — an intimate image's 48 hours, and the harm
- * of one more viewer, outweigh a burst on a path a person files one at a
- * time (owner, 2026-10-31) — and otherwise while the report breaker has
- * room this hour.
+ * Whether the report breaker lets a subject be hidden now. Always for a
+ * reason that hides at once, which only the sweep asks about here: an
+ * intimate image's 48 hours outweigh a burst. `fileReport` holds such a
+ * report to its reporter's daily limit (`isWithinAtOnceLimit`) instead.
  */
 async function canHideNow(isAtOnce: boolean, now: number): Promise<boolean> {
   if (isAtOnce) return true;
@@ -832,21 +775,14 @@ async function canHideNow(isAtOnce: boolean, now: number): Promise<boolean> {
 /**
  * Flips the subject out of public view and puts it in front of a person.
  *
- * **One batch** (CLAUDE.md: two writes in one handler go in one batch
- * unless you can say why they are independent). These are the worst case
- * the rule names — a state change plus the record that authorises acting on
- * it. A gap between them leaves a subject hidden with nothing queued, which
- * is a silent permanent takedown: exactly the outcome the artboard's stance
- * forbids.
+ * **One batch**: a hide with nothing queued would be a silent, permanent
+ * takedown.
  *
- * `profile` has no moderation column of its own — a reported profile is a
- * ban decision, which is a person's call, so it queues without hiding
- * anything. `photo` and `product` are wired as their owning lanes' columns
- * come under this module's reads.
+ * A profile and a product queue without hiding anything (`hideWritesFor`).
  *
- * **Past the report breaker's ceiling it only queues** (design 164): a
- * person still looks, nothing is hidden, so no notice is owed. Holding a
- * hide's notice back instead would be the silent restriction below.
+ * **Past the report breaker's ceiling it only queues**: nothing is hidden,
+ * so no notice is owed. Hiding and holding the notice back instead would be
+ * the silent restriction below.
  *
  * Answers how many it hid: none past that ceiling, nor when a person
  * approved the subject first (`heldTo`).
@@ -879,9 +815,6 @@ async function hidePendingReview(
       subjectType,
       subjectId,
       source: "reports",
-      // What the reports breaker counts: an opening it let hide (design
-      // 164), 1; one a reason that hides at once hid without asking it, 2;
-      // one that only queued, 0.
       hid: hidAs(opening),
     },
     { reopenOnlyIf: heldTo, at: opening.at },
@@ -950,14 +883,8 @@ function hideableWhere(
 }
 
 /**
- * What crossing the threshold hides, per subject type.
- *
- * Keyed rather than written as `if (subjectType !== "entry")`, which was
- * a branch no test could tell from its opposite: running the entry update
- * against a product id matches no row, so both sides of it looked
- * identical from outside. A lookup has no branch to get wrong, and
- * `Record<ReportSubjectType, …>` makes a new subject type a compile error
- * here rather than a silent no-op.
+ * What crossing the bar hides, per subject type. A `Record` keyed by type,
+ * so a new subject type is a compile error here rather than a silent no-op.
  */
 const hideWritesFor: Record<
   ReportSubjectType,
@@ -980,12 +907,9 @@ const hideWritesFor: Record<
         ),
       ),
   ],
-  // A photo hides the way the classifier hides one, and into the same
-  // state for the same reason: `hidden_pending_review` is exactly "not
-  // public, a person will look", which is what crossing the threshold
-  // means. Entry photos only — a garment photo carries the same subject
-  // type but lives in `wardrobe_items.visibility`, and a closet is
-  // private, so nobody but its owner can see one to report it.
+  // A photo hides as the classifier hides one: `hidden_pending_review` is
+  // "not public, a person will look". Entry photos only: nobody but its owner
+  // sees a garment's photo, so none is reported.
   photo: (subjectId, heldTo) => [
     // batch-unguarded -- a photo a takedown holds is hidden already, and one a
     // moderator decided on since no longer holds to `heldTo`: the re-open and
@@ -1001,30 +925,22 @@ const hideWritesFor: Record<
         ),
       ),
   ],
-  // The two that hide nothing, each for its own reason. A profile is a
-  // ban decision, which is a person's call with its own path and its own
-  // notice. A product's rows stay visible until a reviewer removes them,
-  // because hiding a shared canonical row on three reports would take
-  // every garment linked to it down with it.
+  // These two hide nothing. A profile is a ban decision, a person's call with
+  // its own path and notice. A product stays until a reviewer removes it:
+  // hiding a shared row on reports alone would take every garment linked to it
+  // down too.
   profile: () => [],
   product: () => [],
 };
 
 /**
- * Whether this subject is already waiting on a person — used by the review
- * page and by tests, so "queued" is observable rather than inferred from
- * the side effects of queueing.
+ * Whether this subject is waiting on a person. For tests, so "queued" is
+ * observed rather than inferred.
  */
 export async function isQueuedForReview(
   subjectType: ReportSubjectType,
   subjectId: string,
 ): Promise<boolean> {
-  // The open-status test is an `inArray` in the WHERE, not a `.some()`
-  // afterwards. CLAUDE.md's D1 discipline is explicit — a filter a WHERE
-  // could have expressed is billed for every row it scanned and threw
-  // away — and `hasRowWhere` adds the LIMIT 1 that stops at the first
-  // match instead of reading every row of a subject's history to answer
-  // yes or no.
   return hasRowWhere(
     db(),
     reviewQueue,

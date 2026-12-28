@@ -1,15 +1,12 @@
 /**
- * Messages on the dialed-enrichment queue (and its DLQ). A queue body is a
- * trust boundary: the consumer parses with this schema, never casts.
+ * Messages on the dialed-enrichment queue (and its DLQ): a trust boundary,
+ * so the consumer parses with this schema, never casts.
  *
- * The job carries a **pointer, not the work**: the URL lives on the product
- * row (`source_url`), written before the message is sent, so a lost or
- * duplicated message costs nothing — the row is the source of truth, and the
- * hourly sweep re-dispatches anything still `pending`. Same shape as the
- * Strava revocation job, for the same reason.
+ * A job is a **pointer, not the work**: the row, with its URL, is written
+ * before the send, so a lost message costs nothing and the hourly sweep
+ * re-dispatches anything still `pending`.
  *
- * A wire format between two deploys (law 9): a second job type joins as a
- * new variant on `type`, never by changing this one.
+ * A wire format between two deploys (law 9): a new job is a new `type`.
  */
 import { z } from "zod";
 
@@ -40,9 +37,6 @@ export const readLinkJobSchema = z.object({
 });
 export type ReadLinkJob = z.infer<typeof readLinkJobSchema>;
 
-/**
-Every message the queue carries, told apart by `type`.
-*/
 export const enrichmentMessageSchema = z.discriminatedUnion("type", [
   enrichJobSchema,
   readLinkJobSchema,

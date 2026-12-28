@@ -37,9 +37,6 @@ import {
   productFactColumns,
 } from "./correction-values";
 
-/**
- * What the runner says is wrong, and the note they add.
- */
 interface CorrectionSaid {
   field: CorrectionField;
   value: string;
@@ -255,8 +252,8 @@ export async function correctionContext(
 /**
  * SA-L02: the sheet quotes a shared product's link as the garment page
  * shows it, by its domain, and not at all when the denylist denies it.
- * The link is the first one any runner pasted, so its path and query are
- * theirs. The Desk's queue reads `currentValues` whole.
+ * The link is one some runner pasted, so its path and query are theirs.
+ * The Desk's queue reads `currentValues` whole.
  */
 async function linkAsShown(
   db: ReturnType<typeof coreDb>,

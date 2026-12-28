@@ -1,16 +1,10 @@
 /**
- * "Export your data" (task 126, ACC-10; D-79): everything a runner has put
- * in, read for the ZIP (`export-files.ts` shapes it, `export-build.ts`
- * writes it).
+ * Everything a runner has put in, read for the ZIP. Read tokens go in
+ * without their value or hash.
  *
- * **What it reads**: the account and profile, the closet (retired garments
- * too), the links pasted and not yet added (#1442), every run with its
- * conditions, every entry with its kit, tags and photos, every upload, and
- * every version of the terms they accepted, and every read token they
- * made (design 346), revoked ones too, never its value or its hash.
- * **Derived conditions only** — the reading the
- * app shows for the run, never a raw Visual Crossing row (its licence,
- * §1.8): no cache key, no place, no fetch time.
+ * **Derived conditions only**: the reading the app shows for the run, never
+ * a raw Visual Crossing row (its licence, §1.8): no cache key, no place, no
+ * fetch time.
  */
 import { asc, eq, inArray } from "drizzle-orm";
 import type { drizzle } from "drizzle-orm/d1";
@@ -38,10 +32,10 @@ import type { WeatherReading } from "../../weather";
 type Db = ReturnType<typeof drizzle>;
 
 /**
- * Each run's conditions: the band the runner set, else the observation
- * at its place and hour. Two databases, so assembled here (CLAUDE.md's
- * one exception to "filter in SQL"); both reads chunk themselves under
- * D1's parameter cap (R-117).
+ * Each run's conditions: the band the runner set, else the observation at
+ * its place and hour. Two databases, so assembled here (the one exception to
+ * "filter in SQL", `.claude/rules/server.md`); both reads chunk themselves
+ * under D1's parameter cap.
  */
 async function conditionsFor(
   runIds: readonly Ulid[],
@@ -56,11 +50,6 @@ async function conditionsFor(
   return readings;
 }
 
-/**
- * The runner's rows, as the ZIP needs them: each list in the order a
- * reader expects (oldest first), each entry's kit, tags and photos
- * grouped under it, and each run's reading beside it.
- */
 export async function exportData(db: Db, userId: string) {
   const account = await firstRowWhere(db, user, eq(user.id, userId));
   const profile = await firstRowWhere(
@@ -105,7 +94,6 @@ export async function exportData(db: Db, userId: string) {
       .from(imports)
       .where(eq(imports.userId, userId))
       .orderBy(asc(imports.createdAt)),
-    // Every version of the terms they accepted, oldest first (D-95).
     db
       .select({
         // fallow-ignore-next-line code-duplication -- fallow 3.34 matches drizzle's select/from/join/where grammar across tables; exportData reads each table a runner owns once, in turn, for their data export; each read is a different sheet
@@ -135,10 +123,8 @@ export async function exportData(db: Db, userId: string) {
         .where(inArray(entryPhotos.entryId, chunk))
         .orderBy(asc(entryPhotos.position)),
     ),
-    // Every read token they made, oldest first (design 346); two made in
-    // one second in the order they were made. The sheet writes what each
-    // is called, what it reads and when: never the hash, which is not
-    // read at all.
+    // Never the hash, which is not read at all. Two made in one second sort
+    // by id, the order they were made.
     db
       .select({
         name: apiTokens.name,

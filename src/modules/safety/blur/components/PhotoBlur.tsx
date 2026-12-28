@@ -39,44 +39,26 @@ import {
 import type { DetectionOutcome } from "../detect";
 
 /**
- * W3 · FACES BLURRED, on the web.
+ * W3 · FACES BLURRED, on the web: the detector runs in the browser and only
+ * the canvas is uploaded, so the original never leaves the device.
  *
- * **The promise survives; the delivery changes.** The artboard says
- * "Detection runs on-device, so the unblurred frame never leaves the
- * phone". Here the detector runs in the browser and only the blurred
- * canvas is uploaded, so the sentence stays true — what changed is that
- * the device is a browser rather than a native app.
+ * The copy never claims certainty: "found nothing to cover", never "no face",
+ * and a detector that could not load says so (`blurSummary`). Tap-to-blur is
+ * there whatever the detector did, because recall is soft on profiles,
+ * sunglasses and distant shots.
  *
- * **The copy never claims certainty it has not got.** "No face found",
- * never "no face"; and a browser where the detector could not load says
- * so rather than borrowing the sentence of one that ran. `blurSummary`
- * owns that distinction and is tested on it.
- *
- * **Tap-to-blur is not a fallback.** It is what makes the wording
- * honest — the artboard is explicit that recall is soft on profiles,
- * sunglasses and distant shots — so it is available whatever the detector
- * did, including when there is no detector at all.
- *
- * Nothing here animates: the Motion Doctrine's per-surface map does not
- * list this screen, so it stays still until design asks otherwise.
+ * Nothing here animates.
  */
 /**
- * What the screen says while the detector is still loading.
- *
- * A constant because it is said twice in two shapes — drawn with a
- * trailing ellipsis, announced without one — and two literals a character
- * apart is exactly the pair that drifts.
+ * Drawn with a trailing ellipsis and announced without one, from one constant
+ * so the two cannot drift.
  */
 const CHECKING = "Checking this photo";
 
 /**
- * Blur off, and the canvas could not make a file from the redraw.
- *
- * Said rather than swallowed: with no file there is nothing behind Use
- * this photo, and a press that silently does nothing leaves the runner
- * waiting on a photo that is not coming. The kicker names what is still
- * true — the round 23 control-failure pattern (`ui/ControlFailureBand`) —
- * and the body is round 27 #29's, which names the two ways out.
+ * Blur off, and the canvas could not make a file from the redraw. Said, not
+ * swallowed: Use this photo has nothing behind it, and the runner would wait
+ * on a photo that is not coming.
  */
 const REDRAW_FAILED: ControlFailure = {
   kicker: "Photo not added",
@@ -85,14 +67,8 @@ const REDRAW_FAILED: ControlFailure = {
 };
 
 /**
- * The photo could not be decoded, or the blurred canvas could not be made
- * into a file — whichever way blur is set.
- *
- * Before this the step simply waited: an undecodable file was an
- * unhandled rejection and Use this photo stayed busy for good, with
- * nothing on screen saying why or what to do. The kicker is
- * `REDRAW_FAILED`'s, because what is still true is the same — nothing was
- * added — and the body names the two ways out that are on the screen.
+ * The photo could not be decoded, or the blurred canvas made no file. Without
+ * this band, Use this photo would stay busy for good with nothing saying why.
  */
 const PREPARE_FAILED: ControlFailure = {
   kicker: "Photo not added",
@@ -162,18 +138,10 @@ export function PhotoBlur({
   */
   onCancel: () => void;
   /**
-   * Puts a sentence in the **screen's** status region.
-   *
-   * W3's three sentences are named in the Accessibility Contract's
-   * per-surface table — *"the three sentences (looking / blurred one /
-   * couldn't look) go to the status region"* — and rule 08 allows the
-   * screen exactly one. This screen's belongs to the verdict form, so it
-   * arrives as a prop rather than being opened here: a second
-   * `aria-live` beside the first means one of the two is lost, which is
-   * what the contract's *"never silence, never twice"* rules out.
-   *
-   * Optional, because a photo can be blurred outside a form — and a
-   * caller that cannot offer a region should not get a private one.
+   * Puts a sentence in the screen's one status region. A prop, not an
+   * `aria-live` opened here: rule 08 allows a screen one region, and with two,
+   * one is lost. Optional: a caller with no region to offer should not get a
+   * private one.
    */
   onAnnounce?: ((sentence: string) => void) | undefined;
   pipeline?: BlurPipeline;
@@ -244,8 +212,6 @@ export function PhotoBlur({
           onClick={() => {
             if (prepared !== undefined) onReady(prepared);
           }}
-          // The ink pill over its hairline secondary, both 48 (R54·167.1;
-          // #697 R2-SHELL-05).
           className={`target ${INK_PILL}`}
         >
           Use this photo
@@ -305,14 +271,8 @@ function useBlurredPhoto({
   onFailure: (failure: ControlFailure | undefined) => void;
 }>) {
   /**
-   * The canvas, held as state through a callback ref rather than in a
-   * `useRef`.
-   *
-   * A ref is never `null` by the time the paint effect runs, so the guard
-   * it needed was a branch no input could reach. As state it is genuinely
-   * absent until the element mounts — and it only mounts once there is a
-   * photo to draw — so the effect's dependency on it is real and the
-   * check is a fact rather than a formality.
+   * The canvas, as state through a callback ref: it mounts only once there is
+   * a photo to draw, and the paint effect has to run when it does.
    */
   const [canvas, setCanvas] = useState<HTMLCanvasElement>();
 
@@ -320,28 +280,11 @@ function useBlurredPhoto({
     "checking",
   );
   const [regions, setRegions] = useState<readonly BlurRegion[]>([]);
-  /**
-   * The decoded image and its dimensions, in one piece of state.
-   *
-   * They used to be a ref for the image and separate state for the size,
-   * written one line apart and therefore always both present or both
-   * absent — which meant every reader carried two checks for one fact and
-   * neither of them could be wrong on its own. Three guards in this file
-   * were that shape.
-   */
   const [loaded, setLoaded] = useState<LoadedImage>();
   /**
-   * What "Try again" on the failure band changes: the effect depends on
-   * it, so a retry decodes and redraws again rather than repeating a
-   * hand-off that never happened.
-   *
-   * A fresh object rather than a counter: nothing ever reads the value,
-   * only whether it changed, and a counter made that fact a coincidence —
-   * `current + 1` and `current - 1` are equally "different from last
-   * time", so a mutant that decremented was indistinguishable from the
-   * real code and survived. A new `{}` is a different reference by
-   * construction on every call, with no operator a mutant can flip to
-   * make it otherwise.
+   * What "Try again" on the failure band changes: the effect depends on it, so
+   * a retry decodes and redraws. A fresh object each time, since only whether
+   * it changed is read.
    */
   const [attempt, setAttempt] = useState({});
 
@@ -395,12 +338,6 @@ function useBlurredPhoto({
   );
 
   useEffect(() => {
-    // An AbortController rather than a mutable flag object. The flag
-    // needed an initial `false` that nothing could observe — the cleanup
-    // writes the property whether or not it started there — and reading
-    // it through a function to dodge TypeScript's narrowing, which treats
-    // every check after the first as dead code. A signal has neither
-    // problem and says what it means.
     const effect = new AbortController();
     const isStale = (): boolean => effect.signal.aborted;
     // Whatever was ready is not ready for this photo, this setting or this
@@ -476,11 +413,8 @@ function useBlurredPhoto({
     };
   }, [attempt, file, isOn, onFailure, onPrepared, pipeline]);
 
-  // Painting follows the regions rather than happening inside the handler
-  // that changed them, so a detection and a tap take the same path.
-  // One value for "there is a decoded photo and blur is on", rather than
-  // two conditions in the effect: the pair was two mutants where the fact
-  // is one.
+  // Painting follows the regions, not the handler that changed them, so a
+  // detection and a tap take the same path.
   const ready = isOn ? loaded : undefined;
   const hasAnswer = phase !== "checking";
   useEffect(() => {
@@ -519,36 +453,20 @@ function blurSentence(
   const detected = regions.filter((r) => r.source === "detected").length;
   const tapped = regions.length - detected;
 
-  // `phase` narrows to "ran" | "unavailable" here, which is exactly what
-  // blurSummary wants. It used to be re-derived with a
-  // `phase === "ran" ? "ran" : "unavailable"`, and that ternary was a
-  // mutant no input could distinguish.
   const outcome =
     phase === "checking"
       ? CHECKING
       : blurSummary({ detector: phase, detected, tapped });
 
   /**
-   * What the screen says about this photo, in one place.
-   *
-   * Hoisted out of the markup so it can be both rendered and announced
-   * without the two drifting — the sentence a reader hears and the
-   * sentence on screen are the same string, by construction.
-   *
-   * `undefined` with blur off: there is no outcome to report, because
-   * nothing was looked at. Rule 08's "success is silent unless the runner
-   * did something" — and declining the feature is not an outcome.
+   * `undefined` with blur off: nothing was looked at, so there is no outcome
+   * to report (rule 08).
    */
   const summary = isOn ? outcome : undefined;
 
   /**
-   * The same sentence, with the waiting device on it.
-   *
-   * **The ellipsis is drawn and never announced** (design, round 14): a
-   * status region reads it out, and "checking this photo dot dot dot" is
-   * the punctuation being spoken rather than the wait being conveyed.
-   * X3's expected reading is "Checking this photo", with no trailing
-   * character.
+   * The ellipsis is drawn and never announced: a status region would read the
+   * dots aloud.
    */
   const shown = summary === CHECKING ? `${CHECKING}…` : summary;
 
@@ -563,10 +481,8 @@ function useAnnounced(
   failure: ControlFailure | undefined,
   onAnnounce: ((sentence: string) => void) | undefined,
 ): void {
-  // Announced from an effect rather than during render: setting state in
-  // another component while this one renders is the one thing React will
-  // not have. The sentence is the dependency, so the region is written
-  // once per change and not once per render — "never twice".
+  // From an effect, because a render may not set another component's state.
+  // The sentence is the dependency, so each change is announced once.
   useEffect(() => {
     if (summary !== undefined) onAnnounce?.(summary);
   }, [summary, onAnnounce]);
@@ -630,15 +546,9 @@ function BlurBody({
         Blurring happens on your device, before upload.
       </p>
 
-      {/* Visible copy, and **not a live region any more**. It was a second
-          `aria-live` on a screen that already had the form's, which rule 08
-          forbids and which loses one of the two announcements. The
-          sentence still reaches a reader — through `onAnnounce`, into the
-          one region the screen has.
-
-          One slot for both states (round 22, item 22): blur off says what
-          that means, in the same place and weight — "not a warning colour;
-          the sentence does the work". */}
+      {/* Not a live region: the screen already has its one (rule 08), and the
+          sentence reaches it through `onAnnounce`. Blur off uses the same
+          slot. */}
       <p className="text-small">{isOn ? shown : BLUR_OFF_LINE}</p>
       <ControlFailureBand failure={failure} onRetry={retry} />
 
@@ -679,11 +589,8 @@ function BlurSurface({
 
   return (
     <>
-      {/* Rendered only once there is a decoded photo. A canvas on
-          screen while the copy still says "checking" is a blank
-          rectangle that accepts taps it cannot place — and the guard
-          that used to catch that lived inside the handler, where a
-          throw is swallowed and no test can see it. */}
+      {/* Only once there is a decoded photo: before that the canvas is a blank
+          rectangle taking taps it cannot place. */}
       {ready === undefined ? undefined : (
         <div className="relative">
           <canvas
@@ -754,16 +661,9 @@ function Ninths({
 }
 
 /**
- * Tap-to-blur's keyboard path (R-84(b), the Accessibility Contract's
- * "buttons named by position ('Blur top-left')"): the photo in a 3 × 3
- * grid, one button a cell, each blurring its whole cell and pressed while
- * it does. A tap on a canvas has no keyboard equivalent; these are it.
- *
- * **Round 27 #27's map of the photo, not a row of pills**: 44px square
- * cells laid out as the photo is, a pressed one ink with the pack's
- * `check`, and focus telling the canvas which ninth to outline. The name
- * says the position, because the cell itself shows only whether it is
- * blurred.
+ * Tap-to-blur's keyboard path (R-84(b)), since a tap on a canvas has no
+ * keyboard equivalent: the photo as a 3 × 3 grid, one button a cell. Named by
+ * position, because the cell itself shows only whether it is blurred.
  */
 function BlurCells({
   regions,
@@ -818,10 +718,8 @@ function BlurCells({
 }
 
 /**
- * `ToggleField` wants the form-primitive field props, and this toggle is
- * not inside a form — it is a control on the photo, not a field being
- * saved. Supplying the shape rather than pretending there is a form is the
- * honest version; `useFormSubmit` owns the real one.
+ * The field props `ToggleField` wants, supplied by hand: this toggle is a
+ * control on the photo, not in a form.
  */
 function blurFieldProps(name: string) {
   return {
@@ -836,11 +734,8 @@ function blurFieldProps(name: string) {
 }
 
 /**
- * W3's step in the shape every photo-taking screen's slot takes
- * (`ui/PhotoStep`), so a route hands it straight in —
- * `renderPhotoStep={photoBlurStep}` — rather than each route writing the
- * same arrow. The verdict's photos and the garment's go through the one
- * step.
+ * W3's step in the shape every photo screen's slot takes (`ui/PhotoStep`), so
+ * a route hands it straight in.
  */
 export const photoBlurStep: PhotoStep = (file, onReady, announce, cancel) => (
   <PhotoBlur

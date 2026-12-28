@@ -1,13 +1,7 @@
 /**
- * The curated running-brand list (~50), as data.
- *
- * The packet always described this as migration-seeded; it ran at runtime
- * because migrations were a forbidden zone for this lane. With the owner's
- * go-ahead it is now
- * a migration (`src/db/migrations/core/0001_seed.sql` since the squash,
- * D-174), generated from this
- * list with ids derived from each brand name, so it is re-runnable and a
- * fresh database gets identical rows.
+ * The curated running brands, as data: the source
+ * `src/db/migrations/core/0001_seed.sql` was generated from. Nothing seeds
+ * at run time, so a brand added here also needs a migration inserting it.
  */
 
 export const CURATED_BRANDS: readonly string[] = [
@@ -63,16 +57,3 @@ export const CURATED_BRANDS: readonly string[] = [
   "Julbo",
   "Precision Fit",
 ] as const;
-
-/**
- * The list itself stays in code as the source the migration was generated
- * from, and as what a future seed addition edits. Seeding is no longer a
- * runtime concern: src/db/migrations/core/0001_seed.sql
- * inserts these with ids derived from the brand name, so it is
- * re-runnable and produces identical rows on a fresh database.
- *
- * Adding a brand to this list therefore needs a new migration inserting
- * it — deliberately, because "which brands exist" is data, and a runtime
- * guard made it a deploy-shaped question that also cost a count query on
- * every autocomplete cold path.
- */

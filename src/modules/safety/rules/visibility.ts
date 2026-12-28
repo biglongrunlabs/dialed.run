@@ -1,17 +1,7 @@
 /**
- * What "visible to the public" means for an entry, in one place.
- *
- * Before 106 this was a single condition — the entry was shared — and every read
- * that needed it simply wrote it. A second condition turns that into five
- * copies of a rule, and CLAUDE.md is explicit about what happens next: a
- * hand-written second copy is not a duplicate of the truth, it is a rival
- * truth, and the compiler stays silent while they drift. The one that
- * matters most is the consensus aggregate, where a missed clause does not
- * hide anything visibly — it just quietly counts a removed entry in the
- * numbers everyone reads.
- *
- * So the predicate lives here, and the places that show entries to
- * strangers import it.
+ * What "visible to the public" means for an entry, in one place: every read
+ * that shows entries to strangers imports it. A copy that missed a clause
+ * would fail silently, worst of all in the consensus aggregate.
  */
 import { and, eq, or, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
@@ -29,35 +19,20 @@ import {
 import { runnerInStanding, runnerNotLeaving } from "./runner-standing";
 
 /**
- * The entry is shared by its author, nothing is pending or settled against
- * it, and its author is neither banned nor leaving — and, when a viewer is named, the
- * viewer and the author have not blocked each other and the viewer has not
- * reported it.
+ * The entry is shared (`runners` or `world`, D-109, D-151), nothing is pending
+ * or settled against it, and its author is neither banned nor leaving; for a
+ * named viewer, also no block either way and no report of it by them.
  *
- * **One rule, two forms, and the difference is who is asking.** Without a
- * viewer this is the anonymous rule: what may count in a number everyone
- * reads. The consensus aggregate uses that form on purpose, because a block
- * and a reporter's own hide are the viewer's business and must not move a
- * count anybody else sees (`docs/contracts.md`) — while a banned author's
- * entries stop counting for everybody. Every read that shows entries to a
- * person names them, and gets the rest.
+ * **Without a viewer this is the anonymous rule**, for numbers everyone reads:
+ * a block or a reporter's own hide must not move a count anybody else sees.
+ * Every read that shows entries to a person names them.
  *
- * **All of it in SQL** (R-107, R-108). Each clause is a `NOT EXISTS` on an
- * index the table already has, so a `LIMIT` after it returns the first N
- * survivors, not the survivors of the first N — the failure CLAUDE.md's D1
- * discipline names, and the one a post-query filter would have walked
- * straight into.
+ * **All of it in SQL** (R-107, R-108), so a `LIMIT` returns the first N
+ * survivors, not the survivors of the first N.
  *
- * **Shared means `runners` or `world`** (D-109, D-151): a public kit is
- * shared with signed-in runners too. `private` and `groups` alike are
- * hidden from strangers, so a groups entry needs no clause of its own here.
- *
- * The audience clause is `sharedAudience`, the expression
- * `entries_shared_created` is partial on, and the index's columns are
- * (moderation_status, created_at), so a caller that adds a `created_at`
- * range gets an equality then a range — an index seek rather than a
- * scan. The subqueries run per surviving row, each a primary-key or
- * unique-index probe.
+ * The audience clause must stay `sharedAudience`, the expression
+ * `entries_shared_created` is partial on; with a `created_at` range the read
+ * is then an index seek.
  */
 export function publiclyVisibleEntry(viewerId?: string): SQL | undefined {
   return and(
@@ -167,19 +142,11 @@ function profileNotReportedBy(viewerId: string, runnerId: SQLiteColumn): SQL {
 }
 
 /**
- * Whether `viewerId` may see a runner at all: not banned, not in a block
- * pair with the viewer either way, not a profile the viewer has reported
- * (D-68), and with a confirmed address (D-113 Q2: a handle may be claimed
- * unconfirmed, but nobody finds it until the address is confirmed). Shared
- * by runner search (W2, FEED-7), H's `visibleRunnerStatement`, a follow
- * and the notifications list — each a `WHERE` over `user_profiles` that
- * answers the same question, so a future exclusion (a new report reason, a
- * new kind of hide) belongs here once, not in clauses that have to be kept
- * in step by hand.
- *
- * Callers still add their own predicate (a prefix match, `eq(userId, …)`)
- * alongside this one — it is only the visibility floor, not the whole
- * `WHERE`.
+ * Whether `viewerId` may see a runner at all: in standing
+ * (`runnerInStanding`), not in a block pair with the viewer, not a profile the
+ * viewer reported (D-68). The visibility floor for every surface that shows a
+ * runner: a new exclusion belongs here, and callers add their own predicate
+ * beside it.
  */
 export function runnerVisibleToViewer(viewerId: string) {
   return and(
@@ -209,11 +176,8 @@ export function isUnderReviewForAuthor(
 }
 
 /**
- * The one `screen_status` a photo may be public with.
- *
- * Named rather than written as a bare `"pass"` at each site, because
- * three reads and one SQL predicate have to agree and a fourth reader
- * with its own spelling is how a gate stops gating.
+ * The one `screen_status` a photo may be public with. Named, so every reader
+ * gates on the same value.
  */
 export const publicPhotoStatus = "pass";
 

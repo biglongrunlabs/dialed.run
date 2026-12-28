@@ -1,15 +1,10 @@
 /**
- * All Strava HTTP behind one seam (design doc 102). `createStravaApi` is
- * the only thing that touches the network, so the OAuth logic in
- * ./oauth.ts is fully unit-testable against a hand-rolled `StravaApi`
- * fake. Every outbound fetch gets a timeout and a zod parse (resilience
- * law 4) — a slow or malformed upstream must never wedge a request.
+ * All Strava HTTP, behind a `StravaApi` seam a test can fake. Every outbound
+ * fetch gets a timeout and a zod parse (law 4).
  *
- * **Two calls, and neither needs a live access token** (task 127). We
- * never read activity data, so the only thing a stored grant is ever used
- * for is revoking it, and `/oauth/revoke` accepts the refresh token. The
- * refresh grant this file used to make had no production caller (finding
- * 0.1) and now has no reason to exist.
+ * **Neither call needs a live access token.** Activity data is never read,
+ * so a stored grant is only ever revoked, and `/oauth/revoke` takes the
+ * refresh token.
  */
 import { z } from "zod";
 
@@ -80,10 +75,6 @@ const exchangeResponseSchema = z.object({
   athlete: z.object({ id: z.number().int().positive().lte(PROVIDER_ID_MAX) }),
 });
 
-/**
- * A refusal body, as far as we read one: Strava's errors carry a
- * `message`, and nothing else in them is needed.
- */
 const refusalSchema = z.object({ message: textUpTo(REFUSAL_MAX) });
 
 export class StravaApiError extends Error {
@@ -93,9 +84,6 @@ export class StravaApiError extends Error {
    */
   readonly status: number | undefined;
 
-  /**
-   * The refusal's own `message`, when it sent one.
-   */
   readonly refusal: string | undefined;
 
   constructor(message: string, status?: number, refusal?: string) {
@@ -106,9 +94,6 @@ export class StravaApiError extends Error {
   }
 }
 
-/**
-A refusal with Strava's status, and its own `message` when one was read.
-*/
 function refusalOf(response: Response, message?: string): StravaApiError {
   return new StravaApiError(
     `Strava responded ${String(response.status)}`,
@@ -133,10 +118,6 @@ async function refusalBody(response: Response): Promise<unknown> {
   return JSON.parse(body);
 }
 
-/**
- * A refused response as an error, keeping Strava's own `message` when the
- * body has one.
- */
 async function refusedBy(response: Response): Promise<StravaApiError> {
   const parsed = refusalSchema.safeParse(await refusalBody(response));
   return refusalOf(response, parsed.success ? parsed.data.message : undefined);
@@ -161,14 +142,9 @@ async function post(
 }
 
 /**
- * The configured Strava credentials, or `undefined` when the deployment
- * has none.
- *
- * Here rather than inline in ./api-from-env because that file reads
- * bindings, and a test inside the isolate cannot change a binding: the
- * decision would only ever run with both values unset. Half a credential
- * is a misconfiguration that fails at the OAuth redirect rather than at
- * boot, so both directions are worth pinning.
+ * The configured Strava credentials; half a pair counts as none. Here and
+ * not in ./api-from-env, which reads bindings a test in the isolate cannot
+ * change.
  */
 export function stravaConfigFrom(
   clientId: string | undefined,

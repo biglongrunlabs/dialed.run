@@ -112,9 +112,8 @@ export function useFeedPages({
 }
 
 /**
- * Show more's place after the last card (R65·384, docs/design-deltas/
- * round-65.md, wave 22 docs pass): after the posts' last 8px tint band,
- * 24 above and 40 below, inside the 20 gutters a post keeps.
+ * Show more's place after the last card (R65·384), inside the 20 gutters a
+ * post keeps.
  */
 const FOOT_CLASS = "flex flex-col gap-3 px-5 pt-6 pb-10 wide:px-0";
 
@@ -126,12 +125,9 @@ const FOOT_CLASS = "flex flex-col gap-3 px-5 pt-6 pb-10 wide:px-0";
 const END_CLASS = `m-0 text-center text-quiet ${MONO_CLASS.xs}`;
 
 /**
- * The pill: SECONDARY_PILL, full width on a phone as R65·384 draws it,
- * hugging its label at 720 and wider per R54·167.2, and centred there
- * (R66·391). The hug is a width, so the column would leave it at the
- * start; `self-center` moves the pill alone, and the failure band under
- * it keeps the column's whole width, which centres it under the pill
- * too, as it is under every control (D-216).
+ * Full width on a phone, hugging its label and centred from 720 (R65·384,
+ * R66·391). `self-center` moves the pill alone, so the failure band under it
+ * keeps the column's width.
  */
 const PILL_CLASS = `target ${SECONDARY_PILL} wide:self-center`;
 
@@ -147,15 +143,8 @@ function keepDroppedFocus(end: HTMLParagraphElement | null): void {
 }
 
 /**
- * Show more, after the last card while an older page exists, and its
- * failure band under it; past the last page, the feed's end. The label
- * breathes as "Showing more" while the page loads (round 13: the rest
- * verb in -ing).
- *
- * The pill is full width on a phone, and hugs its label, centred, at 720
- * and wider (`PILL_CLASS`, R66·391). A failure is the band every control
- * uses (D-216, the owner's later call on #1355), not the single line the
- * board draws.
+ * Show more while an older page exists, with its failure band under it; past
+ * the last page, the feed's end, and nothing for a one-page feed.
  */
 export function ShowMore({ pages }: Readonly<{ pages: FeedPages }>) {
   const { cursor, isPaged, control } = pages;

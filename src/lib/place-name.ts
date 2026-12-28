@@ -19,13 +19,10 @@
  */
 
 /*
- * Every table and pattern below is built by a function declaration, on
- * each call (design 363, #905). Held at module scope, their mutants were
- * static: each re-ran every test related to this file, which is every
- * test that renders the city finder, for 242 of the shard's 243
- * worker-minutes. Built on call, each runs only against the tests that
- * name a place. Not cached and not an arrow const, for design 283's
- * reasons.
+ * Every table and pattern below is built by a function declaration, on each
+ * call (design 363). At module scope their mutants would be static, and each
+ * would re-run every test that renders the city finder. Not cached and not an
+ * arrow const, for design 283's reasons.
  */
 
 /**

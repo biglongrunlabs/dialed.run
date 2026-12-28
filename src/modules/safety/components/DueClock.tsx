@@ -4,14 +4,10 @@ import { Mono, Spoken } from "../../../ui";
 import { removalDueSaid } from "../rules/contracts";
 
 /**
- * The TAKE IT DOWN Act's 48 hours at a Desk row's head (R55·197): "DUE IN
- * 31H" as bold hi-viz text while they run, and once they have run out
- * OVERDUE as a filled hi-viz tag with ink text. A Review row an
- * intimate-image report started wears it, and so does every removal
- * request. Uppercase in CSS, so what is said stays in normal case.
- *
- * Drawn as `due` says it, and said "due in 31 hours" (#1124, owner
- * 2026-12-03): "31H" was read as a letter. Both are counted from `asOf`.
+ * The TAKE IT DOWN Act's 48 hours at a Desk row's head: hi-viz text while they
+ * run, a filled hi-viz tag once they are out. Uppercase in CSS, so what is
+ * said stays in normal case. Said "due in 31 hours", because "31H" is read as
+ * a letter (#1124).
  */
 export function DueClock({
   due,

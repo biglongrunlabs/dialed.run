@@ -67,12 +67,9 @@ type Request = (input: {
 }) => Promise<TakedownRequestResult>;
 
 /**
- * `/takedown` (design 136, decision D-117): how to ask for an intimate
- * image shared without consent to come down, for anyone, with or without
- * an account. Round 35 #58e draws it: Au5's composition — Turnstile
- * directly above the primary, one receipt. The grey words the board draws
- * in each field are its hint here, since a field never carries a
- * placeholder.
+ * `/takedown` (D-117): how to ask for an intimate image shared without
+ * consent to come down, for anyone, with or without an account. The board's
+ * grey words are hints, since a field never carries a placeholder.
  */
 export function TakedownRequest({
   siteKey,
@@ -105,7 +102,6 @@ export function TakedownRequest({
       request({ data: { ...values, turnstileToken: turnstile.take() } }),
     onSuccess: setOutcome,
   });
-  // The receipt takes the panel's title (R55·181).
   if (outcome?.status === "received") return <Receipt email={email} />;
   const plainField = (
     key: "location" | "posterUsername" | "description",

@@ -24,8 +24,9 @@ export type {
 
 /**
  * What a handler's run answers when it did part of the work and owes the
- * rest (design 232). Anything else it resolves to means done. A symbol,
- * so no other value a handler resolves to can be mistaken for it.
+ * rest (design 232). Anything else it resolves to but a `Refused` means
+ * done. A symbol, so no other value a handler resolves to can be mistaken
+ * for it.
  */
 export const OWED_AGAIN: unique symbol = Symbol();
 
@@ -41,9 +42,6 @@ export class Refused {
   constructor(readonly reason: string) {}
 }
 
-/**
-A message's work, bound to the handler that does it.
-*/
 export interface BoundHandler {
   readonly run: (db: PrimaryCoreDb, rowId: string) => Promise<unknown>;
   readonly context: () => Record<string, string>;

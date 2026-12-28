@@ -181,9 +181,6 @@ function draftReads(
   };
 }
 
-/**
-The bulk paste (390.4): each link read and drafted.
-*/
 const pasteDraftsFn = createServerFn({ method: "POST" })
   .validator((data: unknown) => pasteDraftsInput.parse(data))
   .handler(async ({ data }) => {
@@ -218,9 +215,6 @@ export const draftCountFn = createServerFn({ method: "GET" }).handler(
   },
 );
 
-/**
-"Read N links" under the NO READS LEFT drafts (395.7, Design 398).
-*/
 const readWaitingDraftsFn = createServerFn({ method: "POST" })
   .validator((data: unknown) => noInput.parse(data))
   .handler(async () => {
@@ -241,9 +235,6 @@ export const getDraftFn = createServerFn({ method: "GET" })
     return draftOrBack(drafts, data.draftId);
   });
 
-/**
-A draft added from F, as the runner confirmed or fixed it.
-*/
 export const addDraftFn = createServerFn({ method: "POST" })
   .validator((data: unknown) => draftGarmentInput.parse(data))
   .handler(async ({ data }) => {
@@ -262,9 +253,6 @@ const addFilledDraftsFn = createServerFn({ method: "POST" })
     return addFilledDrafts(client, userId, draftReads(userId, client));
   });
 
-/**
-A draft the runner removes (Design 392, Round 67).
-*/
 export const removeDraftFn = createServerFn({ method: "POST" })
   .validator((data: unknown) => draftIdInput.parse(data))
   .handler(async ({ data }) => {

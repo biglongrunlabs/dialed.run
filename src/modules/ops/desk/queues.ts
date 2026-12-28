@@ -5,9 +5,9 @@ import { captureException } from "../sentry";
 
 /**
  * Work queues this worker consumes, and the dead-letter queue each one
- * retires to. Same contract as the cron registry: test/crons.test.ts
- * asserts these against wrangler.jsonc, because a consumer the config
- * never binds is a queue that silently fills up and is never drained.
+ * retires to. `test/bindings-conformance.test.ts` asserts these against
+ * wrangler.jsonc, because a consumer the config never binds is a queue that
+ * silently fills up and is never drained.
  */
 export const queueRegistry = [
   {
@@ -37,8 +37,7 @@ export const consumedQueueNames: readonly string[] = queueRegistry.flatMap(
 );
 
 /**
-The enrichment consumer's dependencies, read from bindings here and nowhere
-inside the module — which is what keeps the module importable by a test.
+The enrichment consumer's dependencies, as the Worker runs it.
 */
 export function enrichmentDeps() {
   return {

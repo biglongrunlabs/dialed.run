@@ -165,9 +165,8 @@ export interface ParseTally {
 }
 
 /**
- * Every import path (file parser now; Polar/Fitbit later) produces this.
- * The import consumer hands a tally in and logs it beside the outcome; a
- * test that has no use for one leaves it out.
+ * What each run-file parser is. The import consumer hands a tally in and logs
+ * it beside the outcome.
  */
 export interface RunSource {
   readonly kind: "fit" | "gpx" | "tcx";

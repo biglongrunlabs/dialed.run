@@ -73,11 +73,6 @@ export interface DeletionEffects extends OwedMail {
   readonly purgeFor: (userId: string) => PurgeTags;
 }
 
-/**
- * The platform's side of a request: the Worker kept alive for the email,
- * sent through the outbox's fast path, and Strava disconnected through
- * runs' own primitive.
- */
 export function deletionEffectsFromEnv(): DeletionEffects {
   return {
     keepAlive: waitUntil,
@@ -96,9 +91,8 @@ export function deletionEffectsFromEnv(): DeletionEffects {
 
 /**
  * The day a deletion lands, as the email and both pages of the week say
- * it: on the runner's home zone (R-96 (3); owner 2026-11-05, round 46
- * 107b), UTC while that zone is owed. A day alone, so no UTC mark. The
- * delete sheet says its day the same way.
+ * it: in the zone the caller hands in, UTC when it has none. A day alone,
+ * so no UTC mark.
  */
 export function deletionDay(epochSeconds: number, viewer: ViewerZone): string {
   return proseDayLabel(epochSeconds, viewer.homeZone);
@@ -226,9 +220,6 @@ export async function requestAccountDeletion(
   return { status: "scheduled", purgeAfter };
 }
 
-/**
-The runner's pending deletion, if they have one.
-*/
 export async function pendingDeletionOf(
   db: Db,
   userId: string,

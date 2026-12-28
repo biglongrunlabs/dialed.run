@@ -8,11 +8,8 @@ import { newUlid, rowIdSchema } from "../../lib/ids";
 import { LAST_SECOND, textUpTo } from "../../lib/sized";
 
 /**
-Every job on this queue is `{ type: <literal>, ...its own fields }` wrapped
-the same way for `discriminatedUnion` to dispatch on. That wrapping is the
-one thing every variant shares and should keep sharing (law 9: a new
-variant is additive, never a reshape of an old one) — each variant's own
-fields stay written out at its own call site, with its own comment.
+One job on this queue. A new variant is additive, never a reshape of an
+old one (law 9).
 */
 function jobSchema<Type extends string, Shape extends z.ZodRawShape>(
   type: Type,
@@ -30,12 +27,9 @@ const PROVIDER_ID_TEXT_MAX = 32;
 const ASPECT_TYPE_MAX = 16;
 
 /**
- * Strava reminder (D-33): carries the recipient and a dedupe subject only —
- * never distance, pace, time, or any other activity attribute. Carries the
- * *athlete* id, not a userId: the webhook enqueues before it knows which
- * user this is, so that the HTTP response does not wait on a database
- * round trip. Resolving athlete -> user is the consumer's job, and so is
- * the dedupe. Named, because a Gave up row reads one back (R-119).
+ * Strava reminder (D-33): the recipient and a dedupe subject only, never an
+ * activity attribute. It carries the athlete id, not a userId, so the
+ * webhook answers without a database read; the consumer resolves the user.
  */
 const reminderJobSchema = jobSchema("strava_reminder", {
   athleteId: textUpTo(PROVIDER_ID_TEXT_MAX).min(1),
@@ -44,11 +38,6 @@ const reminderJobSchema = jobSchema("strava_reminder", {
   eventTime: z.number().int().lte(LAST_SECOND),
 });
 
-/**
-Each variant is one `jobSchema(...)` call in this array, with its reason
-beside it. The only thing that differs between variants is the literal and
-its fields, and the array says exactly that.
-*/
 export const importsQueueMessageSchema = z.discriminatedUnion("type", [
   // A run file uploaded through the import flow (102 §4). `claimId` names
   // this message among the several that can carry one import (the upload's,
@@ -61,38 +50,25 @@ export const importsQueueMessageSchema = z.discriminatedUnion("type", [
     claimId: rowIdSchema.optional(),
   }),
 
-  // Strava reminder (D-33): see `reminderJobSchema` above.
   reminderJobSchema,
 
-  // Revoking a Strava grant after the user has already been disconnected
-  // locally. Carries only the outbox row id: the token lives in
-  // `strava_revocations`, written in the same batch as the disconnect, so
-  // the message is a pointer to durable state rather than the secret
-  // itself.
-  //
-  // That also means a lost or duplicated message costs nothing — the row
-  // is the source of truth, the consumer deletes it on success, and the
-  // digest re-dispatches anything still sitting there.
+  // Carries only the outbox row's id: the refresh token stays in
+  // `strava_revocations`, never in a message. A lost or duplicated message
+  // costs nothing: the consumer deletes the row on success, and the daily
+  // digest re-dispatches any still there.
   jobSchema("strava_revoke", {
     revocationId: rowIdSchema,
   }),
 
-  // A runner revoked dialed.run on Strava's side (STR-3). Like the
-  // reminder, it carries the athlete id rather than a user id, so the
-  // webhook answers without a database round trip; the event time keys
-  // the S1 row, so a redelivery writes nothing twice. Added as a new
-  // variant (law 9) — no existing message changed shape.
+  // A runner revoked dialed.run on Strava's side (STR-3). The athlete id,
+  // so the webhook answers without a database read; the event time keys the
+  // notification, so a redelivery writes nothing twice.
   jobSchema("strava_deauthorize", {
     athleteId: textUpTo(PROVIDER_ID_TEXT_MAX).min(1),
     eventTime: z.number().int().lte(LAST_SECOND),
   }),
 ]);
 
-/**
-Every variant's exported type is derived from the union rather than
-restated per call site (CLAUDE.md, "derive, don't mirror") — the union
-built above is already the one place each shape is written down.
-*/
 type ImportsQueueMessage = z.infer<typeof importsQueueMessageSchema>;
 export type ImportJob = Extract<ImportsQueueMessage, { type: "import" }>;
 export type ReminderJob = Extract<
@@ -107,9 +83,7 @@ export type DeauthorizeJob = Extract<
 
 /**
  * The `import` message for one send. Every sender builds its message here,
- * so each send carries a `claimId` of its own: two messages for one import
- * are two claimants, and a redelivery of either is the same one. Typed
- * with the claim present, which only a message sent before claims lacks.
+ * so each send has its own `claimId`, and only a redelivery repeats one.
  */
 export function importJob(
   importId: string,
@@ -118,12 +92,9 @@ export function importJob(
 }
 
 /**
- * A dead-lettered reminder's key on the Desk's Gave up (R-119): the job's
- * fields, as a query string, in a fixed order so the same job is always
- * the same key. A reminder that never landed has no row anywhere else to
- * point at, so the job is both the row's identity and what its Retry
- * sends. A query string rather than JSON because reading one back cannot
- * throw.
+ * A dead-lettered reminder's key on the Desk's Gave up: the job itself, in a
+ * fixed field order, because no other row records it and Retry sends it
+ * again. A query string, not JSON, because reading one back cannot throw.
  */
 export function reminderSubject(job: ReminderJob): string {
   return new URLSearchParams({

@@ -34,16 +34,8 @@ type OnClosed = (input: {
   data: { userId: string; bannedAt: number };
 }) => Promise<unknown>;
 
-/**
- * A press on the closed account, held to the closure the page showed: it
- * fails under `kicker`, and a refusal reads the page again (`whileFresh`),
- * since the page is behind.
- */
 type ClosedPress = ReturnType<typeof useControlAction>;
 
-/**
- * A press's failure band, under its own kicker.
- */
 function PressBand({ press }: Readonly<{ press: ClosedPress }>): JSX.Element {
   return (
     <ControlFailureBand
@@ -103,11 +95,8 @@ interface PanelProps {
 
 /**
  * D8's closed account (round 64 #372–373): what is on record, where its
- * deletion stands, and the acts it has left. "Send deletion link" sits
- * beside Reopen, the same kind of pill, and neither is the panel's
- * primary: the Desk offers deletion, it doesn't do it. Once the runner
- * has chosen deletion there are none, since Reopen can't undo it, nor
- * once the purge has started (#1285).
+ * deletion stands, and the acts it has left (`hasClosedActs`). No pill is
+ * the primary one: the Desk offers deletion, it doesn't do it.
  */
 export function ClosedAccountPanel(props: PanelProps): JSX.Element {
   const panel = closedPanelOf(props.runner, props.now);
@@ -217,9 +206,6 @@ function linkAskOf(runner: DeskRunner, now: number): string {
   return `Send a deletion link to ${runner.maskedEmail}? It works once, until ${until}. Nothing is deleted unless they use it.`;
 }
 
-/**
- * The ask, in place of the pills. A failed send fails here, as NOT SENT.
- */
 function LinkAsk({
   ask,
   sending,

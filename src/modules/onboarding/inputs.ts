@@ -27,17 +27,14 @@ import {
 export const CITY_UNCONFIRMED = "Press Find, or clear the field to skip.";
 
 /**
- * What O1 collects: how warm the person runs, where they run, and which
- * units they read in.
+ * What O1 collects: how warm the person runs, where they run, and which units
+ * they read in.
  *
- * **Everything except the thermal level is optional, and that is the
- * requirement rather than laziness.** A denied geolocation permission must
- * not block onboarding, and the manual city fallback is a label with no
- * coordinates behind it — so a runner can finish O1 having answered one
- * question, which is the two-tap target.
+ * Everything except the thermal level is optional, because a denied geolocation
+ * permission must not block onboarding. A city needs its coordinates, which
+ * Find gives it.
  *
- * Error copy lives here rather than in the form, per the Forms & failure
- * contract: one schema, run on both sides.
+ * Error copy lives here rather than in the form: one schema, run on both sides.
  */
 export function calibrationInput() {
   return (
@@ -45,10 +42,9 @@ export function calibrationInput() {
       .object({
         thermalLevel: thermalLevelSchema,
         /**
-         * The provider's name for the place the runner found and confirmed
-         * (round 26 #12) — a label for a human, never parsed into coordinates.
-         * Up to 200, because it is Visual Crossing's `resolvedAddress`, which
-         * the weather module caps there.
+         * Find's name for the city the runner confirmed (`cityName` in
+         * `modules/weather`): a label for a human, never parsed into
+         * coordinates.
          */
         cityLabel: z
           .string()
@@ -65,11 +61,9 @@ export function calibrationInput() {
         tempUnit: tempUnitSchema.optional(),
         distanceUnit: distanceUnitSchema.optional(),
       })
-      // A label with no coordinates is only ever typed text nobody found: a
-      // found city arrives with where it is (Use this made it the chip), the
-      // browser's location arrives as coordinates alone, and a blank field is
-      // no answer. Here rather than in the form, so the server refuses it too
-      // (FEED-5 review).
+      // A label with no coordinates is typed text nobody found, since a found
+      // city arrives with where it is. Refused here rather than in the form, so
+      // the server refuses it too.
       .refine(
         ({ cityLabel, lat, lng }) =>
           cityLabel === undefined || (lat !== undefined && lng !== undefined),
@@ -80,19 +74,9 @@ export function calibrationInput() {
 export type Calibration = z.infer<ReturnType<typeof calibrationInput>>;
 
 /**
- * What the units sub-page writes: the two display units.
- *
- * **Required here, optional in `calibrationInput`, and the difference is
- * the screen.** O1 offers a guess from the locale and must let someone
- * finish having answered one question, so its units are optional. Settings
- * shows the values a person already has and asks them to confirm or change
- * them — an absent unit there would mean "unset the thing you can see",
- * which no control on that screen expresses.
- *
- * The thermal level is deliberately not here. Recalibrating is O1's
- * question, reached from settings as a link, because it is five answers
- * with a visible offset and not a row in a preferences form (requirement
- * 6). One question, one place it is asked.
+ * What the units sub-page writes. Required here and optional in
+ * `calibrationInput`: O1 must let someone finish on one answer, while settings
+ * shows units the person already has, so an absent one would mean nothing.
  */
 export const unitsInput = z.object({
   tempUnit: tempUnitSchema,
@@ -100,21 +84,16 @@ export const unitsInput = z.object({
 });
 
 /**
- * The sharing sub-page's one answer.
- *
- * **Its own schema, because it is its own form** (round 22, item 20:
- * *"Each sub-page is its own small form with its own Save"*). A save on
- * the units page cannot carry a stale sharing default, and the other way
- * round, because neither sends the other's field at all.
+ * The sharing default. Its own schema because it is its own form: a save on the
+ * units page cannot carry a stale sharing default, nor the other way round.
  */
 export const sharingInput = z.object({
   /**
-   * The per-entry toggle's starting position, never a lock: the contract
-   * is "public by default with a per-entry toggle and a per-user default
-   * preference", and this is only the third of those.
+   * The audience a new entry starts at, never a lock: each entry has its own
+   * choice.
    *
-   * The writable subset (D-109, design 131), so nothing can make `groups`
-   * a default before groups ship.
+   * The writable subset (D-109), so nothing can make `groups` a default before
+   * groups ship.
    */
   defaultAudience: writableAudienceSchema,
 });
@@ -180,11 +159,8 @@ export type PublicProfilePress = z.infer<typeof publicProfileInput>;
 export type Preferences = UnitsChoice & SharingChoice;
 
 /**
- * What P2.5 writes: a brand, and optionally which one of that brand's.
- *
- * **Brand required, model optional** — design §AC rule 04. Brand alone is
- * a true answer, and the error copy says so rather than demanding both,
- * because the screen's own caption promises it ("Brand alone is enough").
+ * What P2.5 writes. Brand required, model optional: brand alone is a true
+ * answer, and the screen's caption promises it.
  */
 export const nameIdentityInput = z.object({
   brand: z
@@ -203,31 +179,22 @@ export const nameIdentityInput = z.object({
 });
 export type NameIdentity = z.infer<typeof nameIdentityInput>;
 
-/**
-Which garment to name, alongside the identity to give it.
-*/
 export function nameGarmentInput() {
   return nameIdentityInput.extend({
-    // A ULID, not any non-empty string. Wardrobe item ids are ULIDs and
-    // `closet/inputs.ts` already validates them that way — this is a trust
-    // boundary, and `min(1)` would wave through anything a client sent.
+    // A trust boundary: item ids are ULIDs, so anything else is refused.
     itemId: ulidSchema,
-    // The brand and name the page showed the piece with, as stored, so the
-    // naming is held to them (#1407, design 325): a late copy after a rename
-    // is refused. A tab open across the deploy sends none; a reload does.
+    // The brand and name the page showed, as stored, so the naming is held to
+    // them (#1407): a late copy after a rename is refused.
     shown: shownNameSchema(),
   });
 }
 
-/**
-What the brand field has been typed so far.
-*/
 export const brandPrefixInput = z.object({ brand: z.string().max(60) });
 
 /**
- * Settings › Sharing's "Count my runs in anonymous totals" (D-108 D): the
- * switch's one answer, saved on toggle. Its own schema for `sharingInput`'s
- * reason: it is its own control, and saving it carries nothing else.
+ * Settings › Privacy's "Count my runs in anonymous totals" (D-108 D), saved on
+ * toggle. Its own schema because it is its own control: saving it carries
+ * nothing else.
  */
 export const countInTotalsInput = z.object({
   countInTotals: z.boolean(),

@@ -1,5 +1,5 @@
 /**
- * The read API (design 346): `api.dialed.run`'s `GET /v1/…`. Only the
+ * The API (design 346): `api.dialed.run`'s `/v1/…`. In `src`, only the
  * Worker's entry imports it.
  */
 export { apiDeps } from "./deps";
