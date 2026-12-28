@@ -212,9 +212,8 @@ export function RunnerSearch({
  * the profile says it (the owner, 2026-12-24).
  */
 /**
- * A phrase that never breaks inside: beside the Follow pill a phone's
- * line holds about 22 mono characters, and "since Nov 2026" wrapped with
- * the year alone (R2-FEED-06). Bound, it moves to the next line whole.
+ * A phrase that never breaks inside: beside the pill a phone's line is short,
+ * and "since Nov 2026" would wrap with the year alone.
  */
 function bound(phrase: string): string {
   return phrase.replaceAll(" ", "\u{A0}");

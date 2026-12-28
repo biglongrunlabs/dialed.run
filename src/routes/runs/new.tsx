@@ -26,7 +26,6 @@ At desk it starts where A2's does, an empty rail's track to its right
 (R62·340.1).
 */
 export const Route = createFileRoute("/runs/new")({
-  // D-102's name for the page, in round 30 #4b's words.
   staticData: { savedPage: "Log a run", title: "Log a run" },
   validateSearch: newRunSearch,
   beforeLoad: ({ location }) => requireSession(location),

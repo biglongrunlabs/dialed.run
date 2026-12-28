@@ -24,7 +24,6 @@ import { reviewQueue, runs } from "../../src/db/schema-core";
 import type {
   manualConditions,
   weatherForecasts,
-  weatherObservations,
 } from "../../src/db/schema-weather";
 import {
   SHARED_AUDIENCE,
@@ -70,6 +69,7 @@ import {
   type Slot,
 } from "./dense-data";
 import type { RowsOf, coreTables } from "./tables";
+import type { SeededObservation } from "../../test/weather-rows";
 
 export {
   MAYA,
@@ -102,7 +102,7 @@ export interface R2Object {
 export type CoreRows = RowsOf<typeof coreTables>;
 
 export interface WeatherRows {
-  observations: (typeof weatherObservations.$inferInsert)[];
+  observations: SeededObservation[];
   manual: (typeof manualConditions.$inferInsert)[];
   /**
   The readings Your conditions matches on: Maya's place, now and on.
@@ -527,8 +527,6 @@ function observe(
       precipMm: weather.precipMm,
       condition: weather.condition,
       timeZone: undefined,
-      source: "visualcrossing",
-      fetchedAt: world.now,
     });
   }
 }

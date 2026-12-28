@@ -1,12 +1,9 @@
 import { sql } from "drizzle-orm";
 
-import {
-  weatherForecasts,
-  weatherObservations,
-} from "../../../src/db/schema-weather";
-import { newUlid } from "../../../src/lib/ids";
+import { weatherForecasts } from "../../../src/db/schema-weather";
 import { nowSeconds } from "../../../src/lib/now";
 import { withLocalDb } from "../local-db";
+import { insertObservation } from "../../../test/weather-rows";
 
 /**
  * The weather of every seeded run and forecast hour. No endpoint can make
@@ -61,16 +58,11 @@ The readings a run from `from` to `to` attaches.
 export async function seedPastWeather(from: number, to: number): Promise<void> {
   await withLocalDb(async ({ weather }) => {
     for (const cell of cellsBetween(from, to)) {
-      await weather
-        .insert(weatherObservations)
-        .values({
-          id: newUlid(),
-          ...cell,
-          ...READING,
-          timeZone: SEED_HOME.timeZone,
-          source: "visualcrossing",
-          fetchedAt: nowSeconds(),
-        })
+      await insertObservation(weather, {
+        ...cell,
+        ...READING,
+        timeZone: SEED_HOME.timeZone,
+      })
         // An hour an earlier scenario seeded holds this same reading.
         .onConflictDoNothing();
     }

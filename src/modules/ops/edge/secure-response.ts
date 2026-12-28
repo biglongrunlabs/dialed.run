@@ -8,13 +8,11 @@ import { withSecurityHeaders } from "./security-headers";
  * security headers, reporting CSP violations to our own collector
  * (`./csp-report`).
  *
- * Inline scripts are admitted by this request's `nonce`, unless the page
- * may be stored at the edge (design 163): then by their hashes, read from
- * the page, so the stored copy names no nonce. The same happens when no
- * nonce was minted (an open-web path), whatever the response
- * turned out to be — a not-found or an error page on that path has
- * scripts too, and no nonce on them. Only the scripts carrying that
- * request's `marker` are hashed (SA-L08).
+ * Inline scripts are admitted by this request's `nonce`. An open-web path
+ * has none, because its page may be stored at the edge (design 163): its
+ * scripts are admitted by their hashes, and so are a not-found or an error
+ * page's on that path. Only scripts carrying the request's `marker` are
+ * hashed (SA-L08). An HTML page with a nonce is never left storable.
  */
 export async function secureResponse(
   answered: Response,

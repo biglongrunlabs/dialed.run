@@ -131,7 +131,6 @@ function withFill(held: HeldValues, fill: LinkFill): HeldValues {
   const { category, type } = fill;
   let next =
     category === undefined ? held : withField(held, "category", category);
-  // A type goes in only where it is one of the category's as it now stands.
   const fitting = garmentTypesFor(next.values.category).find(
     (option) => option === type,
   );
@@ -172,10 +171,8 @@ function withEdit<K extends ValueKey>(
 /**
 How often F asks after a read that is still running.
 */
-// Two seconds, as A1 asks after an upload: a read lands in a few seconds
-// to a minute (the fetch ladder, then the model), so a field fills within
-// two seconds of its answer, and the two-minute deadline is sixty asks at
-// most, each one indexed row.
+// A read lands in a few seconds to a minute, so a field fills soon after its
+// answer, and `READ_DEADLINE_S` caps the asks at sixty.
 const POLL_EVERY_MS = 2000;
 
 /**
@@ -183,10 +180,9 @@ const POLL_EVERY_MS = 2000;
  * `READ_DEADLINE_S` from when F opened, which is then a miss. Each answer
  * fills what still waits for it; the state is returned.
  *
- * TanStack Query on a client of its own (the polling case CLAUDE.md
- * allows), handed to `useQuery` rather than through a provider, since
- * nothing else on F shares it. `gcTime: Infinity` leaves no collection
- * timer behind on unmount (`UploadForm`'s reason).
+ * A query client of its own, handed to `useQuery` rather than through a
+ * provider, since nothing else on F shares it. `gcTime: Infinity` leaves no
+ * collection timer behind on unmount (`ScopedQueries` says why).
  */
 function useLinkRead(
   link: GarmentLink | undefined,
@@ -216,7 +212,6 @@ function useLinkRead(
     {
       queryKey: [readId],
       queryFn: isAsking ? () => poll({ data: { readId } }) : skipToken,
-      // `skipToken` alone does not stop the interval: `enabled` does.
       enabled: isAsking,
       refetchInterval: POLL_EVERY_MS,
       // A poll that fails is one ask: the next is two seconds away.

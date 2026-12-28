@@ -32,7 +32,6 @@ export async function withInlineScriptHashes(
   marker: string | undefined,
 ): Promise<{ page: Response; hashes: string[] }> {
   const type = String(response.headers.get("Content-Type"));
-  // With no marker no script is the framework's, so none is admitted.
   if (
     marker === undefined ||
     response.body === null ||

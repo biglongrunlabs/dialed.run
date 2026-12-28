@@ -35,18 +35,16 @@ export interface LinkRoles<Link extends KnownLink = KnownLink> {
  * | `reads` | pinned; brand link not known to fail; retailer link read OK; oldest link           |
  * | `shows` | pinned; brand link read OK and in stock; retailer likewise; brand link; oldest link |
  *
- * Among several links a rule finds, the one read last wins, then the one
- * seen last. "In stock" is "not out of stock": a page whose offers said
- * nothing is not taken to be sold out. A brand link not yet read is what
- * the product reads, so a brand's page that arrives after a retailer's is
- * read once (design 364 §3, `requestReread`); one that fails gives the
- * pick back. It is shown only once it has read OK.
+ * Among several links a rule finds, the newest wins (`byRecency`). "In
+ * stock" is "not out of stock": a page whose offers said nothing is not
+ * taken to be sold out. A brand link not yet read is what the product
+ * reads, so a brand's page that arrives after a retailer's is read once
+ * (design 364 §3, `requestReread`); one that fails gives the pick back. It
+ * is shown ahead of an in-stock retailer only once it has read OK.
  *
- * **Derived at the time of asking, never stored.** Whether a link is the
- * brand's is its domain looked up in `brandDomains` now (`isBrandDomain`),
- * so a change to a
- * brand's list changes every product's roles and rewrites none. The
- * viewer's region plays no part (owner, 2026-12-08, call 6).
+ * **Derived at the time of asking, never stored**, so a change to a brand's
+ * domains changes every product's roles and rewrites none. The viewer's
+ * region plays no part (owner, 2026-12-08, call 6).
  */
 export function linkRoles<Link extends KnownLink>(
   links: readonly Link[],
@@ -91,17 +89,13 @@ export function isBrandDomain(
 
 /**
  * A domain and each it sits under, nearest first: "eu.janji.com",
- * "janji.com", "com". A brand's list names its home domain, and its
- * subdomains are its own.
+ * "janji.com", "com".
  */
 export function domainAndParents(domain: string): string[] {
   const labels = domain.split(".");
   return labels.map((_, index) => labels.slice(index).join("."));
 }
 
-/**
-The last read of `links`, then the last seen; undefined for none.
-*/
 function latest<Link extends KnownLink>(
   links: readonly Link[],
 ): Link | undefined {
@@ -121,9 +115,6 @@ function byRecency(a: KnownLink, b: KnownLink): number {
   );
 }
 
-/**
-Oldest first, then by id.
-*/
 function bySeen(a: KnownLink, b: KnownLink): number {
   return a.firstSeenAt - b.firstSeenAt || a.id.localeCompare(b.id);
 }

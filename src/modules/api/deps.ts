@@ -1,10 +1,7 @@
 /**
- * What `serveApi` runs on in the Worker (design 346): the operation table,
- * the `apiToken` gate over the primary and `API_TOKEN_SECRET`, the
- * `session` gate over the API's own auth instance (design 370 §A3), the
- * limiter, `last_used_at`, and the reporters. Built per request, so each
- * reads the clock once; the token gate's remembered refusals are the
- * isolate's, made on the first request that asks.
+ * What `serveApi` runs on in the Worker. Built per request, so the token
+ * gate and `last_used_at` share one clock reading; the token gate's
+ * remembered refusals are the isolate's, made on first use.
  */
 import { env, primaryCoreDb, waitUntil } from "../../env";
 import { nowSeconds } from "../../lib/now";
@@ -20,9 +17,6 @@ import { operations } from "./operation-table";
 import { isWithinReadLimit } from "./rate-limit";
 import type { ApiDeps } from "./serve";
 
-/**
-The isolate's own state, made on first use.
-*/
 const isolate: { refusals?: RefusalMemory } = {};
 
 export function apiDeps(now = nowSeconds()): ApiDeps {

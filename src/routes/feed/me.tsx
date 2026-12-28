@@ -16,7 +16,6 @@ export const Route = createFileRoute("/feed/me")({
   beforeLoad: async ({ location }) => {
     requireSignedIn(await getSession(), location);
   },
-  // Three independent reads, in parallel, as the tuple they arrive in.
   loader: () =>
     Promise.all([ownProfileQuery(), bellStateFn(), ownAccountQuery()]),
   component: OwnProfilePage,

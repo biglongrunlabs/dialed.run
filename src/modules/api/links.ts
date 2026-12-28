@@ -1,7 +1,7 @@
 /**
  * Add by link (design 378 §B), through the same `enrichment/ops` functions
  * the web's paste calls. A link the web answers `unread` was not read, so
- * here it is a problem (A-04); `startLinkRead` compiles only while it says
+ * here it is a problem (A-04); `linkReadOf` compiles only while it says
  * what each reason is.
  */
 import type { z } from "zod";
@@ -43,7 +43,8 @@ export function linkReadOf(
       return new Refused("RATE_LIMITED", Math.max(1, read.until - now));
     }
     case "failed": {
-      // Its cause is reported already; this one is the caller's 500.
+      // A cause that was thrown is reported already; this one is the
+      // caller's 500.
       throw new Error("a link's read could not be started");
     }
   }

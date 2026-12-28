@@ -1,31 +1,22 @@
 /**
  * TanStack Start's options (the framework reads `startInstance` from this
- * file by name).
+ * file by name). A test cannot import it (it pulls the framework's
+ * entries), so what each adapter decides is in `lib/`.
  *
- * **The auth signals keep their code across a server function's
- * response** (design 133). Start serializes a thrown `Error` as its
- * message alone, so `AUTH_REQUIRED`, `TERMS_NOT_ACCEPTED` and
- * `EMAIL_UNCONFIRMED` reached the client as plain errors and every refusal
- * read as a failure. The adapter is `lib/auth-signal`'s `signalAdapter`,
- * where its decisions are tested; this file is glue, and cannot be
- * imported by a test (it pulls the framework's entries).
+ * Start serializes a thrown `Error` as its
+ * message alone; the adapters carry an auth signal's code, a field
+ * refusal's issues and a control refusal's code to the client.
  *
- * **A field refusal keeps its issues the same way** (R-176, design 171):
- * `lib/field-refusal`'s adapter, so a refusal the server lands on a field
- * (a denied product link) reaches `useFormSubmit` as one, and a control
- * refusal keeps its sentence (`lib/control-refusal`).
- *
- * **A server function answers only this app's own pages** (SA-M1, design
- * 230). The framework applies its CSRF middleware by default only to an
- * app with no `startInstance`, so this file lists it. Filtered to server
- * functions, of every method: a `/_serverFn/*` request whose
- * `Sec-Fetch-Site` is not `same-origin` (or, with no fetch metadata, whose
+ * **A server function answers only this app's own pages** (SA-M1). The
+ * framework applies its CSRF middleware by default only to an app with no
+ * `startInstance`, so this file must list it, for every method: a request
+ * whose `Sec-Fetch-Site` is not `same-origin` (or, without one, whose
  * `Origin` or `Referer` is not this origin) answers 403 before its payload
- * is read. A loader's call during a server render is in-process and is
- * not checked here; `lib/fetch-site` is for that.
+ * is read. A loader's call during a server render is not checked here;
+ * `lib/fetch-site` is for that.
  *
  * **A payload carries data, never a server function** (SA-M25):
- * `lib/refuse-server-fn-argument` comes first, under the framework's key.
+ * `refuseServerFnArgument` comes first, under the framework's key.
  */
 import { createSerializationAdapter } from "@tanstack/react-router";
 import { createCsrfMiddleware, createStart } from "@tanstack/react-start";

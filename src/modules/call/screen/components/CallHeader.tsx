@@ -46,8 +46,9 @@ const FIRST_OTHER = "04:00";
 const LAST_OTHER = "22:00";
 
 /**
- * The header's choices are radio groups outside a form: a pick asks at
- * once, so nothing is in flight, invalid or described.
+ * The header's and the hour sheet's choices are radio groups outside a
+ * form: a pick is never submitted with one, so no field is read-only,
+ * invalid or described.
  */
 function choiceField(name: string): FieldProps {
   return {
@@ -63,9 +64,6 @@ function ignoreInput(): void {
   // A radio's change is handled by `onChange`; there is no text to keep.
 }
 
-/**
-The sheet's three rows (Design 428): the usual start, now, another time.
-*/
 const TIME_CHOICES = ["usual", "now", "other"] as const;
 type TimeChoice = (typeof TIME_CHOICES)[number];
 
@@ -186,10 +184,7 @@ interface SheetPick {
 }
 
 /**
- * The hour sheet (366.4; Design 428): "When", TODAY / TOMORROW as a
- * segment, then the rows USUAL at the runner's usual start, NOW and OTHER
- * TIME, and "Show this hour", which asks for that hour and closes it.
- * Nothing is asked until then.
+ * The hour sheet (Design 428). Nothing is asked until "Show this hour".
  */
 function HourSheet({
   day,
@@ -243,9 +238,8 @@ function HourSheet({
 }
 
 /**
- * The sheet's rows, one radio group: USUAL with its time, NOW (drawn on
- * TOMORROW, unavailable, "Today only"), and OTHER TIME with its select of
- * quarter hours at the row's right. Choosing a time checks OTHER TIME.
+ * The sheet's rows, one radio group. On TOMORROW, NOW is drawn but unavailable.
+ * Choosing a time checks OTHER TIME.
  */
 function TimeRows({
   picked,
@@ -350,9 +344,6 @@ function withChoice(
   };
 }
 
-/**
-The time asked: now, the usual start, or the other time.
-*/
 function askedTime(
   picked: SheetPick,
   usual: string | undefined,

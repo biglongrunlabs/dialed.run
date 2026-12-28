@@ -13,9 +13,8 @@ import {
 } from "../../modules/ops/desk/components/DeskPage";
 
 /**
- * Desk D7 · Codes, its own destination since R55·194 (drawn in R55·200),
- * behind the `/desk` layout's not-found for anyone who is not an
- * operator, and every server function behind `requireAdmin` besides.
+ * Desk · Codes. Behind `/desk`'s not-found gate, and every server
+ * function checks `requireAdmin` besides.
  */
 export const Route = createFileRoute("/desk/codes")({
   loader: async () => accessDeskQuery(),

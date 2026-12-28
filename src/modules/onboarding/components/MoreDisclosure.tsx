@@ -2,26 +2,14 @@ import type { JSX } from "react";
 import { Icon, Spoken } from "../../../ui";
 
 /**
- * "Everything else · N more" — the fold O3 and P2.5 both use.
+ * "Everything else · N more": the fold O3 and P2.5 both use.
  *
- * One component because both screens are long lists a runner should be
- * able to skim, and the second copy arrived by paste: semantic dupes
- * called them a 32-line clone, correctly.
+ * **The label states the real remainder**, never a fixed number, and
+ * nothing renders when nothing is hidden: a disclosure over an empty set
+ * is a control that lies.
  *
- * **The label states the real remainder**, never a number baked into a
- * design (§AA rule 03). **And it renders nothing when nothing is
- * hidden**, because a disclosure over an empty set is a control that lies.
- *
- * **Open, it reads "Fewer"** (round 22, item 25): *"Expanded folds are the
- * same rows, continued, with 'Fewer' at the end. No second style for the
- * revealed part."* It already sits after the rows, so opening the fold
- * puts the revealed rows above it and the control at their end.
- * `aria-expanded` still carries the state, so the name change is the
- * label a sighted runner reads and not the only signal.
- *
- * **Not a pill** (R61·334.2): an underlined text button with the pack's
- * `forward` glyph after its words, as /open-source's disclosures are
- * (R58·290). The glyph turns down while the fold is open.
+ * It sits after the rows, so opening the fold puts them above it. Open,
+ * it reads "Fewer"; `aria-expanded` still carries the state.
  */
 export function MoreDisclosure({
   remaining,

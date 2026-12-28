@@ -24,14 +24,10 @@ import {
 } from "../../modules/safety/functions";
 
 /**
- * H, a runner's profile in the app (round 26 #7, FEED-10), by handle.
- * Signed-in only, and noindex (SAF-14, FEED-1). `/@handle` is the open
- * web's profile now (D-154); this is the one H.
- *
- * The segment may also be a runner's id, the address H had before, which
- * links and specs still use: it redirects to the handle the runner holds
- * now (never from an old handle, D-56). A handle is lowercase and at most
- * 20 characters, so it can never be read as an id.
+ * H, a runner's profile in the app: signed-in only, and noindex. The open
+ * web's is `/@handle` (D-154). The segment may also be a runner's id, which
+ * redirects to the handle they hold now, never from an old handle (D-56).
+ * A handle is at most 20 characters, so it never reads as an id.
  */
 export const Route = createFileRoute("/feed/u/$handle")({
   head: noindexHead,

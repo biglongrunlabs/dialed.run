@@ -25,6 +25,7 @@ import {
   makeVerifiedUser,
   NOW,
   resetTables,
+  SETTLED_AGO,
 } from "./helpers";
 
 /**
@@ -34,6 +35,7 @@ import {
  * observation, so a page with no conditions is the failure's doing.
  */
 const PLACE = { lat: 44.98, lng: -93.27 };
+const STARTED = NOW - SETTLED_AGO;
 const failure = new Error("weather down");
 const report = vi.fn();
 
@@ -49,11 +51,12 @@ A run whose weather is in the cache.
 async function observedRun(userId: string): Promise<string> {
   await makeObservation({
     ...PLACE,
-    startedAt: NOW,
+    startedAt: STARTED,
+    now: NOW,
     tempC: 5,
     feelsLikeC: 3,
   });
-  return makeRun({ userId, ...PLACE });
+  return makeRun({ userId, ...PLACE, startedAt: STARTED });
 }
 
 /**

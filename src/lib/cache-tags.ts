@@ -1,15 +1,10 @@
 /**
  * The tags a public page is stored under at the edge, and what a purge
- * names (design 163, D-154): `entry:<id>`, `runner:<userId>` and
- * `handle:<handle>`.
+ * names (D-154): `entry:<id>`, `runner:<userId>` and `handle:<handle>`.
  *
- * **In `lib` because the writers are everywhere.** A kit is taken back by
- * its runner (`feed`), by a report or a takedown (`safety`), by a ban
- * (`safety`), by leaving (`account`) or by a profile switch
- * (`onboarding`), and `ops` imports `safety` and `onboarding`, so they
- * cannot import the tags from `ops`. The page headers (`ops`) and the
- * purges read the same three functions here, so a page cannot be stored
- * under a tag no purge names.
+ * In `lib` because `safety/rules` builds them and `ops/public-web`, which
+ * purges by them, imports `safety/rules`. Pages and purges read the same
+ * functions, so a page cannot be stored under a tag no purge names.
  */
 
 /**
@@ -28,22 +23,19 @@ export function runnerCacheTag(userId: string): string {
 }
 
 /**
- * The tag naming the page at one handle's path, `/@<handle>`, public or
- * not (design 163): what a purge names when a profile is made public, so
- * the not-public page cached there gives way within the purge rather than
- * the TTL. It says nothing about who holds the handle, or whether anyone
- * does — the path already said the handle. `handle` is the normalized one
- * (lowercase), so `/@Maya` and `/@maya` share it.
+ * The tag naming the page at `/@<handle>`, public or not, so the not-public
+ * page goes when a profile is made public. It says nothing about whether
+ * anyone holds the handle. `handle` is the normalized one, so `/@Maya` and
+ * `/@maya` share it.
  */
 export function handleCacheTag(handle: string): string {
   return `handle:${handle}`;
 }
 
 /**
- * Purges these tags from the edge, in the background (design 163, D-154):
- * it never throws and never delays the write that asked (law 5). `ops`'
- * `purgePublicPages`, handed to the writers that cannot import `ops`, and a
- * spy in a test.
+ * Purges these tags in the background: it never throws and never delays the
+ * write that asked (law 5). Handed to the writer, whose caller picks how the
+ * purge is counted (`ops`' `purgePublicPagesFor` or `purgePublicPages`).
  */
 export type PurgeTags = (tags: readonly string[]) => void;
 
@@ -73,12 +65,9 @@ export function profileCacheTags(
 }
 
 /**
- * The kits and runners a purge names, read back from its tags (design
- * 163 step 8): what the public photo reconcile works through when a
- * purge goes out, so every path that takes a page back takes its
- * photos' copies back too, with no second call to forget. The prefixes
- * are the builders' own, so a tag cannot be built one way and read
- * another. A handle's tag names a path, not a kit or a runner, and is
+ * The kits and runners a purge names, read back from its tags: the public
+ * photo reconcile works through them, so every path that takes a page back
+ * takes its photos' copies back too. A handle's tag names neither, and is
  * left out.
  */
 export interface TaggedScope {

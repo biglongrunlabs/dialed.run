@@ -5,9 +5,6 @@ import type { ViewerZone } from "../../../lib/dates";
 import type { TempUnit } from "../../../lib/contracts";
 import { AddPiece, type AddPieceProps } from "./AddPiece";
 
-/**
- * F's heading (Design 390.1), here the sheet's title.
- */
 const HEADING = "Add a piece";
 
 export interface AddPieceSheetState {

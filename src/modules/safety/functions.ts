@@ -1,12 +1,10 @@
 /**
- * Server-function glue: zod-validates every input, resolves the session,
- * then delegates. Route files import from here and only from here — no
- * business logic lives in `src/routes/safety/`.
+ * Server-function glue: validates every input, resolves the session, then
+ * delegates.
  *
- * Nothing in this file can be imported by a test (R-41: `createServerFn`
- * drags TanStack Start's virtual entries in with it), which is why the
- * schemas live in `./inputs` and every decision lives in a sibling that a
- * test can reach.
+ * No test can import this file (R-41: `createServerFn` drags TanStack Start's
+ * virtual entries in with it), so the schemas live in `./inputs` and every
+ * decision lives in a sibling that a test can reach.
  */
 import { createServerFn } from "@tanstack/react-start";
 
@@ -281,8 +279,9 @@ export const unblockTakedownRequesterAction = createServerFn({
   });
 
 /**
- * Review's "Record the NCMEC report" (C12): the report's year is set from
- * now. Admin-only; the clock lives in `quarantine.ts`.
+ * Review's "Record the NCMEC report" (C12): the record is kept at least a
+ * year from the first recording, and a correction keeps that time.
+ * Admin-only; the clock lives in `quarantine.ts`.
  */
 export const recordNcmecReportAction = createServerFn({ method: "POST" })
   .validator((input: unknown) => ncmecReportInput().parse(input))
@@ -346,9 +345,6 @@ export const denyDomainAction = createServerFn({ method: "POST" })
     return { denied: true };
   });
 
-/**
- * Desk · Domains (#1166): takes a domain off the denylist. Admin-only.
- */
 export const undenyDomainAction = createServerFn({ method: "POST" })
   .validator((input: unknown) => undenyDomainInput().parse(input))
   .handler(async ({ data }) => {
@@ -357,10 +353,6 @@ export const undenyDomainAction = createServerFn({ method: "POST" })
     return { undenied: true };
   });
 
-/**
- * Desk · Domains (#1166): every denied domain, for the list under the
- * form. Admin-only.
- */
 export const deskDomainsQuery = createServerFn({ method: "GET" }).handler(
   async () => {
     requireAdmin(await verifiedUserId());
@@ -446,7 +438,7 @@ export const reviewHandleAction = createServerFn({ method: "POST" })
   });
 
 /**
-Round 27 #16: the handle becomes `@runner_NNNNNN`, with a reason.
+Rename: the handle becomes `@runner_` and six digits, with a reason.
 */
 export const forceRenameAction = createServerFn({ method: "POST" })
   .validator((input: unknown) => forceRenameInput().parse(input))

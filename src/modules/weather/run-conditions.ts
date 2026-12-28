@@ -1,11 +1,9 @@
 /**
  * A run's conditions, derived from the weather cache and the runner's own
  * band: the starting hour's reading and the span over every hour it
- * touched. Moved here from `feed/conditions/conditions.ts` (design 189) so the
- * weather module can build the copy of a run's conditions it writes to
- * core (`run_conditions`, D-175) from the same derivation the feed reads,
- * rather than a second copy of it. `feed` imports `weather`, never the
- * reverse, so the derivation lives on this side.
+ * touched. The feed and the copy written to core (`run_conditions`, D-175)
+ * share it. It lives here because `feed` imports `weather`, never the
+ * reverse.
  */
 import { isTimeZone } from "../../lib/dates";
 import { pointSpan } from "../../lib/contracts";
@@ -32,15 +30,10 @@ export interface Locatable {
 }
 
 /**
- * A stored zone as a field to spread, present only if this runtime's
- * `Intl` accepts it (R-96). The column is text written from a third
- * party's response; checked again here so an unusable one can never reach
- * a formatter and throw at render time.
- *
- * A field to spread rather than `timeZone: undefined`, so conditions with
- * no zone are exactly the object they were before the column existed —
- * the difference `toStrictEqual` sees, and so does anything that
- * serialises the object.
+ * A stored zone as a field to spread, present only if this runtime's `Intl`
+ * accepts it (R-96): the text came from a third party, and an unusable one
+ * would throw at render time. Absent rather than `undefined`, which
+ * `toStrictEqual` and serialisers can tell apart.
  */
 export function zoneField(stored: string | null): { timeZone?: string } {
   return isTimeZone(stored) ? { timeZone: stored } : {};
@@ -51,20 +44,15 @@ export function zoneField(stored: string | null): { timeZone?: string } {
  * each run's own band.
  *
  * **A band belongs to its run only** (B1). It is read by run id, never by
- * cell, and it wins over the cell for that run — it is what the runner
- * chose for it. A legacy `source='manual'` row still in the cache is
- * somebody's band, not the weather, so the cell read skips it. Bands come
- * back tagged `manual`; callers that aggregate (consensus, coverage) must
- * exclude them — per-run display may show them.
+ * cell, and it wins over the cell for that run: it is what the runner chose
+ * for it. Bands come back tagged `manual`; callers that aggregate must
+ * exclude them, and per-run display may show them.
  */
 export async function conditionsForRuns(
   batch: readonly Locatable[],
 ): Promise<Map<string, Conditions>> {
-  // Every hour the run touched, not just the one it began in. The walk is
-  // `runHourKeys` from the weather module rather than a local copy,
-  // because `attach.ts` uses the same one to decide which hours to
-  // *resolve* — a second copy of the rounding or the cap would let the
-  // reader look for an hour the writer never fetched.
+  // Every hour the run touched, by the walk `attach.ts` resolves hours with:
+  // a second copy could look for an hour the writer never fetched.
   const spans = batch.flatMap((run) =>
     run.lat === null || run.lng === null
       ? []
@@ -73,11 +61,7 @@ export async function conditionsForRuns(
           keys: runHourKeys(run.lat, run.lng, run.startedAt, run.durationS),
         },
   );
-  // Keyed by cache cell rather than collected into a list: a run spans up
-  // to six hours and a page holds two hundred runs, so a linear scan per
-  // key is twelve hundred passes over the rows for an answer a lookup
-  // gives directly. The cache holds real observations only: a band a
-  // runner set lives in `manual_conditions`, read below (contracts.md).
+  // Keyed by cache cell, since a page of runs asks for hundreds of cells.
   const byCell = new Map<string, ObservationRow>();
   const cells = await observationsAtCells(spans.flatMap(({ keys }) => keys));
   for (const row of cells) {
@@ -115,10 +99,8 @@ export async function conditionsForRuns(
       byCell.get(cellKey(key.latR, key.lngR, key.hourBucket)),
     );
     const [start] = hourRows;
-    // The starting hour is what `tempC`/`feelsLikeC` mean, so a run
-    // missing it has no conditions at all — the behaviour before this
-    // lane, kept. A run missing only its *later* hours still answers, over
-    // the hours that did resolve.
+    // `tempC`/`feelsLikeC` mean the starting hour, so a run missing it has no
+    // conditions. One missing only *later* hours still answers.
     if (start === undefined) continue;
     const hours = hourRows.flatMap((row) => (row === undefined ? [] : [row]));
     result.set(runId, {

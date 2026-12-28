@@ -32,7 +32,6 @@ export const Route = createFileRoute("/closet/$itemId")({
     viewerUnitsQuery,
     bellStateFn,
   ),
-  // Round 55 · 185: the missing thing named, in its own column.
   notFoundComponent: PieceNotFoundPage,
   component: GarmentDetailPage,
 });

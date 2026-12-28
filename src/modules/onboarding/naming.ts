@@ -19,10 +19,8 @@ export interface NameableItem {
   */
   label: string;
   /**
-   * `TOP · GENERIC`, the Z language verbatim. Design §AC rule Q5: a named
-   * row's subtitle becomes the product's type; until then it says what the
-   * category is and that nothing more is known. Its facts, which `Dotted`
-   * draws with the dot and says with a comma (#1639 A10).
+   * The row's second line, as facts `Dotted` draws with a dot and says with a
+   * comma: `TOP · GENERIC`, or `SMARTWOOL · NO MODEL`.
    */
   subtitle: readonly string[];
   /**
@@ -40,26 +38,13 @@ export interface NamingOffer {
 }
 
 /**
- * What P2.5 shows: every generic garment in the closet, in closet order.
+ * What P2.5 shows: every generic garment in the closet, in closet order. None
+ * is filtered out by a guess at favourites (design §AC rule 01). That rule
+ * ranks pieces worn on tagged runs first, but tagging is cut from v1 (D-13), so
+ * this is rule 02's one flat list.
  *
- * **Every generic row is offered, and the order carries the suggestion —
- * never a filter** (design §AC rule 01, the same doctrine as §AA's one
- * list). A badge claiming to know a stranger's favourites would be the app
- * asserting something it has not earned.
- *
- * **Design ranks rows worn on a tagged run first, and in v1 none are.**
- * Rule 01 sorts by evidence the runner supplied at O4 — and O4 is bulk
- * history import, explicitly out of scope for this packet (D-13). Rule 02
- * is the branch that covers it: *"With no tagged runs the first heading is
- * absent — not empty. One flat list, closet order."* So v1 always takes
- * the fallback, and the ranked half arrives with O4 rather than being
- * stubbed now against a signal that is always zero.
- *
- * Named pieces are absent rather than shown as done: P2.5 runs once,
- * immediately after the tap list, so in practice everything is generic —
- * and the closet nudge, not this screen, is what follows up later. "Named"
- * is `namedResult`'s answer, so a row reads the same on the offer as in
- * the result it left behind.
+ * A named piece is left out, by `namedResult`'s answer, so a row reads the same
+ * here as in the result it left behind.
  */
 export async function namingOffer(
   db: Db,
@@ -75,14 +60,9 @@ export async function namingOffer(
 }
 
 /**
- * The Z language verbatim — `categoryLabel + " · GENERIC"`, as its facts.
- *
- * One function because two places say it: the offer list, and a row that
- * has not been named. A row must read identically wherever it appears, and
- * two copies of a separator is how one of them ends up with an en dash.
- *
- * Normal case because it renders in mono, which uppercases in CSS and
- * leaves the accessible name readable.
+ * The Z language's `TOP · GENERIC`, as its facts. Normal case because it
+ * renders in mono, which uppercases in CSS and leaves the accessible name
+ * readable.
  */
 function genericSubtitle(
   category: WardrobeItemRow["category"],
@@ -91,9 +71,8 @@ function genericSubtitle(
 }
 
 function toNameable(view: ClosetItemView): NameableItem {
-  // What the row says is `namedResult`'s, so a brand-only row still on
-  // offer reads "SMARTWOOL · NO MODEL" when the page loads again, as its
-  // answer did (rule 04, #1509), not "TOP · GENERIC".
+  // `namedResult`'s words, so a brand-only row still on offer reads "SMARTWOOL
+  // · NO MODEL" after a reload too.
   const { label, subtitle, shown } = namedResult(view.item);
   return { itemId: view.item.id, label, subtitle, shown };
 }
@@ -125,11 +104,8 @@ export interface NamedResult {
 }
 
 /**
- * **Design's three payout lines cannot be told in v1** (§AC3, recorded as
- * R-54): nothing writes `products.type` until lane 107's enrichment lands,
- * no read counts the owners of a product, and "your 3 tagged runs" needs
- * O4. So this states what actually happened and nothing more — on the one
- * screen whose entire job, in design's own words, is to be believed.
+ * States only what the row holds. Design's three payout lines (§AC3) need a
+ * product type, an owner count and tagged runs, and this reads none of them.
  */
 export function namedResult(row: WardrobeItemRow): NamedResult {
   return { ...namedLines(row), shown: { brand: row.brand, name: row.name } };
@@ -137,11 +113,6 @@ export function namedResult(row: WardrobeItemRow): NamedResult {
 
 function namedLines(row: WardrobeItemRow): Omit<NamedResult, "shown"> {
   const brand = row.brand;
-  // Three states, and each is one a row can actually be in. An earlier
-  // version read `row.brand ?? ""`, whose fallback no input could reach —
-  // and reaching for it would have printed a leading " · " anyway. Asking
-  // the question in the order the row answers it removes the branch
-  // instead of suppressing it.
   if (brand === null) {
     return {
       label: row.name,
@@ -160,12 +131,9 @@ function namedLines(row: WardrobeItemRow): Omit<NamedResult, "shown"> {
 }
 
 /**
- * Brand and model suggestions for the row being named, in one round trip.
- *
- * Both come off the same typed brand: the curated seed list answers "which
- * brand", and that brand's known products answer "which one of theirs" —
- * design's chip row, "typed only if none fit". One query pair per brand
- * keystroke rather than two, because they are one question.
+ * Brand and model suggestions for the row being named, in one round trip
+ * because both come off the same typed brand: the brands it is a prefix of,
+ * curated ones first, and that brand's known products.
  */
 export async function namingSuggestions(
   db: Db,

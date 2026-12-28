@@ -39,8 +39,8 @@ const WINDOW_MAX = 366;
 const BANDS_MAX = 61;
 
 /**
-The days the Call is asked for (`call/ask`'s, which a test holds this to).
-*/
+ * `call/ask`'s days, which a test pins this to.
+ */
 const callDays = ["today", "tomorrow"] as const;
 
 /**
@@ -88,9 +88,6 @@ function coverageSchema() {
   );
 }
 
-/**
-One piece of the kit, and the evidence it is worn on.
-*/
 function kitPieceSchema() {
   return z.strictObject({
     pieceId: apiIdSchema(),
@@ -99,9 +96,6 @@ function kitPieceSchema() {
   });
 }
 
-/**
-"Why not the X?", and its answer.
-*/
 function whyNotSchema() {
   return z.strictObject({
     pieceId: apiIdSchema(),
@@ -163,9 +157,6 @@ function callStateSchema() {
   });
 }
 
-/**
-`GET /v1/call`: the count, or the Call, by `state`.
-*/
 export function apiCallSchema() {
   return z.strictObject({
     data: z.discriminatedUnion("state", [

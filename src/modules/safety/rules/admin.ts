@@ -1,30 +1,19 @@
 /**
- * Who may review. One gate, deliberately.
+ * Who may review: the one admin gate.
  *
- * CLAUDE.md's worked example is auth: four private copies of the same check
- * became three incompatible error types before anyone noticed. This module
- * adds a second privilege question to the app, so it gets one
- * implementation from the start rather than after the same lesson.
- *
- * **A secret, not a column** (owner's call, 2026-09-15). For a solo
- * operator the list has one entry, and a privilege bit that lives in a
- * deploy is harder to change by accident than one that lives in a row.
- * The cost is honest and stated: adding an admin is a deploy.
+ * **A secret, not a column** (owner, 2026-09-15): a privilege that lives in a
+ * deploy is harder to change by accident than one in a row. Adding an admin is
+ * a deploy.
  */
 import { env } from "../../../env";
 import { rowIdSchema } from "../../../lib/ids";
 
 /**
- * Thrown when a non-admin reaches an admin surface. Distinct from
- * `AuthRequiredError`: that one means "sign in", which is an invitation.
- * This one means "no", and a route that confuses them would offer a signed
- * -in stranger a login page in an endless loop.
+ * Thrown when a non-admin reaches an admin surface. Not `AuthRequiredError`,
+ * which invites a sign-in: that would loop a signed-in stranger.
  */
 export class AdminRequiredError extends Error {
   constructor() {
-    // There was an `isAdminRequired = true` field here as well. Nothing
-    // read it — `isAdminRequired` below is an `instanceof` check — so it
-    // was a second way to ask a question only one way was ever asked.
     super("admin only");
   }
 }
@@ -34,19 +23,11 @@ export function isAdminRequired(error: unknown): error is AdminRequiredError {
 }
 
 /**
- * The configured admin ids.
+ * The configured admin ids. Read on every call: a module-scope read of `env`
+ * breaks the client-bundle rule.
  *
- * Read on every call rather than captured in a module-scope constant: a
- * module-scope read of `env` is exactly what CLAUDE.md's client-bundle rule
- * forbids, and the parse is a string split over a list of one.
- *
- * An unset or empty `ADMIN_USER_IDS` yields no admins, which fails closed —
- * the review page is unreachable rather than open to everyone. That is the
- * right way round for a misconfiguration: a moderation queue nobody can
- * open is a nuisance, and one anybody can open is a breach.
- *
- * An entry that is no row's id (empty, or longer than one) names no
- * account, so it names no admin: nothing is owed or mailed to it.
+ * Unset or empty yields no admins, so it fails closed. An entry that is no
+ * row's id names no account, so nothing is owed or mailed to it.
  */
 export function adminUserIds(): readonly string[] {
   const configured: unknown = env.ADMIN_USER_IDS;

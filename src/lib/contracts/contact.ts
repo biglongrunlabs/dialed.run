@@ -6,8 +6,7 @@
  * that drifts. `test/architecture/contact-addresses.test.ts` fails on a
  * literal anywhere else in `src/`.
  *
- * Every `@dialed.run` address forwards to the owner (decision D-62), so
- * both reach a person.
+ * Both are delivered to one mailbox a person reads (D-210).
  */
 
 /**

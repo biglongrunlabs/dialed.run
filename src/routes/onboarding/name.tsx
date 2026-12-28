@@ -28,9 +28,6 @@ export const Route = createFileRoute("/onboarding/name")({
   component: NamePage,
 });
 
-/**
-The tap list's pieces to name, and the drafts a paste has made, at once.
-*/
 async function offerAndDrafts() {
   const [offer, drafts] = await Promise.all([
     namingOfferQuery(),

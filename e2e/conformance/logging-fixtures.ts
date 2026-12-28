@@ -1,4 +1,4 @@
-import { eq, inArray } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 import type { Page } from "@playwright/test";
 
 import { user } from "../../src/db/schema-auth";
@@ -16,6 +16,7 @@ import { nowSeconds } from "../../src/lib/now";
 import { accountEmail } from "../support/accounts";
 import type { DemoAccount } from "../support/accounts";
 import { withLocalDb } from "../support/local-db";
+import { insertObservation } from "../../test/weather-rows";
 
 /**
  * What the logging lane's conformance specs seed: a run in the boards' own
@@ -118,24 +119,18 @@ export async function seedRun(
     });
     if (!options.observed) return;
     const hourBucket = Math.floor(startedAt / 3600);
-    await weather
-      .insert(weatherObservations)
-      .values({
-        id: newUlid(),
-        latR: LAT,
-        lngR: LNG,
-        hourBucket,
-        tempC: 5,
-        feelsLikeC: 2,
-        humidity: 88,
-        windKph: 14,
-        precipMm: 1,
-        condition: "light rain",
-        timeZone: "America/Chicago",
-        source: "visualcrossing",
-        fetchedAt: nowSeconds(),
-      })
-      .onConflictDoNothing();
+    await insertObservation(weather, {
+      latR: LAT,
+      lngR: LNG,
+      hourBucket,
+      tempC: 5,
+      feelsLikeC: 2,
+      humidity: 88,
+      windKph: 14,
+      precipMm: 1,
+      condition: "light rain",
+      timeZone: "America/Chicago",
+    }).onConflictDoNothing();
   });
   seeded.runIds.push(runId);
   return runId;
@@ -155,31 +150,26 @@ export async function seedObservation(
       tempC: reading.tempC,
       feelsLikeC: reading.tempC - 3,
       precipMm: reading.precipMm,
-      fetchedAt: nowSeconds(),
     };
     // Upserted: a cell a previous run left behind takes this reading, and
     // its id is the one handed back to take out.
-    const [row] = await weather
-      .insert(weatherObservations)
-      .values({
-        id: newUlid(),
-        latR: LAT,
-        lngR: LNG,
-        hourBucket,
-        humidity: 80,
-        windKph: 10,
-        condition: "overcast",
-        timeZone: "America/Chicago",
-        source: "visualcrossing",
-        ...values,
-      })
+    const [row] = await insertObservation(weather, {
+      latR: LAT,
+      lngR: LNG,
+      hourBucket,
+      humidity: 80,
+      windKph: 10,
+      condition: "overcast",
+      timeZone: "America/Chicago",
+      ...values,
+    })
       .onConflictDoUpdate({
         target: [
           weatherObservations.latR,
           weatherObservations.lngR,
           weatherObservations.hourBucket,
         ],
-        set: values,
+        set: { ...values, fetchedAt: sql`excluded.fetched_at` },
       })
       .returning({ id: weatherObservations.id });
     if (row === undefined) throw new Error("no observation seeded");

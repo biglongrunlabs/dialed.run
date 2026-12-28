@@ -20,22 +20,13 @@ import type { ControlAction, FieldProps } from "../../../ui";
 import { whileFresh } from "../../../lib/seen-revision";
 
 /**
- * What a switch that saves as it changes says once the save lands
- * (D-185; R54·166.3: "a 'Saved' status is announced"). The period is every
- * other status's.
+ * What a switch that saves as it changes says once the save lands (D-185).
  */
 export const SAVED_STATUS = "Saved.";
 
-/**
- * The tags beside a switch (Design 382): SAVED once its save lands, NOT
- * SAVED once it has failed and flipped back.
- */
 export const SAVED_TAG = "Saved";
 export const NOT_SAVED_TAG = "Not saved";
 
-/**
-What the latest press of a switch came to, for its tag.
-*/
 export type SwitchOutcome = "saved" | "failed";
 
 /**
@@ -61,20 +52,15 @@ export function SwitchTagScope({
 }
 
 /**
- * A settings switch's save: `useControlAction`, with the kicker every such
- * switch takes (`Not changed`), and a status that says "Saved." on
- * success as well as the cause on failure. The hook itself only speaks on
- * failure, since most controls (Useful, Follow) show their outcome; a
- * switch's outcome is only its own position, so it is said.
+ * A settings switch's save: `useControlAction`, with a status that also
+ * says "Saved.", since a screen reader otherwise hears only the switch's
+ * position (its tag is drawn, not said). The status clears as each attempt
+ * starts, so a second save is announced again.
  *
- * The status clears as each attempt starts, so a second save that lands
- * is announced again rather than left as the same words.
- *
- * **The switch moves as it is pressed** (Design 382: on a failure "the
- * switch flips back"): `asked` is what the press asked for, which the
- * switch shows while the save is in flight, and the saved state again once
- * it is not. What is written under a switch still follows the saved state.
- * `tag` is the press's outcome while this switch is the page's latest.
+ * **The switch moves as it is pressed**: it shows `asked` while the save
+ * is in flight, and the saved state once it is not. What is written under
+ * a switch follows the saved state. `tag` is the press's outcome while
+ * this switch is the page's latest.
  */
 export function useSavedSwitch<TArgs extends unknown[]>({
   action,
@@ -150,9 +136,6 @@ function useSwitchTag(): { isLatest: boolean; claim: () => void } {
   };
 }
 
-/**
-A switch's tag, drawn beside it: SAVED, NOT SAVED, or nothing.
-*/
 export function switchTag(
   outcome: SwitchOutcome | undefined,
 ): JSX.Element | undefined {
@@ -164,10 +147,9 @@ export function switchTag(
 
 /**
  * Where a switch's status goes. A screen has one status region
- * (Accessibility Contract rule 08): Privacy holds it for its form and its
- * switches together and passes `onAnnounce`, as W3's blur does
- * (`PhotoBlur`'s `onAnnounce`). A switch alone on its surface (A3's sheet,
- * Notifications) has no region above it, so it draws its own.
+ * (Accessibility Contract rule 08): Privacy holds it and passes
+ * `onAnnounce`; a switch alone on its surface (A3's sheet, Notifications)
+ * draws its own.
  */
 export function SwitchStatus({
   status,
@@ -184,13 +166,12 @@ export function SwitchStatus({
 
 /**
  * Hands a status up to the screen's one region each time it changes, and
- * never as it mounts. A mount has said nothing yet, and NEW RUNS remounts
- * when the profile switch saves (it is keyed by the profile's state), so
+ * never as it mounts: NEW RUNS remounts when a profile switch saves, and
  * forwarding its first, empty status would wipe the switch's "Saved."
- * from the region before it is heard.
+ * before it is heard.
  *
- * From an effect, not during render: setting the page's state while a
- * child renders is the one thing React will not have.
+ * From an effect, because a child may not set the page's state while it
+ * renders.
  */
 function useAnnounced(
   status: string,
@@ -235,21 +216,16 @@ type SavedSwitchRowProps = Readonly<{
 }>;
 
 /**
- * One setting that saves as it switches (D-185): its status, the switch
- * at its row's right with its tag, whatever describes it (`children`,
- * given the saved position), and `Not changed` under them when a save
- * fails. The switch moves as it is pressed and flips back if the save
- * fails (Design 382); the words beneath follow the saved state, never one
+ * One setting that saves as it switches (D-185). `children` is given the
+ * saved position, not the pressed one, so its words never say something
  * the server has not agreed to.
  *
  * `describedBy` names what describes the switch: the line `children`
- * draws (anonymous totals), or a line the caller draws above it
- * (Notifications' "when").
+ * draws, or a line the caller draws above it.
  */
 export function SavedSwitchRow(props: SavedSwitchRowProps): JSX.Element {
-  // The saved value can arrive after the first render: Back to a settings
-  // page draws the route's cached data, then its reload. The switch
-  // follows the newer saved value rather than keeping the first one.
+  // The saved value can arrive late: Back to a settings page draws the
+  // route's cached data, then its reload.
   const [isOn, setIsOn] = useFollowedState(
     props.initial,
     props.initialRevision,
@@ -291,9 +267,6 @@ export function SavedSwitchRow(props: SavedSwitchRowProps): JSX.Element {
   );
 }
 
-/**
-What a save held to a revision answers: the revision it left.
-*/
 export interface SavedRevision {
   revision: number;
 }
@@ -319,11 +292,9 @@ export function useFollowedState<T>(
 }
 
 /**
- * The revision a control holds as the state its screen saw (design 321,
- * #1403): the loaded one, the one each save answers after it, and a newer
- * loaded one when the page is read again. `save` runs a press, keeps what
- * it answers, and on a refusal asks the page to read itself again
- * (`onStale`), since the press was refused for holding an old revision.
+ * The revision a control holds as the state its screen saw: the loaded
+ * one, then the one each save answers. A refused `save` asks the page to
+ * read itself again (`onStale`), since the revision it held was old.
  */
 export function useSeenRevision(initial: number): {
   seen: number;
@@ -343,10 +314,8 @@ export function useSeenRevision(initial: number): {
 }
 
 /**
- * A saved-on-toggle switch's field props: described by its sub-line,
- * read-only while its save is in flight, and never invalid — it has no
- * validation, so its input handler has nothing to clear. Every saved
- * switch shares it: `SavedSwitchRow` and the PUBLIC PROFILE pair.
+ * A saved-on-toggle switch's field props. It has no validation, so it is
+ * never invalid and its input handler has nothing to clear.
  */
 export function toggleFieldProps(
   hintId: string,
@@ -361,10 +330,6 @@ export function toggleFieldProps(
   });
 }
 
-/**
- * The switch has no validation to clear: `FieldProps` asks for an input
- * handler, and a saved-on-toggle box has nothing for it to do.
- */
 function noop(): void {
   // Nothing to clear.
 }

@@ -33,9 +33,6 @@ export function rowWhere<TTable extends SQLiteTable>(
 
 const COMMA = sql`, `;
 
-/**
-The value a column takes: the one given, else its default, else NULL.
-*/
 function valueFor(column: SQLiteColumn, value: unknown): SQL {
   if (value !== undefined) return toSql(column, value);
   if (column.default !== undefined) return toSql(column, column.default);

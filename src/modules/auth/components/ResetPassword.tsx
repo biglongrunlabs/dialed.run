@@ -12,11 +12,9 @@ import { ResetLinkExpired } from "../credentials";
 const LINK_CLASS = `target ${INK_PILL} no-underline`;
 
 /**
- * Design 346's line on the done screen: a reset signs every session out
- * but revokes no read token, and the page, signed out, cannot list them
- * (the reset email does). A placeholder until Design's words (#1655;
- * owner, 2026-12-11), shown to every runner, since the page cannot tell
- * whether they made one. Its link opens API tokens through log-in.
+ * A reset revokes no read token, and this page, signed out, cannot tell whether
+ * the runner made one: so everyone sees the line. Placeholder words until
+ * Design's (#1655).
  */
 export const RESET_TOKENS_WORDS = {
   before:
@@ -43,10 +41,8 @@ function RunOut(): JSX.Element {
 }
 
 /**
- * ACC-4's second step: the link's page, where the new password is set
- * (undrawn: design deltas). The link is single use and lives an hour, and
- * spending it signs every session out, so the way on is Log in. A link
- * with no token has run out before anything is typed.
+ * ACC-4's second step: the link's page, where the new password is set. Spending
+ * the link signs every session out, so the way on is Log in.
  */
 export function ResetPassword({
   token,
@@ -94,8 +90,8 @@ function ResetForm({
 
   if (outcome === "set") {
     return (
-      // A receipt, so the MONO kicker over the title, as every signed-out
-      // receipt has (R55·181); its word is RESET (R57·258, #676).
+      // A receipt, so its kicker sits over the title, as on every signed-out
+      // receipt.
       <SignedOutReceipt kicker="Reset" title="Password set">
         <div data-part="reset-done" className="flex flex-col gap-6">
           <FormStatus>{form.status}</FormStatus>

@@ -1,21 +1,11 @@
 /**
- * Conditions for the feed lane, assembled from the weather module's cache
- * reads (design 173). Only `modules/weather` touches `dialed-weather`
- * (docs/architecture.md); this file decides which cells a run touched and
- * what its conditions are, and asks weather for the rows. The cache-key
- * shape (lat/lng rounded to 2dp + hour bucket) is the frozen contract in
- * docs/contracts.md, not this file.
+ * Conditions for the feed, over the weather module's reads. Only
+ * `modules/weather` touches `dialed-weather` (docs/architecture.md), and it
+ * derives a run's conditions too (`weather/run-conditions.ts`).
  *
- * dialed-core and dialed-weather are separate D1 databases, so there is no
- * SQL join: observations are resolved by unique-index seeks on
- * (lat_r, lng_r, hour_bucket), never by scanning dialed-weather.
- *
- * Pure classification/formatting helpers (precipClassOf, bandFloorC,
- * bandLabel, formatTemp) live in lib/contracts/temperature.ts, not here — this file
- * reaches `env` through the weather barrel, and a route component that
- * value-imports anything from an env-touching file breaks the client build
- * (Vite/Rolldown must resolve `cloudflare:workers` even for bindings the
- * component never uses).
+ * This file reaches `env` through the weather barrel, so a component may not
+ * import a value from it: the client build would have to resolve
+ * `cloudflare:workers`. Pure helpers live in lib/contracts/temperature.ts.
  */
 import { inArray } from "drizzle-orm";
 import type { DrizzleD1Database } from "drizzle-orm/d1";
@@ -32,29 +22,21 @@ import {
 } from "../../weather";
 import type { ForecastFetch } from "../../weather";
 
-/** The core D1 handle. Callers hold their own — consensus takes one as
- * an argument so the cron can pass a non-request binding. */
 type CoreDb = DrizzleD1Database;
 
 export { pointSpan } from "../../../lib/contracts";
 export type { Conditions, ConditionsSpan } from "../../../lib/contracts";
 
 /**
- * A batch of runs' conditions, by run id. The derivation is the weather
- * module's (`weather/run-conditions.ts`, design 189), which also writes the
- * copy the consensus reads; the feed keeps its old name for it.
+ * A batch of runs' conditions, by run id: the weather module's derivation
+ * (`weather/run-conditions.ts`), under the feed's name for it.
  */
 export const observationsForRuns = conditionsForRuns;
 
 /**
- * Resolve observations for a set of entries, by way of their runs.
- *
- * The two steps exist because `DIALED_CORE` and `DIALED_WEATHER` are
- * separate databases and D1 cannot join across them (CLAUDE.md law 8c), so
- * the entry -> run -> observation walk is assembled in code. Three call
- * sites had it copy-pasted — consensus, the verdict band counts, and the
- * item wear stat — which is three chances to forget that `lat`/`lng` can be
- * null or that the run select needs `startedAt` for the cache key.
+ * Observations for a set of entries, by way of their runs. Assembled in code
+ * because `DIALED_CORE` and `DIALED_WEATHER` are separate databases and D1
+ * cannot join across them (law 8c).
  */
 export async function observationsForEntries(
   database: CoreDb,
@@ -70,8 +52,8 @@ async function runsOfEntries(
   database: CoreDb,
   entries: readonly { runId: string }[],
 ) {
-  // In chunks: the list can be a whole consensus window of entries, and
-  // D1 refuses more than 100 bound parameters in one statement.
+  // In chunks: the list can be a runner's last 200 entries, and D1 refuses
+  // more than 100 bound parameters in one statement.
   return readInChunks(
     entries.map((entry) => entry.runId),
     (runIds) =>
@@ -185,22 +167,15 @@ export async function currentConditions(
     windKph: reading.windKph,
     source: "visualcrossing",
     ...(reading.timeZone !== undefined && { timeZone: reading.timeZone }),
-    // A live reading is one hour by construction — this answers "what is
-    // it like there now", not "what was a run like". The span is that one
-    // hour, so a viewer's conditions compare against a runner's the same
-    // way whichever side they are on.
+    // A live reading is one hour, so its span is that hour: a viewer's
+    // conditions then compare with a run's.
     span: pointSpan(reading.tempC, reading.feelsLikeC),
   };
 }
 
 /**
- * The viewer's current conditions when both coordinates are known, and
- * nothing when either is not.
- *
- * The picker asks for a location it may not have — a browser can refuse
- * geolocation — and shows the whole closet when it gets nothing back.
- * That decision lives here rather than in `functions.ts`, which no test
- * can import (R-41).
+ * The viewer's conditions now when both coordinates are known, and nothing
+ * when either is not.
  */
 export async function conditionsAt(
   lat: number | undefined,

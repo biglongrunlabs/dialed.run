@@ -1,6 +1,6 @@
 /**
- * The door of `feed/public-web` (design 240, 249): the names the rest of
- * `feed` and `src/server.ts` import from it.
+ * The door of `feed/public-web`: what feed's server functions, the `/v1` API
+ * and the kit card's route import from it.
  */
 export { publicKitForPage } from "./public-kit";
 export { publicClosetShown, publicProfileForPage } from "./public-profile";

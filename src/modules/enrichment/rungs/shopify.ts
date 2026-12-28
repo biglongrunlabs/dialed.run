@@ -14,19 +14,12 @@ import { shopifyAvailability, shopifyCodes } from "./codes";
 
 /**
  * The Shopify rung: the platform's own product JSON, which most themes leave
- * inline in the page.
+ * inline in the page. After JSON-LD, which is the shop's own statement, and
+ * before Open Graph, which is a preview card.
  *
- * It sits between JSON-LD and Open Graph because it is declared like the
- * first but platform-specific like neither. What it adds over JSON-LD is
- * `vendor` and `product_type` — fields schema.org has no good home for — and
- * `body_html`, which is where composition usually ends up.
- *
- * **No second fetch.** `/products/{handle}.json` would be better structured
- * data, and the packet allows one fetch per job. Whether that trade is worth
- * making is left to the fixture capture (design doc, "Open"), because the
- * answer depends on where composition actually lives on the pages we care
- * about — and it would not improve fetch *reliability* at all, being the same
- * origin behind the same bot protection.
+ * **No second fetch.** `/products/{handle}.json` would be better structured,
+ * but a job makes one counted fetch, and that address sits behind the same
+ * origin and bot protection.
  */
 
 /**
@@ -65,9 +58,6 @@ export function analyticsBlob(body: string): string | undefined {
   return undefined;
 }
 
-/**
-The product object, wherever the theme put it.
-*/
 const analyticsMeta = z.object({ product: z.unknown() });
 
 function isProductJson(script: ScriptBlock): boolean {
@@ -79,12 +69,9 @@ function productFrom(html: string): unknown {
   const inline = scripts.find((script) => isProductJson(script));
   if (inline !== undefined) return parseJson(inline.body);
 
-  // The analytics path is a parse rather than three guards. Checking the blob
-  // was found, then that it parsed, then that the result is a non-null
-  // object, is three branches of which only the middle is reachable —
-  // `parseJson` already answers the others by failing. `String()` makes a
-  // missing blob unparseable text, and zod makes "not an object" a failed
-  // parse, so only the reachable case is written down.
+  // One parse rather than three guards: `String()` makes a missing blob
+  // unparseable text, and zod fails anything that is not an object, so
+  // every bad case takes the same path.
   const blob = scripts
     .map((script) => analyticsBlob(script.body))
     .find((match) => match !== undefined);
@@ -95,11 +82,8 @@ function productFrom(html: string): unknown {
 export const shopifyExtractor: PageExtractor = {
   rung: "shopify",
   extract(_url, html) {
-    // Per field, like the JSON-LD rung and for the same reason: a shop
-    // publishing `title: 42` must not cost us its vendor and description.
-    // A zod object over the whole payload would have, and it also read as a
-    // near-copy of the garment contract to the clone detector while being a
-    // different idea entirely.
+    // Per field, like the JSON-LD rung: a shop publishing `title: 42` must
+    // not cost us its vendor and image.
     const product = productFrom(html);
     const codes = shopifyCodes(product);
 
@@ -139,9 +123,7 @@ function tagSchema() {
 
 /**
  * A product with tags: a list, or one comma-separated string in older
- * themes. Built on call, as the rung reads it. A tag that is not text, or
- * longer than any tag Shopify keeps, names nothing and is passed over, in
- * a list or in a comma list alike.
+ * themes. A bad tag is passed over alone, in either shape.
  */
 function taggedSchema() {
   const tag = tagSchema();
@@ -154,8 +136,8 @@ function taggedSchema() {
 
 /**
  * The gender a Shopify product's tags and product type name (design 369
- * §2): each tag a gender word ("Mens", "Women's"), or a type led or ended
- * by one ("Women's Tops"). Tags that name two genders name none. A type
+ * §2): each is a gender word ("Mens", "Women's"), or is led or ended by one
+ * ("Women's Tops"). Two that name different genders name none. A type
  * longer than a tag names nothing, as a tag that long does.
  */
 export function tagsGender(product: unknown): ProductGender | undefined {

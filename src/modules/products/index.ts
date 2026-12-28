@@ -1,8 +1,7 @@
 /**
- * Public API for the products module (brands + canonical product identity).
- * Server-fn glue lives in ./functions (imported directly by routes) so this
- * barrel stays loadable in the vitest workers pool (no TanStack virtual
- * entries) — mirrors modules/auth's split.
+ * Public API for the products module. Server-fn glue lives in ./functions,
+ * imported directly by routes, so this barrel stays loadable in the vitest
+ * workers pool (no TanStack virtual entries).
  */
 export { applyExtraction, type ApplyReport } from "./apply-extraction";
 export { fillPiecesSavedSince } from "./fill-pieces";

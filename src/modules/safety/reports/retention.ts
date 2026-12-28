@@ -1,10 +1,11 @@
 /**
  * The 3-year sweep (D-131, plan C7, design 150): takedown requests,
- * reports, the records of moderation decisions, the Desk's records of who
- * opened a review's reporters, the fingerprints a Remove kept (D-147) and
- * the blocks on `/takedown` (design 137) are kept for 3 years after the
- * decision, then deleted. Quarantined material keeps its own
- * clock (`retain_until`, `quarantine.ts`), which this never touches.
+ * reports, the records of moderation decisions, settled copyright holds,
+ * the Desk's records of who opened a review's reporters, the fingerprints
+ * a Remove kept (D-147) and the blocks on `/takedown` (design 137) are
+ * kept for 3 years, each on its own clock, then deleted. Quarantined
+ * material keeps its own clock (`retain_until`, `quarantine.ts`), which
+ * this never touches.
  *
  * Run by the daily firing (`dispatch/scheduled.ts`), beside the other sweeps.
  */
@@ -86,7 +87,7 @@ function expiredReports(db: Db, cutoff: number) {
 
 /**
  * A review row is the only record of an Approve. It stays while any report
- * is left on its subject: without it, three reports and no row is what
+ * is left on its subject: reports over the bar with no row are what
  * `reconcileUnhiddenReports` hides and queues again.
  */
 function expiredReviews(db: Db, cutoff: number) {
@@ -165,8 +166,8 @@ function deletedBefore(
  */
 export function moderationRecordDeletes(db: Db, cutoff: number) {
   return [
-    // A request's decision is its `resolved_at`, written only by Remove or
-    // Decline; a pending one has none and is never swept.
+    // A request's `resolved_at` is written by whatever settles it: Remove,
+    // Decline, a block or a lapse. A pending one has none and is never swept.
     deletedBefore(db, takedownRequests, takedownRequests.resolvedAt, cutoff),
     // batch-unguarded -- a sweep: with no report past its clock there is
     // nothing to delete; the deletes after it read what is left for themselves,
@@ -180,8 +181,8 @@ export function moderationRecordDeletes(db: Db, cutoff: number) {
     // nothing to delete, and a hold that stays keeps its audit row, which the
     // delete below asks for itself
     db.delete(copyrightHolds).where(expiredHolds(cutoff)),
-    // A removed image's kept fingerprint (D-147, design 152), on its
-    // Remove's clock: kept and swept with the audit row that names it.
+    // A removed image's kept fingerprint (D-147), on its Remove's clock: it
+    // goes in this batch, before the audit row it names.
     deletedBefore(
       db,
       removedFingerprints,

@@ -1,9 +1,3 @@
-/**
- * The closet's pieces as the Call reads them (#1168, design 344): each
- * current piece with the group and working range the closet shows and the
- * name the closet grid gives it, and no record, so no read of the
- * runner's history.
- */
 import type { drizzle } from "drizzle-orm/d1";
 
 import type { UiGroup } from "../../../lib/contracts";

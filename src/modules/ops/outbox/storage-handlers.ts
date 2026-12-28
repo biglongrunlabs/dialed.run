@@ -71,20 +71,17 @@ export function isLiveObject(key: string, live: string | undefined): boolean {
 
 /**
  * The most pages one listing reads (1,000 objects each) before it stops.
- * A garment's photos are one page; the largest real listing is a runner's
- * every entry photo when the account goes, about 70 pages for three kits a
- * day for five years with four photos each in their sizes. A thousand
- * pages is a million objects, far past any runner, and keeps a listing
- * that never ends (a cursor that does not advance) from running forever.
+ * A garment's photos are one page; a runner's every entry photo, three
+ * kits a day for five years with four photos each, is about 22. A thousand
+ * pages is far past any runner, and keeps a listing that never ends (a
+ * cursor that does not advance) from running forever.
  */
 const MAX_LIST_PAGES = 1000;
 
 /**
  * What a clean-up answers: nothing when it is done, or `OWED_AGAIN` when it
- * left a file that may still be uploading. Its debt then stays, and the
- * daily drain takes the file once no upload could still be running, if
- * nothing names it by then: a second copy of an upload that died, say, of
- * a photo the Desk has since removed.
+ * left a file that may still be uploading. Its debt then stays, and a later
+ * daily drain takes the file if nothing names it by then.
  */
 type Outcome = typeof OWED_AGAIN | undefined;
 
@@ -158,27 +155,20 @@ function versionOf(key: string): string {
 }
 
 /**
- * Bring a garment's R2 prefix — or, with no garment, all of a runner's —
- * into line with the rows: delete every object there except the photo its
- * garment's row names. One operation for all four debts — Remove (the row
- * names nothing), Delete (there is no row), Replace (the row names the new
- * version) and account deletion (no rows at all) — because each is "the
- * prefix holds more than the rows say".
+ * Bring a garment's R2 prefix, or with no garment all of a runner's, into
+ * line with the rows: delete every object there except the photo its
+ * garment's row names. Remove, Delete, Replace and account deletion are all
+ * this one operation.
  *
  * **Listed, not named**, because nothing records what a prefix holds: the
- * row forgot the old version in the same batch that owed this, and the
- * original's extension was never stored at all. A second run is a no-op.
+ * row forgot the old version in the batch that owed this. A second run is a
+ * no-op.
  *
- * The rows are read after each page is listed, never before. An upload
- * puts its objects first and names them in the row last, so an upload
- * that finished while this listed is kept, and one still between the two is
- * kept too (`photosOnTheirWay`) while its garment is there. With the
- * garment gone everything goes: an upload to it stores no row and deletes
- * its own objects.
- *
- * `pageSize` is R2's own cap by default; a test passes a small one so the
- * cursor is exercised without writing a thousand objects, and a small
- * `maxPages` to reach the cap (`forEachPage`).
+ * The rows are read after each page is listed, never before: an upload puts
+ * its objects first and names them last, so one that finished meanwhile is
+ * kept, and so is one still between the two (`photosOnTheirWay`) while its
+ * garment is there. With the garment gone everything goes: an upload to it
+ * stores no row and deletes its own objects.
  */
 export async function reconcileItemPhotos(
   db: Db,
@@ -256,18 +246,11 @@ async function isEntryThere(
 }
 
 /**
- * Bring an entry's R2 prefix — or, with no entry, all of a runner's — into
- * line with the `entry_photos` rows (task 128 · SAF-3): delete every object
- * no row names. One operation for an entry deleted (no rows), a photo
- * deleted (the rest still named) and account deletion (the whole prefix).
- *
- * Listed rather than named, for `reconcileItemPhotos`'s reason: the rows
- * that named the objects went in the same batch that owed this. The rows
- * are read after each page is listed, so an upload that finished while
- * this listed is kept, and so is one still between its put and its row
- * write (`photosOnTheirWay`) while its kit is there. With the kit gone
- * everything goes, as for a garment: an upload to it stores no row and
- * deletes its own object.
+ * `reconcileItemPhotos` for an entry's prefix, or with no entry all of a
+ * runner's: delete every object no `entry_photos` row names. Listed, and
+ * the rows read after each page, for the same reasons. An upload still
+ * between its put and its row is kept while its kit is there; with the kit
+ * gone everything goes, and that upload deletes its own object.
  */
 export async function reconcileEntryPhotos(
   db: Db,
@@ -339,18 +322,12 @@ function prefixHandler<P extends { readonly userId: string }>(
   };
 }
 
-/**
-A garment's prefix, or a runner's, brought into line (`reconcileItemPhotos`).
-*/
 const photoDeleteHandler: OutboxHandler<"photo_delete"> = prefixHandler(
   reconcileItemPhotos,
   (payload: PayloadOf<"photo_delete">) => payload.itemId,
   "itemId",
 );
 
-/**
-An entry's prefix, or a runner's, brought into line (`reconcileEntryPhotos`).
-*/
 const entryMediaDeleteHandler: OutboxHandler<"entry_media_delete"> =
   prefixHandler(
     reconcileEntryPhotos,

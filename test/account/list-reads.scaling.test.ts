@@ -29,6 +29,7 @@ import { cacheKeyFor } from "../../src/modules/weather/store";
 
 import { queryCounts, type QueryCounts } from "../d1-spy";
 import { makeEntry, makeItem, makeRun, makeUser, NOW } from "../feed/helpers";
+import { insertObservation } from "../weather-rows";
 
 /**
  * Design 182: the account lists ask D1 the same number of statements for
@@ -222,8 +223,7 @@ describe("exportData", () => {
   it("asks 2 + 6 + 3 + 1 + 1 of core and 1 + 1 of weather for 1 run and for 25", async () => {
     const key = cacheKeyFor(LAT, LNG, new Date(NOW * 1000));
     await weather().delete(weatherObservations);
-    await weather().insert(weatherObservations).values({
-      id: newUlid(),
+    await insertObservation(weather(), {
       latR: key.latR,
       lngR: key.lngR,
       hourBucket: key.hourBucket,
@@ -233,9 +233,7 @@ describe("exportData", () => {
       windKph: 14,
       precipMm: 0,
       condition: "overcast",
-      source: "visualcrossing",
       timeZone: "America/Chicago",
-      fetchedAt: NOW,
     });
 
     const one = await seededExport(1);

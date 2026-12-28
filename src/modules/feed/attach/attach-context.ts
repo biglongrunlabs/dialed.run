@@ -34,9 +34,6 @@ import type { PickerGroup } from "./picker";
 import { nearestPriorEntry } from "./prefill";
 import type { PrefillCandidate } from "./prefill";
 
-/**
-Both reads take the run and nothing else.
-*/
 export const attachRunInput = z.object({ runId: ulidSchema });
 
 export interface AttachContext {
@@ -95,9 +92,8 @@ async function conditionsOf(
 }
 
 /**
- * Both reads start here: the runner's own run, if it is theirs, and its
- * conditions. Nothing for a run that is not this runner's, or not there at
- * all — the two are indistinguishable on purpose (see `ownRun`).
+ * The runner's own run and its conditions, or nothing when the run is not
+ * theirs or not there (see `ownRun`).
  */
 export async function ownRunConditions(
   userId: string,

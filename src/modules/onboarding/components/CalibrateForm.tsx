@@ -38,17 +38,11 @@ const LABELS = {
   ...UNIT_LABELS,
 };
 
-/**
- * The five answers, keyed by the value they write. Derived from
- * `thermalScale` rather than restated — the +2..−2 mapping reads backwards
- * to about half of people, so it exists once.
- */
 const THERMAL_OPTIONS = thermalScale.map((entry) => String(entry.value));
 
 /**
- * The answers' words in whichever unit is selected: the warm end names a
- * temperature, "at 40°" or "at 4°" (#1581), and moves with the unit as
- * the offsets beside it do.
+ * The answers' words in the selected unit: the warm end names a
+ * temperature, "at 40°" or "at 4°".
  */
 function answerLabels(unit: TempUnit): Record<string, string> {
   return Object.fromEntries(
@@ -60,11 +54,8 @@ function answerLabels(unit: TempUnit): Record<string, string> {
 }
 
 /**
- * `+8°` … `−8°`, in whichever unit is currently selected.
- *
- * **Design's requirement, not decoration**: *"The offset is visible on
- * purpose. You'll see it change as we learn."* Recomputed from the unit
- * rather than stored, so switching to Celsius moves the offsets with it.
+ * `+8°` … `−8°`, in the selected unit. Visible on purpose: the runner
+ * sees the offset change as the app learns.
  */
 function offsetLabels(
   unit: TempUnit,
@@ -83,15 +74,7 @@ function offsetLabels(
 
 type Coordinates = { lat: number; lng: number } | undefined;
 
-/**
- * What the calibration form is handed: where it starts, and the four
- * things it calls.
- */
 export type CalibrateFormProps = Readonly<{
-  /**
-   * Where the form starts: O1 from the locale's guess, Settings › How you
-   * run from what is saved (`calibration-start.ts`).
-   */
   start: CalibrationStart;
   /**
    * Asks the browser where the runner is. Resolves to nothing when the
@@ -100,9 +83,8 @@ export type CalibrateFormProps = Readonly<{
    */
   locate: () => Promise<Coordinates>;
   /**
-   * Find (round 26 #12): resolves a typed city to one place, when the
-   * runner asks — the provider resolves a label, it does not suggest as
-   * you type. Nothing is saved until Use this.
+   * Find: the cities a typed place could be, looked up when the runner
+   * asks, never as they type. Nothing is saved until Use this.
    */
   lookUpCity: LookUpCity;
   saveCalibration: (input: { data: Calibration }) => Promise<unknown>;
@@ -230,9 +212,7 @@ export function CalibrateForm({
         retryRef={form.retryRef}
       />
       <SubmitButton
-        // O1 goes on to the next step, so "Next", as the Onboarding board's
-        // O1 draws it (#1113); the settings sub-page's is a Save like every
-        // other sub-page's.
+        // O1 goes on to the next step; Settings goes back to its index.
         label={start.from === "profile" ? "Save" : "Next"}
         pendingLabel="Saving"
         pending={form.pending}
@@ -244,10 +224,7 @@ export function CalibrateForm({
 type LookUpCity = (input: { data: { label: string } }) => Promise<CityLookup>;
 
 /**
- * The three pieces of `useFormSubmit` a single field needs, travelling
- * together rather than as three separate props — `field`, `error` and
- * `focusField` are always read from the same form and always passed as a
- * set, here and on every other field in this screen.
+ * What the city field needs of the form around it.
  */
 interface FieldBinding {
   field: (name: string) => FieldProps;
@@ -256,9 +233,6 @@ interface FieldBinding {
   The form's own "focus this field", for the denied path.
   */
   focusField: (name: string) => void;
-  /**
-  The screen's one status region, for what Find says.
-  */
   announce: (status: string) => void;
   /**
   What that region is saying now, so a sentence Find draws is heard once
@@ -266,7 +240,7 @@ interface FieldBinding {
   */
   saying: string | undefined;
   /**
-  Takes the form's message off the field, once Find has an answer.
+  Takes the form's message off the field, once Find has a city to offer.
   */
   clearError: () => void;
 }
@@ -309,10 +283,8 @@ function WhereYouRun({
     try {
       at = await locate();
     } catch {
-      // `locate` promises never to reject, but a browser with no
-      // geolocation at all throws before it can keep that promise — and a
-      // throw here would leave the button breathing forever. No
-      // coordinates is the answer either way.
+      // A browser with no geolocation at all still throws here, and an
+      // uncaught throw would leave the button in flight forever.
     }
     setIsLocating(false);
     if (at === undefined) {
@@ -342,7 +314,6 @@ function WhereYouRun({
         label={LABELS.cityLabel}
         value={typed}
         onChange={(value) => {
-          // Typing a city answers the denied line (R55·228 (b)).
           setIsDenied(false);
           onTyped(value);
         }}
@@ -350,8 +321,7 @@ function WhereYouRun({
         error={error}
         lookUp={async (input) => {
           const answer = await lookUpCity(input);
-          // "Press Find" has been done once Find has a place to offer, so
-          // the form's message goes (R55·228 (a)).
+          // The form's "Press Find" message is answered by a find.
           if (answer.kind === "found") clearError();
           return answer;
         }}
@@ -378,15 +348,13 @@ function WhereYouRun({
           label="Use my location"
           pendingLabel="Use my location"
           pending={isLocating}
-          // Flush with the column's left edge, as the field over it is
-          // (#630 F-08).
+          // Flush with the field's left edge.
           align="start"
         />
       </button>
       {isDenied ? (
-        // Not yellow: nothing is wrong with the form. It is a fact about
-        // the device, and the field is the way on. Under the action it
-        // answers (R55·228 (b)).
+        // Not yellow: nothing is wrong with the form, and the field is
+        // the way on.
         <p className="m-0 text-small text-quiet">
           We couldn&rsquo;t get your location. Type your city instead.
         </p>
@@ -396,12 +364,9 @@ function WhereYouRun({
 }
 
 /**
- * What is saved, as round 26's O1 draws it and R55·228 rules it: the
- * place as city, region and country (`chipPlaceName`), uppercased (in CSS,
- * so the accessible name stays in normal case), on a teal chip one line
- * tall at the field's height that truncates at its end, and its "×" the
- * one way out, which brings the field back empty. The browser's
- * coordinates, when that is all there is, read as a measured value.
+ * The chosen place on a chip, uppercased in CSS so the accessible name
+ * stays in normal case. Its "×" is the one way out. The browser's bare
+ * coordinates read as a measured value.
  */
 function CityChip({
   place,

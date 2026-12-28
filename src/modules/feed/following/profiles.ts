@@ -84,8 +84,7 @@ export interface OwnProfile {
   */
   units: Units;
   /**
-  G's Recent entries rows as round 35 #53b draws them: "Sat, Aug 29 · 8.2
-  mi" for the link, the tag and "41° · OVERCAST" on the meta line.
+  G's Recent entries, as `RunRow` draws them.
   */
   recentEntries: {
     entryId: string;
@@ -290,18 +289,11 @@ export function visibleRunnerStatement(
 }
 
 /**
-H's entries: the runner's, through the viewer-aware form of the one
-visibility rule, so what the viewer reported drops out too — in SQL and
-ahead of the `LIMIT` (FEED-7, R-107/R-108).
+H's entries: the runner's, through the viewer-aware visibility rule, so what
+the viewer reported drops out too, in SQL and ahead of the `LIMIT`.
 
-Rhyme with consensus.ts's function of the same name, not a copy: this one
-is a single runner's most-recent page — ordered, LIMITed. Consensus's is
-every runner's unbounded window for an aggregate, deliberately unordered
-and un-LIMITed (see that file's module doc: a LIMIT there hid real
-matches behind a busy afternoon elsewhere, PR #102 review). Merging the
-two callers would recouple exactly what that PR pulled apart — but the
-`select`/`from` skeleton under both is shared once, via
-`outfitEntriesSelect` (entries-query.ts), rather than retyped here.
+Not a copy of consensus.ts's function of the same name: that one is every
+runner's window, and must stay unordered and un-LIMITed.
 */
 export function recentPublicEntriesStatement(
   database: DrizzleD1Database,
@@ -341,8 +333,8 @@ export async function visibleRunnerHandle(
 }
 
 /**
-H v1: public info + recent PUBLIC entries only — no aggregates, and only a
-runner `visibleRunnerStatement` lets the viewer see.
+H: the handle, the city and recent shared entries, with no aggregates, and
+only for a runner `visibleRunnerStatement` lets the viewer see.
 */
 export async function otherProfile(
   userId: string,
@@ -399,12 +391,8 @@ export async function otherProfile(
 }
 
 /**
-What H (`/feed/u/<handle>`) answers (round 26 #7): the runner who holds it now, the
-viewer themself, or a handle somebody used to hold — which says "This
-runner changed their name." and never who they are now, because a
-redirect would link the old handle to the new one (decision D-56) — or
-one whose runner's account was deleted, which says only "This runner
-isn't here." (decision D-82).
+What H (`/feed/u/<handle>`) answers. `changed` never says who the runner is
+now: that, or a redirect, would link the old handle to the new one (D-56).
 */
 export type ProfileAtHandle =
   | {
@@ -420,10 +408,6 @@ export type ProfileAtHandle =
   | { readonly kind: "changed" }
   | { readonly kind: "gone" };
 
-/**
-What H (`/feed/u/<handle>`) answers for a handle with nobody behind it the viewer may
-see: the answer a deleted account's old handle gets.
-*/
 const NOBODY_HERE = { kind: "gone" } as const;
 
 /**
