@@ -2,8 +2,8 @@ import { useId, useState } from "react";
 import type { JSX } from "react";
 
 import { Mono, Spoken } from "../../../../ui";
-import type { WhyNotRow } from "../facts";
-import { moreWords, SCREEN_WORDS } from "../words";
+import { words, type WhyNotRow } from "../../evidence";
+import { moreWords } from "../words";
 import { ListCaption } from "./ListCaption";
 
 /**
@@ -124,7 +124,7 @@ export function WhyNots({
   const shown = isUnfolded ? rows : rows.slice(0, SHOWN_FIRST);
   return rows.length === 0 ? undefined : (
     <section data-part="why-nots" className="flex flex-col">
-      <ListCaption>{SCREEN_WORDS.whyNot}</ListCaption>
+      <ListCaption>{words.whyNot.text}</ListCaption>
       {/* The gaps keep 8px between adjacent hit areas (Accessibility
           Contract, rule 03), though the board draws the rows flush. */}
       <ul role="list" className="m-0 flex list-none flex-col gap-2 p-0">

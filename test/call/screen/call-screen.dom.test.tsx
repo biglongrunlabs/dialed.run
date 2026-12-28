@@ -50,7 +50,6 @@ function draw(
   const { container } = render(
     <CallScreen
       view={made.view}
-      facts={made.facts}
       hasVerdicts={options.hasVerdicts}
       slots={{
         when: WHEN,
@@ -248,8 +247,8 @@ describe("B2, a confident Call", () => {
 
 describe("B2 with nothing in the slots", () => {
   it("draws no hour line and nothing where the feed's block goes", () => {
-    const { view, facts } = drawnFrom(probableCall());
-    render(<CallScreen view={view} facts={facts} />);
+    const { view } = drawnFrom(probableCall());
+    render(<CallScreen view={view} />);
 
     expect(drawnText(partOrThrow("heading"))).toBe(
       "Probably wearPROBABLE · 4 RUNS LIKE THIS",
@@ -271,13 +270,9 @@ describe("B2 with nothing in the slots", () => {
   it.each([NOTHING, false, true, ""])(
     "draws no hour line over the verb when the slot holds %j",
     (when) => {
-      const { view, facts } = drawnFrom(probableCall());
+      const { view } = drawnFrom(probableCall());
       render(
-        <CallScreen
-          view={view}
-          facts={facts}
-          slots={{ when, sameConditions: undefined }}
-        />,
+        <CallScreen view={view} slots={{ when, sameConditions: undefined }} />,
       );
 
       expect(
@@ -289,13 +284,9 @@ describe("B2 with nothing in the slots", () => {
   it.each([NOTHING, false, true, ""])(
     "draws no hour line over the no-forecast heading when the slot holds %j",
     (when) => {
-      const { view, facts } = drawnFrom(noForecastCall());
+      const { view } = drawnFrom(noForecastCall());
       render(
-        <CallScreen
-          view={view}
-          facts={facts}
-          slots={{ when, sameConditions: undefined }}
-        />,
+        <CallScreen view={view} slots={{ when, sameConditions: undefined }} />,
       );
 
       expect(
@@ -305,8 +296,8 @@ describe("B2 with nothing in the slots", () => {
   );
 
   it("draws no hour line over the borrowed heading with none in the slot", () => {
-    const { view, facts } = drawnFrom(borrowedCall());
-    render(<CallScreen view={view} facts={facts} />);
+    const { view } = drawnFrom(borrowedCall());
+    render(<CallScreen view={view} />);
 
     expect(
       [...partOrThrow("heading").children].map((child) => child.tagName),
@@ -332,14 +323,11 @@ describe("B2 with no sentence and nothing left out", () => {
   });
 
   it("draws the line alone for a piece the lookup has no name for", () => {
-    const { view, facts } = drawnFrom(probableCall());
+    const { view } = drawnFrom(probableCall());
     const [zip] = view.pieces;
     if (zip === undefined) throw new Error("no piece");
     render(
-      <CallScreen
-        view={{ ...view, pieces: [{ ...zip, name: undefined }] }}
-        facts={facts}
-      />,
+      <CallScreen view={{ ...view, pieces: [{ ...zip, name: undefined }] }} />,
     );
 
     expect(kitRows()).toStrictEqual([
@@ -526,11 +514,11 @@ describe("C0a, a Call with no forecast", () => {
 
 describe("C0a for a runner with no place", () => {
   it("says there is no forecast until a place is added, and leads to where one is", async () => {
-    const { view, facts } = drawnFrom(noForecastCall());
+    const { view } = drawnFrom(noForecastCall());
     const { router, container } = await renderWithRouter(
       <CallScreen
         view={view}
-        facts={{ ...facts, hasPlace: false }}
+        hasPlace={false}
         slots={{ when: WHEN, sameConditions: undefined }}
       />,
     );
@@ -555,8 +543,8 @@ describe("C0a for a runner with no place", () => {
   });
 
   it("keeps the failed forecast's sentence, with no link, for a runner with a place", () => {
-    const { view, facts } = drawnFrom(noForecastCall());
-    render(<CallScreen view={view} facts={{ ...facts, hasPlace: true }} />);
+    const { view } = drawnFrom(noForecastCall());
+    render(<CallScreen view={view} hasPlace />);
 
     expect(screen.getByText(SENTENCE)).toBeVisible();
     expect(screen.queryByText(NO_PLACE)).toBeNull();
@@ -573,13 +561,12 @@ describe("C0b, below the verdict threshold", () => {
     const { container } = render(
       <CallScreen
         view={{ ...above.view, header }}
-        facts={above.facts}
         slots={{ when: WHEN, sameConditions: <aside>the feed</aside> }}
       />,
     );
 
     expect(above.view.pieces).not.toHaveLength(0);
-    expect(above.facts.whyNots).not.toHaveLength(0);
+    expect(above.view.whyNot).not.toHaveLength(0);
     expect(part("count")).not.toBeNull();
     expect(container.children).toHaveLength(1);
     expect(part("call")).toBeNull();

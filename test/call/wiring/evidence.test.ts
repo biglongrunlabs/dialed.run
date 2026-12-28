@@ -9,11 +9,7 @@ import type {
   CallRequest,
   CallResult,
 } from "../../../src/modules/call/contract";
-import {
-  b2View,
-  whyNot,
-  type B2View,
-} from "../../../src/modules/call/evidence";
+import { b2View, type B2View } from "../../../src/modules/call/evidence";
 import { score } from "../../../src/modules/call/scorer";
 import {
   aCell,
@@ -81,6 +77,13 @@ function answered(request: CallRequest, unit: "f" | "c") {
   return { result, view };
 }
 
+/**
+The pieces the view offers a why-not for, in its order.
+*/
+function offered(view: B2View): string[] {
+  return view.whyNot.map((row) => row.pieceId);
+}
+
 function line(pieceId: string, name: string, shown: string, said: string) {
   return { pieceId, name, line: { shown, said } };
 }
@@ -122,7 +125,7 @@ describe("B2 for a runner the Call is confident about", () => {
       header: {
         kind: "call",
         title: {
-          shown: "CONFIDENT · [7 RUNS] LIKE THIS",
+          shown: "CONFIDENT · 7 RUNS LIKE THIS",
           said: "Confident, 7 runs like this",
         },
         verb: "Wear this",
@@ -131,25 +134,43 @@ describe("B2 for a runner the Call is confident about", () => {
         line(
           "tee",
           "grey tee",
-          "DIALED [5 OF 5] · [41–50°]",
+          "DIALED 5 OF 5 · 41–50°",
           "Dialed 5 of 5, 41 to 50 degrees",
         ),
         line(
           "shorts",
           "split shorts",
-          "DIALED [5 OF 7] · [41–50°]",
+          "DIALED 5 OF 7 · 41–50°",
           "Dialed 5 of 7, 41 to 50 degrees",
         ),
         line(
           "pegasus",
           "Pegasus",
-          "DIALED [5 OF 7] · [41–50°]",
+          "DIALED 5 OF 7 · 41–50°",
           "Dialed 5 of 7, 41 to 50 degrees",
         ),
       ],
       paragraph:
         "You've been too warm twice on runs like this. Skip the vest — too much once on runs like this.",
-      whyNot: ["tights", "zip", "vest"],
+      whyNot: [
+        {
+          pieceId: "zip",
+          question: "Why not the half-zip?",
+          answer:
+            "The grey tee: dialed 5 of 5 on runs like this. The half-zip: 0 of 2.",
+        },
+        {
+          pieceId: "tights",
+          question: "Why not the tights?",
+          answer:
+            "The split shorts: dialed 5 of 7 on runs like this. No verdicts here yet for the tights.",
+        },
+        {
+          pieceId: "vest",
+          question: "Why not the vest?",
+          answer: "You marked the vest too much once on runs like this.",
+        },
+      ],
     });
   });
 
@@ -175,27 +196,6 @@ describe("B2 for a runner the Call is confident about", () => {
       "Skip the vest — too much once on runs like this.",
     );
   });
-
-  it("answers why not for each piece it offers one for", () => {
-    const { result, view } = answered(request, "f");
-
-    expect(view.whyNot.map((id) => whyNot(result, id, NAMES))).toStrictEqual([
-      {
-        question: "Why not the tights?",
-        answer:
-          "The split shorts: dialed 5 of 7 on runs like this. No verdicts here yet for the tights.",
-      },
-      {
-        question: "Why not the half-zip?",
-        answer:
-          "The grey tee: dialed 5 of 5 on runs like this. The half-zip: 0 of 2.",
-      },
-      {
-        question: "Why not the vest?",
-        answer: "You marked the vest too much once on runs like this.",
-      },
-    ]);
-  });
 });
 
 describe("B2 for a runner with a few runs in the band", () => {
@@ -214,11 +214,12 @@ describe("B2 for a runner with a few runs in the band", () => {
     const { result, view } = answered(request, "c");
 
     expect(result.confidence).toBe("probable");
-    expect(view).toStrictEqual({
+    expect(offered(view)).toStrictEqual(["tee", "shorts", "vest"]);
+    expect({ ...view, whyNot: [] }).toStrictEqual({
       header: {
         kind: "call",
         title: {
-          shown: "PROBABLE · [3 RUNS] LIKE THIS",
+          shown: "PROBABLE · 3 RUNS LIKE THIS",
           said: "Probable, 3 runs like this",
         },
         verb: "Probably wear",
@@ -227,24 +228,24 @@ describe("B2 for a runner with a few runs in the band", () => {
         line(
           "zip",
           "half-zip",
-          "DIALED [1 OF 3] · [−5–0°]",
+          "DIALED 1 OF 3 · −5–0°",
           "Dialed 1 of 3, minus 5 to 0 degrees",
         ),
         line(
           "tights",
           "tights",
-          "DIALED [1 OF 3] · [−5–0°]",
+          "DIALED 1 OF 3 · −5–0°",
           "Dialed 1 of 3, minus 5 to 0 degrees",
         ),
         line(
           "pegasus",
           "Pegasus",
-          "DIALED [1 OF 3] · [−5–0°]",
+          "DIALED 1 OF 3 · −5–0°",
           "Dialed 1 of 3, minus 5 to 0 degrees",
         ),
       ],
       paragraph: "You've been too cold twice on runs like this.",
-      whyNot: ["vest", "shorts", "tee"],
+      whyNot: [],
     });
   });
 });
@@ -292,7 +293,7 @@ describe("B2 for a runner with no run in the band", () => {
       verb: "Probably wear",
     });
     expect(view.paragraph).toBeUndefined();
-    expect(view.whyNot).toStrictEqual(["tights", "zip", "vest"]);
+    expect(offered(view)).toStrictEqual(["zip", "tights", "vest"]);
   });
 
   it("reads each piece's line from the cohort that picked it (owner, 2026-11-27)", () => {
@@ -312,13 +313,13 @@ describe("B2 for a runner with no run in the band", () => {
       line(
         "tee",
         "grey tee",
-        "RUNNERS IN YOUR CLIMATE · [90%] AT [77–86°]",
+        "RUNNERS IN YOUR CLIMATE · 90% AT 77–86°",
         "Runners in your climate, 90 percent at 77 to 86 degrees",
       ),
       line(
         "shorts",
         "split shorts",
-        "ALL RUNNERS · [78%] AT [77–86°]",
+        "ALL RUNNERS · 78% AT 77–86°",
         "All runners, 78 percent at 77 to 86 degrees",
       ),
       line("pegasus", "Pegasus", "NO VERDICTS YET", "No verdicts yet"),
@@ -332,13 +333,13 @@ describe("B2 for a runner with no run in the band", () => {
       line(
         "tee",
         "grey tee",
-        "RUNNERS IN YOUR CLIMATE · [90%] AT [77–86°]",
+        "RUNNERS IN YOUR CLIMATE · 90% AT 77–86°",
         "Runners in your climate, 90 percent at 77 to 86 degrees",
       ),
       line(
         "shorts",
         "split shorts",
-        "WORKS AT [39°+]",
+        "WORKS AT 39°+",
         "Works at 39 degrees and up",
       ),
       line("pegasus", "Pegasus", "NO VERDICTS YET", "No verdicts yet"),
@@ -373,7 +374,7 @@ describe("B2 for a runner below the verdict threshold", () => {
   });
 
   it("reads as the count to the first Call, and nothing else", () => {
-    const { result, view } = answered(request, "f");
+    const { view } = answered(request, "f");
 
     expect(view).toStrictEqual({
       header: {
@@ -386,7 +387,6 @@ describe("B2 for a runner below the verdict threshold", () => {
       paragraph: undefined,
       whyNot: [],
     });
-    expect(whyNot(result, "vest", NAMES)).toBeUndefined();
   });
 
   it("reads as a kit, a paragraph and why-nots once the same runner passes the threshold", () => {
@@ -402,6 +402,6 @@ describe("B2 for a runner below the verdict threshold", () => {
     expect(view.paragraph).toBe(
       "You've been too cold twice on runs like this. Skip the vest — too much once on runs like this.",
     );
-    expect(view.whyNot).toStrictEqual(["tee", "vest", "tights"]);
+    expect(offered(view)).toStrictEqual(["tee", "tights", "vest"]);
   });
 });
