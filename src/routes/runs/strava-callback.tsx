@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
+import { requireSession } from "../../modules/auth/functions";
 import { BelledLayout } from "../../modules/notifications/components/BelledLayout";
 import { bellStateFn } from "../../modules/notifications/functions";
 import { StravaCallbackResult } from "../../modules/runs/strava/components/StravaCallbackResult";
@@ -17,6 +18,7 @@ no button, no client state to get out of sync (design doc 102 §6).
 export const Route = createFileRoute("/runs/strava-callback")({
   validateSearch: stravaCallbackSearch,
   loaderDeps: ({ search }) => ({ ...search }),
+  beforeLoad: ({ location }) => requireSession(location),
   loader: async ({ deps }) => {
     const [{ result, from }, bell] = await Promise.all([
       completeStravaConnectFn({ data: deps }),

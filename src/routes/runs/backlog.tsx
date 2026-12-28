@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
+import { requireSession } from "../../modules/auth/functions";
 import {
   judgeBacklogKitAction,
   saveBacklogRowAction,
@@ -18,6 +19,7 @@ import { VerdictBacklog } from "../../modules/runs/components/VerdictBacklog";
  */
 export const Route = createFileRoute("/runs/backlog")({
   staticData: { title: "Needs a verdict" },
+  beforeLoad: ({ location }) => requireSession(location),
   loader: async () => ({
     backlog: await verdictBacklogQuery(),
     units: await viewerUnitsQuery(),
