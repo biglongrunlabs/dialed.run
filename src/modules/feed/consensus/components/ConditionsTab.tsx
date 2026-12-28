@@ -8,16 +8,14 @@ import type {
   Place,
 } from "../../../../lib/contracts/city-lookup";
 import type { ResolvedPlace, Units } from "../../../../lib/contracts";
-import { measuredLine, rangeForms } from "../../../../lib/contracts/measures";
-import { formatTemp, PRECIP_WORD } from "../../../../lib/contracts/temperature";
+import { rangeForms } from "../../../../lib/contracts/measures";
+import { PRECIP_WORD } from "../../../../lib/contracts/temperature";
 import {
   Bracketed,
   BracketHeadline,
   CityFinder,
-  classifyFailure,
   ControlFailureBand,
   FailureBand,
-  FormStatus,
   Mono,
   SECONDARY_PILL,
   useControlAction,
@@ -26,8 +24,10 @@ import {
 import type { ConsensusBand, ConsensusResult, WindowDays } from "../consensus";
 import { SHARE_WORDS, summarySentence, withShares } from "../bar-share";
 import type { BarShare } from "../bar-share";
+import { matchedConditions, sameConditionsSaid } from "../conditions-words";
 import { chipPlaceName } from "../../../../lib/place-name";
 import { uiGroupLabels } from "../../groups";
+import { lookupFailure } from "../../lookup-failure";
 import { BOUND_SEPARATOR } from "../../posted";
 import type { ConditionsHome } from "../home";
 
@@ -36,22 +36,18 @@ interface Coords {
   lng: number;
 }
 
-/**
-Use this: saves the found place through the one writer of the profile's.
-*/
 type SaveCity = (input: { data: Place }) => Promise<unknown>;
 type LookUpCity = (input: { data: { label: string } }) => Promise<CityLookup>;
 
 /**
  * What the tab is showing.
  *
- * - `waiting` — asking for the location and fetching, one state (round 22:
- *   *"One state for 'asking' and 'fetching'"*).
- * - `denied` — the runner said no, and has no city saved yet.
- * - `no-weather` — we know where, but no reading has come in for there
- *   (or all we have is a city label O1 saved without its place).
- * - `failed` — the read itself failed; the band says so and retries.
- * - a `ConsensusResult` — matched, widened, or too few.
+ * - `waiting`: asking for the location and fetching, one state.
+ * - `denied`: no location, and no city saved.
+ * - `no-weather`: no reading for the place, or a saved city label with no
+ *   coordinates.
+ * - `failed`: the read itself failed; the band retries.
+ * - a `ConsensusResult`: matched, widened, or too few.
  */
 type TabState =
   "waiting" | "denied" | "no-weather" | ConsensusResult | { failed: string };
@@ -74,7 +70,8 @@ export function ConditionsTab({
   lookUpCity,
   saveCity,
   units,
-  notice,
+  announce,
+  saying,
 }: Readonly<{
   home: ConditionsHome;
   /**
@@ -84,39 +81,28 @@ export function ConditionsTab({
   conditionsFor: (input: {
     data: Coords;
   }) => Promise<ConsensusResult | undefined>;
-  /**
-  Find (round 26 #12): the provider's one answer for a typed city.
-  */
   lookUpCity: LookUpCity;
   saveCity: SaveCity;
   units: Units;
   /**
-  What the feed opens saying, in this tab's region: "Entry deleted.", or
-  nothing (#1633 A3).
+  Says a sentence in the screen's one status region (Accessibility Contract
+  rule 08), which is Feed's, so the save's line outlives the city form.
   */
-  notice: string;
+  announce: (status: string) => void;
+  /**
+  What that region is saying now.
+  */
+  saying: string;
 }>) {
   const [state, setState] = useState<TabState>("waiting");
-  // A city saved on this tab outranks the loader's `home`, which was read
-  // before the save: without it, a retry after a failed read prompted for
-  // the location again and put the city form back (PR #102 review).
+  // A city saved on this tab outranks the loader's older `home`, so a retry
+  // does not prompt for the location again.
   const saved = useRef<Coords>(undefined);
-  // The provider's name for the place being looked at, shown as the
-  // header (round 26 #12: `WEATHER FOR {RESOLVED}`), so a bare "Portland"
-  // cannot silently be the wrong one. A saved city with its coordinates
-  // has one from the start; the browser's own location has none. State
-  // rather than the ref above: it is drawn, so setting it renders.
+  // The place's name, shown so a bare "Portland" cannot silently be the
+  // wrong one. The browser's own location has none.
   const [placeName, setPlaceName] = useState(
     home.coords === undefined ? undefined : home.cityLabel,
   );
-  // The screen's one status region (Accessibility Contract rule 08), here
-  // rather than in the city form, so the save's line outlives the form.
-  const [status, setStatus] = useState("");
-  // What the feed opens saying, once the region is on the page, so it is
-  // heard (#1633 A3).
-  useEffect(() => {
-    setStatus(notice);
-  }, [notice]);
 
   const lookAt = useCallback(
     async (coords: Coords) => {
@@ -124,7 +110,7 @@ export function ConditionsTab({
       try {
         setState((await conditionsFor({ data: coords })) ?? "no-weather");
       } catch (error: unknown) {
-        setState({ failed: classifyFailure(error).message });
+        setState({ failed: lookupFailure(error) });
       }
     },
     [conditionsFor],
@@ -146,7 +132,6 @@ export function ConditionsTab({
 
   return (
     <>
-      <FormStatus>{status}</FormStatus>
       {placeName === undefined ? undefined : (
         <ResolvedPlace address={placeName} />
       )}
@@ -154,7 +139,7 @@ export function ConditionsTab({
         state={state}
         units={units}
         place={placeName ?? home.cityLabel}
-        city={{ lookUpCity, saveCity, announce: setStatus, saying: status }}
+        city={{ lookUpCity, saveCity, announce, saying }}
         onSaved={(city) => {
           saved.current = { lat: city.lat, lng: city.lng };
           setPlaceName(city.cityLabel);
@@ -169,10 +154,8 @@ export function ConditionsTab({
 }
 
 /**
- * The place being looked at — the answer to "which Portland?" — as round
- * 26 #12 draws the header: `WEATHER FOR PORTLAND, OR, UNITED STATES`, in
- * the name O1's chip shows (R55·228, R58·294). The saved label stays the
- * provider's.
+ * The place being looked at, by the short name O1's chip shows
+ * (`chipPlaceName`). The saved label stays the provider's.
  */
 function ResolvedPlace({ address }: Readonly<{ address: string }>) {
   return (
@@ -182,9 +165,6 @@ function ResolvedPlace({ address }: Readonly<{ address: string }>) {
   );
 }
 
-/**
-What the location-denied state needs to find a city and use it.
-*/
 interface CityActions {
   lookUpCity: LookUpCity;
   saveCity: SaveCity;
@@ -267,35 +247,8 @@ function Eyebrow({ children }: Readonly<{ children: ReactNode }>) {
 }
 
 /**
- * What was matched, in words: `44° and damp`. The viewer's own feels-like,
- * because the eyebrow already says FEELS and gives the band.
- */
-export function matchedConditions(band: ConsensusBand, units: Units): string {
-  return `${formatTemp(band.feelsC, units.temp)} and ${PRECIP_WORD[band.precip]}`;
-}
-
-/**
- * The same, in the app's drawn feels-like form: `feels 36° damp` (D-212),
- * as the kit picker's chip says it. E1's compact line speaks this way
- * (R65·383).
- */
-export function feelsConditions(band: ConsensusBand, units: Units): string {
-  return measuredLine(
-    [
-      [
-        { kind: "temp", tempC: band.feelsC, feels: "feels" },
-        { kind: "word", word: PRECIP_WORD[band.precip] },
-      ],
-    ],
-    units,
-  ).shown;
-}
-
-/**
- * Round 25: `SAME CONDITIONS · FEELS [41–47°] · DAMP · 3 DAYS`. Only the
- * two things matched are named — no wind, and no place, because the match
- * ignores where a run was (owner, 2026-09-24). The empty state draws it
- * without the window.
+ * `SAME CONDITIONS · FEELS [41–47°] · DAMP · 3 DAYS`. Names only what was
+ * matched: no wind and no place, because the match ignores both.
  */
 export function SameConditionsEyebrow({
   band,
@@ -304,17 +257,7 @@ export function SameConditionsEyebrow({
 }: Readonly<{ band: ConsensusBand; windowDays?: WindowDays; units: Units }>) {
   // Drawn with the range in brackets, said in words (round 53 #162.3):
   // "38–46°" is read as a dash, a minus or nothing.
-  const { said } = measuredLine(
-    [
-      [{ kind: "word", word: "Same conditions" }],
-      [{ kind: "range", minC: band.minC, maxC: band.maxC, feels: "feels" }],
-      [{ kind: "word", word: PRECIP_WORD[band.precip] }],
-      ...(windowDays === undefined
-        ? []
-        : [[{ kind: "word", word: `${String(windowDays)} days` } as const]]),
-    ],
-    units,
-  );
+  const said = sameConditionsSaid(band, windowDays, units);
   return (
     <Mono step="xs">
       {/* Each "·" bound to the words after it, and the window one phrase
@@ -368,8 +311,8 @@ function CityForm({
         Where do you run?
       </h2>
       <p className="m-0 text-lead">
-        Location is off. Type your city and we&rsquo;ll match its weather
-        instead.
+        We couldn&rsquo;t get your location. Type your city and we&rsquo;ll
+        match its weather instead.
       </p>
       <CityFinder
         name="cityLabel"
@@ -384,10 +327,8 @@ function CityForm({
         announce={announce}
         saying={saying}
         footnote={
-          // R55·216: a promise before Use this, and no line under "not
-          // found" (the finder holds it back then). No "after" line
-          // (R57·260): a save hands the block straight to the new place's
-          // weather, and the status region says "Saved. Weather for …".
+          // A promise before Use this; the finder holds it back under "not
+          // found". After a save the status region confirms instead.
           <p data-part="city-note" className="m-0 text-small text-muted">
             We&rsquo;ll save it to your settings. Change it any time under You.
           </p>
@@ -414,9 +355,6 @@ function placeOf(found: FoundPlace): Place {
   };
 }
 
-/**
-The Call, as the secondary way out of an empty block (hairline, not ink).
-*/
 function OpenTheCall() {
   return (
     <Link to="/call" className={`target ${SECONDARY_PILL} no-underline`}>
@@ -433,8 +371,6 @@ function TooFew({
   band,
   units,
 }: Readonly<{ band: ConsensusBand; units: Units }>) {
-  // The block is the eyebrow and the headline, and what it says follows
-  // it — the board's own split, and the same as the matched state's.
   return (
     <div className="flex flex-col">
       <div
@@ -453,7 +389,7 @@ function TooFew({
           weeks, which is too few to show without showing who.
         </p>
         <p className="m-0 text-body text-quiet">
-          Your own record in this band is on the Call.
+          Your own record in these temps is on the Call.
         </p>
         <OpenTheCall />
         <WeatherAttribution />
@@ -463,10 +399,8 @@ function TooFew({
 }
 
 /**
- * A bar's colour, which is never alone (round 26 #9: *"Any bar colour also
- * needs a label in words"*, rule 10): its words are `SHARE_WORDS`, in round
- * 35 #54's words, and which bar gets which is `withShares`. Pink is every
- * word but Some.
+ * A bar's colour, never alone: `SHARE_WORDS` is drawn beside it (rule 10).
+ * Pink is every word but Some.
  */
 const BAR_FILL = {
   all: "bg-action",
@@ -475,9 +409,8 @@ const BAR_FILL = {
 } as const satisfies Record<BarShare, string>;
 
 /**
- * The line under the bars (Feed board, through round 27; round 47 #114):
- * what the matched runners who got it right wore. None of them dialed, or
- * none two to a group, and there is no line.
+ * The line under the bars: what the matched runners who called it dialed
+ * wore. None dialed, or no garment type worn by two of them, is no line.
  */
 function SummarySentence({
   dialed,
@@ -496,10 +429,8 @@ function SummarySentence({
 }
 
 /**
- * No reading has come in for where the runner is — or all we have is a
- * typed city, which names a place without locating it. Law 5: say we do
- * not know, never that nobody ran. Round 26 #9 names the place: "No
- * weather for Portland, OR yet. It shows after the first reading."
+ * No reading for where the runner is, or a saved city with no coordinates.
+ * Law 5: say we do not know, never that nobody ran.
  */
 function NoWeather({ place }: Readonly<{ place: string | undefined }>) {
   // In the chip's name, as everywhere the place is shown (R58·294).
@@ -521,8 +452,8 @@ function NoWeather({ place }: Readonly<{ place: string | undefined }>) {
 }
 
 /**
- * Past the floor: how many runners, and what they wore. Teal means
- * "matched" and nothing else, which is why the empty states sit on paper.
+ * Past the floor: how many runners, and what they wore. Only a match gets
+ * the teal block; the empty states sit on paper.
  */
 function Matched({
   result,
@@ -558,8 +489,7 @@ function Matched({
       <div className="flex flex-col gap-3 py-5">
         {result.groups.length === 0 ? undefined : (
           <>
-            {/* Under "N runners logged this", and what moving by heading
-                should reach (#1127): drawn as the eyebrow it was. */}
+            {/* A heading, so moving by heading reaches it (#1127). */}
             <h3 className="m-0 text-muted">
               <Mono step="xs">What they wore</Mono>
             </h3>
@@ -571,9 +501,8 @@ function Matched({
                     data-share={share}
                     className="flex items-center gap-3"
                   >
-                    {/* R55·208, the board's: a fixed 96 track at every
-                        width, so the bar never becomes the row; the name
-                        and its count together beside it. */}
+                    {/* A fixed track at every width, so the bar never
+                        becomes the row (R55·208). */}
                     <span className="h-6 w-24 shrink-0 rounded-tight bg-tint">
                       <span
                         className={`block h-full rounded-tight ${BAR_FILL[share]}`}
@@ -582,8 +511,6 @@ function Matched({
                         }}
                       />
                     </span>
-                    {/* The bar's colour keeps its word (round 26 #9,
-                        rule 10), quiet, between the name and the count. */}
                     <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 text-body">
                       {uiGroupLabels()[row.group]}
                       <Mono step="xs" className="text-muted">

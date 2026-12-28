@@ -5,49 +5,23 @@ import { Icon } from "./icons";
 import { Mono } from "./Mono";
 
 /**
- * Bottom-sheet and desk-drawer primitive on the native <dialog> element:
- * slides up from the bottom edge on the phone, and is the 390 drawer at
- * the right from `wide` up (R54·164.1). Escape closes it natively; every
- * path reports through onClose. Dependency-free by design.
+ * A sheet on the native <dialog>: up from the bottom edge on the phone, and
+ * from `wide` up a 390 drawer at the right over a page that stays visible and
+ * inert (R54·164.1). Every way of closing reports through onClose.
  *
- * **It travels, and leaving is faster than arriving** — `move`/`snap` in,
- * `quick`/`ease-exit` out (design/motion.js, "Sheet / drawer"). The whole
- * move lives in the `sheet-motion` utility, including the
- * `@starting-style` and `allow-discrete` transitions a `<dialog>` needs
- * before it can animate out at all.
+ * It owns its heading: `label` is both the accessible name and the visible
+ * title, so a caller never writes the sheet's h2.
  *
- * **It owns its heading** (R55·173): `label` is the sheet's name *and* its
- * visible title, TYPE.title in both themes, with the ✕ in its own 44
- * column at the right, so a two-line title wraps in its own column and
- * never around the ✕. A caller never writes the sheet's h2; that is how
- * three sizes of sheet heading shipped. A receipt passes `kicker`, the
- * MONO line that sits above its heading.
+ * A long sheet is capped and scrolls inside, with its header and `SheetFooter`
+ * pinned. Both are `sticky` in the one scroll box rather than three boxes, so
+ * a `<form>` can wrap the body and its footer.
  *
- * **At width it is the drawer, over a page that stays** (R54·164.1). The
- * page and top bar stay visible, undimmed and inert, with no scrim (DS5:
- * "a dimmed backdrop is a third grey"). Inert is `showModal()`'s, and the
- * backdrop is transparent rather than the old opaque ground, which painted
- * over the bar the panel was meant to sit under (audit C-02, D1-01,
- * E1-03). The drawer is 390 wide, 24 under the bar and 24 from the right,
- * with its own surface and edge (`ground-drawer`). It is still
- * top-aligned, never centred, so a flow's steps start at the same y.
+ * `isModal={false}` opens it with `show()`, for a pane beside a page that
+ * stays live (the Desk's detail).
  *
- * **The fold** (R54·164.4). A long sheet is capped — the window less 24
- * top and bottom at width, 90% of the viewport on the phone — and scrolls
- * inside. The header is pinned and gains its hairline once the body has
- * scrolled; a `SheetFooter` is pinned under the body with its hairline on
- * top, so the actions are always in view and the body's last row is cut
- * against it, with no fade. Both are `sticky` in the one scroll box rather
- * than three boxes, so a `<form>` can still wrap the body and its footer.
- *
- * **`isModal={false}`** opens it with `show()` rather than `showModal()`,
- * for content that is not a question laid over the page — the Desk's
- * detail pane below `desk` (R55·202). The page stays live and there is no
- * backdrop at all; the ✕ and Escape still close it.
- *
- * Horizontal placement is `inset-x-0` on the phone and `right-6` at width,
- * never `left-1/2 -translate-x-1/2`: Tailwind v4 compiles that into the
- * `translate` property, which is the property the travel needs.
+ * Place it with `inset-x-0` or `right-6`, never `left-1/2 -translate-x-1/2`:
+ * Tailwind v4 compiles that into the `translate` property, which
+ * `sheet-motion` animates.
  */
 export function Sheet({
   open,
@@ -147,12 +121,9 @@ export function Sheet({
 }
 
 /**
- * Opens and shuts the dialog to match `open`: `showModal()` for a sheet,
- * `show()` for a pane, and a stacked pair marked as such (Design 165).
- *
- * It also hands back the ✕'s close, made here where the dialog is already
- * in hand: the ✕ cannot be pressed before the dialog exists, so asking a
- * ref for it at press time was a check no press could fail.
+ * Opens and shuts the dialog to match `open`, and marks a stacked pair. The
+ * ✕'s close is made here, where the dialog is known to exist, so no press
+ * needs a null check.
  */
 function useSheetDialog(
   isOpen: boolean,
@@ -196,9 +167,6 @@ function notYetOpen(): void {
   // Nothing is open to close.
 }
 
-/**
-What a sheet's title is: words, or a code (R57·251).
-*/
 type SheetTitleKind = "text" | "code";
 
 /**
@@ -284,12 +252,9 @@ export function focusSheetHeading(node: HTMLElement | null): void {
 }
 
 /**
- * A sheet's pinned foot (R54·164.4): the line that changes what pressing
- * means, then the actions, full width and stacked (R54·167.2, "inside a
- * desk drawer"). It sticks to the bottom of the sheet's scroll box with
- * its hairline on top, so the primary is always in view; in a sheet that
- * fits, it sits in its place under the body. Put it last, inside the form
- * when its actions submit one.
+ * A sheet's pinned foot (R54·164.4), so the actions are always in view; in a
+ * sheet that fits it sits under the body. Put it last, inside the form when
+ * its actions submit one.
  */
 export function SheetFooter({
   children,
@@ -305,21 +270,12 @@ export function SheetFooter({
 }
 
 /**
- * The sheet's surface. Phone-and-light is the original: `--ground`, no
- * edge, over the 60% scrim. **Phone-and-dark is Design 165**: in dark the
- * sheet, the scrim and the page were one colour (`#0B0B0E`), so the sheet
- * takes `--panel` with an edge over its top corners and down both sides,
- * and a grabber (`ground-sheet`). Stacked, the lower one stays at least
- * 48 taller so both top edges show (`stack`). **At width** it is the
- * drawer (`ground-drawer`), placed by the bar and the right edge, over a
- * transparent backdrop. `z-40` matters only to a pane opened with
- * `show()`, which is not in the top layer.
- *
- * **It floats, so it lifts** (R56·246): `shadow-lift` in every state,
- * which is the light column's one shadow and `none` in dark. In dark the
- * edge steps up to `--hairline-2` instead, at both widths. One level
- * only, so the upper of two stacked sheets no longer steps up again
- * (Design 165's stronger edge is now every dark sheet's).
+ * The sheet's surface. On a dark phone the ground, the scrim and the page are
+ * one colour, so the sheet takes `--panel` with an edge and a grabber
+ * (`ground-sheet`). At width it is `ground-drawer` over a transparent
+ * backdrop. `shadow-lift` is `none` in dark, where the edge is `--hairline-2`
+ * instead (R56·246). `z-40` matters only to a pane opened with `show()`, which
+ * is not in the top layer.
  */
 const SHEET_CLASS =
   "sheet-motion group fixed inset-x-0 bottom-0 top-auto z-40 m-0 max-h-[var(--sheet-cap)] w-full max-w-none overflow-y-auto rounded-t-sheet bg-ground p-0 text-ink backdrop:bg-scrim/60 max-wide:dark:ground-sheet max-wide:data-[stacked=under]:min-h-[calc(var(--over-height)+3rem)] wide:bottom-auto wide:left-auto wide:right-6 wide:top-[calc(var(--bar-height)+1.5rem)] wide:h-fit wide:max-h-[calc(100dvh-var(--bar-height)-3rem)] wide:max-w-panel wide:rounded-sheet wide:ground-drawer wide:dark:border-hairline-2 wide:backdrop:bg-transparent shadow-lift";
@@ -338,11 +294,9 @@ function openSheetBelow(): HTMLDialogElement | undefined {
 }
 
 /**
- * Two sheets at once (Design 165): the upper one marks its edge, and the
- * lower one is held at least 48 taller than it — the upper sheet's own
- * backdrop is the lower one's second 60% scrim, so only the heights are
- * this code's. Measured once it is open, since a closed `<dialog>` has no
- * height.
+ * Two sheets at once (Design 165): the lower one is held at least 48 taller
+ * than the upper, so both top edges show. Measured once the upper is open,
+ * since a closed `<dialog>` has no height.
  */
 function stack(over: HTMLDialogElement, under: HTMLDialogElement): void {
   over.dataset.stacked = "over";

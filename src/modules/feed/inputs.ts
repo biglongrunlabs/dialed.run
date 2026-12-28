@@ -33,7 +33,9 @@ export const MAX_KIT_ITEMS = 40;
  */
 export const attachKitInput = z.object({
   runId: ulidSchema,
-  itemIds: z.array(ulidSchema).max(MAX_KIT_ITEMS),
+  itemIds: z
+    .array(ulidSchema)
+    .max(MAX_KIT_ITEMS, `Pick ${String(MAX_KIT_ITEMS)} pieces or fewer.`),
   // Law 8b's, minted when A2 mounts (design 321, #1404). Its row outlives
   // the entry, so a late duplicate after a Retract makes nothing.
   idempotencyKey: ulidSchema,
@@ -51,15 +53,8 @@ export const changePiecesInput = z.object({
   seenRevision: seenRevisionSchema,
 });
 
-/**
-The entry whose pieces are changing, and nothing else.
-*/
 export const piecesEntryInput = changePiecesInput.pick({ entryId: true });
 
-/**
- * One schema for both surfaces that take a coordinate: the prefill lookup
- * and the conditions consensus ask the same question of the same input.
- */
 export function coordinatesInput() {
   return z.object({
     lat: latitudeSchema(),
@@ -73,25 +68,9 @@ export const itemFlagInput = z.object({
 });
 
 /**
- * The whole A3 submission. `tags` is capped at the number of tags that
- * exist — a request naming more than that is either a repeat or a bug.
- */
-/**
- * **A verdict is per-run; per-item signal is the `flag`.** Asked on review
- * and worth stating where the schema is, because the two are easy to
- * conflate and the app has both:
- *
- * - `verdict` is one integer −2..+2 for the whole outfit (0 = dialed).
- * - `itemFlags` carries an optional `too_much` / `not_enough` per garment,
- *   which is exactly the jacket-too-hot-and-tights-too-cold case — at
- *   lower resolution, because a flag has a direction and no magnitude.
- *
- * So "too cold" on a run whose half-tights were the only problem is
- * already expressible: the run reads −1 and the tights carry
- * `not_enough`. What is *not* expressible is a magnitude per garment, or
- * per-half-of-body aggregation. Whether the Call needs that fidelity is
- * a real open question and is recorded as R-95 rather than guessed at
- * here; `docs/contracts.md` is the place it would change.
+ * The whole A3 submission. A verdict is per-run, one integer −2..+2 (0 =
+ * dialed); the per-item signal is the `flag`, which has a direction and no
+ * magnitude. A magnitude per garment is an open question (R-95).
  */
 export const submitVerdictInput = z.object({
   entryId: ulidSchema,
@@ -113,12 +92,8 @@ export const submitVerdictInput = z.object({
 });
 
 /**
- * One row of the verdict backlog, saved.
- *
- * The same two facts `attachKitInput` and `submitVerdictInput` already
- * carry, because a row *is* those two screens laid flat — the cap on
- * `itemIds` and the verdict's own scale are read from the same schemas
- * rather than restated, so a change to either reaches the table.
+ * One row of the verdict backlog: A2 and A3 laid flat, so its fields are read
+ * from their schemas and a change to either reaches the table.
  */
 export const saveBacklogRowInput = z.object({
   runId: attachKitInput.shape.runId,

@@ -228,9 +228,8 @@ function kitSchema(conditions: ConditionsSchema) {
 }
 
 /**
- * A page of the Following feed, newest first: `next` is the following
- * page's cursor, absent on the last. `following` is how many runners the
- * viewer follows, which tells an empty feed from one with nobody in it.
+ * A page of the Following feed, newest first; no `next` on the last.
+ * `following` tells an empty feed from one with nobody in it.
  */
 function feedSchema(conditions: ConditionsSchema) {
   const card = z.strictObject({
@@ -263,9 +262,6 @@ export function dataOf<Data extends z.ZodType>(data: Data) {
   return z.strictObject({ data });
 }
 
-/**
-The answers that hold a run's conditions, over one schema of them.
-*/
 export function kitSchemas(names: ApiSchemaNames = apiSchemaNames()) {
   const conditions = named(names, "RunConditions", conditionsSchema());
   // No `kit` when no kit of the runner's is near.
@@ -303,9 +299,8 @@ export function runRemovalsQueryShape() {
 }
 
 /**
- * `POST /v1/kits`' body: the run, what was worn on it, and who sees it,
- * which is the runner's default when left out.
- */
+A kit's audience is the runner's default when `visibility` is left out.
+*/
 export function newKitBodySchema() {
   return z.strictObject({
     runId: apiIdSchema(),
@@ -315,9 +310,9 @@ export function newKitBodySchema() {
 }
 
 /**
- * `PUT /v1/kits/{kitId}/pieces`' body: the kit as it is to be, whole, so a
- * piece left out comes off, and who sees it, which stays as it is when
- * left out. `revision` is the kit's as the app read it.
+ * The kit as it is to be, whole: a piece left out comes off, and
+ * `visibility` stays as it is when left out. `revision` is the kit's as the
+ * app read it.
  */
 export function kitPiecesBodySchema() {
   return z.strictObject({
@@ -327,9 +322,6 @@ export function kitPiecesBodySchema() {
   });
 }
 
-/**
-The kit an attach made, or a verdict or a change of pieces was saved on.
-*/
 export function kitIdSchema() {
   return dataOf(z.strictObject({ id: apiIdSchema() }));
 }
@@ -362,9 +354,6 @@ export function bandQueryShape() {
   return { bandFloorC: celsiusQuery() };
 }
 
-/**
-A band, and a kit to leave out of its own history.
-*/
 export function bandHistoryQueryShape() {
   return { ...bandQueryShape(), excludeKitId: apiIdSchema().optional() };
 }

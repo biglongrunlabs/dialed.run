@@ -6,27 +6,17 @@ import { nowSeconds } from "../../../lib/now";
 
 const WEATHER_PENDING_STALE_SECONDS = 24 * 60 * 60;
 
-/**
- * The epoch-second cutoff `n` seconds ago.
- *
- * One caller, the backlog check below. It once had three in the digest,
- * which is what made two of its stale-window checks read as clones of each
- * other. It stays named because the direction is easy to get wrong: the
- * caller wants "older than this", and a `+` where the `-` belongs would
- * silently widen the window to include the future.
- */
 function secondsAgo(seconds: number): number {
   return nowSeconds() - seconds;
 }
 
 /**
- * Lane 103: `weather_failed` is always worth a look (it's a terminal,
- * capped-retry state); `weather_pending` only past a day is worth a look
- * (younger ones are still within the hourly retry cron's window). `runs`
- * has no "entered system" timestamp separate from `started_at`, so that's
- * the staleness proxy here — same approximation `retryPendingWeather` uses.
+ * `failed` is always worth a look: it is terminal. `pending` is only past a
+ * day, by `started_at`, since `runs` keeps no time it entered the system. So
+ * a file uploaded a day or more after its run counts at once, while the
+ * retry cron, which reads the import's time, may still be trying it.
  *
- * The daily digest runs it (`dispatch`, design 258 proposal 6).
+ * The daily digest runs it (`dispatch`).
  */
 export async function checkWeatherBacklog(anomalies: string[]): Promise<void> {
   const db = coreDb();

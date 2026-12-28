@@ -2,14 +2,9 @@ import { audienceWord, writableAudienceSchema } from "../lib/contracts";
 import type { WritableAudience } from "../lib/contracts";
 
 /**
- * The audience picker's words (round 41 #86a): the three audiences a
- * runner can pick, in the board's order, under the names the screen uses
- * for them — `runners` is SHARED and `world` is PUBLIC on screen, and
- * neither stored name ever shows.
- *
- * Here rather than in one module because three screens pick an audience:
- * A3 and D's Change (feed) and Settings › Privacy (onboarding). The list
- * is the writable schema's own, whose order is the board's.
+ * The three audiences a runner can pick, in the writable schema's own order.
+ * On screen `runners` is SHARED and `world` is PUBLIC; neither stored name
+ * ever shows. In `ui/` because feed and onboarding both draw the picker.
  */
 export const PICKED_AUDIENCES: readonly WritableAudience[] =
   writableAudienceSchema.options;
@@ -40,8 +35,9 @@ What each audience means, under its label on A3's picker.
 */
 export const AUDIENCE_HINTS: Readonly<Record<WritableAudience, string>> = {
   private: "Only you.",
-  runners: "Runners signed in to dialed.run.",
-  world: "Anyone with the link, no sign-in. Never when or where you ran.",
+  runners: "Runners logged in to dialed.run.",
+  world:
+    "Anyone with the link, no account needed. Shows the day you ran, never the time or place.",
 };
 
 /**

@@ -20,9 +20,9 @@ end of listitem, level 1, position 4, set size 4
 end of list
 end of navigation, Main
 link, Find a runner
-link, Notifications, # new
-Notifications, # new
-end of link, Notifications, # new
+link, Notifications
+Notifications
+end of link, Notifications
 button, Log a run
 Log a run
 end of button, Log a run
@@ -34,7 +34,7 @@ Strava reminders, Off
 end of link, Strava reminders, Off
 No runs yet
 paragraph
-Upload a file or enter one by hand.
+Upload a file from your watch or running app, or enter a run by hand.
 end of paragraph
 link, Log a run
 end of main

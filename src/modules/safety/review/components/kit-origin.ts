@@ -92,9 +92,6 @@ export function kitBackLink(search: KitOriginSearch): Readonly<{
  */
 export const KitOriginContext = createContext<KitOrigin | undefined>(undefined);
 
-/**
- * The search a kit link carries: the row it sits in, or none.
- */
 export function useKitOriginSearch(): KitOriginSearch {
   return useContext(KitOriginContext) ?? {};
 }

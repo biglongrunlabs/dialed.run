@@ -5,14 +5,12 @@ import type { JSX, RefObject } from "react";
 import type { Units } from "../../../../lib/contracts";
 import { WeatherAttribution } from "../../../../ui";
 import type { CompactConditions as Matched } from "../compact-conditions";
-import { feelsConditions, SameConditionsEyebrow } from "./ConditionsTab";
+import { feelsConditions } from "../conditions-words";
+import { SameConditionsEyebrow } from "./ConditionsTab";
 
 /**
- * E1's compact line (FEED-9), composed as the E2 frame draws it on
- * `Remaining Screens` — the teal band under the tabs, the SAME CONDITIONS
- * eyebrow without a window, and one sentence — and placed at the top of
- * Following, above the posts (design deltas: E1 draws no conditions line
- * of its own). Teal, because it is a match; nothing when there is none.
+ * E1's compact line (FEED-9), above the posts in Following. Teal, because
+ * it is a match; nothing is drawn when there is none.
  */
 export function CompactConditions({
   result,
@@ -26,8 +24,6 @@ export function CompactConditions({
   */
   isCreditRepeated: boolean;
 }>): JSX.Element {
-  // Round 25's "in the last 3 days"; two weeks when the match had to widen,
-  // as Your conditions says it ("looks back two weeks").
   const when =
     result.windowDays === 14 ? "in the last 2 weeks" : "in the last 3 days";
   // The credit sits under the band rather than on it: the band and its
@@ -50,18 +46,14 @@ export function CompactConditions({
 }
 
 /**
- * The line the Following feed's loader handed over as a promise it did not
- * wait for (owner, 2026-11-30; design 306), as R65·383 lets it in: only if
- * it arrives while the page is at its top and nothing in the Following list
- * (`feed`) has focus. Otherwise it is dropped for that load, so nothing
- * ever pushes the posts out from under a reader. No space is held for it,
- * no placeholder or motion, and nothing announces it.
+ * Lets in the line the feed's loader did not wait for, only if it arrives
+ * while the page is at its top and nothing in the list (`feed`) has focus,
+ * so it never pushes the posts out from under a reader.
  *
- * Decided on the client only, after hydration: a line the server streamed
- * in would be swapped in by React's inline script, which no check sees.
- * A new load decides again; until it settles, the last decision stands,
- * so a refresh never takes a line away from under a scrolled reader. The
- * promise never rejects (`lineOrNothing`).
+ * Decided on the client, after hydration: React's inline script would swap
+ * in a line the server streamed, with no such check. A new load decides
+ * again; until it settles the last decision stands, so a refresh never
+ * takes a line away. The promise never rejects (`lineOrNothing`).
  */
 export function useLateLine(
   line: Promise<Matched | undefined>,

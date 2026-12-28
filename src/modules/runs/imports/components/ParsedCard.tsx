@@ -6,7 +6,10 @@ import { z } from "zod";
 import type { Units } from "../../../../lib/contracts";
 import { dayLabel, startAtTimeOfDay, timeOfDay } from "../../../../lib/dates";
 import { measuredLine, paceForms } from "../../../../lib/contracts/measures";
-import { precipClassOf } from "../../../../lib/contracts/temperature";
+import {
+  PRECIP_WORD,
+  precipClassOf,
+} from "../../../../lib/contracts/temperature";
 import {
   ACTION_PRIMARY,
   ControlFailureBand,
@@ -35,9 +38,6 @@ import { hasProvidersReading } from "../../run-conditions";
 import type { RunSummary } from "../../service";
 import { ConditionsRow } from "../../components/ConditionsBlock";
 
-/**
- * The server function that moves a run's start, in its own shape.
- */
 export type Retime = (input: {
   data: { runId: string; startedAt: number; shownStartedAt: number };
 }) => Promise<"moved" | "no-weather" | "refused">;
@@ -53,45 +53,36 @@ export interface Region {
 }
 
 /**
- * The time correction's one field. The sentence is the schema's, as the
- * Form Contract asks; a time input only ever sends `HH:MM` or nothing.
+ * The time correction's one field: a time input sends `HH:MM` or nothing.
  */
 const retimeSchema = z.object({
-  // zod's own clock time, to the minute, rather than a hand-written
-  // pattern: the input sanitises what it holds, so a pattern's edges were
-  // rules no runner — and no test — could ever reach.
+  // zod's own clock time: the input sanitises what it holds, so a
+  // hand-written pattern's edges could never be reached.
   time: z.iso.time({ precision: -1, error: "Pick the time the run started." }),
 });
 
 /**
- * A1's primary, the product flow's (R54·167.1): the shared pink caps, so
- * it takes 167.2's width with every other one. Hand-written, it hugged
- * only from 1040 and spanned the column from 720 to 1039 (#621).
+ * A1's primary: the product flow's shared pink button, so it takes the same
+ * width as every other one.
  */
 const PRIMARY_ACTION = `target ${ACTION_PRIMARY}`;
 
 /**
- * Round 55 · 232: shorter, so the label never wraps. Moving on is what
- * confirms the parse.
+ * Moving on is what confirms the parse.
  */
 const LOOKS_RIGHT = "What did you wear?";
 
 /**
- * A1's way on from a run already logged: the ink pill (R58·306), not an
- * ink display-caps card, and not the log verb's pink: *"opening a run is
- * navigation, not the log verb"* (round 22). One treatment for both of
- * its destinations.
+ * A1's way on from a run already logged: the ink pill, not the log verb's
+ * pink, because opening a run is navigation.
  */
 const OPEN_THAT_RUN = `${INK_PILL} no-underline`;
 
 /**
- * Where focus goes when the card takes the well's place. The well held
- * focus — the runner had just picked a file in it — and its input went
- * with it, leaving focus on the page itself. So the strip's line takes it,
- * and a screen reader starts from the card's first words. Only when focus
- * is lost: a runner who has moved on keeps their place. A ref callback at
- * module scope, as `ui`'s `focusOnMount` is, so React calls it once as the
- * strip mounts.
+ * Focuses an element that has just taken the place of the one that had focus
+ * (the card for the well, or the well coming back), which left focus on the
+ * page itself. Only when focus is lost: a runner who has moved on keeps their
+ * place. At module scope, so as a ref callback React calls it once, on mount.
  */
 export function focusIfLost(line: HTMLElement | null | undefined): void {
   // A removed element's focus falls to the body, in every browser.
@@ -103,7 +94,7 @@ export function focusIfLost(line: HTMLElement | null | undefined): void {
  * strip's own words, so the strip knows when the region is saying it.
  */
 export function parsedSentence(strip: string): string {
-  return `Parsed ${strip}.`;
+  return `Loaded ${strip}.`;
 }
 
 /**
@@ -112,20 +103,15 @@ The receipt's kicker, which the region says as a sentence.
 export const ALREADY_LOGGED = "Already logged";
 
 /**
- * The card's header strip: the file, and REPLACE — *"the only way back"*
- * to the drop zone (round 20). Replace's name is the word it shows, and
- * the strip's own line, which names the file, is its description (D-187).
+ * The card's header strip: the file, and Replace, whose description is the
+ * strip's own line (D-187).
  *
- * **Drawn only while the region says it** (#1123, the owner's rule,
- * 2026-12-03): "Parsed · file" is the step's status sentence drawn, so
- * while the region holds that sentence its words are `ui`'s `Drawn`,
- * hidden, and they are heard again once the region says something else.
- * A description is read from hidden words, so Replace keeps it either way.
+ * The line is hidden from a screen reader only while the step's status region
+ * is saying the same sentence, so it is heard once.
  *
- * The facts are drawn with a dot and said with a comma (#1639). Replace's
- * description is its own hidden copy of the said words: pointed at the
- * drawn line while `Drawn` hides it, a description would read the hidden
- * dot as well as the comma.
+ * Replace's description is a hidden copy of the said words: pointed at the
+ * drawn line while `Drawn` hides it, a description would read the hidden dot
+ * as well as the comma.
  */
 function FileStrip({
   facts,
@@ -150,7 +136,8 @@ function FileStrip({
   const lineId = useId();
   return (
     <div className="flex items-center justify-between gap-3 bg-notice inset-ring-1 inset-ring-notice-rule px-4 py-2">
-      {/* `--quiet`: the strip is tinted, and `--label` is 4.0:1 on the tint. */}
+      {/* `--quiet`: the strip is tinted, and `--label` on the light tint is
+          4.3:1, under AA's 4.5:1. */}
       <span
         ref={takesFocus ? focusIfLost : undefined}
         tabIndex={takesFocus ? -1 : undefined}
@@ -181,13 +168,9 @@ function FileStrip({
 }
 
 /**
- * The start time on the stats line, as the button that changes it: the
- * time, then one drawn word in the same 44 target (R59·321), TYPE.small
- * 600 and underlined as the app's other text buttons are. At rest the
- * word is "Change"; after a move "Changed" takes its slot (R61·332), with
- * no " ·" and no second word. Its name is its visible words, "6:04 AM
- * Change" or "6:07 AM Changed" (WCAG 2.5.3, D-187), with nothing hidden
- * added, and either opens the same picker.
+ * The start time on the stats line, as the button that opens the START TIME
+ * row. Its name is exactly its visible words, "6:04 AM Change" or "6:07 AM
+ * Changed" (WCAG 2.5.3, D-187), with nothing hidden added.
  */
 function TimeButton({
   clock,
@@ -215,10 +198,8 @@ function TimeButton({
 }
 
 /**
- * The run in one line: "6.2 mi · 51:38", said "6.2 miles, 51 minutes 38
- * seconds" (#1124: "mi" was read as letters). On the parsed card focus
- * lands here, the card's first words heard while the strip's are the
- * region's.
+ * The run in one line. On the parsed card focus lands here, because the
+ * strip's words are the ones the status region is saying.
  */
 function Headline({
   run,
@@ -257,16 +238,11 @@ function paceCell(run: RunSummary, units: Units): ReactNode {
 }
 
 /**
- * The mono facts line, cells split by a hairline bar as the board draws
- * them.
- *
- * **The break is the separator** (R59·320, as DS2's card does it; #1135
- * RUNS-05). Each bar stands just left of its own cell, outside it, in the
- * gap, and the line clips what falls past its start: a cell that wraps
- * opens its new line with no "|". The clip is horizontal only, so the
- * time's 44 target and its focus ring keep their height, and the line is
- * pulled back by SPACE[1] and padded by it again, so a ring at a line's
- * start is not cut.
+ * The mono facts line. Each bar stands in the gap left of its own cell and
+ * the line clips what falls past its start, so a cell that wraps opens its
+ * new line with no "|". The clip is horizontal only, and the line is pulled
+ * back and padded by the same step, so the time's 44 target and its focus
+ * ring are not cut.
  */
 function Facts({ children }: Readonly<{ children: ReactNode[] }>): JSX.Element {
   return (
@@ -296,9 +272,8 @@ function Facts({ children }: Readonly<{ children: ReactNode[] }>): JSX.Element {
 }
 
 /**
- * What the run's conditions were before the correction, for the WAS line —
- * "41°F damp · feels 36°", or that there were none. A line of measures
- * (round 52 #158): drawn, and said in words.
+ * The run's conditions before the correction, for the WAS line: drawn, and
+ * said in words.
  */
 function conditionsWords(
   run: RunSummary,
@@ -312,7 +287,7 @@ function conditionsWords(
     [
       [
         { kind: "temp", tempC: conditions.tempC, withLetter: true },
-        { kind: "word", word: precipClassOf(conditions.precipMm) },
+        { kind: "word", word: PRECIP_WORD[precipClassOf(conditions.precipMm)] },
       ],
       [{ kind: "temp", tempC: conditions.feelsLikeC, feels: "feels" }],
     ],
@@ -321,9 +296,7 @@ function conditionsWords(
 }
 
 /**
- * The conditions block while the weather for a corrected start is being
- * asked for (round 26, item 1): *"WEATHER FOR {t} · [ Getting it ] · WAS
- * {old} · AT {t0}"*.
+ * The conditions block while the weather for a corrected start is asked for.
  */
 function WeatherFor({
   time,
@@ -354,7 +327,6 @@ function WeatherFor({
       </Mono>
       <Mono step="xs" className="text-quiet">
         Was <Spoken {...was} />
-        {/* The dot said as a comma (#1639's glyph check). */}
         <Dot />
         {`at ${at}`}
       </Mono>
@@ -364,9 +336,8 @@ function WeatherFor({
 }
 
 /**
- * A1's START TIME row (round 26, item 1), inside the parsed card: the
- * hint, a time field, and **Get weather** — *"Refetch is our word, and the
- * runner's word is weather."* Focus moves to the field when it opens.
+ * A1's START TIME row, inside the parsed card. Focus moves to the field when
+ * it opens.
  */
 function StartTimeRow({
   form,
@@ -379,7 +350,7 @@ function StartTimeRow({
   fileSaid: string;
   onTime: (time: string) => void;
 }>): JSX.Element {
-  const hint = `The file said ${fileSaid}. Change it if your watch's clock was off.`;
+  const hint = `The start time is ${fileSaid}. Change it if your watch's clock was off.`;
   const error = form.fieldErrors.time;
   const field = form.field("time");
   return (
@@ -394,8 +365,7 @@ function StartTimeRow({
         void form.submit({ time });
       }}
     >
-      {/* `FormField` with its own input, as manual entry's start does:
-          `TextField` takes text types only, and a time is picked. */}
+      {/* `FormField` with its own input: `TextField` has no `time` type. */}
       <FormField name="time" label="Start time" hint={hint} error={error}>
         <input
           {...field}
@@ -523,7 +493,7 @@ function useRetimeForm({
  *
  * **One column at every width** (R55·233, with R54·168.1): the card,
  * the conditions block and the primary action in the phone's order, in
- * the page's centred 620. Round 25's desk rail for the block is
+ * the page's 620. Round 25's desk rail for the block is
  * withdrawn; A2 and A3 keep theirs (R58·307).
  */
 // fallow-ignore-next-line code-duplication -- a many-prop signature that matches feed/following/components/Feed.tsx FollowingTab only by destructuring one prop per line; one is a parsed run, the other the Following tab, and they share nothing to extract
@@ -540,9 +510,6 @@ export function ParsedCard({
   run: RunSummary;
   units: Units;
   retime: Retime;
-  /**
-  The step's one status region: what it says now, and the way to say more.
-  */
   region: Region;
   /**
   After the start moved, or a move was refused: the caller asks for the
@@ -551,9 +518,8 @@ export function ParsedCard({
   onRetimed: () => void;
   onReplace: () => void;
 }>): JSX.Element {
-  // The run's clock, as every screen reads it (P2a-02): its own zone, from
-  // its observation (R-96), else its runner's home zone. The device's zone
-  // made this card and the list disagree about the same run.
+  // The run's clock as the server worked it out, never the browser's own
+  // zone read here, or this card and the runs list could disagree.
   const zone = run.clockZone;
   const [isRetiming, setIsRetiming] = useState(false);
   const [time, setTime] = useState(timeOfDay(run.startedAt, zone));
@@ -590,7 +556,7 @@ export function ParsedCard({
         className="overflow-hidden rounded-card border border-hairline bg-panel"
       >
         <FileStrip
-          facts={["Parsed", filename]}
+          facts={["Loaded", filename]}
           onReplace={onReplace}
           isHeard={region.told.startsWith(parsedSentence(filename))}
           takesFocus={false}
@@ -651,14 +617,9 @@ export function ParsedCard({
 }
 
 /**
- * While the weather is fetched the primary action is a button that
- * holds the runner's press, and a link again once it has settled —
- * so a press mid-fetch waits in brackets and then goes, and is
- * never disabled (round 26, item 1).
- *
- * The primary action pressed mid-fetch goes once the fetch has settled,
- * whichever way it went: the run is right either way — the new time with
- * its weather, or the old time with the old.
+ * While the weather is fetched the primary action is a button that holds the
+ * runner's press, and goes once the fetch settles, whichever way it went: the
+ * run is right either way, with the new time or the old.
  */
 function LooksRightAction({
   runId,
@@ -698,11 +659,6 @@ function LooksRightAction({
   );
 }
 
-/**
- * The conditions block: while the weather for a
- * new start is fetched it says so, with what it was; otherwise the run's
- * conditions, never typed by hand.
- */
 interface RunConditionsProps {
   run: RunSummary;
   units: Units;
@@ -730,9 +686,8 @@ function RunConditions(props: Readonly<RunConditionsProps>): JSX.Element {
       />
     );
   }
-  // The control by its name, not a place (#1128, the owner's words,
-  // 2026-12-03). While the start-time row is open Change is not
-  // there, so the note speaks to the row (Round 71 · 418).
+  // While the start-time row is open there is no Change to name, so the note
+  // speaks to the row.
   const note = (
     <p className="m-0 text-small text-quiet">
       {props.isRetiming ? RETIMING_NOTE : RESTING_NOTE}
@@ -741,15 +696,9 @@ function RunConditions(props: Readonly<RunConditionsProps>): JSX.Element {
   return <ConditionsRow run={run} units={units} note={note} />;
 }
 
-/**
-The conditions' note at rest, naming the control that moves the start.
-*/
 const RESTING_NOTE =
   "Never typed by hand. Wrong time? Press Change beside the start time and we’ll get the weather for it.";
 
-/**
-The note while the start-time row is open (Round 71 · 418).
-*/
 const RETIMING_NOTE =
   "Never typed by hand. Set the start and we’ll get the weather for it.";
 
@@ -771,11 +720,9 @@ function noWeatherFailure(
 }
 
 /**
- * A1 duplicate: *"Not a failure: nothing is wrong and nothing to fix. It's
- * a receipt, in the parsed card's place, drawn from the existing run (its
- * conditions, not a re-fetch)"* (round 22). The primary goes ink — opening
- * a run is navigation, not the log verb — and opens the run where it is:
- * A2 if it has no kit, the run otherwise.
+ * A1 duplicate: a receipt, not a failure, drawn from the run already logged
+ * and its own conditions. It opens the run where it is: A2 if it has no kit,
+ * the run otherwise.
  */
 export function DuplicateCard({
   filename,
@@ -802,7 +749,10 @@ export function DuplicateCard({
             [
               [
                 { kind: "temp", tempC: conditions.tempC, withLetter: true },
-                { kind: "word", word: precipClassOf(conditions.precipMm) },
+                {
+                  kind: "word",
+                  word: PRECIP_WORD[precipClassOf(conditions.precipMm)],
+                },
               ],
             ],
             units,
@@ -826,9 +776,8 @@ export function DuplicateCard({
           takesFocus
         />
         <div className="flex flex-col gap-2 p-4">
-          {/* Drawn only while the region says it (#1123), which is the
-              whole time a receipt is up: a duplicate's news is "Already
-              logged.", and nothing on the receipt says anything else. */}
+          {/* Heard from the status region instead, which says this the
+              whole time a receipt is up. */}
           <Drawn isHeard>
             <Mono step="xs" className="text-muted">
               {ALREADY_LOGGED}
@@ -840,9 +789,7 @@ export function DuplicateCard({
           <p className="m-0 text-body">
             This run is already in your log. Nothing new was added.
           </p>
-          {/* Round 71 · 420: the receipt holds its own way back, so nothing
-              points "above". It opens the same picker as the strip's
-              REPLACE. */}
+          {/* Does what the strip's Replace does: back to the drop zone. */}
           <p
             data-part="wrong-file"
             className="m-0 flex flex-wrap items-center gap-3 text-body"

@@ -1,26 +1,17 @@
 /**
- * A copyright takedown's 30 days (D-130, design 149): `copyright_holds`.
+ * A copyright takedown's 30 days (D-130): `copyright_holds`.
  *
- * **The material is hidden, not deleted**, so a valid counter-notice can
- * put it back, which 17 U.S.C. §512(g)(2)(C) expects 10 to 14 business
- * days after it arrives. The Desk records the counter-notice; the daily
- * sweep restores on the 12th weekday after it — inside the window even
- * with two federal holidays in it — unless the Desk records that the
- * sender has gone to court. With no counter-notice recorded, the sweep
- * deletes the material 30 days after the takedown (`feed/moderation/moderation.ts`,
- * whose delete statements those are).
+ * The material is hidden, not deleted, so a valid counter-notice can put
+ * it back 10 to 14 business days after it arrives (17 U.S.C.
+ * §512(g)(2)(C)). The daily sweep restores on the 12th weekday, inside
+ * that window even with two federal holidays in it. With no
+ * counter-notice, it deletes the material 30 days after the takedown.
  *
- * **A court action is a litigation hold** (D-146): the material stays
- * hidden past its 30 days, because deleting the subject of a pending suit
- * risks a spoliation claim. Only the Desk ends it, when the case does:
- * "Case over: restore" (the claimant lost, so no strike) or "Case over:
- * delete" (a strike, as every purge is).
+ * A court action is a litigation hold (D-146): deleting the subject of a
+ * pending suit risks a spoliation claim, so only the Desk ends it.
  *
- * **The hide is a status no other writer moves.** An entry goes to
- * `moderation_status = 'removed'` and a photo to `screen_status =
- * 'removed'`; a report's hide and a review's Approve leave either alone
- * (`reports.ts`, `review.ts`), so only this file's restore brings one
- * back.
+ * The hide is a `removed` status that a report's hide and a review's
+ * Approve leave alone, so only this file's restore brings one back.
  */
 import type { PrimaryCoreDb } from "../../../env";
 import {
@@ -60,7 +51,7 @@ import { qualified } from "../../../lib/sql/qualified";
 import { rowWhere } from "../../../lib/sql/row-where";
 
 import { hiddenNoticeTo } from "../notices";
-import { settleOpenReviews } from "../review";
+import { openedUnderBar, settleOpenReviews } from "../review";
 import { heldPhotoStatus, isCopyrightTakedown } from "../rules";
 
 type Db = ReturnType<typeof drizzle<Record<string, never>>>;
@@ -184,9 +175,6 @@ function heldOutOfSight(
   return hideWriters[subjectType](db, subjectId);
 }
 
-/**
-The subject's own column moved to `removed`, from whatever it was.
-*/
 const hideWriters = {
   entry: (db: Db, subjectId: string) =>
     db
@@ -211,21 +199,15 @@ const hideWriters = {
 export const LIVE_HOLD = ["hidden", "purging"] as const;
 
 /**
- * How a takedown goes, as the holds see it (D-130; owner, 2026-11-21):
+ * How a takedown goes, as the holds see it (D-130):
  *
- * - `keep` — the bytes stay, and its statements say how: a copyright
- *   takedown writes the hold and the hide, for 30 days; a Remove or a
- *   removal request's takedown of material a live hold keeps writes its
- *   own `held_take_downs` row (`takenDownWrite`), hides the subject, and
- *   settles its open Review rows, a kit's photos' too, by the moderator.
- *   A repeat is not read for here: its batch's guards find it and roll
- *   it back (`copyrightHoldWrites`, `takenDownWrite`);
- * - `none` — nothing held it at the read, so the caller deletes it, with
- *   `whileNotKept` in the delete's batch: a statement that fails the
- *   batch if a hold keeping the material opened since (#1205), as the
- *   runner's own delete is held (`isHeldRefusal` names the failure, and
- *   the caller plans again). A quarantine is always `none`, with nothing
- *   to hold it: it keeps its own copy (D-70).
+ * - `keep`: the bytes stay. A copyright takedown opens a hold; any other
+ *   take-down of material a live hold keeps records its own
+ *   `held_take_downs` row. A repeat fails its batch's guards.
+ * - `none`: nothing held it at the read, so the caller deletes it, with
+ *   `whileNotKept` in the same batch to refuse the delete if a hold
+ *   opened since (`isHeldRefusal`); the caller then plans again. A
+ *   quarantine is always `none`: it keeps its own copy (D-70).
  *
  * `statements` take the audit row's id, which the caller mints.
  */
@@ -310,13 +292,10 @@ export async function takeDownHoldOf(
 }
 
 /**
- * What the daily sweep owes after its restore (`restoreDueHolds`): the
- * holds its purge claims (`claimDuePurges`), and what was taken down
- * while a hold kept it, on a kit no live hold keeps any more
- * (`takenDownSubjectsDue`) — read after the claim, so a kit whose hold
- * is purging now waits for the next sweep. First it forgets the
- * `held_take_downs` rows whose subject is gone (`forgetGoneTakeDowns`),
- * so a row goes the sweep after its subject's delete.
+ * What the daily sweep owes after its restore: the holds to purge, and
+ * what was taken down under a hold that has ended. The second is read
+ * after the purge claim, so a kit whose hold is purging now waits for the
+ * next sweep.
  */
 export async function sweepClaims(
   db: Db,
@@ -331,12 +310,9 @@ export async function sweepClaims(
 }
 
 /**
- * Not a takedown a restore undid — for the author's "removed" band
- * (`run-removals.ts`), which stops showing once the thing is back.
- * `copyright_holds_action` keys it. A restored hold whose subject stays
- * out because it was taken down while held (`held_take_downs`) drops its
- * own band too: that take-down's band, on the subject or on its kit, is
- * the one the run shows.
+ * Not a takedown a restore undid, for the author's "removed" band. A
+ * restored hold whose subject was also taken down while held drops its
+ * band too: that take-down has a band of its own.
  */
 export function notRestored(actionId: SQLiteColumn): SQL {
   return sql`not exists (select 1 from ${copyrightHolds} where ${copyrightHolds.moderationActionId} = ${actionId} and ${copyrightHolds.status} = 'restored')`;
@@ -372,9 +348,6 @@ function covering(subject: KeptSubject): SQL | undefined {
       );
 }
 
-/**
-Whether a live hold keeps `subject`'s material.
-*/
 async function isKept(db: Db, subject: KeptSubject): Promise<boolean> {
   const rows = await db
     .select({ id: copyrightHolds.id })
@@ -385,20 +358,13 @@ async function isKept(db: Db, subject: KeptSubject): Promise<boolean> {
 }
 
 /**
- * A take-down of held material, for its batch (owner, 2026-11-21): its
- * own `held_take_downs` row, whatever the holds are by the time the batch
- * lands. No hold's end gives the subject back, and the sweep deletes it
- * once no live hold keeps its kit (`takenDownSubjectsDue`) — the next
- * sweep, for a take-down that landed after the last hold ended.
+ * A take-down of held material, for its batch: its own `held_take_downs`
+ * row, so no hold's end gives the subject back, and the sweep deletes it
+ * once no live hold keeps its kit (`takenDownSubjectsDue`).
  *
- * Only while no row names the subject yet, and guarded (#1606): a
- * second take-down of this very subject, whenever it was decided, inserts
- * nothing, and a batch is one write transaction, so its whole batch —
- * audit row and notices with it — rolls back. The caller answers
- * `already_removed`. A take-down of a kit whose photo was taken down, or
- * of a photo on a kit taken down, is not a repeat: it records its own
- * action and its own row.
- * `held_take_downs_subject` keys the check.
+ * Guarded on no row naming this subject yet (#1606), so a second
+ * take-down of it rolls back whole, audit row and notices included. A
+ * take-down of a kit and one of its photo are not repeats of each other.
  */
 function takenDownWrite(
   db: Db,
@@ -497,12 +463,10 @@ export type CounterNoticeOutcome =
   | { readonly outcome: "already" | "before_hidden" | "gone" };
 
 /**
- * The Desk's "Counter-notice received": the day it arrived (round 39 #73,
- * RECEIVED ON, `YYYY-MM-DD`), who recorded it, and the day the sweep
- * restores, counted from that day. Only on a hold still hidden, once, and
- * never for a day before the hide (`before_hidden`): the form refuses
- * that too, but only this `WHERE` knows when the hold began. The day is
- * kept as its 00:00 UTC, the Desk's clock.
+ * The Desk's "Counter-notice received", on the day it arrived
+ * (`YYYY-MM-DD`, kept as its 00:00 UTC). Only on a hold still hidden, and
+ * once. A day before the hide is refused here, since only this `WHERE`
+ * knows when the hold began.
  */
 export async function recordCounterNotice(
   db: Db,
@@ -603,32 +567,20 @@ export async function restoreDueHolds(
 }
 
 /**
- * A restore, after one read: the holds `where` names, each restored with
- * the give-back of its subject in one batch (a batch for each
- * `IN_LIST_CHUNK` of them, so a long sweep stays under D1's parameter cap).
+ * Restores the holds `where` names, each chunk's claim and give-backs in
+ * one batch.
  *
- * - **A restore gives back only the holds it restored itself**: the holds
- *   its read named, claimed `restored` at this moment (`restoredNow`).
- *   A hold another restore settled is not its to give back, whatever
- *   second that one ran in. A hold that came due after the read waits for
- *   the next sweep. Nor does it give back a subject a live hold names
- *   (`notUnderLiveHold`): that hold gives it back when it ends.
- * - **A subject something else still holds goes to review, not public.**
- *   Where a Review row is open on it, or a pending removal request that
- *   may hide names it, an entry or photo goes back to
- *   `hidden_pending_review`, and its author gets the hide notice in the
- *   same batch; the decision on that row or request gives it back.
- * - **The rest go back as public**: an entry as `ok`, a photo as
- *   `pending`, never `pass`, so screening looks at it again as after
- *   every give-back (`releaseHoldWrites`).
- * - **A subject taken down while held is not given back**, nor a photo
- *   whose kit was (`notTakenDown`): the claim ends the hold, and the
- *   sweep deletes it once no live hold is on its kit
- *   (`takenDownSubjectsDue`). The rest of the kit comes back: a kit
- *   whose photo was taken down returns without that photo.
+ * - It gives back only what its own claim restored (`restoredNow`), and
+ *   never a subject another live hold names.
+ * - A subject with an open Review row, or a pending removal request that
+ *   may hide it, goes back to `hidden_pending_review` and its author is
+ *   told; the decision on that row or request gives it back.
+ * - The rest go back as public: an entry `ok`, a photo `pending`, never
+ *   `pass`, so screening looks at it again.
+ * - A subject taken down while held, or a photo whose kit was, is not
+ *   given back (`notTakenDown`); the sweep deletes it.
  *
- * The read names each hold's owner for the notice; the claim, not the
- * read, decides which of the holds it named are restored.
+ * The claim, not the read before it, decides which holds are restored.
  */
 async function restoreBatch(
   db: PrimaryCoreDb,
@@ -641,9 +593,6 @@ async function restoreBatch(
   );
 }
 
-/**
-The holds `where` names, with what a restore of each needs.
-*/
 async function holdsDue(
   db: PrimaryCoreDb,
   where: SQL | undefined,
@@ -700,18 +649,12 @@ function restoreStatements(db: Db, restore: Restore) {
   return { claim, after };
 }
 
-/**
-What one batch of a restore works: the holds its read named, and how they settle.
-*/
 interface Restore {
   readonly where: SQL | undefined;
   readonly holds: readonly HoldDue[];
   readonly settle: Settle;
 }
 
-/**
-How a restore settles its holds: the moment, and who closed the case.
-*/
 interface Settle {
   readonly settledAt: number;
   readonly caseClosedBy?: string;
@@ -761,8 +704,6 @@ function giveBacks(db: Db, claim: SQL) {
     qualified(outfitEntries, outfitEntries.id),
   );
   const photoHeld = stillHeld("photo", qualified(entryPhotos, entryPhotos.id));
-  // To review first, for each subject type, where something else still
-  // holds it; then the rest back to public.
   // batch-unguarded -- back to review: only a kit this claim restored
   // that something else still holds; with none there is nothing to move
   const kitsToReview = db
@@ -813,11 +754,12 @@ function notUnderLiveHold(
 
 /**
  * Whether something other than the hold still keeps a subject from
- * public: an open Review row on it, or a pending removal request naming
+ * public: an open Review row on it, other than one a report under the bar
+ * opened, which hid nothing, or a pending removal request naming
  * it that may hide (`hold_state = 'held'`, whether or not it hid then).
  */
 function stillHeld(subjectType: HeldSubjectType, subjectId: SQL): SQL {
-  return sql`(exists (select 1 from ${reviewQueue} where ${qualified(reviewQueue, reviewQueue.subjectType)} = ${subjectType} and ${qualified(reviewQueue, reviewQueue.subjectId)} = ${subjectId} and ${qualified(reviewQueue, reviewQueue.status)} in ('pending', 'reviewing')) or exists (select 1 from ${takedownRequests} where ${qualified(takedownRequests, takedownRequests.subjectType)} = ${subjectType} and ${qualified(takedownRequests, takedownRequests.subjectId)} = ${subjectId} and ${qualified(takedownRequests, takedownRequests.status)} = 'pending' and ${qualified(takedownRequests, takedownRequests.holdState)} = 'held'))`;
+  return sql`(exists (select 1 from ${reviewQueue} where ${qualified(reviewQueue, reviewQueue.subjectType)} = ${subjectType} and ${qualified(reviewQueue, reviewQueue.subjectId)} = ${subjectId} and ${qualified(reviewQueue, reviewQueue.status)} in ('pending', 'reviewing') and not ${openedUnderBar()}) or exists (select 1 from ${takedownRequests} where ${qualified(takedownRequests, takedownRequests.subjectType)} = ${subjectType} and ${qualified(takedownRequests, takedownRequests.subjectId)} = ${subjectId} and ${qualified(takedownRequests, takedownRequests.status)} = 'pending' and ${qualified(takedownRequests, takedownRequests.holdState)} = 'held'))`;
 }
 
 /**
@@ -1003,16 +945,13 @@ export interface ClaimedPurge {
 export const COPYRIGHT_PURGE_PAGE = 50;
 
 /**
- * The sweep's purge claim: holds 30 days old with no counter-notice
- * recorded move to `purging`, and so do purges an earlier sweep claimed
- * and did not finish, at most a page of them (`COPYRIGHT_PURGE_PAGE`),
- * soonest purge first. A purge that waits on another hold on its kit
- * (`keptByAnotherHold`) is taken over only once that hold ends, so the
- * waiting never fill the page (#1604). A counter-notice keeps a hold from the purge
- * either way: until its restore, or, once a court action follows it,
- * until the Desk ends the case (D-146). One statement, the page chosen
- * inside it, so two sweeps never claim the same hold; the claim's moment
- * is `settled_at`, which is how a stale one is told apart.
+ * The sweep's purge claim: due holds with no counter-notice, and purges
+ * an earlier sweep claimed and did not finish, unless they still wait on
+ * another hold (`notWaiting`), soonest purge first. A counter-notice
+ * keeps a hold out until its restore, or until the Desk ends the case
+ * (D-146). One statement, the page chosen inside it, so two sweeps never
+ * claim the same hold; `settled_at` is the claim's moment, which tells a
+ * stale one apart.
  */
 async function claimDuePurges(
   db: Db,
@@ -1042,9 +981,6 @@ async function claimDuePurges(
   return claimedPurges(db, claimed);
 }
 
-/**
-A claimed purge's columns: the hold's subject, and who took it down.
-*/
 function purgeColumns() {
   return {
     id: copyrightHolds.id,
@@ -1056,9 +992,6 @@ function purgeColumns() {
   };
 }
 
-/**
-What a purge claim took, with who took each down.
-*/
 function claimedPurges(
   db: Db,
   claimed: readonly { readonly id: string }[],
@@ -1094,18 +1027,15 @@ export function purgedWrite(db: Db, holdId: string, now = nowSeconds()) {
 /**
  * A runner's copyright strikes (`copyright.md` §Repeat infringers), as a
  * column of the hold's own row: every takedown of the owner's that a
- * restore did not undo. A notice a counter-notice answered with no court
- * action following is restored, and does not count. `copyright_holds_owner`
- * keys it.
+ * restore did not undo.
  */
 function strikesOf(owner: SQLiteColumn): SQL<number> {
   return sql<number>`(select count(*) from ${copyrightHolds} as "other" where "other"."owner_id" = ${owner} and "other"."status" <> 'restored')`;
 }
 
 /**
- * The owner's @handle (R55·199's card head), as a column of the hold's own
- * row like `strikesOf`: null for an owner with no profile, whose hold
- * still lists. `user_profiles`' primary key finds it.
+ * The owner's @handle: null for an owner with no profile, whose hold
+ * still lists.
  */
 function handleOf(owner: SQLiteColumn): SQL<string | null> {
   return sql<

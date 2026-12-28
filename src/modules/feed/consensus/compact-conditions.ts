@@ -1,22 +1,12 @@
 /**
- * E1's compact line (FEED-9; round 25, "Elsewhere", in R65·383's
- * feels-like words: *"18 runners logged feels 36° damp in the last 3
- * days."*): how many runners logged the viewer's conditions.
+ * E1's compact line (FEED-9): how many runners logged the viewer's
+ * conditions, by the same match as Your conditions, at the place the
+ * profile saved. It never asks for a location: no saved place, no reading
+ * there, or too few runners is no line.
  *
- * The same match as Your conditions — the one consensus, not a second
- * count — from the place the profile saved. E1 never asks for a location:
- * a runner with no saved place, no reading there, or too few runners gets
- * no line, which is what an absent line already says.
- *
- * **Late, on purpose** (owner, 2026-11-30). The reading for now can cost a
- * provider call (design 306), so the Following feed's loader hands this
- * over unawaited; the posts never wait for it. It comes in only while the
- * reader hasn't moved (R65·383, `useLateLine`).
- *
- * Index-backed: the profile by its primary key (`conditionsHomeStatement`),
- * the reading by the forecast cache's key, and the entries on
- * `entries_shared_created` (`test/feed/consensus.test.ts` holds the
- * profile's plan and the entries').
+ * Late on purpose: the reading for now can cost a provider call, so the
+ * Following feed's loader hands this over unawaited and the posts never
+ * wait for it (`useLateLine`).
  */
 import { captureException } from "../../ops/sentry";
 import { consensusAt, type ConsensusResult } from "./consensus";
@@ -25,12 +15,9 @@ import { conditionsHome } from "./home";
 export type CompactConditions = Extract<ConsensusResult, { status: "matched" }>;
 
 /**
- * The line at the viewer's saved place, or none. **Never rejects** (law
- * 5): the loader streams it after the feed, and a rejection there would
- * reach the screen's error boundary over a line that only adds. A failure
- * goes to Sentry with the runner, and the feed draws no line.
- * `consensus` and `report` are parameters so a test can make the read
- * fail and see the report.
+ * The line at the viewer's saved place, or none. Never rejects (law 5): it
+ * only adds to the feed, so a failure goes to Sentry and no line is drawn.
+ * `consensus` and `report` are parameters for tests.
  */
 export async function compactConditions(
   userId: string,

@@ -14,18 +14,13 @@ import type { drizzle } from "drizzle-orm/d1";
 import { wardrobeItems } from "../../db/schema-core";
 import { newUlid } from "../../lib/ids";
 import {
-  PHOTO_LIMIT_REACHED,
-  PHOTOS_STILL_HELD,
+  photoLimitReached,
+  photosStillHeld,
   isAllowedPhotoType,
   maxPhotoBytes,
 } from "../../lib/photo-constraints";
 import { env, primaryCoreDb, type PrimaryCoreDb } from "../../env";
-import {
-  decodedOr,
-  fitWithin,
-  unreadablePhotoRefusal,
-  withReleased,
-} from "../../lib/photo-pipeline";
+import { decodedOr, fitWithin, withReleased } from "../../lib/photo-pipeline";
 import {
   headerRefusal,
   PhotoRefusedError,
@@ -101,7 +96,7 @@ export function validatePhoto(contentType: string, byteLength: number): void {
       reason: "unreadable",
     });
   }
-  if (byteLength > maxPhotoBytes) {
+  if (byteLength > maxPhotoBytes()) {
     throw new PhotoValidationError("Photo must be 10 MB or smaller.", {
       reason: "too-large",
     });
@@ -133,7 +128,7 @@ async function refusalOf(
     return written.ok ? undefined : "missed";
   } catch (error: unknown) {
     if (!isHeldPhotosRefusal(error)) throw error;
-    return new PhotoValidationError(PHOTOS_STILL_HELD, { reason: "held" });
+    return new PhotoValidationError(photosStillHeld(), { reason: "held" });
   }
 }
 
@@ -180,23 +175,21 @@ export async function uploadItemPhoto(
   // Refused while the classifier's holds on the runner's photos are at
   // their limit, before the day's count, so the refusal spends none of it.
   if (!(await hasHeldPhotoRoom(userId))) {
-    throw new PhotoValidationError(PHOTOS_STILL_HELD, { reason: "held" });
+    throw new PhotoValidationError(photosStillHeld(), { reason: "held" });
   }
   // One of the runner's day's photo uploads (SA-M14), counted before
   // anything is decoded or stored.
   const claim = await claimLimit(db, "photo-runner", userId);
   if (!claim.isAllowed) {
-    throw new PhotoValidationError(PHOTO_LIMIT_REACHED, {
+    throw new PhotoValidationError(photoLimitReached(), {
       reason: "day-limit",
       until: claim.until,
     });
   }
 
-  // Lazily imported on purpose: this package ships a WASM module, and a
-  // static import instantiates it during worker startup — a cost paid by
-  // every request, including the ones that never touch a photo, and
-  // charged against the separate startup CPU limit. Deferring it means the
-  // module compiles once per isolate, on a request that was always slow.
+  // Imported lazily: the package ships a WASM module, and a static import
+  // would instantiate it at worker startup, on every request's cost and
+  // against the startup CPU limit.
   const photon = await import("@cf-wasm/photon/workerd");
   const { PhotonImage, SamplingFilter, resize } = photon;
   // A new version under the item's prefix for every upload. The URL a
@@ -213,12 +206,9 @@ export async function uploadItemPhoto(
   const { original, fingerprint } = await withReleased(
     decodedOr(
       () => PhotonImage.new_from_byteslice(bytes),
-      () =>
-        new PhotoValidationError(unreadablePhotoRefusal, {
-          reason: "unreadable",
-        }),
+      () => new PhotoValidationError(uploadFailed(), { reason: "unreadable" }),
       (error) => {
-        report(error, { surface: "garment-photo", userId, itemId });
+        report(error, { surface: "closet-photo-upload", userId, itemId });
       },
     ),
     async (input) => {
@@ -250,13 +240,10 @@ export async function uploadItemPhoto(
     },
   );
 
-  // The replaced photo leaves storage — it may be the unblurred frame the
-  // runner replaced it to get rid of, under whichever original extension
-  // it arrived with. The debt is written with the new key, in one batch
-  // (law 8c), so it is owed from the moment the row stops naming the old
-  // version; the fast path then clears every object the row no longer
-  // names. A failed fast path never fails the upload (law 5) — the photo
-  // the runner asked for is saved — and the outbox drainer finishes it.
+  // The replaced photo leaves storage: it may be the unblurred frame the
+  // runner replaced to get rid of. The debt is in the new key's batch (law
+  // 8c), so a failed fast path never fails the upload (law 5) and the outbox
+  // drain finishes it.
   const debt = oweOutbox({ kind: "photo_delete", payload: { userId, itemId } });
   // A copy of an image removed as intimate (D-147, design 157) is held for
   // a person, as a kit photo's is, while the fingerprint breaker has room
@@ -270,28 +257,24 @@ export async function uploadItemPhoto(
   );
   const pointAtNewVersion = db
     .update(wardrobeItems)
-    // `visibility: "pending"` in the same write as the key. A garment with
-    // a photo and no screening state would read as `ok` — the pre-106
-    // default meaning "never screened" — and slip into public view
-    // unclassified. Setting it here rather than in the column default is
-    // deliberate: most wardrobe rows have no photo at all and should stay
-    // `ok` rather than queue for a sweep that has nothing to fetch.
+    // `pending` in the same write as the key: a photo with no screening
+    // state would read as `ok`, never screened, and be public unclassified.
+    // Not the column default, since most rows have no photo to screen.
     //
-    // The fingerprint rides the same write, so a replaced photo's hash is
-    // overwritten with the photo, never left describing it.
+    // The fingerprint rides the same write, so it always describes the photo
+    // stored.
     //
-    // The visibility is written only while the runner's photos held or
-    // waiting to be screened are under their limit, counted in this
-    // statement; with no room it is NULL, which the column refuses, and
-    // the whole batch with it.
+    // With no room under the runner's held-photo limit, counted in this
+    // statement, the visibility is NULL, which the column refuses, and the
+    // whole batch with it.
     .set({
       photoKey: keyPrefix,
       photoFingerprint: fingerprint,
       visibility: visibilityWhileRoom(db, userId, isCopyOfRemoved),
     })
     .where(ownedBy(wardrobeItems, { id: itemId, userId }));
-  // A photo replaced under review keeps its fingerprint and its record
-  // (design 232), asked in the batch.
+  // A photo replaced while under review as a copy of a removed image keeps
+  // its fingerprint, with a record of it (design 232), asked in the batch.
   const kept = withdrawnGarmentUnderReview(db, userId, itemId);
   // The replaced photo's verdicts and open review go with it (design
   // 157), before the new photo's hold, if any, opens a review again; the
@@ -345,12 +328,10 @@ export async function uploadItemPhoto(
   // A held photo waits for a person, not the classifier.
   if (isCopyOfRemoved) return { photoKey: keyPrefix };
 
-  // Same shape as the entry path: bounded, never throws, and a failure,
-  // the classifier's or a database write's (#1190), leaves the row
-  // `pending` for the screening-retry cron, so the saved photo is answered
-  // as saved. The ORIGINAL bytes are classified rather than a derived
-  // size — a resize is our artefact, and screening something the runner
-  // never uploaded would make a verdict hard to explain.
+  // Bounded, and never throws: a failure, the classifier's or a database
+  // write's, leaves the row `pending` for the screening-retry cron, and the
+  // saved photo is answered as saved. The full-size re-encoded original is
+  // classified, not a derived size.
   await screenPhoto(
     {
       scope: "garment",
@@ -418,34 +399,21 @@ function versionKeys(keyPrefix: string): string[] {
 }
 
 /**
- * Remove photo (round 22, the well's Remove): the garment goes back to
- * having no photo, and its bytes leave storage.
+ * Remove photo: the garment goes back to having no photo, and its bytes
+ * leave storage.
  *
- * **D1 first, with the debt in the same batch** (law 8c — R2 and D1 cannot
- * be one transaction, so the outbox makes the pair eventually true). The
- * row stops naming the photo and an `outbox` row records that its bytes
- * are owed a delete; they commit together or not at all. The fast path
- * then clears the item's prefix and settles the row. If R2 fails, the
- * runner's Remove has still succeeded — the photo is gone from every
- * screen — and the daily drainer deletes the bytes (possibly a face) and
- * reports if it cannot (law 6). Nothing depends on the runner retrying.
+ * **D1 first, with the debt in the same batch** (law 8c). If R2 then fails,
+ * the photo is still gone from every screen, and the daily drain deletes the
+ * bytes (possibly a face) or reports that it cannot (law 6). R2 first could
+ * leave a row naming objects that are gone.
  *
- * The other order — R2, then D1 — would leave a row naming objects that
- * are gone, a broken image on the runner's own screen, with nothing to
- * finish it.
+ * `visibility` goes back to `ok` in the same statement: `pending` would
+ * queue a photo that no longer exists for the screening sweep.
  *
- * `visibility` goes back to `ok` in the same statement, because that is
- * what a garment with no photo wears (`uploadItemPhoto` sets `pending`
- * only alongside a key) — leaving `pending` would queue a photo that no
- * longer exists for the screening sweep, and leaving a hidden state would
- * hide nothing. Only a row that still names a photo is touched, so a
- * repeated Remove leaves a no-photo row's visibility alone.
- *
- * **Held to the photo shown** (#1407, design 325): a photo already gone
- * is a Remove done, and one replaced since the page loaded is refused
- * (`changedSinceLoaded`), with nothing written, so a late copy never
- * takes the new photo off. A call that names no photo (a test's, or a
- * sweep's) removes whatever photo the row holds as the batch runs.
+ * **Held to the photo shown** (design 325): a photo already gone is a Remove
+ * done, and one replaced since the page loaded is refused with nothing
+ * written, so a late copy never takes the new photo off. A call that names
+ * no photo removes whatever the row holds as the batch runs.
  */
 export async function removeItemPhoto(
   db: PrimaryCoreDb,
@@ -474,7 +442,8 @@ export async function removeItemPhoto(
         : eq(wardrobeItems.photoKey, shown),
     ),
   );
-  // Kept under review (design 232), asked in the batch.
+  // Kept when under review as a copy of a removed image (design 232),
+  // asked in the batch.
   const kept = withdrawnGarmentUnderReview(db, userId, itemId);
   // The keep goes ahead of the settle, which closes the review it asks about.
   const [forgetVerdicts, settleReview] = garmentPhotoForgotten(
@@ -540,6 +509,14 @@ export function clearedPhoto(
 }
 
 /**
+The one sentence that is true of any upload that failed, a photo that will
+not decode included.
+*/
+function uploadFailed(): string {
+  return "Photo upload failed.";
+}
+
+/**
  * A photo upload's outcome, kept apart from the item save.
  *
  * Requirement 8 (degrade, don't fail): the item row is already written by
@@ -580,7 +557,8 @@ export async function uploadPhotoFromForm(
   userId: string,
   upload: Readonly<{ form: FormData; itemId: string; idempotencyKey: string }>,
   /**
-  Where a failure with no refusal is reported. Injectable for a test.
+  Where a failure with no refusal is reported, and what `uploadItemPhoto`
+  reports to. Injectable, as it is there.
   */
   report: typeof captureException = captureException,
 ): Promise<UploadPhotoResult> {
@@ -613,27 +591,35 @@ export async function uploadPhotoFromForm(
     const failed = { ok: false, error: reasonFrom(error) } as const;
     const refused = refusedBy(error);
     if (refused !== undefined) return { ...failed, refused };
-    report(error, { surface: "garment-photo", userId, itemId });
+    // Caught here, so nothing else will report it (law 7). A refusal the
+    // runner can act on is not a failure of ours and is not reported.
+    report(error, { surface: "closet-photo-upload", userId, itemId });
     return failed;
   }
 }
 
 /**
- * A sentence to show the runner, from whatever reached the `catch`.
- *
- * Its own function so both halves can be asserted: everything this file
- * throws is a `PhotoValidationError` and says what to do about it, but a
- * `catch` catches anything, and an upload that failed with no reason at
- * all is the one message nobody can act on.
+ * Whether an error's message is a sentence this module wrote for the
+ * runner: a photo rule, or the piece not being theirs.
  */
-export function reasonFrom(error: unknown): string {
-  return error instanceof Error ? error.message : "Photo upload failed.";
+function isWritten(error: unknown): error is Error {
+  return refusedBy(error) !== undefined;
 }
 
 /**
- * Owner-scoped fetch for the cached GET route. Returns undefined (route
- * answers 404) rather than throwing when there's simply no photo yet.
+ * A sentence to show the runner, from whatever reached the `catch`.
+ *
+ * Its own function so both halves can be asserted. A sentence this file
+ * wrote goes through as it is. A `catch` catches anything, though: the
+ * database's error, storage's or the decoder's has a message written for
+ * a developer, so it gets the one sentence that is always true, and
+ * `uploadPhotoFromForm` reports it. The same shape as
+ * `importFailureReason` in `modules/runs`.
  */
+export function reasonFrom(error: unknown): string {
+  return isWritten(error) ? error.message : uploadFailed();
+}
+
 /**
  * The conditions R2 reads a photo under: the request's If-None-Match as
  * it came, so a list, `*` and a weak tag answer as HTTP says, or none

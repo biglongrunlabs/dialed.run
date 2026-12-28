@@ -14,6 +14,12 @@ bearer = "${API_CONTRACT_SESSION}"
 [parameters]
 "path.pieceId" = "${API_CONTRACT_PIECE}"
 
+# The refusals an invalid request may get: Schemathesis's own list, and
+# 413. A body over the cap is refused before it is read, so an invalid one
+# that is also too large answers 413, as the document says.
+[checks.negative_data_rejection]
+expected-statuses = ["400", "401", "403", "404", "405", "406", "409", "413", "415", "422", "428", "429", "5xx"]
+
 # Every method a path does not answer is tried but TRACE: the app runs
 # behind Vite's Node server, whose fetch refuses TRACE before the Worker
 # sees it, so a 500 there would be the harness's, not the API's.

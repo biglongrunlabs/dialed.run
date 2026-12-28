@@ -4,55 +4,23 @@ import type { JSX } from "react";
 import {
   uiGroupFor,
   uiGroupLabels,
-  type garmentCategories,
   type TempUnit,
   type UiGroup,
 } from "../../../lib/contracts";
 import type { GarmentType } from "../../../lib/contracts/garment-fields";
 import { normalizeIdentity } from "../../../lib/normalize";
 import { worksAtForms } from "../../../lib/contracts/measures";
-import {
-  Dot,
-  dotted,
-  Dotted,
-  GarmentWords,
-  Mono,
-  RailCard,
-  Spoken,
-} from "../../../ui";
+import { Dot, dotted, Dotted, Mono, RailCard, Spoken } from "../../../ui";
 import { garmentLabel } from "../../../lib/garment-label";
 import { runsLabel } from "../../../lib/runs-label";
 import { photoUrlFor } from "../photo-url";
 import type { ClosetItemView } from "../service";
-import { garmentTypePlurals } from "../type-labels";
-
-type Category = (typeof garmentCategories)[number];
 
 /**
- * Each category as the empty line names it — "No tops yet." Display copy
- * keyed by the contract's categories, which `satisfies` holds to the set.
- */
-const CATEGORY_PLURALS = {
-  top: "tops",
-  bottom: "bottoms",
-  headwear: "headwear",
-  neckwear: "neckwear",
-  gloves: "gloves",
-  socks: "socks",
-  shoes: "shoes",
-  accessory: "accessories",
-} as const satisfies Record<Category, string>;
-
-/**
- * The mono line under a row's name (round 26 #10): how often it has been
- * worn, then its standing — not judged yet, or how often it was dialed and
- * the range it works in. A retired piece says so once, as the tag at the
- * right (Round 55 · 193), so its line reads like every other row's.
- *
- * The line draws "8/9 dialed 3–8°", which a screen reader would say as
- * "eight slash nine dialed". The ratio is voiced as "8 of 9 runs dialed"
- * and the range as "3 to 8 degrees"; nothing is added that the line does
- * not draw (R59·323), so the range reads whole after the ratio.
+ * The mono line under a row's name: runs worn, then its standing. "8/9
+ * dialed" is voiced "8 of 9 runs dialed", since a screen reader would say
+ * "eight slash nine"; nothing is said that is not drawn. Retired is the
+ * tag at the right, not here.
  */
 function RecordLine({
   view,
@@ -63,12 +31,8 @@ function RecordLine({
 }>): JSX.Element {
   const summary = view.performance?.summary;
   const worn = runsLabel(summary?.runCount ?? 0);
-  // `summary === undefined` folded into this guard (rather than checked
-  // via `summary?.verdictCount ?? 0 === 0` as before) narrows `summary` to
-  // defined for the rest of the function, so `summary.dialedCount` below
-  // needs no `?.` of its own.
+  // `summary === undefined` is tested here so `summary` is narrowed below.
   if (summary === undefined || summary.verdictCount === 0) {
-    // The dot is drawn, the comma said (#1639 A10).
     return <Spoken {...dotted(worn, "No verdict yet")} />;
   }
   const dialed = String(summary.dialedCount);
@@ -89,7 +53,6 @@ function RecordLine({
       {range === undefined ? undefined : (
         <>
           {" "}
-          {/* "40–58°" drawn, "40 to 58 degrees" said (round 53 · 162.3). */}
           <Spoken {...range} />
         </>
       )}
@@ -121,8 +84,7 @@ function flagsOf(
 ): string[] {
   return [
     isSameName(view, typed) ? "Same name" : undefined,
-    // The word alone, as Round 56 · 248 draws the tag: round 28 #13's
-    // "RETIRED MAR 2026" took more than half a 390 row (R2-CLOSET-02).
+    // The word alone: a date with it takes more than half a 390 row.
     view.item.retired ? "Retired" : undefined,
   ].filter((flag) => flag !== undefined);
 }
@@ -141,8 +103,6 @@ function Row({
   return (
     <li className="flex items-center gap-3 border-t border-hairline pt-3">
       {photo === undefined ? (
-        // The hatch, which means "no photo" everywhere: `ink.css`'s
-        // `.photo-hatch`, the system's one hatch on T1's photo fill.
         <span
           data-part="thumb"
           data-state="no-photo"
@@ -157,8 +117,7 @@ function Row({
           className="size-12 shrink-0 rounded-field object-cover"
         />
       )}
-      {/* One line each, truncated, as 248 draws the row: the name and
-          the meta never wrap beside the tag (R2-CLOSET-02). */}
+      {/* The name and the meta never wrap beside the tag. */}
       <span className="flex min-w-0 flex-1 flex-col gap-1">
         <span data-part="name" className="truncate text-body font-semibold">
           {garmentLabel({
@@ -167,14 +126,12 @@ function Row({
             isGeneric: view.isGeneric,
           })}
         </span>
-        {/* MONO.sm, the metadata row's step (round 28 #13). */}
         <Mono step="sm" className="truncate text-label">
           <RecordLine view={view} tempUnit={tempUnit} />
         </Mono>
       </span>
       {flags.length === 0 ? undefined : (
-        // Ink, not the cold hue (round 28 #13): hue means verdict, and a
-        // match is not one. The dot drawn, a comma said (#1639).
+        // Ink, not a hue: hue means verdict, and a match is not one.
         <Mono step="xs" className="ml-auto shrink-0 text-ink">
           <Dotted parts={flags} />
         </Mono>
@@ -184,7 +141,7 @@ function Row({
 }
 
 /**
-The most pieces the card lists; a link counts the rest.
+The most pieces the card lists; with more than this in use, a link opens the group.
 */
 const SHOWN = 5;
 
@@ -211,7 +168,6 @@ function shownOnC(
 }
 
 interface AlreadyInClosetProps {
-  category: Category;
   /**
   The picked type, if one is.
   */
@@ -273,7 +229,6 @@ function SeeAllLink({
  * draws the title as a heading, in sentence case, not the rail's mono.
  */
 export function AlreadyInCloset({
-  category,
   type,
   group,
   pieces,
@@ -281,22 +236,24 @@ export function AlreadyInCloset({
   typed,
   tempUnit,
 }: Readonly<AlreadyInClosetProps>): JSX.Element {
-  const plural =
-    type === undefined ? CATEGORY_PLURALS[category] : garmentTypePlurals[type];
+  const label = uiGroupLabels()[group];
   return (
     <RailCard
       // The dot drawn, a comma said (owner, 2026-12-10, #1639).
-      title={
-        <Dotted parts={["Already in your closet", uiGroupLabels()[group]]} />
-      }
+      title={<Dotted parts={["Already in your closet", label]} />}
       isHeading
     >
       {/* A group is absent rather than empty: closetNearby lists only a
           group that has pieces. */}
       {pieces === undefined ? (
         // Round 40 C4: the heading stays; this line replaces the rows.
+        // It names the group, as the heading does (#1785): the card lists
+        // a whole group, so a picked type's plural said "No half-zips
+        // yet." to a runner editing their only one, which `pieces` leaves
+        // out. "Other" is true on Add and on Edit alike. The owner's words
+        // (2026-12-24).
         <p className="m-0 text-body text-quiet">
-          <GarmentWords drawn={`No ${plural} yet.`} />
+          {`No other pieces in ${label}.`}
         </p>
       ) : (
         <>
@@ -322,6 +279,8 @@ export function AlreadyInCloset({
 /**
  * A picked type's pieces first, the rest after, each in the order given:
  * a stable sort, so the type sorts and never filters (Round 56 · 248).
+ * Pieces in use stay ahead of retired ones, as Round 55 · 193 has them,
+ * so a retired piece never takes the row of one See all would count.
  */
 function typeFirst(
   pieces: readonly ClosetItemView[],
@@ -331,5 +290,8 @@ function typeFirst(
   // nothing picked no piece matches and the order stands.
   const ofType = (view: ClosetItemView): number =>
     Number(Object.is(view.item.type, type));
-  return pieces.toSorted((a, b) => ofType(b) - ofType(a));
+  return pieces.toSorted(
+    (a, b) =>
+      Number(a.item.retired) - Number(b.item.retired) || ofType(b) - ofType(a),
+  );
 }

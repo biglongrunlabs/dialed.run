@@ -68,14 +68,11 @@ export interface RunDetailProps {
 }
 
 /**
- * A run before its kit (round 22, "R Run before kit") — the only thing
- * such a run is waiting for is what the runner wore, so that is the
- * primary, in the log verb's pink, into A2 → A3. A run with an entry never
- * reaches here: the route sends it on to its verdict or its post.
+ * A run before its kit. All it waits for is what the runner wore, so that
+ * is the primary action. A run with an entry never reaches here: the route
+ * redirects it to its verdict or its post (`beforeItsEntry`).
  *
- * **No inputs on this screen.** The manual-temperature form is gone, for
- * one row: weather that arrived is A1's ink block, read-only; weather that
- * never came is "No conditions · Set ›", which opens R2b.
+ * **No inputs on this screen**: weather is never typed.
  */
 export function RunDetail({
   run,
@@ -123,8 +120,7 @@ export function RunDetail({
           </Mono>
         </h2>
         <p className="m-0 text-body">
-          No kit yet. Without one, this run can&rsquo;t teach your closet
-          anything.
+          No kit yet. Without one, the Call can&rsquo;t use this run.
         </p>
       </div>
 

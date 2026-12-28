@@ -24,8 +24,11 @@ test.use({ storageState: storageStateFor("feed") });
 
 test("a runner can't find the smoke account: not in search, not at H, not on the open web", async ({
   page,
+  afterwards,
 }) => {
   const rows = seeded();
+  afterwards(() => removeSeeded(rows));
+
   const handle = `smoke_${String(Date.now()).slice(-8)}`;
   const smokeId = await seedRunner(rows, handle);
   await withLocalDb(async ({ core }) => {
@@ -35,37 +38,33 @@ test("a runner can't find the smoke account: not in search, not at H, not on the
       .set({ publicProfile: true, systemAccount: true })
       .where(eq(userProfiles.userId, smokeId));
   });
-  try {
-    await page.goto("/feed/search");
-    await hydrated(page);
-    await page.getByPlaceholder("Search by name").fill(handle);
-    const nobody = `No runner called @${handle}.`;
-    await expect(
-      page.getByRole("status").filter({ hasText: nobody }),
-    ).toHaveText(nobody);
+  await page.goto("/feed/search");
+  await hydrated(page);
+  await page.getByPlaceholder("Search by username").fill(handle);
+  const nobody = `No runner found for @${handle}.`;
+  await expect(page.getByRole("status").filter({ hasText: nobody })).toHaveText(
+    nobody,
+  );
 
-    // H by handle says what a gone runner's says, and H by id sends the
-    // viewer back to the feed, as for any runner they may not see.
-    await page.goto(`/feed/u/${handle}`);
-    await hydrated(page);
-    await expect(page.getByText("This runner isn't here.")).toBeVisible();
-    await expect(page.getByText(`@${handle}`)).toHaveCount(0);
-    await page.goto(`/feed/u/${smokeId}`);
-    await expect(page).toHaveURL(/\/feed$/u);
-    await expect(page.getByText(`@${handle}`)).toHaveCount(0);
+  // H by handle says what a gone runner's says, and H by id sends the
+  // viewer back to the feed, as for any runner they may not see.
+  await page.goto(`/feed/u/${handle}`);
+  await hydrated(page);
+  await expect(page.getByText("This runner isn't here.")).toBeVisible();
+  await expect(page.getByText(`@${handle}`)).toHaveCount(0);
+  await page.goto(`/feed/u/${smokeId}`);
+  await expect(page).toHaveURL(/\/feed$/u);
+  await expect(page.getByText(`@${handle}`)).toHaveCount(0);
 
-    await page.context().clearCookies();
-    const openWeb = await page.goto(`/@${handle}`);
-    expect(openWeb?.status()).toBe(404);
-    await hydrated(page);
-    await expect(
-      page.getByRole("heading", {
-        level: 1,
-        name: "Nothing to see at this link",
-      }),
-    ).toBeVisible();
-    await expect(page.getByText(`@${handle}`)).toHaveCount(0);
-  } finally {
-    await removeSeeded(rows);
-  }
+  await page.context().clearCookies();
+  const openWeb = await page.goto(`/@${handle}`);
+  expect(openWeb?.status()).toBe(404);
+  await hydrated(page);
+  await expect(
+    page.getByRole("heading", {
+      level: 1,
+      name: "Nothing to see at this link",
+    }),
+  ).toBeVisible();
+  await expect(page.getByText(`@${handle}`)).toHaveCount(0);
 });

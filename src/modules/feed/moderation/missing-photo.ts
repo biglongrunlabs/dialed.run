@@ -1,21 +1,16 @@
 /**
- * The Desk's **Clear photo** (D-157, design 167; owner, 2026-10-31): a
- * photo still pending a day after upload whose file is not in storage
- * comes off its kit or garment, and its owner is asked to add it again.
+ * The Desk's **Clear photo** (D-157): a photo still pending a day after
+ * upload, whose file is not in storage, comes off its kit or garment, and its
+ * owner is asked to add it again.
  *
- * **Not a moderation verdict.** Nothing was wrong with the photo; there
- * is no photo. So it cites no rule and writes no `moderation_actions` row
- * — that table is what a runner's run reads back as "removed by a
- * moderator" (R-140) — and the queue row, settled by the reviewer, is the
- * record of who cleared it.
+ * **Not a moderation verdict**, so it writes no `moderation_actions` row: a
+ * runner's run reads that table back as "removed by a moderator". The settled
+ * queue row records who cleared it.
  *
- * **D1 first, the bytes owed (law 8c).** One batch takes the photo off,
- * settles its review, deletes its screenings and raises the owner's bell
- * row, with an outbox debt owing storage a reconcile in the same batch.
- * The fast path then settles the debt, and a storage failure there is
- * reported, not thrown (law 5): the clear has happened, and the drainer
- * finishes it. There is usually nothing in storage to delete; the
- * reconcile is owed anyway, because a part of the upload may have landed.
+ * **D1 first, the bytes owed (law 8c).** One batch writes everything with an
+ * outbox debt, and a storage failure after it is reported, not thrown
+ * (law 5). The debt is owed though the file is missing, because part of the
+ * upload may have landed.
  */
 import type { PrimaryCoreDb } from "../../../env";
 import { and, eq, type SQL } from "drizzle-orm";
@@ -50,15 +45,14 @@ import {
 type Db = ReturnType<typeof drizzle<Record<string, never>>>;
 
 /**
- * What the owner is told, by what the photo was on, in round 45 #100's
- * words: in the bell only, with no email. It names no rule and no
+ * What the owner is told, in the bell only. It names no rule and no
  * moderator, because neither had a part in it: the file never arrived.
  */
 export const MISSING_PHOTO_NOTICE = {
   photo:
     "We couldn't find the file for a photo on your run, so we took it off. Add it again if you'd like it there.",
   garment:
-    "We couldn't find the file for the photo of one of your garments, so we took it off. Add it again from your Closet if you'd like it there.",
+    "We couldn't find the file for the photo of one of your pieces, so we took it off. Add it again from your Closet if you'd like it there.",
 } as const;
 
 type ClearedSubject = keyof typeof MISSING_PHOTO_NOTICE;
@@ -131,9 +125,6 @@ function outcomeOf(landed: Landed): ResolveOutcome {
   return landed.missed === ROW_SETTLED ? "already_resolved" : "not_found";
 }
 
-/**
-What a clearer's batch did: landed, or which guard stopped it.
-*/
 type Landed =
   { readonly ok: true } | { readonly ok: false; readonly missed?: string };
 
@@ -242,10 +233,6 @@ async function clearGarmentPhoto({
   return outcomeOf(landed);
 }
 
-/**
- * Which subjects have a photo to clear, by the queue's subject type: a
- * kit's photo and a garment's. Anything else has none.
- */
 const clearers: Partial<
   Record<ReviewSubjectType, (clearing: Clearing) => Promise<ResolveOutcome>>
 > = {

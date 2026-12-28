@@ -36,14 +36,11 @@ import {
 } from "../../modules/safety/functions";
 
 /**
- * Desk · Review (decision D-87), the queue task 106 built, moved inside
- * the Desk by R-173: dark, with the rail. Behind `/desk`'s not-found for
- * anyone who is not an operator, and `reviewQueueQuery` and every action
- * check `requireAdmin` besides.
+ * Desk · Review. Behind `/desk`'s not-found gate, and `reviewQueueQuery`
+ * and every action check `requireAdmin` besides.
  */
 export const Route = createFileRoute("/desk/review")({
   validateSearch: removalRequestsSearch(),
-  // The page is the list's `after`.
   loaderDeps: afterOf,
   loader: async ({ deps }) => reviewQueueQuery({ data: deps }),
   component: ReviewPage,
@@ -74,7 +71,8 @@ function ReviewPage() {
         since={burstsSince}
         release={releaseHoldsAction}
       />
-      {/* Design 136: `/takedown` requests, soonest due first. */}
+      {/* `/takedown` requests: those that may act, then those waiting on
+          a confirm, each soonest due first. */}
       <RemovalRequests
         requests={requests}
         pending={requestsPending}

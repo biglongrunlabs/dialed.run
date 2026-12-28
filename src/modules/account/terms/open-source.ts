@@ -1,17 +1,10 @@
 /**
- * `/open-source` (plan C9; round 29 #9; D-137): every open-source piece
- * the app ships, grouped by licence, and the notices for what it vendors.
+ * `/open-source`'s groups and notices, read on the server from two bundled
+ * files, so neither rides in the client bundle. `scripts/open-source-list.ts`
+ * writes the list at every build.
  *
- * **Both texts are files, bundled as strings and read here on the
- * server**, as the legal pages' are (`./legal`): `open-source-list.json`,
- * which `scripts/open-source-list.ts` writes from the bundles' licence
- * reports and the font licence at every build (design 151), and `docs/legal/third-party-notices.md`.
- * The page receives rows, never the files, so neither rides in the client
- * bundle.
- *
- * The list is a file this repo writes, but it is still parsed rather than
- * trusted: a project link that is not `https://` would otherwise reach an
- * `href`.
+ * The list is ours but still parsed: a project link that is not `https://`
+ * would otherwise reach an `href`.
  */
 import { z } from "zod";
 
@@ -44,9 +37,6 @@ const listSchema = z.object({
 export type OpenSourceList = z.infer<typeof listSchema>;
 type Piece = z.infer<typeof pieceSchema>;
 
-/**
-The list as the build wrote it.
-*/
 export function openSourceList(source: string = listSource): OpenSourceList {
   return listSchema.parse(JSON.parse(source));
 }
@@ -63,10 +53,9 @@ const LICENCE_NAMES: Readonly<Record<string, string>> = {
 };
 
 /**
- * A licence's full name, as it reads after "Projects under the"
- * (R61·331): the name SPDX publishes for the id, and for the FIT SDK's
- * own licence, its agreement's title. Proper names keep their own
- * spelling of "License".
+ * A licence's full name, as it reads after "Projects under the": SPDX's name
+ * in a plainer form where that has a quoted variant or a "The", or the FIT
+ * SDK's agreement title.
  */
 const LICENCE_FULL_NAMES: Readonly<Record<string, string>> = {
   "@garmin/fitsdk licence": "FIT Protocol License Agreement",
@@ -84,10 +73,10 @@ const LICENCE_FULL_NAMES: Readonly<Record<string, string>> = {
 /**
  * A licence group's h2 (R61·331): there is no separate "Projects"
  * heading, so the group's own says what its rows are. A licence the table
- * does not name yet reads by its short name, "the {name} licence".
+ * does not name yet reads by its short name, "the {name} license".
  */
 function projectsUnder(licence: string, name: string): string {
-  const fullName = LICENCE_FULL_NAMES[licence] ?? `${name} licence`;
+  const fullName = LICENCE_FULL_NAMES[licence] ?? `${name} license`;
   return `Projects under the ${fullName}`;
 }
 
@@ -117,9 +106,8 @@ function groupsOf(
 }
 
 /**
- * The page's groups: the type first, "because it's the part the runner
- * actually sees", then the packages' licences, largest first and by name
- * where two are the same size.
+ * The page's groups: the type first, then the packages' licences, largest
+ * first.
  */
 export function licenceGroups(list: OpenSourceList): readonly LicenceGroup[] {
   const packages = groupsOf(list.packages, list.licences, "licence").toSorted(
@@ -128,10 +116,6 @@ export function licenceGroups(list: OpenSourceList): readonly LicenceGroup[] {
   return [...groupsOf(list.type, list.licences, "type"), ...packages];
 }
 
-/**
- * "Tools we build with" (design 151; round 40 #82): the tools that build the app and do not ship
- * in it, under one heading, each row naming its licence.
- */
 export function toolsGroup(list: OpenSourceList): LicenceGroup {
   return {
     id: "tools-we-build-with",
@@ -146,14 +130,7 @@ export function toolsGroup(list: OpenSourceList): LicenceGroup {
 export interface OpenSourcePage {
   readonly groups: readonly LicenceGroup[];
   readonly tools: LicenceGroup;
-  /**
-  The vendored material and the credits (D-137).
-  */
   readonly notices: LegalDoc;
-  /**
-   * The bell for a signed-in reader, who reads in the signed-in shell;
-   * `undefined` for a signed-out one.
-   */
   readonly bellState: BellState | undefined;
 }
 

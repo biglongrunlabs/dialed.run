@@ -51,12 +51,15 @@ export interface CallTabDeps {
   Where a failure is reported, with the runner and never a body (law 7).
   */
   report: typeof captureException;
+  /**
+   * The zone of the device asking, or none (#2283): the clock a runner
+   * with no saved place reads the Call's hour on, as on their other
+   * screens (`viewerZone`). Asked only for that runner. The app's
+   * `/v1/call` has no device behind it and answers none.
+   */
+  deviceZone: () => Promise<string | undefined>;
 }
 
-/**
-A rung of YOUR COVERAGE, from its band: the ladder has every band in the
-runner's range, gaps included.
-*/
 function rungOf(band: CoverageBand): CoverageRung {
   return {
     bandFloorC: band.bandFloorC,
@@ -107,8 +110,8 @@ export async function callTab(
       });
     },
   });
-  // The profile row came with the runs, in one batch: the units, the
-  // clock and the home are read from it rather than asked for again.
+  // The profile row came with the runs, in one batch: the units and the home
+  // are read from it, and the clock too when it holds a zone.
   const units = unitsOf(profile);
   const bands = await coverageLadder(userId, units.temp);
   const coverage = bands.map((band) => rungOf(band));
@@ -131,8 +134,11 @@ export async function callTab(
     };
   }
 
+  // The saved place's zone, else the device's, else the latest run's.
   const { homeZone } = homeZoneOf(
-    profile?.timeZone ?? (await runnerTimeZone(coreDb(), userId)),
+    profile?.timeZone ??
+      (await deps.deviceZone()) ??
+      (await runnerTimeZone(coreDb(), userId)),
   );
   const usual = usualStart(
     half.history.map((run) => run.startedAt),
@@ -140,16 +146,13 @@ export async function callTab(
   );
   const hour = callHour(ask, usual, deps.now, homeZone);
   const effort = ask.effort ?? "easy";
-  const conditions = await conditionsAtHome(
-    placeFrom(profile),
-    hour.hourStart,
-    {
-      fetch: deps.forecast,
-      report: (error) => {
-        deps.report(error, { userId, surface: "call-forecast" });
-      },
+  const place = placeFrom(profile);
+  const conditions = await conditionsAtHome(place, hour.hourStart, {
+    fetch: deps.forecast,
+    report: (error) => {
+      deps.report(error, { userId, surface: "call-forecast" });
     },
-  );
+  });
   const result = score(
     callRequestFrom(half, { hourStart: hour.hourStart, effort, conditions }),
   );
@@ -157,7 +160,10 @@ export async function callTab(
   return {
     state: "call",
     view,
-    facts: screenFacts(result, view, names),
+    facts: {
+      ...screenFacts(result, view, names),
+      hasPlace: place !== undefined,
+    },
     coverage,
     day: hour.day,
     at: hour.at,

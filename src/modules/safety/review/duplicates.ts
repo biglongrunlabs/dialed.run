@@ -116,10 +116,6 @@ export async function duplicateProducts(
   const isCut = fetched.length > limit;
   const rows = fetched.slice(0, limit);
 
-  // The brand's name is carried on the group rather than read back off
-  // its first row later: every row in a group has it, so a `[0]` there
-  // needed a `?? ""` for a group that cannot be empty, and an
-  // unreachable fallback is a branch no test can ever reach.
   const byBrand = new Map<string, { brand: string; rows: typeof rows }>();
   for (const row of rows) {
     const existing = byBrand.get(row.brandId);
@@ -128,9 +124,7 @@ export async function duplicateProducts(
     } else existing.rows.push(row);
   }
 
-  // No length guard on the cluster: `clustersIn` never returns one
-  // shorter than two, so a check here would be a branch no input can
-  // reach — dead code that reads like caution.
+  // `clustersIn` never returns a cluster shorter than two, so none is checked.
   const found: DuplicateCandidate[] = [];
   for (const { brand, rows: group } of byBrand.values()) {
     const names = group.map((row) => row.normalizedName);
@@ -181,6 +175,10 @@ function byPiecesThenName(
  * missing "thermal tight" against "thermal tights 2", which is the shape
  * a real duplicate takes: someone typed the plural, or added the year.
  * Comparing token sets catches the second and refuses the first.
+ *
+ * **A chain is one group.** "tight", "tights" and "tights 2" are near in
+ * pairs, not all three to each other; split, the middle one would sit in
+ * two groups and be counted twice.
  */
 export function clustersIn(names: readonly string[]): string[][] {
   const unique = [...new Set(names)];
@@ -189,29 +187,38 @@ export function clustersIn(names: readonly string[]): string[][] {
 
   for (const name of unique) {
     if (claimed.has(name)) continue;
-    const cluster = unique.filter(
-      (other) => other === name || areNearlyTheSame(name, other),
-    );
-    if (cluster.length <= 1) {
-      continue;
-    }
+    const chain = chainFrom(name, unique);
+    if (chain.size <= 1) continue;
 
-    for (const member of cluster) claimed.add(member);
-    clusters.push(cluster);
+    for (const member of chain) claimed.add(member);
+    clusters.push(unique.filter((other) => chain.has(other)));
   }
   return clusters;
 }
 
 /**
+ * A name, every name near it, every name near those, and so on.
+ */
+function chainFrom(
+  name: string,
+  names: readonly string[],
+  found = new Set<string>(),
+): ReadonlySet<string> {
+  found.add(name);
+  for (const other of names) {
+    if (!found.has(other) && areNearlyTheSame(name, other)) {
+      chainFrom(other, names, found);
+    }
+  }
+  return found;
+}
+
+/**
  * Two normalised names that look like one product typed twice.
  *
- * **The difference has to be WITHIN a token, or a trailing marker.** A
- * first attempt compared token sets and accepted anything one token
- * apart, which pairs "thermal tight" with "thermal short" — two garments
- * sharing a brand's house adjective. Those differ *between* tokens.
- * A real duplicate differs *inside* one ("tight"/"tights") or by a
- * tacked-on marker ("… short"/"… short 2"), and separating those two
- * cases is what keeps the report readable.
+ * **The difference has to be WITHIN a token ("tight"/"tights"), or a trailing
+ * marker ("short"/"short 2").** Names that differ between tokens, "thermal
+ * tight" and "thermal short", are two garments sharing an adjective.
  */
 function areNearlyTheSame(left: string, right: string): boolean {
   const leftTokens = tokensOf(left);
@@ -222,31 +229,16 @@ function areNearlyTheSame(left: string, right: string): boolean {
   // be two products as one.
   if (Math.min(leftTokens.length, rightTokens.length) < 2) return false;
 
-  // **One pass over aligned positions, not two rules.** This was a pair
-  // of functions — same-length names compared position by position, and
-  // different-length ones checked for a prefix — and splitting them cost
-  // two bugs. The same-length half found the odd token and then looked
-  // its VALUE up with `indexOf`, which is the first position holding that
-  // token and not the position that differed: "tight tight" against
-  // "tight light" compared position 0 with itself and called two
-  // different garments a duplicate. And the different-length half needed
-  // guards for positions that could not be missing.
-  //
-  // Padding the shorter list makes both the same question — where do
-  // these two names disagree, and is that one place a spelling or a
-  // tacked-on marker — and makes the padding reachable instead of
-  // defensive.
+  // Compared by position, not by looking a token's value up: a name can
+  // repeat a token ("tight tight" against "tight light").
   const differing = alignedTokens(leftTokens, rightTokens).filter(
     ([one, other]) => one !== other,
   );
   const [pair, ...rest] = differing;
   if (pair === undefined || rest.length > 0) return false;
 
-  // No special case for a padded position. `areSpellingsOfOneWord("",
-  // "24")` already answers exactly what a trailing-marker check would:
-  // the empty string is a prefix of everything, so the whole question
-  // becomes the length difference — the same `<= 2` that was written
-  // twice before, once per branch.
+  // A padded position needs no special case: `""` is a prefix of
+  // everything, so only the length difference decides.
   const [one, other] = pair;
   return areSpellingsOfOneWord(one, other);
 }
@@ -275,23 +267,12 @@ function alignedTokens(
 }
 
 /**
- * "tight" and "tights", not "tight" and "short".
+ * "tight" and "tights", not "tight" and "short": one is a prefix of the other
+ * with a short tail. Not an edit distance, which would pair "tight" with
+ * "light".
  *
- * A prefix relationship with a short tail, rather than an edit distance:
- * Levenshtein at this threshold pairs "tight" with "light", which is two
- * different garments and exactly the kind of false pair that makes a
- * report get ignored.
- *
- * It is also what decides a trailing marker, because a padded position
- * asks the same question with one side empty: "short 2" is the same
- * short ("" against "2"), "short winter" is a different garment (""
- * against "winter").
- *
- * Asked in both directions rather than by sorting the two by length,
- * because which one is longer does not matter and the comparison that
- * decided it was an equivalent mutant — `<` and `<=` pick differently
- * only for equal-length strings, where neither can be a proper prefix of
- * the other anyway.
+ * It also decides a trailing marker, where one side is empty: "short 2" is the
+ * same short ("" against "2"), "short winter" a different garment.
  */
 function areSpellingsOfOneWord(left: string, right: string): boolean {
   const hasSharedPrefix = left.startsWith(right) || right.startsWith(left);

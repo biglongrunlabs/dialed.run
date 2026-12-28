@@ -26,27 +26,14 @@ import type { AnswerTermsRefusal } from "./terms-refusal";
 import { useUnconfirmedRefusal } from "./unconfirmed-refusal";
 
 /**
- * The submit half of the Forms & failure contract (docs/product.md).
+ * The submit half of the Forms & failure contract (docs/product.md): one live
+ * region, one sentence per outcome, announce-then-move, errors clear on input.
  *
- * Ported from `design/src/ui/FormField.tsx`. Two differences from the
- * reference, both forced by this codebase rather than chosen:
+ * `action` returns its result and throws on failure, because our server
+ * functions reject bad input rather than returning a result union.
  *
- * 1. **`action` returns its result and throws on failure**, instead of the
- *    reference's `ActionResult<T>` union. Our server functions are
- *    `createServerFn().validator(schema.parse)`, so a bad input rejects —
- *    there is no result shape to inspect. Making forty server functions
- *    return a union to satisfy the primitive would be the tail wagging the
- *    dog; the primitive absorbs the throw instead.
- * 2. **A thrown zod error is detected structurally, never with
- *    `instanceof`.** A rejection from a server function crosses a
- *    structured clone, so the class identity is gone by the time it
- *    arrives: `error instanceof ZodError` is false for a real ZodError
- *    thrown on the server. Same reason `modules/auth` detects its own error
- *    by `code`.
- *
- * Everything else is the contract as written: one live region, one sentence
- * per outcome, announce-then-move, errors clear on input, and the
- * double-submit guard lives here rather than on a `disabled` attribute.
+ * Field issues are read by shape, never with `instanceof ZodError`: a server
+ * refusal arrives as a plain `Error` carrying `issues` (`lib/field-refusal`).
  */
 
 /**
@@ -86,38 +73,27 @@ export interface FieldProps {
 }
 
 /**
- * The id of the sentence a failing control shows, built from the control's
- * id: what `field()`'s `aria-describedby` names and what `FieldMessage`
- * wears. One function, so the pointer and the thing pointed at cannot
- * drift apart.
+ * The id of the sentence a failing control shows. One function, so
+ * `aria-describedby` and the element it names cannot drift apart.
  */
 export function messageIdFor(controlId: string): string {
   return `${controlId}-message`;
 }
 
 /**
- * The id of the hint under a control, built the way `messageIdFor` builds
- * the message's: what `FieldShell`'s hint wears and what `describedByFor`
- * names.
+ * The id of the hint under a control, shared for `messageIdFor`'s reason.
  */
 export function hintIdFor(controlId: string): string {
   return `${controlId}-hint`;
 }
 
 /**
- * What a labelled control's `aria-describedby` names: whichever of its
- * two sentences is on screen, then anything else the caller passes.
+ * What a labelled control's `aria-describedby` names: its hint, or its
+ * message once the field fails, then the ids in `also` without repeats.
  *
- * `FieldShell` shows the hint, or the message once the field fails, and
- * never both — so its part is one id or the other, and only ever the id
- * of an element that was rendered. A pointer at a missing element
- * describes nothing and fails axe. It reads the same `hint` and `error`
- * the shell is given, rather than the form's own errors, because those
- * are what decide what is drawn.
- *
- * `also` is what the control was already described by — `field()`'s own
- * answer, which may carry a caller's extra id such as a counter. The
- * message id it may also hold is said once, not twice.
+ * Takes the same `hint` and `error` the shell is given, because those decide
+ * what is drawn: a pointer at a missing element describes nothing and fails
+ * axe.
  */
 export function describedByFor(
   controlId: string,
@@ -182,18 +158,14 @@ function toFieldErrors(issues: readonly FieldIssue[]): FieldErrors {
 }
 
 /**
- * A refusal's field errors, kept only for fields the form draws (#1463).
- * A field is drawn when the form names it in `labels`, or has a control by
- * its name, the one `focusField` reaches. An issue naming neither (a tab
- * open across a deploy that added a required field) is no fix the runner
- * can make, so it joins the issues that name no field and goes to the
- * band.
+ * A refusal's field errors, kept only for fields the form draws: named in
+ * `labels`, or with a control by that name. Any other (a tab open across a
+ * deploy that added a field) the runner cannot fix, so it goes to the band.
  *
- * Both, because neither is the whole list: VerdictForm labels its tags,
- * which have no control by that name, and HandleForm passes `{}` while it
- * draws `username`. A form that passes no `labels` keeps every issue: it
- * gave nothing to check against, and DeleteAccount's reauth group is drawn
- * only once its error exists.
+ * Both checks, because VerdictForm labels tags, which have no control by that
+ * name, and HandleForm passes `{}` but draws `username`. With no `labels`
+ * every issue is kept: DeleteAccount's reauth group is drawn only once its
+ * error exists.
  */
 function drawnFieldErrors(
   issues: readonly FieldIssue[] | undefined,
@@ -213,14 +185,9 @@ function drawnFieldErrors(
 }
 
 /**
- * The shape of a zod issue, re-declared and *parsed* rather than cast.
- *
- * A rejection from a server function has crossed a structured clone, so it
- * is a plain object with no prototype and no class identity — `instanceof
- * ZodError` is false for a real one. Asserting `as ZodIssue[]` over
- * something that arrived from the wire is the structural cast the diff
- * auditor exists to reject, and it would be wrong here anyway: nothing
- * guarantees the far side sent issues in that shape.
+ * The shape of a zod issue, parsed rather than cast: a server refusal arrives
+ * as a plain `Error`, not a `ZodError`, and nothing guarantees its issues have
+ * this shape.
  */
 const pathSegmentSchema = z.union([
   textUpTo(WIRE_PATH_KEY_MAX),
@@ -236,13 +203,6 @@ const issueListSchema = listUpTo(fieldIssueSchema, WIRE_ISSUES_MAX);
 const errorWithIssuesSchema = z.object({ issues: issueListSchema });
 
 function zodIssuesOf(error: unknown): readonly FieldIssue[] | undefined {
-  // One parse, no hand-written narrowing. This was `typeof error !==
-  // "object" || error === null || !("issues" in error)` ahead of the
-  // parse — three conditions the compiler needed and no input could
-  // distinguish, because `safeParse` already rejects every one of them.
-  // Exactly the finding `lib/auth-signal.ts` records for `isAuthRequired`,
-  // arrived at again from the other direction: the guard's mutants were
-  // unkillable because the guard was redundant.
   const parsed = errorWithIssuesSchema.safeParse(error);
   return parsed.success ? parsed.data.issues : undefined;
 }
@@ -276,7 +236,7 @@ export function classifyFailure(error: unknown): FormFailure {
   // the contract routes an expired session to sign-in carrying the pending
   // payload rather than leaving the user on a dead form.
   if (isAuthRequired(error)) {
-    return { kind: "session", message: "You were signed out." };
+    return { kind: "session", message: "You were logged out." };
   }
   // Behind on the terms (ACC-6), also by its code. Not a failure: where a
   // root provides `ui/terms-refusal`'s answer, the form and control hooks
@@ -298,27 +258,25 @@ export function classifyFailure(error: unknown): FormFailure {
   // Offline is a dropped connection whatever was thrown, a failed import
   // included: the reload "load" asks for would fail the same way.
   if (!navigator.onLine) return DROPPED;
-  // A script that failed to load (#1251) is a TypeError too, so it is read
-  // first. Its words are the owner's (2026-11-29): a reload is what fixes
-  // it, and a connection that worked is not to blame.
+  // A script that failed to load is a TypeError too, so it is read first: a
+  // reload fixes it.
   if (isModuleLoadFailure(error)) {
     return { kind: "load", message: "The app needs a reload." };
   }
-  // `fetch` rejects with a TypeError, and it rejects *here* — client-side,
-  // never having crossed a structured clone — so the prototype is intact
-  // and `instanceof` is safe in a way it is not for a server rejection.
+  // `fetch` rejects with a TypeError in this page, never serialized, so
+  // `instanceof` is safe here as it is not for a server's rejection.
   if (error instanceof TypeError) return DROPPED;
-  return { kind: "server", message: "Our end failed. Nothing changed." };
+  return {
+    kind: "server",
+    message: "We had a problem on our end. Nothing changed.",
+  };
 }
 
 /**
- * The answer, where a root provides one, to a refusal that is not a
- * failure: behind on the terms opens the terms prompt (D-96), and an
- * unconfirmed address opens "Confirm your email first", led by `trigger`
- * (D-113). `true` when it was answered, and the hook then shows nothing
- * of its own — not saved, and not failed. Shared by the form and control
- * hooks, so the two cannot answer a refusal differently. `isSave` says the
- * refused call was a save, which D-102's line warns lost what was typed.
+ * Hands a refusal that is not a failure to the root's answer. `true` when it
+ * was answered, and the hook then shows nothing of its own. Shared, so the form
+ * and control hooks cannot answer one differently. `isSave`: a save was
+ * refused, so D-102's line warns that what was typed was lost.
  */
 export function didAnswerRefusal(
   kind: FormFailure["kind"],
@@ -364,18 +322,9 @@ function carryAway(
 }
 
 /**
- * A macrotask's grace, so a `setStatus` has been committed before anything
- * is allowed to unmount what it filled.
- *
- * The contract's rule is *announce, then move* (§1). `onSuccess` almost
- * always navigates, and navigation unmounts the `role="status"` region —
- * so without this the success sentence was set and destroyed inside one
- * commit and no screen reader could read it. Recorded as R-44; every form
- * in the app that navigates on success had the shape, which is why the
- * wait lives in the hook and not in any of them.
- *
- * `DURATION.instant` because the failure path below already defers its
- * focus move by exactly this, for exactly this reason.
+ * Announce, then move (§1). An `onSuccess` that navigates unmounts the status
+ * region; without this wait the success sentence is set and destroyed in one
+ * commit, and no screen reader reads it (R-44).
  */
 function announced(): Promise<void> {
   return new Promise((resolve) => {
@@ -385,9 +334,9 @@ function announced(): Promise<void> {
 
 export interface UseFormSubmitOptions<TSchema extends z.ZodType, TResult> {
   /**
-   * The same schema object the server function validates with. Not a copy
-   * of its rules — the contract's "one schema, run twice" is the whole
-   * reason a client pre-check is allowed at all.
+   * The pre-check. A rule the server function also holds comes from the same
+   * schema, never a copy: the contract's "one schema, run twice" is why a
+   * client pre-check is allowed at all.
    */
   schema: TSchema;
   action: (values: z.output<TSchema>) => Promise<TResult>;
@@ -409,12 +358,9 @@ export interface UseFormSubmitOptions<TSchema extends z.ZodType, TResult> {
   */
   labels?: Readonly<Record<string, SummaryLabel>>;
   /**
-   * An answer that is neither a success nor a failure: the server
-   * declined for a reason the screen answers itself — a report from a
-   * runner whose address is not confirmed, which opens "Confirm your
-   * email first" (seam 7). Nothing was saved, so nothing is announced as
-   * done and `onSuccess` does not run; nothing failed, so there is no
-   * band. The form stays as it was, ready to send again.
+   * An answer that is neither a success nor a failure: the server declined for
+   * a reason the screen answers itself. No success sentence, no `onSuccess`
+   * and no band; the form stays as it was, ready to send again.
    */
   refusal?: {
     matches: (result: TResult) => boolean;
@@ -466,7 +412,8 @@ function useFieldErrors(isPending: boolean, initial: FieldErrors) {
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>(initial);
 
   /**
-  Clears on input, never on blur, and never re-validates while typing.
+  Clears one field's error, on input, without re-validating while typing.
+  `markField` also calls it when a form's own check passes.
   */
   // Equivalent, same constant-array case as the others. A block pair
   // rather than `next-line`, because the mutant's line begins with `}` and
@@ -501,12 +448,8 @@ function useFieldErrors(isPending: boolean, initial: FieldErrors) {
   );
 
   /**
-   * One field's sentence, from a check the form runs itself: F's link on
-   * blur (round 43 #93). A check that passes clears it.
-   *
-   * Not memoised: only an event handler calls it, so its identity is
-   * nobody's dependency, and `[clearField]` was a list no test could tell
-   * from `[]` since `clearField` never changes.
+   * One field's sentence, from a check the form runs itself, such as a link
+   * on blur. A check that passes clears it.
    */
   function markField(name: string, message: string | undefined) {
     if (message === undefined) clearField(name);
@@ -517,31 +460,16 @@ function useFieldErrors(isPending: boolean, initial: FieldErrors) {
 }
 
 /**
- * The form's one status sentence, and the failure sentence the runner's
- * next input inside the form takes away (R-179).
+ * The form's one status sentence. A failure's goes on the runner's next input
+ * inside the form, silently (R-179), so a reader in browse mode does not meet
+ * one error several times. The field's message and the summary stay, and so
+ * does a success or an `announce`d sentence. Any input whose path runs through
+ * the form counts, so a control not wired through `field()` clears it too.
  *
- * A failure's sentence is said once and then sits in the region, so in
- * browse mode a screen reader met one error two or three times. The
- * owner's call is that it goes on the first input after the error, inside
- * this form, silently: no focus move, and nothing said about the clearing.
- * The field's own message and the summary stay until the field is fixed
- * or the form is sent again; only this sentence goes. A success, or a
- * sentence another control borrows the region for (`announce`), is not a
- * failure and stays.
- *
- * Which sentence is the failure's is held beside the sentence rather than
- * as a flag, so nothing that sets the region has to remember to lower one:
- * the listener is held exactly while the region says the failure.
- * Any input whose path runs through the form clears it, so a control not
- * wired through `field()` — a toggle, a select — clears it as well.
- *
- * **Heard on `window`, not on the form**, and this is load-bearing. A
- * browser runs microtasks between one listener and the next, so a state
- * update from a listener on the form re-rendered before React's own
- * handler, which sits higher up, had read the keystroke: the controlled
- * input was put back to its old value and the typing was lost (O0's
- * second handle, in Chromium only — happy-dom dispatches without that
- * checkpoint). `window` is the last stop on the way up, after React's root.
+ * **Heard on `window`, not on the form.** Browsers run microtasks between
+ * listeners, so a state update from a listener on the form re-renders before
+ * React's own handler, higher up, has read the keystroke: the controlled input
+ * is put back and the typing is lost. happy-dom does not show this.
  */
 function useStatus(formRef: RefObject<HTMLFormElement | null>) {
   const [status, setStatus] = useState("");
@@ -607,18 +535,13 @@ export function useFormSubmit<TSchema extends z.ZodType, TResult>({
     useRefusalAnswers();
   const answerLapse = useSessionLapse();
 
-  // Two equivalent mutants in here. `formRef.current` is null only before
-  // the form has mounted, and nothing can call `focusField` until it has —
-  // the chain is the compiler's, because a ref is typed nullable whatever
-  // the lifecycle says. And stryker's replacement for an empty dependency
-  // array is a constant array, which is exactly as stable as `[]`, so the
-  // callback keeps its identity either way.
+  // Equivalent: `formRef.current` is null only before the form has mounted,
+  // when nothing can call this; and the replacement for `[]` is a constant
+  // array, just as stable.
   // Stryker disable OptionalChaining,ArrayDeclaration
   const focusField = useCallback((name: string) => {
     formRef.current
       ?.querySelector<HTMLElement>(`[name="${CSS.escape(name)}"]`)
-      // No `{ preventScroll: false }`: that is the default, so passing it
-      // was an object no input could distinguish from an absent one.
       ?.focus();
   }, []);
   // Stryker restore OptionalChaining,ArrayDeclaration
@@ -634,9 +557,7 @@ export function useFormSubmit<TSchema extends z.ZodType, TResult>({
   */
   const land = useCallback(
     (errors: FieldErrors) => {
-      // No `setFailure(undefined)` here: `submit` clears it on entry, and
-      // every path into `land` comes through `submit`. The second call was
-      // a statement nothing could observe.
+      // No `setFailure(undefined)`: `submit`, the only caller, already did it.
       const names = Object.keys(errors);
       setFieldErrors(errors);
       const sentence =
@@ -648,12 +569,9 @@ export function useFormSubmit<TSchema extends z.ZodType, TResult>({
       // One error focuses its field; two or more focus the summary, which
       // is the only thing that lists them all.
       const only = names.length === 1 ? names[0] : undefined;
-      // Equivalent, and only since the caller stopped passing empty
-      // error sets: `only === undefined` now means two or more, which is
-      // exactly when the summary renders — so the ref is populated
-      // whenever this line runs. The chain narrows a nullable ref for the
-      // compiler and nothing else. The dependency array below is the same
-      // constant-array case as `focusField`.
+      // Equivalent while every pre-check issue names a field: `only` is then
+      // undefined only for two or more errors, which is when the summary is
+      // drawn and its ref set. The dependency array is `focusField`'s case.
       // Stryker disable OptionalChaining,ArrayDeclaration
       globalThis.setTimeout(() => {
         if (only === undefined) summaryRef.current?.focus();
@@ -698,20 +616,14 @@ export function useFormSubmit<TSchema extends z.ZodType, TResult>({
             ? successMessage
             : successMessage(result),
         );
-        // Announce, then move — see `announced` above (R-44). Still
-        // pending, guard held, until `onSuccess` settles (#1254): one that
-        // navigates hands back the navigation, and the form unmounts with
-        // its button still working; one that stays settles at once, and
-        // the `finally` brings the form to rest. A press meanwhile is
-        // dropped, as any press is while the button says it is working.
+        // Announce, then move (`announced`). Still pending, with the guard
+        // held, until `onSuccess` settles, so a form that navigates away
+        // unmounts with its button still working.
         await announced();
         await onSuccess?.(result);
       } catch (error: unknown) {
-        // Both halves of "this is not something to mark a field with":
-        // an error that carries no issues at all, and one whose issues
-        // name no field. The second used to reach `land` with nothing in
-        // it and announce "Nothing saved. 0 fields need a fix." — a
-        // sentence pointing at a fix that is nowhere on screen.
+        // No field to mark: the error carries no issues, or none that names
+        // a field the form draws. `land` would announce "0 fields need a fix".
         const named = drawnFieldErrors(
           zodIssuesOf(error),
           formRef.current,
@@ -780,19 +692,10 @@ export function useFormSubmit<TSchema extends z.ZodType, TResult>({
     formRef,
     submit,
     /**
-     * Put a sentence in the screen's status region.
-     *
-     * **The screen's, not the form's** — Accessibility Contract rule 08 is
-     * *"one `role="status"` region per screen"*, and `FormStatus` is the
-     * one this form already mounts. The verdict screen had two: the form's,
-     * and a second `aria-live` paragraph inside `PhotoBlur` for W3's three
-     * face-sentences. Two regions firing means one of them is lost, which
-     * is the failure the contract's "never twice" is about.
-     *
-     * So a non-form announcement borrows the form's region rather than
-     * opening its own, and it travels as a prop the way every other piece
-     * of behaviour does here. `submit` clears the region on entry, so a
-     * blur sentence never outlives the save it preceded.
+     * Puts a sentence in the screen's status region. Accessibility Contract
+     * rule 08 allows one `role="status"` per screen, and `FormStatus` is it,
+     * so anything else on the screen borrows this one: with two regions, one
+     * announcement is lost. `submit` clears it on entry.
      */
     announce: setStatus,
     pending,
@@ -806,10 +709,8 @@ export function useFormSubmit<TSchema extends z.ZodType, TResult>({
     markField,
     focusField,
     retry: () => {
-      // Equivalent: `retry` is only reachable from the failure band, and
-      // the band only renders after a submit that recorded its values. The
-      // guard narrows `unknown` for the compiler — there is no state in
-      // which a user can reach this with nothing to resend.
+      // Equivalent: the failure band that calls this only renders after a
+      // submit recorded its values. The guard narrows `unknown`.
       // Stryker disable next-line ConditionalExpression
       if (lastValues.current !== undefined) void submit(lastValues.current);
     },
@@ -817,22 +718,9 @@ export function useFormSubmit<TSchema extends z.ZodType, TResult>({
 }
 
 /**
- * The part of `useFormSubmit`'s result a form *shell* needs — everything
- * that renders the contract's scaffolding (status region, error summary,
- * failure band, submit button) and nothing that belongs to a particular
- * field.
- *
- * `AuthPage` took these as nine separate props and both auth routes
- * forwarded all nine, which is the whole of what a clone detector saw
- * there. One prop instead.
- *
- * **Derived, not restated.** `Pick<ReturnType<typeof useFormSubmit>, …>`
- * reads the shape off the hook, so a field that changes type cannot leave
- * a hand-written copy behind disagreeing with it in silence (CLAUDE.md,
- * "derive, don't mirror"). The picked members are the ones that do not
- * mention either type parameter, so instantiating the generic at its
- * constraints to read them is sound — `submit` is deliberately not among
- * them.
+ * The part of `useFormSubmit`'s result a form *shell* renders: the status
+ * region, error summary, failure band and submit button. Read off the hook, so
+ * a member that changes type cannot drift from a hand-written copy.
  */
 export type FormShell = Pick<
   ReturnType<typeof useFormSubmit>,

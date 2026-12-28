@@ -8,7 +8,7 @@ import { ConditionsTab } from "../../src/modules/feed/consensus/components/Condi
 import type { ConsensusResult } from "../../src/modules/feed/consensus/consensus";
 import type { ConditionsHome } from "../../src/modules/feed/consensus/home";
 import type { Place } from "../../src/lib/contracts/city-lookup";
-import { CITY_HINT } from "../../src/ui";
+import { CITY_HINT, FormStatus } from "../../src/ui";
 import { MILES, renderFeedScreen } from "./feed-fixtures";
 
 /**
@@ -45,29 +45,41 @@ const NOWHERE: ConditionsHome = { coords: undefined, cityLabel: undefined };
 // 6.7 °C feels like 44 °F, the frames' own example.
 const band = { feelsC: 6.7, minC: 5, maxC: 8, precip: "damp" as const };
 
-function tab(
-  overrides: {
-    home?: ConditionsHome;
-    locate?: () => Promise<Coords | undefined>;
-    conditionsFor?: (input: {
-      data: Coords;
-    }) => Promise<ConsensusResult | undefined>;
-    lookUpCity?: (input: { data: { label: string } }) => Promise<CityLookup>;
-    saveCity?: (input: { data: Place }) => Promise<Place>;
-  } = {},
-) {
+interface Overrides {
+  home?: ConditionsHome;
+  locate?: () => Promise<Coords | undefined>;
+  conditionsFor?: (input: {
+    data: Coords;
+  }) => Promise<ConsensusResult | undefined>;
+  lookUpCity?: (input: { data: { label: string } }) => Promise<CityLookup>;
+  saveCity?: (input: { data: Place }) => Promise<Place>;
+}
+
+function tab(overrides: Overrides = {}) {
+  return <TabWithRegion {...overrides} />;
+}
+
+/**
+The tab under the status region Feed gives it.
+*/
+function TabWithRegion(overrides: Readonly<Overrides>) {
+  const [status, setStatus] = useState("");
   return (
-    <ConditionsTab
-      home={overrides.home ?? NOWHERE}
-      locate={overrides.locate ?? (() => Promise.resolve({ lat: 1, lng: 2 }))}
-      conditionsFor={
-        overrides.conditionsFor ?? (() => Promise.resolve(undefined))
-      }
-      lookUpCity={overrides.lookUpCity ?? (() => Promise.resolve(FOUND))}
-      saveCity={overrides.saveCity ?? (() => Promise.resolve(SAVED))}
-      units={MILES}
-      notice=""
-    />
+    <>
+      <FormStatus>{status}</FormStatus>
+      <ConditionsTab
+        home={overrides.home ?? NOWHERE}
+        locate={overrides.locate ?? (() => Promise.resolve({ lat: 1, lng: 2 }))}
+        conditionsFor={
+          overrides.conditionsFor ?? (() => Promise.resolve(undefined))
+        }
+        lookUpCity={overrides.lookUpCity ?? (() => Promise.resolve(FOUND))}
+        saveCity={overrides.saveCity ?? (() => Promise.resolve(SAVED))}
+        units={MILES}
+        announce={setStatus}
+        saying={status}
+      />
+    </>
   );
 }
 
@@ -207,7 +219,7 @@ describe("ConditionsTab: location denied", () => {
     ).toHaveAttribute("aria-hidden", "true");
     expect(
       screen.getByText(
-        "Location is off. Type your city and we’ll match its weather instead.",
+        "We couldn’t get your location. Type your city and we’ll match its weather instead.",
       ),
     ).toBeVisible();
     expect(screen.getByLabelText("Your city")).toBeVisible();
@@ -556,7 +568,7 @@ describe("ConditionsTab: no matches", () => {
       ),
     ).toBeVisible();
     expect(
-      screen.getByText("Your own record in this band is on the Call."),
+      screen.getByText("Your own record in these temps is on the Call."),
     ).toBeVisible();
     const call = screen.getByRole("link", { name: "Open the Call" });
     expect(call).toHaveAttribute("href", "/call");
@@ -599,7 +611,7 @@ describe("ConditionsTab: matched", () => {
     );
 
     const summary = await screen.findByText(
-      "Most got it right in long sleeve. Some added shorts.",
+      "Of the 4 who got it right, most wore long sleeve. Some added shorts.",
     );
     expect(summary).toHaveAttribute("data-part", "summary");
     // After the last bar, before the credit.
@@ -829,6 +841,17 @@ describe("ConditionsTab: what round 22 does not draw", () => {
 
     expect(await screen.findByText("Not enough runs yet")).toBeVisible();
     expect(conditionsFor).toHaveBeenCalledTimes(2);
+  });
+
+  it("asks the runner to try again when the read fails on our end", async () => {
+    await renderFeedScreen(
+      tab({ conditionsFor: () => Promise.reject(new Error("D1 went away")) }),
+    );
+
+    expect(await screen.findByText("Didn't load")).toBeVisible();
+    expect(
+      screen.getByText("We had a problem on our end. Try again."),
+    ).toBeVisible();
   });
 
   it("tries again where the saved city is, without asking where the runner is", async () => {

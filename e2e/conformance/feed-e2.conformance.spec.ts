@@ -14,6 +14,7 @@ import {
   part,
   screen,
 } from "../support/conformance";
+import { reworded } from "../support/reworded";
 import { withLocalDb } from "../support/local-db";
 import {
   feedUserId,
@@ -120,6 +121,7 @@ test.describe("with the location granted", () => {
   test("E2-lite no matches is the privacy floor, said the board's way", async ({
     page,
     baseURL,
+    afterwards,
   }) => {
     if (baseURL === undefined) throw new Error("no baseURL");
     const drawn = await drawnBlock(page, baseURL, "E2-lite No matches");
@@ -130,42 +132,48 @@ test.describe("with the location granted", () => {
 
     await freshRunner();
     const rows = seeded();
+    afterwards(() => removeSeeded(rows));
+
     // A reading here and now, in a band nothing else in the suite logs.
     await seedNowReading(rows, HERE, nowSeconds(), { feelsLikeC: 33 });
-    try {
-      await openConditions(page);
+    await openConditions(page);
 
-      const built = '[data-part="match-block"][data-state="no-matches"]';
-      await page.locator(built).waitFor();
-      const cells = await cellsOf(page, built);
-      // The eyebrow is data; its shape is not. The headline is copy.
-      expect(drawn[0]).toMatch(EYEBROW);
-      expect(cells[0]).toMatch(EYEBROW);
-      expect(cells.slice(1)).toEqual(drawn.slice(1));
-      // Round 25's line; the rest of the body is still the board's.
-      const body = folded(await cellsOf(page, `${built} + div`));
-      expect(body[0]).toMatch(
-        new RegExp(
-          String.raw`^FEWER THAN FIVE RUNNERS LOGGED ${CONDITIONS} IN TWO WEEKS, WHICH IS TOO FEW TO SHOW WITHOUT SHOWING WHO\.$`,
-          "u",
-        ),
-      );
-      // Visual Crossing's credit closes the body (FEED-8): the licence asks
-      // for it near the data, and round 22 predates the audit that found it
-      // missing. Everything above it is still the board's. The words are
-      // D-144's, the licence's sentence in sentence case.
-      expect(body.at(-1)).toBe("WEATHER DATA PROVIDED BY VISUAL CROSSING");
-      expect(body.slice(1, -1)).toEqual(folded(drawnBody).slice(1));
-      // Teal means matched, so an empty answer sits on the paper.
-      expect(await fillOf(page, built)).toBe("transparent");
-    } finally {
-      await removeSeeded(rows);
-    }
+    const built = '[data-part="match-block"][data-state="no-matches"]';
+    await page.locator(built).waitFor();
+    const cells = await cellsOf(page, built);
+    // The eyebrow is data; its shape is not. The headline is copy.
+    expect(drawn[0]).toMatch(EYEBROW);
+    expect(cells[0]).toMatch(EYEBROW);
+    expect(cells.slice(1)).toEqual(drawn.slice(1));
+    // Round 25's line; the rest of the body is still the board's.
+    const body = folded(await cellsOf(page, `${built} + div`));
+    expect(body[0]).toMatch(
+      new RegExp(
+        String.raw`^FEWER THAN FIVE RUNNERS LOGGED ${CONDITIONS} IN TWO WEEKS, WHICH IS TOO FEW TO SHOW WITHOUT SHOWING WHO\.$`,
+        "u",
+      ),
+    );
+    // Visual Crossing's credit closes the body (FEED-8): the licence asks
+    // for it near the data, and round 22 predates the audit that found it
+    // missing. Everything above it is still the board's. The words are
+    // D-144's, the licence's sentence in sentence case.
+    expect(body.at(-1)).toBe("WEATHER DATA PROVIDED BY VISUAL CROSSING");
+    // "This band" is the owner's "these temps" (design-deltas 464).
+    expect(body.slice(1, -1)).toEqual(
+      folded(
+        reworded(drawnBody, [
+          ["Your own record in this band", "Your own record in these temps"],
+        ]),
+      ).slice(1),
+    );
+    // Teal means matched, so an empty answer sits on the paper.
+    expect(await fillOf(page, built)).toBe("transparent");
   });
 
   test("E2-lite widened says fourteen days, in the teal that means matched", async ({
     page,
     baseURL,
+    afterwards,
   }) => {
     if (baseURL === undefined) throw new Error("no baseURL");
     const label = "E2-lite Widened window";
@@ -178,6 +186,8 @@ test.describe("with the location granted", () => {
 
     await freshRunner();
     const rows = seeded();
+    afterwards(() => removeSeeded(rows));
+
     const now = nowSeconds();
     const there = { lat: 23.46, lng: 67.89 };
     await seedNowReading(rows, there, now, { feelsLikeC: 40 });
@@ -199,33 +209,29 @@ test.describe("with the location granted", () => {
       });
     }
 
-    try {
-      await openConditions(page);
+    await openConditions(page);
 
-      const built = '[data-part="match-block"][data-state="widened"]';
-      await page.locator(built).waitFor();
-      const cells = await cellsOf(page, built);
-      expect(cells).toHaveLength(drawn.length);
-      expect(drawn[0]).toMatch(EYEBROW);
-      expect(cells[0]).toMatch(EYEBROW);
-      expect(drawn[1]).toMatch(/^\d+ RUNNERS LOGGED THIS$/u);
-      // At least the five seeded here: a local database can hold runs
-      // from an earlier, interrupted spec in the same band.
-      expect(cells[1]).toMatch(/^\d+ RUNNERS LOGGED THIS$/u);
-      expect(Number(cells[1]?.split(" ", 1)[0])).toBeGreaterThanOrEqual(5);
-      expect(cells[2]).toMatch(
-        new RegExp(
-          String.raw`^IN ${CONDITIONS}, WHEREVER THEY WERE\. TOO FEW IN THREE DAYS, SO THIS LOOKS BACK TWO WEEKS\.$`,
-          "u",
-        ),
-      );
-      expect(await fillOf(page, built)).toBe(drawnFill);
-      // What they wore, headed as drawn. The rows are this aggregate's.
-      const list = await cellsOf(page, `${built} + div`);
-      expect(list[0]).toBe(drawnList[0]);
-    } finally {
-      await removeSeeded(rows);
-    }
+    const built = '[data-part="match-block"][data-state="widened"]';
+    await page.locator(built).waitFor();
+    const cells = await cellsOf(page, built);
+    expect(cells).toHaveLength(drawn.length);
+    expect(drawn[0]).toMatch(EYEBROW);
+    expect(cells[0]).toMatch(EYEBROW);
+    expect(drawn[1]).toMatch(/^\d+ RUNNERS LOGGED THIS$/u);
+    // At least the five seeded here: a local database can hold runs
+    // from an earlier, interrupted spec in the same band.
+    expect(cells[1]).toMatch(/^\d+ RUNNERS LOGGED THIS$/u);
+    expect(Number(cells[1]?.split(" ", 1)[0])).toBeGreaterThanOrEqual(5);
+    expect(cells[2]).toMatch(
+      new RegExp(
+        String.raw`^IN ${CONDITIONS}, WHEREVER THEY WERE\. TOO FEW IN THREE DAYS, SO THIS LOOKS BACK TWO WEEKS\.$`,
+        "u",
+      ),
+    );
+    expect(await fillOf(page, built)).toBe(drawnFill);
+    // What they wore, headed as drawn. The rows are this aggregate's.
+    const list = await cellsOf(page, `${built} + div`);
+    expect(list[0]).toBe(drawnList[0]);
   });
 });
 
@@ -251,8 +257,12 @@ test.describe("with the location refused", () => {
     const built = '[data-part="match-block"][data-state="location-denied"]';
     await page.locator(built).waitFor();
     const cells = folded(await cellsOf(page, built));
-    // Eyebrow, headline and lead are copy, word for word.
-    expect(cells.slice(0, 3)).toEqual(folded(drawn.slice(0, 3)));
+    // Eyebrow, headline and lead are copy, word for word, but the lead's
+    // first sentence, which is the owner's (design-deltas 464).
+    const accepted = reworded(drawn.slice(0, 3), [
+      ["Location is off.", "We couldn't get your location."],
+    ]);
+    expect(cells.slice(0, 3)).toEqual(folded(accepted));
     // The field is round 26's city field (#12), which supersedes round
     // 22's field-and-primary: `feed-city.conformance.spec.ts` holds it to
     // that board. Here it is one cell where round 22 drew two.

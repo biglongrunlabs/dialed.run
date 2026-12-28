@@ -109,9 +109,8 @@ function limited(
 }
 
 /**
- * Round 70 #10's sentence for the first parameter that failed. A path's
- * first member is a parameter the row's schema declares: an unknown one
- * fails with an empty path, so no word a caller made up is ever echoed.
+ * The 400's sentence, naming the first member that failed. An unknown
+ * member fails with an empty path, so no word a caller made up is echoed.
  */
 function detailOf(issues: QueryIssues): string | undefined {
   const named = issues.find(({ path }) => path.length > 0)?.path[0];

@@ -5,9 +5,6 @@ import type { ViewerZone } from "../../../lib/dates";
 import type { TempUnit } from "../../../lib/contracts";
 import { AddPiece, type AddPieceProps } from "./AddPiece";
 
-/**
- * F's heading (Design 390.1), here the sheet's title.
- */
 const HEADING = "Add a piece";
 
 export interface AddPieceSheetState {
@@ -41,7 +38,8 @@ export function AddPieceInSheet({
    */
   actions: Pick<AddPieceProps, "read" | "poll"> & {
     save: AddPieceProps["form"]["save"];
-    onBrandInput: AddPieceProps["form"]["onBrandInput"];
+    change: AddPieceProps["form"]["change"];
+    searchBrands: AddPieceProps["form"]["searchBrands"];
     photo: AddPieceProps["form"]["photo"];
   };
   zone: ViewerZone;
@@ -60,11 +58,12 @@ export function AddPieceInSheet({
             isInSheet: true,
             tempUnit,
             save: actions.save,
+            change: actions.change,
             onSaved: (created) => {
               sheet.onAdded(created.id);
               return Promise.resolve();
             },
-            onBrandInput: actions.onBrandInput,
+            searchBrands: actions.searchBrands,
             submitLabel: "Add to closet",
             pendingLabel: "Adding",
             successMessage: "Added to your closet.",

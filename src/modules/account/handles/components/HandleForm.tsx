@@ -14,14 +14,14 @@ import {
   useFormSubmit,
   useIdempotencyKey,
 } from "../../../../ui";
+import { useLoadedState } from "../../../../ui/loaded-state";
 import { capRefusal, capSaid, HANDLE_COPY, takenMessage } from "../handle-copy";
 import { whileFresh } from "../../../../lib/seen-revision";
 import type { HandleClaim } from "../username";
 
 /**
- * The server's refusal, shaped the way `useFormSubmit` lands a field issue:
- * the fix is in the field, so it is the field's yellow and not the form's
- * band ("The server rule arrives through the field (§3)").
+ * The server's refusal, shaped as a field issue for `useFormSubmit`: the
+ * fix is in the field, so it is not the form's band.
  */
 class HandleTaken extends Error {
   readonly issues: readonly { path: string[]; message: string }[];
@@ -46,10 +46,8 @@ function AtMark(): JSX.Element {
 }
 
 /**
- * The field's hint: the rule, said in words (`HANDLE_COPY.rule`), then
- * why it matters unless this is the re-pick, which says the rule alone.
- * Off the settings form it ends on where the handle changes later; the
- * settings form is that place (B-16).
+ * The field's hint. The settings form leaves out where the handle changes
+ * later, since it is that place.
  */
 function HandleHint({
   isRuleOnly,
@@ -159,14 +157,14 @@ export function HandleForm({
     (() => {
       // Settings › Username stays on its page: the status says it saved.
     });
-  const [typed, setTyped] = useState(initial);
+  // Follows the handle the page loads (#2285), as `shown` does.
+  const [typed, setTyped] = useLoadedState(initial);
   const press = useClaimPress(shown);
-  // The last refused claim; drawn only when it is the cap's.
+  // The last refused claim; drawn only when a limit refused it.
   const [limited, setLimited] = useState<HandleClaim | undefined>();
   /**
-   * Where a claim's answer goes, for a save and the cap's refusal alike:
-   * a held handle moves on, and the cap's answer is kept for its band.
-   * One handler for both, so neither branch is one the hook never takes.
+   * Where a claim's answer goes, for a save and a limit's refusal alike. One
+   * handler for both, so neither branch is one the hook never takes.
    */
   function settle(result: HandleClaim): void | Promise<void> {
     if (result.kind === "claimed") {
@@ -207,11 +205,6 @@ export function HandleForm({
     labels: {},
   });
 
-  /**
-   * The browser's own submit is prevented and what travels is the typed,
-   * lowercased handle — a named handler (rather than an inline `onSubmit`)
-   * because `typed` is closed over here and nowhere else needs it.
-   */
   function submitTyped(event: SyntheticEvent<HTMLFormElement>): void {
     event.preventDefault();
     void form.submit({ username: typed });
@@ -261,16 +254,14 @@ export function HandleForm({
           className="w-full border-none bg-transparent"
         />
       </FormField>
-      {/* No Try again: Save is refused again until the date (R60). */}
+      {/* No Try again: Save is refused again until the time it names. */}
       {capped === undefined ? undefined : (
         <FailureBand
           kicker={HANDLE_COPY.notChanged}
           message={capped}
-          // Said once, by the status region: drawn here too, it was heard
-          // twice, the first time before its field (#1637 A25; #1123).
-          // Always, not "while the region says it": the band is drawn only
-          // after the cap's refusal, which is what put `capSaid` in the
-          // region, and the next submit clears both.
+          // Said once, by the status region: the band is drawn only after a
+          // limit's refusal, which put `capSaid` there, and the next submit
+          // clears both.
           isHeard
         />
       )}

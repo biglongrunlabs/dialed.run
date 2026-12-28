@@ -38,7 +38,7 @@ import {
   paceNumber,
   paceUnit,
 } from "../../../lib/contracts/measures";
-import { precipClassOf } from "../../../lib/contracts/temperature";
+import { PRECIP_WORD, precipClassOf } from "../../../lib/contracts/temperature";
 import { entryCacheTag } from "../../../lib/cache-tags";
 import { runDayOf } from "../../../lib/dates";
 import { ulidSchema } from "../../../lib/ids";
@@ -151,7 +151,7 @@ export function conditionsOf(
     kind: "temp",
     tempC: judgedFeelsLikeC(conditions, verdict),
   } as const;
-  const sky = precipClassOf(conditions.precipMm);
+  const sky = PRECIP_WORD[precipClassOf(conditions.precipMm)];
   return {
     conditions: {
       feelsLike: measuredLine([[feelsLike]], units).shown,
@@ -163,12 +163,6 @@ export function conditionsOf(
   };
 }
 
-/**
- * The four stats (round 41 #86c): distance, moving time, pace and gain.
- * Moving time is the file's when it had one, else the run's own time,
- * which is what a manual run records; pace is over the same time. Pace is
- * absent with no distance and gain with no altitude.
- */
 /**
  * A run's distance as the kit's stats and the profile's rows draw it,
  * "6.2" and "mi", and as a screen reader should say it, "6.2" and
@@ -238,9 +232,8 @@ async function piecesOf(
 }
 
 /**
- * What the share card shows of a kit (round 41 #86e): the handle and the
- * day, the conditions and the verdict, the stats as one line, the models
- * without brands, and whether the credit is owed. Never the caption.
+ * What the share card shows of a kit: the models without brands, and whether
+ * the credit is owed (D-144). Never the photos (D-152).
  */
 export function entryCardOf(
   kit: Omit<PublicKit, "cardVersion">,

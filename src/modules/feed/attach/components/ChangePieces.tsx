@@ -25,16 +25,9 @@ import { fullName, KitChooser, KitPage, useKitChoice } from "./KitPicker";
 import { PushBack, PushFrame } from "./PushPage";
 
 /**
- * Change pieces (Round 65 · 380, #1258): A2 as built, opened from a
- * logged kit, filtered by the run's feels-like, with the entry's pieces
- * pressed. Its foot is the save bar, which names what a save loses before
- * it is pressed: each removed piece that carries a flag, and on a shared
- * entry, that runners see the change. With neither it is `Save pieces`
- * alone.
- *
- * The flag goes with its piece; added pieces come with none; the verdict,
- * tags and effort stay. A saved kit goes back to the entry, which says
- * "Pieces saved." (the route's `onSaved`).
+ * Change pieces: A2's picker opened from a logged kit, with the entry's pieces
+ * pressed. A flag goes with its piece, and an added piece comes with none; the
+ * verdict, tags and effort stay. The save bar names what a save loses.
  */
 interface ChangePiecesProps {
   context: PiecesContext;
@@ -176,11 +169,9 @@ interface Losing {
 }
 
 /**
- * What a save loses, said before it is pressed (Round 65 · 380): each
- * piece coming off with a flag on it, by the name its tile shows, then,
- * for a retired one, that it can't go back on (R66·387, #1429; a retired
- * piece with no flag is named too, owner, 2026-12-01); and on a shared
- * entry that runners see the new pieces. Nothing when none of these.
+ * What a save loses, said before it is pressed: each piece coming off with a
+ * flag, or retired and so unable to go back on, and on a shared entry that
+ * runners see the new pieces.
  */
 function SaveWords({
   context,
@@ -218,8 +209,6 @@ function SaveWords({
           ) : (
             <>
               , and its{" "}
-              {/* D's own mark for a flag, `[TOO MUCH]` (a marked guess,
-                  Design 389, #1401). */}
               <Bracketed step="xs" className="font-semibold">
                 {ITEM_FLAG_LABELS[piece.flag]}
               </Bracketed>{" "}
@@ -242,10 +231,6 @@ function SaveWords({
  */
 export const RETIRED_CANT_GO_BACK = "It's retired, so it can't go back on.";
 
-/**
- * "← Back" above the title, to the entry the pieces are for — as A2's
- * goes back to its run (Round 55 · 242).
- */
 function BackToEntry({ entryId }: Readonly<{ entryId: string }>): JSX.Element {
   return (
     <Link

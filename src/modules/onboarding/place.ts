@@ -7,21 +7,14 @@ import type { ResolvedPlace } from "../../lib/contracts";
 import { roundCoordinate } from "../../lib/coords";
 
 /**
- * The typed city, found before it is used (round 26 #12; #967).
- *
- * The runner presses **Find**, reads the cities the typed place could be,
- * and presses **Use this** on one. Nothing is saved on Find. The finder is
- * `modules/weather`'s `findCities` (GeoNames, in our own database); it is
- * handed in rather than imported so this decision is testable without
- * the database.
- *
- * One lookup for both places that ask — O1's city step and Your
- * conditions — because they are the same field (round 26 draws it once).
+ * The typed city, found before it is used (#967): Find offers the cities it
+ * could be, and nothing is saved until the runner presses Use this on one. The
+ * finder is handed in so this is testable without the database.
  */
 
 /**
  * The shape of `modules/weather`'s `findCities`: the cities a label names,
- * the ones in the time zone first, and whether more matched than it gives.
+ * in the order Find offers them, and whether more matched than it gives.
  */
 export type CityFinder = (
   label: string,

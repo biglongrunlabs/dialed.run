@@ -7,16 +7,9 @@ import {
 import { saidGarmentWords } from "../../lib/garment-words";
 
 /**
- * Each garment type as F's TYPE chips name it (round 26 #10, D-75).
- *
- * **The keys are the contract's**: `satisfies` holds them to
- * `garmentTypesByCategory`, so a type added there stops this compiling
- * until it has a name. The words are display copy that exists nowhere
- * else, the same split `garmentCategoryLabels` and `COLOR_LABELS` make.
- *
- * Round 26 draws four of them, for tops: "Singlet", "Tee", "L/S crew",
- * "Half-zip". The rest are the plain name of the pack's glyph, a build
- * reading recorded in `docs/design-deltas.md` for design to confirm.
+ * Each garment type as F's TYPE chips name it (D-75). `satisfies` holds the
+ * keys to `garmentTypesByCategory`, so a type added there stops this
+ * compiling until it has a name.
  */
 export const garmentTypeLabels = {
   singlet: "Singlet",
@@ -41,36 +34,9 @@ export const garmentTypeLabels = {
 } as const satisfies Record<GarmentType, string>;
 
 /**
- * Each type in the plural the rail's empty line reads in — round 26's
- * "No half-zips yet." Written out, because English plurals are not a
- * suffix ("half tights", "shorts", "gloves" are already plural).
- */
-export const garmentTypePlurals = {
-  singlet: "singlets",
-  tee: "tees",
-  longSleeve: "L/S crews",
-  halfZip: "half-zips",
-  jacket: "jackets",
-  vest: "vests",
-  sportsBra: "sports bras",
-  shorts: "shorts",
-  halfTights: "half tights",
-  tights: "tights",
-  cap: "caps",
-  beanie: "beanies",
-  headband: "headbands",
-  neckGaiter: "neck gaiters",
-  gloves: "gloves",
-  socks: "socks",
-  shoes: "shoes",
-  sunglasses: "sunglasses",
-  armSleeves: "arm sleeves",
-} as const satisfies Record<GarmentType, string>;
-
-/**
- * What kind of piece it is, as F names it: the category, then the type
- * when there is one — round 26's "TOP · HALF-ZIP", on the rail's title
- * and on `SAVED TO CLOSET`. Mono supplies the capitals.
+ * What kind of piece it is: the category, then the type when there is one
+ * ("TOP · HALF-ZIP"), on garment detail's kicker and on `SAVED TO CLOSET`.
+ * Mono supplies the capitals.
  */
 export function kindLabel(
   category: (typeof garmentCategories)[number],

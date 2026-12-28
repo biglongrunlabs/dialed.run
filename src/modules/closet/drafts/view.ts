@@ -8,11 +8,6 @@ import { garmentTypeLabels } from "../type-labels";
 import type { DraftList, DraftRow } from "./service";
 
 /**
- * What the drafts list says (Design 390.4 4b): pure, so every word and
- * count is tested without a page, and the component only lays them out.
- */
-
-/**
  * A row's tag: its state, or NO READS LEFT for a draft pasted past the
  * runner's reads (395.7), which counts as NEEDS YOU.
  */
@@ -25,18 +20,26 @@ export const STATE_TAGS: Readonly<Record<DraftTag, string>> = {
   filled: "Filled",
   reading: "[Reading]",
   "needs-you": "Needs you",
-  "no-reads": "No reads left",
+  "no-reads": "Link limit reached",
 };
 
 export function tagOf(row: DraftRow): DraftTag {
   return row.readsBackAt === undefined ? row.state : "no-reads";
 }
 
-/**
-"5 drafts", the list's heading.
-*/
 export function draftsHeading(count: number): string {
   return count === 1 ? "1 draft" : `${String(count)} drafts`;
+}
+
+/**
+ * The add's way into bulk paste, as `Dotted` draws it: "Paste several
+ * links", and after a dot the drafts waiting, when there are any, in the
+ * list's own words ("Paste several links · 3 drafts"; the owner's yes,
+ * 2026-12-24), so the way back to them names them.
+ */
+export function severalParts(drafts: number): readonly string[] {
+  const several = "Paste several links";
+  return drafts === 0 ? [several] : [several, draftsHeading(drafts)];
 }
 
 /**
@@ -58,9 +61,6 @@ export function countLine(rows: readonly DraftRow[]): readonly string[] {
     .filter((part) => part !== "");
 }
 
-/**
-A row's name: what the read named it, or its link until then.
-*/
 export function rowName(row: DraftRow): string {
   return row.values.name ?? row.url;
 }
@@ -82,10 +82,6 @@ export function subLine(row: DraftRow): string | undefined {
   return parts.length === 0 ? "Couldn't read the page" : parts.join(" · ");
 }
 
-/**
- * "Read 5 links": a read button's words for the links it will read
- * (390.4, 390.5), and "Read links" for none yet.
- */
 export function readLinksLabel(count: number): string {
   if (count === 0) return "Read links";
   return count === 1 ? "Read 1 link" : `Read ${String(count)} links`;
@@ -107,9 +103,6 @@ export function waitingDrafts(
     : { count: times.length, until: Math.max(...times) };
 }
 
-/**
-"Add 2 filled pieces", for the FILLED drafts there are.
-*/
 export function addFilledLabel(count: number): string {
   return count === 1
     ? "Add 1 filled piece"
@@ -148,9 +141,6 @@ export async function addEveryFilled(
   }
 }
 
-/**
-One draft of the runner's list, for its own page, if it is there.
-*/
 export function draftOf(
   drafts: readonly DraftRow[],
   draftId: string,
@@ -160,9 +150,7 @@ export function draftOf(
 
 /**
  * A draft that is not there (added from another tab, say) is not an
- * error: the runner goes back to the list it left. An assertion, so the
- * route that calls it holds a draft after it with no branch of its own,
- * and nothing here is unreachable.
+ * error: the runner goes back to the list.
  */
 export function assertDrafted(
   draft: DraftRow | undefined,
@@ -198,10 +186,14 @@ export function draftLink(
   viewer: ViewerZone,
   now = nowSeconds(),
 ): GarmentLink {
+  // Told on the link's own field, not under the band that says the link
+  // stays on the piece (#2292).
+  const denied = row.isLinkDenied === true ? { isDenied: true } : {};
   if (row.read === undefined) {
     return {
       state: "unread",
       values: {},
+      ...denied,
       ...(row.readsBackAt !== undefined && {
         readsBackAt: viewerClockDayLabel(row.readsBackAt, viewer, now),
       }),
@@ -211,6 +203,7 @@ export function draftLink(
     readId: row.read.id,
     state: row.read.state,
     values: row.values,
+    ...denied,
     ...(row.read.state === "pending" && { poll }),
   };
 }

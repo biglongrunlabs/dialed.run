@@ -1,38 +1,23 @@
 /**
  * Facts about the signed-in runner that the browser may keep until the
- * session changes, so a navigation does not have to ask the server again.
+ * session changes, so a navigation does not ask the server again.
  *
  * Only for a fact that **cannot become false while the session lasts
- * without the server saying so**. "Has a handle" is the one today — the
- * root gate's answer (`modules/account/route-decisions`' `gateOnHandle`),
- * which also means the account was not leaving and the published terms
- * were accepted when it was asked. A claimed handle is renamed, never
- * cleared, and leaving is something this tab asks for itself; but a deploy
- * can publish newer terms under an open tab (task 126, ACC-6). That one is
- * not a guess left to go stale: every server function then refuses the
- * runner (`TERMS_NOT_ACCEPTED`), and the refusal's answer forgets the memo
- * (`ui/terms-refusal`, decision D-96), so the next navigation asks again.
- * Anything that can flip back with no refusal to say so belongs in a
- * loader.
+ * without the server saying so**. "Has a handle" is the one today
+ * (`modules/account/route-decisions`' `gateOnHandle`): a handle is renamed,
+ * never cleared. Newer terms published under an open tab make it stale, but
+ * every server function then refuses the runner, and that refusal forgets
+ * the memo (`ui/terms-refusal`, D-96). Anything that can flip back with no
+ * refusal to say so belongs in a loader.
  *
- * **Keyed to the runner.** A fact is remembered *for a user id*, and is
- * only read back while that runner is still the one the browser last
- * heard was signed in. That last-heard owner lives in `localStorage`,
- * which every tab shares: the memo itself is per tab, so without it a
- * sign-in as somebody else in a second tab would leave this tab answering
- * from the first runner's facts (review of PR #119). Every answer from the
- * server names its runner (`noteSessionOwner`), and every sign-in and
- * sign-out clears the owner, so any tab's change of account unkeys every
- * other tab's memo.
- *
- * Where `localStorage` is missing or refused — the Worker isolate, a
- * browser blocking site data — the owner is kept in this module instead,
- * which is exactly as good as a single tab can be.
+ * **Keyed to the runner.** The memo is per tab, so the last-heard owner is
+ * kept in `localStorage`, which every tab shares: a sign-in as somebody
+ * else in a second tab then unkeys this tab's facts. Where `localStorage`
+ * is missing or refused the owner is kept in this module.
  *
  * **Browser only.** Module state in a Worker isolate is shared by every
- * request it serves, so a fact remembered during one runner's server
- * render would be read during the next runner's. Callers pass whether they
- * are in the browser and remember nothing when they are not.
+ * request it serves, so one runner's fact would be read in another's server
+ * render. Callers must check they are in the browser before they call.
  */
 
 /**
@@ -97,11 +82,9 @@ function writeOwner(owner: string | undefined): void {
 }
 
 /**
- * Each runner's facts, as `[userId, fact]` pairs. A fact about a runner
- * stays true while any session of theirs lasts, so one that signs back in
- * finds theirs again; what decides whether one is read is who the owner
- * is now. A pair with no owner (`[null, fact]` once serialised) is never
- * added, so a read for nobody misses on its own, with no guard to write.
+ * Each runner's facts, as `[userId, fact]` pairs: a runner who signs back
+ * in finds theirs again. No pair without an owner is ever added, so a read
+ * for nobody misses without a guard.
  */
 const remembered = new Set<string>();
 
@@ -122,11 +105,8 @@ export function rememberForSession(userId: string, fact: string): void {
 }
 
 /**
- * A refused read (a full or blocked store, or the store itself unreachable)
- * is the same as no owner: the next navigation asks, which is always
- * correct. The `false` in the `catch` is a literal on purpose — it is what
- * a caught failure means, not a stand-in for the lookup's own `undefined`,
- * which is a different value even though both read as "no".
+ * A refused read (a blocked store) is the same as no owner: the next
+ * navigation asks, which is always correct.
  */
 export function isRememberedForSession(fact: string): boolean {
   try {
@@ -137,12 +117,9 @@ export function isRememberedForSession(fact: string): boolean {
 }
 
 /**
- * Called by every change of who is signed in that does not reload the
- * page — signing in and signing out (`auth/credentials`) — and by a
- * refusal that says a remembered fact has gone stale (`ui/terms-refusal`).
- * Clearing the shared owner is what tells the other tabs. A Google sign-in
- * comes back through a full page load, which starts this module empty and
- * asks.
+ * Called by every sign-in and sign-out that does not reload the page
+ * (Google's does), and by a refusal that says a fact went stale. Clearing
+ * the shared owner is what tells the other tabs.
  */
 export function forgetSession(): void {
   remembered.clear();

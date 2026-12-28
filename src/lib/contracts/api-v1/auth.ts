@@ -1,9 +1,7 @@
 /**
- * The app's session operations (design 370 §A3): what sign-in takes and
- * answers, and what `GET /v1/session` answers. Strict at both ends: a
- * member none of these names is refused on the way in and never sent on
- * the way out, so nothing Better Auth adds to its own answer (the raw
- * session token among it) reaches the app by being passed through.
+ * The app's session operations. Strict at both ends, so nothing Better Auth
+ * adds to its own answer (the raw session token among it) reaches the app by
+ * being passed through.
  */
 import { z } from "zod";
 
@@ -47,9 +45,6 @@ export function apiSessionViewSchema() {
   });
 }
 
-/**
-What sign-out answers: that it is done.
-*/
 export function apiSignedOutSchema() {
   return z.strictObject({ signedOut: z.literal(true) });
 }

@@ -1,37 +1,41 @@
 /**
- * A test file calls no production code while it is collected (#1844).
+ * A test file calls no production code outside a test (#1844).
  *
  * Vitest collects a file by running its module scope, its `describe`
- * bodies and its `it.each` tables. A production function called there
- * runs before any test, so Stryker cannot tell which test covers its
- * mutants: they are static, and each one re-runs every related test
+ * bodies and its `it.each` tables. Stryker knows which test is running
+ * only from `beforeEach` to `afterEach`, so it cannot tell which test
+ * covers a production function called anywhere else: its mutants are
+ * static, and each one re-runs every related test
  * (design 363). One that hangs costs a shard about 34 worker-minutes
  * (#1702), and one that throws breaks collection, so the mutant is
  * recorded RuntimeError and never scored (#1703).
  *
  * The scan reads `test/` through the TypeScript compiler, because only
  * the type checker knows where a name was declared. It fails a call or a
- * `new` whose callee is declared in a `src/` file a Mutation shard
- * mutates (`scripts/mutation-shards/select.ts`, so the two cannot
- * disagree), and that runs at collection:
+ * `new` whose callee is declared in a file a Mutation shard mutates
+ * (`scripts/mutation-shards/select.ts`, so the two cannot disagree), and
+ * that runs outside a test:
  *
  * - at a file's top level, or inside a function that runs at once: a
  *   `describe` body, `vi.hoisted` and `vi.mock` factories, an iterator's
  *   callback (`rows.map(…)`), an IIFE;
- * - inside a function the test file (or a helper under `test/`) declares,
- *   when that function is itself called at collection. A declared
- *   function is otherwise exempt: it runs when a test calls it.
+ * - inside a function the test file, or a helper outside `src/` such as a
+ *   script's, declares, when that function is itself called there. A
+ *   declared function is otherwise exempt: it runs when a test calls it.
  *
- * Bodies of `it`, `test`, `before*`, `after*` and acceptance `spec`s run
- * later and are exempt, and so is every callback the scan cannot place
- * (`vi.fn(() => …)`, `waitFor`). A callee no shard mutates (`src/env`'s
- * handles, a `functions.ts`) holds no mutants, so it is not counted.
- * `acceptance/` is not read: Stryker does not run it.
+ * Bodies of `it`, `test`, `beforeEach`, `afterEach` and acceptance `spec`s
+ * run with a test and are exempt, and so is every callback the scan cannot
+ * place (`vi.fn(() => …)`, `waitFor`). A callee no shard mutates
+ * (`src/env`'s handles, a `functions.ts`) holds no mutants, so it is not
+ * counted. `acceptance/`'s own hosts are not read: Stryker does not run
+ * them.
+ *
+ * It does not yet count a `beforeAll`, an `afterAll` or an `onTestFinished`
+ * callback, though each runs outside a test too (#2021).
  *
  * The fix is the one design 363 used for schemas: build it on call. Move
- * the call into the `it` (or a `beforeAll`), or behind a function the
- * tests call, and give an `it.each` table the inputs rather than the
- * outputs.
+ * the call into the `it` or a `beforeEach`, or behind a function the tests
+ * call, and give an `it.each` table the inputs rather than the outputs.
  *
  * In the `node` project because it builds a TypeScript program from disk.
  */
@@ -65,7 +69,7 @@ const TESTS = (CONFIG?.fileNames ?? []).filter((name) =>
 const SHARDS = shardsOf(strykerConfig.mutate);
 
 /**
-Registrations whose callback runs when the test does.
+Registrations whose callback the scan leaves alone.
 */
 const RUNS_LATER = new Set([
   "it",
@@ -78,7 +82,7 @@ const RUNS_LATER = new Set([
 ]);
 
 /**
-Registrations whose callback runs while the file is collected.
+Registrations whose callback runs with no test running.
 */
 const RUNS_NOW = new Set(["describe", "suite"]);
 const RUNS_NOW_ON_VI = new Set(["hoisted", "mock", "doMock"]);
@@ -154,13 +158,24 @@ function doesRunWith(node: ts.Node, scope: ts.Node): boolean {
   return true;
 }
 
+function symbolOf(
+  checker: ts.TypeChecker,
+  callee: ts.Expression,
+): ts.Symbol | undefined {
+  // In `{ days }` the name is a property and the function it holds.
+  if (ts.isShorthandPropertyAssignment(callee.parent)) {
+    return checker.getShorthandAssignmentValueSymbol(callee.parent);
+  }
+  return checker.getSymbolAtLocation(
+    ts.isPropertyAccessExpression(callee) ? callee.name : callee,
+  );
+}
+
 function declarationOf(
   checker: ts.TypeChecker,
   callee: ts.Expression,
 ): ts.Declaration | undefined {
-  let symbol = checker.getSymbolAtLocation(
-    ts.isPropertyAccessExpression(callee) ? callee.name : callee,
-  );
+  let symbol = symbolOf(checker, callee);
   if (symbol !== undefined && (symbol.flags & ts.SymbolFlags.Alias) !== 0) {
     symbol = checker.getAliasedSymbol(symbol);
   }
@@ -170,19 +185,27 @@ function declarationOf(
 function isMutated(file: string): boolean {
   const path = file.slice(ROOT.length);
   return (
-    file.startsWith(`${ROOT}src/`) &&
-    SHARDS.some((shard) => isInScope(shard, path))
+    file.startsWith(ROOT) && SHARDS.some((shard) => isInScope(shard, path))
   );
 }
 
 /**
- * The body a test helper runs when called: a function declaration, a
- * method, or a variable holding an arrow or a function expression.
+Whether `file` may hold a helper's body: this repo's, and not production's.
+*/
+function isHelpers(file: string): boolean {
+  return (
+    file.startsWith(ROOT) &&
+    !file.startsWith(`${ROOT}src/`) &&
+    !file.startsWith(`${ROOT}node_modules/`)
+  );
+}
+
+/**
+ * The body a helper runs when called: a function declaration, a method, or
+ * a variable holding an arrow or a function expression.
  */
 function helperBody(declaration: ts.Declaration): ts.Node | undefined {
-  if (!declaration.getSourceFile().fileName.startsWith(TEST_ROOT)) {
-    return undefined;
-  }
+  if (!isHelpers(declaration.getSourceFile().fileName)) return undefined;
   const fn =
     ts.isVariableDeclaration(declaration) ||
     ts.isPropertyAssignment(declaration)
@@ -197,6 +220,37 @@ function helperBody(declaration: ts.Declaration): ts.Node | undefined {
     : undefined;
 }
 
+/**
+ * What `node` calls: a call's callee, or a function handed on by name
+ * inside a script's helper. A script may gather its functions and call
+ * them through a loop's variable, where the checker cannot follow, so
+ * naming one there counts as calling it. A test file hands on the function
+ * it is about to test, so there it does not.
+ */
+function calleeOf(
+  checker: ts.TypeChecker,
+  node: ts.Node,
+): ts.Expression | undefined {
+  if (ts.isCallExpression(node) || ts.isNewExpression(node)) {
+    return node.expression;
+  }
+  if (
+    !ts.isIdentifier(node) ||
+    node.getSourceFile().fileName.startsWith(TEST_ROOT)
+  ) {
+    return undefined;
+  }
+  const { parent } = node;
+  const isHandedOn =
+    ts.isShorthandPropertyAssignment(parent) ||
+    (ts.isPropertyAssignment(parent) && parent.initializer === node) ||
+    (ts.isCallExpression(parent) && parent.expression !== node);
+  return isHandedOn &&
+    checker.getTypeAtLocation(node).getCallSignatures().length > 0
+    ? node
+    : undefined;
+}
+
 function site(node: ts.Node): string {
   const source = node.getSourceFile();
   const line = source.getLineAndCharacterOfPosition(node.getStart()).line + 1;
@@ -204,7 +258,7 @@ function site(node: ts.Node): string {
 }
 
 /**
- * Every production call `program` makes while `files` are collected, as
+ * Every production call `files` make in `program` with no test running, as
  * `file:line callee`.
  */
 function collectionCalls(
@@ -216,18 +270,16 @@ function collectionCalls(
   const expanded = new Set<ts.Node>();
   const walk = (scope: ts.Node): void => {
     const visit = (node: ts.Node): void => {
-      if (
-        (ts.isCallExpression(node) || ts.isNewExpression(node)) &&
-        doesRunWith(node, scope)
-      ) {
-        const declaration = declarationOf(checker, node.expression);
+      const callee = calleeOf(checker, node);
+      if (callee !== undefined && doesRunWith(node, scope)) {
+        const declaration = declarationOf(checker, callee);
         const body =
           declaration === undefined ? undefined : helperBody(declaration);
         if (
           declaration !== undefined &&
           isMutated(declaration.getSourceFile().fileName)
         ) {
-          hits.push(`${site(node)} ${node.expression.getText()}`);
+          hits.push(`${site(node)} ${callee.getText()}`);
         } else if (body !== undefined && !expanded.has(body)) {
           expanded.add(body);
           walk(body);
@@ -270,13 +322,13 @@ function probe(code: string, helper = "export {};"): string[] {
 }
 
 const IMPORTS = `
-  import { describe, it, test, beforeAll, afterEach, vi } from "vitest";
+  import { describe, it, test, beforeAll, beforeEach, afterEach, vi } from "vitest";
   import { shortId } from "../../src/ui/short-id";
   import { coreDb } from "../../src/env";
   import type { counted } from "../../src/lib/counted";
 `;
 
-describe("#1844 · a test file calls no production code while it is collected", () => {
+describe("#1844 · a test file calls no production code outside a test", () => {
   it("reads the suite, so the cases below are not vacuous", () => {
     expect(TESTS.length).toBeGreaterThan(500);
   });
@@ -288,7 +340,7 @@ describe("#1844 · a test file calls no production code while it is collected", 
   const WHOLE_SUITE_MS = 120_000;
 
   it(
-    "finds no production call made while the suite is collected",
+    "finds no production call the suite makes with no test running",
     () => {
       expect(
         collectionCalls(ts.createProgram(TESTS, OPTIONS), TESTS),
@@ -337,7 +389,27 @@ describe("#1844 · a test file calls no production code while it is collected", 
     ]);
   });
 
-  it("lets through what runs when a test does, and what holds no mutants", () => {
+  it("fails one to a mutated file outside src/, and one a script makes for the test", () => {
+    expect(
+      probe(`
+        import { captionPage } from "../../e2e/support/caption";
+        const page = captionPage("a", "data:x", 390);
+      `),
+    ).toStrictEqual(["probe.test.ts:3 captionPage"]);
+
+    const throughAScript = probe(`
+      import { goldenFiles } from "../../scripts/ios/golden-vectors";
+      const files = goldenFiles();
+    `);
+    expect(throughAScript.length).toBeGreaterThan(0);
+    expect(
+      throughAScript.filter(
+        (hit) => !hit.startsWith("scripts/ios/golden-vectors.ts:"),
+      ),
+    ).toStrictEqual([]);
+  });
+
+  it("lets through what runs with a test, and what holds no mutants", () => {
     expect(
       probe(`${IMPORTS}
         const db = coreDb();
@@ -345,7 +417,7 @@ describe("#1844 · a test file calls no production code while it is collected", 
         const handler = vi.fn(() => shortId("b"));
         let label: ReturnType<typeof counted> | undefined;
         describe("a block", () => {
-          beforeAll(() => { shortId("c"); });
+          beforeEach(() => { shortId("c"); });
           afterEach(() => { shortId("d"); });
           it("calls", () => { later(); shortId("e"); });
           test("calls", () => { [1].map(() => shortId("f")); });

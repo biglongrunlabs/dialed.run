@@ -22,10 +22,8 @@ export const DIGEST_OWED = "digest-email";
 
 /**
  * The day's digest skipped an operator whose address is not confirmed
- * (OPS-11): an address nobody has proved is theirs may be somebody
- * else's, and the digest says what is waiting at the Desk. Written in the
- * same batch as `DIGEST_OWED`, and read by Today, so the skip is on the
- * page the operator opens rather than in an email they never got.
+ * (OPS-11). Written in the same batch as `DIGEST_OWED`, and read by Today,
+ * where that operator will look.
  */
 export const DIGEST_UNCONFIRMED = "digest-unconfirmed";
 

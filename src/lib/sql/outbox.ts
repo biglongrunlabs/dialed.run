@@ -42,9 +42,6 @@ export const DEDUPE_KEY_MAX = RECIPIENT_ID_MAX + OBJECT_KEY_MAX;
  */
 export const SUMMARY_NAMES_AT_MOST = 1000;
 
-/**
-One kind's wire shape: its literal `kind` and the fields of its payload.
-*/
 function outboxKind<K extends string, S extends z.ZodRawShape>(
   kind: K,
   payload: S,
@@ -66,12 +63,10 @@ const photoDelete = outboxKind("photo_delete", {
 });
 
 /**
- * Clear what an entry's photo prefix holds beyond the photos its rows
- * still name (task 128 · SAF-3): an entry deleted, one photo deleted, or —
- * with no `entryId` — every entry a runner ever posted, which is the shape
- * account deletion asks for. Reconciled against the rows rather than
- * naming keys, for the garment kind's reason: the rows that named them are
- * deleted in the same batch that owes this.
+ * Clear what an entry's photo prefix holds beyond what its rows name; with no
+ * `entryId`, every entry a runner posted, which account deletion asks for.
+ * Reconciled against the rows, because the rows that named the keys are
+ * deleted in the batch that owes this.
  */
 const entryMediaDelete = z.object({
   kind: z.literal("entry_media_delete"),
@@ -82,11 +77,10 @@ const entryMediaDelete = z.object({
 });
 
 /**
- * Delete one run-file upload (a GPX or FIT track, which carries the route a
- * runner ran from their door) once its run is deleted. The key is named
- * because nothing else will: the `imports` row that held it goes in the
- * same batch. It must sit under the runner's own prefix, so a drain can
- * only ever reach their objects.
+ * One run-file upload to delete (a GPX or FIT track, which carries the route a
+ * runner ran from their door). The key is named because a deleted run's
+ * `imports` row, which held it, goes in the batch that owes this. It must sit
+ * under the runner's own prefix, so a drain can only ever reach their objects.
  */
 const importFileKey = z
   .object({
@@ -103,16 +97,12 @@ const importFileDelete = z.object({
 });
 
 /**
- * Delete a failed import's run file 30 days after it failed (owner,
- * 2026-10-04). It has no fast path; the daily drain pays it. The same
- * payload and the same prefix rule as `import_file_delete`, which is how
- * a read file goes (D-116): owed in the batch that concludes its import
- * and paid straight after it.
+ * Delete a failed import's run file 30 days after it failed. No fast path
+ * works it; the daily drain does.
  *
- * Its own kind rather than a held `import_file_delete`, because the drain
- * reads the two differently: a due `import_file_delete` is a fast path
- * that failed, which the digest reports, where a due `import_file_expire`
- * is the schedule arriving, which it does not (`scheduledOutboxKinds`).
+ * Its own kind rather than a held `import_file_delete`: a due one of those is
+ * a fast path that failed, which the digest reports, where this is the
+ * schedule arriving, which it does not (`scheduledOutboxKinds`).
  */
 const importFileExpire = z.object({
   kind: z.literal("import_file_expire"),
@@ -135,16 +125,14 @@ const reminderEmailRefSchema = z.object({
 export type ReminderEmailRef = z.infer<typeof reminderEmailRefSchema>;
 
 /**
- * Which undecided removal an operator's 40-hour reminder is about (#1419):
- * a `/takedown` request by its id, or a report's Review row by its id.
- * Checked when it is due — a removal decided since goes unreminded — by
- * safety's `isRemovalUndecided`.
+ * Which undecided removal an operator's email is about: a `/takedown` request
+ * by its id, or a report's Review row by its id. Checked at the send by
+ * safety's `isRemovalUndecided`, so one decided since goes unsent.
  *
- * `approvedAt` names a Review row's opening (#1466): the row's last
- * Approve when it was owed, null for none. A row approved and reopened
- * since is a new removal, so a delayed reminder for the old one goes
- * unsent. Optional, so an earlier deploy's row still parses and is
- * checked as before (law 9).
+ * `approvedAt` names a Review row's opening: its last Approve when the email
+ * was owed, null for none. A row approved and reopened since is a new removal,
+ * so the old one's email goes unsent. Optional, so an earlier deploy's row
+ * still parses (law 9).
  */
 const removalRefSchema = z.object({
   kind: z.enum(["request", "report"]),
@@ -170,28 +158,13 @@ const reportedRefSchema = z.object({
 export type ReportedRef = z.infer<typeof reportedRefSchema>;
 
 /**
- * An email owed (task 126, ACC-2): anything secondary to the write that
- * owes it — an invite, a notice, the run reminder — so the event and the
- * intent to tell someone about it commit together (law 8c) and the drain
- * retries a send that failed.
+ * An email owed by the write it follows, so the two commit together (law 8c)
+ * and the drain retries a send that failed.
  *
- * `dedupeKey` is the caller's name for "the same email": a second debt
- * with it is the same row, and **the first payload stays**. The second
- * takes the row over (ops' `outboxInsert`: the id and when it is due) and
- * never rewrites what it says. That is what makes two of a runner's
- * reminders landing at once safe: both owe the day's key, one row is
- * written, and one email goes, saying what the first one owed. A row can
- * be held back (ops' `oweOutbox`
- * `notBefore`) — task 127's reminder goes out 20 minutes after the run
- * lands — and a held row is left to the drain, never a fast path.
- *
- * `reminder` marks task 127's Strava reminder (design 140): the runner,
- * when the reminder that owed it landed, and the runner's day it is that
- * day's email for. Checked when it is due — no reminder from that landing
- * on still unread (an upload pairs and reads its own), the runner no
- * longer connected, or the day's email already sent, and nothing goes —
- * and the day is marked sent in the batch that marks the row sent. Optional, so a row an earlier deploy wrote still
- * parses (law 9).
+ * `dedupeKey` is the caller's name for "the same email": a second debt with it
+ * is the same row, and **the first payload stays**. The second takes over only
+ * the id and when it is due (ops' `outboxInsert`), so two reminders landing at
+ * once send one email, saying what the first owed.
  */
 const emailFields = {
   dedupeKey: textUpTo(DEDUPE_KEY_MAX).min(1),
@@ -238,12 +211,11 @@ const email = z.object({
     ...emailFields,
     reminder: reminderEmailRefSchema.optional(),
     /**
-     * The state the email was owed for, where state alone can't tell
-     * (#1334, design 314): a deletion's `purge_after`, so "delete
-     * scheduled" for a request the runner kept, then made again, does not
-     * name the first request's day. Checked at send by the email's kind
-     * (ops' `isStillTrue`). Optional, so a row without it still parses
-     * (law 9), and checks the state alone.
+     * Which occurrence of a state the email was owed for, where the state
+     * alone can't tell: a deletion's `purge_after`, a closure's `banned_at`.
+     * So the notice of a deletion the runner kept does not go for one they
+     * asked for later. Checked at send by the email's kind (ops'
+     * `isStillTrue`), which also says what a row without it checks (law 9).
      */
     generation: z.number().int().lte(LAST_SECOND).optional(),
   }),
@@ -280,9 +252,9 @@ const productLink = z.object({
  * Delete a deleted run's band (C1): its `manual_conditions` row, which is
  * in `DIALED_WEATHER`, so no batch that deletes the run can reach it (law
  * 8c). The run's delete owes this in its own batch, and only for a run
- * that was the runner's — the run id is the whole of what it deletes, so
- * the writer is what keeps it to the runner's own. The runner's id rides
- * along for the report a failure files, nothing else.
+ * that was the runner's: the run id is the whole of what it deletes by, so
+ * the writer is what keeps it to the runner's own. The runner's id is only
+ * for the debt's key and the report a failure files.
  */
 const manualConditionsDelete = outboxKind("manual_conditions_delete", {
   userId: rowIdSchema,
@@ -303,9 +275,6 @@ const outboxMessageSchema = z.discriminatedUnion("kind", [
 
 export type OutboxMessage = z.infer<typeof outboxMessageSchema>;
 export type OutboxKind = OutboxMessage["kind"];
-/**
-One kind's message: what that kind's debt carries, and its handler reads.
-*/
 export type OutboxMessageOf<K extends OutboxKind> = Extract<
   OutboxMessage,
   { kind: K }
@@ -318,10 +287,11 @@ export const outboxKinds: readonly OutboxKind[] =
   outboxMessageSchema.options.map((option) => option.shape.kind.value);
 
 /**
- * Kinds whose rows are owed on a date rather than by a failure: no fast
- * path ever works them, so a row the drain finds due is the schedule, not
- * a debt someone failed to pay. The drain settles them without a digest
- * line; one that does not settle is reported like any other.
+ * Kinds whose rows are due by design rather than by a failure: no fast path
+ * works them, except the morning digest's `operator_email`. So a row the drain
+ * finds due is the schedule, not a debt someone failed to pay. The drain
+ * settles them without a digest line; one that does not settle is reported
+ * like any other.
  */
 export const scheduledOutboxKinds: readonly OutboxKind[] = [
   "import_file_expire",
@@ -334,17 +304,10 @@ export const scheduledOutboxKinds: readonly OutboxKind[] = [
 ];
 
 /**
- * The debt's identity: a second enqueue of the same key is the same row.
- *
- * Per kind, because what makes two debts one differs. One `photo_delete`
- * per garment, because what it does — reconcile the garment's prefix
- * against its row — covers every version at once, and one `*` for "every
- * garment of this runner's". One `entry_media_delete`
- * per entry, and one `*` for "every entry of this runner's". One
- * `import_file_delete` or `import_file_expire` per object. One
- * `product_link` per runner, because one run links all of their garments.
- * One `manual_conditions_delete` per run. An email's, an operator's
- * included, is its writer's to name.
+ * The debt's identity: a second enqueue of the same key is the same row. A
+ * `photo_delete` or `entry_media_delete` reconciles a whole prefix against the
+ * rows, so one covers every change to it, and `*` is everything of that
+ * runner's. An email's key is its writer's to name.
  */
 export function dedupeKeyFor(message: OutboxMessage): string {
   switch (message.kind) {
@@ -409,16 +372,11 @@ export type EmailOutboxKind = Extract<
   { payload: { email: unknown } }
 >["kind"];
 
-/**
- * One kind's payload, as its handler receives it.
- */
 export type PayloadOf<K extends OutboxKind> = OutboxMessageOf<K>["payload"];
 
 /**
- * Declared here, beside the kinds, rather than with the drain in
- * `ops/outbox` (design 261, B12): a handler lives with what it touches
- * (design 256), so a module that only writes one (weather's manual
- * conditions) takes the type from `lib` and never imports `ops`.
+ * Declared here, not with the drain in `ops/outbox`, so a module that only
+ * writes a handler (weather's manual conditions) never imports `ops`.
  */
 /**
  * Every kind's handler: what a drain is handed. A mapped type, compared
@@ -449,7 +407,4 @@ export type OutboxHandlers = {
   };
 };
 
-/**
-One kind's handler.
-*/
 export type OutboxHandler<K extends OutboxKind> = OutboxHandlers[K];

@@ -5,9 +5,23 @@ struct CopyKeyTests {
   /// One line per set of words.
   static let sets: [[CopyKey]] = [
     ActionCopy.allCases.map(CopyKey.action),
+    AuthCopy.allCases.map(CopyKey.auth),
+    CallCopy.allCases.map(CopyKey.call),
+    ClosetCopy.allCases.map(CopyKey.closet),
+    ClosetGroupCopy.allCases.map(CopyKey.closetGroup),
+    ConditionsCopy.allCases.map(CopyKey.conditions),
+    EntryCopy.allCases.map(CopyKey.entry),
+    FailureCopy.allCases.map(CopyKey.failure),
+    FeedCopy.allCases.map(CopyKey.feed),
     FormCopy.allCases.map(CopyKey.form),
+    GarmentCopy.allCases.map(CopyKey.garment),
+    GateCopy.allCases.map(CopyKey.gate),
     PhotoCopy.allCases.map(CopyKey.photo),
-    ShellCopy.allCases.map(CopyKey.shell)
+    RunsCopy.allCases.map(CopyKey.runs),
+    ShellCopy.allCases.map(CopyKey.shell),
+    WeatherCopy.allCases.map(CopyKey.weather),
+    WebCopy.allCases.map(CopyKey.web),
+    YouCopy.allCases.map(CopyKey.you)
   ]
 
   @Test(arguments: sets) func `every key has words`(keys: [CopyKey]) {
@@ -25,6 +39,14 @@ struct CopyKeyTests {
   }
 
   @Test func `screens are named by stable ids`() {
-    #expect(ScreenID.allCases.map(\.rawValue) == ["placeholder"])
+    #expect(ScreenID.allCases.map(\.rawValue) == [
+      "placeholder", "update", "logIn", "logInAgain", "finishFirst", "closet", "feed", "entry",
+      "call", "you"
+    ])
+  }
+
+  @Test func `one piece is not counted as pieces`() {
+    #expect(CopyKey.pieces(1) == "1 piece")
+    #expect(CopyKey.pieces(47) == "47 pieces")
   }
 }

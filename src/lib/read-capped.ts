@@ -1,19 +1,13 @@
 import { counted } from "./counted";
 
 /**
- * Read a body, at most `limit` bytes of it, and stop reading when it
- * passes them.
+ * Read a body, at most `limit` bytes of it, and stop reading when it passes
+ * them. A cap on an already-buffered body is no cap: it has already been held
+ * in a 128 MB isolate. Content-Length is a claim, not a measurement, so it is
+ * only an early reject.
  *
- * A cap applied to an already-buffered body is not a cap: by the time you
- * can measure it you have already held it in a 128 MB isolate.
- * Content-Length is a claim, not a measurement, so it is used only as an
- * early reject.
- *
- * Shared by the enrichment fetch, which reads a shop's page, the speed
- * beacon, which reads a stranger's POST, the Garmin download (SA-L17) and
- * every request body (SA-L05). Each names its own failure, so `tooLarge` builds the
- * error from what went over: `declares N bytes` or `exceeded N bytes`. A
- * message with no body reads as empty.
+ * `tooLarge` builds the caller's own error from what went over. A message with
+ * no body reads as empty.
  */
 export async function readCappedText(
   message: Request | Response,
@@ -25,9 +19,6 @@ export async function readCappedText(
   );
 }
 
-/**
- * `readCappedText`'s bytes, undecoded.
- */
 export async function readCappedBytes(
   message: Request | Response,
   limit: number,
@@ -40,10 +31,6 @@ export async function readCappedBytes(
   return readCappedStream(message.body, limit, tooLarge);
 }
 
-/**
- * A stream's bytes, refused as soon as they pass `limit`: what is read
- * past it is never held.
- */
 async function readCappedStream(
   body: ReadableStream<Uint8Array> | null,
   limit: number,

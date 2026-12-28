@@ -8,11 +8,8 @@ import type { Conditions } from "./conditions";
  */
 
 /**
- * What the outfit cell offers: *"Same as Monday? Use · Pick"*.
- *
- * The names travel with the ids because the cell draws the kit as chips.
- * Reading them in the component would mean a component making a server
- * call, which it may not.
+ * A kit the outfit cell offers. The names travel with the ids because the
+ * cell draws them, and a component may not make a server call.
  */
 export interface BacklogKit {
   entryId: string;
@@ -28,7 +25,13 @@ export interface BacklogOwnKit extends BacklogKit {
   revision: number;
 }
 
-export interface BacklogSuggestion extends BacklogKit {
+/**
+ * `timeZone` is the zone that kit's run was observed in, so its day is the
+ * one it was run on (`runDayOf`; #1609); undefined when the observation
+ * names none.
+ */
+export interface BacklogSuggestion
+  extends BacklogKit, Required<Pick<Conditions, "timeZone">> {
   /**
   When the run that kit was worn on started, so the cell can say which day
   it is offering rather than "a previous run".
@@ -48,11 +51,9 @@ export interface BacklogRow {
   */
   conditions: Conditions | undefined;
   /**
-   * The kit this run already has, when the runner attached one and never
-   * gave a verdict — the owner's ruling puts that run in the backlog too.
-   * The row shows it and saves only the verdict: `attachKit` never
-   * replaces a kit, so offering another here would save a verdict against
-   * a kit the runner never saw.
+   * The kit this run already has. The row saves only the verdict:
+   * `attachKit` never replaces a kit, so offering another would save a
+   * verdict against a kit the runner never saw.
    */
   kit: BacklogOwnKit | undefined;
   /**

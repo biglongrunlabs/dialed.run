@@ -34,6 +34,7 @@ import {
   pointSpan,
   weatherHalfOf,
 } from "../../src/lib/contracts";
+import { insertObservation } from "../../test/weather-rows";
 
 /**
  * What the feed lane's conformance specs share: who the signed-in runner
@@ -209,6 +210,10 @@ function seededReadingColumns(reading: {
  * (design 306): fetched a moment ago, so Conditions serves it rather than
  * asking the provider. `lat`/`lng` are taken as already rounded to the
  * cache's two places.
+ *
+ * Stored for the hour of `at` and the hour after it: the page looks under
+ * the hour it is read in, and the clock can pass into the next one between
+ * the seed and that read (#2200).
  */
 export async function seedNowReading(
   rows: Seeded,
@@ -216,21 +221,24 @@ export async function seedNowReading(
   at: number,
   reading: { feelsLikeC: number; precipMm?: number; condition?: string },
 ): Promise<void> {
-  const cell = {
+  const hour = Math.floor(at / 3600);
+  const cells = [hour, hour + 1].map((hourBucket) => ({
     latR: place.lat,
     lngR: place.lng,
-    hourBucket: Math.floor(at / 3600),
-  };
-  rows.nowReadings.push(cell);
+    hourBucket,
+  }));
+  rows.nowReadings.push(...cells);
   await withLocalDb(async ({ weather }) => {
-    // A run killed mid-spec leaves its reading behind, and the key is the
-    // primary key: take the cell back before claiming it.
-    await forgetNowReading(weather, cell);
-    await weather.insert(weatherForecasts).values({
-      ...cell,
-      ...seededReadingColumns(reading),
-      fetchedAt: nowSeconds(),
-    });
+    for (const cell of cells) {
+      // A run killed mid-spec leaves its reading behind, and the key is the
+      // primary key: take the cell back before claiming it.
+      await forgetNowReading(weather, cell);
+      await weather.insert(weatherForecasts).values({
+        ...cell,
+        ...seededReadingColumns(reading),
+        fetchedAt: nowSeconds(),
+      });
+    }
   });
 }
 
@@ -252,8 +260,6 @@ async function seedObservation(
     lngR: place.lng,
     hourBucket: Math.floor(at / 3600),
     ...seededReadingColumns(reading),
-    source: "visualcrossing" as const,
-    fetchedAt: nowSeconds(),
   };
   await withLocalDb(async ({ weather }) => {
     // A run killed mid-spec leaves its reading behind, and the cache key
@@ -261,7 +267,7 @@ async function seedObservation(
     await weather
       .delete(weatherObservations)
       .where(cellIs(weatherObservations, observation));
-    await weather.insert(weatherObservations).values(observation);
+    await insertObservation(weather, observation);
   });
 }
 

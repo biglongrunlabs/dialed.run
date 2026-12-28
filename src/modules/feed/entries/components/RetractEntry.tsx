@@ -16,15 +16,9 @@ import {
 } from "../../../../ui";
 
 /**
- * An entry's owner taking it back (task 128 · SAF-3), as round 27 #26
- * draws D's foot: a `YOURS` kicker over "Delete this entry", owner only,
- * with no overflow menu. The photos' deletes are not here: each is an
- * icon button on its own photo (`DeletePhoto`).
- *
- * Nothing renders for anyone but the owner — the same decision
- * `ReportAffordance` makes the other way round, and made here rather than
- * in the route because a route may not branch. The board's "Edit this
- * entry" above the delete has nothing to open yet, so it is absent.
+ * The entry's owner taking it back, at D's foot. The owner check is here
+ * rather than in the route because a route may not branch. A photo's delete
+ * is on the photo itself (`DeletePhoto`).
  */
 export function RetractEntry({
   entry,
@@ -49,17 +43,17 @@ export function RetractEntry({
     >
       <div className="flex w-full flex-col items-start gap-1 border-t border-hairline pt-4">
         {/* Drawn, not heard: alone between two controls it was a
-            one-word fragment, and the button already says "this entry"
+            one-word fragment, and the button already says "this kit"
             (#1633 A16). */}
         <Mono step="xs" className="text-muted" isUnheard>
           Yours
         </Mono>
         <ConfirmLink
-          label="Delete this entry"
+          label="Delete this kit"
           tone="owner"
-          heading="Delete this entry?"
-          body="Your verdict, kit and note for this run go, and it leaves the feed and your Call's record. The run stays. This can't be undone."
-          verb="Delete entry"
+          heading="Delete this kit?"
+          body="This deletes your verdict, kit and any photos for this run, for everyone. The Call stops using them. The run stays. This can't be undone."
+          verb="Delete kit"
           pendingVerb="Deleting"
           kicker="Not deleted"
           state="confirm-delete-entry"
@@ -73,9 +67,6 @@ export function RetractEntry({
   );
 }
 
-/**
-What a photo's delete is handed: which photo, and the server function.
-*/
 export interface DeletePhotoProps {
   photoKey: string;
   /**
@@ -92,12 +83,8 @@ export interface DeletePhotoProps {
 }
 
 /**
- * One photo's delete, on the photo (round 27 #26; round 28 #14): the
- * round icon button (`ICON_BUTTON`, R61·334.4), top right, drawing the
- * pack's `remove` and named "Delete photo 2". It opens round 27's photo sheet; a failure keeps the sheet
- * open over `PHOTO STILL ON` (round 28 #13).
- *
- * The host decides who sees it — D shows it on the owner's photos only.
+ * One photo's delete, on the photo. The host decides who sees it: D shows
+ * it on the owner's photos only. A failure keeps the sheet open.
  */
 export function DeletePhoto(props: Readonly<DeletePhotoProps>): JSX.Element {
   const [isAsking, setIsAsking] = useState(false);
@@ -157,7 +144,7 @@ function AskToDeletePhoto({
       <ConfirmSheet
         open
         heading={heading}
-        body="It comes off this entry for everyone. The entry and its other photos stay. This can't be undone."
+        body="This deletes the photo for everyone. Everything else on this run stays. This can't be undone."
         verb="Delete photo"
         pendingVerb="Deleting"
         state="confirm-delete-photo"

@@ -23,19 +23,12 @@ export {
 } from "../../../lib/sql/gave-up";
 
 /**
- * The two writes every job that can give up makes to `gave_up` (Operator
- * Screens D6; register R-119): record that it gave up, and forget it once
- * a later try succeeds.
+ * The writes every job that can give up makes to `gave_up`: record that it
+ * gave up, and forget it once a later try succeeds.
  *
- * **Here in `ops/gave-up`, not `lib/sql/`.** `lib/` is foundation and may
- * not import `src/db/` (`foundation-stays-foundation`), but a writer of a
- * concrete table has to import its schema from somewhere, so the
- * table-specific half of this (the writers, and `giveUpEach`'s
- * orchestration of them) lives in a floor unit of `ops`, the module that
- * owns `gave_up` and shows it on the Desk (design 261, B12). Any module may
- * import a floor unit. What stays genuinely table-agnostic (`GaveUpFact`,
- * the DLQ wiring shapes, `DEAD_LETTER_REASON`) stays in `lib/sql/gave-up.ts`,
- * and this file imports from there rather than the reverse.
+ * Not in `lib/sql/`: `lib/` may not import `src/db/`
+ * (`foundation-stays-foundation`), and these name the table. The
+ * table-agnostic half is `lib/sql/gave-up.ts`.
  */
 
 /**
@@ -117,9 +110,6 @@ export function gaveUpClear(
   return clearOfKind(db, kind, which);
 }
 
-/**
-The delete every clear below is: a kind's rows that `which` picks.
-*/
 function clearOfKind(db: AnyD1Database, kind: GaveUpKind, which: SQL) {
   // batch-unguarded -- forgetting a job that has no row deletes nothing,
   // by design: a success path, a sweep or a runner leaving says it whether
@@ -128,22 +118,17 @@ function clearOfKind(db: AnyD1Database, kind: GaveUpKind, which: SQL) {
 }
 
 /**
- * Forget every job of a kind whose subject starts with `prefix` — a
- * runner's own rows, when the subject begins with something of theirs
- * (R-142: a reminder's subject begins with the Strava athlete id, and a
- * runner who disconnects or leaves takes it with them). One statement, for
- * the caller's batch.
+ * Forget every job of a kind whose subject starts with `prefix`: a
+ * reminder's subject begins with the Strava athlete id, and a runner who
+ * disconnects or leaves takes it with them (R-142).
  *
  * A range rather than `LIKE`, so the `(kind, subject_id)` index answers it
- * and no character in the prefix is read as a wildcard: every subject that
- * starts with `prefix` sorts at or after it and before the prefix with its
- * last character moved one on. Subjects are ASCII (a reminder's is a query
- * string), so moving a character is moving a byte. An empty prefix is
- * refused: it would mean "every row of the kind", which this is not for.
+ * and no character is a wildcard. Subjects are ASCII, so moving the last
+ * character on by one is moving a byte. An empty prefix is refused: it
+ * would mean every row of the kind.
  *
- * With `onlyIf`, only while that holds when the statement runs: a
- * disconnect that is not held to its connection clears the athlete's rows
- * only while the connection is still theirs (#1497).
+ * With `onlyIf`, only while that holds as the statement runs: a disconnect
+ * clears the athlete's rows only while the connection is still theirs.
  */
 export function gaveUpClearPrefix(
   db: DrizzleD1Database,
@@ -213,11 +198,8 @@ export function giveUpEach<Job>(
 }
 
 /**
- * `giveUpEach`, with its wiring given positionally rather than as an
- * object literal — every DLQ handler names the same five fields (`db`,
- * `tries`, `onJob`, `deadLettered`, `captureException`) and only `onJob`
- * and `deadLettered` actually vary per queue, so a caller passes those two
- * and nothing else is spelled out at the call site.
+ * `giveUpEach` with its wiring given positionally: `db` and the reporter
+ * come from the consumer's own `deps`.
  */
 export function dlqBatchHandler<Job>(
   batch: MessageBatch,

@@ -29,9 +29,6 @@ async function doesAllow(
   return success;
 }
 
-/**
-Whether `tokenId` may make one more request this minute.
-*/
 export async function isWithinReadLimit(
   tokenId: string,
   limiter: RateLimit = env.READ_API_LIMITER,

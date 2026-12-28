@@ -1,30 +1,23 @@
 import { isTimeZone, monthYearLabel } from "../../lib/dates";
 
 /**
- * How many runs the runs list reads at a time, newest first, and how many
- * more each "Show 50 more" adds (Round 55 · 235, R58·299).
+ * How many runs the list reads at first, and how many more each "Show 50
+ * more" adds.
  */
 export const RUNS_LISTED = 50;
 
-/**
-What of a run the month breaks read: when it started, on its own clock.
-*/
 interface Dated {
   startedAt: number;
   clockZone: string | undefined;
 }
 
-/**
-One month break: its heading's month and the runs under it.
-*/
 export interface RunMonth<TRun extends Dated> {
   month: string;
   runs: TRun[];
 }
 
 /**
- * The month a run was run in, on its own clock (P2a-02's one rule):
- * "November 2026", which the mono step sets as "NOVEMBER 2026".
+ * The month a run was run in, on its own clock: "November 2026".
  */
 export function monthOf(run: Dated): string {
   return new Intl.DateTimeFormat("en-GB", {
@@ -67,10 +60,6 @@ export function listedSince(
     : monthYearLabel(oldest.startedAt, oldest.clockZone);
 }
 
-/**
- * How many more the list's Show row offers (R58·299, as 236a's "Show 9
- * more"): the next fifty, or what is left when that is fewer.
- */
 export function moreToShow(listed: number, total: number): number {
   return Math.max(0, Math.min(RUNS_LISTED, total - listed));
 }

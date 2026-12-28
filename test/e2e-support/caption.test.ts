@@ -241,16 +241,26 @@ describe("captionPage's size", () => {
   });
 });
 
-describe("muxArgs", () => {
+const take: Take = { frame: { width: 390, height: 844 }, endMs: 9250 };
+
+/**
+The arguments for a take of two spoken scenes.
+*/
+function spokenArgs(): string[] {
   const scenes: Scene[] = [
     { startMs: 1200, audio: "/c/a.aiff", caption: "/r/caption-0.png" },
     { startMs: 6050, audio: "/c/b.aiff", caption: "/r/caption-1.png" },
   ];
-  const take: Take = { frame: { width: 390, height: 844 }, endMs: 9250 };
-  const args = muxArgs("/r/video.webm", take, scenes, "/r/demo.mp4");
-  const graph = (args.at(args.indexOf("-filter_complex") + 1) ?? "").split(";");
+  return muxArgs("/r/video.webm", take, scenes, "/r/demo.mp4");
+}
 
+function graphOf(args: readonly string[]): string[] {
+  return (args.at(args.indexOf("-filter_complex") + 1) ?? "").split(";");
+}
+
+describe("muxArgs", () => {
   it("takes the video, then every caption, then every line", () => {
+    const args = spokenArgs();
     const inputs = args.filter((_arg, index) => args[index - 1] === "-i");
     expect(inputs).toEqual([
       "/r/video.webm",
@@ -262,12 +272,14 @@ describe("muxArgs", () => {
   });
 
   it("holds the last frame to the end, then adds the strip above it", () => {
+    const graph = graphOf(spokenArgs());
     expect(graph[0]).toBe(
       `[0:v]tpad=stop_mode=clone:stop_duration=9.250,pad=390:${String(844 + STRIP_HEIGHT)}:0:${String(STRIP_HEIGHT)}:color=0x0c0c0c[v0]`,
     );
   });
 
   it("shows each caption until the next, and the last to the end", () => {
+    const graph = graphOf(spokenArgs());
     expect(graph[1]).toBe(
       "[v0][1:v]overlay=0:0:enable='between(t,1.200,6.050)'[v1]",
     );
@@ -275,6 +287,7 @@ describe("muxArgs", () => {
   });
 
   it("starts each line where its caption does, and mixes them", () => {
+    const graph = graphOf(spokenArgs());
     expect(graph[3]).toBe("[3:a]adelay=1200:all=1[a0]");
     expect(graph[4]).toBe("[4:a]adelay=6050:all=1[a1]");
     expect(graph[5]).toBe("[a0][a1]amix=inputs=2:normalize=0[aout]");
@@ -282,6 +295,7 @@ describe("muxArgs", () => {
   });
 
   it("maps the last overlay and the mix to H.264 and AAC", () => {
+    const args = spokenArgs();
     expect(args.slice(0, 3)).toEqual(["-y", "-loglevel", "error"]);
     expect(args.slice(args.indexOf("-filter_complex") + 2)).toEqual([
       "-map",
@@ -325,9 +339,7 @@ describe("muxArgs", () => {
       "/r/caption-2.png",
       "/c/b.aiff",
     ]);
-    const mixedGraph = (
-      mixed.at(mixed.indexOf("-filter_complex") + 1) ?? ""
-    ).split(";");
+    const mixedGraph = graphOf(mixed);
     expect(mixedGraph.slice(4)).toEqual([
       "[4:a]adelay=2000:all=1[a0]",
       "[a0]amix=inputs=1:normalize=0[aout]",
@@ -336,15 +348,14 @@ describe("muxArgs", () => {
   });
 
   it("with captions and no lines, overlays them and maps no audio", () => {
+    const graph = graphOf(spokenArgs());
     const captioned = muxArgs(
       "/r/video.webm",
       take,
       [{ startMs: 0, caption: "/r/caption-0.png" }],
       "/r/demo.mp4",
     );
-    const captionedGraph = (
-      captioned.at(captioned.indexOf("-filter_complex") + 1) ?? ""
-    ).split(";");
+    const captionedGraph = graphOf(captioned);
     expect(captionedGraph).toEqual([
       graph[0],
       "[v0][1:v]overlay=0:0:enable='gte(t,0.000)'[v1]",
@@ -354,6 +365,7 @@ describe("muxArgs", () => {
   });
 
   it("with no lines, pads and transcodes, and maps no audio", () => {
+    const graph = graphOf(spokenArgs());
     const silent = muxArgs("/r/video.webm", take, [], "/r/demo.mp4");
     expect(silent.at(silent.indexOf("-filter_complex") + 1)).toBe(graph[0]);
     expect(silent.slice(silent.indexOf("-filter_complex") + 2, -1)).toEqual([

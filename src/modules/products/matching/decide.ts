@@ -80,10 +80,10 @@ The longest the model may take: 3 s on a save (owner, call 7).
   timeoutMs: number;
   /**
    * The decision row's id, for a decision made again: a read's is made
-   * from the read's id, so the log keeps one row a read (law 1), and a
+   * from its id and its claim, so a redelivery logs it once (law 1), and a
    * save's from its runner and its garment or idempotency key
-   * (`resolveProduct`), so it keeps one row a save. Undefined is a fresh
-   * id.
+   * (`resolveProduct`), so the log keeps one row a save. Undefined is a
+   * fresh id.
    */
   decisionId?: string | undefined;
 }
@@ -133,9 +133,9 @@ interface Outcome {
   tokens?: number | undefined;
   error?: string | undefined;
   /**
-   * The product a code of the page is mapped to, when its name is not
-   * near the page's and rule 1 did not answer: logged with the facts, so
-   * #392 can count them.
+   * The product a code of the page is mapped to, when rule 1 did not
+   * answer because its name is not near the page's or its gender is not
+   * the read's: logged with the facts, so #392 can count them.
    */
   codeProduct?: string | undefined;
 }
@@ -225,12 +225,10 @@ async function byNames(
 }
 
 /**
- * The product whose identity the name is (rule 2, D-30, design 369): the
- * brand's product of the facts' gender, asked of the cleaned name without
- * its gender word (`identityName`), then of the name as given, which is
- * how a product made before names were cleaned is stored ("janji rover
- * tee"). Selecting it from the catalogue then finds it rather than making
- * a second.
+ * The brand's product of the facts' gender whose identity the name is
+ * (rule 2, D-30, design 369). The caller asks it of the cleaned name, then
+ * of the name as given, which is how a product made before names were
+ * cleaned is stored ("janji rover tee").
  */
 async function productNamed(
   db: PrimaryCoreDb,
@@ -254,9 +252,9 @@ async function productNamed(
 }
 
 /**
- * The most of a brand's products scored. Past it the brand's newest are
- * not seen, which costs a duplicate, never a wrong match; the largest
- * brand's catalogue is a few hundred.
+ * The most of a brand's products scored. The read asks for no order, so
+ * past it any of the brand's may go unseen, which costs a duplicate, never
+ * a wrong match.
  */
 const MAX_SCORED = 2000;
 

@@ -21,26 +21,15 @@ export interface UsefulReactionInput {
 }
 
 /**
- * Useful's count and mark, shared by D's button and the E1 card (round 22
- * draws it in both places): press, wait for the server behind `[ Noting ]`,
- * then show what the server says.
+ * Useful's count and mark, shared by D's button and the E1 card.
  *
- * **The press carries the state it wants**, fixed when pressed, so the
- * band's Try again repeats that same request: if the first one landed and
- * only its answer was lost, the retry changes nothing — where a toggle
- * would have taken the mark back.
+ * The press carries the state it wants, fixed when pressed, so Try again
+ * repeats that same request: if the first one landed and only its answer was
+ * lost, the retry changes nothing, where a toggle would take the mark back.
  *
- * The state still true when the press fails is the one it tried to leave:
- * §4a names "Not marked" for Useful, and taking one back that fails is
- * still marked (design-deltas item 27).
- *
- * **Every press asks the server**, whatever the page thinks of the
- * runner's address: a page's answer is as old as its loader, and a runner
- * who confirmed in another tab must not be told to confirm. Useful waits
- * for a confirmed address (round 26 #11; D-113), and the server's refusal
- * opens the root's "Confirm your email first", led by Useful's sentence
- * (`ui/unconfirmed-refusal`); the mark and the count stay as they were,
- * because nothing changed.
+ * Every press asks the server, whatever the page thinks of the runner's
+ * address: a page's answer is as old as its loader, and a runner who confirmed
+ * in another tab must not be told to confirm (D-113).
  */
 export function useUsefulReaction({
   entryId,

@@ -1,16 +1,10 @@
 /**
- * Change pieces (Round 65 · 380, #1258): A2 reopened from a logged kit,
- * with the entry's pieces pressed, and the save that makes the kit hold
- * what was picked.
+ * Change pieces: A2 reopened from a logged kit, and the save that makes the kit
+ * hold what was picked.
  *
- * **Nothing is recounted here, because nothing is stored to recount.**
- * Worn counts, the conditions consensus and "worn by N" are all read
- * from `outfit_entry_items` as they are asked, and `run_conditions` holds
- * no pieces, so the saved rows are the recount. What is stored elsewhere
- * is a PUBLIC kit's page at the edge, which is purged.
- *
- * In `attach` because it is A2's screen; the reads mirror
- * `attach-context.ts`'s, keyed by the entry rather than the run.
+ * Nothing is recounted, because no count is stored: worn counts, the consensus
+ * and "worn by N" are read from `outfit_entry_items` as they are asked. What is
+ * stored is a PUBLIC kit's page at the edge, which is purged.
  */
 import { and, eq, exists, inArray, sql } from "drizzle-orm";
 
@@ -85,7 +79,6 @@ export async function piecesContext(
   if (entry === undefined) return undefined;
   const [rows, found] = await Promise.all([
     flagsOnKit(database, entryId),
-    // The run and its reading, as A2 reads them for a new kit.
     ownRunConditions(userId, entry.runId),
   ]);
   const conditions = found?.conditions;
@@ -107,9 +100,8 @@ export async function piecesContext(
 }
 
 /**
- * Each piece on the kit and its flag, in the order they were put on it,
- * as the kit's pages list them (`safety/rules/kit-pieces.ts`): the save
- * bar names them so.
+ * Each piece on the kit and its flag, in the order they were put on it, as
+ * the kit's pages list them (`safety/rules/kit-pieces.ts`).
  */
 function flagsOnKit(database: ReturnType<typeof coreDb>, entryId: string) {
   const onEntry = eq(outfitEntryItems.entryId, entryId);
@@ -139,24 +131,18 @@ export interface ChangePiecesInput {
 }
 
 /**
- * Makes the kit hold `itemIds`, in one batch. A piece that stays keeps its
- * row, and so its flag and its place in the kit's order; a piece taken off
- * loses its row, flag and all; a piece added comes with no flag. The
- * verdict, the tags and the effort are not touched, nor who sees the kit
- * unless `audience` says; an unconfirmed runner's stays private (D-50).
+ * Makes the kit hold `itemIds`, in one batch. A piece that stays keeps its row,
+ * and so its flag and its place in the order; an added one comes with no flag.
+ * Who sees the kit changes only if `audience` says; an unconfirmed runner's
+ * stays private (D-50).
  *
- * Held to the revision the screen loaded (design 321, #1404): the batch
- * moves the entry's revision only from the one seen, guarded, so a late
- * duplicate of an older press, after the kit changed since, is refused
- * with "This changed since the page loaded." and writes nothing. A press
- * whose list is the kit as it stands, a retry of one that landed among
- * them, finds no difference and answers as saved: it changes nothing. So
- * does a copy of a press still landing, which reads the kit as it was and
- * then finds its revision taken.
+ * Held to the revision the screen loaded (design 321): a late duplicate of an
+ * older press, after the kit changed since, is refused and writes nothing. A
+ * press whose list is the kit as it stands answers as saved, and so does a
+ * copy of a press still landing.
  *
- * A piece added must be the runner's own and not retired, as A2 holds a
- * new kit to (`attachKit`); a retired piece already on the kit may stay,
- * since staying is not joining.
+ * An added piece must be the runner's own and not retired; a retired one
+ * already on the kit may stay, since staying is not joining.
  */
 export async function changePieces(
   input: ChangePiecesInput,
@@ -257,9 +243,6 @@ function isNoChange({ added, removed, current, audience }: KitChange) {
   return isAudienceKept && added.length + removed.length === 0;
 }
 
-/**
- * The rows of the pieces taken off, by the table's own key, flags and all.
- */
 function removedRows(
   database: PrimaryCoreDb,
   entryId: string,
@@ -275,8 +258,8 @@ function removedRows(
 /**
  * Refuses a piece that may not join a kit: someone else's, one that is
  * not there, or a retired one. Read before the batch, which cannot branch.
- * With nothing added it asks for no id, and D1 is asked an `IN ()` that
- * scans nothing.
+ * With nothing added, drizzle writes the empty list as `false`, so the read
+ * matches nothing.
  */
 async function requireJoinable(
   database: PrimaryCoreDb,

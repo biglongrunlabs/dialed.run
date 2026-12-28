@@ -15,6 +15,7 @@ import {
 } from "../../../../lib/photo-constraints";
 import {
   bandFloorC,
+  PRECIP_WORD,
   precipClassOf,
 } from "../../../../lib/contracts/temperature";
 import { toggledIn } from "../../../../lib/toggled-in";
@@ -23,7 +24,6 @@ import {
   ACTION_PRIMARY,
   ControlFailureBand,
   DeskSplit,
-  Dot,
   Drawn,
   FlowStep,
   FormStatus,
@@ -34,12 +34,12 @@ import {
   PendingLabel,
   PhoneBell,
   PhotoRow,
-  ScopedQueries,
   Spoken,
   useControlAction,
   usePhotoPick,
   WeatherAttribution,
 } from "../../../../ui";
+import { ScopedQueries } from "../../../../ui/ScopedQueries";
 import type { PhotoStep } from "../../../../ui";
 import type { AttachContext } from "../attach-context";
 import { weatherPollMs } from "../weather-wait";
@@ -48,7 +48,7 @@ import { BackToRun } from "./BackToRun";
 import { EmptyCloset } from "./EmptyCloset";
 import type { RenderAddPiece } from "./EmptyCloset";
 import { BandRunsCard } from "../../entries/components/BandRunsCard";
-import { photosNotSent } from "../../attach-rules";
+import { photoRefused, photosNotSent } from "../../attach-rules";
 import type { UiGroup } from "../../groups";
 import type { PrefillCandidate } from "../prefill";
 import { isProvidersReading } from "../../conditions/strip";
@@ -63,32 +63,17 @@ import { PushBack, PushFrame } from "./PushPage";
 import { ThisRunCard } from "./ThisRunCard";
 
 /**
- * Attach the kit (screen A2), built to round 22's two frames and round
- * 20's rules.
+ * Attach the kit (screen A2).
  *
- * **Only most-likely waits.** *"The picker, the photo row and the button
- * are A2 at rest, from the first frame"* — the closet comes with the route,
- * and the suggestion is the one thing fetched after it, because it is the
- * one read that scans the runner's history. It used to hide the whole
- * screen behind a skeleton until the browser had been asked for a position
- * and answered, and a denied prompt meant nothing at all.
- *
- * **A kit is required.** The header counts it ("· 0 PIECES" is how "nothing
- * yet" is said), the button never changes its label, and pressing it with
- * nothing chosen marks the picker "Pick at least one piece." — the round-13
- * "Attach 0 items" is superseded.
- *
- * **The photos are here now** (round 20 moved them from A3): the photo row
- * (Round 56 · 249), each photo through W3's blur, held until the attach
- * has made the entry they belong to. They go up only after the attach
- * has landed, and a failed upload is the row's, not the attach's: the
- * entry exists, so the band never says "Nothing attached" about it, and
- * the runner can go on without the photo (law 5 — the secondary thing
- * never fails the primary one).
- *
- * **A failed attach is a control failure** (round 23, item 9): no
- * optimistic step forward, the in-flight label while it waits, and the band
- * under the button saying what is still true — nothing attached.
+ * - **Only the suggestion waits.** The closet comes with the route; the
+ *   suggestion scans the runner's history, so it is fetched after.
+ * - **A kit is required.** With nothing chosen Next looks the same, and a
+ *   press marks the picker.
+ * - **Photos go up only after the attach has landed**, since they belong to
+ *   the entry it makes. A failed upload is the photo row's failure, never
+ *   "Nothing attached", and the runner can go on without it (law 5).
+ * - **A failed attach is a control failure**: no optimistic step forward, and
+ *   the band says nothing was attached.
  */
 
 type Suggestion = PrefillCandidate | "none" | undefined;
@@ -104,17 +89,13 @@ interface HeldPhoto {
   url: string;
 }
 
-/**
-"1 piece", "3 pieces" — and "0 pieces", which is the point.
-*/
 function piecesWords(count: number): string {
   return `${String(count)} ${count === 1 ? "piece" : "pieces"}`;
 }
 
 /**
- * The header's sub-line: "6.2 MI · 41°F DAMP · 0 PIECES". With no
- * conditions *"the header sub-line loses its temperature cell"*. A line
- * of measures (round 52 #158): drawn, and said in words.
+ * The header's sub-line: "6.2 mi · 41°F damp · 0 pieces", without its
+ * temperature when there are no conditions.
  */
 function subLine(
   context: AttachContext,
@@ -138,7 +119,7 @@ The run's reading as A2 draws it: "41°F damp".
 function readingOf(conditions: NonNullable<AttachContext["conditions"]>) {
   return [
     { kind: "temp", tempC: conditions.tempC, withLetter: true },
-    { kind: "word", word: precipClassOf(conditions.precipMm) },
+    { kind: "word", word: PRECIP_WORD[precipClassOf(conditions.precipMm)] },
   ] as const;
 }
 
@@ -158,9 +139,7 @@ interface AttachKitProps {
   */
   context: AttachContext;
   /**
-   * What the run's summary adds for the rail's This run card (Round 55 ·
-   * 242) and the Garmin credit (D2-12): when it started, how long it
-   * took, and who to credit for its data.
+   * For the rail's This run card, and the Garmin credit (D2-12).
    */
   run: {
     startedAt: number;
@@ -205,17 +184,27 @@ interface AttachKitProps {
   attachKit: (input: {
     data: { runId: string; itemIds: string[]; idempotencyKey: string };
   }) => Promise<{ entryId: string }>;
+  /**
+   * The entry's revision as it stands, for pieces changed once the kit is
+   * attached (#2274): Change pieces' own read, and its save below.
+   */
+  piecesFor: (input: {
+    data: { entryId: string };
+  }) => Promise<{ revision: number } | undefined>;
+  changePieces: (input: {
+    data: { entryId: string; itemIds: string[]; seenRevision: number };
+  }) => Promise<unknown>;
   uploadPhoto: (input: {
     data: FormData;
   }) => Promise<{ key: string } | { refusal: string }>;
   /**
-   * W3's step between picking a photo and keeping it — a render slot,
-   * because this module may not reach `modules/safety`.
+   * W3's step between picking a photo and keeping it: a render slot, because
+   * only a route may import another module's component file.
    */
   renderPhotoStep: PhotoStep;
   /**
-   * F in a sheet, for a runner whose closet is empty (Round 22 Coverage,
-   * #1106): the route's, because this module may not reach the closet's.
+   * F in a sheet, for a runner whose closet is empty: the route's, because
+   * only a route may import another module's component file.
    */
   renderAddPiece: RenderAddPiece;
 }
@@ -251,9 +240,8 @@ function useSuggestion(
 
 /**
  * The run's context, asked for again while its weather is on its way
- * (Round 62 · 351, `../weather-wait`), so the conditions swap in where
- * they land. TanStack Query, scoped to this screen, as BulkPaste's: a
- * route loader cannot serve a read that finishes after the page renders.
+ * (`../weather-wait`). A query, because a route loader cannot serve a read
+ * that finishes after the page renders.
  */
 function useLandingContext(
   initial: AttachContext,
@@ -285,10 +273,6 @@ function useLandingContext(
 }
 
 /**
- * The photo well's half of the screen: the held photo and its preview, W3's
- * step between picking and keeping, and the upload once the entry exists.
- */
-/**
 That the held photos did not go up, as distinct from a wrong file's words.
 */
 const NOT_SENT = { notSent: true } as const;
@@ -306,30 +290,31 @@ function useHeldPhoto({
 }: Pick<AttachKitProps, "renderPhotoStep" | "uploadPhoto">) {
   // Design 252 (#668): up to `maxPhotosPerEntry`, in the order picked.
   const [photos, setPhotos] = useState<readonly HeldPhoto[]>([]);
-  // A wrong file's message, or that the held photos did not go up: that
-  // one is worded from the count still held, so it follows a Remove.
+  // A wrong file's message, the server's refusal, or that the held photos
+  // did not go up: that last one is worded from the count still held, so it
+  // follows a Remove.
   const [photoError, setPhotoError] = useState<
     string | typeof NOT_SENT | undefined
   >();
   const [isSendingPhoto, setIsSendingPhoto] = useState(false);
-  // W3, in the sheet the closet's photo uses too (round 28 #5). It closes
-  // back onto the add box it opened from: Use this photo, Cancel and Esc
-  // all return focus there rather than dropping it on the page.
+  // W3, in its sheet. It returns focus to the add box it opened from.
   const pick = usePhotoPick({ renderPhotoStep, onReady: keep });
   useReleasedPreviews(photos);
 
   /**
-   * The held photos, sent in order to the entry the attach made. `false`
-   * when one failed, and the screen then goes nowhere.
+   * The held photos, sent in order to the entry the attach made. Answers
+   * the row's sentence when one did not go up, for the screen to say
+   * (#1787), and the screen then goes nowhere.
    *
    * Each photo leaves the row once it is sent, so a failure leaves only
    * the unsent ones held: the runner either presses Next again, which
    * sends each under its own key (law 8b — one photo, however many
    * tries), or removes them and goes on without them.
    */
-  async function didSend(entryId: string): Promise<boolean> {
+  async function sendHeld(entryId: string): Promise<string | undefined> {
     setIsSendingPhoto(true);
     setPhotoError(undefined);
+    let left = photos.length;
     try {
       for (const photo of photos) {
         const upload = new FormData();
@@ -340,15 +325,17 @@ function useHeldPhoto({
         // The day's photos are used up (SA-M14): the row says so, and the
         // photos still held stay for tomorrow or a Remove.
         if ("refusal" in answer) {
-          setPhotoError(answer.refusal);
-          return false;
+          const refused = photoRefused(answer.refusal);
+          setPhotoError(refused);
+          return refused;
         }
         setPhotos((held) => held.filter((each) => each !== photo));
+        left -= 1;
       }
-      return true;
+      return undefined;
     } catch {
       setPhotoError(NOT_SENT);
-      return false;
+      return photosNotSent(left);
     } finally {
       setIsSendingPhoto(false);
     }
@@ -379,11 +366,11 @@ function useHeldPhoto({
       typeof photoError === "object" ? unsentWords(photos.length) : photoError,
     isSendingPhoto,
     isBusy: pick.stepping || isSendingPhoto,
-    photos: photos.map((photo) => ({ src: photo.url, alt: "Your outfit" })),
+    photos: photos.map((photo) => ({ src: photo.url, alt: "Your kit" })),
     remove: (index: number) => {
       setPhotos((held) => held.filter((_, at) => at !== index));
     },
-    didSend,
+    sendHeld,
     onPhotoFiles,
   };
 }
@@ -430,8 +417,113 @@ function LandingWeather(props: Readonly<AttachKitProps>): JSX.Element {
   return <AttachKitScreen {...props} context={context} />;
 }
 
+/**
+ * Whether two kits are the same pieces, in whatever order they were
+ * pressed. Neither list names a piece twice.
+ */
+function isSameKit(kit: readonly string[], picked: readonly string[]): boolean {
+  const held = new Set(kit);
+  return (
+    held.size === picked.length && picked.every((itemId) => held.has(itemId))
+  );
+}
+
+/**
+ * The attach, and the pieces changed after it (#2274).
+ *
+ * The runner can still be on A2 once the entry exists: a photo did not
+ * go up, or the attach landed and its answer was lost. Attaching again
+ * is answered with that entry and the kit it already has (law 8b), so
+ * pieces picked since are a change to it, saved as Change pieces saves
+ * one, held to the entry's revision as it stands (design 321). Its
+ * failure is its own: the kit is attached, so the band says "Not saved".
+ */
+function useKitSave(
+  {
+    runId,
+    attachKit,
+    piecesFor,
+    changePieces,
+  }: Pick<AttachKitProps, "runId" | "attachKit" | "piecesFor" | "changePieces">,
+  onward: (entryId: string) => Promise<void>,
+) {
+  // The entry the attach made, once it has.
+  const [attached, setAttached] = useState<string | undefined>();
+  // Law 8b's key for the attach, minted as A2 mounts and resent on every
+  // retry (design 321, #1404): its row outlives the entry, so a late
+  // duplicate after a Retract makes nothing.
+  const [attachKey] = useState(newUlid);
+  // The kits the entry may hold: every one sent since the last save that
+  // was answered, since any of them may have landed whatever came back.
+  const mayHold = useRef<readonly (readonly string[])[]>([]);
+
+  const change = useControlAction({
+    kicker: "Not saved",
+    action: async (entryId: string, itemIds: string[]) => {
+      const kit = await piecesFor({ data: { entryId } });
+      // Gone since (a Retract in another tab): nothing to change, and
+      // the entry's own page says so.
+      if (kit !== undefined) {
+        mayHold.current = [...mayHold.current, itemIds];
+        await changePieces({
+          data: { entryId, itemIds, seenRevision: kit.revision },
+        });
+      }
+      mayHold.current = [itemIds];
+    },
+    onSuccess: (entryId) => onward(entryId),
+  });
+
+  /**
+  The kit as picked, onto the entry unless it can hold no other, then on.
+  */
+  async function settle(entryId: string, itemIds: string[]): Promise<void> {
+    if (mayHold.current.every((kit) => isSameKit(kit, itemIds))) {
+      await onward(entryId);
+      return;
+    }
+    await change.run(entryId, itemIds);
+  }
+
+  const attach = useControlAction({
+    kicker: "Nothing attached",
+    // The picks are what a terms refusal loses (D-102).
+    isSave: true,
+    action: async (itemIds: string[]) => {
+      mayHold.current = [...mayHold.current, itemIds];
+      // The entry, and only the entry: this is what "Nothing attached" is
+      // about. The photo belongs to an entry and there is none until this
+      // returns, so it goes after, and its failure is its own.
+      const { entryId } = await attachKit({
+        data: { runId, itemIds, idempotencyKey: attachKey },
+      });
+      setAttached(entryId);
+      await settle(entryId, itemIds);
+    },
+  });
+
+  // One of the two has failed, never both: the change runs only once the
+  // attach has landed.
+  const failed = attach.failure === undefined ? change : attach;
+  return {
+    pending: attach.pending || change.pending,
+    pendingLabel: change.pending ? "Saving" : "Attaching",
+    status: failed.status,
+    band: {
+      failure: failed.failure,
+      onRetry: failed.retry,
+      retryRef: failed.retryRef,
+    },
+    send: (itemIds: string[]): void => {
+      void (attached === undefined
+        ? attach.run(itemIds)
+        : settle(attached, itemIds));
+    },
+  };
+}
+
 function AttachKitScreen(props: Readonly<AttachKitProps>): JSX.Element {
-  const { runId, units, context, run, attachKit } = props;
+  const { runId, units, context, run } = props;
   const navigate = useNavigate();
   const suggestion = useSuggestion(
     props.prefillFor,
@@ -453,53 +545,35 @@ function AttachKitScreen(props: Readonly<AttachKitProps>): JSX.Element {
       suggestionSaid(found, { conditions: context.conditions, units, names }),
     setSaid,
   );
-  // The entry the attach made, once it has. From then on Next only sends
-  // the photo and goes on: attaching again would be answered with this same
-  // entry and the kit it already has.
-  const [attached, setAttached] = useState<string | undefined>();
-  // Law 8b's key for the attach, minted as A2 mounts and resent on every
-  // retry (design 321, #1404): its row outlives the entry, so a late
-  // duplicate after a Retract makes nothing.
-  const [attachKey] = useState(newUlid);
-
   /**
    * The held photo, sent to the entry the attach made — then on to A3.
-   * A failed upload goes nowhere; see `useHeldPhoto`'s `didSend`.
+   * A failed upload goes nowhere; see `useHeldPhoto`'s `sendHeld`.
+   *
+   * **What did not go up is said** (#1787): the save itself succeeded and
+   * says nothing, the focus is still on Next, and the row's message was
+   * drawn only, so a listener heard nothing and could press again. The
+   * region is emptied first, so a second failure is said again.
    */
   async function sendPhotoThenGo(entryId: string): Promise<void> {
-    if (!(await held.didSend(entryId))) return;
+    setSaid("");
+    const unsent = await held.sendHeld(entryId);
+    if (unsent !== undefined) {
+      setSaid(unsent);
+      return;
+    }
     await navigate({ to: "/feed/verdict/$entryId", params: { entryId } });
   }
 
-  const attach = useControlAction({
-    kicker: "Nothing attached",
-    // The picks are what a terms refusal loses (D-102).
-    isSave: true,
-    action: async (itemIds: string[]) => {
-      // The entry, and only the entry: this is what "Nothing attached" is
-      // about. The photo belongs to an entry and there is none until this
-      // returns, so it goes after, and its failure is its own.
-      const { entryId } = await attachKit({
-        data: { runId, itemIds, idempotencyKey: attachKey },
-      });
-      setAttached(entryId);
-      await sendPhotoThenGo(entryId);
-    },
-  });
-
-  const kit = useKitChoice((itemIds) => {
-    void attach.run(itemIds);
-  });
+  const saves = useKitSave(props, sendPhotoThenGo);
+  const kit = useKitChoice(saves.send);
 
   /**
    * Send this kit, or say why not. The rule is the schema's; the sentence
-   * lands on the picker, where the fix is.
+   * lands on the picker, where the fix is. Nothing while a save or a
+   * photo is on its way: the press that started it is still the answer.
    */
   function next(itemIds: readonly string[]): void {
-    if (attached !== undefined) {
-      if (!held.isSendingPhoto) void sendPhotoThenGo(attached);
-      return;
-    }
+    if (saves.pending || held.isSendingPhoto) return;
     kit.send(itemIds);
   }
 
@@ -513,7 +587,7 @@ function AttachKitScreen(props: Readonly<AttachKitProps>): JSX.Element {
   const pushedGroup = context.groups.find(
     (group) => group.group === props.pushed,
   );
-  const status = attach.status === "" ? said : attach.status;
+  const status = saves.status === "" ? said : saves.status;
 
   return (
     <FlowStep step={LOG_FLOW.attach}>
@@ -527,9 +601,8 @@ function AttachKitScreen(props: Readonly<AttachKitProps>): JSX.Element {
           />
         }
       >
-        {/* From 720 the column is 620 of content: gutters are the page's
-            (R57·263), so the group's column starts at x=168 at 1280 as
-            R58·307 draws it, not 20 inside it. */}
+        {/* From 720 the gutters are the page's, so the column is 620 of
+            content. */}
         <div className="mx-auto flex w-full max-w-panel flex-col gap-6 px-5 pt-6 pb-8 wide:max-w-column wide:px-0">
           <PushFrame
             pushed={
@@ -562,7 +635,12 @@ function AttachKitScreen(props: Readonly<AttachKitProps>): JSX.Element {
               conditions={conditions}
               units={units}
               names={names}
-              onAccept={next}
+              onAccept={(itemIds) => {
+                // The picker shows the kit that was sent, so pieces
+                // changed after it are a change to that kit (#2274).
+                setSelected(new Set(itemIds));
+                next(itemIds);
+              }}
               onChange={(itemIds) => {
                 setSelected(new Set(itemIds));
                 setIsCardOpen(false);
@@ -585,19 +663,17 @@ function AttachKitScreen(props: Readonly<AttachKitProps>): JSX.Element {
               />
             )}
 
-            {/* Design 252 (#668): up to the cap, each sent in order, the
-                kicker counting against it. Design 253 (#669): no dashed
-                well, only the add box, and the well's hint is the row's
-                line until a photo is held. */}
             <PhotoRow
               kicker="Photos"
               photos={held.photos}
               add={{
                 max: maxPhotosPerEntry,
                 hint: "Flat on the floor works best.",
-                accept: photoAcceptAttribute,
+                accept: photoAcceptAttribute(),
                 pending: held.isBusy,
                 error: held.photoError,
+                // Heard once, from the status region (D-221).
+                isErrorHeard: status === held.photoError,
                 onFiles: held.onPhotoFiles,
                 inputRef: held.pick.wellRef,
               }}
@@ -609,7 +685,7 @@ function AttachKitScreen(props: Readonly<AttachKitProps>): JSX.Element {
               <button
                 type="button"
                 data-slot="primary-action"
-                {...inFlight(attach.pending)}
+                {...inFlight(saves.pending)}
                 onClick={() => {
                   next([...selected]);
                 }}
@@ -617,19 +693,13 @@ function AttachKitScreen(props: Readonly<AttachKitProps>): JSX.Element {
               >
                 <PendingLabel
                   label="Next — did it work?"
-                  pendingLabel="Attaching"
-                  pending={attach.pending}
+                  pendingLabel={saves.pendingLabel}
+                  pending={saves.pending}
                 />
               </button>
-              <ControlFailureBand
-                failure={attach.failure}
-                onRetry={attach.retry}
-                retryRef={attach.retryRef}
-              />
-              {/* Under a full-width NEXT on a phone it is centred, as drawn;
-                  from 720 NEXT hugs the column's left and this sits under
-                  it (R58·293; GUESS, design 241: the phone keeps its
-                  centre). */}
+              <ControlFailureBand {...saves.band} />
+              {/* Centred under the phone's full-width NEXT; left from 720, where
+                  NEXT hugs the column's left. */}
               <p className="m-0 text-center text-small text-muted wide:text-left">
                 Not now —{" "}
                 <Link
@@ -637,7 +707,7 @@ function AttachKitScreen(props: Readonly<AttachKitProps>): JSX.Element {
                   data-target="inline"
                   className="font-semibold text-cold-text"
                 >
-                  leave it in the queue
+                  leave it for later
                 </Link>
                 .
               </p>
@@ -649,18 +719,12 @@ function AttachKitScreen(props: Readonly<AttachKitProps>): JSX.Element {
   );
 }
 
-/**
- * A2's header: the question, and the sub-line counting the kit so far.
- */
 function AttachHeader({
   run,
   context,
   units,
   count,
 }: Readonly<{
-  /**
-  The run's id for the way back, and who to credit for its data.
-  */
   run: { runId: string; deviceName: string | undefined };
   context: AttachContext;
   units: Units;
@@ -676,8 +740,6 @@ function AttachHeader({
       data-ground="ink-until-wide"
       className="-mx-5 -mt-6 flex flex-col gap-1 bg-ground px-5 py-5 text-ink wide:mx-0 wide:mt-0 wide:px-0 wide:py-0"
     >
-      {/* "← Back" above the title at both widths, sharing its row with
-          the phone's bell (Round 55 · 242; Design 169.1). */}
       <div className="flex items-center justify-between gap-3">
         <BackToRun runId={run.runId} />
         <PhoneBell />
@@ -735,7 +797,6 @@ function AttachRail({
         <BandRunsCard
           lead={lastRunsLead}
           bandFloor={history.band.floor}
-          precipMm={history.band.precipMm}
           runs={history.runs}
           units={units}
         />
@@ -753,7 +814,6 @@ function lastRunsLead(count: number): string {
 
 interface RailBand {
   floor: number;
-  precipMm: number;
 }
 
 /**
@@ -768,7 +828,6 @@ function useBandRuns(
     { band: RailBand; runs: readonly BandRun[] } | undefined
   >();
   const feelsLikeC = conditions?.feelsLikeC;
-  const precipMm = conditions?.precipMm ?? 0;
   useEffect(() => {
     if (feelsLikeC === undefined) return;
     async function load(band: RailBand): Promise<void> {
@@ -779,8 +838,8 @@ function useBandRuns(
         // Law 5: the evidence is a courtesy; the rail keeps the run.
       }
     }
-    void load({ floor: bandFloorC(feelsLikeC), precipMm });
-  }, [bandRunsFor, feelsLikeC, precipMm]);
+    void load({ floor: bandFloorC(feelsLikeC) });
+  }, [bandRunsFor, feelsLikeC]);
   return history;
 }
 
@@ -802,25 +861,18 @@ function WeatherOnItsWay(): JSX.Element {
         Most likely
       </Mono>
       <span className="text-body font-semibold">
-        Suggestion comes with the weather
-        <Dot />
-        usually under a minute.
+        The suggestion comes with the weather. That can take a couple of hours
+        after a run ends. Pick from the closet for now.
       </span>
     </div>
   );
 }
 
 /**
- * The most-likely region, in its three states (round 22, "A2 Waiting" and
- * "A2 No suggestion"), and a fourth while the weather is on its way
- * (`WeatherOnItsWay`), each named on `data-state` for the harness:
- *
- * - **waiting** — a hairline card whose line is the breathing brackets:
- *   "[ Checking what you wore at 41° ]".
- * - **suggestion** — the hi-viz card: where it is from, the pieces, "That's
- *   it" to send them and "Change" to take them into the picker.
- * - **none** — *"One line, no card: an empty card is a promise we're not
- *   keeping."* With no conditions the line says why and the sub-line drops.
+ * The most-likely region: waiting, a suggestion, or none, and a fourth state
+ * while the weather is on its way. Each is named on `data-state` for the
+ * harness. None is one line and no card: an empty card is a promise we're not
+ * keeping.
  */
 function MostLikely(props: Readonly<MostLikelyProps>): JSX.Element | undefined {
   const { suggestion, isWeatherPending, isOpen, conditions, units } = props;
@@ -854,9 +906,8 @@ function MostLikely(props: Readonly<MostLikelyProps>): JSX.Element | undefined {
 }
 
 /**
- * Feels-like, the number the suggestion is matched on (#1256; the owner's
- * words, 2026-11-29): "No usual kit at feels 37° yet.", drawn, and said in
- * words, as the header's reading is (#1634 A45).
+ * Feels-like, the number the suggestion is matched on, as it reads inside a
+ * sentence: drawn, and said in words.
  */
 function feelsOf(
   conditions: AttachContext["conditions"],
@@ -915,11 +966,9 @@ function suggestionDay(suggestion: PrefillCandidate): string {
 }
 
 /**
- * What the screen's status region says when the suggestion comes (#1634
- * A7, the owner, 2026-12-08): the card is outside the region, and a
- * runner already in the picker was never told a one-tap kit was waiting.
- * "Most likely: Houdini, Tights, from feels like 39 degrees, damp, Fri
- * Aug 14.", or with none, the none state's own line.
+ * What the screen's status region says when the suggestion comes. The card is
+ * outside the region, so a runner already in the picker would not otherwise
+ * hear that a one-tap kit is waiting.
  */
 function suggestionSaid(
   suggestion: Exclude<Suggestion, undefined>,
@@ -944,10 +993,8 @@ function suggestionSaid(
 }
 
 /**
- * Says the suggestion once, when it comes: the one read the screen waits
- * on lands outside the region, so the region says it (#1634 A7). Set
- * while rendering, React's way of following a value that changed, so it
- * is said in the render that draws the card.
+ * Says the suggestion once, when it comes. Set while rendering, so it is said
+ * in the render that draws the card.
  */
 function useSuggestionSaid(
   suggestion: Suggestion,
@@ -989,8 +1036,7 @@ function WaitingCard({
       <Mono step="xs" className="text-muted">
         Most likely
       </Mono>
-      {/* Left-aligned, with the board's pink brackets (Round 55 · 240).
-          Its reading drawn, and said in words (#1634 A45). */}
+      {/* The reading is drawn, and said in words. */}
       <span className="text-body font-semibold [&_.breathe]:text-action">
         {temp === undefined ? (
           <Checking words={checking} />
@@ -1007,9 +1053,6 @@ function WaitingCard({
   );
 }
 
-/**
-The waiting line's words, between the breathing brackets.
-*/
 function Checking({ words }: Readonly<{ words: string }>): JSX.Element {
   return <PendingLabel align="start" label="" pendingLabel={words} pending />;
 }
@@ -1038,7 +1081,8 @@ function NoUsualKit({
       </Drawn>
       {isTempKnown ? (
         <span className="text-small text-label">
-          Pick what you wore. After a few runs here, we&rsquo;ll suggest it.
+          Pick what you wore. We&rsquo;ll suggest a kit next time the weather is
+          like this.
         </span>
       ) : undefined}
     </div>
@@ -1088,8 +1132,6 @@ function SuggestionCard({
           {suggestionDay(suggestion)}
         </Mono>
       </Drawn>
-      {/* The pieces as outlined mono pills, and Change as the outlined
-          pill beside That's it (Round 55 · 240). */}
       <ul
         role="list"
         aria-hidden={isHeard ? true : undefined}
@@ -1110,8 +1152,7 @@ function SuggestionCard({
           onClick={() => {
             onAccept(shown);
           }}
-          // Described by the same line as Change (#1125): heard alone,
-          // "That's it" did not say what it takes.
+          // Heard alone, "That's it" does not say what it takes.
           aria-describedby={fromId}
           className={`target flex-1 rounded-pill bg-ink px-5 py-3 font-semibold text-ground ${INK_HOVER_CLASS}`}
         >
@@ -1122,9 +1163,8 @@ function SuggestionCard({
           onClick={() => {
             onChange(shown);
           }}
-          // Round 52 #159: heard alone, "Change" did not say what. D-187:
-          // the name is the visible word, and the card's own "Most likely
-          // · from …" line is its description.
+          // D-187: the name is the visible word, so what it changes is the
+          // description.
           aria-describedby={fromId}
           className="target rounded-pill border border-accent-ink bg-transparent px-4 py-3 font-semibold text-accent-ink"
         >

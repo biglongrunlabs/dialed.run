@@ -143,7 +143,7 @@ export function installChecker(options: CheckerOptions): void {
         return false;
       const beside = (step: "previousSibling" | "nextSibling") => {
         let other = node[step];
-        while (other !== null && other.nodeType === Node.COMMENT_NODE) {
+        while (other?.nodeType === Node.COMMENT_NODE) {
           other = other[step];
         }
         return other?.nodeType;

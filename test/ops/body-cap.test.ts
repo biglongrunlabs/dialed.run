@@ -8,7 +8,7 @@ import {
 import { isFromBlockedRegion } from "../../src/lib/contracts/access";
 import {
   AUTH_BODY_LIMIT,
-  MULTIPART_BODY_LIMIT,
+  multipartBodyLimit,
   OTHER_BODY_LIMIT,
   apiBodyLimitFor,
   apiPhotoBody,
@@ -58,10 +58,10 @@ function authPosting(bytes: number): Request {
 
 describe("the ceilings", () => {
   it("gives a multipart upload room for the largest file, and anything else a megabyte", () => {
-    expect(MULTIPART_BODY_LIMIT).toBe(
-      Math.max(MAX_IMPORT_BYTES, maxPhotoBytes) + 1024 * 1024,
+    expect(multipartBodyLimit()).toBe(
+      Math.max(MAX_IMPORT_BYTES, maxPhotoBytes()) + 1024 * 1024,
     );
-    expect(MULTIPART_BODY_LIMIT).toBe(26 * 1024 * 1024);
+    expect(multipartBodyLimit()).toBe(26 * 1024 * 1024);
     expect(OTHER_BODY_LIMIT).toBe(1024 * 1024);
     expect(AUTH_BODY_LIMIT).toBe(8 * 1024);
   });
@@ -82,8 +82,8 @@ describe("the ceilings", () => {
     const multipart = "multipart/form-data; boundary=x";
     const limitAs = (type: string) =>
       bodyLimitFor(posting("", { "content-type": type }));
-    expect(limitAs(multipart)).toBe(MULTIPART_BODY_LIMIT);
-    expect(limitAs(multipart.toUpperCase())).toBe(MULTIPART_BODY_LIMIT);
+    expect(limitAs(multipart)).toBe(multipartBodyLimit());
+    expect(limitAs(multipart.toUpperCase())).toBe(multipartBodyLimit());
     expect(limitAs("application/json")).toBe(OTHER_BODY_LIMIT);
     expect(bodyLimitFor(new Request(URL_))).toBe(OTHER_BODY_LIMIT);
   });
@@ -256,13 +256,13 @@ describe("the API side's ceilings", () => {
   });
 
   it("gives a row that takes a photo room for the largest one and its form, and no more", async () => {
-    expect(maxPhotoFormBytes).toBe(11 * 1024 * 1024);
+    expect(maxPhotoFormBytes()).toBe(11 * 1024 * 1024);
     const [atLimit, over] = await Promise.all(
-      [maxPhotoFormBytes, maxPhotoFormBytes + 1].map((bytes) =>
+      [maxPhotoFormBytes(), maxPhotoFormBytes() + 1].map((bytes) =>
         apiPhotoBody(apiPosting("/v1/things", streamOf(bytes))),
       ),
     );
-    expect(atLimit?.byteLength).toBe(maxPhotoFormBytes);
+    expect(atLimit?.byteLength).toBe(maxPhotoFormBytes());
     expect(over).toBeUndefined();
   });
 

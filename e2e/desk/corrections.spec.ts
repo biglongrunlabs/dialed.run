@@ -121,135 +121,133 @@ async function cleanUp(seeded: Seeded): Promise<void> {
 
 test("WRONG? takes each field's own input, and opens a field with what was sent", async ({
   page,
+  afterwards,
 }, testInfo) => {
   testInfo.setTimeout(90_000);
   const seeded = await seed();
-  try {
-    await signInAsKnownUser(page, RUNNER_ID, RUNNER_HANDLE);
-    await page.goto(`/closet/${seeded.garmentId}`);
-    await hydrated(page);
-    await page.getByRole("button", { name: "Wrong?" }).click();
-    const sheet = page.getByRole("dialog", { name: "What's wrong with it?" });
+  afterwards(() => cleanUp(seeded));
 
-    // Nothing picked: refused in place, the field named.
-    await sheet.getByRole("button", { name: "Send correction" }).click();
-    await expect(sheet.getByRole("radio", { name: "Name" })).toBeVisible();
-    await expect(
-      sheet.getByRole("textbox", { name: /It should say/u }),
-    ).toHaveCount(0);
+  await signInAsKnownUser(page, RUNNER_ID, RUNNER_HANDLE);
+  await page.goto(`/closet/${seeded.garmentId}`);
+  await hydrated(page);
+  await page.getByRole("button", { name: "Wrong?" }).click();
+  const sheet = page.getByRole("dialog", { name: "Suggest a correction" });
 
-    await sheet.getByRole("radio", { name: "Link" }).check();
-    await expect(
-      sheet.getByRole("textbox", { name: "It should say" }),
-    ).toHaveAttribute("type", "url");
-    await sheet.getByRole("radio", { name: "Wind" }).check();
-    await expect(
-      sheet.getByRole("group", { name: "It should say" }),
-    ).toBeVisible();
-    await sheet.getByRole("radio", { name: "Fabric" }).check();
-    await expect(
-      sheet.getByRole("combobox", { name: "It should say" }),
-    ).toBeVisible();
+  // Nothing picked: refused in place, the field named.
+  await sheet.getByRole("button", { name: "Send correction" }).click();
+  await expect(sheet.getByRole("radio", { name: "Name" })).toBeVisible();
+  await expect(
+    sheet.getByRole("textbox", { name: /It should say/u }),
+  ).toHaveCount(0);
 
-    await sheet.getByRole("radio", { name: "Name" }).check();
-    const name = sheet.getByRole("textbox", { name: /It should say/u });
-    await name.fill("");
-    await sheet.getByRole("button", { name: "Send correction" }).click();
-    await expect(sheet.getByText("Type the name.").first()).toBeVisible();
-    await name.fill(seeded.otherName);
-    await sheet.getByRole("button", { name: "Send correction" }).click();
-    await expect(
-      page.getByRole("heading", { name: "Thanks. We'll check it." }),
-    ).toBeFocused();
-    await page.getByRole("button", { name: "Done" }).click();
+  await sheet.getByRole("radio", { name: "Link" }).check();
+  await expect(
+    sheet.getByRole("textbox", { name: "It should say" }),
+  ).toHaveAttribute("type", "url");
+  await sheet.getByRole("radio", { name: "Wind" }).check();
+  await expect(
+    sheet.getByRole("group", { name: "It should say" }),
+  ).toBeVisible();
+  await sheet.getByRole("radio", { name: "Fabric" }).check();
+  await expect(
+    sheet.getByRole("combobox", { name: "It should say" }),
+  ).toBeVisible();
 
-    // Again: Name opens with what was sent, and says so.
-    await page.getByRole("button", { name: "Wrong?" }).click();
-    await sheet.getByRole("radio", { name: "Name" }).check();
-    await expect(
-      sheet.getByRole("textbox", { name: /It should say/u }),
-    ).toHaveValue(seeded.otherName);
-    await expect(sheet.getByText(/Sending again replaces it\./u)).toBeVisible();
-    await expect(sheet.getByRole("radio", { name: "Name" })).toBeChecked();
-  } finally {
-    await cleanUp(seeded);
-  }
+  await sheet.getByRole("radio", { name: "Name" }).check();
+  const name = sheet.getByRole("textbox", { name: /It should say/u });
+  await name.fill("");
+  await sheet.getByRole("button", { name: "Send correction" }).click();
+  await expect(sheet.getByText("Type the name.").first()).toBeVisible();
+  await name.fill(seeded.otherName);
+  await sheet.getByRole("button", { name: "Send correction" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Thanks. We'll check it." }),
+  ).toBeFocused();
+  await page.getByRole("button", { name: "Done" }).click();
+
+  // Again: Name opens with what was sent, and says so.
+  await page.getByRole("button", { name: "Wrong?" }).click();
+  await sheet.getByRole("radio", { name: "Name" }).check();
+  await expect(
+    sheet.getByRole("textbox", { name: /It should say/u }),
+  ).toHaveValue(seeded.otherName);
+  await expect(sheet.getByText(/Sending again replaces it\./u)).toBeVisible();
+  await expect(sheet.getByRole("radio", { name: "Name" })).toBeChecked();
 });
 
 test("the Desk opens a row's other runners, declines with a reason, and refuses a name the brand has, and the bell says so", async ({
   page,
+  afterwards,
 }) => {
   const seeded = await seed();
-  try {
-    const now = nowSeconds();
-    await withLocalDb(async ({ core }) => {
-      await core.insert(productCorrections).values([
-        // Two runners on one value, so the row has one more to open.
-        ...seeded.helperIds.map((userId, index) => ({
-          id: newUlid(),
-          productId: seeded.productId,
-          userId,
-          field: "weight" as const,
-          value: "light",
-          garmentId: seeded.garmentId,
-          ...(index === 0 && { note: "It's on the maker's page." }),
-          status: "waiting" as const,
-          idempotencyKey: newUlid(),
-          createdAt: now - 60 * (index + 1),
-        })),
-        // A name the brand's other product already has.
-        {
-          id: newUlid(),
-          productId: seeded.productId,
-          userId: FILER_ID,
-          garmentId: seeded.garmentId,
-          field: "name" as const,
-          value: seeded.otherName,
-          status: "waiting" as const,
-          idempotencyKey: newUlid(),
-          createdAt: now - 30,
-        },
-      ]);
-    });
-    await signInAsOperator(page);
-    await page.goto("/desk/corrections");
-    await hydrated(page);
-    const title = `Janji · ${seeded.productName}`;
+  afterwards(() => cleanUp(seeded));
 
-    const weight = page
-      .getByRole("article", { name: title })
-      .filter({ hasText: /^Weight/u });
-    await weight.getByRole("button", { name: "1 more runner" }).click();
-    await expect(weight.getByRole("listitem")).toHaveCount(2);
-    await weight.getByRole("button", { name: "Decline" }).click();
-    await weight
-      .getByRole("combobox", { name: "Reason" })
-      .selectOption("not_enough");
-    await weight.getByRole("button", { name: "Confirm" }).click();
-    await expect(weight).toHaveCount(0);
+  const now = nowSeconds();
+  await withLocalDb(async ({ core }) => {
+    await core.insert(productCorrections).values([
+      // Two runners on one value, so the row has one more to open.
+      ...seeded.helperIds.map((userId, index) => ({
+        id: newUlid(),
+        productId: seeded.productId,
+        userId,
+        field: "weight" as const,
+        value: "light",
+        garmentId: seeded.garmentId,
+        ...(index === 0 && { note: "It's on the maker's page." }),
+        status: "waiting" as const,
+        idempotencyKey: newUlid(),
+        createdAt: now - 60 * (index + 1),
+      })),
+      // A name the brand's other product already has.
+      {
+        id: newUlid(),
+        productId: seeded.productId,
+        userId: FILER_ID,
+        garmentId: seeded.garmentId,
+        field: "name" as const,
+        value: seeded.otherName,
+        status: "waiting" as const,
+        idempotencyKey: newUlid(),
+        createdAt: now - 30,
+      },
+    ]);
+  });
+  await signInAsOperator(page);
+  await page.goto("/desk/corrections");
+  await hydrated(page);
+  const title = `Janji · ${seeded.productName}`;
 
-    const renamed = page.getByRole("article", { name: title });
-    await renamed.getByRole("button", { name: "Apply" }).click();
-    await expect(
-      renamed.getByText(
-        "Another product of this brand already has that name. Decline it, and look in Duplicates.",
-      ),
-    ).toBeVisible();
-    await renamed.getByRole("button", { name: "Decline" }).click();
-    await renamed.getByRole("button", { name: "Confirm" }).click();
-    await expect(renamed).toHaveCount(0);
+  const weight = page
+    .getByRole("article", { name: title })
+    .filter({ hasText: /^Weight/u });
+  await weight.getByRole("button", { name: "1 more runner" }).click();
+  await expect(weight.getByRole("listitem")).toHaveCount(2);
+  await weight.getByRole("button", { name: "Decline" }).click();
+  await weight
+    .getByRole("combobox", { name: "Reason" })
+    .selectOption("not_enough");
+  await weight.getByRole("button", { name: "Confirm" }).click();
+  await expect(weight).toHaveCount(0);
 
-    // The bell, where the page ends: the Desk's rail counts other specs'
-    // rows, and this runner's bell holds only this.
-    await signInAsKnownUser(page, FILER_ID, FILER_HANDLE);
-    await page.goto("/notifications");
-    await hydrated(page);
-    await expect(
-      page.getByRole("link", {
-        name: `We kept the name on ${seeded.productName} as it is.`,
-      }),
-    ).toHaveAttribute("href", `/closet/${seeded.garmentId}`);
-  } finally {
-    await cleanUp(seeded);
-  }
+  const renamed = page.getByRole("article", { name: title });
+  await renamed.getByRole("button", { name: "Apply" }).click();
+  await expect(
+    renamed.getByText(
+      "Another product of this brand already has that name. Decline it, and look in Duplicates.",
+    ),
+  ).toBeVisible();
+  await renamed.getByRole("button", { name: "Decline" }).click();
+  await renamed.getByRole("button", { name: "Confirm" }).click();
+  await expect(renamed).toHaveCount(0);
+
+  // The bell, where the page ends: the Desk's rail counts other specs'
+  // rows, and this runner's bell holds only this.
+  await signInAsKnownUser(page, FILER_ID, FILER_HANDLE);
+  await page.goto("/notifications");
+  await hydrated(page);
+  await expect(
+    page.getByRole("link", {
+      name: `We kept the name on ${seeded.productName} as it is.`,
+    }),
+  ).toHaveAttribute("href", `/closet/${seeded.garmentId}`);
 });

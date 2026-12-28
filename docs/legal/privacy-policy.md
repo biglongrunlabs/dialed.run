@@ -502,14 +502,13 @@ it.
 ## Moderation
 
 - Signed-in runners with a confirmed email can report a kit, a photo, a
-  profile or a product name. A kit you report leaves your feed straight
-  away, and a runner you report leaves your search. When three different
-  people report the same kit or photo, it is hidden from everyone but its
-  owner and a person reviews it, and we tell its owner in the app that it
-  is hidden. A profile or product name reported three times goes to a
-  person for review. If an unusual number of reports have already hidden
-  things in the past hour, a kit or photo reported three times is not
-  hidden; it goes to a person for review instead.
+  profile or a product name. A person reviews what runners report, from the
+  first report. A kit you report leaves your feed straight away, and a runner
+  you report leaves your search. When three different people report the same
+  kit or photo, it is hidden from everyone but its owner until a person
+  reviews it, and we tell its owner in the app that it is hidden. If an
+  unusual number of reports have already hidden things in the past hour, it is
+  not hidden, and waits for a person's review.
 - **When a person decides on a report,** we tell each runner who filed it,
   in the app, whether we removed what they reported or left it up. If
   reports hid a kit or photo and we leave it up, we tell its owner. The

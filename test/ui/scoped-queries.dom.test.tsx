@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import type { JSX } from "react";
 import { describe, expect, it } from "vitest";
 
-import { ScopedQueries } from "../../src/ui";
+import { ScopedQueries } from "../../src/ui/ScopedQueries";
 
 /**
  * One polling fragment's own TanStack Query client (UploadForm, A2).

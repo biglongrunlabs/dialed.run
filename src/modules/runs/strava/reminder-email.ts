@@ -39,8 +39,8 @@ import {
 } from "../../../db/schema-core";
 import {
   calendarDay,
-  clockLabel,
   previousCalendarDay,
+  viewerClockLabel,
 } from "../../../lib/dates";
 import { hasRowWhere } from "../../../lib/sql/keyed-read";
 import type { ReminderEmailRef } from "../../../lib/sql/outbox";
@@ -56,10 +56,6 @@ export const REMINDER_EMAIL_DELAY_S = 20 * 60;
 
 const DAY_S = 24 * 60 * 60;
 
-/**
- * A bell row the decision reads: one of the runner's earlier Strava
- * reminders.
- */
 export interface EarlierReminder {
   readonly createdAt: number;
   readonly read: boolean;
@@ -67,19 +63,14 @@ export interface EarlierReminder {
 
 /**
  * A day a reminder email went, and what it covered: the landing of the
- * reminder that owed it. The column is `covered_until`, and holds that
- * landing rather than the send, because the next day's count needs what
- * the email said and the send happens 20 minutes or more later.
+ * reminder that owed it, not the send, because the next day's count needs
+ * what the email said.
  */
 export interface EmailedDay {
   readonly day: string;
   readonly coveredUntil: number;
 }
 
-/**
- * The runner's emailed-day rows among these days, on
- * `reminder_email_days_user_day`.
- */
 function emailedOn(userId: string, days: readonly string[]) {
   return and(
     eq(reminderEmailDays.userId, userId),
@@ -106,15 +97,10 @@ export function remindersSince(userId: string, at: number) {
 }
 
 /**
- * What the decision reads, before the batch (a batch cannot branch): the
- * runner's Strava reminders since the start of yesterday, oldest first —
- * three days back covers all of yesterday in any zone, even late on a
- * 25-hour day after a 25-hour day — and the days among today and yesterday
- * that already had their email.
- *
- * Grouped by day in code, because the day is the runner's and SQLite has
- * no zones. The reminders on `notifications_dedupe` (`remindersSince`);
- * the days on `reminder_email_days_user_day`.
+ * What the decision reads, before the batch, since a batch cannot branch.
+ * Three days of reminders cover all of yesterday in any zone, even across
+ * 25-hour days. Grouped by day in code: the day is the runner's, and SQLite
+ * has no zones.
  */
 export async function reminderHistory(
   db: CoreDb,
@@ -143,9 +129,6 @@ export async function reminderHistory(
   return { earlier, emailed };
 }
 
-/**
-What the decision is told about the reminder now landing.
-*/
 export interface Landing {
   readonly userId: string;
   /**
@@ -156,6 +139,17 @@ export interface Landing {
   The runner's zone, for their day and their clock; UTC when unknown.
   */
   readonly zone: string | undefined;
+}
+
+/**
+ * The landing's time of day on the runner's clock, marked "UTC" when that
+ * is the clock it was read on (#2293), as a viewer's clock is marked
+ * everywhere else (`viewerClockLabel`; owner, 2026-11-05). A runner with
+ * no zone yet is reckoned in UTC, and the unmarked time read as their own
+ * and could be hours off.
+ */
+function landedLabel(landing: Landing): string {
+  return viewerClockLabel(landing.at, { homeZone: landing.zone });
 }
 
 /**
@@ -192,7 +186,7 @@ export function owedReminderEmail(
         to: { userId: landing.userId },
         template: {
           kind: "run_reminder",
-          landedAt: clockLabel(landing.at, landing.zone),
+          landedAt: landedLabel(landing),
           runs: 1 + carried,
         },
       },
@@ -210,18 +204,9 @@ export function owedReminderEmail(
 }
 
 /**
- * Whether a reminder's email may still go, asked when it is due (design
- * 140): some reminder of the runner's from the landing that owed it on is
- * still unread — an upload pairs and reads its own, so the first run's
- * file arriving leaves the email a second run owes — the runner is still
- * connected to Strava, so a disconnect inside the 20 minutes stops it as
- * it stops the reminders themselves, and the day's email has not gone.
- *
- * One read: the runner's unread reminders on a runner-led index (SQLite
- * takes `notifications_user_read` for the unread ones; see
- * `remindersSince`), and an EXISTS on each of `strava_connections` and
- * `reminder_email_days` (`test/runs/reminder-email.test.ts` holds the
- * plan).
+ * Whether a reminder's email may still go, asked when it is due: the file
+ * header's three skips, in one read. `test/runs/reminder-email.test.ts`
+ * holds its plan.
  */
 export async function isReminderStillOwed(
   // Any dialed-core handle: the outbox's drain asks with its own.
@@ -261,11 +246,8 @@ export function stillOwedWhere(
 }
 
 /**
- * The day's email marked sent, as a statement for the batch that marks
- * the outbox row sent — so the two land together. It records what the
- * email covered, the landing that owed it (`EmailedDay`), not when it
- * went. A second mark for the same day (a send that raced past the
- * check) changes nothing.
+ * The day's email marked sent, for the batch that marks the outbox row sent,
+ * so the two land together. A second mark for the same day changes nothing.
  */
 export function reminderEmailSent(
   db: Parameters<typeof hasRowWhere>[0],

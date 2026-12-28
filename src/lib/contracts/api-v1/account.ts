@@ -54,9 +54,6 @@ export const accountGates = [
   "has-handle",
 ] as const;
 
-/**
-`GET /v1/account/gate`.
-*/
 export function apiAccountGateSchema() {
   return z.strictObject({ gate: z.enum(accountGates) });
 }

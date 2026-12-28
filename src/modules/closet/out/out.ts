@@ -14,8 +14,8 @@
  * visibility rule (signed out, a PUBLIC kit's).
  *
  * **Only from our own pages.** A request another site or a typed address
- * sent (`Sec-Fetch-Site` other than `same-origin`) is refused before
- * anything is read, so a copied `/out` link opens nothing; a browser that
+ * sent (`Sec-Fetch-Site` other than `same-origin`) is refused before the
+ * garment is read, so a copied `/out` link opens nothing; a browser that
  * sends no fetch metadata is let through, as nothing can be told about
  * it. And the link must be on the domain the page printed (`d`), so
  * `/out` never opens a place its page did not name.

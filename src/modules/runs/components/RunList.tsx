@@ -7,7 +7,7 @@ import type { Units } from "../../../lib/contracts";
 import type { MeasuredLine } from "../../../lib/contracts/measures";
 import { dayLabel } from "../../../lib/dates";
 import { measuredLine } from "../../../lib/contracts/measures";
-import { precipClassOf } from "../../../lib/contracts/temperature";
+import { PRECIP_WORD, precipClassOf } from "../../../lib/contracts/temperature";
 import {
   Bracketed,
   Dot,
@@ -32,11 +32,10 @@ import { SetConditionsSheet } from "./SetConditionsSheet";
 import type { ConditionsActions } from "./SetConditionsSheet";
 
 /**
- * The runs list (round 22, "R Runs list"). *"Five badges collapse to four
- * and one breath"*: conditions attached, indoor and set-by-you are facts —
- * hairline and muted; unavailable is the one control, an ink hairline
- * "SET CONDITIONS ›" that opens R2b; pending is no badge at all, the meta
- * line breathes. "Manual temperature" is gone with its form.
+ * The runs list. A row draws a badge only for a band the runner set, or for
+ * the one control, "SET CONDITIONS ›", which opens R2b. A provider's
+ * reading and "Indoor" are words on the row's mono line, and that line
+ * breathes while the weather is fetched.
  *
  * A run goes where its entry is: a verdict opens D, a kit with no verdict
  * opens A3, and a run with neither opens run detail.
@@ -68,7 +67,9 @@ export function RunList({
         className="flex flex-col gap-4"
       >
         <Bracketed>No runs yet</Bracketed>
-        <p className="m-0 text-body">Upload a file or enter one by hand.</p>
+        <p className="m-0 text-body">
+          Upload a file from your watch or running app, or enter a run by hand.
+        </p>
         <Link to="/runs/new" className={`target ${INK_PILL} no-underline`}>
           Log a run
         </Link>
@@ -81,7 +82,6 @@ export function RunList({
       <div data-slot="run-list" className="flex flex-col">
         {runMonths(runs).map(({ month, runs: inMonth }) => (
           <section key={month} aria-label={month} className="flex flex-col">
-            {/* Round 55 · 235: a month break in MONO.xs with its count. */}
             <h2 className="m-0 border-b border-hairline pt-5 pb-2">
               <Mono step="xs" className="text-label">
                 <Spoken
@@ -193,17 +193,12 @@ function ListEnd({
 
 /**
  * One 64 row (Round 55 · 235): the date, one mono line under it, and the
- * verdict and kit marks at the right, so the runs that still need
- * something stand out. A badge only for an exception.
+ * verdict and kit marks at the right. A badge only for an exception.
  *
- * A badged row breathes (R60·326, its numbers from R61·336): the badge
- * takes a line of its own under the mono line, at the row's start with
- * nothing beside it, and the row pads 12 above and 12 below. The ruling
- * adds it up as 12 + 20 + 4 + 16 + 16 + 22 + 12 = 102 on the board's line
- * boxes; the type's own (TYPE.body's line, MONO.sm's, the badge's) are a
- * little different, so a browser draws the row near 106. The spaces are
- * the ruled ones. The marks keep their place at the top right. A row
- * with no badge stays 64, its lines centred in it.
+ * A badged row grows (R60·326, R61·336): the badge has a line of its own
+ * under the mono line, the row pads 12 above and below, and the marks stay
+ * at the top right. The ruled spaces are exact; the height is not, since a
+ * browser's line boxes differ from the board's.
  */
 const ROW =
   "grid min-h-16 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-hairline";
@@ -236,11 +231,9 @@ function RunRow({
     >
       <div className="flex min-w-0 flex-col gap-1">
         <RunLink id={linkId} run={run} units={units} />
-        {/* Wraps rather than shrinks (R2-RUNS-02): the distance and the
-            badge are never cut, and neither is the Garmin credit (Garmin
-            Rulings 77), so on a row too narrow for all three the credit
-            takes its own line, as on the feed card. A guess until Design
-            314 (#760) rules between 77 and 235's one line. */}
+        {/* Wraps rather than shrinks (R57·254, #760): the Garmin credit is
+            never cut (Garmin Rulings 77), so on a row too narrow for both it
+            takes its own line. */}
         <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
           <MetaLine run={run} units={units} />
           {/* Once per row: a header line would claim the whole of a
@@ -283,7 +276,7 @@ function RunLink({
   const { entryId } = run;
   const day = dayLabel(run.startedAt, run.clockZone);
   // Said with its distance, so two runs on one day are two different
-  // links to a screen reader, as they were before the row lost its line.
+  // links to a screen reader.
   const { said: distance } = measuredLine(
     [[{ kind: "distance", distanceM: run.distanceM }]],
     units,
@@ -336,7 +329,7 @@ function leadOf(run: RunSummary): MeasuredLine[number] | undefined {
     if (conditions.isSetByYou) return undefined;
     return [
       { kind: "temp", tempC: conditions.tempC, withLetter: true },
-      { kind: "word", word: precipClassOf(conditions.precipMm) },
+      { kind: "word", word: PRECIP_WORD[precipClassOf(conditions.precipMm)] },
     ];
   }
   if (run.indoor) return [{ kind: "word", word: "Indoor" }];
@@ -395,17 +388,14 @@ function MetaLine({
 }
 
 /**
- * Every badge on the list is one pill, 22 tall (Round 55 · 235b): MONO.xs
- * on SPACE[1] above and below, inside a hairline.
+ * Every badge on the list is one pill (Round 55 · 235b): MONO.xs on
+ * SPACE[1] above and below, inside a hairline. The board draws it 22
+ * tall; MONO.xs's own line makes it 23.
  */
 const BADGE = "inline-flex shrink-0 items-center rounded-pill border px-2 py-1";
 const FACT_BADGE = `${BADGE} border-hairline text-label`;
 const CONTROL_BADGE = `${BADGE} border-ink text-ink`;
 
-/**
- * Which badge a row draws, if any: a band the runner set, or the one
- * control, "SET CONDITIONS ›", into R2b. Only for an exception.
- */
 type SetConditions = NonNullable<RunSummary["conditions"]>;
 
 /**
@@ -440,9 +430,8 @@ function SetBadge({
 
 /**
  * The one control badge, into R2b. Its 44 hit area is a `target-line`,
- * eleven proud of the 22 pill above and below, and it sits wholly inside
- * the row (R60·326): the 14 above the badge and the row's 16 below hold
- * it.
+ * taller than the pill, and it stays inside the row (R60·326): the 16 above
+ * the badge and the row's 12 below hold it.
  */
 function SetConditionsBadge({
   runLinkId,

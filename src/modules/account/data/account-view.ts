@@ -21,11 +21,8 @@ import { usernameOf } from "../handles";
 type Db = ReturnType<typeof drizzle>;
 
 /**
- * The address and whether it is confirmed: all that Feed, You, D and H
- * need (seam 7's nag band and confirm sheet), in the one read of the
- * `user` row — and the runner's own clock, for the resend limit's time
- * and every other time the account pages print that is not a run's
- * (R-96 (3), design 173).
+ * The address and whether it is confirmed, with the runner's own clock for every
+ * time the account pages print that is not a run's.
  */
 export interface AddressView {
   readonly email: string;
@@ -95,9 +92,6 @@ export function signedInView<T>(view: T | undefined): T {
   return view;
 }
 
-/**
-The signed-in runner's own view, with whether there is a password.
-*/
 export async function ownAccountView(
   db: Db,
   userId: string,
@@ -106,12 +100,9 @@ export async function ownAccountView(
 }
 
 /**
- * Everything the account's settings pages show, in one read for one
- * route: the account, the handle, the email switches, the export row's
- * state (ACC-10), whether Strava is connected, and whether the runner is
- * behind on the terms — the page is read only until they accept, and shows
- * Strava's row then (round 30 #4a; D-95), and its loader is one of the
- * reads the terms gate lets through, so it asks.
+ * Everything the account's settings pages show. It asks for the terms standing
+ * itself: its loader is one of the reads the terms gate lets through, and the page
+ * is read only while the runner is behind.
  */
 export async function accountPage(
   db: Db,

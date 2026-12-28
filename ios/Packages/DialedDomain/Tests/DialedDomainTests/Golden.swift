@@ -24,8 +24,6 @@ struct Golden<File: Decodable> {
   }
 }
 
-extension TempUnit: Decodable {}
-extension DistanceUnit: Decodable {}
 extension Audience: Decodable {}
 extension WritableAudience: Decodable {}
 
@@ -43,6 +41,7 @@ struct MeasuresFile: Decodable {
 
   let formatDistance: [DistanceLabel]
   let distanceForms: [DistanceForms]
+  let wholeDistanceForms: [DistanceForms]
   let formatWind: [WindLabel]
   let formatDuration: [Duration]
   let spokenDuration: [Duration]
@@ -51,7 +50,51 @@ struct MeasuresFile: Decodable {
   let paceUnit: [PaceUnit]
 }
 
+struct ClosetFile: Decodable {
+  struct TypeWord: Decodable { let type: String, out: String }
+  struct CategoryWord: Decodable { let category: String, out: String }
+  struct Group: Decodable { let group: String }
+
+  let typeWords: [TypeWord]
+  let categoryWords: [CategoryWord]
+  let groups: [Group]
+}
+
+struct FeedFile: Decodable {
+  struct Posted: Decodable {
+    let epochSeconds: Double, nowEpochSeconds: Double, timeZone: String, shown: String, said: String
+  }
+
+  struct Range: Decodable { let minC: Double, maxC: Double, unit: TempUnit, shown: String, said: String }
+  struct Precip: Decodable { let precip: String, out: String }
+
+  let postedLabel: [Posted]
+  let rangeForms: [Range]
+  let precipWords: [Precip]
+}
+
+struct ConditionsFile: Decodable {
+  struct Words: Decodable {
+    let feelsC: Double, minC: Double, maxC: Double, precip: String, unit: TempUnit
+    let matched: String, feels: String, sameSaid: String, sameInWindowSaid: String
+  }
+
+  struct Share: Decodable { let share: String, out: String }
+  struct Group: Decodable { let group: String, out: String }
+  struct Place: Decodable { let address: String, out: String }
+
+  let words: [Words]
+  let shareWords: [Share]
+  let groupLabels: [Group]
+  let placeNames: [Place]
+}
+
 struct TemperatureFile: Decodable {
+  struct WorksAtForms: Decodable {
+    let lowC: Double?, highC: Double?, unit: TempUnit, shown: String?, said: String?
+  }
+
+  let worksAtForms: [WorksAtForms]
   struct Label: Decodable { let tempC: Double, unit: TempUnit, out: String }
   struct Whole: Decodable { let tempC: Double, unit: TempUnit, out: Int }
   struct Typed: Decodable { let value: Double, unit: TempUnit, out: Double }

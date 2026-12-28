@@ -72,9 +72,6 @@ A query as it arrives: each parameter once, or every value of a repeated one.
 */
 export type RawQuery = Readonly<Record<string, string | readonly string[]>>;
 
-/**
-The methods a row may answer.
-*/
 export type Method = "GET" | "POST" | "PUT" | "DELETE";
 
 /**
@@ -83,8 +80,8 @@ export type Method = "GET" | "POST" | "PUT" | "DELETE";
  * - `header-key`: it creates a row, once per runner and `Idempotency-Key`.
  *   Its `run` is handed the key, and it answers 201 with `Location`, a
  *   repeat as the first did;
- * - `natural-key`: what it makes is one per value its body names, or it
- *   sets what its body says, so a repeat finds it;
+ * - `natural-key`: the request names what a repeat is held to (a link's
+ *   one read, a kit's revision), so a repeat finds it done;
  * - `creates-nothing`: a repeat makes nothing a runner would see twice.
  */
 export type Repeats = "header-key" | "natural-key" | "creates-nothing";
@@ -122,21 +119,12 @@ export interface OperationInput {
   readonly idempotencyKey: string | undefined;
 }
 
-/**
-What an `apiToken` row's handler is given besides: who the token reads as.
-*/
 interface Held {
   readonly holder: TokenHolder;
 }
 
-/**
-What a row with no credential is given besides: nothing.
-*/
 type Nothing = Record<never, never>;
 
-/**
-What a `session` row's handler is given besides: who the session is.
-*/
 interface InSession {
   readonly session: ApiSession;
 }
@@ -217,23 +205,14 @@ interface Row {
   readonly repeats: Repeats | undefined;
 }
 
-/**
-A token row's answers, one schema per scope.
-*/
 export type ScopedResponse = Readonly<Record<ApiTokenScope, z.ZodType>>;
 
-/**
-A row that takes no token.
-*/
 export interface OpenOperation extends Row {
   readonly scheme: "none";
   readonly response: z.ZodType;
   readonly handle: (input: OperationInput) => Promise<OperationResult>;
 }
 
-/**
-A row behind the `apiToken` gate.
-*/
 export interface TokenOperation extends Row {
   readonly scheme: "apiToken";
   readonly method: "GET";
@@ -242,9 +221,6 @@ export interface TokenOperation extends Row {
   readonly handle: (input: OperationInput & Held) => Promise<OperationResult>;
 }
 
-/**
-A row behind a request gate, over the session a bearer holds.
-*/
 export interface SessionOperation extends Row {
   readonly scheme: "session";
   readonly gate: SessionGateName;
@@ -318,10 +294,6 @@ interface RowSpec<
   readonly repeats?: Repeats;
 }
 
-/**
- * The parsed path parameters and query a `run` is handed, and the
- * request's connecting address.
- */
 interface Parsed<
   Params extends z.core.$ZodLooseShape,
   Query extends z.core.$ZodLooseShape,
@@ -332,9 +304,6 @@ interface Parsed<
   readonly ifNoneMatch: string | undefined;
 }
 
-/**
-What a row that takes a body is handed besides: the body, parsed.
-*/
 interface WithBody<Body extends z.core.$ZodLooseShape> {
   readonly body: z.output<StrictObject<Body>>;
 }
@@ -349,9 +318,6 @@ interface Named {
   readonly repeats?: Repeats;
 }
 
-/**
-The codes a row names as its own: none when it names none.
-*/
 function problemsOf(spec: Named): readonly RowProblem[] {
   return spec.problems ?? [];
 }
@@ -376,9 +342,6 @@ How a row that is handed no key may say a repeat is safe.
 */
 type Unkeyed = Exclude<Repeats, "header-key">;
 
-/**
-A row that takes no body: its `run` is handed none.
-*/
 interface TakesNone<
   Params extends z.core.$ZodLooseShape,
   Query extends z.core.$ZodLooseShape,
@@ -389,9 +352,6 @@ interface TakesNone<
   readonly run: (input: Parsed<Params, Query> & Given) => unknown;
 }
 
-/**
-A row that takes a body: its `run` is handed it, parsed.
-*/
 interface TakesBody<
   Params extends z.core.$ZodLooseShape,
   Query extends z.core.$ZodLooseShape,
@@ -405,9 +365,6 @@ interface TakesBody<
   ) => unknown;
 }
 
-/**
-What a row that creates is handed besides: the press's key.
-*/
 interface WithKey {
   readonly idempotencyKey: string;
 }
@@ -428,17 +385,11 @@ interface TakesKeyed<
   ) => unknown;
 }
 
-/**
-What an open row names besides its spec.
-*/
 interface OpenSpec {
   readonly method: Method;
   readonly response: z.ZodType;
 }
 
-/**
-What a session row names besides its spec.
-*/
 interface SessionSpec extends OpenSpec {
   readonly gate: SessionGateName;
   /**
@@ -518,12 +469,14 @@ async function partsOf(
   bytes: Uint8Array<ArrayBuffer>,
   type: string | undefined,
 ): Promise<unknown> {
+  let parts: unknown;
   try {
     const headers = { "content-type": String(type) };
-    return byName(await new Response(bytes, { headers }).formData());
+    parts = byName(await new Response(bytes, { headers }).formData());
   } catch {
-    return undefined;
+    // Not the form `type` says: `parts` stays undefined.
   }
+  return parts;
 }
 
 /**
@@ -746,9 +699,6 @@ function handlerOf<
     );
 }
 
-/**
-What every row keeps, from its spec.
-*/
 function rowOf<
   Params extends z.core.$ZodLooseShape,
   Query extends z.core.$ZodLooseShape,
@@ -788,9 +738,6 @@ interface Builder<Spec, Given, Built> {
   ): Built;
 }
 
-/**
-What every row that may take a body keeps, besides its scheme's own fields.
-*/
 type Common = ReturnType<typeof rowOf> & {
   readonly method: Method;
   readonly body: z.ZodType | undefined;
@@ -910,9 +857,6 @@ export function signedInRead<
   } as const;
 }
 
-/**
-A read of the runner's own that takes nothing.
-*/
 export function ownRead() {
   return signedInRead({}, {});
 }

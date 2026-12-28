@@ -241,8 +241,12 @@ _How (2026-11-03):_
   through the debugger protocol, which the CSP does not govern. Nothing
   is injected into the app's pages before the end of the test.
 - **The walk.** `next()` from the top until "end of document", which is
-  where Guidepup wraps to the start. It is capped at 1,500 phrases; the
-  longest page today, `/open-source`, is about 1,100.
+  where Guidepup wraps to the start. It is capped at 1,500 phrases, and a
+  transcript that reaches the cap says so in its last line (#1464).
+- **Live state.** Guidepup reads a control's state from its markup, so
+  the markup is made to follow the page while it reads: `checked`, a
+  select's pick, a textarea's text, and a closed `<details>`, whose
+  content is not said (#582, #1464).
 - **What is normalized.** ULIDs, day and month names, and numbers, which
   are seeded handles, counts, times and dates. Heading levels and list
   positions stay. A transcript records what is said and in what order;

@@ -72,7 +72,7 @@ export async function feedPlace({
 }
 
 /**
-The match as the wire says it, or nothing when there was no reading.
+The result as the wire says it, or an empty `data` when there is none.
 */
 function wornNowOf(result: ConsensusResult | undefined): WireWorn {
   if (result === undefined) return { data: {} };

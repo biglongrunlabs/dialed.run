@@ -87,8 +87,8 @@ export function AuthPage(
   */
     notice?: ReactNode;
     /**
-  Au1's legal line, at micro, above the cross-link.
-  */
+     * Au2's legal lines (`AuthLegal`), at micro, above the cross-link.
+     */
     legal?: ReactNode;
     /**
      * The link to the other page. Absent on Au7: *"No cross-link: a
@@ -115,16 +115,18 @@ export function AuthPage(
   // The slots (notice, legal, cross-link, Turnstile, request link) are read
   // off `props` where they are placed; the rest are the page's own.
   const { heading, submitLabel, pendingLabel, form, cause } = props;
-  const { band, google, pressForm } = useOneBand(
+  const { band, google, isFormLast, pressForm } = useOneBand(
     authFailure(form.failure, cause, props.kicker),
     props.google,
   );
   // Item 23: "D4's band on Au1, over the empty form". Neither the form's
   // band nor Google's speaks for it — there is nothing to try again — so
   // the status region says the notice's own words. A closed account never
-  // has a band beside it: the ban gate's refusal draws none, and Google's
-  // closed return is cleared by the submit any band would come from.
-  const isClosed = google.closed || isAccountClosed(form.failure, cause);
+  // has a band beside it: the ban gate's refusal draws none and goes once
+  // Google is pressed after it, and Google's closed return is cleared by
+  // the submit any band would come from.
+  const isClosed =
+    google.closed || (isFormLast && isAccountClosed(form.failure, cause));
   const isRetry = band !== undefined && band.retry !== false;
   const said = isClosed
     ? CLOSED_SAID
@@ -166,13 +168,9 @@ export function AuthPage(
             summaryRef={form.summaryRef}
           />
           {props.children}
-          {/* The form band with Auth's two words (round 22): "Not signed
-                in", not "Nothing saved". Same block, same place, and no
-                button of its own (round 47 #121): the retry is the
-                primary below it. Au4: *"the primary's label becomes Try
-                again (same cell, width fixed) and takes focus."* A refusal
-                no retry can change (under 18, round 35 #56c) keeps the
-                primary's own label and moves focus nowhere. */}
+          {/* The form band has no button of its own: the primary below becomes
+              Try again and takes focus. A refusal no retry can change (`retry:
+              false`) keeps the primary's own label and moves focus nowhere. */}
           {band === undefined ? undefined : (
             <FailureBand
               kicker={band.kicker}
@@ -222,11 +220,17 @@ function useOneBand(
 ): {
   band: AuthBand | undefined;
   google: GoogleSignIn;
+  /**
+  Whether what the form said still stands: Google was not pressed after it.
+  */
+  isFormLast: boolean;
   pressForm: () => void;
 } {
   const [pressed, setPressed] = useState<"form" | "google">();
+  const isFormLast = pressed !== "google";
   return {
-    band: pressed === "google" ? undefined : formBand,
+    band: isFormLast ? formBand : undefined,
+    isFormLast,
     google: {
       ...google,
       failure: pressed === "form" ? undefined : google.failure,
@@ -250,17 +254,12 @@ function useOneBand(
 export const SIGN_UP_CLOSED_HERE = "Sign-up closed here";
 
 /**
- * Au2 when the request is placed in a state sign-up is closed in (D-141,
- * R-159; round 39 #69): *"We know the place when the page loads, so
- * letting someone type their birth date, email and password only to be
- * refused costs them and buys nothing."* In place of the form, Turnstile
- * and Google, the refusal's band — the same sentence, so the refusal a
- * runner may still meet later never says something new — under SIGN-UP
- * CLOSED HERE, then Ask for access (Au5, which takes the request and tags
- * its state) and the cross-link to log in. Nothing to retry.
+ * Au2 when the request is placed in a state sign-up is closed in (D-141): said
+ * on load, so nobody types their details only to be refused. In place of the
+ * form it shows the refusal's own sentence, then Ask for access and the
+ * cross-link.
  *
- * The refusals stay (`regionRefused`, Google's REGION_BLOCKED) for a
- * place that changes between load and submit.
+ * The refusals at submit stay, for a place that changes after load.
  */
 export function SignUpClosedHere({
   heading,
@@ -300,11 +299,9 @@ export function SignUpClosedHere({
 }
 
 /**
- * Item 23's notice as the status region says it: the kicker alone. The
- * band above the form carries the sentence and both appeal lines, and a
- * screen reader in browse mode reads the band; the region saying them all
- * again had them heard twice. The band draws its kicker for the eye only
- * (`AccountClosed`, #1547), so the kicker is heard once too, from here.
+ * The closed-account notice as the status region says it: the kicker alone. The
+ * band above the form carries the rest, and a reader in browse mode reads it
+ * there, so the region saying it all would be heard twice.
  */
 const CLOSED_SAID = `${ACCOUNT_CLOSED_COPY.kicker}.`;
 
@@ -339,11 +336,8 @@ function OrDivider(): JSX.Element {
 }
 
 /**
- * The cross-link, so neither page hard-codes the other's path.
- *
- * *"Cross-link is a text link, pinned to the foot."* The prompt is quiet
- * and the link is ink, bold, underlined — never pink, which is the
- * product's own verbs and not a way between two forms.
+ * The cross-link between the two forms. Never pink, which is for the product's
+ * own verbs.
  */
 export function AuthCrossLink({
   prompt,
@@ -380,8 +374,8 @@ export function AuthCrossLink({
 }
 
 /**
- * Au2's cross-link, which Au7 does not have: *"No cross-link: a signed-out
- * runner has an account."*
+ * Log-in's cross-link. None when a form was carried here (Au7): a signed-out
+ * runner has an account.
  */
 export function LoginCrossLink({
   carried,
@@ -402,15 +396,10 @@ export function LoginCrossLink({
 }
 
 /**
- * The lines under Au2 (ACC-6, ACC-13; round 27 #12; D-52, D-71): micro,
- * muted, above the cross-link — the terms line, linking the Terms and the
- * policy, and the age line. Never under Au1 (D-52). No checkbox: creating
- * the account is the acceptance, and the server records the terms'
- * version and when as the account is made (`account/terms/terms-acceptance`).
- *
- * The terms line ends with D-108 E's disclosure (round 32, frame 2b): one
- * sentence, no checkbox and no onboarding step. "Settings" is not a link
- * on the board, and a visitor without an account has no Settings to open.
+ * The lines under Au2: the terms line, ending in the anonymous-totals
+ * disclosure (D-108), and the age line. Never under Au1 (D-52). No checkbox:
+ * creating the account is the acceptance, and the server records the terms'
+ * version as the account is made.
  */
 export function AuthLegal(): JSX.Element {
   return (
@@ -434,8 +423,7 @@ export function AuthLegal(): JSX.Element {
 const INLINE_LINK = "text-ink underline underline-offset-4";
 
 /**
- * Au2's anonymous-totals sentence (D-108 E): round 32's, as Round 71 · 422
- * reworded it for a visitor who has not met "the guides" yet.
+ * Au2's anonymous-totals disclosure (D-108).
  */
 export const TOTALS_LINE =
   "Your runs count, without your name, in anonymous totals like the weather guides. You can turn that off in Settings.";
@@ -449,20 +437,13 @@ function backTo(carried: CarriedForm): string {
 }
 
 /**
- * Au7's notice: *"an ink block (square, --hiviz-text eyebrow on ink only)
- * — a statement, not an error, so no yellow and no band."*
- *
- * It names where Log in returns, not why the session died, and says that
- * what was typed is gone: the form is not restored (D-155, the D-102
- * shape; the board's "What you entered is kept" is a design delta).
- * Rendered only when a form was carried: *"Arrival with nothing carried
- * shows no notice at all — just Au2."*
+ * Au7's notice names where Log in returns, not why the session died, and says
+ * that what was typed is gone: the form is not restored (D-155). Shown only
+ * when a form was carried.
  */
 /**
- * The ids of Au7's kicker and sentence, which the Password field is
- * described by, kicker first: focus lands in Password on arrival and skips
- * the notice above the heading, so it is heard "You were signed out. Log
- * in and you're back on your run…" (#1637 A49).
+ * The Password field is described by these, kicker first: focus lands there on
+ * arrival and skips the notice above the heading.
  */
 export const SESSION_NOTICE_IDS = {
   kicker: "session-notice-kicker",
@@ -485,7 +466,7 @@ export function SessionNotice({
         step="xs"
         className="text-hiviz-text"
       >
-        You were signed out
+        You were logged out
       </Mono>
       {/* One string, so the sentence is one run of text and not three. */}
       <span id={SESSION_NOTICE_IDS.sentence} className="text-body">
@@ -539,10 +520,8 @@ export function BirthDateField({
 }
 
 /**
- * Au2's first field, above email and Google (round 26 #20): INVITE CODE,
- * filled from `/join?code=`, under the board's one line saying why. Not
- * drawn at all when invite-only is off — the one flag (`lib/contracts/access.ts`)
- * removes it and `RequestAccessLink` together.
+ * Au2's first field, filled from `/join?code=`. Not drawn when invite-only is
+ * off (`IS_INVITE_ONLY`), as `RequestAccessLink` is not.
  */
 export function InviteCodeField({
   form,
@@ -570,10 +549,8 @@ export function InviteCodeField({
 }
 
 /**
- * The invite code's one line saying why, under Au2's title (Round 55 ·
- * 178): TYPE.small in `--quiet`, 8 under the title — the panel's 28
- * between header and form, less 20. Goes with the field when the flag is
- * off.
+ * Why there is an invite code. Goes with the field when the flag is off. The
+ * negative margin brings the panel's 28 gap to 8.
  */
 export function InviteOnlyLine({
   isInviteOnly = IS_INVITE_ONLY,
@@ -614,10 +591,8 @@ export function RequestAccessLink({
 }
 
 /**
- * Email then password — everything sign-up asks for since round 26 #7 took
- * the name to O0, and everything log-in has ever asked for. One component
- * because the two forms are now the same two fields, differing only in what
- * the password field says about itself.
+ * Email then password, for both forms; they differ only in what the password
+ * field says about itself.
  */
 export function CredentialFields({
   form,
@@ -699,13 +674,9 @@ function ForgotLink(): JSX.Element {
 }
 
 /**
- * `useFormSubmit`, keeping what the last failed submit threw.
- *
- * The hook classifies a throw into network / server / session, which is
- * every other form's whole need; Au4 also tells a rate limit apart from a
- * fault, and that fact is on the error. So the action is wrapped to keep
- * it, and nothing else about the hook changes — the same schema, the same
- * announce-then-move, the same double-submit guard.
+ * `useFormSubmit`, keeping what the last failed submit threw: the hook keeps
+ * only the kind of failure, and Au4 also tells a rate limit from a fault, which
+ * only the error says.
  */
 export function useAuthForm<TSchema extends z.ZodType>({
   schema,

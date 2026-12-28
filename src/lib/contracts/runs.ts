@@ -92,7 +92,13 @@ export function runDraftSchema() {
     lng: longitudeSchema().optional(),
     indoor: z.boolean().default(false),
     effort: effortSchema.optional(),
-    title: z.string().min(1, "Give the run a name.").max(RUN_TITLE_MAX),
+    title: z
+      .string()
+      .min(1, "Give the run a title.")
+      .max(
+        RUN_TITLE_MAX,
+        `Keep the title to ${String(RUN_TITLE_MAX)} characters.`,
+      ),
     // Read from an uploaded file only (D-111). `durationS` is elapsed time and
     // keeps running through a pause; `movingS` is the time spent moving. An
     // indoor run and a manual one carry neither, and a file that cannot say
@@ -159,9 +165,8 @@ export interface ParseTally {
 }
 
 /**
- * Every import path (file parser now; Polar/Fitbit later) produces this.
- * The import consumer hands a tally in and logs it beside the outcome; a
- * test that has no use for one leaves it out.
+ * What each run-file parser is. The import consumer hands a tally in and logs
+ * it beside the outcome.
  */
 export interface RunSource {
   readonly kind: "fit" | "gpx" | "tcx";

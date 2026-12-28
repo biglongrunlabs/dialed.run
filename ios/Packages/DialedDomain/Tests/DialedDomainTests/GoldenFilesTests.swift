@@ -6,7 +6,10 @@ struct GoldenFilesTests {
   @Test func `every group of every file is read`() throws {
     try expectAllRead(Golden<MeasuresFile>("measures"))
     try expectAllRead(Golden<TemperatureFile>("temperature"))
+    try expectAllRead(Golden<CallFile>("call"))
+    try expectAllRead(Golden<ClosetFile>("closet"))
     try expectAllRead(Golden<DaysFile>("days"))
+    try expectAllRead(Golden<FeedFile>("feed"))
     try expectAllRead(Golden<AudienceFile>("audience"))
     try expectAllRead(Golden<VerdictsFile>("verdicts"))
   }
@@ -17,7 +20,10 @@ struct GoldenFilesTests {
     )
     #expect(
       Set(files.map(\.lastPathComponent))
-        == ["measures.json", "temperature.json", "days.json", "audience.json", "verdicts.json"]
+        == [
+          "audience.json", "call.json", "closet.json", "conditions.json", "days.json", "feed.json",
+          "measures.json", "temperature.json", "verdicts.json"
+        ]
     )
   }
 
