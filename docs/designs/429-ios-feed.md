@@ -27,9 +27,18 @@ views, and one `FeedScreen` that 428's tab table takes. Four steps, each usable.
   as many pages as were shown. New runs go in above the one being read, which stays where it is;
   at the top of the feed they are seen. A failure keeps what is shown.
 - **Every post is laid out** (`VStack`, not `LazyVStack`). A lazy column guesses
-  the heights it has not drawn, and part of the way down 20 posts it sometimes
-  never settled, so the app stopped answering. Photos are what a long feed costs,
-  and a slot far from view keeps none (design 413).
+  the heights it has not drawn, and part of the way down 20 posts it never
+  settled while something read the whole screen, as an assistive technology does,
+  so the app stopped answering. Seen with XCTest reading, not yet tried with
+  VoiceOver. Photos are what a long feed costs, and a slot far from view keeps
+  none (design 413).
+- **`FeedSettlesTests` needs the simulator's reading on.** SwiftUI gives a
+  hosted test nothing to read until then. `ios/scripts/test-hosted` turns on
+  `ApplicationAccessibilityEnabled` in `com.apple.Accessibility`, and puts it
+  back after. Apple does not document that setting. If an iOS drops it, the test
+  fails and says nothing was read, as it does when run from Xcode.
+- A post held down lifts off the page with the page's ground and a margin behind
+  it, so nothing shows through its words.
 - A photo that failed is asked for again after each read that works.
 - Press and hold on another runner's post offers Report (round 72, 7g). The
   runner's own post has no menu: its one action is at the end of its page.

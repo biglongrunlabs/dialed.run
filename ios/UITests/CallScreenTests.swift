@@ -137,6 +137,13 @@ final class CallScreenTests: XCTestCase {
     let last = page.button("Other time").frame
     XCTAssertEqual(page.timePicker.frame.midY, last.midY, accuracy: 2, "the time is on its own row")
     keepScreenshot(of: page.app, "the hour's sheet")
+    // A row wider than the sheet widens the whole sheet, past both its edges.
+    let inside = page.app.frame.insetBy(dx: 20, dy: 0)
+    for name in ["Today", "Tomorrow", "Show this hour"] {
+      let frame = page.button(name).frame
+      XCTAssertGreaterThanOrEqual(frame.minX, inside.minX, "\(name) starts inside the sheet")
+      XCTAssertLessThanOrEqual(frame.maxX, inside.maxX, "\(name) ends inside the sheet")
+    }
     page.button("Today").tap()
     now.tap()
     XCTAssertTrue(page.button("Tomorrow, 6:15 AM").exists, "nothing asked yet")

@@ -11,6 +11,10 @@ import UIKit
 /// place down it the feed is read again, with a signal and without, and
 /// covered, and each time the app has to answer again.
 ///
+/// It is read all the way, as an assistive technology reads it. A lazy column
+/// freezes only when it is. SwiftUI has nothing to read until the simulator's
+/// own reading is on, which `ios/scripts/test-hosted` turns on.
+///
 /// A layout that never settles keeps the main thread for good, so no test of it
 /// would end. The watch ends the app instead, which fails the test.
 @MainActor
@@ -31,24 +35,26 @@ struct FeedSettlesTests {
 
     var offset = -feed.adjustedContentInset.top
     var stops = 0
+    var heard = 0
     while offset <= feed.contentSize.height - feed.bounds.height {
       watch.place = "\(offset) points down"
       feed.setContentOffset(CGPoint(x: 0, y: offset), animated: false)
-      try await rest(window, watch)
+      heard += try await rest(window, watch)
       for _ in ["no signal", "signal"] {
         await home.pageClosed()
-        try await rest(window, watch)
+        heard += try await rest(window, watch)
       }
       let page = UIViewController()
       page.view.backgroundColor = .systemBackground
       window.rootViewController?.present(page, animated: false)
-      try await rest(window, watch)
+      heard += try await rest(window, watch)
       window.rootViewController?.dismiss(animated: false)
-      try await rest(window, watch)
+      heard += try await rest(window, watch)
       offset += 200
       stops += 1
     }
     #expect(stops > 20, "stops down the feed")
+    #expect(heard > stops, "Nothing was read. Run this with ios/scripts/test-hosted.")
   }
 
   private func signedIn(_ root: CompositionRoot, _ home: HomeModel) -> some View {
@@ -76,24 +82,23 @@ struct FeedSettlesTests {
     [view as? UIScrollView].compactMap(\.self) + view.subviews.flatMap(scrollViews)
   }
 
-  /// Time for what changed to be laid out, and then every element read, as an
-  /// assistive technology does.
-  private func rest(_ window: UIWindow, _ watch: MainThreadWatch) async throws {
+  /// Time for what changed to be laid out, and then every element read. Says
+  /// how many had something to say.
+  private func rest(_ window: UIWindow, _ watch: MainThreadWatch) async throws -> Int {
     try await Task.sleep(for: .milliseconds(250))
-    readElements(of: window)
+    let heard = readElements(of: window)
     watch.answered()
+    return heard
   }
 
-  private func readElements(of element: NSObject) {
+  private func readElements(of element: NSObject) -> Int {
+    let isHeard = element.isAccessibilityElement && !element.accessibilityFrame.isEmpty
+      && element.accessibilityLabel?.isEmpty == false
     let count = element.accessibilityElementCount()
-    if count != NSNotFound {
-      for case let child as NSObject in (0 ..< count).map(element.accessibilityElement(at:)) {
-        readElements(of: child)
-      }
-    }
-    if let view = element as? UIView {
-      view.subviews.forEach(readElements)
-    }
+    let children = count == NSNotFound
+      ? [] : (0 ..< count).compactMap { element.accessibilityElement(at: $0) as? NSObject }
+    let views = (element as? UIView)?.subviews ?? []
+    return (children + views).map(readElements).reduce(isHeard ? 1 : 0, +)
   }
 }
 

@@ -53,7 +53,8 @@ public struct ChoiceChips<Field: FormFieldName, Value: Hashable>: View {
 }
 
 /// Two to four short answers in one track, for a choice that acts as it changes.
-/// Where they don't fit side by side they are in two rows.
+/// Where they don't fit side by side they are two to a row, and one to a row
+/// where two don't fit.
 public struct Segmented<Value: Hashable>: View {
   private let label: CopyKey
   private let choices: [Choice<Value>]
@@ -68,9 +69,8 @@ public struct Segmented<Value: Hashable>: View {
   public var body: some View {
     ViewThatFits(in: .horizontal) {
       row(choices)
-      VStack(spacing: Space.step1) {
-        ForEach(pairs, id: \.first?.id) { pair in row(pair) }
-      }
+      rows(of: 2)
+      rows(of: 1)
     }
     .padding(Space.step1)
     .background(.role(Role.tint), in: .rect(cornerRadius: Height.target / 2 + Space.step1))
@@ -78,9 +78,12 @@ public struct Segmented<Value: Hashable>: View {
     .accessibilityLabel(label.text)
   }
 
-  private var pairs: [[Choice<Value>]] {
-    stride(from: 0, to: choices.count, by: 2).map { start in
-      Array(choices[start ..< min(start + 2, choices.count)])
+  private func rows(of count: Int) -> some View {
+    let rows = stride(from: 0, to: choices.count, by: count).map { start in
+      Array(choices[start ..< min(start + count, choices.count)])
+    }
+    return VStack(spacing: Space.step1) {
+      ForEach(rows, id: \.first?.id) { choices in row(choices) }
     }
   }
 
