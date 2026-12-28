@@ -10,17 +10,22 @@ import type { SQL } from "drizzle-orm";
 
 import { gaveUpClear, gaveUpUpsert } from "../ops/gave-up";
 import { gaveUp, idempotencyKeys, imports, runs } from "../../db/schema-core";
-import { primaryCoreDb } from "../../env";
+import { primaryCoreDb, type PrimaryCoreDb } from "../../env";
 import { pinPrimary } from "../../lib/sql/d1-session";
-import type { ManualSky } from "../../lib/contracts";
+import type { ManualSky, WeatherObservation } from "../../lib/contracts";
 import { ulidSchema, type Ulid } from "../../lib/ids";
-import { isWeatherBudgetSpent, runnerWeatherBudget } from "./budget";
+import { runnerWeatherBudget } from "./budget";
 import type { SpendWeatherCall } from "./budget";
 import { weatherProvider } from "./provider";
 import {
   clearWeatherHalves,
   weatherHalfStatements,
 } from "./run-conditions-copy";
+import {
+  sampleFailure,
+  type SampleFailure,
+  type SampleFailureCode,
+} from "./sample-failure";
 import {
   runHourKeys,
   lastSampledHourBucket,
@@ -90,12 +95,19 @@ const WEATHER_LATE_TRY_REASON =
  * (`gaveUpUpsert`), so a retried run counts one more, not five.
  */
 function giveUpFact(age: number): { reason: string; tries: number } {
-  return age < FAIL_AFTER_SECONDS + HOUR_SECONDS
-    ? {
+  return isLateTry(age)
+    ? { reason: WEATHER_LATE_TRY_REASON, tries: 1 }
+    : {
         reason: WEATHER_GAVE_UP_REASON,
         tries: FAIL_AFTER_SECONDS / HOUR_SECONDS,
-      }
-    : { reason: WEATHER_LATE_TRY_REASON, tries: 1 };
+      };
+}
+
+/**
+Whether a run failed at this age had one try, not the window's five.
+*/
+function isLateTry(age: number): boolean {
+  return age >= FAIL_AFTER_SECONDS + HOUR_SECONDS;
 }
 
 /**
@@ -203,12 +215,19 @@ type AttachOutcome =
   | "skipped-not-found";
 
 /**
+An attempt's outcome, and what failed when that left it `pending`.
+*/
+type Attempt =
+  | { readonly outcome: Exclude<AttachOutcome, "pending"> }
+  | { readonly outcome: "pending"; readonly failure: SampleFailureCode };
+
+/**
  * Core idempotent unit. Returns what happened rather than throwing on a
  * degraded path — only genuinely unexpected errors (e.g. a DB failure)
  * propagate; a weather-provider outage never does (law 5).
  */
 // fallow-ignore-next-line code-duplication -- the same one-line run read with different failure handling: one warns and skips, the other throws
-async function resolveAndAttach(runId: Ulid): Promise<AttachOutcome> {
+async function resolveAndAttach(runId: Ulid): Promise<Attempt> {
   // The cache read decides whether to fetch and what the run links to, so
   // it reads the primary (D-123, design 143); outside a request it is
   // the primary anyway.
@@ -220,17 +239,17 @@ async function resolveAndAttach(runId: Ulid): Promise<AttachOutcome> {
     .limit(1);
   if (!run) {
     console.warn("[weather] attach: run not found", { runId });
-    return "skipped-not-found";
+    return { outcome: "skipped-not-found" };
   }
   if (isResolved(run.weatherStatus)) {
-    return "skipped-resolved";
+    return { outcome: "skipped-resolved" };
   }
   if (run.indoor || run.lat === null || run.lng === null) {
     console.warn("[weather] attach: no-op (indoor or no location)", {
       runId,
       indoor: run.indoor,
     });
-    return "skipped-no-location";
+    return { outcome: "skipped-no-location" };
   }
 
   // The run's own band, if its runner set one, is its conditions — the
@@ -239,7 +258,7 @@ async function resolveAndAttach(runId: Ulid): Promise<AttachOutcome> {
   // the band landed) settles as `manual` rather than fetching over it.
   if ((await findManualBand(runId)) !== undefined) {
     await setStatus(runId, "manual");
-    return "manual";
+    return { outcome: "manual" };
   }
 
   // Only the hours that have settled (D-156). They are a prefix of the
@@ -249,66 +268,103 @@ async function resolveAndAttach(runId: Ulid): Promise<AttachOutcome> {
   const keys = runHourKeys(run.lat, run.lng, run.startedAt, run.durationS);
   const now = nowSeconds();
   const settled = keys.filter((key) => settlesAt(key.hourBucket) <= now);
-  let outcome: AttachOutcome =
-    settled.length === keys.length ? "attached" : "awaiting-hours";
-  try {
-    // Sample every hour the run spans, not just its start.
-    //
-    // A 9-11am run resolved only at 09:00 is remembered as a 4 degree run
-    // even if it finished at 12. The verdict covers the whole run, so the
-    // model would learn that 4 degrees means overdressed — which poisons
-    // the signal the call epic is built on rather than merely displaying a
-    // stale number. People also judge an outfit by the extremes, not the
-    // mean, which is why entry_tags already has cold_first_mile and
-    // overheated_late.
-    //
-    // No schema change: observations are already cached per rounded
-    // hour, so "the conditions across a run" is derivable at read time
-    // from started_at + duration_s. What was missing was resolving the
-    // later hours at all. The run still links to its starting hour, so
-    // every existing reader is unaffected.
-    await sampleRunHours(
-      settled,
-      { lat: run.lat, lng: run.lng, startedAt: run.startedAt },
-      runnerWeatherBudget(run.userId),
+  let attempt: Attempt = {
+    outcome: settled.length === keys.length ? "attached" : "awaiting-hours",
+  };
+  // Sample every hour the run spans, not just its start.
+  //
+  // A 9-11am run resolved only at 09:00 is remembered as a 4 degree run
+  // even if it finished at 12. The verdict covers the whole run, so the
+  // model would learn that 4 degrees means overdressed — which poisons
+  // the signal the call epic is built on rather than merely displaying a
+  // stale number. People also judge an outfit by the extremes, not the
+  // mean, which is why entry_tags already has cold_first_mile and
+  // overheated_late.
+  //
+  // No schema change: observations are already cached per rounded
+  // hour, so "the conditions across a run" is derivable at read time
+  // from started_at + duration_s. What was missing was resolving the
+  // later hours at all. The run still links to its starting hour, so
+  // every existing reader is unaffected.
+  const failure = await sampleRunHours(
+    settled,
+    { lat: run.lat, lng: run.lng, startedAt: run.startedAt },
+    runnerWeatherBudget(run.userId),
+  );
+  if (failure !== undefined) {
+    // No run id, place or message (#1889): what failed and how long it ran.
+    console.warn(
+      "[weather] attach: no weather fetched, marking pending",
+      failure,
     );
-  } catch (error) {
-    console.warn("[weather] attach: provider call failed, marking pending", {
-      runId,
-      error: error instanceof Error ? error.message : String(error),
-    });
-    outcome = isWeatherBudgetSpent(error) ? "budget-spent" : "pending";
+    attempt =
+      failure.code === "budget-spent"
+        ? { outcome: "budget-spent" }
+        : { outcome: "pending", failure: failure.code };
   }
-  await setStatus(runId, outcome === "attached" ? "attached" : "pending", run);
-  return outcome;
+  await setStatus(
+    runId,
+    attempt.outcome === "attached" ? "attached" : "pending",
+    run,
+  );
+  return attempt;
 }
 
 /**
- * Fetch each hour not cached yet. Each fetch is counted against the run's
- * runner's day's budget first (SA-M13), whether the runner or the hourly
- * retry asks; a spent budget throws, and the run stays `pending` as it
+ * Fetch each hour not cached yet, up to the first that fails, and hand
+ * back that failure. Each fetch is counted against the run's runner's
+ * day's budget first (SA-M13), whether the runner or the hourly retry
+ * asks; a spent budget is a failure too, and the run stays `pending` as it
  * does when the provider is down.
  */
 async function sampleRunHours(
   keys: readonly CacheKey[],
   run: Readonly<{ lat: number; lng: number; startedAt: number }>,
   spend: SpendWeatherCall,
-): Promise<void> {
+): Promise<SampleFailure | undefined> {
   const provider = weatherProvider();
   for (const [index, hourKey] of keys.entries()) {
+    const at = new Date((run.startedAt + index * HOUR_SECONDS) * 1000);
+    const failure = await sampleHour(hourKey, async () => {
+      const receipt = await spend();
+      return () => provider.observation(receipt, run.lat, run.lng, at);
+    });
+    if (failure !== undefined) return failure;
+  }
+  return undefined;
+}
+
+/**
+ * One hour into the cache, or why not. `pay` counts the request and hands
+ * back the call it paid for. The time a failure took is its own step's, so
+ * a provider's deadline is not blurred by our own reads around it.
+ */
+async function sampleHour(
+  hourKey: CacheKey,
+  pay: () => Promise<() => Promise<WeatherObservation>>,
+): Promise<SampleFailure | undefined> {
+  let isAsking = false;
+  let began = Date.now();
+  try {
     // An hour already cached — by this run's earlier attempt, or by
     // someone else's run at the same place — needs no upstream call.
-    if ((await findObservationRow(hourKey)) !== undefined) continue;
-    const at = new Date((run.startedAt + index * HOUR_SECONDS) * 1000);
-    const observation = await provider.observation(
-      await spend(),
-      run.lat,
-      run.lng,
-      at,
-    );
+    if ((await findObservationRow(hourKey)) !== undefined) return undefined;
+    const ask = await pay();
+    isAsking = true;
+    began = Date.now();
+    const observation = await ask();
+    isAsking = false;
+    began = Date.now();
     // No hour names the run (C1): the row is a shared cache cell, found
     // by place and hour, and a run id on it would outlive the run.
     await upsertRealObservation(hourKey, observation);
+    return undefined;
+  } catch (error) {
+    return sampleFailure(
+      error,
+      isAsking ? "unexpected" : "storage",
+      Date.now() - began,
+    );
   }
 }
 
@@ -318,7 +374,8 @@ async function sampleRunHours(
  * `weather_pending` on provider failure — never throws (law 5).
  */
 export async function attachObservation(runId: Ulid): Promise<AttachOutcome> {
-  return resolveAndAttach(runId);
+  const { outcome } = await resolveAndAttach(runId);
+  return outcome;
 }
 
 /**
@@ -409,17 +466,37 @@ interface RetryCronResult {
  */
 type Report = (error: unknown, context: Record<string, string>) => void;
 
-interface AttachedEach {
+/**
+ * What a pass's attempts came to. A run skipped (gone, settled since the
+ * read, or with no place) is selected and not attempted.
+ */
+interface PassTally {
+  readonly attempted: number;
   readonly attached: number;
+  /**
+  The runs whose attach threw: each is its own Sentry event.
+  */
+  readonly errored: number;
+  /**
+  Every settled hour is in, and one has not settled yet: nothing failed.
+  */
+  readonly awaitingHours: number;
   /**
   The runs only their runner's spent budget held back.
   */
   readonly budgetHeld: ReadonlySet<string>;
+  /**
+  The runs no attempt found settled or gone, the ones that threw included.
+  */
+  readonly unsettled: readonly string[];
+  /**
+  How many attempts each failure left pending, by its code.
+  */
+  readonly failures: Readonly<Record<string, number>>;
 }
 
 /**
- * One attach for each candidate: how many settled, and which only a
- * spent budget held back.
+ * One attach for each candidate, tallied.
  *
  * **The `try` is inside the loop on purpose and must stay there** (#892).
  * A provider failure never reaches it: the attach absorbs that and leaves
@@ -432,22 +509,144 @@ interface AttachedEach {
 async function attachEach(
   runIds: readonly string[],
   report: Report,
-): Promise<AttachedEach> {
-  let attached = 0;
-  const budgetHeld = new Set<string>();
+): Promise<PassTally> {
+  const attempts = new Map<string, Attempt>();
   for (const runId of runIds) {
     try {
-      const outcome = await resolveAndAttach(ulidSchema.parse(runId));
-      if (outcome === "attached" || outcome === "manual") {
-        attached += 1;
-      } else if (outcome === "budget-spent") {
-        budgetHeld.add(runId);
-      }
+      attempts.set(runId, await resolveAndAttach(ulidSchema.parse(runId)));
     } catch (error) {
       report(error, { surface: "weather-retry", runId });
     }
   }
-  return { attached, budgetHeld };
+  const withOutcome = (...outcomes: readonly AttachOutcome[]) =>
+    runIds.filter((runId) => {
+      const attempt = attempts.get(runId);
+      return attempt !== undefined && outcomes.includes(attempt.outcome);
+    });
+  const skipped = withOutcome(
+    "skipped-no-location",
+    "skipped-resolved",
+    "skipped-not-found",
+  );
+  const done = new Set(
+    withOutcome("attached", "manual", "skipped-resolved", "skipped-not-found"),
+  );
+  const failures: Record<string, number> = {};
+  for (const attempt of attempts.values()) {
+    if (attempt.outcome !== "pending") continue;
+    failures[attempt.failure] = (failures[attempt.failure] ?? 0) + 1;
+  }
+  return {
+    attempted: runIds.length - skipped.length,
+    attached: withOutcome("attached", "manual").length,
+    errored: runIds.length - attempts.size,
+    awaitingHours: withOutcome("awaiting-hours").length,
+    budgetHeld: new Set(withOutcome("budget-spent")),
+    unsettled: runIds.filter((runId) => !done.has(runId)),
+    failures,
+  };
+}
+
+/**
+A pending run past its window, and how long that has been open.
+*/
+type Exhausted = Readonly<{ id: string; age: number }>;
+
+/**
+ * Fail the runs whose window has closed, and list them on the Desk's Gave
+ * up. Hands back the ones it failed.
+ */
+async function giveUpOn(
+  db: PrimaryCoreDb,
+  toFail: readonly Exhausted[],
+  budgetHeld: ReadonlySet<string>,
+  now: number,
+): Promise<readonly Exhausted[]> {
+  // Equivalent mutant: skipping this return changes nothing an assertion
+  // can see — an empty `inArray` matches nothing, so the batch below fails
+  // nothing, lists nothing and returns the same empty list. What it
+  // saves is the batch, on a cron that fires every hour.
+  // Stryker disable next-line ConditionalExpression,EqualityOperator,BlockStatement
+  if (toFail.length === 0) {
+    return [];
+  }
+
+  // Failed and on the Desk's Gave up together (R-119), and only what is
+  // still `pending`: a run this pass attached, or one its runner saved a
+  // band for since, is settled and must not be overwritten — nor listed,
+  // so a row this batch wrote for a run it did not fail is taken back in
+  // the same batch. What the update returns is what failed. A run only its
+  // runner's spent budget held back is failed and not listed: it is the
+  // runner's to set or try again, not the system's give-up.
+  const toFailIds = toFail.map((c) => c.id);
+  const stillPending = and(
+    inArray(runs.id, toFailIds),
+    eq(runs.weatherStatus, "pending"),
+  );
+  const notFailed = db
+    .select({ id: runs.id })
+    .from(runs)
+    .where(and(inArray(runs.id, toFailIds), ne(runs.weatherStatus, "failed")));
+  const listedButNotFailed = and(
+    eq(gaveUp.kind, "weather"),
+    inArray(gaveUp.subjectId, notFailed),
+  );
+  const [failed] = await db.batch([
+    // batch-unguarded -- a run that settled since the read is not failed, and
+    // the last statement takes back the Gave-up row listed for it
+    db
+      .update(runs)
+      .set({ weatherStatus: "failed" })
+      .where(stillPending)
+      .returning({ id: runs.id }),
+    ...toFail
+      .filter((c) => !budgetHeld.has(c.id))
+      .map((c) =>
+        gaveUpUpsert(
+          db,
+          { kind: "weather", subjectId: c.id, ...giveUpFact(c.age) },
+          now,
+          // Only while its run is there: a run deleted since the read has
+          // had its row cleared in the batch that deleted it, and a row
+          // written after that would name nothing.
+          sql`EXISTS (SELECT 1 FROM ${runs} WHERE ${runs.id} = ${c.id})`,
+        ),
+      ),
+    // batch-unguarded -- the take-back for runs that settled since the read:
+    // when every listed run did fail there is nothing to take back
+    db.delete(gaveUp).where(listedButNotFailed),
+  ]);
+  const failedIds = new Set(failed.map((row) => row.id));
+  return toFail.filter((c) => failedIds.has(c.id));
+}
+
+/**
+ * One line for each firing (#1889), so that "the cron ran" and "the cron
+ * recovered a run" are two facts in the log: a firing that found nothing
+ * says so with zeros. Counts and codes alone, never a run or a place, and
+ * one line however many runs were waiting.
+ *
+ * `selected` at `limit` means more may be waiting than this firing took.
+ * `stillPending` is what this pass left waiting, by its own attempts: a
+ * run its runner settles or moves after its attempt is not looked at again.
+ */
+function logPass(
+  selected: number,
+  { budgetHeld, unsettled, ...counts }: PassTally,
+  failed: readonly Exhausted[],
+): void {
+  const failedIds = new Set(failed.map(({ id }) => id));
+  console.log("[weather] retry cron: pass done", {
+    limit: RETRY_BATCH_SIZE,
+    selected,
+    ...counts,
+    budgetDenied: budgetHeld.size,
+    stillPending: unsettled.filter((id) => !failedIds.has(id)).length,
+    markedFailed: failed.length,
+    // Of those, the ones that had a single try: a run logged by hand after
+    // its window had closed, or an operator's Retry (`giveUpFact`).
+    failedOnOneTry: failed.filter(({ age }) => isLateTry(age)).length,
+  });
 }
 
 /**
@@ -511,71 +710,17 @@ export async function retryPendingWeather(
   // until it settles, and settling it below writes a fresh one.
   const runIds = candidates.map((candidate) => candidate.id);
   await clearWeatherHalves(db, runIds);
-  const { attached, budgetHeld } = await attachEach(runIds, report);
+  const tally = await attachEach(runIds, report);
 
   const now = nowSeconds();
   const toFail = candidates
     .map((c) => ({ id: c.id, age: now - windowOpensAt(c) }))
     .filter((c) => c.age >= FAIL_AFTER_SECONDS);
-  // Equivalent mutant: skipping this return changes nothing an assertion
-  // can see — an empty `inArray` matches nothing, so the batch below fails
-  // nothing, lists nothing and returns the same zero. What it saves is the
-  // batch, on a cron that fires every hour.
-  // Stryker disable next-line ConditionalExpression,EqualityOperator,BlockStatement
-  if (toFail.length === 0) {
-    return { claimed: candidates.length, attached, failed: 0 };
-  }
-
-  // Failed and on the Desk's Gave up together (R-119), and only what is
-  // still `pending`: a run this pass attached, or one its runner saved a
-  // band for since, is settled and must not be overwritten — nor listed,
-  // so a row this batch wrote for a run it did not fail is taken back in
-  // the same batch. What the update returns is what failed. A run only its
-  // runner's spent budget held back is failed and not listed: it is the
-  // runner's to set or try again, not the system's give-up.
-  const toFailIds = toFail.map((c) => c.id);
-  const stillPending = and(
-    inArray(runs.id, toFailIds),
-    eq(runs.weatherStatus, "pending"),
-  );
-  const notFailed = db
-    .select({ id: runs.id })
-    .from(runs)
-    .where(and(inArray(runs.id, toFailIds), ne(runs.weatherStatus, "failed")));
-  const listedButNotFailed = and(
-    eq(gaveUp.kind, "weather"),
-    inArray(gaveUp.subjectId, notFailed),
-  );
-  const [failed] = await db.batch([
-    // batch-unguarded -- a run that settled since the read is not failed, and
-    // the last statement takes back the Gave-up row listed for it
-    db
-      .update(runs)
-      .set({ weatherStatus: "failed" })
-      .where(stillPending)
-      .returning({ id: runs.id }),
-    ...toFail
-      .filter((c) => !budgetHeld.has(c.id))
-      .map((c) =>
-        gaveUpUpsert(
-          db,
-          { kind: "weather", subjectId: c.id, ...giveUpFact(c.age) },
-          now,
-          // Only while its run is there: a run deleted since the read has
-          // had its row cleared in the batch that deleted it, and a row
-          // written after that would name nothing.
-          sql`EXISTS (SELECT 1 FROM ${runs} WHERE ${runs.id} = ${c.id})`,
-        ),
-      ),
-    // batch-unguarded -- the take-back for runs that settled since the read:
-    // when every listed run did fail there is nothing to take back
-    db.delete(gaveUp).where(listedButNotFailed),
-  ]);
-  const failedIds = failed.map((row) => row.id);
-  if (failedIds.length > 0) {
-    console.warn("[weather] retry cron: exhausted, marking failed", {
-      runIds: failedIds,
-    });
-  }
-  return { claimed: candidates.length, attached, failed: failedIds.length };
+  const failed = await giveUpOn(db, toFail, tally.budgetHeld, now);
+  logPass(runIds.length, tally, failed);
+  return {
+    claimed: candidates.length,
+    attached: tally.attached,
+    failed: failed.length,
+  };
 }

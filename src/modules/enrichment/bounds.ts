@@ -27,6 +27,19 @@ export class PageFetchError extends UpstreamError {
 }
 
 /**
+ * The proxy had no room for the call: too many calls at once or in the
+ * minute (429), or no credits left (402). It says nothing about the page
+ * (#1431), so the product or the link's read is given its proxy call for
+ * the day back, and the hourly sweep tries it again.
+ */
+export class ProxyBusyError extends PageFetchError {
+  constructor(status: number) {
+    super(`Proxy returned ${String(status)}`);
+    this.name = "ProxyBusyError";
+  }
+}
+
+/**
  * The database failed while a proxy call was being counted (#1883): it
  * says nothing about the page, so it is no `PageFetchError`. The queue
  * retries the job, and nothing is recorded against the product or its

@@ -583,7 +583,8 @@ function NoMatches({ onClear }: Readonly<{ onClear: () => void }>) {
         activeOptions={{ exact: true }}
         onClick={onClear}
         // Underlined: inside a sentence, colour alone does not say "link".
-        className="target text-ink underline"
+        data-target="inline"
+        className="text-ink underline"
       >
         Clear filters
       </Link>

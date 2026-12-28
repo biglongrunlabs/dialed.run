@@ -116,7 +116,7 @@ views {
 
           **Bounded.** 50 rows a kind a run, so one kind\'s backlog cannot starve the others; 5 for product links, each of which is many calls.
 
-          **If it fails:** a read, a claim, or the delete of an email already sent that throws ends the day\'s outbox check. The digest\'s other checks still run, the firing\'s check-in closes as an error, and the error is reported once. Nothing fires it again: rows not yet claimed stay due for the next drain of their kind, and rows claimed but not reached wait their backoff, one attempt spent.
+          **If it fails:** a read or a claim that throws ends the day\'s outbox check. The digest\'s other checks still run, the firing\'s check-in closes as an error, and the error is reported once. Nothing fires it again: rows not yet claimed stay due for the next drain of their kind, and rows claimed but not reached wait their backoff, one attempt spent. A throw while one claimed row is worked, the delete of an email already sent included, is reported and costs only that row.
         '''
       }
       // source: src/modules/ops/outbox/outbox.ts workClaimed, workRow, readOutboxRow; src/modules/dispatch/outbox-handlers.ts outboxHandlers

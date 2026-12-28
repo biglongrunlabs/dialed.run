@@ -439,8 +439,13 @@ async function workRow(
   // work is done, and doing it again is the duplicate the mark exists to
   // prevent. Only the delete is owed.
   if (row.sentAt !== null) {
-    await db.delete(outbox).where(eq(outbox.id, row.id));
-    return "settled";
+    try {
+      await db.delete(outbox).where(eq(outbox.id, row.id));
+      return "settled";
+    } catch (error) {
+      report(error, where);
+      return undefined;
+    }
   }
   const read = readOutboxRow(row.kind, row.payload);
   if (!read.ok) {

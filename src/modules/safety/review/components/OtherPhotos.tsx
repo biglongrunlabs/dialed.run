@@ -124,7 +124,7 @@ function MorePhotos({
         <Link
           to="/desk/runners"
           search={{ query: handle, filter: "all" }}
-          className="target text-ink"
+          className="target -my-3.5 flex items-center text-ink"
         >
           {/* The "+" and the dot drawn, not said (#1634 A37's "+",
               #1639 A9's dot): "3 more, Open @x in Runners". */}

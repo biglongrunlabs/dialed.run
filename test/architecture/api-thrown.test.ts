@@ -57,6 +57,7 @@ const NOT_MAPPED = [
   "NotFoundError",
   "NotVisibleError",
   "PageFetchError",
+  "ProxyBusyError",
   "PublicSuffixError",
   "ResetLinkExpired",
   "RunNotFoundError",

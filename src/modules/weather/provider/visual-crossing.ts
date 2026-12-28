@@ -30,12 +30,29 @@ import {
 const TIMEOUT_MS = 10_000;
 
 /**
+ * Why the adapter gave no weather, as a code a log can carry and count:
+ * nothing in it came from the request or the answer but the status.
+ */
+export type UpstreamFailureCode =
+  | "timeout"
+  | "network"
+  | `http-${string}`
+  | "too-large"
+  | "invalid-json"
+  | "invalid-shape"
+  | "no-key";
+
+/**
  * Thrown for any adapter failure (network, timeout, non-2xx, malformed
  * body, missing key). Always a plain caught error for the caller — never a
  * crash — so `attachObservation` can treat it as retryable (CLAUDE.md law 5).
  */
 export class WeatherUnavailableError extends UpstreamError {
-  constructor(message: string, options?: { cause?: unknown }) {
+  constructor(
+    readonly code: UpstreamFailureCode,
+    message: string,
+    options?: { cause?: unknown },
+  ) {
     super("WeatherUnavailableError", message, options);
   }
 }
@@ -199,11 +216,23 @@ async function timelineJson<TSchema extends z.ZodType>(
 }
 
 /**
- * The request itself, under the timeout, with a failure named for what it
- * was. The rejection is named by its kind alone (`TypeError`,
- * `TimeoutError`) and is not kept as the cause: a rejection's message can
- * carry the request's URL, and the URL carries the key.
+ * A request or a body read that was rejected, named for what it was: the
+ * deadline passing, or anything else on the wire. The rejection is named
+ * by its kind alone (`TypeError`, `TimeoutError`) and is not kept as the
+ * cause: a rejection's message can carry the request's URL, and the URL
+ * carries the key.
  */
+function wireFailure(what: string, error: unknown): WeatherUnavailableError {
+  const kind = error instanceof Error ? error.name : typeof error;
+  return new WeatherUnavailableError(
+    kind === "TimeoutError" ? "timeout" : "network",
+    `Visual Crossing ${what} request failed: ${kind}`,
+  );
+}
+
+/**
+The request itself, under the timeout.
+*/
 async function timelineFetch(
   url: URL,
   what: string,
@@ -212,9 +241,43 @@ async function timelineFetch(
   try {
     return await fetchImpl(url, { signal: AbortSignal.timeout(TIMEOUT_MS) });
   } catch (error) {
-    const kind = error instanceof Error ? error.name : typeof error;
+    throw wireFailure(what, error);
+  }
+}
+
+/**
+ * The answer's text, no more of it than `ANSWER_MAX_BYTES`. The deadline
+ * covers the body as well as the headers, so a read can time out here.
+ */
+async function timelineText(response: Response, what: string): Promise<string> {
+  try {
+    return await readCappedText(
+      response,
+      ANSWER_MAX_BYTES,
+      (detail) =>
+        new WeatherUnavailableError(
+          "too-large",
+          `Visual Crossing ${what} response ${detail}`,
+        ),
+    );
+  } catch (error) {
+    throw error instanceof WeatherUnavailableError
+      ? error
+      : wireFailure(what, error);
+  }
+}
+
+/**
+ * The answer as JSON. What `JSON.parse` says is not kept: its message
+ * quotes the body.
+ */
+function timelineParse(answer: string, what: string): unknown {
+  try {
+    return JSON.parse(answer);
+  } catch {
     throw new WeatherUnavailableError(
-      `Visual Crossing ${what} request failed: ${kind}`,
+      "invalid-json",
+      `Visual Crossing ${what} response was not JSON`,
     );
   }
 }
@@ -230,19 +293,15 @@ async function timelineBody<TSchema extends z.ZodType>(
 ): Promise<z.output<TSchema>> {
   if (!response.ok) {
     throw new WeatherUnavailableError(
+      `http-${String(response.status)}`,
       `Visual Crossing ${what} responded ${String(response.status)}`,
     );
   }
-  const answer = await readCappedText(
-    response,
-    ANSWER_MAX_BYTES,
-    (detail) =>
-      new WeatherUnavailableError(`Visual Crossing ${what} response ${detail}`),
-  );
-  const body: unknown = JSON.parse(answer);
+  const body = timelineParse(await timelineText(response, what), what);
   const parsed = schema.safeParse(body);
   if (!parsed.success) {
     throw new WeatherUnavailableError(
+      "invalid-shape",
       `Visual Crossing ${what} response failed validation`,
       { cause: parsed.error },
     );
@@ -259,6 +318,7 @@ async function fetchTimeline(
 ): Promise<WeatherObservation> {
   if (apiKey === undefined || apiKey === "") {
     throw new WeatherUnavailableError(
+      "no-key",
       "VISUAL_CROSSING_API_KEY is not configured",
     );
   }
@@ -294,6 +354,7 @@ async function fetchTimeline(
   const observation = weatherObservationSchema.safeParse(mapped);
   if (!observation.success) {
     throw new WeatherUnavailableError(
+      "invalid-shape",
       "Visual Crossing hour mapped to an invalid observation",
       { cause: observation.error },
     );
@@ -362,6 +423,7 @@ export function createVisualCrossingProvider(
     async climateNormals(place) {
       if (apiKey === undefined || apiKey === "") {
         throw new WeatherUnavailableError(
+          "no-key",
           "VISUAL_CROSSING_API_KEY is not configured",
         );
       }

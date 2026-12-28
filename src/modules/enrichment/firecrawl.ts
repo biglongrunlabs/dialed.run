@@ -2,7 +2,12 @@ import { z } from "zod";
 
 import { textUpTo } from "../../lib/sized";
 import { spendReceipt, type ReceiptFor } from "../ops/limits";
-import { MAX_BYTES, PageFetchError, readCapped } from "./bounds";
+import {
+  MAX_BYTES,
+  PageFetchError,
+  ProxyBusyError,
+  readCapped,
+} from "./bounds";
 import { parseJson } from "./html";
 
 /**
@@ -121,6 +126,10 @@ export async function scrapeThroughProxy(
     // model the eval never measured.
     body: JSON.stringify({ url, formats: ["rawHtml"], proxy: "auto" }),
   });
+  // Firecrawl's own answer, never the shop's, which comes in the envelope.
+  if (response.status === 429 || response.status === 402) {
+    throw new ProxyBusyError(response.status);
+  }
   if (!response.ok) {
     throw new PageFetchError(`Proxy returned ${String(response.status)}`);
   }

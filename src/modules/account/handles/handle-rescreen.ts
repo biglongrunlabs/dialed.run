@@ -160,31 +160,49 @@ async function flag(
 }
 
 /**
+A runner whose re-ask threw, and what it threw.
+*/
+interface RescreenFailure {
+  readonly error: unknown;
+  readonly userId: string;
+}
+
+/**
  * One firing's re-ask. Each line it adds to `anomalies` names a count,
  * never a handle.
+ *
+ * Returns the runners whose turn threw, for the caller to report. Each
+ * costs only its own turn (#1337): its row stays `checking` until the
+ * lease runs out, and the handles claimed after it are still asked about.
  */
 export async function rescreenHandles(
   db: Db,
   rescreen: Rescreen,
   anomalies: string[],
   now: number = nowSeconds(),
-): Promise<void> {
+): Promise<readonly RescreenFailure[]> {
+  const failures: RescreenFailure[] = [];
   const claimed = await claim(db, now);
   let unanswered = 0;
   for (const { userId, handle } of claimed) {
-    const verdict = await rescreen(handle, userId);
-    if (verdict === "flagged") {
-      await flag(db, userId, handle, now);
-      continue;
+    try {
+      const verdict = await rescreen(handle, userId);
+      if (verdict === "flagged") {
+        await flag(db, userId, handle, now);
+        continue;
+      }
+      if (verdict === "unknown") unanswered += 1;
+      await settle(db, userId, handle, verdict, now);
+    } catch (error) {
+      failures.push({ error, userId });
     }
-    if (verdict === "unknown") unanswered += 1;
-    await settle(db, userId, handle, verdict, now);
   }
   if (unanswered > 0) {
     anomalies.push(
       `${String(unanswered)} handle(s) still unscreened: moderation did not answer`,
     );
   }
+  return failures;
 }
 
 /**
@@ -201,8 +219,8 @@ export async function rescreenWithKey(
   anomalies: string[],
 ): Promise<void> {
   if (apiKey === undefined || apiKey === "") return;
-  const failures: { error: unknown; userId: string }[] = [];
-  await rescreenHandles(
+  const failures: RescreenFailure[] = [];
+  const thrown = await rescreenHandles(
     db,
     (handle, userId) =>
       screenHandle(new Uncounted("cron"), handle, {
@@ -213,6 +231,9 @@ export async function rescreenWithKey(
       }),
     anomalies,
   );
+  // A turn that threw is named before a call that got no answer: an outage
+  // must not hide it.
+  failures.unshift(...thrown);
   const [first] = failures;
   if (first === undefined) return;
   captureException(first.error, {

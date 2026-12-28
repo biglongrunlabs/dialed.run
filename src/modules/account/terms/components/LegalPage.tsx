@@ -209,6 +209,8 @@ function TableView({
   // and TYPE.body, inside the 620. The header row and every row but the
   // last sit on a hairline, as the wide table's cards are drawn.
   return (
+    // bare-scroller -- both tables on /privacy fit from 320 up, so nothing
+    // scrolls; a focusable region would add a stop and need a name
     <div
       data-part="legal-table"
       className="overflow-x-auto rounded-card border border-hairline bg-panel px-4 py-1"

@@ -236,7 +236,7 @@ const INLINE_LINK = "text-ink underline underline-offset-4";
  * so it keeps its 44px hit area.
  */
 const INLINE_BUTTON =
-  "target inline-flex cursor-pointer items-center border-none bg-transparent p-0 text-body text-ink underline underline-offset-4";
+  "target -my-3 inline-flex cursor-pointer items-center border-none bg-transparent px-0 py-3 text-body text-ink underline underline-offset-4";
 
 export const STALE =
   "The terms changed again while this page was open. Read them once more.";

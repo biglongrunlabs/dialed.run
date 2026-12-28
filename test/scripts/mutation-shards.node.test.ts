@@ -166,6 +166,10 @@ function namedBy(files: Record<string, string[]>): Named {
   return namedPaths(new Map(Object.entries(files)));
 }
 
+function pathsNamedIn(code: string): string[] {
+  return pathLiterals("a.ts", code).filter((literal) => literal.includes("/"));
+}
+
 describe("a PR's shards", () => {
   it("keep a changed file's own shard, and not the shards that import it", () => {
     expect(keptNames(changed("src/modules/x/service.ts"))).toStrictEqual([
@@ -805,6 +809,44 @@ describe("a docs-only PR (design 360)", () => {
       ),
     ).toStrictEqual(["docs/a/", "docs/b/", "docs/c/", "docs/d/"]);
   });
+
+  it("leaves out a folder taken off a path, which opens nothing (#2371)", () => {
+    expect(
+      pathLiterals(
+        "a.ts",
+        [
+          'const a = file.replace("docs/a/", "");',
+          "const b = files.map((file) => file.replaceAll(`docs/b/`, ``));",
+        ].join("\n"),
+      ).filter((literal) => literal !== ""),
+    ).toStrictEqual([]);
+  });
+
+  it("keeps a folder a file may open or look for, however it names it (#2371)", () => {
+    for (const code of [
+      // Walks the tree and filters by the folder.
+      'walk(".").filter((file) => file.startsWith("docs/a/"));',
+      'walk(".").filter((file) => file.includes("docs/a/"));',
+      'readdirSync("docs/a/");',
+      // Puts the folder in: what is left is a path under it.
+      'readFileSync(here.replace(/test$/u, "docs/a/"));',
+      'readFileSync(here.replace("test", "docs/a/"));',
+      // Another folder, or something not written out, takes its place.
+      'readFileSync(file.replace("docs/a/", "b"));',
+      'file.replace("docs/a/", other);',
+      'file.replace("docs/a/");',
+      // A function of its own, not the string's.
+      'replace("docs/a/", "");',
+      'file.replaceWith("docs/a/", "");',
+      'file.noreplace("docs/a/", "");',
+    ]) {
+      expect(pathsNamedIn(code), code).toStrictEqual(["docs/a/"]);
+    }
+    // A file, not a folder.
+    expect(pathsNamedIn('text.replace("docs/a.md", "");')).toStrictEqual([
+      "docs/a.md",
+    ]);
+  });
 });
 
 describe("every shard runs", () => {
@@ -1380,6 +1422,13 @@ describe("this repository's graph", () => {
         expect(reasonFor(file)).toBe(`${file} is what every shard runs on`);
       }
       expect(reasonFor("test/scripts/git-env.ts")).toBeUndefined();
+      // A data file of `src/` is no change to the picker, which only
+      // compares paths with that folder's name (#2371).
+      const data = ["src", "modules", "account", "open-source-list.json"];
+      expect(reasonFor(data.join("/"))).toBeUndefined();
+      expect(filesNaming(data.join("/"), named)).not.toContain(
+        "test/architecture/source-text.ts",
+      );
       // ESLint loads its config by itself, and that imports our rules. The
       // config's own patterns name no file.
       expect(

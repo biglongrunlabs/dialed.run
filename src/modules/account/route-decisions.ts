@@ -511,7 +511,19 @@ export const savedPageSchema = z
  * Home, when the page has nothing to say: on `/account/leaving`, a runner
  * with no deletion pending or a signed-out visitor with no date; on
  * `/account/terms`, a runner who is current, or nobody.
+ *
+ * `rootMatch` is the loader's `parentMatchPromise`. The router answers a
+ * redirect at once, without waiting for the root loader it runs beside
+ * this one, so the root's theme read was sometimes counted in the
+ * request's D1 queries and sometimes not (#1704). A redirect waits for it;
+ * a page with something to say does not need to, because the router waits
+ * for every loader before it renders.
  */
-export function homeIfNothingToSay(view: LeavingView | TermsPromptView): void {
-  if (view.state === "none") redirect({ to: "/", throw: true });
+export async function homeIfNothingToSay(
+  view: LeavingView | TermsPromptView,
+  rootMatch: Promise<unknown>,
+): Promise<void> {
+  if (view.state !== "none") return;
+  await rootMatch;
+  redirect({ to: "/", throw: true });
 }
