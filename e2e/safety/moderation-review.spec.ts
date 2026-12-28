@@ -287,4 +287,11 @@ test("Review · a handle the hourly re-check flagged, and its Keep", async ({
   await expect(
     page.getByRole("listitem").filter({ hasText: flaggedHandle }),
   ).toHaveCount(0);
+  // The menu's count is read again after the row has gone: wait for it to
+  // go too, or the test ends on a queue of none and a menu that says one.
+  await expect(
+    page
+      .getByRole("navigation", { name: "Desk" })
+      .getByRole("link", { name: "Review", exact: true }),
+  ).toBeVisible();
 });
