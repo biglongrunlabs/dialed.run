@@ -249,10 +249,13 @@ describe("the Desk's Corrections (R48·130)", () => {
 
   it("describes each decision by its product and line, so two rows' are told apart (#1585)", async () => {
     const user = userEvent.setup();
-    await renderQueue([group(), group({ field: "wind", value: "yes", now: "no" })]);
+    await renderQueue([
+      group(),
+      group({ field: "wind", value: "yes", now: "no" }),
+    ]);
     const abouts = [
-      "Janji · AFO Middle Layer Weight · 3 runners · oldest Nov 2",
-      "Janji · AFO Middle Layer Wind · 3 runners · oldest Nov 2",
+      "Janji, AFO Middle Layer Weight, 3 runners, oldest Nov 2",
+      "Janji, AFO Middle Layer Wind, 3 runners, oldest Nov 2",
     ];
     for (const [index, about] of abouts.entries()) {
       const row = within(
