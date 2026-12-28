@@ -67,6 +67,14 @@ function textNamed(texts: readonly ExportText[], name: string): string {
 }
 
 /**
+Every folder a file in the ZIP is in: "photos/" and "photos/closet/".
+*/
+function foldersOf(name: string): string[] {
+  const parts = name.split("/").slice(0, -1);
+  return parts.map((_, index) => `${parts.slice(0, index + 1).join("/")}/`);
+}
+
+/**
  * A CSV's lines, after checking the frame every one shares: the byte-order
  * mark first, CRLF line ends, one after the last row too.
  */
@@ -559,6 +567,13 @@ describe("exportData and exportFiles", () => {
         size: 23,
       },
     ]);
+    // The README's folders are the ZIP's own, each path's parent included.
+    const folders = String(textNamed(texts, "README.txt").split("\n", 6)[5])
+      .split(/[\s()]/u)
+      .filter((word) => word.endsWith("/"));
+    expect(new Set(folders)).toStrictEqual(
+      new Set(objects.flatMap(({ name }) => foldersOf(name))),
+    );
     for (const text of texts) expect(text.text).not.toContain(strangerId);
   });
 
