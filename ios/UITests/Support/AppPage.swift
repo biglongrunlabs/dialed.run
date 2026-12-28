@@ -184,12 +184,15 @@ struct AppPage {
     NSPredicate(format: "label ==[c] %@", label)
   }
 
-  /// Puts the browser sheet away. Its button's name is iOS's own, and has
-  /// changed between versions.
-  func closeTheWebsite() {
+  /// Puts the browser sheet away, and waits for it to have gone: while it
+  /// slides down it still covers part of the page. Its button's name is iOS's
+  /// own, and has changed between versions. Over a screen with a Close of its
+  /// own, `gone` is something else that goes only once the sheet has.
+  func closeTheWebsite(until gone: XCUIElement? = nil) {
     let close = app.buttons.matching(NSPredicate(format: "label IN {'Done', 'Close'}")).firstMatch
     XCTAssertTrue(close.waitForExistence(timeout: .change), "the sheet's own button")
     close.tap()
+    XCTAssertTrue((gone ?? close).waitForNonExistence(timeout: .change), "the website, put away")
   }
 
   /// Waits for the page to be in the theme asked for: the first screens after

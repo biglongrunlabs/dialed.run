@@ -119,7 +119,7 @@ final class AddByLinkScreenTests: XCTestCase {
     expect(page.heading("Our terms changed"), "the terms, over the form")
     keepScreenshot(of: page.app, "add by link, new terms")
     page.button("Read the terms").tap()
-    page.closeTheWebsite()
+    page.closeTheWebsite(until: page.heading("Our terms changed"))
     expect(page.button("Add to closet"), "the form is back")
     XCTAssertEqual(page.field("Model / name").value as? String, "Rover Half-zip")
     page.button("Add to closet").tap()
