@@ -88,6 +88,8 @@ struct ClosetShelfTests {
     let tiles = shelf { $0.isRetiredShown = true }.tiles
     #expect(tiles.first?.actions.map(\.words.text) == ["Edit", "Retire", "Delete"])
     #expect(tiles.last?.actions.map(\.words.text) == ["Unretire", "Delete"])
+    #expect(tiles.first?.actions.map(\.isDestructive) == [false, false, true])
+    #expect(tiles.last?.actions.map(\.isDestructive) == [false, true])
   }
 
   @Test func `starters are counted among what is in view`() {

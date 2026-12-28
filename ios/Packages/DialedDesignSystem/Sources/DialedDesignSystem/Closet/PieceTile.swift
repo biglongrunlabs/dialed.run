@@ -193,7 +193,7 @@ public struct PieceTileButton: View {
       .buttonStyle(.plain)
       .contextMenu {
         ForEach(menu, id: \.words.text) { item in
-          Button(action: item.action) {
+          Button(role: item.isDestructive ? .destructive : nil, action: item.action) {
             // The system draws this menu, so the arrow is the system's.
             Label { Text(verbatim: item.words.text) } icon: { Image(systemName: "arrow.up.right") }
           }

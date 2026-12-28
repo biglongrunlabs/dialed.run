@@ -45,6 +45,8 @@ public struct PiecePage: Equatable, Sendable {
   public struct Action: Equatable, Identifiable, Sendable {
     public let words: CopyKey
     public let page: PieceWebPage
+    /// A menu that the system draws shows it as such (round 72, item 7i).
+    public var isDestructive = false
 
     public var id: String {
       words.text
@@ -141,7 +143,7 @@ public struct PiecePage: Equatable, Sendable {
   /// A retired piece is not edited: it is put back first.
   static func actions(of piece: ClosetPiece) -> [Action] {
     let page = PieceWebPage.piece(id: piece.id)
-    let delete = Action(words: .piece(.delete), page: page)
+    let delete = Action(words: .piece(.delete), page: page, isDestructive: true)
     if piece.isRetired {
       return [Action(words: .piece(.unretire), page: page), delete]
     }

@@ -52,7 +52,9 @@ public struct ClosetView<PhotoEdit: View, Adding: View>: View {
           ForEach(shelf.tiles) { tile in
             PieceTileButton(
               PieceTile(tile, from: model),
-              menu: tile.actions.map { item in WebAction(item.words) { model.page = item.page } }
+              menu: tile.actions.map { item in
+                WebAction(item.words, isDestructive: item.isDestructive) { model.page = item.page }
+              }
             ) { model.open(tile.id) }
           }
         }
