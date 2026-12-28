@@ -39,6 +39,14 @@ changed_features() {
     -e 's|^ios/UITests/Screens/([^/]+)ScreenTests\.swift$|\1|p' | sort -u
 }
 
+# sim_reading read|write|delete [value]: whether the simulator's apps are read,
+# as an assistive technology reads them.
+sim_reading() {
+  verb=$1
+  shift
+  xcrun simctl spawn "$SIM_UDID" defaults "$verb" com.apple.Accessibility ApplicationAccessibilityEnabled "$@" 9>&-
+}
+
 run_plan() {
   command=$1
   plan=$2
@@ -105,6 +113,14 @@ run_plan() {
   # not. simctl must not inherit the slot (descriptor 9).
   was=$(sim_state)
   if [ -n "$fresh" ]; then run_sim erase; else run_sim boot; fi
+  # A hosted test reads its screen from inside the app, and SwiftUI gives it
+  # nothing until this is on. For the others XCTest turns it on by itself.
+  # The setting is Apple's own and undocumented (design 429).
+  if [ "$command" = test-hosted ]; then
+    reading=$(sim_reading read 2>/dev/null)
+    sim_reading write -bool true ||
+      run_fail "simulator: reading could not be turned on; fix: run ios/scripts/sim erase"
+  fi
 
   set -- -testPlan "$plan"
   for name in $only; do
@@ -119,6 +135,14 @@ run_plan() {
     -disableAutomaticPackageResolution \
     -resultBundlePath "$RUN_DIR/$plan.xcresult" "$@" >"$RUN_DIR/xcodebuild.log" 2>&1
   code=$?
+  # Back to what it was, whether the tests passed or not.
+  if [ "$command" = test-hosted ]; then
+    case "$reading" in
+    1) sim_reading write -bool true ;;
+    0) sim_reading write -bool false ;;
+    *) sim_reading delete ;;
+    esac || run_fail "simulator: reading could not be put back; fix: run ios/scripts/sim erase"
+  fi
   [ "$was" = Booted ] || run_sim shutdown
   exec 9>&-
 

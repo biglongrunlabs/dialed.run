@@ -11,7 +11,7 @@ import {
   addFilledDrafts,
   FILLED_ADDS_PER_CALL,
 } from "../../src/modules/closet/drafts/service";
-import type { StartingValues } from "../../src/modules/enrichment/link-reads";
+import type { ReadFill } from "../../src/modules/enrichment/link-reads";
 import { NEW_SHARED_ROWS_PER_RUNNER_PER_DAY } from "../../src/modules/ops/limits/rate-limit";
 import { addAccount } from "../feed/helpers";
 import { uniqueName } from "../unique-name";
@@ -45,7 +45,7 @@ async function confirmedRunner(): Promise<string> {
  * so each piece asks for two new shared rows.
  */
 async function filledDrafts(userId: string, count: number) {
-  const fills = new Map<string, StartingValues>();
+  const fills = new Map<string, ReadFill>();
   const expected = new Map<string, { name: string; brand: string }>();
   for (let n = 0; n < count; n += 1) {
     const readId = newUlid();
@@ -54,6 +54,7 @@ async function filledDrafts(userId: string, count: number) {
     fills.set(readId, {
       state: "filled",
       values: { ...piece, category: "top", type: "tee" },
+      isOwed: false,
     });
     expected.set(url, piece);
     await primaryCoreDb()

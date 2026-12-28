@@ -1,4 +1,5 @@
 @testable import DialedAPI
+import DialedDomain
 import DialedPlatform
 import DialedTestSupport
 import Foundation
@@ -41,6 +42,7 @@ struct DialedClientTests {
     let account = try await client.signIn(email: "a@b.co", password: "secret")
     #expect(account == Account(id: "u1", email: "a@b.co", isEmailConfirmed: true))
     #expect(try await sessions.token()?.bearer == "new")
+    #expect(try await sessions.account() == account)
     #expect(server.requests.map(\.path) == ["/v1/auth/sign-in/email"])
     #expect(server.requests.first?.headerFields[.authorization] == nil)
   }
@@ -70,7 +72,9 @@ struct DialedClientTests {
   @Test func `a call sends the session`() async throws {
     try await startSession()
     server.answer = .init(body: Self.account)
-    #expect(try await client.account() == Account(id: "u1", email: "a@b.co", isEmailConfirmed: false))
+    let account = Account(id: "u1", email: "a@b.co", isEmailConfirmed: false)
+    #expect(try await client.account() == account)
+    #expect(try await sessions.account() == account)
     #expect(server.requests.first?.headerFields[.authorization] == "Bearer old")
   }
 
@@ -120,7 +124,7 @@ struct DialedClientTests {
       let token = try? await sessions.token()
       held.withLock { $0.append(token) }
       // Someone else signs in before the answer comes.
-      try? await sessions.signIn(#require(SessionToken("next")))
+      _ = try? await sessions.signIn(#require(SessionToken("next")))
     }
     try await client.signOut()
     #expect(held.withLock(\.self) == [nil])

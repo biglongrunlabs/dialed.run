@@ -143,7 +143,7 @@ public final class ClosetModel {
   }
 
   private func cause(of error: any Error) -> CopyKey {
-    .closet(error as? APIFailure == .unreachable ? .connectionDropped : .ourEndFailed)
+    error as? APIFailure == .unreachable ? .failure(.connectionDropped) : .closet(.ourEndFailed)
   }
 
   private func isUnfinished(_ error: any Error) -> Bool {

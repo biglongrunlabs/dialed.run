@@ -21,7 +21,8 @@ public struct HomeView<Page: View>: View {
     AppShell($model.tab, logRun: model.logRun) { tab in
       NavigationStack { page(tab, model) }
     }
-    .webPage($model.page) {
+    .webPage($model.page)
+    .environment(\.webPageClosed) {
       Task { await model.pageClosed() }
     }
   }

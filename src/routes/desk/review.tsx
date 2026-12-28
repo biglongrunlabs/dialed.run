@@ -104,7 +104,12 @@ function ReviewPage() {
       />
       {/* SAF-6: a removal the queue did not raise — a copyright notice
           naming a photo or an entry. */}
-      <Takedown takeDown={takedownAction} />
+      <Takedown
+        takeDown={takedownAction}
+        onAnswered={() => {
+          void router.invalidate();
+        }}
+      />
       {/* D-130: what a copyright takedown holds for its 30 days. */}
       <CopyrightHolds
         holds={holds}
