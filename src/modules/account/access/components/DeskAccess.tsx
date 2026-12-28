@@ -92,7 +92,12 @@ function RequestRow({
           {ageLabel(request.createdAt, asOf)}
         </Mono>
       </span>
-      <span className={request.note === null ? "text-muted" : "text-ink"}>
+      {/* A note can be one long link, so it wraps as the address does (#535). */}
+      <span
+        className={
+          request.note === null ? "text-muted" : "text-ink wrap-anywhere"
+        }
+      >
         {request.note ?? "No note."}
       </span>
       <span className="flex gap-4">
