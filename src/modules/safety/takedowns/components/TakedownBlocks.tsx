@@ -30,10 +30,8 @@ type Unblock = (input: {
 const KIND_WORD = { email: "address", ip: "network" } as const;
 
 /**
- * Review's Blocked section (design 137): each block Block and decline all
- * made on `/takedown`, newest first, and its Unblock. Undesigned: the
- * Desk's record rows and the removal requests' question in place. Not
- * drawn while nothing is blocked.
+ * Review's Blocked section (design 137): each block that Block and decline
+ * all made, newest first, and its Unblock.
  */
 export function TakedownBlocks({
   blocks,
@@ -48,8 +46,6 @@ export function TakedownBlocks({
    */
   onStale?: (() => void) | undefined;
 }>): JSX.Element {
-  // A refused press reads the page again, so the row shows the block
-  // that stands now.
   const press: Unblock = (input) => whileFresh(() => unblock(input), onStale);
   return (
     <ListSection title="Blocked" items={blocks} hasCards>
@@ -129,9 +125,6 @@ function BlockRow({
   );
 }
 
-/**
-What Unblock's answer says, in the row's place.
-*/
 function unblockedSaid(result: { outcome: UnblockResult }): string {
   return result.outcome === "unblocked"
     ? "Unblocked."

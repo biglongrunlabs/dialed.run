@@ -1,8 +1,6 @@
 /**
- * The `session` scheme's words (design 370 §A2): which of the request
- * gates a session row asks, and what that gate answers. Here, beside the
- * problem codes, so the API's frame and the auth side that builds the
- * gate (A3) read one shape, and neither imports the other.
+ * The `session` scheme's words. Here so the API's frame and the auth side
+ * that builds the gate read one shape, and neither imports the other.
  */
 import type { ApiProblemCode } from "./problems";
 
@@ -55,11 +53,9 @@ export type SessionAnswer =
     };
 
 /**
- * What each gate can refuse, in the order it asks (`modules/auth`'s
- * request gates): the OpenAPI document's word for a session row's 401s
- * and 403s. Built on call. `test/api/session-gate-refusals.test.ts`
- * drives every gate through every refusal and holds this to what each
- * one answered.
+ * What each gate can refuse, in the order it asks: the OpenAPI document's
+ * 401s and 403s for a session row. `test/api/session-gate-refusals.test.ts`
+ * holds this to what each gate answers.
  */
 export function sessionGateRefusals(): Readonly<
   Record<SessionGateName, readonly SessionRefusal[]>

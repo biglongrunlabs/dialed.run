@@ -1,9 +1,7 @@
 /**
- * Better Auth core tables (owned by its Drizzle adapter — see
- * docs/contracts.md). Hand-written against better-auth 1.7.2's canonical
- * field list (dist/db/get-schema.mjs); the auth roundtrip test proves the
- * mapping, so version drift surfaces as a test failure. Lanes read
- * `user.id` and nothing else.
+ * Better Auth's core tables, read and written by its Drizzle adapter.
+ * Hand-written to match better-auth's own field list
+ * (`dist/db/get-schema.mjs`).
  */
 import {
   index,
@@ -90,10 +88,8 @@ export const verification = /*#__PURE__*/ sqliteTable(
     updatedAt: integer("updated_at", { mode: "timestamp" }).notNull(),
   },
   (t) => [
-    // Better Auth reads a password reset's row by `identifier`
-    // (`reset-password:<token>`), and the table had no index for it, so
-    // every reset scanned the table (task 126, ACC-4). Not unique: the
-    // schema Better Auth documents does not promise it.
+    // Better Auth reads a password reset's row by `identifier`. Not
+    // unique: its documented schema does not promise it.
     index("verification_identifier").on(t.identifier),
     // The hourly sweep deletes by expiry (`sweepExpiredStates`).
     index("verification_expires_at").on(t.expiresAt),
@@ -101,12 +97,10 @@ export const verification = /*#__PURE__*/ sqliteTable(
 );
 
 /**
- * Better Auth's rate-limit counters (OPS-4), one row per key (the client
- * address and the path). In D1 rather than in memory so the count is
- * shared by every isolate: an in-memory counter restarts with each one,
- * which on Workers is a limit an attacker never reaches. Shape per
- * better-auth 1.7.2's `rateLimit` model (`@better-auth/core`
- * `get-tables.mjs`); `last_request` is epoch milliseconds.
+ * Better Auth's rate-limit counters, one row per key (the client address
+ * and the path). In D1 rather than in memory so every isolate shares the
+ * count: an in-memory counter restarts with each isolate. The shape is
+ * better-auth's `rateLimit` model; `last_request` is epoch milliseconds.
  */
 export const rateLimit = /*#__PURE__*/ sqliteTable(
   "rate_limit",

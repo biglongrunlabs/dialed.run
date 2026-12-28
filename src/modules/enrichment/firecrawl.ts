@@ -11,31 +11,22 @@ import {
 import { parseJson } from "./html";
 
 /**
- * The page through a proxy, when the shop refuses a Worker.
+ * The page through a proxy, when the shop refuses a Worker. 11 of 14 sampled
+ * retailers refuse Cloudflare egress with a 403 and serve the same URL to a
+ * laptop, so what is needed is residential egress.
  *
- * **This is the primary path, not an escalation** (see `fetch-page.ts`): 11
- * of 14 sampled retailers refuse Cloudflare egress with a 403 and a
- * challenge page, and every one of them served the same URL to a laptop. What
- * a 403 calls for is residential or mobile egress, which is what Firecrawl's
- * proxies are.
+ * `proxy: "auto"` spends the enhanced proxy only on a page the basic one
+ * could not fetch: all eight blocked pages came back through the basic one,
+ * at one credit each (2026-09-13).
  *
- * Measured 2026-09-13 against the eight blocked pages: all eight came back
- * 200 through `/v2/scrape` with `proxy: "auto"`, every one on the *basic*
- * proxy at one credit each — `auto` never had to escalate. So the fallback is
- * cheap, and `auto` is the right setting: it only spends the enhanced proxy
- * on a page the basic one could not fetch.
- *
- * Unconfigured by default. With no key the consumer records the 403 and
- * moves on (law 5); with one, this runs and the same bounds apply.
+ * With no key the refusal is a failed fetch (law 5).
  */
 
 const ENDPOINT = "https://api.firecrawl.dev/v2/scrape";
 
 /**
- * Longer than the direct fetch's ten seconds, because a proxied fetch is a
- * fetch someone else makes on our behalf and then relays. The eight
- * measured scrapes took two to six seconds; thirty is headroom, not a
- * budget, and it is still well inside a queue consumer's wall clock.
+ * Longer than the direct fetch's ten seconds, because the proxy fetches and
+ * then relays: the eight measured scrapes took two to six seconds.
  */
 const PROXY_TIMEOUT_MS = 30_000;
 
@@ -43,8 +34,8 @@ const PROXY_TIMEOUT_MS = 30_000;
  * The envelope is the page plus JSON escaping plus metadata, so it is read
  * under a cap a little above the page's own. Measured over the eight
  * envelopes: 0.9% to 7.3% over the raw page, so a quarter is generous. The
- * page itself is then held to `MAX_BYTES` exactly, so a page the direct
- * path would refuse is refused here too — one policy, two doors.
+ * page itself is then held to `MAX_BYTES` in UTF-16 units, so a multi-byte
+ * page can pass here a little over the direct path's cap in bytes.
  */
 const ENVELOPE_LIMIT = MAX_BYTES + MAX_BYTES / 4;
 
@@ -93,12 +84,9 @@ const failedSchema = z.object({
   error: textUpTo(ENVELOPE_LIMIT),
 });
 /**
- * A plain union rather than `discriminatedUnion("success", …)`, and the
- * reason is the gate, not the parse: the two are equivalent on every input,
- * but a discriminated union throws at *module load* if a member is
- * malformed, and the mutation runner reads "the test file failed to import"
- * as zero failures — three mutants that crash the module survived that way.
- * A plain union turns the same mutants into wrong answers a test can see.
+ * A plain union, not `discriminatedUnion`: that one throws at *module load*
+ * on a malformed member, which the mutation runner reads as zero failures,
+ * so the mutants survive.
  */
 const scrapeResponseSchema = z.union([scrapedSchema, failedSchema]);
 
@@ -132,16 +120,10 @@ export async function scrapeThroughProxy(
       authorization: `Bearer ${apiKey}`,
       "content-type": "application/json",
     },
-    // `rawHtml` and nothing else, though the API offers more — `markdown`,
-    // `html` (cleaned), `links`, `summary`, and `json`, which is Firecrawl
-    // running its own model over the page against a schema. Deliberately
-    // not used (PR #72 review): the snapshot in R2 is the page as served,
-    // so `reextract` runs the same ladder over a page whichever door it
-    // came through, and a second model behind a second prompt on eleven of
-    // fourteen shops would be an extraction path the eval never measured.
-    // Markdown would trim the prompt, but only on proxied pages — two
-    // prompt shapes for one model is the drift the pinned provider exists
-    // to prevent. Raw bytes are the common denominator, and the cheapest.
+    // `rawHtml` and none of the API's other formats: the snapshot is the page
+    // as served, so `reextract` and the model read a page the same way
+    // whichever door it came through. Its `json` format would be a second
+    // model the eval never measured.
     body: JSON.stringify({ url, formats: ["rawHtml"], proxy: "auto" }),
   });
   // Firecrawl's own answer, never the shop's, which comes in the envelope.
@@ -153,9 +135,7 @@ export async function scrapeThroughProxy(
   }
 
   const envelope = await readCapped(response, ENVELOPE_LIMIT);
-  // Parsed rather than trusted: this is a network response like any other
-  // (CLAUDE.md §Trust boundaries), and a malformed one is a failed fetch,
-  // not a crash in the consumer.
+  // A malformed response is a failed fetch, not a crash in the consumer.
   const parsed = scrapeResponseSchema.safeParse(parseJson(envelope));
   if (!parsed.success) {
     throw new PageFetchError("Proxy response did not match its contract");

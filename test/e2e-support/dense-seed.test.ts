@@ -29,6 +29,7 @@ import garmentsJson from "../../e2e/audit/data/garments.json";
 import kitTable from "./fixtures/kit-table.json";
 import { garmentSchema } from "../../src/lib/contracts";
 import { photoSizes } from "../../src/lib/garment-photo-key";
+import { settlesAt } from "../../src/modules/weather/settles";
 
 /**
  * The dense seed's builder (design 205, "Seeded data"). It is pure, so
@@ -279,7 +280,7 @@ describe("buildDenseSeed", () => {
       .map((byte) => byte.toString(16).padStart(2, "0"))
       .join("");
     expect(hex).toBe(
-      "cabb7c091a8a650237f9583a0941d405e22f29f22b30a55911fe9003653acc8c",
+      "f91d879e733ed0bf286d2c407b8e87946fb3826d030d10704edb555e08981e10",
     );
   });
 
@@ -653,8 +654,6 @@ describe("buildDenseSeed", () => {
       humidity: 62,
       windKph: 9,
       lngR: -87.63,
-      source: "visualcrossing",
-      fetchedAt: NOW,
       timeZone: undefined,
     });
     expect(conditions).toMatchObject({
@@ -678,6 +677,14 @@ describe("buildDenseSeed", () => {
     );
     expect(span.length).toBeLessThanOrEqual(6);
     expect(span.length).toBeGreaterThan(2);
+  });
+
+  it("reads no hour that had not settled when it was seeded (#1363)", () => {
+    // `insertObservation` refuses one, which only a capture would see.
+    const unsettled = seed.weather.observations.filter(
+      (row) => settlesAt(row.hourBucket) > NOW,
+    );
+    expect(unsettled).toStrictEqual([]);
   });
 
   it("has a reading for Maya's place now and on, for Your conditions", () => {

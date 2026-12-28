@@ -107,19 +107,11 @@ export function useFollowToggle({
 }
 
 /**
- * The pill. On H's header Follow is the ink pill and Following the
- * hairline secondary (R61·334.3), because following again is not the
- * thing to do next; on a list row both are quieter (`PILL_LOOK`).
+ * The pill. Its name is only the visible word; `describedBy` is the id of the
+ * visible handle, so whose pill it is comes as its description (D-187).
  *
- * **It is described by the handle** (round 52 #157, D-187): heard
- * alone, a row's pill said "Follow" and not whose. The name holds only
- * the visible word, in every state; `describedBy` is the id of the
- * visible handle, the row's or H's h1, so whose it is comes as its
- * description (#1633 A2, owner 2026-12-06).
- *
- * **It is a toggle**, `aria-pressed` while followed (#1633 A2): "Following"
- * named the state, so nothing warned that pressing it unfollows. It is
- * heard "Following, pressed", and the state flips with the label, on the
+ * It is a toggle (`aria-pressed`): "Following" alone names a state, and does
+ * not warn that pressing it unfollows. The state flips with the label, on the
  * server's answer.
  */
 export function FollowPill({
@@ -198,13 +190,9 @@ function HeldWidth({
 }
 
 /**
- * The pill's look. On H's header, Follow is the ink pill and Following
- * `SECONDARY_PILL`'s hairline (R61·334.3), each without a column's width
- * rule, since the pill sits beside a name; 48 high, the ink pill's own
- * height (the board draws 44: a guess, Design 346). On a list row
- * (R55·217, which 334.3 does not withdraw), nine filled pills stacked
- * outweighed the page, so Follow is the 44 hairline pill and Following is
- * `--muted` text.
+ * On H's header, ink Follow and hairline Following (R61·334.3), with no
+ * width rule because the pill sits beside a name. Quieter on a list row
+ * (R55·217), where a stack of filled pills outweighs the page.
  */
 const PILL_LOOK = {
   header: {
@@ -222,9 +210,6 @@ function pillLook(where: "header" | "row", isFollowing: boolean): string {
   return PILL_LOOK[where][isFollowing ? "following" : "follow"];
 }
 
-/**
-The band, under whatever the caller says failed.
-*/
 export function FollowBand({ toggle }: Readonly<{ toggle: FollowToggle }>) {
   return (
     <ControlFailureBand

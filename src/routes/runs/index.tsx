@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
+import { requireSession } from "../../modules/auth/functions";
 import { viewerUnitsQuery } from "../../modules/feed/functions";
 import { BelledLayout } from "../../modules/notifications/components/BelledLayout";
 import { bellStateFn } from "../../modules/notifications/functions";
@@ -18,6 +19,7 @@ export const Route = createFileRoute("/runs/")({
   staticData: { title: "Runs" },
   validateSearch: runListSearch,
   loaderDeps: ({ search }) => runListDeps(search),
+  beforeLoad: ({ location }) => requireSession(location),
   loader: async ({ deps }) => {
     const [page, units, bell, strava] = await Promise.all([
       listRunSummariesFn({ data: deps }),

@@ -11,24 +11,16 @@ import { returnPathSchema } from "../../lib/return-path";
 const SIGNED_IN_LANDING = "/feed";
 
 /**
- * Log-in's and sign-up's first decision (#1386): a runner who arrives
- * already signed in has nothing to do on either form, so they go on to
- * the `redirect` they carried, or the feed. The marketing site's "Log in"
- * is the usual way here.
+ * Log-in's and sign-up's first decision (#1386): a runner already signed
+ * in goes on to the `redirect` they carried, or the feed.
  *
- * The carried path is parsed again here, at the point of use, rather
- * than trusted because the search schema ran: this is where the runner is
- * sent, and a hostile one falls back to the feed.
+ * The carried path is parsed again here, at the point of use, because
+ * this is where the runner is sent: a hostile one falls back to the feed.
  *
- * **On arrival only** (`cause` is TanStack's own: `enter`, `preload`,
- * `stay`), and `ask` is not even asked otherwise. The log-in form's
- * success invalidates the router to tell the shell who is signed in,
- * which runs this again on the same page, now signed in; where a fresh
- * sign-in lands is the form's to decide (`googleReturn`'s `callbackURL`),
- * not this.
- *
- * Here rather than in the routes because a route is glue and holds no
- * branch, and a route file cannot be imported by a test.
+ * **On arrival only**: the log-in form's success invalidates the router,
+ * which runs this again on the same page (`stay`), now signed in, and
+ * where a fresh sign-in lands is the form's to decide (`googleReturn`'s
+ * `callbackURL`).
  */
 export async function onIfSignedIn(
   ask: () => Promise<Readonly<{ signedIn: boolean }>>,

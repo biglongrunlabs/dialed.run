@@ -74,10 +74,8 @@ export const saveCalibrationFn = createServerFn({ method: "POST" })
   });
 
 /**
- * Location denied: Use this on the place Find came back with (round 26
- * #12) saves it as the profile's place, through the one writer of those
- * columns (FEED-5), with the zone it is in (design 142), and the tab never
- * asks again.
+ * Location denied: saves the place Find came back with, through the one writer
+ * of those columns (FEED-5), so the tab never asks again.
  */
 export const saveConditionsCityAction = createServerFn({ method: "POST" })
   .validator((input: unknown) => placeInput().parse(input))
@@ -113,15 +111,11 @@ export const settingsQuery = createServerFn({ method: "GET" }).handler(
 );
 
 /**
- * What every settings sub-page loader needs: the current settings and the
- * bell's state, resolved together. Takes the bell's promise already in
- * flight, rather than importing modules/notifications' functions
- * here — this file is onboarding's own server-fn glue, and reaching into
- * another module's `functions.ts` would be the deep-import
- * `no-cross-module-deep-imports` forbids. The two settings sub-page routes
- * (units, sharing) call this instead of each hand-rolling the same
- * `Promise.all`. Generic over the bell's state, so this module names no
- * type of `notifications`' (design 276).
+ * What the settings sub-page loader needs: the current settings and the bell's
+ * state, resolved together. Takes the bell's promise rather than calling
+ * notifications' `functions.ts`, which would be a deep import across modules,
+ * and is generic over its state so this module names no type of
+ * `notifications`'.
  */
 export async function settingsSubPageData<TBell>(
   bell: Promise<TBell>,
@@ -179,10 +173,9 @@ export const countInTotalsQuery = createServerFn({ method: "GET" }).handler(
 );
 
 /**
- * Settings › Sharing's "Count my runs in anonymous totals" (D-108 D),
- * saved on toggle. Unconfirmed runners too (owner, 2026-10-11): it is the
- * runner's own privacy choice, nobody else sees it, and opting out must
- * never wait behind the confirm sheet.
+ * Settings › Privacy's "Count my runs in anonymous totals" (D-108 D), saved on
+ * toggle. Unconfirmed runners too: it is the runner's own privacy choice,
+ * nobody else sees it, and opting out must never wait behind the confirm sheet.
  */
 export const setCountInTotalsFn = createServerFn({ method: "POST" })
   .validator((data: unknown) => countInTotalsInput.parse(data))
@@ -209,11 +202,8 @@ export const markPrivacySeenFn = createServerFn({ method: "POST" })
   );
 
 /**
- * Find (round 26 #12; #967): the cities a typed place could be, once, when
- * the runner presses Find — never per keystroke — through weather's
- * `findCities` (GeoNames, in our own database). Saves nothing. O1's city
- * step and Your conditions both call it; what Use this then does is
- * theirs.
+ * Find: the cities a typed place could be, asked once when the runner presses
+ * Find, never per keystroke. Saves nothing.
  */
 export const lookUpCityFn = createServerFn({ method: "POST" })
   .validator((data: unknown) => cityLookupInput.parse(data))

@@ -3,15 +3,12 @@ import type { PersonalRun } from "../contract";
 import { DIALED } from "./personal";
 
 /**
- * The range a piece has worked at, from the runner's own verdicts (#386):
- * the coldest and the warmest feel of the runs it was worn on that were
- * dialed, leaving out any the runner flagged the piece on. Nothing until
- * there is such a run. The feel is the run's own judged feel, not shifted
- * for effort: this is a range to show beside the weather.
+ * The range a piece has worked at: the coldest and warmest feel of its dialed
+ * runs, leaving out any it was flagged on. The feel is not shifted for effort,
+ * because this is a range to show beside the weather. It is a record, not a
+ * limit: one dialed run gives a range one point wide.
  *
- * A record of where the piece has worked, not a limit on where it could:
- * one dialed run gives a range one point wide. Not wired into the closet
- * here; that is the closet's change to make.
+ * Nothing in the app calls it yet.
  */
 export function workedRange(
   pieceId: string,

@@ -12,7 +12,7 @@
  * The server's own timing (design 165, part 2) goes to the same dataset as
  * a `server` point, with its own meanings for the same positions: blob2
  * the method, blob3 the status class, double1 the milliseconds. Every
- * query filters on blob1, so the two never mix.
+ * query filters or groups by blob1, so the two never mix.
  *
  * `vitals-queries.ts` reads them back by these positions; the layout test
  * pins the two together.
@@ -194,9 +194,6 @@ async function readPayload(request: Request): Promise<VitalsPayload> {
   return parsed.data;
 }
 
-/**
- * Parsed JSON as `unknown`; the schema is what gives it a type.
- */
 function parseJson(text: string): unknown {
   try {
     return JSON.parse(text);

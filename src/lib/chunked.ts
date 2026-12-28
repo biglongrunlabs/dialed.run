@@ -31,28 +31,16 @@ export function chunked<TItem>(
 }
 
 /**
- * How many ids one `IN (…)` list may carry.
- *
- * D1 refuses a statement with more than 100 bound parameters — "too many
- * SQL variables", and the whole query fails, not just the tail. A list
- * read from an upstream `LIMIT 200` is past that the moment a runner has
- * a hundred-odd runs, which is exactly the runner who has the most
- * history to show. 80 leaves room for the statement's other operands (an
- * item id, a user id, a status) without anyone having to count them.
+ * How many ids one `IN (…)` list may carry. D1 refuses a statement with more
+ * than 100 bound parameters, and the whole query fails. 80 leaves room for
+ * the statement's other operands.
  */
 export const IN_LIST_CHUNK = 80;
 
 /**
- * Runs `read` once per chunk of `ids` and concatenates the rows, in chunk
- * order — so a query written as `inArray(column, chunk)` stays under D1's
- * parameter cap however long the list grows.
- *
- * `size` is for a read that binds more than one parameter an id (the
- * weather cache's place-and-hour, three a run); an `IN (…)` list takes
- * the default.
- *
- * No ids, no query: there are no chunks to read, which is also what an
- * empty `inArray` would have matched.
+ * Runs `read` once per chunk of `ids` and joins the rows in chunk order, so
+ * an `inArray(column, chunk)` stays under D1's parameter cap. Pass a smaller
+ * `size` for a read that binds more than one parameter an id.
  */
 export async function readInChunks<TId, TRow>(
   ids: readonly TId[],

@@ -38,9 +38,6 @@ const fieldRefusalSchema = z.object({
   issues: listUpTo(fieldIssueSchema, WIRE_ISSUES_MAX),
 });
 
-/**
-What a field refusal is on the wire: its code, sentence and issues.
-*/
 export type FieldRefusalOnTheWire = z.infer<typeof fieldRefusalSchema>;
 
 /**

@@ -1,11 +1,9 @@
 /**
- * Where Review's photos are served: `routes/desk/review-photo.$.tsx`,
+ * Where the Desk's photos are served: `routes/desk/review-photo.$.tsx`,
  * admin-only and 404 to everyone else (`reviewerPhotoResponse`). Not
- * `/feed/photo/`: most photos Review shows are hidden, so the ordinary
- * route refuses them.
+ * `/feed/photo/`, which refuses a photo that is hidden or held.
  *
- * Written once here, for every part of Review that shows a photo; the
- * route's own path must be a literal, so it cannot read this.
+ * The route's own path must be a literal, so it cannot read this.
  */
 export function reviewPhotoSrc(photoKey: string): string {
   return `/desk/review-photo/${photoKey}`;

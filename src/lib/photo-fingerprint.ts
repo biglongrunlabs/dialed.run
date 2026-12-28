@@ -106,17 +106,13 @@ const BITS_SET = [0, 1, 1, 2, 1, 2, 2, 3, 1, 2, 2, 3, 2, 3, 3, 4] as const;
 export const HEX_DIGITS = "0123456789abcdef";
 
 /**
- * The fewest and the most bits a fingerprint may set and still describe
- * its picture (design 164). A picture with no detail sets none: a flat
- * frame, black or white, or a gradient that brightens to the right, since
- * a bit is set only where a pixel is strictly brighter than its neighbour.
- * One that darkens to the right sets all 64. Pictures like these are alike
- * to the hash whatever is in them, so one kept fingerprint near either end
- * would hold every upload near it. Equally, a Photon change that empties
- * the grid makes every hash zeros.
+ * The fewest and the most bits a fingerprint may set and still describe its
+ * picture (design 164). A flat frame, or a gradient that brightens to the
+ * right, sets none, and one that darkens to the right sets all 64, whatever is
+ * in them. One kept fingerprint near either end would hold every upload near
+ * it, and a Photon change that empties the grid would make every hash zeros.
  *
- * **Provisional.** Synthetic scenes ran 3–37 (design 164, step 0), so the
- * floor is to be measured against real run photos before this ships.
+ * Real run and kit photos measured 17–40 bits, well clear of both ends.
  */
 export const DISTINCTIVE_BITS = { fewest: 8, most: 56 } as const;
 
@@ -130,9 +126,6 @@ export function isDistinctive(fingerprint: string): boolean {
   return bits >= DISTINCTIVE_BITS.fewest && bits <= DISTINCTIVE_BITS.most;
 }
 
-/**
-How many bits a fingerprint sets, digit by digit.
-*/
 function bitsSetIn(fingerprint: string): number {
   const each = Array.from({ length: fingerprint.length }, (_, index) => {
     const value = HEX_DIGITS.indexOf(fingerprint.charAt(index));

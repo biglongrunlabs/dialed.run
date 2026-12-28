@@ -16,10 +16,9 @@ import { NotFoundError } from "../../../lib/errors";
 import type { PublicKit } from "./public-kit-shape";
 
 /**
- * One kit as the profile lists it: a tile, its conditions, its day and
- * distance, and its verdict. `photo` is the kit's first photo as the
- * public bucket serves it (D-153, design 163 step 8), the one `/k` shows
- * first; absent with none, when the tile is --tint.
+ * One kit as the profile lists it. `photo` is the kit's first photo as the
+ * public bucket serves it (D-153), the one `/kit/<id>` shows first; absent
+ * with none, when the tile is --tint.
  */
 export type PublicKitRow = Pick<
   PublicKit,
@@ -96,10 +95,6 @@ export function profileOrNotFound({
   return profile;
 }
 
-/**
- * What the page's server function answers: the profile, or none when it
- * is not public.
- */
 export interface PublicProfileAnswer {
   readonly profile: PublicProfile | undefined;
 }

@@ -15,10 +15,8 @@ import {
 } from "../../modules/ops/desk/components/DeskPage";
 
 /**
- * Desk D7 · Access (task 126, ACC-5; round 26 #20): the requests, behind
- * the `/desk` layout's not-found for anyone who is not an operator, and
- * every server function behind `requireAdmin` besides. Codes are their
- * own page (R55·194, `/desk/codes`).
+ * Desk · Access: the requests. Behind `/desk`'s not-found gate, and every
+ * server function checks `requireAdmin` besides.
  */
 export const Route = createFileRoute("/desk/access")({
   validateSearch: deskAccessSearch,

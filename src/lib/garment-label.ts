@@ -1,16 +1,7 @@
 /**
- * How a garment is named on screen.
- *
- * One function because the closet grid and the item detail page each had
- * their own copy of `brand + name, unless generic` — and they had already
- * diverged: the detail page's photo `alt` used the bare name, so a screen
- * reader heard "Pegasus 41" where the heading said "Nike Pegasus 41". The
- * visible label and the accessible name disagreeing about what a thing is
- * called is exactly the drift worth preventing.
- *
- * In `lib` rather than `closet` because Review names a garment the same
- * way (round 42 #88), and `safety` cannot import `closet`, which imports
- * it.
+ * How a garment is named on screen. One function, so the visible label and the
+ * accessible name cannot disagree. In `lib` because `safety` needs it and
+ * cannot import `closet`, which imports it.
  */
 export function garmentLabel(input: {
   name: string;

@@ -52,20 +52,17 @@ import type { EffectiveAttributes, WardrobeItemRow } from "../service";
 type Detail = Awaited<ReturnType<typeof getItemDetailWithPairs>>;
 
 /**
- * No count to ask for: a page composed without feed's (a test, or a
- * render of Y alone) says nothing about bands, which is what the sheet
- * does with a count that failed.
+ * No band count handed in reads as a count that failed: the delete sheet
+ * leaves the row out.
  */
 async function noBandCount(): Promise<undefined> {
   // Nothing to count.
 }
 
 /**
- * What a delete hands the closet it lands on: the piece's name, for round
- * 26 #3's "{name} deleted." **History state, never the URL** (PR #129
- * review) — a search param would be free text anyone could put on a
- * runner's screen with a link, and would say it again on every reload of
- * a shared address. State is written only by the app's own navigation.
+ * The deleted piece's name, for the closet's "{name} deleted." **History
+ * state, never the URL**: a search param would let any link put free text on
+ * a runner's screen.
  */
 declare module "@tanstack/react-router" {
   interface HistoryState {
@@ -79,9 +76,8 @@ const VISIBILITY_WORDS = {
 } as const satisfies Record<Exclude<GarmentVisibility, "plain">, string>;
 
 /**
- * The weight as the line says it: round 22's §AG reads "· midweight", and
- * "mid" alone said nothing to a reader or a screen reader (a11y judgment
- * audit, 2026-11-04).
+ * Not `WEIGHT_LABELS`: beside the composition, "mid" alone says nothing to a
+ * reader or a screen reader.
  */
 const WEIGHT_WORDS = {
   light: "lightweight",
@@ -100,13 +96,9 @@ interface AttributeWord {
 }
 
 /**
- * What the piece is built from and how — the words beside §AG's
- * composition ("82% merino, 18% nylon · midweight").
- *
- * `plain` visibility is not shown. All three values are stored because the
- * Call's rule needs to tell "plain" from "not answered", but "plain" on a
- * detail screen is a line that says nothing — the two worth reading are
- * the two that change how a garment is seen. Visibility is never lent.
+ * The words beside §AG's composition ("82% merino, 18% nylon · midweight").
+ * `plain` is stored but not shown, since it says nothing here, and
+ * visibility is never lent by the product.
  */
 function attributeWords(
   effective: EffectiveAttributes,
@@ -152,10 +144,8 @@ function Site({ domain }: Readonly<{ domain: string | undefined }>) {
 }
 
 /**
- * Where lent values are heard as coming from: the site their specs were
- * read from, or the maker's page when there is no site to name. "The
- * page" alone named nothing a listener had heard (#1635 A32, owner,
- * 2026-12-08).
+ * Where lent values are heard as coming from: the site, or the maker's page
+ * when there is none to name.
  */
 function sourceSaid(source = "the maker's page"): string {
   return source;
@@ -179,9 +169,7 @@ function outcomeParts(
             Specs from <Site domain={outcome.source} />
           </>
         ),
-        // Drawn naming the grey, said without it (#1118, owner,
-        // 2026-12-03): a listener cannot see grey. Design 400 may draw a
-        // mark that lets the drawn line drop the colour too.
+        // Drawn naming the grey, said without it: a listener cannot see grey.
         clause: hasLentWords ? (
           <Spoken
             shown="Gray details are from the page"
@@ -273,11 +261,9 @@ function ShopPage({
 }
 
 /**
- * Z2a's identity kicker: `TOP · HALF-ZIP · M`, and the two tags a piece can wear.
- *
- * `[RETIRED SEP 12]` rides the kicker in ink — *"brackets = a statement"*
- * — dated in the runner's home zone (`retiredLabel`), and so does `[GENERIC]`,
- * which is F's word for a piece nobody named.
+ * Z2a's identity kicker: `TOP · HALF-ZIP · M`, and the two tags a piece can
+ * wear, both in ink: `[RETIRED SEP 12]`, dated in the runner's home zone
+ * (`retiredLabel`), and `[GENERIC]`, a piece with no product linked.
  */
 function IdentityKicker({
   item,
@@ -288,7 +274,6 @@ function IdentityKicker({
   isGeneric: boolean;
   homeZone: string | undefined;
 }>): JSX.Element {
-  // Z2a's `TOP · HALF-ZIP · M`: the type, once a piece has one (D-75).
   const words = [
     kindLabel(item.category, typeOf(item.category, item.type)),
     item.size,
@@ -300,7 +285,6 @@ function IdentityKicker({
       <Mono step="xs">
         <GarmentWords drawn={words} />
       </Mono>
-      {/* Each dot is drawn, a comma said (#1639 A10). */}
       {isGeneric ? (
         <>
           <Mono step="xs">
@@ -326,11 +310,9 @@ function IdentityKicker({
 }
 
 /**
- * The colourway line under the name — §AH's structured name and the
- * runner's own word for it, as words, and round 22's square beside them
- * when an exact shade is known. The square is the shade the runner chose
- * (round 21, item 15: *"the square swatch is data, not a control"*), so it
- * is absent rather than guessed when there is none.
+ * The colourway line under the name. The square is the exact shade the
+ * runner chose, data and not a control, so it is absent, never guessed, when
+ * there is none.
  */
 function Colorway({
   item,
@@ -351,7 +333,6 @@ function Colorway({
           style={{ backgroundColor: item.colorHex }}
         />
       )}
-      {/* The dot drawn, a comma said (owner, 2026-12-10, #1639). */}
       <Mono step="xs">
         <Dotted parts={words} />
       </Mono>
@@ -417,9 +398,8 @@ function RecordLine({
 }
 
 /**
- * Stats, then works-at: MONO.md for what was logged, MONO.sm in the
- * dialed hue for the band. Retired, the band is past tense — *"Works at →
- * WORKED AT"*. They share a row at width.
+ * Stats, then the works-at band, in the past tense once retired. They share
+ * a row at width.
  */
 function Stats({
   detail,
@@ -440,7 +420,6 @@ function Stats({
       {range ? (
         <p className="m-0 text-dialed-text">
           <Mono>{item.retired ? "Worked at " : "Works at "}</Mono>
-          {/* "40–58°" drawn, "40 to 58 degrees" said (round 53 · 162.3). */}
           <Bracketed>
             <Spoken {...range} />
           </Bracketed>
@@ -489,9 +468,7 @@ function PairsWith({
             key={pair.item.id}
             className="rounded-pill border border-ink px-3 py-1"
           >
-            {/* The count bare: the heading says what it counts
-                (R59·323). The dot drawn, a comma said, and the name's
-                marks said as words (owner, 2026-12-10, #1639). */}
+            {/* The count bare: the heading says what it counts. */}
             <Mono step="xs">
               <GarmentWords drawn={pair.item.name} />
               <Dot />
@@ -517,8 +494,7 @@ type GarmentDetailProps = Readonly<{
   uploadPhoto: UploadGarmentPhoto;
   removePhoto: RemoveGarmentPhoto;
   /**
-   * W3's blur, composed by the route: a garment photo is a photo, and a
-   * face in it is somebody's face whatever screen it was taken on.
+   * W3's blur, composed by the route: a garment photo can hold a face too.
    */
   renderPhotoStep: PhotoStep;
   /**
@@ -635,20 +611,16 @@ function useGarmentLifecycle({
   });
 
   /**
-   * Land on the closet with retired pieces shown, so the piece is visibly
-   * *there* and marked [Retired] — the grid hides retired pieces by
-   * default, and without the switch on it would simply appear to have
-   * been deleted by the action that promises not to.
+   * Land on the closet with retired pieces shown: the grid hides them by
+   * default, so the piece would look deleted.
    */
   async function toClosetWithRetired(): Promise<void> {
     await navigate({ to: "/closet", search: { retired: true } });
   }
 
   /**
-   * One action per sheet, never one shared between them: a failure is a
-   * fact about the thing that failed. Shared, a failed Retire followed by
-   * Keep it and Delete opened the delete sheet showing "Not retired", and
-   * its Try again replayed the retire under a heading asking to delete.
+   * One action per sheet, never one shared: a failed Retire would show in the
+   * delete sheet, and its Try again would retire.
    */
   const retiring = useControlAction({
     action: async () => {
@@ -662,7 +634,6 @@ function useGarmentLifecycle({
   const deleting = useControlAction({
     action: async () => {
       await remove({ data: { itemId } });
-      // Round 26 #3: "On success: C, with a status line '{name} deleted.'"
       await navigate({ to: "/closet", state: { deletedGarment: name } });
     },
     kicker: "Not deleted",
@@ -736,9 +707,6 @@ function GarmentPhoto({
   );
 }
 
-/**
- * WRONG?'s two server functions, as the route passes them.
- */
 export type CorrectionActions = Pick<
   CorrectionSheetProps,
   "loadContext" | "fileCorrection"
@@ -792,10 +760,8 @@ function CompositionSection({
   if (block === undefined && wrong === undefined && words.length === 0) return;
   return (
     <div data-part="composition" className="flex flex-col gap-2">
-      {/* §AG: the brand's own label. `brand` is the garment's, which is
-          what the runner sees on the label in their hand; a piece with
-          no brand gets no "as labelled by" line rather than an invented
-          one. With no label to hang it on, WRONG? stands alone. */}
+      {/* `brand` is the garment's, what the runner sees on the label in hand;
+          with none there is no "as labelled by" line. */}
       {block ?? (
         // Alone, WRONG? sits at the left like everything else on the page,
         // not stretched across the column with its text centred (C-05).
@@ -859,9 +825,8 @@ function WrongLink({
         onClick={() => {
           setOpened((count) => count + 1);
         }}
-        // A full 44 target, its box pulled back to the line it sits on, so
-        // the "As labelled by" line stays tight under the composition
-        // (Round 55 · 191e) instead of becoming a 44 row of its own.
+        // A full 44 target, pulled back so the "As labeled by" line stays
+        // tight under the composition.
         className="target -my-3.5 cursor-pointer border-none bg-transparent p-0 text-ink"
       >
         <Mono step="xs">
@@ -931,22 +896,11 @@ function ConfirmSheets({
 }
 
 /**
- * One garment, in full — round 22's Y, whole.
+ * One garment, in full. The order is fixed and an empty section is absent.
+ * Every action is secondary, because nothing here is the day's task.
  *
- * *"Order is fixed; a section with nothing in it is absent"*: identity,
- * photo, stats, composition, pairs with, actions. Every action is
- * secondary — *"nothing on this screen is the day's task"* — and Delete
- * is a text link apart from the other two.
- *
- * **No photo means no well here.** *"Adding one is Edit's job, so detail
- * never shows an empty Add box."* With a photo, the well is the photo:
- * Replace takes a new one through W3's blur, Remove takes it away.
- *
- * **Retire, don't delete** is a product rule, and where retiring lands the
- * runner is how the rule becomes visible: on the closet *with retired
- * pieces shown*, so the piece is plainly there and marked. Un-retiring
- * stays put and needs no confirm, because the tag going is the whole
- * confirmation.
+ * No photo means no well: adding one is Edit's job. Unretire needs no
+ * confirm, because the tag going is the whole confirmation.
  */
 export function GarmentDetail({
   detail,
@@ -990,7 +944,6 @@ export function GarmentDetail({
       <FormStatus>{photo.status || lifecycle.status}</FormStatus>
 
       <div data-part="identity" className="flex flex-col gap-1">
-        {/* The back link's row ends in the phone's bell (Design 169.1). */}
         <div className="flex items-center justify-between">
           <BackToCloset />
           <PhoneBell />
@@ -1071,9 +1024,8 @@ export function GarmentDetail({
             </button>
           </>
         )}
-        {/* Always offered, and always a text link beside the pills: Retire
-            is the recommended action, Delete the secondary one (owner's
-            ruling on task 122). Its sheet says what a delete costs. */}
+        {/* Always offered, and a text link beside the pills: Retire is the
+            recommended action. */}
         <button
           type="button"
           aria-describedby={labelId}

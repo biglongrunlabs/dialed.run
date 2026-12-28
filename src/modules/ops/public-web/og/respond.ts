@@ -6,9 +6,6 @@ import { PUBLIC_PAGE_TTL_SECONDS, publicCacheHeaders } from "../public-cache";
 import { cardFor, type EntryCardData } from "./cards";
 import { CARD_TTL_SECONDS, cachedCard, renderCard } from "./render";
 
-/**
-The default card, cached for an hour.
-*/
 export async function defaultCardResponse(request: Request): Promise<Response> {
   return cachedCard(request, CARD_TTL_SECONDS.default, () =>
     renderCard(cardFor(undefined)),
@@ -24,9 +21,6 @@ export interface KitCardAnswer {
   readonly tags: readonly string[];
 }
 
-/**
- * The response with these headers set over its own.
- */
 function withHeaders(
   response: Response,
   headers: Record<string, string>,
@@ -39,23 +33,15 @@ function withHeaders(
 }
 
 /**
- * A public kit's card (round 41 #86e, D-152), or the default card for any
- * kit that is not public — the same bytes and headers whatever the
- * reason, kept a minute like the not-public page, so a kit made public
- * shows its own card within the page's TTL.
+ * A public kit's card, or the default card for any kit that is not public:
+ * the same bytes and headers whatever the reason.
  *
- * A public kit's card is rendered once a day under its version, which is
- * in its own cache key: the card's URL drops its query string
- * (`cardCacheKey`), so the version goes in the path of the key instead,
- * and an edit renders a new card rather than finding the old one. That
- * cache sits behind the Worker, which checks the kit is still public on
- * every request that reaches it.
+ * A public kit's card is rendered once a day per version. `cardCacheKey`
+ * drops the query string, so the version goes in the key's path.
  *
  * **The response leaves with the page's minute, not the day.** Workers
- * Caching keeps whatever `Cache-Control` says in front of the Worker, so a
- * day here would serve a retracted kit's card for a day whenever its
- * purge was refused; a minute keeps the TTL the guarantee for the card as
- * for the page (design 163, "Deviations (purge)").
+ * Caching sits in front of the Worker, so a day here would serve a retracted
+ * kit's card for a day whenever its purge was refused.
  */
 export async function kitCardResponse(
   request: Request,

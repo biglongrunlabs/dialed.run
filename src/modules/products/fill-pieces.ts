@@ -8,9 +8,6 @@ import {
   hasGarmentAttribute,
 } from "../../lib/contracts/garment-fields";
 
-/**
- * The categories that carry a layer, read from the garment contract.
- */
 const LAYERED = garmentCategoriesInOrder.filter((category) =>
   hasGarmentAttribute(category, "layer"),
 );
@@ -26,14 +23,11 @@ const TYPE_PAIRS = garmentCategoriesInOrder.flatMap((category) =>
 
 /**
  * The product's type and layer, onto the pieces saved since `since` that
- * have none (design 318, Design 390.2: saved while its link was read, a
- * piece keeps filling its empty fields). Weight, fabric and the switches
- * reach a piece as the product's defaults (D-27); type and layer are the
- * piece's own columns, so they are written. A type goes only on a piece
- * of its category, and a layer only where the category has one. Never
- * over a value: each column keeps what it holds (`coalesce`), so one
- * statement fills either, both or neither. The product is read inside
- * the statement, so a product that is not there fills nothing.
+ * have none: a piece saved while its link was read keeps filling its empty
+ * fields (Design 390.2). Only these two, which are the piece's own columns;
+ * weight, fabric and the switches reach it as the product's defaults
+ * (D-27). `coalesce` keeps what a column holds, and a type or layer the
+ * piece's category does not have is not written.
  */
 export async function fillPiecesSavedSince(
   db: PrimaryCoreDb,

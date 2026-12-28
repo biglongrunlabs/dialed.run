@@ -247,7 +247,7 @@ describe("rollupLinkOpens at the cut", () => {
     );
 
     expect(await rollup(query)).toStrictEqual([
-      `link opens rollup for 2026-12-12 kept only the ${String(MAX_OPENS_ROWS)} most opened garments`,
+      `link opens rollup for 2026-12-12 kept only the ${String(MAX_OPENS_ROWS)} most opened garment and product pairs`,
     ]);
     expect(await counts()).toStrictEqual([
       { ownerId: owner, productId: PRODUCT, day: "2026-12-12", count: 9 },

@@ -15,9 +15,6 @@ import { textUpTo } from "../../../lib/sized";
 export const CALL_DAYS = ["today", "tomorrow"] as const;
 export type CallDay = (typeof CALL_DAYS)[number];
 
-/**
-The length of a clock time, "06:15".
-*/
 const CLOCK_LENGTH = 5;
 
 /**

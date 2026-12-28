@@ -26,8 +26,8 @@ import {
 } from "../../../modules/onboarding/functions";
 
 /**
- * A settings sub-page — Units, Privacy or How you run — each its own small form with
- * its own Save (round 22, item 20). An unknown section is X1.
+ * A settings sub-page: Units, Privacy or How you run. An unknown section
+ * is X1.
  */
 export const Route = createFileRoute("/onboarding/settings/$section")({
   loader: async ({ params, location }) => {

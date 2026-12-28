@@ -190,9 +190,6 @@ export interface MediaBackupOptions {
   readonly prefixes?: readonly string[];
 }
 
-/**
-Copies one object from `from` to `to` under `key`, with its metadata.
-*/
 async function didCopy(
   from: Pick<R2Bucket, "get">,
   fromKey: string,
@@ -223,9 +220,6 @@ interface Tally {
   failed: number;
 }
 
-/**
-What one firing works with, and what it has done so far.
-*/
 interface Firing {
   readonly source: Source;
   readonly backup: Backup;

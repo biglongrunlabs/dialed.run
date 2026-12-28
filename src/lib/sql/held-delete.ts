@@ -15,16 +15,10 @@ type Handle = DrizzleD1Database<Record<string, unknown>>;
 export type HeldDelete = "deleted" | "gone" | "changed";
 
 /**
- * An undo held to what the screen saw (designs 321 and 324): delete the
- * row only `asShown`, and read whether a row still `stands` where the
- * press looked, in the same batch, after the delete. A row still standing
- * is one changed since the page loaded (a block made again, a deletion
- * asked again), which the caller refuses.
- *
- * One batch, so the read sees exactly what the delete left, with no
- * window between them for another press. Both select a constant: the
- * answer is whether a row is there, and `stands` names the row by its
- * key, so it is one index probe.
+ * An undo held to what the screen saw: delete the row only `asShown`, then
+ * read whether a row still `stands` where the press looked. One still standing
+ * changed since the page loaded, and the caller refuses it. One batch, so no
+ * other press fits between the delete and the read.
  */
 export async function heldDelete(
   db: Handle,
@@ -58,13 +52,10 @@ export function didTakeAsShown(outcome: HeldDelete): boolean {
 }
 
 /**
- * Takes back the row a page showed, by when it was made (#1405, #1831): an
- * Unblock its block, an Unfollow its follow. A late duplicate, after the
- * runner made it again, is refused and leaves the new one. A row already
- * gone (a retry of a press that landed) is done.
- *
- * The page read the time after the row was made, so only a row, a load, the
- * press and a second row all in one second could share it.
+ * Takes back the row a page showed, held to when it was made: a late
+ * duplicate, after the runner made it again, is refused and leaves the new
+ * one, and a row already gone is done. Times are in seconds, so only a second
+ * row made within the same second could match.
  */
 export async function takeBackAsShown(
   db: Handle,

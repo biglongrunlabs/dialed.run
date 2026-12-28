@@ -1,17 +1,16 @@
 /**
  * The fingerprints of photos removed as intimate images shared without
- * consent, kept after the photo (D-147, design 152), and what reads them:
- * a kit or garment photo upload (design 157), which holds a copy for
- * review, and the Review row that copy lands on.
+ * consent, or deleted by their owner while under review for it (`withdrawn.ts`),
+ * kept after the photo (D-147), and what reads them: a kit or garment photo
+ * upload, which holds a copy for review, and the Review row that copy lands on.
  *
- * **Only `intimate` removals keep one.** A quarantine keeps its own
- * snapshot for its own year (D-70), and known CSAM is PhotoDNA's to match
- * (D-129). A copyright hold keeps the photo itself, fingerprint included,
- * until its purge.
+ * **No other removal keeps one.** A quarantine keeps its own snapshot for its
+ * own year (D-70), and known CSAM is PhotoDNA's to match (D-129). A copyright
+ * hold keeps the photo itself, fingerprint included, until its purge.
  *
- * **The check reads every kept row**, because no index seeks on a
- * distance (design 146). The table holds removed images only, so it stays
- * small while the photo tables grow.
+ * **The check reads every kept row**, because no index seeks on a distance.
+ * The table holds only these images, so it stays small while the photo tables
+ * grow.
  */
 import {
   and,
@@ -54,12 +53,13 @@ type Db = ReturnType<typeof drizzle>;
 
 /**
  * Keeps the fingerprints of the photos `photosInScope` selects, as
- * statements for the Remove's batch, ahead of the delete that takes the
- * photos: in one batch they are read before they go. A photo with no
- * fingerprint keeps nothing, and any reason but `intimate` keeps nothing
- * at all. Nor does one too plain to tell from other pictures (design 164),
- * which would hold every upload near it. `moderationActionId` may be SQL
- * over `entry_photos`, for a record chosen per photo in the same batch.
+ * statements for the batch of a Remove, or of an owner's delete under review
+ * (`withdrawn.ts`), ahead of the delete that takes the photos: in one batch
+ * they are read before they go. A photo with no fingerprint keeps nothing,
+ * and any reason but `intimate` keeps nothing at all. Nor does one too plain
+ * to tell from other pictures (design 164), which would hold every upload
+ * near it. `moderationActionId` may be SQL over `entry_photos`, for a record
+ * chosen per photo in the same batch.
  */
 export function keptFingerprints(
   db: Db,
@@ -86,9 +86,6 @@ export function keptGarmentFingerprintWhere(
   return [keptFrom(db, GARMENT_PHOTOS, garment, moderationActionId)];
 }
 
-/**
-The photo rows a fingerprint is kept from: its id, and the fingerprint.
-*/
 const KIT_PHOTOS = {
   table: entryPhotos,
   id: entryPhotos.id,
@@ -344,10 +341,11 @@ export async function removedMatchesOf(
 
 /**
  * The kept fingerprints within the hold's match distance of each photo,
- * nearest first and the earliest of equals, each with the Remove that
- * kept it: its subject names the photo where the kept row has no id of
- * its own, and its owner gives the handle. A kept row always has its
- * Remove (one batch writes both, and one sweeps both).
+ * nearest first and the earliest of equals, each with the audit row of the
+ * Remove, or of the owner's delete under review (`withdrawn.ts`), that kept
+ * it: its subject names the photo where the kept row has no id of its own,
+ * and its owner gives the handle. A kept row always has its audit row (one
+ * batch writes both, and one sweeps both).
  *
  * **One statement for the page** (design 188, #490): the photos'
  * fingerprints are one bound JSON list, compared column to column

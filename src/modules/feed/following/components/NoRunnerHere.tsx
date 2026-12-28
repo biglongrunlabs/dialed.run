@@ -10,16 +10,12 @@ import { BackToFeed } from "./BackToFeed";
 export const RUNNER_GONE = "This runner isn't here.";
 
 /**
- * A handle with nobody behind it to show: the ruling's sentence, and the
- * way back, as round 28 #11 confirms: "H's column, the back link and the
- * sentence as the lead are the whole page." The back link is the `back`
- * glyph (#9). The sentence is the page's h1, in the lead it was drawn
- * in, so a heading jump finds the page (#1633 A33).
+ * A handle with nobody behind it to show: the sentence, as the page's h1, and
+ * the way back (round 28 #11).
  *
- * Its own file because the profile H draws instead has its own h1: the
- * route's h1 scan reads source, so it would count both of these
- * alternatives (test/architecture/headings.ts, `AN_ALTERNATIVE_SCREEN`).
- * test/modules/handle.dom.test.tsx counts what is exposed.
+ * Its own file because the profile H draws instead has its own h1, and the
+ * route's h1 scan reads source, so it would count both
+ * (`AN_ALTERNATIVE_SCREEN` in test/architecture/headings.ts).
  */
 export function NoRunnerHere({ children }: Readonly<{ children: string }>) {
   return (

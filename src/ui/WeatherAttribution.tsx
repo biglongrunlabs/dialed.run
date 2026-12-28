@@ -1,30 +1,13 @@
 /**
- * Visual Crossing's licence requires attribution wherever its data, or
- * anything derived from it, is shown: *"prominently display the message
- * 'Weather Data Provided by Visual Crossing' in a legible manner near the
- * data … with a clickable link to https://www.visualcrossing.com/"*, and
- * not on a separate credits page. The owner chose the sentence-case
- * wording below (D-144); the link is the licence's own address.
+ * Visual Crossing's licence requires this credit, legible, near the data and
+ * linked, wherever its data or anything derived from it is shown; a separate
+ * credits page does not do. The wording is D-144's.
  *
- * External, so a plain anchor rather than the router's `Link` (which only
- * takes the typed route tree), in the same tab: nothing marks a new tab,
- * so none opens, and Back returns the runner to the conditions
- * (R59·322).
+ * In the same tab: nothing marks a new tab, so none opens.
  *
- * **In `ui/` rather than in `modules/weather/`, for a structural reason
- * rather than a taste one.** It imports nothing from that module — it is
- * an anchor and a sentence — but reaching it meant importing the weather
- * *barrel*, and that barrel exports `attachObservation`, which reaches
- * `src/env`, which is a bare re-export of `cloudflare:workers`. Rolldown
- * cannot strip a module-scope import it must keep, so one attribution
- * line in a component broke `npm run build` outright (CLAUDE.md
- * §Architecture rules: "what it imports at module scope must be reachable
- * without env"). Deep-importing past the barrel is not the alternative —
- * dependency-cruiser forbids it.
- *
- * "Wherever conditions are shown" is a rule about every screen, which is
- * what `ui/` is for. Moved by task 115; `docs/architecture.md` records the
- * boundary change.
+ * In `ui/` rather than `modules/weather/` because that module's barrel exports
+ * `attachObservation`, which reaches `src/env`: a component importing it breaks
+ * `npm run build`, and dependency-cruiser forbids going past the barrel.
  */
 /**
 The licence's sentence (D-144): the words, or the name a shorter form is heard by.

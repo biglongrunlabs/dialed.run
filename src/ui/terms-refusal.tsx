@@ -54,19 +54,16 @@ declare module "@tanstack/react-router" {
   }
   interface StaticDataRouteOption {
     /**
-     * What D-102's line calls this page, in the runner's words ("Log a
-     * run", "Add a piece"; round 30 #4b), where those are not its heading.
+     * What D-102's line calls this page, in the runner's words ("Attach the
+     * kit"). Without it, the line uses the page's heading.
      */
     savedPage?: string;
   }
 }
 
 /**
- * The page a refused save left, by name: the nearest route's `savedPage`,
- * or else the page's heading — the words the runner saw on it ("Edit
- * Harrier"), since a screen has one (rule 04). Read when the refusal
- * lands, which is after the page drew it. A page with neither gets no
- * name, and the prompt no line.
+ * The page a refused save left, by name: the nearest route's `savedPage`, or
+ * else the page's one heading, the words the runner saw on it.
  */
 function savedPageName(
   matches: readonly { staticData: { savedPage?: string | undefined } }[],
@@ -79,10 +76,6 @@ function savedPageName(
   );
 }
 
-/**
- * The root's provider: everything under it answers a terms refusal by
- * opening the prompt.
- */
 export function TermsRefusalAnswer({
   children,
 }: Readonly<{ children: ReactNode }>): JSX.Element {
@@ -105,9 +98,6 @@ export function TermsRefusalAnswer({
   );
 }
 
-/**
- * The answer to a terms refusal, or `undefined` with no provider above.
- */
 export function useTermsRefusal(): AnswerTermsRefusal | undefined {
   return useContext(TermsRefusal);
 }

@@ -1,15 +1,6 @@
 /**
- * The highest-counted entries of a tally, without `Array#sort`.
- *
- * Two modules were doing this by hand: the closet's "pairs with" and the
- * profile's "most worn" are the same selection over the same shape, and
- * both had grown their own loop — one returning ids, one returning pairs,
- * neither tested. A hand-written second copy of a selection is not a
- * duplicate of the truth, it is a rival one.
- *
- * `sort` is out because the house lint rules want `Array#toSorted`, which
- * needs an ES2023 lib this project does not enable. A bounded selection
- * avoids the question: both callers ask for two or five.
+ * The highest-counted entries of a tally: the closet's "pairs with" and the
+ * profile's "most worn" are the same selection.
  */
 
 /**

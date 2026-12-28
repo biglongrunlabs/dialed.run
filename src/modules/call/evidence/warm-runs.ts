@@ -28,10 +28,9 @@ function isLighterSwap(
 }
 
 /**
- * Whether the kit is lighter than what the runner wore on their too-warm
- * runs in this band: a group they wore then is absent now, or a piece then
- * is replaced in its group by a lighter one. Never, without the fact or
- * when the fact is for another band.
+ * A group worn then is absent now, or a piece worn then is replaced in its
+ * group by a lighter one. Never, without the fact or when it is for another
+ * band.
  */
 export function isLighterThanWarmRuns(
   kit: readonly ScoredPiece[],

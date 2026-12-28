@@ -1,6 +1,7 @@
 /**
- * `account/verification`: confirming an address, changing it, and the mail
- * those send (design 240).
+ * `account/verification`: confirming an address and changing it, the emailed
+ * single-use links (deletion and API-token links included), and the mail auth
+ * sends.
  */
 export {
   changeLinkWithdrawal,

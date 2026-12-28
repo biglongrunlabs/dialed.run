@@ -11,31 +11,20 @@ import {
 import type { BellState } from "../../../notifications";
 
 /**
- * The reading page's frame (task 126, ACC-13; round 26 #14, round 27 #5
- * and #12, round 28 #16; D-52; Round 55 · 220–223), shared by the legal
- * texts and `/open-source` (round 29 #9: "The layout is the legal reading
- * page").
+ * The reading page's frame, shared by the legal texts and `/open-source`.
  *
- * **Contract values, not the board's**: the 620 document measure
- * (`max-w-column`) and the `lead` step. At the desk the contents sit in a
- * sticky rail of a fixed 240 to the left (R53·163); on the phone they are
- * a plain list under the heading. Every H2 has an id and, below the desk,
- * ends with "Back to contents" (round 28 #16: no arrow, which is not a
- * product glyph; at the desk the column is in view, so the link is not
- * drawn). No accordions; inline links are underlined.
+ * The measure (`max-w-column`) and the `lead` step are contract values, not
+ * the board's. "Back to contents" is drawn only below the desk: from there up
+ * the contents rail stays in view.
  */
 
 /**
- * A tally's count as it is heard: "57 packages" (owner, 2026-12-03,
- * #1124). Drawn as the bare number, it was read "MIT, 57" after the link.
- */
+A count as it is heard: the bare number after a link reads "MIT, 57".
+*/
 export function packagesSaid(count: number): string {
   return counted(count, "package", "packages");
 }
 
-/**
-One line of the contents: a section's id and its name, and a count if it has one.
-*/
 export interface ContentsEntry {
   readonly id: string;
   readonly title: string;
@@ -43,11 +32,8 @@ export interface ContentsEntry {
 }
 
 /**
- * A signed-in reader reads in the signed-in shell, with the bell, and
- * anyone else in the signed-out one. The signed-in shell is the page's one
- * `<main>` (`Layout`); the signed-out one leaves it to the page, so here it
- * is the shell's, never the frame's: inside `Layout` a frame of its own
- * was a second `main` in the first.
+ * The page's one `<main>` is `Layout`'s signed in. `SignedOutLayout` draws
+ * none, so it is written here, and never in the frame.
  */
 export function ReadingShell({
   bellState,
@@ -58,9 +44,6 @@ export function ReadingShell({
   The bell's counts for a signed-in reader; absent for a signed-out one.
   */
   bellState: BellState | undefined;
-  /**
-  The bell for the signed-in shell, given its counts (the route's to wire).
-  */
   bell: ComponentType<BellState>;
   children: ReactNode;
 }>): JSX.Element {
@@ -75,10 +58,8 @@ export function ReadingShell({
 }
 
 /**
- * The page's first row, ended by the phone bell for a signed-in reader
- * (R57·256, Design 169.1): the kicker's row on `/open-source`, the
- * title's on a legal text, which has no kicker. `PhoneBell` draws nothing
- * signed out, and nothing from 720, where the bar seats the bell.
+ * The page's first row, ended by the phone bell: the kicker's row where there
+ * is one, else the title's.
  */
 function BellRow({ children }: Readonly<{ children: ReactNode }>) {
   return (
@@ -104,29 +85,18 @@ export function ReadingFrame({
   children,
 }: Readonly<{
   title: string;
-  /**
-  A mono line above the title (`/open-source`'s OPEN SOURCE).
-  */
   kicker?: string | undefined;
-  /**
-  A block under the title and above the contents (R55·223's draft notice).
-  */
   notice?: ReactNode;
   contents: readonly ContentsEntry[];
   children: ReactNode;
 }>): JSX.Element {
-  // `/open-source`'s contents count each group and are drawn as a tally
-  // (round 29 #9, round 40 #82): plain rows, the counts in a right-hand
-  // column. A legal text's are underlined links (R55·220's board).
+  // Contents with counts (`/open-source`'s) are drawn as a tally of plain
+  // rows; a legal text's are underlined links.
   const isTally = contents.some((entry) => entry.count !== undefined);
   return (
-    // P4-02: the rail is a fixed 240 (R53·163), so the text starts at one
-    // x on every page. No wide table breaks out any more (R57·265, as
-    // built: `LegalPage`'s `WideTable`), so the page is no container.
+    // The rail is a fixed 240, so the text starts at one x on every page.
     <div className="px-5 pt-8 pb-16 desk:grid desk:max-w-page desk:grid-cols-[240px_minmax(0,1fr)] desk:gap-x-12">
-      {/* The text's width, as the article's: the title and the draft
-          notice sit over the text, and only a wide table steps out
-          (R55·220, R2-LEGAL-05). */}
+      {/* The article's width, so the title and the notice sit over the text. */}
       <header className="flex max-w-column flex-col gap-2 desk:col-start-2 desk:row-start-1">
         {kicker === undefined ? undefined : (
           <BellRow>
@@ -144,8 +114,7 @@ export function ReadingFrame({
         )}
         {notice}
       </header>
-      {/* None when a search leaves nothing: a heading over an empty
-          list is a label for nothing, and an empty landmark (R2-LEGAL-02). */}
+      {/* None when a search leaves nothing: it would be an empty landmark. */}
       {contents.length === 0 ? undefined : (
         <nav
           id="contents"
@@ -193,8 +162,8 @@ export function ReadingFrame({
 }
 
 /**
- * A-02, P4-03: a contents entry is a line target (`a11y.css`), not a 44
- * box, so a row is its line and a short label keeps its count close.
+ * A line target (`a11y.css`), not a 44 box, so a short label keeps its count
+ * close.
  */
 const LINK_CLASS =
   "target-line inline-block text-ink underline underline-offset-4";
@@ -209,11 +178,6 @@ const RULED_SECTION_CLASS =
   "mt-8 flex flex-col gap-4 border-t border-hairline pt-4";
 const SECTION_CLASS = "flex flex-col gap-4 pt-4";
 
-/**
- * An H2 and what follows it, closed by "Back to contents" below the desk.
- * The heading is TYPE.title in the display face (R55·222, A-01e), with an
- * `aside` (a group's count) at the end of its line (A-01a).
- */
 export function ReadingSection({
   id,
   heading,
@@ -223,13 +187,7 @@ export function ReadingSection({
 }: Readonly<{
   id: string;
   heading: ReactNode;
-  /**
-  Drawn at the end of the heading's line.
-  */
   aside?: ReactNode;
-  /**
-  A hairline above, with 48 above that (a legal text's sections).
-  */
   ruled?: boolean;
   children: ReactNode;
 }>) {

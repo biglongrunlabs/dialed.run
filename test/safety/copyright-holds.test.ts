@@ -81,8 +81,11 @@ function core() {
   return primaryCoreDb();
 }
 
-function quiet(): void {
-  // The fast path is live; nothing here expects a report.
+/**
+A reporter for a call that has nothing to report: what it is told, it throws.
+*/
+function quiet(error: unknown): never {
+  throw error;
 }
 
 const DAY = 24 * 60 * 60;

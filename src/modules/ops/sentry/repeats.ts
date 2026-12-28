@@ -1,8 +1,7 @@
 /**
- * A request that throws out of the Worker is reported once per kind of
- * error per window in an isolate, and every report of one kind is one
- * Sentry issue, so one request shape repeated cannot send one event per
- * request.
+ * An error is reported once per kind per window in an isolate, so one failure
+ * repeated cannot send one event per request. Both reporters in `sentry.ts` use
+ * it: for requests that threw out of the Worker, and for errors a caller caught.
  */
 
 /**

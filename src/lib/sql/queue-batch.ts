@@ -1,17 +1,11 @@
 import type { ZodType } from "zod";
 
 /**
- * The shape every queue consumer here has: one message at a time, each
- * acked or retried on its own so one bad message never blocks a batch.
- *
- * Two consumers had written this loop out identically before the second
- * one existed, and the dupes gate said so. What they share is exactly the
- * resilience laws: a body is a trust boundary and is parsed, never cast;
- * a structurally invalid body is acked and reported, because no retry can
- * make it valid; a job that throws is retried, because the queue's own
- * redelivery and DLQ are the retry mechanism (law 3). What they do not
- * share — the schema, the work, the sentence, any extra Sentry context —
- * is what the arguments are.
+ * The loop every queue consumer shares: each message is acked or retried on
+ * its own, so one bad message never blocks a batch. A body is a trust boundary
+ * and is parsed; an invalid one is acked and reported, because no retry can
+ * make it valid. A job that throws is retried by the queue, whose redelivery
+ * and DLQ are the retry (law 3).
  */
 
 export interface Reporter {
@@ -35,9 +29,6 @@ export interface ConsumeHandlers<Job> extends Reporter {
   context?: ((job: Job) => Record<string, string>) | undefined;
 }
 
-/**
-Every report names the queue and the message, whatever else it says.
-*/
 function report(
   reporter: Reporter,
   batch: MessageBatch,
@@ -123,9 +114,6 @@ export function deadLetterEach<Job>(
   });
 }
 
-/**
-What a re-dispatch sends, and what it says: the three callbacks and the queue.
-*/
 export interface RedispatchHandlers<TRow, TMessage> extends Reporter {
   queue: { send: (message: TMessage) => Promise<unknown> };
   message: (row: TRow) => TMessage;
@@ -134,25 +122,15 @@ export interface RedispatchHandlers<TRow, TMessage> extends Reporter {
 }
 
 /**
- * Re-dispatch a batch of rows to a queue, one message each: the producer
- * half of a reconciliation sweep, where `consumeEach` is the consumer's.
+ * Re-dispatch a batch of rows to a queue, one message each: the producer half
+ * of a reconciliation sweep.
  *
- * The three re-dispatch sweeps (stalled imports, stranded Strava
- * revocations, stalled enrichments) had written this out: the early return
- * on an empty batch, the per-row `send` in a `try` so one bad row cannot
- * abandon the rest, the Sentry capture, and the anomaly line at the end.
- * They differ in the queue, the message, the Sentry context and the
- * sentence, which is what the handlers are.
+ * **The `try` stays inside the loop.** A failed send is reported and skipped,
+ * and its row is picked up by the next sweep; outside the loop, one failure
+ * would strand every row behind it.
  *
- * **The `try` is inside the loop on purpose and must stay there.** A
- * failed send is reported and skipped, not fatal: these are reconciliation
- * passes, so a row that cannot be dispatched this hour is picked up the
- * next. Hoisting the `try` out would let one failure strand every row
- * behind it until someone noticed.
- *
- * The anomaly is pushed on the row count, not on the number of successful
- * sends, and that is also deliberate — the digest is reporting that a
- * backlog existed, which is true whether or not the re-dispatch landed.
+ * The anomaly counts the rows, not the sends that worked: the digest reports
+ * that a backlog existed.
  */
 export async function redispatchEach<TRow extends { id: string }, TMessage>(
   anomalies: string[],

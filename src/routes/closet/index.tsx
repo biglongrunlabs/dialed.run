@@ -32,8 +32,7 @@ function ClosetPage() {
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
   const { listing, units, bell } = Route.useLoaderData();
-  // Round 26 #3's "{name} deleted.", from the navigation the delete made:
-  // history state, which a link cannot carry (task 128, PR #129 review).
+  // "{name} deleted." rides history state, which a link cannot carry.
   const deleted = useLocation({
     select: (location) => location.state.deletedGarment,
   });
