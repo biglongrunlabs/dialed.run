@@ -19,6 +19,9 @@ sites use them. The SQL is the same, so nothing a runner sees changes.
 screening status. One file may, with its reason: `missing-photo.ts` asks whether
 a photo still waits for screening, not whether it shows.
 
+Both join `DECISION_PREDICATES`, so lint holds a write to a photo rule its own
+read asked. It finds nothing today.
+
 ## The door's limit
 
 `safety/rules` exported 45 names, its whole budget. The two status words stay on
