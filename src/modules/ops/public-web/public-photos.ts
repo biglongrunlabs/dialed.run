@@ -55,7 +55,7 @@ import {
   PUBLIC_PHOTO_CACHE_CONTROL,
   publicPhotoUrl,
 } from "../../../lib/public-photos";
-import { publicPhotoStatus, worldVisibleEntry } from "../../safety/rules";
+import { publicPhoto, worldVisibleEntry } from "../../safety/rules";
 
 import { captureException, type KeepAlive } from "../sentry";
 
@@ -95,7 +95,7 @@ const COPIES_PER_PASS = 50;
  * on a kit the open web may see. A row whose photo or kit is gone fails it.
  */
 function stillPublic(): SQL {
-  return sql`exists (select 1 from ${entryPhotos} inner join ${outfitEntries} on ${outfitEntries.id} = ${entryPhotos.entryId} where ${entryPhotos.id} = ${publicPhotos.photoId} and ${entryPhotos.screenStatus} = ${publicPhotoStatus} and ${worldVisibleEntry()})`;
+  return sql`exists (select 1 from ${entryPhotos} inner join ${outfitEntries} on ${outfitEntries.id} = ${entryPhotos.entryId} where ${entryPhotos.id} = ${publicPhotos.photoId} and ${publicPhoto()} and ${worldVisibleEntry()})`;
 }
 
 /**
@@ -219,7 +219,7 @@ async function copyOwed(
   const itsCopy = eq(publicPhotos.photoId, entryPhotos.id);
   const notYetLanded = and(
     kits,
-    eq(entryPhotos.screenStatus, publicPhotoStatus),
+    publicPhoto(),
     worldVisibleEntry(),
     isNull(publicPhotos.publishedAt),
   );
@@ -473,7 +473,7 @@ A served copy: landed, of a screened photo on one of these kits.
 function served(entryIds: string[]): SQL | undefined {
   return and(
     inArray(entryPhotos.entryId, entryIds),
-    eq(entryPhotos.screenStatus, publicPhotoStatus),
+    publicPhoto(),
     isNotNull(publicPhotos.publishedAt),
   );
 }

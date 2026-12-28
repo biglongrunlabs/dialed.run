@@ -3,7 +3,7 @@
  * that shows entries to strangers imports it. A copy that missed a clause
  * would fail silently, worst of all in the consensus aggregate.
  */
-import { and, eq, or, sql } from "drizzle-orm";
+import { and, eq, ne, or, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
 
@@ -187,3 +187,24 @@ export const publicPhotoStatus = "pass";
  * was removed. The Desk's own route still serves it.
  */
 export const heldPhotoStatus = "removed";
+
+/**
+ * The photo may be shown to someone other than its author: it passed
+ * screening. Whether its kit may be shown is the entry's rule, above.
+ *
+ * Outside `safety`, a read says which photos show with this and
+ * `photoItsAuthorSees`, and compares no status of its own
+ * (`one-owner-rules.test.ts`): three reads that each wrote the comparison
+ * came to disagree (#1356).
+ */
+export function publicPhoto(): SQL {
+  return eq(entryPhotos.screenStatus, publicPhotoStatus);
+}
+
+/**
+ * The photo shows to its own author: whatever screening has said, unless a
+ * copyright takedown holds it (`heldPhotoStatus`).
+ */
+export function photoItsAuthorSees(): SQL {
+  return ne(entryPhotos.screenStatus, heldPhotoStatus);
+}

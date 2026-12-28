@@ -11,7 +11,6 @@ import {
   inArray,
   lt,
   lte,
-  ne,
   or,
   sql,
 } from "drizzle-orm";
@@ -40,10 +39,10 @@ import { type EntryRunFields, countedUsefulOf } from "../entries";
 import { followingCount } from "./follows";
 import { captureException } from "../../ops/sentry";
 import {
-  heldPhotoStatus,
   isUnderReviewForAuthor,
-  publicPhotoStatus,
+  photoItsAuthorSees,
   publiclyVisibleEntry,
+  publicPhoto,
 } from "../../safety/rules";
 
 export interface FeedCursor {
@@ -248,11 +247,8 @@ async function hydrateEntries(
     .filter((entry) => entry.userId === viewerId)
     .map((entry) => entry.id);
   const showable = or(
-    eq(entryPhotos.screenStatus, publicPhotoStatus),
-    and(
-      inArray(entryPhotos.entryId, ownEntryIds),
-      ne(entryPhotos.screenStatus, heldPhotoStatus),
-    ),
+    publicPhoto(),
+    and(inArray(entryPhotos.entryId, ownEntryIds), photoItsAuthorSees()),
   );
   const photosQuery = database
     .select()
