@@ -105,6 +105,50 @@ test("checks a state a spec only asserts on, once its expect passes (R-189)", as
 });
 
 /**
+ * Takes the probe's `<body>` away, and puts it back `forMs` later: a
+ * document a navigation has just committed has none until it is parsed.
+ */
+async function withoutBody(page: Page, forMs: number): Promise<void> {
+  await page.evaluate((ms) => {
+    const { document } = globalThis;
+    const { body } = document;
+    body.remove();
+    globalThis.setTimeout(() => {
+      document.body = body;
+    }, ms);
+  }, forMs);
+}
+
+test("a check waits for a page that has no body yet", async ({
+  page,
+  a11y,
+}) => {
+  await page.route(`**${PROBE}`, (route) =>
+    route.fulfill({ contentType: "text/html", body: PLANTED }),
+  );
+  await page.goto(PROBE);
+  await withoutBody(page, 500);
+  await a11y.checkNow();
+
+  expect(a11y.errors()).toStrictEqual([]);
+  expect(a11y.findings().map((finding) => finding.rule)).toContain("image-alt");
+});
+
+test("a page that never gets a body is an error, not a pass", async ({
+  page,
+  a11y,
+}) => {
+  await page.route(`**${PROBE}`, (route) =>
+    route.fulfill({ contentType: "text/html", body: PLANTED }),
+  );
+  await page.goto(PROBE);
+  await withoutBody(page, 8000);
+  await a11y.checkNow();
+
+  expect(a11y.errors()).toStrictEqual(["Error: the page has no body"]);
+});
+
+/**
  * Step 2's rules: what the end-of-test walk and reflow check report.
  */
 const END_RULES = new Set([

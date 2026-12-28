@@ -157,6 +157,10 @@ export interface A11y {
    */
   readonly endOfTest: () => Promise<void>;
   readonly findings: () => readonly Finding[];
+  /**
+   * What stopped a check from running, which fails a test like a finding.
+   */
+  readonly errors: () => readonly string[];
 }
 
 /**
@@ -514,6 +518,7 @@ export const test = base.extend<{
           checkNow: () => checkNow(page),
           endOfTest: () => runEndOfTest(page, appURL, collected),
           findings: () => distinct(collected.findings),
+          errors: () => [...collected.errors],
         });
         if (testInfo.status === testInfo.expectedStatus) {
           await hydrated(page, appURL, collected);
