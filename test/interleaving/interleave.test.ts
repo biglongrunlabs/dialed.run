@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { env, primaryCoreDb } from "../../src/env";
 import { interleave, type Bench, type Writer } from "./interleave";
@@ -9,6 +9,14 @@ import { interleave, type Bench, type Writer } from "./interleave";
  * and find nothing where the write is held to what was read.
  */
 const db = primaryCoreDb();
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 const bench: Bench<undefined> = {
   reset: async () => {

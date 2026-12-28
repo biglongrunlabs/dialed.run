@@ -20,6 +20,11 @@ import { sentAfter, statementBehind } from "../before-write-batch";
  */
 export interface Writer<World> {
   readonly name: string;
+  /**
+   * The press as the app runs it: whatever gate its server function or
+   * consumer asks first is asked here too. A hit from a state the gate
+   * refuses is the test's and not the app's.
+   */
   readonly prepare: (world: World) => Promise<() => Promise<unknown>>;
 }
 
@@ -58,11 +63,12 @@ interface Outcome {
 
 /**
  * A refusal is an answer, not a failure: "This changed since the page
- * loaded." is what a guard says when it works, and a gate turns away a
- * runner whose account is gone. Any other error is the test's to report.
+ * loaded." is what a guard says when it works, and a sign-in gate turns
+ * away a runner who is signed out, leaving or gone. Any other error is the
+ * test's to report.
  */
 const REFUSED =
-  /changed since the page loaded\.$|^signed in to an account that is gone$/u;
+  /changed since the page loaded\.$|^signed in to an account that is gone$|^Sign in required\.$|^This account is set to be deleted\.$/u;
 
 export async function didLand(act: () => Promise<unknown>): Promise<boolean> {
   try {
@@ -71,6 +77,21 @@ export async function didLand(act: () => Promise<unknown>): Promise<boolean> {
   } catch (error) {
     if (!(error instanceof Error) || !REFUSED.test(error.message)) throw error;
     return false;
+  }
+}
+
+/**
+ * `act` a second later than the writer it runs beside: two presses at one
+ * instant would share the dates and keys that tell them apart. The caller
+ * holds the clock (`vi.useFakeTimers`).
+ */
+async function aSecondLater<T>(act: () => Promise<T>): Promise<T> {
+  const now = Date.now();
+  vi.setSystemTime(now + 1000);
+  try {
+    return await act();
+  } finally {
+    vi.setSystemTime(now);
   }
 }
 
@@ -148,7 +169,7 @@ export async function interleave<World>(
     const other = await second.prepare(world);
     await order(
       () => didLand(one),
-      () => didLand(other),
+      () => aSecondLater(() => didLand(other)),
     );
     return bench.stateOf(world);
   }

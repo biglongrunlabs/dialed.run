@@ -10,10 +10,20 @@ window. Nothing asks the question of the next pair of writers.
 
 `test/interleaving/interleave.ts` takes two writers of a table and a start. It
 runs them in both orders, then runs the second in each gap of the first: the
-moment before each write, single or batched, reaches D1. What is left must be
-what one of the orders leaves. A writer that was refused ("This changed since
+moment before each write, single or batched, reaches D1. The second runs a
+second later than the first, since two presses at one instant would share their
+dates. What is left must be what one of the orders leaves. A writer that was refused ("This changed since
 the page loaded.") must have written nothing, so then what the other leaves
 alone is right too.
+
+**Each writer runs as the app runs it.** The runner's request and Keep ask the
+app's own sign-in gates (`gatesFor`) over a real session row, as their server
+functions do. Without them the test reaches states the app refuses, and calls
+them bugs.
+
+**Only what matters to someone is compared.** An owed email counts if it would
+still be sent, by what it says. A press's idempotency key is its own receipt, so
+it counts only when it outlives the account.
 
 No pair needs its own assertion. A table's file has the registry (`WRITERS`),
 the starts, and a reader of what the writers leave. Three things keep it
@@ -25,21 +35,26 @@ has to find.
 and Keep, the emailed link, the Desk's age closure and Reopen, the purge), four
 starts, so 36 pairs and 144 combinations.
 
-## What it found on main
+## What it found
 
-Four combinations fit neither order, and none of the hits is false. All four
-are one read: `requestAccountDeletion` (`account/data/deletion.ts`) reads the
-pending deletion's date, and its insert is not held to that date. It is the
-site the issue names.
+**On main, nothing.** All 144 combinations fit one of the two orders.
 
-- **A Keep, or a Reopen, in the gap:** the new request takes the old date, so
-  the runner has less than the promised week.
-- **The purge in the gap:** a deletion and its key are left for an account that
-  is gone. The next firing removes them.
+The first version of this test reported four hits, all in
+`requestAccountDeletion`. They came from the test and not the app: it called the
+function without the sign-in check in front of it, which refuses a runner who
+already has a deletion pending.
 
-They are listed as `KNOWN` and asserted to miss still, so the fix has to take
-its row out. The fix is not in this change: the registry's first table was to be
-reported before going on.
+**With an old fix undone, it fails.** Each was undone on its own, in the code as
+it is now:
+
+| undone                                                     | combinations that fail |
+| ---------------------------------------------------------- | ---------------------- |
+| #1378: Keep leaves an age closure's deletion alone         | 1                      |
+| #1377: an age closure holds to the deletion it read        | 2                      |
+| #1345: an age closure's new deletion is always a week away | 3                      |
+
+#1378 and #1377 were fixed in #1435, and #1345 in #1390. Both are on #1595's
+list.
 
 ## The other tables
 
@@ -74,4 +89,4 @@ run, while the writers' own tests kill those mutants.
 
 ## Open questions
 
-- Which tables next, and whether to fix the request's date first.
+- Which tables next, if any.

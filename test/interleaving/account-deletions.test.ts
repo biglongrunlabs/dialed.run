@@ -4,6 +4,7 @@
  * from a function with no row here fails, and each row is tried against
  * each other and against a second copy of itself.
  */
+import { eq, isNull } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { account, session, user } from "../../src/db/schema-auth";
@@ -22,6 +23,7 @@ import { env, primaryCoreDb } from "../../src/env";
 import { DELETION_GRACE_S } from "../../src/lib/contracts";
 import { newUlid } from "../../src/lib/ids";
 import { nowSeconds } from "../../src/lib/now";
+import { readOutboxRow } from "../../src/lib/sql/outbox";
 import {
   keepAccount,
   requestAccountDeletion,
@@ -37,6 +39,9 @@ import {
   PURGE_BUDGET_MS,
   purgeDueAccounts,
 } from "../../src/modules/account/purge/purge";
+import { auth } from "../../src/modules/auth/instance";
+import { gatesFor } from "../../src/modules/auth/request-gates";
+import { isStillTrue } from "../../src/modules/ops/owed-email/still-true";
 import {
   outboxInsert,
   outboxInsertWhere,
@@ -62,6 +67,10 @@ What a press was shown, and the ids its request carries.
 */
 interface World {
   readonly userId: string;
+  /**
+  The session the runner's browser holds, whether or not it still stands.
+  */
+  readonly sessionId: string;
   readonly seenBannedAt: number | undefined;
   readonly seenPurgeAfter: number | undefined;
   readonly token: string | undefined;
@@ -92,14 +101,32 @@ const effects = {
   purgeFor: () => noPurge,
 };
 
-async function request(userId: string): Promise<unknown> {
+/**
+ * The app's own gates, over the session row the runner's browser names, as
+ * `requestDeletionFn` and `keepAccountFn` ask them.
+ */
+function gatesOf(sessionId: string) {
+  return gatesFor(() => new Headers(), {
+    auth,
+    session: async () => {
+      const [row] = await db
+        .select()
+        .from(session)
+        .where(eq(session.id, sessionId));
+      return row === undefined
+        ? auth.api.getSession({ headers: new Headers() })
+        : { user: { id: row.userId }, session: row };
+    },
+  });
+}
+
+async function request(sessionId: string): Promise<unknown> {
   return requestAccountDeletion(
     db,
     {
-      userId,
+      ...(await gatesOf(sessionId).requireSignedInSince()),
       currentPassword: "hunter22",
       checkPassword: () => Promise.resolve({ status: "own" }),
-      signedInAt: NOW,
       idempotencyKey: newUlid(),
     },
     effects,
@@ -195,19 +222,25 @@ const WRITERS: readonly Row[] = [
   {
     name: "the runner asks for deletion",
     sites: ["account/data/deletion.ts requestAccountDeletion"],
-    prepare: ({ userId }) => Promise.resolve(() => request(userId)),
+    prepare: ({ sessionId }) => Promise.resolve(() => request(sessionId)),
   },
   {
     name: "the runner keeps the account",
     sites: ["account/data/deletion.ts keepAccount"],
-    prepare: ({ userId, seenPurgeAfter = 0 }) =>
-      Promise.resolve(() => keepAccount(db, userId, seenPurgeAfter)),
+    prepare: ({ sessionId, seenPurgeAfter = 0 }) =>
+      Promise.resolve(async () =>
+        keepAccount(
+          db,
+          await gatesOf(sessionId).requireUserIdWhileLeaving(),
+          seenPurgeAfter,
+        ),
+      ),
   },
   {
     name: "a closed runner confirms the deletion link",
     sites: ["account/data/deletion-link.ts deletionWhileClosed"],
     prepare: ({ token }) =>
-      Promise.resolve(() => confirmDeletionLink(db, token, effects, NOW)),
+      Promise.resolve(() => confirmDeletionLink(db, token, effects)),
   },
   {
     name: "the Desk closes the account for age",
@@ -245,6 +278,20 @@ function tokenIn(html = ""): string | undefined {
   );
 }
 
+async function signIn(userId: string): Promise<string> {
+  const id = newUlid();
+  const at = new Date();
+  await db.insert(session).values({
+    id,
+    userId,
+    token: newUlid(),
+    expiresAt: new Date((NOW + 86_400) * 1000),
+    createdAt: at,
+    updatedAt: at,
+  });
+  return id;
+}
+
 async function seed(start: Start): Promise<World> {
   await db.batch([
     db.delete(accountDeletions),
@@ -275,10 +322,13 @@ async function seed(start: Start): Promise<World> {
       updatedAt: at,
     }),
   ]);
+  let sessionId = await signIn(userId);
   let token: string | undefined;
   switch (start) {
     case "asked": {
-      await request(userId);
+      // Which signs them out, so to keep the account they sign in again.
+      await request(sessionId);
+      sessionId = await signIn(userId);
       break;
     }
     case "closed for age": {
@@ -295,14 +345,7 @@ async function seed(start: Start): Promise<World> {
       break;
     }
     default: {
-      await db.insert(session).values({
-        id: newUlid(),
-        userId,
-        token: newUlid(),
-        expiresAt: new Date((NOW + 86_400) * 1000),
-        createdAt: at,
-        updatedAt: at,
-      });
+      break;
     }
   }
   const [profile] = await db
@@ -314,6 +357,7 @@ async function seed(start: Start): Promise<World> {
   vi.setSystemTime(NOW * 1000);
   return {
     userId,
+    sessionId,
     token,
     seenBannedAt: profile?.bannedAt ?? undefined,
     seenPurgeAfter: deletion?.purgeAfter,
@@ -321,11 +365,33 @@ async function seed(start: Start): Promise<World> {
 }
 
 /**
+ * What the owed emails that would be sent now say. The rest are dropped at
+ * the send, so an owed row that is no longer true is nothing left behind.
+ */
+async function emailsToSend(): Promise<unknown[]> {
+  const owed = await db.select().from(outbox).orderBy(outbox.dedupeKey);
+  const sent: unknown[] = [];
+  for (const { kind, payload } of owed) {
+    const row = readOutboxRow(kind, payload);
+    if (!row.ok || row.message.kind !== "email") {
+      throw new Error(`owed a ${kind}, not an email`);
+    }
+    if (await isStillTrue(db, row.message.payload, nowSeconds())) {
+      sent.push(row.message.payload.email.template);
+    }
+  }
+  return sent;
+}
+
+/**
  * What the writers leave, in the tables any of them writes. The runner's
- * id is new in each run, so it is named; minted ids are left out.
+ * id is new in each run, so it is named; minted ids are left out. A
+ * press's key is its own receipt, so it counts only when it outlives the
+ * account.
  */
 async function stateOf({ userId }: World): Promise<string> {
-  const [users, profiles, deletions, sessions, links, owed, actions, keys] =
+  const owed = await emailsToSend();
+  const [users, profiles, deletions, sessions, links, actions, orphans] =
     await db.batch([
       db.select({ id: user.id }).from(user),
       db
@@ -340,17 +406,17 @@ async function stateOf({ userId }: World): Promise<string> {
         })
         .from(emailVerifications),
       db
-        .select({ key: outbox.dedupeKey })
-        .from(outbox)
-        .orderBy(outbox.dedupeKey),
-      db
         .select({ action: moderationActions.action })
         .from(moderationActions)
         .orderBy(moderationActions.action),
-      db.select({ target: idempotencyKeys.targetId }).from(idempotencyKeys),
+      db
+        .select({ target: idempotencyKeys.targetId })
+        .from(idempotencyKeys)
+        .leftJoin(user, eq(user.id, idempotencyKeys.userId))
+        .where(isNull(user.id)),
     ]);
   return JSON.stringify(
-    { users, profiles, deletions, sessions, links, owed, actions, keys },
+    { users, profiles, deletions, sessions, links, owed, actions, orphans },
     undefined,
     1,
   ).replaceAll(userId, "RUNNER");
@@ -368,23 +434,6 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-/**
- * The combinations that leave what neither order does, found on main when
- * the registry was built. All four are one read: `requestAccountDeletion`
- * reads the pending deletion's date, and its insert is not held to it.
- * Each is asserted to miss still, so the fix takes its row with it.
- */
-const KNOWN: ReadonlySet<string> = new Set([
-  // Kept (or reopened) in the gap, the new request takes the old date, and
-  // the runner gets less than the week the page promises.
-  "asked: the runner asks for deletion, while the runner keeps the account",
-  "closed for age: the runner asks for deletion, while the Desk reopens the account",
-  // Purged in the gap, the request leaves a deletion and a key for an
-  // account that is gone, until the next firing.
-  "asked: the runner asks for deletion, while the purge",
-  "closed for age: the runner asks for deletion, while the purge",
-]);
-
 const TRIED = STARTS.flatMap((start) =>
   WRITERS.flatMap((first) =>
     WRITERS.map((second) => ({
@@ -397,10 +446,9 @@ const TRIED = STARTS.flatMap((start) =>
 );
 
 describe("account_deletions, one writer in another's gap", () => {
-  it.each(TRIED)("$name", async ({ name, start, first, second }) => {
+  it.each(TRIED)("$name", async ({ start, first, second }) => {
     const { misses } = await interleave(benchFrom(start), first, second);
-    if (KNOWN.has(name)) expect(misses).not.toEqual([]);
-    else expect(misses).toEqual([]);
+    expect(misses).toEqual([]);
   });
 
   it.each(WRITERS)(
