@@ -3,20 +3,35 @@ import { readFile } from "node:fs/promises";
 import { PhotonImage } from "@cf-wasm/photon/node";
 import { getPlatformProxy } from "wrangler";
 
+import { serverOrigin } from "./server-origin";
+import { putServerPhoto } from "./server-storage";
+
 /**
- * Puts each photo in local R2 under its key, as an upload leaves a photo's
- * file, for the specs whose rows name one. Like `withLocalDb`, this runs in
- * Node against the dev server's own local state, never in the Worker.
+ * A photo's file, and the key its row names it by.
  */
-async function putPhotos(
-  photos: ReadonlyMap<string, Uint8Array>,
-): Promise<void> {
+export interface StoredPhoto {
+  readonly key: string;
+  readonly bytes: Uint8Array<ArrayBuffer>;
+  readonly contentType: string;
+}
+
+/**
+ * Puts photos in local R2. Like `withLocalDb`, this runs in Node, never in
+ * the Worker, and goes through the server under test when there is one: R2
+ * keeps its index in SQLite too, behind the same lock.
+ */
+export async function putPhotos(photos: readonly StoredPhoto[]): Promise<void> {
+  const origin = serverOrigin();
+  if (origin !== undefined) {
+    for (const { key, bytes, contentType } of photos) {
+      await putServerPhoto(origin, key, bytes, contentType);
+    }
+    return;
+  }
   const media = await getPlatformProxy<Env>();
   try {
-    for (const [key, photo] of photos) {
-      await media.env.MEDIA.put(key, photo, {
-        httpMetadata: { contentType: "image/jpeg" },
-      });
+    for (const { key, bytes, contentType } of photos) {
+      await media.env.MEDIA.put(key, bytes, { httpMetadata: { contentType } });
     }
   } finally {
     await media.dispose();
@@ -24,11 +39,16 @@ async function putPhotos(
 }
 
 /**
-The sample photo, a busy pattern, under each of `keys`.
-*/
+ * Puts the sample photo, a busy pattern, in local R2 under each of `keys`,
+ * as an upload leaves a photo's file, for the specs whose rows name one.
+ */
 export async function putSamplePhotos(keys: readonly string[]): Promise<void> {
-  const photo = await readFile("test/fixtures/sample-photo.bin");
-  await putPhotos(new Map(keys.map((key) => [key, photo])));
+  const bytes = new Uint8Array(
+    await readFile("test/fixtures/sample-photo.bin"),
+  );
+  await putPhotos(
+    keys.map((key) => ({ key, bytes, contentType: "image/jpeg" })),
+  );
 }
 
 const WIDTH = 800;
@@ -48,7 +68,8 @@ export async function putRoadPhoto(key: string, light: number): Promise<void> {
   }
   const image = new PhotonImage(pixels, WIDTH, HEIGHT);
   try {
-    await putPhotos(new Map([[key, image.get_bytes_jpeg(90)]]));
+    const bytes = new Uint8Array(image.get_bytes_jpeg(90));
+    await putPhotos([{ key, bytes, contentType: "image/jpeg" }]);
   } finally {
     image.free();
   }

@@ -255,3 +255,32 @@ function parsedJson(text: string): unknown {
     return undefined;
   }
 }
+
+/**
+ * Puts one photo in the server's `MEDIA` bucket.
+ */
+export async function putServerPhoto(
+  origin: string,
+  key: string,
+  bytes: Uint8Array<ArrayBuffer>,
+  contentType: string,
+): Promise<void> {
+  const bucket = readConfig({ config: "wrangler.jsonc" }).r2_buckets.find(
+    ({ binding }) => binding === "MEDIA",
+  )?.bucket_name;
+  if (bucket === undefined) throw new Error("no bucket is bound to MEDIA");
+  const response = await fetch(
+    `${origin}${EXPLORER}/r2/buckets/${bucket}/objects/${encodeURIComponent(key)}`,
+    {
+      method: "PUT",
+      headers: { "content-type": contentType },
+      body: bytes,
+      signal: AbortSignal.timeout(ANSWER_MS),
+    },
+  );
+  if (!response.ok) {
+    throw new Error(
+      `the server's storage answered ${String(response.status)} to ${key}`,
+    );
+  }
+}
