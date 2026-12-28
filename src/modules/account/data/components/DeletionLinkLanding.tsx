@@ -20,12 +20,6 @@ export function askBody(landing: AskLanding): string {
   return `${account} is closed. Deleting it removes your runs, closet, kits, verdicts and photos on ${landing.day}. You can't undo this.`;
 }
 
-/**
- * What each end says (round 64 #374.3): the kicker in the verdict hues'
- * text cuts, as the link landings' — teal once the deletion is scheduled,
- * the cold cut for a link that doesn't work — then the heading and a
- * sentence. There is nothing more to press.
- */
 interface EndCopy {
   readonly kicker: string;
   readonly toneClass: string;
@@ -81,11 +75,8 @@ function EndPanel({
 }
 
 /**
- * Where the Desk's deletion link lands (round 64 #374.3): the link
- * landings' ask, not the signed-in delete sheet. Opening it asks first, so
- * it spends nothing; the one ink button spends it through `confirm`, a
- * POST, and the page it answers with replaces the question. A failure
- * says NOT DELETED, and the button is the retry.
+ * Where the Desk's deletion link lands. Opening it only asks, so it spends nothing;
+ * the button spends it through `confirm`, a POST, and is the retry when that fails.
  */
 export function DeletionLinkLanding({
   landing,

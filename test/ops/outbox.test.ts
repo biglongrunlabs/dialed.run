@@ -1,5 +1,13 @@
-import { eq } from "drizzle-orm";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { eq, sql } from "drizzle-orm";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest";
 
 import {
   entryPhotos,
@@ -326,6 +334,48 @@ describe("drainOutbox", () => {
     expect(await rowById(id)).toBeUndefined();
     expect(anomalies).toStrictEqual([
       "1 photo_delete outbox row(s) were owed; 1 settled",
+    ]);
+  });
+
+  it("works the rows after a sent one whose delete throws, and leaves that one owed (#1337)", async () => {
+    const sent = await owedRow({ nextAttemptAt: NOW - 60, sentAt: NOW - 60 });
+    const behind = await owedRow({ nextAttemptAt: NOW });
+    await db().run(
+      sql.raw(
+        `CREATE TRIGGER refuse_outbox_delete BEFORE DELETE ON outbox WHEN OLD.id = '${sent}' BEGIN SELECT RAISE(ABORT, 'delete refused'); END`,
+      ),
+    );
+    onTestFinished(async () => {
+      await db().run(sql`DROP TRIGGER IF EXISTS refuse_outbox_delete`);
+    });
+    const anomalies: string[] = [];
+    const run = vi.fn().mockResolvedValue(undefined);
+    const report = vi.fn();
+
+    await drainOutbox(db(), anomalies, {
+      now: NOW,
+      handlers: handlersRunning(run),
+      report,
+    });
+
+    // Sent once already, so only its delete was tried.
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(await rowById(sent)).toBeDefined();
+    expect(await rowById(behind)).toBeUndefined();
+    expect(report.mock.calls).toStrictEqual([
+      [
+        expect.any(Error),
+        {
+          surface: "outbox-drain",
+          kind: "photo_delete",
+          outboxId: sent,
+          attempts: "1",
+          terminal: "false",
+        },
+      ],
+    ]);
+    expect(anomalies).toStrictEqual([
+      "2 photo_delete outbox row(s) were owed; 1 settled",
     ]);
   });
 

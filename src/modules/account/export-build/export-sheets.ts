@@ -1,25 +1,13 @@
 /**
- * The export ZIP's eight sheets themselves — one column table each (task
- * 126, ACC-10; round 27 #13), kept apart from the behaviour that resolves
- * photos, formats times and builds each sheet's rows (`./export-files`),
- * and from the CSV/README rendering (`./export-format`).
+ * The export ZIP's sheets, one column table each. Both the CSV and the
+ * README are read from these, so a column the CSV gains is one the README
+ * names.
  *
- * Split out for the same reason `db/schema-*.ts` and
- * `modules/closet/tap-list-data.ts` are (CLAUDE.md, `.fallowrc.jsonc`): a
- * table's rows all share the shape `{ name, about, value }`, so a semantic
- * clone detector reads a run of one sheet's columns as a duplicate of
- * another sheet's run regardless of which fields each actually names.
- * Moving the table here lets `.fallowrc.jsonc` ignore this file without
- * also blinding itself to `export-files.ts`'s real behaviour.
- *
- * **So every column here is a plain field read** of a row `export-files`
- * built — no lookup, no conversion, no branch. Anything that decides a
- * value belongs on the row-building step, where the clone check still
- * reads it.
- *
- * **Every column is written once**, as a name, a sentence and a value, and
- * both the CSV and the README are read from that one table — so a column
- * the CSV gains is a column the README names.
+ * **Every column is a plain field read** of a row `export-files` built: no
+ * lookup, no conversion, no branch. `.fallowrc.jsonc` ignores this file,
+ * because the clone check reads one table of `{ name, about, value }` as a
+ * copy of another, so anything that decides a value belongs in
+ * `export-files`, where the check still reads it.
  */
 import type { AudienceWord } from "../../../lib/contracts";
 import type { ExportData } from "./export";
@@ -31,10 +19,8 @@ type Entry = ExportData["entries"][number];
 type KitRow = Entry["kit"][number];
 
 /**
- * `profile.csv`'s one row: the account's address and the day it was made
- * (UTC, already written out), the profile as stored, and its default
- * audience in the UI's word. Each is absent for an account that is gone
- * or never finished onboarding.
+ * `profile.csv`'s one row. `account` is absent for one that is gone,
+ * `profile` for a runner with no profile row yet.
  */
 export interface ProfileRow {
   readonly account:
@@ -47,18 +33,11 @@ export interface ProfileRow {
   readonly countInTotals: boolean | undefined;
 }
 
-/**
-A run, its start written out (UTC), and the file it was imported from.
-*/
 export type RunRow = Omit<Run, "startedAt"> & {
   readonly startedAt: string;
   readonly runFile: string | undefined;
 };
 
-/**
- * An entry, with its tags and photo names as cells, its time written out
- * and its audience in the UI's word.
- */
 export type EntryRow = Omit<
   Entry,
   "tags" | "photos" | "createdAt" | "audience"
@@ -69,38 +48,26 @@ export type EntryRow = Omit<
   readonly audience: AudienceWord;
 };
 
-/**
-A garment, its time written out, and its photo's name inside the ZIP.
-*/
 export type GarmentRow = Omit<Garment, "createdAt"> & {
   readonly createdAt: string;
   readonly photo: string | undefined;
 };
 
-/**
-A link pasted and not yet added, its time written out.
-*/
 export interface DraftRow {
   readonly url: string;
   readonly pastedAt: string;
 }
 
-/**
-One acceptance of the terms, its time written out.
-*/
 export interface TermsRow {
   readonly version: number;
   readonly acceptedAt: string;
   /**
-   * How it was accepted: `page` or `sign-up` (round 29 #17), or nothing
-   * for an acceptance recorded before the column existed.
+   * `page` or `sign-up`; nothing for an acceptance recorded before the
+   * column existed.
    */
   readonly how: string | undefined;
 }
 
-/**
- * One read token, its times written out (UTC) and empty where it has none.
- */
 export interface TokenRow {
   readonly name: string;
   readonly scope: string;
@@ -110,9 +77,6 @@ export interface TokenRow {
   readonly revokedAt: string | undefined;
 }
 
-/**
-Every sheet's rows, as `export-files` builds them.
-*/
 export interface ExportRows {
   readonly profile: ProfileRow;
   readonly runs: readonly RunRow[];
@@ -477,7 +441,6 @@ export function buildSheets(rows: ExportRows): ExportSheets {
     ],
   };
 
-  // Owner, 2026-12-02 (#1442): the words.
   const draftsSheet: Sheet<DraftRow> = {
     file: "drafts.csv",
     about: "links you pasted that are not in your closet yet.",
@@ -520,8 +483,7 @@ export function buildSheets(rows: ExportRows): ExportSheets {
     ],
   };
 
-  // Round 70 #411.11 (owner, 2026-12-06) for the sheet; the columns' words
-  // are placeholders (design 346).
+  // The columns' words are placeholders (design 346).
   const tokensSheet: Sheet<TokenRow> = {
     file: "tokens.csv",
     about:

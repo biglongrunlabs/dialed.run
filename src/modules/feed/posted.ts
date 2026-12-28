@@ -4,29 +4,19 @@ import type { Units } from "../../lib/contracts/profile";
 import { dayLabel, isTimeZone } from "../../lib/dates";
 
 /**
- * When a post's run happened, as E1's author line says it: `2h ago · 6:04
- * AM`, `Yesterday · 5:40 PM`, `Mon · 7:15 PM` (round 22, "E1v1
- * Following"). Uppercase is the mono step's, in CSS, so the text stays in
- * normal case for a screen reader.
+ * When a post's run happened, as E1's author line says it: `2h ago`,
+ * `Yesterday · 5:40 PM`, `Mon · 7:15 PM`, or the date past a week. Uppercase
+ * is CSS's, so the text stays in normal case for a screen reader.
  *
- * The three shapes the frame draws, and one it implies:
+ * **Yesterday** is by the calendar, not by 24 hours: a run at 11pm seen at 7am
+ * is yesterday's, and "8h ago" would hide that.
  *
- * - **Earlier today** — how long ago, in whole hours (minutes inside the
- *   first hour, where "0h ago" would be wrong).
- * - **Yesterday** — by the calendar, not by 24 hours: a run at 11pm seen
- *   at 7am is yesterday's, and "8h ago" would hide that.
- * - **This week** — the weekday.
- * - **Older** — the date, as every other date in the app reads.
+ * **`now` is an argument**, never read here. The screen renders on the server
+ * and again in the browser, and two clocks can disagree across an hour, which
+ * makes React throw the subtree away. The route's loader reads it once.
  *
- * **`now` is an argument**, never read here. The screen renders on the
- * server and again in the browser; a relative label computed from two
- * different clocks can disagree across an hour boundary, and React throws
- * the subtree away when it does. The route's loader reads the clock once
- * and both renders use that.
- *
- * Days are counted in the run's own zone (R-96), the same one its time is
- * printed in, so "yesterday" and "6:04 AM" can never be about two
- * different places. No zone means UTC, as it does in `lib/dates`.
+ * Days are counted in the run's own zone (R-96), the one its time is printed
+ * in. No zone means UTC, as in `lib/dates`.
  */
 const HOUR = 3600;
 const DAY = 24 * HOUR;
@@ -50,9 +40,8 @@ function dayNumber(epochSeconds: number, timeZone: string): number {
 }
 
 /**
- * How long ago a run of today was: minutes inside the first hour, else
- * hours. Drawn "5m ago", said "5 minutes ago", where "5m" was read letter
- * by letter or as "5 meters" (#1633 A53, owner 2026-12-08).
+ * How long ago a run of today was: minutes inside the first hour, else hours.
+ * Said in words, because a screen reader misreads "5m".
  */
 function agoLabel(ago: number): Posted {
   if (ago < HOUR) {
@@ -129,9 +118,8 @@ export interface Posted {
 }
 
 /**
- * Today's runs say how long ago and nothing else (R55·204: "1H AGO ·
- * YOU"): the hours already place the run, and the clock was what pushed
- * the line onto a third row. Every other day keeps its time.
+ * Today's runs say how long ago and nothing else, which already places the
+ * run. Every other day keeps its time.
  */
 export function postedLabel(
   epochSeconds: number,
@@ -148,10 +136,8 @@ export function postedLabel(
 }
 
 /**
- * When a run was, absolutely — D's run strip: `Tue 22 Sep · 6:30 AM`.
- * The day as every other date in the app reads, the time as E1's. The
- * dot is drawn and said as a comma, "Tue 22 Sep, 6:30 AM" (#1639 A10),
- * as VerdictForm's header says its own.
+ * When a run was, absolutely, for D's run strip: `Tue Sep 22 · 6:30 AM`, its
+ * dot said as a comma.
  */
 export function runWhenLabel(
   epochSeconds: number,

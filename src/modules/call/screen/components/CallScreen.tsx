@@ -12,17 +12,16 @@ import { ScreenHeadline } from "./ScreenHeadline";
 import { WhyNots } from "./WhyNots";
 
 /**
- * What the route puts into the screen, since the Call's view model cannot.
+ * What `CallTab` puts into the screen, since the Call's view model cannot.
  */
 export interface CallScreenSlots {
   /**
-   * The hour line: "TOMORROW · 6:10 AM · STEADY". See `WhenLine`.
+   * The hour line: "TOMORROW · 6:15 AM · STEADY". See `WhenLine`.
    */
   when: ReactNode;
   /**
-   * B2's "RUNNERS IN THESE CONDITIONS" block. It is the feed's component
-   * (Round 62, 367), so the route renders it and hands it in; absent, as
-   * under five runners, nothing is drawn in its place.
+   * B2's "RUNNERS IN THESE CONDITIONS" block (`CallConditions`). When it draws
+   * nothing, as under five runners, nothing takes its place.
    */
   sameConditions: ReactNode;
 }
@@ -97,10 +96,9 @@ export function CallScreen({
 }
 
 /**
- * What a Call's heading says before its verb (Round 63, 371): the
- * qualifier, inside the screen's one `h1` as a MONO.xs tag over the verb,
- * so a runner moving by heading hears it. BORROWED CALL is hi-viz on ink
- * and NO FORECAST an ink outline. A Call with neither has no tag.
+ * What a Call's heading says before its verb. It is a tag inside the screen's
+ * one `h1`, so a runner moving by heading hears it. A Call with neither
+ * qualifier has no tag.
  */
 interface Qualifier {
   text: string;
@@ -169,15 +167,12 @@ function CallTop({
 }
 
 /**
- * The verb the kit is introduced with, as the screen's one `h1`
- * (`ScreenHeadline`; Accessibility Contract 04: the Archivo Black
- * headline), under the hour line, with its qualifier's tag over the verb
- * inside it and what the state draws under it.
+ * The verb the kit is introduced with, as the screen's one `h1`, with its
+ * qualifier's tag inside it.
  *
- * The words are typed in their own case and drawn in capitals, so the
- * heading is heard as its visible words, "Borrowed call, Probably wear",
- * and adds none. The tag's said form carries the comma: it voices the
- * break between the tag and the verb, which the page draws as a line.
+ * The words are typed in their own case and drawn in capitals, so the heading
+ * is heard as words: "Borrowed call, Probably wear". The tag's said form
+ * carries the comma, which voices the line break.
  */
 function CallHeading({
   verb,
@@ -202,9 +197,6 @@ function CallHeading({
   );
 }
 
-/**
- * The tag's words, drawn in MONO.xs and said with a comma (`tagWords`).
- */
 function QualifierWords({ text }: Readonly<{ text: string }>): JSX.Element {
   return (
     <Mono step="xs">
@@ -232,8 +224,7 @@ function QualifierTag({
 }
 
 /**
- * The chip is ink on paper for PROBABLE as for CONFIDENT (Round 62,
- * 363.1): a MONO.xs line in a hairline-weight ink box that hugs it.
+ * The chip is drawn the same for PROBABLE as for CONFIDENT (363.1).
  */
 function ConfidenceChip({ line }: Readonly<{ line: Line }>): JSX.Element {
   return (
@@ -244,12 +235,9 @@ function ConfidenceChip({ line }: Readonly<{ line: Line }>): JSX.Element {
 }
 
 /**
- * C1b's field under the heading (Round 62, 363.1 and 363.3; Round 63,
- * 371): the one block that is hi-viz on ink, because it is the app saying
- * whose runs the Call leans on. Its title is the heading's tag now, so it
- * carries the body's sentence alone; the body names a band, so it is
- * drawn one way and said another. No place, altitude or UV: the Call is
- * at home.
+ * C1b's field under the heading: the one block that is hi-viz on ink, because
+ * it is the app saying whose runs the Call leans on. Its title is the heading's
+ * tag, so it carries the body's sentence alone.
  */
 function BorrowedField({ body }: Readonly<{ body: Line }>): JSX.Element {
   return (
@@ -306,11 +294,8 @@ function AddPlace(): JSX.Element {
 }
 
 /**
- * The hour's reading (R65·378): feels-like leads, "Feels 36° damp" at
- * TYPE.lead, then "AIR 41°" in MONO.xs at ink-2 (`--quiet`), on one
- * baseline, wrapping as the board's row does. Each part is drawn one way
- * and said another. The numbers are Visual Crossing's forecast, so the
- * row ends with its credit, as a card's conditions strip does (D-144).
+ * The hour's reading: feels-like leads, then the air temperature. The numbers
+ * are Visual Crossing's forecast, so the row ends with its credit (D-144).
  */
 function HourReading({
   reading,

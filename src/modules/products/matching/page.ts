@@ -83,7 +83,6 @@ export async function matchPage(
       type: extracted.type,
       composition: extracted.fabricComposition?.verbatim,
       codes: extracted.codes ?? [],
-      // The name's word, the page's data and its address (design 369 §2).
       gender: readGender({
         name: cleanName(name, brand.name),
         data: extracted.gender,

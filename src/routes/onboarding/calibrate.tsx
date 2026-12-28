@@ -13,8 +13,8 @@ import { OnboardingProgress, OnboardingShell, Page } from "../../ui";
 /**
  * Screen O1. No `Layout`: onboarding is a flow rather than a tab, and a
  * tab bar here offers four ways out of a two-minute path. Each step wears
- * `OnboardingShell` instead: its `<main>`, and from 1040 up a bar with
- * only the wordmark (R49·138).
+ * `OnboardingShell` instead: its `<main>`, under a bar with only the
+ * wordmark.
  */
 // fallow-ignore-next-line code-duplication -- two steps of one flow are the same route by mandate: createFileRoute + requireSession + one loader call + Page + a component, which is exactly what server-functions-are-glue requires a route to be, and the branching that would make them differ is what it forbids
 export const Route = createFileRoute("/onboarding/calibrate")({

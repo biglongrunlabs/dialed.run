@@ -1,7 +1,11 @@
 import { drizzle } from "drizzle-orm/d1";
 import { describe, expect, it, vi } from "vitest";
 
-import { MAX_BYTES } from "../../src/modules/enrichment/bounds";
+import {
+  MAX_BYTES,
+  PageFetchError,
+  ProxyBusyError,
+} from "../../src/modules/enrichment/bounds";
 import { scrapeThroughProxy } from "../../src/modules/enrichment/firecrawl";
 import { env } from "../../src/env";
 import { newUlid } from "../../src/lib/ids";
@@ -172,7 +176,39 @@ describe("scrapeThroughProxy", () => {
         uncountedCall(),
         answers("busy", 502),
       ),
-    ).rejects.toThrow(/Proxy returned 502/u);
+    ).rejects.toSatisfy(
+      (error) =>
+        error instanceof PageFetchError &&
+        !(error instanceof ProxyBusyError) &&
+        error.message === "Proxy returned 502",
+    );
+  });
+
+  it.each([429, 402])(
+    "says the proxy had no room when its API answers %i",
+    async (status) => {
+      const asked = scrapeThroughProxy(
+        URL_UNDER_TEST,
+        KEY,
+        uncountedCall(),
+        answers("no room", status),
+      );
+      await expect(asked).rejects.toBeInstanceOf(ProxyBusyError);
+      await expect(asked).rejects.toMatchObject({
+        name: "ProxyBusyError",
+        message: `Proxy returned ${String(status)}`,
+      });
+    },
+  );
+
+  it("blames the page, not the proxy, for a 429 the shop gave the proxy", async () => {
+    const body = JSON.stringify({
+      success: true,
+      data: { rawHtml: "", metadata: { statusCode: 429 } },
+    });
+    await expect(
+      scrapeThroughProxy(URL_UNDER_TEST, KEY, uncountedCall(), answers(body)),
+    ).rejects.not.toBeInstanceOf(ProxyBusyError);
   });
 
   it("reports the proxy's error when it says the scrape failed", async () => {

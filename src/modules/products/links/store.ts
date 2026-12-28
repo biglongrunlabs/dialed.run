@@ -25,8 +25,8 @@ export type ProductLinkRow = typeof productLinks.$inferSelect;
 
 /**
  * The product a link belongs to: its id, and its brand, whose domains
- * decide its roles. Every caller holds the row already, so the brand is
- * not read again.
+ * decide its roles. A caller that holds the row passes both, so the brand
+ * is not read again.
  */
 export type ProductRef = Readonly<{ id: string; brandId: string }>;
 
@@ -38,10 +38,9 @@ export type ProductRef = Readonly<{ id: string; brandId: string }>;
 export const MAX_LINKS_PER_PRODUCT = 10;
 
 /**
- * Tie a link to a product (design 364 §2): a save, a read or a Desk
- * correction named it. One row a page (`urlKey`), so the same page pasted
- * again changes nothing; a link with no https domain, or one past
- * `MAX_LINKS_PER_PRODUCT`, is not kept.
+ * Tie the link a save names to its product (design 364 §2). One row a page
+ * (`urlKey`), so the same page pasted again changes nothing; a link with no
+ * https domain, or one past `MAX_LINKS_PER_PRODUCT`, is not kept.
  *
  * Then `source_url` follows the `reads` pick (`followReads`), so a Worker
  * rolled back to before `product_links` still reads the right page; the
@@ -211,8 +210,8 @@ export async function isReadsPick(
 }
 
 /**
- * A brand's own domains, for a match decision on a page of the brand's
- * (design 364 §4–5).
+ * A brand's own domains, for `isBrandDomain` to tell whether a page is
+ * the brand's (design 364 §3).
  */
 export async function brandDomainsOf(
   db: ReadDb,
@@ -270,18 +269,16 @@ export async function brandOfDomain(
 
 /**
  * `source_url` set to the `reads` pick, or cleared when there is none,
- * and what it now holds returned. Expand→contract (design 364, owner
- * call 3): while the column lives, it says what a Worker that knows only
- * it should read.
+ * and what it now holds returned. While the column lives, it says what a
+ * Worker that knows only it should read (expand→contract, design 364).
  *
  * **Only from the links it read.** The pick is made in code, between the
- * read and this write, and a link written in that gap (a Desk pin, which
- * sets `source_url` itself, another save, a read) would be undone by a
- * stale pick. So `source_url` takes the pick only while the product's
- * links are as read (`linksUnchanged`), and is otherwise left as it is:
- * that later link write runs its own `followReads` after it, from links
- * that include it, so leaving it is the right answer, not a lost one. A
- * `CASE` rather than a WHERE, so the answer is still what the row holds.
+ * read and this write, so a stale pick could undo a link written in that
+ * gap. `source_url` takes the pick only while the product's links are as
+ * read (`linksUnchanged`), and is otherwise left as it is: the later write
+ * settles it, a Desk pin by setting `source_url` itself, any other by its
+ * own `followReads`. A `CASE` rather than a WHERE, so the answer is still
+ * what the row holds.
  */
 async function followReads(
   db: PrimaryCoreDb,

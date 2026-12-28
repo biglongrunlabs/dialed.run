@@ -203,8 +203,13 @@ for (const [marker, library] of onFirstUse) {
  * **674,000 since 2026-12-26** (#1712): the sign-in client and TanStack
  * Query left the first load, 710,836 bytes to 654,140, and the budget is
  * the new figure plus the same ~3%. #1713 looks into zod's smaller build.
+ *
+ * **627,000 since 2026-12-27** (#854, design 479): `sideEffects` in
+ * `package.json` lets the bundler leave out what a barrel exports and the
+ * first page doesn't use, 654,536 bytes to 608,281. Losing that setting
+ * goes over this budget, and nothing else checks it.
  */
-const FIRST_LOAD_BUDGET_BYTES = 674_000;
+const FIRST_LOAD_BUDGET_BYTES = 627_000;
 
 for (const { name, files } of firstLoads) {
   const bytes = files.reduce(

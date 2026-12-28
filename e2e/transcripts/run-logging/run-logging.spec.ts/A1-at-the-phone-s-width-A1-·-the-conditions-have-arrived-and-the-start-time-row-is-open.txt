@@ -1,9 +1,9 @@
 document
 main
 heading, Log a run, level 1
-link, Notifications, # new
-Notifications, # new
-end of link, Notifications, # new
+link, Notifications
+Notifications
+end of link, Notifications
 button, Replace, Loaded, morning_run.gpx
 paragraph
 #.# miles, # minutes

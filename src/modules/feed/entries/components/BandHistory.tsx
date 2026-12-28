@@ -9,17 +9,11 @@ import { judgedFeelsLikeC } from "../../judged-conditions";
 type BandCounts = Readonly<Record<number, number>>;
 
 /**
- * The band's counts once this run's verdict has saved, with this run in
- * them (#1634 A4, the owner, 2026-12-08: the line is stale data, not
- * "before this run"; once the save lands it counts this run).
- *
- * The route reads the counts without this entry (`excludeEntryId`), so a
- * route invalidation would read the same line again: the run is counted
- * in here, by the rule the server bands a verdicted run by, its judged
- * feels-like (`judgedFeelsLikeC`). That is the rule Noted's "1 of 1" is
- * counted by too, so the two say the same thing. A cold or warm verdict
- * can judge the run into a band beside this one, and then this band's
- * counts stand as read.
+ * The band's counts with this run in them, once its verdict has saved. The
+ * route reads the counts without this entry (`excludeEntryId`), so reading
+ * again would not add it. Banded as the server bands it
+ * (`judgedFeelsLikeC`): a cold or warm verdict can judge the run into another
+ * band, and then the counts stand as read.
  */
 export function withThisRun(
   counts: BandCounts,

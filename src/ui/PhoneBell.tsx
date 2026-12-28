@@ -2,13 +2,9 @@ import { createContext, useContext } from "react";
 import type { JSX, ReactNode } from "react";
 
 /**
- * The bell `Layout` was given, for the screen to seat on the phone.
- *
- * A context rather than a prop, because the seat is inside the screen and
- * the bell is the shell's: `Layout` holds it (it came from
- * `modules/notifications`, which `ui/` may not import), and the screen's
- * first row is several components down. Undefined outside a belled
- * `Layout`, which is where `PhoneBell` draws nothing.
+ * The bell `Layout` was given, for the screen to seat on the phone. A context
+ * because the seat is several components inside the screen, and `ui/` may not
+ * import the bell. Undefined outside a belled `Layout`.
  */
 const BellContext = createContext<ReactNode>(undefined);
 

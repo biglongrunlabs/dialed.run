@@ -1,11 +1,10 @@
 /**
- * The daily sweep of auth rows kept past any use: expired sessions, tries
- * at the current password whose window is long over, and Better Auth's
- * rate-limit counts (SA-M36).
+ * The sweeps of auth rows kept past any use. Daily: expired sessions, and tries
+ * at the current password. Hourly: Better Auth's rate-limit counts, and its
+ * expired sign-in states and reset links.
  *
- * Run by the daily firing: the dispatch imports it through this
- * sub-module's door, because `auth/index.ts` pulls the framework and no
- * test could import the dispatch through it (design 253).
+ * The dispatch imports them through this sub-module's door, because
+ * `auth/index.ts` pulls the framework, which no test can load.
  */
 import { inArray, lt } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
@@ -26,44 +25,30 @@ const DAY_S = 24 * 60 * 60;
 /**
  * How long an expired session row is kept before the sweep deletes it.
  *
- * **Nothing can use the row once it has expired.** Better Auth 1.7.2's
- * `getSession` refuses a session whose `expiresAt` has passed, clears the
- * cookie and deletes the row (`better-auth/dist/api/routes/session.mjs`,
- * `session.session.expiresAt < new Date()`), before any refresh could
- * extend it; `listSessions` filters expired rows out; and this app
- * configures no cookie cache or secondary storage that could hold a copy.
- * The app's own code only ever deletes session rows (bans, deletion,
- * email change, purge). Better Auth deletes one only when someone
- * presents it, so a session nobody comes back to stays for good — which
- * is what this sweep is for.
+ * **Nothing can use the row once it has expired**: Better Auth refuses it
+ * before any refresh could extend it, and no cookie cache or secondary storage
+ * holds a copy. Better Auth deletes one only when someone presents it, so a
+ * session nobody comes back to would stay for good.
  *
- * So any margin is safe. Thirty days is the one the owner set when the
- * sweep was approved, and nothing in the code argues for another; what it
- * bounds is how long an IP address and a browser outlive the session that
- * recorded them (the privacy policy's "Session records" row).
+ * So any margin is safe. Thirty days is the owner's, and it bounds how long an
+ * IP address and a browser outlive their session (the privacy policy's "Session
+ * records" row).
  */
 const SESSION_KEPT_S = 30 * DAY_S;
 
 /**
- * How long a password-try count is kept after its window ends.
- *
- * `checkOwnPassword`'s upsert (`windowedCountSet`) restarts any window
- * fifteen minutes old at one, which is exactly the row an insert makes
- * once this one is gone, and a right answer deletes it outright; nothing
- * else reads the table. So the sweep cannot change a verdict, and a day is
- * margin only.
+ * How long a password-try count is kept after its window ends. A day is margin
+ * only: the upsert restarts a lapsed window at one, as an insert would, so the
+ * sweep cannot change a verdict.
  */
 const ATTEMPTS_KEPT_S = DAY_S;
 
 /**
- * How long a Better Auth rate-limit count is kept after its last request.
- *
- * Its longest window is a minute (`createAuth`'s `rateLimit`, and Better
- * Auth's own rules), and a count past its window is reset to one by the
- * next request, which is the row an insert makes once this one is gone.
- * So the sweep cannot change a verdict, and a day is margin only. Better
- * Auth prunes these itself only when a lapsed count is used again, which
- * a visitor who never comes back never does.
+ * How long a Better Auth rate-limit count is kept after its last request. Its
+ * longest window is a minute, and a count past its window is reset to one by
+ * the next request, which is the row an insert makes once this one is gone. So
+ * the sweep cannot change a verdict, and a day is margin only. Better Auth
+ * prunes lapsed counts itself only when some lapsed count is used again.
  */
 const RATE_LIMIT_KEPT_S = DAY_S;
 
@@ -143,9 +128,9 @@ async function deleteMatching(
 }
 
 /**
- * The most expired `verification` rows one statement deletes. Each
- * statement stays short however many rows a burst of presses left, well
- * inside D1's limit on one query's time.
+ * The most rows one statement of either hourly sweep deletes, so each stays
+ * short, well inside D1's limit on one query's time, however many rows a burst
+ * left.
  */
 export const STATE_SWEEP_BATCH = 10_000;
 
@@ -156,20 +141,13 @@ export const STATE_SWEEP_BATCH = 10_000;
 export const STATE_SWEEP_PASSES = 20;
 
 /**
- * Delete Better Auth's `verification` rows whose expiry has passed: a
- * Google press's state (ten minutes) and a reset link (an hour). Run on
- * every hourly firing (owner, 2026-11-21), so at most about an hour of
- * expired rows is ever kept.
+ * Delete Better Auth's `verification` rows whose expiry has passed: a Google
+ * press's state and a reset link. Run on every hourly firing.
  *
- * **An expired row is dead**, so no margin is kept: Better Auth refuses a
- * state or reset whose `expiresAt` has passed, and deletes expired rows
- * itself whenever it looks one up. The app's own writes to the table are
- * deletes only. Re-runnable (law 1).
- *
- * **In batches of `batch`**, one statement each, until a statement finds
- * fewer, and at most `passes` statements a call: the cutoff is fixed for
- * the run, so rows that expire meanwhile wait for the next firing, and a
- * backlog past the passes is worked down over later firings.
+ * **An expired row is dead**, so no margin is kept: Better Auth refuses it.
+ * Re-runnable (law 1). In batches of `batch`, at most `passes` statements a
+ * call; the cutoff is fixed for the run, so rows that expire meanwhile wait for
+ * the next firing.
  */
 export async function sweepExpiredStates(
   db: Db = coreDb(),

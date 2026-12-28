@@ -2,9 +2,8 @@
  * The floor under every surface that shows one runner to someone else, as
  * `WHERE` clauses over `user_profiles`: not banned, not a system account,
  * not leaving, address confirmed. In `safety/rules` because feed's search,
- * H and open web and safety's reports all ask it: `safety/rules` imports
- * no module, and feed already imports safety, so every asker reads it
- * through a door (design 258 proposal 4).
+ * H and open web and safety's reports all ask it, and feed already imports
+ * safety, so every asker reads it through a door (design 258 proposal 4).
  */
 import { and, eq, isNull, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
@@ -41,9 +40,9 @@ function runnerConfirmed(runnerId: SQLiteColumn): SQL {
 }
 
 /**
- * With no viewer in it, this is the open web's profile's (`/@handle`,
- * D-151) whole runner rule; the signed-in rule, `runnerVisibleToViewer`,
- * adds the viewer's own blocks and reports.
+ * With no viewer in it: the open web's profile (`/@handle`, D-151) asks
+ * this and that the profile is public; the signed-in rule,
+ * `runnerVisibleToViewer`, adds the viewer's own blocks and reports.
  */
 export function runnerInStanding() {
   return and(
@@ -51,8 +50,6 @@ export function runnerInStanding() {
     // Design 193 (#533): an account the service runs, the smoke account,
     // is no runner. Not found in search, at H or on the open web.
     eq(userProfiles.systemAccount, false),
-    // Task 126 (ACC-9): a runner deleting their account leaves search, H
-    // and the open web at once (seam 6).
     runnerNotLeaving(userProfiles.userId),
     // Design 133 (D-113 Q2): an unconfirmed runner is not findable — in
     // search, at H, through H's redirect from an id, or on the open web.

@@ -10,20 +10,14 @@ import {
 } from "../../lib/return-path";
 
 /**
- * What the log-in page can be handed in its URL: Au7's arrival.
+ * What the log-in and create-account pages can be handed in their URL,
+ * every part optional. A form's expired session arrives here carrying its
+ * way back (`redirect`) and its noun (`carried`), so logging in returns the
+ * runner to the page they left (Au7).
  *
- * The Form Contract routes an expired session to sign-in *carrying the
- * payload*, and the Auth board draws where that lands: *"A square notice
- * above the heading, email prefilled, focus on Password … After Log in,
- * the runner lands on the filled form they left."* So the arrival carries
- * two things in its URL, each optional — and the email beside it, out of
- * the URL — and a plain visit to `/auth/login` carries none of them and is
- * simply Au2.
- *
- * Search params are a trust boundary like any other input, so they are
- * parsed rather than read — and **a bad value is dropped, never an
- * error**: someone who edits the URL gets the ordinary log-in page, not a
- * failure screen for a form they have not touched.
+ * Search params are a trust boundary, so they are parsed, and **a bad value
+ * is dropped, never an error**: someone who edits the URL gets the ordinary
+ * page, not a failure screen.
  */
 
 /**
@@ -57,9 +51,6 @@ export interface SignInSearch {
   prefill?: true | undefined;
 }
 
-/**
-One value, or nothing when it is not one.
-*/
 function kept<T>(schema: z.ZodType<T>, value: unknown): T | undefined {
   const parsed = schema.safeParse(value);
   return parsed.success ? parsed.data : undefined;
@@ -97,9 +88,6 @@ export function onToSignUp(search: { code?: string | undefined }): void {
   });
 }
 
-/**
-`/join`'s search: the code, and nothing else.
-*/
 export function joinSearch(search: Readonly<Record<string, unknown>>): {
   code?: string | undefined;
 } {

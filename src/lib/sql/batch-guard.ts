@@ -13,29 +13,18 @@ type Db = DrizzleD1Database<Record<string, unknown>>;
 
 /**
  * A guarded statement: a write that aborts its whole `db.batch()` when it
- * changes no rows (design 277 §2).
- *
- * A batch runs in order, as one transaction, and a guard that misses
- * (an `UPDATE … WHERE status = 'pending'` that matches nothing) is not an
- * error: the statements after it still run and commit. When they depend
- * on it, wrap it here instead, and a miss rolls the batch back.
+ * changes no rows. In a batch a write that matches nothing is not an error, so
+ * the statements after it still commit.
  *
  * Prefer folding the condition into each dependent statement's own WHERE
- * (`.claude/rules/server.md` §D1 discipline): then the batch is right
- * either way and nothing has to fail. Use this when a miss must stop
- * everything, or must be reported. Never on a guard that may miss on its
- * own (a cleanup that found nothing, an independent claim), because that
- * turns a correct no-op into a failure.
+ * (`.claude/rules/server.md` §D1 discipline). Use this when a miss must stop
+ * everything or be reported, never on a write that may rightly miss.
  *
- * How it aborts: SQLite's `changes()` is the row count of the last
- * completed INSERT, UPDATE or DELETE on the connection, and in a D1 batch
- * that is the statement just before. The guard selects
- * `json_extract('{}', <path>)` only when that count is 0, and a path that
- * is not one fails the statement, and so the batch, with the path in the
- * message. No table and no trigger: a CHECK constraint or a `RAISE` would
- * need both. Because `changes()` belongs to the connection, the guard must
- * sit directly after its statement, so `guarded` hands back the pair and
- * nothing goes between them.
+ * How it aborts: `changes()` is the row count of the connection's last
+ * completed write. When it is 0 the guard runs `json_extract` with an invalid
+ * path, which fails the statement and so the batch, with the path in the
+ * message. The guard must sit directly after its write, so `guarded` hands
+ * back the pair.
  */
 
 /**
@@ -85,10 +74,6 @@ export function guarded<W extends Write>(db: Db, write: W, label: string) {
   return [write, guard] as const;
 }
 
-/**
- * The label of the guard that aborted a batch, or `undefined` for any
- * other error.
- */
 function missedLabel(error: unknown): string | undefined {
   // `String` of an Error is its name and message, so one match reads an
   // Error and anything else that was thrown, with no branch between them.

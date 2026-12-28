@@ -570,6 +570,12 @@ describe("Feed: Following, empty", () => {
     expect(screen.getByText(/^Meanwhile:/u)).toHaveTextContent(
       /^Meanwhile: what people wore in your conditions$/u,
     );
+    // Its 44 target adds no height to the sentence's line (#1587).
+    expect(
+      screen.getByRole("button", {
+        name: "what people wore in your conditions",
+      }),
+    ).toHaveClass("target", "-my-3", "py-3");
   });
 
   it("switches to Your conditions from the foot link, which is not a second primary", async () => {

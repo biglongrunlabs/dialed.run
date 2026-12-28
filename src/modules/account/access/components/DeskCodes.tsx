@@ -22,14 +22,10 @@ import type { AccessDesk, DeskCode } from "../invites";
 import { ageLabel, useRowAction, type RowAction } from "./desk-rows";
 
 /**
- * How long a revoked row keeps its Undo (round 26 #20, `REVOKE_UNDO_S`;
- * round 28 #9: on the row, with no countdown).
+ * How long a revoked row keeps its Undo, with no countdown shown.
  */
 export const UNDO_WINDOW_MS = REVOKE_UNDO_S * 1000;
 
-/**
-Whether a code was revoked: it carries when.
-*/
 function isRevoked(code: DeskCode): boolean {
   return code.revokedAt !== undefined;
 }
@@ -68,17 +64,13 @@ export function orderedCodes(
 }
 
 /**
- * The status line over the list when a code is made (round 28 #9):
- * "DIAL-7QX2-M9KP MADE · LINK COPIED", or just MADE when the copy failed and
- * the row's band shows the link instead.
+ * The status line when a code is made. A failed copy shows its link in the row's
+ * band instead.
  */
 export function madeLine(code: string, isCopied: boolean): string {
   return isCopied ? `${code} made · link copied` : `${code} made`;
 }
 
-/**
-A code's label, or NO LABEL when it was made without one.
-*/
 function labelOf(code: DeskCode): string {
   return code.label ?? "No label";
 }
@@ -89,23 +81,16 @@ How many of a code's runners its row names before "+ N more" (R55·200).
 const FIRST_USERS = 5;
 
 /**
- * A count as R55·200 groups it: "1,000,000", not "1000000". In en-US
- * whatever the operator's locale, as every other Desk figure is.
+ * Grouped, "1,000,000", in en-US whatever the operator's locale.
  */
 function grouped(count: number): string {
   return count.toLocaleString("en-US");
 }
 
-/**
-The used-by cell's lead (R55·200): "29 USED", or NOT USED YET.
-*/
 export function usedLine(used: number): string {
   return used === 0 ? "Not used yet" : `${grouped(used)} used`;
 }
 
-/**
-A code's uses against its cap, grouped: "29 / 1,000,000" (R55·200).
-*/
 export function usesLine(code: DeskCode): string {
   return `${grouped(code.uses)} / ${grouped(code.maxUses)}`;
 }
@@ -147,13 +132,10 @@ The revoke this page's press made: its code, and the revision it wrote.
 type Pressed = Readonly<{ id: string; revision: number }>;
 
 /**
- * A held row's Undo (#1347, #1380, #1418): the restore carries the
- * revision this press's revoke wrote, so a late duplicate cannot restore
- * a code revoked again since, even in the same second, and nobody
- * restores a revoke someone else made. The row is held from the press of
- * Revoke, before the revoke is back; until it says its revision there is
- * nothing to hold the restore to, and the Undo is busy, which also keeps
- * it from racing the revoke it undoes.
+ * A held row's Undo, carrying the revision this press's revoke wrote. The row is
+ * held from the press, before that revision is known: until then there is nothing
+ * to hold the restore to, so Undo is busy, which also keeps it from racing the
+ * revoke it undoes.
  */
 function undoOf(
   pressed: Pressed | undefined,
@@ -168,10 +150,8 @@ function undoOf(
 }
 
 /**
- * What a code's actions cell says: Undo while its revoke can still be
- * taken back, its two actions while it works, and why not once it does
- * not. COPIED sits beside Copy link once its link is on the clipboard
- * (#1315, the tag Design 382 drew as SAVED).
+ * What a code's actions cell says: Undo while its revoke can be taken back, its
+ * actions while it works, and why not once it does not.
  */
 function CodeActions({
   code,
@@ -197,13 +177,13 @@ function CodeActions({
   const { isHeld, isCopied } = state;
   const { copy: onCopy, revoke: onRevoke, undo: onUndo } = on;
   if (isHeld) {
-    // D-92, round 29 #5: from T1 roles, never opacity — REVOKED in
-    // `--quiet` MONO.xs, and Undo in ink, semibold and underlined.
+    // Quiet by colour role, never by opacity (D-92).
     return (
       <span className="flex items-baseline gap-4">
         <Mono step="xs" className="text-quiet">
           Revoked
         </Mono>
+        {/* line-target -- the row it replaces, Copy link and Revoke, is 44 tall, so the list keeps its place */}
         <button
           type="button"
           className="target font-semibold text-ink underline"
@@ -216,7 +196,6 @@ function CodeActions({
       </span>
     );
   }
-  // Round 29 #14: USED and REVOKED in `--quiet`, as the STATE column is.
   if (isRevoked(code)) {
     return (
       <Mono step="xs" className="text-quiet">
@@ -287,9 +266,6 @@ function NotCopied({ url }: Readonly<{ url: string }>): JSX.Element {
   );
 }
 
-/**
-What one code row shows besides the code itself.
-*/
 interface CodeRowState {
   readonly asOf: number;
   readonly isNew: boolean;
@@ -302,11 +278,8 @@ interface CodeRowState {
 }
 
 /**
- * Round 54 · 168.3: from `wide` the codes are one grid, each row a subgrid
- * of it, so the code, label, age, count and actions share their columns
- * down the list (N3-07). On a phone a row wraps instead, its actions
- * included, so nothing runs off the screen (G-09, N3-06; not drawn, a
- * guess).
+ * From `wide` the codes are one grid and each row a subgrid of it, so columns line
+ * up down the list. On a phone a row wraps, so nothing runs off the screen.
  */
 const CODE_LIST =
   "m-0 flex list-none flex-col p-0 wide:grid wide:grid-cols-[auto_minmax(0,1fr)_auto_auto_auto] wide:gap-x-4";
@@ -341,8 +314,7 @@ function CodeRow({
   const codeId = useId();
   const isStruck = isRevoked(code) || state.isHeld;
   const tone = isActive(code) && !state.isHeld ? "text-ink" : "text-quiet";
-  // Round 29 #5: a revoked code is struck through in `--quiet`, held or at
-  // the foot — the strike carries the meaning without colour.
+  // The strike carries the meaning without colour.
   const codeTone = isStruck ? "text-quiet line-through" : tone;
   return (
     <li data-state={isActive(code) ? undefined : "spent"} className={CODE_ROW}>
@@ -379,7 +351,6 @@ function CodeRow({
           on={{ copy: onCopy, revoke: onRevoke, undo: onUndo }}
         />
       </span>
-      {/* Under the row, the grid's full width. */}
       {band === undefined ? undefined : (
         <div className="wide:col-span-full">{band}</div>
       )}
@@ -393,10 +364,9 @@ function CodeRow({
 }
 
 /**
- * The code's label, one line, cut short and whole in the title (168.3),
- * and who used it (R55·200): the count, the first five as links to
- * Runners, then "+ N more", which opens the whole list in the pane. A row
- * is never taller than two lines.
+ * The code's label, cut to one line and whole in the title, and who used it: the
+ * count, the first few as links to Runners, then "+ N more", which opens the
+ * whole list in the pane.
  */
 function CodeWho({
   code,
@@ -435,9 +405,6 @@ function CodeWho({
   );
 }
 
-/**
-One runner a code let in, as a link to them on Runners.
-*/
 function RunnerLink({ who }: Readonly<{ who: string }>): JSX.Element {
   return (
     <Link
@@ -450,16 +417,11 @@ function RunnerLink({ who }: Readonly<{ who: string }>): JSX.Element {
   );
 }
 
-/**
- * A code in the detail pane (R55·200): its code, its label and everyone
- * who used it, each a link to Runners.
- */
 function CodePane({ code }: Readonly<{ code: DeskCode }>): JSX.Element {
   return (
     <>
       <div className="flex flex-col gap-2">
         <DeskPaneName>
-          {/* R57·251: a code is a measured value, at MONO.lg. */}
           <h2 className="m-0">
             <Mono step="lg">{code.code}</Mono>
           </h2>
@@ -481,8 +443,7 @@ function CodePane({ code }: Readonly<{ code: DeskCode }>): JSX.Element {
 }
 
 /**
- * D7's Create code: a label ("for you only") and a uses limit. The key is
- * the form's (law 8b), rotated once a code is made.
+ * D7's Create code. The key is the form's (law 8b), rotated once a code is made.
  */
 function NewCodeForm({
   createCode,
@@ -544,10 +505,8 @@ function NewCodeForm({
 }
 
 /**
- * Desk D7 · Codes (round 28 #9; its own page since R55·194, drawn in
- * R55·200): a form to make one (its link copied as it is made), the codes
- * as one table, who used each, Copy link, and Revoke with ten seconds of
- * Undo on the row.
+ * Desk D7 · Codes: the page's status region, and the clipboard and `/join` link
+ * its section uses.
  */
 export function DeskCodes({
   codes,
@@ -583,9 +542,6 @@ export function DeskCodes({
   );
 }
 
-/**
-What Codes' rows and form do, as the route hands them in.
-*/
 type CodeActions = Readonly<{
   createCode: (input: {
     data: { label: string; maxUses: number; idempotencyKey: string };
@@ -604,12 +560,9 @@ type CodeActions = Readonly<{
 }>;
 
 /**
- * What Codes shows of its copies (#1315): the made line over the list,
- * COPIED beside the row whose link was copied, and the band with the link
- * selected beside the row whose copy failed. Nothing is on a timer
- * (owner, 2026-11-29: temporary, and long enough to read): the line and
- * the tag stay until the next thing the operator does on Codes, or until
- * they leave it. The band stays until a copy works.
+ * What Codes shows of its copies. Nothing is on a timer, so it can be read: the
+ * made line and COPIED stay until the next copy, new code, Revoke or Undo, and the
+ * band with the link until a copy works.
  */
 function useCopies(link: {
   linkFor: (code: string) => string;
@@ -638,18 +591,12 @@ function useCopies(link: {
     copied,
     uncopied,
     clear,
-    /**
-    Copy link on a row: its outcome, and COPIED on that row when it worked.
-    */
     copyRow: async (code: string): Promise<boolean> => {
       clear();
       const isCopied = await wasCopied(code);
       setCopied(isCopied ? code : undefined);
       return isCopied;
     },
-    /**
-    A code just made: its link copied, and the line saying so.
-    */
     copyMade: async (code: string): Promise<void> => {
       clear();
       setMadeStatus(madeLine(code, await wasCopied(code)));
@@ -658,10 +605,8 @@ function useCopies(link: {
 }
 
 /**
- * D7's Codes: the form that makes one (its link copied as it is made),
- * each code's uses, Copy link, and Revoke with ten seconds of Undo on the
- * row. Copy's outcome goes to `DeskCodes`' status region through
- * `announce`; a made code's line is this section's own.
+ * D7's Codes. A row's Copy link outcome goes to `DeskCodes`' status region
+ * through `announce`; a made code's line is this section's own.
  */
 function CodesSection({
   codes,
@@ -730,7 +675,6 @@ function CodesSection({
       <Mono step="xs" className="text-muted">
         {codeCounts(codes)}
       </Mono>
-      {/* The form keeps the column; only the list takes the width. */}
       <div className="max-w-column">
         <NewCodeForm
           createCode={actions.createCode}

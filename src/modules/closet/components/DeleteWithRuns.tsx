@@ -46,9 +46,8 @@ function costRows(
 }
 
 /**
- * The word each row starts with, **in ink** (round 28 #13): hue means
- * verdict, and what a delete takes or leaves is not one. Round 26 drew
- * them cold and dialed, and D-77 built that; round 28 reverses it.
+ * The word each row starts with, drawn **in ink**: hue means verdict, and
+ * what a delete takes or leaves is not one.
  */
 const ROW_WORD = {
   goes: "Goes",
@@ -56,14 +55,11 @@ const ROW_WORD = {
 } as const;
 
 /**
- * How many 5 °C bands the piece has a verdicted run in, asked for each
- * time the sheet opens rather than with the garment page (PR #129
- * review): the count walks every run in the piece and then the weather,
- * for one line of a sheet most views never open.
+ * How many 5 °C bands the piece has a verdicted run in, asked when the sheet
+ * opens and not with the page: the count walks every run in the piece, then
+ * the weather, for one line most views never see.
  *
- * `undefined` until it arrives, and again if the asking fails — the
- * server already turns a failed count into `undefined` and reports it, so
- * a rejection here is the connection, and the row simply stays out.
+ * `undefined` until it arrives or if the asking fails, and the row stays out.
  */
 function useBandCount(
   isOpen: boolean,
@@ -91,10 +87,8 @@ export type BandCount = (input: {
 }) => Promise<number | undefined>;
 
 /**
- * Retire is the sheet's primary, as round 26 recommends it, and the delete
- * its hairline secondary. A confirm sheet's primary is the ink pill and
- * both are 48 (R54·167.1, later than round 26's pink; #697 R2-SHELL-05).
- */
+Retire is the sheet's primary, a confirm's ink pill; the delete is secondary.
+*/
 const RETIRE_LOOK = INK_PILL;
 const DELETE_LOOK = SECONDARY_PILL;
 
@@ -189,9 +183,8 @@ export function DeleteWithRuns({
   // delete, nor the other way round. Held off by `aria-disabled` and the
   // handler, never `disabled`, which drops focus and stops announcing.
   const isBusy = choices.some((choice) => choice.action.pending);
-  // Cancel, once it exists and the sheet is open. Held as state so the
-  // effect runs again when the button arrives: the sheet's own effect,
-  // which opens the dialog, runs after this one on the first pass.
+  // Held as state so the effect runs again once the button has mounted: on
+  // a sheet that mounts already open, the first pass sees no button.
   const [cancel, setCancel] = useState<HTMLButtonElement | undefined>();
   useEffect(() => {
     if (!open) return;
@@ -206,9 +199,7 @@ export function DeleteWithRuns({
         className="flex flex-col gap-4"
       >
         <p className="m-0 text-body">{lead}</p>
-        {/* C-15: one label column for GOES and STAYS, so every sentence
-            starts at the same edge, and "This can't be undone." under the
-            sentences rather than the labels. The rows are a subgrid of it. */}
+        {/* One label column, so every sentence starts at the same edge. */}
         <div
           data-part="cost"
           className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-3 gap-y-2 border-t border-hairline pt-3"

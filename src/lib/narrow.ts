@@ -1,7 +1,6 @@
 /**
- * Narrowing that checks, for the places a type assertion used to claim
- * (#1527: `consistent-type-assertions` is "never" in `src/`). Each answers
- * from the value at run time, so its type is earned rather than asserted.
+ * Narrowing that checks: each answers from the value at run time, since
+ * `consistent-type-assertions` is "never" in `src/`.
  */
 
 /**

@@ -145,9 +145,6 @@ export function cityParts(row: CityRow): CityParts {
   };
 }
 
-/**
-What Find reads of each city: its name's parts and where it is.
-*/
 const FOUND_COLUMNS = {
   name: cities.name,
   regionCode: cities.regionCode,

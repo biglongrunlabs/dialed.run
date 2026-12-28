@@ -4,15 +4,10 @@ import type { JSX, ReactNode } from "react";
 import { Icon, Mono } from "../../../../ui";
 
 /**
- * Settings › Account while the runner is behind on the terms (round 30
- * #4a; D-95): the account is still theirs to read, export and delete, and
- * nothing on it can be changed until they accept. Otherwise the ordinary
- * one, `children`. The route asks twice: once for the shell (no tab bar
- * while behind, because every tab is closed to them) and once for U1's
+ * Settings › Account while the runner is behind on the terms (D-95): theirs
+ * to read, export and delete, with nothing changeable until they accept. The
+ * route uses it twice, for the shell (no tab bar while behind) and for U1's
  * body.
- *
- * A component rather than a choice in the route, because a route cannot
- * be imported by a test and the choice is the point.
  */
 export function AccountUnlessBehindOnTerms({
   isBehind,
@@ -30,27 +25,17 @@ export function AccountUnlessBehindOnTerms({
 }
 
 /**
- * The read-only body of U1, as round 30 draws it ("Account gated r30"),
- * under the sub-page's own heading "Account":
+ * The read-only body of U1:
  *
- * - **No tab bar** (the route's shell), and the back link is "‹ Terms":
- *   "the back link returns to the gate" (`SettingsBack`'s `terms`).
- * - **Values as text, not fields**, each with the hint "Accept the Terms
- *   to change this." in TYPE.small `--muted` and no band, "because nothing
- *   failed", and a link back to the prompt. The editing controls leave the
- *   tab order because there are none.
- * - **API tokens stays open** (D-103): the list shows and Revoke works,
- *   and its Create waits for Accept, so its row is a link, not a value.
- * - **Sign out everywhere stays live**, "because it's a safety action",
- *   and **Export and Delete run their normal flows** (D-95), so the route
+ * - **Values as text, not fields**, each with a hint and a link back to the
+ *   prompt, and no band, because nothing failed.
+ * - **API tokens stays open** (D-103): the list shows and Revoke works, and
+ *   Create waits for Accept, so its row is a link, not a value.
+ * - **Sign out everywhere, Export and Delete stay live** (D-95), so the route
  *   hands in the same three it gives the ordinary page.
  *
- * The board draws Email and Strava; Username and Password are here too,
- * because the ordinary page edits them, and Strava comes last, where
- * Settings › Account keeps it (round 30: tokens sit "below Strava"). The
- * board's "Connected as Maya R." names the athlete, which is Strava data
- * this app never stores, so the row says "Connected" as T3a's status line
- * does, or "Not connected".
+ * Strava says only "Connected" or "Not connected": the board names the
+ * athlete, which is Strava data this app never stores.
  */
 export function AccountWhileBehind({
   account,

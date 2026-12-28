@@ -314,41 +314,42 @@ test("your own entry: take back one photo, then the whole entry", async ({
 
 test("an old handle says the runner moved on; a never-held one, nobody is here", async ({
   page,
+  afterwards,
 }) => {
   const rows = seededHere();
   const username = `trail_${String(Date.now()).slice(-8)}`;
   // A handle the same runner used to hold (FEED-10): `/feed/u/old` says
   // they changed their name, and never who they are now (D-56).
   const oldUsername = `was_${String(Date.now()).slice(-8)}`;
-  const runnerId = await seedRunner(rows, username);
-  try {
-    await withLocalDb(({ core }) =>
-      core.insert(usernameHistory).values({
-        username: oldUsername,
-        userId: runnerId,
-        retiredAt: nowSeconds(),
-      }),
-    );
-    await page.goto(`/feed/u/${oldUsername}`);
-    await hydrated(page);
-    await expect(
-      page.getByText("This runner changed their username."),
-    ).toBeVisible();
-    await expect(page.getByText(username)).toHaveCount(0);
-
-    // Round 28 #11: a handle nobody ever held gets the same page a deleted
-    // one does, never a redirect, so the two cannot be told apart.
-    await page.goto(`/feed/u/never_${String(Date.now()).slice(-8)}`);
-    await hydrated(page);
-    await expect(page).toHaveURL(/\/feed\/u\/never_/u);
-    await expect(page.getByText("This runner isn't here.")).toBeVisible();
-  } finally {
-    await withLocalDb(({ core }) =>
+  afterwards(() =>
+    withLocalDb(({ core }) =>
       core
         .delete(usernameHistory)
         .where(eq(usernameHistory.username, oldUsername)),
-    );
-  }
+    ),
+  );
+
+  const runnerId = await seedRunner(rows, username);
+  await withLocalDb(({ core }) =>
+    core.insert(usernameHistory).values({
+      username: oldUsername,
+      userId: runnerId,
+      retiredAt: nowSeconds(),
+    }),
+  );
+  await page.goto(`/feed/u/${oldUsername}`);
+  await hydrated(page);
+  await expect(
+    page.getByText("This runner changed their username."),
+  ).toBeVisible();
+  await expect(page.getByText(username)).toHaveCount(0);
+
+  // Round 28 #11: a handle nobody ever held gets the same page a deleted
+  // one does, never a redirect, so the two cannot be told apart.
+  await page.goto(`/feed/u/never_${String(Date.now()).slice(-8)}`);
+  await hydrated(page);
+  await expect(page).toHaveURL(/\/feed\/u\/never_/u);
+  await expect(page.getByText("This runner isn't here.")).toBeVisible();
 });
 
 test("one bar from 720 up: the tab bar becomes a top bar, and back", async ({

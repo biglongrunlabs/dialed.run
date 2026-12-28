@@ -49,6 +49,8 @@ describe("WeatherAttribution (D-144)", () => {
       "underline",
       "whitespace-nowrap",
     );
+    // It adds no height to the Call's reading, which it ends (#1587).
+    expect(label).toHaveClass("-my-3", "py-3");
     expect(label).not.toHaveAttribute("data-target");
   });
 

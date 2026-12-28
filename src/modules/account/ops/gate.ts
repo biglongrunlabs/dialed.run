@@ -13,36 +13,21 @@ import { currentTermsVersion, termsStanding } from "../terms";
 type Db = ReturnType<typeof drizzle>;
 
 /**
- * What the root route needs to know about this visitor before any page:
- * signed out, signed in with no handle yet (O0 first), or signed in with
- * one. A signed-out visitor is never sent to O0 — the landing page is the
- * only thing they can see, and a redirect to a screen that needs a session
- * would be a loop.
+ * What the root route needs to know about this visitor before any page.
  *
- * Several answers rather than a boolean because the browser remembers only
- * "has a handle" (`route-decisions`' `gateOnHandle`): a handle, once
- * claimed, is never cleared, while the others change the moment the runner
- * signs in, picks one, or keeps their account.
+ * The browser remembers only "has-handle" (`gateOnHandle`): a claimed handle
+ * is never cleared, while the other answers end when the runner acts. It
+ * also means the terms were current when asked; newer ones make that untrue,
+ * and the first refusal forgets the memo (`ui/terms-refusal`, D-96).
  *
- * **"leaving"** (ACC-9; round 27 #14) is a runner who asked to delete
- * their account and signed in again inside the week: every page sends them
- * to "Keep your account?" first, since logging in never cancels a
- * deletion silently. It outranks everything else about them.
- *
- * **"needs-terms"** (ACC-6) is a runner whose latest acceptance is below
- * the current published terms, or who has none — never anyone while no
- * terms are published (D-93): every page sends them to the terms prompt
- * first. After leaving, before O0 — a handle is claimed through a server
- * function, which refuses a runner who is behind. So "has-handle", the one
- * answer the browser remembers, also means the terms were current when it
- * was asked; a deploy that publishes newer ones makes that untrue, and the
- * first refusal it earns forgets the memo (`ui/terms-refusal`, D-96).
- *
- * **"renamed"** (ACC-12; round 27 #16) is a runner a moderator renamed
- * who has not yet picked again or kept the placeholder: the next load,
- * whatever the page, shows O0's "USERNAME CHANGED BY A MODERATOR" first,
- * once. After the terms, since Save is a claim; never remembered, since
- * Save or Keep ends it.
+ * - "signed-out": never sent to O0, which needs a session and would loop.
+ * - "leaving" outranks the rest: signing in never cancels a deletion
+ *   silently, so "Keep your account?" comes first.
+ * - "needs-terms" comes before O0, because claiming a handle is refused to a
+ *   runner who is behind. Nobody is behind while no terms are published
+ *   (D-93).
+ * - "renamed": a moderator renamed the runner, who has not yet picked again
+ *   or kept the placeholder. After the terms, since Save is a claim.
  */
 export type HandleGate =
   | "signed-out"
@@ -61,9 +46,6 @@ export type HandleGateAnswer =
   | SignedInGateAnswer
   | { readonly gate: "signed-out"; readonly userId: undefined };
 
-/**
-The answer for a runner who is signed in: never "signed-out".
-*/
 interface SignedInGateAnswer {
   readonly gate: Exclude<HandleGate, "signed-out">;
   readonly userId: string;

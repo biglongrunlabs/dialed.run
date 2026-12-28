@@ -9,25 +9,12 @@ import { useLoadedState } from "./loaded-state";
 import type { FieldProps } from "./use-form-submit";
 
 /**
- * U1 › Display › Theme (R48·133, design 185).
+ * Settings' Theme row. A change puts the theme on the page and the device at
+ * once, then saves, with no Save button. So a failed save is about the account
+ * alone: the device keeps the choice, and Try again sends it again.
  *
- * "Three-way segmented control, a radiogroup with arrow keys (three short
- * options, so not the 104 select): SYSTEM / LIGHT / DARK. Changes the page
- * at once and saves at once, with no Save." So the group is
- * `ChoiceList`'s joined segmented track (#672 F-05) — native radios, which
- * is where the arrow keys come from — and a change puts the theme on the
- * page before it asks the server anything. The words are MONO.sm capitals
- * like every name label (R54·166.5, after R50·143.3's xs); `THEME_LABELS`
- * stays sentence case, which is what a screen reader says (round 52's
- * Theme row).
- *
- * "If saving fails, the page keeps the theme and the row's message band
- * shows 'Couldn't save. This device will keep it.'" It keeps it because
- * the device already has it (`applyTheme` cached it), so the failure is
- * about the account alone, and Try again sends the same choice.
- *
- * **Saves run one after another**, so a quick System → Dark → Light ends
- * with Light stored: two requests in flight could land in either order.
+ * Saves run one after another, so a quick System → Dark → Light ends with
+ * Light stored: two requests in flight could land in either order.
  */
 export const THEME_LABELS: Readonly<Record<ThemeChoice, string>> = {
   system: "System",
@@ -46,14 +33,10 @@ export const THEME_SAVE_MESSAGE = "This device will keep it.";
 type SaveTheme = (input: { data: { theme: ThemeChoice } }) => Promise<unknown>;
 
 /**
- * The one chain every save joins, and whether the latest one failed.
- *
- * A new choice clears the band at once: it is about a save the runner has
- * moved past. A failure is shown only for the latest save, so an older one
- * failing while a newer is still in flight says nothing. Saves are told
- * apart by a token, not by their theme: Dark, Light, Dark again is three
- * saves, and the first Dark's failure is not the third's. Each save holds
- * a token of its own, and only the latest token's failure is shown.
+ * The one chain every save joins, and whether the latest one failed. Only the
+ * latest save's failure is shown. Saves are told apart by a token, not by
+ * their theme: in Dark, Light, Dark the first Dark's failure is not the
+ * third's.
  */
 function useThemeSave(save: SaveTheme): {
   failed: boolean;
@@ -63,7 +46,6 @@ function useThemeSave(save: SaveTheme): {
   const chain = useRef<Promise<unknown>>(Promise.resolve());
   const latest = useRef<object | undefined>(undefined);
   const store = (theme: ThemeChoice): void => {
-    // A fresh token per save, compared by identity.
     const attempt = {};
     latest.current = attempt;
     setFailed(false);
@@ -111,9 +93,8 @@ export function ThemeSwitch({
   });
   return (
     <div data-part="theme-row" className="flex flex-col gap-2">
-      {/* "Theme" is the row's bold title, as every settings row's label
-          is (#630 F-05), not a second mono kicker under DISPLAY. Drawn
-          here and heard once, from the group's legend. */}
+      {/* The row's title: drawn here, and heard once, from the group's
+          legend. */}
       <span aria-hidden="true" className="text-body font-semibold">
         {THEME_LEGEND}
       </span>
@@ -123,8 +104,6 @@ export function ThemeSwitch({
         isLegendHeading
         options={THEME_CHOICES}
         optionLabels={THEME_LABELS}
-        // U1's joined control, not three detached pills, in MONO.sm as
-        // every name label is (#672 F-05; R54·166.5).
         optionStep="sm"
         layout="segmented"
         value={choice}

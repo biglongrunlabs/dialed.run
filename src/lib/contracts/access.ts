@@ -1,8 +1,6 @@
 /**
- * Invite-only sign-up (task 126, ACC-5; decision D-39; round 26 #20): the
- * flag, the code's shape and the words for each refusal — shared by the
- * sign-up form, request access (Au5), Desk D7 and the server's gate, so
- * none of them restates another.
+ * Invite-only sign-up (D-39), and the refusals of sign-up and log-in: one
+ * copy for the forms, the Desk and the server's gate.
  */
 import { z } from "zod";
 
@@ -11,17 +9,14 @@ import { textUpTo } from "../sized";
 import { APPEAL_ADDRESS } from "./contact";
 
 /**
- * **The one flag.** On, sign-up needs a code (email and Google alike),
- * Au2 shows the INVITE CODE field and the "No code? Request access" link.
- * Off, all three go and sign-up is open. Flipping it is the owner's call
- * at the public gate (D-38); nothing else reads a second copy.
+ * **The one flag.** On, sign-up needs a code, by email and Google alike;
+ * off, it is open. Flipping it is the owner's call (D-38).
  */
 export const IS_INVITE_ONLY = true;
 
 /**
- * How long D7's Revoke can be undone (round 26 #20: "no confirm; it's
- * undoable for 10 s"). Until then an owed invite still goes (#1334): Undo
- * puts the code back, and the email with it.
+ * How long the Desk's Revoke can be undone. Until then an owed invite email
+ * still goes, since Undo puts the code back.
  */
 export const REVOKE_UNDO_S = 10;
 
@@ -32,20 +27,17 @@ export const REVOKE_UNDO_S = 10;
 export const INVITE_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
 
 /**
- * `DIAL-` and two groups of four of the alphabet, `DIAL-7KQ2-M9XP`: 32^8,
- * about a trillion codes (40 bits), out of reach of guessing one at a
- * time online. Grouped so it reads aloud in two breaths (owner,
- * 2026-11-15); the field takes it with or without the middle hyphen.
+ * `DIAL-` and two groups of four, `DIAL-7KQ2-M9XP`: 32^8 codes (40 bits),
+ * out of reach of guessing online. The field takes it with or without the
+ * middle hyphen.
  */
 export const INVITE_PREFIX = "DIAL-";
 const INVITE_GROUP_LENGTH = 4;
 const INVITE_GROUPS = 2;
 
 /**
- * A code's whole shape, built when a code is checked rather than at load
- * (#1702), so its mutants run only against the tests that check a code.
- * No flag: the alphabet and the prefix are ASCII, so `u` would change
- * nothing a code can hold.
+ * A code's whole shape, built when a code is checked rather than at load, so
+ * its mutants run only against the tests that check one.
  */
 function inviteShape(): RegExp {
   const group = `[${INVITE_ALPHABET}]{${String(INVITE_GROUP_LENGTH)}}`;
@@ -54,9 +46,6 @@ function inviteShape(): RegExp {
   );
 }
 
-/**
- * A code's characters in its groups of four, joined by hyphens.
- */
 function grouped(characters: string): string {
   const groups: string[] = [];
   for (let at = 0; at < characters.length; at += INVITE_GROUP_LENGTH) {
@@ -66,10 +55,8 @@ function grouped(characters: string): string {
 }
 
 /**
- * Round 28 #9's refusals. A spent code, a revoked one, one nobody made
- * and one that is not the right shape all read as `invalid`: the form's
- * check and the server's say the same thing, so none of them tells a
- * prober which it was, and a real runner learns what to do next.
+ * A spent, revoked, unknown or misshapen code all read as `invalid`, from
+ * the form and the server alike, so none tells a prober which it was.
  */
 export const INVITE_COPY = {
   missing: "Enter the code from your invite.",
@@ -121,8 +108,8 @@ export function mintInviteCode(
 }
 
 /**
- * Au5's note: optional, one line of 140 characters (round 28 #9; round 26
- * #20 drew 280), with a counter shown from 120.
+ * The access request's note, in characters, and where its counter starts to
+ * show.
  */
 export const ACCESS_NOTE_MAX = 140;
 export const ACCESS_NOTE_COUNT_FROM = 120;
@@ -134,34 +121,26 @@ export const ACCESS_NOTE_COUNT_FROM = 120;
 export const ACCESS_CONFIRM_HOURS = 48;
 
 /**
- * Round 27 #12: what Au2 and Au5 say when Turnstile refused the browser.
- * The kicker is `NOT SENT` on both.
+ * What a public form says when Turnstile refused the browser.
  */
 export const TURNSTILE_REFUSED =
   "We couldn't check this browser. Reload the page and try again.";
 
 /**
- * **The blocked US states** (owner, 2026-10-18; decision D-141, its
- * docket check register R-159): no new account from a
- * request Cloudflare places in these states. Both states' laws require
- * the age of every account creator to be verified and are in force
- * against every provider: Mississippi's HB 1126 (2024) and Tennessee's
- * Protecting Children from Social Media Act, Tenn. Code Ann. §47-18-5701
- * et seq. dialed.run asks for a date of birth and checks no ID, so it
- * stays closed to new accounts there instead. Existing accounts and
- * signing in are untouched, and so is asking for access: a waitlist entry
- * is not an account, so Au5 takes the request and records the state on it
- * (`access_requests.blocked_region`), and D7 will not invite it.
+ * **The blocked US states** (D-141, R-159): no new account from a request
+ * Cloudflare places in one. Mississippi's HB 1126 (2024) and Tennessee's
+ * Protecting Children from Social Media Act (Tenn. Code Ann. §47-18-5701 et
+ * seq.) require every account creator's age to be verified, and dialed.run
+ * checks no ID. Existing accounts, signing in and asking for access stay
+ * open: the request keeps its state (`access_requests.blocked_region`), and
+ * the Desk will not invite it.
  *
- * **Lifting a state is deleting its line.** Do that only on a court order
- * enjoining the law as to non-parties: an injunction that protects only
- * the plaintiffs (a trade group's members) does not cover dialed.run. The
- * requests already tagged with it become invitable at once, because D7
- * reads this list, not the tag, to decide.
+ * **Lifting a state is deleting its line**, and only on a court order
+ * enjoining the law as to non-parties: one that protects only the plaintiffs
+ * does not cover dialed.run. Its waiting requests become invitable at once,
+ * because the Desk reads this list, not the tag.
  *
- * Keyed by Cloudflare's `request.cf.regionCode` (ISO 3166-2 without the
- * `US-`); the name is what the copy says, so every sentence follows the
- * list rather than restating it.
+ * Keyed by Cloudflare's `request.cf.regionCode` (ISO 3166-2 without `US-`).
  */
 export const BLOCKED_US_REGIONS = {
   MS: "Mississippi",
@@ -186,10 +165,8 @@ export function isBlockedRegion(code: string): code is BlockedRegion {
 }
 
 /**
- * The words (owner, 2026-10-18; placeholder until design words them —
- * design-deltas item 69). `signUp` is Au2's refusal, on the form and on
- * Google's band alike; `waitlist` is Au5's receipt for a request from a
- * blocked state, which is taken.
+ * The words. `signUp` is the refusal at sign-up; `waitlist` is the receipt
+ * for an access request from a blocked state, which is taken.
  */
 export function regionCopy(): Readonly<{ signUp: string; waitlist: string }> {
   return {
@@ -198,16 +175,12 @@ export function regionCopy(): Readonly<{ signUp: string; waitlist: string }> {
   };
 }
 
-/**
-Au2's refusal, as the server's hook and both bands say it.
-*/
 export function regionBlockedCopy(): string {
   return regionCopy().signUp;
 }
 
 /**
- * Why D7 has no Send invite on a request from a state that is blocked
- * now: the operator's reason, the state named.
+ * Why the Desk has no Send invite on a request from a blocked state.
  */
 export function regionInviteRefusal(code: BlockedRegion): string {
   return `No invite while sign-up is closed in ${BLOCKED_US_REGIONS[code]}.`;
@@ -220,11 +193,9 @@ export function regionInviteRefusal(code: BlockedRegion): string {
 export const REGION_BLOCKED_CODE = "REGION_BLOCKED";
 
 /**
- * SA-L09 (owner, 2026-11-16): an address an operator closed, kept as a
- * fingerprint after its account was purged, makes no account. Google's
- * round trip brings it back as `?error=ADDRESS_CLOSED` and Au2's band says
- * it: the runner there has shown Google they hold the address. The email
- * form says nothing of it — it answers as it answers a registered address.
+ * An address an operator closed makes no account, even once purged (SA-L09).
+ * Only Google's round trip says so, to a runner who has shown they hold the
+ * address; the email form answers as for a registered one.
  */
 export const ADDRESS_CLOSED_CODE = "ADDRESS_CLOSED";
 export function addressClosedCopy(): string {
@@ -232,20 +203,17 @@ export function addressClosedCopy(): string {
 }
 
 /**
- * The slice of a Workers request the gate reads: Cloudflare's `cf`, which
- * the edge writes and a client cannot, parsed rather than trusted. A
- * request with none (local dev, a test, Better Auth called from the
- * server) or with one of another shape is not placed anywhere. A country
- * is two characters and a region code at most three; eight takes both.
+ * The part of a Workers request the gate reads: Cloudflare's `cf`, which the
+ * edge writes and a client cannot. A request without one (local dev, a test,
+ * a call from the server) is not placed anywhere.
  */
 const placedRequestSchema = z.object({
   cf: z.object({ country: textUpTo(8), regionCode: textUpTo(8) }),
 });
 
 /**
- * **The one gate** on where a new account may come from: the blocked US
- * state (`BLOCKED_US_REGIONS`) this request comes from, or nothing.
- * Anything that cannot be placed is not blocked.
+ * **The one gate** on where a new account may come from. A request that
+ * cannot be placed is not blocked.
  */
 export function blockedRegionOf(request: unknown): BlockedRegion | undefined {
   const placed = placedRequestSchema.safeParse(request).data?.cf;
@@ -253,16 +221,13 @@ export function blockedRegionOf(request: unknown): BlockedRegion | undefined {
   return isBlockedRegion(placed.regionCode) ? placed.regionCode : undefined;
 }
 
-/**
-The same gate, as a yes or no.
-*/
 export function isFromBlockedRegion(request: unknown): boolean {
   return blockedRegionOf(request) !== undefined;
 }
 
 /**
- * A signed-out form's request that was not taken — Au5's, and `/takedown`'s
- * (design 136), which share Turnstile and the per-visitor limit.
+ * Why a signed-out form's request was not taken: Turnstile, or a limit, which
+ * is the visitor's or, on `/takedown`, the requester's address's.
  */
 export type FormRefusal =
   | { readonly status: "refused" }
@@ -282,10 +247,9 @@ export function refusalMessage(result: FormRefusal): string {
 }
 
 /**
- * The Turnstile answer a public form's request carries beside its fields
- * (Au5's request access, design 136's takedown): what the widget handed
- * the form, or nothing when it could not run. One schema, so the two
- * requests cannot cap it differently.
+ * The Turnstile answer a public form sends beside its fields, or nothing when
+ * the widget could not run. One schema, so request access and `/takedown` cap
+ * it alike; sign-up sends its own in a header (`ACCESS_HEADERS`).
  */
 export const turnstileTokenSchema = z.string().max(2048).optional();
 
@@ -336,26 +300,18 @@ export function signInLimitedMessage(until: number): string {
 }
 
 /**
- * The ban gate's refusal (task 128 · SAF-4, `safety/runners/ban-gate.ts`): the
- * code a refused sign-in carries, here rather than beside the gate so the
- * sign-in forms can read it without importing the server's auth plugin.
- * Google's round trip brings it back as `?error=ACCOUNT_CLOSED`.
+ * The code `safety/runners/ban-gate.ts` refuses a sign-in with. Here so the
+ * forms can read it without importing the server's auth plugin.
  */
 export const ACCOUNT_CLOSED_CODE = "ACCOUNT_CLOSED";
 
 /**
- * Design-deltas item 23 (round 27, "Au1 account closed Google"): D4's
- * band on Au1, word for word, the same for a password log-in. No date, no
- * reason and no case line (round 27 #30): the ban email carries the
- * reason, and an appeal is a reply to it (D-73).
+ * The band for a closed account. It gives no date and no reason: the ban
+ * email carries the reason, and an appeal is a reply to it (D-73). `appeal`
+ * is for a runner who no longer has that email.
  *
- * **It does confirm the password was right**: the gate refuses only once
- * the credentials check out, so a wrong password still reads Au3. The
- * owner accepted that (2026-10-12) — the account cannot be used, so the
- * confirmation opens nothing.
- *
- * `appeal` is the owner's addition to the drawn copy (2026-10-12; design
- * deltas item 62): a fallback for a runner who no longer has the email.
+ * **It does confirm the password was right**, since the gate refuses only
+ * once the credentials check out. Accepted: the account cannot be used.
  */
 export const ACCOUNT_CLOSED_COPY = {
   kicker: "Account closed",

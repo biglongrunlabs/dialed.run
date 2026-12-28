@@ -8,30 +8,18 @@ import { reviewPhotoSrc } from "./review-photo-src";
 
 /**
  * The same runner's other photos, on a Review row about an intimate image
- * (D-117, R-145 c): the reasonable effort on copies the TAKE IT DOWN Act
- * asks for, made by a person looking. `PhotoMatches` beside it is the
- * fingerprint search across every runner (D-142).
+ * (D-117): the reasonable effort on copies the TAKE IT DOWN Act asks for,
+ * made by a person looking. `PhotoMatches` beside it is the fingerprint
+ * search across every runner (D-142).
  *
- * **Undesigned** (design deltas item 63): existing primitives and bracket
- * text only. Each photo is served from `/desk/review-photo/`, as the
- * row's own are, because a copy may be hidden too, and each carries its
- * id, which the takedown form under Review takes. A photo whose kit's page
- * an operator can open links to it; a private kit, or one hidden pending
- * review, has no page an operator can open yet (register R-154), so its
- * photo is shown without a link.
+ * Each photo is served from `/desk/review-photo/`, because a copy may be
+ * hidden too, and carries its id, which the takedown form under Review
+ * takes: cut short on screen, whole in the tooltip and when said.
  *
- * Nothing renders for a row that lists none (`undefined`): a link that is
- * not ours names no runner. An empty list says so in words, because "this
- * runner has posted nothing else" is an answer the operator needs, and its
- * kicker has no count (round 38 #63a).
- *
- * **The kicker counts them all** (round 38 #63a), so it reads
- * `THEIR OTHER PHOTOS · 14` with 12 shown. Past the 12, the block ends in
- * "+ 2 more · Open @name in Runners", which opens the runner in D8.
- *
- * **R55·198 packs them**: fixed square tiles, 96 six across from `desk`
- * and three across the column on a phone, each id cut to its first and
- * last four characters, the whole id its tooltip and what is said.
+ * Nothing renders for a row that lists none (`undefined`). An empty list
+ * says so in words, because "this runner has posted nothing else" is an
+ * answer the operator needs. The kicker counts them all, not only those
+ * shown.
  */
 export function OtherPhotos({
   others,
@@ -78,13 +66,9 @@ export function OtherPhotos({
 }
 
 /**
- * The frame both photo lists on a Review row share (this and
- * `PhotoMatches`, and Review's ReleaseHolds): a mono heading carrying the
- * count, then the list or the sentence standing in for it. `titleRef`
- * makes the heading a place focus can be put by script (MATCHING PHOTOS,
- * once its last garment tile is decided — round 42 #89); it is a heading,
- * not a control, so never a tab stop. A title with a dot in it comes as
- * `dotted`'s pair: the dot drawn, a comma said (#1639 A9).
+ * The frame Review's photo lists share: a mono heading, then the list or the
+ * sentence standing in for it. `titleRef` makes the heading a place a script
+ * can put focus; it is not a control, so never a tab stop.
  */
 export function PhotoSection({
   part,
@@ -96,10 +80,8 @@ export function PhotoSection({
   part: string;
   title: string | Readonly<{ shown: string; said: string }>;
   /**
-   * Where the section sits under Review's h1: 2 beside the page's own
-   * lists (Held in the last day), 3 inside a row of one of them (a row's
-   * other photos, its matches). A screen reader moves by heading, and a
-   * kicker drawn as a span was not one (a11y judgment audit, 2026-11-04).
+   * The heading's place under Review's h1: 2 beside the page's own lists, 3
+   * inside a row of one. A screen reader moves by heading.
    */
   level: 2 | 3;
   titleRef?: Ref<HTMLHeadingElement> | undefined;
@@ -142,7 +124,7 @@ function MorePhotos({
         <Link
           to="/desk/runners"
           search={{ query: handle, filter: "all" }}
-          className="target text-ink"
+          className="target -my-3.5 flex items-center text-ink"
         >
           {/* The "+" and the dot drawn, not said (#1634 A37's "+",
               #1639 A9's dot): "3 more, Open @x in Runners". */}

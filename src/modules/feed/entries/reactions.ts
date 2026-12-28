@@ -1,7 +1,6 @@
 /**
- * "Useful" reactions (D-11). COUNT(*) on read, no denormalized counter —
- * the packet is explicit that the count query is cheap and correct at
- * MVP scale.
+ * "Useful" reactions (D-11), counted on read with no stored counter: cheap
+ * enough at this scale.
  */
 import { and, count, eq, sql, type SQL } from "drizzle-orm";
 
@@ -40,44 +39,30 @@ async function assertVisible(entryId: string, viewerId: string): Promise<void> {
   if (!entry) throw new NotVisibleError();
 }
 
-/**
- * What an entry's Useful now is, as the server has it after a write.
- */
 export interface UsefulState {
   useful: boolean;
   count: number;
 }
 
 /**
- * The answer to a press: the state the server now holds. A runner whose
- * address is not confirmed never gets here — `setUsefulAction` calls
- * `verifiedUserId` (round 26 #11; design 133, D-113), whose refusal opens
- * "Confirm your email first", never the failure band.
+ * The answer to a press: the state the server now holds. An unconfirmed runner
+ * never gets one, since `setUsefulAction` refuses first.
  */
 export type UsefulOutcome = { readonly status: "set" } & UsefulState;
 
 /**
- * Sets the viewer's "useful" reaction to the state they asked for, and
- * answers with the state the server now holds.
+ * Sets the viewer's "useful" to the state they asked for, and answers with the
+ * state the server now holds.
  *
- * **A set, never a toggle** (law 8b: user writes are at-least-once). A
- * toggle reads "flip whatever is there", so a press whose response was
- * lost, retried from the failure band, flips it back — and a stale card in
- * another tab flips it the wrong way. Asking for the state instead makes a
- * repeat harmless: marking twice is marked, unmarking twice is unmarked
- * (`INSERT … ON CONFLICT DO NOTHING` against the UNIQUE pair, a `DELETE`
- * of nothing).
+ * A set, never a toggle (law 8b): a retried press, or one from a stale card in
+ * another tab, must not flip the mark back.
  *
- * The write and the reads that report on it go in one batch, so the count
- * and the viewer's own mark are the ones that write left behind rather than
- * a read racing another reactor's. The caller shows these, never ±1.
+ * The write and the reads that report on it go in one batch, so they do not
+ * race another reactor's.
  *
- * **Waits for a confirmed address** (round 26 #11: Useful "shows to
- * another runner"), asked by the server function's gate before anything
- * here runs (`verifiedUserId`, D-113): an unconfirmed runner is told the
- * same thing whatever they pressed, so the refusal says nothing about an
- * entry they may not see. Taking a mark back waits too — an unconfirmed
- * runner has none to take back.
+ * Waits for a confirmed address, asked by the server function's gate
+ * (`verifiedUserId`, D-113) before anything here runs, so the refusal says
+ * nothing about an entry the runner may not see.
  */
 export async function setUsefulReaction(
   entryId: string,

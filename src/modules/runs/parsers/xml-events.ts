@@ -28,9 +28,9 @@ import { RunParseError } from "./shared";
 export const MAX_XML_NODES = 2_000_000;
 
 /**
- * How deep a document's elements may nest. A GPX point's heart rate sits
- * eight deep; the names above an element are kept while it is open, and
- * this is what bounds them.
+ * How deep a document's elements may nest: the names above an element are kept
+ * while it is open, and this bounds them. A track point sits four deep in a
+ * GPX and six in a TCX.
  */
 export const MAX_XML_DEPTH = 64;
 
@@ -73,9 +73,8 @@ export interface XmlCollector {
 type AttributeMap = Record<string, string>;
 
 /**
- * Whether a path is exactly these names, root first. A collector's
- * elements are named by where they sit, as the tree's were: a `time`
- * under a track point is one, and a `time` under `metadata` is not.
+ * Whether a path is exactly these names, root first, so a `time` under a
+ * track point matches and one under `metadata` does not.
  */
 export function isAt(
   path: readonly string[],
@@ -283,19 +282,13 @@ function decoded(
 }
 
 /**
- * Reads a document, telling `collector` what it holds, and `tally` how
- * many tags and attributes it has read so far. Throws a
- * `RunParseError` for bytes that are not UTF-8, a document over a budget,
- * a DOCTYPE, or a name or attribute value that outgrows `sax`'s buffer
- * (64 kB, checked between chunks, so one spanning several chunks is
- * refused).
+ * Reads a document, telling `collector` what it holds and `tally` how many tags
+ * and attributes it has read. Throws a `RunParseError` for bytes that are not
+ * UTF-8, a document over a budget, a DOCTYPE, or a name or attribute value
+ * that outgrows `sax`'s 64 kB buffer (checked between chunks).
  *
- * Malformed XML is not by itself a refusal, as it was not for the tree
- * parser this replaces: an unclosed tag, a bare `&`, text after the root.
- * `sax` reports each and is told to carry on, up to `MAX_XML_FAULTS` of
- * them, so the file is read as far
- * as it makes sense and the run's own checks decide. `kind` names the
- * format in the maintainer-facing reason.
+ * Malformed XML is not by itself a refusal: the file is read as far as it
+ * makes sense, up to `MAX_XML_FAULTS` slips, and the run's own checks decide.
  */
 export function readXml(
   bytes: ArrayBuffer,

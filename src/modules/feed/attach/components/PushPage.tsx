@@ -4,11 +4,9 @@ import type { JSX, ReactNode } from "react";
 import { Icon, SECONDARY_PILL } from "../../../../ui";
 
 /**
- * A picker at the desk is a push into the 620 column, not a sheet (Round
- * 54 · 164.3): *"Back link, title, meta, search, one card of checkboxes,
- * then Done as the pink caps button at content width. The URL changes.
- * Rule: a list that can grow pushes."* A2b and A3b are both drawn in this
- * one frame, so the two pushes of one flow cannot come apart.
+ * A picker at the desk is a push into the 620 column, not a sheet: a list that
+ * can grow pushes, and the URL changes. A2b and A3b share this one frame, so
+ * the two pushes of one flow cannot come apart.
  */
 
 /**
@@ -75,17 +73,12 @@ export function PushBack({
   );
 }
 
-/**
-The pushed page's title: the page's heading, at the title step.
-*/
 const PUSH_TITLE_CLASS = "m-0 font-display text-title";
 
 /**
- * The pushed page's heading. It is the screen's one h1 while the page is
- * pushed: the screen under it is `hidden`, and its own h1 with it, so the
- * two are never heard together (rule 04;
- * test/architecture/one-h1-per-route.test.ts reads this file's h1 as
- * standing in for the screen's, and the dom tests count what is exposed).
+ * The pushed page's heading, and the screen's one exposed h1 while it is up:
+ * the screen under it is `hidden`, its own h1 with it (rule 04). The h1 scans
+ * are told so in test/architecture/headings.ts.
  */
 export function PushTitle({
   children,
@@ -94,9 +87,8 @@ export function PushTitle({
 }
 
 /**
- * Done on A2b's and A3b's pushed pages at the desk, and in the phone's
- * sheets: the hairline pill, the same in both. A button that only closes
- * is not a primary (R58·302, D-186), so the desk's pink caps is withdrawn.
+ * Done on A2b's and A3b's pushed pages, and in A2b's sheet. A hairline pill: a
+ * button that only closes is not a primary (D-186).
  */
 export function PushDone({
   onDone,

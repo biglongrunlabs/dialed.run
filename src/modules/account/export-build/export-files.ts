@@ -1,14 +1,7 @@
 /**
- * What goes in the export ZIP, and under what name (task 126, ACC-10;
- * round 27 #13: "runs.csv, entries.csv, garments.csv, your original run
- * files and photos, and a README naming each column").
- *
- * Pure: the rows (`exportData`) and the objects actually in R2 in, the
- * texts and the objects to copy out. The column table itself is
- * `export-sheets.ts`'s (split out so `.fallowrc.jsonc` can ignore the
- * table without also ignoring the behaviour here: which files go in, and
- * every sheet's rows, built so each column only reads a field); the
- * CSV/README rendering is `export-format.ts`'s.
+ * What goes in the export ZIP, and under what name. Pure: the rows
+ * (`exportData`) and the objects actually in R2 in, the texts and the
+ * objects to copy out.
  *
  * A file a row names but R2 no longer holds is left out, and its cell is
  * empty: the CSVs never point at a file the ZIP does not have.
@@ -112,10 +105,8 @@ function runFile(
 }
 
 /**
- * `profile.csv`'s one row: the account's address and the day it was made,
- * written out as every other time in the ZIP is (UTC), beside the profile
- * and its default audience in the UI's word (`audienceWord`: `runners`
- * never leaves the server).
+ * `profile.csv`'s one row. The default audience is the UI's word: the stored
+ * `runners` never leaves the server.
  */
 function profileRow(data: ExportData): ProfileRow {
   const { account, profile } = data;
@@ -135,33 +126,28 @@ function profileRow(data: ExportData): ProfileRow {
 }
 
 /**
- * Whether the runner's runs count in anonymous totals, as the guide job
- * reads it (D-108 D): the stored answer, or counted for an account that
- * has no profile row yet — nothing creates one at signup, and the
- * column's default is on. Nothing for an account that is gone.
+ * Whether the runner's runs count in anonymous totals, read as the
+ * conditions consensus reads it (D-108 D): the stored answer, or counted for
+ * an account that has no profile row yet, since nothing creates one at
+ * signup and the column's default is on. Nothing for an account that is gone.
  */
 function countsInTotals({ account, profile }: ExportData): boolean | undefined {
   if (profile !== undefined) return profile.countInTotals;
   return account === undefined ? undefined : true;
 }
 
-/**
-The README's folders: photos always, run files only when the ZIP has one.
-*/
 const PHOTOS_LINE =
   "photos/ holds your kit photos (photos/entries/) and garment photos (photos/closet/), at the size dialed.run keeps.";
 const RUN_FILES_LINE =
   "run-files/ holds the GPX, FIT and TCX files you uploaded, as uploaded.";
 
 /**
- * Everything the ZIP holds: the seven CSVs and the README as text, and the
- * photos and run files to copy from R2.
+ * Everything the ZIP holds: the CSVs and the README as text, and the photos
+ * and run files to copy from R2.
  *
- * Every sheet's rows are built here, each value decided once — a photo
- * resolved against what R2 holds, a time written out, a list joined — so
- * `export-sheets.ts`'s columns only read them. Each resolved file is kept
- * beside the row it belongs to, and the objects list is read from those
- * same pairs: no row is looked back up by id, so none can be missing.
+ * Every value is decided here, so `export-sheets.ts`'s columns only read
+ * fields. Each resolved file is kept beside its row and the objects list is
+ * read from those same pairs, so a file a CSV names is one the ZIP holds.
  */
 export function exportFiles(
   data: ExportData,

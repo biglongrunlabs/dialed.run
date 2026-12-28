@@ -1,18 +1,19 @@
 /**
- * The generic transactional outbox (CLAUDE.md law 8c).
+ * The generic transactional outbox (law 8c).
  *
- * A write that owes work to another system — R2, today — records the debt
- * as an `outbox` row **in the same `db.batch()`** as the change itself, so
- * the two land together or not at all. Then:
+ * A write that owes work elsewhere (R2 deletes, email, product links)
+ * records the debt as an `outbox` row **in the same `db.batch()`** as the
+ * change itself, so the two land together or not at all. Then:
  *
  * - **the fast path** (`settleOutbox`) does the work straight away and
  *   deletes the row. It never fails the caller's action (law 5): the D1
  *   change is done, and the row owns what is left;
- * - **the drainer** (`drainOutbox`, from the daily digest) re-drives every
- *   row a fast path could not settle, backing off between attempts;
+ * - **the drainer** (`drainOutbox`, from the daily digest and, for some
+ *   kinds, the hourly firings) re-drives every row still owed, backing off
+ *   between attempts;
  * - **the digest** (`checkOutboxBacklog`) reports rows that have exhausted
  *   their attempts, rows of a kind this build cannot read, and rows still
- *   due once the drain has run — debt the cap could not reach (law 6).
+ *   due once the drain has run (law 6).
  */
 import type { PrimaryCoreDb } from "../../../env";
 import {
@@ -64,16 +65,12 @@ export const OUTBOX_TERMINAL_ATTEMPTS = 5;
 
 /**
  * Attempts after which a runner's email the sender keeps refusing is
- * closed: deleted unsent and reported once (SA-L22, design 244). At the
- * doubling backoff the eighth try comes a little over five days after the
- * first.
+ * closed: deleted unsent. With the backoff the eighth try comes a little
+ * over five days after the first.
  *
- * Not at the first refusal, and not `OUTBOX_TERMINAL_ATTEMPTS`: the codes
- * that say "not this address" are also what a fault of ours earns for
- * every address (a suppressed sender, a malformed message), and during
- * one the operator's own mail fails too. The days are for that to be
- * noticed and fixed before any owed mail is discarded. The owner set the
- * number (2026-11-18).
+ * Not sooner: a fault of ours (a suppressed sender, say) earns the same
+ * codes for every address, and the days are for that to be noticed before
+ * owed mail is discarded.
  */
 export const OUTBOX_REFUSED_ATTEMPTS = 8;
 
@@ -92,9 +89,6 @@ export const OUTBOX_DRAIN_CAPS: ReadonlyMap<string, number> = new Map([
   ["product_link", 5],
 ]);
 
-/**
-A kind's rows a run.
-*/
 function drainCapOf(kind: string): number {
   return OUTBOX_DRAIN_CAPS.get(kind) ?? OUTBOX_DRAIN_CAP;
 }
@@ -112,17 +106,17 @@ const BACKOFF_MAX_S = 7 * 24 * 60 * 60;
 
 /**
  * How long to wait after the `attempts`th attempt: an hour, doubling, at
- * most a week. The drainer runs daily, so the early steps are also the
- * lease that stops an overlapping run taking a row already in hand.
+ * most a week. The wait is also the lease that stops an overlapping run
+ * taking a row already in hand.
  */
 export function backoffSeconds(attempts: number): number {
   return Math.min(BACKOFF_BASE_S * 2 ** (attempts - 1), BACKOFF_MAX_S);
 }
 
 /**
- * One debt, with the row id this writer will settle it by. Minted by the
- * caller so the fast path deletes only the row it wrote (see
- * `outboxInsert`).
+ * One debt, with the row id this writer will settle it by. Minted with the
+ * debt (`oweOutbox`), before the insert, so the fast path deletes only the
+ * row it wrote (see `outboxInsert`).
  */
 export interface OutboxDebt {
   readonly id: string;
@@ -131,9 +125,9 @@ export interface OutboxDebt {
   */
   readonly message: OwableMessage;
   /**
-   * The earliest the drain may work it, in epoch seconds — task 127's
-   * reminder, 20 minutes after the run lands. Omitted, it is due once the
-   * fast path's grace has passed.
+   * The earliest the drain may work it, in epoch seconds: a Strava
+   * reminder, 20 minutes after the run lands. Omitted, a scheduled kind is
+   * due at once, and any other once the fast path's grace has passed.
    */
   readonly notBefore?: number | undefined;
   /**
@@ -145,9 +139,6 @@ export interface OutboxDebt {
   readonly hasFastPath?: true | undefined;
 }
 
-/**
-One kind's debt: what a fast path for that kind settles.
-*/
 export type OutboxDebtOf<K extends OutboxKind> = OutboxDebt & {
   readonly message: OwableMessageOf<K>;
 };
@@ -298,22 +289,19 @@ export interface DrainOptions {
   readonly now?: number;
   /**
    * The kinds to drain, every kind this build knows by default. The hourly
-   * firings drain `email` alone, so a held-back reminder goes out within
-   * the hour rather than at the next daily digest.
+   * firings name `operator_email`, `email` and `product_link`, which should
+   * not wait for the daily digest.
    */
   readonly kinds?: readonly OutboxKind[];
   /**
-   * Which lines the drain writes (design 162). `owed`, the daily
-   * digest's and the default: every kind whose fast path failed, settled
-   * or not. `unsettled`, the hourly firings': only rows this run could not
-   * settle. The hourly drain is the only sender a held reminder has, so
-   * a row it sends is the schedule arriving, and an hourly line is an
-   * alert.
+   * Which lines the drain writes. `owed`, the default: every kind whose
+   * fast path failed, settled or not. `unsettled`, the hourly firings':
+   * only rows not settled, since a held email sent is the schedule arriving.
    */
   readonly lines?: "owed" | "unsettled";
   /**
-   * Whether the drain then says what it left due of the kinds it drained
-   * (design 232): the hourly firings', so a backlog is a line the hour it
+   * Whether the drain then says what it left due of the kinds it drained:
+   * set by the hourly owed-email drain, so a backlog is a line the hour it
    * forms, not at the next daily digest.
    */
   readonly backlog?: boolean;
@@ -322,16 +310,11 @@ export interface DrainOptions {
 type ClaimedRow = typeof outbox.$inferSelect;
 
 /**
- * Claim, then work (law 2). Each due row is claimed by a compare-and-swap
- * on the `next_attempt_at` this run read, moving it to the backoff: a run
- * that overlaps this one read the same value, finds it gone, and claims
- * nothing. Only the rows an UPDATE actually returned are worked.
- *
- * The attempt is counted at the claim, not after the work, so a run that
- * dies mid-handler has still spent one and waits its backoff.
- *
- * One batch for one round trip; each claim stands alone, so nothing
- * depends on them landing together.
+ * `claimDue`, below, claims then works (law 2): a compare-and-swap on the
+ * `next_attempt_at` this run read moves each row to its backoff, so an
+ * overlapping run that read the same value claims nothing. The attempt is
+ * counted at the claim, so a run that dies mid-handler has still spent
+ * one. One batch for one round trip; each claim stands alone.
  */
 /**
  * The drainer's read: one kind's due rows, oldest first. A row whose send
@@ -415,10 +398,11 @@ type Worked = "settled" | "closed" | undefined;
 
 /**
  * A refused row (SA-L22): reported with the far side's code, and closed —
- * deleted unsent — once a runner's email has been refused
- * `OUTBOX_REFUSED_ATTEMPTS` times. `closed` on the report says which, so
- * the one report that ends a debt reads apart from the tries before it,
- * and a run of them under one code reads as a fault of ours.
+ * deleted unsent — when a runner's email is refused on its
+ * `OUTBOX_REFUSED_ATTEMPTS`th drain try or later. Every drain try counts,
+ * refused or not. `closed` on the report says which, so the one report that
+ * ends a debt reads apart from the tries before it, and a run of them under one
+ * code reads as a fault of ours.
  */
 async function refusedRow(
   db: Db,
@@ -455,8 +439,13 @@ async function workRow(
   // work is done, and doing it again is the duplicate the mark exists to
   // prevent. Only the delete is owed.
   if (row.sentAt !== null) {
-    await db.delete(outbox).where(eq(outbox.id, row.id));
-    return "settled";
+    try {
+      await db.delete(outbox).where(eq(outbox.id, row.id));
+      return "settled";
+    } catch (error) {
+      report(error, where);
+      return undefined;
+    }
   }
   const read = readOutboxRow(row.kind, row.payload);
   if (!read.ok) {
@@ -481,9 +470,6 @@ async function workRow(
   }
 }
 
-/**
- * Work a kind's claimed rows in turn, and count what became of them.
- */
 async function workClaimed(
   db: PrimaryCoreDb,
   claimed: readonly ClaimedRow[],
@@ -501,16 +487,15 @@ async function workClaimed(
 }
 
 /**
- * The drainer: for each kind this build knows, up to `OUTBOX_DRAIN_CAP`
- * due rows, claimed and worked. A kind it does not know is never claimed
- * — a newer deploy wrote it, and a newer deploy will drain it — and the
- * digest reports it instead.
+ * The drainer: for each kind asked for, its cap (`drainCapOf`) of due
+ * rows, claimed and worked. A kind this build does not know is never
+ * claimed (a newer deploy wrote it, and will drain it); the digest
+ * reports it instead.
  *
- * Every row it found is a fast path that failed, so each kind's count is
- * an anomaly line: the digest says the debt existed whether or not this
- * run paid it. A scheduled kind (`scheduledOutboxKinds`) is the exception:
- * its rows are due by design, so it earns a line only when one of them
- * did not settle.
+ * By default each kind with rows due is an anomaly line whether or not
+ * this run paid them, because a fast path should have. A scheduled kind
+ * (`scheduledOutboxKinds`) is due by design, so it earns a line only when
+ * a row did not settle. `DrainOptions.lines` can hold every kind to that.
  */
 export async function drainOutbox(
   db: PrimaryCoreDb,
@@ -536,7 +521,7 @@ export async function drainOutbox(
     // row is gone, so no later line can name it.
     if (closed > 0) {
       anomalies.push(
-        `${String(closed)} ${kind} outbox row(s) closed unsent: the sender refused the address ${String(OUTBOX_REFUSED_ATTEMPTS)} times`,
+        `${String(closed)} ${kind} outbox row(s) closed unsent: the sender refused the address on drain try ${String(OUTBOX_REFUSED_ATTEMPTS)} or later`,
       );
     }
   }
@@ -566,13 +551,11 @@ function drainLine(
 }
 
 /**
- * Rows of a kind this build drains that are due at `now`: how many, and
- * the earliest they fell due. Read after the drain, a row a run worked has
- * settled or moved to its backoff, so whatever is left is debt the cap
- * never reached. It is one range on `outbox_kind_due` per kind, read
- * daily by the digest and whenever the Desk opens (design 168), which
- * passes the digest's start as a subquery; exported for the test that
- * reads its plan.
+ * Rows of these kinds due at `now`: how many, and the earliest they fell
+ * due. Read after a drain, a row that run worked has settled or moved to
+ * its backoff, so what is left is debt the cap never reached. One range on
+ * `outbox_kind_due` per kind. The Desk passes the digest's start as a
+ * subquery. Exported for the test that reads its plan.
  */
 export function stillDueOf(
   db: Db,
@@ -596,18 +579,12 @@ const HOUR_S = 60 * 60;
 
 /**
  * The debt nobody is paying (law 6): rows past their terminal attempt
- * count, rows of a kind this build cannot drain, and rows still due at
- * `now` — the drain's own `now`, so a row it backed off is not counted.
+ * count, rows of a kind this build cannot drain, and rows still due at the
+ * drain's own `now`, so a row it backed off is not counted.
  *
- * The first two reads are not index-covered, and that is deliberate:
- * `attempts` and a NOT IN over `kind` would each need an index for a table
- * that only ever holds unpaid debt — a handful of rows on a bad day — read
- * once a day by a cron, never by a page. The third is covered
- * (`stillDueOf`), because a backlog is exactly when the table is large.
- *
- * The still-due line has no threshold to tune: a healthy drain leaves
- * nothing due, so one row left is the cap at work, and its age says how
- * far behind the drain is (design 162).
+ * The first two reads are deliberately not index-covered: once a day, from
+ * a cron, over a small table. The still-due line needs no threshold: a
+ * healthy drain leaves nothing due.
  */
 export async function checkOutboxBacklog(
   db: Db,

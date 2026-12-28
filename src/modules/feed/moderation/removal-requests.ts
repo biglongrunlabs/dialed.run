@@ -1,28 +1,19 @@
 /**
- * An operator's decision on a `/takedown` request (design 136, decision
- * D-117): take the subject down, or decline with a reason, and tell the
- * requester either way. A Decline gives back what the request hid.
+ * An operator's decision on a `/takedown` request (D-117): take the subject
+ * down, or decline with a reason, and tell the requester either way. Here
+ * rather than in `safety`, because `moderateContent` is feed's.
  *
- * Here rather than in `safety`, which records the request, because taking
- * a kit or photo down is `moderateContent`'s, and `feed` owns that.
+ * **Retry-safe from any point** (law 1). The takedown goes first; a decision
+ * that dies after it leaves the request pending, and the retry finds the
+ * subject gone. The claim and the requester's email are then one batch, the
+ * email written only where the claim landed (law 8c).
  *
- * **Retry-safe from any point** (law 1). The takedown goes first: a
- * decision that dies after it leaves the request pending, and the retry's
- * takedown finds the subject gone and answers `already_removed`. Then the
- * request's claim and the requester's email are one batch, the email
- * written only where the claim landed, so the requester is told exactly
- * once and never about a decision that did not happen (law 8c).
+ * **Held to the request, both ways.** The takedown needs the request still
+ * pending, and a Decline needs no takedown recorded for it, so of two opposite
+ * decisions only one acts.
  *
- * **Held to the request, both ways.** The takedown's batch holds to the
- * request still pending as it lands, and a Decline's claim to no takedown
- * recorded for this request, so of two opposite decisions sent together
- * only one acts. Each answers `decided` only where its own claim landed.
- *
- * **Held to what the page showed.** Both hold to the request still as
- * the page showed it (its hold and whether it was confirmed): a press
- * from before a confirm, a block or the valve acts on nothing and is
- * refused as changed, so the page reloads and the operator decides again
- * on what is there now.
+ * **Held to what the page showed.** A press made before a confirm or a change
+ * of hold acts on nothing and is refused as changed, so the page reloads.
  */
 import type { PrimaryCoreDb } from "../../../env";
 import { and, eq, like, notExists, or, sql, type SQL } from "drizzle-orm";
@@ -154,11 +145,9 @@ export async function decideRemovalRequest(
       { table: takedownRequests, where: decided },
       now,
     ),
-    // A Decline gives back what the request hid (round 35 #58e), in the
-    // claim's batch and only where the claim landed. Owed on every
-    // decision about a subject of ours: the give-back moves a subject only
-    // when this request is the one just *declined*, so after a removal it
-    // matches nothing — the outcome needs no second check here.
+    // A Decline gives back what the request hid, only where the claim landed.
+    // The outcome needs no check here: the write moves a subject only when
+    // this request was just declined.
     ...(subject === undefined
       ? []
       : releaseHoldWrites(db, { id: request.id, declinedAt: now }, subject)),
@@ -206,9 +195,6 @@ async function removalOf(
  */
 type TookDown = "refused" | "here" | undefined;
 
-/**
-`here` when the takedown a press's key names is on record, for its request.
-*/
 async function ownRecord(
   db: Db,
   press: Readonly<{ requestId: string; actionId: string | undefined }>,
@@ -316,9 +302,6 @@ function takenDownFor(
     );
 }
 
-/**
-What a decision writes on the request it claims.
-*/
 type Claim = Readonly<{
   actorId: string;
   outcome: RemovalDecision["outcome"];

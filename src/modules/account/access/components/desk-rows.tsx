@@ -14,10 +14,9 @@ From here an age is a date (round 28 #9: "From 30 days on they show a date").
 const DATED_FROM_S = 30 * DAY_S;
 
 /**
- * An age as round 28 #9 draws it, in MONO.sm capitals: `NOW` under a
- * minute, then whole minutes, hours and days (`12M`, `5H`, `3D`), and a
- * date (`AUG 29`) from 30 days. Lowercase here; the mono step's CSS sets
- * the capitals, so a screen reader hears "5h", not five letters.
+ * An age: `NOW` under a minute, then whole minutes, hours and days (`12M`,
+ * `5H`, `3D`), and a date (`AUG 29`) from 30 days. Lowercase here; the mono
+ * step's CSS sets the capitals, so a screen reader hears "5h", not letters.
  */
 export function ageLabel(createdAt: number, asOf: number): string {
   const seconds = Math.max(0, asOf - createdAt);
@@ -41,9 +40,8 @@ interface RowData {
 }
 
 /**
- * What each row action says when it fails, under its own row (round 29
- * #14): the state still true, and the board's sentence. The page-level
- * band is gone; only New code, which has no row yet, keeps the form's.
+ * What each row action says when it fails, under its own row: the state still
+ * true, then the sentence.
  */
 const ROW_FAILURES = {
   invite: {
@@ -68,13 +66,10 @@ const ROW_FAILURES = {
 type RowFailureKind = keyof typeof ROW_FAILURES;
 
 /**
- * One row action: in flight behind the server (never optimistic), which
- * row it was last pressed on, and that row's band. A failure is said once
- * in the page's one status region, in the band's own words; focus stays on
- * the control, and Try again repeats the same action on the same row. A
- * press the server refused because the row moved on since the page loaded
- * (design 324) says the server's sentence in place of the board's, and
- * the page is read again, so the next press holds what it shows now.
+ * One row action: never optimistic, with its failure band under the row it was
+ * pressed on. A press refused because the row moved on since the page loaded says
+ * the server's sentence, and the page is read again, so the next press holds what
+ * it shows now.
  */
 export function useRowAction<Data extends RowData = RowData>({
   kind,
@@ -113,9 +108,6 @@ export function useRowAction<Data extends RowData = RowData>({
       setTarget(data.id);
       void control.run(data);
     },
-    /**
-    The band under `id`'s row, when this action failed there.
-    */
     bandFor: (id: string): JSX.Element | undefined =>
       failure !== undefined && id === target ? (
         <FailureBand
@@ -130,9 +122,6 @@ export function useRowAction<Data extends RowData = RowData>({
   };
 }
 
-/**
-One row action, as a row uses it: press it on a row, and read that row's band.
-*/
 export type RowActionHandle<Data extends RowData = RowData> = Readonly<{
   run: (data: Data) => void;
   bandFor: (id: string) => JSX.Element | undefined;

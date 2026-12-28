@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { garmentSchema, runDraftSchema } from "../src/lib/contracts";
 import { newUlid, ulidSchema } from "../src/lib/ids";
 import { runs, wardrobeItems } from "../src/db/schema-core";
-import { weatherObservations } from "../src/db/schema-weather";
+import { insertObservation } from "./weather-rows";
 
 describe("dialed-core schema", () => {
   it("roundtrips a wardrobe item and a run against real D1", async () => {
@@ -52,13 +52,11 @@ describe("dialed-core schema", () => {
       windKph: 14,
       precipMm: 0.2,
       condition: "light rain",
-      source: "visualcrossing",
-      fetchedAt: 1_757_000_000,
     } as const;
-    await db.insert(weatherObservations).values({ id: newUlid(), ...row });
+    await insertObservation(db, row);
     let caught: unknown;
     try {
-      await db.insert(weatherObservations).values({ id: newUlid(), ...row });
+      await insertObservation(db, row);
     } catch (error) {
       caught = error;
     }

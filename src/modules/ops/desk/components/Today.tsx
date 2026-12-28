@@ -28,18 +28,10 @@ import { DeskShell } from "./DeskShell";
 import type { GaveUpJob } from "../gave-up";
 
 /**
- * Today (Operator Screens D0): "the digest, rendered. Same three numbers,
- * same order. Nothing on this page is a chart." The numbers come from
- * `todayCounts`, the query the daily digest reads too (D5), so the page
- * and the digest cannot disagree.
- *
- * Under them, Gave up (D-87; round 29 B·2, D6's rows): the jobs the system
- * stopped retrying. Gave up is its own section, not a number, and its
- * count is the rail's on Today. R47·125 adds a fourth number the digest
- * does not carry: flagged accounts, linking to D8's Flagged filter.
- *
- * Hi-viz marks a number that needs a person, and only when it is above
- * zero; bans are a record, not a task, so they are never hi-viz.
+ * Today (Operator Screens D0). Its numbers come from `todayCounts`, which
+ * the digest email reads too, so the two cannot disagree. Hi-viz marks a
+ * number that needs a person, and only above zero; bans are a record, not a
+ * task, so they are never hi-viz.
  */
 
 const HOUR_SECONDS = 3600;
@@ -50,9 +42,7 @@ How many Gave up rows show before "Show all" (round 29 B·2: "the two newest").
 const FIRST_SHOWN = 2;
 
 /**
- * One of Today's four numbers (R55·196): a --panel card with the numeral in
- * TYPE.display, its label in TYPE.body and a MONO.xs caption. Hi-viz marks
- * a number that needs a person, and only above zero.
+ * One of Today's four numbers (R55·196).
  */
 function Stat({
   count,
@@ -90,14 +80,8 @@ function Stat({
 }
 
 /**
- * When a job last failed: the time alone on the Desk's own day ("04:12"),
- * the date with it on any other ("Sep 15 22:40"). UTC, as the date at the
- * top of the page is.
- */
-/**
- * Gave up's tally, "[3 jobs · oldest 45m]" in hi-viz, said "3 jobs,
- * oldest 45 minutes" (#1124, owner 2026-12-03). The drawn tally stays one
- * `Bracketed`, hidden whole beside the one said text node.
+ * Gave up's tally. The drawn one stays a single `Bracketed`, hidden whole
+ * beside one said text node (#1124).
  */
 function GaveUpTally({
   count,
@@ -150,7 +134,6 @@ export function flaggedNote(
 ): JSX.Element {
   if (oldestAt === undefined) return <>None flagged</>;
   const age = asOf - oldestAt;
-  // #1124 (owner, 2026-12-03): "2d" said as words.
   return (
     <Spoken
       shown={`Oldest · ${spanLabel(age)}`}
@@ -353,16 +336,13 @@ function JobRow({ job, asOf, inFlight, band, onPress }: JobRowProps) {
 }
 
 /**
- * Gave up, under Today's three numbers (round 29 B·2): the two newest
- * jobs, then "+ N more · Show all", which expands in place. At zero the
- * section is one line. A retry or a drop waits for the server (never
- * optimistic, round 23 #9) and then reloads the page's data, which is
- * what takes the row away.
+ * Gave up, under Today's numbers: the newest jobs, then "Show all", which
+ * expands in place. A retry or a drop waits for the server, never optimistic,
+ * and then reloads the page's data, which is what takes the row away.
  *
  * A press carries the tries its row shows, so the server can hold it to
  * the failure the operator read. One it refuses reads the page again
- * (`whileFresh`), so the next press of the row carries what it then
- * shows.
+ * (`whileFresh`), so the next press carries what the row then shows.
  */
 interface GaveUpProps {
   readonly jobs: readonly GaveUpJob[];
@@ -466,9 +446,8 @@ function GaveUp({
 }
 
 /**
- * A line under Today's numbers that needs a person: a hi-viz mono kicker
- * over one plain sentence, and no button. OPS-11's skipped operator and
- * design 164's tripped breaker share it.
+ * A line under Today's numbers that needs a person: a hi-viz kicker over one
+ * plain sentence, and no button.
  */
 function TodayNotice({
   part,
@@ -487,12 +466,9 @@ function TodayNotice({
 
 /**
  * OPS-11: this morning's digest skipped an operator whose address is not
- * confirmed, said where they will look when the email does not come. One
- * line per operator, named by @handle with the address masked (round 38
- * #62b), between the three numbers and Gave up, on the day it happened
- * (`deskToday` decides). Hi-viz kicker, because confirming the address
- * needs a person; no button, because that happens in the operator's own
- * Settings › Account.
+ * confirmed, said where they will look when the email does not come, on the
+ * day it happened (`deskToday` decides). No button: the address is confirmed
+ * in the operator's own settings.
  */
 function DigestUnconfirmed({
   operator,
@@ -508,10 +484,9 @@ function DigestUnconfirmed({
 }
 
 /**
- * Design 164: a hold breaker at its ceiling this hour, said where the
- * operator looks first. What stopped and what happens instead, per cause;
- * it clears itself as the hour drains, so there is nothing to press. An
- * undesigned surface (design-deltas item 95), composed as OPS-11's is.
+ * Design 164: a hold breaker at its ceiling this hour. What stopped and what
+ * happens instead, per cause; it clears itself as the hour drains, so there
+ * is nothing to press.
  */
 const BREAKER_SAYS: Readonly<Record<HoldCause, (count: string) => string>> = {
   fingerprint: (count) =>
@@ -533,10 +508,8 @@ function BreakerOver({
 }
 
 /**
- * Design 168: queued jobs the morning's drain could not reach, by the
- * skipped-digest line's shape, under Today's three numbers and only above
- * zero — D5's numbers stay three. The wait is in whole hours, as "Oldest ·
- * 19h" and the digest's Sentry line count it. Hi-viz, because a backlog
+ * Design 168: queued jobs the morning's drain could not reach, only above
+ * zero, and a line rather than another number. Hi-viz, because a backlog
  * that outlives a drain needs a person to look at why.
  */
 function RunningBehind({

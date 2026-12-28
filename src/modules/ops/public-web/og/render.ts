@@ -1,12 +1,8 @@
 /**
- * Rendering a share card to PNG in the Worker (OPS-16), and caching it.
- *
- * **The library, measured before adopting it** (decision D-51; numbers in
- * `docs/designs/125-ops-platform.md`): `@cf-wasm/og`, satori for layout and
- * resvg for paint, about 0.8 MB gzipped on a Worker whose limit is 64 MiB
- * uncompressed, rendering in ~25 ms warm. It is imported lazily, inside
- * the render, so its WebAssembly is compiled by the first card request and
- * not by every request the isolate serves.
+ * Rendering a share card to PNG in the Worker with `@cf-wasm/og` (satori for
+ * layout, resvg for paint; D-51), and caching it. The library is imported
+ * inside the render, so its WebAssembly is compiled by the first card
+ * request and not by every isolate.
  */
 import type { JSX } from "react";
 
@@ -27,9 +23,6 @@ import plexMono400 from "./fonts/ibm-plex-mono-400.woff.bin";
 import plexMono600 from "./fonts/ibm-plex-mono-600.woff.bin";
 import { OG_HEIGHT, OG_WIDTH } from "./cards";
 
-/**
-The three families, in the weights the cards use.
-*/
 const FONTS = [
   { name: "Archivo", data: archivo400, weight: 400, style: "normal" },
   { name: "Archivo", data: archivo600, weight: 600, style: "normal" },
@@ -115,12 +108,10 @@ export async function renderCardSvg(
 }
 
 /**
- * How long a card may be served from cache. The default card never
- * changes between deploys, so an hour is only about deploys. A public
- * kit's card is a day (design 163): its URL carries a digest of what it
- * shows, so an edit is a new URL rather than a stale card, and the read
- * that decides whether the kit is still public runs before this cache is
- * asked — a kit that stops being public gets the default card at once.
+ * How long a rendered card is kept in the Worker's own cache. A public
+ * kit's is a day: its key carries a digest of what it shows, so an edit is a
+ * new key rather than a stale card, and whether the kit is still public is
+ * read before this cache is asked.
  */
 export const CARD_TTL_SECONDS = { default: 3600, entry: 86_400 } as const;
 
@@ -143,13 +134,7 @@ export function cardCacheKey(request: Request): Request {
 
 /**
  * The card for this request from the Worker's cache, rendering and storing
- * it on a miss.
- *
- * The Cache API, explicitly, and a best effort. Cloudflare's docs say
- * Workers on a custom domain "have access to functional cache operations",
- * and that workers.dev hosts key on the query string by default (which the
- * key above removes); they do not promise the cache works on workers.dev,
- * where this app runs until the domain exists. So the TTLs are a ceiling on
+ * it on a miss. The cache is a best effort, so the TTLs are a ceiling on
  * work, not a guarantee of it: a miss renders, which is correct, only
  * slower.
  */
