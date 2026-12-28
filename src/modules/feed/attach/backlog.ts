@@ -8,9 +8,9 @@ import {
 } from "../../../db/schema-core";
 import { coreDb, primaryCoreDb } from "../../../env";
 import {
+  conditionsOrNone,
+  entryConditionsOrNone,
   HISTORY_LIMIT,
-  observationsForEntries,
-  observationsForRuns,
 } from "../conditions";
 import { attachKit } from "../entries";
 import { changedSinceLoaded } from "../../../lib/seen-revision";
@@ -24,6 +24,7 @@ import type {
 } from "../../../lib/contracts";
 import { readInChunks } from "../../../lib/chunked";
 import { viewerZone } from "../../notifications";
+import { captureException } from "../../ops/sentry";
 import { countAwaitingVerdict, runsAwaitingVerdict } from "../../runs/awaiting";
 
 /**
@@ -194,7 +195,10 @@ export async function unjudgedRunCount(userId: string): Promise<number> {
   return countAwaitingVerdict(coreDb(), userId);
 }
 
-export async function verdictBacklog(userId: string): Promise<Backlog> {
+export async function verdictBacklog(
+  userId: string,
+  report: typeof captureException = captureException,
+): Promise<Backlog> {
   const database = coreDb();
   const unjudged = await unjudgedRuns(userId);
 
@@ -215,9 +219,10 @@ export async function verdictBacklog(userId: string): Promise<Backlog> {
   const history = await ownHistory(userId);
   // The runner's own runs, whose weather they may have just set (#2248).
   pinPrimary("weather");
+  const context = { userId, surface: "backlog-conditions" };
   const [rowConditions, historyConditions, home] = await Promise.all([
-    observationsForRuns(unjudged),
-    observationsForEntries(database, history),
+    conditionsOrNone(unjudged, context, report),
+    entryConditionsOrNone(database, history, context, report),
     viewerZone(database, userId),
   ]);
 

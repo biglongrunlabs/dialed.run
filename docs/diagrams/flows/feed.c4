@@ -54,7 +54,7 @@ views {
         A photo that has not passed screening is shown to its author only, except one a copyright takedown holds: its author was told it was removed, so it is shown to nobody.
       '''
     }
-    // source: src/modules/weather/run-conditions.ts conditionsForRuns, manualReadingsForRuns; src/modules/feed/conditions/conditions.ts observationsForRuns (an alias of conditionsForRuns); src/modules/feed/following/feed.ts hydrateEntries, conditionsOrNone
+    // source: src/modules/weather/run-conditions.ts conditionsForRuns, manualReadingsForRuns; src/modules/feed/conditions/conditions.ts conditionsOrNone; src/modules/feed/following/feed.ts hydrateEntries
     cf.app.feed.following -> cf.app.weather 'reads each run\'s conditions' {
       notes '''
         **Degrade, don\'t fail.** If the weather read fails, the cards are shown without their conditions, as a run with no observation already is, and the error goes to Sentry with the reader.

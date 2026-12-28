@@ -50,11 +50,12 @@ import {
   publicPageTags,
   publishedPhotoUrls,
 } from "../../ops/public-web";
+import { captureException } from "../../ops/sentry";
 import { allowedLinksOf, typeWordOf } from "../../closet";
 import { kitPiecesSelect, worldVisibleEntry } from "../../safety/rules";
 
 import {
-  observationsForRuns,
+  conditionsOrNone,
   type Conditions,
   isProvidersReading,
   unitsFor,
@@ -81,6 +82,7 @@ export interface PublicKitRead {
 
 export async function publicKitRead(
   entryId: string,
+  report: typeof captureException = captureException,
 ): Promise<PublicKitRead | undefined> {
   // A path that is not an id is a kit that never existed, without a read.
   const id = ulidSchema.safeParse(entryId);
@@ -108,7 +110,11 @@ export async function publicKitRead(
   const [units, pieces, observed, photos] = await Promise.all([
     unitsFor(database, entry.userId),
     piecesOf(database, entry.id),
-    observationsForRuns([run]),
+    conditionsOrNone(
+      [run],
+      { entryId: entry.id, surface: "public-kit-conditions" },
+      report,
+    ),
     publishedPhotoUrls(database, entry.id),
   ]);
   const conditions = observed.get(run.id);
