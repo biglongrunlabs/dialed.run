@@ -110,18 +110,22 @@ export function addFilledLabel(count: number): string {
 }
 
 /**
- * How often the list asks again: while a draft is READING, every few
- * seconds, and not at all once none is. A read ends by its deadline
- * (`READ_DEADLINE_S`), so the asking ends with it.
+ * How often the list asks again: every few seconds while a read is inside
+ * its deadline (`READ_DEADLINE_S`), and not at all once no draft is
+ * READING. A read past its deadline may wait an hour for the sweep, so
+ * once only those are left the list asks every half minute (design 480).
  */
 export const DRAFTS_POLL_MS = 3000;
+export const LATE_DRAFTS_POLL_MS = 30_000;
 
 export function draftsPollMs(list: DraftList | undefined): number | false {
   // The query holds no list only before its first answer, which the
   // loader's drafts always are.
-  return list?.drafts.some((row) => row.state === "reading") === true
+  const reading = list?.drafts.filter((row) => row.state === "reading") ?? [];
+  const everyMs = reading.some((row) => row.read?.state === "pending")
     ? DRAFTS_POLL_MS
-    : false;
+    : LATE_DRAFTS_POLL_MS;
+  return reading.length > 0 && everyMs;
 }
 
 /**

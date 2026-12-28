@@ -295,7 +295,10 @@ const FILLED = draft("d1", "filled", {
   category: "top",
   type: "halfZip",
 });
-const READING = draft("d2", "reading");
+const READING: DraftRow = {
+  ...draft("d2", "reading"),
+  read: { id: "r2", state: "pending" },
+};
 const NEEDS = draft("d3", "needs-you");
 const DAY = 24 * 60 * 60;
 
@@ -384,6 +387,34 @@ describe("BulkPaste", () => {
     );
     expect(list).toHaveBeenCalledTimes(1);
     expect(screen.queryByText(KEEP_READING)).toBeNull();
+  });
+
+  it("asks every half minute after a read past its two minutes, and shows its fill without a reload (#2392)", async () => {
+    vi.useFakeTimers({
+      toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"],
+      shouldAdvanceTime: true,
+    });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const late: DraftRow = { ...READING, read: { id: "r2", state: "missed" } };
+    const { list } = await renderBulk([late], { answers: [FILLED] });
+    expect(await screen.findByRole("link")).toHaveTextContent(
+      "Reading the page",
+    );
+    expect(screen.getByText(KEEP_READING)).toBeVisible();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(25_000);
+    });
+    expect(list).not.toHaveBeenCalled();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(6000);
+    });
+    expect(screen.getByRole("link")).toHaveTextContent("Merino half-zip");
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(60_000);
+    });
+    expect(list).toHaveBeenCalledTimes(1);
   });
 
   it("adds every filled draft, then reads the list again", async () => {
