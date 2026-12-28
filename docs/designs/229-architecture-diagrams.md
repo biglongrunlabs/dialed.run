@@ -365,8 +365,9 @@ actions-lock`). actionlint and zizmor pass. No `cache: npm`: the run is
   short and a publishing workflow is where cache poisoning matters.
 - **Hash routes.** Pages serves no fallback page, so a path route
   (`/view/importStory`) would 404 on reload; `--use-hash-history` gives
-  `#/view/<id>/`, which `docs/architecture.md` links. The base path is the
-  repo name. The web component bundle is left out (nothing embeds it).
+  `#/view/<id>/`, which `docs/architecture.md` links. The base path is
+  `/`: the site has its own domain, architecture.dialed.run (owner,
+  2026-12-27). The web component bundle is left out (nothing embeds it).
 - **LikeC4's `robots.txt` disallows indexing**, left as it is: the page is
   shown to people by link.
 - **Nothing drawn was held back.** The model shows the `auth` module as a

@@ -55,12 +55,13 @@ jobs:
 
       - run: npm ci
 
-      # The site is served from /<repo>/, so the build is told its base.
-      # Hash routes (`#/view/<id>/`), because Pages serves no fallback page
-      # for a path it has no file for.
+      # The site has its own domain, architecture.dialed.run (the repo's
+      # Pages setting), so it is served from the root. Hash routes
+      # (`#/view/<id>/`), because Pages serves no fallback page for a path
+      # it has no file for.
       - name: Build the site
         env:
-          BASE: /${{ github.event.repository.name }}/
+          BASE: /
         run: npm run diagrams:site -- --base "$BASE" -o "$RUNNER_TEMP/site"
 
       - uses: actions/upload-pages-artifact@v5.0.0

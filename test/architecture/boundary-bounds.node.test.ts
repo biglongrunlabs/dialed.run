@@ -684,7 +684,11 @@ const ALLOWED: Readonly<Record<string, Allowance>> = {
   },
   "src/modules/account/terms/open-source.ts pieceSchema": {
     heldFile: "src/modules/account/open-source-list.json",
-    why: "sits only inside `listSchema`, parsed only through `openSourceList` over the bundled list `scripts/open-source-list.ts` writes",
+    why: "sits only inside `listSchema` and `shippedSchema`, parsed only through `openSourceList` and `iosList` over the two bundled lists `scripts/open-source-list.ts` writes",
+  },
+  "src/modules/account/terms/open-source.ts shippedSchema": {
+    heldFile: "src/modules/account/open-source-ios.json",
+    why: "parsed only through `iosList`, which `openSourcePage` calls with the iOS app's list bundled as a string at build; `scripts/open-source-list.ts` writes it",
   },
   "src/modules/email/inputs.ts linkSearchInput.search": {
     passThrough:

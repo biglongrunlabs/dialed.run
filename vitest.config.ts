@@ -60,6 +60,17 @@ const BROWSER_TESTS = "test/**/*.browser.test.ts";
 const NODE_TESTS = "test/**/*.node.test.ts";
 
 /**
+ * The lint rules' own tests, left out of the `node` project when Stryker is
+ * the harness (design 492). Each lints a probe in the typed program of the
+ * whole repo, which takes gigabytes for as long as the file runs. Stryker
+ * runs four suites at once and starts every static mutant's with its
+ * slowest tests, so four of those programs could be up together on a runner
+ * with 16 GB. They test `eslint/`, which is not mutated. `npm test` runs
+ * them.
+ */
+const LINT_RULE_TESTS = ["test/eslint/**", "test/lint/**"];
+
+/**
  * The per-test deadline: a minute, whatever runs the suite. Why it is not
  * vitest's 5s is on the worker project below.
  *
@@ -210,6 +221,9 @@ export default defineConfig(async () => {
             hookTimeout: TEST_TIMEOUT_MS,
             environment: "node",
             include: [NODE_TESTS],
+            ...(process.env.STRYKER_MUTATOR_WORKER !== undefined && {
+              exclude: LINT_RULE_TESTS,
+            }),
           },
         }),
         defineProject({
