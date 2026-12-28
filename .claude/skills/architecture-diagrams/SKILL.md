@@ -262,10 +262,10 @@ how to attach `diagrams.demo.mp4`.
 
 ## The published site
 
-`main`'s model is public at https://biglongrunlabs.github.io/dialed.run/
+`main`'s model is public at https://architecture.dialed.run/
 (`.github/workflows/diagrams-pages.yml`, `npm run diagrams:site`). A merge
 that changes `docs/diagrams/` republishes it; nothing else is needed. A
-view is linked as `https://biglongrunlabs.github.io/dialed.run/#/view/<id>/`,
+view is linked as `https://architecture.dialed.run/#/view/<id>/`,
 so renaming a view breaks the links to it in `docs/architecture.md`:
 update them in the same PR. Being public is why auth internals are not
 drawn.
