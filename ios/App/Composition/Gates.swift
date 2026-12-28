@@ -11,10 +11,11 @@ extension CompositionRoot {
       sessions: sessions, service: services, memory: gateMemory, runs: runs, version: version
     ) { [closet, photos, websiteDoor] in
       await websiteDoor.forget()
-      // What cannot be removed now is removed at the next start, where nobody
-      // is signed in either.
-      try? await closet.forgetAll()
-      try? await photos.forgetAll()
+      // Each is tried, whatever became of the other. The next start tries again
+      // where one stayed.
+      let isClosetGone = await (try? closet.forgetAll()) != nil
+      let arePhotosGone = await (try? photos.forgetAll()) != nil
+      return isClosetGone && arePhotosGone
     }
   }
 }

@@ -42,7 +42,7 @@ final class TooOldTests: GatePhone {
     service.oldest(.success("2.0.0"))
     let root = RootModel(
       sessions: sessions, service: service, memory: memory, runs: runs, version: nil
-    ) {}
+    ) { true }
     await root.askAgain()
     #expect(root.screen == .logIn)
   }

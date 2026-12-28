@@ -25,6 +25,16 @@ import type { FieldProps, FormShell } from "./use-form-submit";
 export const ACTION_BAR = "flex flex-wrap items-center gap-3";
 
 /**
+ * A Desk form's submit: its words, and the id of what it acts on, where
+ * another row's submit says the same words (`SubmitButton`).
+ */
+export type DeskSubmit = Readonly<{
+  label: string;
+  pendingLabel: string;
+  describedBy?: string | undefined;
+}>;
+
+/**
  * The frame every Desk form shares (Form Contract): the live status, the
  * error summary, the fields, the §4a band directly above the action, and
  * the action bar — the submit first, then anything `also` holds, in one
@@ -56,7 +66,7 @@ export function DeskForm({
   /**
   The submit button's words.
   */
-  submit: { label: string; pendingLabel: string };
+  submit: DeskSubmit;
   /**
   The bar's other buttons, after the submit: a quiet action, Cancel.
   */
@@ -106,6 +116,7 @@ export function DeskForm({
           label={submit.label}
           pendingLabel={submit.pendingLabel}
           pending={form.pending}
+          describedBy={submit.describedBy}
         />
         {also}
       </div>
@@ -238,16 +249,22 @@ export function QuietAction({
   label,
   onPress,
   buttonRef,
+  describedBy,
 }: Readonly<{
   label: string;
   onPress: () => void;
   buttonRef?: Ref<HTMLButtonElement> | undefined;
+  /**
+  The id of what this press acts on, as `SubmitButton`'s.
+  */
+  describedBy?: string | undefined;
 }>): JSX.Element {
   return (
     <button
       ref={buttonRef}
       className={`target ${QUIET_PILL}`}
       type="button"
+      aria-describedby={describedBy}
       onClick={onPress}
     >
       {label}

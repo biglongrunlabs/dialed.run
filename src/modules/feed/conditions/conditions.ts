@@ -42,9 +42,19 @@ export async function observationsForEntries(
   database: CoreDb,
   entries: readonly { runId: string }[],
 ): Promise<Map<string, Conditions>> {
+  return conditionsForRuns(await runsOfEntries(database, entries));
+}
+
+/**
+Each entry's run, as far as its conditions need it.
+*/
+async function runsOfEntries(
+  database: CoreDb,
+  entries: readonly { runId: string }[],
+) {
   // In chunks: the list can be a runner's last 200 entries, and D1 refuses
   // more than 100 bound parameters in one statement.
-  const rows = await readInChunks(
+  return readInChunks(
     entries.map((entry) => entry.runId),
     (runIds) =>
       database
@@ -58,7 +68,42 @@ export async function observationsForEntries(
         .from(runs)
         .where(inArray(runs.id, runIds)),
   );
-  return conditionsForRuns(rows);
+}
+
+/**
+ * What a page shows of its runs' conditions, or none. **Degrades rather
+ * than fails** (law 5): the weather cache is another database, and a read
+ * of it that throws would otherwise take down a page whose kits, photos
+ * and verdicts all loaded. The failure goes to Sentry with `context`, and
+ * the page draws those runs as it draws one with no observation.
+ *
+ * The one way a page reads conditions: `one-owner-rules.test.ts` lists who
+ * may call `observationsForRuns` itself, and why.
+ */
+export async function conditionsOrNone(
+  runRows: Parameters<typeof conditionsForRuns>[0],
+  context: Readonly<Record<string, string>>,
+  report: typeof captureException,
+): Promise<Map<string, Conditions>> {
+  try {
+    return await conditionsForRuns(runRows);
+  } catch (error) {
+    report(error, context);
+    return new Map();
+  }
+}
+
+/**
+`conditionsOrNone` by way of the entries' runs. Only the weather read degrades.
+*/
+export async function entryConditionsOrNone(
+  database: CoreDb,
+  entries: readonly { runId: string }[],
+  context: Readonly<Record<string, string>>,
+  report: typeof captureException,
+): Promise<Map<string, Conditions>> {
+  const rows = await runsOfEntries(database, entries);
+  return conditionsOrNone(rows, context, report);
 }
 
 /**

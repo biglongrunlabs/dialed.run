@@ -386,6 +386,7 @@ model {
   cf.app.feed.attach -[imports]-> cf.app.feed.conditions
   cf.app.feed.attach -[imports]-> cf.app.feed.entries
   cf.app.feed.attach -[imports]-> cf.app.notifications
+  cf.app.feed.attach -[imports]-> cf.app.ops.sentry
   cf.app.feed.attach -[imports]-> cf.app.runs.awaiting
   cf.app.feed.conditions -[imports]-> cf.app.ops.sentry
   cf.app.feed.conditions -[imports]-> cf.app.safety.rules
@@ -451,6 +452,7 @@ model {
   cf.app.feed.publicWeb -[imports]-> cf.app.feed.conditions
   cf.app.feed.publicWeb -[wiring]-> cf.app.feed.entries
   cf.app.feed.publicWeb -[imports]-> cf.app.ops.publicWeb
+  cf.app.feed.publicWeb -[imports]-> cf.app.ops.sentry
   cf.app.feed.publicWeb -[imports]-> cf.app.safety.rules
   cf.app.notifications -[wiring]-> cf.app.auth
   cf.app.notifications -[wiring]-> cf.app.runs.awaiting

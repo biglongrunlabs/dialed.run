@@ -41,6 +41,16 @@ export interface StartingValues {
 }
 
 /**
+ * What a draft's read gives it now, and whether it is still owed: its row
+ * is `pending`, however long ago it was claimed (design 480). Past the
+ * deadline F stops waiting, so `state` says the read missed, while the
+ * queue or the hourly sweep still brings its answer.
+ */
+export interface ReadFill extends StartingValues {
+  isOwed: boolean;
+}
+
+/**
  * A pasted link, answered (design 318). `unread` is a link that was not
  * read for this paste: not a link, denied, over the runner's count, or a
  * failure here, which may still have spent one of that count. F stays
@@ -237,7 +247,10 @@ export async function startingValuesFor(
   now = nowSeconds(),
 ): Promise<StartingValues> {
   const many = await startingValuesForMany(db, [readId], now);
-  return many.get(readId) ?? { state: "missed", values: {} };
+  const fill = many.get(readId);
+  return fill === undefined
+    ? { state: "missed", values: {} }
+    : { state: fill.state, values: fill.values };
 }
 
 /**
@@ -248,7 +261,7 @@ export async function startingValuesForMany(
   db: Db,
   readIds: readonly string[],
   now = nowSeconds(),
-): Promise<Map<string, StartingValues>> {
+): Promise<Map<string, ReadFill>> {
   const ids = [...new Set(readIds)];
   const rows = await readInChunks(ids, (chunk) =>
     db.select().from(linkReads).where(inArray(linkReads.id, chunk)),
@@ -260,12 +273,12 @@ async function valuesOfRows(
   db: Db,
   rows: readonly ReadRow[],
   now: number,
-): Promise<Map<string, StartingValues>> {
+): Promise<Map<string, ReadFill>> {
   const hits = await productHitsOf(db, productIdsOf(rows));
   return new Map(
-    rows.map((row): [string, StartingValues] => [
+    rows.map((row): [string, ReadFill] => [
       row.id,
-      answerFor(row, hits, now),
+      { ...answerFor(row, hits, now), isOwed: row.status === "pending" },
     ]),
   );
 }

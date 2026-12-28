@@ -1,5 +1,5 @@
 /// Who is signed in.
-public struct Account: Equatable, Sendable {
+public struct Account: Codable, Equatable, Sendable {
   public let id: String
   public let email: String
   /// Until it is, writes others can see are refused.

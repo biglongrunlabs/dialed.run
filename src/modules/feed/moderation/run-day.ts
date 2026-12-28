@@ -18,10 +18,10 @@ import { proseDayLabel, runZoneOf } from "../../../lib/dates";
 import { firstRowWhere } from "../../../lib/sql/keyed-read";
 
 import { homeZoneOnly } from "../../notifications";
-import { type Conditions, observationsForRuns } from "../conditions";
+import { type Conditions, conditionsOrNone } from "../conditions";
 import type { Report } from "../entries";
 
-type Run = Parameters<typeof observationsForRuns>[0][number];
+type Run = Parameters<typeof conditionsOrNone>[0][number];
 
 /**
  * The run's day, or nothing for a missing run, whose email says "one of your
@@ -32,7 +32,7 @@ export async function runDayOf(
   runId: string,
   report: Report,
 ): Promise<string | undefined> {
-  // A primary-key read; `observationsForRuns` takes the run row as it is.
+  // A primary-key read; `conditionsOrNone` takes the run row as it is.
   const run = await firstRowWhere(db, runs, eq(runs.id, runId));
   if (run === undefined) return undefined;
   const [observed, runner] = await Promise.all([
@@ -49,11 +49,10 @@ async function observedConditionsOf(
   run: Run,
   report: Report,
 ): Promise<Conditions | undefined> {
-  try {
-    const conditions = await observationsForRuns([run]);
-    return conditions.get(run.id);
-  } catch (error) {
-    report(error, { surface: "removal-run-day", runId: run.id });
-    return undefined;
-  }
+  const conditions = await conditionsOrNone(
+    [run],
+    { surface: "removal-run-day", runId: run.id },
+    report,
+  );
+  return conditions.get(run.id);
 }

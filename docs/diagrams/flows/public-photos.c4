@@ -1,6 +1,7 @@
-views {
+views '5. Photos and safety' {
   dynamic view publicPhotosStory {
     title 'A public kit\'s photos are copied to the open web'
+    order 2
 
     include
       runner with {
@@ -95,6 +96,7 @@ views {
 
   dynamic view publicPhotosWithdraw {
     title 'A kit stops being public, and its copies go'
+    order 3
 
     include
       runner with {
@@ -153,9 +155,12 @@ views {
       navigateTo publicPhotosRecovery
     }
   }
+}
 
+views '5. Photos and safety / When a step is lost' {
   dynamic view publicPhotosRecovery {
     title 'When a public photo copy or delete is lost'
+    order 2
 
     include
       cf.coreDb with {

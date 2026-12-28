@@ -1,6 +1,6 @@
 import { counted } from "../../../lib/counted";
 import { useRouter } from "@tanstack/react-router";
-import { useState } from "react";
+import { useId, useState } from "react";
 import type { JSX } from "react";
 import type { z } from "zod";
 
@@ -120,6 +120,7 @@ function CorrectionRow({
     value: group.value,
   };
   const title = `${group.brandName} · ${group.productName}`;
+  const headId = useId();
   return (
     <li>
       <article
@@ -127,15 +128,22 @@ function CorrectionRow({
         // R58·278: 197's round card, as every Desk row that stands alone.
         className={RECORD_PANEL}
       >
-        <Mono step="xs" className="text-muted">
+        <Mono step="xs" id={`${headId}-line`} className="text-muted">
           {FIELD_KICKER[group.field]} ·{" "}
           {counted(group.filers.length, "runner", "runners")} · oldest{" "}
           {monthDayLabel(group.firstAt)}
         </Mono>
-        <h2 className="m-0 text-body font-bold wrap-anywhere">{title}</h2>
+        <h2 id={headId} className="m-0 text-body font-bold wrap-anywhere">
+          {title}
+        </h2>
         <NowAndSuggested group={group} />
         <Filers filers={group.filers} />
-        <DecisionBar subject={key} apply={apply} decline={decline} />
+        <DecisionBar
+          subject={key}
+          describedBy={`${headId} ${headId}-line`}
+          apply={apply}
+          decline={decline}
+        />
       </article>
     </li>
   );
@@ -258,10 +266,15 @@ const REFUSED_LINES: Readonly<
  */
 function DecisionBar({
   subject,
+  describedBy,
   apply,
   decline,
 }: Readonly<{
   subject: Key;
+  /**
+  The product's id and its line's: whose Apply and Decline these are.
+  */
+  describedBy: string;
   apply: DeskCorrectionsProps["apply"];
   decline: DeskCorrectionsProps["decline"];
 }>): JSX.Element {
@@ -296,8 +309,8 @@ function DecisionBar({
       }}
       submit={
         isDeclining
-          ? { label: "Confirm", pendingLabel: "Declining" }
-          : { label: "Apply", pendingLabel: "Applying" }
+          ? { label: "Confirm", pendingLabel: "Declining", describedBy }
+          : { label: "Apply", pendingLabel: "Applying", describedBy }
       }
       also={
         isDeclining ? (
@@ -313,6 +326,7 @@ function DecisionBar({
         ) : (
           <QuietAction
             label="Decline"
+            describedBy={describedBy}
             onPress={() => {
               // The refusal was Apply's; it is not a hint about Decline's
               // select (G-20).

@@ -1,3 +1,4 @@
+public import DialedDomain
 public import DialedPlatform
 public import Foundation
 import HTTPTypes
@@ -8,7 +9,7 @@ import OpenAPIURLSession
 /// `CancellationError` when its task was cancelled.
 public struct DialedClient: Sendable {
   /// The contract's own limit, in bytes.
-  private static let largestPhoto = 10_485_760
+  static let largestPhoto = 10_485_760
 
   /// Where the contract says the API is.
   public static let contractServer = try? Servers.Server1.url()
@@ -41,8 +42,10 @@ public struct DialedClient: Sendable {
     )
   }
 
-  /// Signs in and keeps the session.
+  /// Signs in and keeps the session. When someone signed out or in before the
+  /// answer came, it is ended again, and this throws a `CancellationError`.
   public func signIn(email: String, password: String) async throws -> Account {
+    let began = await sessions.turn
     let (answer, token) = try await answered {
       let sent = try await api.signIn(body: .json(.init(email: email, password: password))).ok
       return try (sent.body.json.user, sent.headers.setAuthToken)
@@ -50,10 +53,14 @@ public struct DialedClient: Sendable {
     guard let token = SessionToken(token) else {
       throw APIFailure.unreadable(status: 200)
     }
-    try await kept { try await sessions.signIn(token) }
-    return Account(
+    let account = Account(
       id: answer.id, email: answer.email, isEmailConfirmed: answer.emailConfirmed
     )
+    guard try await kept({ try await sessions.signIn(token, as: account, begunAt: began) }) else {
+      await end(token)
+      throw CancellationError()
+    }
+    return account
   }
 
   /// Ends the session here at once, then tells the server. What it says
@@ -61,13 +68,21 @@ public struct DialedClient: Sendable {
   /// runs out.
   public func signOut() async throws {
     guard let ended = try await kept({ try await sessions.signOut() }) else { return }
-    _ = try? await SessionMiddleware.$ended.withValue(ended) { try await api.signOut() }
+    await end(ended)
+  }
+
+  /// Tells the server that a session the app does not hold is over.
+  private func end(_ token: SessionToken) async {
+    _ = try? await SessionMiddleware.$ended.withValue(token) { try await api.signOut() }
   }
 
   /// Who the session belongs to, asked of the server.
   public func account() async throws -> Account {
     let user = try await answered { try await api.session().ok.body.json.user }
-    return Account(id: user.id, email: user.email, isEmailConfirmed: user.emailConfirmed)
+    let account = Account(id: user.id, email: user.email, isEmailConfirmed: user.emailConfirmed)
+    // Only for logging in again, so a phone that cannot keep it is no failure.
+    try? await sessions.update(account)
+    return account
   }
 
   /// The bytes of a piece's photo, a WebP. `version` is the one the piece
@@ -107,8 +122,8 @@ public struct DialedClient: Sendable {
   static func failure(_ error: any Error) -> any Error {
     let failed = error as? ClientError
     let cause = failed?.underlyingError ?? error
-    if let failure = cause as? APIFailure {
-      return failure
+    if cause is APIFailure || cause is SignInChanged {
+      return cause
     }
     if cause is CancellationError || (cause as? URLError)?.code == .cancelled {
       return CancellationError()

@@ -10,6 +10,7 @@ import {
   GARMENT_BRAND_MAX,
   GARMENT_NAME_MAX,
 } from "../../src/lib/contracts/garments";
+import { CALL_VERDICT_THRESHOLD } from "../../src/lib/contracts/profile";
 import { apiDeps, serveApi } from "../../src/modules/api";
 import { callOf } from "../../src/modules/api/call";
 import { CALL_DAYS, callAskSchema } from "../../src/modules/call/ask";
@@ -90,6 +91,7 @@ describe("the Call on the wire", () => {
         state: "count",
         title: "Soon",
         remaining: 12,
+        threshold: CALL_VERDICT_THRESHOLD,
         noun: "verdicts",
         hasVerdicts: true,
         coverage,
@@ -165,7 +167,8 @@ describe("GET /v1/call", () => {
       body: {
         data: {
           state: "count",
-          remaining: 15,
+          remaining: CALL_VERDICT_THRESHOLD,
+          threshold: CALL_VERDICT_THRESHOLD,
           hasVerdicts: false,
           coverage: [],
         },

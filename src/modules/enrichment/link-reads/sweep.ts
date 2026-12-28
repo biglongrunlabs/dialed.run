@@ -14,8 +14,9 @@ import type { ReadLinkDeps } from "./reads";
  * the `pending` row is the durable "owes a read", so a read whose message
  * was lost, or that the hour's counts put off, is sent again here.
  *
- * Past the two-minute deadline nothing waits on it (Design 390.3); the
- * re-drive is for the shared row, which serves the next paste of the link.
+ * Past the two-minute deadline only a bulk paste's drafts wait on it
+ * (Design 390.3, design 480); the re-drive also serves the shared row, for
+ * the next paste of the link.
  * The same fifteen minutes' grace as a product, measured from the claim.
  */
 const READ_STALL_GRACE_S = 15 * 60;

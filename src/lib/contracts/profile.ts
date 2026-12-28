@@ -111,6 +111,12 @@ export const defaultUnits: Readonly<Units> = { temp: "f", distance: "mi" };
 export const CALL_VERDICT_THRESHOLD = 15;
 
 /**
+ * How soon a runner's runs leave the guides once totals are off, as copy
+ * says it. The privacy policy promises the same (`test/account/legal.test.ts`).
+ */
+export const GUIDES_REBUILT_WITHIN = "within a month";
+
+/**
  * How many verdicts in one 5°C band before the ladder calls it covered:
  * `CALL_VERDICT_THRESHOLD`'s 15 over the five bands a runner's year
  * typically spans. The owner may want to move it.

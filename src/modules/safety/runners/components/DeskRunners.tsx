@@ -1,6 +1,6 @@
 import { counted } from "../../../../lib/counted";
 import { Link, useNavigate, useRouter } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import type { JSX } from "react";
 import { z } from "zod";
 
@@ -336,6 +336,7 @@ function RunnerRow({
 }>): JSX.Element {
   const nameRef = useFocusWhen(focusName);
   const handle = handleOf(runner);
+  const emailId = useId();
   return (
     <tr
       aria-selected={selected}
@@ -348,6 +349,10 @@ function RunnerRow({
             ref={nameRef}
             type="button"
             title={handle}
+            // Two runners with no handle are both "—" (#1585).
+            aria-describedby={
+              runner.username === undefined ? emailId : undefined
+            }
             // Its 44 inside the cell's 12 + 12, not stacked on them, so a
             // one-line row is the board's height (#1137 DESK-01, as Codes).
             className="target -my-3 block w-full truncate py-3 text-left font-semibold"
@@ -365,7 +370,9 @@ function RunnerRow({
       </td>
       <td title={runner.email} className={`${CELL} ${WIDE_CELL}`}>
         <span className={CUT}>
-          <span className="truncate">{runner.email}</span>
+          <span id={emailId} className="truncate">
+            {runner.email}
+          </span>
         </span>
       </td>
       <td className={`${CELL} ${WIDE_CELL} whitespace-nowrap`}>

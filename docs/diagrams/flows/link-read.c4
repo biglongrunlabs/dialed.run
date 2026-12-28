@@ -1,6 +1,7 @@
-views {
+views '4. The closet and its products' {
   dynamic view linkReadStory {
     title 'A pasted link is read before the piece is named'
+    order 1
 
     include
       runner with {
@@ -20,7 +21,7 @@ views {
 
         **Degrade, don\'t fail.** The paste never throws. A failure anywhere answers `unread` and is reported, and the runner fills the form by hand. If the connection is lost, the first step stays with Try again, and the link\'s row answers the repeat if the first paste claimed it.
 
-        A runner who has not confirmed their address reads too. A read makes no product and shows nothing to anyone else. The bulk paste reads each of its links this same way, through the same count, claim and send, and its drafts ask after their reads together. The reads come first, then the drafts, one a link, in one batch under the press\'s key. A link past the runner\'s count is drafted with no read and the time the reads come back, and "Read N links" reads it then.
+        A runner who has not confirmed their address reads too. A read makes no product and shows nothing to anyone else. The bulk paste reads each of its links this same way, through the same count, claim and send, and its drafts ask after their reads together: every 3 seconds, then every 30 once each read still owed is past its two minutes. A draft says it is being read for as long as its read is `pending`, and fills when the answer lands. The reads come first, then the drafts, one a link, in one batch under the press\'s key. A link past the runner\'s count is drafted with no read and the time the reads come back, and "Read N links" reads it then.
       '''
     }
     // source: src/modules/enrichment/link-reads/reads.ts readRowOf, isOwedAgain, answerOf, productHitsOf, isSetAside, answerFor, withReadBeneath, activeAmong; src/modules/enrichment/link-reads/state.ts readStateOf, isWithinDeadline; src/modules/enrichment/abandon.ts abandonedBefore, ENRICHMENT_RETRY_WINDOW_S; src/db/schema-core.ts linkReads, link_reads_url
@@ -30,7 +31,7 @@ views {
 
         A read that names a shown product is a catalogue hit: it fills from the product, and what the read found fills only what the product leaves blank. A product the Desk has hidden fills nothing, and its read fills from what it found. So does the read of a link whose page its product read and set aside as another product\'s; a link whose page would not come still fills from the product. A finished read fills from what it found. One still running inside its two minutes answers `pending`, even when a save has named its product and it fills from that. Nothing is counted or sent for any of them.
 
-        One still `pending` past its two minutes answers with what it fills, or as a miss, and nothing is claimed or sent: the hourly sweep owns it.
+        One still `pending` past its two minutes answers with what it fills, or as a miss, and nothing is claimed or sent: the hourly sweep owns it. A bulk paste\'s draft still says it is being read.
 
         Inside its first day, a read that failed answers as a miss, and one that finished with no name and names no product answers with whatever it found, a miss when that is nothing. Past that day either is read again, below.
       '''
@@ -165,6 +166,7 @@ views {
 
   dynamic view linkReadMatch {
     title 'A read\'s page finds the product it is'
+    order 2
 
     include
       cf.coreDb with {
@@ -227,9 +229,12 @@ views {
       navigateTo enrichmentStory
     }
   }
+}
 
+views '4. The closet and its products / When a step is lost' {
   dynamic view linkReadRecovery {
     title 'When a link\'s read is lost'
+    order 1
 
     include
       cf.coreDb with {
@@ -248,7 +253,7 @@ views {
 
           The enrichment sweep\'s hour, before it turns to the products. Fifteen minutes of grace from the claim. At most 100 a firing, drawn at random.
 
-          Past the two-minute deadline nothing waits on the read. The re-drive is for the shared row, which serves the next paste of the link.
+          Past the two-minute deadline only a bulk paste\'s drafts wait on the read: each says it is being read until the read is `done` or `failed`. The re-drive also serves the shared row, for the next paste of the link.
 
           **If it fails:** nothing catches this read inside the sweep, so that hour\'s enrichment re-drive stops there, the products\' included. (Giving up one day-old read is caught and reported by itself.) The firing\'s other hourly upkeep still runs, its check-in closes as an error, and the next hour finds the rows again.
         '''

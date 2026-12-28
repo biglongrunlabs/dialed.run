@@ -1,4 +1,4 @@
-import DialedAPI
+import DialedDomain
 import Testing
 
 struct AccountTests {
