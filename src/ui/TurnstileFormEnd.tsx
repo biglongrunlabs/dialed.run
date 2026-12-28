@@ -9,9 +9,7 @@ import { Turnstile } from "./Turnstile";
 
 /**
  * The last parts of a signed-out form behind Turnstile (Request access,
- * `/takedown`): the server's refusal as a "Not sent" band with its own
- * retry, the form's band, the widget, then the surface's primary — the
- * ink pill (R54·167.1). One place, so the two forms cannot drift apart.
+ * `/takedown`), in one place so the two forms cannot drift apart.
  */
 export function TurnstileFormEnd(
   props: Readonly<{

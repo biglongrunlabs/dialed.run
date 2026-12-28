@@ -16,8 +16,8 @@ import {
 import { coreDb } from "../../../env";
 import {
   garmentNamesByIds,
-  observationsForEntries,
-  observationsForRuns,
+  conditionsOrNone,
+  entryConditionsOrNone,
   recentOwnEntries,
   unitsFor,
   countWhere,
@@ -35,6 +35,7 @@ import {
 } from "../consensus";
 import { followedSince, followerCount, followingCount } from "./follows";
 import { lookUpHandle } from "../../account/handles";
+import { captureException } from "../../ops/sentry";
 import {
   isUnderReviewForAuthor,
   publiclyVisibleEntry,
@@ -51,7 +52,7 @@ function db() {
 const RECENT_LIMIT = 20;
 
 /**
- * What `observationsForRuns` keys a run's weather on: its id, place, start
+ * What `conditionsOrNone` keys a run's weather on: its id, place, start
  * and span. One projection for H's rows and G's next step.
  */
 const RUN_OBSERVATION_KEY = {
@@ -83,8 +84,7 @@ export interface OwnProfile {
   */
   units: Units;
   /**
-  G's Recent entries rows as round 35 #53b draws them: "Sat, Aug 29 · 8.2
-  mi" for the link, the tag and "41° · OVERCAST" on the meta line.
+  G's Recent entries, as `RunRow` draws them.
   */
   recentEntries: {
     entryId: string;
@@ -119,7 +119,10 @@ export interface OwnProfile {
  * sort them (no in-memory `.sort()`, per house lint rule).
  */
 
-export async function ownProfile(userId: string): Promise<OwnProfile> {
+export async function ownProfile(
+  userId: string,
+  report: typeof captureException = captureException,
+): Promise<OwnProfile> {
   // Their own runs' weather, never older than their last write (D-123).
   pinPrimary("weather");
   const database = db();
@@ -134,7 +137,12 @@ export async function ownProfile(userId: string): Promise<OwnProfile> {
   // Only the rows shown carry their conditions. Coverage counts what the
   // Call tab's ladder and the Call count, the settled copies in core
   // (#1659), so it needs no weather of its own.
-  const observations = await observationsForEntries(database, recent);
+  const observations = await entryConditionsOrNone(
+    database,
+    recent,
+    { userId, surface: "own-profile-conditions" },
+    report,
+  );
   const units = await unitsFor(database, userId);
 
   const tally = tallyJudged(
@@ -202,7 +210,7 @@ export async function ownProfile(userId: string): Promise<OwnProfile> {
     // With no entries, the latest run if there is one: no run, no step.
     nextStep:
       profileEntries.length === 0
-        ? await lastRunWithNoKit(database, userId)
+        ? await lastRunWithNoKit(database, userId, report)
         : undefined,
   };
 }
@@ -216,6 +224,7 @@ export async function ownProfile(userId: string): Promise<OwnProfile> {
 async function lastRunWithNoKit(
   database: DrizzleD1Database,
   userId: string,
+  report: typeof captureException,
 ): Promise<OwnProfile["nextStep"]> {
   const [run] = await database
     .select(RUN_OBSERVATION_KEY)
@@ -224,7 +233,11 @@ async function lastRunWithNoKit(
     .orderBy(desc(runs.startedAt))
     .limit(1);
   if (run === undefined) return undefined;
-  const observed = await observationsForRuns([run]);
+  const observed = await conditionsOrNone(
+    [run],
+    { userId, surface: "own-profile-next-step" },
+    report,
+  );
   return { runId: run.id, conditions: observed.get(run.id) };
 }
 
@@ -276,18 +289,11 @@ export function visibleRunnerStatement(
 }
 
 /**
-H's entries: the runner's, through the viewer-aware form of the one
-visibility rule, so what the viewer reported drops out too — in SQL and
-ahead of the `LIMIT` (FEED-7, R-107/R-108).
+H's entries: the runner's, through the viewer-aware visibility rule, so what
+the viewer reported drops out too, in SQL and ahead of the `LIMIT`.
 
-Rhyme with consensus.ts's function of the same name, not a copy: this one
-is a single runner's most-recent page — ordered, LIMITed. Consensus's is
-every runner's unbounded window for an aggregate, deliberately unordered
-and un-LIMITed (see that file's module doc: a LIMIT there hid real
-matches behind a busy afternoon elsewhere, PR #102 review). Merging the
-two callers would recouple exactly what that PR pulled apart — but the
-`select`/`from` skeleton under both is shared once, via
-`outfitEntriesSelect` (entries-query.ts), rather than retyped here.
+Not a copy of consensus.ts's function of the same name: that one is every
+runner's window, and must stay unordered and un-LIMITed.
 */
 export function recentPublicEntriesStatement(
   database: DrizzleD1Database,
@@ -327,12 +333,13 @@ export async function visibleRunnerHandle(
 }
 
 /**
-H v1: public info + recent PUBLIC entries only — no aggregates, and only a
-runner `visibleRunnerStatement` lets the viewer see.
+H: the handle, the city and recent shared entries, with no aggregates, and
+only for a runner `visibleRunnerStatement` lets the viewer see.
 */
 export async function otherProfile(
   userId: string,
   viewerId: string,
+  report: typeof captureException = captureException,
 ): Promise<OtherProfile | undefined> {
   const database = db();
   const [profile] = await visibleRunnerStatement(database, userId, viewerId);
@@ -344,7 +351,11 @@ export async function otherProfile(
     viewerId,
   );
   const [observed, [runnerZone], units] = await Promise.all([
-    observationsForRuns(entries.map((e) => e.run)),
+    conditionsOrNone(
+      entries.map((e) => e.run),
+      { userId: viewerId, surface: "runner-profile-conditions" },
+      report,
+    ),
     columnWhere(
       database,
       userProfiles,
@@ -380,12 +391,8 @@ export async function otherProfile(
 }
 
 /**
-What H (`/feed/u/<handle>`) answers (round 26 #7): the runner who holds it now, the
-viewer themself, or a handle somebody used to hold — which says "This
-runner changed their name." and never who they are now, because a
-redirect would link the old handle to the new one (decision D-56) — or
-one whose runner's account was deleted, which says only "This runner
-isn't here." (decision D-82).
+What H (`/feed/u/<handle>`) answers. `changed` never says who the runner is
+now: that, or a redirect, would link the old handle to the new one (D-56).
 */
 export type ProfileAtHandle =
   | {
@@ -401,10 +408,6 @@ export type ProfileAtHandle =
   | { readonly kind: "changed" }
   | { readonly kind: "gone" };
 
-/**
-What H (`/feed/u/<handle>`) answers for a handle with nobody behind it the viewer may
-see: the answer a deleted account's old handle gets.
-*/
 const NOBODY_HERE = { kind: "gone" } as const;
 
 /**

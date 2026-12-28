@@ -259,47 +259,144 @@ The repository whose issues the Project tracks.
 */
 export const REPO_NAME = "dialed.run";
 
-export const ISSUE_ITEMS_QUERY = `query($owner: String!, $name: String!, $number: Int!) {
-  repository(owner: $owner, name: $name) {
-    issue(number: $number) {
-      id
-      projectItems(first: 20) { nodes { id project { id } } }
+/**
+ * One page of the Project's items, the last first: a new item joins the end
+ * of the Project's order. `search` is the Project's own filter, and "" is
+ * every item. Archived items count, since Done items are archived.
+ */
+export const ISSUE_ITEMS_QUERY = `query($id: ID!, $search: String!, $before: String) {
+  node(id: $id) {
+    ... on ProjectV2 {
+      items(last: 100, before: $before, query: $search, archivedStates: [ARCHIVED, NOT_ARCHIVED]) {
+        pageInfo { hasPreviousPage startCursor }
+        nodes {
+          id
+          content { ... on Issue { number repository { name } } }
+        }
+      }
     }
   }
 }`;
 
-const projectItemSchema = z.object({
+const repositorySchema = z.object({ name: z.string() });
+const issueContentSchema = z
+  .object({ number: z.number().int(), repository: repositorySchema })
+  .partial();
+const issueItemSchema = z.object({
   id: z.string(),
-  project: z.object({ id: z.string() }),
+  content: issueContentSchema.nullable(),
 });
 const issueItemsSchema = z.object({
-  id: z.string(),
-  projectItems: z.object({ nodes: z.array(projectItemSchema) }),
+  pageInfo: z.object({
+    hasPreviousPage: z.boolean(),
+    startCursor: z.string().nullable(),
+  }),
+  nodes: z.array(issueItemSchema),
 });
 const issueItemsResponseSchema = responseOf({
-  repository: z.object({ issue: issueItemsSchema }),
+  node: z.object({ items: issueItemsSchema }),
 });
 
-export interface IssueItem {
-  readonly issueId: string;
+export interface IssueItemPage {
   /**
-  The issue's item in this Project, if it is in it yet.
+  The issue's item, if this page has it.
   */
   readonly itemId: string | undefined;
+  /**
+  The cursor for the page before this one, while there is one.
+  */
+  readonly before: string | undefined;
 }
 
 /**
- * The issue's node id and its item in the Project. The auto-add workflow
- * adds a new issue on its own, often before `create` gets to, and adding
- * it again is an error ("Content already exists in this project"), so the
- * helper looks first and adds only when the item is missing.
+ * One page of ISSUE_ITEMS_QUERY. A search for a number also finds items
+ * whose titles mention it, so the item is the one whose issue has it.
  */
-export function parseIssueItem(raw: unknown, projectId: string): IssueItem {
-  const issue = issueItemsResponseSchema.parse(raw).data.repository.issue;
-  const item = issue.projectItems.nodes.find(
-    (node) => node.project.id === projectId,
+export function parseIssueItemPage(raw: unknown, issue: number): IssueItemPage {
+  const { pageInfo, nodes } =
+    issueItemsResponseSchema.parse(raw).data.node.items;
+  const item = nodes.find(
+    ({ content }) =>
+      content?.number === issue && content.repository?.name === REPO_NAME,
   );
-  return { issueId: issue.id, itemId: item?.id };
+  const before = pageInfo.hasPreviousPage
+    ? (pageInfo.startCursor ?? undefined)
+    : undefined;
+  return { itemId: item?.id, before };
+}
+
+export const ISSUE_ID_QUERY = `query($owner: String!, $name: String!, $number: Int!) {
+  repository(owner: $owner, name: $name) {
+    issue(number: $number) { id }
+  }
+}`;
+
+const issueIdSchema = z.object({ id: z.string() });
+const issueIdResponseSchema = responseOf({
+  repository: z.object({ issue: issueIdSchema }),
+});
+
+/**
+The issue's node id from ISSUE_ID_QUERY, which adding it needs.
+*/
+export function parseIssueId(raw: unknown): string {
+  return issueIdResponseSchema.parse(raw).data.repository.issue.id;
+}
+
+/**
+What finding or adding an issue's item asks of GitHub.
+*/
+export interface ItemCalls {
+  /**
+  ISSUE_ITEMS_QUERY's answer for one page.
+  */
+  readonly page: (
+    search: string,
+    before: string | undefined,
+  ) => Promise<unknown>;
+  /**
+  Adds the issue to the Project and gives its new item's id.
+  */
+  readonly add: () => Promise<string>;
+}
+
+async function findItem(
+  calls: ItemCalls,
+  issue: number,
+  search: string,
+): Promise<string | undefined> {
+  let before: string | undefined;
+  do {
+    const found = parseIssueItemPage(await calls.page(search, before), issue);
+    if (found.itemId !== undefined) return found.itemId;
+    before = found.before;
+  } while (before !== undefined);
+  return undefined;
+}
+
+/**
+ * The issue's item in the Project, added when it is missing. The auto-add
+ * workflow adds a new issue on its own, often before `create` gets to, and
+ * adding it again is an error rather than the item. A search may not know
+ * an item that new, so after that error the items are read unfiltered,
+ * newest first, until the issue's turns up.
+ */
+export async function itemIdFor(
+  calls: ItemCalls,
+  issue: number,
+): Promise<string> {
+  const known = await findItem(calls, issue, String(issue));
+  if (known !== undefined) return known;
+  try {
+    return await calls.add();
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    const added = isAlreadyInProject(message)
+      ? await findItem(calls, issue, "")
+      : undefined;
+    if (added === undefined) throw error;
+    return added;
+  }
 }
 
 /**

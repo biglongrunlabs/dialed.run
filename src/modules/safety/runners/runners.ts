@@ -1,18 +1,15 @@
 /**
  * Desk · Runners, "D8" (round 27 #22): every account, searchable by handle
- * or email, filtered to All / Reported / Closed.
+ * or email, filtered to All / Reported / Closed / Flagged.
  *
  * **Safety reads only what is safety's.** The accounts come from
- * `modules/account` (`listAccounts`) and the run counts from `modules/runs`
- * (`runCountsOf`); what this adds is the filter, as the rows that name
- * its accounts, read from the filter's own table and index (#1602), and
- * each row's reports and state. The route's server function wires the three together, because
- * account reaches `ops`, which reaches safety — an import from here would
- * be a cycle.
+ * `modules/account` (`listAccounts`), and the route's server function wires
+ * the two together: account imports safety, so an import from here would be
+ * a cycle.
  *
  * **Reports here count only reports on the name or profile** (#22), so the
- * number says whether the account itself is the problem, not whether one
- * of their photos was.
+ * number says whether the account itself is the problem, not whether one of
+ * their photos was.
  */
 import { and, count, eq, inArray, isNotNull } from "drizzle-orm";
 import type { drizzle } from "drizzle-orm/d1";
@@ -32,11 +29,10 @@ import { flaggedAmong, flaggedAtOf } from "./account-flags";
 type Db = ReturnType<typeof drizzle<Record<string, never>>>;
 
 /**
- * Round 27's D8 STATE. `PENDING DELETE`: the runner asked to delete the
- * account and its purge has not run (PR#126-1). Closed wins over it as
- * the state: a closed account is hidden whether or not it is leaving. A
- * closed account that is leaving is still purged on its date (SA-L09), so
- * the row says that too (`DeskRunner.isLeaving`).
+ * D8's STATE. `PENDING DELETE`: the runner's account has a deletion waiting.
+ * Closed wins over it as the state: a closed account is hidden whether or
+ * not it is leaving. It is still purged on its date (SA-L09), so the row
+ * says that too (`DeskRunner.deletion`).
  */
 export type RunnerState = "ACTIVE" | "PENDING DELETE" | "CLOSED";
 
@@ -106,11 +102,11 @@ export interface RunnersFilter {
 const onProfile = eq(reports.subjectType, "profile");
 
 /**
- * D8's filter as the rows that name its accounts, each read through its
- * own index (#1602): Reported, the reports on a profile
- * (`reports_subject`); Closed, the banned profiles
- * (`user_profiles_banned_at`); Flagged, the removals that flag their
- * owner (`account-flags.ts`). All is no filter at all.
+ * D8's filter as the rows that name its accounts (#1602). Reported, the
+ * reports on a profile (`reports_subject`), and Closed, the banned profiles
+ * (`user_profiles_banned_at`), are read through an index; Flagged, the
+ * removals that flag their owner (`account-flags.ts`), scans the audit
+ * rows. All is no filter at all.
  */
 export function runnersAmong(
   filter: RunnersFilter["filter"],
@@ -135,9 +131,6 @@ const filterAmong: Readonly<
   }),
 };
 
-/**
-How many accounts each of D8's filters holds, for the filter links.
-*/
 export type RunnerCounts = Readonly<Record<RunnersFilter["filter"], number>>;
 
 /**
@@ -151,7 +144,6 @@ export async function runnerCounts(
   countOf: (among: NamingRows | undefined) => Promise<number>,
 ): Promise<RunnerCounts> {
   const [all, reported, closed, flagged] = await Promise.all([
-    // All is no filter at all.
     countOf(undefined),
     countOf(runnersAmong("reported")),
     countOf(runnersAmong("closed")),
@@ -161,10 +153,10 @@ export async function runnerCounts(
 }
 
 /**
- * Each listed account with its runs, its profile reports, its state and
- * any open flag, in the order the accounts came: five reads over at most a
- * page of ids, each in chunks under D1's 100-parameter cap. No accounts,
- * no reads.
+ * Each listed account with its runs, its profile reports, its state, any
+ * open flag and any deletion link, in the order the accounts came. Every
+ * read is over at most a page of ids, in chunks under D1's 100-parameter
+ * cap.
  */
 export async function deskRunners(
   db: Db,
@@ -244,9 +236,6 @@ export async function deskRunners(
   });
 }
 
-/**
-Closed, then leaving, then active (`RunnerState`).
-*/
 function stateOf(isClosed: boolean, isLeaving: boolean): RunnerState {
   if (isClosed) return "CLOSED";
   return isLeaving ? "PENDING DELETE" : "ACTIVE";

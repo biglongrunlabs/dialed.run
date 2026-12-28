@@ -245,6 +245,15 @@ describe("deciding", () => {
 
   const QUEUE_ID = "01HZZZZZZZZZZZZZZZZZZZZZZZ";
 
+  it("describes Approve and Remove by the open row, as it is heard (#1585)", () => {
+    renderQueue([row({ subject: { photoKeys: [], owner: "n8" } })]);
+    for (const name of ["Approve", "Remove"]) {
+      expect(screen.getByRole("button", { name })).toHaveAccessibleDescription(
+        "entry, e-1, @n8. From reports.",
+      );
+    }
+  });
+
   it("approves without a reason and takes the row off the list", async () => {
     const user = userEvent.setup();
     const { resolve } = renderQueue([row()]);
@@ -1713,6 +1722,15 @@ function flagged(overrides: Partial<QueueRow> = {}): QueueRow {
 
 describe("a handle the re-ask flagged (D-97)", () => {
   const QUEUE_ID = "01HZZZZZZZZZZZZZZZZZZZZZZZ";
+
+  it("describes Keep and Rename by the open row, as it is heard (#1585)", () => {
+    renderQueue([flagged()]);
+    for (const name of ["Keep", "Rename"]) {
+      expect(screen.getByRole("button", { name })).toHaveAccessibleDescription(
+        "handle, re-check, @quadzilla_69. From the classifier.",
+      );
+    }
+  });
 
   it("offers Keep and Rename with D8's reasons, and never Remove", () => {
     renderQueue([flagged()]);

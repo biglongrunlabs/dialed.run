@@ -46,9 +46,8 @@ Each code's status and title.
 export const API_PROBLEMS = {
   INVALID_REQUEST: {
     status: 400,
-    // Owner, 2026-12-07 (#1655): Round 70 #10 words this "{name} isn’t a
-    // value we can read.", but a title is fixed per code, so the name goes
-    // in `detail`, and only for a parameter the operation declares.
+    // A title is fixed per code, so the parameter's name goes in `detail`,
+    // and only for one the operation declares.
     title: "That isn’t a value we can read.",
   },
   INVALID_TOKEN: { status: 401, title: "No token, or one we don’t know." },

@@ -1,12 +1,10 @@
 /**
- * How many bits a stored photo fingerprint is from one or more given ones,
- * as SQL (D-142, design 146): what lets a `WHERE` and a `LIMIT` apply to a
- * Hamming distance SQLite has no operator for. Shared by the takedown
- * review's copy search (`safety/review/photo-matches.ts`) and the upload's check
- * against removed images (`feed/entries/photos.ts`, D-147).
+ * How many bits a stored photo fingerprint is from another, as SQL (D-142):
+ * what lets a `WHERE` and a `LIMIT` apply to a Hamming distance SQLite has no
+ * operator for.
  *
- * Every fingerprint given here is spelt into the SQL, so each caller
- * parses what it passes through `fingerprintSchema` first.
+ * `nearestOf` spells the fingerprints it is given into the SQL, so its caller
+ * parses them through `fingerprintSchema` first.
  */
 import { sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
@@ -17,9 +15,9 @@ import { HEX_DIGITS, digitDistances } from "../photo-fingerprint";
 /**
  * The distance from a stored fingerprint to the nearest of the subject's.
  *
- * `min` with one argument is SQLite's aggregate, which would fold every
- * row into one; the trailing 64 — more bits than a fingerprint has, so
- * never the answer — keeps it the scalar `min` however many there are.
+ * `min` with one argument is SQLite's aggregate, which would fold every row
+ * into one. The trailing 64 keeps it the scalar `min`, and never changes the
+ * answer: a fingerprint has 64 bits, so no distance is greater.
  */
 export function nearestOf(column: SQLiteColumn, own: readonly string[]): SQL {
   const each = own.map((fingerprint) => distanceSql(column, fingerprint));

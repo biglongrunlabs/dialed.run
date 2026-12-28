@@ -4,27 +4,21 @@
  * when 8 of its 48 hours are left.
  *
  * **On the hourly `:00` firing, not the daily digest.** The digest runs at
- * 12:00 UTC, so a removal filed between 04:00 and 20:00 would reach its
- * deadline before any digest saw it past 40 hours. Hourly, a reminder
- * goes out between 40 and 41 hours, and the email drain sends it within
- * the half hour after.
+ * 12:00 UTC, so a removal filed between 20:00 and 12:00 would reach its
+ * deadline before any digest saw it past 40 hours.
  *
- * **Once, however often the firing runs** (law 1). The outbox's dedupe
- * key does not say so on its own: a sent row is deleted, and a later
- * firing would owe it again. So a high-water mark does
- * (`REMOVAL_REMINDERS`): each firing owes the removals that came within 8
- * hours of their deadline since the mark, and moves the mark, in one
- * batch. The move is a claim (law 2): it lands only if the mark is still
- * the one this firing read, and every reminder is owed only if it landed,
- * so two firings that overlap owe each reminder once between them.
+ * **Once, however often the firing runs** (law 1). The outbox's dedupe key
+ * does not say so on its own: a sent row is deleted, and a later firing
+ * would owe it again. So a high-water mark does (`REMOVAL_REMINDERS`): each
+ * firing owes the removals that came within 8 hours of their deadline since
+ * the mark, and moves the mark, in one batch. The move is a claim (law 2):
+ * every reminder is owed only if it landed, so two firings that overlap owe
+ * each reminder once between them.
  *
- * **One by one only for what alerted one by one.** A removal request the
- * valve quieted, or one past the hour's one-by-one allowance, alerted
- * through the hourly email; it is reminded of the same way, in one
- * summary per operator per firing saying how many reached 40 hours.
- * Every report is reminded of one by one, and at most
- * `REQUEST_REMINDERS_PER_FIRING` requests, the soonest due; the rest are
- * counted into the summary too. So the batch has a bound however many
+ * **One by one only for what alerted one by one.** Every report is, and at
+ * most `REQUEST_REMINDERS_PER_FIRING` requests, the soonest due. Requests
+ * that alerted through the hourly email, and any past that cap, are counted
+ * into one summary per operator, so the batch has a bound however many
  * requests reach 40 hours together.
  */
 import type { PrimaryCoreDb } from "../../../env";
@@ -130,11 +124,9 @@ export async function oweRemindersSince(
 }
 
 /**
- * The removals reminded of one by one: every report (each is, per
- * `undecidedRemovalsDue`), and the soonest due requests that alerted one
- * by one, up to `REQUEST_REMINDERS_PER_FIRING`.
- * One pass in `due`'s order, which reads the requests soonest due first
- * (`undecidedRemovalsDue`), so each removal is in it once.
+ * The removals reminded of one by one: every report, and the first
+ * `REQUEST_REMINDERS_PER_FIRING` requests that alerted one by one. `due`
+ * lists requests soonest due first, so those are the soonest.
  */
 function ownReminders(due: readonly Removal[]): readonly Removal[] {
   let requests = 0;
@@ -148,11 +140,12 @@ function ownReminders(due: readonly Removal[]): readonly Removal[] {
 }
 
 /**
- * One operator's summary of the `requests` that did not alert one by one
- * and reached 40 hours since the last firing, keyed by this firing
+ * One operator's summary of the `requests` that reached 40 hours since the
+ * last firing and are not reminded of one by one, keyed by this firing
  * (`now`): two firings in an hour name different requests, and a second
- * debt with the first's key would keep the first's list (#1467). It
- * names them, so the send counts the ones still undecided.
+ * debt with the first's key would keep the first's list (#1467). It names
+ * them, up to `SUMMARY_NAMES_AT_MOST`, so the send counts the ones still
+ * undecided; past that it names none and goes with its count.
  */
 function summaryOwed(userId: string, requests: readonly string[], now: number) {
   return oweOutbox(

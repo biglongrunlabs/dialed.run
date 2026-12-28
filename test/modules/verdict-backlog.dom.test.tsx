@@ -284,31 +284,24 @@ describe("VerdictBacklog: what a row offers", () => {
       /^Same as [A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}\?$/u,
     );
     expect(screen.getByRole("button", { name: "Use" })).toBeInTheDocument();
-    // Both are described by the row's visible day cell, as its verdict
-    // buttons are (D-187): a list of fifty "Use"s says nothing about which
-    // run each is for, and the name stays the visible word.
-    const day = screen.getByRole("cell", {
-      name: /^[A-Z][a-z]{2} [A-Z][a-z]{2} \d{1,2}$/u,
-    }).firstElementChild;
-    expect(day?.id).not.toBe("");
+    // Both are described by the row's run, as its verdict buttons are
+    // (D-187): a list of fifty "Use"s says nothing about which run each is
+    // for, and the name stays the visible word.
     const use = screen.getByRole("button", { name: "Use" });
     expect(use).toHaveTextContent(/^Use$/u);
-    // Round 71 · 417: Use is described by the run's day, then its "Same as
-    // …?" line, the kit it takes, with no new words. Day first: after the
+    // Round 71 · 417: Use is described by the run, then its "Same as …?"
+    // line, the kit it takes, with no new words. Day first: after the
     // question, a bare day read as a second date with nothing between.
     const same = screen.getByText(/^Same as$/u);
-    expect(use).toHaveAttribute(
-      "aria-describedby",
-      `${String(day?.id)} ${same.id}`,
-    );
     expect(use).toHaveAccessibleDescription(
-      `${String(day?.textContent)} ${same.textContent}`,
+      `Wed Sep 2, 40 minutes, 5.0 miles ${same.textContent}`,
     );
     // …and Pick is heard "Pick a kit", still drawn "Pick".
     const pick = screen.getByRole("link", { name: "Pick a kit" });
     expect(drawnText(pick)).toBe("Pick");
-    expect(pick).toHaveAttribute("aria-describedby", day?.id);
-    expect(slot(/^Way cold$/u)).toHaveAttribute("aria-describedby", day?.id);
+    expect(pick).toHaveAccessibleDescription(
+      "Wed Sep 2, 40 minutes, 5.0 miles",
+    );
     // Pick is A2 at its own route, which at width is the centred panel.
     // No picker is rebuilt here, which is the whole of "not a new form".
     expect(screen.getByRole("link", { name: "Pick a kit" })).toHaveAttribute(
@@ -817,7 +810,7 @@ describe("VerdictBacklog: the keyboard", () => {
     const dialed = screen.getByRole("button", { name: "Dialed" });
     expect(dialed).not.toHaveAttribute("aria-label");
     expect(dialed).toHaveAccessibleDescription(
-      /^[A-Z][a-z]{2} [A-Z][a-z]{2} \d{1,2}$/u,
+      "Wed Sep 2, 40 minutes, 5.0 miles",
     );
     expect(dialed).toHaveAttribute("aria-pressed", "false");
 
@@ -1325,6 +1318,32 @@ describe("VerdictBacklog: what each state is drawn as", () => {
     );
   });
 
+  it("tells two runs on one day apart by their time and distance (#1585)", async () => {
+    await renderTable([
+      row(),
+      row({
+        runId: "01HZZZZZZZZZZZZZZZZZZZZZZB",
+        durationS: 1500,
+        distanceM: 5000,
+      }),
+    ]);
+    const abouts = [
+      "Wed Sep 2, 40 minutes, 5.0 miles",
+      "Wed Sep 2, 25 minutes, 3.1 miles",
+    ];
+    const verdicts = screen.getAllByRole("button", { name: "Dialed" });
+    for (const button of verdicts) {
+      fireEvent.click(button);
+    }
+    for (const name of ["Dialed", "Log it"]) {
+      const buttons = screen.getAllByRole("button", { name });
+      expect(buttons).toHaveLength(abouts.length);
+      for (const [index, button] of buttons.entries()) {
+        expect(button).toHaveAccessibleDescription(abouts[index]);
+      }
+    }
+  });
+
   it("dates a row where its run happened, not where UTC had reached", async () => {
     // R-96. 03:30 UTC on Thursday 3 September is still Wednesday evening
     // in Chicago. The row, the rail and the table cell all say Wednesday,
@@ -1346,7 +1365,9 @@ describe("VerdictBacklog: what each state is drawn as", () => {
     expect(screen.getByRole("cell", { name: "Wed Sep 2" })).toBeVisible();
     expect(screen.queryByText("Thu Sep 3")).toBeNull();
     expect(slot(/^Dialed/)).toHaveAccessibleName("Dialed");
-    expect(slot(/^Dialed/)).toHaveAccessibleDescription("Wed Sep 2");
+    expect(slot(/^Dialed/)).toHaveAccessibleDescription(
+      "Wed Sep 2, 40 minutes, 5.0 miles",
+    );
   });
 
   it("dates a row with no zone of its own in its runner's saved zone (#1578)", async () => {
@@ -1363,7 +1384,9 @@ describe("VerdictBacklog: what each state is drawn as", () => {
 
     expect(screen.getByText("Wed Sep 2")).toBeVisible();
     expect(screen.queryByText("Thu Sep 3")).toBeNull();
-    expect(slot(/^Dialed/)).toHaveAccessibleDescription("Wed Sep 2");
+    expect(slot(/^Dialed/)).toHaveAccessibleDescription(
+      "Wed Sep 2, 40 minutes, 5.0 miles",
+    );
   });
 
   it.each([

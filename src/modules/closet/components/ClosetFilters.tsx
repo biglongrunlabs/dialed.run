@@ -25,17 +25,13 @@ import { useIsHydrated } from "../../../ui/use-is-hydrated";
 import { WorksAt, worksAtLabel } from "./WorksAt";
 
 /**
- * Closet C's three filter groups (R-94, design 174): GROUP with counts,
- * WORKS AT, COVERAGE — the desk's rail, or below 1040 the phone's chip
- * row (round 46 #109b).
+ * Closet C's filters: the desk's rail, or below 1040 a chip row.
  *
- * **Every filter works before hydration.** GROUP and COVERAGE are links
- * to the closet with the search changed, and WORKS AT is a GET form that
- * names its unit. Hydrated, COVERAGE's levels are toggle buttons and
- * WORKS AT is its bar (#109f, #109h).
+ * **Every filter works before hydration**: GROUP and COVERAGE are links,
+ * and WORKS AT is a GET form that names its unit. Hydrated, COVERAGE's
+ * levels are toggles and WORKS AT is its bar.
  *
- * **Monochrome** (§AB; round 16: *"nothing in the rail carries a hue"*):
- * ink swatches and an ink span (owner, 2026-11-05; #109c).
+ * **Monochrome**: nothing in the rail carries a hue.
  */
 
 /**
@@ -74,14 +70,11 @@ export interface ClosetFiltersProps {
 }
 
 /**
- * The look of one choice. A rail row is text, bold when chosen (board C);
- * a chip is a pill, ink when chosen, as every chosen chip in the app is.
- * The chosen state is `aria-current` on a link and `aria-pressed` on a
- * toggle, so both are styled — by the attribute's presence, because a
- * link to exactly this page is `aria-current="page"` (the router's) and
- * the chosen COVERAGE link, which leads away to clear it, is `"true"`.
- * What the two share is its own constant, `target` in it, so a reader —
- * and the 44px check, which resolves string constants only — sees it.
+ * The look of one choice. Styled by `aria-current`'s presence, not its
+ * value: the router writes `"page"` on a link to exactly this page, but the
+ * chosen COVERAGE link, which leads away to clear it, is `"true"`.
+ * `target` is in a string constant because the 44px check resolves only
+ * those.
  */
 const CHOICE_BASE =
   "group target flex items-center gap-2 text-ink no-underline";
@@ -92,10 +85,8 @@ const CHOICE_CLASS: Readonly<Record<FiltersVariant, string>> = {
 };
 
 /**
- * A choice's count. On a chosen chip it takes the chip's ground-coloured
- * text, as the label does: `--label` on an ink chip was 3.8:1 in light and
- * 3.0:1 in dark for 10px mono (R2-CLOSET-08). A chosen rail row only goes
- * bold, so its count stays `--label`.
+ * On a chosen chip the count takes the ground colour: `--label` on ink is
+ * 3.8:1 in light and 3.0:1 in dark. A chosen rail row only goes bold.
  */
 const COUNT_CLASS: Readonly<Record<FiltersVariant, string>> = {
   rail: "text-label",
@@ -104,11 +95,8 @@ const COUNT_CLASS: Readonly<Record<FiltersVariant, string>> = {
 };
 
 /**
- * A rail label's two copies, the seen one and the unseen bold one that
- * holds the cell's width (C-11). Each lays its swatch and word out with
- * the row's own gap, and starts at the cell's left, so a lighter label is
- * not centred in the bold width and pressing a row moves nothing
- * (R2-CLOSET-04).
+ * A rail label's seen copy and its unseen bold one (`OptionBody`), both
+ * starting at the cell's left, so pressing a row moves nothing.
  */
 const LABEL_COPY_CLASS =
   "col-start-1 row-start-1 inline-flex items-center gap-2";
@@ -120,9 +108,6 @@ const GROUP_CLASS: Readonly<Record<FiltersVariant, string>> = {
   chips: "m-0 flex list-none flex-wrap gap-2 p-0",
 };
 
-/**
-One choice in a group: what it reads, its count, and where it leads.
-*/
 interface FilterOption {
   label: ReactNode;
   count: number;
@@ -193,8 +178,9 @@ function FilterGroup({
     <section className="flex flex-col gap-2">
       <GroupHeading>{title}</GroupHeading>
       <ul role="list" className={GROUP_CLASS[variant]}>
-        {/* A group's options are a fixed list in a fixed order, so where
-            one sits is what it is. */}
+        {/* Keyed by place: an option carries no id, and its label can be
+            markup. The list is not fixed: GROUP leaves out empty groups,
+            and TYPE follows the chosen group. */}
         {options.map((option, index) => (
           <li key={index}>
             {onPick === undefined ? (
@@ -229,11 +215,9 @@ function FilterGroup({
 }
 
 /**
- * GROUP: All, then the groups in screen C's order, each with its count.
- * A group the closet holds nothing in is left out, of the rail and of the
- * chip's control alike, and All always shows (round 47 #112b, which
- * changed #349's 0 rows). The counts ignore the other filters, so a group
- * goes only when the runner owns nothing in it.
+ * GROUP: All, then the groups in screen C's order. A group the closet holds
+ * nothing in is left out; the counts ignore the other filters, so none goes
+ * because of them.
  */
 function groupOptions(
   search: ClosetSearch,
@@ -260,10 +244,8 @@ function groupOptions(
 }
 
 /**
- * TYPE under the chosen group (R-33): All, then each type its pieces have,
- * with its count. Design 409 (#1651, round 70): it sits directly under
- * GROUP, before WORKS AT, and only once a group is chosen, since a type is
- * a kind within a group; a group with no typed piece has no TYPE at all.
+ * TYPE under the chosen group: All, then each type its pieces have. Only
+ * once a group is chosen, since a type is a kind within a group.
  */
 function typeOptions(
   search: ClosetSearch,
@@ -290,9 +272,6 @@ function typeOptions(
   ];
 }
 
-/**
-GROUP, and TYPE under it once a group with typed pieces is chosen.
-*/
 function GroupControl({
   variant,
   search,
@@ -326,9 +305,8 @@ function GroupControl({
 }
 
 /**
- * COVERAGE: covered, partial, untested, each with an ink swatch and a
- * count. Choosing the chosen level again clears it (owner, 2026-11-05;
- * #109f): there is no "All" here, and none is added.
+ * COVERAGE's levels. Choosing the chosen one again clears it, so there is
+ * no "All".
  */
 function coverageOptions(
   search: ClosetSearch,
@@ -372,10 +350,6 @@ function useControls(
   };
 }
 
-/**
-GROUP's chip value: ALL, the group, or the group and its type, their dot
-said as a comma (owner, 2026-12-10, #1639).
-*/
 function groupWords(search: ClosetSearch): { shown: string; said: string } {
   if (search.group === undefined) return word("All");
   const group = uiGroupLabels()[search.group];
@@ -384,17 +358,13 @@ function groupWords(search: ClosetSearch): { shown: string; said: string } {
     : dotted(group, garmentTypeLabels[search.type]);
 }
 
-/**
-A chip value already in words: said as drawn.
-*/
 function word(value: string): { shown: string; said: string } {
   return { shown: value, said: value };
 }
 
 /**
- * Each chip's `GROUP · VALUE` (#109b): unset reads ALL, and WORKS AT's
- * unset reads ANY. A span is drawn one way and said another (round 53 ·
- * 162.3); every other value is a word, said as drawn.
+ * Each chip's value in `GROUP · VALUE`, as drawn and as said. A span, and a
+ * group with its type, are said differently from how they are drawn.
  */
 export function chipValues(
   search: ClosetSearch,
@@ -418,14 +388,11 @@ const CHIP_TITLES: Readonly<Record<GroupKey, string>> = {
 const CHIP_ORDER: readonly GroupKey[] = ["group", "worksAt", "coverage"];
 
 /**
- * Below 1040 (#109b): one chip per group, always shown, in the rail's
- * order, each reading `GROUP · VALUE`. A tap opens that group's control
- * inline under the row, one open at a time, `aria-expanded`; the open
- * chip is ink, the rest outlined.
+ * Below 1040: one chip per group, in the rail's order. A tap opens that
+ * group's control under the row, one at a time.
  *
  * **Before hydration a chip can open nothing**, so every control is shown
- * open under the row and every one of them works — links and a GET form —
- * until the script that makes the row a row arrives.
+ * open under the row, and each works as a link or a GET form.
  */
 function ChipRow(props: Readonly<ClosetFiltersProps>): JSX.Element {
   const controls = useControls(props);
@@ -440,10 +407,8 @@ function ChipRow(props: Readonly<ClosetFiltersProps>): JSX.Element {
       data-part="chips"
       className="flex flex-col gap-3"
     >
-      {/* R58·272: below 720 the row ends on the Retired switch and the
-          chips scroll beside it; from 720 they wrap, as before. `relative`
-          holds the chips' absolute sr-only words inside the scroll, or
-          they widen the page at 320 (WCAG 1.4.10). */}
+      {/* `relative` holds the chips' absolute sr-only words inside the
+          scroll, or they widen the page at 320 (WCAG 1.4.10). */}
       <div data-part="chip-row" className="flex items-center gap-3">
         <ul
           role="list"
@@ -461,8 +426,6 @@ function ChipRow(props: Readonly<ClosetFiltersProps>): JSX.Element {
                 className="target flex shrink-0 items-center whitespace-nowrap rounded-pill border border-hairline px-3 py-1 text-ink aria-expanded:border-ink aria-expanded:bg-ink aria-expanded:text-ground aria-expanded:hover:bg-ink-hover aria-expanded:active:bg-ink-hover"
               >
                 <Mono step="xs">
-                  {/* The dot drawn, a comma said (owner, 2026-12-10,
-                      #1639). */}
                   <Spoken
                     shown={`${CHIP_TITLES[key]} · ${values[key].shown}`}
                     said={`${CHIP_TITLES[key]}, ${values[key].said}`}

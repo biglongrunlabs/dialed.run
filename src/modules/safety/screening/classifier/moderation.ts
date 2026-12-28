@@ -1,16 +1,10 @@
 /**
  * The moderation classifier's wire format and its threshold rule.
  *
- * **Everything here is pure**, and that is the point: it reads no bindings,
- * so the eval script on a laptop and the Worker in production run the same
- * code rather than two copies that drift. The earlier draft of this lane
- * had the eval carrying "a deliberate near-copy" of the request and the
- * parse — which the duplication gate would have caught, and which would
- * have meant a threshold measured against one implementation and enforced
- * by another.
- *
- * The key is an argument for the same reason. `./openai.ts` reads it from
- * `env`; the eval reads it from `.dev.vars`. Neither fact belongs here.
+ * **Nothing here reads a binding**, so `npm run eval:photos` and the Worker
+ * run the same code, and a threshold is measured against the implementation
+ * that enforces it. The key is an argument for the same reason:
+ * `./from-env.ts` reads it from `env`, the eval from `.dev.vars`.
  */
 import { z } from "zod";
 
@@ -18,19 +12,14 @@ import { readCappedText } from "../../../../lib/read-capped";
 import { listUpTo } from "../../../../lib/sized";
 
 /**
- * Only the categories that accept image input.
+ * Only the categories that accept image input. The model's others are
+ * **text-only**: an image scores 0 on them by construction, and reporting
+ * those zeros would imply a coverage this does not have.
  *
- * The other five — `harassment`, `harassment/threatening`, `hate`,
- * `illicit`, and `sexual/minors` — are **text-only**, so an image scores 0
- * on them by construction. Reporting those zeros would imply a coverage
- * this does not have.
- *
- * **`sexual/minors` being text-only is the important absence.** Images of
- * minors are not covered by this model at all. That is Cloudflare's CSAM
- * scanning tool, configured in the dashboard (packet §"Explicitly
- * configured outside this lane"), and the two are complements rather than
- * alternatives. Nothing in this module should ever be described as
- * covering it.
+ * **`sexual/minors` is one of them**, so images of minors are not covered by
+ * this model at all. That is Cloudflare's CSAM scanning tool, configured in
+ * the dashboard, a complement and not an alternative. Never describe
+ * anything in this module as covering it.
  */
 export const imageCategories = [
   "sexual",
@@ -79,23 +68,14 @@ export const MODERATION_MODEL = "omni-moderation-latest";
  */
 
 /**
- * The floor of the middle band: high enough to be worth a person's eye,
- * too low to hide a runner's photo over.
+ * The floor of the middle band: high enough to be worth a person's eye, too
+ * low to hide a runner's photo over. Between the floor and the hold score
+ * the photo *stays visible* and a reviewer looks at it anyway, which gives a
+ * calibration signal from real photos that `npm run eval:photos` cannot.
  *
- * **Why a band at all** (owner's call on PR #73). Two thresholds and one
- * gap between them: under the floor is published and nobody is troubled,
- * over the hold score is hidden and queued, and in between the photo
- * *stays visible* and a reviewer looks at it anyway. The middle band buys
- * calibration without charging a runner for our uncertainty. A reviewer
- * agreeing or disagreeing with a borderline score is exactly the signal
- * `npm run eval:photos` cannot produce, because the eval only ever sees
- * photos we chose.
- *
- * Half of each category's hold score, uniformly, derived rather than
- * configured so the two cannot drift into an order that makes no sense (a
- * floor above its own threshold would put every flagged photo in the
- * review band and hide nothing); `test/safety/moderation.test.ts` pins
- * that ordering.
+ * Half of each category's hold score, derived rather than configured so a
+ * floor can never sit above its own threshold, which would leave the middle
+ * band empty.
  */
 export function reviewFloorsOf(holds: CategoryScores): CategoryScores {
   return {
@@ -126,30 +106,25 @@ function moderationResponseSchema() {
     "self-harm/instructions": score,
   } satisfies Record<ImageCategory, z.ZodType>);
   const result = z.object({ flagged: z.boolean(), category_scores: scores });
-  // No `.min(1)`: the guard in `classifyImage` already refuses an empty
-  // list, and it has to — `.min(1)` narrows nothing at the type level, so
-  // the element still needs checking. Two rules for one fact meant
-  // neither could be tested, because zod rejected the empty list before
-  // the guard could see it.
+  // No `.min(1)`: `classifyImage` refuses an empty list, and has to, since
+  // `.min(1)` narrows nothing at the type level.
   return z.object({ results: listUpTo(result, RESULTS_MAX) });
 }
 
 export interface ModerationResult {
   /**
-  The model's own boolean. Recorded, never acted on — see `decide`.
+  The model's own boolean. Never acted on or stored; only the eval reports it.
   */
   flagged: boolean;
   scores: CategoryScores;
 }
 
 /**
- * Whether any category crossed its own threshold.
+ * What the scores come to: `flag` hides the photo, `review` leaves it up and
+ * asks a person, `pass` publishes it.
  *
- * **Not `result.flagged`.** That boolean is the model's policy, tuned for a
- * general-purpose chat product, and the packet's whole worry is that it
- * disagrees with ours about a sports bra. The scores are what we tune; the
- * boolean is stored beside them so the eval can report what trusting it
- * would have cost.
+ * **Not `result.flagged`.** That boolean is the model's own policy, tuned
+ * for a general-purpose chat product; the scores are what we tune.
  */
 export type ScreenDecision = "pass" | "review" | "flag";
 
@@ -176,10 +151,10 @@ export function decide(
  * caller decides what a failure means (law 5 — here it means the photo
  * stays `pending`, so its owner sees it and nobody else does).
  *
- * The image goes as a base64 data URL rather than a link. In production the
- * photos are R2 objects behind an authenticated route, so a URL OpenAI
- * could fetch is not a thing this app has. Our upload cap is 10 MB and
- * theirs is 20 MB, so base64's ~33% inflation still fits.
+ * The image goes as a base64 data URL rather than a link: a photo being
+ * screened is an R2 object behind an authenticated route, and only one
+ * that has passed is copied to the public bucket. Our upload cap is 10 MB
+ * and theirs is 20 MB, so base64's ~33% inflation still fits.
  */
 export async function classifyImage(params: {
   bytes: Uint8Array;
@@ -284,11 +259,8 @@ function scoresFrom(
  */
 function base64Of(bytes: Uint8Array): string {
   const CHUNK = 0x80_00;
-  // Counted rather than walked with a `<` on the byte length: `<` and
-  // `<=` there produce the same string, because the extra pass takes an
-  // empty subarray, so the comparison was a mutant no input could
-  // distinguish. A chunk count has no such slack — one too few truncates
-  // the photo and one too many appends nothing.
+  // A chunk count rather than a `<` on the byte length: `<` and `<=` there
+  // give the same string, so no test could tell them apart.
   const chunks = Array.from(
     { length: Math.ceil(bytes.length / CHUNK) },
     (_, index) =>

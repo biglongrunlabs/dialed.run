@@ -178,14 +178,19 @@ jobs:
       - if: steps.touched.outputs.run == 'true'
         run: npm ci --ignore-scripts
 
-      # Prints the expected values when they differ. The fix is the
-      # script's own: run `npm run pins:claude-code` and push.
+      # Exits 2 and prints the expected values when they differ. The fix is
+      # the script's own: run `npm run pins:claude-code` and push. Any other
+      # failure means it could not compare them, as when a download fails.
       - name: The pins match the action
         if: steps.touched.outputs.run == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if ! npm run --silent pins:claude-code:check; then
+          code=0
+          npm run --silent pins:claude-code:check || code=$?
+          if [ "$code" -eq 2 ]; then
             echo "::error::The Claude Code or Bun pins do not match what claude-code-action names. Run 'npm run pins:claude-code' and push."
-            exit 1
+          elif [ "$code" -ne 0 ]; then
+            echo "::error::The Claude Code and Bun pins could not be checked. The error above says why. If a download failed, re-run this job."
           fi
+          exit "$code"

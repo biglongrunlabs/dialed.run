@@ -1,6 +1,7 @@
-views {
+views '6. The runner\'s account and data' {
   dynamic view exportStory {
     title 'A runner\'s data export is built and emailed'
+    order 1
 
     include
       runner with {
@@ -146,9 +147,12 @@ views {
       '''
     }
   }
+}
 
+views '6. The runner\'s account and data / When a step is lost' {
   dynamic view exportRecovery {
     title 'When a data export is lost or fails'
+    order 1
 
     include
       cf.coreDb with {

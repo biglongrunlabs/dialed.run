@@ -29,9 +29,6 @@ export interface CallReading {
   air: Line;
 }
 
-/**
- * The reading for a Call's conditions, or nothing with no forecast.
- */
 export function callReading(
   conditions: CallConditions,
   units: Units,

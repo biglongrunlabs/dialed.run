@@ -41,11 +41,21 @@ export interface StartingValues {
 }
 
 /**
+ * What a draft's read gives it now, and whether it is still owed: its row
+ * is `pending`, however long ago it was claimed (design 480). Past the
+ * deadline F stops waiting, so `state` says the read missed, while the
+ * queue or the hourly sweep still brings its answer.
+ */
+export interface ReadFill extends StartingValues {
+  isOwed: boolean;
+}
+
+/**
  * A pasted link, answered (design 318). `unread` is a link that was not
- * read and will not be: not a link, denied, over the runner's count, or a
- * failure here. F stays hand-entry, and nothing was claimed or written.
- * Over the count, `until` is when the runner's window ends, in epoch
- * seconds: when their reads come back.
+ * read for this paste: not a link, denied, over the runner's count, or a
+ * failure here, which may still have spent one of that count. F stays
+ * hand-entry. Over the count, `until` is when the runner's window ends, in
+ * epoch seconds: when their reads come back.
  */
 export type LinkRead =
   | (StartingValues & { readId: string })
@@ -68,9 +78,8 @@ export interface ReadLinkDeps {
   queue: { send: (message: EnrichmentMessage) => Promise<unknown> };
   captureException: (error: unknown, context: Record<string, string>) => void;
   /**
-   * Safety's `isDeniedLink`, passed in: enrichment importing safety would
-   * close a cycle through ops (`EnrichmentDeps.isLandingDenied`'s reason).
-   */
+  Safety's `isDeniedLink`, handed in so a test can stand one in.
+  */
   isDenied: (url: string) => Promise<boolean>;
 }
 
@@ -127,15 +136,10 @@ export async function readProductLink(
 }
 
 /**
- * A read that gave nothing is asked again only once its first day is over:
- * one that failed, or one that finished with no name and names no product
- * (#1896). That one read a page that was not the product's, such as a
- * holding page, and would answer every later paste of the link with it.
- *
- * The day is the wait a failed product is (`requestEnrichment`). It failed on a page that
- * refused or answered nothing readable, or landed somewhere it should not
- * have, so a paste inside the day would only fetch the same page sooner:
- * the queue's retries were its retries, and nothing re-sends it.
+ * A read that gave nothing, failed or nameless (`isNamelessRead`, #1896), is
+ * asked again only once its first day is over, as a failed product is
+ * (`requestEnrichment`). Sooner, a paste would only fetch the same page, and
+ * a nameless one never asked again would answer every later paste.
  */
 function isOwedAgain(row: ReadRow, now: number): boolean {
   return (
@@ -243,19 +247,21 @@ export async function startingValuesFor(
   now = nowSeconds(),
 ): Promise<StartingValues> {
   const many = await startingValuesForMany(db, [readId], now);
-  return many.get(readId) ?? { state: "missed", values: {} };
+  const fill = many.get(readId);
+  return fill === undefined
+    ? { state: "missed", values: {} }
+    : { state: fill.state, values: fill.values };
 }
 
 /**
- * What many reads fill now, in two reads however many there are: the
- * reads, then the products the hits name. For the bulk paste's draft list
- * (24b, design 319).
+ * What many reads fill now, for the bulk paste's draft list: the reads, then
+ * the products the hits name, each in chunks and never one read at a time.
  */
 export async function startingValuesForMany(
   db: Db,
   readIds: readonly string[],
   now = nowSeconds(),
-): Promise<Map<string, StartingValues>> {
+): Promise<Map<string, ReadFill>> {
   const ids = [...new Set(readIds)];
   const rows = await readInChunks(ids, (chunk) =>
     db.select().from(linkReads).where(inArray(linkReads.id, chunk)),
@@ -267,19 +273,16 @@ async function valuesOfRows(
   db: Db,
   rows: readonly ReadRow[],
   now: number,
-): Promise<Map<string, StartingValues>> {
+): Promise<Map<string, ReadFill>> {
   const hits = await productHitsOf(db, productIdsOf(rows));
   return new Map(
-    rows.map((row): [string, StartingValues] => [
+    rows.map((row): [string, ReadFill] => [
       row.id,
-      answerFor(row, hits, now),
+      { ...answerFor(row, hits, now), isOwed: row.status === "pending" },
     ]),
   );
 }
 
-/**
-The products the reads name, for the one read of them.
-*/
 function productIdsOf(rows: readonly ReadRow[]): string[] {
   return rows
     .map((row) => row.productId)

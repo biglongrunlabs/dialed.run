@@ -1,5 +1,5 @@
 import { useRouter } from "@tanstack/react-router";
-import { useState } from "react";
+import { useId, useState } from "react";
 import type { JSX } from "react";
 
 import {
@@ -23,9 +23,14 @@ import {
  */
 function InviteAction({
   region,
+  emailId,
   onInvite,
 }: Readonly<{
   region: string;
+  /**
+  The id of the address it invites, which it is described by.
+  */
+  emailId: string;
   onInvite: () => void;
 }>): JSX.Element {
   if (isBlockedRegion(region)) {
@@ -35,6 +40,7 @@ function InviteAction({
     <button
       type="button"
       className="target font-semibold underline"
+      aria-describedby={emailId}
       onClick={onInvite}
     >
       Send invite
@@ -64,12 +70,14 @@ function RequestRow({
   decline: RowActionHandle<Shown>;
 }>): JSX.Element {
   const region = request.blockedRegion;
+  const emailId = useId();
   return (
     <li className="flex flex-col gap-2 border-b border-hairline py-4">
       <span className="flex items-baseline justify-between gap-4">
         {/* A long address wraps, so the age keeps its place (N3-09). */}
         <span className="flex min-w-0 flex-wrap items-baseline gap-2">
           <span
+            id={emailId}
             data-part="request-email"
             className="min-w-0 font-semibold wrap-anywhere"
           >
@@ -90,6 +98,7 @@ function RequestRow({
       <span className="flex gap-4">
         <InviteAction
           region={region}
+          emailId={emailId}
           onInvite={() => {
             invite.run({ id: request.id, updatedAt: request.updatedAt });
           }}
@@ -97,6 +106,7 @@ function RequestRow({
         <button
           type="button"
           className="target text-quiet underline"
+          aria-describedby={emailId}
           onClick={() => {
             decline.run({ id: request.id, updatedAt: request.updatedAt });
           }}

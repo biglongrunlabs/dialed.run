@@ -22,72 +22,19 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
+import { commandsOf, ghCommandsIn } from "./shell-commands";
+
 const LISTER = "scripts/main-mutation-runs.sh";
 const ROOTS = [".github/workflows", "scripts"];
 
-/**
-Where one shell command ends and the next begins.
-*/
-const COMMAND_END = new Set(["|", ";", "&", "(", ")"]);
 const BRANCH_FLAGS = new Set(["--branch", "-b"]);
 const BRANCH_IS_MAIN = new Set(["--branch=main", "-b=main", "-bmain"]);
 
-const REPO_FLAGS = new Set(["-R", "--repo"]);
 const LIST_VERBS = new Set(["list", "ls"]);
 const RUNS_PATH = /\/runs\b/u;
 const BRANCH_MAIN_FIELD = /\bbranch=main(?![\w.-])/u;
 const ITEM_QUOTES = /^["'`]|["'`]$/gu;
 const SCRIPT_FILE = /\.[cm]?[jt]s$/u;
-const SHELL_QUOTES = new Set(['"', "'"]);
-const SPACE = /\s/u;
-
-/**
- * A line's words as a shell would split them: quotes removed, a quoted
- * stretch kept in its word, and each command separator a word of its own.
- */
-function wordsOf(line: string): string[] {
-  const words: string[] = [];
-  let word = "";
-  let quote = "";
-  const endWord = (): void => {
-    if (word !== "") words.push(word);
-    word = "";
-  };
-  for (const char of line) {
-    if (quote !== "") {
-      if (char === quote) quote = "";
-      else word += char;
-    } else if (SHELL_QUOTES.has(char)) {
-      quote = char;
-    } else if (COMMAND_END.has(char)) {
-      endWord();
-      words.push(char);
-    } else if (SPACE.test(char)) {
-      endWord();
-    } else {
-      word += char;
-    }
-  }
-  endWord();
-  return words;
-}
-
-/**
- * Each `gh` command in a line, as the words after `gh` up to the end of
- * that command, with a leading repo flag dropped.
- */
-function ghCommandsIn(line: string): string[][] {
-  const words = wordsOf(line);
-  return words.flatMap((word, index) => {
-    if (word !== "gh") return [];
-    const after = words.slice(index + 1);
-    const end = after.findIndex((next) => COMMAND_END.has(next));
-    const command = end === -1 ? after : after.slice(0, end);
-    const [first = ""] = command;
-    if (REPO_FLAGS.has(first)) return [command.slice(2)];
-    return [first.startsWith("--repo=") ? command.slice(1) : command];
-  });
-}
 
 /**
 Do these arguments set the branch to main?
@@ -117,29 +64,6 @@ function isRunsApiOfMain([noun, ...rest]: readonly string[]): boolean {
     rest.some((word) => RUNS_PATH.test(word)) &&
     rest.some((word) => BRANCH_MAIN_FIELD.test(word))
   );
-}
-
-/**
- * A file's lines as its commands, each with the line it starts on: a line
- * ending in a backslash is joined to the next, and a line that is only a
- * `#` comment is dropped.
- */
-function commandsOf(text: string): { line: number; command: string }[] {
-  const commands: { line: number; command: string }[] = [];
-  let open: { line: number; command: string } | undefined;
-  for (const [index, raw] of text.split("\n").entries()) {
-    if (raw.trimStart().startsWith("#")) continue;
-    const isContinued = raw.endsWith("\\");
-    const piece = isContinued ? raw.slice(0, -1) : raw;
-    open =
-      open === undefined
-        ? { line: index + 1, command: piece }
-        : { line: open.line, command: `${open.command} ${piece}` };
-    if (isContinued) continue;
-    commands.push(open);
-    open = undefined;
-  }
-  return open === undefined ? commands : [...commands, open];
 }
 
 /**

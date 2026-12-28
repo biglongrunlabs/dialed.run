@@ -34,11 +34,8 @@ const LABEL_ID = "verdict-effort";
 const SOURCE_ID = "verdict-effort-source";
 
 /**
- * An effort chip, drawn as A3's chips are (round 21, ask 4: drawn at 32,
- * hit at 44), centred in its cell. Chosen, it is the
- * ink fill, with the ink tint on press until the receipt makes it
- * read-only. The focus ring is the chip's, since the radio inside it holds
- * focus, as the verdict row's cells do.
+ * An effort chip, drawn at 32 and hit at 44. The focus ring is the chip's,
+ * since the radio inside it holds focus.
  */
 const EFFORT_CHIP_BASE =
   "relative flex h-8 cursor-pointer items-center justify-center gap-1 rounded-pill border px-3 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink";
@@ -50,11 +47,9 @@ const EFFORT_CHIP_CLASS = {
 } as const;
 
 /**
- * The radio, across its chip and six pixels proud of it above and below,
- * so a pointer aimed at the chip lands on the control (`VERDICT_RADIO`'s
- * reason) and the control itself is the 44 target: the seam that
- * `target-seam` draws for a chip that is its own control, here drawn by
- * the radio, since a label's `::before` is not the radio's own box.
+ * The radio, over its chip and six pixels proud above and below, so the
+ * control itself is the 44 target: a label's `::before` (`target-seam`) is
+ * not the radio's own box.
  */
 const EFFORT_RADIO =
   "absolute inset-x-0 top-1/2 m-0 h-target w-full -translate-y-1/2 cursor-pointer appearance-none opacity-0";
@@ -65,21 +60,12 @@ function effortChipClass(isChosen: boolean, isReadOnly: boolean): string {
 }
 
 /**
- * The row: EFFORT, and beside it where a prefill came from — FROM YOUR
- * WATCH · RATED {n} OF 10, set in caps by the mono step — which is the
- * only thing that marks it as a suggestion (no new colour or style; the
- * words carry it). Spoken "Effort, Steady, from your watch, rated 6 of
- * 10": the mono line is for the eye, and the description says it in words.
- * With no watch rating standing, the kicker reads EFFORT · OPTIONAL, as
- * ANYTHING SPECIFIC? · OPTIONAL does, and the line under the chips always
- * shows (round 41 #87, G6).
+ * EFFORT, and beside it where a watch's prefill came from, the only thing
+ * that marks it as a suggestion.
  *
- * **Four native radios in a radiogroup** (#1634 A13), labelled by the
- * kicker, as the verdict row is: one of a set, heard as one, where four
- * toggles let a choice un-press another in silence. The watch's prefill is
- * the checked radio. A tap is read off the click rather than the change,
- * because a tap on the chosen one changes nothing and still counts
- * (`useEffortPick`); an arrow key's choice is a click too.
+ * Four native radios, so a choice is heard as one of a set. A tap is read
+ * off the click, not only the change: a tap on the chosen one changes
+ * nothing and still counts (`useEffortPick`).
  */
 export function EffortField({
   effort,

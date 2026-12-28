@@ -1,9 +1,9 @@
 /**
- * A visitor's address as a count keys it (SA-M11): an IPv4 address as it
- * is, an IPv6 address by its /64, the network one line is routed. Better
- * Auth's own limiter keys the same header the same way.
+ * A visitor's address as a key (SA-M11), for a count or a takedown block: an
+ * IPv4 address as it is, an IPv6 address by its /64, the network one line is
+ * routed. Better Auth's own limiter keys the same header the same way.
  *
- * Only for a count's key. Turnstile's `remoteip` wants the address itself.
+ * Only for a key. Turnstile's `remoteip` wants the address itself.
  * Text that is not an IPv6 address in hex groups is kept as it is,
  * lowercased: it can only be finer than a /64, never coarser.
  */

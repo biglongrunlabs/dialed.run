@@ -1,23 +1,16 @@
 /**
- * The same runner's other photos, for a Review row about an intimate
- * image (design 136, decision D-117; R-145 c).
+ * The same runner's other photos (D-117), for a Review row about an intimate
+ * image or a fingerprint match, and for a removal request.
  *
- * The TAKE IT DOWN Act asks for reasonable efforts on known identical
- * copies. This is the person's half: the row shows what else this runner
- * has posted, and the operator looks. The hashed half, every runner's
- * photos by fingerprint, is `photo-matches.ts` (D-142).
+ * The TAKE IT DOWN Act asks for reasonable efforts on known identical copies.
+ * This is the person's half: the operator looks. The hashed half, every
+ * runner's photos by fingerprint, is `photo-matches.ts` (D-142).
  *
- * **One select per subject, all in one batch, every filter in SQL.** The
- * runner is a subquery on the subject (a photo's kit, or the kit), so no
- * read decides what the next one asks. The subject itself is left out —
- * the row already shows it, or links its kit — and so is a kit already
- * removed. Served by an index on `outfit_entries.user_id` for the runner's
- * kits (`entries_user_created`, or `entries_user_shared_created` since
- * the window count reads them all), and by `entry_photos_idempotency`'s `entry_id` prefix for each
- * kit's photos: no scan of either table, which
- * `test/safety/other-photos.test.ts` pins with EXPLAIN. The total and the
- * runner's handle (round 38 #63a) ride on the same rows: a window count
- * taken before the limit, and a primary-key probe of `user_profiles`.
+ * **Every filter is in SQL, by index.** The runner's kits are sought by
+ * `user_id` and each kit's photos by `entry_id`, with no scan of either table,
+ * which `test/safety/other-photos.test.ts` pins with EXPLAIN. The subject
+ * itself is left out, since the row already shows it, and so is a kit already
+ * removed.
  */
 import { and, asc, eq, lte, ne, not, sql, type SQL } from "drizzle-orm";
 import type { drizzle } from "drizzle-orm/d1";
@@ -34,10 +27,9 @@ import { jsonField, jsonTable } from "../../../lib/sql/json-list";
 type Db = ReturnType<typeof drizzle>;
 
 /**
- * How many other photos a row lists. A bound rather than a courtesy: the
- * page reads one batch for every row it shows, and a runner with hundreds
- * of photos is a page nobody scrolls. The newest come first, because a
- * copy is most likely posted near the original.
+ * How many other photos a row lists: a runner with hundreds is a page nobody
+ * scrolls. The newest come first, because a copy is most likely posted near
+ * the original.
  */
 export const OTHER_PHOTOS_LIMIT = 12;
 
@@ -220,12 +212,10 @@ export function otherPhotosQuery(
 /**
  * The runner's photos, less the subject's own and any on a removed kit.
  *
- * **Private kits are listed too, on purpose** (owner, 2026-10-12, on
- * PR #188's review): there is no `audience` filter here. A copy of an
- * intimate image is no less a copy for being posted privately, and the
- * operator checking copies has to see it. The privacy policy is amended
- * to say operators may see private photos for this check (PR #182);
- * `test/safety/other-photos.test.ts` pins the inclusion.
+ * **Private kits are listed on purpose** (owner, 2026-10-12): there is no
+ * `audience` filter. A copy of an intimate image is no less a copy for being
+ * posted privately, and the privacy policy says operators may see private
+ * photos for this. `test/safety/other-photos.test.ts` pins it.
  */
 function othersWhere(subject: Subject, runner: SQL) {
   return and(
@@ -236,17 +226,15 @@ function othersWhere(subject: Subject, runner: SQL) {
 }
 
 /**
- * Whose the subject is, as a subquery: the live row's runner, or — once
- * the subject is gone — the runner the Desk's audit row recorded.
+ * Whose the subject is, as a subquery: the live row's runner, or, once the
+ * subject is gone, the runner an audit row recorded.
  *
- * **A subject can be deleted while its request waits.** A runner can
- * delete their own kit, or a Remove from the queue can take it down
- * before the request is decided, and the live read then finds nobody: the
- * row would say "No other photos from this runner." about a runner who
- * has some, which is the one thing a copy check must not say falsely. The
- * audit row (`moderation_actions.subject_owner_id`, read by
- * `moderation_actions_subject`) outlives the delete. A runner's own
- * delete leaves no audit row, so that case still finds nobody.
+ * **A subject can be deleted while its request waits.** The live read then
+ * finds nobody, and the row would say "No other photos from this runner."
+ * about a runner who has some, the one thing a copy check must not say
+ * falsely. The audit row (`moderation_actions.subject_owner_id`) outlives the
+ * delete. A runner's own delete leaves one only for a photo under review as
+ * `withdrawn.ts` says; after any other, this finds nobody.
  */
 function runnerOf(db: Db, subject: Subject): SQL {
   return sql`coalesce((${liveRunnerOf(db, subject)}), (${recordedRunnerOf(db, subject)}))`;

@@ -1,6 +1,6 @@
 /**
- * The door of `feed/entries` (design 240, 249): the names the rest of
- * `feed` and `src/server.ts` import from it.
+ * The door of `feed/entries`: what the rest of `feed` and the Desk's
+ * review-photo route import from it.
  */
 export { bandRunsInput, recentRunsInBand } from "./band-runs";
 export { bandSignalsForEntry } from "./band-signals";

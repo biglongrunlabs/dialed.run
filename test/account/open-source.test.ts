@@ -5,10 +5,13 @@ import packageJson from "../../package.json";
 import { env } from "../../src/env";
 import { newUlid } from "../../src/lib/ids";
 import {
+  iosList,
   licenceGroups,
   openSourceList,
   openSourcePage,
   toolsGroup,
+  withIosPart,
+  type IosList,
   type OpenSourceList,
 } from "../../src/modules/account/terms/open-source";
 import {
@@ -51,6 +54,43 @@ const LIST: OpenSourceList = {
     },
   ],
   licences: { MIT: "Permission is hereby granted", "OFL-1.1": "SIL OFL" },
+};
+
+/**
+An iOS app that shares two of the web's fonts and ships packages of its own.
+*/
+const WEB: OpenSourceList = {
+  ...LIST,
+  type: [
+    { name: "Plex", licence: "OFL-1.1", copyright: "2017 IBM Corp." },
+    { name: "Archivo Black", licence: "OFL-1.1", copyright: "2017 The Web" },
+    { name: "Web Only", licence: "OFL-1.1", copyright: "2020 Someone" },
+  ],
+};
+const IOS: IosList = {
+  type: [
+    { name: "Archivo Black", licence: "OFL-1.1", copyright: "2019 The App" },
+    {
+      name: "Plex",
+      licence: "OFL-1.1",
+      copyright: "2017 IBM Corp.",
+      text: "Words of its own.",
+    },
+  ],
+  packages: [
+    { name: "swift-maps", version: "1.1.0", licence: "Zlib" },
+    { name: "zlib-fork", licence: "Zlib", text: "As-is, but." },
+    { name: "kit", version: "9.1.0", licence: "MIT" },
+    { name: "kit-same", licence: "MIT", text: "permission is HEREBY granted." },
+    { name: "wordless", licence: "OFL-1.1" },
+    { name: "http", licence: "Apache-2.0", notice: "Thanks." },
+  ],
+  licences: {
+    Zlib: "This software is provided as-is",
+    MIT: "Permission is hereby granted, but.",
+    "OFL-1.1": "SIL, OFL.",
+    "Apache-2.0": "Apache's terms",
+  },
 };
 
 describe("openSourceList", () => {
@@ -188,9 +228,11 @@ describe("licenceGroups", () => {
   it("has a full name for every licence the app ships under", () => {
     // A new dependency under a licence the table does not name falls back
     // to its id, which is not wording anyone chose: this fails first.
-    const headings = licenceGroups(openSourceList()).map(
-      (group) => group.heading,
-    );
+    // The iOS app's too, so it fails when a package is added, not when the
+    // app goes out.
+    const headings = licenceGroups(
+      withIosPart(openSourceList(), iosList()),
+    ).map((group) => group.heading);
     expect(headings.toSorted((a, b) => a.localeCompare(b))).toEqual([
       "Projects under the Apache License 2.0",
       "Projects under the Blue Oak Model License 1.0.0",
@@ -227,6 +269,88 @@ describe("licenceGroups", () => {
   });
 });
 
+describe("iosList", () => {
+  it("reads the list the build wrote, and refuses a link that is not https", () => {
+    expect(iosList().type.map((piece) => piece.name)).toEqual([
+      "Archivo",
+      "Archivo Black",
+      "IBM Plex Mono",
+    ]);
+    const bad = { name: "x", licence: "MIT", project: "javascript:alert(1)" };
+    expect(() =>
+      iosList(JSON.stringify({ ...IOS, packages: [bad] })),
+    ).toThrow();
+  });
+});
+
+describe("withIosPart", () => {
+  it("lists a font both ship once, with each notice where they differ", () => {
+    const list = withIosPart(WEB, IOS);
+    expect(list.type).toEqual([
+      {
+        name: "Plex",
+        licence: "OFL-1.1",
+        copyright: "2017 IBM Corp.",
+        text: "Words of its own.",
+      },
+      {
+        name: "Archivo Black",
+        licence: "OFL-1.1",
+        copyright: "2017 The Web; 2019 The App",
+      },
+      { name: "Web Only", licence: "OFL-1.1", copyright: "2020 Someone" },
+    ]);
+  });
+
+  it("names both of Archivo Black's holders in the real lists", () => {
+    const font = withIosPart(openSourceList(), iosList()).type.find(
+      (piece) => piece.name === "Archivo Black",
+    );
+    expect(font?.copyright).toMatch(
+      /^2017 The Archivo Black Project Authors; 2019, Omnibus-Type/u,
+    );
+    expect(font?.text).toBeUndefined();
+  });
+
+  it("puts the app's packages among the rest by name, each with its own words only where its group's differ", () => {
+    const list = withIosPart(WEB, IOS);
+    expect(list.packages.map((piece) => [piece.name, piece.text])).toEqual([
+      ["argparse", undefined],
+      ["caniuse-lite", undefined],
+      // The web ships nothing with Apache's text here, so the app's stands.
+      ["http", undefined],
+      ["isbot", undefined],
+      ["jose", undefined],
+      ["kit", "Permission is hereby granted, but."],
+      ["kit-same", undefined],
+      ["photon", undefined],
+      ["react", undefined],
+      ["swift-maps", undefined],
+      ["wordless", undefined],
+      ["zlib-fork", "As-is, but."],
+    ]);
+    expect(list.packages[2]).toEqual(IOS.packages[5]);
+  });
+
+  it("keeps the web's words for a licence both ship under, and brings the text of one it has none for", () => {
+    const list = withIosPart(WEB, IOS);
+    expect(list.licences).toEqual({
+      ...LIST.licences,
+      Zlib: "This software is provided as-is",
+      "Apache-2.0": "Apache's terms",
+    });
+    expect(list.tools).toBe(WEB.tools);
+  });
+
+  it("leaves a row bare when neither list has its licence's text", () => {
+    const { packages } = withIosPart(
+      { ...WEB, packages: [] },
+      { type: [], packages: [{ name: "kit", licence: "MIT" }], licences: {} },
+    );
+    expect(packages).toEqual([{ name: "kit", licence: "MIT" }]);
+  });
+});
+
 describe("toolsGroup", () => {
   it("puts the tools under Tools we build with, with no licence text, each row keeping its licence", () => {
     expect(toolsGroup(LIST)).toEqual({
@@ -239,6 +363,20 @@ describe("toolsGroup", () => {
     });
   });
 });
+
+/**
+Every name on the page with the made-up app's list, the switch as given.
+*/
+async function namesShown(isIosAppOut?: boolean): Promise<string[]> {
+  const page = await openSourcePage(db, undefined, {
+    list: JSON.stringify(WEB),
+    ios: JSON.stringify(IOS),
+    ...(isIosAppOut !== undefined && { isIosAppOut }),
+  });
+  return page.groups.flatMap((group) =>
+    group.pieces.map((piece) => piece.name),
+  );
+}
 
 describe("openSourcePage", () => {
   it("gives a signed-out reader the groups, the notices and no bell", async () => {
@@ -255,6 +393,16 @@ describe("openSourcePage", () => {
       title: "Third-party notices",
       contents: [{ id: "weather-data", title: "Weather data" }],
     });
+  });
+
+  it("leaves out what the iOS app bundles until the app is out, then lists it", async () => {
+    // The live page: turn IS_IOS_APP_OUT on, and this line with it, before
+    // a build goes to anyone outside the team (#2141).
+    expect(await namesShown()).toEqual(await namesShown(false));
+    expect(await namesShown(false)).not.toContain("swift-maps");
+    expect(await namesShown(true)).toEqual(
+      expect.arrayContaining(["swift-maps", "kit", "react"]),
+    );
   });
 
   it("reads the real list and notices when given none, and the bell for a signed-in reader", async () => {

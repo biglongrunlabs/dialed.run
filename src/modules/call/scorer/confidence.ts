@@ -11,9 +11,8 @@ export const CONFIDENT_RUNS_IN_BAND = 6;
 
 export interface ConfidenceInput {
   /**
-   * Every verdict the runner has given, typed weather included: what the
-   * teaser's ladder counts toward `CALL_VERDICT_THRESHOLD`, and what the
-   * scorer counts too.
+   * The runner's counted verdicts, typed weather included: those on runs with
+   * settled weather. The Call tab's coverage ladder counts the same runs.
    */
   verdicts: number;
   /**

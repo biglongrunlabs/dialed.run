@@ -1,6 +1,5 @@
 /**
- * The way in, from the account side (task 126, ACC-5; round 26 #20, round
- * 27 #12): Au5's request, Turnstile's attempt read off a request, and the
+ * The way in, from the account side: Au5's request, its confirm link, and the
  * gate `modules/auth` is built with.
  */
 import type { PrimaryCoreDb } from "../../../env";
@@ -76,13 +75,10 @@ export function accessGate(
       redeemInvite(db, claim),
     isClosedAddress: (email: string) =>
       isClosedAddress(db, closedAddressSecret, email),
-    // The account exists: its invite's use is spent for good, and the
-    // published terms it was made under are recorded (ACC-6: creating the
-    // account is the acceptance) — one batch, the account's first app
-    // write. While no terms are published there is nothing to record
-    // (D-93). Better Auth makes the `user` row itself, so no batch can
-    // hold that too; a failure here leaves an account with no acceptance,
-    // which the terms prompt asks about at its first sign-in.
+    // The account's invite use is spent for good and its acceptance of the
+    // published terms recorded, in one batch. Better Auth makes the `user`
+    // row itself, so no batch can hold that too: a failure here leaves an
+    // account with no acceptance, which the terms prompt asks for at sign-in.
     confirm: async (userId: string) => {
       const now = nowSeconds();
       await db.batch([
@@ -110,45 +106,31 @@ How long an ask's confirm link works, in seconds.
 */
 export const ACCESS_CONFIRM_S = ACCESS_CONFIRM_HOURS * 60 * 60;
 
-/**
-Where an ask's confirm link opens, on the app's own origin.
-*/
 export function accessConfirmUrl(origin: string, token: string): string {
   return `${origin}/account/confirm-access?token=${token}`;
 }
 
 /**
- * Au5 · Request access. Turnstile first; then, on a real deployment, a
- * limit per visitor address (`rate_limits`, kind `access`), so a script
- * cannot fill the table even with a solved challenge, and a visitor past
- * it writes nothing at all. Then the ask is kept, unconfirmed, with the
- * hash of a fresh token, and its link is sent to the address it names:
- * on a real deployment only within that address's confirm links for the
- * day (`access-confirm-to`), counted in one batch with the ask's
- * insert. Nothing reaches D7 until the link is opened
+ * Au5 · Request access. The order matters. A repeat is found before the
+ * visitor's count, so a retry is not refused as one too many. A request with no
+ * token to check is refused before the count, so it writes nothing. The count
+ * (`rate_limits`, kind `access`) comes before Turnstile's check, so a visitor
+ * past it costs no call out.
+ *
+ * The ask is kept unconfirmed with the hash of a fresh token, and its link goes
+ * to the address it names, on a real deployment only within that address's links
+ * for the day (`access-confirm-to`). Nothing reaches D7 until the link is opened
  * (`confirmAccessAsk`).
  *
- * `blockedRegion` is the gate's answer for the request
- * (`blockedRegionOf`), read by the caller and required here, so no caller
- * can leave it out. It is kept on the ask, as the ask was placed, for D7
- * and the receipt the link opens.
+ * `blockedRegion` is required, so no caller can leave the gate's answer out.
  *
- * The link is sent after the answer, like an email change's (SA-L18: it
- * carries a live token, so no outbox row may hold it): a send that fails
- * is reported, and asking again from a fresh form is the retry.
+ * The link is sent after the answer and never through the outbox: it carries a
+ * live token, which no row may hold (SA-L18). A send that fails is reported, and
+ * asking again from a fresh form is the retry.
  *
- * `idempotencyKey` is Au5's form's (law 8b, #1280), minted when it mounts:
- * a request sent again with it, to the same address, keeps nothing more,
- * counts nothing more and sends nothing more, and answers the same. A
- * repeat is found before the visitor's count, so a retry of a fifth
- * request is not refused as a sixth, and a repeat that races its first
- * is caught by the ask's guarded insert. The marketing site's form sends
- * none, and each of its requests is new.
- *
- * The visitor's count comes before Turnstile's check, and counts a
- * request Turnstile then refuses: a visitor past it costs no call out. A
- * request with no token to check is refused before the count, as
- * Turnstile would refuse it, so it writes nothing.
+ * `idempotencyKey` (law 8b): the same key and address keeps one ask and sends
+ * one link. A repeat that races its first is caught by the ask's guarded insert.
+ * The marketing site's form sends no key, so each of its requests is new.
  */
 export async function requestAccess(
   db: PrimaryCoreDb,
@@ -258,15 +240,11 @@ function unsentHash(askId: string): string {
 }
 
 /**
- * `keptAskReceipt`, on a real deployment: the address's count follows the
- * insert in its batch, and where that count refused the ask, the ask is
- * kept only as a marker. Its note and region go, and its token's hash is
- * one no token has, so it sends nothing, confirms nothing and counts
- * toward nothing. It stays for its retry, which finds it as a repeat and
- * answers as a kept ask's retry does, and the daily sweep and the
- * address's purge take it as they take any ask. An ask with no key (the
- * marketing site's form) has no retry to find it, so it is not kept at
- * all: nothing of the address stays for it.
+ * `keptAskReceipt`, on a real deployment: the address's count rides the insert's
+ * batch. An ask that count refuses is kept only as a marker, with no note, no
+ * region and a hash no token has, so its retry still finds it as a repeat and
+ * gets the same answer. An ask with no key has no retry to find it, so it is
+ * deleted and nothing of the address stays.
  */
 async function countedAskReceipt(
   db: Db,
@@ -326,10 +304,8 @@ async function sendConfirmLink(
 }
 
 /**
- * A confirm link's answer: today's "You're on the list" receipt, for the
- * address the ask named and as it was placed, or a link that matches no
- * ask still within its 48 hours. The address is the link's own: only its
- * inbox was sent the token.
+ * A confirm link's answer: the receipt, or no ask still inside its window. The
+ * address is safe to show: only its inbox was sent the token.
  */
 export type AccessConfirmResult =
   | {
@@ -340,20 +316,14 @@ export type AccessConfirmResult =
   | { readonly status: "not_found" };
 
 /**
- * An ask's confirm link, opened: the address is proved, and the ask
- * becomes the address's access request. The first confirmed ask's note
- * and place stand while the request is pending or invited: a repeat
- * changes nothing. A declined address confirmed again is pending again,
- * with that ask's note and place. On a real deployment an address takes
- * `ACCESS_ASKS_PER_ADDRESS_PER_DAY` confirmed asks a day (`access-to`);
- * one past them changes nothing and answers the same receipt.
+ * An ask's confirm link, opened: the address is proved, and the ask becomes the
+ * address's access request (`upsertRequest`). On a real deployment an address
+ * past its confirmed asks for the day (`access-to`) gets the same receipt, and
+ * its request stays as it was.
  *
- * A link works for `ACCESS_CONFIRM_S` from its ask, and past them answers
- * as an unknown link. A second open of a link answers the same receipt
- * and writes nothing, whether it comes later or at the same time (a mail
- * scanner and the runner, a double press): the confirm is guarded on the
- * ask being unconfirmed, and the count and the request follow it in its
- * batch, so only the open that confirms counts (#1279, #1411).
+ * A second open, later or at the same moment (a mail scanner and the runner),
+ * answers the same receipt and writes nothing: the count and the request follow
+ * the guarded confirm in its batch, so only the open that confirms counts.
  */
 export async function confirmAccessAsk(
   db: PrimaryCoreDb,

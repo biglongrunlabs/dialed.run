@@ -1,16 +1,12 @@
 /**
- * Turnstile's server half (OPS-5, audit §3.6): is this token a real,
- * unspent challenge answer for our site? One `siteverify` call.
+ * Turnstile's server half: is this token a real, unspent challenge answer
+ * for our site? One `siteverify` call.
  *
- * **Fails closed, on every path.** A missing token, a missing secret, a
- * slow or unreachable upstream and a body that does not parse all refuse,
- * because the check exists to stop a script and a script is exactly what
- * benefits from a check that opens when it breaks. The cost is that a
- * Turnstile outage blocks sign-up; the shell below reports those so a
- * person finds out (law 6).
- *
- * The widget is `ui/Turnstile.tsx`. Placing both on sign-up and request
- * access is task 126's.
+ * **Fails closed, on every path**: a missing token or secret, a slow or
+ * unreachable upstream, a body that does not parse. The check exists to
+ * stop a script, which is what gains when a check opens as it breaks. So a
+ * Turnstile outage blocks sign-up, and `verifyTurnstileToken` reports it
+ * (law 6). The widget is `ui/Turnstile.tsx`.
  */
 import type { TurnstileAction } from "../../../lib/turnstile-actions";
 import { isCheckableToken } from "../../../lib/turnstile-token";
@@ -46,7 +42,7 @@ The longest name a host has.
 export const HOSTNAME_MAX = 253;
 
 /**
-The longest action read: twice the longest a widget of ours is given.
+The longest action read: well past any name in `TURNSTILE_ACTIONS`.
 */
 export const ACTION_MAX = 64;
 
@@ -110,10 +106,11 @@ function refuse(
 
 /**
  * What a server function knows about the attempt: the token, the
- * visitor's address when it has one, the hostname the request came in
- * on, which the challenge must have been solved on too, and the form's
- * action, which it must have been solved for (`undefined`: a form whose
- * action this repo does not name, the marketing site's).
+ * visitor's address when it has one, the hostname the challenge must have
+ * been solved on (the request's own, or the marketing site's for its
+ * form), and the form's action, which it must have been solved for
+ * (`undefined`: a form whose action this repo does not name, the marketing
+ * site's).
  */
 export interface TurnstileAttempt {
   readonly token: string | undefined;

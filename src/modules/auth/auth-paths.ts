@@ -35,7 +35,7 @@ function pathOf(endpoint: unknown): string | undefined {
 
 /**
  * The values a `:name` segment may take, by name. A name with no entry
- * takes none, so its path is served only by an exact match.
+ * takes none, so a path that holds it is never served.
  */
 export type SegmentValues = Readonly<Record<string, readonly string[]>>;
 

@@ -16,46 +16,26 @@ import {
 } from "./form";
 import type { FieldProps } from "./use-form-submit";
 
-/**
- * What Find found: one place at least, read from the answer's own type.
- */
 type FoundPlaces = Extract<CityLookup, { kind: "found" }>["places"];
 
-/**
- * The hint under the city field (round 26 #12): it asks for the part that
- * tells one Portland from another, and says nothing is used unseen.
- */
 export const CITY_HINT =
   "Add the state or country. We'll show you the place we found before we use it.";
 
 /**
- * The lookup itself failed — the `NOT FOUND YET` band (round 26 #12):
- * *"That band means the service failed. The field message means the city
- * doesn't exist, and that's the difference between them."*
+ * The lookup itself failed. A city that does not exist is a field message
+ * instead.
  */
 const LOOKUP_FAILED = {
   kicker: "Not found yet",
   message: "Couldn't look that up.",
 };
 
-/**
-What the status region says when the lookup fails: the band's words.
-*/
 const LOOKUP_FAILED_SAID = `${LOOKUP_FAILED.kicker}. ${LOOKUP_FAILED.message}`;
 
-/**
-What the status region says when Find finds a place.
-*/
 function weatherFor(place: string): string {
   return `Weather for ${place}.`;
 }
 
-/**
- * What the status region says for what Find found: one city is "Weather
- * for {city}."; several, how many and that each has its own Use this;
- * more than Find offers, that there are more and what narrows them
- * (#967, Design 410 #1654; the owner's words, 2026-12-06).
- */
 function foundSaid(places: FoundPlaces, hasMore: boolean): string {
   const [first] = places;
   if (hasMore) {
@@ -71,26 +51,18 @@ type LookUp = (input: {
 }) => Promise<CityLookup>;
 
 /**
- * The typed city, found and confirmed before it is used (round 26 #12):
- * the field and **Find** beside it; Find shows each city the typed place
- * could be (#967, up to five) as "Weather for {city}" with **Use this**;
- * nothing is saved until Use this. The same field on O1 and on Your conditions, which is why it
- * lives in `ui/`: what Use this *does* is the caller's (`onUse`) — O1 makes
- * it the chip, Your conditions saves it.
+ * The typed city, found and confirmed before it is used: nothing is saved
+ * until Use this, and what that does is the caller's (`onUse`).
  *
- * **Enter means Find, never the surrounding form's submit.** On O1 the
- * field sits inside the calibration form, whose submit is Next; a runner
- * pressing Enter in the city field is asking where the city is.
+ * **Enter means Find, never the surrounding form's submit**: on O1 the field
+ * sits inside a form whose submit is Next.
  *
- * The field's own messages — nothing typed, a place that does not exist —
- * are field messages, because the fix is in the field. A lookup that
- * failed is the band, because it is not. A message the caller holds
- * (O1's "Press Find, or clear the field to skip.") shows when the field
- * has none of its own.
+ * Nothing typed or no such place is a field message, because the fix is in the
+ * field; a failed lookup is the band. `error`, the caller's message, shows
+ * when the field has none of its own.
  *
- * Typing again clears what Find last said: a stale "Weather for" under a
- * name that has since changed would be Use this pointing at the wrong
- * place.
+ * Typing again clears what Find found, or Use this would point at a place the
+ * name no longer matches.
  */
 export function CityFinder({
   name,
@@ -124,20 +96,17 @@ export function CityFinder({
   */
   using?: boolean | undefined;
   /**
-  A line under the finder, where the caller has one (R55·216: what Use
-  this will do with the place). It gives way while the field has a
-  message of its own, or the lookup failed: under "not found" or NOT FOUND
-  YET it would be a promise about a place nobody found (R58·287).
-  */
+   * A line under the finder. Held back while the field has a message or the
+   * lookup failed, when it would be a promise about a place nobody found.
+   */
   footnote?: ReactNode;
   /**
   The screen's one status region (Accessibility Contract rule 08).
   */
   announce: (status: string) => void;
   /**
-   * What that region is saying now, where the caller keeps it: a drawn
-   * sentence it is saying is hidden from a reader, so it is heard once
-   * (#1123, the owner's rule of 2026-12-03). Without it nothing is hidden.
+   * What that region is saying now: the same sentence, drawn, is then hidden
+   * from a reader, so it is heard once.
    */
   saying?: string | undefined;
 }>): JSX.Element {
@@ -146,17 +115,11 @@ export function CityFinder({
   const [message, setMessage] = useState<string>();
   const [hasFailed, setHasFailed] = useState(false);
 
-  /**
-  A field message, said in the status region too — it is the answer.
-  */
   function say(sentence: string): void {
     setMessage(sentence);
     announce(sentence);
   }
 
-  /**
-  The lookup failed: the band, and the same words in the status region.
-  */
   function fail(): void {
     setHasFailed(true);
     announce(LOOKUP_FAILED_SAID);
@@ -202,10 +165,8 @@ export function CityFinder({
 
   const surrounding = field?.(name);
   const shown = message ?? error;
-  // The description is `TextField`'s to build: it is handed `shown` as its
-  // error, so it names the message (by its per-instance id, R-165) while
-  // one shows and the hint otherwise. A second pointer from here would only
-  // ever repeat that id, or name one nothing wears.
+  // `TextField` builds the description from `error` and `hint`; a second
+  // pointer from here would repeat that id or name a missing one.
   const own = (): FieldProps => ({
     name,
     readOnly: (surrounding?.readOnly ?? false) || isFinding,
@@ -220,11 +181,8 @@ export function CityFinder({
 
   return (
     <div data-part="city-finder" className="flex flex-col gap-3">
-      {/* Enter anywhere in here is Find. The field and Find are the only
-          controls inside, and Enter on Find already meant Find — taking it
-          here as well stops it reaching the surrounding form's submit.
-          `presentation`: it only catches what bubbles, and is no control
-          itself. */}
+      {/* Enter anywhere in here is Find, and must not reach the surrounding
+          form's submit. `presentation`: it only catches what bubbles. */}
       <div
         role="presentation"
         onKeyDown={(event: KeyboardEvent<HTMLDivElement>) => {
@@ -247,8 +205,6 @@ export function CityFinder({
           hint={CITY_HINT}
           autoComplete="address-level2"
           action={
-            // The secondary's hairline edge (R58·308: the ink-edged pill
-            // is not a kind), at the field's own height beside it.
             <button
               type="button"
               data-part="find"
@@ -292,30 +248,18 @@ export function CityFinder({
   );
 }
 
-/**
-What Find found: the cities it offers, and whether more matched.
-*/
 interface Found {
   readonly places: FoundPlaces;
   readonly hasMore: boolean;
 }
 
-/**
-What the cards under Find share: whether a save is in flight, and what
-pressing a city's Use this does.
-*/
 interface Choosing {
   readonly using: boolean;
   readonly onUse: (place: FoundPlace) => void;
 }
 
 /**
- * What Find found, with Use this: nothing is saved until it is pressed
- * (round 26 #12). One city is one sentence and its Use this. Several are
- * rows in Find's order, each the city's name and its own Use this, and
- * under them how to narrow the list: when more matched than Find offers,
- * a state or country (Design 410, #1654; the owner accepted the words,
- * 2026-12-06).
+ * What Find found. Nothing is saved until Use this is pressed.
  */
 function ResolvedCard({
   found,
@@ -357,22 +301,14 @@ function ResolvedCard({
   );
 }
 
-/**
-What Find says under what it found, for a place it did not offer.
-*/
 const NOT_IT = "Not it? Add more to the name.";
 
-/**
- * What Find says under the rows when more matched than it offers (Design
- * 410, #1654; owner, 2026-12-06).
- */
 const MORE_PLACES =
   "More places match. Add a state or country, like “Portland, Maine”.";
 
 /**
- * The one city Find found (round 26 #12; R58·294): "Weather for {city}",
- * named as the chip it turns into names it, its Use this, and the hint
- * beside the button. What Use this hands on is still Find's own string.
+ * The one city Find found, named as the chip it turns into names it. Use this
+ * still hands on Find's own string.
  */
 function FoundSentence({
   found,
@@ -409,10 +345,6 @@ function FoundSentence({
   );
 }
 
-/**
- * One of several cities Find found (Design 410, #1654): the city's name
- * in bold, then "Region · Country", and its own Use this.
- */
 function FoundRow({
   found,
   using,
@@ -474,10 +406,6 @@ function isSaid(
   return message !== undefined && saying === message;
 }
 
-/**
- * The caller's footnote, unless the field has a message of its own or the
- * lookup failed (R58·287).
- */
 function unlessAnswered(
   message: string | undefined,
   hasFailed: boolean,

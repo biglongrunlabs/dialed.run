@@ -1,17 +1,10 @@
 /**
- * `/open-source` (plan C9; round 29 #9; D-137): every open-source piece
- * the app ships, grouped by licence, and the notices for what it vendors.
+ * `/open-source`'s groups and notices, read on the server from two bundled
+ * files, so neither rides in the client bundle. `scripts/open-source-list.ts`
+ * writes the list at every build.
  *
- * **Both texts are files, bundled as strings and read here on the
- * server**, as the legal pages' are (`./legal`): `open-source-list.json`,
- * which `scripts/open-source-list.ts` writes from the bundles' licence
- * reports and the font licence at every build (design 151), and `docs/legal/third-party-notices.md`.
- * The page receives rows, never the files, so neither rides in the client
- * bundle.
- *
- * The list is a file this repo writes, but it is still parsed rather than
- * trusted: a project link that is not `https://` would otherwise reach an
- * `href`.
+ * The list is ours but still parsed: a project link that is not `https://`
+ * would otherwise reach an `href`.
  */
 import { z } from "zod";
 
@@ -19,7 +12,9 @@ import notices from "../../../../docs/legal/third-party-notices.md?raw";
 import type { BellState } from "../../notifications";
 import { readerBellState } from "./legal";
 import { headingId, parseLegalDoc, type LegalDoc } from "./legal-markdown";
+import iosSource from "../open-source-ios.json?raw";
 import listSource from "../open-source-list.json?raw";
+import { sameWords } from "./licence-text";
 import type { LicenceGroup } from "./open-source-search";
 
 type Db = Parameters<typeof readerBellState>[0];
@@ -34,21 +29,92 @@ const pieceSchema = z.object({
   text: z.string().min(1).optional(),
 });
 
-const listSchema = z.object({
+const shippedSchema = z.object({
   type: z.array(pieceSchema),
   packages: z.array(pieceSchema),
-  tools: z.array(pieceSchema),
   licences: z.record(z.string(), z.string()),
+});
+
+const listSchema = shippedSchema.extend({
+  tools: z.array(pieceSchema),
 });
 
 export type OpenSourceList = z.infer<typeof listSchema>;
 type Piece = z.infer<typeof pieceSchema>;
 
-/**
-The list as the build wrote it.
-*/
 export function openSourceList(source: string = listSource): OpenSourceList {
   return listSchema.parse(JSON.parse(source));
+}
+
+/**
+ * Whether a build of the iOS app has gone to anyone outside the team. The
+ * page says what the app ships, so it leaves the iOS part out until then.
+ * Turn it on, and deploy, before that build is sent (#2141).
+ */
+const IS_IOS_APP_OUT = false;
+
+/**
+What the iOS app bundles (#2141, design 414).
+*/
+export type IosList = z.infer<typeof shippedSchema>;
+
+/**
+The iOS app's list, a third bundled file, as the build wrote it.
+*/
+export function iosList(source: string = iosSource): IosList {
+  return shippedSchema.parse(JSON.parse(source));
+}
+
+/**
+ * An iOS row in the web's group: with its licence's words only where they
+ * differ from the ones that group shows.
+ */
+function besideTheWeb(piece: Piece, web: OpenSourceList, ios: IosList): Piece {
+  const { text, ...row } = piece;
+  const shown = web.licences[piece.licence];
+  const words = text ?? ios.licences[piece.licence];
+  const isSaid =
+    shown === undefined
+      ? text === undefined
+      : words === undefined || sameWords(words) === sameWords(shown);
+  return isSaid ? row : { ...row, text: words };
+}
+
+/**
+ * One font as both apps ship it: each notice, where the two differ. The
+ * app takes its files from upstream and the web takes Google Fonts', and
+ * Archivo Black's two sources name different holders.
+ */
+function withBothNotices(web: Piece, ios: Piece | undefined): Piece {
+  return ios === undefined || ios.copyright === web.copyright
+    ? { ...web, ...ios }
+    : {
+        ...web,
+        ...ios,
+        copyright: `${String(web.copyright)}; ${String(ios.copyright)}`,
+      };
+}
+
+/**
+ * The list with what the iOS app bundles among the rest, unlabelled. Every
+ * font in it is one the web serves too: the generator throws on another.
+ */
+export function withIosPart(
+  list: OpenSourceList,
+  ios: IosList,
+): OpenSourceList {
+  const rows = (pieces: readonly Piece[]) =>
+    pieces.map((piece) => besideTheWeb(piece, list, ios));
+  const fonts = new Map(rows(ios.type).map((font) => [font.name, font]));
+  return {
+    ...list,
+    type: list.type.map((font) => withBothNotices(font, fonts.get(font.name))),
+    packages: [...list.packages, ...rows(ios.packages)].toSorted((a, b) =>
+      a.name.localeCompare(b.name),
+    ),
+    // The web's words stand for a group both ship under.
+    licences: { ...ios.licences, ...list.licences },
+  };
 }
 
 /**
@@ -63,10 +129,9 @@ const LICENCE_NAMES: Readonly<Record<string, string>> = {
 };
 
 /**
- * A licence's full name, as it reads after "Projects under the"
- * (R61·331): the name SPDX publishes for the id, and for the FIT SDK's
- * own licence, its agreement's title. Proper names keep their own
- * spelling of "License".
+ * A licence's full name, as it reads after "Projects under the": SPDX's name
+ * in a plainer form where that has a quoted variant or a "The", or the FIT
+ * SDK's agreement title.
  */
 const LICENCE_FULL_NAMES: Readonly<Record<string, string>> = {
   "@garmin/fitsdk licence": "FIT Protocol License Agreement",
@@ -117,9 +182,8 @@ function groupsOf(
 }
 
 /**
- * The page's groups: the type first, "because it's the part the runner
- * actually sees", then the packages' licences, largest first and by name
- * where two are the same size.
+ * The page's groups: the type first, then the packages' licences, largest
+ * first.
  */
 export function licenceGroups(list: OpenSourceList): readonly LicenceGroup[] {
   const packages = groupsOf(list.packages, list.licences, "licence").toSorted(
@@ -128,10 +192,6 @@ export function licenceGroups(list: OpenSourceList): readonly LicenceGroup[] {
   return [...groupsOf(list.type, list.licences, "type"), ...packages];
 }
 
-/**
- * "Tools we build with" (design 151; round 40 #82): the tools that build the app and do not ship
- * in it, under one heading, each row naming its licence.
- */
 export function toolsGroup(list: OpenSourceList): LicenceGroup {
   return {
     id: "tools-we-build-with",
@@ -146,23 +206,25 @@ export function toolsGroup(list: OpenSourceList): LicenceGroup {
 export interface OpenSourcePage {
   readonly groups: readonly LicenceGroup[];
   readonly tools: LicenceGroup;
-  /**
-  The vendored material and the credits (D-137).
-  */
   readonly notices: LegalDoc;
-  /**
-   * The bell for a signed-in reader, who reads in the signed-in shell;
-   * `undefined` for a signed-out one.
-   */
   readonly bellState: BellState | undefined;
 }
 
 export async function openSourcePage(
   db: Db,
   userId: string | undefined,
-  source: { readonly list?: string; readonly notices?: string } = {},
+  source: {
+    readonly list?: string;
+    readonly ios?: string;
+    readonly notices?: string;
+    readonly isIosAppOut?: boolean;
+  } = {},
 ): Promise<OpenSourcePage> {
-  const list = openSourceList(source.list);
+  const written = openSourceList(source.list);
+  const list =
+    (source.isIosAppOut ?? IS_IOS_APP_OUT)
+      ? withIosPart(written, iosList(source.ios))
+      : written;
   return {
     groups: licenceGroups(list),
     tools: toolsGroup(list),

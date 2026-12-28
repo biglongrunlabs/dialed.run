@@ -1,26 +1,17 @@
 /**
- * A garment's photo taken down by a person: a Remove, which tells its
- * owner (R-167, design 159), or a quarantine as suspected CSAM, which
- * tells nobody (design 157, D-70) — the closet's half of `moderation.ts`,
- * for the one photo a garment has.
+ * A garment's photo taken down by a person: a Remove, which tells its owner,
+ * or a quarantine as suspected CSAM, which tells nobody (D-70). A garment
+ * photo reaches no other runner, but it is hosted here, so it owes the same
+ * statement of reasons, or the same preservation, as a kit photo.
  *
- * A garment photo reaches no other runner, but it is hosted here all the
- * same, and an operator who has seen it break the rules — through the
- * classifier's queue, the D-147 fingerprint hold, or a copy search — owes
- * its owner the same statement of reasons as for a kit photo, and, for
- * apparent CSAM, the same report and year of preservation.
+ * **The same order as a kit's** (`moderation.ts`): a quarantine copies every
+ * object of the photo's version first, so a failed copy stops the removal;
+ * then one batch writes the takedown, its record and the debt owing storage
+ * the photo's delete (law 8c); and once a quarantine's record has landed, the
+ * backup's copies go. The garment itself stays.
  *
- * **The same order as a kit's**: a quarantine copies every object under
- * the photo's version to `quarantine/…` first, so a failed copy stops the
- * removal; then one batch clears the photo from the garment, settles its
- * review, deletes its screenings and writes the audit row — with the
- * locked record for a quarantine, or the owner's bell row and email debt
- * for a Remove — and the photo's prefix is owed a delete (law 8c). Once a
- * quarantine's record lands, the photo backup's copies of the version
- * are deleted. The garment itself stays: the photo was the content.
- *
- * In feed beside the kit's, not in closet or safety: it shares
- * `moderation.ts`'s outbox commit, and safety may not import ops.
+ * In feed beside the kit's: it uses feed's `commit`, and safety imports
+ * nothing from feed.
  */
 import { and, eq, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
@@ -92,7 +83,7 @@ export interface GarmentModeration {
 }
 
 /**
-`openSubject`'s hold on a Review row, as a takedown carries it.
+A hold on what a takedown answers: a Review row (`openSubject`) or a removal request (`stillPendingHold`).
 */
 export interface HeldTo {
   readonly statement: BatchItem<"sqlite">;
@@ -285,13 +276,11 @@ async function garmentWithPhoto(db: Db, itemId: string) {
 type Found = NonNullable<Awaited<ReturnType<typeof garmentWithPhoto>>>;
 
 /**
- * A statement that fails the takedown's whole batch unless the garment
- * still has the photo version the decision was made on, read when the
- * batch runs: it would set the garment's visibility, which may not be
- * empty, to nothing (a column this module already writes). First in the batch after any Review hold, so a photo its
- * owner replaced since is never cleared, forgotten or announced in the
- * old one's name. A garment deleted since matches nothing and refuses
- * nothing: the owner's delete already took its rows.
+ * A statement that fails the takedown's whole batch unless the garment still
+ * has the photo version the decision was made on: otherwise it sets the NOT
+ * NULL visibility to null. So a photo its owner replaced since is never
+ * cleared or announced. Ahead of the clear, which changes the key it reads. A
+ * garment deleted since matches nothing.
  */
 function versionHeld(db: Db, { item, photoKey }: Found) {
   const sameVersion = sql`${wardrobeItems.photoKey} = ${photoKey}`;
@@ -383,15 +372,12 @@ async function quarantineWrites(
 }
 
 /**
- * The Remove's batch (R-167, design 159): the takedown, the fingerprint an
- * intimate image keeps (D-147), and the owner told — the bell row and the
- * email, in the owner's words (2026-10-26). The email names the rule and
- * who decided, read before the batch settles the review that says whether
- * the automatic check flagged it.
+ * The Remove's batch: the takedown, the fingerprint an intimate image keeps
+ * (D-147), and the owner told. Whether the automatic check flagged it is read
+ * before the batch settles the review that says so.
  *
- * The bell row is raised rather than inserted: its subject is the garment,
- * and a later photo on the same garment can be removed too. The email is
- * deduplicated by the photo's version for the same reason.
+ * The bell row is raised, not inserted, and the email is deduplicated by the
+ * photo's version, because a later photo on the garment can be removed too.
  */
 async function removalWrites(db: Db, input: GarmentModeration, found: Found) {
   const { item, photoKey } = found;

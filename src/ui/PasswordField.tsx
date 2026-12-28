@@ -7,16 +7,11 @@ import { describedByFor } from "./use-form-submit";
 import type { FieldProps } from "./use-form-submit";
 
 /**
- * The password field: the Form Contract's field with a Show control
- * inside the box (Au1–Au7 all draw it), and every "Current password"
- * on Settings › Account (P1-02).
+ * The Form Contract's field with a Show control inside the box. `FormField`
+ * rather than `TextField` because the box holds two things, so the input's
+ * attributes are set here from `field()`.
  *
- * `FormField` rather than `TextField` because the box holds two things;
- * every attribute `TextField` would have set is set here from the same
- * `field()` helper, which is the part a hand-rolled field loses.
- *
- * `focusOnArrival` is Au7's *"focus in Password"*: the email is already
- * there, so the password is the one thing left to type.
+ * `focusOnArrival` is for a log-in whose email is already filled (Au7).
  */
 export function PasswordField({
   name = "password",
@@ -32,8 +27,8 @@ export function PasswordField({
   labelEnd,
 }: Readonly<{
   /**
-   * The field's name and id: `password` everywhere but Change password,
-   * which asks for the current one too (ACC-7).
+   * The field's name and id. `currentPassword` where a form asks for the
+   * current one.
    */
   name?: string | undefined;
   label: string;
@@ -55,11 +50,8 @@ export function PasswordField({
   labelEnd?: ReactNode;
 }>): JSX.Element {
   const [isShown, setIsShown] = useState(false);
-  // Arrival is once. An inline callback ref here was a new function on
-  // every render, so React re-ran it on every keystroke anywhere on the
-  // page and pulled the cursor out of Email into Password mid-word. Held
-  // stable, React calls it when the input mounts (and hands it `null` on
-  // the way out) — and again only if `focusOnArrival` itself changes.
+  // Held stable: an inline callback ref is new on every render, so React would
+  // re-run it on each keystroke and pull the cursor here from Email.
   const focusOnArrivalRef = useCallback(
     (node: HTMLInputElement | null) => {
       if (focusOnArrival) node?.focus();
@@ -90,13 +82,9 @@ export function PasswordField({
         }}
         className="w-full border-none bg-transparent"
       />
-      {/* The 44px target must not grow the box (task 126 PR B: it made
-            the field 70 tall against a text field's 50). The box has no
-            vertical padding (plan 161, step 6), so `self-stretch` makes the
-            toggle's own box the full 48 inside the border, and
-            `min-h-field` holds the box at 50. The hit area is
-            the element itself, at least 44 each way (Accessibility 03:
-            "pad the target, not the glyph"), with no pseudo-element. */}
+      {/* The 44px target must not grow the box: the box has no vertical
+          padding, so `self-stretch` gives the toggle its full inner height.
+          The hit area is the element itself, with no pseudo-element. */}
       <button
         type="button"
         aria-controls={name}
@@ -108,9 +96,8 @@ export function PasswordField({
         }}
         className="target shrink-0 cursor-pointer self-stretch border-none bg-transparent p-0 text-small font-semibold text-ink"
       >
-        {/* The visible word and nothing more (R57·255): the name holds
-            only what is on screen; the label it is described by says
-            which field it shows. */}
+        {/* The name holds only what is on screen; the description says which
+            field. */}
         {isShown ? "Hide" : "Show"}
       </button>
     </FormField>

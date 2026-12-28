@@ -114,12 +114,10 @@ function asCategory(hint: string | undefined): string | undefined {
 }
 
 /**
- * One typed column the ladder can fill: how to read it off the row, and how
- * to find it in the ladder's output. `find` hands back the comparable cell
- * *and* the write, together, so the write is only ever built from a value
- * that exists — there is no "apply the composition" that has to ask again
- * whether there was one. For the composition the cell is `verbatim` and the
- * write covers both columns, because they move together or not at all.
+ * One typed column the ladder can fill. `find` hands back the comparable
+ * cell *and* its write together, so a write is only ever built from a value
+ * that exists. The composition's cell is `verbatim` and its write covers
+ * both columns, which move together.
  */
 interface Found {
   cell: Cell;
@@ -161,10 +159,11 @@ function plain<T extends Cell>(
 }
 
 /**
- * The fields whose finding fits its column as found: same name on both
- * sides, and a value the column takes. Weight, fabric, layer, type and
- * the two flags are this; the composition and the category hint are not,
- * since each is turned into something else on the way in.
+ * The fields whose finding fits its column by type: same name on both
+ * sides, and a value the column takes. The composition is left out, since
+ * its finding is an object. The category hint is not, but it is not to be
+ * written with `sameNamed`: any string would go in, where `COLUMNS` maps
+ * it to a garment category first.
  */
 type SameNamed = {
   [K in keyof ExtractedProduct & keyof ProductRow]-?: NonNullable<
@@ -218,7 +217,6 @@ const COLUMNS: readonly Column[] = [
       patch.categoryHint = category;
     },
   ),
-  // Design 318: what the page says the product is and how it is worn.
   sameNamed("type"),
   sameNamed("layer"),
 ];
@@ -230,10 +228,8 @@ export interface ApplyReport {
 }
 
 /**
- * The case table above, one row of it — answered as the report bucket the
- * column lands in, so the answer is observable rather than an intermediate
- * word that two buckets could share.
- */
+The case table above, one row of it, as the report bucket the column lands in.
+*/
 function verdictFor(
   current: Cell | null,
   written: Cell | undefined,
@@ -245,7 +241,7 @@ function verdictFor(
 }
 
 /**
-Thrown when the row changed under us; the job is safe to run again.
+Thrown when another extraction wrote the ledger first; the job is safe to run again.
 */
 export class ExtractionConflictError extends Error {
   constructor(productId: string) {

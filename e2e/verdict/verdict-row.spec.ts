@@ -272,22 +272,21 @@ async function expectBracketsFrameCell(
 
 test("the five verdict buttons sit in one row at 390 and at 1280", async ({
   page,
+  afterwards,
 }) => {
   const ids = { itemId: newUlid(), runId: newUlid(), entryId: newUlid() };
+  afterwards(() => removeEntry(ids));
+
   await seedEntry(ids);
 
-  try {
-    for (const viewport of [PHONE, DESK]) {
-      await page.setViewportSize(viewport);
-      await page.goto(`/feed/verdict/${ids.entryId}`);
-      const width = String(viewport.width);
-      expectOneRowInOrder(await measureButtons(page, width), width);
-      await expectRowFitsPanel(page, width);
-    }
-
-    const chosen = await chooseTwoWordVerdict(page, ids.entryId);
-    await expectBracketsFrameCell(page, chosen);
-  } finally {
-    await removeEntry(ids);
+  for (const viewport of [PHONE, DESK]) {
+    await page.setViewportSize(viewport);
+    await page.goto(`/feed/verdict/${ids.entryId}`);
+    const width = String(viewport.width);
+    expectOneRowInOrder(await measureButtons(page, width), width);
+    await expectRowFitsPanel(page, width);
   }
+
+  const chosen = await chooseTwoWordVerdict(page, ids.entryId);
+  await expectBracketsFrameCell(page, chosen);
 });

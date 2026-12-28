@@ -4,9 +4,11 @@ import {
   isAlreadyInProject,
   issueNumberFromUrl,
   isRateLimited,
+  itemIdFor,
   neverListHits,
   parseAddedItem,
-  parseIssueItem,
+  parseIssueId,
+  parseIssueItemPage,
   parseItemsPage,
   parseProject,
   selectIssues,
@@ -223,23 +225,146 @@ describe("parseAddedItem", () => {
   });
 });
 
-describe("parseIssueItem", () => {
-  // issue-items.json is #358's real ISSUE_ITEMS_QUERY answer, recorded after
-  // the auto-add workflow had added it.
-  const projectId = project.data.user.projectV2.id;
+// issue-items.json is a real ISSUE_ITEMS_QUERY answer to the search "358",
+// recorded 2026-12-27: #358's item, and #952's, whose title mentions 358.
+const ITEM_OF_358 = "PVTI_lAHOAAUOcc4BqjuazhGuU48";
 
-  it("finds the issue's item in this Project", () => {
-    expect(parseIssueItem(issueItems, projectId)).toEqual({
-      issueId: "I_kwDOUJJKOM8AAAABdMv7sQ",
-      itemId: "PVTI_lAHOAAUOcc4BqjuazhGuU48",
-    });
+function itemOf(issue: number, repository = "dialed.run") {
+  return {
+    id: `PVTI_${repository}_${String(issue)}`,
+    content: { number: issue, repository: { name: repository } },
+  };
+}
+
+function itemPage(nodes: readonly unknown[], startCursor = "") {
+  const pageInfo = {
+    hasPreviousPage: startCursor !== "",
+    startCursor,
+  };
+  return { data: { node: { items: { pageInfo, nodes } } } };
+}
+
+describe("parseIssueItemPage", () => {
+  it("finds the issue's own item, not one whose title mentions its number", () => {
+    expect(parseIssueItemPage(issueItems, 358).itemId).toBe(ITEM_OF_358);
+    expect(parseIssueItemPage(issueItems, 952).itemId).toBe(
+      "PVTI_lAHOAAUOcc4BqjuazhK182A",
+    );
+    expect(parseIssueItemPage(issueItems, 35).itemId).toBeUndefined();
   });
 
-  it("has no item when the issue is only in other Projects", () => {
-    expect(parseIssueItem(issueItems, "PVT_other")).toEqual({
-      issueId: "I_kwDOUJJKOM8AAAABdMv7sQ",
-      itemId: undefined,
-    });
+  it("passes over another repository's issue, a draft and a deleted issue", () => {
+    const others = [itemOf(7, "elsewhere"), shapes.draft, shapes.deleted];
+    expect(parseIssueItemPage(itemPage(others), 7).itemId).toBeUndefined();
+    const withOurs = itemPage([...others, itemOf(7)]);
+    expect(parseIssueItemPage(withOurs, 7).itemId).toBe("PVTI_dialed.run_7");
+  });
+
+  it("returns the cursor only while there is a page before", () => {
+    expect(parseIssueItemPage(itemPage([], "c1"), 7).before).toBe("c1");
+    expect(parseIssueItemPage(itemPage([]), 7).before).toBeUndefined();
+  });
+
+  it("refuses an answer that isn't a page of items", () => {
+    expect(() => parseIssueItemPage({ data: { node: {} } }, 7)).toThrow();
+  });
+});
+
+describe("parseIssueId", () => {
+  it("reads the issue's node id", () => {
+    expect(
+      parseIssueId({ data: { repository: { issue: { id: "I_x" } } } }),
+    ).toBe("I_x");
+  });
+
+  it("refuses an issue that does not exist", () => {
+    expect(() => parseIssueId({ data: { repository: {} } })).toThrow();
+  });
+});
+
+/**
+A Project that answers each `search|cursor` from a table, and notes every call.
+*/
+function projectWith(
+  pages: Readonly<Record<string, unknown>>,
+  add: () => Promise<string>,
+) {
+  const asked: string[] = [];
+  const calls = {
+    page: (search: string, before = "") => {
+      const key = `${search}|${before}`;
+      asked.push(key);
+      return Promise.resolve(pages[key]);
+    },
+    add: () => {
+      asked.push("add");
+      return add();
+    },
+  };
+  return { asked, calls };
+}
+
+describe("itemIdFor", () => {
+  const already = new Error(
+    "gh api failed: gh: Content already exists in this project",
+  );
+
+  it("finds the item with one search and adds nothing", async () => {
+    const { asked, calls } = projectWith({ "358|": issueItems }, () =>
+      Promise.resolve("PVTI_added"),
+    );
+    expect(await itemIdFor(calls, 358)).toBe(ITEM_OF_358);
+    expect(asked).toEqual(["358|"]);
+  });
+
+  it("follows the search to an earlier page", async () => {
+    const { asked, calls } = projectWith(
+      {
+        "14|": itemPage([itemOf(1497)], "c1"),
+        "14|c1": itemPage([itemOf(14)]),
+      },
+      () => Promise.resolve("PVTI_added"),
+    );
+    expect(await itemIdFor(calls, 14)).toBe("PVTI_dialed.run_14");
+    expect(asked).toEqual(["14|", "14|c1"]);
+  });
+
+  it("adds an issue the Project does not have", async () => {
+    const { asked, calls } = projectWith({ "7|": itemPage([]) }, () =>
+      Promise.resolve("PVTI_added"),
+    );
+    expect(await itemIdFor(calls, 7)).toBe("PVTI_added");
+    expect(asked).toEqual(["7|", "add"]);
+  });
+
+  it("reads the items unfiltered when the search missed one that is there", async () => {
+    const { asked, calls } = projectWith(
+      {
+        "7|": itemPage([]),
+        "|": itemPage([itemOf(9)], "c1"),
+        "|c1": itemPage([itemOf(7)], "c2"),
+      },
+      () => Promise.reject(already),
+    );
+    expect(await itemIdFor(calls, 7)).toBe("PVTI_dialed.run_7");
+    expect(asked).toEqual(["7|", "add", "|", "|c1"]);
+  });
+
+  it("gives the add's own error when the item is nowhere", async () => {
+    const { calls } = projectWith(
+      { "7|": itemPage([]), "|": itemPage([]) },
+      () => Promise.reject(already),
+    );
+    await expect(itemIdFor(calls, 7)).rejects.toBe(already);
+  });
+
+  it("does not look again after any other failure", async () => {
+    const denied = new Error("gh api failed: Could not resolve to a node");
+    const { asked, calls } = projectWith({ "7|": itemPage([]) }, () =>
+      Promise.reject(denied),
+    );
+    await expect(itemIdFor(calls, 7)).rejects.toBe(denied);
+    expect(asked).toEqual(["7|", "add"]);
   });
 });
 

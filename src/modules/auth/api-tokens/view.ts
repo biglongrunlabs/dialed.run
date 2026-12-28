@@ -1,6 +1,6 @@
 /**
- * A token as its runner sees it (design 346 §Tokens): never its value or
- * its hash. Settings' list, Create's answer and the export read this.
+ * A token as its runner sees it (design 346 §Tokens): never its value or its
+ * hash.
  */
 import { apiTokens } from "../../../db/schema-core";
 import type { ApiTokenScope } from "../../../lib/contracts/api-tokens";

@@ -23,9 +23,6 @@ declare module "@tanstack/react-router" {
   }
 }
 
-/**
-"Remove draft": the quiet text control, at the 44px target.
-*/
 const REMOVE_CLASS = `target ${QUIET_CANCEL}`;
 
 /**
@@ -46,12 +43,9 @@ export function DraftBack(): JSX.Element {
 }
 
 /**
- * "Remove draft" (Design 392, #1437, Round 67): the quiet underlined
- * text button under F's submit, on a draft in every state, with no
- * confirm, since a draft holds only a link. A dead link would otherwise
- * hold one of the runner's 100 drafts for good. Handed to F as its
- * `afterSubmit`; the route returns to the list, which says "Draft
- * removed."
+ * "Remove draft" (Design 392), on a draft in every state, with no confirm,
+ * since a draft holds only a link. A dead link would otherwise hold one of
+ * the runner's 100 drafts for good.
  */
 export function RemoveDraft({
   remove,

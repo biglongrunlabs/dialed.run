@@ -1,32 +1,20 @@
 /**
- * A runner whose account is set to be deleted, at the one auth gate
- * (task 126, ACC-9; review of PR #130).
+ * A runner whose account is set to be deleted, refused by the server itself
+ * (ACC-9): a client can go round the root route's redirect, and what it saved
+ * after a purge step would outlive the account.
  *
- * "Keep your account?" used to be enforced by the root route's redirect
- * alone, and a client can go round a redirect — the browser's has-handle
- * memo skips the question that carries it. So a runner who signed in
- * during the week could save a garment after the purge's closet step, and
- * the garment and its photo outlived the account. The server now says no
- * itself, in the two places every way in passes through:
- *
- * - **`requireUserId`** refuses a runner with any `account_deletions` row:
- *   nothing is written for an account that is going. Reads through it go
- *   too, which costs nothing — every page but "Keep your account?" is
- *   already behind the redirect — and is one rule rather than a list of
- *   which server functions write. Only Keep itself is let through
- *   (`keepableUserId`), so the week's one way back still works.
+ * - **`requireUserId`** refuses a runner with any `account_deletions` row,
+ *   reads and writes alike. What the week still allows goes through
+ *   `keepableUserId`: "Keep your account?", and the API's sign-out and account
+ *   gate.
  * - **Session creation** refuses a runner whose purge has started
- *   (`deletionGate`), and the purge's claim deletes their sessions in the
- *   same batch that starts it (`account/purge/purge.ts`). The gate reads
- *   again once the session exists, and deletes it if the purge has
- *   started: either the purge's batch runs after the insert and deletes
- *   it, or that second read sees the purge. So once
- *   `purge_started_at` is set there is no session to act with and no way
- *   to get one: everything is refused, sign-in included.
+ *   (`deletionGate`). The purge's claim deletes their sessions in the batch
+ *   that starts it, and the gate reads again once the session exists: either
+ *   that batch runs after the insert and deletes it, or the second read sees
+ *   the purge. So no session survives `purge_started_at`.
  *
- * Here rather than in `modules/account`, which owns the table: the auth
- * instance already imports that module's barrel, so account's barrel
- * importing auth's back would be a cycle, and the gate is auth's concern.
+ * Here, not in `modules/account`, which owns the table: auth already imports
+ * account, so the reverse would be a cycle.
  */
 import type { BetterAuthPlugin } from "better-auth";
 import { BASE_ERROR_CODES } from "better-auth";
@@ -75,8 +63,9 @@ export function standingFrom(
 }
 
 /**
- * Every server function's rule: the runner, while their account is not
- * set to be deleted — `AccountLeavingError` otherwise.
+ * The runner, while their account is not set to be deleted, and
+ * `AccountLeavingError` otherwise: for the gates that do not ask about the
+ * terms. `requireUserId` reads the same standing in `./terms-gate`.
  */
 export async function activeUserId(db: Db, userId: string): Promise<string> {
   if ((await standingOf(db, userId)) !== "active") {
@@ -86,9 +75,10 @@ export async function activeUserId(db: Db, userId: string): Promise<string> {
 }
 
 /**
- * "Keep my account"'s rule, and nothing else's: a runner inside the week
- * may keep it. Once the purge has started the account is as good as gone,
- * so they are nobody (`AuthRequiredError`), as a runner with no session is.
+ * What a runner inside the week may still do: keep the account, and on the API
+ * sign out or ask where the account stands. Once the purge has started the
+ * account is as good as gone, so they are nobody (`AuthRequiredError`), as a
+ * runner with no session is.
  */
 export async function keepableUserId(db: Db, userId: string): Promise<string> {
   if ((await standingOf(db, userId)) === "purging") {
@@ -98,15 +88,9 @@ export async function keepableUserId(db: Db, userId: string): Promise<string> {
 }
 
 /**
- * The session-creation half, as a Better Auth plugin (the ban gate's
- * shape, `safety/runners/ban-gate.ts`): every way of signing in — email, Google,
- * any provider added later — makes a session, so this is the one place a
- * purge in progress can refuse them all.
- *
- * **The refusal is log-in's own "wrong email or password"**, word for
- * word: a purged account's old handle says only "This runner isn't here."
- * (decision D-82), and a sign-in that said "being deleted" would tell whoever typed
- * the address what the page will not.
+ * The refusal is log-in's own "wrong email or password": a purged account's
+ * page says only "This runner isn't here." (D-82), and "being deleted" would
+ * tell whoever typed the address what the page will not.
  */
 function signInRefused(): APIError {
   return APIError.from(

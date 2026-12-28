@@ -157,12 +157,15 @@ final class RunOwnershipTests: GatePhone {
 
   @Test func `runs hidden late do not take the next runner back to sign-in`() async throws {
     let (held, release) = AsyncStream<Void>.makeStream()
-    await runs.beforeHiding { for await _ in held {} }
+    let (hiding, begun) = AsyncStream<Void>.makeStream()
+    await runs.beforeHiding {
+      begun.finish()
+      for await _ in held {}
+    }
     let root = root()
     let late = Task { await root.askAgain() }
-    while forgotten.count == 0 {
-      await Task.yield()
-    }
+    // Only once it is held is the next one let through.
+    for await _ in hiding {}
     await runs.beforeHiding(nil)
     await root.askAgain()
     #expect(root.screen == .logIn)

@@ -203,21 +203,19 @@ PR that adds the workflows has merged:
    of "main protection", which has no bypass actors. **Require code
    scanning results** (CodeQL at alerts "Errors" and security alerts "High
    or higher", design 317) is a ruleset of its own, "code scanning", which
-   repository admins may bypass on pull requests only (owner, 2026-12-01).
-   It blocks while CodeQL's analysis of the PR is still running, and does
-   not apply to Dependabot's PRs.
+   has no bypass actors either (owner, 2026-12-27). It blocks while
+   CodeQL's analysis of the PR is still running, and does not apply to
+   Dependabot's PRs.
 
-   The bypass is for one case. Default setup analyses a PR only when it is
-   opened or pushed to with `main` (or another protected branch) as its
-   base, and a retarget is neither. So a stacked PR that GitHub retargets
-   to `main` when its parent merges never gets an analysis, and is blocked
-   ("base branch policy prohibits the merge") with every check green.
-   Closing and reopening it starts no analysis either (#1402); it only
-   re-runs CI and resets Protected paths. The coordinator merges such a PR
-   with `gh pr merge --admin` once every required check is green, and
-   never another PR. CodeQL analyses `main` after the merge, and an alert
-   that the merge brings in reaches the next `npm run alerts` run. The other way is
-   to rebase it onto `main` and ship it again, with a full CI.
+   A PR whose scan result is missing needs a new scan; nobody can merge
+   past it. Default setup analyses a PR only when it is opened or pushed to
+   with `main` (or another protected branch) as its base, and a retarget is
+   neither. So a stacked PR that GitHub retargets to `main` when its parent
+   merges never gets an analysis, and is blocked ("base branch policy
+   prohibits the merge") with every check green. Closing and reopening it
+   starts no analysis either (#1402); it only re-runs CI and resets
+   Protected paths. Rebase it onto `main` and ship it again: the push starts
+   the scan, with a full CI.
 
 Rotate the App's private key yearly (generate a new one, replace the
 secret, delete the old key). The Anthropic key rotates the same way.

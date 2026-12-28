@@ -291,11 +291,17 @@ describe("spokenLines", () => {
   });
 });
 
-describe("voicedPlan", () => {
-  const plan = recordingPlan(
+/**
+A plan with a step kept, one reworded and one gone.
+*/
+function editedPlan() {
+  return recordingPlan(
     [story(THREE)],
     [story([step("asks"), step("waits")], { hash: "h2" })],
   );
+}
+
+describe("voicedPlan", () => {
   const lines = new Map([
     [
       "Changed: A story. 1 of 2 steps new or changed, 1 fewer.",
@@ -305,7 +311,7 @@ describe("voicedPlan", () => {
   ]);
 
   it("attaches each line and holds its shot until the line is said", () => {
-    expect(voicedPlan(plan, lines)).toEqual({
+    expect(voicedPlan(editedPlan(), lines)).toEqual({
       removed: [],
       views: [
         {
@@ -340,7 +346,7 @@ describe("voicedPlan", () => {
   });
 
   it("throws on a line nobody rendered", () => {
-    expect(() => voicedPlan(plan, new Map())).toThrow(
+    expect(() => voicedPlan(editedPlan(), new Map())).toThrow(
       new Error(
         "No rendered line for: Changed: A story. 1 of 2 steps new or changed, 1 fewer.",
       ),

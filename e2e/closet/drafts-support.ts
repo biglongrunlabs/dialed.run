@@ -27,7 +27,7 @@ export async function seedReadLinks(): Promise<ReadLinks> {
     halfZip: `https://harrier.example/${run}/merino-half-zip`,
     shorts: `https://bandit.example/${run}/5in-split`,
     // No read, and a host that never answers: it stays READING until its
-    // read fails or its deadline passes, and then NEEDS YOU.
+    // read fails, and then NEEDS YOU.
     unread: `https://mystery.invalid/${run}/p/8841`,
   };
   const now = nowSeconds();

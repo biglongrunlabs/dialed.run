@@ -35,13 +35,9 @@ The board's inline link: ink, bold, underlined — never pink.
 const INLINE_LINK_CLASS = "font-bold text-ink underline underline-offset-4";
 
 /**
- * Au5's receipt (round 26 #20): "You're on the list", the same for a new,
- * a repeated and a registered address — it reveals nothing. Shown once
- * the ask's confirm link is opened (`AccessConfirm`).
- *
- * From a blocked state (owner, 2026-10-18; design-deltas item 69) the
- * request is kept all the same, and the receipt says only that sign-up is
- * not open there yet: no "Create an account", which would be refused.
+ * Au5's receipt, shown once the ask's confirm link is opened (`AccessConfirm`):
+ * the same for a new, a repeated and a registered address, so it reveals nothing.
+ * From a blocked state there is no "Create an account", which would be refused.
  */
 export function OnTheList({
   email,
@@ -93,10 +89,6 @@ function CheckYourEmail({ email }: Readonly<{ email: string }>): JSX.Element {
   );
 }
 
-/**
- * Round 28 #9's back link: the pack's `back` glyph and the destination's
- * name, above the heading — never "‹".
- */
 function BackToSignUp(): JSX.Element {
   return (
     <Link
@@ -109,14 +101,8 @@ function BackToSignUp(): JSX.Element {
   );
 }
 
-/**
-The id the note's field points its description at.
-*/
 export const NOTE_COUNTER_ID = "note-counter";
 
-/**
-The counter's words: a count, as round 28 #9 draws it.
-*/
 function counted(length: number): string {
   return `${String(length)} / ${String(ACCESS_NOTE_MAX)}`;
 }
@@ -138,12 +124,9 @@ export function noteAnnouncement(
 }
 
 /**
- * The note's counter, from 120 of its 140 characters (round 28 #9; round
- * 29 #8): right-aligned under the field, a count so mono, `--muted` and
- * no hue while it is only near the limit — getting near isn't a failure —
- * and ink, semibold, once past it. Not a live region: the field's
- * `aria-describedby` names it, and the form's one status region says it
- * at 120 and 141 (`noteAnnouncement`).
+ * The note's counter, shown near the limit with no warning hue: getting near isn't
+ * a failure. Not a live region: the field's `aria-describedby` names it, and the
+ * form's one status region says it (`noteAnnouncement`).
  */
 export function NoteCounter({
   length,
@@ -177,11 +160,9 @@ export function withCounter(props: FieldProps, length: number): FieldProps {
 }
 
 /**
- * Au5 · Request access (task 126, ACC-5; round 26 #20, round 28 #9): an
- * email and a one-line optional note, Turnstile directly above the
- * primary (round 27 #12), and the one receipt. One key for the mount
- * (law 8b, #1280): a retry after a lost answer keeps one ask and sends
- * one link. The form is gone once it is sent, so the key never rotates.
+ * Au5 · Request access. One key for the mount (law 8b): a retry after a lost
+ * answer keeps one ask and sends one link. The form is gone once it is sent, so
+ * the key never rotates.
  */
 export function RequestAccess({
   siteKey,

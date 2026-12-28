@@ -361,19 +361,24 @@ describe("PostCard: Useful", () => {
 
   it("hides the heart from a screen reader — the pressed state says it", async () => {
     await card({ usefulCount: 3, authorUsername: "trail_7" });
-    // The drawn words first, count and all (WCAG 2.5.3), then whose run.
-    expect(useful()).toHaveAccessibleName("3 Useful, @trail_7’s run");
+    // The drawn words first, count and all (WCAG 2.5.3), then whose run
+    // and when: two cards may be one runner's (#1585).
+    expect(useful()).toHaveAccessibleName(
+      "3 Useful, @trail_7’s run, 2 hours ago",
+    );
     expect(useful()).not.toHaveAttribute("aria-describedby");
   });
 
   it("names no zero when nobody has marked it", async () => {
     await card({ usefulCount: 0 });
-    expect(useful()).toHaveAccessibleName("Useful, a runner’s run");
+    expect(useful()).toHaveAccessibleName(
+      "Useful, a runner’s run, 2 hours ago",
+    );
   });
 
   it("calls the viewer's own post their run", async () => {
     await card({ isOwn: true, authorUsername: "me", usefulCount: 1 });
-    expect(useful()).toHaveAccessibleName("1 Useful, your run");
+    expect(useful()).toHaveAccessibleName("1 Useful, your run, 2 hours ago");
   });
 
   it("asks to mark it, waits behind [ Noting ], then shows the server's count", async () => {
@@ -409,7 +414,9 @@ describe("PostCard: Useful", () => {
       expect(button).toHaveTextContent(/^♥5 Useful\[Noting\]$/u);
     });
     // The name follows the server's count, as the drawn words do.
-    expect(button).toHaveAccessibleName("5 Useful, a runner’s run");
+    expect(button).toHaveAccessibleName(
+      "5 Useful, a runner’s run, 2 hours ago",
+    );
     expect(button).not.toHaveAttribute("aria-busy");
   });
 

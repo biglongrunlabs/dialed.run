@@ -5,10 +5,15 @@
  */
 import { IN_LIST_CHUNK } from "../../src/lib/chunked";
 import { CELLS_PER_ROW_READ } from "../../src/modules/weather/read";
-import { makeEntry, makeObservation, makeRun, NOW } from "./helpers";
+import {
+  makeEntry,
+  makeObservation,
+  makeRun,
+  NOW,
+  SETTLED_AGO,
+} from "./helpers";
 
-export const HOUR = 3600;
-export const DAY = 24 * HOUR;
+export const DAY = 24 * 3600;
 
 /**
 Where and when every seeded run is, and what it felt like there.
@@ -52,7 +57,7 @@ export async function seedEntry(params: {
   verdict?: number;
   ago?: number;
 }): Promise<string> {
-  const at = NOW - (params.ago ?? HOUR);
+  const at = NOW - (params.ago ?? SETTLED_AGO);
   const runId = await makeRun({
     userId: params.userId,
     ...PLACE,
@@ -71,8 +76,9 @@ export async function seedEntry(params: {
 /**
 The one observation at `PLACE`, `ago` seconds before NOW.
 */
-export async function seedObservation(ago = HOUR): Promise<void> {
+export async function seedObservation(ago = SETTLED_AGO): Promise<void> {
   await makeObservation({
+    now: NOW,
     ...PLACE,
     startedAt: NOW - ago,
     tempC: 8,

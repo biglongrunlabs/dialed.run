@@ -172,7 +172,8 @@ export interface WaitingHolds {
  * `since`, and how many. A cause with none is not listed: a grouped count
  * answers a row only for a group that exists. A stuck photo (D-157) is in
  * Review for want of a screening, not held by one, so it is never offered:
- * an Approve on an `unscreened` row publishes what nothing screened.
+ * a release would send it back to `pending`, and it would only get stuck
+ * again.
  */
 export async function waitingHoldsSince(
   since: number,

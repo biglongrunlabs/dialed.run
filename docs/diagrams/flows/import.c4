@@ -1,6 +1,7 @@
-views {
+views '3. A runner\'s core flows' {
   dynamic view importStory {
     title 'A run file becomes a run'
+    order 1
 
     include
       cf.coreDb with {
@@ -125,6 +126,7 @@ views {
 
   dynamic view importUpload {
     title 'Before a run file is stored'
+    order 2
 
     // source: src/modules/runs/imports/components/UploadForm.tsx freshAttempt, checkUpload; src/server.ts boundedRequest; src/modules/ops/edge/body-cap.ts multipartBodyLimit, MEGABYTE, boundedRequest; src/lib/photo-constraints.ts maxPhotoBytes; src/start.ts createCsrfMiddleware; src/modules/runs/inputs.ts importUploadFrom, importUploadFields; src/modules/runs/upload-limits.ts MAX_IMPORT_BYTES; src/modules/runs/functions.ts startFileImport, requireUserId; src/modules/auth/terms-gate.ts agreedUserId
     runner -> cf.app.runs.upload 'sends the file and its key' {
@@ -168,9 +170,12 @@ views {
       navigateTo importStory
     }
   }
+}
 
+views '3. A runner\'s core flows / When a step is lost' {
   dynamic view importRecovery {
     title 'When a step is lost'
+    order 1
 
     include
       cf.coreDb with {
@@ -270,9 +275,12 @@ views {
       }
     }
   }
+}
 
+views '3. A runner\'s core flows' {
   dynamic view weatherStory {
     title 'The run gets its conditions'
+    order 3
 
     // source: src/modules/weather/attach.ts attachObservation
     cf.app.runs.consumer -> cf.app.weather 'attachObservation(runId)'
@@ -288,7 +296,7 @@ views {
         A band settles the run as `manual`, and nothing is fetched over it.
       '''
     }
-    // source: src/modules/weather/attach.ts resolveAndAttach, sampleRunHours, settlesAt, SETTLE_MARGIN_SECONDS; src/modules/weather/budget.ts runnerWeatherBudget, WEATHER_CALLS_PER_DAY; src/modules/weather/store.ts MAX_SAMPLED_HOURS; src/modules/weather/provider/visual-crossing.ts TIMEOUT_MS, ANSWER_MAX_BYTES
+    // source: src/modules/weather/attach.ts resolveAndAttach, sampleRunHours; src/modules/weather/settles.ts settlesAt, SETTLE_MARGIN_SECONDS; src/modules/weather/budget.ts runnerWeatherBudget, WEATHER_CALLS_PER_DAY; src/modules/weather/store.ts MAX_SAMPLED_HOURS; src/modules/weather/provider/visual-crossing.ts TIMEOUT_MS, ANSWER_MAX_BYTES
     cf.app.weather -> provider 'asks for the finished hours' {
       notes '''
         **Timing boundary: an hour is asked for once, two hours after it ends.** The cache is shared and never refreshed, so only settled hours are fetched.
@@ -330,11 +338,11 @@ views {
       // source: src/modules/weather/attach.ts retryPendingWeather, attachEach, windowOpensAt, giveUpFact, FAIL_AFTER_SECONDS; src/modules/ops/gave-up/gave-up.ts gaveUpUpsert; src/modules/weather/backlog/backlog.ts checkWeatherBacklog; src/modules/dispatch/scheduled.ts runDailyDigest (weather-backlog)
       cf.app.weather -[recovery]-> cf.coreDb 'gives up on a run after five hours of tries' {
         notes '''
-          The five hours count from the later of two moments: when the run entered (its import\'s creation, when the app sent it, or else its start), and when its last sampled hour settles. The give-up comes on the first hourly pass after them.
+          The five hours count from the later of two moments: when the run entered (its import\'s creation, when the app sent it, when its runner saved it by hand, or else its start), and when its last sampled hour settles. The give-up comes on the first hourly pass after them.
 
           One batch, and only for a run still `pending`: the run is marked `failed` and listed on the Desk\'s Gave up. A run whose last try was held only by its runner\'s spent day of calls is marked `failed` and not listed: the runner\'s own run shows it has no conditions. Each listing is written only while its run is still there, since a run deleted after the pass read it took its row with it in the batch that deleted it.
 
-          The listing counts 5 tries, or 1 for a run failed six hours or more after its window opened: one put back after a give-up, or logged late. A run still listed adds them to the count it has.
+          The listing counts 5 tries, or 1 for a run failed six hours or more after its window opened: one put back after a give-up. A run still listed adds them to the count it has.
 
           The daily digest counts the runs that are `failed`, or still `pending` a day after they started, and reports the count. It is the only report of a run failed by its runner\'s spent day of calls.
 
@@ -344,9 +352,12 @@ views {
       }
     }
   }
+}
 
+views '3. A runner\'s core flows / When a step is lost' {
   dynamic view weatherGaveUp {
     title 'A run whose weather gave up is asked again, or given a band'
+    order 2
 
     include
       cf.coreDb with {

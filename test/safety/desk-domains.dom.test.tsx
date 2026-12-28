@@ -527,6 +527,12 @@ describe("the list of denied domains", () => {
     const undeny = vi.fn(() => sent.promise);
     const { user } = await renderDomains({ undeny });
     const row = rowAt(1);
+    // Its 44 target adds no height to the domain's line (#1587).
+    expect(within(row).getByRole("button", { name: "Undeny" })).toHaveClass(
+      "target",
+      "-my-3",
+      "py-3",
+    );
     await user.click(within(row).getByRole("button", { name: "Undeny" }));
     expect(
       within(row).getByRole("button", { name: "Undenying" }),

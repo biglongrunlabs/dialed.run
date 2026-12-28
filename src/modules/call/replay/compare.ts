@@ -42,8 +42,8 @@ export interface ReleaseOptions {
    */
   tolerance: number;
   /**
-   * The forecast fields the candidate scorer declares it reads. The wiring
-   * PR supplies the scorer's declaration.
+   * The forecast fields the candidate scorer declares it reads: `SCORER_READS`
+   * for the app's own scorer.
    */
   reads: readonly ConditionRead[];
   /**

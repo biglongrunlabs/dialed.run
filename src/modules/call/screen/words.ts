@@ -30,29 +30,19 @@ export const SCREEN_WORDS = {
   // added. `noForecastBody` stays for a forecast that failed.
   noPlaceBody:
     "We don't know where you run, so there's no forecast. This Call comes from all your runs.",
-  // 365: the caption over the why-nots.
   whyNot: "Why not",
   // 362: the line when the runner has verdicts and none counts.
   noneCounted:
     "Verdicts count on runs with conditions. Yours so far have none.",
-  // The owner's wording (2026-11-27, by dialog), not a board's: what a
-  // screen reader hears after "N more", which draws no subject.
+  // Heard after "N more", which draws no subject.
   whyNotOne: "why-not",
   whyNotMany: "why-nots",
-  // Round 69, 363.5: K's ladder, rungs only, and a band with none.
   coverage: "Your verdicts by temperature",
   noneYet: "None yet",
-  // 367.4: B2's runners block, retitled.
   runnersTitle: "Runners in these conditions",
-  // Round 69, 371.1: the tab's plain title, not a heading.
   title: "The Call",
-  // 366.4: the segment's name, as A3's effort row is named.
   effort: "Effort",
-  // 363.5: under C0b's card.
   logRun: "Log a run",
-  // Design 428 (#1697, Round 71): the hour sheet's title, its rows, NOW's
-  // line on TOMORROW, the other time's empty choice, and the press that
-  // asks.
   sheetTitle: "When",
   day: "Day",
   time: "Time",
@@ -64,19 +54,15 @@ export const SCREEN_WORDS = {
   showHour: "Show this hour",
 } as const;
 
-/**
-366.4: the hour sheet's two days.
-*/
 export const DAY_WORDS: Readonly<Record<CallDay, string>> = {
   today: "Today",
   tomorrow: "Tomorrow",
 };
 
 /**
- * A quarter hour on the runner's clock as the boards draw it: "06:15" is
- * "6:15 AM", "13:00" is "1:00 PM", "00:00" is "12:00 AM". " UTC" follows
- * it while the runner's zone is unknown, as every clock in the app marks
- * a UTC time (`lib/dates`).
+ * A quarter hour on the runner's clock as the boards draw it: "06:15" is "6:15
+ * AM", "00:00" is "12:00 AM". " UTC" follows it while the runner's zone is UTC
+ * or unknown.
  */
 export function clockWords(at: string, isUtc: boolean): string {
   const hours = Number(at.slice(0, 2));
@@ -87,9 +73,6 @@ export function clockWords(at: string, isUtc: boolean): string {
   return isUtc ? `${clock} UTC` : clock;
 }
 
-/**
- * The day pill's words (366.4): "TOMORROW · 6:15 AM", said with a comma.
- */
 export function pillWords(
   day: CallDay,
   at: string,
@@ -102,10 +85,6 @@ export function pillWords(
   };
 }
 
-/**
- * The hour line over the verb: the pill's words and the effort,
- * "TOMORROW · 6:15 AM · EASY".
- */
 export function whenWords(
   day: CallDay,
   at: string,
@@ -136,9 +115,8 @@ export function effortLineWords(unit: TempUnit): {
 }
 
 /**
- * 366.3: the header with no forecast, "PROBABLE · [N RUNS]", with no "IN
- * BAND". The said form drops the mark, as the evidence table's said forms
- * do.
+ * The chip with no forecast, "PROBABLE · 20 RUNS": no "IN BAND", since there is
+ * no band. The said form drops the mark, as the evidence table's said forms do.
  */
 export function allRunsWords(runs: number): { shown: string; said: string } {
   const count = String(runs);
@@ -158,9 +136,7 @@ export function tagWords(text: string): { shown: string; said: string } {
 }
 
 /**
- * 365: the words of "N more" (no mark since Round 63, 370), drawn as the board draws them and said
- * with their subject (the owner, 2026-11-27): "2 more why-nots", "1 more
- * why-not".
+ * "N more", said with its subject: "2 more why-nots".
  */
 export function moreWords(count: number): { shown: string; said: string } {
   const shown = `${String(count)} more`;
@@ -169,9 +145,6 @@ export function moreWords(count: number): { shown: string; said: string } {
   return { shown, said: `${shown} ${subject}` };
 }
 
-/**
- * 362: the meter's reading, "0 of 15 verdicts counted".
- */
 export function countedWords(counted: number, threshold: number): string {
   return `${String(counted)} of ${String(threshold)} verdicts counted`;
 }
@@ -185,9 +158,6 @@ const WINDOW_WORDS: Readonly<Record<WindowDays, string>> = {
   14: "Last 2 weeks",
 };
 
-/**
- * 367.4's line: "4 OF 7 DIALED · LAST 3 DAYS", said with a comma.
- */
 export function runnersWords(runners: RunnersMatched): {
   shown: string;
   said: string;

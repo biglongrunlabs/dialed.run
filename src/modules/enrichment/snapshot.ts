@@ -12,17 +12,10 @@ The rungs a snapshot can record, read from the column rather than restated.
 type SnapshotRung = typeof productSnapshots.$inferInsert.rung;
 
 /**
- * Permanent storage for the page a product was extracted from.
- *
- * **Retention-first, and the ordering carries the whole argument (D-31).**
- * Links rot; snapshots do not. Extraction improves — a better parser, a
- * better model — and every improvement is retroactive only over pages we
- * actually kept. So the bytes are written *before* anything tries to
- * understand them: a parser that throws, or a rung that returns nonsense,
- * must not be able to cost us the page.
- *
- * `MEDIA` is the no-expiry bucket, which is the right one here for the same
- * reason.
+ * Permanent storage for the page a product was extracted from (D-31).
+ * Links rot, and a better parser or model helps only pages we kept, so the
+ * bytes are written *before* anything tries to understand them: a parser
+ * that throws must not cost us the page. `MEDIA` is the no-expiry bucket.
  */
 export function snapshotKey(productId: string, fetchedAt: number): string {
   return `products/${productId}/snapshot-${String(fetchedAt)}.html`;
@@ -63,20 +56,13 @@ export async function putPage(key: string, html: string): Promise<string> {
 }
 
 /**
- * Record the snapshot as soon as the page is stored, before the ladder
- * runs: the caller passes the rung it has so far, and `extractFrom` in
- * `consume.ts` sets the rung that won once the ladder has run.
+ * Record a stored page, with the rung the caller has so far; a product's
+ * job passes `none` and sets the rung that won once the ladder has run.
  *
- * **Two writes that cannot be atomic**, and deliberately so — nothing spans
- * R2 and D1 (law 8c). The order is the one that fails safely: an object with
- * no row is invisible but recoverable, where a row pointing at an object
- * that was never written is a snapshot that lies about existing, and
- * `reextract` would break on it. `feed/entries/photos.ts` makes the same trade for
- * the same reason.
- *
- * The residue is an orphaned object when D1 fails between the two. `MEDIA`
- * has no expiry, so it is permanent — the same cost R-27 already records for
- * entry photos, and it is storage rather than correctness.
+ * **Call it after the page is in R2.** Nothing spans R2 and D1 (law 8c), and
+ * this order fails safely: an object with no row is an invisible orphan,
+ * permanent because `MEDIA` has no expiry but only storage, where a row with
+ * no object is a snapshot that lies about existing.
  */
 export async function recordSnapshot(
   database: Db,
@@ -97,7 +83,8 @@ export async function recordSnapshot(
 
 /**
  * The page's address as the row keeps it: its origin and path, never its
- * query or fragment. A rung reads the page, not its address.
+ * query or fragment. No rung needs more: `og.ts` reads the path, and the
+ * model is told the origin and path (`promptAddress`).
  */
 function snapshotAddress(url: string): string {
   const parsed = new URL(url);
@@ -106,11 +93,9 @@ function snapshotAddress(url: string): string {
 
 /**
  * The page a snapshot row points at, or nothing when the object is missing.
- *
- * Missing is a real case rather than a corruption to throw on: the row is
- * written after the object, so a row with no object means the put failed
- * *after* the row existed — which cannot happen in this module's order — or
- * that someone emptied the bucket. Either way the caller refetches.
+ * Not an error to throw on: the row is written after the object, so a
+ * missing one was removed from the bucket. A job fetches the page again;
+ * `reextract` does nothing.
  */
 export async function readSnapshot(r2Key: string): Promise<string | undefined> {
   const object = await env.MEDIA.get(r2Key);

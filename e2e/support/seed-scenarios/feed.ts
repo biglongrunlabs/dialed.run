@@ -7,7 +7,7 @@ import {
 } from "../../../src/db/schema-core";
 import { seeded, seedPhoto } from "../../conformance/feed-support";
 import { withLocalDb } from "../local-db";
-import { putSamplePhotos } from "../media";
+import { putRoadPhoto, putSamplePhotos } from "../media";
 import type { RunnerSession } from "../seed-accounts";
 import {
   parseBody,
@@ -15,7 +15,14 @@ import {
   type Scenario,
   type SeedWorld,
 } from "./scenario";
-import { addPiece, earlierToday, logJudgedRun, made, onboard } from "./steps";
+import {
+  addPiece,
+  atHomeScenario,
+  earlierToday,
+  logJudgedRun,
+  made,
+  onboard,
+} from "./steps";
 import { seedForecast } from "./weather";
 
 const FEED = "src/modules/feed/functions.ts";
@@ -74,43 +81,58 @@ function newRunnerToFollow(world: SeedWorld, name: string, startedAt: number) {
   });
 }
 
+async function follow(runner: RunnerSession, userId: string): Promise<void> {
+  await runner.act(FEED, "followAction", { userId });
+  await made(
+    "following a runner",
+    follows,
+    follows.followeeId,
+    and(eq(follows.followerId, runner.userId), eq(follows.followeeId, userId)),
+  );
+}
+
 /**
  * The runner follows two others, each with a shared run. The newer one has
  * a photo. The photo is a row and a file, not an upload: other runners see
  * one only once the screening has passed it, and that is not there locally.
  */
-const followingFeed: Scenario = async (world, body) => {
-  const { userId } = parseBody(runnerSchema, body);
-  return world.asRunner(userId, async (runner) => {
-    await onboard(runner, { atHome: true });
-    const startedAt = earlierToday();
-    const newer = await newRunnerToFollow(world, "Race tee", startedAt);
-    const older = await newRunnerToFollow(
-      world,
-      "Trail tee",
-      startedAt - HOUR_S,
-    );
-    await putSamplePhotos([await seedPhoto(seeded(), newer.entryId)]);
-    for (const followed of [newer, older]) {
-      await runner.act(FEED, "followAction", { userId: followed.userId });
-      await made(
-        "following a runner",
-        follows,
-        follows.followeeId,
-        and(
-          eq(follows.followerId, userId),
-          eq(follows.followeeId, followed.userId),
-        ),
-      );
-    }
-    return {
-      photoRunnerId: newer.userId,
-      photoEntryId: newer.entryId,
-      otherRunnerId: older.userId,
-      otherEntryId: older.entryId,
-    };
-  });
-};
+const followingFeed = atHomeScenario(async (runner, world) => {
+  const startedAt = earlierToday();
+  const newer = await newRunnerToFollow(world, "Race tee", startedAt);
+  const older = await newRunnerToFollow(world, "Trail tee", startedAt - HOUR_S);
+  await putSamplePhotos([await seedPhoto(seeded(), newer.entryId)]);
+  for (const followed of [newer, older]) {
+    await follow(runner, followed.userId);
+  }
+  return {
+    photoRunnerId: newer.userId,
+    photoEntryId: newer.entryId,
+    otherRunnerId: older.userId,
+    otherEntryId: older.entryId,
+  };
+});
+
+/**
+ * The runner follows four others. The first three in the feed have a photo
+ * each, one bright, one dark and one busy, and the last one has none, so
+ * the feed scrolls every photo past what floats over it.
+ */
+const photoFeed = atHomeScenario(async (runner, world) => {
+  const share = async (name: string): Promise<string> => {
+    const followed = await newRunnerToFollow(world, name, earlierToday());
+    await follow(runner, followed.userId);
+    return followed.entryId;
+  };
+  // The one shared last comes first.
+  await share("Plain tee");
+  const busy = await share("Busy tee");
+  const dark = await share("Dark tee");
+  const bright = await share("Bright tee");
+  await putSamplePhotos([await seedPhoto(seeded(), busy)]);
+  await putRoadPhoto(await seedPhoto(seeded(), dark), 0);
+  await putRoadPhoto(await seedPhoto(seeded(), bright), 1);
+  return { brightEntryId: bright, darkEntryId: dark, busyEntryId: busy };
+});
 
 /**
  * Takes everyone who has shared a run so far out of the totals. A crowd of
@@ -153,5 +175,6 @@ const yourConditions: Scenario = async (world, body) => {
 
 export const feedScenarios = [
   ["following-feed", followingFeed],
+  ["photo-feed", photoFeed],
   ["your-conditions", yourConditions],
 ] as const satisfies readonly (readonly [string, Scenario])[];

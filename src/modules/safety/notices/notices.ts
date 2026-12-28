@@ -1,16 +1,13 @@
 /**
- * The notices a report's life owes (C8; D-132, D-145): the author's when a
- * report hides their kit or photo and when a person leaves it up, and the
- * reporter's when a person decides. An automatic hold owes its author the
- * same two (D-162). Each is a bell row, the path a
- * removal's notice already takes, built here as statements for the batch
- * of the change it reports. A read that decides who is told runs first,
- * because a batch cannot branch on its own results.
+ * The notices a report (D-132, D-145) or an automatic hold (D-162) owes,
+ * built as statements for the batch of the change each one reports. A read
+ * that decides who is told runs first, because a batch cannot branch on
+ * its own results.
  *
  * **Suspected CSAM is silent** (D-70): a quarantine owes none of these,
  * which its callers decide by never asking for one.
  */
-import { and, eq, inArray, ne, sql, type SQL } from "drizzle-orm";
+import { and, eq, inArray, notInArray, sql, type SQL } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import type { drizzle } from "drizzle-orm/d1";
 
@@ -43,9 +40,6 @@ import { heldPhotoStatus } from "../rules";
 
 type Db = ReturnType<typeof drizzle<Record<string, never>>>;
 
-/**
-Each outcome's notification kind.
-*/
 const OUTCOME_KIND = {
   removed: "report_removed",
   kept: "report_kept",
@@ -56,10 +50,54 @@ function isAuthored(subjectType: ReportSubjectType): subjectType is Authored {
 }
 
 /**
- * Whose the thing is — unless a copyright takedown has hidden it (D-130),
- * which a report's hide and an Approve both leave alone, so telling its
- * author either would be false. Primary-key probes.
+ * Whether a report's hide would newly hide the subject, asked in the batch
+ * before the hide: other runners can still see it. One hidden already was
+ * told of then, and another report on it is no news (#2288); one a
+ * copyright takedown holds (D-130) a report's hide leaves alone.
  */
+function stillShown(subjectType: Authored, subjectId: string): SQL {
+  return subjectType === "entry"
+    ? kitIs(
+        subjectId,
+        notInArray(outfitEntries.moderationStatus, [
+          "hidden_pending_review",
+          "removed",
+        ]),
+      )
+    : photoIs(
+        subjectId,
+        notInArray(entryPhotos.screenStatus, [
+          "hidden_pending_review",
+          heldPhotoStatus,
+        ]),
+      );
+}
+
+/**
+ * Whether the subject is hidden for review, asked in the batch before the
+ * decision gives it back. A report that only queued hid nothing and told
+ * nobody, so there is nothing to say was left up (#2288).
+ */
+function hiddenForReview(subjectType: Authored, subjectId: string): SQL {
+  return subjectType === "entry"
+    ? kitIs(
+        subjectId,
+        eq(outfitEntries.moderationStatus, "hidden_pending_review"),
+      )
+    : photoIs(subjectId, eq(entryPhotos.screenStatus, "hidden_pending_review"));
+}
+
+function kitIs(entryId: string, status: SQL): SQL {
+  return sql`exists (select 1 from ${outfitEntries} where ${and(eq(outfitEntries.id, entryId), status)})`;
+}
+
+function photoIs(photoId: string, status: SQL): SQL {
+  return sql`exists (select 1 from ${entryPhotos} where ${and(eq(entryPhotos.id, photoId), status)})`;
+}
+
+/**
+Whose the thing is. Primary-key probes.
+*/
 const authorOf: Record<
   Authored,
   (db: Db, subjectId: string) => Promise<{ userId: string }[]>
@@ -68,68 +106,67 @@ const authorOf: Record<
     db
       .select({ userId: outfitEntries.userId })
       .from(outfitEntries)
-      .where(
-        and(
-          eq(outfitEntries.id, subjectId),
-          ne(outfitEntries.moderationStatus, "removed"),
-        ),
-      ),
-  photo: (db, subjectId) =>
-    photoAuthorWhere(
-      db,
-      subjectId,
-      ne(entryPhotos.screenStatus, heldPhotoStatus),
-    ),
+      .where(eq(outfitEntries.id, subjectId)),
+  photo: (db, subjectId) => photoAuthorWhere(db, subjectId),
 };
 
 /**
- * One author notice, raised rather than inserted: a kit can be hidden,
- * left up and hidden again, and each time is owed a notice.
+ * The author's notices about their reported kit or photo: each one's kind
+ * and words, and what has to be true of the subject as its batch runs.
+ *
+ * - `hidden`: it was hidden, where the caller's condition already says the
+ *   batch newly hid it (a removal request's `hid_at`).
+ * - `report-hidden`: a report hid it (D-145). It goes **before the hide**
+ *   in its batch: after it, nothing is still shown and nobody would be
+ *   told.
+ * - `kept`: a person left it up. It goes **before the write that gives the
+ *   subject back**, since it is owed for what is hidden until then.
  */
-async function authorNotice(
+function authorNotices() {
+  return {
+    hidden: {
+      kind: "content_hidden",
+      words: HIDDEN_NOTICE,
+      owed: () => ALWAYS,
+    },
+    "report-hidden": {
+      kind: "content_hidden",
+      words: HIDDEN_NOTICE,
+      owed: stillShown,
+    },
+    kept: { kind: "content_kept", words: KEPT_NOTICE, owed: hiddenForReview },
+  } as const;
+}
+
+/**
+ * One of `authorNotices`, raised rather than inserted: a kit can be
+ * hidden, left up and hidden again, and each time is owed a notice.
+ * Nothing for a profile or a product, which a report never hides. Only the
+ * author is read before the batch. Whether they are owed it is asked as
+ * the batch runs, with the batch's own condition (`onlyIf`): a kit given
+ * back in between and hidden again is a hide its author has not been told
+ * of.
+ */
+export async function subjectAuthorNotice(
   db: Db,
-  kind: "content_hidden" | "content_kept",
-  words: Readonly<Record<Authored, string>>,
+  which: keyof ReturnType<typeof authorNotices>,
   subjectType: ReportSubjectType,
   subjectId: string,
   onlyIf: SQL,
 ): Promise<BatchItem<"sqlite">[]> {
   if (!isAuthored(subjectType)) return [];
+  const { kind, words, owed } = authorNotices()[which];
   const authors = await authorOf[subjectType](db, subjectId);
   return authors.map(({ userId }) =>
     notificationRaiseWhere(
       db,
       { userId, kind, subjectId, body: words[subjectType] },
-      onlyIf,
+      sql`(${onlyIf}) and ${owed(subjectType, subjectId)}`,
     ),
   );
 }
 
-/**
-A notice's condition when its batch has none: always.
-*/
 const ALWAYS = sql`1`;
-
-/**
- * The author's notice that a report hid their kit or photo (D-145).
- * Nothing for a profile or a product, which a report never hides.
- * `onlyIf` is the batch's condition for the hide, when it has one.
- */
-export function hiddenNotice(
-  db: Db,
-  subjectType: ReportSubjectType,
-  subjectId: string,
-  onlyIf: SQL = ALWAYS,
-): Promise<BatchItem<"sqlite">[]> {
-  return authorNotice(
-    db,
-    "content_hidden",
-    HIDDEN_NOTICE,
-    subjectType,
-    subjectId,
-    onlyIf,
-  );
-}
 
 /**
  * The hide notice to a named author, raised only where `onlyIf` holds in
@@ -214,14 +251,10 @@ export async function screeningNotice(
   );
 }
 
-/**
- * A kit photo's author, while `status` holds of the photo. A
- * primary-key probe.
- */
 function photoAuthorWhere(
   db: Db,
   photoId: string,
-  status: SQL,
+  status?: SQL,
 ): Promise<{ userId: string }[]> {
   return db
     .select({ userId: outfitEntries.userId })
@@ -242,7 +275,7 @@ const authorAsSql: Record<Authored, (subjectId: string) => SQL<string>> = {
 };
 
 /**
- * `keptNotice` for a subject a declined removal request gives back, the
+ * The `kept` notice for a subject a declined removal request gives back, the
  * author found as the statement runs. `onlyIf` has to say the subject is
  * there: with no kit there is no author to name.
  */
@@ -260,25 +293,6 @@ export function givenBackNotice(
       subjectId,
       body: KEPT_NOTICE[subjectType],
     },
-    onlyIf,
-  );
-}
-
-/**
-The author's notice that a person left their reported kit or photo up.
-*/
-export function keptNotice(
-  db: Db,
-  subjectType: ReportSubjectType,
-  subjectId: string,
-  onlyIf: SQL,
-): Promise<BatchItem<"sqlite">[]> {
-  return authorNotice(
-    db,
-    "content_kept",
-    KEPT_NOTICE,
-    subjectType,
-    subjectId,
     onlyIf,
   );
 }
@@ -348,12 +362,9 @@ export async function reporterNotices(
 }
 
 /**
- * The reporters of the photos on a kit the Desk removed (R-162 b; owner,
- * 2026-10-24): what they reported went with the kit, so each is told
- * "We removed what you reported." of the photo they reported. Read before
- * the batch deletes the photos: the kit's photos (`entry_photos_idempotency`
- * prefix), each joined to its reports (`reports_subject`). Once per
- * reporter and photo, as above.
+ * The reporters of the photos on a kit the Desk removed (R-162): what they
+ * reported went with the kit, so each is told it was removed. Read before
+ * the batch deletes the photos.
  */
 export async function photoReporterNotices(
   db: Db,

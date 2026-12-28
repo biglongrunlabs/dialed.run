@@ -1,20 +1,14 @@
 /**
- * The day a run was, as the removal email names it (round 40 C3): "Sat,
- * Aug 29", formatted when the email is owed, so the sender needs no
- * database and an outbox row says the same thing whenever it is sent.
+ * The day a run was, as the removal email names it: "Sat, Aug 29". Formatted
+ * when the email is owed, so the sender needs no database.
  *
- * **The run's own zone** (R-96), as every run date the app shows: the
- * zone of its starting hour's observation, else its runner's saved zone
- * (`runZoneOf`; owner, 2026-11-20, #925), else UTC. The observation lives
- * in `dialed-weather`, which D1 cannot join to `dialed-core`, so it is a
- * second read; the runner's zone is read beside it. A run with no
- * observation — indoors, a band, or a cache that never resolved — is
- * dated in its runner's saved zone, and never in the zone of the device
- * the moderator removed it from.
+ * In the run's own zone (`runZoneOf`, R-96). The observation lives in
+ * `dialed-weather`, which D1 cannot join to `dialed-core`, so it is a second
+ * read. With no observation it is the runner's saved zone, never the zone of
+ * the device the moderator removed it from.
  *
- * **Degrade, don't fail** (law 5): the date is a courtesy in a removal's
- * email, so a weather read that fails is reported and the day falls back
- * to the runner's zone. A removal never fails over it.
+ * **Degrade, don't fail** (law 5): a weather read that fails is reported, and
+ * the day falls back to the runner's zone.
  */
 import { eq } from "drizzle-orm";
 import type { DrizzleD1Database } from "drizzle-orm/d1";
@@ -24,21 +18,21 @@ import { proseDayLabel, runZoneOf } from "../../../lib/dates";
 import { firstRowWhere } from "../../../lib/sql/keyed-read";
 
 import { homeZoneOnly } from "../../notifications";
-import { type Conditions, observationsForRuns } from "../conditions";
+import { type Conditions, conditionsOrNone } from "../conditions";
 import type { Report } from "../entries";
 
-type Run = Parameters<typeof observationsForRuns>[0][number];
+type Run = Parameters<typeof conditionsOrNone>[0][number];
 
 /**
- * The run's day, or nothing for a run that is not there — whose email
- * then says "one of your runs", as one owed before this did.
+ * The run's day, or nothing for a missing run, whose email says "one of your
+ * runs".
  */
 export async function runDayOf(
   db: DrizzleD1Database,
   runId: string,
   report: Report,
 ): Promise<string | undefined> {
-  // A primary-key read; `observationsForRuns` takes the run row as it is.
+  // A primary-key read; `conditionsOrNone` takes the run row as it is.
   const run = await firstRowWhere(db, runs, eq(runs.id, runId));
   if (run === undefined) return undefined;
   const [observed, runner] = await Promise.all([
@@ -51,18 +45,14 @@ export async function runDayOf(
   );
 }
 
-/**
-The conditions of the run's starting hour, or none: none observed, or no answer.
-*/
 async function observedConditionsOf(
   run: Run,
   report: Report,
 ): Promise<Conditions | undefined> {
-  try {
-    const conditions = await observationsForRuns([run]);
-    return conditions.get(run.id);
-  } catch (error) {
-    report(error, { surface: "removal-run-day", runId: run.id });
-    return undefined;
-  }
+  const conditions = await conditionsOrNone(
+    [run],
+    { surface: "removal-run-day", runId: run.id },
+    report,
+  );
+  return conditions.get(run.id);
 }

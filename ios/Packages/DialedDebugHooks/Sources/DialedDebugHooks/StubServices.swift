@@ -5,6 +5,7 @@
   import DialedDomain
   import DialedMedia
   import DialedPlatform
+  import Feed
   import Foundation
   import Gates
   import Synchronization
@@ -15,6 +16,7 @@
     let scenario: StubScenario
     let sessions: SessionStore
     private let reads: Reads
+    private let feedReads = Reads()
 
     init(scenario: StubScenario, sessions: SessionStore) {
       self.scenario = scenario
@@ -33,10 +35,11 @@
       if !blanks.isEmpty {
         throw refusal("INVALID_REQUEST", blank: blanks.map(\.0))
       }
+      let account = Account(id: "stub", email: email, isEmailConfirmed: false)
       if let token = SessionToken("stub") {
-        try await sessions.signIn(token)
+        try await sessions.signIn(token, as: account)
       }
-      return Account(id: "stub", email: email, isEmailConfirmed: false)
+      return account
     }
 
     func signOut() async throws {
@@ -78,12 +81,62 @@
       return scenario.pieces
     }
 
+    func feed(after cursor: String?) async throws -> FeedPage {
+      switch scenario {
+      case .feedLoading: try await Task.sleep(for: .seconds(600))
+      case .feedOffline: throw APIFailure.unreachable
+      case .feedNoMore where cursor != nil: throw APIFailure.unreachable
+      case .feedNoMoreLate where cursor != nil:
+        try await Task.sleep(for: .seconds(8))
+        throw APIFailure.unreachable
+      default: break
+      }
+      if cursor == nil {
+        let read = feedReads.add()
+        let isDown = switch scenario {
+        case .feedDrops: read == 2
+        case .feedLong: read.isMultiple(of: 2)
+        default: false
+        }
+        if isDown {
+          throw APIFailure.unreachable
+        }
+      }
+      return scenario.feed(after: cursor, read: feedReads.count, at: .now)
+    }
+
+    func entry(_ id: String) async throws -> Entry {
+      try scenario.entry(id, at: .now)
+    }
+
+    func feedPlace() async throws -> FeedPlace {
+      switch scenario {
+      case .conditionsLoading: try await Task.sleep(for: .seconds(600))
+      case .conditionsOffline: throw APIFailure.unreachable
+      default: break
+      }
+      return scenario.place
+    }
+
+    func wornNow(at _: Spot) async throws -> WornNow? {
+      scenario.worn
+    }
+
+    func savedWornNow() async throws -> WornNow? {
+      scenario == .feedFull ? StubScenario.matched(days: 3) : nil
+    }
+
     func units() async throws -> Units {
       StubScenario.units
     }
 
     func bytes(of _: PhotoAddress) async throws -> Data {
-      if scenario == .closetComesBack, reads.count < 2 {
+      let isDown = switch scenario {
+      case .closetComesBack: reads.count < 2
+      case .feedGrows: feedReads.count == 1
+      default: false
+      }
+      if isDown {
         throw APIFailure.unreachable
       }
       let square = CGRect(x: 0, y: 0, width: 200, height: 200)
@@ -104,7 +157,7 @@
     }
   }
 
-  /// Counts the times the closet was asked for.
+  /// Counts the times the closet, or the feed, was asked for.
   private final class Reads: Sendable {
     private let value = Mutex(0)
 

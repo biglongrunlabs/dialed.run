@@ -348,6 +348,26 @@ describe("Gave up, on Today", () => {
     expect(rerun).toHaveClass("text-muted");
   });
 
+  it("describes each job's controls by what it was doing (#1585)", async () => {
+    await renderToday([
+      job(),
+      job({ id: "g2", kind: "enrichment", doing: "Read a product page" }),
+    ]);
+
+    const abouts = [
+      "Fetch weather for @sam's run, Sep 14 · 6:10 AM",
+      "Read a product page",
+    ];
+    const buttons = rows().map((row) => within(row).getAllByRole("button"));
+    expect(buttons.map((row) => row.length)).toStrictEqual([2, 3]);
+    for (const [index, about] of abouts.entries()) {
+      const controls = buttons[index] ?? [];
+      for (const button of controls) {
+        expect(button).toHaveAccessibleDescription(about);
+      }
+    }
+  });
+
   it("does nothing when a disabled re-run is pressed", async () => {
     const { retry } = await renderToday([
       job({ kind: "enrichment", hasStoredPage: false }),

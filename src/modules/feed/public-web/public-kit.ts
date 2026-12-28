@@ -50,11 +50,12 @@ import {
   publicPageTags,
   publishedPhotoUrls,
 } from "../../ops/public-web";
+import { captureException } from "../../ops/sentry";
 import { allowedLinksOf, typeWordOf } from "../../closet";
 import { kitPiecesSelect, worldVisibleEntry } from "../../safety/rules";
 
 import {
-  observationsForRuns,
+  conditionsOrNone,
   type Conditions,
   isProvidersReading,
   unitsFor,
@@ -81,6 +82,7 @@ export interface PublicKitRead {
 
 export async function publicKitRead(
   entryId: string,
+  report: typeof captureException = captureException,
 ): Promise<PublicKitRead | undefined> {
   // A path that is not an id is a kit that never existed, without a read.
   const id = ulidSchema.safeParse(entryId);
@@ -108,7 +110,11 @@ export async function publicKitRead(
   const [units, pieces, observed, photos] = await Promise.all([
     unitsFor(database, entry.userId),
     piecesOf(database, entry.id),
-    observationsForRuns([run]),
+    conditionsOrNone(
+      [run],
+      { entryId: entry.id, surface: "public-kit-conditions" },
+      report,
+    ),
     publishedPhotoUrls(database, entry.id),
   ]);
   const conditions = observed.get(run.id);
@@ -163,12 +169,6 @@ export function conditionsOf(
   };
 }
 
-/**
- * The four stats (round 41 #86c): distance, moving time, pace and gain.
- * Moving time is the file's when it had one, else the run's own time,
- * which is what a manual run records; pace is over the same time. Pace is
- * absent with no distance and gain with no altitude.
- */
 /**
  * A run's distance as the kit's stats and the profile's rows draw it,
  * "6.2" and "mi", and as a screen reader should say it, "6.2" and
@@ -238,9 +238,8 @@ async function piecesOf(
 }
 
 /**
- * What the share card shows of a kit (round 41 #86e): the handle and the
- * day, the conditions and the verdict, the stats as one line, the models
- * without brands, and whether the credit is owed. Never the caption.
+ * What the share card shows of a kit: the models without brands, and whether
+ * the credit is owed (D-144). Never the photos (D-152).
  */
 export function entryCardOf(
   kit: Omit<PublicKit, "cardVersion">,

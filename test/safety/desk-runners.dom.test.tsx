@@ -500,6 +500,16 @@ describe("selecting a runner", () => {
     );
   });
 
+  it("describes a runner with no handle by their email, and no other (#1585)", async () => {
+    await renderDesk();
+    expect(
+      screen.getByRole("button", { name: "—" }),
+    ).toHaveAccessibleDescription("bo@example.com");
+    expect(screen.getByRole("button", { name: "@ada" })).not.toHaveAttribute(
+      "aria-describedby",
+    );
+  });
+
   it("names a runner with no handle by their email", async () => {
     const user = userEvent.setup();
     await renderDesk();
@@ -1829,7 +1839,7 @@ describe("while an action is in flight", () => {
 
   it("names a pending takedown", async () => {
     const user = userEvent.setup();
-    render(<Takedown takeDown={vi.fn(never)} />);
+    render(<Takedown takeDown={vi.fn(never)} onAnswered={vi.fn()} />);
     await user.selectOptions(
       screen.getByRole("combobox", { name: /What it is/ }),
       "A photo",
@@ -1844,7 +1854,7 @@ describe("while an action is in flight", () => {
   });
 
   it("keeps a Desk form in the page, and names only a titled one", () => {
-    render(<Takedown takeDown={vi.fn(never)} />);
+    render(<Takedown takeDown={vi.fn(never)} onAnswered={vi.fn()} />);
     const form = document.querySelector("form");
     if (form === null) throw new Error("no form");
     expect(form).not.toHaveAttribute("aria-labelledby");
@@ -1897,7 +1907,7 @@ function sentBy(takeDown: Mock<TakeDown>) {
 
 describe("Takedown (SAF-6)", () => {
   it("heads its section with a kicker, like its siblings on Review (G-15)", () => {
-    render(<Takedown takeDown={vi.fn()} />);
+    render(<Takedown takeDown={vi.fn()} onAnswered={vi.fn()} />);
     const heading = screen.getByRole("heading", { level: 2, name: "Takedown" });
     expect(heading).not.toHaveClass("font-display");
     expect(heading.firstElementChild).toHaveClass("font-mono", "text-mono-xs");
@@ -1906,7 +1916,7 @@ describe("Takedown (SAF-6)", () => {
   });
 
   it("opens with nothing chosen", () => {
-    render(<Takedown takeDown={vi.fn()} />);
+    render(<Takedown takeDown={vi.fn()} onAnswered={vi.fn()} />);
     const picker = screen.getByRole("combobox", {
       name: /What it is/,
     });
@@ -1924,7 +1934,7 @@ describe("Takedown (SAF-6)", () => {
     const takeDown = vi
       .fn<TakeDown>()
       .mockResolvedValue({ outcome: "removed" });
-    render(<Takedown takeDown={takeDown} />);
+    render(<Takedown takeDown={takeDown} onAnswered={vi.fn()} />);
 
     await user.selectOptions(
       screen.getByRole("combobox", { name: /What it is/ }),
@@ -1955,8 +1965,30 @@ describe("Takedown (SAF-6)", () => {
     });
   });
 
+  it("has the page read its lists again once the Desk has answered, and not before", async () => {
+    const user = userEvent.setup();
+    const takeDown = vi
+      .fn<TakeDown>()
+      .mockRejectedValueOnce(new Error("down"))
+      .mockResolvedValueOnce({ outcome: "removed" });
+    const onAnswered = vi.fn<() => void>();
+    render(<Takedown takeDown={takeDown} onAnswered={onAnswered} />);
+    await pressTakedown(user);
+    const again = await screen.findByRole("button", { name: "Try again" });
+    // A press that failed changed nothing to read.
+    expect(onAnswered).not.toHaveBeenCalled();
+
+    await user.click(again);
+
+    // The new hold is listed only once the page's own read says so.
+    await screen.findByText(takedownMessage("removed"));
+    expect(onAnswered).toHaveBeenCalledTimes(1);
+  });
+
   it("says nothing before anything has been submitted", () => {
-    const { container } = render(<Takedown takeDown={vi.fn<TakeDown>()} />);
+    const { container } = render(
+      <Takedown takeDown={vi.fn<TakeDown>()} onAnswered={vi.fn()} />,
+    );
 
     // Any non-empty initial value for `said` would render this paragraph
     // immediately, which would read as a confirmation nobody asked for.
@@ -1964,7 +1996,7 @@ describe("Takedown (SAF-6)", () => {
   });
 
   it("offers exactly the two subjects, by the words a reviewer reads", () => {
-    render(<Takedown takeDown={vi.fn<TakeDown>()} />);
+    render(<Takedown takeDown={vi.fn<TakeDown>()} onAnswered={vi.fn()} />);
 
     const select = screen.getByRole("combobox", { name: /What it is/ });
     const options = within(select)
@@ -1978,7 +2010,7 @@ describe("Takedown (SAF-6)", () => {
     const takeDown = vi
       .fn<TakeDown>()
       .mockResolvedValue({ outcome: "removed" });
-    render(<Takedown takeDown={takeDown} />);
+    render(<Takedown takeDown={takeDown} onAnswered={vi.fn()} />);
 
     await user.selectOptions(
       screen.getByRole("combobox", { name: /What it is/ }),
@@ -2009,7 +2041,7 @@ describe("Takedown (SAF-6)", () => {
       .fn<TakeDown>()
       .mockRejectedValueOnce(new Error("down"))
       .mockResolvedValueOnce({ outcome: "already_removed" });
-    render(<Takedown takeDown={takeDown} />);
+    render(<Takedown takeDown={takeDown} onAnswered={vi.fn()} />);
     await pressTakedown(user);
 
     await user.click(await screen.findByRole("button", { name: "Try again" }));
@@ -2030,7 +2062,7 @@ describe("Takedown (SAF-6)", () => {
       .fn<TakeDown>()
       .mockRejectedValueOnce(new Error("down"))
       .mockResolvedValue({ outcome: "already_removed" });
-    render(<Takedown takeDown={takeDown} />);
+    render(<Takedown takeDown={takeDown} onAnswered={vi.fn()} />);
     await pressTakedown(user);
     const again = await screen.findByRole("button", { name: "Try again" });
     await waitFor(() => {
@@ -2092,7 +2124,7 @@ describe("Takedown (SAF-6)", () => {
         .fn<TakeDown>()
         .mockRejectedValueOnce(new Error("down"))
         .mockResolvedValueOnce({ outcome: "removed" });
-      render(<Takedown takeDown={takeDown} />);
+      render(<Takedown takeDown={takeDown} onAnswered={vi.fn()} />);
       await pressTakedown(user);
       // The failure moves focus to Try again; an edit begun before it has
       // would be typed there.
@@ -2118,7 +2150,7 @@ describe("Takedown (SAF-6)", () => {
     const takeDown = vi
       .fn<TakeDown>()
       .mockResolvedValue({ outcome: "removed" });
-    render(<Takedown takeDown={takeDown} />);
+    render(<Takedown takeDown={takeDown} onAnswered={vi.fn()} />);
     await pressTakedown(user);
     await screen.findByText(takedownMessage("removed"));
 
@@ -2135,7 +2167,7 @@ describe("Takedown (SAF-6)", () => {
   it("refuses an empty form with the schema's sentences, labelled by field", async () => {
     const user = userEvent.setup();
     const takeDown = vi.fn<TakeDown>();
-    render(<Takedown takeDown={takeDown} />);
+    render(<Takedown takeDown={takeDown} onAnswered={vi.fn()} />);
 
     await user.click(screen.getByRole("button", { name: "Take it down" }));
 
@@ -2159,7 +2191,7 @@ describe("Takedown (SAF-6)", () => {
   it("treats a kind picked and then taken back as nothing chosen", async () => {
     const user = userEvent.setup();
     const takeDown = vi.fn<TakeDown>();
-    render(<Takedown takeDown={takeDown} />);
+    render(<Takedown takeDown={takeDown} onAnswered={vi.fn()} />);
     const picker = screen.getByRole("combobox", { name: /What it is/ });
 
     await user.selectOptions(picker, "A photo");
@@ -2191,7 +2223,7 @@ describe("D8 and Takedown: a lapsed session (Au7, D-155)", () => {
     carriedSince();
     await renderDesk();
     await userEvent.setup().click(screen.getByRole("button", { name: "@ada" }));
-    render(<Takedown takeDown={vi.fn()} />);
+    render(<Takedown takeDown={vi.fn()} onAnswered={vi.fn()} />);
 
     expect(carriedSince()).toEqual(["page"]);
   });

@@ -1,3 +1,4 @@
+public import DialedDesignCore
 public import DialedDomain
 public import DialedPlatform
 public import DialedRunStore
@@ -27,6 +28,9 @@ public final class RootModel {
     /// The server no longer answers this version.
     case update
     case logIn
+    /// The session ended over something typed, which only the same runner can
+    /// carry on with (S-12).
+    case logInAgain(Account)
     case finishFirst(Unfinished)
     case home
   }
@@ -37,27 +41,33 @@ public final class RootModel {
     case gate, version
   }
 
-  /// The oldest version the server answers, as far as this start knows.
-  private enum Minimum {
-    /// Only what was kept at an earlier start.
-    case kept
-    case said(String?)
+  public private(set) var screen = Screen.starting {
+    didSet {
+      let cover = screen.cover(isHeld: keepsForm)
+      drafts.show(cover)
+      if cover != nil {
+        over = screen
+      }
+    }
   }
 
-  public private(set) var screen = Screen.starting
+  /// What is laid over a form. It stays as it was while it goes away.
+  public private(set) var over = Screen.starting
+
+  /// What the forms on screen hold. While it is something, `screen` is laid
+  /// over them.
+  public let drafts: Drafts
 
   private let sessions: SessionStore
   private let service: any GateService
   /// What the gate last said. It is one runner's.
   private let memory: GateMemory
-  /// The oldest version the server last named. It is this phone's, whoever is
-  /// signed in.
-  private let oldest: KeptWord
+  private var oldest: OldestVersion
+  /// The account whose copies the phone keeps, for a start after the app was
+  /// closed between a new runner's sign-in and the removal of those copies.
+  private let owner: KeptWord
   private let runs: any RunOwnership
-  /// Nothing for a build whose version cannot be read, which is never too old.
-  private let version: AppVersion?
-  private var minimum = Minimum.kept
-  private let forget: @Sendable () async -> Void
+  private let forget: @Sendable () async -> Bool
   /// Numbers the times the gate is asked. An answer counts only if its number
   /// is above `settled`: not when a later one came first, and not when it was
   /// asked about another runner, or before a page of the website opened.
@@ -72,21 +82,27 @@ public final class RootModel {
   private var toldRunner: String?
 
   /// `memory` is the file the last answer is kept in. `forget` removes
-  /// what the app can load again. `runs` is
+  /// what the app can load again, and says whether all of it went. `runs` is
   /// told what happened and decides for itself, because a run waiting to be
   /// logged is nowhere else (#1970).
   public init(
     sessions: SessionStore, service: any GateService, memory: URL,
     runs: any RunOwnership, version: AppVersion?,
-    forget: @escaping @Sendable () async -> Void
+    forget: @escaping @Sendable () async -> Bool
   ) {
     self.sessions = sessions
     self.service = service
     self.memory = GateMemory(file: memory)
-    oldest = KeptWord(file: memory.appendingPathExtension("version"))
+    oldest = OldestVersion(file: memory.appendingPathExtension("version"), version: version)
+    owner = KeptWord(file: memory.appendingPathExtension("owner"))
     self.forget = forget
     self.runs = runs
-    self.version = version
+    drafts = Drafts { await (try? sessions.token()) != nil }
+  }
+
+  /// What is drawn at the root: the app, while a form in it draws `screen`.
+  public var base: Screen {
+    drafts.isCovering ? .home : screen
   }
 
   /// Runs for as long as the app does. A change of who is signed in is acted on
@@ -113,7 +129,7 @@ public final class RootModel {
     }
     switch screen {
     case .starting: await start()
-    case .logIn, .update: await askVersion()
+    case .logIn, .logInAgain, .update: await askVersion()
     case .finishFirst, .home: await askGate()
     }
   }
@@ -160,9 +176,13 @@ public final class RootModel {
   /// Everything a start does that needs no signal. What the gate last said shows
   /// while it is asked again.
   private func begin() async -> Question? {
+    // Read before whose it is. One that is out of date only sends nothing.
+    let turn = await sessions.turn
     let token: SessionToken?
+    let account: Account?
     do {
       token = try await sessions.token()
+      account = try await sessions.account()
     } catch {
       // The phone has not been unlocked since it restarted. Nothing is known
       // until then, and sign-in is never shown for it.
@@ -171,6 +191,11 @@ public final class RootModel {
     // With nobody signed in this also finishes a sign-out the app was closed
     // in the middle of.
     guard token != nil else { return await changed(to: .signedOut) }
+    // With no owner written down, what is here may be anyone's.
+    guard owner.read() == account?.id else {
+      return await startOver(as: .signedIn, at: turn, isSomeoneElse: true)
+    }
+    drafts.belong(to: turn)
     let question = questionForRunner()
     if screen == .starting, let last = memory.read() {
       screen = last
@@ -179,18 +204,71 @@ public final class RootModel {
   }
 
   private func changed(to state: SessionState) async -> Question? {
+    if state == .expired, keepsForm, let account = try? await sessions.account() {
+      settled = asks
+      screen = .logInAgain(account)
+      return nil
+    }
+    let turn = await sessions.turn
+    if state == .signedIn, await isSameRunner() {
+      return carryOn(at: turn)
+    }
+    let isSomeoneElse = state == .signedIn && screen.isLoggingInAgain
+    return await startOver(as: state, at: turn, isSomeoneElse: isSomeoneElse)
+  }
+
+  /// Removes what the runner before left. `isSomeoneElse` is a runner who came
+  /// in with no sign-out between, so the runs are not hidden yet.
+  private func startOver(
+    as state: SessionState, at turn: Int, isSomeoneElse: Bool
+  ) async -> Question? {
     era += 1
+    drafts.abandon()
+    drafts.belong(to: turn)
     toldRunner = nil
     settled = asks
     isPageOpen = false
     screen = .starting
     memory.forget()
-    await forget()
-    return state == .signedIn ? questionForRunner() : await showLogIn()
+    let isAllGone = await forget()
+    if isSomeoneElse, await (try? runs.hide()) == nil {
+      // The runs of the runner before are still in sight, so nobody goes in.
+      _ = try? await sessions.signOut()
+      return nil
+    }
+    if state == .signedIn {
+      // What is kept from now on is theirs. With something left of the runner
+      // before, no owner is written down, so the next start removes it.
+      let account = try? await sessions.account()
+      owner.keep(isAllGone ? account?.id : nil)
+      return questionForRunner()
+    }
+    owner.forget()
+    try? await sessions.forgetAccount()
+    return await showLogIn()
+  }
+
+  private func isSameRunner() async -> Bool {
+    guard case let .logInAgain(before) = screen else { return false }
+    return await (try? sessions.account())?.id == before.id
+  }
+
+  /// The runner logged in again over what they typed. Nothing of theirs was
+  /// removed, and what they had sent is sent again.
+  private func carryOn(at turn: Int) -> Question {
+    drafts.belong(to: turn)
+    screen = .home
+    let question = questionForRunner()
+    drafts.loggedInAgain()
+    return question
+  }
+
+  private var keepsForm: Bool {
+    drafts.isHeld || drafts.isCovering
   }
 
   private func questionForRunner() -> Question {
-    guard isTooOld else { return .gate }
+    guard oldest.isTooOld else { return .gate }
     screen = .update
     return .version
   }
@@ -205,7 +283,7 @@ public final class RootModel {
       return nil
     }
     guard asked == era else { return nil }
-    screen = isTooOld ? .update : .logIn
+    screen = oldest.isTooOld ? .update : .logIn
     return .version
   }
 
@@ -240,32 +318,18 @@ public final class RootModel {
   /// since.
   private func askVersion() async {
     do {
-      let named = try await service.oldestVersion()
-      if let named {
-        oldest.keep(named)
-      } else {
-        oldest.forget()
-      }
-      minimum = .said(named)
+      try await oldest.said(service.oldestVersion())
     } catch {
       // What the server last said still holds.
     }
-    // An open page is not closed on the runner. It is asked again after it.
-    if isTooOld, !isPageOpen {
+    // An open page is not closed on the runner. It is asked again after it, and
+    // after logging in again.
+    if oldest.isTooOld, !isPageOpen, !screen.isLoggingInAgain {
       screen = .update
-    } else if !isTooOld, screen == .update {
-      screen = .starting
+    } else if !oldest.isTooOld, screen == .update {
+      screen = keepsForm ? .home : .starting
       await start()
     }
-  }
-
-  private var isTooOld: Bool {
-    let named =
-      switch minimum {
-      case .kept: oldest.read()
-      case let .said(word): word
-      }
-    return version?.isTooOld(minimum: named) == true
   }
 
   /// Forgetting hides the runs first, so what is left of them is shown again
@@ -289,7 +353,7 @@ public final class RootModel {
   }
 
   private func show(_ unfinished: Unfinished?) {
-    guard !isTooOld else { return }
+    guard !oldest.isTooOld else { return }
     screen = unfinished.map(Screen.finishFirst) ?? .home
   }
 
@@ -299,6 +363,25 @@ public final class RootModel {
     case .needsTerms: .terms
     case .needsHandle, .renamed: .username
     case .open: try await service.needsOnboarding() ? .setUp : nil
+    }
+  }
+}
+
+private extension RootModel.Screen {
+  /// How it is laid over a form that holds something.
+  func cover(isHeld: Bool) -> Drafts.Cover? {
+    switch self {
+    case .logInAgain: .logIn
+    case .finishFirst, .update: isHeld ? .gate : nil
+    case .home, .logIn, .starting: nil
+    }
+  }
+
+  var isLoggingInAgain: Bool {
+    if case .logInAgain = self {
+      true
+    } else {
+      false
     }
   }
 }

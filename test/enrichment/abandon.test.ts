@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { products } from "../../src/db/schema-core";
 import { env } from "../../src/env";
 import { nowSeconds } from "../../src/lib/now";
+import { captureException } from "../../src/modules/ops/sentry";
 import {
   extractionDone,
   extractionFailed,
@@ -30,7 +31,7 @@ describe("the failed-enrichment sweeps are served by the partial index", () => {
       },
     });
 
-    await listAbandonedEnrichments(client, nowSeconds());
+    await listAbandonedEnrichments(client, captureException, nowSeconds());
 
     const [read] = seen;
     if (read === undefined) throw new Error("no query was issued");

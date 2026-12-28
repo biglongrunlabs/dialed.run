@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useId, useState } from "react";
 import type { JSX } from "react";
 
 import { spanLabel, spanSaid } from "../../../../lib/dates";
@@ -60,21 +60,12 @@ import { useSettled } from "../../components/use-settled";
 import { WhoReported, type LoadReporters } from "./WhoReported";
 
 /**
- * The admin review queue. **Undesigned surface** — there is no artboard
- * for it, so this follows CLAUDE.md's placeholder protocol: existing `ui/`
- * primitives, brand tokens and bracket-notation text only. No new glyph,
- * colour, font or motion, and a row in `docs/design-deltas.md`'s open
- * queue so the design round-trip tracks it.
+ * The admin review queue: a worklist for one operator, not a dashboard, so
+ * it has no charts or filters.
  *
- * It is also the one surface in this lane seen by exactly one person, so
- * the shape is a worklist rather than a dashboard: what is waiting, oldest
- * first, and two buttons. Counts, charts and filters would be
- * inventing work.
- *
- * **Why the source is shown.** A photo the classifier flagged and an entry
- * three people objected to want different attention — one is a threshold
- * question, the other is a judgement about people — and a reviewer who
- * cannot tell them apart treats both the same way.
+ * **Why the source is shown.** A photo the classifier flagged is a threshold
+ * question, and an entry people reported is a judgement about people; a
+ * reviewer who cannot tell them apart treats both the same way.
  */
 /**
  * What started a row, as its tag says it. A held upload names what was
@@ -136,25 +127,21 @@ function photosShown(row: QueueRow): readonly string[] {
 /**
  * The photos a reviewer is being asked about.
  *
- * **Served from `/desk/review-photo/`, not `/feed/photo/`.** Most photos
- * in this queue are hidden, so the
- * ordinary route refuses them — which for a while meant the one subject
- * that most needs looking at was the one nothing showed.
+ * **Served from `/desk/review-photo/`, not `/feed/photo/`**, which refuses a
+ * photo hidden or held for review.
  *
- * Nothing is rendered when there is none: a product name and a display
- * name are the whole content of their own rows, and an empty frame on
- * those reads as an image that failed to load.
+ * Nothing is rendered when there is none: a product's or a profile's row is
+ * only its name, and an empty frame there reads as an image that failed to
+ * load.
  */
 function ReportedPhotos({
   keys,
 }: Readonly<{ keys: readonly string[] }>): JSX.Element | undefined {
   const [first, ...rest] = keys;
   if (first === undefined) return undefined;
-  // R58·275: the first fills the photo column at its own ratio; the
-  // entry's other photos are 96 squares in a row under it, 8 apart. One
-  // neutral alt for every photo on Review (#1122, owner 2026-12-03): a row
-  // held by the classifier or for a missing file was never reported. No
-  // "photo" in it: a reader already says "image" (img-redundant-alt).
+  // One neutral alt for every photo on Review: a row held by the classifier
+  // was never reported. No "photo" in it: a reader already says "image"
+  // (img-redundant-alt).
   return (
     <>
       <img
@@ -214,10 +201,6 @@ function GarmentPhoto({
   );
 }
 
-/**
- * What a row shows of its subject: a garment's photo and line, or the
- * reported photos as a kit's are shown — and nothing for a missing file.
- */
 function SubjectPhotos({ row }: Readonly<{ row: QueueRow }>): JSX.Element {
   const keys = photosShown(row);
   const [garmentKey] = keys;
@@ -229,17 +212,11 @@ function SubjectPhotos({ row }: Readonly<{ row: QueueRow }>): JSX.Element {
 }
 
 /**
- * What the reporters said, and how many of them said it.
+ * What the reporters said, and how many of them said it. The sentences are
+ * the reporters' own, read from `reportReasonLabels`.
  *
- * **This is the row's only content.** Everything else on it is an
- * identifier: a subject type and a ULID tell a reviewer nothing about
- * what they are being asked to decide, and Approve on an opaque id is not
- * a judgement. The sentences are the reporters' own — `reportReasons` is
- * one table of stored value and runner-facing label, so this reads the
- * label rather than restating it.
- *
- * A classifier-sourced row has nobody behind it and says so, rather than
- * rendering "[0 people]" and an empty list.
+ * A row nobody reported says so, rather than rendering "[0 people]" and an
+ * empty list.
  */
 function ReportedFor({ row }: Readonly<{ row: QueueRow }>): JSX.Element {
   return (
@@ -285,15 +262,18 @@ type Decide = (input: {
 }) => Promise<{ outcome: ResolveOutcome }>;
 
 /**
- * What every row-level decision form needs, whatever decides it: the row
- * itself and the callback that takes it off the waiting list. Named once so
- * `Decision` and `HandleDecision` state the one thing they share instead of
- * each restating it.
+ * What every row-level decision form needs: the row itself and the callback
+ * that takes it off the waiting list.
  */
 type RowSettleProps = Readonly<{
   row: QueueRow;
   onSettled: (id: string) => void;
 }>;
+
+/**
+The id of the row's line as it is heard, which its decisions are described by.
+*/
+type RowHeardId = Readonly<{ heardId: string }>;
 
 /**
 A flagged handle's rename lost a race: the handle as it is now.
@@ -307,22 +287,19 @@ type Moved = (username: string) => void;
 type ShownHandle = Readonly<{ handle: string; onMoved: Moved }>;
 
 /**
- * A content row's decision: Approve, Remove, or Remove as suspected CSAM
- * (`RemovalDecision`), sent by the queue row's id. A missing file has
- * nothing to approve, so it offers Clear photo instead (D-157).
+ * A content row's decision, sent by the queue row's id (`RemovalDecision`).
+ * A missing file has nothing to approve, so it offers Clear photo (D-157).
  *
- * **A refused Clear photo is not a failure** (D-157): `not_found` there is
- * the server declining to clear a photo that is no longer the stuck one —
- * screened since, or a garment's re-uploaded within the day — and the row
- * is still open. So the row stays where it is, with the owner's line in
- * place of the band and no Try again, since pressing again would only be
- * declined again; only a decision the server took takes it off the list.
+ * **A refused Clear photo is not a failure**: `not_found` means the photo is
+ * no longer the stuck one. The row is still open, so it stays, with a line
+ * and no Try again, which would only be declined again.
  */
 function Decision({
   row,
   decide,
   onSettled,
-}: RowSettleProps & Readonly<{ decide: Decide }>): JSX.Element {
+  heardId,
+}: RowSettleProps & RowHeardId & Readonly<{ decide: Decide }>): JSX.Element {
   return (
     <RemovalDecision
       schema={reviewActionInput()}
@@ -339,6 +316,7 @@ function Decision({
       reasonless={row.source === "missing_file" ? "clear" : "approve"}
       subjectType={row.subjectType}
       owner={row.subject.owner}
+      describedBy={heardId}
       onSettled={() => {
         onSettled(row.id);
       }}
@@ -370,7 +348,9 @@ function HandleDecision({
   reviewHandle,
   onSettled,
   shown,
+  heardId,
 }: RowSettleProps &
+  RowHeardId &
   Readonly<{ reviewHandle: ReviewHandle; shown: ShownHandle }>): JSX.Element {
   const { handle, onMoved } = shown;
   const [reason, setReason] = useState<RenameReason | undefined>();
@@ -412,6 +392,7 @@ function HandleDecision({
       quiet={
         <QuietAction
           label="Keep"
+          describedBy={heardId}
           onPress={() => {
             void form.submit({
               queueId: row.id,
@@ -421,7 +402,11 @@ function HandleDecision({
           }}
         />
       }
-      submit={{ label: "Rename", pendingLabel: "Renaming" }}
+      submit={{
+        label: "Rename",
+        pendingLabel: "Renaming",
+        describedBy: heardId,
+      }}
     >
       <PickOne<RenameReason>
         name="nameReason"
@@ -512,31 +497,23 @@ function headName(row: QueueRow, label: string): string {
 }
 
 /**
- * The row's head (R55·197): `KIND · id · @owner [SOURCE]` in MONO.sm. The
- * kind and the source in capitals; the id and the handle in their own case,
- * since a handle is never shouted (G-19). The whole name is the title.
+ * The row's head: `KIND · id · @owner [SOURCE]`. The id and the handle keep
+ * their own case, since a handle is never shouted (G-19). One cut line from
+ * `desk`; below it, it wraps at a `<br>`.
  *
- * From `desk` it is one cut line. Below it (R58·274) it wraps instead:
- * the kind and id on the first line, then the owner and the tag, each
- * whole. One run of inline text, broken by a `<br>` drawn only below desk.
+ * **Every space is in a text node of this one span, beside a mark.** Chromium
+ * drops a text node that is spaces alone, and trims the spaces at the ends of
+ * a child element's text, from what is heard.
  *
- * **Every space is in a text node of this one span, beside a mark.**
- * Chromium drops a text node that is spaces alone, and trims the spaces at
- * the ends of a child element's text, from what is heard: a tag or a dot
- * in its own span carrying its own spaces was heard "id·@owner[reports]".
- * So the spaces sit in the id's and the owner's text, the dot before the
- * owner is a bare mark drawn only on the one desk line, and the tag keeps
- * its words together with no-break spaces. A handle has none to wrap at.
- *
- * **Drawn, then said** (D-150, #792). The drawn head is `aria-hidden`, and
- * a screen reader hears `rowHeard`'s one line from the `sr-only` copy
- * beside it, as `DeskForm`'s record head does: one text node, so no edge
- * space is lost, and the tag's brackets are not read aloud.
+ * **Drawn, then said** (D-150). The drawn head is `aria-hidden`, and a screen
+ * reader hears `rowHeard`'s one line from the `sr-only` copy beside it, so the
+ * tag's brackets are not read aloud.
  */
 function RowHead({
   row,
   label,
-}: Readonly<{ row: QueueRow; label: string }>): JSX.Element {
+  heardId,
+}: RowHeardId & Readonly<{ row: QueueRow; label: string }>): JSX.Element {
   const { owner } = row.subject;
   return (
     <>
@@ -561,7 +538,9 @@ function RowHead({
           <Bracketed>{wholeTag(SOURCE_TAGS[row.source])}</Bracketed>
         </span>
       </span>
-      <span className="sr-only">{rowHeard(row, label)}</span>
+      <span id={heardId} className="sr-only">
+        {rowHeard(row, label)}
+      </span>
     </>
   );
 }
@@ -587,10 +566,8 @@ function wholeTag(tag: string): string {
 }
 
 /**
- * What a closed row says in one line (R55·197): why the row is here, as
- * the open row's reason line says it. A guess at the words where the board
- * wrote its own (recorded in design-deltas): the open row's sentence, cut
- * to the line.
+ * What a closed row says in one line: why the row is here, in the open row's
+ * own words.
  */
 function rowSummary(row: QueueRow): readonly string[] {
   if (row.subject.handleFlagged === true) return [HANDLE_FLAGGED_LINE];
@@ -628,12 +605,6 @@ function RowClock({
   );
 }
 
-/**
- * `ReviewRow`'s props, named rather than inlined at the call site:
- * `RowSettleProps` plus the two things round 28 #8 added
- * (`active`/`focusOnOpen`/`onActivate`) and the two decision callbacks a
- * row may need.
- */
 type ReviewRowProps = RowSettleProps &
   Readonly<{
     active: boolean;
@@ -646,10 +617,6 @@ type ReviewRowProps = RowSettleProps &
     asOf: number;
   }>;
 
-/**
- * The WHO REPORTED fold, for a row that has reporters and a way to read
- * them.
- */
 function ReportersFold({
   row,
   reporters,
@@ -664,15 +631,11 @@ function ReportersFold({
 }
 
 /**
- * A waiting row. Only the row being decided carries the decision, so the
- * page holds one reason picker — and a reviewer decides one thing at a
- * time, the oldest first unless they pick another.
+ * A waiting row, whose head is the button that opens it. Only the open row
+ * carries the decision, so the page holds one reason picker.
  *
- * **The row itself opens** (round 28 #8: "one row opens at a time into a
- * decision bar"): its name is the button, where a separate "Decide this
- * one" used to sit under every closed row. After a decision, focus moves
- * to the next row, which opens — `focusOnOpen` is that hand-over, and it
- * is never set on first paint, so arriving on the page moves nothing.
+ * `focusOnOpen` moves focus to the next row after a decision. It is never set
+ * on first paint, so arriving on the page moves nothing.
  */
 function ReviewRow({
   row,
@@ -691,6 +654,7 @@ function ReviewRow({
   // (round 38 #60); the row stays open.
   const [label, setLabel] = useState(row.subject.label ?? row.subjectId);
   const origin = { from: "report", row: row.id } as const;
+  const heardId = useId();
 
   return (
     <li
@@ -699,8 +663,6 @@ function ReviewRow({
       className="flex flex-col rounded-card border border-hairline bg-panel"
     >
       <KitOriginContext value={origin}>
-        {/* R55·197: the whole head strip is the button, and the row opens
-            in place. */}
         <button
           ref={opener}
           type="button"
@@ -711,7 +673,7 @@ function ReviewRow({
           className="flex min-h-target w-full cursor-pointer items-start justify-between gap-4 border-none bg-transparent px-4 py-3 text-left text-ink desk:items-center"
         >
           <span className="flex min-w-0 flex-col gap-1">
-            <RowHead row={row} label={label} />
+            <RowHead row={row} label={label} heardId={heardId} />
             {active ? undefined : (
               <span
                 data-part="row-summary"
@@ -740,6 +702,7 @@ function ReviewRow({
                 reviewHandle={reviewHandle}
                 onSettled={onSettled}
                 shown={{ handle: label, onMoved: setLabel }}
+                heardId={heardId}
               />
             }
           />
@@ -750,11 +713,8 @@ function ReviewRow({
 }
 
 /**
- * An open row's body and bar (R55·197, 198), each under a hairline: the
- * photo beside the reasons from `desk`; then why the row is here, the
- * statutory line directly under it (R47·126), who reported, the same
- * runner's other photos and the matches just above the bar; then the
- * decision.
+ * An open row's body and bar: the photos beside the text from `desk`, then
+ * the decision, each under a hairline.
  */
 function OpenRow({
   row,
@@ -822,19 +782,16 @@ function CopiesUnchecked({
   ) : undefined;
 }
 
-/**
- * The decision a row offers: a flagged handle's Keep and Rename, or the
- * content decision every other row takes.
- */
 function RowDecision(
   props: RowSettleProps &
+    RowHeardId &
     Readonly<{
       decide: Decide;
       reviewHandle: ReviewHandle;
       shown: ShownHandle;
     }>,
 ): JSX.Element {
-  const { row, onSettled } = props;
+  const { row, onSettled, heardId } = props;
   if (row.subject.handleFlagged === true) {
     return (
       <HandleDecision
@@ -842,10 +799,18 @@ function RowDecision(
         reviewHandle={props.reviewHandle}
         onSettled={onSettled}
         shown={props.shown}
+        heardId={heardId}
       />
     );
   }
-  return <Decision row={row} decide={props.decide} onSettled={onSettled} />;
+  return (
+    <Decision
+      row={row}
+      decide={props.decide}
+      onSettled={onSettled}
+      heardId={heardId}
+    />
+  );
 }
 
 /**
@@ -899,8 +864,7 @@ export function ReviewQueue(
     asOf: number;
   }>,
 ): JSX.Element {
-  // Rows leave the list as they are decided; `useSettled` says why that
-  // is safe.
+  // Rows leave the list as they are decided (`useSettled`).
   const { remaining: waiting, settle } = useSettled(props.queue, openingOf);
   const [chosen, setChosen] = useState<string | undefined>();
   // Back from a kit, the row it was opened from is open and focused

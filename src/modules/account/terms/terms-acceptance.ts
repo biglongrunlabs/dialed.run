@@ -1,25 +1,16 @@
 /**
- * Which terms a runner accepted, and whether that is the current version
- * (task 126, ACC-6; round 27 #12; round 28 PR A).
+ * Which terms a runner accepted, and whether that is the current version.
  *
- * **Only published terms can be accepted** (decision D-93). Until
- * `docs/legal/terms.md` carries the owner's published mark
- * (`./legal-markdown`'s `publishedText`), there are no current terms:
- * sign-up records nothing, nobody is prompted, and no server function
- * refuses anyone over them. Nobody ever accepts a text that was not
- * public. The moment the mark lands, every account without an acceptance
- * of that version is behind, and meets the prompt once.
+ * **Only published terms can be accepted** (D-93). Until `docs/legal/terms.md`
+ * carries the owner's published mark (`./legal-markdown`) there are no current
+ * terms: sign-up records nothing, nobody is prompted and nobody is refused. Once
+ * it does, every account without an acceptance of that version is behind.
  *
- * **The version is the terms' own line.** `docs/legal/terms.md` opens with
- * "**Version N.**", and that integer is the version — read from the file,
- * never restated as a constant beside it, so bumping the text is bumping
- * the version and nothing else has to remember to follow.
+ * **The version is the terms' own "Version N." line**, read from the file and
+ * never restated as a constant, so bumping the text bumps the version.
  *
- * **A runner is behind** when the terms are published and their latest
- * acceptance is below the version, or they have none (every account made
- * before the terms were published). Behind, the root's gate puts the terms
- * prompt in front of the app (`username.ts`' `handleGate`), and the one
- * auth gate refuses them (`auth/terms-gate.ts`).
+ * Behind, the root's gate (`../ops/gate.ts`) shows the terms prompt in front of
+ * the app, and the auth gate refuses the runner (`auth/terms-gate.ts`).
  */
 import { desc, eq } from "drizzle-orm";
 import type { drizzle } from "drizzle-orm/d1";
@@ -39,8 +30,8 @@ type Db = ReturnType<typeof drizzle>;
 const VERSION_LINE = /^\*\*Version (\d+)\.\*\*/mu;
 
 /**
- * The version a terms text declares. A text without the line is refused:
- * terms with no version cannot be accepted, so the build should not pass.
+ * The version a terms text declares. Without one it cannot be accepted, so it
+ * throws.
  */
 export function termsVersionOf(text: string): number {
   const digits = VERSION_LINE.exec(text)?.[1];
@@ -61,9 +52,8 @@ export function currentTermsVersion(text: string = terms): number | undefined {
 }
 
 /**
- * How an acceptance happened (round 29 #17), as `terms.csv`'s `how` column
- * says it: `sign-up` as the account is made, `page` from the prompt's
- * Accept. Read from the schema's column, not restated.
+ * How an acceptance happened, read from the schema's column, not restated:
+ * `page` is the prompt's Accept.
  */
 export type AcceptanceWay = NonNullable<
   (typeof termsAcceptances.$inferInsert)["how"]
@@ -93,8 +83,8 @@ export function acceptanceOf(
 
 /**
  * What sign-up records beside the account's first write: its acceptance of
- * the published terms ("Creating an account means you accept them") — or
- * nothing at all while none are published (D-93).
+ * the published terms (the sign-up page says creating an account agrees to
+ * them), or nothing at all while none are published (D-93).
  */
 export function signUpAcceptances(
   db: Db,
@@ -133,10 +123,6 @@ export type TermsStanding =
   | { readonly state: "current" }
   | { readonly state: "behind"; readonly version: number };
 
-/**
- * The standing, from the runner's latest accepted version (`undefined` for
- * none) and the current one.
- */
 export function termsStandingOf(
   latest: number | undefined,
   current: number | undefined,
@@ -180,18 +166,12 @@ export async function acceptTerms(
 }
 
 /**
- * What `/account/terms` shows: the prompt, with the version it asks about,
- * to a signed-in runner who is behind; nothing to anyone else — nobody, a
- * runner who is current, or everyone while no terms are published — whom
+ * What `/account/terms` shows. `none` is anyone with nothing to accept, whom
  * the route sends home.
  *
- * **Two prompts, by whether the runner has accepted before** (round 29
- * #6). Never accepted — every account made before the terms were
- * published — is `isFirst`, and nothing changed for them, so there is no
- * summary. Behind an earlier acceptance is a version bump, with the
- * owner's WHAT CHANGED summary from the terms' front matter
- * (`legal-markdown`'s `changeSummaryOf`): empty, and the block left out,
- * until the owner writes one.
+ * `isFirst` is a runner who has never accepted: nothing changed for them, so
+ * there is no summary. A version bump has the owner's summary
+ * (`changeSummaryOf`), empty until one is written.
  */
 export type TermsPromptView =
   | {

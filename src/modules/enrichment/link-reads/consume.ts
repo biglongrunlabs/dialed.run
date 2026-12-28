@@ -6,7 +6,7 @@ import { validExtracted } from "../../../lib/contracts";
 import { nowSeconds } from "../../../lib/now";
 import { firstRowWhere } from "../../../lib/sql/keyed-read";
 import type { ReceiptFor } from "../../ops/limits";
-import { beforeStored } from "../bounds";
+import { beforeStored, ProxyBusyError } from "../bounds";
 import type { EnrichmentDeps } from "../deps";
 import { fetchProductPage } from "../fetch-page";
 import { isHomeLanding } from "../home-landing";
@@ -16,7 +16,12 @@ import type { ReadLinkJob } from "../queue-messages";
 import { requestFirstRead } from "../request";
 import { putPage, readSnapshot, readSnapshotKey } from "../snapshot";
 import type { ModelTurn } from "../model/counted";
-import { claimModelTurn, claimPageFetch, claimProxyFor } from "../spend-limit";
+import {
+  claimModelTurn,
+  claimPageFetch,
+  claimProxyFor,
+  forgetProductProxyCall,
+} from "../spend-limit";
 import { matchPage } from "../../products/matching";
 import { applyIfOwed, decisionIdOf, matchedProductOf } from "./attach";
 import { isWithinDeadline } from "./state";
@@ -64,6 +69,11 @@ interface Page {
  * A page that refuses, a fetch that throws or a model with no readable
  * answer fails the read (`failed`, one try). Anything else is thrown for
  * the queue's retries (law 3), a page that could not be stored included.
+ *
+ * **A proxy with no room is put off, not failed** (`ProxyBusyError`,
+ * #1431): nothing re-drives a failed read, so it stays `pending`, with its
+ * proxy call given back, for the hourly sweep. A product a save named
+ * waits with it, rather than asking the busy proxy again at once.
  */
 export async function processReadJob(
   deps: EnrichmentDeps,
@@ -101,6 +111,10 @@ export async function processReadJob(
   } catch (error) {
     if (!isTerminalFailure(error)) throw error;
     deps.captureException(error, { surface: "link-read", readId: row.id });
+    if (error instanceof ProxyBusyError) {
+      await forgetProductProxyCall(deps.db, row.id);
+      return;
+    }
     await markReadFailed(deps, row.id);
   }
 }
@@ -160,8 +174,6 @@ async function fetchAndStore(
   const key = await putPage(readSnapshotKey(row.id, Date.now()), page.html);
   await deps.db
     .update(linkReads)
-    // Where it landed, with the page, so a try that reads it back knows
-    // whether it was the brand's (design 364 §4).
     .set({ snapshotR2Key: key, landedUrl: page.finalUrl })
     .where(and(eq(linkReads.id, row.id), eq(linkReads.status, "pending")));
   return {
@@ -276,7 +288,6 @@ function markDone(
       status: "done",
       extracted: JSON.stringify(validExtracted(extracted)),
       snapshotR2Key: page.key,
-      // With its own page's landing, as the page's key is.
       landedUrl: page.landed,
       rung,
       tries: sql`NULL`,

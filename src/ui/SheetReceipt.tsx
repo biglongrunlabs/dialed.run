@@ -4,19 +4,13 @@ import { INK_PILL } from "./form";
 import { focusSheetHeading } from "./Sheet";
 
 /**
- * A sheet's receipt, swapped in place of its form (round 42's report
- * receipt; R48·129d's correction receipt "the same as 84's"): what happens
- * next, then Done. No toast.
+ * A sheet's receipt, swapped in place of its form: what happens next, then
+ * Done. The caller swaps the sheet's own `kicker` and `label` along with this
+ * body. The heading takes focus as the receipt mounts, so the swap is read
+ * out.
  *
- * The receipt's kicker and heading are the sheet's own (R55·173: every
- * sheet heading is the sheet's TYPE.title, receipts included), so the
- * caller swaps them on `Sheet` — `kicker="Report sent"`,
- * `label="Thanks for telling us."` — along with this body. What stays
- * here is the focus move: the heading takes focus as the receipt mounts,
- * so the swap is read out.
- *
- * Done is the ink pill, a sheet's act (R58·306): a receipt is not a flow
- * step, and a display-caps card is never a button.
+ * Done is the ink pill, since a receipt is not a step of the product flow
+ * (R58·306).
  */
 export function SheetReceipt({
   part,
@@ -24,7 +18,7 @@ export function SheetReceipt({
   onDone,
 }: Readonly<{
   /**
-  The receipt's `data-part`, which a test and the conformance harness find.
+  The receipt's `data-part`, which tests find it by.
   */
   part: string;
   /**
@@ -34,13 +28,13 @@ export function SheetReceipt({
   onDone: () => void;
 }>): JSX.Element {
   return (
-    <div data-part={part} ref={focusSheetHeading} className="flex flex-col gap-4">
+    <div
+      data-part={part}
+      ref={focusSheetHeading}
+      className="flex flex-col gap-4"
+    >
       {children}
-      <button
-        type="button"
-        onClick={onDone}
-        className={`target ${INK_PILL}`}
-      >
+      <button type="button" onClick={onDone} className={`target ${INK_PILL}`}>
         Done
       </button>
     </div>

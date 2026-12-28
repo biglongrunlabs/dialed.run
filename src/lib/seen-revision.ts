@@ -4,16 +4,12 @@ import { ControlRefusal, controlRefusalMessage } from "./control-refusal";
 import { COUNT_MAX, LAST_SECOND } from "./sized";
 
 /**
- * The state a screen saw, sent back with a press (design 321, #1403,
- * #1404): the revision of the fact it loaded. A write lands only
- * `WHERE <revision> = <seen>` and bumps it, so a late duplicate of an
- * older press (a retry, a replayed POST, a stale tab) finds a newer
- * revision and writes nothing, where a write by bare key let it undo
- * whatever the runner did since.
+ * The revision of the fact a screen loaded, sent back with a press. A write
+ * lands only `WHERE <revision> = <seen>` and bumps it, so a late duplicate of
+ * an older press (a retry, a stale tab) writes nothing.
  *
- * A counter rather than the value: a switch is a boolean, so the value it
- * saw is only the opposite of what it asks, and off → on → off would let
- * the first press's duplicate match again.
+ * A counter, not the value: after off → on → off, a switch's first press would
+ * match its value again.
  */
 export const seenRevisionSchema = z.number().int().nonnegative().lte(COUNT_MAX);
 
@@ -29,15 +25,10 @@ export const seenRevisionSchema = z.number().int().nonnegative().lte(COUNT_MAX);
 export const seenTimeSchema = z.number().int().nonnegative().lte(LAST_SECOND);
 
 /**
- * The cause line of a press its fact has moved on from (owner,
- * 2026-12-01): the control's failure band says it, and the page reloads
- * what it shows.
+ * The cause line the control's failure band says.
  */
 const CHANGED_SINCE_LOADED = "This changed since the page loaded.";
 
-/**
-The refusal a press whose revision has moved on is answered with.
-*/
 export function changedSinceLoaded(): ControlRefusal {
   return new ControlRefusal(CHANGED_SINCE_LOADED);
 }

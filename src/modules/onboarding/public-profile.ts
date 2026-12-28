@@ -153,9 +153,6 @@ const REVISION_OF = {
   publicCloset: "publicClosetRevision",
 } as const satisfies Record<SwitchName, keyof typeof userProfiles.$inferSelect>;
 
-/**
-Which switch a press is of, what it asks, and that switch's revision column.
-*/
 function switchOf(press: PublicProfilePress) {
   const name: SwitchName =
     "publicProfile" in press ? "publicProfile" : "publicCloset";

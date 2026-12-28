@@ -247,6 +247,29 @@ describe("the Desk's Corrections (R48·130)", () => {
     expect(await screen.findByText("Declined.")).toBeInTheDocument();
   });
 
+  it("describes each decision by its product and line, so two rows' are told apart (#1585)", async () => {
+    const user = userEvent.setup();
+    await renderQueue([group(), group({ field: "wind", value: "yes", now: "no" })]);
+    const abouts = [
+      "Janji · AFO Middle Layer Weight · 3 runners · oldest Nov 2",
+      "Janji · AFO Middle Layer Wind · 3 runners · oldest Nov 2",
+    ];
+    for (const [index, about] of abouts.entries()) {
+      const row = within(
+        screen.getAllByRole("article")[index] ?? document.body,
+      );
+      expect(
+        row.getByRole("button", { name: "Apply" }),
+      ).toHaveAccessibleDescription(about);
+      const decline = row.getByRole("button", { name: "Decline" });
+      expect(decline).toHaveAccessibleDescription(about);
+      await user.click(decline);
+      expect(
+        row.getByRole("button", { name: "Confirm" }),
+      ).toHaveAccessibleDescription(about);
+    }
+  });
+
   it("declines with the reason picked", async () => {
     const user = userEvent.setup();
     const { decline } = await renderQueue([group()]);

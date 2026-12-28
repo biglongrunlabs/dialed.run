@@ -39,10 +39,9 @@ function without(request: Request, name: string): Request {
 }
 
 /**
- * The side `request` is for, under `configuredOrigin` (the deployment's
- * `BETTER_AUTH_URL`). With none configured, auth refuses to start
- * (`auth/create-auth.ts`), and every host but the API's goes to the app
- * as before this split, which then says so.
+ * The side `request` is for, under `configuredOrigin` (`BETTER_AUTH_URL`).
+ * With none configured, every host but the API's goes to the app, where
+ * auth refuses to start (`auth/create-auth.ts`).
  */
 export function dispatchOf(
   request: Request,

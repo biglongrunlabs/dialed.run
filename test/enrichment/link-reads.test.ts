@@ -34,7 +34,10 @@ import { READ_DEADLINE_S } from "../../src/lib/contracts";
 import { redispatchStalledReads } from "../../src/modules/enrichment/link-reads/sweep";
 import type { EnrichmentMessage } from "../../src/modules/enrichment/queue-messages";
 import { GLOBAL_SUBJECT } from "../../src/lib/contracts/rate-limits";
-import { PageFetchError } from "../../src/modules/enrichment/bounds";
+import {
+  PageFetchError,
+  ProxyBusyError,
+} from "../../src/modules/enrichment/bounds";
 import {
   ENRICHMENT_REQUESTS_PER_RUNNER_PER_DAY,
   MODEL_CALLS_PER_HOUR,
@@ -203,7 +206,9 @@ async function productRow(productId: string) {
 async function consume(
   readId: string,
   fetchImpl: typeof fetch,
-  overrides: Partial<ReturnType<typeof consumerDeps>> = {},
+  overrides: Partial<
+    ReturnType<typeof consumerDeps> & { proxyApiKey: string }
+  > = {},
 ) {
   const message = fakeMessage("m1", { type: "read-link", readId });
   const deps = { ...consumerDeps(fetchImpl), ...overrides };
@@ -924,10 +929,40 @@ describe("startingValuesFor: the deadline", () => {
 
     expect(many).toStrictEqual(
       new Map([
-        [done, { state: "filled", values: { brand: "Janji" } }],
-        [pending, { state: "pending", values: {} }],
+        [done, { state: "filled", values: { brand: "Janji" }, isOwed: false }],
+        [pending, { state: "pending", values: {}, isOwed: true }],
       ]),
     );
+  });
+
+  it("says a read is owed while its row is pending, however late, and not once it is given up (#2392)", async () => {
+    const claimedAt = nowSeconds();
+    const readId = await insertRead({ claimedAt });
+    const failed = await insertRead({ claimedAt, status: "failed" });
+    const at = async (now: number) => {
+      const many = await startingValuesForMany(db(), [readId, failed], now);
+      return [many.get(readId), many.get(failed)?.isOwed];
+    };
+    const late = claimedAt + READ_DEADLINE_S;
+    expect(await at(late)).toStrictEqual([
+      { state: "missed", values: {}, isOwed: true },
+      false,
+    ]);
+    const dayOver = claimedAt + 24 * 60 * 60 + 1;
+    expect(await at(dayOver)).toStrictEqual([
+      { state: "missed", values: {}, isOwed: true },
+      false,
+    ]);
+    await redispatchStalledReads(
+      db(),
+      [],
+      { queue: { send: vi.fn() }, captureException: vi.fn() },
+      dayOver,
+    );
+    expect(await at(dayOver)).toStrictEqual([
+      { state: "missed", values: {}, isOwed: false },
+      false,
+    ]);
   });
 
   it("reads the products only of the reads that name one", async () => {
@@ -1590,6 +1625,18 @@ const blockingTheShop: typeof fetch = (input) => {
   );
 };
 
+/**
+A shop that refuses, and a proxy with no room for the call.
+*/
+const busyProxy: typeof fetch = (input) =>
+  Promise.resolve(
+    new Response("", {
+      status: new Request(input).url.startsWith("https://api.firecrawl.dev/")
+        ? 429
+        : 403,
+    }),
+  );
+
 async function spendTheHour(kind: "page-fetch" | "model-call", count: number) {
   await db()
     .insert(rateLimits)
@@ -1740,6 +1787,34 @@ describe("the read-link job, at its edges", () => {
         ),
       );
     expect(spent?.count).toBe(1);
+  });
+
+  it("puts off a read the proxy has no room for, and the sweep's re-send reads it (#1431)", async () => {
+    const productId = await aProduct();
+    const readId = await insertRead({ productId });
+    const before = await readRow(readId);
+    const send = vi.spyOn(env.ENRICHMENT_QUEUE, "send");
+    const { message, deps } = await consume(readId, busyProxy, {
+      proxyApiKey: "fc-test",
+    });
+
+    expect(message.ack).toHaveBeenCalledOnce();
+    expect(message.retry).not.toHaveBeenCalled();
+    expect(await readRow(readId)).toStrictEqual(before);
+    // Its product does not ask the busy proxy again at once.
+    expect(send).not.toHaveBeenCalled();
+    send.mockRestore();
+    expect(await productRow(productId)).toMatchObject({
+      extractionStatus: "none",
+    });
+    expect(deps.captureException).toHaveBeenCalledExactlyOnceWith(
+      expect.any(ProxyBusyError),
+      { surface: "link-read", readId },
+    );
+
+    await consume(readId, blockingTheShop, { proxyApiKey: "fc-test" });
+
+    expect(await readRow(readId)).toMatchObject({ status: "done" });
   });
 
   it("retries, keeping the read pending, when the proxy count fails (#1883)", async () => {
@@ -2983,21 +3058,39 @@ describe("a read that ends with nothing for the product a save named (#2278)", (
     expect(send).not.toHaveBeenCalled();
   });
 
-  it("asks before it gives a read up, so a sweep that stops part way is finished by the next", async () => {
+  it("asks before it gives a read up, and a read that throws costs only itself until the next sweep (#1337)", async () => {
     const claimedAt = nowSeconds() - DAY_S - 60;
     const first = await savedMidRead({ claimedAt });
     const second = await savedMidRead({ claimedAt });
-    const deps = { queue: keepingQueue().queue, captureException: vi.fn() };
+    const third = await savedMidRead({ claimedAt });
+    const stalled = await insertRead({ claimedAt: nowSeconds() - 16 * 60 });
+    const { sent, queue } = keepingQueue();
+    const captureException = vi.fn();
+    const deps = { queue, captureException };
     // The claim of the second product fails, as a database error would.
     await env.DIALED_CORE.prepare(
       `create trigger second_claim_fails before update on products when new.id = '${second.productId}' begin select raise(abort, 'D1 stopped'); end`,
     ).run();
-    await expect(redispatchStalledReads(db(), [], deps)).rejects.toThrow();
-    await env.DIALED_CORE.prepare("drop trigger second_claim_fails").run();
 
     await redispatchStalledReads(db(), [], deps);
 
-    for (const { productId, readId } of [first, second]) {
+    await env.DIALED_CORE.prepare("drop trigger second_claim_fails").run();
+    expect(captureException.mock.calls).toStrictEqual([
+      [
+        expect.any(Error),
+        { surface: "link-read-abandon", readId: second.readId },
+      ],
+    ]);
+    expect(await readRow(second.readId)).toMatchObject({ status: "pending" });
+    for (const { readId } of [first, third]) {
+      expect(await readRow(readId)).toMatchObject({ status: "failed" });
+    }
+    // The hour's re-sends, which follow the give-ups, still went.
+    expect(sent).toContainEqual(expect.objectContaining({ readId: stalled }));
+
+    await redispatchStalledReads(db(), [], deps);
+
+    for (const { productId, readId } of [first, second, third]) {
       expect(await readRow(readId)).toMatchObject({ status: "failed" });
       expect(await productRow(productId)).toMatchObject({
         extractionStatus: "pending",

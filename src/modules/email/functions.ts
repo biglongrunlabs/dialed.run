@@ -30,18 +30,12 @@ export const unsubscribeLinkQuery = createServerFn({ method: "GET" })
     readByLink(db(), env.UNSUBSCRIBE_SECRET, data.search),
   );
 
-/**
-The landing's one button: the unsubscribe itself.
-*/
 export const unsubscribeFn = createServerFn({ method: "POST" })
   .validator((data: unknown) => linkSearchInput.parse(data))
   .handler(async ({ data }) =>
     switchByLink(primaryCoreDb(), env.UNSUBSCRIBE_SECRET, data.search, false),
   );
 
-/**
-"Turn them back on", on the same page, with the same signed link.
-*/
 export const resubscribeFn = createServerFn({ method: "POST" })
   .validator((data: unknown) => resubscribeInput.parse(data))
   .handler(async ({ data }) =>
@@ -54,9 +48,6 @@ export const resubscribeFn = createServerFn({ method: "POST" })
     ),
   );
 
-/**
-Settings › Notifications (ACC-11): the address emails go to, and the switch.
-*/
 export const notificationSettingsQuery = createServerFn({
   method: "GET",
 }).handler(async () => notificationSettings(db(), await requireUserId()));
