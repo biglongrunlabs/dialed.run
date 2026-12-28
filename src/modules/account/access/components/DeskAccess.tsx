@@ -110,7 +110,9 @@ function RequestRow({
 }
 
 /**
- * Desk D7 · Access: the waiting requests. Codes are their own page (`DeskCodes`).
+ * Desk D7 · Access (task 126, ACC-5; round 26 #20): Requests, oldest
+ * first, each with Send invite and a silent Decline. Codes are their own
+ * page since R55·194 (`DeskCodes`).
  */
 export function DeskAccess({
   requests,
@@ -158,7 +160,7 @@ export function DeskAccess({
 }
 
 /**
-Reloads the route's data after a change, so the list and its waiting count follow.
+Reloads the route's data after a change, so the rail's counts follow.
 */
 function useReload(): () => Promise<void> {
   const router = useRouter();
@@ -166,7 +168,8 @@ function useReload(): () => Promise<void> {
 }
 
 /**
- * D7's Requests. What a row's action says goes to `DeskAccess`'s one status
+ * D7's Requests: who asked, oldest first, each with Send invite and a
+ * silent Decline. What either says goes to `DeskAccess`'s one status
  * region, through `announce`.
  */
 function RequestsSection({
@@ -198,8 +201,10 @@ function RequestsSection({
   });
   return (
     <section aria-labelledby="desk-requests" className="flex flex-col gap-2">
-      {/* One string, so it is heard as one line. The count is every request
-          waiting, on this page or not. */}
+      {/* R58·279: the muted kicker with its count, as Review's sections,
+          under the page's one display heading. One string, so it is heard
+          as one line. The count is every request waiting, on this page or
+          not. */}
       <h2 id="desk-requests" className="m-0">
         <Mono step="xs" className="text-muted">
           {`Requests · ${String(waiting)} waiting · oldest first`}
