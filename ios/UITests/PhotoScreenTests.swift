@@ -165,6 +165,9 @@ final class PhotoScreenTests: XCTestCase {
     page.button("Add to closet").tap()
     expect(page.text(containing: "That's 50 photos today."), "why")
     XCTAssertFalse(page.button("Try again").exists)
+    XCTAssertFalse(page.text(containing: "Try again?").exists, "nothing would come of it")
+    XCTAssertFalse(page.button("Pick another").exists, "none can go up today")
+    XCTAssertTrue(page.button("Done").exists)
   }
 
   @MainActor

@@ -52,6 +52,13 @@ struct PhotoUploadTests {
     try expectSent(to: "/v1/closet/pieces/P1/photo")
   }
 
+  @Test func `a piece's photo is taken off by the version that was seen`() async throws {
+    server.answer = .init(status: 200, body: #"{"data":{"id":"P1"}}"#)
+    try await client().removePhoto(ofPiece: "P1", version: "V1")
+    #expect(server.requests.first?.method == .delete)
+    #expect(server.requests.first?.path == "/v1/closet/pieces/P1/photo?v=V1")
+  }
+
   @Test func `a kit's photo is sent the same way`() async throws {
     server.answer = .init(
       status: 201, body: #"{"data":{"id":"01J00000000000000000000000"}}"#,

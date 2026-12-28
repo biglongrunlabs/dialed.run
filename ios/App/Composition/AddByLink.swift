@@ -24,7 +24,10 @@ extension CompositionRoot {
       key: newKey(), units: adding.units, pieces: adding.pieces, service: services, clock: clock,
       zone: .current, wait: { try await Task.sleep(for: $0) },
       drafts: root.drafts, askGate: { await root.askAgain() },
-      sendPhoto: { await photos.send(to: .piece(id: $0)) }
+      photo: AddedPhoto(
+        along: { try await photos.sendAlong(to: .piece(id: $0)) },
+        alone: { await photos.send(to: .piece(id: $0)) }
+      )
     )
     return AddingPiece(form: form, photos: photos, step: photoStep { photo in
       photos.add(photo)

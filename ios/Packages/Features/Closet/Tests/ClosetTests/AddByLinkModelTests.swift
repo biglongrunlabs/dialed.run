@@ -20,7 +20,7 @@ final class AddByLinkModelTests {
       key: "KEY", units: units, pieces: [], service: service,
       clock: FixedClock(Date(timeIntervalSince1970: 82800)), zone: .gmt,
       wait: { [weak self] time in self?.waits.withLock { $0.append(time) } },
-      drafts: Drafts { false }, askGate: { [weak self] in self?.gates += 1 }, sendPhoto: { _ in true }
+      drafts: Drafts { false }, askGate: { [weak self] in self?.gates += 1 }, photo: .taken
     )
   }
 
@@ -102,13 +102,26 @@ final class AddByLinkModelTests {
     service.tell { $0.reads = [.success(LinkRead(id: "R1", state: .missed))] }
     await model.waitForPage()
     #expect(model.miss == .unread)
-    #expect(service.state.withLock(\.asked).count == 1)
+    #expect(service.state.withLock(\.asked).count == 2)
     let other = await reading()
     service.tell {
       $0.reads = [.success(LinkRead(id: "R1", state: .missed, values: .init(name: "Rover")))]
     }
     await other.waitForPage()
     #expect(other.miss == nil)
+  }
+
+  @Test func `a miss that is not said again was none`() async {
+    let model = await reading()
+    service.tell {
+      $0.reads = [
+        .success(LinkRead(id: "R1", state: .missed)),
+        .success(LinkRead(id: "R1", state: .filled, values: .init(name: "Rover")))
+      ]
+    }
+    await model.waitForPage()
+    #expect(model.draft.name == "Rover")
+    #expect(model.miss == nil && !model.isReading)
   }
 
   @Test func `a changed link is no longer waited for`() async {
@@ -123,7 +136,7 @@ final class AddByLinkModelTests {
   @Test func `the wait ends with the screen`() async {
     let model = AddByLinkModel(
       key: "KEY", units: units, pieces: [], service: service, clock: FixedClock(.distantPast), zone: .gmt,
-      wait: { _ in throw CancellationError() }, drafts: Drafts { false }, askGate: {}, sendPhoto: { _ in true }
+      wait: { _ in throw CancellationError() }, drafts: Drafts { false }, askGate: {}, photo: .taken
     )
     service.tell { $0.start = .success(LinkRead(id: "R1", state: .pending)) }
     await model.submitLink()
@@ -240,7 +253,10 @@ final class AddByLinkModelTests {
     #expect(sent.last?.0.windResistant == .holds)
     #expect(sent.last?.0.waterResistant == nil, "the page may still answer it")
   }
+}
 
+@MainActor
+extension AddByLinkModelTests {
   @Test func `once the page is read an untouched switch is off`() async {
     let model = make()
     await model.submitLink()

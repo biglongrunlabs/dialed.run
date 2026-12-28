@@ -148,6 +148,33 @@ struct PhotoDraftTests {
     }
   }
 
+  @Test func `a look nobody waits for is not begun`() async {
+    let looks = Mutex(0)
+    let lab = Lab(look: { _ in
+      looks.withLock { $0 += 1 }
+      return []
+    })
+    await withThrowingTaskGroup(of: Void.self) { group in
+      group.cancelAll()
+      group.addTask { _ = try await open(lab) }
+      await #expect(throws: CancellationError.self) { try await group.next() }
+    }
+    #expect(looks.withLock(\.self) == 0)
+  }
+
+  @MainActor
+  @Test func `a detector that fails because it was called off could still look`() async {
+    let looking = Mutex<Task<PhotoDraft, any Error>?>(nil)
+    let lab = Lab(look: { _ in
+      looking.withLock { $0?.cancel() }
+      throw Broken()
+    })
+    // It begins once this waits for it, and by then the look can call it off.
+    let task = Task { try await open(lab) }
+    looking.withLock { $0 = task }
+    await #expect(throws: CancellationError.self) { try await task.value }
+  }
+
   @Test func `a photo is kept as finely as fits, and may be exactly the most`() async throws {
     // Four bytes come before the weight.
     let most = PhotoLimits.maxBytes - 4

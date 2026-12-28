@@ -62,7 +62,7 @@ public struct OwedPiecePhoto: View {
   }
 
   public var body: some View {
-    FailureBand(.photo(.notAdded), because: CopyKey.photo(.pieceSaved).text) {
+    FailureBand(.photo(.notAdded), because: sentence.text) {
       if let cause = queue.refusal?.cause {
         Words(cause, .small, in: .label)
       }
@@ -70,23 +70,30 @@ public struct OwedPiecePhoto: View {
         WorkingMark(.addPiece(.adding))
       } else {
         if queue.refusal?.canRetry != false {
-          RetryButton(CopyKey.photo(.pieceSaved).text, action: retry)
+          RetryButton(sentence.text, action: retry)
         }
-        MenuButton(.blur(.pickAnother), .secondary, step.sources)
+        if queue.refusal?.canPickAnother != false {
+          MenuButton(.blur(.pickAnother), .secondary, step.sources)
+        }
       }
     }
     .onChange(of: queue.isSending, initial: true) {
       if !queue.isSending, !queue.photos.isEmpty {
         announcer.say(
-          [.photo(.pieceSaved), queue.refusal?.cause].compactMap { $0?.text }.joined(separator: " ")
+          [sentence, queue.refusal?.cause].compactMap { $0?.text }.joined(separator: " ")
         )
       }
     }
     ActionButton(.action(.done), .ink, action: done)
   }
+
+  /// It asks only where the same photo could go up now.
+  private var sentence: CopyKey {
+    .photo(queue.refusal?.canRetry == false ? .onlyPieceSaved : .pieceSaved)
+  }
 }
 
-private extension PhotoStepModel {
+extension PhotoStepModel {
   /// The ways to a photo, in the system's menu (iOS-2 item 10a).
   var sources: [MenuAction] {
     let library = MenuAction(.photo(.choose)) { self.chooseFromLibrary() }

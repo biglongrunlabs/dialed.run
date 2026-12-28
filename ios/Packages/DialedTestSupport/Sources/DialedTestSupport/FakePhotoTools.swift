@@ -58,8 +58,7 @@ public struct FakeCamera: Camera {
   }
 }
 
-/// Four coloured quarters, so a turned or mirrored photo shows. It is written
-/// as a portable pixmap: a line of text, then three bytes a pixel.
+/// Four coloured quarters, so a turned or mirrored photo shows.
 enum TestCard {
   static let width = 240
   static let height = 320
@@ -67,12 +66,11 @@ enum TestCard {
   static var pixels: CGImage? {
     let red = row([200, 50, 50], [50, 150, 80])
     let blue = row([50, 80, 200], [230, 200, 80])
-    let rows = [red, blue].flatMap { Array(repeating: $0, count: height / 2) }
-    let file = Data("P6 \(width) \(height) 255\n".utf8) + rows.joined()
+    let file = Bitmap.file([red, blue].flatMap { Array(repeating: $0, count: height / 2) })
     return CGImageSourceCreateWithData(file as CFData, nil).flatMap { CGImageSourceCreateImageAtIndex($0, 0, nil) }
   }
 
-  private static func row(_ left: [UInt8], _ right: [UInt8]) -> [UInt8] {
-    [left, right].flatMap { colour in Array(repeating: colour, count: width / 2).flatMap(\.self) }
+  private static func row(_ left: [UInt8], _ right: [UInt8]) -> [[UInt8]] {
+    [left, right].flatMap { Array(repeating: $0, count: width / 2) }
   }
 }

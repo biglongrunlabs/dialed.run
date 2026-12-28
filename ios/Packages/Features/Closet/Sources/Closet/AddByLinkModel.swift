@@ -22,6 +22,23 @@ public enum PasteField: String, FormFieldName {
   }
 }
 
+/// How the photo of a piece being added is sent, if one was chosen. Each takes
+/// the piece's id, and says whether none is left to send.
+@MainActor
+public struct AddedPhoto {
+  let along: (String) async throws -> Bool
+  let alone: (String) async -> Bool
+
+  /// `along` sends it as a part of the add, and throws where the session is
+  /// over. `alone` sends it later, for a piece that is saved.
+  public init(
+    along: @escaping (String) async throws -> Bool, alone: @escaping (String) async -> Bool
+  ) {
+    self.along = along
+    self.alone = alone
+  }
+}
+
 /// Add a piece by its link (iOS-2 item 4): paste, then the form, which fills
 /// as the page is read. Nothing is checked here first: every refusal is the
 /// server's, so the two cannot disagree.
@@ -56,10 +73,14 @@ public final class AddByLinkModel {
   public let units: Units
 
   private var fill = LinkFill(GarmentDraft())
-  /// The piece is in the closet, whatever comes of its photo.
-  private var isSaved = false
+  /// The piece in the closet, by its id, whatever comes of its photo.
+  private var saved: String?
+  /// The runner discarded it, perhaps while it was on its way.
+  private var isDiscarded = false
   private var read: LinkRead?
   /// One for each add, sent again with every try, so that none is added twice.
+  /// A try after an answer that was lost gets the piece as it was first sent,
+  /// also where the form was changed in between.
   private let key: String
   private let pieces: [ClosetPiece]
   private let service: any AddPieceService
@@ -68,19 +89,18 @@ public final class AddByLinkModel {
   private let wait: @Sendable (Duration) async throws -> Void
   private let drafts: Drafts
   private let askGate: @MainActor () async -> Void
-  private let sendPhoto: @MainActor (String) async -> Bool
+  private let photo: AddedPhoto
 
   /// `pieces` are the closet as it is known, in the order they were added.
   /// `wait` is a sleep. What is sent goes through `drafts`, so that a session
-  /// that ends loses nothing. `askGate` asks the app's root what is unfinished, for a refusal that
-  /// says something is. `sendPhoto` sends the photo chosen, if there is one, to
-  /// the piece of an id, and says whether none is left to send.
+  /// that ends loses nothing. `askGate` asks the app's root what is unfinished,
+  /// for a refusal that says something is.
   public init(
     key: String, units: Units, pieces: [ClosetPiece], service: any AddPieceService,
     clock: any DialedPlatform.Clock, zone: TimeZone,
     wait: @escaping @Sendable (Duration) async throws -> Void, drafts: Drafts,
     askGate: @escaping @MainActor () async -> Void,
-    sendPhoto: @escaping @MainActor (String) async -> Bool
+    photo: AddedPhoto
   ) {
     self.key = key
     self.units = units
@@ -91,7 +111,7 @@ public final class AddByLinkModel {
     self.wait = wait
     self.drafts = drafts
     self.askGate = askGate
-    self.sendPhoto = sendPhoto
+    self.photo = photo
   }
 
   public var draft: GarmentDraft {
@@ -115,13 +135,13 @@ public final class AddByLinkModel {
 
   /// Whether there is anything to lose by leaving.
   public var hasWork: Bool {
-    !isSaved && (isFormOpen || !pasted.isEmpty)
+    saved == nil && (isFormOpen || !pasted.isEmpty)
   }
 
   /// Whether something here is saved nowhere yet: what `hasWork` asks about, or
   /// the photo of a piece that is saved.
   public var holdsDraft: Bool {
-    added == nil && (isSaved || hasWork)
+    added == nil && (saved != nil || hasWork)
   }
 
   /// An answer in the form. Setting one makes it the runner's.
@@ -167,6 +187,7 @@ public final class AddByLinkModel {
 
   /// Asks after the page until it is read. It ends with the screen.
   public func waitForPage() async {
+    var wasMissed = false
     for _ in 0 ..< Self.asks {
       guard isReading, let id = read?.id, await (try? wait(Self.interval)) != nil else { return }
       // One ask that fails is only that: the next is two seconds away. One that
@@ -175,6 +196,12 @@ public final class AddByLinkModel {
         continue
       }
       fill.fill(latest.values)
+      // A server that has not heard of the read yet says the same of it, so a
+      // miss counts once it is said twice.
+      if latest.state == .missed, !wasMissed {
+        wasMissed = true
+        continue
+      }
       read = latest
       if latest.state == .missed {
         miss = .unread
@@ -194,27 +221,51 @@ public final class AddByLinkModel {
     let unanswered = Set(GarmentField.allCases.filter(isWaiting))
     do {
       let piece = fill.draft.piece(unanswered: unanswered)
-      let id = try await drafts.sending { try await service.addPiece(piece, key: key) }
-      isSaved = true
-      if await sendPhoto(id) {
+      let isAllSent = try await drafts.sending { try await send(piece) }
+      if isAllSent {
         form.succeed(saying: CopyKey.addPiece(.added).text)
-        added = id
+        added = saved
       } else {
         form.setAside()
-        owed = id
+        owed = saved
       }
     } catch let failure as APIFailure {
       await show(failure)
     } catch {
       form.setAside()
+      owed = saved
     }
+  }
+
+  /// The piece, and then its photo. A piece that is saved is not sent again.
+  private func send(_ piece: NewPiece) async throws -> Bool {
+    if isDiscarded {
+      throw CancellationError()
+    }
+    let id: String
+    if let saved {
+      id = saved
+    } else {
+      id = try await service.addPiece(piece, key: key)
+      saved = id
+    }
+    if isDiscarded {
+      throw CancellationError()
+    }
+    return try await photo.along(id)
+  }
+
+  /// Discard was pressed. What is on its way may still arrive, and nothing is
+  /// sent after it.
+  public func discard() {
+    isDiscarded = true
   }
 
   /// Sends the photo of a piece that was added without it: Try again was
   /// pressed, or another photo was chosen. Before then there is no piece to
   /// send one to.
   public func sendOwed() async {
-    if let owed, await sendPhoto(owed) {
+    if let owed, await photo.alone(owed) {
       added = owed
     }
   }

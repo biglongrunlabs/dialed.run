@@ -226,6 +226,30 @@ struct BlurCheckModelTests {
     #expect(await model.finished()?.covered == 2)
   }
 
+  @Test func `a photo drawn before it was replaced is not taken for the next one`() async {
+    let model = make()
+    await model.prepare()
+    let (starts, start) = AsyncStream.makeStream(of: Void.self)
+    let goOn = DispatchSemaphore(value: 0)
+    lab.tell {
+      $0.during = {
+        start.yield()
+        goOn.wait()
+      }
+    }
+    async let early = model.finished()
+    for await _ in starts {
+      break
+    }
+    // The same size, with as little to cover.
+    model.replace(with: PhotoLab.card)
+    await model.prepare()
+    goOn.signal()
+    #expect(await early == nil)
+    #expect(model.shown == nil)
+    #expect(await model.finished() != nil)
+  }
+
   @Test func `another photo starts over`() async {
     let model = await ready(faces: [Self.face])
     model.tap(across: 0.5, down: 0.5)

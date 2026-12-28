@@ -91,6 +91,8 @@
   }
 
   extension StubServices {
+    func removePhoto(ofPiece _: String, version _: String) async throws {}
+
     func send(_: BlurredPhoto, to _: PhotoTarget, key _: String) async throws {
       let isFirst = sends.add() == 1
       switch scenario {

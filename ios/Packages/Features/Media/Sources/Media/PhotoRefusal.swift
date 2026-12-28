@@ -8,6 +8,12 @@ public struct PhotoRefusal: Equatable, Sendable {
   /// Whether the same photo could go up now. One the server refused would be
   /// refused again.
   public let canRetry: Bool
+  /// Whether another photo could go up now, which none can once the day's are
+  /// used up.
+  public var canPickAnother: Bool {
+    canRetry || isThisPhotos
+  }
+
   /// Whether it is the photo that is wrong, so that others may still go.
   let isThisPhotos: Bool
   /// Whether there is something the runner must finish first.

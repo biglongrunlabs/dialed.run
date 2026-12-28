@@ -13,3 +13,11 @@ public protocol PhotoUploads: Sendable {
   /// `APIFailure`, or a `CancellationError`.
   func send(_ photo: BlurredPhoto, to target: PhotoTarget, key: String) async throws
 }
+
+/// Takes a piece's photo off.
+public protocol PhotoRemoval: Sendable {
+  /// `version` is the photo the runner saw: one already gone is done, and one
+  /// put on since is refused. It throws an `APIFailure`, or a
+  /// `CancellationError`.
+  func removePhoto(ofPiece id: String, version: String) async throws
+}

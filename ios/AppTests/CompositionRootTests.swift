@@ -1,6 +1,7 @@
 import Auth
 import Closet
 @testable import Dialed
+import DialedAdapters
 import DialedDebugHooks
 import DialedDesignCore
 import DialedDomain
@@ -101,6 +102,17 @@ struct CompositionRootTests {
     await model.askAgain()
     #expect(model.screen == .logIn)
     #expect(root.websiteDoor.state == .waiting)
+  }
+
+  @MainActor
+  @Test func `blur turned off stays off until nobody is signed in`() async {
+    let preference = SystemBlurPreference()
+    preference.remember(isBlurOn: false)
+    defer { preference.remember(isBlurOn: true) }
+    await CompositionRoot(environment: ["DIALED_STUB_SCENARIO": "closetEmpty"]).rootModel().askAgain()
+    #expect(!preference.isBlurOn())
+    await CompositionRoot(environment: ["DIALED_STUB_SCENARIO": "signedOut"]).rootModel().askAgain()
+    #expect(preference.isBlurOn())
   }
 
   @MainActor

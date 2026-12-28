@@ -108,6 +108,17 @@ final class PieceModelTests {
     #expect(model.reads == 1)
   }
 
+  @Test func `a photo changed while it is read is read after`() async {
+    let model = model()
+    source.during { [source] in
+      source.during {}
+      await model.photoChanged()
+    }
+    await model.load()
+    #expect(source.asked.count == 2)
+    #expect(!model.isDone)
+  }
+
   @Test func `with no connection what is known stays, with the reason`() async throws {
     let model = model()
     source.fail(APIFailure.unreachable)

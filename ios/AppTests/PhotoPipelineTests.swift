@@ -68,6 +68,37 @@ struct PhotoPipelineTests {
     #expect(try await open(file).search == .found(0))
   }
 
+  /// Off the middle both ways, so that a box turned over or moved misses it. The
+  /// second photo is no larger than a tile, and is looked at once.
+  @Test(arguments: [
+    (CGSize(width: 1200, height: 900), CGRect(x: 700, y: 100, width: 162, height: 220)),
+    (CGSize(width: 512, height: 512), CGRect(x: 150, y: 90, width: 162, height: 220))
+  ])
+  func `a face is covered where it is`(photo: CGSize, place: CGRect) async throws {
+    let drawn = try Picture.face(at: place, on: photo)
+    let draft = try await open(Picture.file(drawn, as: .png, turned: false))
+    #expect(draft.search == .found(1))
+    for spot in DrawnFace.features(of: place) {
+      let region = try #require(draft.marks.marks.first?.region)
+      let found = CGRect(x: region.left, y: region.top, width: region.width, height: region.height)
+      #expect(found.contains(spot))
+    }
+  }
+
+  /// A look at one tile answers from that tile's own corner.
+  @Test func `a face on a tile is found where it is on the tile`() async throws {
+    let place = CGRect(x: 700, y: 100, width: 162, height: 220)
+    let drawn = try Picture.face(at: place, on: CGSize(width: 1200, height: 900))
+    let tile = PhotoRegion(left: 600, top: 40, width: 512, height: 512)
+    let faces = try await VisionFaceDetector().faces(in: drawn, on: tile)
+    let region = try #require(faces.first)
+    #expect(faces.count == 1)
+    let found = CGRect(x: region.left, y: region.top, width: region.width, height: region.height)
+    for spot in DrawnFace.features(of: place.offsetBy(dx: -tile.left, dy: -tile.top)) {
+      #expect(found.contains(spot))
+    }
+  }
+
   @Test func `a file that is no picture is refused`() async {
     await #expect(throws: PhotoFailure.unreadable) {
       try await open(Data("not a picture".utf8))
@@ -111,6 +142,15 @@ private enum Picture {
           CGRect(x: index % 2 * width / 2, y: index / 2 * height / 2, width: width / 2, height: height / 2)
         )
       }
+    }
+  }
+
+  /// One drawn face on a plain page.
+  static func face(at place: CGRect, on photo: CGSize) throws -> CGImage {
+    try drawn(width: Int(photo.width), height: Int(photo.height)) { page in
+      page.setFillColor(gray: 0.45, alpha: 1)
+      page.fill(CGRect(origin: .zero, size: photo))
+      DrawnFace(place: place, page: page).draw()
     }
   }
 

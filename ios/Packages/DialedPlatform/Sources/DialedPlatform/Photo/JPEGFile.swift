@@ -11,6 +11,7 @@ enum JPEGFile {
     0xC0, 0xC1, 0xC2, 0xC4, 0xDB, 0xDD, 0xE0, 0xEE
   ]
   private static let startOfScan: UInt8 = 0xDA
+  private static let endOfImage: UInt8 = 0xD9
 
   /// Throws `PhotoFailure.unreadable` for bytes that are not a JPEG, so a file
   /// this cannot follow is never passed on.
@@ -22,7 +23,10 @@ enum JPEGFile {
     while start + 3 < bytes.count, bytes[start] == 0xFF {
       let marker = bytes[start + 1]
       if marker == startOfScan {
-        return picture + bytes[start...]
+        // What an encoder writes after the picture's end is not the picture. A
+        // scan never holds the end's two bytes itself.
+        let end = (start ..< bytes.count - 1).first { bytes[$0] == 0xFF && bytes[$0 + 1] == endOfImage }
+        return picture + bytes[start ..< (end.map { $0 + 2 } ?? bytes.count)]
       }
       let end = start + 2 + Int(bytes[start + 2]) * 256 + Int(bytes[start + 3])
       guard end <= bytes.count else { break }

@@ -43,7 +43,7 @@ public final class PieceModel {
   /// Whether the runner has been on the website from here, where a piece can be
   /// deleted.
   private var wasOnWebsite = false
-  private let id: String
+  public let id: String
   private let units: Units
   private let source: any PieceSource
   private let photos: PhotoLoader
@@ -82,6 +82,12 @@ public final class PieceModel {
   /// it. A read on its way may have missed that, and is followed by another.
   public func pageClosed() async {
     wasOnWebsite = true
+    isOutdated = isLoading
+    await load()
+  }
+
+  /// Its photo was changed here. A read on its way may have missed that too.
+  public func photoChanged() async {
     isOutdated = isLoading
     await load()
   }

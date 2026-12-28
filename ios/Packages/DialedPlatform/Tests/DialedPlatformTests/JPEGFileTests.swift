@@ -27,6 +27,11 @@ struct JPEGFileTests {
     #expect(try cleaned(Self.start + needed + Self.scan) == Self.start + needed + Self.scan)
   }
 
+  @Test func `what comes after the picture's end is left out`() throws {
+    let after = Self.start + Self.segment(0xE1) + Self.scan
+    #expect(try cleaned(Self.start + Self.scan + after) == Self.start + Self.scan)
+  }
+
   @Test func `a scan with nothing after its marker is still a scan`() throws {
     #expect(try cleaned(Self.start + [0xFF, 0xDA, 0, 2]) == Self.start + [0xFF, 0xDA, 0, 2])
   }

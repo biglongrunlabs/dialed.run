@@ -36,6 +36,10 @@ screen with Close. Paste, then the form, filled as the read answers.
 - **Nothing is checked in the app**, in place of the plan's generated rules. The
   server refuses a field by a code, and the app has the website's sentence for
   each, as sign-in does. So there is no validator to drift.
+- The keyboard corrects nothing in Brand, Name, Size and Colorway: a maker's
+  words are not typing mistakes. A correction that came after a refusal would
+  also count as the runner's change and take the field's message away. That has
+  not been seen to happen.
 - Which types and attributes a category has, the range a piece is estimated to
   work at, and a name's gender are the website's rules, held by golden vectors.
 - One idempotency key for each add, kept across Try again.

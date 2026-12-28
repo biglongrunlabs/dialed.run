@@ -12,6 +12,8 @@ public enum ProblemCode: Hashable, Sendable {
   case accountLeaving
   case forbidden
   case notFound
+  /// What was sent no longer fits what the server has.
+  case conflict
   case methodNotAllowed
   case payloadTooLarge
   case rateLimited
@@ -36,6 +38,7 @@ public enum ProblemCode: Hashable, Sendable {
     "ACCOUNT_LEAVING": .accountLeaving,
     "FORBIDDEN": .forbidden,
     "NOT_FOUND": .notFound,
+    "CONFLICT": .conflict,
     "METHOD_NOT_ALLOWED": .methodNotAllowed,
     "PAYLOAD_TOO_LARGE": .payloadTooLarge,
     "RATE_LIMITED": .rateLimited,

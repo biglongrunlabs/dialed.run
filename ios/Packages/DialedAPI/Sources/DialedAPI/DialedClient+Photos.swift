@@ -14,6 +14,14 @@ public extension DialedClient {
     }
   }
 
+  /// Takes off the photo that `version` names. One already gone is done, and one
+  /// put on since is refused.
+  func removePhoto(ofPiece id: String, version: String) async throws {
+    try await answered {
+      _ = try await api.removePiecePhoto(path: .init(pieceId: id), query: .init(v: version)).ok
+    }
+  }
+
   /// Adds one more photo to a kit, once for each `key`.
   func addPhoto(_ photo: BlurredPhoto, toKit id: String, key: String) async throws {
     try await answered {

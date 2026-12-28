@@ -5,13 +5,20 @@ import DialedDesignSystem
 import DialedDomain
 
 /// One piece of the closet (iOS-2 item 3). What changes it is on the website.
-public struct PieceView: View {
+public struct PieceView<PhotoEdit: View>: View {
   @Environment(\.dismiss) private var dismiss
   @State private var model: PieceModel
+  private let photoEdit: (PieceModel, PiecePage) -> PhotoEdit
 
   /// It keeps the first model it is given for as long as it is on screen.
-  public init(model: PieceModel) {
+  /// `photoEdit` stands under the piece's photo, or in its place where there is
+  /// none, and changes it.
+  public init(
+    model: PieceModel,
+    @ViewBuilder photoEdit: @escaping (PieceModel, PiecePage) -> PhotoEdit
+  ) {
     _model = State(initialValue: model)
+    self.photoEdit = photoEdit
   }
 
   public var body: some View {
@@ -25,6 +32,10 @@ public struct PieceView: View {
       case let .piece(page):
         PieceIdentity(page: page, open: open)
         PiecePhoto(page: page, model: model)
+        // A photo is changed on the server, which has not answered yet.
+        if !model.isPartial {
+          photoEdit(model, page)
+        }
         PieceStats(page: page)
         if model.isPartial, model.cause == nil {
           PieceSkeleton()

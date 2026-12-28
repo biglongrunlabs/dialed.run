@@ -32,9 +32,15 @@ public struct GarmentDraft: Equatable, Sendable {
     category.group(category.attributes.contains(.layer) ? layer : nil)
   }
 
-  /// Where it is expected to work, for a piece nobody has run in.
+  /// Where it is expected to work, for a piece nobody has run in. Only what the
+  /// category has counts, as in what is sent.
   public var estimate: WorksAt? {
-    WorksAt.estimated(category, layer: layer, weight: weight, isWindproof: isWindResistant)
+    let has = category.attributes
+    return WorksAt.estimated(
+      category, layer: has.contains(.layer) ? layer : nil,
+      weight: has.contains(.weight) ? weight : nil,
+      isWindproof: has.contains(.windResistant) && isWindResistant
+    )
   }
 
   /// What a save sends. Only what the category has is sent, and nothing for an

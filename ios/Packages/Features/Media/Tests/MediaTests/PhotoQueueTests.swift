@@ -186,6 +186,16 @@ final class PhotoQueueTests {
     #expect(queue.refusal == nil && !queue.isSending)
   }
 
+  @Test func `sent along with a piece, the session's end is for the whole of it`() async throws {
+    let queue = try await filled(2)
+    answer(nil, refused("AUTH_REQUIRED"))
+    await #expect(throws: APIFailure.self) { try await queue.sendAlong(to: .piece(id: "P1")) }
+    #expect(queue.photos.map(\.id) == ["K2"])
+    #expect(queue.refusal == nil && !queue.isSending)
+    #expect(try await queue.sendAlong(to: .piece(id: "P1")))
+    #expect(sent == ["K1:1", "K2:2", "K2:2"])
+  }
+
   @Test func `one called off stays, with nothing said`() async throws {
     let queue = try await filled(2)
     answer(CancellationError())

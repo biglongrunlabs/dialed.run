@@ -32,7 +32,10 @@ public struct AddByLinkView<PhotoField: View, OwedPhoto: View>: View {
         Heading(Forms(CopyKey.addPiece(.title).text), .screen)
           .frame(maxWidth: .infinity, alignment: .leading)
         IconButton(.close, label: .action(.close), action: close)
-          .asksToDiscard(isPresented: $isAsking) { dismiss() }
+          .asksToDiscard(isPresented: $isAsking) {
+            model.discard()
+            dismiss()
+          }
       }
       if model.owed != nil {
         owedPhoto
@@ -190,7 +193,9 @@ private struct NameFields: View {
     FormField(
       .brand, in: scope, text: model.binding(.brand, \.brand), notes: model.notes(.brand)
     )
+    .typesAName()
     FormField(.name, in: scope, text: model.binding(.name, \.name), notes: model.notes(.name))
+      .typesAName()
     ChoiceMenu(
       .gender, in: scope, ProductGender.allCases.map { Choice($0, Forms($0.label)) },
       picked: Binding { model.draft.chosenGender } set: { model[.gender, \.gender] = $0 },
@@ -262,8 +267,8 @@ private struct LooksFields: View {
       }
       .accessibilityElement(children: .combine)
     }
-    FormField(.size, in: scope, text: model.binding(.size, \.size))
-    FormField(.colorway, in: scope, text: model.binding(.colorway, \.colorway))
+    FormField(.size, in: scope, text: model.binding(.size, \.size)).typesAName()
+    FormField(.colorway, in: scope, text: model.binding(.colorway, \.colorway)).typesAName()
   }
 }
 
@@ -320,5 +325,12 @@ private extension View {
   func typesALink() -> some View {
     keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
       .textContentType(.URL)
+  }
+
+  /// The keyboard for a maker's own words, which are no typing mistakes. A
+  /// correction would also count as the runner's change, and take away the
+  /// message of a field it reached after a refusal.
+  func typesAName() -> some View {
+    autocorrectionDisabled()
   }
 }

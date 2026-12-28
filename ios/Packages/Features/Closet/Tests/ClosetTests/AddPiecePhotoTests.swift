@@ -37,17 +37,22 @@ final class AddPiecePhotoTests {
   /// What is looked at while the photo is on its way.
   private var during: () -> Void = {}
 
+  private func send(to piece: String) -> Bool {
+    sentTo.append(piece)
+    during()
+    return takesPhoto
+  }
+
   /// On the form.
   private func opened() async -> AddByLinkModel {
     let model = AddByLinkModel(
       key: "KEY", units: Units(temperature: .celsius, distance: .kilometres), pieces: [],
       service: service, clock: FixedClock(.distantPast), zone: .gmt, wait: { _ in },
       drafts: Drafts { false }, askGate: {},
-      sendPhoto: { [weak self] piece in
-        self?.sentTo.append(piece)
-        self?.during()
-        return self?.takesPhoto == true
-      }
+      photo: AddedPhoto(
+        along: { [weak self] in self?.send(to: $0) == true },
+        alone: { [weak self] in self?.send(to: $0) == true }
+      )
     )
     await model.submitLink()
     return model

@@ -190,11 +190,13 @@ public final class BlurCheckModel {
 
   private func paint(_ asked: Look) async {
     guard painted?.look != asked, var draft else { return }
+    let photoAsked = turn
     draft.marks = asked.marks
     draft.isBlurOn = asked.isBlurOn
     // Why it could not be made is nothing the runner can act on.
     let photo = try? await draft.finished()
-    guard asked == look else { return }
+    // Two photos can be covered alike, so the photo is compared too.
+    guard photoAsked == turn, asked == look else { return }
     painted = Painted(look: asked, photo: photo)
     shown = photo ?? shown
   }

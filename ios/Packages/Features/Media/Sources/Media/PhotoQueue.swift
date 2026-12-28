@@ -72,22 +72,36 @@ public final class PhotoQueue {
       return false
     }
     isSending = true
+    defer { isSending = false }
+    // Called off, or signed out instead: they stay, with nothing said.
+    return await (try? drafts.sending { try await sendEach(to: target) }) ?? false
+  }
+
+  /// The same for photos that go up with what they belong to, in one `sending`
+  /// of the caller's. It throws where the session is over, and all of it is
+  /// then sent again.
+  public func sendAlong(to target: PhotoTarget) async throws -> Bool {
+    isSending = true
+    defer { isSending = false }
+    return try await sendEach(to: target)
+  }
+
+  private func sendEach(to target: PhotoTarget) async throws -> Bool {
     refusal = nil
     for queued in photos {
-      guard await send(queued, to: target) else { break }
+      guard try await send(queued, to: target) else { break }
     }
-    isSending = false
     return photos.isEmpty
   }
 
   /// Whether the next one is worth sending.
-  private func send(_ queued: QueuedPhoto, to target: PhotoTarget) async -> Bool {
+  private func send(_ queued: QueuedPhoto, to target: PhotoTarget) async throws -> Bool {
     do {
-      try await drafts.sending {
-        try await uploads.send(queued.photo, to: target, key: queued.id)
-      }
+      try await uploads.send(queued.photo, to: target, key: queued.id)
       photos.removeAll { $0.id == queued.id }
       return true
+    } catch let failure as APIFailure where failure.endsSession {
+      throw failure
     } catch let failure as APIFailure {
       let refusal = PhotoRefusal(failure)
       self.refusal = refusal

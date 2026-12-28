@@ -79,6 +79,19 @@ struct GarmentDraftTests {
     #expect(GarmentDraft().estimate == nil)
   }
 
+  @Test(arguments: GarmentCategory.allCases)
+  func `the estimate leaves out what the category does not have`(category: GarmentCategory) {
+    let has = category.attributes
+    var plain = full(category)
+    plain.layer = has.contains(.layer) ? plain.layer : nil
+    plain.weight = has.contains(.weight) ? plain.weight : nil
+    plain.isWindResistant = has.contains(.windResistant)
+    #expect(full(category).estimate == plain.estimate)
+    #expect(full(category).estimate == WorksAt.estimated(
+      category, layer: plain.layer, weight: plain.weight, isWindproof: plain.isWindResistant
+    ))
+  }
+
   @Test func `every field has a name of its own, and Return goes through the typed ones`() {
     #expect(Set(GarmentField.allCases.map(\.label)).count == GarmentField.allCases.count)
     #expect(GarmentField.allCases.map(\.label).allSatisfy { !$0.isEmpty })

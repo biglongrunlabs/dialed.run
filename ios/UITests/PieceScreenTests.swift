@@ -52,6 +52,27 @@ final class PieceScreenTests: XCTestCase {
   }
 
   @MainActor
+  func testRemoveAsksFirst() {
+    let page = open("Patagonia Houdini Jacket", in: "closetFull")
+    expect(page.button("Replace"), "Replace")
+    page.button("Remove").tap()
+    expect(page.text(containing: "It comes off this piece. This can't be undone."), "the cost")
+    keepScreenshot(of: page.app, "remove this photo")
+    page.button("Keep it").tap()
+    expect(page.button("Remove"), "the page")
+    page.button("Remove").tap()
+    page.button("Remove photo").tap()
+    XCTAssertTrue(page.button("Keep it").waitForNonExistence(timeout: .change), "the sheet closed")
+  }
+
+  @MainActor
+  func testAPieceWithNoPhotoOffersOne() {
+    let page = open("Janji Rover Half-zip", in: "closetFull")
+    expect(page.button("Add a photo"), "the way to add one")
+    XCTAssertFalse(page.button("Remove").exists)
+  }
+
+  @MainActor
   private func open(
     _ piece: String, in scenario: String, _ theme: XCUIDevice.Appearance? = nil,
     size: String? = nil

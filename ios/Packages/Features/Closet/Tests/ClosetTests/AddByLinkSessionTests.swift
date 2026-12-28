@@ -11,6 +11,7 @@ import Testing
 final class AddByLinkSessionTests {
   private let service = ToldAdd()
   private let waits = Mutex(0)
+  private var photo = AddedPhoto.taken
   /// What happens when the server says the session is over, before the form
   /// asks whether anyone is signed in.
   private var lapsed: @MainActor (Drafts) -> Void = { _ in }
@@ -28,7 +29,7 @@ final class AddByLinkSessionTests {
       key: "KEY", units: Units(temperature: .celsius, distance: .kilometres), pieces: [],
       service: service, clock: FixedClock(.distantPast), zone: .gmt,
       wait: { [weak self] _ in self?.waits.withLock { $0 += 1 } }, drafts: drafts, askGate: {},
-      sendPhoto: { _ in true }
+      photo: photo
     )
   }
 
@@ -81,6 +82,64 @@ final class AddByLinkSessionTests {
     let sent = service.state.withLock(\.added)
     #expect(sent.map(\.1) == ["KEY", "KEY"])
     #expect(sent.map(\.0.name) == ["Rover", "Rover"])
+  }
+
+  @Test func `a session that ends at the photo sends that again, and not the piece`() async {
+    var sentTo: [String] = []
+    photo = AddedPhoto(
+      along: { piece in
+        sentTo.append(piece)
+        if sentTo.count == 1 {
+          throw refusedAdd("AUTH_REQUIRED")
+        }
+        return true
+      },
+      alone: { _ in false }
+    )
+    lapsed = { $0.loggedInAgain() }
+    let model = make()
+    await model.submit()
+    #expect(service.state.withLock(\.added).count == 1)
+    #expect(sentTo == ["P9", "P9"])
+    #expect(model.added == "P9")
+  }
+
+  @Test func `signing out at the photo keeps what is said of the piece`() async {
+    photo = AddedPhoto(along: { _ in throw refusedAdd("AUTH_REQUIRED") }, alone: { _ in false })
+    lapsed = { $0.abandon() }
+    let model = make()
+    await model.submit()
+    #expect(model.owed == "P9" && model.added == nil)
+    #expect(!model.form.isSending && model.form.landing == nil)
+  }
+
+  @Test func `discarded while the piece is on its way, its photo is not sent`() async {
+    var sentTo: [String] = []
+    photo = AddedPhoto(
+      along: { piece in
+        sentTo.append(piece)
+        return true
+      },
+      alone: { _ in false }
+    )
+    let model = make()
+    service.tell { $0.during = { await model.discard() } }
+    await model.submit()
+    #expect(service.state.withLock(\.added).count == 1)
+    #expect(sentTo.isEmpty)
+    #expect(model.added == nil && !model.form.isSending)
+  }
+
+  @Test func `discarded while Log in is open, nothing is sent again`() async {
+    let model = make()
+    service.tell { $0.add = .failure(refusedAdd("AUTH_REQUIRED")) }
+    lapsed = { [weak model] drafts in
+      model?.discard()
+      drafts.loggedInAgain()
+    }
+    await model.submit()
+    #expect(service.state.withLock(\.added).count == 1)
+    #expect(!model.form.isSending)
   }
 
   @Test func `signing out instead sends nothing more, and says nothing here`() async {

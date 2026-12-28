@@ -8,22 +8,26 @@ import DialedDesignCore
 public typealias ListedPhoto = @MainActor (AlreadyThere.Row) -> PhotoItem?
 
 /// The closet's grid (iOS-2 items 2 and 15).
-public struct ClosetView<Adding: View>: View {
+public struct ClosetView<PhotoEdit: View, Adding: View>: View {
   @Environment(\.scenePhase) private var phase
   @State private var model: ClosetModel
   @State private var isFiltering = false
   private let piece: @MainActor (ClosetPiece, Units) -> PieceModel
+  private let photoEdit: (PieceModel, PiecePage) -> PhotoEdit
   private let addPiece: @MainActor (ClosetModel.Adding, @escaping ListedPhoto) -> Adding
 
   /// It keeps the first model it is given for as long as it is on screen.
-  /// `piece` makes the model of the page it opens, and `adding` the screen that
-  /// adds a piece, which is handed the photos of the pieces it lists.
+  /// `piece` makes the model of the page it opens, `photoEdit` what changes the
+  /// photo on it, and `adding` the screen that adds a piece, which is handed the
+  /// photos of the pieces it lists.
   public init(
     model: ClosetModel, piece: @escaping @MainActor (ClosetPiece, Units) -> PieceModel,
+    @ViewBuilder photoEdit: @escaping (PieceModel, PiecePage) -> PhotoEdit,
     @ViewBuilder adding: @escaping @MainActor (ClosetModel.Adding, @escaping ListedPhoto) -> Adding
   ) {
     _model = State(initialValue: model)
     self.piece = piece
+    self.photoEdit = photoEdit
     addPiece = adding
   }
 
@@ -70,7 +74,8 @@ public struct ClosetView<Adding: View>: View {
     .webPage($model.page, closed: refresh)
     .navigationDestination(item: $model.opened) { opened in
       // What was changed there shows here once it is left.
-      PieceView(model: piece(opened.piece, opened.units)).onDisappear(perform: refresh)
+      PieceView(model: piece(opened.piece, opened.units), photoEdit: photoEdit)
+        .onDisappear(perform: refresh)
     }
     .fullScreenCover(item: $model.adding, onDismiss: refresh) { adding in
       addPiece(adding, model.photo(of:))

@@ -90,6 +90,10 @@ struct LiveServices: AppServices {
     }
   }
 
+  func removePhoto(ofPiece id: String, version: String) async throws {
+    try await client.removePhoto(ofPiece: id, version: version)
+  }
+
   func bytes(of address: PhotoAddress) async throws -> Data {
     switch address {
     case let .piece(id, size, version):

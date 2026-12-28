@@ -47,6 +47,12 @@ final class ToldAdd: AddPieceService {
   }
 }
 
+@MainActor
+extension AddedPhoto {
+  /// There is none, or it goes up at once.
+  static let taken = AddedPhoto(along: { _ in true }, alone: { _ in true })
+}
+
 func refusedAdd(
   _ code: String, retryAfter: String? = nil, issues: [([String], String)] = []
 ) -> APIFailure {

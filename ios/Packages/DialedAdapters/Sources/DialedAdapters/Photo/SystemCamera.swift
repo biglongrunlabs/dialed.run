@@ -15,8 +15,15 @@ public final class SystemCamera: Camera {
   }
 
   public func takePhoto() async -> CameraAnswer {
-    guard isPresent, let screen = Self.topScreen else { return .closed }
+    guard isPresent else { return .closed }
     guard await AVCaptureDevice.requestAccess(for: .video) else { return .off }
+    return await show()
+  }
+
+  /// Finds the top screen only now: what was on top may have closed under the
+  /// system's question.
+  private func show() async -> CameraAnswer {
+    guard let screen = Self.topScreen else { return .closed }
     let picker = UIImagePickerController()
     picker.sourceType = .camera
     defer { session = nil }
@@ -26,6 +33,10 @@ public final class SystemCamera: Camera {
       picker.delegate = session
       picker.presentationController?.delegate = session
       screen.present(picker, animated: true)
+      // UIKit may drop it, and then nothing would ever answer.
+      if picker.presentingViewController == nil {
+        session.answer(.closed)
+      }
     }
   }
 
@@ -54,7 +65,7 @@ private final class CameraSession: NSObject {
     picker.dismiss(animated: true) { self.answer(answer) }
   }
 
-  private func answer(_ answer: CameraAnswer) {
+  fileprivate func answer(_ answer: CameraAnswer) {
     waiting?.resume(returning: answer)
     waiting = nil
   }
@@ -88,6 +99,7 @@ private extension UIImage {
     let format = UIGraphicsImageRendererFormat()
     format.scale = 1
     format.opaque = true
+    format.preferredRange = .standard
     let target = CGSize(width: sides.width, height: sides.height)
     return UIGraphicsImageRenderer(size: target, format: format).image { _ in
       draw(in: CGRect(origin: .zero, size: target))

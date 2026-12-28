@@ -37,11 +37,15 @@ public struct PhotoDraft: Sendable {
     var found: [PhotoRegion] = []
     var hasLooked = true
     for part in FaceLook.parts(of: size) where hasLooked {
+      // Nobody waits for the rest of a look that was called off.
+      try Task.checkCancellation()
       do {
         found += try await tools.detector.faces(in: pixels, on: part).map { $0.moved(from: part) }
       } catch let cancelled as CancellationError {
         throw cancelled
       } catch {
+        // A detector may say in its own way that it was called off.
+        try Task.checkCancellation()
         hasLooked = false
       }
     }

@@ -71,7 +71,7 @@ public struct RangeBar: View {
     // The thumbs' middles reach the bar's ends.
     .padding(.horizontal, Self.side / 2)
     .contentShape(.rect)
-    .gesture(DragGesture().onChanged(drag))
+    .gesture(DragGesture().onChanged(drag).onEnded { _ in held = nil })
   }
 
   private var track: RangeTrack {
