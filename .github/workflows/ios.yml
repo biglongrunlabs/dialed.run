@@ -229,15 +229,17 @@ jobs:
           include-hidden-files: true
           if-no-files-found: warn
           retention-days: 3
+      # A failed screen test must not hide whether the Release app is sound.
       - name: Build Release
-        if: matrix.part == 1
+        id: release
+        if: ${{ !cancelled() && matrix.part == 1 && steps.tiers.outcome != 'skipped' }}
         run: |
           xcodebuild build -project ios/Dialed.xcodeproj -scheme Dialed \
             -configuration Release -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath "$DERIVED" -disableAutomaticPackageResolution \
             CODE_SIGNING_ALLOWED=NO | xcbeautify --quiet
       - name: No test-only surface in Release
-        if: matrix.part == 1
+        if: ${{ !cancelled() && matrix.part == 1 && steps.release.outcome == 'success' }}
         run: ios/scripts/check-release "$DERIVED/Build/Products/Release-iphonesimulator/Dialed.app"
 
   # The one context the main ruleset requires (once it has reported on a
