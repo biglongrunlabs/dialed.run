@@ -1,11 +1,21 @@
 import { drizzle } from "drizzle-orm/d1";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type MockInstance,
+} from "vitest";
 
-import { cronCheckpoints } from "../../src/db/schema-core";
+import { cronCheckpoints, rateLimits } from "../../src/db/schema-core";
 import { env } from "../../src/env";
+import { PUBLIC_ORIGIN } from "../../src/lib/public-origin";
 import { healthResponse } from "../../src/modules/ops/desk";
 import {
   deploymentConfig,
+  doesFailHealth,
   isNamedByDigest,
 } from "../../src/modules/ops/desk/deployment-config";
 import {
@@ -263,6 +273,13 @@ function withValue(name: string, value: string | undefined): () => void {
   };
 }
 
+/**
+Who the route says is asking: `undefined` when nobody is signed in.
+*/
+function viewer(id: string | undefined): () => Promise<string | undefined> {
+  return () => Promise.resolve(id);
+}
+
 describe("every deployment value, set or missing (design 237)", () => {
   it("names every value in the list, and only those", async () => {
     const report = await checkHealth();
@@ -318,7 +335,7 @@ describe("who is told why (owner, 2026-11-17)", () => {
   it("answers a stranger with ok, version and at, and nothing else", async () => {
     const restore = withValue("ADMIN_USER_IDS", OPERATOR);
     try {
-      const response = await healthResponse("someone-else");
+      const response = await healthResponse(viewer("someone-else"));
       const body: unknown = await response.json();
 
       expect(response.status).toBe(200);
@@ -335,7 +352,7 @@ describe("who is told why (owner, 2026-11-17)", () => {
   it("answers a signed-out viewer as a stranger, even with no operators", async () => {
     const restore = withValue("ADMIN_USER_IDS", undefined);
     try {
-      const response = await healthResponse("");
+      const response = await healthResponse(viewer(undefined));
       const body: unknown = await response.json();
 
       expect(body).toStrictEqual({
@@ -354,7 +371,7 @@ describe("who is told why (owner, 2026-11-17)", () => {
       withValue("UNSUBSCRIBE_SECRET", undefined),
     ];
     try {
-      const response = await healthResponse("someone-else");
+      const response = await healthResponse(viewer("someone-else"));
       const body: unknown = await response.json();
 
       expect(response.status).toBe(503);
@@ -371,7 +388,7 @@ describe("who is told why (owner, 2026-11-17)", () => {
       withValue("UNSUBSCRIBE_SECRET", undefined),
     ];
     try {
-      const response = await healthResponse(OPERATOR);
+      const response = await healthResponse(viewer(OPERATOR));
       const body: unknown = await response.json();
 
       expect(response.status).toBe(503);
@@ -386,6 +403,169 @@ describe("who is told why (owner, 2026-11-17)", () => {
     } finally {
       for (const undo of restore) undo();
     }
+  });
+});
+
+function health(ask = viewer("someone-else")): Promise<Response> {
+  return healthResponse(ask);
+}
+
+async function healthStatus(): Promise<number> {
+  const response = await health();
+  return response.status;
+}
+
+/**
+What was logged: with no DSN, a Sentry report is a console line.
+*/
+function logged(): MockInstance<typeof console.error> {
+  return vi.spyOn(console, "error").mockReturnValue();
+}
+
+describe("a deployment missing a value it needs (#2441)", () => {
+  const db = drizzle(env.DIALED_CORE);
+  const NEEDED = deploymentConfig
+    .filter((value) => doesFailHealth(value, true))
+    .map((value) => value.name);
+  const NOT_NEEDED = deploymentConfig
+    .filter((value) => !doesFailHealth(value, true))
+    .map((value) => value.name);
+  let restore: (() => void)[] = [];
+
+  /**
+  Set a value for this test; the last one set is the first put back.
+  */
+  function set(name: string, value: string | undefined): void {
+    restore.unshift(withValue(name, value));
+  }
+
+  beforeEach(async () => {
+    await db.delete(rateLimits);
+    // Production as it should be: every value it needs, and nothing else.
+    for (const name of NEEDED) set(name, `set-${name}`);
+    for (const name of NOT_NEEDED) set(name, undefined);
+    set("BETTER_AUTH_URL", PUBLIC_ORIGIN);
+  });
+
+  afterEach(() => {
+    for (const undo of restore) undo();
+    restore = [];
+  });
+
+  it("is healthy with every value it needs, whatever else is missing, and reports nothing", async () => {
+    const lines = logged();
+
+    const response = await health();
+
+    expect(NOT_NEEDED).toContain("SENTRY_DSN");
+    expect(response.status).toBe(200);
+    expect(lines).not.toHaveBeenCalled();
+  });
+
+  it.each(NEEDED)(
+    "refuses a release without %s, or with it blank",
+    async (name) => {
+      logged();
+      for (const value of [undefined, ""]) {
+        set(name, value);
+
+        const response = await health();
+
+        expect(response.status, String(value)).toBe(503);
+        const report = await checkHealth();
+        expect(report.missing).toStrictEqual([name]);
+      }
+    },
+  );
+
+  it("asks less of a deployment that is not production", async () => {
+    set("BETTER_AUTH_URL", "http://localhost:3000");
+    set("TURNSTILE_SECRET_KEY", undefined);
+
+    expect(await healthStatus()).toBe(200);
+  });
+
+  it("names what is missing in one report an hour, and never to a stranger", async () => {
+    const lines = logged();
+    set("TAKEDOWN_SECRET", undefined);
+    set("OPENAI_API_KEY", undefined);
+
+    const response = await health();
+    const body = await response.text();
+    await health();
+
+    expect(body).not.toMatch(/TAKEDOWN_SECRET|OPENAI_API_KEY/u);
+    expect(lines).toHaveBeenCalledExactlyOnceWith(
+      "[sentry-disabled]",
+      { surface: "health", version: env.CF_VERSION_METADATA.id },
+      new Error(
+        "Settings this deployment needs are missing: OPENAI_API_KEY, TAKEDOWN_SECRET",
+      ),
+    );
+  });
+
+  it("reports again when the names change, and when the hour is over", async () => {
+    const lines = logged();
+    const now = nowSeconds();
+    set("TAKEDOWN_SECRET", undefined);
+    await health();
+    set("OPENAI_API_KEY", undefined);
+    await health();
+    expect(lines).toHaveBeenCalledTimes(2);
+
+    vi.spyOn(Date, "now").mockReturnValue((now + 3700) * 1000);
+    await health();
+
+    expect(lines).toHaveBeenCalledTimes(3);
+  });
+
+  it("logs the names when the count cannot be made", async () => {
+    const lines = logged();
+    set("TAKEDOWN_SECRET", undefined);
+    vi.spyOn(env.DIALED_CORE, "prepare").mockImplementation(() => {
+      throw new Error("D1 unreachable");
+    });
+
+    const response = await health();
+
+    expect(response.status).toBe(503);
+    expect(lines).toHaveBeenCalledExactlyOnceWith(
+      "[health-missing]",
+      { surface: "health", version: env.CF_VERSION_METADATA.id },
+      new Error("Settings this deployment needs are missing: TAKEDOWN_SECRET"),
+    );
+  });
+
+  it.each(["BETTER_AUTH_URL", "BETTER_AUTH_SECRET"])(
+    "still names %s, without which auth cannot say who is asking",
+    async (name) => {
+      const lines = logged();
+      set(name, undefined);
+      const refusal = new Error(`${name} is not set: auth will not start`);
+
+      const response = await health(() => Promise.reject(refusal));
+
+      expect(response.status).toBe(503);
+      expect(lines).toHaveBeenCalledWith(
+        "[sentry-disabled]",
+        { surface: "health" },
+        refusal,
+      );
+      expect(lines).toHaveBeenCalledWith(
+        "[sentry-disabled]",
+        { surface: "health", version: env.CF_VERSION_METADATA.id },
+        new Error(`Settings this deployment needs are missing: ${name}`),
+      );
+    },
+  );
+
+  it("is not healthy while auth cannot say who is asking, with nothing missing", async () => {
+    logged();
+
+    const response = await health(() => Promise.reject(new Error("auth down")));
+
+    expect(response.status).toBe(503);
+    expect(await response.json()).toMatchObject({ ok: false });
   });
 });
 

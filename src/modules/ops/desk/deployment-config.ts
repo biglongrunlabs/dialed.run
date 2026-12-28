@@ -15,6 +15,12 @@
 
 /**
  * The plan's "required" column, word for word.
+ *
+ * **Set the value in production before the change that lists it here at
+ * "yes", "before friends" or "before public" merges.** Production without
+ * it fails `/api/health` (`doesFailHealth`), so that merge's own release is
+ * refused, and so is every one after it, a security fix included, until
+ * the value is set (#2441).
  */
 export const configNeeds = [
   "yes",
@@ -35,9 +41,10 @@ export interface DeploymentValue {
   readonly kind: (typeof configKinds)[number];
   readonly need: ConfigNeed;
   /**
-   * Missing, `/api/health` answers 503 (`FAILS_HEALTH`).
+   * Missing, `/api/health` answers 503 wherever the Worker runs, not in
+   * production alone (`FAILS_HEALTH_EVERYWHERE`).
    */
-  readonly failsHealth: boolean;
+  readonly failsHealthEverywhere: boolean;
   /**
    * The digest never names it missing (`DIGEST_CANNOT_REPORT`).
    */
@@ -94,10 +101,11 @@ const BY_NEED: Readonly<
 };
 
 /**
- * The values whose absence fails `/api/health`. Others are absent in dev and
- * CI's e2e, which must stay healthy without production's keys.
+ * The values whose absence fails `/api/health` wherever the Worker runs.
+ * Others are absent in dev and CI's e2e, which must stay healthy without
+ * production's keys.
  */
-const FAILS_HEALTH: ReadonlySet<Name> = new Set<Name>([
+const FAILS_HEALTH_EVERYWHERE: ReadonlySet<Name> = new Set<Name>([
   "BETTER_AUTH_URL",
   "BETTER_AUTH_SECRET",
   "UNSUBSCRIBE_SECRET",
@@ -116,11 +124,32 @@ export const deploymentConfig: readonly DeploymentValue[] = configNeeds.flatMap(
         name,
         kind,
         need,
-        failsHealth: FAILS_HEALTH.has(name),
+        failsHealthEverywhere: FAILS_HEALTH_EVERYWHERE.has(name),
         digestCannotReport: DIGEST_CANNOT_REPORT.has(name),
       })),
     ),
 );
+
+/**
+ * Whether `/api/health` fails without `value`. In production, every value
+ * at a level the site needs now fails it, so the smoke test refuses a
+ * release that lacks one (#2441; owner, 2026-12-28). Not "strongly": a
+ * missing error reporter must not hold back a fix.
+ */
+export function doesFailHealth(
+  value: DeploymentValue,
+  isProduction: boolean,
+): boolean {
+  const neededInProduction: readonly ConfigNeed[] = [
+    "yes",
+    "before friends",
+    "before public",
+  ];
+  return (
+    value.failsHealthEverywhere ||
+    (isProduction && neededInProduction.includes(value.need))
+  );
+}
 
 /**
  * Whether the digest names `value` when it is missing: only at the levels
