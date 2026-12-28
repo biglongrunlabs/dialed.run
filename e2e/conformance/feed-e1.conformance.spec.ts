@@ -11,6 +11,7 @@ import {
   openBoard,
   part,
 } from "../support/conformance";
+import { reworded } from "../support/reworded";
 import {
   feedUserId,
   folded,
@@ -81,6 +82,7 @@ function zoneAwayFromMidnight(nowS: number): string {
 test("E1's v1 card is composed as the board draws it, with a photo, without, and indoors", async ({
   page,
   baseURL,
+  afterwards,
 }) => {
   if (baseURL === undefined) throw new Error("no baseURL");
 
@@ -110,6 +112,8 @@ test("E1's v1 card is composed as the board draws it, with a photo, without, and
 
   // ---- What we built --------------------------------------------------
   const rows = seeded();
+  afterwards(() => removeSeeded(rows));
+
   // Minutes back, not hours: today's run says only how long ago
   // (R55·204). The seeded runs have no zone of their own, so each card
   // reads in its runner's saved place (#925): a zone where now is at least
@@ -144,69 +148,64 @@ test("E1's v1 card is composed as the board draws it, with a photo, without, and
   await seedPhoto(rows, withPhoto.entryId);
   await seedFollow(await feedUserId(), runner);
 
-  try {
-    await page.setViewportSize(PHONE);
-    await page.goto("/feed");
-    await hydrated(page);
-    // Following anyone opens on Following (round 22).
-    await expect(
-      page.getByRole("button", { name: "Following" }),
-    ).toHaveAttribute("aria-pressed", "true");
+  await page.setViewportSize(PHONE);
+  await page.goto("/feed");
+  await hydrated(page);
+  // Following anyone opens on Following (round 22).
+  await expect(page.getByRole("button", { name: "Following" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
 
-    // **The same parts, in the same fixed order**: author and badge,
-    // photo, strip, Useful — and a missing one absent.
-    expect(await partsIn(page, builtPost(withPhoto.entryId))).toEqual(
-      drawn.withPhoto,
-    );
-    expect(await partsIn(page, builtPost(noPhoto.entryId))).toEqual(
-      drawn.noPhoto,
-    );
-    expect(await partsIn(page, builtPost(indoor.entryId))).toEqual(
-      drawn.indoor,
-    );
+  // **The same parts, in the same fixed order**: author and badge,
+  // photo, strip, Useful — and a missing one absent.
+  expect(await partsIn(page, builtPost(withPhoto.entryId))).toEqual(
+    drawn.withPhoto,
+  );
+  expect(await partsIn(page, builtPost(noPhoto.entryId))).toEqual(
+    drawn.noPhoto,
+  );
+  expect(await partsIn(page, builtPost(indoor.entryId))).toEqual(drawn.indoor);
 
-    // **The badge is the T2 chip** (Round 62 · 361.5, which retired the
-    // board's unfilled off verdicts): dialed teal, as the board draws it,
-    // and an off verdict in its own T2 hue, here warm's quiet grey.
-    expect(
-      await fillOf(
-        page,
-        `${builtPost(withPhoto.entryId)} [data-part="verdict-badge"]`,
-      ),
-    ).toBe(drawn.dialedFill);
-    expect(
-      await fillOf(
-        page,
-        `${builtPost(noPhoto.entryId)} [data-part="verdict-badge"]`,
-      ),
-    ).toBe("--quiet");
-
-    // **No conditions reads INDOOR**, behind the same divider — never a
-    // dash. The distance is data; the divider and the word are not.
-    const strip = await cellsOf(
+  // **The badge is the T2 chip** (Round 62 · 361.5, which retired the
+  // board's unfilled off verdicts): dialed teal, as the board draws it,
+  // and an off verdict in its own T2 hue, here warm's quiet grey.
+  expect(
+    await fillOf(
       page,
-      `${builtPost(indoor.entryId)} [data-part="run-strip"]`,
-    );
-    expect(strip).toHaveLength(drawn.indoorStrip.length);
-    expect(strip.slice(1)).toEqual(drawn.indoorStrip.slice(1));
+      `${builtPost(withPhoto.entryId)} [data-part="verdict-badge"]`,
+    ),
+  ).toBe(drawn.dialedFill);
+  expect(
+    await fillOf(
+      page,
+      `${builtPost(noPhoto.entryId)} [data-part="verdict-badge"]`,
+    ),
+  ).toBe("--quiet");
 
-    // **Zero Useful reads "♡ USEFUL"**, with no zero. The board's "♡" is
-    // not in the shipped Plex Mono subset, so it is drawn as the filled
-    // heart's own "♥" with a stroke and no fill (#632 E2-08): the same
-    // outline, in one face with the filled one.
-    const reactions = `${builtPost(indoor.entryId)} [data-part="reactions"]`;
-    expect(await spoken(page, reactions)).toBe(
-      drawn.zeroUseful.replace("♡", "♥"),
-    );
-    const outline = page.locator(reactions).getByText("♥", { exact: true });
-    await expect(outline).toHaveCSS(
-      "-webkit-text-fill-color",
-      "rgba(0, 0, 0, 0)",
-    );
-    await expect(outline).toHaveCSS("-webkit-text-stroke-width", "1px");
-  } finally {
-    await removeSeeded(rows);
-  }
+  // **No conditions reads INDOOR**, behind the same divider — never a
+  // dash. The distance is data; the divider and the word are not.
+  const strip = await cellsOf(
+    page,
+    `${builtPost(indoor.entryId)} [data-part="run-strip"]`,
+  );
+  expect(strip).toHaveLength(drawn.indoorStrip.length);
+  expect(strip.slice(1)).toEqual(drawn.indoorStrip.slice(1));
+
+  // **Zero Useful reads "♡ USEFUL"**, with no zero. The board's "♡" is
+  // not in the shipped Plex Mono subset, so it is drawn as the filled
+  // heart's own "♥" with a stroke and no fill (#632 E2-08): the same
+  // outline, in one face with the filled one.
+  const reactions = `${builtPost(indoor.entryId)} [data-part="reactions"]`;
+  expect(await spoken(page, reactions)).toBe(
+    drawn.zeroUseful.replace("♡", "♥"),
+  );
+  const outline = page.locator(reactions).getByText("♥", { exact: true });
+  await expect(outline).toHaveCSS(
+    "-webkit-text-fill-color",
+    "rgba(0, 0, 0, 0)",
+  );
+  await expect(outline).toHaveCSS("-webkit-text-stroke-width", "1px");
 });
 
 test("E1's empty Following says what the board says, word for word", async ({
@@ -237,7 +236,16 @@ test("E1's empty Following says what the board says, word for word", async ({
 
   const built = '[data-part="feed"][data-state="empty"]';
   await page.locator(built).waitFor();
-  expect(folded(await cellsOf(page, built))).toEqual(folded(drawnCells));
+  // The board's words but two lines (design-deltas 464): the owner's
+  // (2026-12-24) for a runner who follows nobody.
+  const accepted = reworded(drawnCells, [
+    ["Nobody you follow has posted yet.", "You don't follow anyone yet."],
+    [
+      "Follow runners you already know by their username.",
+      "Know a runner's username? Find them and follow.",
+    ],
+  ]);
+  expect(folded(await cellsOf(page, built))).toEqual(folded(accepted));
   expect(await fillOf(page, `${built} [data-part="primary-action"]`)).toBe(
     drawnPrimary,
   );

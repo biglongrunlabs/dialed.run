@@ -13,11 +13,6 @@ import { QUIET_CANCEL } from "../../src/ui";
 import { renderWithRouter } from "../modules/run-fixtures";
 import { carriedSince } from "../ui/carry-spy";
 
-vi.mock("../../src/ui/use-form-submit", async (importOriginal) => {
-  const { spyOnCarry } = await import("../ui/carry-spy");
-  return spyOnCarry(await importOriginal());
-});
-
 const NOTHING = z.null().parse(JSON.parse("null"));
 const PRODUCT = "01HZZZZZZZZZZZZZZZZZZZZZZP";
 const NOV_2 = Date.UTC(2026, 10, 2, 12) / 1000;
@@ -223,7 +218,7 @@ describe("the Desk's Corrections (R48·130)", () => {
       within(reason)
         .getAllByRole("option")
         .map((o) => o.textContent),
-    ).toContain("The maker's page says otherwise");
+    ).toContain("The brand's page says otherwise");
     expect(screen.queryByRole("button", { name: "Apply" })).toBeNull();
     await user.click(screen.getByRole("button", { name: "Confirm" }));
     await waitFor(() => {
@@ -280,6 +275,7 @@ describe("the Desk's Corrections (R48·130)", () => {
 
   it.each([
     ["name", "Rover", "Rove", "Name"],
+    ["gender", "women", "men", "Gender"],
     ["weight", "light", "mid", "Weight"],
     ["fabric", "merino", "synthetic", "Fabric"],
     ["wind", "yes", "no", "Wind"],

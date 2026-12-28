@@ -1,12 +1,13 @@
 import { Link } from "@tanstack/react-router";
-import type { ReactNode } from "react";
+import { useState } from "react";
 
 import {
   ACTION_HOVER_CLASS,
-  ACTION_PILL,
+  ACTION_PILL_UNTIL_WIDE,
   COLUMN,
   BracketHeadline,
   Bracketed,
+  FormStatus,
   Icon,
   ListSection,
   Mono,
@@ -18,8 +19,10 @@ import {
 import type { VerdictKind } from "../../../../ui";
 import type { Units } from "../../../../lib/contracts";
 import { FlushBand } from "./FlushBand";
+import type { ConfirmBand } from "./FlushBand";
 import {
   formatTemp,
+  PRECIP_WORD,
   precipClassOf,
 } from "../../../../lib/contracts/temperature";
 import { bandVerdict } from "../../consensus/coverage";
@@ -70,10 +73,14 @@ const VERDICT_WORD: Readonly<Record<VerdictKind, string>> = {
 export function OwnProfile({
   profile,
   confirmBand,
-}: Readonly<{ profile: Profile; confirmBand: ReactNode }>) {
+}: Readonly<{ profile: Profile; confirmBand: ConfirmBand | undefined }>) {
+  // The screen's one status region: only the band's Resend has anything
+  // to say on You.
+  const [status, setStatus] = useState("");
   return (
     <div className={`${COLUMN} flex flex-col gap-6 px-5 pt-6 wide:px-0`}>
-      <FlushBand>{confirmBand}</FlushBand>
+      <FlushBand>{confirmBand?.(setStatus)}</FlushBand>
+      <FormStatus>{status}</FormStatus>
       <div data-part="header" className="flex flex-col gap-3">
         <div className="flex items-center gap-4">
           <Avatar name={profile.username ?? "You"} size="large" />
@@ -125,7 +132,10 @@ function ProfileBody({ profile }: Readonly<{ profile: Profile }>) {
   }
   return (
     <>
-      <ListSection title="How you call it, by band" items={profile.coverage}>
+      <ListSection
+        title="Your verdicts by temperature"
+        items={profile.coverage}
+      >
         {(band) => (
           <li
             key={band.bandFloorC}
@@ -169,7 +179,7 @@ function ProfileBody({ profile }: Readonly<{ profile: Profile }>) {
         )}
       </ListSection>
 
-      <ListSection title="Recent entries" items={profile.recentEntries} isRuled>
+      <ListSection title="Recent kits" items={profile.recentEntries} isRuled>
         {(entry) => (
           <RunRow key={entry.entryId} run={entry} units={profile.units} />
         )}
@@ -194,7 +204,7 @@ function NextStep({
   const learning =
     step.conditions === undefined
       ? "what works"
-      : `what works at ${formatTemp(step.conditions.feelsLikeC, units.temp)} and ${precipClassOf(step.conditions.precipMm)}`;
+      : `what works at ${formatTemp(step.conditions.feelsLikeC, units.temp)} and ${PRECIP_WORD[precipClassOf(step.conditions.precipMm)]}`;
   return (
     <div
       data-part="next-step"
@@ -210,7 +220,7 @@ function NextStep({
       </h2>
       {/* One string, so a reader hears one sentence, not three pieces. */}
       <p className="m-0 text-lead">
-        {`Your last run has no kit yet. Add what you wore, and your closet starts learning ${learning}.`}
+        {`Your last run has no kit yet. Add what you wore and how it felt to start a record of ${learning}.`}
       </p>
       <Link
         data-part="primary-action"
@@ -244,7 +254,7 @@ function DayOne() {
       <Link
         data-part="primary-action"
         to="/runs/new"
-        className={`target ${ACTION_PILL} no-underline`}
+        className={`target ${ACTION_PILL_UNTIL_WIDE} no-underline`}
       >
         Log a run
       </Link>

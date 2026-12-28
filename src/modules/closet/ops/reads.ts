@@ -18,6 +18,7 @@ import {
   type ItemDetail,
   type PairedItem,
 } from "../service";
+import { viewerZone } from "../../notifications";
 import { shouldIncludeByTempFilter } from "../filters";
 
 type Db = ReturnType<typeof drizzle>;
@@ -51,12 +52,18 @@ export async function listItems(
  * the counts is a decision — the order is the count's, not the query's —
  * and `functions.ts` is where no test can reach one (R-41). A pair whose
  * row is gone (another runner's, or deleted) simply drops out.
+ *
+ * And the runner's home zone, for the day the piece was retired
+ * (R-96 (3), #1618): read on the server, so that day does not move once
+ * the page loads, and only for a retired piece, since no other shows one.
  */
 export async function getItemDetailWithPairs(
   db: Db,
   userId: string,
   itemId: string,
-): Promise<ItemDetail & { pairedItems: PairedItem[] }> {
+): Promise<
+  ItemDetail & { pairedItems: PairedItem[]; homeZone: string | undefined }
+> {
   const detail = await getItemDetail(db, userId, itemId);
   // in-list-bounded -- at most PAIRS_WITH_LIMIT pairs, which topPairs cuts the list to
   const pairs = detail.performance?.pairsWith ?? [];
@@ -70,5 +77,6 @@ export async function getItemDetailWithPairs(
     const item = byId.get(pair.itemId);
     return item === undefined ? [] : { item, count: pair.count };
   });
-  return { ...detail, pairedItems };
+  const viewer = detail.item.retired ? await viewerZone(db, userId) : undefined;
+  return { ...detail, pairedItems, homeZone: viewer?.homeZone };
 }

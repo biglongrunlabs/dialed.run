@@ -144,13 +144,15 @@ function recordSchema() {
  * still being checked: the closet shows its own runner a photo in review.
  */
 function photoSchema() {
+  return z.strictObject({ ...photoPathShape(), checking: z.boolean() });
+}
+
+/**
+A photo's path at each size.
+*/
+function photoPathShape() {
   const path = z.string().max(PHOTO_PATH_MAX).startsWith("/v1/closet/pieces/");
-  return z.strictObject({
-    thumb: path,
-    card: path,
-    full: path,
-    checking: z.boolean(),
-  });
+  return { thumb: path, card: path, full: path };
 }
 
 /**
@@ -341,7 +343,7 @@ export function closetQueryShape() {
 export function photoBytesSchema(
   mediaType: "image/webp" | "image/jpeg" = "image/webp",
 ) {
-  return z.string().max(maxPhotoBytes).meta({
+  return z.string().max(maxPhotoBytes()).meta({
     format: "binary",
     contentMediaType: mediaType,
   });
@@ -369,5 +371,16 @@ export function addedPieceSchema() {
 export function closetPieceBandsSchema() {
   return z.strictObject({
     data: z.strictObject({ bandCount: countSchema().optional() }),
+  });
+}
+
+/**
+ * The photo an upload gave a piece: its version, which a removal names as
+ * `v`, and its path at each size, which carry it.
+ */
+export function addedPiecePhotoSchema() {
+  const photo = z.strictObject(photoPathShape());
+  return z.strictObject({
+    data: z.strictObject({ version: apiIdSchema(), photo }),
   });
 }

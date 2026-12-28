@@ -1,7 +1,9 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useLocation } from "@tanstack/react-router";
 import type { JSX, ReactNode } from "react";
 
+import { returnPathOf } from "../../../lib/return-path";
 import {
+  BAND_PILL,
   ControlFailureBand,
   FailureBand,
   FormStatus,
@@ -12,7 +14,7 @@ import {
   SECONDARY_PILL,
   useControlAction,
 } from "../../../ui";
-import type { ControlAction, ControlFailure } from "../../../ui";
+import type { ControlAction } from "../../../ui";
 
 /**
  * "Keep your account?" (ACC-9) and "Accept the terms" (ACC-6) are the same
@@ -38,12 +40,22 @@ export function useLogOutAction(
   return useControlAction<[]>({ action: logOut, kicker: "Still logged in" });
 }
 
+/**
+ * The primary action answered for good. `wayOn` is the band's own link,
+ * where the answer has one.
+ */
+export type Refusal = Readonly<{
+  kicker: string;
+  message: string;
+  wayOn?: ReactNode;
+}>;
+
 type ActionCardProps = Readonly<{
   primary: ControlAction<[]>;
   primaryLabel: string;
   primaryPendingLabel: string;
   logOut: ControlAction<[]>;
-  refusal?: ControlFailure | undefined;
+  refusal?: Refusal | undefined;
   children: ReactNode;
 }>;
 
@@ -78,7 +90,9 @@ export function ActionCard({
           kicker={refusal.kicker}
           message={refusal.message}
           state="refused"
-        />
+        >
+          {refusal.wayOn}
+        </FailureBand>
       )}
       <ControlFailureBand
         failure={primary.failure}
@@ -165,6 +179,23 @@ export function LogInOrOpen(): JSX.Element {
 }
 
 /**
+ * A band's Log in, which comes back to the page it is on: a press there
+ * found nobody signed in.
+ */
+export function LogInAndReturn(): JSX.Element {
+  const here = useLocation();
+  return (
+    <Link
+      to="/auth/login"
+      search={{ redirect: returnPathOf(here) }}
+      className={`target ${BAND_PILL} no-underline`}
+    >
+      Log in
+    </Link>
+  );
+}
+
+/**
  * The bar's right side on a page a logged-in runner sees in the signed-out
  * frame (Keep your account?, Accept the terms): "Signed in", without the
  * handle (R57·259b), in place of Log in and Request access (R58·267).
@@ -173,7 +204,7 @@ export function SignedInMark(): JSX.Element {
   return (
     <span data-part="signed-in">
       <Mono step="xs" className="text-muted">
-        Signed in
+        Logged in
       </Mono>
     </span>
   );

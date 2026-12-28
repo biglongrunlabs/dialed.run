@@ -9,10 +9,7 @@ import type {
 } from "../../../lib/contracts";
 import { coverageOfVerdicts } from "../../../lib/contracts";
 import { photoAcceptAttribute } from "../../../lib/photo-constraints";
-import {
-  wholeDistanceForms,
-  worksAtForms,
-} from "../../../lib/contracts/measures";
+import { mileageForms, worksAtForms } from "../../../lib/contracts/measures";
 import {
   Bracketed,
   COLUMN,
@@ -41,14 +38,13 @@ import { whileFresh } from "../../../lib/seen-revision";
 import { runsLabel } from "../../../lib/runs-label";
 import { retiredLabel } from "../retired-label";
 import { kindLabel, typeOf } from "../type-labels";
-import { useRunnerZone } from "./use-runner-zone";
 import { CompositionBlock, hasComposition } from "./Composition";
 import { CorrectionSheet, type CorrectionSheetProps } from "./CorrectionSheet";
 import { BackToCloset } from "./BackToCloset";
 import { DeleteWithRuns, type BandCount } from "./DeleteWithRuns";
 import { GarmentConfirm, type ConfirmKind } from "./GarmentConfirm";
 import type { RemoveGarmentPhoto, UploadGarmentPhoto } from "./photo-writes";
-import { GARMENT_PHOTO_COPY } from "./photo-pick";
+import { garmentPhotoCopy } from "./photo-pick";
 import type { LinkOutcome } from "../garment-link";
 import type { getItemDetailWithPairs } from "../ops/reads";
 import type { EffectiveAttributes, WardrobeItemRow } from "../service";
@@ -168,7 +164,7 @@ function sourceSaid(source = "the maker's page"): string {
 /**
  * Round 43 #94's one line under the link: what enrichment made of it, as
  * a bracketed statement and, where the round gives one, a clause after.
- * `hasLentWords` keeps "grey values are from the page" to when there are
+ * `hasLentWords` keeps "gray details are from the page" to when there are
  * grey values to speak of.
  */
 function outcomeParts(
@@ -188,8 +184,8 @@ function outcomeParts(
         // mark that lets the drawn line drop the colour too.
         clause: hasLentWords ? (
           <Spoken
-            shown="Grey values are from the page"
-            said={`Some values are from ${sourceSaid(outcome.source)}`}
+            shown="Gray details are from the page"
+            said={`Some details are from ${sourceSaid(outcome.source)}`}
           />
         ) : undefined,
       };
@@ -280,14 +276,18 @@ function ShopPage({
  * Z2a's identity kicker: `TOP · HALF-ZIP · M`, and the two tags a piece can wear.
  *
  * `[RETIRED SEP 12]` rides the kicker in ink — *"brackets = a statement"*
- * — dated in the runner's zone (`retiredLabel`), and so does `[GENERIC]`,
+ * — dated in the runner's home zone (`retiredLabel`), and so does `[GENERIC]`,
  * which is F's word for a piece nobody named.
  */
 function IdentityKicker({
   item,
   isGeneric,
-}: Readonly<{ item: WardrobeItemRow; isGeneric: boolean }>): JSX.Element {
-  const zone = useRunnerZone();
+  homeZone,
+}: Readonly<{
+  item: WardrobeItemRow;
+  isGeneric: boolean;
+  homeZone: string | undefined;
+}>): JSX.Element {
   // Z2a's `TOP · HALF-ZIP · M`: the type, once a piece has one (D-75).
   const words = [
     kindLabel(item.category, typeOf(item.category, item.type)),
@@ -317,7 +317,7 @@ function IdentityKicker({
             <Dot />
           </Mono>
           <Bracketed step="xs" className="font-semibold text-ink">
-            {retiredLabel(item.retiredAt, zone)}
+            {retiredLabel(item.retiredAt, homeZone)}
           </Bracketed>
         </>
       ) : undefined}
@@ -375,8 +375,8 @@ function summaryOf(detail: Detail): typeof NEVER_WORN {
 
 /**
  * The stats' record (C-17, N1-06): the mileage in the runner's own unit,
- * to the whole unit and only once there is a first mile, as the closet's
- * tile prints it, then how often the piece was dialed. A piece with
+ * to the whole unit and only once that is not 0, as the closet's tile
+ * prints it, then how often the piece was dialed. A piece with
  * neither says so as the tile does: "No runs yet", or "No verdict yet"
  * once it has run.
  */
@@ -390,10 +390,7 @@ function RecordLine({
   const verdicts = summary.verdictCount;
   const dialed = String(summary.dialedCount);
   // "412 mi logged" drawn, "412 miles logged" said (#1581).
-  const logged =
-    summary.mileageM === 0
-      ? undefined
-      : wholeDistanceForms(summary.mileageM, distanceUnit);
+  const logged = mileageForms(summary.mileageM, distanceUnit);
   if (logged === undefined && verdicts === 0) {
     return <>{summary.runCount === 0 ? "No runs yet" : "No verdict yet"}</>;
   }
@@ -703,10 +700,10 @@ function GarmentPhoto({
     <div className="flex flex-col gap-2">
       <FileWell
         part="photo-well"
-        copy={GARMENT_PHOTO_COPY}
+        copy={garmentPhotoCopy()}
         pending={upload.pending || photo.photo.stepping}
         inputRef={photo.photo.wellRef}
-        accept={photoAcceptAttribute}
+        accept={photoAcceptAttribute()}
         error={photo.photoError}
         preview={{ src: stored.url, alt: label }}
         onRemove={() => {
@@ -922,7 +919,7 @@ function ConfirmSheets({
           name={item.name}
           runCount={runCount}
           countBands={bandCount}
-          retire={retiring}
+          retire={item.retired ? undefined : retiring}
           remove={deleting}
           onClose={() => {
             setConfirming(undefined);
@@ -998,7 +995,11 @@ export function GarmentDetail({
           <BackToCloset />
           <PhoneBell />
         </div>
-        <IdentityKicker item={item} isGeneric={isGeneric} />
+        <IdentityKicker
+          item={item}
+          isGeneric={isGeneric}
+          homeZone={detail.homeZone}
+        />
         <h1 id={labelId} className="m-0 font-display text-title">
           {label}
         </h1>

@@ -18,11 +18,6 @@ import type { ConfirmGate } from "../../src/ui";
 import { UnconfirmedRefusalAnswer } from "../../src/ui/unconfirmed-refusal";
 import { carriedSince } from "../ui/carry-spy";
 
-vi.mock("../../src/ui/use-form-submit", async (importOriginal) => {
-  const { spyOnCarry } = await import("../ui/carry-spy");
-  return spyOnCarry(await importOriginal());
-});
-
 type SheetProps = Parameters<typeof ReportSheet>[0];
 
 /**
@@ -74,10 +69,10 @@ describe("the sheet names whose entry it is (round 26 #7)", () => {
   it("asks about the author by handle", () => {
     renderSheet();
     expect(
-      screen.getByRole("heading", { name: "Report @mark_t's entry?" }),
+      screen.getByRole("heading", { name: "Report @mark_t's kit?" }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("dialog", { name: "Report @mark_t's entry?" }),
+      screen.getByRole("dialog", { name: "Report @mark_t's kit?" }),
     ).toBeInTheDocument();
   });
 
@@ -119,7 +114,7 @@ describe("the sheet names whose entry it is (round 26 #7)", () => {
       canBlock: false,
     });
     expect(
-      screen.getByRole("heading", { name: "Report this entry" }),
+      screen.getByRole("heading", { name: "Report this kit" }),
     ).toBeInTheDocument();
   });
 });
@@ -165,7 +160,7 @@ describe("what the sheet promises", () => {
     renderSheet();
     const line = document.querySelector("[data-part='report-consequence']");
     expect(line).toHaveTextContent(
-      "A person reads it within a day. It's hidden from your feed straight away.",
+      "A person reads it within a day. It's hidden from your feed right away.",
     );
     const foot = line?.closest("[data-part='sheet-footer']");
     expect(foot?.firstElementChild).toBe(line);
@@ -806,7 +801,7 @@ describe("ReportSheet on an entry keeps W1", () => {
     expect(
       document.querySelector('[data-part="report-consequence"]'),
     ).toHaveTextContent(
-      "A person reads it within a day. It's hidden from your feed straight away.",
+      "A person reads it within a day. It's hidden from your feed right away.",
     );
     expect(
       screen.queryByRole("button", { name: "Block without reporting" }),

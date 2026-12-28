@@ -24,6 +24,7 @@ import {
   inArray,
   lte,
   ne,
+  sql,
   type SQL,
 } from "drizzle-orm";
 
@@ -34,8 +35,14 @@ import {
   type HoldCause,
 } from "../../../lib/contracts/hold-causes";
 import { nowSeconds } from "../../../lib/now";
-import { noReportHidingAtOnce } from "./at-once";
-import { claimForReview, ownerNotClosed, releaseReview } from "./review";
+import { noOtherReportUnread, noReportHidingAtOnce } from "./at-once";
+import {
+  claimForReview,
+  handBackClaim,
+  openedUnderBar,
+  ownerNotClosed,
+  releaseReview,
+} from "./review";
 
 /**
  * A row still waiting on a decision: pending, or claimed by a tab that
@@ -53,11 +60,17 @@ function openSince(since: number, ...also: readonly SQL[]) {
     // for every cause, as it is true of every cause: such a report re-opens
     // any row on its subject as `reports`.
     noReportHidingAtOnce(),
+    // Nor a check's row on something a runner has reported since a person
+    // last approved it: a person reads every report.
+    noOtherReportUnread(),
     // Not a profile: nothing hides one, so its row is never a hold. A
     // handle the re-ask flagged is queued as a `classifier` profile row,
     // and a reported runner as a `reports` one; each is a person's to look
     // at, so a release leaves it and its count leaves it out.
     ne(reviewQueue.subjectType, "profile"),
+    // Not one a report under the bar opened: it hid nothing, so there is
+    // nothing to release, and a person is still to read it.
+    sql`not ${openedUnderBar()}`,
     // Not about a closed account's things: Review does not list those,
     // so a release neither counts nor approves them.
     ownerNotClosed(),
@@ -131,6 +144,10 @@ export async function releaseHolds(
     if ((await claimForReview(id, reviewerId, cause)) !== "claimed") continue;
     if ((await releaseReview(id, reviewerId)) === "resolved") {
       released += 1;
+    } else {
+      // A report reached it since the read: it waits for a person now, not
+      // for the claim to run out.
+      await handBackClaim(id, reviewerId);
     }
   }
   return { released, hasMore: waiting.length > RELEASE_BATCH };

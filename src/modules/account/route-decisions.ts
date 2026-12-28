@@ -473,7 +473,7 @@ export const deskAccessSearch = z.object({
 
 /**
  * `/account/leaving`'s search: the date a request just answered (epoch
- * seconds), for the signed-out "Your account goes on …", and the zone the
+ * seconds), for the signed-out "Your account will be deleted on …", and the zone the
  * runner's home is in, so that page names the same day the sheet and the
  * email did (R-96 (3)) — the runner is signed out by then, so there is no
  * profile to read it from. Only a zone `Intl` accepts is used (see
@@ -528,7 +528,19 @@ export const savedPageSchema = z
  * Home, when the page has nothing to say: on `/account/leaving`, a runner
  * with no deletion pending or a signed-out visitor with no date; on
  * `/account/terms`, a runner who is current, or nobody.
+ *
+ * `rootMatch` is the loader's `parentMatchPromise`. The router answers a
+ * redirect at once, without waiting for the root loader it runs beside
+ * this one, so the root's theme read was sometimes counted in the
+ * request's D1 queries and sometimes not (#1704). A redirect waits for it;
+ * a page with something to say does not need to, because the router waits
+ * for every loader before it renders.
  */
-export function homeIfNothingToSay(view: LeavingView | TermsPromptView): void {
-  if (view.state === "none") redirect({ to: "/", throw: true });
+export async function homeIfNothingToSay(
+  view: LeavingView | TermsPromptView,
+  rootMatch: Promise<unknown>,
+): Promise<void> {
+  if (view.state !== "none") return;
+  await rootMatch;
+  redirect({ to: "/", throw: true });
 }

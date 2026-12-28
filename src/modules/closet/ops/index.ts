@@ -8,4 +8,5 @@
 export { getItemDetailWithPairs, listItems } from "./reads";
 export { itemPhotoResponse } from "./photo";
 export { isPhotoBeingChecked } from "../photo-url";
+export { removeItemPhoto, uploadPhotoFromForm } from "../photos";
 export { createItemWithProduct, DeniedLinkError } from "../service";

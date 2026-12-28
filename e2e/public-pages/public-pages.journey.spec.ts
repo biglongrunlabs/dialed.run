@@ -188,14 +188,14 @@ test("make a kit and a profile public, see them as a stranger, take the kit back
   const profileSwitch = page.getByRole("switch", { name: "Public profile" });
   await expect(profileSwitch).not.toBeChecked();
   await expect(profileSwitch).toHaveAccessibleDescription(
-    `Off. Anyone signed out who opens app.dialed.run/@${handle} sees nothing. Public runs still open from their own links.`,
+    `Off. Anyone logged out who opens app.dialed.run/@${handle} sees nothing. Public runs still open from their own links.`,
   );
   await scene(page, "On saves at once, and names the address");
   // `click`, not `check`: the switch is not optimistic (§4a).
   await profileSwitch.click();
   await expect(profileSwitch).toBeChecked({ timeout: 15_000 });
   await expect(profileSwitch).toHaveAccessibleDescription(
-    `Anyone can see your public runs at app.dialed.run/@${handle}. No sign-in.`,
+    `Anyone can see your public runs at app.dialed.run/@${handle}. No account needed.`,
   );
   await scene(page, "Show my closet appears, and New runs gains Public");
   const closetSwitch = page.getByRole("switch", { name: "Show my closet" });
@@ -208,7 +208,7 @@ test("make a kit and a profile public, see them as a stranger, take the kit back
   const runnerCookies = await page.context().cookies();
   await page.context().clearCookies();
 
-  await scene(page, "Signed out · /kit/<id> is the kit, for anyone");
+  await scene(page, "Logged out · /kit/<id> is the kit, for anyone");
   const kitPage = await page.goto(`/kit/${entryId}`);
   expect(kitPage?.status()).toBe(200);
   await hydrated(page);
@@ -241,7 +241,7 @@ test("make a kit and a profile public, see them as a stranger, take the kit back
       .getByRole("link", { name: "Request access" }),
   ).toBeVisible();
 
-  await scene(page, "Signed out · /@handle lists the public kits");
+  await scene(page, "Logged out · /@username lists the public kits");
   const profilePage = await page.goto(`/@${handle}`);
   expect(profilePage?.status()).toBe(200);
   await hydrated(page);
@@ -259,7 +259,7 @@ test("make a kit and a profile public, see them as a stranger, take the kit back
 
   // ---- The runner takes the kit back -------------------------------
   await page.context().addCookies(runnerCookies);
-  await scene(page, "Signed in again · the kit goes back to Private");
+  await scene(page, "Logged in again · the kit goes back to Private");
   await pickOnA3(page, entryId, /^Private/u);
   await page.getByRole("button", { name: "Log it" }).click();
   await expect(page.getByRole("button", { name: "Log it" })).toHaveCount(0, {

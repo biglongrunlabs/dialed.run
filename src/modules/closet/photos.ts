@@ -14,21 +14,23 @@ import type { drizzle } from "drizzle-orm/d1";
 import { wardrobeItems } from "../../db/schema-core";
 import { newUlid } from "../../lib/ids";
 import {
-  PHOTO_LIMIT_REACHED,
-  PHOTOS_STILL_HELD,
+  photoLimitReached,
+  photosStillHeld,
   isAllowedPhotoType,
   maxPhotoBytes,
 } from "../../lib/photo-constraints";
 import { env, primaryCoreDb, type PrimaryCoreDb } from "../../env";
+import { decodedOr, fitWithin, withReleased } from "../../lib/photo-pipeline";
 import {
-  fitWithin,
-  photoRefusal,
-  withReleased,
-} from "../../lib/photo-pipeline";
+  headerRefusal,
+  PhotoRefusedError,
+  type UploadRefusal,
+} from "../../lib/photo-refusal";
+import { NotFoundError } from "../../lib/errors";
 import {
   garmentOriginalKey,
   garmentSizeKey,
-  photoKeyFor,
+  garmentVersionKey,
   photoSizes,
   type PhotoSize,
 } from "../../lib/garment-photo-key";
@@ -81,17 +83,23 @@ export function isPhotoSize(value: string): value is PhotoSize {
   return sizes.includes(value);
 }
 
-export class PhotoValidationError extends Error {}
+export class PhotoValidationError extends PhotoRefusedError {}
 
 export function validatePhoto(contentType: string, byteLength: number): void {
   if (!isAllowedPhotoType(contentType)) {
-    throw new PhotoValidationError("Photo must be JPEG, PNG, or WEBP.");
+    throw new PhotoValidationError("Photo must be JPEG, PNG, or WEBP.", {
+      reason: "type",
+    });
   }
   if (byteLength === 0) {
-    throw new PhotoValidationError("Photo file is empty.");
+    throw new PhotoValidationError("Photo file is empty.", {
+      reason: "unreadable",
+    });
   }
-  if (byteLength > maxPhotoBytes) {
-    throw new PhotoValidationError("Photo must be 10 MB or smaller.");
+  if (byteLength > maxPhotoBytes()) {
+    throw new PhotoValidationError("Photo must be 10 MB or smaller.", {
+      reason: "too-large",
+    });
   }
 }
 
@@ -120,7 +128,7 @@ async function refusalOf(
     return written.ok ? undefined : "missed";
   } catch (error: unknown) {
     if (!isHeldPhotosRefusal(error)) throw error;
-    return new PhotoValidationError(PHOTOS_STILL_HELD);
+    return new PhotoValidationError(photosStillHeld(), { reason: "held" });
   }
 }
 
@@ -135,8 +143,8 @@ export async function uploadItemPhoto(
   */
   classify?: Classify,
   /**
-  Where a failed cleanup of the replaced photo, or a failed screening, is
-  reported. Injectable for the same reason as `classify`.
+  Where a failed cleanup of the replaced photo, a failed screening, or a
+  photo that did not decode, is reported. Injectable for the same reason as `classify`.
   */
   report: typeof captureException = captureException,
   /**
@@ -151,8 +159,8 @@ export async function uploadItemPhoto(
   validatePhoto(contentType, bytes.byteLength);
   // Read from the header, before anything decodes it (SAF-2, R-3): a
   // 10 MB file can decode to ~96 MB, and the isolate has 128.
-  const refusal = photoRefusal(bytes);
-  if (refusal !== undefined) throw new PhotoValidationError(refusal);
+  const refusal = headerRefusal(bytes);
+  if (refusal !== undefined) throw new PhotoValidationError(...refusal);
   const keyed =
     idempotencyKey === undefined
       ? undefined
@@ -167,12 +175,17 @@ export async function uploadItemPhoto(
   // Refused while the classifier's holds on the runner's photos are at
   // their limit, before the day's count, so the refusal spends none of it.
   if (!(await hasHeldPhotoRoom(userId))) {
-    throw new PhotoValidationError(PHOTOS_STILL_HELD);
+    throw new PhotoValidationError(photosStillHeld(), { reason: "held" });
   }
   // One of the runner's day's photo uploads (SA-M14), counted before
   // anything is decoded or stored.
   const claim = await claimLimit(db, "photo-runner", userId);
-  if (!claim.isAllowed) throw new PhotoValidationError(PHOTO_LIMIT_REACHED);
+  if (!claim.isAllowed) {
+    throw new PhotoValidationError(photoLimitReached(), {
+      reason: "day-limit",
+      until: claim.until,
+    });
+  }
 
   // Lazily imported on purpose: this package ships a WASM module, and a
   // static import instantiates it during worker startup — a cost paid by
@@ -185,7 +198,7 @@ export async function uploadItemPhoto(
   // photo is served from carries the version (`photoUrlFor`), and the GET
   // route caches it as immutable — so a replaced photo must live at a new
   // address, or every browser that saw the old one keeps showing it.
-  const keyPrefix = `${photoKeyFor(userId, itemId)}/${newUlid()}`;
+  const keyPrefix = garmentVersionKey(userId, itemId, newUlid());
 
   // Nothing the runner sent is stored as sent (task 128 · SAF-1). The
   // original is decoded and re-encoded like every size, so no metadata —
@@ -193,7 +206,13 @@ export async function uploadItemPhoto(
   // puts the decode before the first write, which is why a photo that will
   // not decode now stores nothing at all rather than a raw original.
   const { original, fingerprint } = await withReleased(
-    PhotonImage.new_from_byteslice(bytes),
+    decodedOr(
+      () => PhotonImage.new_from_byteslice(bytes),
+      () => new PhotoValidationError(uploadFailed(), { reason: "unreadable" }),
+      (error) => {
+        report(error, { surface: "closet-photo-upload", userId, itemId });
+      },
+    ),
     async (input) => {
       // Before the re-encode (D-142, design 146): the hash describes what
       // the runner sent, not our copy of it.
@@ -513,15 +532,38 @@ export function clearedPhoto(
 }
 
 /**
+The one sentence that is true of any upload that failed, a photo that will
+not decode included.
+*/
+function uploadFailed(): string {
+  return "Photo upload failed.";
+}
+
+/**
  * A photo upload's outcome, kept apart from the item save.
  *
  * Requirement 8 (degrade, don't fail): the item row is already written by
  * the time a photo is attached, so a decode/resize/R2 failure is reported
  * as its own result rather than as a form-wide error — the form offers a
  * photo-specific retry and the item stays intact.
+ *
+ * `refused` is why, for the app's API (design 393): the pipeline's own
+ * refusal, or a piece that is not the runner's. A failure with none is
+ * ours, and was reported.
  */
 export type UploadPhotoResult =
-  { ok: true; result: PhotoUploadResult } | { ok: false; error: string };
+  | { ok: true; result: PhotoUploadResult }
+  | { ok: false; error: string; refused?: GarmentPhotoRefusal };
+
+type GarmentPhotoRefusal = UploadRefusal | { readonly reason: "not-found" };
+
+/**
+Why the upload was refused; nothing for a failure that is ours.
+*/
+function refusedBy(error: unknown): GarmentPhotoRefusal | undefined {
+  if (error instanceof PhotoRefusedError) return error.refusal;
+  return error instanceof NotFoundError ? { reason: "not-found" } : undefined;
+}
 
 /**
  * The multipart upload path: pull the file out of the form whose fields
@@ -537,6 +579,11 @@ export async function uploadPhotoFromForm(
   db: PrimaryCoreDb,
   userId: string,
   upload: Readonly<{ form: FormData; itemId: string; idempotencyKey: string }>,
+  /**
+  Where a failure with no refusal is reported, and what `uploadItemPhoto`
+  reports to. Injectable, as it is there.
+  */
+  report: typeof captureException = captureException,
 ): Promise<UploadPhotoResult> {
   const { form, itemId, idempotencyKey } = upload;
   const photo = form.get("photo");
@@ -559,25 +606,41 @@ export async function uploadPhotoFromForm(
       bytes,
       photo.type,
       undefined,
-      captureException,
+      report,
       idempotencyKey,
     );
     return { ok: true, result };
   } catch (error) {
-    return { ok: false, error: reasonFrom(error) };
+    const failed = { ok: false, error: reasonFrom(error) } as const;
+    const refused = refusedBy(error);
+    if (refused !== undefined) return { ...failed, refused };
+    // Caught here, so nothing else will report it (law 7). A refusal the
+    // runner can act on is not a failure of ours and is not reported.
+    report(error, { surface: "closet-photo-upload", userId, itemId });
+    return failed;
   }
+}
+
+/**
+ * Whether an error's message is a sentence this module wrote for the
+ * runner: a photo rule, or the piece not being theirs.
+ */
+function isWritten(error: unknown): error is Error {
+  return refusedBy(error) !== undefined;
 }
 
 /**
  * A sentence to show the runner, from whatever reached the `catch`.
  *
- * Its own function so both halves can be asserted: everything this file
- * throws is a `PhotoValidationError` and says what to do about it, but a
- * `catch` catches anything, and an upload that failed with no reason at
- * all is the one message nobody can act on.
+ * Its own function so both halves can be asserted. A sentence this file
+ * wrote goes through as it is. A `catch` catches anything, though: the
+ * database's error, storage's or the decoder's has a message written for
+ * a developer, so it gets the one sentence that is always true, and
+ * `uploadPhotoFromForm` reports it. The same shape as
+ * `importFailureReason` in `modules/runs`.
  */
 export function reasonFrom(error: unknown): string {
-  return error instanceof Error ? error.message : "Photo upload failed.";
+  return isWritten(error) ? error.message : uploadFailed();
 }
 
 /**

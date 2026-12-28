@@ -16,7 +16,6 @@ import {
   sweepExpiredStates,
 } from "../auth/expired-rows";
 import { linkTypedGarments } from "../closet";
-import { backfillGenders } from "../closet/genders";
 import { sweepRateLimits, Uncounted } from "../ops/limits";
 import { sweepCopyrightHolds } from "../feed/moderation";
 import { fillMissingTimeZones } from "../onboarding";
@@ -37,7 +36,7 @@ import { checkDeploymentConfig, cronNameFor, type CronName } from "../ops/desk";
 import {
   checkOutboxBacklog,
   drainOutbox,
-  oweInCore,
+  oweInCoreWhere,
   type OutboxHandlers,
 } from "../ops/outbox";
 import { outboxHandlers, type ProductLinker } from "./outbox-handlers";
@@ -122,13 +121,23 @@ export async function handleScheduled(
   const upkeep: Upkeep = { ...liveUpkeep, ...options?.upkeep };
   const db = coreDb();
   const cronName = cronNameFor(controller.cron);
-  await db
-    .insert(cronCheckpoints)
-    .values({ cronName: cronName ?? "unknown", lastRunAt: nowSeconds() })
-    .onConflictDoUpdate({
-      target: cronCheckpoints.cronName,
-      set: { lastRunAt: nowSeconds() },
+  // Reported and passed over if it fails (law 5): the row only says when a
+  // cron last ran, and a throw here would cost the firing every step and
+  // the check-in that reports it (#1337).
+  try {
+    await db
+      .insert(cronCheckpoints)
+      .values({ cronName: cronName ?? "unknown", lastRunAt: nowSeconds() })
+      .onConflictDoUpdate({
+        target: cronCheckpoints.cronName,
+        set: { lastRunAt: nowSeconds() },
+      });
+  } catch (error) {
+    captureException(error, {
+      surface: "cron-heartbeat",
+      cron: controller.cron,
     });
+  }
 
   if (cronName === undefined) {
     // Config/code skew that the bindings-conformance test should have
@@ -341,7 +350,7 @@ async function runCron(
         // What the sweep just stopped re-driving goes on the Desk's Gave
         // up (R-119): the hour a product's day runs out, not the morning
         // after.
-        () => listAbandonedEnrichments(coreDb()),
+        () => listAbandonedEnrichments(coreDb(), captureException),
         () => drainOwedEmail(anomalies),
         () => reportHourlySpeed(upkeep.speedHourly, reporter),
       ]);
@@ -669,7 +678,7 @@ async function runScreeningRetry(anomalies: string[]): Promise<void> {
  */
 async function reconcileReportHides(anomalies: string[]): Promise<void> {
   const reconciled = await reconcileUnhiddenReports(
-    oweInCore,
+    oweInCoreWhere,
     purgePublicPages(new Uncounted("cron")),
   );
   if (reconciled.hidden > 0) {
@@ -907,9 +916,6 @@ async function runDailyDigest(
         });
       }
     },
-    // Design 369 §5: the products and garments made before the gender
-    // column get one, until there is nothing left to fill.
-    () => backfillGenders(db),
     // D5: the morning email, every day, even when every number is zero
     // (task 125 · OPS-11, through task 126's email module).
     () => oweDigestEmail(db, upkeep.digestMail),

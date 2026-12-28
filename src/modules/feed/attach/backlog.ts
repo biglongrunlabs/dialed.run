@@ -1,14 +1,20 @@
 import { and, desc, eq, inArray, isNull, type SQL } from "drizzle-orm";
 
-import { outfitEntries, outfitEntryItems, runs } from "../../../db/schema-core";
+import {
+  outfitEntries,
+  outfitEntryItems,
+  runs,
+  wardrobeItems,
+} from "../../../db/schema-core";
 import { coreDb, primaryCoreDb } from "../../../env";
 import {
+  HISTORY_LIMIT,
   observationsForEntries,
   observationsForRuns,
-  garmentNamesByIds,
 } from "../conditions";
 import { attachKit } from "../entries";
 import { changedSinceLoaded } from "../../../lib/seen-revision";
+import { pinPrimary } from "../../../lib/sql/d1-session";
 import { firstColumnWhere } from "../../../lib/sql/keyed-read";
 import { nearestMatch, type BestMatch, type HistoryEntry } from "./prefill";
 import type {
@@ -18,7 +24,7 @@ import type {
 } from "../../../lib/contracts";
 import { readInChunks } from "../../../lib/chunked";
 import { viewerZone } from "../../notifications";
-import { runsAwaitingVerdict } from "../../runs";
+import { countAwaitingVerdict, runsAwaitingVerdict } from "../../runs/awaiting";
 
 /**
  * DS2 — the verdict backlog's reads.
@@ -46,13 +52,6 @@ import { runsAwaitingVerdict } from "../../runs";
 const BACKLOG_LIMIT = 50;
 
 /**
- * How much history the suggestion looks back over — the same window
- * `nearestPriorEntry` uses, and for the same reason: own history is small
- * at MVP scale and the read is index-backed via `entries_user_created`.
- */
-const HISTORY_LIMIT = 200;
-
-/**
  * Runs this runner has logged that still await a verdict, oldest first —
  * read through `runsAwaitingVerdict`, which owns the query and its index
  * notes.
@@ -76,7 +75,8 @@ async function unjudgedRuns(userId: string) {
  *
  * One read for the whole table. `nearestMatch` is then asked once per row
  * against this one history, which is the reason it is a pure function
- * separate from `nearestPriorEntry`'s scan.
+ * separate from `nearestPriorEntry`'s scan. It reads the last
+ * `HISTORY_LIMIT`, as that scan does through `recentOwnEntries`.
  */
 async function ownHistory(userId: string): Promise<
   (HistoryEntry & {
@@ -116,19 +116,30 @@ interface Kit {
   itemNames: string[];
 }
 
+/**
+A kit as it was worn, and what of it a new kit may still hold.
+*/
+interface WornKit {
+  worn: Kit;
+  wearable: Kit;
+}
+
 async function kitsFor(ask: {
   entryIds: readonly string[];
   runIds: readonly string[];
-}): Promise<Map<string, Kit>> {
+}): Promise<Map<string, WornKit>> {
   const database = coreDb();
   const kitRows = (where: SQL) =>
     database
       .select({
         entryId: outfitEntryItems.entryId,
         itemId: outfitEntryItems.itemId,
+        name: wardrobeItems.name,
+        retired: wardrobeItems.retired,
       })
       .from(outfitEntryItems)
       .innerJoin(outfitEntries, eq(outfitEntries.id, outfitEntryItems.entryId))
+      .leftJoin(wardrobeItems, eq(wardrobeItems.id, outfitEntryItems.itemId))
       .where(where);
   const [suggested, onRuns] = await Promise.all([
     readInChunks(ask.entryIds, (chunk) =>
@@ -145,21 +156,24 @@ async function kitsFor(ask: {
     ...suggested,
     ...onRuns.filter((row) => !named.has(row.entryId)),
   ];
-  const names = await garmentNamesByIds(
-    database,
-    rows.map((row) => row.itemId),
-  );
 
-  const kits = new Map<string, Kit>();
+  const kits = new Map<string, WornKit>();
   for (const row of rows) {
-    const kit = kits.get(row.entryId) ?? { itemIds: [], itemNames: [] };
-    kit.itemIds.push(row.itemId);
-    // A garment the runner has since deleted leaves its id on the entry
-    // with no row to name it. The chip is dropped rather than drawn empty;
-    // the id stays, so "Use" still attaches what was actually worn.
-    const name = names.get(row.itemId);
-    if (name !== undefined) kit.itemNames.push(name);
+    const kit = kits.get(row.entryId) ?? {
+      worn: { itemIds: [], itemNames: [] },
+      wearable: { itemIds: [], itemNames: [] },
+    };
     kits.set(row.entryId, kit);
+    kit.worn.itemIds.push(row.itemId);
+    // A garment the runner has since deleted leaves its id on the entry
+    // with no row to name it: the chip is dropped rather than drawn empty.
+    if (row.name === null) continue;
+    kit.worn.itemNames.push(row.name);
+    // The save refuses a new kit with a retired or deleted piece, so a
+    // suggestion never holds one (#2242).
+    if (row.retired === true) continue;
+    kit.wearable.itemIds.push(row.itemId);
+    kit.wearable.itemNames.push(row.name);
   }
   return kits;
 }
@@ -172,12 +186,12 @@ async function kitsFor(ask: {
  * draw a link would cost three reads and a weather round trip on every
  * feed load.
  *
- * The cap is the table's, so the number never promises more than the
- * table will show.
+ * Every run that waits, past the table's cap (#2293; owner,
+ * 2026-12-24): the table shows its first fifty at a time, and the
+ * number capped there read as all of them.
  */
 export async function unjudgedRunCount(userId: string): Promise<number> {
-  const waiting = await unjudgedRuns(userId);
-  return waiting.length;
+  return countAwaitingVerdict(coreDb(), userId);
 }
 
 export async function verdictBacklog(userId: string): Promise<Backlog> {
@@ -199,6 +213,8 @@ export async function verdictBacklog(userId: string): Promise<Backlog> {
   // The runner's saved zone is read beside them: a row with no observed
   // zone is dated in it, as every other screen dates such a run (#1578).
   const history = await ownHistory(userId);
+  // The runner's own runs, whose weather they may have just set (#2248).
+  pinPrimary("weather");
   const [rowConditions, historyConditions, home] = await Promise.all([
     observationsForRuns(unjudged),
     observationsForEntries(database, history),
@@ -261,10 +277,10 @@ export async function verdictBacklog(userId: string): Promise<Backlog> {
  */
 function existingKit(
   own: OwnEntry | undefined,
-  kits: ReadonlyMap<string, Kit>,
+  kits: ReadonlyMap<string, WornKit>,
 ): BacklogOwnKit | undefined {
   if (own === undefined) return undefined;
-  const kit = kits.get(own.entryId) ?? { itemIds: [], itemNames: [] };
+  const kit = kits.get(own.entryId)?.worn ?? { itemIds: [], itemNames: [] };
   return {
     entryId: own.entryId,
     itemIds: kit.itemIds,
@@ -317,19 +333,16 @@ async function ownEntriesOf(
  *
  * A match whose kit came back empty is no suggestion at all: an entry with
  * no garments on it is one the runner saved without attaching anything,
- * and offering "same as that" offers nothing.
+ * and offering "same as that" offers nothing. So is one whose pieces are
+ * all retired or deleted since.
  */
 function suggestionFrom(
   best: BestMatch<HistoryEntry & { wornAt: number }> | undefined,
-  kits: ReadonlyMap<string, Kit>,
+  kits: ReadonlyMap<string, WornKit>,
 ): BacklogSuggestion | undefined {
   if (best === undefined) return undefined;
-  const kit = kits.get(best.entry.id);
-  // An entry with no garments on it is one the runner saved without
-  // attaching anything, and "same as that" offers nothing. `kitsFor` only
-  // ever holds entries that have items, so the two checks are one
-  // question asked once.
-  if (kit === undefined) return undefined;
+  const kit = kits.get(best.entry.id)?.wearable;
+  if (kit === undefined || kit.itemIds.length === 0) return undefined;
   return {
     entryId: best.entry.id,
     itemIds: kit.itemIds,
@@ -338,6 +351,7 @@ function suggestionFrom(
     // looked up again — which is why `nearestMatch` hands back the
     // caller's own row instead of a copy of three of its fields.
     wornAt: best.entry.wornAt,
+    timeZone: best.conditions.timeZone,
   };
 }
 

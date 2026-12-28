@@ -9,7 +9,8 @@
  *   no extra table: a row in `reports` *is* the hide, because the reader's
  *   own feed filters out subjects they have reported.
  * - **Global, at the threshold.** Three distinct reporters flips the
- *   subject to `hidden_pending_review` and queues it for a person. Nothing
+ *   subject to `hidden_pending_review`. A person has it to read from the
+ *   first report (owner, 2026-12-24), hidden or not. Nothing
  *   is removed and nothing is counted against anyone — the artboard's "no
  *   automated takedowns" stance holds, because a person still decides.
  */
@@ -18,12 +19,14 @@ import {
   asc,
   countDistinct,
   eq,
+  gt,
   gte,
   inArray,
   isNotNull,
   isNull,
   lt,
   ne,
+  notInArray,
   or,
   sql,
 } from "drizzle-orm";
@@ -39,6 +42,7 @@ import {
 } from "../../../db/schema-core";
 import { coreDb, primaryCoreDb } from "../../../env";
 import type { PurgeTags } from "../../../lib/cache-tags";
+import { qualified } from "../../../lib/sql/qualified";
 import { columnWhere, hasRowWhere } from "../../../lib/sql/keyed-read";
 import { newUlid } from "../../../lib/ids";
 import { nowSeconds } from "../../../lib/now";
@@ -46,10 +50,12 @@ import { rowWhere } from "../../../lib/sql/row-where";
 import { orSqlNull } from "../../../lib/sql/sql-null";
 
 import { Uncounted } from "../../ops/limits";
+import { captureException } from "../../ops/sentry";
 import {
   operatorEmailMessage,
   type EmailReceipt,
   type OwableMessage,
+  type oweInCoreWhere,
 } from "../../ops/outbox";
 import {
   hiddenByReport,
@@ -69,14 +75,16 @@ import {
 import { blockWrites } from "./blocks";
 import { ceilingReading } from "../limits";
 import { subjectCacheTagsOf } from "../rules";
-import { hiddenNotice, reporterIdsOf } from "../notices";
+import { hiddenNotice, lastToldOutcome, reporterIdsOf } from "../notices";
 import {
   enqueueForReview,
+  enqueueUnderBar,
   firstReportHidingAtOnce,
   inThisOpening,
+  openedUnderBar,
   reviewUndecided,
 } from "../review";
-import { heldPhotoStatus } from "../rules";
+import { heldPhotoStatus, publicPhotoStatus } from "../rules";
 import {
   isWithinAtOnceLimit,
   reportRefusalOf,
@@ -92,8 +100,8 @@ import {
 export type OweEmail = (message: OwableMessage) => BatchItem<"sqlite">;
 
 /**
- * One alert per operator that `subjectId` was hidden as an intimate image
- * shared without consent, due 48 hours after `clockFrom`, the first report
+ * One alert per operator that `subjectId` was reported as an intimate image
+ * shared without consent, saying whether that hid it, due 48 hours after `clockFrom`, the first report
  * on the removal's clock (design 136,
  * D-117). Nothing for a subject a report cannot hide, or when no operator
  * is configured.
@@ -103,7 +111,7 @@ function removalAlerts(
   receipt: EmailReceipt<"removal_due">,
   subjectType: ReportSubjectType,
   subjectId: string,
-  clockFrom: number,
+  { clockFrom, isHidden }: Readonly<{ clockFrom: number; isHidden: boolean }>,
 ): BatchItem<"sqlite">[] {
   const subject = hiddenByReport[subjectType];
   if (subject === undefined) return [];
@@ -118,6 +126,7 @@ function removalAlerts(
             kind: "removal_due",
             subject,
             dueAt: clockFrom + REMOVAL_DUE_SECONDS,
+            isHidden,
           },
         },
         `removal_due:${subjectType}:${subjectId}:${userId}`,
@@ -170,8 +179,8 @@ export type FileReportResult =
   | { readonly status: "limited" };
 
 /**
- * Files a report, and hides the subject globally if this is the third
- * distinct person to object.
+ * Files a report, puts its subject in front of a person, and hides it
+ * globally if this is the third distinct person to object.
  *
  * **A repeat report is not an error.** Law 8b: a double-click, a replayed
  * POST and a retry over a flaky connection are indistinguishable from a
@@ -210,13 +219,18 @@ export async function fileReport(
   const reportedAt = nowSeconds();
   const reportId = newUlid();
   const primary = primaryCoreDb();
+  // When it was filed, as the row records it: never before the subject's
+  // last Approve, nor before what this reporter was last told of it, since
+  // neither answered one that lands after them.
+  const lastApproved = sql`(select ${qualified(reviewQueue, reviewQueue.approvedAt)} from ${reviewQueue} where ${qualified(reviewQueue, reviewQueue.subjectType)} = ${input.subjectType} and ${qualified(reviewQueue, reviewQueue.subjectId)} = ${input.subjectId})`;
+  const filedAt = sql`max(${reportedAt}, coalesce(${lastApproved}, 0), ${lastToldOutcome(input.reporterId, input.subjectId)})`;
   // The row lands only while the subject is still one this reporter may
   // report: the rule `reportRefusalOf` read above, asked again by the
   // statement itself, so a kit made private, a block or a closed account
   // since that read files nothing.
-  // batch-unguarded -- a repeat filing changes nothing, by the UNIQUE index,
-  // nor does one whose subject is no longer reportable; the block beside it
-  // is held to this report having landed
+  // batch-unguarded -- a repeat filing changes nothing (`takesPlace`), nor
+  // does one whose subject is no longer reportable; the block beside it is
+  // held to this report having landed
   const filing = primary
     .insert(reports)
     .select(
@@ -231,16 +245,27 @@ export async function fileReport(
           // An absent note is NULL: `rowWhere` gives a column with no
           // value its default, else NULL.
           note: input.note,
-          createdAt: reportedAt,
+          createdAt: filedAt,
         },
         stillReportable(primary, input),
       ),
     )
-    // The UNIQUE index is on (reporter, subjectType, subjectId), so this
-    // drops a second report of the same thing by the same person. That is
-    // what makes the count below a count of people rather than of clicks.
-    .onConflictDoNothing()
-    .returning({ id: reports.id });
+    // The UNIQUE index is on (reporter, subjectType, subjectId): one report
+    // a person of one thing, which is what makes the count below a count of
+    // people rather than of clicks. A second changes nothing, unless it
+    // takes the first one's place, as filed now: its new id too, since
+    // reports are ordered by id (`atOnceReportBefore`).
+    .onConflictDoUpdate({
+      target: [reports.reporterId, reports.subjectType, reports.subjectId],
+      set: {
+        id: reportId,
+        reason: input.reason,
+        note: orSqlNull(input.note),
+        createdAt: filedAt,
+      },
+      setWhere: takesPlace(input.reason),
+    })
+    .returning({ id: reports.id, createdAt: reports.createdAt });
 
   // Only a profile can be blocked — a report against an entry names the
   // entry, and blocking its author would need a lookup the reporter never
@@ -251,22 +276,27 @@ export async function fileReport(
   // cannot leave its block unwritten, since a retry is a repeat and stops
   // before writing. Held to this report having landed, so a twin that
   // lost the report's UNIQUE index blocks nothing either.
-  const [added] =
+  const landed = sql`exists (select 1 from ${reports} where ${reports.id} = ${reportId})`;
+  const blocking =
     input.alsoBlock === true
-      ? await primary.batch([
-          filing,
-          ...blockWrites(
-            primary,
-            input.reporterId,
-            input.subjectId,
-            sql`exists (select 1 from ${reports} where ${reports.id} = ${reportId})`,
-          ),
-        ])
-      : [await filing];
+      ? blockWrites(primary, input.reporterId, input.subjectId, landed)
+      : [];
+  // So does its Review row, opened as under the bar: a person reads every
+  // report (owner, 2026-12-24). One that reaches the bar is hidden below,
+  // which makes the row say so; a Worker that stops between the two leaves
+  // the row waiting for a person, and for the sweep to finish the hide.
+  const [added] = await primary.batch([
+    filing,
+    enqueueUnderBar(primary, input, {
+      onlyIf: landed,
+      at: sql`(select ${reports.createdAt} from ${reports} where ${reports.id} = ${reportId})`,
+    }),
+    ...blocking,
+  ]);
 
   // One filing is one row, one reason: a single row selected, and the
   // UNIQUE index drops a repeat. So `added` holds this report or nothing,
-  // and its id is all `stillOverTheBar` needs to count it.
+  // whose time is what the hide below opens the row at.
   // Nothing landed: a twin's report did first, and this is its repeat,
   // which adds nobody and so changes nothing (SA-M21: the hourly sweep
   // still finishes a hide a crash left undone, by its own marker). Or the
@@ -277,7 +307,7 @@ export async function fileReport(
     return (await repeatOf(input)) ?? { status: "not_found" };
   }
 
-  const filed = await filedReasonsOf(input.subjectType, input.subjectId);
+  const filed = await filedReasonsOf(input);
   const reporterCount = filed.length;
 
   // The reasons set the bar (design 136, D-117), and the bar is config
@@ -292,26 +322,57 @@ export async function fileReport(
   const earlier = isAtOnce
     ? await atOnceReportBefore(filedRow.id, input)
     : undefined;
-  const alerts =
-    isAtOnce && earlier?.isAlerted !== true
-      ? removalAlerts(
-          owe,
-          receipt,
-          input.subjectType,
-          input.subjectId,
-          earlier?.createdAt ?? reportedAt,
-        )
-      : [];
   const canHide = isAtOnce
     ? await isWithinAtOnceLimit(database, input.reporterId, reportedAt)
     : await canHideNow(false, reportedAt);
+  const alerts =
+    isAtOnce && earlier?.isAlerted !== true
+      ? removalAlerts(owe, receipt, input.subjectType, input.subjectId, {
+          clockFrom: earlier?.createdAt ?? filedRow.createdAt,
+          isHidden: canHide || (await isHiddenAlready(input)),
+        })
+      : [];
   await hidePendingReview(input.subjectType, input.subjectId, alerts, purge, {
     canHide,
     isAtOnce,
-    heldTo: stillOverTheBar(input.subjectType, input.subjectId, filedRow.id),
-    at: reportedAt,
+    // The first batch left the row waiting, so one that no longer waits
+    // was decided since, and the decision stands. An Approve that did not
+    // read this report leaves the row waiting for it (`reopenForUnread`).
+    heldTo: sql`(${stillOverTheBar(input)} and ${queueRowIs(input, reviewUndecided())})`,
+    at: filedRow.createdAt,
   });
   return { status: "filed", reporterCount, hiddenPendingReview: canHide };
+}
+
+/**
+ * Whether something else already keeps a kit or a photo from everyone (a
+ * removal request, a check, a takedown): what the operators' alert says of
+ * a report that hides nothing itself.
+ */
+async function isHiddenAlready({
+  subjectType,
+  subjectId,
+}: FileReportInput): Promise<boolean> {
+  const primary = primaryCoreDb();
+  return subjectType === "photo"
+    ? hasRowWhere(
+        primary,
+        entryPhotos,
+        entryPhotos.id,
+        and(
+          eq(entryPhotos.id, subjectId),
+          ne(entryPhotos.screenStatus, publicPhotoStatus),
+        ),
+      )
+    : hasRowWhere(
+        primary,
+        outfitEntries,
+        outfitEntries.id,
+        and(
+          eq(outfitEntries.id, subjectId),
+          ne(outfitEntries.moderationStatus, "ok"),
+        ),
+      );
 }
 
 /**
@@ -320,8 +381,9 @@ export async function fileReport(
  * when `filedId` is the first: the removal's 48 hours run from it, as the
  * Desk's do (`firstReportHidingAtOnce`). `isAlerted` when its removal is
  * queued and undecided, since the alert is owed in the batch that queues
- * it; one whose hide never landed left nothing queued, so the later report
- * owes the alert, with the first one's deadline.
+ * it; one whose hide never landed left nothing queued, or only the row a
+ * report under the bar opened, so the later report owes the alert, with
+ * the first one's deadline.
  *
  * "Before" is by id, which is a total order, so of two filed at once at
  * least one is the first and alerts. A subject queued for another reason,
@@ -343,7 +405,9 @@ async function atOnceReportBefore(
   const [first] = await primaryCoreDb()
     .select({
       createdAt: reports.createdAt,
-      undecided: sql<number | null>`${reviewUndecided()}`,
+      undecided: sql<
+        number | null
+      >`${reviewUndecided()} and not ${openedUnderBar()}`,
     })
     .from(reports)
     .leftJoin(reviewQueue, reportsOnQueueRow())
@@ -366,7 +430,8 @@ async function atOnceReportBefore(
  * A report this reporter already filed on this subject, answered as the
  * first was answered, whatever has changed since: a replay of a report
  * that also blocked its subject is not refused for the block it made,
- * and nothing is counted, hidden or re-opened (law 8b).
+ * and nothing is counted, hidden or re-opened (law 8b). One that takes
+ * the first one's place is no repeat (`takesPlace`).
  */
 async function repeatOf(
   input: FileReportInput,
@@ -379,10 +444,11 @@ async function repeatOf(
       eq(reports.reporterId, input.reporterId),
       eq(reports.subjectType, input.subjectType),
       eq(reports.subjectId, input.subjectId),
+      sql`not ${takesPlace(input.reason)}`,
     ),
   );
   if (!isRepeat) return undefined;
-  const filed = await filedReasonsOf(input.subjectType, input.subjectId);
+  const filed = await filedReasonsOf(input);
   return {
     status: "filed",
     reporterCount: filed.length,
@@ -390,9 +456,23 @@ async function repeatOf(
   };
 }
 
+/**
+ * Whether a report for `reason` takes the place of the one its reporter
+ * already filed on the subject, as SQL over `reports`: a reason that hides
+ * at once, where the first was not one (owner, 2026-12-24). Nobody was
+ * asked about it by the first report, nor by a person's Approve of that
+ * one, so it is filed as new: it hides, starts the 48 hours and alerts. A
+ * second of the same reason is a repeat, so a press sent twice is one.
+ */
+function takesPlace(reason: ReportReason): SQL {
+  return reasonsOnTheClock.includes(reason)
+    ? sql`(${notInArray(reports.reason, [...reasonsOnTheClock])})`
+    : sql`0`;
+}
+
 export interface ReconcileReport {
   /**
-  Subjects found over the threshold with no decision recorded.
+  Subjects found over the threshold whose hide never landed.
   */
   found: number;
   /**
@@ -416,21 +496,38 @@ export interface ReconcileReport {
  * prevent.
  *
  * **The marker is the queue row, not a new column.** `hidePendingReview`
- * writes the queue row and the hide in a single batch, so a subject with a
- * queue row is a subject whose hide landed. Using its absence as the
- * signal also gets the case that matters most right for free: a subject a
- * reviewer has already *approved* keeps its row, so this never re-hides
- * something a person deliberately let stand.
+ * writes the queue row beside what it decided (the hide, or only the row
+ * where the breaker held the hide back), so three states say it never ran
+ * for reports that reached the bar:
+ *
+ * - no queue row at all;
+ * - a row still as a report under the bar opened it;
+ * - a row a person approved, when the reports filed since number the bar
+ *   by themselves. Later than the Approve, not in its second: a hide and
+ *   its Approve can share one, and this never re-hides something a person
+ *   deliberately let stand. A row settled with no time recorded is left.
  *
  * Bounded, like every other sweep here: this runs hourly beside the
  * screening retry, and a backlog that cannot be cleared in one firing is
  * cleared over several.
  */
 export async function reconcileUnhiddenReports(
-  owe: OweEmail,
+  owe: typeof oweInCoreWhere,
   purge: PurgeTags,
   limit = 50,
 ): Promise<ReconcileReport> {
+  // The reports its bar counts (`sinceLastApproved`), which the hide below
+  // is held to: any other rule here would find a row each hour that the
+  // hide then refuses.
+  const queuedUnderBar = and(
+    reviewUndecided(),
+    openedUnderBar(),
+    sinceLastApproved(),
+  );
+  const reportedSinceApproved = and(
+    eq(reviewQueue.status, "approved"),
+    gt(reports.createdAt, reviewQueue.resolvedAt),
+  );
   const database = db();
   // The first report of a reason that hides at once (design 136), or NULL
   // when there is none: both the second way over the bar and the time the
@@ -451,38 +548,64 @@ export async function reconcileUnhiddenReports(
     })
     .from(reports)
     .leftJoin(reviewQueue, reportsOnQueueRow())
-    // Only subjects nothing has decided on. Filtered in SQL rather than
-    // after the fact, so D1 is not billed for scanning every settled
-    // subject this app will ever accumulate.
-    .where(isNull(reviewQueue.id))
+    // Filtered in SQL rather than after the fact, so D1 is not billed for
+    // reading back every settled subject this app will ever accumulate.
+    .where(or(isNull(reviewQueue.id), queuedUnderBar, reportedSinceApproved))
     .groupBy(reports.subjectType, reports.subjectId)
     .having(or(enoughReporters, isNotNull(firstAtOnce)))
     .limit(limit);
 
   const outcome: ReconcileReport = { found: over.length, hidden: 0 };
   const now = nowSeconds();
-  for (const row of over) {
+  const reconcileOne = async (row: (typeof over)[number]) => {
+    const isAtOnce = row.firstAtOnce !== null;
+    const canHide = await canHideNow(isAtOnce, now);
+    // A person may decide it between that read and this batch, or its owner
+    // delete it, and then nothing is hidden, and nobody is told it was.
+    const heldTo = sql`(${stillOverTheBar(row)} and ${stillUndecided(row)})`;
+    const queued = and(
+      subjectMatches(
+        reviewQueue.subjectType,
+        reviewQueue.subjectId,
+        row.subjectType,
+        row.subjectId,
+      ),
+      heldTo,
+    );
     // The hide and its alerts are one batch, so a subject found unhidden
-    // was never alerted either: owe both now.
+    // was never alerted either: owe both now. Its Review row is there by
+    // then, whether this batch wrote it or a report did.
     const alerts =
       row.firstAtOnce === null
         ? []
         : removalAlerts(
-            owe,
+            (message) =>
+              owe(message, { table: reviewQueue, where: sql`${queued}` }),
             new Uncounted("cron"),
             row.subjectType,
             row.subjectId,
-            row.firstAtOnce,
+            { clockFrom: row.firstAtOnce, isHidden: canHide },
           );
-    const isAtOnce = row.firstAtOnce !== null;
-    const canHide = await canHideNow(isAtOnce, now);
-    await hidePendingReview(row.subjectType, row.subjectId, alerts, purge, {
-      canHide,
-      isAtOnce,
-    });
     // Queued is reconciled either way: its row is the marker, so the
     // sweep never comes back to hide what the breaker held back.
-    if (canHide) outcome.hidden += 1;
+    return hidePendingReview(row.subjectType, row.subjectId, alerts, purge, {
+      canHide,
+      isAtOnce,
+      heldTo,
+    });
+  };
+  // One subject's throw costs only that subject (#1337): it is still
+  // unhidden, so the next firing finds it again.
+  for (const row of over) {
+    try {
+      outcome.hidden += await reconcileOne(row);
+    } catch (error) {
+      captureException(error, {
+        surface: "report-reconcile",
+        subjectType: row.subjectType,
+        subjectId: row.subjectId,
+      });
+    }
   }
   return outcome;
 }
@@ -509,20 +632,36 @@ function lowestFiledBar(thresholds: ModerationThresholds | undefined): SQL {
  * 2026-11-21); a subject never approved counts every report.
  */
 async function filedReasonsOf(
-  subjectType: ReportSubjectType,
-  subjectId: string,
+  subject: ReportedSubject,
 ): Promise<ReportReason[]> {
-  const onSubject = subjectMatches(
-    reports.subjectType,
-    reports.subjectId,
-    subjectType,
-    subjectId,
-  );
   return columnWhere(
     primaryCoreDb(),
     reports,
     reports.reason,
-    and(onSubject, sinceLastApproved()),
+    countedReports(subject),
+  );
+}
+
+type ReportedSubject = Readonly<{
+  subjectType: ReportSubjectType;
+  subjectId: string;
+}>;
+
+/**
+The reports that count toward hiding a subject: those since its last Approve.
+*/
+function countedReports({
+  subjectType,
+  subjectId,
+}: ReportedSubject): SQL | undefined {
+  return and(
+    subjectMatches(
+      reports.subjectType,
+      reports.subjectId,
+      subjectType,
+      subjectId,
+    ),
+    sinceLastApproved(),
   );
 }
 
@@ -538,33 +677,41 @@ function sinceLastApproved(): SQL {
 }
 
 /**
- * `fileReport`'s bar, asked again as its batch runs: the reports filed
- * since the subject was last approved, and the one being filed, still
- * number at least the lowest bar among their reasons. An Approve that
- * lands after the count answers the reports before it, and the one being
- * filed counts as if it had been filed a moment later, whichever second
- * its time fell in. So a report the Approve leaves under the bar re-opens
- * and hides nothing, and one over its bar alone still hides.
+ * The bar, asked again as a hide's batch runs: the reports filed since the
+ * subject was last approved still number at least the lowest bar among
+ * their reasons. An Approve that lands after the count answers the reports
+ * before it, and what they leave under the bar hides nothing.
  */
-function stillOverTheBar(
-  subjectType: ReportSubjectType,
-  subjectId: string,
-  filedId: string,
-): SQL {
-  const onSubject = subjectMatches(
-    reports.subjectType,
-    reports.subjectId,
-    subjectType,
-    subjectId,
-  );
-  const since = and(
-    onSubject,
-    or(sinceLastApproved(), eq(reports.id, filedId)),
-  );
+function stillOverTheBar(subject: ReportedSubject): SQL {
+  const counted = countedReports(subject);
   // One aggregate row however many reports: no report since leaves the
   // bar NULL, which `coalesce` reads as under it.
   const overTheBar = sql`${countDistinct(reports.reporterId)} >= ${lowestFiledBar(moderationThresholds())}`;
-  return sql`coalesce((select ${overTheBar} from ${reports} where ${since}), 0)`;
+  return sql`coalesce((select ${overTheBar} from ${reports} where ${counted}), 0)`;
+}
+
+/**
+Whether a subject has a Review row, in the state `which` says.
+*/
+function queueRowIs(
+  { subjectType, subjectId }: ReportedSubject,
+  which: SQL,
+): SQL {
+  return sql`exists (select 1 from ${reviewQueue} where ${qualified(reviewQueue, reviewQueue.subjectType)} = ${subjectType} and ${qualified(reviewQueue, reviewQueue.subjectId)} = ${subjectId} and ${which})`;
+}
+
+/**
+ * Whether nobody has decided a subject the hourly sweep found, asked again
+ * as each statement of its batch runs: it has no Review row, one still
+ * waiting, or one approved before its latest report. Whether that row is
+ * still unhidden is not asked, since the batch's first statement is what
+ * marks it hidden and the rest hold to this too.
+ */
+function stillUndecided(subject: ReportedSubject): SQL {
+  const status = qualified(reviewQueue, reviewQueue.status);
+  const reportedSince = sql`(${status} = 'approved' and exists (select 1 from ${reports} where ${qualified(reports, reports.subjectType)} = ${subject.subjectType} and ${qualified(reports, reports.subjectId)} = ${subject.subjectId} and ${qualified(reports, reports.createdAt)} > ${qualified(reviewQueue, reviewQueue.resolvedAt)}))`;
+  const decided = sql`not (${reviewUndecided()} or ${reportedSince})`;
+  return sql`not ${queueRowIs(subject, decided)}`;
 }
 
 /**
@@ -700,6 +847,9 @@ async function canHideNow(isAtOnce: boolean, now: number): Promise<boolean> {
  * **Past the report breaker's ceiling it only queues** (design 164): a
  * person still looks, nothing is hidden, so no notice is owed. Holding a
  * hide's notice back instead would be the silent restriction below.
+ *
+ * Answers how many it hid: none past that ceiling, nor when a person
+ * approved the subject first (`heldTo`).
  */
 async function hidePendingReview(
   subjectType: ReportSubjectType,
@@ -711,19 +861,18 @@ async function hidePendingReview(
     readonly isAtOnce: boolean;
     /**
      * What the re-open, the hides and the author's notice still hold to
-     * as the batch runs (`fileReport`'s bar); the reconcile's own read
-     * needs none.
+     * as the batch runs: the subject's bar (`stillOverTheBar`), and its
+     * Review row not decided since.
      */
-    readonly heldTo?: SQL | undefined;
+    readonly heldTo: SQL;
     /**
      * The report's own time, which a reopening is stamped with (#1466);
      * the reconcile's opening is its own.
      */
     readonly at?: number | undefined;
   },
-): Promise<void> {
-  const { canHide } = opening;
-  const heldTo = opening.heldTo ?? sql`1`;
+): Promise<0 | 1> {
+  const { canHide, heldTo } = opening;
   const queueWrite = enqueueForReview(
     primaryCoreDb(),
     {
@@ -736,12 +885,12 @@ async function hidePendingReview(
       hid: hidAs(opening),
     },
     { reopenOnlyIf: heldTo, at: opening.at },
-  );
+  ).returning({ id: reviewQueue.id });
   // Queued only, it still owes its alerts (design 232): a person must
   // still look within the 48 hours, and the alert is what says so.
   if (!canHide) {
     await primaryCoreDb().batch([queueWrite, ...alerts]);
-    return;
+    return 0;
   }
 
   // Read before the batch, which cannot branch: whose it is, for the
@@ -757,17 +906,19 @@ async function hidePendingReview(
   // starts a 48-hour clock never lands without the email that says so. So
   // does the author's notice: a hide nobody was told of is the silent
   // restriction DSA Art. 17 forbids.
-  await primaryCoreDb().batch([
+  const [queued] = await primaryCoreDb().batch([
     queueWrite,
     ...hideWritesFor[subjectType](subjectId, heldTo),
     ...alerts,
     ...told,
   ]);
+  if (queued.length === 0) return 0;
   // Design 163: a hidden kit leaves the edge now, not within the TTL, and
   // so does a hidden photo's kit, whose page shows it; the purge deletes
   // the photo's public copy too (step 8). A profile and a product hide
   // nothing there (a profile is a ban's to take down).
   purge(await subjectCacheTagsOf(primaryCoreDb(), subjectType, subjectId));
+  return 1;
 }
 
 /**

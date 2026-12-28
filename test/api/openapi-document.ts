@@ -27,6 +27,7 @@ const operationSchema = z.strictObject({
 const pathItemSchema = z.strictObject({
   get: operationSchema.optional(),
   post: operationSchema.optional(),
+  delete: operationSchema.optional(),
 });
 const nodeSchema = z.record(z.string(), z.unknown());
 const listSchema = z.array(z.unknown());

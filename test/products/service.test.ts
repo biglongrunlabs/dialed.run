@@ -27,6 +27,7 @@ import {
   productSnapshots,
   rateLimits,
   wardrobeItems,
+  productLinks,
 } from "../../src/db/schema-core";
 import {
   addProductLink,
@@ -140,6 +141,8 @@ describe("products: the first pasted link (design 163, Q1)", () => {
 
   it("keeps the first link when a later paste brings another", async () => {
     const { brandId } = await made("https://janji.com/p/rover");
+    // Seen earlier: two saves in one millisecond have no order.
+    await db().update(productLinks).set({ firstSeenAt: 1 });
     const again = await createOrGetProduct(db(), {
       brandId,
       name: "Rover Half-Zip",
@@ -792,13 +795,9 @@ describe("prefix autocomplete is an index range", () => {
 describe("suggestions typed rows cannot crowd out (design 232)", () => {
   it("offers a seeded brand ahead of typed brands that sort before it", async () => {
     const client = db();
-    const stem = `Zeta${newUlid()}`;
-    await client.insert(brands).values({
-      id: newUlid(),
-      name: stem,
-      normalized: normalizeIdentity(stem),
-      seeded: true,
-    });
+    // A brand the migration seeded, never one inserted here: the curated-seed
+    // tests count every seeded row, whatever order the file runs in (#1874).
+    const stem = "Goodr";
     for (let n = 0; n < 8; n += 1) {
       await createOrGetBrand(client, `${stem.toUpperCase()} ${String(n)}`);
     }

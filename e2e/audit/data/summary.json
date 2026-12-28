@@ -3,15 +3,17 @@
     "halfZipId": "halfzip",
     "shoeId": "speed",
     "retiredShoeId": "ghost",
-    "longNameId": "thermal"
+    "longNameId": "thermal",
+    "unwornId": "newtights"
   },
   "mayaRuns": { "fullRunId": 7, "indoorRunId": 9, "manualRunId": 14 },
-  "backlogRuns": { "backlogRunId": 1 },
+  "backlogRuns": { "backlogRunId": 1, "manualBacklogRunId": 9 },
   "mayaEntries": {
     "ownEntryId": 2,
     "ownPhotoEntryId": 7,
     "unjudgedEntryId": 0,
-    "publicEntryId": 1
+    "publicEntryId": 1,
+    "manualEntryId": 14
   },
   "otherEntries": {
     "otherEntryId": { "runner": "audit-r01", "index": 0 },

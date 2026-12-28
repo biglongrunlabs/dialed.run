@@ -55,11 +55,6 @@ import { bracketed } from "../ui/bracketed";
 import { carriedSince } from "../ui/carry-spy";
 import { atWidth } from "../ui/desk-width";
 
-vi.mock("../../src/ui/use-form-submit", async (importOriginal) => {
-  const { spyOnCarry } = await import("../ui/carry-spy");
-  return spyOnCarry(await importOriginal());
-});
-
 /**
  * Au5 · Request access and Desk D7 · Access (task 126, ACC-5; round 26
  * #20), with their server functions handed in as the routes hand them.
@@ -294,7 +289,7 @@ describe("Au5 · Request access", () => {
     expect(title).toHaveTextContent("Check your email");
     expect(screen.getAllByRole("heading")).toHaveLength(1);
     expect(sent?.textContent).toBe(
-      `We sent a link to sam@example.com. Open it to hold your place on the list. It lasts ${String(ACCESS_CONFIRM_HOURS)} hours.`,
+      `We sent a link to sam@example.com. Open it to hold your place on the list. The link expires in ${String(ACCESS_CONFIRM_HOURS)} hours.`,
     );
     expect(
       within(sent ?? document.body).getByText("sam@example.com").tagName,
@@ -417,7 +412,7 @@ describe("Au5 · Request access", () => {
     await user.type(screen.getByLabelText("Email"), "sam");
     await user.click(screen.getByRole("button", { name: "Send request" }));
     expect(
-      await screen.findByText("That does not look like an email address."),
+      await screen.findByText("Enter an email address, like name@example.com."),
     ).toBeVisible();
     expect(request).not.toHaveBeenCalled();
   });
@@ -567,6 +562,7 @@ describe("Au5 · the confirm link's landing", () => {
 
 function code(overrides: Partial<DeskCode> = {}): DeskCode {
   return {
+    uses: (overrides.usedBy ?? ["@dee_k", "@paulo"]).length,
     id: "c1",
     code: "DIAL-TR8K",
     label: "Tuesday track group",
@@ -1688,6 +1684,48 @@ describe("D7 · Access", () => {
     expect(busy).toHaveAttribute("aria-busy", "true");
     await user.click(busy);
     expect(props.restore).toHaveBeenCalledTimes(1);
+  });
+
+  it("starts the ten seconds once the revoke is back, however long it took", async () => {
+    vi.useFakeTimers();
+    const pending = Promise.withResolvers<undefined>();
+    await desk({ revoke: vi.fn(() => pending.promise) });
+    await act(async () => {
+      within(rowOf("DIAL-TR8K"))
+        .getByRole("button", { name: "Revoke" })
+        .click();
+      await vi.advanceTimersByTimeAsync(UNDO_WINDOW_MS + 4000);
+    });
+    expect(undo()).toHaveAttribute("aria-busy", "true");
+    await act(async () => {
+      pending.resolve(undefined);
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(undo()).not.toHaveAttribute("aria-busy", "true");
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(UNDO_WINDOW_MS - 1);
+    });
+    expect(undo()).not.toBeNull();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1);
+    });
+    expect(undo()).toBeNull();
+  });
+
+  it("counts a use whose account was deleted since as spent, on the row and in the header", async () => {
+    await desk({
+      desk: {
+        ...DESK,
+        codes: [
+          code({ id: "g", code: "DIAL-GONE", maxUses: 1, uses: 1, usedBy: [] }),
+        ],
+      },
+    });
+    expect(screen.getByText("0 active · 1 used")).toBeVisible();
+    const row = within(rowOf("DIAL-GONE"));
+    expect(row.getByText(/^1 used/u)).toBeVisible();
+    expect(row.queryByRole("button", { name: "Revoke" })).toBeNull();
+    expect(row.queryByText("Not used yet")).toBeNull();
   });
 
   it("drops the Undo after ten seconds, and not before", async () => {

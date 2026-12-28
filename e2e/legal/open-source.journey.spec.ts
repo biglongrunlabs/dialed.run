@@ -14,7 +14,7 @@ test("the open-source page: groups by licence, search, the notices and the tools
   await page.goto("/auth/login");
   await hydrated(page);
 
-  await scene(page, "The signed-out footer · Open source, after Copyright");
+  await scene(page, "The logged-out footer · Open source, after Copyright");
   await page
     .locator("[data-part='legal-footer']")
     .getByRole("link", { name: "Open source" })
@@ -26,7 +26,7 @@ test("the open-source page: groups by licence, search, the notices and the tools
   ).toBeVisible();
   await expect(page.getByText(/Here are all \d+ pieces/u)).toBeVisible();
 
-  await scene(page, "The type comes first, then the licences, largest first");
+  await scene(page, "The type comes first, then the licenses, largest first");
   const sections = page.locator("main section h2");
   // R61·331: each licence group's h2 says what its rows are.
   await expect(sections.first()).toHaveText(
@@ -35,14 +35,14 @@ test("the open-source page: groups by licence, search, the notices and the tools
   await expect(sections.nth(1)).toHaveText("Projects under the MIT License");
   await expect(page.getByText("IBM Plex Mono")).toBeVisible();
 
-  await scene(page, "Each licence's text is printed once, when asked for");
+  await scene(page, "Each license's text is printed once, when asked for");
   const mit = page.locator("section", {
     has: page.getByRole("heading", {
       level: 2,
       name: "Projects under the MIT License",
     }),
   });
-  await mit.getByText("Read the MIT licence").click();
+  await mit.getByText("Read the MIT license").click();
   await expect(mit.locator("details p").first()).toContainText(
     "Permission is hereby granted",
   );

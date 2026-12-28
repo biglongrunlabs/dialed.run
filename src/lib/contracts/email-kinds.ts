@@ -194,7 +194,7 @@ export const COPYRIGHT_NOTICE_CLAUSE = "after a copyright notice";
  * the sentence the bell row and the email both open with, written once.
  */
 export const GARMENT_PHOTO_REMOVED =
-  "We removed the photo of one of your garments";
+  "We removed the photo of one of your pieces";
 
 /**
  * Round 27 #15/#20's "Email content removed": a moderator's Remove or a
@@ -275,6 +275,13 @@ export function accountClosed() {
 export function accountReopened() {
   return emailKind("account_reopened", {
     handle: written().optional(),
+    /**
+     * False for a runner with no username when it was owed, read from
+     * their profile, whose email leaves out "Your username is still
+     * yours." (owner, 2026-12-24). Optional (law 9): an email owed before
+     * it was carried keeps the line.
+     */
+    hasUsername: z.literal(false).optional(),
   });
 }
 
@@ -292,7 +299,7 @@ export function invite() {
  * what happened rather than the runner's: the event may be forged.
  */
 export const STRAVA_DISCONNECTED_LINE =
-  "Strava says dialed.run was disconnected, so run reminders have stopped.";
+  "dialed.run is no longer connected to Strava, so run reminders have stopped.";
 
 /**
  * Round 27 #19's "Email Strava disconnected" (task 127 · STR-3): a
@@ -348,6 +355,12 @@ export function deletionScheduled() {
      * instead. Optional (law 9): an older build sends the runner's own.
      */
     closed: z.literal(true).optional(),
+    /**
+     * False for an account with no password (owner, 2026-12-24), whose
+     * foot says to log out everywhere instead of changing it. Optional
+     * (law 9): an email owed before it was carried says the password's.
+     */
+    hasPassword: z.literal(false).optional(),
   });
 }
 
@@ -391,8 +404,8 @@ export function exportReady() {
 }
 
 /**
- * Design 136 (D-117): an operator's alert that a report hid something as
- * an intimate image shared without consent, and when its removal is due
+ * Design 136 (D-117): an operator's alert that something was reported as
+ * an intimate image shared without consent, whether that hid it, and when its removal is due
  * (`dueAt`, epoch seconds, 48 hours on), in round 35 #58d's words.
  * Operator mail, so always sent.
  */
@@ -400,6 +413,10 @@ export function removalDue() {
   return emailKind("removal_due", {
     subject: z.enum(["entry", "photo"]),
     dueAt: instant(),
+    // Whether the report hid it, or only queued it for a person (design
+    // 232). Absent from one owed before this was said (law 9), which read
+    // as hidden.
+    isHidden: z.boolean().optional(),
   });
 }
 

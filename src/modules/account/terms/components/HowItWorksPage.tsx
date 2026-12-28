@@ -2,10 +2,14 @@ import { Link } from "@tanstack/react-router";
 import { Fragment } from "react";
 import type { ComponentType, JSX } from "react";
 
-import { ACTION_PILL, Mono, PathWords, Wordmark } from "../../../../ui";
+import {
+  ACTION_PILL_UNTIL_WIDE,
+  Mono,
+  PathWords,
+  Wordmark,
+} from "../../../../ui";
 import type { BellState } from "../../../notifications";
 import {
-  COMING_NEXT,
   GUIDES,
   GUIDES_LEAD,
   INVITE_ONLY,
@@ -16,6 +20,8 @@ import {
   QUESTIONS,
   SECTIONS,
   STEPS,
+  THE_CALL,
+  THE_CALL_LEAD,
   WORDMARK,
 } from "../how-it-works-copy";
 import type { Inline } from "../how-it-works-copy";
@@ -95,9 +101,10 @@ function Loop(): JSX.Element {
         ))}
       </ol>
       <p className="m-0">{LOOP_CLOSE}</p>
-      {/* 163a: a promise reads apart from what is built today. */}
+      {/* 163a drew a promise apart from the steps; the Call is built
+          now and keeps the inset (the part's name is the board's). */}
       <p data-part="coming-next" className="m-0 bg-panel px-4 py-3">
-        <strong>Coming next:</strong> <Inlines inlines={COMING_NEXT} />
+        <strong>{THE_CALL_LEAD}</strong> <Inlines inlines={THE_CALL} />
       </p>
     </>
   );
@@ -156,8 +163,9 @@ function Questions(): JSX.Element {
 
 /**
  * 163d: the page ends on the pink pill (R61·334.1's one size, which
- * supersedes 163d's 52), as wide as the column below the desk; below 720
- * the bar holds only the pill, so Log in sits under it.
+ * supersedes 163d's 52), hugging its words; from 720 the bar shows a pink
+ * pill, signed in or out, so this one is ink (R62·343). Log in sits under
+ * it below 720.
  */
 function ClosingAsk(): JSX.Element {
   return (
@@ -179,7 +187,7 @@ function ClosingAsk(): JSX.Element {
   );
 }
 
-const CLOSING_PILL_CLASS = `target ${ACTION_PILL} self-stretch no-underline desk:self-start`;
+const CLOSING_PILL_CLASS = `target ${ACTION_PILL_UNTIL_WIDE} no-underline`;
 
 /**
 A run of copy: text, with its wordmarks drawn, or an underlined ink link.

@@ -55,12 +55,12 @@ type Ask = Extract<TermsPromptView, { state: "ask" }>;
 const PROMPT_COPY = {
   first: {
     kicker: "Terms",
-    lead: "dialed.run has Terms now. Read them, then accept to carry on.",
+    lead: "dialed.run has Terms now. Read them, then accept to continue.",
     read: "Read the Terms",
   },
   update: {
     kicker: "Terms updated",
-    lead: "The Terms have changed. Read them, then accept to carry on.",
+    lead: "The Terms have changed. Read them, then accept to continue.",
     read: "Read the full Terms",
   },
 } as const;
@@ -121,14 +121,10 @@ function AcceptOrLeave({
   });
   const leaving = useLogOutAction(actions.logOut);
   const copy = PROMPT_COPY[view.isFirst ? "first" : "update"];
-  // Round 29 #6's failed Accept: "Your connection dropped. Nothing was
-  // recorded." — the shared cause line, then what was not recorded.
-  const acceptFailure = accepting.failure && {
-    kicker: accepting.failure.kicker,
-    message: `${accepting.failure.message} ${NOTHING_RECORDED}`,
-  };
-  const acceptStatus =
-    accepting.status && `${accepting.status} ${NOTHING_RECORDED}`;
+  // A failed Accept says only the shared cause line ("Your connection
+  // dropped."): a connection that drops late may still have saved it.
+  const acceptFailure = accepting.failure;
+  const acceptStatus = accepting.status;
   // A stale Accept is announced like a failed one (rule 08): the band's
   // words, through the screen's one status region.
   const staleStatus = isStale ? `${NOT_ACCEPTED}. ${STALE}` : "";
@@ -243,11 +239,6 @@ function WhatChanged({
 const NOT_ACCEPTED = "Not accepted";
 
 /**
- * What a failed Accept adds to the cause line, as round 29 #6 draws it.
- */
-const NOTHING_RECORDED = "Nothing was recorded.";
-
-/**
  * D-102: where Accept goes back to, and that what was typed is gone —
  * said before it happens, so losing it is no surprise.
  */
@@ -268,7 +259,7 @@ const INLINE_LINK = "text-ink underline underline-offset-4";
  * never an inline target (rule 03), so it keeps its 44px hit area.
  */
 const INLINE_BUTTON =
-  "target inline-flex cursor-pointer items-center border-none bg-transparent p-0 text-body text-ink underline underline-offset-4";
+  "target -my-3 inline-flex cursor-pointer items-center border-none bg-transparent px-0 py-3 text-body text-ink underline underline-offset-4";
 
 /**
  * Accept pressed after the terms changed again under the page: nothing was

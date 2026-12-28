@@ -7,10 +7,10 @@ import {
   MARKETING_ORIGIN,
 } from "../../../../lib/marketing";
 import {
-  ACTION_PILL,
+  ACTION_PILL_UNTIL_WIDE,
+  BAR_INK_PILL,
   Dotted,
   Icon,
-  INK_PILL_INLINE,
   Mono,
   Page,
 } from "../../../../ui";
@@ -59,17 +59,14 @@ export function useSignedInAfterLoad(ask: AskSignedIn): {
 }
 
 // The way into the app, for a signed-in viewer: the ink pill in the
-// frame's bar (R55·176). It was a 44 pill at TYPE.small typed by hand;
-// it collapses onto the ink pill, 48 at TYPE.body, as the other
-// hand-typed pills did (a guess, Design 347: R61·334 ended the file's
-// exemption and names no kind for it).
-const INTO_APP_CLASS = `target ${INK_PILL_INLINE} no-underline`;
+// frame's bar (R55·176), 44 as every pill in a bar is (R62·347.1).
+const INTO_APP_CLASS = `target ${BAR_INK_PILL} no-underline`;
 const FOOT_LINK_CLASS =
   "target inline-flex items-center text-muted underline underline-offset-4";
-// The invite card's pill: `ACTION_PILL` (R61·334.1), 44 where it was 48,
-// at the card's full width (R41, R55·219; a guess, Design 347: the kind's
-// one size is read as its height and sides).
-const INVITE_PILL_CLASS = `target ${ACTION_PILL} w-full no-underline`;
+// The invite card's pill: `ACTION_PILL` (R61·334.1) below 720, hugging its
+// words (R62·347.3, which supersedes R41's full width), and the ink pill
+// from 720, where the bar shows the pink one (R62·343).
+const INVITE_PILL_CLASS = `target ${ACTION_PILL_UNTIL_WIDE} no-underline`;
 // The not-public page's way to the site: pink at 600 (R41 #86f, R55·219).
 const WHAT_IS_CLASS =
   "target inline-flex items-center self-start font-semibold text-cold-text underline underline-offset-4";
@@ -441,7 +438,7 @@ function PieceList<Piece extends { readonly name: string }>({
 export function Invite() {
   return (
     // R55·219, R41: an ink card (dark on a light page, the panel on a
-    // dark one, as every ink block is), the full-width pink pill, then the
+    // dark one, as every ink block is), the pill, then the
     // code's cross-link.
     <section
       data-part="invite"
@@ -451,7 +448,7 @@ export function Invite() {
       <h2 className="m-0 font-display text-title">Wear what worked.</h2>
       <p className="m-0 text-body">
         dialed.run keeps what you wore on each run and how it felt, then tells
-        you what to wear when that weather comes round again.
+        you what to wear when that weather comes around again.
       </p>
       <a href={MARKETING_INVITE_URL} className={INVITE_PILL_CLASS}>
         Request access

@@ -6,8 +6,7 @@ import { monthDayLabel } from "../../lib/dates";
  * name stays "Retired Sep 12".
  *
  * The date is `lib/dates`' (STR-13): month first, three letters, in the
- * runner's zone — omitted or invalid, UTC, which is what the server
- * renders with and so what the first paint agrees on.
+ * runner's home zone (#1618) — omitted or invalid, UTC.
  *
  * **Undated when the date is unknown.** A piece retired before the column
  * existed has no `retired_at`; `[RETIRED]` is true of it, a guessed date

@@ -38,7 +38,7 @@ import type {
 } from "../../lib/contracts/api-v1/sessions";
 import { runInD1Scope } from "../../lib/sql/d1-session";
 import type { HolderAnswer, TokenHolder } from "../auth/api-tokens";
-import { apiRequestBody } from "../ops/edge";
+import { apiPhotoBody, apiRequestBody } from "../ops/edge";
 import type { KeepAlive } from "../ops/sentry";
 import { conditional } from "./etag";
 import { matchOperation, rawQueryOf } from "./match";
@@ -282,6 +282,7 @@ export async function serveApi(
           params,
           query: rawQueryOf(url.searchParams),
           readBody: () => apiRequestBody(request),
+          readPhotoForm: () => apiPhotoBody(request),
           bodyType: request.headers.get("content-type") ?? undefined,
           connectingIp: request.headers.get("cf-connecting-ip") ?? undefined,
           ifNoneMatch: request.headers.get("if-none-match") ?? undefined,

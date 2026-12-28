@@ -77,10 +77,11 @@ interface SignedInViewer<TBell> {
 function SignedOutLanding(): JSX.Element {
   return (
     <SignedOutFrame>
-      {/* The bar's own structure — gutters outside, the measure inside —
-          so the hero's edge is the wordmark's at every width (#625 A-09). */}
-      <main className="flex-1 px-5 wide:px-6">
-        <div className="mx-auto w-full max-w-page">
+      {/* The bar's own structure, the gutter inside the page measure
+          (R57·263), so the hero's edge is the wordmark's at every width
+          (#625 A-09). */}
+      <main className="flex-1">
+        <div className="mx-auto w-full max-w-page px-5 wide:px-6">
           <Hero>
             <SignedOutAsk />
           </Hero>
@@ -128,10 +129,9 @@ const GO_TO_FEED_CLASS = `target ${INK_PILL} no-underline`;
 /**
  * The phone's pink pill (`ACTION_PILL`, R61·334.1): below 720 the bar
  * holds only Log in, so Request access moves into the hero, and shows
- * once per view. As wide as the hero's column (a guess, Design 347: the
- * kind's one size is read as its height and sides).
+ * once per view. It hugs its words (R62·347.3).
  */
-const REQUEST_ACCESS_CLASS = `target ${ACTION_PILL} self-stretch no-underline wide:hidden`;
+const REQUEST_ACCESS_CLASS = `target ${ACTION_PILL} no-underline wide:hidden`;
 
 /**
  * Request access on the phone (from 720 up the bar holds it), then the

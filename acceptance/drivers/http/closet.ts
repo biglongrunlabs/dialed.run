@@ -15,6 +15,7 @@ import {
   type PieceView,
 } from "../../dsl";
 import {
+  addedPiecePhotoSchema,
   addedPieceSchema,
   closetPieceBandsSchema,
   closetSchemas,
@@ -25,8 +26,16 @@ import {
   PAGE_MAX,
   piecesPageSchemas,
 } from "../../../src/lib/contracts/api-v1/reads";
+import { API_ORIGIN } from "../../../src/lib/api-origin";
+import { aPhoto } from "../../a-photo";
 import { runPages } from "./runs";
-import { type Read, refusalOf, unlessNotFound, type Write } from "./transport";
+import {
+  type Photos,
+  type Read,
+  refusalOf,
+  unlessNotFound,
+  type Write,
+} from "./transport";
 
 type Piece = z.output<
   ReturnType<typeof piecesPageSchemas>["everything"]
@@ -127,6 +136,7 @@ The closet as the app reads and fills it.
 export function appCloset(
   read: Read,
   write: Write,
+  photos: Photos,
   inProcess: ClosetPort,
 ): ClosetPort {
   return {
@@ -164,5 +174,26 @@ export function appCloset(
       );
       return data.bandCount;
     },
+    putPhotoOn: (pieceId) =>
+      attempt(async () => {
+        addedPiecePhotoSchema().parse(
+          await photos.put(`/v1/closet/pieces/${pieceId}/photo`, aPhoto()),
+        );
+      }, refusalOf),
+    takePhotoOff: (pieceId) =>
+      attempt(async () => {
+        const { data } = closetSchemas().one.parse(
+          await read(`/v1/closet/pieces/${pieceId}`),
+        );
+        // The version is in the photo's own path, as the app was handed it.
+        const { searchParams } = new URL(String(data.photo?.full), API_ORIGIN);
+        addedPieceSchema().parse(
+          await photos.takeOff(
+            `/v1/closet/pieces/${pieceId}/photo?${searchParams.toString()}`,
+          ),
+        );
+      }, refusalOf),
+    photoOpens: (pieceId) =>
+      photos.opens(`/v1/closet/pieces/${pieceId}/photos/full`),
   };
 }

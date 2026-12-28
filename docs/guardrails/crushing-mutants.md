@@ -125,11 +125,12 @@ flaky test, rather than a defect, is a common cause.
 
    then read `reports/mutation/mutation.json`.
 
-   **`guardrails lock --` runs it under the machine-wide gate lock**, the one
-   every gate's stryker run takes, so your run and theirs take turns instead
-   of thrashing the machine together. A gate queued behind it names your run,
-   and it is logged to the run log. Do not take the lock with `lockf` or
-   `flock` yourself: that holder reads to every gate as "another checkout".
+   **`npx --no-install guardrails-core lock -- <command>` runs a command under
+   the machine-wide gate lock**, the one every gate's stryker run takes, so
+   your run and theirs take turns instead of thrashing the machine together. A
+   gate queued behind it names your run, and it is logged to the run log. Do
+   not take the lock with `lockf` or `flock` yourself: that holder reads to
+   every gate as "another checkout".
    It waits for the lock as long as a push does (`--timeout=<seconds>` to
    change that, `0` to try once) and exits 75 if the wait runs out. Run a
    wait that long in the background.

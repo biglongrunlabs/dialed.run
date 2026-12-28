@@ -7,7 +7,7 @@ import type { Units } from "../../../lib/contracts";
 import type { MeasuredLine } from "../../../lib/contracts/measures";
 import { dayLabel } from "../../../lib/dates";
 import { measuredLine } from "../../../lib/contracts/measures";
-import { precipClassOf } from "../../../lib/contracts/temperature";
+import { PRECIP_WORD, precipClassOf } from "../../../lib/contracts/temperature";
 import {
   Bracketed,
   Dot,
@@ -68,7 +68,9 @@ export function RunList({
         className="flex flex-col gap-4"
       >
         <Bracketed>No runs yet</Bracketed>
-        <p className="m-0 text-body">Upload a file or enter one by hand.</p>
+        <p className="m-0 text-body">
+          Upload a file from your watch or running app, or enter a run by hand.
+        </p>
         <Link to="/runs/new" className={`target ${INK_PILL} no-underline`}>
           Log a run
         </Link>
@@ -336,7 +338,7 @@ function leadOf(run: RunSummary): MeasuredLine[number] | undefined {
     if (conditions.isSetByYou) return undefined;
     return [
       { kind: "temp", tempC: conditions.tempC, withLetter: true },
-      { kind: "word", word: precipClassOf(conditions.precipMm) },
+      { kind: "word", word: PRECIP_WORD[precipClassOf(conditions.precipMm)] },
     ];
   }
   if (run.indoor) return [{ kind: "word", word: "Indoor" }];

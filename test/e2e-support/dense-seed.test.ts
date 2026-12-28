@@ -5,6 +5,7 @@ import {
   HOUR,
   MAYA_ID,
   PHOTO_SIZES,
+  adoptBrands,
   buildDenseSeed,
   fToC,
   flagFor,
@@ -278,7 +279,7 @@ describe("buildDenseSeed", () => {
       .map((byte) => byte.toString(16).padStart(2, "0"))
       .join("");
     expect(hex).toBe(
-      "b16221216944d0f0c3ae6e0c5f343cacaf6da0f390703f4b429160c071d9a20e",
+      "cabb7c091a8a650237f9583a0941d405e22f29f22b30a55911fe9003653acc8c",
     );
   });
 
@@ -358,6 +359,9 @@ describe("buildDenseSeed", () => {
       core.outfitEntries.filter((row) => row.userId.startsWith("audit-r")),
     ).toHaveLength(65);
     expect(core.wardrobeItems).toHaveLength(40 + 20 * 16 + 77);
+    expect(core.brands).toHaveLength(
+      new Set(core.brands.map((row) => row.name)).size,
+    );
     expect(core.notifications).toHaveLength(30);
     expect(core.reviewQueue).toHaveLength(16);
     expect(seed.queueIds).toStrictEqual(core.reviewQueue.map((row) => row.id));
@@ -527,6 +531,47 @@ describe("buildDenseSeed", () => {
     expect(held.map((row) => row.position)).toStrictEqual([3, 3, 3, 3, 3, 3]);
   });
 
+  it("publishes a copy of every screened photo on a public kit, and no other", () => {
+    const owed = core.entryPhotos.filter(
+      (row) =>
+        row.screenStatus === "pass" &&
+        entryOf(row.entryId)?.audience === "world",
+    );
+    expect(owed.length).toBeGreaterThan(10);
+    expect(core.publicPhotos.map((row) => row.photoId)).toStrictEqual(
+      owed.map((row) => row.id),
+    );
+    for (const copy of core.publicPhotos) {
+      expect(copy.key).toMatch(/^[0-9a-f]{32}$/u);
+      expect(copy).toMatchObject({
+        userId: entryOf(copy.entryId)?.userId,
+        createdAt: NOW,
+        publishedAt: NOW,
+      });
+      expect(
+        photosOf(copy.entryId).some((photo) => photo.id === copy.photoId),
+      ).toBe(true);
+    }
+    expect(new Set(core.publicPhotos.map((row) => row.key)).size).toBe(
+      owed.length,
+    );
+    // Each copy is its photo's picture, under the public key.
+    expect(seed.publicObjects).toStrictEqual(
+      core.publicPhotos.map((copy) => {
+        const photo = core.entryPhotos.find((row) => row.id === copy.photoId);
+        const original = seed.objects.find(
+          (row) => row.key === photo?.photoKey,
+        );
+        return { ...original, key: copy.key };
+      }),
+    );
+    expect(
+      core.publicPhotos.some(
+        (copy) => copy.entryId === seed.summary.publicEntryId,
+      ),
+    ).toBe(true);
+  });
+
   it("logs Maya's first run as a five-k easy run from a watch file", () => {
     const run = mayaRuns[0];
     expect(run).toMatchObject({
@@ -552,10 +597,15 @@ describe("buildDenseSeed", () => {
       effort: "steady",
       rpe: undefined,
       effortSource: undefined,
-      deviceName: "Forerunner 265",
+      deviceName: "Garmin",
       startedAt: Math.floor(NOW - 4.1 * DAY - 5 * HOUR),
     });
-    expect(run?.deviceName).toBeNull();
+    expect(run?.deviceName).toBeUndefined();
+    for (const row of core.runs) {
+      expect(row.deviceName, row.id).toBe(
+        row.source === "garmin" ? "Garmin" : undefined,
+      );
+    }
     expect(mayaRuns[7]?.title).toMatch(/^Sunday long run out along/u);
   });
 
@@ -630,14 +680,28 @@ describe("buildDenseSeed", () => {
     expect(span.length).toBeGreaterThan(2);
   });
 
-  it("observes Maya's place now, for Your conditions", () => {
-    const hour = Math.floor((NOW - HOUR) / HOUR);
-    const now = seed.weather.observations.filter(
-      (row) => isAtMaya(row) && row.hourBucket >= hour,
+  it("has a reading for Maya's place now and on, for Your conditions", () => {
+    const hour = Math.floor(NOW / HOUR);
+    const { forecasts } = seed.weather;
+    expect(forecasts).toHaveLength(12);
+    expect(forecasts[0]).toStrictEqual({
+      latR: 41.88,
+      lngR: -87.63,
+      hourBucket: hour,
+      tempC: 4,
+      feelsLikeC: 3,
+      humidity: 60,
+      windKph: 10,
+      precipMm: 0,
+      condition: "clear",
+      fetchedAt: hour * HOUR,
+    });
+    // Each as fresh in its own hour as the first is in this one.
+    expect(forecasts.map((row) => row.hourBucket - hour)).toStrictEqual(
+      Array.from({ length: 12 }, (_, index) => index),
     );
-    expect(now.map((row) => row.feelsLikeC)).toStrictEqual([3, 4, 5, 6]);
-    expect(now.map((row) => row.tempC)).toStrictEqual([5, 6, 7, 8]);
-    expect(now.map((row) => row.windKph)).toStrictEqual([9, 11, 13, 15]);
+    for (const row of forecasts)
+      expect(row.fetchedAt).toBe(row.hourBucket * HOUR);
   });
 
   it("points the summary at rows with the states a spec visits", () => {
@@ -655,6 +719,14 @@ describe("buildDenseSeed", () => {
     );
     expect(garment(summary.halfZipId)?.retiredAt).toBeUndefined();
     expect(garment(summary.longNameId)?.name).toMatch(/^Classic Thermal/u);
+    expect(garment(summary.unwornId)?.name).toBeDefined();
+    expect(
+      core.outfitEntryItems.some((row) => row.itemId === summary.unwornId),
+    ).toBe(false);
+    const statusOf = (runId: string | undefined) =>
+      mayaRuns.find((run) => run.id === runId)?.weatherStatus;
+    expect(statusOf(summary.manualBacklogRunId)).toBe("manual");
+    expect(statusOf(entryOf(summary.manualEntryId)?.runId)).toBe("manual");
     const full = entryOf(summary.ownPhotoEntryId);
     expect(full?.runId).toBe(summary.fullRunId);
     expect(kitOf(summary.ownPhotoEntryId).length).toBeGreaterThanOrEqual(5);
@@ -813,13 +885,15 @@ describe("buildDenseSeed", () => {
       distanceUnit: "mi",
       publicProfile: false,
     });
+    // An odd runner, public for its handle's length.
+    expect(profile("audit-r06")?.publicProfile).toBe(true);
   });
 
   it("makes near-miss duplicates, each a top in someone's closet", () => {
     const dupes = core.products.filter(
       (row) => row.createdBy === "audit-dupes",
     );
-    expect(dupes).toHaveLength(22);
+    expect(dupes).toHaveLength(19);
     const pieces = core.wardrobeItems.filter((row) =>
       row.userId.startsWith("audit-dupe-"),
     );
@@ -829,9 +903,33 @@ describe("buildDenseSeed", () => {
       category: "top",
       name: "Harrier Long Sleeve",
     });
+    // One row a brand, as the app keeps them, and one product a spelling:
+    // the right one is the closets' own.
+    const patagonia = core.brands.filter((row) => row.name === "Patagonia");
+    expect(patagonia).toHaveLength(1);
+    const houdini = core.products.filter((row) => row.name.startsWith("Hou"));
+    expect(houdini.map((row) => [row.name, row.createdBy])).toStrictEqual([
+      ["Houdini Jacket", MAYA_ID],
+      ["Houdini Jackets", "audit-dupes"],
+      ["Houdni Jacket", "audit-dupes"],
+    ]);
+    for (const row of houdini) expect(row.brandId).toBe(patagonia[0]?.id);
     expect(
-      core.brands.filter((row) => row.normalized.endsWith(" dupes audit")),
-    ).toHaveLength(8);
+      core.wardrobeItems.filter(
+        (row) =>
+          row.productId === houdini[0]?.id &&
+          row.userId.startsWith("audit-dupe-"),
+      ),
+    ).toHaveLength(12);
+    expect(dupes[0]).toMatchObject({
+      name: "Harrier Long Sleeve",
+      normalizedName: "harrier long sleeve",
+      createdAt: NOW - 20 * DAY,
+    });
+    const keys = core.products.map(
+      (row) => `${row.brandId}|${row.normalizedName}`,
+    );
+    expect(new Set(keys).size).toBe(keys.length);
   });
 
   it("files corrections against the canonical product and the right garment", () => {
@@ -895,5 +993,32 @@ describe("buildDenseSeed", () => {
 
   it("is what the gaps seed reads: at least sixty shared photos by other runners", () => {
     expect(sharedByOthers(seed).length).toBeGreaterThanOrEqual(60);
+  });
+});
+
+describe("adopting the app's own brands", () => {
+  it("uses the brand the database has, and keeps the seed's others", () => {
+    const { core } = buildDenseSeed(NOW);
+    const janji = core.brands.find((row) => row.name === "Janji");
+    const others = core.brands.filter((row) => row.name !== "Janji");
+
+    const adopted = adoptBrands(core, [
+      { id: "held-janji", name: "Janji" },
+      { id: "held-unused", name: "A brand the seed never names" },
+    ]);
+
+    expect(janji).toBeDefined();
+    expect(adopted.brands).toEqual(others);
+    expect(adopted.products).toEqual(
+      core.products.map((row) =>
+        row.brandId === janji?.id ? { ...row, brandId: "held-janji" } : row,
+      ),
+    );
+    expect(adopted.products).not.toEqual(core.products);
+    expect({ ...adopted, brands: [], products: [] }).toEqual({
+      ...core,
+      brands: [],
+      products: [],
+    });
   });
 });

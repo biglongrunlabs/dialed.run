@@ -6,7 +6,10 @@ import { z } from "zod";
 import type { Units } from "../../../../lib/contracts";
 import { dayLabel, startAtTimeOfDay, timeOfDay } from "../../../../lib/dates";
 import { measuredLine, paceForms } from "../../../../lib/contracts/measures";
-import { precipClassOf } from "../../../../lib/contracts/temperature";
+import {
+  PRECIP_WORD,
+  precipClassOf,
+} from "../../../../lib/contracts/temperature";
 import {
   ACTION_PRIMARY,
   ControlFailureBand,
@@ -103,7 +106,7 @@ export function focusIfLost(line: HTMLElement | null | undefined): void {
  * strip's own words, so the strip knows when the region is saying it.
  */
 export function parsedSentence(strip: string): string {
-  return `Parsed ${strip}.`;
+  return `Loaded ${strip}.`;
 }
 
 /**
@@ -312,7 +315,7 @@ function conditionsWords(
     [
       [
         { kind: "temp", tempC: conditions.tempC, withLetter: true },
-        { kind: "word", word: precipClassOf(conditions.precipMm) },
+        { kind: "word", word: PRECIP_WORD[precipClassOf(conditions.precipMm)] },
       ],
       [{ kind: "temp", tempC: conditions.feelsLikeC, feels: "feels" }],
     ],
@@ -379,7 +382,7 @@ function StartTimeRow({
   fileSaid: string;
   onTime: (time: string) => void;
 }>): JSX.Element {
-  const hint = `The file said ${fileSaid}. Change it if your watch's clock was off.`;
+  const hint = `The start time is ${fileSaid}. Change it if your watch's clock was off.`;
   const error = form.fieldErrors.time;
   const field = form.field("time");
   return (
@@ -523,7 +526,7 @@ function useRetimeForm({
  *
  * **One column at every width** (R55·233, with R54·168.1): the card,
  * the conditions block and the primary action in the phone's order, in
- * the page's centred 620. Round 25's desk rail for the block is
+ * the page's 620. Round 25's desk rail for the block is
  * withdrawn; A2 and A3 keep theirs (R58·307).
  */
 // fallow-ignore-next-line code-duplication -- a many-prop signature that matches feed/following/components/Feed.tsx FollowingTab only by destructuring one prop per line; one is a parsed run, the other the Following tab, and they share nothing to extract
@@ -590,7 +593,7 @@ export function ParsedCard({
         className="overflow-hidden rounded-card border border-hairline bg-panel"
       >
         <FileStrip
-          facts={["Parsed", filename]}
+          facts={["Loaded", filename]}
           onReplace={onReplace}
           isHeard={region.told.startsWith(parsedSentence(filename))}
           takesFocus={false}
@@ -802,7 +805,10 @@ export function DuplicateCard({
             [
               [
                 { kind: "temp", tempC: conditions.tempC, withLetter: true },
-                { kind: "word", word: precipClassOf(conditions.precipMm) },
+                {
+                  kind: "word",
+                  word: PRECIP_WORD[precipClassOf(conditions.precipMm)],
+                },
               ],
             ],
             units,

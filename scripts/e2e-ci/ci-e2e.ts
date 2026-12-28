@@ -301,7 +301,10 @@ function lookup(
 
 /**
  * Whether a step's `if:` holds on one leg. Only conjunctions of
- * `env.X == 'v'` and `matrix.X == 'v'` are understood; anything else throws.
+ * `env.X == 'v'`, `matrix.X == 'v'` and `failure()` are understood;
+ * anything else throws. The plan is a passing job's, so `failure()` never
+ * holds: the runner stops at the first step that fails, and what CI's step
+ * would upload (#2189) is already on this disk.
  */
 export function isMet(
   expression: string,
@@ -310,6 +313,7 @@ export function isMet(
 ): boolean {
   return expression.split("&&").every((raw) => {
     const term = raw.trim();
+    if (term === "failure()") return false;
     const [, scope, name, value] = TERM.exec(term) ?? [];
     if (scope === undefined || name === undefined) {
       throw new Error(
@@ -385,6 +389,39 @@ export function planLeg(job: CiJob, leg: string, port: number): PlannedStep[] {
       },
     ];
   });
+}
+
+/**
+CI's Playwright command, on its own line of a step's script.
+*/
+const PLAYWRIGHT_TEST = /^npx playwright test\b.*$/mu;
+
+/**
+ * A leg's plan with its Playwright run re-recording every transcript that
+ * changed (#1563). Throws when the leg runs no Playwright command this
+ * knows, because an update run that updated nothing would still end green.
+ */
+export function updatingSnapshots(
+  steps: readonly PlannedStep[],
+): PlannedStep[] {
+  const updating = steps.map((step) =>
+    step.kind === "run" && PLAYWRIGHT_TEST.test(step.script)
+      ? {
+          ...step,
+          label: `${step.label} (updating snapshots)`,
+          script: step.script.replace(
+            PLAYWRIGHT_TEST,
+            "$& --update-snapshots=changed",
+          ),
+        }
+      : step,
+  );
+  if (updating.every((step, index) => step === steps[index])) {
+    throw new Error(
+      "e2e:ci found no `npx playwright test` step to update snapshots in; teach scripts/e2e-ci/ci-e2e.ts",
+    );
+  }
+  return updating;
 }
 
 function shellQuote(value: string): string {

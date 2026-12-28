@@ -20,6 +20,7 @@ import {
   part,
   signatureOf,
 } from "../support/conformance";
+import { rewordedRows } from "../support/reworded";
 import { withLocalDb } from "../support/local-db";
 import type { Seeded } from "./logging-fixtures";
 import {
@@ -65,6 +66,7 @@ const A3 = "A3";
 test("A3's verdict row and chips are composed as the board draws them", async ({
   page,
   baseURL,
+  afterwards,
 }) => {
   if (baseURL === undefined) throw new Error("no baseURL");
 
@@ -102,6 +104,17 @@ test("A3's verdict row and chips are composed as the board draws them", async ({
   const itemId = newUlid();
   const runId = newUlid();
   const entryId = newUlid();
+  afterwards(async () => {
+    await withLocalDb(async ({ core }) => {
+      await core
+        .delete(outfitEntryItems)
+        .where(eq(outfitEntryItems.entryId, entryId));
+      await core.delete(outfitEntries).where(eq(outfitEntries.id, entryId));
+      await core.delete(runs).where(eq(runs.id, runId));
+      await core.delete(wardrobeItems).where(eq(wardrobeItems.id, itemId));
+    });
+  });
+
   const startedAt = nowSeconds() - 3600;
 
   await withLocalDb(async ({ core }) => {
@@ -142,98 +155,85 @@ test("A3's verdict row and chips are composed as the board draws them", async ({
     await core.insert(outfitEntryItems).values({ entryId, itemId });
   });
 
-  try {
-    // The width the board is drawn at, since round 18 moved the wrappers
-    // from 380 to the device's own 390.
-    await page.setViewportSize({ width: 390, height: 900 });
-    await page.goto(`/feed/verdict/${entryId}`);
-    await page
-      .locator('html[data-hydrated="true"]')
-      .waitFor({ state: "attached" });
+  // The width the board is drawn at, since round 18 moved the wrappers
+  // from 380 to the device's own 390.
+  await page.setViewportSize({ width: 390, height: 900 });
+  await page.goto(`/feed/verdict/${entryId}`);
+  await page
+    .locator('html[data-hydrated="true"]')
+    .waitFor({ state: "attached" });
 
-    const builtCells = await cellsOf(page, '[data-slot="verdict-row"]');
-    const builtRows = await signatureOf(page, '[data-slot="verdict-row"]');
-    expect(builtCells, "the app has no verdict-row region").not.toHaveLength(0);
+  const builtCells = await cellsOf(page, '[data-slot="verdict-row"]');
+  const builtRows = await signatureOf(page, '[data-slot="verdict-row"]');
+  expect(builtCells, "the app has no verdict-row region").not.toHaveLength(0);
 
-    // **The same cells, with the same words, in the same order.**
-    //
-    // Cell by cell rather than row by row, because the two legitimately
-    // fold at different points — the board's cells are a couple of pixels
-    // narrower, so "WAY COLD" breaks there and not here. A cell's text
-    // does not care where it folded.
-    //
-    // This carried a known gap until round 19: the board's dialed cell
-    // read "DIALED 7 IN BAND" and ours "DIALED". Design moved the count
-    // to the line beneath the row, the gap's own check failed saying so,
-    // and the entry was deleted — the mechanism doing what it was for.
-    expect(builtCells).toEqual(drawnCells);
+  // **The same cells, with the same words, in the same order.**
+  //
+  // Cell by cell rather than row by row, because the two legitimately
+  // fold at different points — the board's cells are a couple of pixels
+  // narrower, so "WAY COLD" breaks there and not here. A cell's text
+  // does not care where it folded.
+  //
+  // This carried a known gap until round 19: the board's dialed cell
+  // read "DIALED 7 IN BAND" and ours "DIALED". Design moved the count
+  // to the line beneath the row, the gap's own check failed saying so,
+  // and the entry was deleted — the mechanism doing what it was for.
+  expect(builtCells).toEqual(drawnCells);
 
-    // **And the cells really are one band**, which is the question rows
-    // do answer and cells cannot: the comparison above would pass just as
-    // happily against a vertical stack of five, which is exactly what
-    // this control shipped. The board lays its labels across at most two
-    // rows, the second being the wrapped half of the first.
-    expect(
-      builtRows.length,
-      "the verdict labels are stacked, not laid across one band",
-    ).toBeLessThanOrEqual(2);
+  // **And the cells really are one band**, which is the question rows
+  // do answer and cells cannot: the comparison above would pass just as
+  // happily against a vertical stack of five, which is exactly what
+  // this control shipped. The board lays its labels across at most two
+  // rows, the second being the wrapped half of the first.
+  expect(
+    builtRows.length,
+    "the verdict labels are stacked, not laid across one band",
+  ).toBeLessThanOrEqual(2);
 
-    // **Each label sits in its cell where the board puts it.**
-    //
-    // Compared, not asserted. This used to read "every cell starts on the
-    // band's first row" — a rule written from round 18, whose Dialed cell
-    // had two lines, so centring put its first line level with its
-    // neighbours'. Round 19 moved the count out of the cell and the board
-    // still centres, so a one-line Dialed sits mid-cell; the old assertion
-    // held against a build that had been top-aligned to satisfy it, and
-    // the owner saw the difference on film. Read from the board, this
-    // follows the board.
-    expect(
-      await alignmentsOf(page, '[data-slot="verdict-row"]'),
-      "a label sits in its cell differently from the board",
-    ).toEqual(drawnAlignments);
+  // **Each label sits in its cell where the board puts it.**
+  //
+  // Compared, not asserted. This used to read "every cell starts on the
+  // band's first row" — a rule written from round 18, whose Dialed cell
+  // had two lines, so centring put its first line level with its
+  // neighbours'. Round 19 moved the count out of the cell and the board
+  // still centres, so a one-line Dialed sits mid-cell; the old assertion
+  // held against a build that had been top-aligned to satisfy it, and
+  // the owner saw the difference on film. Read from the board, this
+  // follows the board.
+  expect(
+    await alignmentsOf(page, '[data-slot="verdict-row"]'),
+    "a label sits in its cell differently from the board",
+  ).toEqual(drawnAlignments);
 
-    // **Choose the cell the board has chosen, and wear what it wears.**
-    //
-    // The colour axis. Round 19: *"the chosen cell fills with its T2 hue
-    // — cold pink, dialed teal, warm quiet grey — exactly as DS2's row
-    // does; --action is never a verdict fill."* Before it, A3 filled
-    // `--ink`, its board `--action` and the backlog by hue — three answers
-    // and every unit test green, because those prove T1 is ported, never
-    // that a surface wears the right role. Compared as roles, so the diff
-    // reads "board `--dialed-text`, app `--ink`", not two hex codes.
-    // The whole name, in any case: the board writes it in capitals, and
-    // SHARED's own name has "dialed.run" in it.
-    await page
-      .getByRole("radio", { name: new RegExp(`^${chosenLabel}$`, "iu") })
-      .click();
-    expect(await fillsOf(page, '[data-slot="verdict-row"]')).toEqual(
-      drawnFills,
-    );
+  // **Choose the cell the board has chosen, and wear what it wears.**
+  //
+  // The colour axis. Round 19: *"the chosen cell fills with its T2 hue
+  // — cold pink, dialed teal, warm quiet grey — exactly as DS2's row
+  // does; --action is never a verdict fill."* Before it, A3 filled
+  // `--ink`, its board `--action` and the backlog by hue — three answers
+  // and every unit test green, because those prove T1 is ported, never
+  // that a surface wears the right role. Compared as roles, so the diff
+  // reads "board `--dialed-text`, app `--ink`", not two hex codes.
+  // The whole name, in any case: the board writes it in capitals, and
+  // SHARED's own name has "dialed.run" in it.
+  await page
+    .getByRole("radio", { name: new RegExp(`^${chosenLabel}$`, "iu") })
+    .click();
+  expect(await fillsOf(page, '[data-slot="verdict-row"]')).toEqual(drawnFills);
 
-    // **Five chips and MORE, MORE last**, and the board's first chip
-    // chosen. A chosen chip stays first whatever else is suggested, so
-    // choosing ours puts it where the board's is.
-    const builtChips = await cellsOf(page, '[data-slot="flag-chips"]');
-    expect(builtChips).toHaveLength(drawnChips.length);
-    expect(builtChips.at(-1)).toBe(drawnChips.at(-1));
-    await page.locator('[data-slot="flag-chips"] > button').first().click();
-    // The board draws the chosen chip at rest. Under the pointer it wears
-    // `--ink-hover` (#450), so move the pointer off before reading it.
-    await page.mouse.move(0, 0);
-    expect(await fillsOf(page, '[data-slot="flag-chips"]')).toEqual(
-      drawnChipFills,
-    );
-  } finally {
-    await withLocalDb(async ({ core }) => {
-      await core
-        .delete(outfitEntryItems)
-        .where(eq(outfitEntryItems.entryId, entryId));
-      await core.delete(outfitEntries).where(eq(outfitEntries.id, entryId));
-      await core.delete(runs).where(eq(runs.id, runId));
-      await core.delete(wardrobeItems).where(eq(wardrobeItems.id, itemId));
-    });
-  }
+  // **Five chips and MORE, MORE last**, and the board's first chip
+  // chosen. A chosen chip stays first whatever else is suggested, so
+  // choosing ours puts it where the board's is.
+  const builtChips = await cellsOf(page, '[data-slot="flag-chips"]');
+  expect(builtChips).toHaveLength(drawnChips.length);
+  expect(builtChips.at(-1)).toBe(drawnChips.at(-1));
+  await page.locator('[data-slot="flag-chips"] > button').first().click();
+  // The board draws the chosen chip at rest. Under the pointer it wears
+  // `--ink-hover` (#450), so move the pointer off before reading it.
+  await page.mouse.move(0, 0);
+  expect(await fillsOf(page, '[data-slot="flag-chips"]')).toEqual(
+    drawnChipFills,
+  );
 });
 
 /**
@@ -345,16 +345,14 @@ test.describe("A3 · round 21", () => {
 
     const noted = page.locator('[data-slot="noted"]');
     await expect(noted).toBeVisible({ timeout: 15_000 });
-    // The board's words, but one: "band record" is jargon, and the build
-    // says "temperature record" (a11y judgment audit 2026-11-04, an owner
-    // wording proposal awaiting a recorded delta). The board must still
-    // draw the old words, so this fails loudly once Design redraws it.
-    const board = "NO BAND RECORD MOVED";
-    expect(drawnNoted.flat().join(" ")).toContain(board);
-    const proposed = drawnNoted.map((row) =>
-      row.map((cell) => cell.replace(board, "NO TEMPERATURE RECORD MOVED")),
-    );
-    expect(await signatureOf(page, '[data-slot="noted"]')).toEqual(proposed);
+    // The board's words but the reason (design-deltas 464).
+    const accepted = rewordedRows(drawnNoted, [
+      [
+        "No weather came with this run, so no band record moved.",
+        "The Call can't use this run without weather.",
+      ],
+    ]);
+    expect(await signatureOf(page, '[data-slot="noted"]')).toEqual(accepted);
     const fill = await noted.evaluate(
       (element) => getComputedStyle(element).backgroundColor,
     );

@@ -47,7 +47,7 @@ import {
   NOW,
   resetSafetyTables,
 } from "./helpers";
-import { oweInCore } from "../queue-fakes";
+import { oweInCore, oweInCoreWhere } from "../queue-fakes";
 import { outboxHandlers as registryWith } from "../../src/modules/dispatch/outbox-handlers";
 import { captureException } from "../../src/modules/ops/sentry";
 import { purgePublicPages } from "../operator-purge";
@@ -298,7 +298,9 @@ describe("deleting an entry", () => {
       .from(reviewQueue)
       .where(eq(reviewQueue.subjectId, entryId));
     expect(queued).toMatchObject({ status: "removed", resolvedBy: userId });
-    expect(await reconcileUnhiddenReports(oweInCore, noPurge)).toStrictEqual({
+    expect(
+      await reconcileUnhiddenReports(oweInCoreWhere, noPurge),
+    ).toStrictEqual({
       found: 0,
       hidden: 0,
     });
