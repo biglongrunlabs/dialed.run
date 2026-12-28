@@ -46,7 +46,14 @@ const MESSAGES: Readonly<Record<Outcome, string>> = {
  */
 export function Takedown({
   takeDown,
-}: Readonly<{ takeDown: TakeDown }>): JSX.Element {
+  onAnswered,
+}: Readonly<{
+  takeDown: TakeDown;
+  /**
+  The Desk answered, so the page's lists, its copyright holds above all, are read again.
+  */
+  onAnswered: () => void;
+}>): JSX.Element {
   // Nothing chosen is `undefined`, which the schema refuses with its own
   // message; the select sees it as the "—" option's value.
   const [subjectType, setSubjectType] = useState<Subject | undefined>();
@@ -71,6 +78,7 @@ export function Takedown({
     onSuccess: ({ outcome }) => {
       setSaid(takedownMessage(outcome));
       rotate();
+      onAnswered();
     },
     successMessage: "Takedown sent.",
     labels: {
