@@ -4,6 +4,7 @@ public import DialedPlatform
 public import Foundation
 public import Observation
 import DialedAPI
+import DialedDomain
 
 /// A photo that waits to be sent.
 public struct QueuedPhoto: Identifiable, Sendable {
@@ -73,22 +74,26 @@ public final class PhotoQueue {
     }
     isSending = true
     defer { isSending = false }
+    let typist = drafts.typist
     // Called off, or signed out instead: they stay, with nothing said.
-    return await (try? drafts.sending { try await sendEach(to: target) }) ?? false
+    return await (try? drafts.sending { try await sendEach(to: target, for: typist) }) ?? false
   }
 
   /// The same for photos that go up with what they belong to, in one `sending`
   /// of the caller's. It throws where the session is over, and all of it is
-  /// then sent again.
+  /// then sent again, or a `CancellationError` once the runner signed out.
   public func sendAlong(to target: PhotoTarget) async throws -> Bool {
     isSending = true
     defer { isSending = false }
-    return try await sendEach(to: target)
+    return try await sendEach(to: target, for: drafts.typist)
   }
 
-  private func sendEach(to target: PhotoTarget) async throws -> Bool {
+  private func sendEach(
+    to target: PhotoTarget, for typist: Drafts.Typist
+  ) async throws -> Bool {
     refusal = nil
     for queued in photos {
+      try drafts.check(typist)
       guard try await send(queued, to: target) else { break }
     }
     return photos.isEmpty
@@ -100,7 +105,7 @@ public final class PhotoQueue {
       try await uploads.send(queued.photo, to: target, key: queued.id)
       photos.removeAll { $0.id == queued.id }
       return true
-    } catch let failure as APIFailure where failure.endsSession {
+    } catch let failure as any SessionEnding where failure.endsSession {
       throw failure
     } catch let failure as APIFailure {
       let refusal = PhotoRefusal(failure)

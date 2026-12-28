@@ -219,9 +219,10 @@ public final class AddByLinkModel {
     // What the page may still answer is left unsaid, so that its answer shows
     // on the piece when it comes.
     let unanswered = Set(GarmentField.allCases.filter(isWaiting))
+    let typist = drafts.typist
     do {
       let piece = fill.draft.piece(unanswered: unanswered)
-      let isAllSent = try await drafts.sending { try await send(piece) }
+      let isAllSent = try await drafts.sending { try await send(piece, for: typist) }
       if isAllSent {
         form.succeed(saying: CopyKey.addPiece(.added).text)
         added = saved
@@ -237,8 +238,9 @@ public final class AddByLinkModel {
     }
   }
 
-  /// The piece, and then its photo. A piece that is saved is not sent again.
-  private func send(_ piece: NewPiece) async throws -> Bool {
+  /// The piece, and then its photo. A piece that is saved is not sent again,
+  /// and no photo goes after its runner signed out.
+  private func send(_ piece: NewPiece, for typist: Drafts.Typist) async throws -> Bool {
     if isDiscarded {
       throw CancellationError()
     }
@@ -252,6 +254,7 @@ public final class AddByLinkModel {
     if isDiscarded {
       throw CancellationError()
     }
+    try drafts.check(typist)
     return try await photo.along(id)
   }
 

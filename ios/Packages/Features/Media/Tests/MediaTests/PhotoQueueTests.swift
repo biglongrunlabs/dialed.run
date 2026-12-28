@@ -186,6 +186,24 @@ final class PhotoQueueTests {
     #expect(queue.refusal == nil && !queue.isSending)
   }
 
+  @Test func `one sent as the sign-in changes is sent again with its key`() async throws {
+    let queue = try await filled(2)
+    answer(SignInChanged())
+    lapsed = { $0.loggedInAgain() }
+    #expect(await queue.send(to: .piece(id: "P1")))
+    #expect(sent == ["K1:1", "K1:1", "K2:2"])
+    #expect(queue.photos.isEmpty && queue.refusal == nil)
+  }
+
+  @Test func `sent along with a piece, a changed sign-in is for the whole of it`() async throws {
+    let queue = try await filled(2)
+    answer(nil, SignInChanged())
+    await #expect(throws: SignInChanged()) { try await queue.sendAlong(to: .piece(id: "P1")) }
+    #expect(sent == ["K1:1", "K2:2"])
+    #expect(queue.photos.map(\.id) == ["K2"])
+    #expect(queue.refusal == nil && !queue.isSending)
+  }
+
   @Test func `sent along with a piece, the session's end is for the whole of it`() async throws {
     let queue = try await filled(2)
     answer(nil, refused("AUTH_REQUIRED"))
@@ -194,6 +212,23 @@ final class PhotoQueueTests {
     #expect(queue.refusal == nil && !queue.isSending)
     #expect(try await queue.sendAlong(to: .piece(id: "P1")))
     #expect(sent == ["K1:1", "K2:2", "K2:2"])
+  }
+
+  @Test(arguments: [false, true])
+  func `signing out while one is on its way sends no other`(isAlong: Bool) async throws {
+    let queue = try await filled(3)
+    let drafts = drafts
+    uploads.state.withLock { $0.during = { await drafts.abandon() } }
+    if isAlong {
+      await #expect(throws: CancellationError.self) {
+        try await queue.sendAlong(to: .piece(id: "P1"))
+      }
+    } else {
+      #expect(await !queue.send(to: .kit(id: "E1")))
+    }
+    #expect(sent == ["K1:1"])
+    #expect(queue.photos.map(\.id) == ["K2", "K3"])
+    #expect(queue.refusal == nil && !queue.isSending)
   }
 
   @Test func `one called off stays, with nothing said`() async throws {

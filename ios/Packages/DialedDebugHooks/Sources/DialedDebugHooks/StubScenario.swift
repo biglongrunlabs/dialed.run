@@ -99,6 +99,8 @@
     case photoSending
     /// The session is over when the photo is sent, and Log in brings it back.
     case photoSessionEnds
+    /// The jacket's photo is another one by the time it is removed.
+    case photoReplaced
 
     var startsSignedIn: Bool {
       switch self {
@@ -110,7 +112,7 @@
 
     var pieces: [ClosetPiece] {
       switch self {
-      case .closetComesBack, .closetFull: Self.full
+      case .closetComesBack, .closetFull, .photoReplaced: Self.full
       case .closetEmpty: []
       case .closetUntested: Self.full.filter(\.isGeneric)
       default: Array(Self.full.prefix(1))
@@ -127,6 +129,15 @@
 
     static let units = Units(temperature: .fahrenheit, distance: .miles)
 
+    static func jacket(photo: ClosetPiece.Photo?) -> ClosetPiece {
+      ClosetPiece(
+        id: "3", name: "Houdini Jacket", brand: "Patagonia", category: "top", type: "jacket",
+        group: "outer", isRetired: false, isGeneric: false, isReading: true, worksAt: nil,
+        record: .init(runs: 2, judged: 1, dialed: 1, warm: 0, cold: 0, metres: 12070),
+        photo: photo
+      )
+    }
+
     private static let full = [
       ClosetPiece(
         id: "1", name: "Rover Half-zip", brand: "Janji", category: "top", type: "halfZip",
@@ -138,12 +149,7 @@
         id: "2", name: "Tee", brand: nil, category: "top", type: nil, group: "tops",
         isRetired: false, isGeneric: true, isReading: false, worksAt: nil, record: nil, photo: nil
       ),
-      ClosetPiece(
-        id: "3", name: "Houdini Jacket", brand: "Patagonia", category: "top", type: "jacket",
-        group: "outer", isRetired: false, isGeneric: false, isReading: true, worksAt: nil,
-        record: .init(runs: 2, judged: 1, dialed: 1, warm: 0, cold: 0, metres: 12070),
-        photo: .init(version: "1", isChecking: true)
-      ),
+      jacket(photo: .init(version: "1", isChecking: true)),
       ClosetPiece(
         id: "4", name: "Pegasus 41", brand: "Nike", category: "shoes", type: "shoes",
         group: "shoes", isRetired: true, isGeneric: false, isReading: false, worksAt: nil,

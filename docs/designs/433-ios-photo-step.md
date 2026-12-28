@@ -58,7 +58,10 @@ flowchart LR
   first. A piece with none has the form's "Add a photo". A photo goes up as soon as
   its blur is checked. One that did not go says so in the website's words, "Your old
   photo stays." where there is one. Remove names the version on screen, so one put on
-  since is not taken off: the page is read again first.
+  since is not taken off: the question closes with no message, and the page is read
+  again to show it. VoiceOver goes back to Remove, which opened the question
+  and stays where it was; if the photo is gone, Add a photo is in its place. Read
+  from the code, for a check on an iPhone to confirm.
 - **Refusals** in the website's words: over 10 MB, 50 in a day, ten still being
   checked. A dropped connection can be tried again; a refused photo can't.
 - **`-FakeCamera`** and **`-FakeFaces`** in `DialedDebugHooks` answer for the camera
@@ -85,7 +88,8 @@ The kit's row is 32c's screen: it gets the step and the queue.
   refusal, one of several failing), `PhotoStepModelTests`,
   `PhotoUploadTests` (the form that is sent, its key, a refusal's code).
 - `PiecePhotoModelTests`: sent, failed, left, removed, a photo changed since, a
-  piece that is gone. `PieceScreenTests`: Remove asks first; a piece with no photo.
+  piece that is gone. `PieceScreenTests`: Remove asks first; a photo
+  replaced since; a piece with no photo.
 - `PhotoPipelineTests` (hosted): Apple's detector finds a drawn face where it is, on
   a whole photo and on a tile. No picture is of a person.
 - `PhotoScreenTests`: found, nothing found, couldn't look, blur off, failed, camera

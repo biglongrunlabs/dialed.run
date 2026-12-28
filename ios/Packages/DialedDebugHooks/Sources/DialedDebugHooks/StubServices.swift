@@ -21,6 +21,8 @@
     let adds = Asks()
     /// The tries to send a photo.
     let sends = Asks()
+    /// The tries to remove one.
+    let removals = Asks()
     private let gates = Asks()
 
     init(scenario: StubScenario, sessions: SessionStore) {
@@ -136,7 +138,8 @@
     }
 
     func piece(_ id: String) async throws -> PieceDetail {
-      guard let piece = scenario.pieces.first(where: { $0.id == id }) else {
+      let pieces = [changedPiece].compactMap(\.self) + scenario.pieces
+      guard let piece = pieces.first(where: { $0.id == id }) else {
         throw refusal("NOT_FOUND")
       }
       return try await scenario.detail(of: piece)

@@ -91,7 +91,23 @@
   }
 
   extension StubServices {
-    func removePhoto(ofPiece _: String, version _: String) async throws {}
+    func removePhoto(ofPiece _: String, version: String) async throws {
+      guard scenario == .photoReplaced else { return }
+      _ = removals.add()
+      if version == "1" {
+        throw refusal("CONFLICT")
+      }
+    }
+
+    /// The jacket once its photo was removed: with the newer one, which has been
+    /// checked, and then with none.
+    var changedPiece: ClosetPiece? {
+      switch removals.count {
+      case 0: nil
+      case 1: StubScenario.jacket(photo: .init(version: "2", isChecking: false))
+      default: StubScenario.jacket(photo: nil)
+      }
+    }
 
     func send(_: BlurredPhoto, to _: PhotoTarget, key _: String) async throws {
       let isFirst = sends.add() == 1

@@ -77,8 +77,9 @@ public final class PiecePhotoModel {
   }
 
   private func refuse(_ failure: APIFailure) async {
-    if case let .refused(problem) = failure, problem.code == .notFound {
-      // The piece is gone, which its page says.
+    if case let .refused(problem) = failure, [.notFound, .conflict].contains(problem.code) {
+      // The piece is gone, or another photo was put on since. Its page shows
+      // either, and a photo is removed only once it was seen.
       close()
       await changed()
       return
@@ -89,9 +90,5 @@ public final class PiecePhotoModel {
       return
     }
     removing.fail(because: cause.text)
-    if case let .refused(problem) = failure, problem.code == .conflict {
-      // Another was put on since: the next press removes the one then shown.
-      await changed()
-    }
   }
 }

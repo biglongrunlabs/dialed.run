@@ -152,16 +152,9 @@ final class PiecePhotoModelTests {
     #expect(reads == 0)
   }
 
-  @Test func `one put on since is shown before the next press`() async {
-    fail(refused("CONFLICT"))
-    let model = await removing()
-    #expect(model.isAsking)
-    #expect(model.removing.failure != nil)
-    #expect(reads == 1)
-  }
-
-  @Test func `a piece that is gone is its page's to say`() async {
-    fail(refused("NOT_FOUND"))
+  @Test(arguments: ["CONFLICT", "NOT_FOUND"])
+  func `another photo, or no piece, is its page's to show`(code: String) async {
+    fail(refused(code))
     let model = await removing()
     #expect(!model.isAsking)
     #expect(model.removing.failure == nil)

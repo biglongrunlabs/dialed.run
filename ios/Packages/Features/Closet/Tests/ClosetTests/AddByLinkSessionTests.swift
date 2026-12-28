@@ -113,6 +113,24 @@ final class AddByLinkSessionTests {
     #expect(!model.form.isSending && model.form.landing == nil)
   }
 
+  @Test func `signed out while the piece is on its way, its photo is not sent`() async {
+    var sentTo: [String] = []
+    photo = AddedPhoto(
+      along: { piece in
+        sentTo.append(piece)
+        return true
+      },
+      alone: { _ in false }
+    )
+    let model = make()
+    let drafts = drafts
+    service.tell { $0.during = { await drafts.abandon() } }
+    await model.submit()
+    #expect(service.state.withLock(\.added).count == 1)
+    #expect(sentTo.isEmpty)
+    #expect(model.added == nil && !model.form.isSending)
+  }
+
   @Test func `discarded while the piece is on its way, its photo is not sent`() async {
     var sentTo: [String] = []
     photo = AddedPhoto(

@@ -66,6 +66,24 @@ final class PieceScreenTests: XCTestCase {
   }
 
   @MainActor
+  func testAPhotoPutOnSinceIsShownAndNotRemoved() {
+    let page = open("Patagonia Houdini Jacket", in: "photoReplaced")
+    expect(page.text(containing: "Being checked"), "the photo that was there")
+    page.button("Remove").tap()
+    page.button("Remove photo").tap()
+    XCTAssertTrue(page.button("Keep it").waitForNonExistence(timeout: .change), "the sheet closed")
+    XCTAssertTrue(
+      page.text(containing: "Being checked").waitForNonExistence(timeout: .change), "the newer photo"
+    )
+    keepScreenshot(of: page.app, "the newer photo")
+    page.button("Remove").tap()
+    expect(page.button("Keep it"), "it asks again")
+    XCTAssertFalse(page.text(containing: "Our end failed.").exists)
+    page.button("Remove photo").tap()
+    expect(page.button("Add a photo"), "the newer photo is off")
+  }
+
+  @MainActor
   func testAPieceWithNoPhotoOffersOne() {
     let page = open("Janji Rover Half-zip", in: "closetFull")
     expect(page.button("Add a photo"), "the way to add one")

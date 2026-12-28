@@ -25,6 +25,11 @@ public final class Drafts {
     case gate
   }
 
+  /// Who is typing. Logging in again is still them, and signing out is not.
+  public struct Typist: Sendable {
+    fileprivate let era: Int
+  }
+
   private struct Place {
     weak var hold: DraftHold?
   }
@@ -98,6 +103,18 @@ public final class Drafts {
     } catch let failure as any SessionEnding where failure.endsSession {
       guard await isBack(era: sentIn, logIns: sentAfter) else { throw CancellationError() }
       return try await sending(action)
+    }
+  }
+
+  public var typist: Typist {
+    Typist(era: era)
+  }
+
+  /// For something sent in parts, before each: throws a `CancellationError`
+  /// where whoever started it is gone.
+  public func check(_ typist: Typist) throws {
+    if typist.era != era {
+      throw CancellationError()
     }
   }
 
