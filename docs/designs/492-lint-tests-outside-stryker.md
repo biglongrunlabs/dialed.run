@@ -3,10 +3,13 @@
 **Change.** Under Stryker, vitest's `node` project leaves out `test/eslint/**`
 and `test/lint/**`. `npm test` and CI's test jobs run them as before.
 
-**Why.** Mutation jobs have been losing their runners. In the three lost jobs
+**Why.** Mutation jobs have been losing their runners. In all four lost jobs
 whose logs kept a test process's last output (`lib/dates` twice,
-`lib/contracts/age` once), the process killed for memory had just run
-`test/eslint/measures-door.node.test.ts`, for 34 to 61 seconds. That test
+`lib/contracts/age` and `lib/contracts/products` once each), a process that
+was stopped had just run `test/eslint/measures-door.node.test.ts`, for 34 to
+61 seconds. In the first three it was the process that was killed (SIGKILL).
+In `products` it was one stopped with SIGTERM as the job shut down, and the
+killed process's output shows only an ordinary test. `measures-door`
 builds the typed program of the whole repo. In a runner test on 2026-12-27,
 one Stryker process went from about 1.5 GB to 4.1 GB and back to 1.8 GB in
 the first 45 seconds of its first suite run. Four run at once on a 16 GB
@@ -45,9 +48,16 @@ narrowed vitest's `include` instead.
 **Precedent.** The `acceptance` project is left out under Stryker the same
 way (design 282).
 
-**Alternatives.** Three processes instead of four (design 491) leaves less
-room to spare and makes every shard slower; it stays available if this is not
-enough.
+**Alternatives.**
+
+- Three processes instead of four leaves less room to spare and makes every
+  shard slower; it stays available if this is not enough.
+- Linting a small sample project instead of the whole repo would make the
+  tests light everywhere. It means changing up to 12 test files, and they
+  would no longer check the rules against the real code.
+- Bigger runners would have the room, but they are paid, and each job would
+  still spend time and memory on tests that, as measured above, kill nothing
+  the other tests miss.
 
 **Test.** `test/architecture/lint-tests-outside-stryker.node.test.ts` fails if
 a test that lints is added outside the two folders, or the exclusion goes.
