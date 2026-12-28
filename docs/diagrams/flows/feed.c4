@@ -1,6 +1,7 @@
-views {
+views '3. A runner\'s core flows' {
   dynamic view followingStory {
     title 'The Following feed is read'
+    order 4
 
     include
       runner with {
@@ -85,6 +86,7 @@ views {
 
   dynamic view feedPhotoStory {
     title 'A feed card\'s photo is fetched'
+    order 5
 
     include
       runner with {
@@ -127,6 +129,7 @@ views {
 
   dynamic view consensusStory {
     title 'What other runners wore in these conditions'
+    order 6
 
     include
       runner with {
@@ -216,6 +219,7 @@ views {
 
   dynamic view conditionsCityStory {
     title 'A runner saves a city on Conditions'
+    order 7
 
     include
       runner with {
@@ -284,9 +288,12 @@ views {
       navigateTo conditionsCityRecovery
     }
   }
+}
 
+views '3. A runner\'s core flows / When a step is lost' {
   dynamic view conditionsCityRecovery {
     title 'When a saved place\'s time zone is not filled'
+    order 3
 
     include
       cf.coreDb with {

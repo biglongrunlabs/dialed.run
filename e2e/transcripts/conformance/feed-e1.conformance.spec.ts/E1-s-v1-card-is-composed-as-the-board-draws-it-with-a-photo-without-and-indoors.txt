@@ -20,9 +20,9 @@ end of link, @e#_runner_# :when Verdict: Dialed #.# miles # degrees, clear
 link, Weather data provided by Visual Crossing
 Visual Crossing
 end of link, Weather data provided by Visual Crossing
-button, Useful, @e#_runner_#’s run, not pressed
+button, Useful, @e#_runner_#’s run, :when, not pressed
 Useful
-end of button, Useful, @e#_runner_#’s run, not pressed
+end of button, Useful, @e#_runner_#’s run, :when, not pressed
 end of article
 article
 link, @e#_runner_# :when Verdict: A bit warm #.# miles # degrees, clear
@@ -33,9 +33,9 @@ A bit warm
 #.# miles
 # degrees, clear
 end of link, @e#_runner_# :when Verdict: A bit warm #.# miles # degrees, clear
-button, Useful, @e#_runner_#’s run, not pressed
+button, Useful, @e#_runner_#’s run, :when, not pressed
 Useful
-end of button, Useful, @e#_runner_#’s run, not pressed
+end of button, Useful, @e#_runner_#’s run, :when, not pressed
 end of article
 article
 link, @e#_runner_# :when Verdict: Dialed #.# miles Indoor
@@ -46,9 +46,9 @@ Dialed
 #.# miles
 Indoor
 end of link, @e#_runner_# :when Verdict: Dialed #.# miles Indoor
-button, Useful, @e#_runner_#’s run, not pressed
+button, Useful, @e#_runner_#’s run, :when, not pressed
 Useful
-end of button, Useful, @e#_runner_#’s run, not pressed
+end of button, Useful, @e#_runner_#’s run, :when, not pressed
 end of article
 end of main
 navigation, Main
