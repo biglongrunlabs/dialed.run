@@ -227,7 +227,11 @@ async function columnsOf(page: Page): Promise<number> {
     );
 }
 
-async function seedGarments(count: number): Promise<void> {
+/**
+ * `from` numbers the first, so pieces seeded in turns have names of their
+ * own: three called one thing are heard as one (#1585).
+ */
+async function seedGarments(count: number, from = 0): Promise<void> {
   const createdAt = nowSeconds();
   const userId = closetOwner();
   await withLocalDb(async ({ core }) => {
@@ -236,7 +240,7 @@ async function seedGarments(count: number): Promise<void> {
         id: newUlid(),
         userId,
         category: "top" as const,
-        name: `Row tile ${String(index)}`,
+        name: `Row tile ${String(from + index)}`,
         createdAt,
       })),
     );
@@ -264,7 +268,7 @@ test("the Add tile follows the last tile, or is one 56-tall row when the count f
   expect(beside.add).toBeCloseTo(beside.garment, 0);
 
   // Two fill the phone's row: Add is the row under them.
-  await seedGarments(1);
+  await seedGarments(1, 1);
   const phoneRow = await tileHeights(page);
   expect(phoneRow.add).toBeCloseTo(56, 0);
   expect(phoneRow.addWidth).toBeCloseTo(phoneRow.gridWidth, 0);
@@ -274,13 +278,13 @@ test("the Add tile follows the last tile, or is one 56-tall row when the count f
   await page.goto("/closet");
   const columns = await columnsOf(page);
   expect(columns).toBeGreaterThan(2);
-  await seedGarments(columns - 2);
+  await seedGarments(columns - 2, 2);
   const deskRow = await tileHeights(page);
   expect(deskRow.add).toBeCloseTo(56, 0);
   expect(deskRow.addWidth).toBeCloseTo(deskRow.gridWidth, 0);
 
   // One garment more starts a row with room: Add is a tile beside it.
-  await seedGarments(1);
+  await seedGarments(1, columns);
   const shared = await tileHeights(page);
   expect(shared.add).toBeCloseTo(shared.garment, 0);
   expect(shared.addWidth).toBeLessThan(shared.gridWidth / 2);

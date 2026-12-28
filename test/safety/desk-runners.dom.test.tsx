@@ -496,6 +496,16 @@ describe("selecting a runner", () => {
     );
   });
 
+  it("describes a runner with no handle by their email, and no other (#1585)", async () => {
+    await renderDesk();
+    expect(
+      screen.getByRole("button", { name: "—" }),
+    ).toHaveAccessibleDescription("bo@example.com");
+    expect(screen.getByRole("button", { name: "@ada" })).not.toHaveAttribute(
+      "aria-describedby",
+    );
+  });
+
   it("names a runner with no handle by their email", async () => {
     const user = userEvent.setup();
     await renderDesk();

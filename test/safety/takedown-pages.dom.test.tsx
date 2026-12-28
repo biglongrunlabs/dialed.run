@@ -1063,7 +1063,7 @@ describe("Review · removal requests", () => {
     }
   });
 
-  it("describes each decision by its own request's head, heard (#1125)", async () => {
+  it("describes each decision, and the way to the kit, by its own request's head, when it is due and who filed it (#1125, #1585)", async () => {
     await renderWithRouter(
       <RemovalRequests
         onChanged={vi.fn()}
@@ -1074,6 +1074,7 @@ describe("Review · removal requests", () => {
             id: "01JREQUEST0000000000000002",
             subject: undefined,
             holdState: undefined,
+            requesterEmail: "ann@example.com",
           }),
         ]}
         decide={vi.fn<DecideFn>()}
@@ -1084,8 +1085,8 @@ describe("Review · removal requests", () => {
       .getAllByRole("listitem")
       .filter((row) => row.dataset.part === "removal-request");
     const heads = [
-      `entry, ${ENTRY_SHORT}, @tomasz_k. From the takedown form.`,
-      "An outside link. From the takedown form.",
+      `entry, ${ENTRY_SHORT}, @tomasz_k. From the takedown form. due in 1 hour sam@example.com`,
+      "An outside link. From the takedown form. due in 1 hour ann@example.com",
     ];
     expect(bars).toHaveLength(heads.length);
     for (const [index, row] of bars.entries()) {
@@ -1095,7 +1096,31 @@ describe("Review · removal requests", () => {
         ).toHaveAccessibleDescription(heads[index] ?? "");
       }
     }
+    expect(
+      screen.getByRole("link", { name: "Open the kit" }),
+    ).toHaveAccessibleDescription(heads[0] ?? "");
   });
+
+  it.each(["Decline", "Block and decline all"])(
+    "describes the answer to %s as the press that asked (#1585)",
+    async (name) => {
+      await renderWithRouter(
+        <RemovalRequests
+          onChanged={vi.fn()}
+          asOf={0}
+          requests={[pending({ holdState: undefined })]}
+          decide={vi.fn<DecideFn>()}
+          block={vi.fn<BlockFn>()}
+        />,
+      );
+      const user = userEvent.setup();
+      await user.click(screen.getByRole("button", { name }));
+      expect(screen.getByRole("button", { name: "Cancel" })).toBeVisible();
+      expect(screen.getByRole("button", { name })).toHaveAccessibleDescription(
+        `entry, ${ENTRY_SHORT}. From the takedown form. due in 1 hour sam@example.com`,
+      );
+    },
+  );
 
   it("puts a failed Take it down's band above the bar, the bar still one row (P3-01)", async () => {
     const decide = vi

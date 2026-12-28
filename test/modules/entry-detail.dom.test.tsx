@@ -1126,6 +1126,18 @@ describe("EntryDetail: the owner meta (round 41 #86a)", () => {
     );
   });
 
+  it("describes Change by who sees the kit now (#1585)", async () => {
+    await renderFeedScreen(
+      detail({
+        overrides: { audience: "world" },
+        options: { viewerId: OWNER },
+      }),
+    );
+    expect(
+      screen.getByRole("link", { name: "Change" }),
+    ).toHaveAccessibleDescription("Seen by Public");
+  });
+
   it("copies the kit's absolute /k address on the runner's host, and says so", async () => {
     const user = userEvent.setup();
     await renderFeedScreen(

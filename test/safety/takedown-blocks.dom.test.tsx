@@ -72,6 +72,29 @@ describe("Review · Blocked", () => {
     ]);
   });
 
+  it("describes Unblock, and the question's, by the block's line (#1585)", async () => {
+    render(
+      <TakedownBlocks
+        blocks={[address, network]}
+        unblock={vi.fn<UnblockFn>()}
+      />,
+    );
+    const user = userEvent.setup();
+    const abouts = [
+      "r@example.com, blocked Jan 15",
+      "from a request by r@example.com, blocked Jan 15",
+    ];
+    for (const [index, about] of abouts.entries()) {
+      const row = within(rows()[index] ?? document.body);
+      const unblock = row.getByRole("button", { name: "Unblock" });
+      expect(unblock).toHaveAccessibleDescription(about);
+      await user.click(unblock);
+      expect(
+        row.getByRole("button", { name: "Unblock" }),
+      ).toHaveAccessibleDescription(about);
+    }
+  });
+
   it("asks before it unblocks, can be cancelled, and says it is unblocked", async () => {
     const unblock = vi
       .fn<UnblockFn>()

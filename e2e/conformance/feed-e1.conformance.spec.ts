@@ -118,7 +118,8 @@ test("E1's v1 card is composed as the board draws it, with a photo, without, and
   // by then its hour's weather has settled. The seeded runs have no zone of
   // their own, so each card reads in its runner's saved place (#925): a
   // zone where now is at least six hours from midnight, so the runs are
-  // today whatever the clock.
+  // today whatever the clock. They are an hour apart, so what each card's
+  // Useful says of its run is its own (#1585).
   const startedAt = nowSeconds() - 3 * 3600;
   const runner = await seedRunner(
     rows,
@@ -135,14 +136,14 @@ test("E1's v1 card is composed as the board draws it, with a photo, without, and
   const noPhoto = await seedEntry(rows, {
     userId: runner,
     place: { lat: 61.38, lng: 12.41 },
-    startedAt: startedAt - 60,
+    startedAt: startedAt - 3600,
     feelsLikeC: 8,
     verdict: 1,
   });
   const indoor = await seedEntry(rows, {
     userId: runner,
     place: { lat: 61.39, lng: 12.41 },
-    startedAt: startedAt - 120,
+    startedAt: startedAt - 2 * 3600,
     verdict: 0,
     isIndoor: true,
   });
