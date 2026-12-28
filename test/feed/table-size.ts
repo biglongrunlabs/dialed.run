@@ -28,8 +28,7 @@ import {
 import { newUlid } from "../../src/lib/ids";
 import { inBatches } from "../../e2e/audit/batching";
 import { core, measure, type Measured } from "./feed-scaling";
-import { deleteAllFrom, NOW, resetTables } from "./helpers";
-import { HOUR } from "./scaling-fixture";
+import { deleteAllFrom, NOW, resetTables, SETTLED_AGO } from "./helpers";
 
 /**
 How many other runners a table-size test seeds beside the reading runner.
@@ -82,8 +81,8 @@ interface OtherRunners {
 /**
  * `count` other runners, each a confirmed account with a handle under
  * `handlePrefix`, one garment, and one PUBLIC kit (inside every shared
- * and public index's partial condition) on a run an hour before
- * `NOW` at `ELSEWHERE`, judged in its band (`run_conditions`) — with a tag,
+ * and public index's partial condition) on a run `SETTLED_AGO`
+ * before `NOW` at `ELSEWHERE`, judged in its band (`run_conditions`) — with a tag,
  * a passed photo, a Useful from the next runner, and a follow of the next
  * runner. Every table a feed, profile or consensus read touches grows by
  * `count`, and none of it is the reading runner's or their followees'.
@@ -92,7 +91,7 @@ export async function seedOtherRunners(
   count = OTHER_RUNNERS,
   handlePrefix = "zz_other_",
 ): Promise<OtherRunners> {
-  const at = NOW - HOUR;
+  const at = NOW - SETTLED_AGO;
   const joined = new Date(NOW * 1000);
   const people = Array.from({ length: count }, () => {
     const userId = newUlid();

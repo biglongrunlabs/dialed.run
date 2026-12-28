@@ -288,7 +288,7 @@ views {
         A band settles the run as `manual`, and nothing is fetched over it.
       '''
     }
-    // source: src/modules/weather/attach.ts resolveAndAttach, sampleRunHours, settlesAt, SETTLE_MARGIN_SECONDS; src/modules/weather/budget.ts runnerWeatherBudget, WEATHER_CALLS_PER_DAY; src/modules/weather/store.ts MAX_SAMPLED_HOURS; src/modules/weather/provider/visual-crossing.ts TIMEOUT_MS, ANSWER_MAX_BYTES
+    // source: src/modules/weather/attach.ts resolveAndAttach, sampleRunHours; src/modules/weather/settles.ts settlesAt, SETTLE_MARGIN_SECONDS; src/modules/weather/budget.ts runnerWeatherBudget, WEATHER_CALLS_PER_DAY; src/modules/weather/store.ts MAX_SAMPLED_HOURS; src/modules/weather/provider/visual-crossing.ts TIMEOUT_MS, ANSWER_MAX_BYTES
     cf.app.weather -> provider 'asks for the finished hours' {
       notes '''
         **Timing boundary: an hour is asked for once, two hours after it ends.** The cache is shared and never refreshed, so only settled hours are fetched.
