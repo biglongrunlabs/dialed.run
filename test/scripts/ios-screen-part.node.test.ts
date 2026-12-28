@@ -25,7 +25,7 @@ function part(name: string) {
   const { status, stdout } = spawnSync(
     "/bin/sh",
     ["ios/scripts/screen-part", name],
-    { encoding: "utf8" },
+    { encoding: "utf8", timeout: 60_000, killSignal: "SIGKILL" },
   );
   return { status, lines: stdout.split("\n").filter(Boolean) };
 }
