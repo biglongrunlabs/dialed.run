@@ -54,6 +54,22 @@ public extension View {
       Button(CopyKey.action(.keepEditing).text) {}
     }
   }
+
+  /// Asks before signing out loses something, in the system's own action sheet.
+  /// `cost` is what is lost.
+  func asksToSignOut(
+    losing cost: CopyKey, isPresented: Binding<Bool>, signOut: @escaping () -> Void
+  ) -> some View {
+    confirmationDialog(
+      CopyKey.action(.signOutQuestion).text, isPresented: isPresented, titleVisibility: .visible
+    ) {
+      Button(CopyKey.action(.signOut).text, role: .destructive, action: signOut)
+      // Not `.cancel`, for the same reason.
+      Button(CopyKey.auth(.cancel).text) {}
+    } message: {
+      Text(verbatim: cost.text)
+    }
+  }
 }
 
 private struct ConfirmBody: View {

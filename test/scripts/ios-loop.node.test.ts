@@ -532,6 +532,48 @@ describe("the simulator tiers", () => {
     ).toStrictEqual([]);
   });
 
+  it.each([
+    ["never set", undefined, "0"],
+    ["off", "0\n", "0"],
+    ["on", "1\n", "0"],
+    ["never set, and the tests fail", undefined, "70"],
+    ["off, and the tests fail", "0\n", "70"],
+  ])(
+    "test-hosted has the screen read, and puts the setting back: %s",
+    (_, before, exit) => {
+      const machine = machineWithLane();
+      machine.write("bundle/tests.json", PASSING);
+      command(machine, "build");
+      if (before !== undefined) machine.write("reading", before);
+      machine.write("xcode-exit", exit);
+      command(machine, "test-hosted");
+      expect(testRuns(machine)).toHaveLength(1);
+      expect(callsOf(machine, "reading").at(-1)).toBe("reading 1");
+      const file = path.join(machine.directory, "reading");
+      expect(existsSync(file) ? readFileSync(file, "utf8") : undefined).toBe(
+        before,
+      );
+    },
+  );
+
+  it("runs no hosted test when the screen cannot be read", () => {
+    const machine = machineWithLane();
+    machine.write("bundle/tests.json", PASSING);
+    machine.flag("no-reading", true);
+    const run = command(machine, "test-hosted");
+    expect(run.status).toBe(3);
+    expect(run.out).toContain("reading could not be turned on");
+    expect(testRuns(machine)).toStrictEqual([]);
+  });
+
+  it("leaves the setting to XCTest for the screen tests", () => {
+    const machine = machineWithLane();
+    machine.write("bundle/tests.json", PASSING);
+    command(machine, "test-screens");
+    expect(testRuns(machine)).toHaveLength(1);
+    expect(callsOf(machine, "reading").at(-1)).toBe("reading unset");
+  });
+
   it("prints each failure with its file and line and exits 1", () => {
     const machine = machineWithLane();
     machine.write("bundle/tests.json", fixture(SCREENS));

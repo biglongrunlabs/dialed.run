@@ -8,6 +8,7 @@ import type {
   apiCallSchema,
   callQueryShape,
 } from "../../lib/contracts/api-v1/call";
+import { CALL_VERDICT_THRESHOLD } from "../../lib/contracts/profile";
 import type { ApiSession } from "../../lib/contracts/api-v1/sessions";
 import { callTabNow } from "../call/ops";
 
@@ -20,7 +21,10 @@ export function callOf(tab: Tab): WireCall {
   if (tab.state === "count" && header.kind === "count") {
     const { title, remaining, noun } = header;
     const { state, hasVerdicts } = tab;
-    return { data: { state, title, remaining, noun, hasVerdicts, coverage } };
+    const threshold = CALL_VERDICT_THRESHOLD;
+    return {
+      data: { state, title, remaining, threshold, noun, hasVerdicts, coverage },
+    };
   }
   if (tab.state === "call" && header.kind === "call") {
     const { state, day, at, usual, effort, reading, runners } = tab;

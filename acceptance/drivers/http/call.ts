@@ -11,7 +11,9 @@ export function appCall(read: Read, inProcess: CallPort): CallPort {
     ...inProcess,
     verdictsToGo: async () => {
       const { data } = apiCallSchema().parse(await read("/v1/call"));
-      return data.state === "count" ? data.remaining : undefined;
+      return data.state === "count"
+        ? { left: data.remaining, of: data.threshold }
+        : undefined;
     },
   };
 }

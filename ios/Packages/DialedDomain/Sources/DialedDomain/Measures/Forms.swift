@@ -13,6 +13,14 @@ public struct Forms: Equatable, Sendable {
   public init(_ words: String) {
     self.init(shown: words, said: words)
   }
+
+  /// Several on one line: a dot is drawn between them, and a comma said.
+  public init(joining parts: [Forms]) {
+    self.init(
+      shown: parts.map(\.shown).joined(separator: " · "),
+      said: parts.map(\.said).joined(separator: ", ")
+    )
+  }
 }
 
 /// The words and signs every measure shares.
@@ -35,6 +43,12 @@ enum Wording {
   /// "1 minute", "2 minutes".
   static func counted(_ count: Int, _ noun: String) -> String {
     "\(count) \(noun)\(count == 1 ? "" : "s")"
+  }
+
+  /// "6:04 AM", whatever the phone's own clock is set to.
+  static func clock(_ hour: Int, _ minute: Int) -> String {
+    let half = hour < 12 ? "AM" : "PM"
+    return "\((hour + 11) % 12 + 1):\(padded(minute)) \(half)"
   }
 
   /// "05": two digits, for a clock's minutes and seconds.

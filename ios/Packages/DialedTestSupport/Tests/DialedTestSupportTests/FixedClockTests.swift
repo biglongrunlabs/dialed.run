@@ -20,3 +20,13 @@ struct TickingClockTests {
     #expect(clock.now() == start.addingTimeInterval(120))
   }
 }
+
+struct SettableClockTests {
+  @Test func `it reads what it was last set to`() {
+    let start = Date(timeIntervalSince1970: 1_766_275_200)
+    let clock = SettableClock(start)
+    #expect(clock.now() == start)
+    clock.time += 60
+    #expect(clock.now() == start.addingTimeInterval(60))
+  }
+}
