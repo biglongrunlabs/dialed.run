@@ -92,16 +92,20 @@ const RETRY_AFTER_S = 60;
  * A 429, with when to try again: every one says so (D-252). A refusal
  * that did not say waits the token limiter's minute.
  */
-function limited(retryAfterS = RETRY_AFTER_S): Response {
-  return problemResponse("RATE_LIMITED", {
+function limited(
+  code: "DAILY_LIMIT" | "RATE_LIMITED" = "RATE_LIMITED",
+  retryAfterS = RETRY_AFTER_S,
+  limit?: number,
+): Response {
+  return problemResponse(code, {
+    limit,
     headers: { "retry-after": String(retryAfterS) },
   });
 }
 
 /**
- * Round 70 #10's sentence for the first parameter that failed. A path's
- * first member is a parameter the row's schema declares: an unknown one
- * fails with an empty path, so no word a caller made up is ever echoed.
+ * The 400's sentence, naming the first member that failed. An unknown
+ * member fails with an empty path, so no word a caller made up is echoed.
  */
 function detailOf(issues: QueryIssues): string | undefined {
   const named = issues.find(({ path }) => path.length > 0)?.path[0];
@@ -126,9 +130,10 @@ function responseOf(result: OperationResult): Response {
     case "refused": {
       // Sign-in's refusals refused no bearer, so its 401's challenge is a
       // bare one. Only a 401 carries a challenge: the 403 none.
-      return result.code === "RATE_LIMITED"
-        ? limited(result.retryAfterS)
-        : problemResponse(result.code, { hasCredentials: false });
+      const { code, retryAfterS, limit } = result;
+      return code === "RATE_LIMITED" || code === "DAILY_LIMIT"
+        ? limited(code, retryAfterS, limit)
+        : problemResponse(code, { hasCredentials: false });
     }
     case "invalid": {
       return problemResponse("INVALID_REQUEST", {

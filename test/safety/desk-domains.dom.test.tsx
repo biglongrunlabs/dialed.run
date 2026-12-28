@@ -14,11 +14,6 @@ import { renderWithRouter } from "../modules/run-fixtures";
 import { carriedSince } from "../ui/carry-spy";
 import { drawnText, saidText } from "../modules/spoken-text";
 
-vi.mock("../../src/ui/use-form-submit", async (importOriginal) => {
-  const { spyOnCarry } = await import("../ui/carry-spy");
-  return spyOnCarry(await importOriginal());
-});
-
 /**
  * Desk · Denied domains (#1166): Deny domain with its confirm, and the
  * list with Undeny, with their server functions handed in as the route
@@ -532,6 +527,12 @@ describe("the list of denied domains", () => {
     const undeny = vi.fn(() => sent.promise);
     const { user } = await renderDomains({ undeny });
     const row = rowAt(1);
+    // Its 44 target adds no height to the domain's line (#1587).
+    expect(within(row).getByRole("button", { name: "Undeny" })).toHaveClass(
+      "target",
+      "-my-3",
+      "py-3",
+    );
     await user.click(within(row).getByRole("button", { name: "Undeny" }));
     expect(
       within(row).getByRole("button", { name: "Undenying" }),

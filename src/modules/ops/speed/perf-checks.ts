@@ -1,15 +1,14 @@
 /**
- * The daily speed checks (design 165, detection): yesterday's figure per
- * route, metric and device, from `perf_daily`, against a fixed limit and
- * against its own recent median. Pure over the rows, so a test hands in
- * the rows a day would hold.
+ * The speed checks (design 165, detection): a day's figures per route, metric
+ * and device against a fixed limit and their own recent median, and the hourly
+ * deploy and drift checks. Pure over the rows, so a test hands in its own.
  *
  * **Silent below `MIN_N`.** A percentile over a handful of page views is
  * noise, and a forged slow value for a quiet route is the abuse the
  * public beacon allows; thirty samples is the floor for either to speak.
  *
- * The thresholds are starting values (design 165, open question 4), in
- * one block, to tune once real traffic exists.
+ * The thresholds are starting values (design 165, open question 4), to tune
+ * once real traffic exists.
  */
 
 /**
@@ -41,8 +40,9 @@ export interface PerfRow extends Measured {
 export const MIN_N = 30;
 
 /**
- * How much worse than its own median a day may be, as a ratio: 1.25 is
- * "more than 25% worse".
+ * How much worse than its reference a figure may be, as a ratio: 1.25 is "more
+ * than 25% worse". The reference is the median of the days before, or the
+ * deploy before.
  */
 export const MEDIAN_TOLERANCE = 1.25;
 
@@ -80,10 +80,6 @@ function isChecked(metric: string): metric is CheckedMetric {
   return Object.hasOwn(SPEED_LIMITS, metric);
 }
 
-/**
- * A row the checks may judge: a checked metric, a server row only if it
- * is `2xx`, and enough samples.
- */
 function isJudged<TRow extends Measured>(
   row: TRow,
 ): row is TRow & { metric: CheckedMetric } {
@@ -94,9 +90,6 @@ function isJudged<TRow extends Measured>(
   );
 }
 
-/**
- * The rows that pass `isKept` and may be judged.
- */
 function judgedWhere<TRow extends Measured>(
   rows: readonly TRow[],
   isKept: (row: TRow) => boolean,
@@ -108,10 +101,6 @@ function valueOf(row: Measured & { metric: CheckedMetric }): number {
   return row[SPEED_LIMITS[row.metric].stat];
 }
 
-/**
- * A value as a person reads it: CLS is a score, everything else is
- * milliseconds.
- */
 function shown(metric: CheckedMetric, value: number): string {
   return metric === "CLS"
     ? value.toFixed(3)
@@ -221,10 +210,8 @@ export function runSpeedChecks(
 }
 
 /**
- * One hourly finding (design 165): which check, where, and the line a
- * person reads. Each is its own Sentry event, fingerprinted by check,
- * route, metric and day, so a regression is its own issue and alerts once
- * a day.
+ * One hourly finding (design 165): which check, where, and the line a person
+ * reads. `speedReports` in the dispatch turns them into Sentry events.
  */
 export interface SpeedFinding {
   readonly check: "deploy-regression" | "drift";
@@ -234,8 +221,8 @@ export interface SpeedFinding {
 }
 
 /**
- * A route, metric and device's figures under one deploy, and when that
- * deploy was first and last measured (unix seconds).
+ * A route, metric and device's figures under one deploy, and when they were
+ * first and last measured on it (unix seconds).
  */
 export interface VersionRow extends Measured {
   readonly version: string;

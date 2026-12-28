@@ -62,7 +62,7 @@ final class PhotoJourneyTests: XCTestCase {
     let filled = expectation(for: NSPredicate(format: "value == %@", "Merino half-zip"), evaluatedWith: name)
     await fulfillment(of: [filled], timeout: 30)
     page.button("Add a photo").tap()
-    XCTAssertTrue(page.button("Take Photo").waitForExistence(timeout: 5), "the menu")
+    XCTAssertTrue(page.button("Take Photo").waitForExistence(timeout: .change), "the menu")
     return page
   }
 
@@ -82,7 +82,7 @@ final class PhotoJourneyTests: XCTestCase {
       "the look for faces"
     )
     use.tap()
-    XCTAssertTrue(page.button("Replace").waitForExistence(timeout: 10), "the photo on the form")
+    XCTAssertTrue(page.button("Replace").waitForExistence(timeout: .change), "the photo on the form")
   }
 
   @MainActor
@@ -90,7 +90,7 @@ final class PhotoJourneyTests: XCTestCase {
     let piece = page.piece("Harrier Merino half-zip")
     XCTAssertTrue(piece.waitForExistence(timeout: 60), "the piece in the closet")
     piece.tap()
-    XCTAssertTrue(page.screen("pieceDetail").waitForExistence(timeout: 10), "its page")
+    XCTAssertTrue(page.screen("pieceDetail").waitForExistence(timeout: .change), "its page")
     XCTAssertTrue(
       page.image("Photo 1 of 1").waitForExistence(timeout: 30), "its photo, from the server"
     )

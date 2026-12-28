@@ -34,10 +34,8 @@ import { AccountClosed } from "../../modules/safety/runners/components/AccountCl
 import { Turnstile, useTurnstileToken } from "../../ui";
 
 /**
- * Au2 · create an account (round 26 renumbered it): the invite code while
- * invite-only is on (round 26 #20), then email and password. The handle is
- * O0's, the first onboarding step (round 26 #7). Turnstile sits directly
- * above the primary and covers Google too (round 27 #12).
+ * Create an account. The handle is O0's, the first onboarding step, so it
+ * is not asked for here. Turnstile covers Google too.
  */
 export const Route = createFileRoute("/auth/signup")({
   // `error`: a failed Google round trip comes back to sign-up, and says so

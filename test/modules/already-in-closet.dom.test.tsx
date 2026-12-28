@@ -82,7 +82,6 @@ function card(
 ) {
   return render(
     <AlreadyInCloset
-      category="top"
       group="tops"
       // The service lists a group only when it has pieces.
       pieces={pieces.length === 0 ? undefined : pieces}
@@ -123,7 +122,6 @@ async function linkedCard({
     component: () => (
       <AlreadyInCloset
         tempUnit="c"
-        category="top"
         type="halfZip"
         group="outer"
         pieces={pieces}
@@ -160,36 +158,28 @@ describe("AlreadyInCloset", () => {
     expect(drawnText(heading)).toBe("Already in your closet · Tops");
     // Round 40 C4: sentence case, as the heading it is — not mono caps.
     expect(heading).toHaveClass("font-display", "text-heading");
-    expect(screen.getByText("No tops yet.")).toBeVisible();
-    expect(screen.getByText("No tops yet.")).toHaveClass(
+    expect(screen.getByText("No other pieces in Tops.")).toBeVisible();
+    expect(screen.getByText("No other pieces in Tops.")).toHaveClass(
       "text-body",
       "text-quiet",
     );
     expect(screen.queryByRole("list")).toBeNull();
   });
 
-  it("names every category in the plural it reads in", () => {
+  it("names each group as its heading does when the group holds nothing (#1785)", () => {
     const { rerender } = card([]);
-    const plurals = {
-      bottom: "No bottoms yet.",
-      headwear: "No headwear yet.",
-      neckwear: "No neckwear yet.",
-      gloves: "No gloves yet.",
-      socks: "No socks yet.",
-      shoes: "No shoes yet.",
-      accessory: "No accessories yet.",
-    } as const;
-    for (const [category, empty] of Object.entries(plurals)) {
+    for (const group of uiGroups) {
       rerender(
         <AlreadyInCloset
           tempUnit="c"
-          category={category as keyof typeof plurals}
-          group="tops"
+          group={group}
           pieces={undefined}
           typed={{ brand: "", name: "" }}
         />,
       );
-      expect(screen.getByText(empty)).toBeVisible();
+      expect(
+        screen.getByText(`No other pieces in ${uiGroupLabels()[group]}.`),
+      ).toBeVisible();
     }
   });
 
@@ -202,9 +192,9 @@ describe("AlreadyInCloset", () => {
   });
 
   it("lists each piece with its record, in the order given", () => {
-    card([harrier, rover, quarterZip]);
+    card([harrier, quarterZip, rover]);
 
-    const [first, second, third] = rows();
+    const [first, unjudged, retired] = rows();
     expect(first).toHaveTextContent("Tracksmith Harrier");
     // The drawn line, then what a screen reader gets in its place: the
     // ratio as words, and the range said as one.
@@ -227,17 +217,17 @@ describe("AlreadyInCloset", () => {
         (said) => said.textContent,
       ),
     ).toStrictEqual([", ", "8 of 9 runs dialed", "3 to 8 degrees"]);
-    expect(second).toHaveTextContent("Janji Rover Half-zip");
+    expect(retired).toHaveTextContent("Janji Rover Half-zip");
     // Round 55 · 193: RETIRED once, as the tag; the line is any piece's.
-    expect(drawnText(second)).toMatch(
+    expect(drawnText(retired)).toMatch(
       /^Janji Rover Half-zip12 runs · 2\/4 dialedRetired$/,
     );
-    expect(saidText(second)).toMatch(
+    expect(saidText(retired)).toMatch(
       /^Janji Rover Half-zip12 runs, 2 of 4 runs dialedRetired$/,
     );
-    expect(third).toHaveTextContent("Uniqlo quarter-zip");
-    expect(drawnText(third)).toContain("3 runs · No verdict yet");
-    expect(saidText(third)).toContain("3 runs, No verdict yet");
+    expect(unjudged).toHaveTextContent("Uniqlo quarter-zip");
+    expect(drawnText(unjudged)).toContain("3 runs · No verdict yet");
+    expect(saidText(unjudged)).toContain("3 runs, No verdict yet");
   });
 
   it("says dialed without a range when the piece has none", () => {
@@ -366,7 +356,6 @@ describe("AlreadyInCloset", () => {
       rerender(
         <AlreadyInCloset
           tempUnit="c"
-          category="top"
           group={group}
           pieces={undefined}
           typed={NOTHING_TYPED}
@@ -384,7 +373,6 @@ describe("AlreadyInCloset", () => {
     render(
       <AlreadyInCloset
         tempUnit="c"
-        category="top"
         type="halfZip"
         group="tops"
         pieces={[
@@ -401,6 +389,61 @@ describe("AlreadyInCloset", () => {
     expect(
       rows().map((row) => within(row).getByText(/one|two/).textContent),
     ).toStrictEqual(["Zip one", "Zip two", "Tee one", "Tee two"]);
+  });
+
+  it("lists a retired piece last wherever it was given (#2245)", () => {
+    const retired = itemView({
+      item: wardrobeItem({
+        id: "Zip one",
+        name: "Zip one",
+        type: "halfZip",
+        retired: true,
+      }),
+    });
+    render(
+      <AlreadyInCloset
+        tempUnit="c"
+        type="halfZip"
+        group="tops"
+        pieces={[
+          retired,
+          typedPiece("Tee one", "tee"),
+          typedPiece("Zip two", "halfZip"),
+        ]}
+        typed={NOTHING_TYPED}
+      />,
+    );
+    expect(
+      rows().map((row) => within(row).getByText(/^(Tee|Zip) /).textContent),
+    ).toStrictEqual(["Zip two", "Tee one", "Zip one"]);
+  });
+
+  it("lists every piece in use before a retired one of the picked type (#2245)", () => {
+    const retiredZip = itemView({
+      item: wardrobeItem({
+        id: "Zip one",
+        name: "Zip one",
+        type: "halfZip",
+        retired: true,
+      }),
+    });
+    const tees = ["one", "two", "three", "four"].map((n) =>
+      typedPiece(`Tee ${n}`, "tee"),
+    );
+    render(
+      <AlreadyInCloset
+        tempUnit="c"
+        type="halfZip"
+        group="tops"
+        pieces={[...tees, typedPiece("Zip two", "halfZip"), retiredZip]}
+        typed={NOTHING_TYPED}
+      />,
+    );
+    // Five in use and no link, so all five are on the card (248).
+    expect(
+      rows().map((row) => within(row).getByText(/^(Tee|Zip) /).textContent),
+    ).toStrictEqual(["Zip two", "Tee one", "Tee two", "Tee three", "Tee four"]);
+    expect(screen.queryByRole("link")).toBeNull();
   });
 
   it("shows five, and closes on See all, to C on the group (248)", async () => {
@@ -480,14 +523,15 @@ describe("AlreadyInCloset", () => {
     expect(screen.queryByRole("link")).toBeNull();
   });
 
-  it("says a picked type's plural when the group holds nothing", () => {
+  it("names the group, not the picked type, when editing the group's only piece (#1785)", () => {
     render(
       <AlreadyInCloset
         tempUnit="c"
-        category="top"
         type="halfZip"
         group="tops"
+        // The half-zip being edited, which the list leaves out.
         pieces={undefined}
+        edited={{ category: "top", layer: "base", retired: false }}
         typed={NOTHING_TYPED}
       />,
     );
@@ -495,7 +539,8 @@ describe("AlreadyInCloset", () => {
     expect(
       screen.getByRole("heading", { name: "Already in your closet, Tops" }),
     ).toBeVisible();
-    expect(screen.getByText("No half-zips yet.")).toBeVisible();
+    expect(screen.getByText("No other pieces in Tops.")).toBeVisible();
+    expect(screen.queryByText(/half-zips/u)).toBeNull();
   });
 
   it("links nowhere: a link would lead away from a half-filled form", () => {

@@ -15,9 +15,6 @@ import { AuthFieldError } from "../credentials";
 import { NewPasswordField, PasswordField } from "../../../ui/PasswordField";
 import { ShellForm } from "./ShellForm";
 
-/**
-A re-read that failed: the list shows as the page loaded it.
-*/
 function theListAsItWas(): void {
   // Nothing to do: the change is made, and the list stands.
 }
@@ -49,16 +46,10 @@ function refusalOf(
 }
 
 /**
- * ACC-7: Settings › Account › Password (undrawn: design deltas). The
- * current password, then the new one on sign-up's floor; every other
- * session is signed out when it changes, and the page stays, saying so.
- * The change is the server's (`changeCredentialFn`, R-124), so the
- * per-runner limit on tries at the current password applies here as it
- * does on Change email. Once changed, `afterChange` follows: the tokens
- * that still work, since a change revokes none (design 346), shown once
- * `reread` has read the page again, so the list is the server's as of the
- * change, not as the page first loaded. A re-read that fails shows the
- * list as it was: the change is made either way.
+ * Settings › Account › Password (ACC-7). Once changed, `afterChange` shows the
+ * tokens that still work, since a change revokes none. It waits for
+ * `reread`, so the list is the server's as of the change; a re-read that
+ * fails shows the list as it was.
  */
 export function ChangePassword({
   change,
@@ -92,7 +83,7 @@ export function ChangePassword({
       const refusal = refusalOf(await change({ data: values }), viewer);
       if (refusal !== undefined) throw refusal;
     },
-    successMessage: "Password changed. Every other device was signed out.",
+    successMessage: "Password changed. Every other device was logged out.",
     labels: LABELS,
     onSuccess: () => {
       setCurrentPassword("");

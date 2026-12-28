@@ -4,14 +4,8 @@ import type { DrizzleD1Database } from "drizzle-orm/d1";
 import type { SQLiteTable } from "drizzle-orm/sqlite-core";
 
 /**
- * How many rows match — `COUNT(*)`, one row back.
- *
- * The profile's run count and the follow and Useful counts used to read
- * every matching id and take `.length` (PR #102 review): the same index
- * seek, but every id shipped over the wire to be thrown away, and a
- * runner with a few thousand runs paid for all of them on each view of G.
- * The `where` is the caller's, over an index that leads with its column,
- * so SQLite counts from the index without touching a row.
+ * How many rows match: `COUNT(*)`, one row back, so no matching id is sent only
+ * to be counted. Give it a `where` over an index that leads with its column.
  */
 export async function countWhere(
   database: DrizzleD1Database<Record<string, unknown>>,

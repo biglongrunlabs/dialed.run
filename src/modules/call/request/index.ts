@@ -1,7 +1,6 @@
 /**
- * The door of `call/request`: the Call's request, read from the app's own
- * data (design 303). A route's loader builds the request here and
- * hands it to `call/scorer`.
+ * The door of `call/request`: the Call's request, read from the app's own data.
+ * `call/tab` builds the request here and hands it to `call/scorer`.
  */
 export { callRequestFrom, runnerHalfOf } from "./build";
 export {

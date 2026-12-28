@@ -27,6 +27,7 @@ import { photoLongEdge } from "../../src/lib/photo-pipeline";
 import { apiDeps } from "../../src/modules/api/deps";
 import { operationRows } from "../../src/modules/api/operation-rows";
 import { refusedPhoto } from "../../src/modules/api/photo-refusals";
+import { setPiecePhoto } from "../../src/modules/api/photos";
 import { serveApi } from "../../src/modules/api/serve";
 import { signedIn } from "../auth/app-sessions";
 import { makeEntry, makeItem, makeRun } from "../feed/helpers";
@@ -60,8 +61,10 @@ interface Asked {
 }
 
 /**
-What the API answers, through the Worker's own deps.
-*/
+ * What the API answers, through the Worker's own deps over a table built
+ * for this request: the isolate's kept one is built by whichever test asks
+ * first, so a later test would not be seen to run a row's handler.
+ */
 async function ask(
   path: string,
   { bearer, key, form, method = "POST" }: Asked,
@@ -75,7 +78,7 @@ async function ask(
       headers,
       ...(form !== undefined && { body: form }),
     }),
-    { ...apiDeps(), keepAlive: vi.fn() },
+    { ...apiDeps(), operations: operationRows(), keepAlive: vi.fn() },
   );
   const body: unknown = await response.json();
   return { status: response.status, headers: response.headers, body };
@@ -253,7 +256,7 @@ describe("POST /v1/closet/pieces/{pieceId}/photo", () => {
     const jpeg = new Uint8Array(await tinyJpeg());
     const cases: readonly (readonly [FormData, number, string])[] = [
       [formOf(jpeg, "image/gif"), 415, "PHOTO_TYPE_UNSUPPORTED"],
-      [blankForm(maxPhotoBytes + 1), 413, "PAYLOAD_TOO_LARGE"],
+      [blankForm(maxPhotoBytes() + 1), 413, "PAYLOAD_TOO_LARGE"],
       [headerForm(6000, 4000), 413, "PAYLOAD_TOO_LARGE"],
       [blankForm(0), 422, "PHOTO_UNREADABLE"],
       [formOf(new Uint8Array([1, 2, 3])), 422, "PHOTO_UNREADABLE"],
@@ -314,6 +317,24 @@ describe("POST /v1/closet/pieces/{pieceId}/photo", () => {
 
     expect(answer.status).toBe(500);
     expect(JSON.stringify(answer.body)).not.toContain("bucket");
+  });
+
+  it("throws its own error for a failure the pipeline did not name", async () => {
+    const { userId, pieceId } = await runnerWithPiece();
+    vi.spyOn(env.MEDIA, "put").mockRejectedValue(new Error("bucket is down"));
+    const photo = new File([new Uint8Array(await tinyJpeg())], "run.jpg", {
+      type: "image/jpeg",
+    });
+
+    // Asked of the handler itself: the API's report keeps only the class.
+    await expect(
+      setPiecePhoto({
+        session: { userId, sessionId: newUlid() },
+        params: { pieceId },
+        body: { photo },
+        idempotencyKey: newUlid(),
+      }),
+    ).rejects.toThrow("a piece's photo failed");
   });
 });
 
@@ -392,7 +413,7 @@ describe("the form an upload takes", () => {
     const over = await ask(path, {
       bearer,
       key: newUlid(),
-      form: blankForm(maxPhotoBytes + 1024 * 1024),
+      form: blankForm(maxPhotoBytes() + 1024 * 1024),
     });
     expect([over.status, codeOf(over)]).toStrictEqual([
       413,
@@ -544,7 +565,7 @@ describe("POST /v1/kits/{kitId}/photos", () => {
     const jpeg = new Uint8Array(await tinyJpeg());
     const refusals: readonly (readonly [FormData, string])[] = [
       [formOf(jpeg, "image/gif"), "PHOTO_TYPE_UNSUPPORTED"],
-      [blankForm(maxPhotoBytes + 1), "PAYLOAD_TOO_LARGE"],
+      [blankForm(maxPhotoBytes() + 1), "PAYLOAD_TOO_LARGE"],
       [headerForm(64, 48), "PHOTO_UNREADABLE"],
     ];
     for (const [form, code] of refusals) {
@@ -641,7 +662,7 @@ describe("the limits the contract tells the app", () => {
       type: "string",
       format: "binary",
       contentEncoding: "binary",
-      maxLength: maxPhotoBytes,
+      maxLength: maxPhotoBytes(),
       "x-long-edge": photoLongEdge,
     };
 

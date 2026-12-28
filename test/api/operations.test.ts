@@ -42,6 +42,7 @@ describe("the operation table", () => {
       ["addClosetPiece", "header-key"],
       ["attachKit", "header-key"],
       ["submitVerdict", "natural-key"],
+      ["healthRun", "header-key"],
       ["setPiecePhoto", "header-key"],
       ["addKitPhoto", "header-key"],
     ]);
@@ -88,6 +89,8 @@ describe("the operation table", () => {
       ["feedConditions", "/v1/feed/conditions", "session"],
       ["savedConditions", "/v1/feed/conditions/saved", "session"],
       ["kitPhoto", "/v1/kits/:kitId/photos/:photoId", "session"],
+      ["run", "/v1/runs/:runId", "session"],
+      ["healthRun", "/v1/runs/health", "session"],
       ["setPiecePhoto", "/v1/closet/pieces/:pieceId/photo", "session"],
       ["removePiecePhoto", "/v1/closet/pieces/:pieceId/photo", "session"],
       ["addKitPhoto", "/v1/kits/:kitId/photos", "session"],
@@ -139,6 +142,8 @@ describe("the operation table", () => {
       ["feedConditions", []],
       ["savedConditions", []],
       ["kitPhoto", ["NOT_FOUND"]],
+      ["run", ["NOT_FOUND"]],
+      ["healthRun", ["CONFLICT", "DAILY_LIMIT"]],
       [
         "setPiecePhoto",
         [
@@ -647,6 +652,7 @@ describe("a row's answer", () => {
       answer: "refused",
       code: "RATE_LIMITED",
       retryAfterS: undefined,
+      limit: undefined,
     });
   });
 
@@ -814,6 +820,7 @@ describe("what a row's run may answer beside a body", () => {
       answer: "refused",
       code: "CONFLICT",
       retryAfterS: undefined,
+      limit: undefined,
     });
     const silent = openOperation({ ...spec, run });
     await expect(silent.handle(input)).rejects.toBe(refusal);

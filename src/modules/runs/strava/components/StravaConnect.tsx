@@ -16,13 +16,9 @@ import { whileFresh } from "../../../../lib/seen-revision";
 import type { ConnectionShown, StravaStatus } from "../oauth";
 
 /**
- * The server functions, handed in rather than imported.
- *
- * `../functions` pulls TanStack Start's virtual server entry, and a file
- * that reaches it cannot be imported by any test — in either vitest
- * project, because the constraint is the import graph and not the runtime.
- * So the route wires them and this renders. Each prop's shape is the
- * server function's own, so the route passes them with no wrapper.
+ * The server functions, handed in rather than imported: `../functions` pulls
+ * in TanStack Start's virtual server entry, and no test can import a file
+ * that reaches it.
  */
 export interface StravaConnectProps {
   configured: boolean;
@@ -30,9 +26,6 @@ export interface StravaConnectProps {
   T1 or T3, and on T3 the connection Disconnect is held to (#1408).
   */
   status: StravaStatus;
-  /**
-  How many runs the runner has — what T3b promises is kept.
-  */
   runCount: number;
   disconnect: (input: { data: ConnectionShown }) => Promise<unknown>;
   /**
@@ -41,27 +34,17 @@ export interface StravaConnectProps {
   onStale?: (() => void) | undefined;
 }
 
-/**
- * Disconnect, before it is confirmed: a text link that opens its confirm
- * (Round 55 · 238), not a second button competing with the status line.
- */
 const DISCONNECT_LINK =
   "target inline-flex items-center self-start border-none bg-transparent p-0 text-body font-semibold text-ink underline underline-offset-4";
 
 /**
- * Connect and disconnect (Remaining Screens T1, T3; round 22, item 23;
- * round 25; round 26, item 21).
+ * Connect and disconnect (T1, T3). Not configured, nothing is drawn: never a
+ * dead control. A failed Disconnect says what is still true, `STILL
+ * CONNECTED`, and nothing snaps back, because nothing moves before the
+ * server answers.
  *
- * **Not configured, nothing is drawn** — *"the row and button are absent
- * — never a dead control."* **Disconnect confirms**, as T3b draws it: what
- * is kept, what stops, and "Keep it" beside the verb. **A failure is a
- * control's** (round 23, item 9): the band under the control names what
- * is still true — `STILL CONNECTED` — and nothing snaps back, because
- * nothing moved before the server answered.
- *
- * There is no "reconnect" state any more (task 127). Nothing refreshes a
- * token, so nothing can find a grant broken; a runner who revokes us on
- * Strava's side is disconnected outright, and sees the connect button.
+ * There is no "reconnect" state: a runner who revokes us on Strava's side is
+ * disconnected outright and sees the connect button.
  */
 export function StravaConnect({
   configured,
@@ -85,8 +68,6 @@ export function StravaConnect({
   if (!status.connected) {
     return (
       <div className="flex flex-col gap-3">
-        {/* R39's T1: one line under the title, then the consent (Round
-            55 · 238). */}
         <p className="m-0 text-body">So we can remind you to add your kit.</p>
         <StravaConsent />
         <p className="m-0 text-small text-muted">
@@ -99,8 +80,7 @@ export function StravaConnect({
   return (
     <div className="flex flex-col gap-3">
       <FormStatus>{cut.status}</FormStatus>
-      {/* Round 55 · 238 (R39): one sentence. Its "Connected as {athlete}"
-          drops the name, which nothing stores (owner, 2026-11-13). */}
+      {/* No athlete name: nothing stores one. */}
       <p data-part="connected" className="m-0 text-body">
         Connected. We&rsquo;ll remind you when a run lands.
       </p>
@@ -111,25 +91,18 @@ export function StravaConnect({
         >
           <h2 className="m-0 font-display text-lead">Disconnect Strava?</h2>
           <dl className="m-0 flex flex-col gap-2">
-            {/* One run has no plural to count (R2-RUNS-07; owner,
-                2026-11-14, on #704). */}
             <KeptOrStops word="Kept">
               {runCount === 1
-                ? "Your run, its outfit and verdict"
-                : `All ${String(runCount)} runs, their outfits and verdicts`}
+                ? "Your run, its kit and verdict"
+                : `All ${String(runCount)} runs, their kits and verdicts`}
             </KeptOrStops>
-            {/* Round 25: nothing ever arrived on its own — connecting turns
-                on a reminder, so disconnecting turns off the reminder, and
-                adding runs by file is untouched. */}
+            {/* Connecting only turns on a reminder, so disconnecting leaves
+                adding runs by file untouched. */}
             <KeptOrStops word="Kept">
-              Adding runs: upload any run&rsquo;s file here, as always
+              Adding runs: upload any run&rsquo;s file, as always
             </KeptOrStops>
             <KeptOrStops word="Stops">The reminder after each run</KeptOrStops>
           </dl>
-          {/* A confirm's pair (R54·167.1, D-186): the ink pill, then the
-              hairline pill. Stacked at full width below 720; from 720 a
-              row, primary first, 12 apart (167.2). They were
-              field-radius rectangles (D1-16). */}
           <div className="flex flex-col gap-3 wide:flex-row wide:items-center">
             <button
               type="button"

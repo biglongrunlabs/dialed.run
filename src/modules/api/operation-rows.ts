@@ -51,6 +51,11 @@ import {
   placeQueryShape,
   wornNowSchema,
 } from "../../lib/contracts/api-v1/feed";
+import {
+  healthRunBodySchema,
+  oneRunSchema,
+  savedHealthRunSchema,
+} from "../../lib/contracts/api-v1/run";
 import { apiMetaSchema } from "../../lib/contracts/api-v1/meta";
 import {
   addedPiecePhotoSchema,
@@ -118,6 +123,7 @@ import {
   setPiecePhoto,
 } from "./photos";
 import { onePiece, piecesPage } from "./pieces";
+import { addHealthRun, oneRun } from "./run";
 import { pieceRunsPage, runDeps, runsPage } from "./runs";
 import { sessionView, signOut } from "./session-view";
 import {
@@ -453,7 +459,6 @@ export function operationRows(
       response: apiAccountTotalsSchema(),
       run: accountTotals,
     }),
-    // The feed (design 383 §D).
     sessionOperation({
       id: "feed",
       path: "/v1/feed",
@@ -489,6 +494,27 @@ export function operationRows(
       problems: ["NOT_FOUND"],
       response: photoBytesSchema("image/jpeg"),
       run: async (input) => (await kitPhoto(input)) ?? NOT_FOUND,
+    }),
+    // One run, and a run from Apple Health (design 379).
+    sessionOperation({
+      id: "run",
+      path: "/v1/runs/:runId",
+      ...signedInRead({ runId: apiIdSchema() }, {}),
+      problems: ["NOT_FOUND"],
+      response: oneRunSchema(),
+      run: async (input) => (await oneRun(input)) ?? NOT_FOUND,
+    }),
+    sessionOperation({
+      id: "healthRun",
+      method: "POST",
+      path: "/v1/runs/health",
+      gate: "requireUserId",
+      repeats: "header-key",
+      ...noInput(),
+      body: healthRunBodySchema(),
+      response: savedHealthRunSchema(),
+      problems: ["CONFLICT", "DAILY_LIMIT"],
+      run: addHealthRun,
     }),
     // A piece's photo and a kit's (design 393), through the web's pipeline.
     sessionOperation({

@@ -45,6 +45,7 @@ import {
   type Report,
 } from "../../src/modules/feed/entries/retract";
 import { runDayOf } from "../../src/modules/feed/moderation/run-day";
+import { inDeviceZone } from "../../src/modules/notifications";
 import {
   photoResponse,
   reviewerPhotoResponse,
@@ -355,10 +356,10 @@ describe("the removal reasons (SAF-8's statement of reasons)", () => {
 
   it("writes the author's sentence for a photo and for an entry", () => {
     expect(removalSentence("photo", "home")).toBe(
-      "A moderator removed this photo: it shows where someone lives.",
+      "A moderator removed a photo from your run: it shows where someone lives.",
     );
     expect(removalSentence("entry", "spam")).toBe(
-      "A moderator removed this entry from the feed: it's an ad or spam.",
+      "A moderator removed your run from the feed: it's an ad or spam.",
     );
   });
 
@@ -367,15 +368,15 @@ describe("the removal reasons (SAF-8's statement of reasons)", () => {
       "We removed this photo after a copyright notice.",
     );
     expect(removalNotice("entry", "takedown", "copyright")).toBe(
-      "We removed this entry from the feed after a copyright notice.",
+      "We removed this kit from the feed after a copyright notice.",
     );
     // A removal request's takedown carries `intimate` (design 136): no
     // copyright notice was ever sent, so the reason is the sentence.
     expect(removalNotice("photo", "takedown", "intimate")).toBe(
-      "A moderator removed this photo: it's an intimate image shared without consent.",
+      "A moderator removed a photo from your run: it's an intimate image shared without consent.",
     );
     expect(removalNotice("photo", "remove", "copyright")).toBe(
-      "A moderator removed this photo: it uses someone else's work.",
+      "A moderator removed a photo from your run: it uses someone else's work.",
     );
     expect(isCopyrightTakedown("takedown", "copyright")).toBe(true);
     expect(isCopyrightTakedown("remove", "copyright")).toBe(false);
@@ -436,7 +437,7 @@ describe("moderateContent: Remove deletes (SAF-5)", () => {
       {
         kind: "content_removed",
         subjectId: photoId,
-        body: "A moderator removed this photo: it shows where someone lives.",
+        body: "A moderator removed a photo from your run: it shows where someone lives.",
       },
     ]);
     // The email is owed in the same batch (round 27 #15, `modules/email`).
@@ -495,7 +496,7 @@ describe("moderateContent: Remove deletes (SAF-5)", () => {
     expect(audit?.subjectOwnerId).toBe(author);
     const [notice] = await noticesFor(author);
     expect(notice?.body).toBe(
-      "A moderator removed this entry from the feed: it's an ad or spam.",
+      "A moderator removed your run from the feed: it's an ad or spam.",
     );
   });
 
@@ -672,6 +673,12 @@ describe("the removal email names the run's day (round 40 C3)", () => {
     expect(contextsOf(report)).not.toContainEqual(
       expect.objectContaining({ surface: "removal-run-day" }),
     );
+  });
+
+  it("never dates it in the zone of the device the moderator removed it from", async () => {
+    expect(
+      await inDeviceZone("dialed_tz=Asia/Tokyo", () => owedDay(quiet)),
+    ).toBe("Thu, Sep 4");
   });
 
   it("reports a weather read that fails and still removes, dated in the runner's zone (law 5)", async () => {
@@ -1193,7 +1200,7 @@ describe("takedown (SAF-6)", () => {
         {
           kind: "content_removed",
           subjectId: entryId,
-          body: "A moderator removed this entry from the feed: it's an intimate image shared without consent.",
+          body: "A moderator removed your run from the feed: it's an intimate image shared without consent.",
         },
       ]);
       const [owed] = await owedEmails();

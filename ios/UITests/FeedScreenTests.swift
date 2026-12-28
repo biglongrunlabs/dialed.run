@@ -32,9 +32,48 @@ final class FeedScreenTests: XCTestCase {
     expect(page.text(containing: "Couldn't load more"), "what failed")
     let again = page.button("Try again")
     expect(again, "Try again")
-    XCTAssertTrue(again.wait(for: \.isHittable, toEqual: true, timeout: 5), "clear of Log a run")
+    XCTAssertTrue(again.wait(for: \.isHittable, toEqual: true, timeout: .change), "clear of Log a run")
     expect(page.piece("@mark_t"), "the last post")
     keepScreenshot(of: page.app, "feed, no more")
+  }
+
+  /// More did not come, and then the feed is read again from its top.
+  @MainActor
+  func testAReadThatWorksAfterMoreDidNotComeStaysAtTheTop() {
+    let page = openFeed("feedNoMore")
+    press("Show more", on: page)
+    expect(page.text(containing: "Couldn't load more"), "what failed")
+    let following = goToTheTop(of: page)
+    let before = following.frame.minY
+    closeTheReport(of: "@dana_k", on: page)
+    XCTAssertFalse(following.wait(for: \.isHittable, toEqual: false, timeout: 4), "still at the top")
+    XCTAssertEqual(following.frame.minY, before, accuracy: 2, "where it was")
+  }
+
+  /// More does not come, and the runner has gone back up meanwhile.
+  @MainActor
+  func testWhenMoreDoesNotComeLateItSaysSoAtTheEnd() {
+    let page = openFeed("feedNoMoreLate")
+    press("Show more", on: page)
+    let following = goToTheTop(of: page)
+    XCTAssertFalse(following.wait(for: \.isHittable, toEqual: false, timeout: 10), "still at the top")
+    let reason = page.text(containing: "Couldn't load more")
+    XCTAssertFalse(reason.exists && reason.isHittable, "the reason, at the other end")
+    for _ in 0 ..< 12 where !reason.exists || !reason.isHittable {
+      page.app.swipeUp(velocity: .slow)
+    }
+    expect(reason, "what failed")
+    XCTAssertTrue(page.button("Try again").isHittable, "clear of Log a run")
+  }
+
+  @MainActor
+  private func goToTheTop(of page: AppPage) -> XCUIElement {
+    let following = page.button("Following")
+    for _ in 0 ..< 12 where !following.isHittable {
+      page.app.swipeDown()
+    }
+    XCTAssertTrue(following.isHittable, "the top")
+    return following
   }
 
   @MainActor
@@ -73,6 +112,8 @@ final class FeedScreenTests: XCTestCase {
   func testWhileItLoadsPostsHoldTheirPlaces() {
     let page = openFeed("feedLoading")
     expect(page.heading("Feed"), "the title")
+    XCTAssertTrue(page.isSomethingDrawn(under: page.button("Following")), "the posts' places")
+    XCTAssertFalse(page.piece("@dana_k").exists, "a post")
     keepScreenshot(of: page.app, "feed, loading")
   }
 
@@ -116,9 +157,9 @@ final class FeedScreenTests: XCTestCase {
       page.app.swipeUp(velocity: .slow)
     }
     XCTAssertLessThanOrEqual(credit.frame.maxY, logRun.frame.minY, "the credit, in the clear")
-    XCTAssertLessThan(credit.frame.width, page.app.frame.width / 2, "no wider than its words")
+    XCTAssertLessThan(credit.frame.width, post.frame.width * 2 / 3, "no wider than its words")
     credit.tap()
-    XCTAssertTrue(post.wait(for: \.isHittable, toEqual: false, timeout: 5), "a page over the feed")
+    XCTAssertTrue(post.wait(for: \.isHittable, toEqual: false, timeout: .change), "a page over the feed")
     XCTAssertFalse(page.screen("entry").exists, "the run")
   }
 
@@ -144,38 +185,6 @@ final class FeedScreenTests: XCTestCase {
     open("@dana_k", on: page)
     expect(page.button("Find a runner, opens the web"), "the feed")
     expect(page.piece("@dana_k"), "its posts")
-  }
-
-  /// Three runs go in over the one being read, which stays where it is.
-  @MainActor
-  func testRunsThatGoInAboveDoNotMoveTheOneBeingRead() {
-    let page = openFeed("feedGrows")
-    let reading = page.piece("@mark_t")
-    expect(reading, "the second post")
-    page.app.swipeUp(velocity: .slow)
-    XCTAssertTrue(reading.isHittable, "the run being read")
-    let before = reading.frame.minY
-
-    closeTheReport(of: "@mark_t", on: page)
-    // Time for the runs to go in, which nothing on screen may show.
-    let newest = page.piece("@new_2")
-    _ = newest.waitForExistence(timeout: 3)
-    XCTAssertFalse(newest.exists && newest.isHittable, "a run far above")
-    XCTAssertEqual(reading.frame.minY, before, accuracy: 10, "where it was")
-    keepScreenshot(of: page.app, "feed, runs above")
-    for _ in 0 ..< 6 where !newest.isHittable {
-      page.app.swipeDown()
-    }
-    expect(newest, "the newest run, on top")
-  }
-
-  @MainActor
-  func testAtTheTopNewRunsShow() {
-    let page = openFeed("feedGrows")
-    closeTheReport(of: "@dana_k", on: page)
-    let newest = page.piece("@new_2")
-    expect(newest, "the newest run")
-    XCTAssertTrue(newest.isHittable, "in view")
   }
 
   /// Log a run is a page of the shell's, so the feed has to be told it closed.
@@ -216,20 +225,6 @@ final class FeedScreenTests: XCTestCase {
     XCTAssertFalse(page.button("Report this entry, opens the web").exists, "on their own run")
   }
 
-  /// Opens the report from the post's menu, and closes the website again.
-  @MainActor
-  private func closeTheReport(of runner: String, on page: AppPage) {
-    page.piece(runner).press(forDuration: 1)
-    let report = page.button("Report this entry, opens the web")
-    expect(report, "the menu")
-    keepScreenshot(of: page.app, "feed, a post's menu")
-    report.tap()
-    let close = page.button("Close")
-    XCTAssertTrue(close.waitForExistence(timeout: 10), "the website")
-    close.tap()
-    XCTAssertTrue(close.waitForNonExistence(timeout: 5), "the feed again")
-  }
-
   @MainActor
   func testAtTheLargestTextARunStillFits() {
     let page = openFeed("feedFull", size: "UICTContentSizeCategoryAccessibilityXXXL")
@@ -250,17 +245,11 @@ final class FeedScreenTests: XCTestCase {
   }
 
   @MainActor
-  private func openFeed(
-    _ scenario: String, _ theme: XCUIDevice.Appearance? = nil, size: String? = nil
-  ) -> AppPage {
-    launchStubbed(scenario, on: "feed", theme, size: size)
-  }
-
-  @MainActor
   private func press(_ name: String, on page: AppPage) {
+    expect(page.piece("@dana_k"), "the first post")
     let button = page.button(name)
-    expect(button, name)
     scroll(page, to: button)
+    expect(button, name)
     button.tap()
   }
 

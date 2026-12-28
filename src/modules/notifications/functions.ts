@@ -8,7 +8,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { coreDb } from "../../env";
 import { requireUserId, requireUserIdBeforeTerms } from "../auth";
 import { runnerVisibleToViewer } from "../safety/rules";
-import { runsAwaitingVerdict } from "../runs";
+import { runsAwaitingVerdict } from "../runs/awaiting";
 import { notificationsDb } from "./db";
 import { markAllReadInput } from "./inputs";
 import {
@@ -45,14 +45,10 @@ export const markAllNotificationsReadFn = createServerFn({ method: "POST" })
   });
 
 /**
- * Everything the bell needs, for a route to spread into `BelledLayout`:
- * the unread count (the dot) and the runs waiting for a verdict (the
- * number). Round 22, item 13. The waiting set is modules/runs' own
- * `runsAwaitingVerdict` — one definition of "awaiting", owned by runs.
+ * Everything the bell needs, for a route to spread into `BelledLayout`.
  *
- * Before the terms (task 126, ACC-6): Settings › Account, which a runner
- * behind on them may still open to delete their account, draws the bell,
- * and the bell is a read of their own counts.
+ * Before the terms (ACC-6): Settings > Account draws the bell, and a runner
+ * behind on the terms may still open it to delete their account.
  */
 export const bellStateFn = createServerFn({ method: "GET" }).handler(
   async () => {

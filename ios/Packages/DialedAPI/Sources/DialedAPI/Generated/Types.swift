@@ -117,6 +117,12 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `DELETE /v1/kits/{kitId}/photos/{photoId}`.
     /// - Remark: Generated from `#/paths//v1/kits/{kitId}/photos/{photoId}/delete(removeKitPhoto)`.
     func removeKitPhoto(_ input: Operations.RemoveKitPhoto.Input) async throws -> Operations.RemoveKitPhoto.Output
+    /// - Remark: HTTP `GET /v1/runs/{runId}`.
+    /// - Remark: Generated from `#/paths//v1/runs/{runId}/get(run)`.
+    func run(_ input: Operations.Run.Input) async throws -> Operations.Run.Output
+    /// - Remark: HTTP `POST /v1/runs/health`.
+    /// - Remark: Generated from `#/paths//v1/runs/health/post(healthRun)`.
+    func healthRun(_ input: Operations.HealthRun.Input) async throws -> Operations.HealthRun.Output
     /// - Remark: HTTP `POST /v1/closet/pieces/{pieceId}/photo`.
     /// - Remark: Generated from `#/paths//v1/closet/pieces/{pieceId}/photo/post(setPiecePhoto)`.
     func setPiecePhoto(_ input: Operations.SetPiecePhoto.Input) async throws -> Operations.SetPiecePhoto.Output
@@ -492,6 +498,28 @@ extension APIProtocol {
         try await removeKitPhoto(Operations.RemoveKitPhoto.Input(
             path: path,
             headers: headers
+        ))
+    }
+    /// - Remark: HTTP `GET /v1/runs/{runId}`.
+    /// - Remark: Generated from `#/paths//v1/runs/{runId}/get(run)`.
+    internal func run(
+        path: Operations.Run.Input.Path,
+        headers: Operations.Run.Input.Headers = .init()
+    ) async throws -> Operations.Run.Output {
+        try await run(Operations.Run.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// - Remark: HTTP `POST /v1/runs/health`.
+    /// - Remark: Generated from `#/paths//v1/runs/health/post(healthRun)`.
+    internal func healthRun(
+        headers: Operations.HealthRun.Input.Headers,
+        body: Operations.HealthRun.Input.Body
+    ) async throws -> Operations.HealthRun.Output {
+        try await healthRun(Operations.HealthRun.Input(
+            headers: headers,
+            body: body
         ))
     }
     /// - Remark: HTTP `POST /v1/closet/pieces/{pieceId}/photo`.

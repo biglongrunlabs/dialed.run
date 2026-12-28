@@ -12,43 +12,22 @@ import type { EntryTag, ItemFlagChoice } from "../chips";
 import { ChipRow, ChipToggle } from "./VerdictChips";
 
 /**
- * A3b — everything A3's five chips cannot hold (design round 20): *"every
- * kit garment as a Fine / Too much / Not enough triple, plus all nine tags;
- * that is how 'the Harrier was not enough' is said when it wasn't
- * suggested."*
+ * A3b: what A3's few suggested chips cannot hold. Every kit garment as Fine /
+ * Too much / Not enough, then every tag.
  *
- * **Drawn by round 21 "as you built it"** (Round 21 Rulings, "A3b
- * Anything specific"): the `Sheet`, one `ChoiceList` per garment legended
- * with its name, then all nine tags as A3's pill toggle. The board adds
- * one line under the title — the verdict it qualifies, "A BIT WARM ·
- * OPTIONAL" — and the tags take A3's 32px chips. Done and swipe-down both
- * keep; nothing asks to discard.
- *
- * It edits the same answer the chips do, not a copy: a choice here is a
- * pressed chip on A3 when the sheet closes.
+ * It edits the same answer the chips do, not a copy: a choice here is a pressed
+ * chip on A3 when the sheet closes. Done and swipe-down both keep; nothing asks
+ * to discard.
  */
 interface SpecificsSheetProps {
   open: boolean;
   onClose: () => void;
-  /**
-   * The verdict the sheet opened with, for the line under its title —
-   * round 21 draws "A BIT WARM · OPTIONAL", the answer these specifics
-   * qualify. Before a verdict the line is the "optional" alone.
-   */
   verdict: number | undefined;
   items: readonly { itemId: string; name: string }[];
-  /**
-   * The answer the sheet edits — the same one A3's chips edit, so a choice
-   * here is a pressed chip there when the sheet closes.
-   */
   answer: SpecificsAnswer;
   field: (name: string) => FieldProps;
 }
 
-/**
- * A3's per-garment flags and tags, as the sheet reads and writes them.
- * One prop rather than four, because they are one thing: the specifics.
- */
 interface SpecificsAnswer {
   flagFor: (itemId: string) => ItemFlagChoice;
   onFlag: (itemId: string, flag: ItemFlagChoice) => void;
@@ -87,11 +66,9 @@ export function SpecificsSheet({
 }
 
 /**
- * The line under A3b's title: the verdict these specifics qualify, or the
- * "optional" alone before one. Looked up directly rather than through
- * `verdictLabel`, which takes a number: no verdict simply finds no step.
- * Its facts, for `Dotted`: drawn "A bit warm · optional", said "A bit
- * warm, optional" (#1639 A10).
+ * The line under A3b's title: the verdict these specifics qualify, or
+ * "optional" alone before one. In parts for `Dotted`, which draws a dot and
+ * says a comma.
  */
 export function specificsLine(verdict: number | undefined): readonly string[] {
   const label = verdictScale.find((step) => step.value === verdict)?.label;

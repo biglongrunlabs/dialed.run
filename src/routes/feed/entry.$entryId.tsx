@@ -33,7 +33,8 @@ import { runZoneOf } from "../../lib/dates";
 
 export const Route = createFileRoute("/feed/entry/$entryId")({
   head: noindexHead,
-  // Back from Change pieces with the kit saved (Round 65 · 380).
+  // `?saved=true` is back from Change pieces with the kit saved;
+  // `?report=true` opens the report sheet.
   validateSearch: entrySearch,
   beforeLoad: ({ location }) => viewerContext(getSession, location),
   loader: async ({ params, context: { viewerId } }) => {
@@ -112,7 +113,7 @@ function EntryDetailPage() {
         viewerId={viewerId}
         retract={retractEntryAction}
         onRetracted={async () => {
-          // The feed says "Entry deleted." (#1633 A3).
+          // The feed says "Kit deleted." (#1633 A3).
           await navigate({ to: "/feed", search: { deleted: true } });
         }}
       />

@@ -35,7 +35,7 @@ final class CallJourneyTests: XCTestCase {
 
     page.bringToTheMiddle(page.button("Workout"))
     page.button("Workout").tap()
-    expect(page.text(containing: ", workout"), "the hour, for a workout")
+    expect(page.group(saying: ", workout"), "the hour, for a workout")
 
     // The day the Call opens on turns with the time the test runs at.
     page.hourButton.tap()

@@ -37,10 +37,6 @@ export const API_SESSION = {
   cap: 365 * DAY_S,
 } as const satisfies SessionLife;
 
-/**
- * The last moment a session made at `createdAt` may live under `cap`
- * seconds.
- */
 export function capOf(createdAt: Date, cap: number): Date {
   return new Date(createdAt.getTime() + cap * 1000);
 }

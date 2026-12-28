@@ -19,6 +19,18 @@ struct AppPage {
     app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch
   }
 
+  /// Several texts that VoiceOver reads as one thing, by what is said somewhere
+  /// in it. Such a thing is not a text to XCUITest.
+  func group(saying words: String) -> XCUIElement {
+    app.descendants(matching: .any)
+      .matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch
+  }
+
+  /// A bar of Your conditions, which VoiceOver reads as one thing.
+  func bar(_ label: String) -> XCUIElement {
+    app.descendants(matching: .any)[label].firstMatch
+  }
+
   func button(_ label: String) -> XCUIElement {
     app.buttons[label].firstMatch
   }
@@ -51,6 +63,23 @@ struct AppPage {
   func closeTopSheet() {
     app.buttons.matching(identifier: "Close").allElementsBoundByIndex
       .last { $0.isHittable }?.tap()
+  }
+
+  /// Scrolls down slowly until the middle of `element`, or of the square photo
+  /// at its top, is between the clock and Log a run. Pressing a thing that is
+  /// not in view would make XCTest scroll it there.
+  func bring(_ element: XCUIElement, byItsPhoto: Bool = false) -> Bool {
+    let floor = button("Log a run").frame.minY
+    func isInView() -> Bool {
+      guard element.exists else { return false }
+      let frame = element.frame
+      let point = frame.minY + (byItsPhoto ? frame.width : frame.height) / 2
+      return point > app.frame.minY + 80 && point < floor - 20
+    }
+    for _ in 0 ..< 20 where !isInView() {
+      app.swipeUp(velocity: .slow)
+    }
+    return isInView()
   }
 
   func tab(_ name: String) -> XCUIElement {
@@ -159,7 +188,7 @@ struct AppPage {
   /// changed between versions.
   func closeTheWebsite() {
     let close = app.buttons.matching(NSPredicate(format: "label IN {'Done', 'Close'}")).firstMatch
-    XCTAssertTrue(close.waitForExistence(timeout: 5), "the sheet's own button")
+    XCTAssertTrue(close.waitForExistence(timeout: .change), "the sheet's own button")
     close.tap()
   }
 
@@ -183,6 +212,23 @@ struct AppPage {
       let image = tile.screenshot().image
       let middle = CGPoint(x: image.size.width / 2, y: image.size.width / 2)
       return pixel(of: image, at: middle)?.min().map { $0 < 100 } ?? false
+    }
+  }
+
+  /// Waits for something to be drawn on the page's ground under `element`. The
+  /// blocks that stand in for what is loading have no words, so only the picture
+  /// shows them.
+  func isSomethingDrawn(under element: XCUIElement) -> Bool {
+    becomesTrue {
+      let image = app.screenshot().image
+      let inside = element.frame.minX + 24
+      let rows = stride(from: element.frame.maxY + 12, to: button("Log a run").frame.minY - 12, by: 12)
+      return rows.contains { row in
+        guard let ground = pixel(of: image, at: CGPoint(x: 4, y: row))?[1],
+              let drawn = pixel(of: image, at: CGPoint(x: inside, y: row))?[1]
+        else { return false }
+        return abs(Int(ground) - Int(drawn)) > 3
+      }
     }
   }
 
@@ -256,18 +302,21 @@ extension XCTestCase {
     app.launchArguments += arguments
     app.launchEnvironment["DIALED_STUB_SCENARIO"] = scenario
     app.launchEnvironment["API_BASE_URL"] = website
-    app.launch()
     let page = AppPage(app: app)
     if screen == "closet" {
-      expect(page.tab("Closet"), "the Closet tab")
-      page.tab("Closet").tap()
+      let closet = page.tab("Closet")
+      launch(app, until: closet, "the Closet tab")
+      closet.tap()
+      expect(page.screen(screen), screen)
+    } else {
+      launch(app, until: page.screen(screen), screen)
     }
-    XCTAssertTrue(page.screen(screen).waitForExistence(timeout: 10), screen)
     XCTAssertTrue(page.isDrawn(in: theme), "\(screen) is not drawn \(theme == .dark ? "dark" : "light")")
     return page
   }
 
-  func expect(_ element: XCUIElement, _ what: String) {
-    XCTAssertTrue(element.waitForExistence(timeout: 5), what)
+  /// `limit` is `.session` where the app is signing in or out.
+  func expect(_ element: XCUIElement, _ what: String, within limit: TimeInterval = .change) {
+    XCTAssertTrue(element.waitForExistence(timeout: limit), what)
   }
 }

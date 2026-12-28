@@ -42,8 +42,10 @@ public struct DialedClient: Sendable {
     )
   }
 
-  /// Signs in and keeps the session.
+  /// Signs in and keeps the session. When someone signed out or in before the
+  /// answer came, it is ended again, and this throws a `CancellationError`.
   public func signIn(email: String, password: String) async throws -> Account {
+    let began = await sessions.turn
     let (answer, token) = try await answered {
       let sent = try await api.signIn(body: .json(.init(email: email, password: password))).ok
       return try (sent.body.json.user, sent.headers.setAuthToken)
@@ -54,7 +56,10 @@ public struct DialedClient: Sendable {
     let account = Account(
       id: answer.id, email: answer.email, isEmailConfirmed: answer.emailConfirmed
     )
-    try await kept { try await sessions.signIn(token, as: account) }
+    guard try await kept({ try await sessions.signIn(token, as: account, begunAt: began) }) else {
+      await end(token)
+      throw CancellationError()
+    }
     return account
   }
 
@@ -63,7 +68,12 @@ public struct DialedClient: Sendable {
   /// runs out.
   public func signOut() async throws {
     guard let ended = try await kept({ try await sessions.signOut() }) else { return }
-    _ = try? await SessionMiddleware.$ended.withValue(ended) { try await api.signOut() }
+    await end(ended)
+  }
+
+  /// Tells the server that a session the app does not hold is over.
+  private func end(_ token: SessionToken) async {
+    _ = try? await SessionMiddleware.$ended.withValue(token) { try await api.signOut() }
   }
 
   /// Who the session belongs to, asked of the server.
@@ -112,8 +122,8 @@ public struct DialedClient: Sendable {
   static func failure(_ error: any Error) -> any Error {
     let failed = error as? ClientError
     let cause = failed?.underlyingError ?? error
-    if let failure = cause as? APIFailure {
-      return failure
+    if cause is APIFailure || cause is SignInChanged {
+      return cause
     }
     if cause is CancellationError || (cause as? URLError)?.code == .cancelled {
       return CancellationError()

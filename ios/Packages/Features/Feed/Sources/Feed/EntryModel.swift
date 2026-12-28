@@ -29,7 +29,7 @@ public final class EntryModel {
   public var page: RunWebPage?
   public var openPhoto: OpenPhoto?
 
-  private var isLoading = false
+  private let turns = ReadTurns()
   private var mayHaveChanged = false
   private let id: String
   private let source: any EntrySource
@@ -48,11 +48,11 @@ public final class EntryModel {
   }
 
   public func load() async {
-    if isLoading {
-      return
-    }
-    isLoading = true
-    defer { isLoading = false }
+    await turns.read(read)
+  }
+
+  /// False when it was called off.
+  private func read() async -> Bool {
     do {
       let units = try await source.units()
       shown = try await EntryPage(source.entry(id), in: units)
@@ -61,24 +61,24 @@ public final class EntryModel {
     } catch {
       if case let .refused(problem) = error as? APIFailure, problem.code == .notFound {
         isGone = true
-        return
+        return true
       }
-      guard let failure = ReadFailure(error) else { return }
+      guard let failure = ReadFailure(error) else { return false }
       notice = failure.cause
       failures += 1
       if failure.isUnfinished {
         await askGate()
       }
     }
+    return true
   }
 
-  /// A page of the website closed. True when the runner could have changed the
-  /// run there, which a shop's page can't do.
-  public func pageClosed() async -> Bool {
-    guard mayHaveChanged else { return false }
+  /// A page of the website closed. The run is read again when the runner could
+  /// have changed it there, which a shop's page can't do.
+  public func pageClosed() async {
+    guard mayHaveChanged else { return }
     mayHaveChanged = false
     await load()
-    return true
   }
 
   public func judge() {

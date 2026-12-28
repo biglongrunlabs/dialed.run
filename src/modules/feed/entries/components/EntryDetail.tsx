@@ -4,8 +4,8 @@ import type { ReactNode } from "react";
 
 import { entryTagSchema } from "../../../../lib/contracts";
 import type { Units } from "../../../../lib/contracts";
-// Type only, so nothing of safety reaches the client bundle: the shape the
-// route hands in is checked against the real component.
+// Type only: the shape the route hands in is checked against the real
+// component.
 import type { NoticeBand as NoticeBandShape } from "../../../safety";
 import { measuredLine, paceForms } from "../../../../lib/contracts/measures";
 import {
@@ -53,32 +53,19 @@ const FLAG_MARK: Readonly<Record<"too_much" | "not_enough", string>> = {
 };
 
 /**
- * One entry, in full — screen D, as round 22 draws it "when it isn't
- * full" ("D Sparse own entry", "D Someone else's entry").
+ * One entry, in full: screen D. The run strip is the one part every entry
+ * has; everything else is present or absent, never a placeholder.
  *
- * **Order:** photo pager, run strip, note, kit, tags, Useful, Report. The
- * run strip is the one part every entry has; everything else is present
- * or absent, never a placeholder.
- *
- * - **The owner's verdict prompt takes the badge's place** — directly under
- *   the strip where the badge would be read, square, `--dialed-tint` on a
- *   teal hairline, an ink button opening A3. Owner only, never on a shared
- *   post, and not a banner above the page.
- * - **Photos are a pager**, one at a time with a `1 / 2` counter; the grid
- *   is gone.
- * - **Report is a quiet foot link**, never in the header, whose slot is
- *   for back.
+ * The owner's verdict prompt takes the badge's place, under the strip.
+ * Report is a quiet foot link, never in the header, whose slot is for back.
  */
 export interface EntryDetailProps {
   entry: Entry;
   /**
-  Who is looking — the heading is "Your run" for the author, their name for
-  anyone else.
+  Who is looking — the heading is "Your run" for the author, the author's
+  @handle for anyone else.
   */
   viewerId: string | undefined;
-  /**
-  The viewer's own units — every number on this screen is theirs.
-  */
   units: Units;
   shouldPromptVerdict: boolean;
   /**
@@ -93,24 +80,13 @@ export interface EntryDetailProps {
   deletePhoto: DeletePhotoProps["deletePhoto"];
   setUseful: SetUsefulFn;
   /**
-   * W1's report control, composed by the route, because this module may
-   * not import `modules/safety`: its barrel reaches D1, and a component
-   * importing it puts the drizzle schema in the client bundle
-   * (docs/architecture.md, "Composing across modules"). Lane 124 owns the
-   * control; this screen owns where it sits. Useful and report wait for
-   * a confirmed address (round 26 #11; D-113), and the server's refusal of
-   * either opens the root's "Confirm your email first".
+   * W1's report control, composed by the route so this screen knows nothing
+   * of reports. This screen owns only where it sits.
    */
   reportAffordance?: ReactNode;
   /**
-   * The §4a notice band's shape (safety's `NoticeBand`), handed in for the
-   * client bundle's sake, not because feed may not use safety: the only
-   * way to reach the component from here is `modules/safety`'s barrel,
-   * which reaches D1 and would put the drizzle schema in the client
-   * bundle (docs/architecture.md, "Composing across modules"). The route
-   * imports the component file directly and passes it down; this file
-   * takes its type only. The words are this screen's — D's "HIDDEN WHILE
-   * WE CHECK" (round 28 #6) — so only the frame crosses the boundary.
+   * Safety's `NoticeBand`, handed in by the route. The words are this
+   * screen's (`HIDDEN_WHILE_WE_CHECK`).
    */
   noticeBand: typeof NoticeBandShape;
 }
@@ -133,7 +109,7 @@ export function EntryDetail(props: Readonly<EntryDetailProps>) {
   const [status, setStatus] = useState("");
   // "Pieces saved." once the region is on the page: a region that mounts
   // already saying something is not heard (#1633 A3, as the feed's
-  // "Entry deleted." is).
+  // "Kit deleted." is).
   const isPiecesSaved = props.piecesSaved === true;
   useEffect(() => {
     if (isPiecesSaved) setStatus(PIECES_SAVED);
@@ -225,8 +201,9 @@ export function EntryDetail(props: Readonly<EntryDetailProps>) {
         </Link>
       ) : undefined}
 
-      {/* YOURS follows the kit on your own entry with no tags: Useful
-          and Report are other runners' (R58·284). */}
+      {/* On your own entry with no tags, only Change pieces comes between
+          the kit and YOURS: Useful and Report are other runners'
+          (R58·284). */}
       <Kit items={entry.items} isYoursNext={isOwn && tags.length === 0} />
 
       {/* The screen's region, where "Pieces saved." is drawn: after the
@@ -257,9 +234,6 @@ export function EntryDetail(props: Readonly<EntryDetailProps>) {
   );
 }
 
-/**
-The save's confirmation, on the screen and in its status region.
-*/
 const PIECES_SAVED = "Pieces saved.";
 
 /**
@@ -280,9 +254,8 @@ function KitFoot({
   return (
     <div data-part="kit-foot" className="flex flex-col gap-3">
       {isSaved ? (
-        // Said once, by the status region; the visible line is hidden from
-        // screen readers so it is not read twice (as Round 65 · 384's
-        // failure line is).
+        // Said once, by the status region, so hidden from screen readers
+        // here.
         <p aria-hidden="true" className="m-0 text-small text-label">
           {PIECES_SAVED}
         </p>
@@ -387,13 +360,8 @@ function Tags({ tags }: Readonly<{ tags: readonly EntryTag[] }>) {
 }
 
 /**
- * The kit as a list, not chips, so a flag can sit at the row's end.
- * Absent when nothing was worn.
- *
- * R55·212: the public kit's row. A hairline between pieces and round the
- * list, so a wrapped name can never run into the next piece, and the type
- * word in MONO.xs at the right. The board's 1.35 leading is not a step
- * (`design/tokens.js` has none), so the name keeps TYPE.body's own.
+ * The kit as a ruled list, not chips, so a flag can sit at the row's end
+ * and a wrapped name never runs into the next piece.
  */
 /**
  * The kit list's rules: a hairline over and under, except that it drops
@@ -428,9 +396,7 @@ function Kit({
             className="flex items-baseline justify-between gap-3 py-2 text-body"
           >
             {/* No brand is what generic means here: a piece nobody has
-                named — the tap-list's "L/S crew" — which D marks
-                `[GENERIC]` (round 22), as the closet's own label does
-                (`garmentLabel`: brand and name, unless there is no brand). */}
+                named, marked `[GENERIC]`. */}
             {item.brand === undefined ? (
               <span className="flex min-w-0 items-baseline gap-2">
                 <ProductLink

@@ -37,7 +37,7 @@ final class ClosetJourneyTests: XCTestCase {
     XCTAssertTrue(piece.waitForExistence(timeout: 30), "the piece in the closet")
     XCTAssertTrue(page.heading("Closet, 7 pieces").exists, "one more")
     piece.tap()
-    XCTAssertTrue(page.screen("pieceDetail").waitForExistence(timeout: 10), "its page")
+    XCTAssertTrue(page.screen("pieceDetail").waitForExistence(timeout: .change), "its page")
     XCTAssertTrue(page.text(containing: "Merino half-zip").waitForExistence(timeout: 20), "its name")
     keepScreenshot(of: app, "the piece, from the server")
   }

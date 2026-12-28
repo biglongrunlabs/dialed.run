@@ -24,10 +24,6 @@ export function drawn(shown: string): readonly string[] {
   return shown.replaceAll(/[[\]]/g, "").split(PART_MARK);
 }
 
-/**
- * A why-not with the piece it asks about, which the screen keys its
- * disclosure rows by.
- */
 export interface WhyNotRow extends WhyNot {
   pieceId: string;
 }
@@ -40,6 +36,13 @@ export interface ScreenFacts {
    * never one and the plural stands.
    */
   noForecast?: Line | undefined;
+  /**
+   * Whether the runner has a place to ask the forecast for, on a Call
+   * (`callTab` knows it; the result does not). With none there is never a
+   * forecast, and C0a's note says so. Absent on the count, which asks for
+   * no forecast.
+   */
+  hasPlace?: boolean | undefined;
   /**
    * The view's why-nots as question and answer, in the order the closet
    * draws its groups (365). The view lists ids, best first.
@@ -66,8 +69,7 @@ function whyNotRows(
 }
 
 /**
- * The screen's facts for a result and the view made from it. `names` is
- * the lookup the view was made with.
+ * `names` must be the lookup the view was made with.
  */
 export function screenFacts(
   result: CallResult,
@@ -93,9 +95,6 @@ export function verdictsCounted(
   return CALL_VERDICT_THRESHOLD - header.remaining;
 }
 
-/**
- * 362's reading of the count: "0 of 15 verdicts counted".
- */
 export function countedLine(counted: number): string {
   return countedWords(counted, CALL_VERDICT_THRESHOLD);
 }

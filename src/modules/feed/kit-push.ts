@@ -40,7 +40,7 @@ export const entrySearch = z.object({
 
 /**
  * The feed, arrived at from an entry its owner just deleted: `?deleted=true`,
- * so the feed says "Entry deleted." in its status region, the way D says
+ * so the feed says "Kit deleted." in its status region, the way D says
  * "Pieces saved." (#1633 A3). Anything but `true` reads as nothing to say.
  */
 export const feedSearch = z.object({
@@ -70,8 +70,7 @@ function subscribeToDesk(onChange: () => void): () => void {
 }
 
 /**
- * Below the desk, as far as the server can tell: it has no window, and
- * the sheet is the press's answer at every width but one.
+ * The server has no window, so it draws below the desk.
  */
 function isAtDeskOnTheServer(): boolean {
   return false;

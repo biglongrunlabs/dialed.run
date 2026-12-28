@@ -30,19 +30,17 @@ import { TokenLinkAsk } from "./TokenLinkAsk";
 import { hasExpired, rowFacts, tokenDay } from "./token-words";
 
 /**
- * The page's words where Round 30 #6 gives them (#6a, #6e, #4a), and
- * what the status region says after a revoke: "Revoked biglongrun
- * build.", and from the email's link, #6f's "Change your password next."
- */
+The page's fixed words; `revokedSentence` says what follows a revoke.
+*/
 export const TOKENS_WORDS = {
   lead: "A token lets your own tools read your dialed.run data. For example, a blog can show how a jacket did.",
   revokeBody:
-    "Anything using it stops working straight away. This can’t be undone.",
+    "Anything using it stops working right away. This can’t be undone.",
   behindOnTerms: "Accept the Terms to change this.",
   // Placeholder (design 346; Design ask #1655): a revoke the signed-in
   // account holds no such token for, as when another tab signed in as
   // someone else.
-  notOnThisAccount: "That token isn’t on the account you’re signed in to.",
+  notOnThisAccount: "That token isn’t on the account you’re logged in to.",
 } as const;
 
 type Revoke = ApiTokensProps["revoke"];
@@ -59,9 +57,6 @@ async function revokeOwn(revoke: Revoke, tokenId: string): Promise<void> {
   }
 }
 
-/**
-What the status region says once a token is revoked.
-*/
 export function revokedSentence(name: string, isFromEmail: boolean): string {
   return isFromEmail
     ? `Revoked ${name}. Change your password next.`
@@ -76,9 +71,6 @@ interface Clock {
   readonly now: number;
 }
 
-/**
-Which sheet is open, if any.
-*/
 type Open =
   | { readonly sheet: "create" }
   | { readonly sheet: "shown"; readonly made: MadeToken }
@@ -102,9 +94,9 @@ function linkProof(
 
 /**
  * The sheet a page load opens: the revoke confirm for the token the
- * email's "This wasn't me" names, when it is one of the runner's own live
- * tokens; else Create, when the page was opened with a live link (owner,
- * 2026-12-13). Any other id opens nothing and names nothing.
+ * email's "This wasn't me" names, when it is one of the runner's own
+ * unrevoked tokens; else Create, when the page was opened with a live link
+ * (owner, 2026-12-13). Any other id opens nothing and names nothing.
  */
 function openOnArrival(
   props: Readonly<
@@ -159,10 +151,8 @@ export interface ApiTokensProps {
 }
 
 /**
- * Settings › Account › API tokens (Round 30 #6, with Round 70 #411's
- * scope, expiry and proof; design 346): what a token is, the runner's
- * live tokens newest first, and Create, or why not. A token's value is
- * shown once, in the sheet that follows Create, and never again.
+ * Settings › Account › API tokens: the runner's unrevoked tokens, and Create,
+ * or why not. A token's value is shown once, in the sheet that follows Create.
  */
 export function ApiTokens(props: Readonly<ApiTokensProps>): JSX.Element {
   const { tokens, viewer, revoke, onChanged } = props;
@@ -263,10 +253,8 @@ export function ApiTokens(props: Readonly<ApiTokensProps>): JSX.Element {
 }
 
 /**
- * Round 30 #6b's row: the name and Revoke, then what it reads and its
- * dates. What it reads is `[EVERYTHING]` in ink, bracketed because it is
- * the one to notice, or SHARED ONLY in `--muted`. An expired token says
- * so in `--cold-text` and stays until it is revoked (Round 70 #411.4).
+ * One token. `[EVERYTHING]` is bracketed and in ink because it is the scope
+ * to notice. An expired token stays listed until it is revoked.
  */
 function TokenRow({
   token,
@@ -316,9 +304,6 @@ function TokenRow({
   );
 }
 
-/**
-What a row says a token reads.
-*/
 function ScopeWord({ token }: Readonly<{ token: ApiTokenView }>): JSX.Element {
   const word = API_TOKEN_SCOPE_WORDS[token.scope].short;
   return (

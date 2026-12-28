@@ -14,7 +14,7 @@ final class AddByLinkScreenTests: XCTestCase {
     keepScreenshot(of: page.app, "add by link, filled")
     checkScreen(page.app, .addByLink, state: "add-by-link-filled")
     page.button("Add to closet").tap()
-    XCTAssertTrue(page.screen("addByLink").waitForNonExistence(timeout: 5), "it closes")
+    XCTAssertTrue(page.screen("addByLink").waitForNonExistence(timeout: .change), "it closes")
   }
 
   @MainActor
@@ -69,7 +69,7 @@ final class AddByLinkScreenTests: XCTestCase {
   func testCloseAsksOnceSomethingIsTyped() {
     let page = open(in: "closetFull")
     page.button("Close").tap()
-    XCTAssertTrue(page.screen("addByLink").waitForNonExistence(timeout: 5), "nothing to lose")
+    XCTAssertTrue(page.screen("addByLink").waitForNonExistence(timeout: .change), "nothing to lose")
     page.button("Add a piece").tap()
     page.field("Paste a product link").tap()
     page.app.typeText("janji.com")
@@ -78,7 +78,7 @@ final class AddByLinkScreenTests: XCTestCase {
     XCTAssertEqual(page.field("Paste a product link").value as? String, "janji.com")
     page.button("Close").tap()
     page.button("Discard").tap()
-    XCTAssertTrue(page.screen("addByLink").waitForNonExistence(timeout: 5), "it closes")
+    XCTAssertTrue(page.screen("addByLink").waitForNonExistence(timeout: .change), "it closes")
   }
 
   @MainActor
@@ -93,7 +93,7 @@ final class AddByLinkScreenTests: XCTestCase {
     page.app.typeText("password")
     page.button("Log in").tap()
     page.refuseTheOfferToSave()
-    XCTAssertTrue(page.screen("addByLink").waitForNonExistence(timeout: 10), "it is added")
+    XCTAssertTrue(page.screen("addByLink").waitForNonExistence(timeout: .change), "it is added")
     expect(page.screen("closet"), "the closet")
   }
 
@@ -123,7 +123,7 @@ final class AddByLinkScreenTests: XCTestCase {
     expect(page.button("Add to closet"), "the form is back")
     XCTAssertEqual(page.field("Model / name").value as? String, "Rover Half-zip")
     page.button("Add to closet").tap()
-    XCTAssertTrue(page.screen("addByLink").waitForNonExistence(timeout: 5), "it is added")
+    XCTAssertTrue(page.screen("addByLink").waitForNonExistence(timeout: .change), "it is added")
   }
 
   @MainActor

@@ -20,18 +20,12 @@ const SERVICES = [
 ] as const;
 
 /**
- * Where else to go (D-147, round 41 #85): a removal here covers this site
- * only, and a person asking for one may have the image on others. The age
- * is the person's in the image, when it was taken — not the reader's.
+ * Where else to go (D-147): a removal here covers this site only. The age is
+ * that of the person in the image, when it was taken, not the reader's.
  *
- * Last in a receipt's body, after a --hairline, so the decision we owe
- * comes first: TYPE.small, --quiet. On the `/takedown` receipt,
- * `/takedown/confirm`'s DONE, and W1's intimate-image receipt (round 42).
- * External, so anchors rather than the router's `Link`, in the inline-link
- * style (round 42), in the same tab: nothing marks a new tab, so none
- * opens, and Back returns the reader to the receipt (R59·322). The name
- * is only the visible service name (D-187, Round 57 · 255). `noreferrer`
- * keeps the receipt's address out of the service's logs.
+ * Anchors, not the router's `Link`, because they are external. They open in
+ * the same tab: nothing would mark a new one, and Back returns to the receipt.
+ * `noreferrer` keeps the receipt's address out of the service's logs.
  */
 export function ElsewhereHelp(): JSX.Element {
   const [adults, minors] = SERVICES;

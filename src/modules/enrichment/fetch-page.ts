@@ -9,95 +9,51 @@ import { isHoldingPage } from "./holding-page";
 import { refreshTarget } from "./meta-refresh";
 
 /**
- * The one outbound fetch enrichment makes, and the only place a product URL
- * reaches the network.
+ * The one outbound fetch of a product's page: https only, no private address
+ * space, and bounded in time, bytes and redirects.
  *
- * Everything here is a bound: https only, no private address space, ten
- * seconds, six megabytes, five redirects.
+ * **The SSRF guard is hygiene, not the real risk.** A Worker has no VPC or
+ * metadata service to reach, and D1, R2 and Queues are bindings. It stays
+ * because it is nearly free.
  *
- * **The SSRF guard is hygiene, not the real risk, and overselling it would be
- * the mistake.** There is no VPC, no origin server, and no instance metadata
- * service on Workers; D1, R2 and Queues are reached through bindings rather
- * than the network. A hostile URL has very little to reach. The guard stays
- * because "we fetch arbitrary user URLs and never checked" is a bad sentence
- * to write later, and because it is nearly free.
- *
- * **The real risk is that the fetch simply fails, and that is permanent.**
- * Extraction improves retroactively — `reextract` re-runs the ladder over a
- * stored snapshot — but a page never retrieved has no snapshot, so nothing
- * later can heal it. Fetch reliability is therefore worth more care than
- * extraction accuracy.
+ * **The real risk is a fetch that fails, and that is permanent.** Extraction
+ * improves retroactively over a stored snapshot (`reextract`), but a page
+ * never retrieved has none.
  *
  * **When this starts failing, diagnose before buying anything.** The two
- * failure modes look similar and want opposite tools:
+ * failures look alike and want opposite tools:
  *
- * - **403 or a challenge page** — bot blocked. The answer is residential or
- *   mobile proxy egress, and it is measured: all eight blocked pages came
- *   back 200 through Firecrawl's `/v2/scrape` with `proxy: "auto"`, on the
- *   **basic** proxy, at **1 credit each** — `auto` never escalated. The
- *   enhanced tier is not plan-gated either; an explicit `proxy: "stealth"`
- *   on a free key also returned 200 and also billed 1. So the cheapest paid
- *   plan's 5,000 credits is ~5,000 pages, not the ~1,000 an earlier estimate
- *   assumed at 5 credits each. It is **not** Cloudflare Browser Rendering: that is *headless*
- *   Chromium leaving from Cloudflare datacenter ranges, and a large share of
- *   retailers sit behind Cloudflare, which identifies its own infrastructure
- *   better than it identifies a random home connection. Same network is their
- *   detection advantage, not our trust — a Worker subrequest gets scored as a
- *   bot like anything else, and every documented remedy (IP allowlist, WAF
- *   rule) requires control of the site being fetched, which we do not have.
- * - **200 with the content missing** — client-rendered. *Now* Browser
- *   Rendering is right, and it is on-platform and effectively free at our
- *   volume: 10 browser hours/month included, which is thousands of pages.
- *
- * The first is wired, in `firecrawl.ts`: a direct fetch first, because it
- * is free and three of fourteen shops allow it, and on a refusal the same URL
- * through the proxy. The second is not — it has exactly one measured
- * instance (the SOAR shorts page), which is enough to know the shape and not
- * enough to buy for.
+ * - **403 or a challenge page**: bot blocked. The answer is residential
+ *   egress, which is `firecrawl.ts`: direct first, because it is free, then
+ *   the proxy on a refusal. It is **not** Cloudflare Browser Rendering, which
+ *   leaves from Cloudflare's own datacenter ranges and is scored as a bot.
+ * - **200 with the content missing**: client-rendered. Browser Rendering is
+ *   right for that, and is not wired: one measured page (SOAR shorts) needs
+ *   it.
  */
 
 const TIMEOUT_MS = 10_000;
 const MAX_REDIRECTS = 5;
 
 /**
- * The statuses a proxy can do something about: the page exists and the
- * server chose not to serve *us*. 403 is the measured one — every blocked
- * shop in the sample answered with it — and the other three are the
- * shapes a bot wall takes elsewhere: a challenge dressed as auth, a rate
- * limit, a "temporarily unavailable" that is available to a browser. A 404
- * is not here on purpose: a page that does not exist does not exist from a
- * residential address either, and paying a credit to learn that twice is
- * the wrong kind of thorough.
+ * The statuses a proxy can do something about: the page exists and the server
+ * chose not to serve *us*. 403 is the measured one; the others are the shapes
+ * a bot wall takes elsewhere. Not 404: that page exists for nobody, and a
+ * proxy call is a credit.
  *
- * 520 is the one Cloudflare code here (#1263, design 297; seen in
- * production). It is a shop's origin answering our request with
- * something empty or unexpected, which is what a filter that drops a
- * Worker's request looks like from our side. The rest of the 52x family
- * would fail the proxy too, on the same path from the shop's edge to its
- * origin. A refused or unanswered connection (521, 522) comes before any
- * request is seen. Routing and TLS (523, 525, 526) fail for every
- * visitor. A slow origin (524) is past our timeout. 530 is about the
- * hostname.
+ * 520 is the one Cloudflare code: an origin answering with something empty,
+ * as a filter that drops a Worker's request looks from here. The rest of the
+ * 52x family, and 530, would fail the proxy too.
  */
 const REFUSALS = new Set([401, 403, 429, 503, 520]);
 
 /**
  * A literal address in a range that must never be reachable from a fetch.
  *
- * **ipaddr.js, not arithmetic** (PR #72 review). The hand-rolled version
- * knew seven IPv4 ranges and three IPv6 prefixes, and the review asked
- * whether a library should own this. It should: the library parses every
- * form an address takes — `::ffff:7f00:1` is loopback written in hex, and
- * `2130706433` is loopback written as one number — and classifies every
- * range IANA reserves, where the hand-rolled list stopped at the ones its
- * author remembered. Multicast, broadcast and the 240/4 reserved block were
- * all reachable before, and each is now refused.
- *
- * `process` unwraps a v4-mapped v6 address to the v4 it carries, so one
- * range check covers both. The rule is an allow-list: `unicast` is the only
- * range a public shop can live in, and everything else — including ranges
- * that embed a v4 address, like 6to4 — is refused without needing to be
- * named. Refusing what it cannot classify is what makes a guard a guard.
+ * ipaddr.js, not arithmetic: it parses every form an address takes (hex,
+ * one-number) and knows every reserved range. `process` unwraps a v4-mapped
+ * v6 address, so one check covers both. An allow-list: anything but
+ * `unicast`, ranges that embed a v4 address included, is refused.
  */
 function isPrivateAddress(host: string): boolean {
   // A hostname, not an address. Every literal form is valid here, and a
@@ -109,42 +65,33 @@ function isPrivateAddress(host: string): boolean {
 /**
  * Hostnames we refuse before asking the network anything.
  *
- * **This cannot be complete, and pretending otherwise would be the bug.** A
- * public name that resolves to 127.0.0.1 (DNS rebinding) is invisible here —
- * Workers cannot resolve a name before fetching it, so there is no address to
- * check, and no library changes that: every SSRF filter on npm hooks Node's
- * socket layer, which a Worker does not have. What this stops is the whole
- * literal-address class and the obvious names; the platform's own refusal to
- * route to internal space is the second layer, and the 10s/6MB bounds are
- * the third.
+ * **This cannot be complete.** A public name that resolves to 127.0.0.1 (DNS
+ * rebinding) is invisible here, since a Worker cannot resolve a name before
+ * fetching it. Behind this are the platform's own refusal to route to
+ * internal space and the fetch's bounds.
  */
 export function isBlockedHost(hostname: string): boolean {
   // Without the DNS root's dot (SA-L04): `localhost.` is `localhost`, and
   // `shop.local.` is `shop.local`, to everything that resolves them.
   const host = withoutRootDot(hostname.toLowerCase());
-  // Bracketed IPv6 first, and this is not a tidy-up: a v6 address contains
-  // no dot, so the bare-name rule below would have called every public one
-  // private and refused it. Found by asserting a public address is allowed.
+  // Bracketed IPv6 first: a v6 address has no dot, so the bare-name rule
+  // below would refuse every public one.
   return host.startsWith("[")
     ? isBlockedBracketedHost(host)
     : isBlockedNamedHost(host);
 }
 
 /**
- * A bracketed IPv6 host. **Fails closed.** An unbalanced bracket is a host
- * we cannot parse, and a guard that shrugs at input it cannot parse is a
- * guard you feed unparseable input. Refusing it costs nothing —
- * `URL.hostname` never produces one.
+ * A bracketed IPv6 host. **Fails closed**: an unbalanced bracket, which
+ * `URL.hostname` never produces, is refused.
  */
 function isBlockedBracketedHost(host: string): boolean {
   return !host.endsWith("]") || isPrivateAddress(host.slice(1, -1));
 }
 
 /**
- * Any other host. An empty host has no dot either, so it needs no clause of
- * its own — and `metadata.google.internal` is caught by `.internal` below,
- * which is why neither is written out. Both were, and both were
- * unreachable.
+ * Any other host. An empty one has no dot, and `metadata.google.internal`
+ * ends in `.internal`, so neither needs its own clause.
  */
 function isBlockedNamedHost(host: string): boolean {
   return (
@@ -170,9 +117,6 @@ function assertShortEnough(href: string): void {
   }
 }
 
-/**
-A short enough address, on https, at a host we are willing to ask for.
-*/
 function assertFetchable(url: URL): void {
   assertShortEnough(url.href);
   if (url.protocol !== "https:") {
@@ -192,8 +136,8 @@ export interface FetchedPage {
   finalUrl: string;
   html: string;
   /**
-   * Which door the page came through. Recorded so the share of pastes that
-   * needed the proxy is a number, and a bill that grows has a cause.
+   * Which door the page came through: a proxied page is never given a second
+   * proxy call, and the eval records it.
    */
   via: "direct" | "proxy";
 }
@@ -206,10 +150,8 @@ export type PageFetchReceipt = ReceiptFor<"page-fetch" | "owner only">;
 
 export interface FetchOptions {
   /**
-   * The Firecrawl key, read from `env` by the consumer and passed in so this
-   * module stays importable without bindings. Absent or empty means no
-   * proxy: a refusal is recorded as a failed fetch, exactly as before there
-   * was one.
+   * The Firecrawl key, passed in so this module imports without bindings.
+   * Absent or empty means a refusal is a failed fetch.
    */
   proxyApiKey?: string | undefined;
   /**
@@ -218,15 +160,9 @@ export interface FetchOptions {
    * is a failed fetch, exactly as with no key.
    */
   claimProxy: () => Promise<ProxyReceipt | undefined>;
-  /**
-   * The fetch to use. Absent means the platform's.
-   */
   fetchImpl?: typeof fetch | undefined;
 }
 
-/**
-The next hop of a redirect, resolved against the one that sent us there.
-*/
 function redirectTarget(response: Response, from: URL): URL {
   const location = response.headers.get("location");
   if (location === null) throw new PageFetchError("Redirect with no target");
@@ -329,11 +265,9 @@ async function fetchHop(
   if (response.status >= 300 && response.status < 400) {
     return redirectTarget(response, current);
   }
-  // `await`, not a bare `return` of the promise: under workerd the inner
-  // rejection is reported as unhandled before the outer promise adopts
-  // it — twelve of them across the suite, from tests that passed — and
-  // the mutation runner cannot stringify an error that crossed the
-  // isolate boundary, so it crashed the dry run instead of reporting it.
+  // `return await`: under workerd an inner rejection returned bare is
+  // reported as unhandled before the outer promise adopts it, which also
+  // crashes the mutation runner's dry run.
   if (!response.ok) {
     const refusal = {
       reason: `returned ${String(response.status)}`,

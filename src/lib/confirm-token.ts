@@ -1,8 +1,3 @@
-/**
- * A confirm link's token, for a link that proves an inbox: 32 random
- * bytes as hex, and the SHA-256 hash a row keeps in its place. Shared by
- * `/takedown`'s confirm (design 137) and an access request's (Au5).
- */
 const encoder = new TextEncoder();
 
 function hex(bytes: ArrayBuffer | Uint8Array): string {

@@ -26,11 +26,29 @@ views, and one `FeedScreen` that 428's tab table takes. Four steps, each usable.
   Coming back, Try again and closing a page of the website, Log a run's too, read
   as many pages as were shown. New runs go in above the one being read, which stays where it is;
   at the top of the feed they are seen. A failure keeps what is shown.
+- **Every post is laid out** (`VStack`, not `LazyVStack`). A lazy column guesses
+  the heights it has not drawn, and part of the way down 20 posts it never
+  settled while something read the whole screen, as an assistive technology does,
+  so the app stopped answering. Seen with XCTest reading, not yet tried with
+  VoiceOver. Photos are what a long feed costs, and a slot far from view keeps
+  none (design 413).
+- **`FeedSettlesTests` needs the simulator's reading on.** SwiftUI gives a
+  hosted test nothing to read until then. `ios/scripts/test-hosted` turns on
+  `ApplicationAccessibilityEnabled` in `com.apple.Accessibility`, and puts it
+  back after. Apple does not document that setting. If an iOS drops it, the test
+  fails and says nothing was read, as it does when run from Xcode.
+- A post held down lifts off the page with the page's ground and a margin behind
+  it, so nothing shows through its words.
 - A photo that failed is asked for again after each read that works.
 - Press and hold on another runner's post offers Report (round 72, 7g). The
   runner's own post has no menu: its one action is at the end of its page.
 - When Show more fails, the reason scrolls clear of Log a run.
 - **No copy on the phone** (item 15). With no signal it says so, with Try again.
+- **A notice waits for its place** (owner, 2026-12-27). It appears when the end of
+  the feed it is about comes into view, and VoiceOver says it then, not before. A
+  failed refresh is about the top, a failed next page about the bottom. So a
+  refresh that fails while someone is down the feed is neither drawn nor said
+  until they are back at the top, and never if a later read works first.
 - No Useful button. "Find a runner" opens the website.
 - The waiting run's line (10g) asks a one-method `WaitingRunSource`. The app
   makes it from 416's `RunStore` when both are on main, so neither lane waits.

@@ -1,4 +1,5 @@
 import DialedClosetStore
+import DialedDesignCore
 import DialedMedia
 import DialedPlatform
 import DialedRunStore
@@ -8,12 +9,13 @@ extension CompositionRoot {
   func rootModel() -> RootModel {
     RootModel(
       sessions: sessions, service: services, memory: gateMemory, runs: runs, version: version
-    ) { [closet, photos, websiteData] in
-      // What cannot be removed now is removed at the next start, where nobody
-      // is signed in either.
-      try? await closet.forgetAll()
-      try? await photos.forgetAll()
-      await websiteData.clear()
+    ) { [closet, photos, websiteDoor] in
+      await websiteDoor.forget()
+      // Each is tried, whatever became of the other. The next start tries again
+      // where one stayed.
+      let isClosetGone = await (try? closet.forgetAll()) != nil
+      let arePhotosGone = await (try? photos.forgetAll()) != nil
+      return isClosetGone && arePhotosGone
     }
   }
 }

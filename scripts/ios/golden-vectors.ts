@@ -671,10 +671,11 @@ function closet(): Readonly<Record<string, readonly Vector[]>> {
 /**
  * What the Call's screen words for itself. The rest of a Call is sentences
  * the API sends. `logRun` is the shell's word, and `pick` has no use where
- * the time picker is the system's.
+ * the time picker is the system's. `noPlaceBody` needs to know the runner
+ * has no place, which `GET /v1/call` does not say.
  */
 function call(): Readonly<Record<string, readonly Vector[]>> {
-  const elsewhere = new Set(["logRun", "pick"]);
+  const elsewhere = new Set(["logRun", "noPlaceBody", "pick"]);
   const times = ["00:00", "04:00", "06:15", "11:45", "12:00", "13:05", "22:00"];
   const inUtc = [false, true];
   return {

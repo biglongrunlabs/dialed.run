@@ -19,7 +19,8 @@
  * card-assets jobs in `.github/workflows/ci.yml`), once per change to the
  * faces: it fails if the table it writes differs from the committed one.
  * Re-running is harmless: a key is the same file each time, and a put
- * replaces it.
+ * replaces it. A face cut another way has another name (`cutName`), so
+ * its files go beside the old ones.
  *
  * Needs `uv` (for `uvx`) and `git` at one of the paths below.
  */
@@ -38,9 +39,11 @@ import { z } from "zod";
 
 import {
   CARD_ASSET_PREFIX,
+  cardSlice,
   sliceKey,
+  type SliceRow,
 } from "../src/modules/ops/public-web/og/card-assets";
-import { sliceCodepoints, type FaceRow } from "./card-fonts/slices";
+import { cutName, sliceCodepoints, type FaceRow } from "./card-fonts/slices";
 import { downloadOnce } from "./download-once";
 
 const NOTO_FONTS = "bfc31afe577504bc57290a92d067747a4331e3a3";
@@ -100,7 +103,7 @@ interface FaceSource {
 }
 
 /**
- * A face's name in `STATIC`, from its family's: `Symbols2` is
+ * A face's own name, from its family's, before `cutName` adds its hash: `Symbols2` is
  * `noto-sans-symbols-2`.
  */
 function faceName(family: string): string {
@@ -159,12 +162,10 @@ function codepointsOf(font: string): number[] {
   return cmapSchema.parse(JSON.parse(printed));
 }
 
-function subset(
-  font: string,
-  span: readonly [number, number],
-  output: string,
-): void {
-  const [first, last] = span;
+const SUBSET_OPTIONS = ["--flavor=woff", "--no-hinting", "--layout-features=*"];
+
+function subset(font: string, slice: SliceRow, output: string): void {
+  const { first, last } = cardSlice(slice);
   execFileSync(
     tool("uvx"),
     [
@@ -173,9 +174,7 @@ function subset(
       "pyftsubset",
       font,
       `--unicodes=U+${first.toString(16)}-${last.toString(16)}`,
-      "--flavor=woff",
-      "--no-hinting",
-      "--layout-features=*",
+      ...SUBSET_OPTIONS,
       `--output-file=${output}`,
     ],
     { stdio: "inherit", timeout: 600_000, killSignal: "SIGKILL" },
@@ -194,21 +193,27 @@ async function buildFace(
 ): Promise<FaceRow> {
   const sources = path.join(work, "sources");
   mkdirSync(sources, { recursive: true });
-  mkdirSync(path.join(work, CARD_ASSET_PREFIX, face.name), { recursive: true });
   const font = path.join(sources, `${face.name}${path.extname(face.url)}`);
   await downloadOnce(face.url, font, 120_000);
-  const spans = sliceCodepoints(codepointsOf(font));
-  for (const [index, span] of spans.entries()) {
-    const key = sliceKey(face.name, index);
+  const slices = sliceCodepoints(codepointsOf(font));
+  const name = cutName(face.name, [
+    face.url,
+    FONTTOOLS,
+    SUBSET_OPTIONS,
+    slices,
+  ]);
+  mkdirSync(path.join(work, CARD_ASSET_PREFIX, name), { recursive: true });
+  for (const [index, slice] of slices.entries()) {
+    const key = sliceKey(name, index);
     const file = path.join(work, key);
     // A slice cut by an earlier run of the same pin is the same file.
-    if (!existsSync(file)) subset(font, span, file);
+    if (!existsSync(file)) subset(font, slice, file);
     uploads.push({ key, file });
   }
   return {
-    name: face.name,
+    name,
     ...(face.locale !== undefined && { locale: face.locale }),
-    slices: spans,
+    slices,
   };
 }
 

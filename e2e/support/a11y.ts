@@ -474,9 +474,16 @@ function failOnNew(collected: Collected): void {
   );
 }
 
+/**
+ * Runs `cleanUp` once the test is over, however it ended. `afterwards(…)`
+ * goes where the rows it removes are named, before they are seeded.
+ */
+export type Afterwards = (cleanUp: () => Promise<unknown>) => void;
+
 export const test = base.extend<{
   a11yMode: "enforce" | "collect";
   a11y: A11y;
+  afterwards: Afterwards;
 }>({
   a11yMode: ["enforce", { option: true }],
   a11y: [
@@ -498,6 +505,10 @@ export const test = base.extend<{
       worker.measure = measure;
       worker.origin = new URL(appURL).origin;
       audit.title = testInfo.titlePath.join(" > ");
+      // The audit's own projects each run at one width (design 205).
+      audit.ownWidth = testInfo.project.name.startsWith("audit")
+        ? testInfo.project.use.viewport?.width
+        : undefined;
       try {
         await use({
           checkNow: () => checkNow(page),
@@ -528,6 +539,37 @@ export const test = base.extend<{
     },
     { auto: true },
   ],
+  /*
+   * Seeded rows go here, not in the test's own `finally` (#2150): a test
+   * that times out is never resumed, so its `finally` never runs and the
+   * tests after it read what it left. A fixture's teardown always runs,
+   * with a timeout of its own.
+   *
+   * The a11y fixture is automatic, so it is set up before this one and
+   * torn down after it: the rows are gone before the end-of-test checks
+   * read the page, as with a `finally`. The last registered goes first, and
+   * one that fails stops none of the others.
+   */
+  afterwards: async ({ page }, use) => {
+    const cleanUps: (() => Promise<unknown>)[] = [];
+    await use((cleanUp) => {
+      cleanUps.push(cleanUp);
+    });
+    const failures: unknown[] = [];
+    for (const cleanUp of cleanUps.toReversed()) {
+      try {
+        await cleanUp();
+      } catch (error) {
+        failures.push(error);
+      }
+    }
+    if (failures.length > 0) {
+      throw new AggregateError(
+        failures,
+        `Cleaning up failed after a test that ended on ${page.url()}`,
+      );
+    }
+  },
 });
 
 export { expect } from "@playwright/test";

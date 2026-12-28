@@ -10,6 +10,7 @@ import {
 } from "../../../lib/contracts/product-corrections";
 import { fabricSchema, weightSchema } from "../../../lib/contracts";
 import type { CorrectionField } from "../../../lib/contracts/product-corrections";
+import { productGenderSchema } from "../../../lib/contracts/product-genders";
 import type { GarmentCategory } from "../../../lib/contracts/garment-fields";
 import { monthDayLabel } from "../../../lib/dates";
 import {
@@ -33,6 +34,7 @@ import type { FieldProps } from "../../../ui";
 import { valueWords } from "../../../lib/correction-words";
 import {
   FABRIC_LABELS,
+  GENDER_LABELS,
   WEIGHT_LABELS,
   YES_NO_LABELS,
 } from "../../../lib/garment-words";
@@ -58,6 +60,10 @@ export interface CorrectionContextRow {
   productName: string;
   current: Partial<Record<CorrectionField, string>>;
   waiting: readonly WaitingCorrectionRow[];
+  /**
+  The runner's home zone, which a waiting correction's day is dated in.
+  */
+  homeZone: string | undefined;
 }
 
 export interface WaitingCorrectionRow {
@@ -73,6 +79,7 @@ export const CORRECTION_FIELD_LABELS: Readonly<
   Record<CorrectionField, string>
 > = {
   name: "Name",
+  gender: "Gender",
   weight: "Weight",
   fabric: "Fabric",
   wind: "Wind",
@@ -81,10 +88,6 @@ export const CORRECTION_FIELD_LABELS: Readonly<
   link: "Link",
 };
 
-/**
- * The value input's label, which quotes what the product says now
- * (R48·129a: "IT SAYS MID. IT SHOULD SAY").
- */
 export function valueLabel(
   field: CorrectionField,
   current: string | undefined,
@@ -117,7 +120,7 @@ export interface CorrectionSheetProps {
 }
 
 /**
- * §AG's WRONG? sheet (D-163, R48·129). Like Report: pick one of the seven
+ * §AG's WRONG? sheet (D-163, R48·129). Like Report: pick one of the
  * fields the piece's category has, then an input of its type, an optional "How do you know?", and
  * the receipt swaps in place. A field with a correction already waiting
  * opens prefilled with it and says so; sending again replaces it
@@ -133,7 +136,7 @@ export function CorrectionSheet(
     <Sheet
       open={open}
       onClose={onClose}
-      label={isReceipt ? "Thanks. We'll check it." : "What's wrong with it?"}
+      label={isReceipt ? "Thanks. We'll check it." : "Suggest a correction"}
       kicker={isReceipt ? "Correction sent" : undefined}
     >
       {isReceipt ? (
@@ -154,10 +157,12 @@ export function CorrectionSheet(
  * What the sheet goes on before it has read the product, or when the read
  * fails: no quote, no waiting line, and no kicker.
  */
-const NO_FACTS: Pick<CorrectionContextRow, "current" | "waiting"> = {
-  current: {},
-  waiting: [],
-};
+const NO_FACTS: Pick<CorrectionContextRow, "current" | "waiting" | "homeZone"> =
+  {
+    current: {},
+    waiting: [],
+    homeZone: undefined,
+  };
 
 function useCorrectionContext(
   isOpen: boolean,
@@ -244,7 +249,8 @@ function CorrectionForm({
       />
       <ProductKicker context={context} />
       <p className="m-0 text-small text-quiet">
-        This fixes it for every runner. Your own garment keeps what you entered.
+        If we agree, we&apos;ll fix it for every runner. Your own piece keeps
+        what you entered.
       </p>
       <ChoiceList<CorrectionField>
         name="field"
@@ -279,7 +285,6 @@ function CorrectionForm({
       )}
       <TextField
         name="note"
-        // The dot is drawn, the comma said (#1639 A9).
         label={<Dotted parts={["How do you know?", "optional"]} />}
         value={note}
         onChange={setNote}
@@ -288,7 +293,9 @@ function CorrectionForm({
         hint={<NoteCounter length={note.length} />}
         autoComplete="off"
       />
-      {sent === undefined ? undefined : <SentLine id={sentId} row={sent} />}
+      {sent === undefined ? undefined : (
+        <SentLine id={sentId} row={sent} homeZone={facts.homeZone} />
+      )}
       <FormFailureBand
         failure={form.failure}
         onRetry={form.retry}
@@ -303,9 +310,6 @@ function CorrectionForm({
   );
 }
 
-/**
- * `JANJI · AFO MIDDLE LAYER` (R48·129a), once the sheet has read it.
- */
 function ProductKicker({
   context,
 }: Readonly<{
@@ -321,8 +325,8 @@ function ProductKicker({
 }
 
 /**
- * The input of the picked field's type (R48·129c): weight and fabric are
- * the closet form's selects, wind and water Yes / No, the rest text.
+ * The input of the picked field's type (R48·129c): gender, weight and
+ * fabric are the closet form's selects, wind and water Yes / No, the rest text.
  */
 function ValueInput({
   field,
@@ -340,6 +344,18 @@ function ValueInput({
   error: string | undefined;
 }>): JSX.Element {
   const shared = { name: "value", field: formField, error };
+  if (field === "gender") {
+    return (
+      <ChoiceField
+        {...shared}
+        label={label}
+        options={productGenderSchema.options}
+        optionLabels={GENDER_LABELS}
+        value={productGenderSchema.safeParse(value).data ?? NO_CHOICE}
+        onChange={onChange}
+      />
+    );
+  }
   if (field === "weight") {
     return (
       <ChoiceField
@@ -395,9 +411,16 @@ function ValueInput({
 function SentLine({
   id,
   row,
-}: Readonly<{ id: string; row: WaitingCorrectionRow }>): JSX.Element {
+  homeZone,
+}: Readonly<{
+  id: string;
+  row: WaitingCorrectionRow;
+  homeZone: string | undefined;
+}>): JSX.Element {
   const words = valueWords(row.field, row.value);
   const field = CORRECTION_FIELD_LABELS[row.field].toLowerCase();
+  // The runner's day, not UTC's (#2292): sent at 8 PM in Chicago, it was
+  // dated the day after.
   return (
     <p
       id={id}
@@ -405,14 +428,11 @@ function SentLine({
       className="m-0 text-small text-quiet"
     >
       You sent &ldquo;{words}&rdquo; for {field} on{" "}
-      {monthDayLabel(row.createdAt)}. Sending again replaces it.
+      {monthDayLabel(row.createdAt, homeZone)}. Sending again replaces it.
     </p>
   );
 }
 
-/**
- * The count from 240 of 280 (R48·129c); nothing before that.
- */
 export function NoteCounter({
   length,
 }: Readonly<{ length: number }>): JSX.Element | undefined {
@@ -424,10 +444,6 @@ export function NoteCounter({
   );
 }
 
-/**
- * R48·129d's receipt, swapped in place; its heading takes focus so the
- * swap is read out.
- */
 function CorrectionReceipt({
   onDone,
 }: Readonly<{ onDone: () => void }>): JSX.Element {

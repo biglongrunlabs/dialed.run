@@ -49,6 +49,22 @@ final class ToldFeed: ConditionsSource, FeedSource, PhotoSource, WaitingRunSourc
     state.withLock { $0.during = work }
   }
 
+  /// Starts `work` while the next page is on its way, and lets it get as far as
+  /// it can before the page comes. The task ends when `work` does.
+  func meanwhile(_ work: @escaping @MainActor () async -> Void) -> Task<Void, Never> {
+    let (begun, begin) = AsyncStream.makeStream(of: Void.self)
+    during {
+      begin.finish()
+      for _ in 0 ..< 100 {
+        await Task.yield()
+      }
+    }
+    return Task {
+      for await _ in begun {}
+      await work()
+    }
+  }
+
   func wait(for run: ReadyRun?) {
     state.withLock { $0.waiting = run }
   }

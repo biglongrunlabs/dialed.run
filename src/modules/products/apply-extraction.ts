@@ -1,4 +1,4 @@
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, type SQL } from "drizzle-orm";
 import { z } from "zod";
 
 import type { PrimaryCoreDb } from "../../env";
@@ -7,6 +7,7 @@ import {
   EXTRACTED_TEXT_MAX,
   extractedProductSchema,
   garmentCategories,
+  MAX_PRODUCT_LINK_LENGTH,
   validExtracted,
   type ExtractedProduct,
 } from "../../lib/contracts";
@@ -45,9 +46,10 @@ type Rung = typeof productSnapshots.$inferInsert.rung;
  *
  * **Compare-and-set, not read-then-write.** The read and the update are two
  * statements, and a person could edit between them. The update therefore
- * matches the ledger it read (`WHERE extracted = …`, or `IS NULL`), so a
- * concurrent edit makes it match nothing and the call throws instead of
- * clobbering. The consumer's redelivery is the retry (law 3); the whole job
+ * matches the ledger it read (`WHERE extracted = …`, or `IS NULL`) and each
+ * column it is about to write as it read it, since the Desk's Apply writes
+ * a column and not the ledger. A concurrent edit makes it match nothing and the call
+ * throws instead of clobbering. The consumer's redelivery is the retry (law 3); the whole job
  * is idempotent on its snapshot, so re-running is cheap and safe.
  */
 
@@ -57,6 +59,8 @@ type Rung = typeof productSnapshots.$inferInsert.rung;
  * the category hint, the product codes and the availability), the rung
  * that produced it, and `written`, which is the precedence record: the
  * value this module last put in each column, keyed by the column's field.
+ * `page` is the address of the latest page that gave a value a column
+ * holds.
  *
  * Parsed on the way back in, strictly. A ledger this module cannot read is
  * a ledger it cannot prove precedence against, and the safe answer to that
@@ -83,6 +87,9 @@ function ledgerSchema() {
     rung: textUpTo(RUNG_MAX),
     found: extractedProductSchema,
     written: z.object(cells),
+    // Absent on a ledger written before #2247, while no page has given a
+    // value, or for an address too long.
+    page: textUpTo(MAX_PRODUCT_LINK_LENGTH).optional(),
   });
 }
 type Ledger = z.infer<ReturnType<typeof ledgerSchema>>;
@@ -107,19 +114,18 @@ function asCategory(hint: string | undefined): string | undefined {
 }
 
 /**
- * One typed column the ladder can fill: how to read it off the row, and how
- * to find it in the ladder's output. `find` hands back the comparable cell
- * *and* the write, together, so the write is only ever built from a value
- * that exists — there is no "apply the composition" that has to ask again
- * whether there was one. For the composition the cell is `verbatim` and the
- * write covers both columns, because they move together or not at all.
+ * One typed column the ladder can fill. `find` hands back the comparable
+ * cell *and* its write together, so a write is only ever built from a value
+ * that exists. The composition's cell is `verbatim` and its write covers
+ * both columns, which move together.
  */
 interface Found {
   cell: Cell;
   write: (patch: Patch) => void;
 }
+type ColumnField = keyof ProductRow & keyof typeof products;
 interface Column {
-  field: string;
+  field: ColumnField;
   current: (row: ProductRow) => Cell | null;
   find: (extracted: ExtractedProduct) => Found | undefined;
 }
@@ -131,7 +137,7 @@ interface Column {
  * because its finding is mapped on the way in.
  */
 function plain<T extends Cell>(
-  field: string,
+  field: ColumnField,
   current: (row: ProductRow) => T | null,
   pick: (extracted: ExtractedProduct) => T | undefined,
   write: (patch: Patch, value: T) => void,
@@ -153,10 +159,11 @@ function plain<T extends Cell>(
 }
 
 /**
- * The fields whose finding fits its column as found: same name on both
- * sides, and a value the column takes. Weight, fabric, layer, type and
- * the two flags are this; the composition and the category hint are not,
- * since each is turned into something else on the way in.
+ * The fields whose finding fits its column by type: same name on both
+ * sides, and a value the column takes. The composition is left out, since
+ * its finding is an object. The category hint is not, but it is not to be
+ * written with `sameNamed`: any string would go in, where `COLUMNS` maps
+ * it to a garment category first.
  */
 type SameNamed = {
   [K in keyof ExtractedProduct & keyof ProductRow]-?: NonNullable<
@@ -210,7 +217,6 @@ const COLUMNS: readonly Column[] = [
       patch.categoryHint = category;
     },
   ),
-  // Design 318: what the page says the product is and how it is worn.
   sameNamed("type"),
   sameNamed("layer"),
 ];
@@ -222,10 +228,8 @@ export interface ApplyReport {
 }
 
 /**
- * The case table above, one row of it — answered as the report bucket the
- * column lands in, so the answer is observable rather than an intermediate
- * word that two buckets could share.
- */
+The case table above, one row of it, as the report bucket the column lands in.
+*/
 function verdictFor(
   current: Cell | null,
   written: Cell | undefined,
@@ -237,7 +241,7 @@ function verdictFor(
 }
 
 /**
-Thrown when the row changed under us; the job is safe to run again.
+Thrown when another extraction wrote the ledger first; the job is safe to run again.
 */
 export class ExtractionConflictError extends Error {
   constructor(productId: string) {
@@ -269,12 +273,28 @@ function lastWritten(row: ProductRow): Ledger["written"] {
  * ledger takes the same path as one with a bad ledger.
  */
 export function hasWrittenSpecs(extracted: string | null): boolean {
+  return Object.keys(readLedger(extracted).written ?? {}).length > 0;
+}
+
+/**
+What a ledger says, or nothing of one that cannot be read.
+*/
+function readLedger(extracted: string | null): Partial<Ledger> {
   try {
-    const ledger = ledgerSchema().safeParse(JSON.parse(String(extracted)));
-    return ledger.success && Object.keys(ledger.data.written).length > 0;
+    return ledgerSchema().safeParse(JSON.parse(String(extracted))).data ?? {};
   } catch {
-    return false;
+    return {};
   }
+}
+
+/**
+ * The page the product's facts last came from, as its ledger says it
+ * (#2247): the latest that gave a value a column now holds. A page read
+ * since that was set aside, or that agreed and gave none of them, is never
+ * named. Reads as `hasWrittenSpecs` does, and never throws.
+ */
+export function ledgerPage(extracted: string | null): string | undefined {
+  return readLedger(extracted).page;
 }
 
 export async function applyExtraction(
@@ -282,6 +302,7 @@ export async function applyExtraction(
   productId: string,
   answer: ExtractedProduct,
   rung: Rung,
+  page: string,
 ): Promise<ApplyReport> {
   // Whoever calls, only fields that pass their own schema are written to a
   // column or kept in the ledger, so the ledger always reads back (SA-L17).
@@ -297,27 +318,40 @@ export async function applyExtraction(
   const written: Ledger["written"] = { ...previous };
   const patch: Patch = {};
   const report: ApplyReport = { filled: [], refreshed: [], kept: [] };
+  let source = ledgerPage(row.extracted);
+
+  // The row as it was read: the ledger, and every column about to change.
+  const asRead: SQL[] = [
+    row.extracted === null
+      ? isNull(products.extracted)
+      : eq(products.extracted, row.extracted),
+  ];
 
   for (const column of COLUMNS) {
+    const current = column.current(row);
     const found = column.find(extracted);
     if (found === undefined) continue;
-    const verdict = verdictFor(
-      column.current(row),
-      previous[column.field],
-      found.cell,
-    );
+    if (found.cell === current) source = page;
+    const verdict = verdictFor(current, previous[column.field], found.cell);
     if (verdict === undefined) continue;
     report[verdict].push(column.field);
     if (verdict === "kept") continue;
     found.write(patch);
+    source = page;
+    asRead.push(
+      current === null
+        ? isNull(products[column.field])
+        : eq(products[column.field], current),
+    );
     written[column.field] = found.cell;
   }
 
-  const next: Ledger = { rung, found: extracted, written };
-  const guard =
-    row.extracted === null
-      ? isNull(products.extracted)
-      : eq(products.extracted, row.extracted);
+  const next: Ledger = {
+    rung,
+    found: extracted,
+    written,
+    page: textUpTo(MAX_PRODUCT_LINK_LENGTH).safeParse(source).data,
+  };
   const updated = await db
     .update(products)
     .set({
@@ -325,7 +359,7 @@ export async function applyExtraction(
       extracted: JSON.stringify(next),
       extractionStatus: "done",
     })
-    .where(and(eq(products.id, productId), guard))
+    .where(and(eq(products.id, productId), ...asRead))
     .returning({ id: products.id });
   if (updated.length === 0) throw new ExtractionConflictError(productId);
 

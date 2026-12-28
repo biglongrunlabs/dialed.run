@@ -7,30 +7,6 @@ import Testing
 /// What the root does over a form that holds something typed (S-12).
 @MainActor
 final class HeldDraftTests: GatePhone {
-  private let ana = Account(id: "ana", email: "ana@example.com", isEmailConfirmed: true)
-  private let form = DraftHold()
-
-  /// The app's loop over a form with something typed in it.
-  private func typing(in root: RootModel) async throws -> Task<Void, Never> {
-    let earlier = SessionStore(keychain: keychain)
-    try await earlier.signIn(#require(SessionToken("one")), as: ana)
-    let loop = Task { await root.run() }
-    #expect(await reaches(.home, root))
-    // The runs are told whose they are beside the gate.
-    await settle()
-    root.drafts.hold(form, hasWork: true)
-    return loop
-  }
-
-  private func lapse(_ bearer: String = "one") async throws {
-    try await sessions.refused(#require(SessionToken(bearer)))
-  }
-
-  private func end(_ loop: Task<Void, Never>) async {
-    loop.cancel()
-    await loop.value
-  }
-
   @Test func `a session that ends leaves the form where it is, under Log in`() async throws {
     let root = root()
     let loop = try await typing(in: root)

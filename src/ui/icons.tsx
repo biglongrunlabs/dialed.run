@@ -1,22 +1,17 @@
 import type { JSX } from "react";
 
 /**
- * The brand icon system, ported from design/icons.js (the Icon Pack
- * handoff — design/ holds the source of truth; regenerate rather than
- * hand-edit paths). Every glyph is a 24x24 monoline single-path drawing.
+ * The brand icon system, ported from design/icons.js: port paths from there,
+ * never hand-edit them. Every glyph is a 24x24 monoline single path.
  *
- * Contract (from the pack):
  * - stroke, never fill; color always from currentColor;
- * - square caps + miter joins — the squared, engineered Archivo feel;
+ * - square caps + miter joins;
  * - stroke-width 1.75 at 20-24px, 2 at 28px+, 1.5 at 16px; never below 16px;
  * - never scale non-uniformly, rotate, or add a second color;
- * - the verdict glyphs, `generic` and `call` draw the bracket motif on
- *   purpose — no other glyph may. `call` is the sixth and arrived in round
- *   9 "by exception: it is the product's name"; do not read it as the rule
- *   loosening.
+ * - the bracket frame is the brand's: do not add it to another glyph.
  *
  * A glyph that is not in this manifest is an undesigned surface: request it
- * via docs/design-deltas.md, never draw your own (see CLAUDE.md).
+ * as a Design ask, never draw your own (.claude/rules/ui.md).
  */
 export const ICONS = {
   feed: { group: "nav", d: "M3 5h18v5H3zM3 14h18v5H3z" },
@@ -98,8 +93,6 @@ export const ICONS = {
     group: "garment",
     d: "M9 8a3 3 0 016 0M8 9h8l1.5 3-1 8h-9l-1-8zM8.5 13.5h7M8.3 16.5h7.4",
   },
-  // Provisional — drawn ahead of the taxonomy. Delete if these
-  // categories do not ship.
   sportsBra: {
     group: "garment",
     d: "M9 4c0 4 6 4 6 0h2c0 3 1 5 2 6v6H5v-6c1-1 2-3 2-6zM5 13h14",
@@ -269,20 +262,9 @@ export const ICONS = {
 export type IconName = keyof typeof ICONS;
 
 /**
- * The tab bar, resolved by the Icon Pack revision imported 2026-09-07
- * (design/icons.js `TAB_BAR`). It existed because the pack's nav group is
- * four glyphs and product.md's tab bar is five tabs — lanes were guessing.
- *
- * Call keeps `verdictPending`, and **this is now a deliberate divergence
- * from the pack.** Round 9 drew the `call` glyph and the pack's own
- * `TAB_BAR` points at it — but its note is explicit that the swap belongs
- * to the epic, not to us: "before the epic lands, lanes keep
- * verdictPending in mute ink; swapping to `call` is the epic's first
- * visible commit." So the glyph is ported and unused. Do not "fix" this to
- * match the pack; the icons test pins it.
- *
- * `discover` moved nav -> social in the same revision: it is a browse
- * surface, not a v1 tab.
+ * The tab bar's glyphs. Call keeps `verdictPending`, a deliberate divergence
+ * from the pack, whose `TAB_BAR` points at `call`: the pack leaves that swap
+ * to the Call epic. Do not "fix" it to match; the icons test pins it.
  */
 export const TAB_BAR = [
   { tab: "Feed", icon: "feed" },

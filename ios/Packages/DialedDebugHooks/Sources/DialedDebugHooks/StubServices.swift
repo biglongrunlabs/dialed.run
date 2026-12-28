@@ -91,10 +91,21 @@
       case .feedLoading: try await Task.sleep(for: .seconds(600))
       case .feedOffline: throw APIFailure.unreachable
       case .feedNoMore where cursor != nil: throw APIFailure.unreachable
+      case .feedNoMoreLate where cursor != nil:
+        try await Task.sleep(for: .seconds(8))
+        throw APIFailure.unreachable
       default: break
       }
       if cursor == nil {
-        _ = feedReads.add()
+        let read = feedReads.add()
+        let isDown = switch scenario {
+        case .feedDrops: read == 2
+        case .feedLong: read.isMultiple(of: 2)
+        default: false
+        }
+        if isDown {
+          throw APIFailure.unreachable
+        }
       }
       return scenario.feed(after: cursor, read: feedReads.count, at: .now)
     }

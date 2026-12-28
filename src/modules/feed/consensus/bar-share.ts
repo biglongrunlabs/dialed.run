@@ -4,22 +4,12 @@ import { uiGroups } from "../groups";
 import type { UiGroup } from "../groups";
 
 /**
- * Which word each consensus bar carries (round 26 #9: colour is never
- * alone, rule 10), as round 35 #54 words them, amending round 27 #25:
- * "The words claim a share of matched runners, not a rank."
+ * The word each consensus bar carries, since colour is never alone (rule
+ * 10): All is every matched runner, Most is more than half, Some is
+ * anything less.
  *
- * - **All** — every matched runner wore it, whatever sits beside it.
- * - **Most** — more than half of them.
- * - **Some** — anything less, a lone bar at 3 of 14 and a leader at 5 of
- *   14 included.
- *
- * Each bar is read against the matched runners alone, never against the
- * other bars: groups overlap (one runner counts in every group they
- * wore), so two bars can both read Most. Round 27's "Split" is dropped;
- * equal bars carry the same word and the same width, which is the tie.
- *
- * Pink is every word but Some: the quiet grey is the one that says "not
- * most of them".
+ * A bar is read against the matched runners, never against the other bars:
+ * groups overlap, so two bars can both read Most.
  */
 export type BarShare = "all" | "most" | "some";
 
@@ -38,10 +28,6 @@ function shareOf(runners: number, matched: number): BarShare {
   return runners * 2 > matched ? "most" : "some";
 }
 
-/**
- * Each word as the bars and the sentence say it (round 26 #9: a bar's
- * colour is never alone).
- */
 export const SHARE_WORDS = {
   all: "All",
   most: "Most",
@@ -68,15 +54,17 @@ export interface DialedType {
 /**
  * E2-lite's summary sentence (Feed board, through round 27; round 47 #114;
  * round 49 #137): what the matched runners who called it dialed wore, in
- * round 35 #54's share words over those runners alone — "Most got it
- * right in long sleeve and shorts. Some added gloves."
+ * round 35 #54's share words over those runners alone, led by how many
+ * they are (owner, 2026-12-24) — "Of the 3 who got it right, most wore
+ * long sleeve and shorts. Some added gloves."
  *
  * - **Types, not groups** (137a′): each in the sentence's own word,
  *   `garmentTypeWord`. No fallback to category (137b′): each type is
  *   named at its own strength, and #114's fewer-than-2 rule has already
  *   dropped any that fewer than 2 wore.
  * - **Tiers** (137c′): clauses go All, then Most, then Some. The first
- *   reads "got it right in" and each later one "added". There is no merge.
+ *   reads "Of the {n} who got it right, {all, most or some} wore" and each
+ *   later one "added". There is no merge.
  * - **At most three to a clause** (137b′): past three, the lowest counts
  *   drop, ties to the one dialed most recently. Those kept go in C's rail
  *   group order, then by count.
@@ -100,15 +88,13 @@ export function summarySentence(
   return clauses
     .map(({ share, types }, index) => {
       const named = list.format(types.map((row) => garmentTypeWord(row.type)));
-      const verb = index === 0 ? "got it right in" : "added";
-      return `${SHARE_WORDS[share]} ${verb} ${named}.`;
+      return index === 0
+        ? `Of the ${String(dialed.runners)} who got it right, ${SHARE_WORDS[share].toLowerCase()} wore ${named}.`
+        : `${SHARE_WORDS[share]} added ${named}.`;
     })
     .join(" ");
 }
 
-/**
-The most a clause names (round 49, 137b′).
-*/
 const CLAUSE_MAX = 3;
 
 /**

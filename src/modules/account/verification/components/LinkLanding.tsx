@@ -20,19 +20,10 @@ type AskLanding = Extract<Landing, { state: "ask" }>;
 type EndLanding = Exclude<Landing, { state: "ask" }>;
 
 /**
- * What each landing says (round 26 #11, "LINK LANDINGS · SIGNED-OUT
- * SHELL"): the kicker in the verdict hues' text cuts — teal done, pink
- * run out — the heading, a sentence and the way on.
- *
- * Two departures from the board, both listed as design deltas. "Email
- * confirmed" drops "Anything you shared while waiting is posted.": there
- * is no queue to post (decision D-50 — an unconfirmed runner's entries
- * saved private). And an email change's landing is not drawn, so it
- * borrows the confirmed one's frame with its own words.
- *
- * "Email confirmed" is chosen by the session, not the link (Design 381):
- * sign-up signs nobody in, so a runner who follows the link before
- * logging in has no session, and is offered log-in, then the feed.
+ * What each landing says. "Email confirmed" is chosen by the session, not the
+ * link: sign-up signs nobody in, so a runner who follows the link before logging
+ * in is offered log-in, then the feed. It does not say earlier runs are now
+ * posted: an unconfirmed runner's entries saved private (D-50).
  */
 interface LandingCopy {
   readonly kicker: string;
@@ -59,7 +50,10 @@ export function landingCopy(
             tone: "done",
             heading: "Email confirmed",
             ...(isSignedIn
-              ? { body: "Your runs can go on the feed now.", action: "feed" }
+              ? {
+                  body: "New runs follow your sharing setting. Runs you've already logged stay private until you share them.",
+                  action: "feed",
+                }
               : {
                   body: "Your address is confirmed. Log in and your runs can go on the feed.",
                   action: "log-in-to-feed",
@@ -87,8 +81,8 @@ export function landingCopy(
       return {
         kicker: "Link expired",
         tone: "expired",
-        heading: "That link has run out",
-        body: "Links work for 24 hours. Log in and we'll send a fresh one.",
+        heading: "That link has expired",
+        body: "Links expire after 24 hours, and a newer one replaces the old. Log in to ask for another.",
         action: "log-in",
       };
     }
@@ -137,9 +131,8 @@ function LandingAction({
       );
     }
     case "log-in-to-feed": {
-      // Design 381: log-in with the address filled, then the feed. The
-      // address goes beside the URL, never in it (`lib/browser/
-      // carried-email`), and `prefill` tells log-in to look.
+      // The address goes beside the URL, never in it
+      // (`lib/browser/carried-email`); `prefill` tells log-in to look.
       return (
         <Link
           to="/auth/login"
@@ -157,11 +150,8 @@ function LandingAction({
 }
 
 /**
- * The question a link asks before it does anything (owner, 2026-11-15):
- * what pressing the button will do, the button, and the band if it
- * failed. The words are the owner's; the composition is the unsubscribe
- * landing's until Design draws it (design deltas).
- */
+The question a link asks before it does anything. The words are the owner's.
+*/
 export interface AskCopy {
   readonly kicker?: string;
   readonly heading: string;
@@ -250,11 +240,9 @@ export function AskPanel({
 }
 
 /**
- * A landing's end, for any link that lands on one (the confirm links and
- * the Desk's deletion link, round 64 #374.3): its kicker in its tone, the
- * heading, a sentence and the way on, if there is one. `said` is what the
- * status region says: the heading, when the button led here, since the
- * question it answered is gone; nothing when the page opened onto it.
+ * A landing's end, for the confirm links and the Desk's deletion link. `said`
+ * is the status region's: the heading when the button led here, since the
+ * question is gone; nothing when the page opened onto it.
  */
 export function LandingEnd({
   kicker,
@@ -295,11 +283,6 @@ export function LandingEnd({
   );
 }
 
-/**
- * `pressed` when the button led here: the status region says the heading,
- * since the question it answered is gone. Opened straight onto a landing,
- * it says nothing — the heading is the page's.
- */
 function EndPanel({
   landing,
   pressed,
@@ -353,10 +336,8 @@ export function useConfirmLink<L>(
 }
 
 /**
- * Where a confirm or change link lands. Opening it asks (`ask`); the
- * button spends the link through `confirm`, a POST, and the landing it
- * answers with replaces the question on the same URL. `isSignedIn` is the
- * session's answer (the root loader's), never the link's.
+ * Where a confirm or change link lands: opening it only asks, and the button
+ * spends it. `isSignedIn` is the session's answer, never the link's.
  */
 export function LinkLanding({
   landing,

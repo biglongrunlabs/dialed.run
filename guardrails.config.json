@@ -65,6 +65,8 @@
     "seedTimeoutSeconds": 120,
     "runtimeModules": ["cloudflare:workers"]
   },
+  "//mutationLock": "Temporary (owner, 2026-12-24). guardrails learns this cap from past push gates but reads only the last 1 MiB of its run log, so it finds too few and falls back to an hour, which a branch with many mutants can outlast. Remove it once guardrails reads back far enough.",
+  "mutationLock": { "maxHoldSeconds": 9000 },
   "ship": {
     "preflight": [
       "node ./node_modules/guardrails-core/dist/cli.mjs lock -- sh -c 'npm run build && npm test && npm run diagrams:check'"
@@ -157,6 +159,11 @@
     {
       "key": "ios/Packages/DialedAdapters/Sources/DialedAdapters/SystemKeychain.swift|unsafe-expression|let status = unsafe SecItemCopyMatching(query, &found)",
       "reason": "Design 390 (#1960): reading a Keychain item has one call, SecItemCopyMatching, which writes through a pointer, so strict memory safety asks for the word. This line and no other. Owner's call, 2026-12-22.",
+      "count": 1
+    },
+    {
+      "key": "src/modules/runs/health-run.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- a parameter list: saveHealthRun rhymes with closet's claimSharedRows only in taking a database, a runner's id and three more values",
+      "reason": "Design 379, PR 4 (#1916): semantic mode matches saveHealthRun's parameter list with that of claimSharedRows in closet/service.ts. One saves a Health run and asks for its weather, the other counts new brand and product rows against a daily limit; their bodies share nothing. No reason to change together. Owner's call, 2026-12-21.",
       "count": 1
     },
     {
@@ -575,6 +582,11 @@
       "count": 1
     },
     {
+      "key": "test/architecture/workflow-jobs.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- two small interfaces, a workflow's jobs and closet's PairWith, that look alike only as lists of fields",
+      "reason": "Semantic clone detection reports skeletons. These two describe different things (a job in a CI workflow file, and a chip on a closet piece's page), share no field but by chance, and will change for different reasons; a shared type would tie a test helper to a feature module.",
+      "count": 1
+    },
+    {
       "key": "test/feed/helpers.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- the shape of a test factory, twice: params -> newUlid -> insert -> return id. The tables, columns and defaults differ, and merging them would mean one factory generic over its own row",
       "reason": "Semantic clone detection reports skeletons, so it matches two shapes whether or not they are the same idea. This one: the shape of a test factory, twice: params -> newUlid -> insert -> return id. The tables, columns and defaults differ, and merging them would mean one factory generic over its own row.",
       "count": 1
@@ -745,7 +757,7 @@
       "count": 6
     },
     {
-      "key": "src/modules/runs/awaiting-verdict.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- fallow 3.34 matches drizzle's select/from/join/where grammar across tables; runsWithEntry is the one projection of a run with its entry, shared by the attach screen and the verdict backlog",
+      "key": "src/modules/runs/awaiting/awaiting-verdict.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- fallow 3.34 matches drizzle's select/from/join/where grammar across tables; runsWithEntry is the one projection of a run with its entry, shared by the attach screen and the verdict backlog",
       "reason": "Fallow 3.34 (#3491) reads the object a call receives and no longer drops a method chain, so semantic mode matches drizzle query builders over different tables and columns: 34 new clone groups on main. Each was read on both sides; the real copies were extracted in the same PR (runsWithEntry, ownerHandles, recentOwnEntries for prefill and itemBandWearStat), and what remains is the query grammar. fallow-ignore-next-line only covers a clone that starts on the next line and fallow has no block form, so the comment sits where each clone starts. Owner's call, 2026-10-26: fix where possible, suppress the rhymes inline.",
       "count": 1
     },

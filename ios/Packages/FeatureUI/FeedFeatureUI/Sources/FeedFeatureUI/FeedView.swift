@@ -8,14 +8,14 @@ import DialedDomain
 public struct FeedView: View {
   @Environment(\.scenePhase) private var phase
   @State private var model: FeedModel
-  /// The first run in view.
-  @State private var topRun: String?
+  @State private var places = PostPlaces()
   private let pagesClosed: Int
   private let entry: @MainActor (String) -> EntryModel
 
   /// It keeps the first model it is given for as long as it is on screen.
-  /// `pagesClosed` counts the website's pages put away anywhere in the app, and
-  /// `entry` makes the model of a run's own page, from the run's id.
+  /// `pagesClosed` counts the website's pages put away anywhere in the app, this
+  /// screen's own among them, and the feed is read again after each. `entry`
+  /// makes the model of a run's own page, from the run's id.
   public init(
     model: FeedModel, pagesClosed: Int, entry: @escaping @MainActor (String) -> EntryModel
   ) {
@@ -26,17 +26,9 @@ public struct FeedView: View {
 
   public var body: some View {
     Screen(.feed, .tabRoot(Forms(CopyKey.feed(.title).text))) {
-      WebLink(.feed(.findARunner), action: model.findARunner)
-        .frame(maxWidth: .infinity, alignment: .trailing)
-      ViewTabs(
-        FeedTab.allCases.map { .init($0, $0.name, edge: $0 == .following ? .action : .teal) },
-        picked: $model.tab
-      )
-      if let words = model.readyToLog {
-        ReadyRow(words, action: model.logWaitingRun)
-      }
+      top
       switch model.tab {
-      case .following: Following(model: model, reload: reload)
+      case .following: Following(model: model, places: places)
       case .conditions:
         ConditionsView(
           model: model.conditions, setCity: model.setCity, openTheCall: model.openTheCall
@@ -48,7 +40,9 @@ public struct FeedView: View {
     } action: { _, isAtTop in
       model.isAtTop = isAtTop
     }
-    .scrollPosition(id: place, anchor: .top)
+    .onScrollPhaseChange { _, phase in
+      places.isMoving = phase != .idle
+    }
     .refreshable { await model.refresh() }
     .task(id: phase) {
       if phase == .active {
@@ -56,17 +50,37 @@ public struct FeedView: View {
       }
     }
     .onChange(of: pagesClosed) { reload() }
-    .webPage($model.page, closed: reload)
-    .webPage($model.runPage, closed: reload)
+    .webPage($model.page)
+    .webPage($model.runPage)
     .navigationDestination(item: $model.opened) { id in
-      EntryView(model: entry(id), changed: reload)
+      EntryView(model: entry(id), gone: reload)
     }
   }
 
-  /// Holds the first run in view where it is while runs go in over it. At the
-  /// top nothing is held, so new runs are seen.
-  private var place: Binding<String?> {
-    Binding { model.isAtTop ? nil : topRun } set: { topRun = $0 }
+  /// What is over the posts, always laid out. The notice is last in it, so its
+  /// place is in view for as long as the end of this is.
+  private var top: some View {
+    VStack(alignment: .leading, spacing: Space.step5) {
+      WebLink(.feed(.findARunner), action: model.findARunner)
+        .frame(maxWidth: .infinity, alignment: .trailing)
+      ViewTabs(
+        FeedTab.allCases.map { .init($0, $0.name, edge: $0 == .following ? .action : .teal) },
+        picked: $model.tab
+      )
+      if let words = model.readyToLog {
+        ReadyRow(words, action: model.logWaitingRun)
+      }
+      if model.tab == .following, let notice = model.noticePlace.shown {
+        StaleNotice(notice.cause, age: nil, failures: notice.failures, retry: reload)
+      }
+    }
+    .onGeometryChange(for: Bool.self) { top in
+      // How far the feed is scrolled, measured from the top of this.
+      guard let window = top.bounds(of: .scrollView) else { return true }
+      return window.minY < top.size.height
+    } action: { isInView in
+      model.noticePlace.isInView = isInView
+    }
   }
 
   private func reload() {
@@ -77,12 +91,9 @@ public struct FeedView: View {
 /// The runs of everyone the runner follows.
 private struct Following: View {
   let model: FeedModel
-  let reload: () -> Void
+  let places: PostPlaces
 
   var body: some View {
-    if let notice = model.notice {
-      StaleNotice(notice, age: nil, failures: model.failures, retry: reload)
-    }
     if let line = model.line {
       VStack(alignment: .leading, spacing: Space.step2) {
         MatchBlock(line.same, headline: nil, sentence: line.sentence, isMatched: true)
@@ -99,7 +110,7 @@ private struct Following: View {
         model.tab = .conditions
       }
     case let .posts(tiles):
-      Posts(tiles: tiles, model: model)
+      Posts(tiles: tiles, model: model, places: places)
     }
   }
 
@@ -133,19 +144,31 @@ private struct Posts: View {
 
   let tiles: [PostTile]
   let model: FeedModel
+  let places: PostPlaces
 
   var body: some View {
     ScrollViewReader { page in
-      column.onChange(of: model.paging.failures) {
+      column.onChange(of: tiles.map(\.id)) { old, new in
+        // At the top nothing is held, so new runs are seen.
+        if !model.isAtTop, let held = places.held(from: old, to: new) {
+          places.keep(held) { page.scrollTo(held.id, anchor: held.anchor) }
+        }
+      }
+      .onChange(of: model.pagingPlace.shown.failures) { old, new in
         // The reason is under the button, where Log a run would cover it. It is
         // laid out only after this change.
-        Task { page.scrollTo(Part.foot, anchor: .bottom) }
+        if new > old, !places.isMoving {
+          Task { page.scrollTo(Part.foot, anchor: .bottom) }
+        }
       }
     }
   }
 
+  /// Every post is laid out. A lazy column guesses the heights it has not drawn,
+  /// and part of the way down it sometimes never settled, so the app stopped
+  /// answering. A slot far from view lets its photo go, which is what costs.
   private var column: some View {
-    LazyVStack(alignment: .leading, spacing: 0) {
+    VStack(alignment: .leading, spacing: 0) {
       ForEach(tiles) { tile in
         VStack(spacing: 0) {
           if tile.id != tiles.first?.id {
@@ -153,13 +176,23 @@ private struct Posts: View {
           }
           PostCard(tile, from: model, isCreditHeard: tile.id == credited)
         }
+        .onGeometryChange(for: PostPlace?.self) { PostPlace($0) } action: { place in
+          places.put(tile.id, at: place)
+        }
+        .onDisappear { places.put(tile.id, at: nil) }
       }
       if model.more != .nothing {
-        PostBand()
-        foot.padding(.vertical, Space.step6).id(Part.foot)
+        VStack(alignment: .leading, spacing: 0) {
+          PostBand()
+          foot.padding(.vertical, Space.step6)
+        }
+        .id(Part.foot)
+        .onGeometryChange(for: Bool.self) { PostPlace($0)?.isInView == true } action: { isInView in
+          model.pagingPlace.isInView = isInView
+        }
+        .onDisappear { model.pagingPlace.isInView = false }
       }
     }
-    .scrollTargetLayout()
   }
 
   /// The credit is on every card, and heard on the first alone.
@@ -172,10 +205,10 @@ private struct Posts: View {
     case .nothing:
       EmptyView()
     case .offered:
-      ControlAction(model.paging, ifItFails: .feed(.notMore), run: showMore) {
+      ControlAction(model.pagingPlace.shown, ifItFails: .feed(.notMore), run: showMore) {
         SubmitButton(
           ButtonWords(.feed(.showMore), working: .feed(.showingMore)), .secondary,
-          isSending: model.paging.isSending, action: showMore
+          isSending: model.pagingPlace.shown.isSending, action: showMore
         )
       }
     case .end:

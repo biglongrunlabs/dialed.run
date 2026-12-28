@@ -1,10 +1,8 @@
 import type { ReactNode } from "react";
 
 /**
- * Where Report sits on D and H (round 22, item 21): *"a quiet text link at
- * the foot, never in the header (the header's slot is for back)."* The
- * control itself is lane 124's W1 trigger, handed in by the route; this
- * is only its place.
+ * Where Report sits on D and H: at the foot, never in the header, whose slot
+ * is for back (round 22). The route hands in the control.
  */
 export function ReportFoot({ children }: Readonly<{ children?: ReactNode }>) {
   if (children === undefined) return;

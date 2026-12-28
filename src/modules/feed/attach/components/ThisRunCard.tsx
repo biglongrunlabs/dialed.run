@@ -2,21 +2,21 @@ import type { JSX } from "react";
 
 import type { Units } from "../../../../lib/contracts";
 import { measuredLine } from "../../../../lib/contracts/measures";
-import { precipClassOf } from "../../../../lib/contracts/temperature";
+import {
+  PRECIP_WORD,
+  precipClassOf,
+} from "../../../../lib/contracts/temperature";
 import { dayLabel, viewerClockLabel } from "../../../../lib/dates";
 import { Dotted, Mono, RailCard, Spoken } from "../../../../ui";
 import type { Conditions } from "../../conditions/conditions";
 
 /**
- * The desk rail's first card on A2 and A3 (round 25; Round 55 · 242: "A2's
- * This run card matches A3's"): the run, when it started, how far and how
- * long, and the conditions it was run in. One component, so the two steps
- * of one flow cannot describe the same run two ways.
+ * The desk rail's first card on A2 and A3. One component, so the two steps of
+ * one flow cannot describe the same run two ways.
  *
- * The day and time read on the run's clock, `clockZone`: on A2 the run
- * summary's (the run's own zone, else its runner's home zone), on A3 the
- * run's own zone alone. A time read on UTC says so, as the runs list's
- * does — an unmarked UTC time is never printed (P2a-02).
+ * The day and time read on `clockZone`: the run's own zone, else its runner's
+ * home zone. A time read on UTC says so: an unmarked UTC time is never printed
+ * (P2a-02).
  */
 export function ThisRunCard({
   run,
@@ -68,7 +68,10 @@ export function ThisRunCard({
                       tempC: conditions.tempC,
                       withLetter: true,
                     },
-                    { kind: "word", word: precipClassOf(conditions.precipMm) },
+                    {
+                      kind: "word",
+                      word: PRECIP_WORD[precipClassOf(conditions.precipMm)],
+                    },
                   ],
                   [
                     {

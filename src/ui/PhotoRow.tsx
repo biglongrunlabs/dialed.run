@@ -45,9 +45,6 @@ export function PhotoRow({
   */
   kicker: string;
   photos: readonly ViewedPhoto[];
-  /**
-  Everything the add box needs, held together, its cap included.
-  */
   add: AddPhoto;
   onRemove: (index: number) => void;
 }>): JSX.Element {
@@ -115,7 +112,7 @@ export function PhotoRow({
       >
         {photos.length > 0 ? PRESS_HINT : hint}
       </p>
-      <FieldMessage name={PART} error={error} />
+      <FieldMessage name={PART} error={error} isHeard={add.isErrorHeard} />
       {openAt === undefined ? undefined : (
         <PhotoViewer
           photos={photos}
@@ -155,6 +152,10 @@ type AddPhoto = Readonly<{
   What was wrong with the last file: the field message under the row.
   */
   error: string | undefined;
+  /**
+  Whether the screen's status region is saying `error` now (`FieldMessage`'s `isHeard`).
+  */
+  isErrorHeard?: boolean | undefined;
   onFiles: (files: FileList | null) => void;
   /**
   The add box's input, for a host that must take focus back to it
@@ -163,9 +164,6 @@ type AddPhoto = Readonly<{
   inputRef?: Ref<HTMLInputElement> | undefined;
 }>;
 
-/**
-The row's line once there is a photo to press (249.2).
-*/
 const PRESS_HINT = "Press a photo to see it whole or remove it.";
 
 /**
@@ -178,9 +176,6 @@ const PART = "photo-row";
 */
 const THUMB_CLASS = "flex w-19 aspect-4/5 rounded-field";
 
-/**
-The add box: "+" over ADD PHOTO, the thumbnail's size.
-*/
 function AddBox({
   accept,
   pending,

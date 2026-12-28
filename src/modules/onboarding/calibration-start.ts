@@ -16,13 +16,9 @@ export interface Place {
 }
 
 /**
- * Where the calibration form starts (#1134).
- *
- * - `locale` is O1: nothing answered yet, and units guessed from the
- *   browser's locale.
- * - `profile` is Settings › How you run: what is saved, as it is saved.
- *   Without it the sub-page opened blank, with the locale's units, and
- *   saving put them back over the runner's own.
+ * Where the calibration form starts: `locale` is O1, units guessed from
+ * the browser; `profile` is Settings › How you run, what is saved, so
+ * saving cannot put the guess over it.
  */
 export type CalibrationStart =
   | Readonly<{
@@ -38,9 +34,6 @@ export type CalibrationStart =
       place: Place | undefined;
     }>;
 
-/**
-What the form holds when it is sent.
-*/
 export interface CalibrationAnswers {
   thermalLevel: string | undefined;
   typed: string;
@@ -55,6 +48,17 @@ export interface CalibrationAnswers {
  */
 export function typedCity(typed: string): string | undefined {
   return typed.trim() === "" ? undefined : typed;
+}
+
+/**
+ * Which place a place is, whichever object holds it: the page read again
+ * hands the saved place over in a new one, and it is still the saved
+ * place (#2285). A found city carries a stamp and a saved one none, so
+ * sending the saved place back as a change would be refused, or rewrite
+ * its coordinates.
+ */
+function placeKey(place: Place | undefined): string {
+  return JSON.stringify([place?.label, place?.lat, place?.lng]);
 }
 
 /**
@@ -82,7 +86,9 @@ export function calibrationPayload(
   };
   const thermalLevel = Number(answers.thermalLevel);
   if (start.from === "profile") {
-    const isPlaceKept = place === start.place && typedCity(typed) === undefined;
+    const isPlaceKept =
+      placeKey(place) === placeKey(start.place) &&
+      typedCity(typed) === undefined;
     return {
       thermalLevel,
       ...(!isPlaceKept && placeFields),

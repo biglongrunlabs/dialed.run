@@ -100,11 +100,12 @@ cron re-drives, and `wrangler.jsonc` for retries and dead-letter queues.
 
   Each cite is a repo-relative path, then one or more names in that file
   (a function, a constant, a `wrangler.jsonc` key, dotted for a nested
-  one), then an optional note in parentheses. Separate cites with `;`.
+  one), separated by commas, each with an optional note in parentheses
+  after it. Separate cites with `;`.
   `test/architecture/diagram-sources.node.test.ts` fails a step with no
   comment, a path that is not a file and a name the file does not hold
-  as a whole word. The note is not checked, so a name that must keep
-  resolving goes before it, not inside it. A cite needs at least one name:
+  as a whole word. A note is not checked, so a name that must keep
+  resolving goes outside it, not inside it. A cite needs at least one name:
   a bare path anchors nothing.
 
 - When a branch changes a file a story cites, `npm run diagrams:stale`
@@ -261,10 +262,10 @@ how to attach `diagrams.demo.mp4`.
 
 ## The published site
 
-`main`'s model is public at https://ddteeter.github.io/dialed.run/
+`main`'s model is public at https://architecture.dialed.run/
 (`.github/workflows/diagrams-pages.yml`, `npm run diagrams:site`). A merge
 that changes `docs/diagrams/` republishes it; nothing else is needed. A
-view is linked as `https://ddteeter.github.io/dialed.run/#/view/<id>/`,
+view is linked as `https://architecture.dialed.run/#/view/<id>/`,
 so renaming a view breaks the links to it in `docs/architecture.md`:
 update them in the same PR. Being public is why auth internals are not
 drawn.

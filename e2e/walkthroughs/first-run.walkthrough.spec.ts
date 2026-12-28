@@ -80,7 +80,7 @@ test("the first run: an invite, an account, a handle, and a closet to start from
     ),
   ).toBeVisible();
   await scene(page, "Confirmed · log in, and runs can go on the feed", {
-    say: "I'll open the link from the inbox. It confirms the address. This browser isn't signed in yet, so the page asks me to log in, and then my runs can go on the feed.",
+    say: "I'll open the link from the inbox. It confirms the address. This browser isn't logged in yet, so the page asks me to log in, and then my runs can go on the feed.",
   });
 
   // Signed out still (Design 381): the landing's Log in fills the address
@@ -104,10 +104,10 @@ test("the first run: an invite, an account, a handle, and a closet to start from
   await expect(
     page.getByRole("heading", { name: "What should runners call you?" }),
   ).toBeVisible();
-  await scene(page, "Step 1 · a handle runners know you by", {
-    say: "A new account goes straight to setup. Step one of three is a handle: the name other runners find and follow you by. It is the only step you have to do; the other two are optional.",
+  await scene(page, "Step 1 · a username runners know you by", {
+    say: "A new account goes straight to setup. Step one of three is a username: the name other runners find and follow you by. It is the only step you have to do; the other two are optional.",
   });
-  await scene(page, "Typing a handle", {
+  await scene(page, "Typing a username", {
     say: "I'll type one, and go on with Next.",
   });
   await typeSlowly(page.getByRole("textbox", { name: "Username" }), handle);
@@ -127,7 +127,7 @@ test("the first run: an invite, an account, a handle, and a closet to start from
   });
   await expect(
     page.getByText(
-      "The offset is visible on purpose. You'll see it change as we learn.",
+      "The Call uses this when it picks your kit. You can change it anytime.",
     ),
   ).toBeVisible();
   await expect(thermal).toContainText(/[+−]\d+°/u);
@@ -178,11 +178,11 @@ test("the first run: an invite, an account, a handle, and a closet to start from
   });
   await expect(
     page.getByText(
-      "Next time you finish a run, upload it and tell us what you wore. That’s the whole loop.",
+      "Next time you finish a run, upload it and tell us what you wore. That’s all there is to it.",
     ),
   ).toBeVisible();
   await expect(
-    page.getByText(/verdicts we start making the call for you/u),
+    page.getByText(/verdicts, the Call tells you what to wear/u),
   ).toBeVisible();
   await scene(page, "Now go run · the whole loop", {
     say: "And that's it. The last screen is an instruction: after a run, upload it and say what you wore. After enough verdicts, the Call starts deciding for you.",

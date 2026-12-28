@@ -37,6 +37,7 @@ public final class HomeModel {
     page = row.page
   }
 
+  /// A page of the website was put away, on any tab.
   public func pageClosed() async {
     pagesClosed += 1
     await refresh()

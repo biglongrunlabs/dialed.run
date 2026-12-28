@@ -13,7 +13,7 @@ final class ConditionsScreenTests: XCTestCase {
     keepScreenshot(of: page.app, "conditions, matched")
     let credit = page.button("Weather data provided by Visual Crossing, opens the web")
     scroll(page, to: credit)
-    expect(bar("Bottoms, Most, 5 of 6 runners", on: page), "a bar")
+    expect(page.bar("Bottoms, Most, 5 of 6 runners"), "a bar")
     expect(page.text(containing: "Some added gloves."), "the sentence")
     expect(credit, "the credit")
     keepScreenshot(of: page.app, "conditions, matched, its end")
@@ -46,7 +46,7 @@ final class ConditionsScreenTests: XCTestCase {
     expect(set, "Set your city")
     keepScreenshot(of: page.app, "conditions, no city")
     set.tap()
-    XCTAssertTrue(set.wait(for: \.isHittable, toEqual: false, timeout: 5), "a page over the feed")
+    XCTAssertTrue(set.wait(for: \.isHittable, toEqual: false, timeout: .change), "a page over the feed")
   }
 
   @MainActor
@@ -78,7 +78,7 @@ final class ConditionsScreenTests: XCTestCase {
     let headline = page.heading("6 runners logged this")
     expect(headline, "how many")
     keepScreenshot(of: page.app, "conditions, largest text")
-    let bar = bar("Tops, All, 6 of 6 runners", on: page)
+    let bar = page.bar("Tops, All, 6 of 6 runners")
     scroll(page, to: bar)
     expect(bar, "a bar")
     for part in [headline, bar] {
@@ -93,11 +93,6 @@ final class ConditionsScreenTests: XCTestCase {
     _ scenario: String, _ theme: XCUIDevice.Appearance? = nil, size: String? = nil
   ) -> AppPage {
     launchStubbed(scenario, on: "feed", theme, size: size)
-  }
-
-  @MainActor
-  private func bar(_ label: String, on page: AppPage) -> XCUIElement {
-    page.app.descendants(matching: .any)[label].firstMatch
   }
 
   @MainActor

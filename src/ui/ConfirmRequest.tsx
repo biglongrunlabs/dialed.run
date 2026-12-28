@@ -32,11 +32,9 @@ export function useConfirmRequest<TResult, TOutcome>({
 }
 
 /**
- * A request's confirm link, opened (`/takedown/confirm`, design 137;
- * `/account/confirm-access`, owner 2026-11-21): it asks before it
- * confirms, with a button and nothing on arrival, because mail scanners
- * follow links (D-64). `children` says what the button will do.
- * Undesigned: SignedOutPanel, Au5's receipt (design deltas).
+ * A request's confirm link, opened. It confirms on a press and never on
+ * arrival, because mail scanners follow links (D-64). `children` says what the
+ * button will do.
  */
 export function ConfirmRequestPanel({
   form,

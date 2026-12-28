@@ -162,6 +162,7 @@ test("W3 · Pick another swaps the photo in place, and that one is attached", as
 
 test("F at the desk · what is already in your closet, by category and type", async ({
   page,
+  afterwards,
 }) => {
   // The rail holds one card: what is already in the closet in the category
   // being added, newest first, read-only. It follows the category, and
@@ -185,85 +186,84 @@ test("F at the desk · what is already in your closet, by category and type", as
       retiredAt: nowSeconds(),
     }),
   ];
-  try {
-    await page.goto("/closet/new");
-    await expect(
-      page.getByRole("heading", { level: 1, name: "Add a piece" }),
-    ).toBeVisible();
-    await hydrated(page);
-    // Design 390.1: F opens on the paste; this spec is about F itself.
-    await page.getByRole("button", { name: "Add by hand" }).click();
-    // Round 26 #9: the way back reads "← Closet".
-    await expect(
-      page.getByRole("link", { name: "Closet" }).first(),
-    ).toBeVisible();
-    await page.getByLabel("Category").selectOption("top");
-    const rail = page.locator("[data-part='rail']");
-    // Round 56 · 248: the card is the closet's group, by its word.
-    const tops = rail.getByRole("heading", {
-      name: "Already in your closet, Tops",
-    });
-    await expect(tops).toBeVisible();
-    await expect(rail.getByText(`Patagonia ${jacket.name}`)).toBeVisible();
-    await page.getByLabel("Brand").fill("Patagonia");
-    await page.getByLabel("Model / name").fill(jacket.name);
-    await expect(rail.getByText("Same name")).toBeVisible();
+  afterwards(() => removeProductPieces(pieces));
 
-    // Round 56 · 248: a picked type sorts first, and the card stays the
-    // group's, so the jacket leads with the type picked.
-    await page.getByRole("radio", { name: "Jacket" }).check();
-    await expect(tops).toBeVisible();
-    await expect(rail.getByRole("listitem").first()).toContainText(
-      `Patagonia ${jacket.name}`,
-    );
+  await page.goto("/closet/new");
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Add a piece" }),
+  ).toBeVisible();
+  await hydrated(page);
+  // Design 390.1: F opens on the paste; this spec is about F itself.
+  await page.getByRole("button", { name: "Add by hand" }).click();
+  // Round 26 #9: the way back reads "← Closet".
+  await expect(
+    page.getByRole("link", { name: "Closet" }).first(),
+  ).toBeVisible();
+  await page.getByLabel("Category").selectOption("top");
+  const rail = page.locator("[data-part='rail']");
+  // Round 56 · 248: the card is the closet's group, by its word.
+  const tops = rail.getByRole("heading", {
+    name: "Already in your closet, Tops",
+  });
+  await expect(tops).toBeVisible();
+  await expect(rail.getByText(`Patagonia ${jacket.name}`)).toBeVisible();
+  await page.getByLabel("Brand").fill("Patagonia");
+  await page.getByLabel("Model / name").fill(jacket.name);
+  await expect(rail.getByText("Same name")).toBeVisible();
 
-    // Round 28 #13: no photo is the hatch; SAME NAME and RETIRED are ink,
-    // not a verdict's hue. Read on
-    // this spec's own row: the journey's retired shoes may be there too.
-    await page.getByLabel("Category").selectOption("shoes");
-    await expect(
-      rail.getByRole("heading", { name: "Already in your closet, Shoes" }),
-    ).toBeVisible();
-    const retired = rail
-      .getByRole("listitem")
-      .filter({ hasText: `Nike ${shoe.name}` });
-    // Round 56 · 248: RETIRED appears once, as the row's tag, the word
-    // alone (R2-CLOSET-02).
-    await expect(retired.getByText(/^Retired$/u)).toBeVisible();
-    await expect(retired.getByText(/Retired/u)).toHaveCount(1);
-    await expect(
-      retired.locator("[data-part='thumb'][data-state='no-photo']"),
-    ).toBeVisible();
-  } finally {
-    await removeProductPieces(pieces);
-  }
+  // Round 56 · 248: a picked type sorts first, and the card stays the
+  // group's, so the jacket leads with the type picked.
+  await page.getByRole("radio", { name: "Jacket" }).check();
+  await expect(tops).toBeVisible();
+  await expect(rail.getByRole("listitem").first()).toContainText(
+    `Patagonia ${jacket.name}`,
+  );
+
+  // Round 28 #13: no photo is the hatch; SAME NAME and RETIRED are ink,
+  // not a verdict's hue. Read on
+  // this spec's own row: the journey's retired shoes may be there too.
+  await page.getByLabel("Category").selectOption("shoes");
+  await expect(
+    rail.getByRole("heading", { name: "Already in your closet, Shoes" }),
+  ).toBeVisible();
+  const retired = rail
+    .getByRole("listitem")
+    .filter({ hasText: `Nike ${shoe.name}` });
+  // Round 56 · 248: RETIRED appears once, as the row's tag, the word
+  // alone (R2-CLOSET-02).
+  await expect(retired.getByText(/^Retired$/u)).toBeVisible();
+  await expect(retired.getByText(/Retired/u)).toHaveCount(1);
+  await expect(
+    retired.locator("[data-part='thumb'][data-state='no-photo']"),
+  ).toBeVisible();
 });
 
 test("F · a brand written in katakana saves like any other (R-137)", async ({
   page,
+  afterwards,
 }) => {
+  afterwards(async () => {
+    await removeItems(await itemsNamed("ウエーブライダー 28"));
+  });
+
   // The identity key used to keep `[a-z0-9]` and nothing else, so "ミズノ"
   // normalized to nothing and the save was refused for having no letters.
   // A letter in any script is a letter now.
-  try {
-    await page.goto("/closet/new");
-    await hydrated(page);
-    // Design 390.1: F opens on the paste; this spec is about F itself.
-    await page.getByRole("button", { name: "Add by hand" }).click();
-    await page.getByLabel("Brand").fill("ミズノ");
-    await page.getByLabel("Model / name").fill("ウエーブライダー 28");
-    await page.getByLabel("Category").selectOption("shoes");
-    await page.getByRole("button", { name: "Add to closet" }).click();
-    await expect(
-      page.getByRole("heading", {
-        level: 1,
-        name: "ミズノ ウエーブライダー 28",
-      }),
-    ).toBeVisible();
-    await expect(
-      page.getByText("Brand name must contain at least one letter or digit."),
-    ).toHaveCount(0);
-  } finally {
-    await removeItems(await itemsNamed("ウエーブライダー 28"));
-  }
+  await page.goto("/closet/new");
+  await hydrated(page);
+  // Design 390.1: F opens on the paste; this spec is about F itself.
+  await page.getByRole("button", { name: "Add by hand" }).click();
+  await page.getByLabel("Brand").fill("ミズノ");
+  await page.getByLabel("Model / name").fill("ウエーブライダー 28");
+  await page.getByLabel("Category").selectOption("shoes");
+  await page.getByRole("button", { name: "Add to closet" }).click();
+  await expect(
+    page.getByRole("heading", {
+      level: 1,
+      name: "ミズノ ウエーブライダー 28",
+    }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("Brand name must contain at least one letter or digit."),
+  ).toHaveCount(0);
 });

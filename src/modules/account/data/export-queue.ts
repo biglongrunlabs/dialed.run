@@ -1,12 +1,7 @@
 /**
- * The `dialed-exports` queue (task 126, ACC-10; decision D-86): its wire
- * format, and the consumer and dead-letter consumer the dispatch's queue
- * router runs.
- *
- * Its own queue, not a variant on `dialed-imports`: one ZIP build is a
- * delivery of its own (`max_batch_size: 1`), and a long one never holds up
- * a run file's parse. Queue bodies are a trust boundary, so both consumers
- * parse with the schema below, never cast.
+ * The `dialed-exports` queue's wire format and consumers. Its own queue
+ * (D-86), so a long ZIP build never holds up a run file's parse. Queue
+ * bodies are a trust boundary: both consumers parse, never cast.
  */
 import { z } from "zod";
 
@@ -15,21 +10,16 @@ import { consumeEach, deadLetterEach } from "../../../lib/sql/queue-batch";
 
 type Report = (error: unknown, context: Record<string, string>) => void;
 
-/**
- * The `dialed-exports` consumer and its DLQ's (task 126, ACC-10), as the
- * dispatch's `handleQueueBatch` runs them.
- */
 export interface ExportConsumers {
   readonly batch: (batch: MessageBatch) => Promise<void>;
   readonly deadLetters: (batch: MessageBatch) => Promise<void>;
 }
 
 /**
- * Every job on `dialed-exports`. One variant today: a pointer to the
- * `data_exports` row, which holds everything else — the row is the claim
- * and the source of truth, so a duplicate delivery claims nothing and a
- * lost one is re-sent by the hourly sweep. A new job is a new variant
- * (law 9), never a reshape of this one.
+ * Every job on `dialed-exports`: a pointer to the `data_exports` row, which
+ * is the claim and the source of truth. So a duplicate delivery can't finish
+ * one export twice, and a lost one is re-sent by the hourly sweep. A new job
+ * is a new variant (law 9), never a reshape of this one.
  */
 export const exportsQueueMessageSchema = z.discriminatedUnion("type", [
   z.object({
@@ -41,18 +31,14 @@ export const exportsQueueMessageSchema = z.discriminatedUnion("type", [
 export type ExportJob = z.infer<typeof exportsQueueMessageSchema>;
 
 /**
- * What an `account_export` job needs done: build the ZIP and email it, or
- * — from the DLQ, once retries are spent — mark the export failed so the
- * runner is told (law 6).
+ * What an `account_export` job needs done. `fail` runs from the DLQ, once
+ * retries are spent, so the runner is told (law 6).
  */
 export interface ExportWork {
   readonly build: (exportId: string) => Promise<void>;
   readonly fail: (exportId: string) => Promise<void>;
 }
 
-/**
-Sentry's context for a job that threw: the export it was building.
-*/
 function jobContext(job: ExportJob): Record<string, string> {
   return { exportId: job.exportId };
 }

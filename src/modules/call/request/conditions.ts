@@ -1,10 +1,9 @@
 /**
- * The hour's conditions at the runner's home place, as the Call takes
- * them (design 303).
+ * The hour's conditions at the runner's home place, as the Call takes them.
  *
- * The fetch is handed in. `weather`'s `forecast` is not yet fit for the
- * Call (design 303, Q2), so nothing here imports it: whoever wires a
- * route passes the fetch it may use, and where a failure is reported.
+ * The fetch is handed in, so the caller chooses one counted against the
+ * runner's budget (`weather`'s `forecastFor`) and says where a failure is
+ * reported.
  */
 import { coreDb } from "../../../env";
 import type { WeatherObservation } from "../../../lib/contracts";
@@ -12,8 +11,8 @@ import type { CallConditions } from "../contract";
 import { type Place, placeFrom, runnerRowOf } from "./runner";
 
 /**
-A forecast for one place and hour: `weather`'s `forecast` has this shape.
-*/
+ * A forecast for one place and hour: what `weather`'s `forecastFor` returns.
+ */
 export type ForecastFetch = (
   lat: number,
   lng: number,
@@ -30,9 +29,6 @@ export interface ForecastDeps {
 
 export const NO_FORECAST: CallConditions = { kind: "none" };
 
-/**
-The fields of a forecast a Call is asked about.
-*/
 export function conditionsFrom(forecast: WeatherObservation): CallConditions {
   return {
     kind: "forecast",
@@ -61,8 +57,7 @@ export async function homeConditions(
 }
 
 /**
- * The hour's conditions at a home already read, or none without one:
- * `homeConditions` for a caller that has the runner's row.
+ * `homeConditions` for a caller that already has the runner's row.
  */
 export async function conditionsAtHome(
   home: Place | undefined,

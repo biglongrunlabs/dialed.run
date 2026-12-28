@@ -4,7 +4,7 @@
  *
  * Here rather than in `products/`, because the WRONG? sheet (a client
  * component), the server's parse, the schema's enums and the Desk's apply
- * step all read the same seven fields, and a component may not import
+ * step all read the same fields, and a component may not import
  * server code. One table, read by all four (CLAUDE.md, "Derive, don't
  * mirror").
  */
@@ -18,12 +18,15 @@ import {
   type GarmentCategory,
 } from "./garment-fields";
 import { fabricSchema, GARMENT_NAME_MAX, weightSchema } from "./garments";
+import { productGenderSchema } from "./product-genders";
 
 /**
- * The seven, in the sheet's order (R48·129b): one field per correction.
+ * The fields, in the sheet's order (R48·129b): one field per correction.
+ * Gender joined them after the name (owner, 2026-12-21, #2015).
  */
 export const CORRECTION_FIELDS = [
   "name",
+  "gender",
   "weight",
   "fabric",
   "wind",
@@ -41,13 +44,15 @@ const correctionFieldSchema = z.enum(CORRECTION_FIELDS, {
 
 /**
  * The garment attribute a field corrects, where only some categories have
- * it. Name, composition and link are every product's; a shoe states no
- * weight and an accessory no wind or water, so WRONG? does not offer them.
+ * it. Name, gender, composition and link are every product's; a shoe
+ * states no weight and an accessory no wind or water, so WRONG? does not
+ * offer them.
  */
 const CATEGORY_ATTRIBUTES: Readonly<
   Record<CorrectionField, GarmentAttributeKey | undefined>
 > = {
   name: undefined,
+  gender: undefined,
   weight: "weight",
   fabric: "fabric",
   wind: "windResistant",
@@ -59,7 +64,7 @@ const CATEGORY_ATTRIBUTES: Readonly<
 /**
  * The fields a piece of this category can be corrected on, in the sheet's
  * order: the closet form's own attributes for the category
- * (`garmentFieldSpec`), and the three every product has.
+ * (`garmentFieldSpec`), and the four every product has.
  */
 export function correctionFieldsFor(
   category: GarmentCategory,
@@ -126,23 +131,29 @@ export const CORRECTION_VALUE_MAX = 2048;
 
 /**
  * What each field's value must be, as the sheet's input of that type
- * offers it. Weight and fabric are the closet form's own enums.
+ * offers it. Weight and fabric are the closet form's own values, and a
+ * choice left unmade is asked for in the sheet's words (the owner,
+ * 2026-12-24). Built on call, so none of it runs at module load
+ * (design 283).
  */
-const correctionValueSchemas = {
-  name: textValue(CORRECTION_NAME_MAX, "name"),
-  weight: weightSchema,
-  fabric: fabricSchema,
-  wind: yesNoSchema,
-  water: yesNoSchema,
-  composition: textValue(CORRECTION_COMPOSITION_MAX, "composition"),
-  link: z
-    .string()
-    .max(
-      CORRECTION_VALUE_MAX,
-      `Keep the link to ${String(CORRECTION_VALUE_MAX)} characters.`,
-    )
-    .pipe(httpsUrlSchema),
-} satisfies Record<CorrectionField, z.ZodType<string>>;
+function correctionValueSchemas() {
+  return {
+    name: textValue(CORRECTION_NAME_MAX, "name"),
+    gender: productGenderSchema,
+    weight: z.enum(weightSchema.options, { error: "Pick a weight." }),
+    fabric: z.enum(fabricSchema.options, { error: "Pick a fabric." }),
+    wind: z.enum(yesNoSchema.options, { error: "Pick yes or no." }),
+    water: z.enum(yesNoSchema.options, { error: "Pick yes or no." }),
+    composition: textValue(CORRECTION_COMPOSITION_MAX, "composition"),
+    link: z
+      .string()
+      .max(
+        CORRECTION_VALUE_MAX,
+        `Keep the link to ${String(CORRECTION_VALUE_MAX)} characters.`,
+      )
+      .pipe(httpsUrlSchema),
+  } satisfies Record<CorrectionField, z.ZodType<string>>;
+}
 
 /**
  * The field as a sentence names it: "We fixed the {field} on {product}."
@@ -150,6 +161,7 @@ const correctionValueSchemas = {
 export const CORRECTION_FIELD_NOUNS: Readonly<Record<CorrectionField, string>> =
   {
     name: "name",
+    gender: "gender",
     weight: "weight",
     fabric: "fabric",
     wind: "wind resistance",
@@ -176,7 +188,7 @@ const correctionEntrySchema = z
     value: z.string(),
   })
   .transform((entry, context) => {
-    const parsed = correctionValueSchemas[entry.field].safeParse(entry.value);
+    const parsed = correctionValueSchemas()[entry.field].safeParse(entry.value);
     if (parsed.success) return { field: entry.field, value: parsed.data };
     for (const issue of parsed.error.issues) {
       context.addIssue({
@@ -219,7 +231,7 @@ export const declineReasonSchema = z.enum(DECLINE_REASONS);
 
 export const DECLINE_REASON_LABELS: Readonly<Record<DeclineReason, string>> = {
   none: "No reason given",
-  maker_says_otherwise: "The maker's page says otherwise",
+  maker_says_otherwise: "The brand's page says otherwise",
   not_enough: "Not enough to go on",
 };
 

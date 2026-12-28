@@ -5,6 +5,7 @@
  * every other, are out of the duplication check while the code that reads
  * them is in it (owner, 2026-12-13).
  */
+import { maxPhotosPerEntry } from "../../photo-constraints";
 
 /**
  * Every code. The table below must hold each one and nothing else, which
@@ -32,6 +33,7 @@ export const apiProblemCodes = [
   "PHOTO_UNREADABLE",
   "LINK_DENIED",
   "RATE_LIMITED",
+  "DAILY_LIMIT",
   "INTERNAL",
   "UPSTREAM_UNAVAILABLE",
 ] as const;
@@ -44,9 +46,8 @@ Each code's status and title.
 export const API_PROBLEMS = {
   INVALID_REQUEST: {
     status: 400,
-    // Owner, 2026-12-07 (#1655): Round 70 #10 words this "{name} isn’t a
-    // value we can read.", but a title is fixed per code, so the name goes
-    // in `detail`, and only for a parameter the operation declares.
+    // A title is fixed per code, so the parameter's name goes in `detail`,
+    // and only for one the operation declares.
     title: "That isn’t a value we can read.",
   },
   INVALID_TOKEN: { status: 401, title: "No token, or one we don’t know." },
@@ -54,7 +55,7 @@ export const API_PROBLEMS = {
   TOKEN_EXPIRED: { status: 401, title: "This token expired." },
   // The session codes (design 370): each title is a placeholder until
   // Design words it (#1879), as #1655 did for the token codes.
-  AUTH_REQUIRED: { status: 401, title: "Sign in to do this." },
+  AUTH_REQUIRED: { status: 401, title: "Log in to do this." },
   // Sign-in's one refusal for an unknown address, a wrong password and an
   // account whose purge has started, alike (design 370 §A3).
   CREDENTIALS_REFUSED: {
@@ -74,14 +75,15 @@ export const API_PROBLEMS = {
   // Placeholders too (designs 370 and 378, #1879): this, the ceiling and the link.
   CONFLICT: { status: 409, title: "This changed since you loaded it." },
   // A photo upload's (design 393), placeholders as well (#1879), as are
-  // its type and its picture below.
+  // its type and its picture below. The full kit's is the owner's wording
+  // (2026-12-24, #2147), and the app says the same.
   PHOTOS_BEING_CHECKED: {
     status: 409,
     title: "Your last photos are still being checked.",
   },
   KIT_PHOTOS_FULL: {
     status: 409,
-    title: "That kit has all the photos it can hold.",
+    title: `This kit already has ${String(maxPhotosPerEntry)} photos, the most it can hold.`,
   },
   PAYLOAD_TOO_LARGE: { status: 413, title: "That request is too large." },
   PHOTO_TYPE_UNSUPPORTED: {
@@ -92,8 +94,12 @@ export const API_PROBLEMS = {
   LINK_DENIED: { status: 422, title: "That link isn’t allowed here." },
   RATE_LIMITED: {
     status: 429,
-    title: "Too many requests. Try again in a minute.",
+    title: "Too many requests. Try again later.",
   },
+  // Apart from `RATE_LIMITED`, whose wait is a minute (design 379). The app
+  // words its own sentence from the problem's `limit`; this title is a
+  // placeholder too (#1879).
+  DAILY_LIMIT: { status: 429, title: "That’s all for today." },
   INTERNAL: { status: 500, title: "Something broke on our side." },
   UPSTREAM_UNAVAILABLE: {
     status: 503,

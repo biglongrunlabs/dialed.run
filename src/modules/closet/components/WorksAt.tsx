@@ -18,12 +18,9 @@ import { useIsHydrated } from "../../../ui/use-is-hydrated";
 import { HiddenSearch } from "./HiddenSearch";
 
 /**
- * Closet C's WORKS AT (R-94, design 174), in the two forms round 46 #109h
- * rules: with no script, two whole-degree fields in the runner's unit
- * ("Lowest", "Highest", visually hidden) and a plain-text Apply in a GET
- * form that names its unit; with script, the bar itself is the control
- * and Apply goes. Both write the search in Celsius. The span is ink
- * (owner, 2026-11-05; round 46 #109c).
+ * Closet C's WORKS AT, in two forms: with no script, two whole-degree fields
+ * and Apply in a GET form that names its unit; with script, the bar itself.
+ * Either way the search ends in Celsius.
  */
 
 interface Range {
@@ -221,11 +218,10 @@ export function thumbSpread(spanPercent: number): string {
 }
 
 /**
- * How far each thumb steps out, as CSS lengths: half the shortfall each,
- * but never past its end of the track. A thumb at a bound has no room
- * outward, so its half goes to the other side, and the two still sit 24
- * apart (C-14: at a bound, a thumb sat about 12px past the track's end).
- * `left` and `right` are the span's distances from each end, in percent.
+ * How far each thumb steps out, as CSS lengths: half the shortfall, but never
+ * past its end of the track, where the rest goes to the other side so the two
+ * stay 24 apart. `left` and `right` are the span's distances from each end,
+ * in percent.
  */
 export function thumbShifts(
   left: number,
@@ -250,11 +246,10 @@ interface AskedEnds {
 }
 
 /**
- * The value WORKS AT's header shows (Round 55 · 192): `Any` while neither
- * end is asked, the span's exact whole degrees with the unit's letter,
- * `39–46°F`, when both are, and with one end open the FILTERED line's own
- * words, `61°F+` or `under 58°F` (C-14), never the closet's bound as if
- * the runner had set it.
+ * The value WORKS AT's header shows, with the unit's letter: `Any` while
+ * neither end is asked, `39–46°F` when both are, and `61°F+` or
+ * `under 58°F` with one end open (C-14), never the closet's bound as if the
+ * runner had set it.
  */
 export function worksAtValueForms(
   asked: AskedEnds,
@@ -283,12 +278,9 @@ function WorksAtValue({
 }
 
 /**
- * The room the header's value and Clear can ever take for this closet,
- * held by unseen copies in the same cell: the closet's whole span, and
- * each end left open (R2-CLOSET-01). The rail's track is as wide as its
- * widest row, so a value arriving would otherwise widen the rail and move
- * the grid, which is C-11's complaint; with the room held, setting a span
- * moves nothing. Hidden from the reader, who hears the value once.
+ * The room the header's value and Clear can ever take, held by unseen copies
+ * in the same cell. The rail's track is as wide as its widest row, so without
+ * it a value arriving would widen the rail and move the grid.
  */
 function ValueRoom({
   bounds,
@@ -363,13 +355,9 @@ interface Moving {
 }
 
 /**
- * The ends the bar asks for: the search's, or those of a thumb being
- * moved, for as long as the search it was moved from is the one drawn.
- * Each key a thumb is let go on is a search, and the bar was once keyed
- * on the search to start its thumbs again from a new one. That drew a
- * new thumb under the runner's finger, and focus fell to the page after
- * every key (#1309). Read this way, a new search reaches the thumbs with
- * the same elements on screen.
+ * The ends the bar asks for: the search's, or those of a thumb being moved,
+ * while the search it was moved from is the one drawn. Never key the bar on
+ * the search instead: that remounts the thumb and drops focus on every key.
  */
 function useAskedEnds(
   search: ClosetSearch,
@@ -394,10 +382,8 @@ function useAskedEnds(
 const WORKS_AT = "Works at";
 
 /**
- * #109h with script: the bar is the control. Its value sits in the header
- * row (Round 55 · 192) and moves with the thumbs, and the search changes
- * when a thumb is let go — one history entry for one drag, replaced
- * rather than pushed, since a span is one setting.
+ * WORKS AT with script: the bar is the control. Its value moves with the
+ * thumbs, and the search changes when a thumb is let go.
  */
 function SpanBar({
   search,
@@ -419,10 +405,8 @@ function SpanBar({
 }>): JSX.Element {
   const bounds = boundsOf(span, tempUnit);
   const [asked, setAsked] = useAskedEnds(search, tempUnit);
-  // An open end is the closet's bound, read from the span on every draw,
-  // so a span that moves under the mounted bar moves its open ends with
-  // it (#1255). Held as a thumb's value, it kept the bound the bar was
-  // drawn with.
+  // An open end is the closet's bound, read from the span on every draw, so
+  // a span that moves under the mounted bar moves its open ends with it.
   const ends = {
     low: asked.low ?? bounds.low,
     high: asked.high ?? bounds.high,
@@ -508,12 +492,9 @@ function SpanBar({
 }
 
 /**
- * WORKS AT's way out while a span is set (round 46 #109f), named Clear and
- * in the header row beside the value (Round 55 · 192), so setting a span
- * adds no row and COVERAGE never moves. With script it is a button that
- * lets go of both ends — the bar back to the closet's full span — and puts
- * focus on the label; with none it is a link to the closet without the
- * span.
+ * WORKS AT's way out while a span is set, in the header row so that setting
+ * one adds no row. With script, a button that lets go of both ends and puts
+ * focus on the label; with none, a link.
  */
 function ClearControl({
   search,
@@ -553,17 +534,15 @@ function ClearControl({
 }
 
 /**
- * Clear, as board 192 draws it: underlined, so it reads as a control, and
- * a full target whose row is already 44 high. Its word sits at the
- * target's right, so it ends where the track and ANY end (CLOSET-05).
+ * Clear's word sits at its target's right, so it ends where the track and Any
+ * end.
  */
 const CLEAR_CLASS =
   "target inline-flex items-center justify-end text-small font-bold text-ink underline";
 
 /**
- * WORKS AT's header row: the label at the left, the value and Clear at
- * the right. Always a target's height, so Clear arriving changes nothing
- * around it (C-14: the row grew 10px).
+ * WORKS AT's header row. Always a target's height, so Clear arriving moves
+ * nothing.
  */
 function WorksAtHeading({
   label,
@@ -630,7 +609,7 @@ export function WorksAt({
   const isHydrated = useIsHydrated();
   const labelRef = useRef<HTMLHeadingElement>(null);
   const focusLabelOnceDrawn = useFocusOnceDrawn(labelRef, search);
-  // The bar's commit and Any's, once script runs to make them.
+  // The bar's commit and Clear's, once script runs to make them.
   const liveSearch = isHydrated ? onSearch : undefined;
   if (span !== undefined && liveSearch !== undefined) {
     return (
@@ -649,10 +628,8 @@ export function WorksAt({
   return (
     <section className="flex flex-col gap-2">
       <WorksAtHeading
-        // #109h: the no-script fields' label names the unit they take
-        // (`WORKS AT · °F`); with no span there are no numbers for a unit
-        // to belong to, and no value to show. Said "Works at, Fahrenheit":
-        // the dot a comma and the lone mark its word (#1639's glyph check).
+        // The no-script label names the unit its fields take (`WORKS AT · °F`);
+        // with no span there are no numbers for a unit to belong to.
         label={
           span === undefined ? (
             WORKS_AT
@@ -682,7 +659,7 @@ export function WorksAt({
       </WorksAtHeading>
       {span === undefined ? (
         <p className="m-0 text-small text-muted">
-          <Bracketed>Untested</Bracketed>
+          <Bracketed>No temps yet</Bracketed>
         </p>
       ) : (
         <WorksAtForm search={search} span={span} tempUnit={tempUnit} />

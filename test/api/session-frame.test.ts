@@ -324,6 +324,8 @@ describe("a row's method", () => {
       ["feedConditions", "GET"],
       ["savedConditions", "GET"],
       ["kitPhoto", "GET"],
+      ["run", "GET"],
+      ["healthRun", "POST"],
       ["setPiecePhoto", "POST"],
       ["removePiecePhoto", "DELETE"],
       ["addKitPhoto", "POST"],

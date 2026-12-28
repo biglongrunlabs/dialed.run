@@ -11,32 +11,19 @@ import { useUsefulReaction } from "./useful-reaction";
 import type { UsefulReactionInput } from "./useful-reaction";
 
 /**
- * Useful, as the E1 card and D both draw it (round 22): `♡ 11 USEFUL` in
- * mono, `♥` and pink once the viewer has marked it, and `♡ USEFUL` — no
- * zero — when nobody has.
+ * Useful, on the E1 card and on D. The count changes only once the server
+ * answers, and a failure is the control band directly under it.
  *
- * **Round 23, item 9**: it waits for the server behind `[ Noting ]`, the
- * count changes on success only, and a failure is the control band
- * directly under it, naming the state still true. The one sentence goes
- * to the screen's single status region through `onStatus`, because a feed
- * of twenty cards is still one screen with one region (Accessibility
- * Contract rule 08).
+ * Its one sentence goes to the screen's single status region through
+ * `onStatus`: a feed of cards is still one screen with one region
+ * (Accessibility Contract rule 08).
  *
- * **It waits for a confirmed address** (round 26 #11): it draws at full
- * strength for everyone and every press asks the server, whose refusal
- * opens the root's "Confirm your email first" sheet (D-113).
+ * Every press asks the server, whose refusal of an unconfirmed address opens
+ * the root's confirm sheet (D-113), so the button is never dimmed.
  *
- * The heart is text, as the frames draw it, and hidden from a screen
- * reader: `aria-pressed` already says whether it is marked, and "black
- * heart suit" says nothing.
- *
- * **The name is what is drawn, then whose run** (`whose`): "11 Useful,
- * @trail_7's run". A feed is twenty of these, and "11 Useful" twenty
- * times says nothing of which card a reader is on. The drawn words lead
- * the name, count included, because a name that starts anywhere else
- * fails WCAG 2.5.3 for a speech user who says what they see (axe's
- * `label-content-name-mismatch` caught "Useful, …" under a drawn "1
- * Useful").
+ * The accessible name starts with the drawn words, count included, then says
+ * whose run: a name that starts any other way fails WCAG 2.5.3 for a speech
+ * user.
  */
 export function UsefulButton({
   onStatus,
@@ -90,11 +77,8 @@ export function UsefulButton({
             pendingLabel="Noting"
             label={
               <span className="flex gap-1">
-                {/* One glyph, filled or outlined (E2-08). Neither heart is
-                    in Plex Mono, so each fell back to whichever system face
-                    had it, and "♡" came out smaller and lighter than "♥".
-                    The outline is the same "♥" with a 1px stroke and no
-                    fill, so the two are one size, on one line. */}
+                {/* One glyph, filled or outlined: Plex Mono has neither heart,
+                    and the fallback faces draw "♡" smaller than "♥". */}
                 <span
                   aria-hidden="true"
                   className={useful.reacted ? undefined : HEART_OUTLINE_CLASS}
@@ -114,9 +98,7 @@ export function UsefulButton({
           />
         </Mono>
       </button>
-      {/* Directly under the control that failed, full content width —
-          never beside it, which is too narrow for a sentence and a button
-          (§4a). */}
+      {/* Under the control, never beside it: too narrow there (§4a). */}
       <ControlFailureBand
         failure={markUseful.failure}
         onRetry={markUseful.retry}
@@ -129,10 +111,6 @@ export function UsefulButton({
 const HEART_OUTLINE_CLASS =
   "[-webkit-text-fill-color:transparent] [-webkit-text-stroke:1px_currentColor]";
 
-/**
- * The words the button draws, heart aside — "11 Useful", and "Useful"
- * with no zero — then whose run, where there is one to say.
- */
 function usefulName(count: number, whose: string | undefined): string {
   const drawn = count === 0 ? "Useful" : `${String(count)} Useful`;
   return whose === undefined ? drawn : `${drawn}, ${whose}`;

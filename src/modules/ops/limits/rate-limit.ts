@@ -8,7 +8,7 @@
  * A send is counted per address whatever the address is: see
  * `rate_limits` for why an unknown address is counted too.
  */
-import { and, eq, inArray, lt, sql } from "drizzle-orm";
+import { and, eq, inArray, lt, or, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import type { drizzle } from "drizzle-orm/d1";
 
@@ -29,6 +29,7 @@ import { PHOTO_UPLOADS_PER_DAY } from "../../../lib/photo-constraints";
 import { visitorAddress } from "../../../lib/visitor-address";
 import { deleteInBatches } from "../../../lib/sql/batched-delete";
 import { rowWhere } from "../../../lib/sql/row-where";
+import { inboxKey } from "./inbox-key";
 import {
   windowedCountSet,
   windowedCountUntil,
@@ -73,14 +74,19 @@ function keyOf(kind: RateLimitKind, subject: string): string {
  * Forget an address's counters (ACC-9): a deleted account's address is
  * not kept, even as the subject of an hour's count. Every kind counted by
  * address, in one statement, for the purge's batch; each kind is a
- * primary-key probe.
+ * primary-key probe. A takedown's receipts are counted by the address's
+ * inbox (`inboxKey`), so that count goes under that key too.
  */
 export function forgetSendLimits(db: Db, address: string) {
   const addressKinds = inArray(rateLimits.kind, [
     ...RATE_LIMIT_KINDS_BY_SUBJECT.address,
   ]);
   const ofAddress = eq(rateLimits.subject, sendSubject(address));
-  return db.delete(rateLimits).where(and(addressKinds, ofAddress));
+  const ofInbox = and(
+    eq(rateLimits.kind, "takedown-to"),
+    eq(rateLimits.subject, inboxKey(address)),
+  );
+  return db.delete(rateLimits).where(or(and(addressKinds, ofAddress), ofInbox));
 }
 
 /**

@@ -14,10 +14,11 @@ import { requireSession } from "../../modules/auth/functions";
 import { OnboardingShell, Page } from "../../ui";
 
 /**
- * O0 · pick a handle (round 26 #7), the first step of onboarding for email
- * and Google alike. `/` sends a signed-in runner with no handle here before
- * anything else; Next goes on to O1. A runner a moderator renamed is sent
- * here too, once, for the re-pick (ACC-12; round 27 #16), and goes home.
+ * O0 · pick a handle, the first step of onboarding for email and Google
+ * alike. The root route sends a signed-in runner with no handle here
+ * (`gateOnHandle`) from every page but the few open without one; Next goes
+ * on to O1. A runner a moderator renamed is sent here too, for the re-pick
+ * (ACC-12), and goes home.
  */
 export const Route = createFileRoute("/onboarding/handle")({
   loader: async ({ location }) => {

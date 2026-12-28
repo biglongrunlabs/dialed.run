@@ -1,18 +1,9 @@
 /**
- * Public API (docs/tasks/103-weather.md). `attachObservation` and
- * `recordManualObservation` are two of the packet's four. The third,
- * `forecast`, comes back through this door as `forecastFor` (design 306):
- * bound to a runner's budget, so no caller reaches the provider uncounted.
- * The fourth, `WeatherAttribution`, moved to `src/ui/` in task 115 — it is
- * a presentational anchor with no weather dependency, and reaching it
- * through this barrel pulled `cloudflare:workers` into the client bundle.
- * See that file's own note. `manualReadingsForRuns`/`observationsForRuns` are
- * added because lane 104's packet expects a conditions read API and this is the
- * only module allowed to touch `dialed-weather` (docs/architecture.md).
- * `retryPendingWeather` is exported solely so `modules/dispatch/scheduled.ts` —
- * a different module — can reach it through this barrel per
- * dependency-cruiser's index-only cross-module rule; it is an infra entry
- * point, not a domain one.
+ * Weather's public API. Only this module may touch `dialed-weather`'s
+ * tables (docs/architecture.md), so others go through here. No export
+ * reaches the provider uncounted: each is bound to a runner's budget. A
+ * client component must not import this door, which reaches
+ * `cloudflare:workers`.
  */
 export {
   attachObservation,
@@ -22,8 +13,7 @@ export {
 // Seasonal normals, for onboarding's starter list (O3). See ./normals for
 // why this one is not cached.
 export { climateNormalsFor } from "./normals";
-// The cities a typed place could be — E2-lite's typed city (#967). See
-// ./cities.
+// The cities a typed place could be.
 export { findCities } from "./cities";
 // The zone a place is in, for the profile's cached zone (design 142).
 export { timeZoneAtFor } from "./zone";

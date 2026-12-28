@@ -8,6 +8,11 @@
   public enum StubScenario: String, Sendable {
     /// Nobody is signed in, and any address and password will do.
     case signedOut
+    /// The same, on a phone that is slow to say the browser sheet's data is
+    /// gone.
+    case websiteOpensLate
+    /// And on one that never says it.
+    case websiteStaysShut
     case wrongPassword
     case accountClosed
     case signInOffline
@@ -41,11 +46,17 @@
     case feedOffline
     /// The first page comes, and the one after it does not.
     case feedNoMore
+    /// The same, but it takes long enough to scroll away meanwhile.
+    case feedNoMoreLate
     /// The feed is there, and none of its runs is any more.
     case feedRunGone
     /// The first photo does not come. Each time the feed is read again there
     /// are three more runs on top, and photos come.
     case feedGrows
+    /// The feed comes, the second read of it has no signal, and the next has.
+    case feedDrops
+    /// Twenty runs, and every second read of them has no signal.
+    case feedLong
     /// Your conditions, which a runner who follows nobody opens on.
     case conditionsLoading
     case conditionsOffline
@@ -55,7 +66,7 @@
     case conditionsMatched
     case conditionsWidened
     case callLearning
-    /// One verdict short, and then the first Call.
+    /// One verdict short, and then the first Call. The feed is `feedFull`'s.
     case callFirst
     /// Verdicts given, and none on a run with conditions.
     case callNoneCounted
@@ -91,7 +102,8 @@
 
     var startsSignedIn: Bool {
       switch self {
-      case .accountClosed, .signedOut, .signInOffline, .wrongPassword: false
+      case .accountClosed, .signedOut, .signInOffline, .websiteOpensLate, .websiteStaysShut,
+           .wrongPassword: false
       default: true
       }
     }

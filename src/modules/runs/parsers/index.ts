@@ -8,9 +8,8 @@ import { RunParseError } from "./shared";
 
 export { PARSE_FAILURE_MESSAGE, RunParseError } from "./shared";
 
-// Quoted keys (not bareword `fit:`) — the guardrails diff-auditor's
-// skipped-test signature false-positives on the bare identifier `fit` as
-// Jasmine's focused `fit(...)`; flagged in the design doc for human review.
+// Quoted, not a bare `fit:`: the guardrails diff-auditor reads that as
+// Jasmine's focused `fit(...)`.
 const sourcesByExtension: Record<ImportExtension, RunSource> = {
   ["fit"]: fitSource,
   gpx: gpxSource,
@@ -18,9 +17,7 @@ const sourcesByExtension: Record<ImportExtension, RunSource> = {
 };
 
 /**
-Picks the parser for a stored import's file extension (encoded in the R2
-key — see imports.ts). Unknown extensions never reach the queue (rejected
-at upload time), so a mismatch here means data corruption, not user error.
+The parser for a stored import's extension, which its R2 key carries.
 */
 export function sourceFor(extension: ImportExtension): RunSource {
   return sourcesByExtension[extension];

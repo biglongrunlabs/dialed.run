@@ -76,7 +76,7 @@ final class PhotoScreenTests: XCTestCase {
     XCTAssertTrue(use.isHittable, "it stays")
     page.closeTopSheet()
     page.button("Discard").tap()
-    XCTAssertTrue(use.waitForNonExistence(timeout: 5), "it closes")
+    XCTAssertTrue(use.waitForNonExistence(timeout: .change), "it closes")
     XCTAssertTrue(page.button("Add a photo").exists, "the photo is dropped too")
   }
 
@@ -84,7 +84,7 @@ final class PhotoScreenTests: XCTestCase {
   func testCloseAsksNothingWhileTheBlurIsAsItWas() {
     let page = check(faces: "one")
     page.closeTopSheet()
-    XCTAssertTrue(page.button("Use this photo").waitForNonExistence(timeout: 5))
+    XCTAssertTrue(page.button("Use this photo").waitForNonExistence(timeout: .change))
     XCTAssertTrue(page.button("Add a photo").exists)
   }
 
@@ -97,7 +97,7 @@ final class PhotoScreenTests: XCTestCase {
     XCTAssertTrue(page.button("Choose from Library").exists)
     keepScreenshot(of: page.app, "camera access off")
     page.button("Cancel").tap()
-    XCTAssertTrue(page.heading("Camera access is off").waitForNonExistence(timeout: 5))
+    XCTAssertTrue(page.heading("Camera access is off").waitForNonExistence(timeout: .change))
   }
 
   @MainActor
@@ -122,7 +122,7 @@ final class PhotoScreenTests: XCTestCase {
     keepScreenshot(of: page.app, "photo owed")
     checkScreen(page.app, .addByLink, state: "photo-owed")
     page.button("Done").tap()
-    XCTAssertTrue(page.screen("addByLink").waitForNonExistence(timeout: 5), "it closes")
+    XCTAssertTrue(page.screen("addByLink").waitForNonExistence(timeout: .change), "it closes")
   }
 
   @MainActor
@@ -137,7 +137,7 @@ final class PhotoScreenTests: XCTestCase {
     page.app.typeText("password")
     page.button("Log in").tap()
     page.refuseTheOfferToSave()
-    XCTAssertTrue(page.screen("addByLink").waitForNonExistence(timeout: 10), "the photo went too")
+    XCTAssertTrue(page.screen("addByLink").waitForNonExistence(timeout: .change), "the photo went too")
     expect(page.screen("closet"), "the closet")
   }
 
@@ -147,14 +147,14 @@ final class PhotoScreenTests: XCTestCase {
     page.button("Use this photo").tap()
     expect(page.button("Replace"), "the photo on the form")
     page.button("Add to closet").tap()
-    XCTAssertTrue(page.button("Replace").waitForNonExistence(timeout: 5), "it cannot be replaced")
+    XCTAssertTrue(page.button("Replace").waitForNonExistence(timeout: .change), "it cannot be replaced")
     XCTAssertFalse(page.button("Remove").exists, "or taken off")
     XCTAssertFalse(page.button("Add a photo").exists)
     XCTAssertTrue(page.image("Photo 1 of 1").exists, "it is still shown")
     keepScreenshot(of: page.app, "photo being sent")
     checkScreen(page.app, .addByLink, state: "photo-being-sent")
     page.button("Close").tap()
-    XCTAssertTrue(page.screen("addByLink").waitForNonExistence(timeout: 5), "the piece is saved")
+    XCTAssertTrue(page.screen("addByLink").waitForNonExistence(timeout: .change), "the piece is saved")
   }
 
   @MainActor

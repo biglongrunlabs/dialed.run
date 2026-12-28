@@ -174,7 +174,7 @@ describe("the sentence above the photo", () => {
   it("reports what it blurred and invites a correction", () => {
     expect(
       blurSummary({ detector: "ran", detected: 1, tapped: 0, found: 1 }),
-    ).toBe("Auto-blur covered 1 area. Tap the photo or a cell to change it.");
+    ).toBe("Auto-blur covered 1 area. Tap the photo or a square to change it.");
   });
 
   it.each([
@@ -243,7 +243,7 @@ describe("the sentence above the photo", () => {
   it("says each resting outcome in its own words", () => {
     expect(
       blurSummary({ detector: "ran", detected: 1, tapped: 0, found: 1 }),
-    ).toBe("Auto-blur covered 1 area. Tap the photo or a cell to change it.");
+    ).toBe("Auto-blur covered 1 area. Tap the photo or a square to change it.");
     expect(
       blurSummary({ detector: "ran", detected: 0, tapped: 0, found: 0 }),
     ).toBe(
@@ -267,7 +267,7 @@ describe("the sentence above the photo", () => {
       "Nothing is covered now. Tap the photo or a cell to blur an area.",
     );
     expect(blurSummary({ ...ran, detected: 1, tapped: 0 })).toBe(
-      "Auto-blur covered 1 area. Tap the photo or a cell to change it.",
+      "Auto-blur covered 1 area. Tap the photo or a square to change it.",
     );
     expect(blurSummary({ ...ran, detected: 0, tapped: 1 })).toBe(
       "You covered 1 area. Tap one to undo.",
@@ -276,7 +276,7 @@ describe("the sentence above the photo", () => {
 
   it("says what blur off means, without a warning", () => {
     expect(BLUR_OFF_LINE).toBe(
-      "Faces won't be blurred. Anyone in this photo can be recognised.",
+      "Faces won't be blurred. Anyone in this photo can be recognized.",
     );
   });
 });

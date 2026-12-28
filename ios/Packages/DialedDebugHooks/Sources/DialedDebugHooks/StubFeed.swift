@@ -15,12 +15,14 @@
           posts: Self.newer(3 * (read - 1), now) + Self.latest(now) + Self.older(now), next: nil,
           following: 3
         )
-      case .feedFull, .feedNoMore, .feedRunGone:
+      case .callFirst, .feedDrops, .feedFull, .feedNoMore, .feedNoMoreLate, .feedRunGone:
         if cursor == nil {
           FeedPage(posts: Self.latest(now), next: Self.secondPage, following: 3)
         } else {
           FeedPage(posts: Self.older(now), next: nil, following: 3)
         }
+      case .feedLong:
+        FeedPage(posts: Self.latest(now) + Self.earlier(now), next: Self.secondPage, following: 3)
       case .feedQuiet: FeedPage(posts: [], next: nil, following: 2)
       default: FeedPage(posts: [], next: nil, following: 0)
       }
@@ -76,6 +78,18 @@
     private static func newer(_ count: Int, _ now: Date) -> [Post] {
       (0 ..< count).reversed().map { place in
         post("new\(place)", by: "new_\(place)", hoursBefore: 1, now, miles: 4)
+      }
+    }
+
+    /// Eighteen runs whose cards differ in height.
+    private static func earlier(_ now: Date) -> [Post] {
+      (3 ... 20).map { place in
+        post(
+          "p\(place)", by: "r\(place)_run", hoursBefore: 26 + Double(place), now, miles: Double(place),
+          place.isMultiple(of: 2) ? weather(5, 9, "Clear") : nil,
+          place.isMultiple(of: 4) ? .dialed : nil, photos: place.isMultiple(of: 3) ? ["a"] : [],
+          device: place.isMultiple(of: 5) ? "Garmin Forerunner 265" : nil
+        )
       }
     }
 

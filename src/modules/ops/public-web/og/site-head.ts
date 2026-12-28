@@ -1,17 +1,10 @@
 /**
- * The document head every page starts from (OPS-9; round 26 #22): what a
- * link previews as, the icons, the manifest, and whether search engines
- * may index it. `routes/__root.tsx` spreads these; a page with something
- * better to say (task 129's entry page) overrides by the same name.
+ * The document head every page starts from; a page's own meta of the same
+ * name replaces it. Imports nothing but `lib`, because a route imports it
+ * and a route is in the client bundle.
  *
- * Imports nothing but `lib`, because a route imports it and a route is in
- * the client bundle.
- *
- * **The `robots` default is `noindex` for the whole site** until the
- * public launch (owner, 2026-09-26; decision D-53). A route's own
- * `robots` meta replaces this one — TanStack de-dupes head meta by name
- * and a child route's wins — which is how the landing page flips at the
- * stage 2 gate and how 129's pages keep profiles and entries noindex.
+ * **`robots` is `noindex` for the whole site** until the public launch
+ * (D-53); a page that may be indexed says so in its own meta.
  */
 
 import { PUBLIC_ORIGIN } from "../../../../lib/public-origin";
@@ -24,9 +17,8 @@ const DESCRIPTION = "Wear what worked.";
 
 export const SITE_META = [
   { name: "description", content: DESCRIPTION },
-  // Not indexed until the owner decides whether runners' names and kit
-  // belong in search (development plan, open decision 1); robots.txt says
-  // the same for profiles, entries and photos.
+  // The whole site, until the public launch (D-53). robots.txt covers only
+  // the `/feed/` profile, entry and photo paths.
   { name: "robots", content: "noindex" },
   // `--night-run`, the icon tile's ink. A meta tag cannot read a CSS
   // variable; test/ops/theme-colour.node.test.ts pins this to tokens.css.

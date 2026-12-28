@@ -30,23 +30,18 @@ import { SignedOutFrame } from "../../../ui/SignedOutFrame";
 import { wasHydrated } from "../../../ui/use-hydrated";
 
 /**
- * Round 22's system states (`X Not found`, `X Loader failed`), which
- * replace the framework's defaults.
- *
- * *"Signed in, the shell stays so the tab bar is the way out. Signed out,
- * Auth's rule: no bars."* So each state is one body and two frames, and
- * which frame is the only thing the session decides.
+ * The system states (not found, loader failed) that replace the framework's
+ * defaults. Each is one body in one of two frames, and the session decides only
+ * which: signed in, the product shell, so the tab bar is the way out; signed
+ * out, the signed-out frame.
  */
 
 /**
  * What the root route's loader hands down: whether anyone is signed in.
  *
- * Read from the router's own state rather than a prop, because the router
- * renders these components itself (`defaultNotFoundComponent`,
- * `defaultErrorComponent`) and passes them nothing of ours. Parsed, not
- * cast: a match's loader data is `unknown` at this distance, and a match
- * that has not loaded is simply "not signed in" — the frame with no bars,
- * which is the safe one to show a stranger.
+ * Read from the router's state, because the router renders these components
+ * itself and passes them nothing of ours. A match that has not loaded reads as
+ * "not signed in", whose frame is the safe one to show a stranger.
  */
 const rootMatchSchema = z.object({
   loaderData: z.object({ signedIn: z.boolean() }),
@@ -59,30 +54,19 @@ function useViewer(): { isSignedIn: boolean } {
 }
 
 /**
- * Draws the bell once its counts arrive: the shell's bell for a page no
- * loader of ours ran for.
- *
- * The router renders these states itself and hands them nothing, so
- * there is no loader to read the counts in (PR #104). `router.tsx` wires
- * the server call in instead, and the states call it after mount (owner,
- * 2026-11-06): no other page pays for it, and the bell arrives just after
- * hydration. A component may not import a server function, so it is a
- * prop.
+ * Draws the bell once its counts arrive. The router renders these states
+ * itself, so no loader of ours reads the counts; the states call this after
+ * mount instead. A prop, because a component may not import a server function;
+ * `router.tsx` wires it.
  */
 export type LoadBell = () => Promise<ReactNode>;
 
 /**
- * The bell, once `loadBell` has drawn it, and its empty seat until then.
+ * The bell, once `loadBell` has drawn it, and its empty seat until then, so
+ * nothing shifts when it lands.
  *
- * Only the seat when it fails, too: a page that is already saying
- * something failed does not say a second thing about the bell (law 5), and
- * the bell is back on the next page that loads. Signed out there is no
- * shell, so nothing is asked for.
- *
- * The seat holds the bell's 44 place in both of its seats, so the desk
- * bar's slot between search and Log a run keeps its shape and the phone's
- * first row keeps its end (Round 54 · 169: "a fixed slot … so nothing
- * shifts"; #697 R2-SHELL-06).
+ * Only the seat when it fails, too: a page already saying something failed does
+ * not say a second thing about the bell (law 5).
  */
 function useLoadedBell(
   isSignedIn: boolean,
@@ -110,10 +94,7 @@ const BELL_SEAT = (
 );
 
 /**
- * The frame: the product shell signed in, a bare `<main>` signed out.
- *
- * `Page` on its own is the bare frame — it stamps hydration and sets the
- * panel, and wears no bar.
+ * The frame: the product shell signed in, the signed-out frame otherwise.
  */
 function SystemFrame({
   signedIn,
@@ -130,10 +111,8 @@ function SystemFrame({
   */
   said?: string | undefined;
   /**
-  The column of the screen this replaces (R55·185). The 620 column when
-  absent, since every runner screen is one at desk (Round 54 · 168: "the
-  phone-width panel at desk goes"; #697 R2-SHELL-09).
-  */
+   * The column of the screen this replaces. The 620 column when absent.
+   */
   width?: PageWidth | undefined;
   /**
   A not-found page: the bars mark no tab (R62·361.3).
@@ -153,9 +132,8 @@ function SystemFrame({
 }
 
 /**
- * Signed out, the one signed-out frame (R55·174, 176): the body in the
- * 620 column, centred, 96 under the bar at width, in the 20 gutter on the
- * phone. Its own `<main>`, as the frame has none (plan 161's `region`).
+ * Signed out, the body in the signed-out frame. Its own `<main>`, as the frame
+ * has none.
  */
 function SignedOutBody({
   children,
@@ -163,10 +141,8 @@ function SignedOutBody({
   return (
     <SignedOutFrame>
       <main className="flex-1 px-5 pt-12 pb-16 wide:px-6 wide:pt-24">
-        {/* The column has no gutter of its own (R57·263): 620 of content,
-            centred, so the body starts where every signed-in column's
-            does, x=330 at 1280. #697's R2-SHELL-09 gave it 24 inside
-            while columns still had one. */}
+        {/* No gutter of its own: 620 of content, centred, so the body starts
+            where every signed-in column's does. */}
         <div className="mx-auto w-full max-w-column">{children}</div>
       </main>
     </SignedOutFrame>
@@ -223,9 +199,8 @@ export function NotFoundState({
         data-state="not-found"
         className="flex flex-col items-start gap-4"
       >
-        {/* X1 draws "404" as a small muted kicker over the one headline
-            (#632 A-04), as the public pages' own not-found does; at the
-            display step it read as a second headline. */}
+        {/* A small muted kicker: at the display step it reads as a second
+            headline. */}
         {/* The kicker's row is the screen's first, so it ends in the
             phone's bell (Design 169.1). */}
         <div className="flex w-full items-center justify-between">
@@ -246,16 +221,9 @@ export function NotFoundState({
   );
 }
 
-/**
-X1's one sentence for anything that is not there.
-*/
 const NOT_FOUND_LINE =
-  "This page doesn't exist, or it's an entry its runner has made private.";
+  "This page doesn't exist, or its runner made it private.";
 
-/**
- * X1's one way out: the subject's own, else the feed signed in and Log in
- * signed out.
- */
 function WayOut({
   signedIn,
   subject,
@@ -295,14 +263,14 @@ function WayOut({
 }
 
 /**
- * Signed out, X1's Log in is the ink pill (R55·174): the page's one way
- * on, the phone's full width and its own width at the desk.
+ * Signed out, Log in is the page's one way on, so it is the ink pill.
  */
 const SIGNED_OUT_WAY_OUT_CLASS = `target ${INK_PILL} no-underline`;
 
 /**
- * X1's way out is the hairline pill (#632 A-04): leaving a 404 is not the
- * screen's own action, so it is neither pink nor the filled ink pill.
+ * X1's way out, signed in or a named subject's own, is the hairline pill
+ * (#632 A-04): leaving a 404 is not the screen's own action, so it is
+ * neither pink nor the filled ink pill.
  */
 const WAY_OUT_CLASS = `target ${SECONDARY_PILL} no-underline`;
 
@@ -320,7 +288,7 @@ export function NotFound({
 /**
  * What a read failure says, in the Form Contract's cause lines.
  *
- * *"Our end failed. Your closet is fine."* — the second sentence names the
+ * *"We had a problem on our end. Your closet is fine."* — the second sentence names the
  * screen's own thing, so it is said only where the screen has one: a tab
  * whose content is the runner's (Feed, Closet). Anywhere else the cause
  * stands alone rather than a sentence being invented for it. *"Never a
@@ -340,15 +308,14 @@ export function loaderFailureMessage(
   const { kind, message } = classifyFailure(error);
   if (kind === "network" || kind === "load") return message;
   const fine = STILL_FINE.get(tabLabel);
-  return fine === undefined ? "Our end failed." : `Our end failed. ${fine}`;
+  return fine === undefined
+    ? "We had a problem on our end."
+    : `We had a problem on our end. ${fine}`;
 }
 
 /**
- * X2 · SOMETHING FAILED · LOADER.
- *
- * *"The Form Contract's band, reused for reads: same block, 'Didn't load'
- * in place of 'Nothing saved', top of the content area where the screen's
- * first part would be."* The tab stays lit, because the route did.
+ * X2, a loader failed: the Form Contract's band, reused for reads, where the
+ * screen's first part would be. The tab stays lit, because the route did.
  */
 export function LoaderFailedState({
   signedIn,
@@ -391,10 +358,9 @@ export function LoaderFailedState({
         data-state="loader-failed"
         className="flex flex-col gap-4"
       >
-        {/* The page's one heading, as X1 has, naming the screen that did
-            not load (#1121, owner 2026-12-03): "Closet didn't load", so a
-            heading list says which. Not drawn: the title and the band's
-            kicker show it, and the kicker is not said again. */}
+        {/* The page's one heading, naming the screen that did not load, so a
+            heading list says which. Not drawn: the title and the band's kicker
+            show it. */}
         <h1 className="sr-only">{heading}</h1>
         {/* R55·186: X2 keeps the first row of the screen it replaces —
             its title, with the phone's bell at its end — and the band
@@ -429,21 +395,14 @@ export function LoaderFailedState({
 
 const LOADER_FAILED_KICKER = "Didn't load";
 
-/**
- * X2's heading: the screen's title when it has one, "Closet didn't load"
- * (#1121, owner 2026-12-03), and the kicker alone when it has none.
- */
 function loaderFailedHeading(title: string | undefined): string {
   return title === undefined ? LOADER_FAILED_KICKER : `${title} didn't load`;
 }
 
 /**
- * A sentence for the shell's status region, set after mount and only on a
- * screen a client navigation reached: there X3 said "Loading Closet." and
- * the failure would otherwise follow in silence (#1121). A page loaded
- * whole is read from its heading. Set in an effect, because a region that
- * mounts with its words already in it is not announced. No dependency
- * array, as `useHydrated`: setting the same words again costs nothing.
+ * A sentence for the shell's status region, only after a client navigation: a
+ * page loaded whole is read from its heading. Set in an effect, because a
+ * region that mounts with its words in it is not announced.
  */
 function useSaidOnArrival(sentence: string): string | undefined {
   const [isClientNavigation] = useState(wasHydrated);
@@ -463,10 +422,8 @@ function useSaidOnArrival(sentence: string): string | undefined {
  * whoever is looking — the root's own answer about who that is is what
  * failed.
  *
- * In the 620 column, as every other system state is (R55·185: "the 620
- * column elsewhere"). It was the last screen in the 390 panel at desk,
- * which 168.1 withdrew (#622; GUESS, design 241: no ruling names the
- * root crash).
+ * In MEASURE.panel, centred, as the signed-out pages are (R62·342): it
+ * has no bars and replaces no screen, so R55·185's column is not its own.
  */
 export function RootCrashedState({
   message,
@@ -474,7 +431,7 @@ export function RootCrashedState({
 }: Readonly<{ message: string; onReload: () => void }>): JSX.Element {
   return (
     <main>
-      <Page>
+      <Page width="panel">
         <section data-part="system-state" data-state="root-crashed">
           <h1 className="sr-only">{LOADER_FAILED_KICKER}</h1>
           <FailureBand
@@ -495,7 +452,7 @@ export function RootCrashedState({
  *
  * **Except when the failure is the session.** A loader whose server
  * function found nobody signed in did not fail — the runner is signed out,
- * and "Our end failed" would be a lie about whose end. The Form Contract
+ * and "We had a problem on our end" would be a lie about whose end. The Form Contract
  * routes a lapsed session to sign-in, so this does too, carrying the page
  * as log-in's way back.
  */
@@ -514,15 +471,11 @@ export function RouteFailed(
 }
 
 /**
- * A script that failed to load (#1251): a tab open across a deploy asking
- * for a chunk that is gone, or a browser holding on to a failed import.
- * Reloading fetches the document, which names the current chunks, so the
- * first answer is to reload, and nothing is drawn meanwhile. When the
- * reload itself came back to this (`lib/browser/reload-once`'s window),
- * the band says so, with Reload.
+ * A script that failed to load: a tab open across a deploy, or a failed import
+ * the browser holds on to. Reload once, drawing nothing meanwhile; if the
+ * reload came back to this, the band says so, with Reload.
  *
- * Decided after mount, because `sessionStorage` is the browser's. A later
- * failure mounts this again, and decides again.
+ * Decided after mount, because `sessionStorage` is the browser's.
  */
 function ReloadOnce({
   error,
@@ -555,10 +508,8 @@ function reloadPage(): void {
 
 /**
  * A stale tab's loader refused because the runner is behind on the terms
- * (ACC-6; decision D-96): not a failure either, so it goes to the terms
- * prompt, by the root's answer (`ui/terms-refusal`) — the one place that
- * knows how, so the memo is forgotten here too. With no answer above it —
- * a test with no root — it is the band.
+ * (ACC-6, D-96): not a failure, so it goes to the terms prompt by the root's
+ * answer (`ui/terms-refusal`). With no root above it, it is the band.
  */
 function TermsAgain({
   error,
@@ -606,8 +557,6 @@ function LoaderFailed({
   // keep. A root that failed on a later navigation still holds its last
   // answer, and the shell stays with Try again, which re-runs it.
   const isRootCrash = useRouterState({
-    // The root is the first match, so a crash is a never-answered error
-    // found at index 0. A child's failure is found further along, or not.
     select: (state) =>
       state.matches.findIndex(
         (match) => match.status === "error" && match.loaderData === undefined,

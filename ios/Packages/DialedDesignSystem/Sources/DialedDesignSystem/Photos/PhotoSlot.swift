@@ -16,7 +16,15 @@ public struct PhotoSlot: View {
     }
   }
 
+  /// What decides which picture is held: it changes only when one of these does.
+  private nonisolated struct Measure: Equatable {
+    let reach: PhotoReach
+    let size: PixelSize
+  }
+
+  @Environment(\.displayScale) private var scale
   @State private var phase = PhotoPhase.loading
+  @State private var hold = PhotoHold.nothing
   private let photo: PhotoItem
   private let shape: Shape
   private let place: PhotoPlace?
@@ -44,13 +52,33 @@ public struct PhotoSlot: View {
       .accessibilityLabel(label)
       .accessibilityAddTraits(.isImage)
       .accessibilityHidden(place == nil)
-      .loading(photo, into: $phase)
+      .loading(photo, hold, into: $phase)
+      .onGeometryChange(for: Measure.self) { [scale] slot in
+        let height = slot.size.height
+        // The nearest scroll view counts, so in a pager that is the pager, and
+        // every slot is near: a pager must drop its own, as a lazy stack does.
+        // Out of a scroll view a slot is always in view.
+        let shown = slot.bounds(of: .scrollView) ?? CGRect(origin: .zero, size: slot.size)
+        return Measure(
+          reach: PhotoReach(height: height, top: shown.minY, bottom: shown.maxY),
+          size: PixelSize(width: slot.size.width, height: height, scale: scale)
+        )
+      } action: { measure in
+        switch measure.reach {
+        case .near where measure.size.width > 0: hold = .filling(measure.size)
+        case .near, .between: break
+        case .far: hold = .nothing
+        }
+      }
   }
 
+  /// The picture was cut to the slot's shape, so it lies exactly in it. One that
+  /// is larger and clipped counts at its full size to VoiceOver, whose outline
+  /// would then run off the screen.
   @ViewBuilder private var picture: some View {
     switch phase {
     case .loading: EmptyView()
-    case let .shown(image): CroppedPhoto(image: image)
+    case let .shown(image): Image(uiImage: image).resizable()
     case .failed: FailedPhoto()
     }
   }
@@ -68,23 +96,5 @@ public struct PhotoSlot: View {
   private var label: String {
     let said = phase.isFailed ? place?.failed : place?.words
     return said ?? CopyKey.photo(.all).text
-  }
-}
-
-/// The photo, filling its slot from the middle. It is drawn and not laid out:
-/// a larger view that is clipped still counts at its full size to VoiceOver,
-/// whose outline would then run off the screen.
-private struct CroppedPhoto: View {
-  let image: UIImage
-
-  var body: some View {
-    Canvas { context, size in
-      let scale = max(size.width / image.size.width, size.height / image.size.height)
-      let width = image.size.width * scale
-      let height = image.size.height * scale
-      context.draw(Image(uiImage: image), in: CGRect(
-        x: (size.width - width) / 2, y: (size.height - height) / 2, width: width, height: height
-      ))
-    }
   }
 }

@@ -33,13 +33,13 @@ import {
   stravaCallbackInput,
   disconnectStravaInput,
 } from "./inputs";
+import { getRunSummary } from "./ops";
 import {
   countRuns,
   saveManualRun,
   retimeRun,
   didRetryRunWeather,
   didSetRunConditions,
-  getRunSummary,
   listRunPage,
 } from "./service";
 import { env, primaryCoreDb, waitUntil } from "../../env";
@@ -180,9 +180,8 @@ export const retimeRunFn = createServerFn({ method: "POST" })
   });
 // ---- Strava connect/disconnect (102 §6) ------------------------------
 //
-// Credentials don't exist yet (CLAUDE.md law 5): `stravaConfigFromEnv()`
-// returns undefined until a human sets STRAVA_CLIENT_ID/SECRET via
-// `wrangler secret`, and every function below degrades cleanly when it does.
+// With no Strava credentials set, every function below degrades cleanly
+// (law 5).
 
 export const getStravaStatusFn = createServerFn({ method: "GET" }).handler(
   async () => {

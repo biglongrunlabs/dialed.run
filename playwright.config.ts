@@ -124,17 +124,22 @@ const walkthroughProjects = [
  * `auditShot` hook. They exist only for a capture, so the project exists
  * only while `AUDIT_SHOTS` names the folder the shots go to; CI, which
  * never sets it, never sees them. The skill `styling-audit` has the run.
+ *
+ * One project per width, each shooting only its own: resizing a page
+ * across a breakpoint can remount what the spec had reached (#705).
  */
 const AUDIT_SPECS = "audit/**/*.audit.spec.ts";
 const isCapturing = (process.env.AUDIT_SHOTS ?? "") !== "";
 const auditProjects = isCapturing
   ? [
-      {
-        name: "audit",
-        testMatch: AUDIT_SPECS,
-        use: { viewport: { width: 1280, height: 800 } },
-      },
-    ]
+      { name: "audit-desk", size: { width: 1280, height: 800 } },
+      { name: "audit-tablet", size: { width: 900, height: 1100 } },
+      { name: "audit-phone", size: { width: 390, height: 844 } },
+    ].map(({ name, size }) => ({
+      name,
+      testMatch: AUDIT_SPECS,
+      use: { viewport: size },
+    }))
   : [];
 
 /**
@@ -184,6 +189,10 @@ export default defineConfig({
   // a human-managed config file for a suite that currently runs in ~11s, so
   // it waits until the suite is slow enough to pay for it.
   workers: 1,
+  // Most waits are on a server's answer, and a CI runner can stall for
+  // longer than the default 5 s (#2189). A wait still ends as soon as it is
+  // met, so only a failing test takes longer.
+  expect: { timeout: 15_000 },
   use: {
     baseURL: `http://localhost:${String(port)}`,
     // The browser's zone reaches the server in its cookie (#1110), and a

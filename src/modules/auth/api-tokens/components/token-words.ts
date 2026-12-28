@@ -1,8 +1,6 @@
 /**
- * What Settings › Account › API tokens says about a token (Round 30 #6b
- * and #6d, Round 70 #411.4, .5 and .12; owner, 2026-12-06): its dates on
- * the runner's clock, which tokens still work, and the shown-once line.
- */
+What API tokens says about a token, with its dates on the runner's clock.
+*/
 import { API_TOKEN_SCOPE_WORDS } from "../../../../lib/contracts/api-tokens";
 import { isoCalendarDay, monthDayLabel } from "../../../../lib/dates";
 import type { ApiTokenView } from "../view";
@@ -23,10 +21,6 @@ export function tokenDay(
     : `${day}, ${year}`;
 }
 
-/**
- * Whether a token has passed its expiry. One that never expires never
- * has.
- */
 export function hasExpired(token: ApiTokenView, now: number): boolean {
   return now >= (token.expiresAt ?? Infinity);
 }
@@ -82,7 +76,7 @@ export function expiryWords(
 }
 
 /**
- * A row's facts: "Made Sep 12", "Used Oct 2" (or "Used never"), and its
+ * A row's facts: "Created Sep 12", "Used Oct 2" (or "Used never"), and its
  * expiry if it has one. The mono step sets them in capitals.
  */
 export function rowFacts(
@@ -91,16 +85,14 @@ export function rowFacts(
   now: number,
 ): { readonly made: readonly string[]; readonly expiry?: string } {
   const used = `Used ${usedDay(token, zone, now) ?? "never"}`;
-  const made = [`Made ${tokenDay(token.createdAt, zone, now)}`, used];
+  const made = [`Created ${tokenDay(token.createdAt, zone, now)}`, used];
   const expiry = expiryWords(token, zone, now);
   return expiry === undefined ? { made } : { made, expiry };
 }
 
 /**
- * The line under a token shown once (Round 70 #411.5): its name, what it
- * reads, and when it expires, if it does. "biglongrun build · Shared only
- * · Expires Mar 1", set in capitals by the mono step.
- */
+The line under a token shown once: "biglongrun build · Shared only · Expires Mar 1".
+*/
 export function shownOnceFacts(
   token: ApiTokenView,
   zone: string | undefined,

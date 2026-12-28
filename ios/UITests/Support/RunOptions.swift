@@ -18,13 +18,13 @@ struct RunOptions {
     isMotionReduced = environment["DIALED_REDUCE_MOTION"] == "1"
   }
 
-  /// Launches the app as the run asked, on a stub scenario or on nothing.
+  /// The app as the run asked for it, on a stub scenario or on nothing, not yet
+  /// launched.
   @MainActor
-  func launch(scenario: String? = nil) -> XCUIApplication {
+  func app(scenario: String? = nil) -> XCUIApplication {
     let app = XCUIApplication()
     prepare(app)
     app.launchEnvironment["DIALED_STUB_SCENARIO"] = scenario
-    app.launch()
     return app
   }
 

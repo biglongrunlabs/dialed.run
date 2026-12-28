@@ -270,9 +270,8 @@ describe("03 · every tappable thing has a 44×44 hit area", () => {
       // or delete it." (ACC-6; round 30 #4). Its Log out is a button, so it
       // keeps a full target, and "Read the Terms" has a line of its own.
       "src/modules/account/terms/components/TermsPrompt.tsx",
-      // Au4's three foot lines: "Wrong address? Start over", "Carry on
-      // without confirming? Log in", "You're signed in. Carry on to your
-      // closet ›" (round 26 #11).
+      // Au4's three foot lines: "Wrong address? Start over", "Continue
+      // without confirming? Log in", "You're logged in. Go to dialed.run ›" (round 26 #11).
       "src/modules/account/verification/components/CheckEmail.tsx",
       "src/modules/account/verification/components/CheckEmail.tsx",
       "src/modules/account/verification/components/CheckEmail.tsx",
@@ -291,17 +290,20 @@ describe("03 · every tappable thing has a 44×44 hit area", () => {
       // The landing's "Have a code? Create an account" (Round 55 · 175,
       // 176's cross-link wording).
       "src/modules/auth/components/Landing.tsx",
-      // The reset's done screen (design 346): "…Revoke ones you don’t know
+      // The reset's done screen (design 346): "…Revoke any you don’t recognize
       // in Settings › Account › API tokens." in its sentence.
       "src/modules/auth/components/ResetPassword.tsx",
       // The signed-out 404's "No account? Request access", on the phone
       // (Round 55 · 174).
       "src/modules/auth/components/SystemState.tsx",
+      // The closet's "Nothing in your closet matches these filters. Clear
+      // filters" (round 46 #109d).
+      "src/modules/closet/components/ClosetGrid.tsx",
       // "Change emails in Settings › Notifications." and "All notification
       // settings › (asks you to log in)" (round 26 #19).
       "src/modules/email/components/UnsubscribeLanding.tsx",
       "src/modules/email/components/UnsubscribeLanding.tsx",
-      // "Not now — leave it in the queue." (Product Screens A2).
+      // "Not now — leave it for later." (Product Screens A2).
       "src/modules/feed/attach/components/AttachKit.tsx",
       // The public pages' invite, "Have a code? Create an account" (Round
       // 55 · 176).

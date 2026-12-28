@@ -33,7 +33,7 @@ public final class ConditionsModel {
 
   private var shown: Shown?
   private var readAt = Date.distantPast
-  private var isLoading = false
+  private let turns = ReadTurns()
   private let source: any ConditionsSource
   private let clock: any Clock
   private let stale: TimeInterval
@@ -61,36 +61,47 @@ public final class ConditionsModel {
   }
 
   /// The tab came to the front. A runner with no city may have set one since,
-  /// from another tab.
+  /// from another tab, and until that is known the button for it stays.
   public func appear() async {
-    if shown == nil || content == .noCity || clock.elapsed(since: readAt) > stale {
-      await refresh()
+    if await turns.wasRead() {
+      return
+    }
+    let isOld = clock.elapsed(since: readAt) > stale
+    if shown == nil || content == .noCity || turns.isOwed || isOld {
+      await turns.read(read)
     }
   }
 
+  /// The runner asked, or closed a page of the website.
   public func refresh() async {
-    if isLoading {
-      return
-    }
-    isLoading = true
-    defer { isLoading = false }
     if content == .noCity {
       // Most likely it is read again because there is a city now.
       shown = nil
     }
+    await turns.read(read)
+  }
+
+  /// The runner may have changed their city while this was not on screen.
+  func readOnNextVisit() {
+    turns.owe()
+  }
+
+  /// False when it was called off.
+  private func read() async -> Bool {
     do {
       let now = clock.now()
       shown = try await latest()
       readAt = now
       notice = nil
     } catch {
-      guard let failure = ReadFailure(error) else { return }
+      guard let failure = ReadFailure(error) else { return false }
       notice = failure.cause
       failures += 1
       if failure.isUnfinished {
         await askGate()
       }
     }
+    return true
   }
 
   private func latest() async throws -> Shown {

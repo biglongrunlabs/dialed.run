@@ -13,19 +13,16 @@ import type { EmailContent, EmailLinkList } from "./content";
 import { EMAIL_PALETTE } from "./palette";
 
 /**
- * The one email layout (round 26: "THE EMAILS · PLAIN, ONE BUTTON"): the
- * bracket wordmark, the body, one pink button, a quiet foot, and a footer
- * that always links the privacy policy (decision D-52).
+ * The one email layout: the bracket wordmark, the body, one pink button, a
+ * quiet foot, and a footer that always links the privacy policy (D-52).
  *
- * React Email's components, because an email client is not a browser:
- * they emit the table layout and Outlook's button padding hacks that a
- * plain `<a>` loses. Every style is inline for the same reason — most
- * clients strip `<style>`, and none reads a CSS custom property, which is
- * why the colours are `EMAIL_PALETTE`'s literals.
+ * React Email's components, because they emit the table layout and
+ * Outlook's button padding hacks that a plain `<a>` loses. Every style is
+ * inline because most clients strip `<style>`, and the colours are
+ * `EMAIL_PALETTE`'s literals because none reads a CSS custom property.
  *
- * The type is the brand's families with the web-safe fallbacks a client
- * without them will use; no size here is a new step, each is the nearest
- * of `tokens.css`'s (body 16, small 14, micro 12).
+ * The type is the brand's families with web-safe fallbacks for a client
+ * without them.
  */
 
 const SANS = "Archivo, Helvetica, Arial, sans-serif";
@@ -61,8 +58,8 @@ const TEXT_STYLE: CSSProperties = {
 };
 
 /**
- * Pink is action (CLAUDE.md §Forms), and text on it is always ink
- * (T1's `--action` row).
+ * Pink is action (`.claude/rules/ui.md` §Forms), and text on it is always
+ * ink (T1's `--action` row).
  */
 const BUTTON_STYLE: CSSProperties = {
   backgroundColor: EMAIL_PALETTE.action,
@@ -80,10 +77,6 @@ const FOOT_STYLE: CSSProperties = {
   margin: "24px 0 0",
 };
 
-/**
- * A link list's heading: the body's size, set in its weight, after the
- * foot's quiet line.
- */
 const LIST_HEADING_STYLE: CSSProperties = {
   fontSize: "16px",
   fontWeight: 600,
@@ -91,9 +84,6 @@ const LIST_HEADING_STYLE: CSSProperties = {
   margin: "24px 0 8px",
 };
 
-/**
-A link in a list, underlined in the body's ink.
-*/
 const LIST_LINK_STYLE: CSSProperties = {
   color: EMAIL_PALETTE.ink,
   textDecoration: "underline",
@@ -120,10 +110,6 @@ const FOOTER_LINK_STYLE: CSSProperties = {
   textDecoration: "underline",
 };
 
-/**
- * A list of links under its heading, one to a line, and the line after
- * them: the reset email's tokens that still work.
- */
 function LinkList({ list }: Readonly<{ list: EmailLinkList }>): JSX.Element {
   return (
     <>
@@ -174,7 +160,9 @@ export function EmailLayout({
               {content.button.label}
             </Button>
           )}
-          <Text style={FOOT_STYLE}>{content.foot}</Text>
+          {content.foot === undefined ? undefined : (
+            <Text style={FOOT_STYLE}>{content.foot}</Text>
+          )}
           {content.list === undefined ? undefined : (
             <LinkList list={content.list} />
           )}

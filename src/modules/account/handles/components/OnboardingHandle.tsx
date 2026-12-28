@@ -17,10 +17,8 @@ O0's Keep as the server function takes it: the placeholder shown.
 type Keep = (input: { data: { shown: string } }) => Promise<unknown>;
 
 /**
- * "Keep @runner_4821 for now" (round 27 #16): the re-pick is dismissed and
- * the placeholder stays; Settings › Username works as usual afterwards. A
- * control outside the form, so `useControlAction`'s pending label and
- * band.
+ * "Keep @runner_4821 for now": the re-pick is dismissed and the placeholder
+ * stays.
  */
 function KeepPlaceholder({
   current,
@@ -65,10 +63,8 @@ function KeepPlaceholder({
 }
 
 /**
- * O0 at `/onboarding/handle` (round 26 #7), in one of its two forms: the
- * first pick, which goes on to O1; or, with a `notice`, the re-pick a
- * moderator's rename owes (ACC-12; round 27 #16) — Save username or Keep
- * the placeholder, either of which ends it, then home.
+ * O0, in one of two forms: the first pick; or, with a `notice`, the re-pick
+ * a moderator's rename owes, which Save username or Keep ends.
  */
 export function OnboardingHandle({
   notice,
@@ -110,7 +106,7 @@ export function OnboardingHandle({
           onStale={onStale}
           submitLabel="Next"
           pendingLabel="Checking"
-          successMessage="Handle saved."
+          successMessage="Username saved."
           onClaimed={onFirstHandle}
         />
       ) : (

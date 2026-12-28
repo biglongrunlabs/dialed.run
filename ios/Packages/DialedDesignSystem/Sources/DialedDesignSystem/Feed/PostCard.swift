@@ -98,7 +98,12 @@ public struct PostCard<Credit: View>: View {
       measures
     }
     .padding(.vertical, Space.step4)
+    // The menu lifts the post off the page, so it brings a margin and the
+    // page's ground with it. In the feed neither is seen.
+    .padding(.horizontal, Space.step3)
+    .background(.role(.ground))
     .contextMenu { choices }
+    .padding(.horizontal, -Space.step3)
   }
 
   private var choices: some View {

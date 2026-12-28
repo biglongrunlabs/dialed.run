@@ -46,7 +46,7 @@ import {
 } from "../../modules/auth/functions";
 import {
   GoogleButton,
-  useGoogleSignIn,
+  useGoogleReauth,
 } from "../../modules/auth/components/google-button";
 import { saveNotificationSettingsFn } from "../../modules/email/functions";
 import { BelledLayout } from "../../modules/notifications/components/BelledLayout";
@@ -59,12 +59,10 @@ import { PickedSubPage } from "../../modules/onboarding/components/SettingsSubPa
 import { nowSeconds } from "../../lib/now";
 
 /**
- * The account's settings pages, one route as Settings' own sections are
- * (ACC-7, ACC-8, ACC-11): U1 Account at `sign-in`, its Email, Password and
- * API tokens (design 346), and Notifications — where every email footer's "Email settings" lands.
- * An unknown section is X1. Behind on the terms, U1 is read only, with
- * Sign out everywhere, Get a copy and Delete account live (round 30 #4a;
- * D-95); the root's gate keeps the other sections closed.
+ * The account's settings pages, one route for all of them; an unknown
+ * section is X1. Behind on the terms, U1 is read only, with Sign out
+ * everywhere, Get a copy and Delete account live (D-95); the root's gate
+ * keeps the other sections closed.
  */
 export const Route = createFileRoute("/account/$section")({
   validateSearch: accountSectionSearch,
@@ -101,7 +99,7 @@ function AccountSectionRoute() {
   const navigate = useNavigate();
   // ACC-9's re-authentication for an account made with Google: a fresh
   // sign-in, back to this page with the delete sheet open again.
-  const google = useGoogleSignIn({
+  const google = useGoogleReauth({
     callbackURL: DELETE_REAUTH_RETURN,
     errorCallbackURL: DELETE_REAUTH_RETURN,
     returnedError: undefined,

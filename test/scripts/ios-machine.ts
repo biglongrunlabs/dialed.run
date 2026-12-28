@@ -33,8 +33,9 @@ const GIT = "/usr/bin/git";
 /**
  * The `simctl` and `xcresulttool` calls the scripts make. A simulator is
  * created shut down, and shutting down one that is not booted fails, as
- * simctl's does. A result bundle is a folder holding the JSON the real
- * tool prints for it.
+ * simctl's does. Whether its screen is read is the 1 or 0 in `reading`, and
+ * no file is a setting never made. A result bundle is a folder holding the
+ * JSON the real tool prints for it.
  */
 const XCRUN = `#!/bin/sh
 state="$MACHINE/devices.json"
@@ -55,6 +56,16 @@ case "$1 $2" in
   [ ! -e "$MACHINE/no-delete" ] || exit 1
   change --arg u "$3" '.devices[] |= map(select(.udid != $u))' ;;
 "simctl bootstatus" | "simctl erase" | "simctl privacy") ;;
+"simctl spawn")
+  [ "$(state_of "$3")" = Booted ] || exit 1
+  case "$4 $5 $6 $7 $8" in
+  "defaults read com.apple.Accessibility ApplicationAccessibilityEnabled ") cat "$MACHINE/reading" ;;
+  "defaults delete com.apple.Accessibility ApplicationAccessibilityEnabled ") rm "$MACHINE/reading" ;;
+  "defaults write com.apple.Accessibility ApplicationAccessibilityEnabled -bool")
+    [ ! -e "$MACHINE/no-reading" ] || exit 1
+    case "$9" in true) echo 1 ;; false) echo 0 ;; *) exit 64 ;; esac >"$MACHINE/reading" ;;
+  *) echo "unexpected: xcrun $*" >&2; exit 64 ;;
+  esac ;;
 "simctl ui")
   [ "$#" -eq 5 ] || case "$4" in appearance) echo light ;; *) echo large ;; esac ;;
 "simctl io")
@@ -94,12 +105,13 @@ echo "	Duration: 99.000 seconds"
  * bundle holding what the test put in `bundle/`, prints `xcode-log`, and
  * exits with the number in `xcode-exit`. The app it builds has the Debug-only
  * keys, or the plist in `built-plist`. It records the test runner's
- * environment.
+ * environment, and whether the simulator's screen is read.
  */
 const XCODEBUILD = `#!/bin/sh
 if [ "$1" = -version ]; then echo "Xcode $XCODE_VERSION"; exit 0; fi
 echo "xcodebuild $*" >>"$MACHINE/calls"
 env | sed -n 's/^TEST_RUNNER_/runner &/p' | sort >>"$MACHINE/calls"
+echo "reading $(cat "$MACHINE/reading" 2>/dev/null || echo unset)" >>"$MACHINE/calls"
 while [ "$#" -gt 0 ]; do
   [ "$1" != -resultBundlePath ] || bundle=$2
   shift

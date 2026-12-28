@@ -12,13 +12,17 @@ import {
 
 const body = () => Promise.resolve();
 
-const onEverySurface = spec(
-  "on every surface",
-  { surfaces: ["web", "api", "ios"] },
-  body,
-);
-const onIosOnly = spec("on iOS only", { surfaces: ["ios"] }, body);
-const onWebOnly = spec("on the web only", { surfaces: ["web"] }, body);
+function onEverySurface(): Spec {
+  return spec("on every surface", { surfaces: ["web", "api", "ios"] }, body);
+}
+
+function onIosOnly(): Spec {
+  return spec("on iOS only", { surfaces: ["ios"] }, body);
+}
+
+function onWebOnly(): Spec {
+  return spec("on the web only", { surfaces: ["web"] }, body);
+}
 
 describe("spec()", () => {
   it("states a behaviour with the surfaces it runs on", () => {
@@ -41,16 +45,16 @@ describe("registryOf()", () => {
   it("is every spec file's spec, in the order the files came", () => {
     expect(
       registryOf({
-        "specs/z/ios.accept.ts": onIosOnly,
-        "specs/a/every.accept.ts": onEverySurface,
+        "specs/z/ios.accept.ts": onIosOnly(),
+        "specs/a/every.accept.ts": onEverySurface(),
       }),
-    ).toStrictEqual([onIosOnly, onEverySurface]);
+    ).toStrictEqual([onIosOnly(), onEverySurface()]);
   });
 
   it("refuses a file whose default is not a spec", () => {
     expect(() =>
       registryOf({
-        "specs/a/every.accept.ts": onEverySurface,
+        "specs/a/every.accept.ts": onEverySurface(),
         "specs/b/stray.accept.ts": {
           title: "looks like one",
           surfaces: ["api"],
@@ -67,8 +71,8 @@ describe("registryOf()", () => {
   it("refuses two specs with one title, naming both files", () => {
     expect(() =>
       registryOf({
-        "specs/a/first.accept.ts": onWebOnly,
-        "specs/b/other.accept.ts": onIosOnly,
+        "specs/a/first.accept.ts": onWebOnly(),
+        "specs/b/other.accept.ts": onIosOnly(),
         "specs/c/second.accept.ts": spec(
           "on the web only",
           { surfaces: ["api"] },
@@ -82,21 +86,20 @@ describe("registryOf()", () => {
 });
 
 describe("specsFor()", () => {
-  const registry = [onEverySurface, onIosOnly, onWebOnly];
-
   it("keeps the specs tagged for the surface", () => {
+    const registry = [onEverySurface(), onIosOnly(), onWebOnly()];
     expect(specsFor(registry, "ios")).toStrictEqual([
-      onEverySurface,
-      onIosOnly,
+      onEverySurface(),
+      onIosOnly(),
     ]);
     expect(specsFor(registry, "web")).toStrictEqual([
-      onEverySurface,
-      onWebOnly,
+      onEverySurface(),
+      onWebOnly(),
     ]);
   });
 
   it("is none when no spec is tagged for it", () => {
-    expect(specsFor([onIosOnly, onWebOnly], "api")).toStrictEqual([]);
+    expect(specsFor([onIosOnly(), onWebOnly()], "api")).toStrictEqual([]);
   });
 });
 
@@ -197,6 +200,8 @@ function runnerNamed(handle: string): Runner {
     },
     runs: {
       logRun: vi.fn(),
+      sendWorkout: vi.fn(),
+      openRun: vi.fn(),
       picker: vi.fn(),
       suggested: vi.fn(),
       openKit: vi.fn(),

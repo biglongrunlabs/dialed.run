@@ -41,9 +41,7 @@ function formSchema() {
 }
 
 /**
- * The error codes the marketing site's `/invite` draws: round 31's three,
- * and Round 51 · 154.2's `note_too_long`, with which `/invite` keeps both
- * fields and says "Keep it under {cap} characters." under the note.
+ * The error codes the marketing site's `/invite` draws.
  */
 type InviteError =
   "turnstile" | "invalid_email" | "note_too_long" | "rate_limited";
@@ -93,12 +91,12 @@ async function formOf(
 }
 
 /**
- * An issue that is a field over its cap. The note is the only field with
- * one, so with every issue this kind the address parsed and the note is
- * too long; a note that's a file is `invalid_type`, not this.
+ * An issue that is the note over its cap. The address has a cap too, and
+ * over it is the email's own failure; a note that's a file is
+ * `invalid_type`, not this.
  */
 function isNoteTooLong(issue: z.core.$ZodIssue): boolean {
-  return issue.code === "too_big";
+  return issue.code === "too_big" && issue.path[0] === "note";
 }
 
 export async function receiveAccessRequest(
@@ -129,10 +127,8 @@ export async function receiveAccessRequest(
     deps.mail,
   );
   switch (result.status) {
-    // Round 51 · 154.1 (#528): a request from a blocked state is taken
-    // and gets the same answer, so the answer doesn't reveal the gate.
-    // The ask waits on the link it sent; the sent page is the marketing
-    // site's to show.
+    // A request from a blocked state gets the same answer, so the answer
+    // doesn't reveal the gate.
     case "sent": {
       return seeOther(`${MARKETING_INVITE_URL}/sent`);
     }

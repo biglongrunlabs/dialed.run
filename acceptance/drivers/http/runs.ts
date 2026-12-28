@@ -1,8 +1,9 @@
 /**
  * The runs port over `/v1`, as each of the API's two callers has it
  * (design 395): a personal token reads the history, every page
- * (`/v1/runs`), and the app picks a kit, attaches it, judges it, opens
- * it and puts photos on it. What a caller cannot do goes to the in-process port.
+ * (`/v1/runs`), and the app sends a workout and opens its run, picks a
+ * kit, attaches it, judges it, opens it and puts photos on it. What a
+ * caller cannot do goes to the in-process port.
  */
 import {
   attempt,
@@ -15,6 +16,10 @@ import {
   kitIdSchema,
   kitSchemas,
 } from "../../../src/lib/contracts/api-v1/kits";
+import {
+  oneRunSchema,
+  savedHealthRunSchema,
+} from "../../../src/lib/contracts/api-v1/run";
 import {
   type ApiRun,
   runsPageSchemas,
@@ -31,6 +36,7 @@ import {
 } from "./transport";
 
 const SECONDS_PER_MINUTE = 60;
+const METRES_PER_KM = 1000;
 
 /**
 Every run `path` lists, page after page.
@@ -95,7 +101,8 @@ function photoPath({ kitId, photoId }: KitPhoto): string {
 }
 
 /**
-The kit, its photos and the verdict as the app reads and writes them.
+The workout, the kit, its photos and the verdict as the app reads and writes
+them.
 */
 export function appRuns(
   read: Read,
@@ -105,6 +112,31 @@ export function appRuns(
 ): RunsPort {
   return {
     ...inProcess,
+    sendWorkout: (workout) =>
+      attempt(async () => {
+        const { data } = savedHealthRunSchema().parse(
+          await write("/v1/runs/health", {
+            startedAt: workout.startedAt,
+            durationS: workout.minutes * SECONDS_PER_MINUTE,
+            distanceM: workout.distanceKm * METRES_PER_KM,
+            indoor: workout.indoor,
+            externalId: workout.workoutId,
+          }),
+        );
+        return { runId: data.runId, wasThere: data.deduplicated };
+      }, refusalOf),
+    openRun: (runId) =>
+      unlessNotFound(async () => {
+        const { data } = oneRunSchema().parse(await read(`/v1/runs/${runId}`));
+        return {
+          runId: data.id,
+          distanceKm: data.distanceM / METRES_PER_KM,
+          minutes: data.durationS / SECONDS_PER_MINUTE,
+          verdict: verdictOf(data.verdict),
+          indoor: data.indoor,
+          fromHealth: data.source === "health",
+        };
+      }),
     picker: (runId) =>
       unlessNotFound(async () => {
         const { data } = kitSchemas().options.parse(

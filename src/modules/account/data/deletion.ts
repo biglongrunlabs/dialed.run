@@ -45,6 +45,7 @@ import { settleOwedEmail } from "../../ops/owed-email";
 import { disconnectStrava } from "../../runs";
 import { changeLinkWithdrawal, type OwedMail } from "../verification";
 import { provedPress, type ProofAsked, type ProofRefusal } from "./proof";
+import { hasPasswordCredential } from "./account-view";
 
 type Db = ReturnType<typeof drizzle>;
 
@@ -72,11 +73,6 @@ export interface DeletionEffects extends OwedMail {
   readonly purgeFor: (userId: string) => PurgeTags;
 }
 
-/**
- * The platform's side of a request: the Worker kept alive for the email,
- * sent through the outbox's fast path, and Strava disconnected through
- * runs' own primitive.
- */
 export function deletionEffectsFromEnv(): DeletionEffects {
   return {
     keepAlive: waitUntil,
@@ -95,9 +91,8 @@ export function deletionEffectsFromEnv(): DeletionEffects {
 
 /**
  * The day a deletion lands, as the email and both pages of the week say
- * it: on the runner's home zone (R-96 (3); owner 2026-11-05, round 46
- * 107b), UTC while that zone is owed. A day alone, so no UTC mark. The
- * delete sheet says its day the same way.
+ * it: in the zone the caller hands in, UTC when it has none. A day alone,
+ * so no UTC mark.
  */
 export function deletionDay(epochSeconds: number, viewer: ViewerZone): string {
   return proseDayLabel(epochSeconds, viewer.homeZone);
@@ -150,11 +145,21 @@ export async function requestAccountDeletion(
   const existing = await pendingDeletionOf(db, userId);
   const purgeAfter = existing?.purgeAfter ?? now + DELETION_GRACE_S;
   const day = deletionDay(purgeAfter, await viewerZone(db, userId));
+  // An account with no password keeps it by logging out everywhere
+  // instead (owner, 2026-12-24): what the proof above asked, read again.
+  const hasPassword = await hasPasswordCredential(db, userId);
   const notices = countInBatch(db, "deletion-notice", userId, now);
   const debt = oweOutbox(
     emailDebt(
       notices.receipt,
-      { to: { userId }, template: { kind: "deletion_scheduled", day } },
+      {
+        to: { userId },
+        template: {
+          kind: "deletion_scheduled",
+          day,
+          ...(!hasPassword && { hasPassword: false as const }),
+        },
+      },
       {
         dedupeKey: `deletion_scheduled:${userId}:${String(purgeAfter)}`,
         // The request this email names (design 314): kept, then asked
@@ -215,9 +220,6 @@ export async function requestAccountDeletion(
   return { status: "scheduled", purgeAfter };
 }
 
-/**
-The runner's pending deletion, if they have one.
-*/
 export async function pendingDeletionOf(
   db: Db,
   userId: string,
@@ -272,7 +274,7 @@ export async function keepAccount(
 
 /**
  * What `/account/leaving` shows (round 27 #14): "Keep your account?" to a
- * runner signed in inside the week; "Your account goes on …" to the one
+ * runner signed in inside the week; "Your account will be deleted on …" to the one
  * who just asked, now signed out, with the date the request answered; and
  * nothing to anyone else.
  */

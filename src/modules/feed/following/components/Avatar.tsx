@@ -1,6 +1,3 @@
-/**
- * A runner's first letter, upper-cased.
- */
 export function initialOf(name: string): string {
   return name.slice(0, 1).toUpperCase();
 }
@@ -15,9 +12,8 @@ const SIZE: Readonly<Record<"small" | "large", string>> = {
 };
 
 /**
- * A runner's avatar until photos exist (round 22, G: *"The avatar is the
- * initial on --hairline … until a photo exists"*). Decorative: the name
- * beside it is what a screen reader reads.
+ * A runner's initial, until photos exist (round 22, G). Decorative: a screen
+ * reader reads the name beside it.
  */
 export function Avatar({
   name,

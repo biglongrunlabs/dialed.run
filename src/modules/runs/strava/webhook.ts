@@ -1,11 +1,7 @@
 /**
- * Strava reminder webhook (102 §6, D-14/D-33). The subscription handshake
- * and every event body are trust boundaries: the GET challenge is checked
- * against the configured verify token, and the POST envelope is zod-parsed
- * before anything touches the database. Compliance rule (non-negotiable):
- * the notification carries zero activity data — no distance, pace, or
- * time from Strava, ever. This module never reads or stores anything
- * beyond the athlete id (to find the connected user) and the dedupe key.
+ * Strava reminder webhook (D-14, D-33). The handshake and every event body
+ * are trust boundaries, parsed before use. Compliance rule: no activity data
+ * is ever read, stored or queued, only the athlete id and the dedupe key.
  */
 import { timingSafeEqual } from "node:crypto";
 
@@ -19,9 +15,6 @@ export interface ReminderQueueProducer {
   send(message: ReminderJob | DeauthorizeJob): Promise<unknown>;
 }
 
-/**
- * `updates.authorized` as a deauthorization carries it (see below).
- */
 const deauthorizedSchema = z.union([z.literal("false"), z.literal(false)]);
 
 // Each id is a whole, positive number no larger than a number holds
@@ -45,10 +38,6 @@ const webhookEventSchema = z.object({
 
 type WebhookEvent = z.infer<typeof webhookEventSchema>;
 
-/**
- * The one field read before anything else: which subscription an event
- * claims to belong to.
- */
 const subscriptionSchema = z.object({
   subscription_id: z.number().lte(PROVIDER_ID_MAX),
 });
@@ -92,10 +81,8 @@ export function isStravaCallbackKey(
 
 /**
 GET subscription validation: Strava requires the exact `hub.challenge`
-value echoed back once `hub.mode` and `hub.verify_token` check out.
-Returns undefined for anything that doesn't validate (caller responds
-403 — this is the one Strava exchange that isn't "always 200", since it's
-the initial handshake, not an event delivery).
+echoed back once `hub.mode` and `hub.verify_token` check out. Undefined for
+anything else.
 */
 export function verifyStravaChallenge(
   searchParams: URLSearchParams,
@@ -116,16 +103,13 @@ export function verifyStravaChallenge(
 }
 
 /**
-POST event handler. Always resolves (never throws) so the route can
-respond 200 within 2s regardless of payload shape or dedupe outcome —
-Strava disables webhooks that don't get a fast 200.
+POST event handler. A payload it cannot use is dropped, never thrown: Strava
+disables a webhook that does not get a fast 200. A failed queue send does
+throw.
 
-**Only our own subscription's events are accepted** (STR-4, SA-M6). The
-route answers only at the callback key (`isStravaCallbackKey`), and this
-is the second check: `subscription_id` is compared before the queue is
-touched, and a deployment with no `STRAVA_SUBSCRIPTION_ID` accepts nothing
-— fail closed, as an unset verify token already refuses the handshake. An
-`event_time` more than `MAX_EVENT_AHEAD_SECONDS` past `now` is dropped.
+**Only our own subscription's events are accepted** (STR-4, SA-M6), a second
+check behind the callback key. With no `STRAVA_SUBSCRIPTION_ID` it accepts
+nothing: fail closed.
 */
 export async function handleStravaWebhookEvent(
   queue: ReminderQueueProducer,
@@ -134,10 +118,9 @@ export async function handleStravaWebhookEvent(
   subscriptionId: string | undefined,
   now: number = nowSeconds(),
 ): Promise<void> {
-  // Ours first, and silently. A body that does not even name our
-  // subscription is someone else's noise — reporting it, or reporting that
-  // it failed to parse, would let anyone fill Sentry as easily as they
-  // could have filled the queue.
+  // Ours first, and silently. A body that does not name our subscription is
+  // someone else's noise, so neither it nor its failure to parse is reported
+  // or queued.
   const claimed = subscriptionSchema.safeParse(body);
   if (
     !claimed.success ||
@@ -169,15 +152,10 @@ export async function handleStravaWebhookEvent(
     return; // only a new activity is a "log your kit?" moment
   }
 
-  // Enqueue and return. Strava disables a subscription that does not answer
-  // promptly, and this used to do two D1 round trips first — a connection
-  // lookup and a dedupe insert — before it could respond. Neither needs to
-  // happen here: the consumer has to be idempotent anyway, because queue
-  // redelivery is at-least-once, so doing the dedupe there costs nothing
-  // and removes it from the response path.
-  //
-  // Nothing about the activity travels with the message beyond its id and
-  // timestamp, which are the dedupe key (D-33: zero activity data).
+  // Enqueue and return: Strava disables a subscription that does not answer
+  // promptly, so the connection lookup and the dedupe are the consumer's.
+  // Only the ids and the event's own fields travel, never activity data
+  // (D-33).
   await queue.send({
     type: "strava_reminder",
     athleteId: String(event.owner_id),
@@ -189,10 +167,6 @@ export async function handleStravaWebhookEvent(
 
 const notFound = (): Response => new Response("Not found", { status: 404 });
 
-/**
- * The GET handshake at `/api/strava/<key>`: 404 for any other key, 403 for
- * a handshake that does not check out, else the echoed challenge.
- */
 export function stravaHandshakeResponse(
   presentedKey: string,
   expectedKey: string | undefined,
@@ -208,10 +182,10 @@ export function stravaHandshakeResponse(
 
 /**
  * An event delivery at `/api/strava/<key>`. Any other key is a 404 before
- * the body is read. At the key it is always a 200, whatever the body,
- * because Strava disables a subscription that does not get one promptly.
- * Only the key's holder can post here, so a body that is not JSON is worth
- * a report: it is Strava changing its payload.
+ * the body is read. At the key every body gets a 200, because Strava
+ * disables a subscription that does not get one promptly; only a failed
+ * queue send throws. Only the key's holder can post here, so a body that is
+ * not JSON is worth a report: it is Strava changing its payload.
  */
 export async function stravaDeliveryResponse(
   presentedKey: string,

@@ -1,8 +1,7 @@
 /**
- * The SQL that reads the `VITALS` dataset back (design 165), in one place:
- * the daily rollup's here, and the detector's and the Grafana dashboard's
- * join it, so a query and the layout it reads cannot drift apart
- * (`vitals.ts` writes the layout).
+ * The SQL that reads the `VITALS` dataset back (design 165), in one place: the
+ * daily rollup's, the hourly checks' and the Grafana dashboard's, so a query
+ * and the layout `vitals.ts` writes cannot drift apart.
  *
  * Analytics Engine samples at volume, so every figure is weighted by
  * `_sample_interval`: a count is its sum, a percentile is
@@ -57,9 +56,9 @@ export function knownRouteClause(routes: readonly string[]): string[] {
 }
 
 /**
- * The most rows the rollup reads for one day. Routes × metrics × devices
- * is under a thousand today; a day past this is not ours, and the cut is
- * safer than an unbounded read.
+ * The most rows the rollup's and the hourly checks' queries read: the groups
+ * grow with routes, metrics, devices and deploys, and a cut is safer than an
+ * unbounded read.
  */
 export const MAX_ROLLUP_ROWS = 10_000;
 
@@ -103,16 +102,13 @@ export const measuredRowSchema = z.object({
   n: analyticsNumber.pipe(z.number().int().nonnegative().lte(FIGURE_MAX)),
 });
 
-/**
- * The rollup's rows add the median.
- */
 export const rollupRowSchema = measuredRowSchema.extend({
   p50: analyticsNumber,
 });
 
 /**
- * The deploy-regression rows add the deploy and when it was first
- * measured, in unix seconds.
+ * The deploy-regression rows add the deploy, and when the row's route, metric
+ * and device were first and last measured on it, in unix seconds.
  */
 export const versionRowSchema = measuredRowSchema.extend({
   version: z.string().min(1).max(64),
@@ -160,7 +156,7 @@ export function windowQuery(
 
 /**
  * The same figures per deploy (blob4) since `start`, with when each was
- * first measured: the deploy-regression check's input.
+ * first and last measured: the deploy-regression check's input.
  */
 export function versionQuery(
   start: number,

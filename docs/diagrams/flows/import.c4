@@ -88,16 +88,16 @@ views {
         An error that is not the parser\'s own gets a generic sentence, and is reported. A terminal failure is never silent.
       '''
     }
-    // source: src/modules/runs/consumer.ts parseAndSave, didSettle, fileGoes; src/modules/runs/service.ts findDuplicateRun, duplicateRunWhere, DUPLICATE_WINDOW_S; src/modules/runs/strava/reminder-match.ts pairWithReminder, REMINDER_MATCH_WINDOW_S; src/modules/notifications/service.ts notificationInsert
+    // source: src/modules/runs/consumer.ts parseAndSave, didSettle, fileGoes; src/modules/runs/service.ts findDuplicateRun; src/modules/runs/overlap.ts duplicateRunWhere, DUPLICATE_WINDOW_S; src/modules/runs/strava/reminder-match.ts pairWithReminder, REMINDER_MATCH_WINDOW_S; src/modules/notifications/service.ts notificationInsert
     cf.app.runs.consumer -> cf.coreDb 'writes the run and concludes the import, in one batch' {
       notes '''
-        **Guard: the duplicate check.** A run by this runner that starts within two minutes either side is already in the log? The import becomes `duplicate` and points at that run, and its file\'s deletion is owed now.
+        **Guard: the duplicate check.** A run by this runner that starts within two minutes either side, or one from Apple Health that this one overlaps for half of the shorter, is already in the log? The import becomes `duplicate` and points at that run, and its file\'s deletion is owed now. Both are held to that run still being there: if its runner deleted it since the check, nothing is written, the import goes back to `pending`, and the redelivery decides again.
 
         **Guard: one batch.** Otherwise the run\'s insert lands together with everything that follows from it: the import is `done` with its run id, the runner is sent a kit reminder, the file\'s deletion is owed now, and the run is paired with the runner\'s oldest unread Strava reminder from the 12 hours after it ended, which is marked read.
 
         All of it lands or none does, so a redelivery never finds half of it.
 
-        **Guard: the insert holds to the window.** The run is inserted only while no run of this runner starts in the window, and the batch is guarded on it. Another import of the same activity that saved its run first makes this batch write nothing, and the import is decided again, as that run\'s duplicate.
+        **Guard: the insert holds to the window.** The run is inserted only while there is still no such run, and the batch is guarded on it. Another import of the same activity that saved its run first makes this batch write nothing, and the import is decided again, as that run\'s duplicate.
       '''
     }
     // source: src/modules/runs/consumer.ts didSettle, fileGoes; src/modules/ops/outbox/owe-in-core.ts oweImportFileDeleteInCore; src/modules/ops/outbox/storage-handlers.ts importFileDeleteHandler; src/modules/dispatch/scheduled.ts runDailyDigest
@@ -126,7 +126,7 @@ views {
   dynamic view importUpload {
     title 'Before a run file is stored'
 
-    // source: src/modules/runs/imports/components/UploadForm.tsx freshAttempt, checkUpload; src/server.ts boundedRequest; src/modules/ops/edge/body-cap.ts MULTIPART_BODY_LIMIT, MEGABYTE, boundedRequest; src/lib/photo-constraints.ts maxPhotoBytes; src/start.ts createCsrfMiddleware; src/modules/runs/inputs.ts importUploadFrom, importUploadFields; src/modules/runs/upload-limits.ts MAX_IMPORT_BYTES; src/modules/runs/functions.ts startFileImport, requireUserId; src/modules/auth/terms-gate.ts agreedUserId
+    // source: src/modules/runs/imports/components/UploadForm.tsx freshAttempt, checkUpload; src/server.ts boundedRequest; src/modules/ops/edge/body-cap.ts multipartBodyLimit, MEGABYTE, boundedRequest; src/lib/photo-constraints.ts maxPhotoBytes; src/start.ts createCsrfMiddleware; src/modules/runs/inputs.ts importUploadFrom, importUploadFields; src/modules/runs/upload-limits.ts MAX_IMPORT_BYTES; src/modules/runs/functions.ts startFileImport, requireUserId; src/modules/auth/terms-gate.ts agreedUserId
     runner -> cf.app.runs.upload 'sends the file and its key' {
       notes '''
         **Guard: the idempotency key.** Minted for each file the runner picks, and resent on every retry of that file.
@@ -159,7 +159,7 @@ views {
       notes '''
         **Guard: the file check.** A file that is not GPX, TCX or FIT, is empty, or is over its format\'s cap is refused before anything is stored. The cap is 10 MB for a FIT file and 25 MB for a GPX or a TCX.
 
-        The form has already refused such a file, by the same rule, with the sentence the runner reads. One that gets past the form is refused here by an error, and the runner reads "Our end failed. Nothing changed."
+        The form has already refused such a file, by the same rule, with the sentence the runner reads. One that gets past the form is refused here by an error, and the runner reads "We had a problem on our end. Nothing changed."
 
         **Guard: the idempotency key, once more.** The key is looked for again just before the file is stored, so a repeat whose first import has landed by then stores nothing and answers that import.
 
@@ -288,7 +288,7 @@ views {
         A band settles the run as `manual`, and nothing is fetched over it.
       '''
     }
-    // source: src/modules/weather/attach.ts resolveAndAttach, sampleRunHours, settlesAt, SETTLE_MARGIN_SECONDS; src/modules/weather/budget.ts runnerWeatherBudget, WEATHER_CALLS_PER_DAY; src/modules/weather/store.ts MAX_SAMPLED_HOURS; src/modules/weather/provider/visual-crossing.ts TIMEOUT_MS, ANSWER_MAX_BYTES
+    // source: src/modules/weather/attach.ts resolveAndAttach, sampleRunHours; src/modules/weather/settles.ts settlesAt, SETTLE_MARGIN_SECONDS; src/modules/weather/budget.ts runnerWeatherBudget, WEATHER_CALLS_PER_DAY; src/modules/weather/store.ts MAX_SAMPLED_HOURS; src/modules/weather/provider/visual-crossing.ts TIMEOUT_MS, ANSWER_MAX_BYTES
     cf.app.weather -> provider 'asks for the finished hours' {
       notes '''
         **Timing boundary: an hour is asked for once, two hours after it ends.** The cache is shared and never refreshed, so only settled hours are fetched.
@@ -309,7 +309,7 @@ views {
 
         A write that settles the run is one batch: the status, the run\'s copy of its conditions, and the removal of its Gave up row. A `pending` write is the status alone.
 
-        **Guard: held to the hours fetched.** The status is written only while the run still starts and lasts as it did when its hours were fetched, so a run retimed meanwhile stays `pending` for the cron. Only the status is held: the copy and the Gave up removal land anyway, and the hourly pass clears that copy before it asks again.
+        **Guard: held to the hours fetched.** The status is written only while the run still starts and lasts as it did when its hours were fetched, so a run retimed meanwhile stays `pending` for the cron. A failed try writes `pending` only while the run is still owed its conditions, so it never undoes another try that settled it. Only the status is held: the copy and the Gave up removal land anyway, and the hourly pass clears that copy before it asks again.
       '''
     }
     opt 'some hours had not settled, the provider failed, or the runner\'s day of calls was spent' {
@@ -330,11 +330,11 @@ views {
       // source: src/modules/weather/attach.ts retryPendingWeather, attachEach, windowOpensAt, giveUpFact, FAIL_AFTER_SECONDS; src/modules/ops/gave-up/gave-up.ts gaveUpUpsert; src/modules/weather/backlog/backlog.ts checkWeatherBacklog; src/modules/dispatch/scheduled.ts runDailyDigest (weather-backlog)
       cf.app.weather -[recovery]-> cf.coreDb 'gives up on a run after five hours of tries' {
         notes '''
-          The five hours count from the later of two moments: when the run entered (its import\'s creation, or else its start), and when its last sampled hour settles. The give-up comes on the first hourly pass after them.
+          The five hours count from the later of two moments: when the run entered (its import\'s creation, when the app sent it, when its runner saved it by hand, or else its start), and when its last sampled hour settles. The give-up comes on the first hourly pass after them.
 
           One batch, and only for a run still `pending`: the run is marked `failed` and listed on the Desk\'s Gave up. A run whose last try was held only by its runner\'s spent day of calls is marked `failed` and not listed: the runner\'s own run shows it has no conditions. Each listing is written only while its run is still there, since a run deleted after the pass read it took its row with it in the batch that deleted it.
 
-          The listing counts 5 tries, or 1 for a run failed six hours or more after its window opened: one put back after a give-up, or logged late. A run still listed adds them to the count it has.
+          The listing counts 5 tries, or 1 for a run failed six hours or more after its window opened: one put back after a give-up. A run still listed adds them to the count it has.
 
           The daily digest counts the runs that are `failed`, or still `pending` a day after they started, and reports the count. It is the only report of a run failed by its runner\'s spent day of calls.
 

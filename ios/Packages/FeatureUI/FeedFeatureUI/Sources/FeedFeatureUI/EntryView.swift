@@ -3,19 +3,18 @@ public import SwiftUI
 import DialedDesignCore
 import DialedDesignSystem
 import DialedDomain
-import DialedMedia
 
 /// One shared run (iOS-2 item 9), in the website's order.
 public struct EntryView: View {
   @Environment(\.dismiss) private var dismiss
   @State private var model: EntryModel
-  private let changed: () -> Void
+  private let gone: () -> Void
 
   /// It keeps the first model it is given for as long as it is on screen.
-  /// `changed` runs when the run may not be what the feed shows any more.
-  public init(model: EntryModel, changed: @escaping () -> Void) {
+  /// `gone` runs when the run turns out not to be there any more.
+  public init(model: EntryModel, gone: @escaping () -> Void) {
     _model = State(initialValue: model)
-    self.changed = changed
+    self.gone = gone
   }
 
   public var body: some View {
@@ -32,15 +31,11 @@ public struct EntryView: View {
     .task { await model.load() }
     .onChange(of: model.isGone) {
       // The website goes back to the feed as well.
-      changed()
+      gone()
       dismiss()
     }
     .webPage($model.page) {
-      Task {
-        if await model.pageClosed() {
-          changed()
-        }
-      }
+      Task { await model.pageClosed() }
     }
     .fullScreenCover(item: $model.openPhoto) { opened in
       PhotoViewer(model.shown.map(photos) ?? [], from: opened.id) { model.openPhoto = nil }

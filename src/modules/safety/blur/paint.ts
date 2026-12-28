@@ -8,15 +8,10 @@
 import { coveredRegion, type BlurRegion, type Region } from "./regions";
 
 /**
- * How far down a region is scaled before being drawn back up.
- *
- * **Pixelation rather than `ctx.filter = "blur()"`, and the difference
- * matters.** A gaussian blur is a reversible-ish transform on a small
- * kernel — enough of the original signal survives that deblurring is a
- * known attack. Downsampling to a handful of pixels throws the
- * information away, and thrown-away information cannot be recovered from
- * the file a stranger downloads. The promise W3 makes is about what
- * leaves the device, so the weaker option is not good enough.
+ * How many blocks wide a region is scaled down to before being drawn back up.
+ * Pixelation, not `ctx.filter = "blur()"`: deblurring a gaussian is a known
+ * attack, while downsampling throws the information away, and a stranger can
+ * download this file.
  */
 export const PIXEL_BLOCKS = 6;
 
@@ -39,23 +34,15 @@ export function paintBlurred(
   canvas.height = imageHeight;
   const context = canvas.getContext("2d");
   // Null only when the canvas already has a context of another type, which
-  // cannot happen here — but a missing context should leave the photo
-  // untouched rather than throw inside an upload. It is also what jsdom
-  // returns, which is why every decision below lives in `paintOnto` and
-  // this function is the three lines that cannot be tested without a
-  // real browser.
+  // cannot happen here. Return, not throw, inside an upload.
   if (!context) return;
   paintOnto(context, image, imageWidth, imageHeight, regions);
 }
 
 /**
- * Everything `paintBlurred` decides, against a context rather than a
- * canvas.
- *
- * Split out because jsdom's `getContext("2d")` is null: with the drawing
- * inline, not one line of the padding, clamping or ordering could be
- * exercised by any test in either pool. A context is an interface a fake
- * can satisfy; a canvas is not.
+ * Everything `paintBlurred` decides, against a context and not a canvas: the
+ * workers test pool has no canvas, and a context is an interface a fake can
+ * satisfy.
  */
 export function paintOnto(
   context: Pick<

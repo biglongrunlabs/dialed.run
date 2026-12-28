@@ -18,10 +18,10 @@ final class CallScreenTests: XCTestCase {
     expect(page.heading("Wear this"), "the verb")
     expect(page.button("Tomorrow, 6:15 AM"), "the hour")
     expect(page.text(containing: "Confident, 9 runs in band"), "how sure it is")
-    expect(page.text(containing: "a workout reads about 9 degrees warmer"), "the effort line")
+    expect(page.text(containing: "a workout feels about 9 degrees warmer"), "the effort line")
     expect(page.text(containing: "Janji Rover Half-zip"), "a piece")
     keepScreenshot(of: page.app, "call")
-    page.bringToTheMiddle(page.text(containing: "Your coverage"))
+    page.bringToTheMiddle(page.text(containing: "Your verdicts by temperature"))
     keepScreenshot(of: page.app, "call, the rest")
   }
 
@@ -70,6 +70,28 @@ final class CallScreenTests: XCTestCase {
   }
 
   @MainActor
+  func testAVerdictGivenFromTheFeedIsCountedOnceItsPageIsPutAway() {
+    let page = openCall("callFirst")
+    expect(page.heading("1 more verdict"), "the count")
+    page.tab("Feed").tap()
+    expect(page.piece("@dana_k"), "the first post")
+    let more = page.button("Show more")
+    XCTAssertTrue(page.reach(more), "Show more, in reach")
+    more.tap()
+    let own = page.piece("@stub")
+    expect(own, "the runner's own run")
+    XCTAssertTrue(page.reach(own), "their run, in reach")
+    own.tap()
+    let verdict = page.button("Did it work?, opens the web")
+    expect(verdict, "the verdict")
+    XCTAssertTrue(page.reach(verdict), "the verdict, in reach")
+    verdict.tap()
+    page.closeTheWebsite()
+    page.tab("Call").tap()
+    expect(page.heading("Wear this"), "the first Call")
+  }
+
+  @MainActor
   func testVerdictsThatDoNotCountAreExplained() {
     let page = openCall("callNoneCounted", .dark)
     expect(page.text(containing: "Yours so far have none."), "why none count")
@@ -98,7 +120,10 @@ final class CallScreenTests: XCTestCase {
   @MainActor
   func testWhileItLoadsItHoldsItsPlace() {
     let page = openCall("callLoading")
-    expect(page.text(containing: "The Call"), "the title")
+    let title = page.text(containing: "The Call")
+    expect(title, "the title")
+    XCTAssertTrue(page.isSomethingDrawn(under: title), "the Call's place")
+    XCTAssertFalse(page.heading("Wear this").exists, "the verb")
     keepScreenshot(of: page.app, "call, loading")
   }
 
@@ -112,6 +137,13 @@ final class CallScreenTests: XCTestCase {
     let last = page.button("Other time").frame
     XCTAssertEqual(page.timePicker.frame.midY, last.midY, accuracy: 2, "the time is on its own row")
     keepScreenshot(of: page.app, "the hour's sheet")
+    // A row wider than the sheet widens the whole sheet, past both its edges.
+    let inside = page.app.frame.insetBy(dx: 20, dy: 0)
+    for name in ["Today", "Tomorrow", "Show this hour"] {
+      let frame = page.button(name).frame
+      XCTAssertGreaterThanOrEqual(frame.minX, inside.minX, "\(name) starts inside the sheet")
+      XCTAssertLessThanOrEqual(frame.maxX, inside.maxX, "\(name) ends inside the sheet")
+    }
     page.button("Today").tap()
     now.tap()
     XCTAssertTrue(page.button("Tomorrow, 6:15 AM").exists, "nothing asked yet")

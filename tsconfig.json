@@ -32,6 +32,14 @@
     // available in 2024, which is the reason to stop here rather than at
     // ESNext.
     "lib": ["ES2024", "DOM", "DOM.Iterable"],
+    // `./types` comes first so that toucan-js's two
+    // `/// <reference types="@cloudflare/workers-types" />` lines find our
+    // empty file. Wrangler installs the real package, whose globals make
+    // `Buffer` an `any` and hide the bindings in worker-configuration.d.ts.
+    // Imports of the package still find the real one. The last two roots
+    // are where the entries of `types` below are looked up. Delete this and
+    // `types/@cloudflare/` once toucan-js drops those references.
+    "typeRoots": ["./types", "./node_modules/@types", "./node_modules", "."],
     "types": ["./worker-configuration.d.ts", "node", "vite/client"],
 
     /* Bundler mode */

@@ -32,8 +32,9 @@ import type { ReviewSource } from "../../src/modules/safety/review/review";
 
 import { noPurge } from "../purge-spy";
 import { makeEntry, makeRun, makeUser, resetSafetyTables } from "./helpers";
-import { oweInCore } from "../queue-fakes";
+import { oweInCore, oweInCoreWhere } from "../queue-fakes";
 import { emailSpy } from "../email-spy";
+import { beforeNextWriteBatch, beforeWriteBatch } from "../before-write-batch";
 
 /**
  * C8 (D-132, D-145): the notices a report's life owes — the author's when
@@ -145,6 +146,25 @@ async function queued(
   return id;
 }
 
+/**
+A kit or photo hidden for review, or given back, by something else.
+*/
+async function setHidden(
+  subjectType: "entry" | "photo",
+  subjectId: string,
+  isHidden: boolean,
+): Promise<void> {
+  await (subjectType === "entry"
+    ? core()
+        .update(outfitEntries)
+        .set({ moderationStatus: isHidden ? "hidden_pending_review" : "ok" })
+        .where(eq(outfitEntries.id, subjectId))
+    : core()
+        .update(entryPhotos)
+        .set({ screenStatus: isHidden ? "hidden_pending_review" : "pass" })
+        .where(eq(entryPhotos.id, subjectId)));
+}
+
 async function told(userId: string) {
   return core()
     .select({
@@ -188,6 +208,10 @@ async function owedTemplate(): Promise<unknown> {
 
 beforeEach(async () => {
   await resetSafetyTables();
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
 });
 
 describe("the author's notice when a report hides their thing (D-145)", () => {
@@ -244,7 +268,7 @@ describe("the author's notice when a report hides their thing (D-145)", () => {
     const entryId = await entryOf(author);
     for (let n = 0; n < 3; n += 1) await reportRow("entry", entryId);
 
-    await reconcileUnhiddenReports(oweInCore, noPurge);
+    await reconcileUnhiddenReports(oweInCoreWhere, noPurge);
 
     expect(await bodiesTold(author)).toStrictEqual([HIDDEN_NOTICE.entry]);
   });
@@ -264,6 +288,41 @@ describe("the author's notice when a report hides their thing (D-145)", () => {
 
     expect(await told(author)).toStrictEqual([]);
   });
+
+  it("tells an author once, however many report what is hidden already (#2288)", async () => {
+    const author = await addressed();
+    const entryId = await entryOf(author);
+    const photoId = await photoOn(await entryOf(author));
+    await report("entry", entryId);
+    await report("photo", photoId);
+    await core().update(notifications).set({ read: true });
+
+    await report("entry", entryId);
+    await report("photo", photoId);
+
+    const hidden = await toldOf(author, "content_hidden");
+    expect(hidden.map(({ read }) => read)).toStrictEqual([true, true]);
+  });
+
+  it.each(["entry", "photo"] as const)(
+    "tells the author of a hide that lands just after their %s was given back (#2288)",
+    async (subjectType) => {
+      const author = await addressed();
+      const entryId = await entryOf(author);
+      const subjectId =
+        subjectType === "entry" ? entryId : await photoOn(entryId);
+      await setHidden(subjectType, subjectId, true);
+      // A report files in its first batch and hides in its second.
+      const race = beforeWriteBatch(2, () =>
+        setHidden(subjectType, subjectId, false),
+      );
+
+      await report(subjectType, subjectId);
+
+      expect(race.fired()).toBe(true);
+      expect(await kindsTold(author)).toStrictEqual(["content_hidden"]);
+    },
+  );
 
   it("has nobody to tell for a profile, which a report never hides", async () => {
     const runner = await makeUser();
@@ -301,9 +360,6 @@ describe("the author's notice when a report hides their thing (D-145)", () => {
 describe("what a decision tells (D-132)", () => {
   beforeEach(() => {
     emailSpy().mockRejectedValue(new Error("sender down"));
-  });
-  afterEach(() => {
-    vi.restoreAllMocks();
   });
 
   it("tells each reporter and the author it stayed up, once", async () => {
@@ -369,6 +425,48 @@ describe("what a decision tells (D-132)", () => {
       },
     ]);
   });
+
+  it("owes no author a 'left it up' for what a report only queued (#2288)", async () => {
+    const author = await addressed();
+    const entryId = await entryOf(author);
+    const photoId = await photoOn(entryId);
+    for (const [type, id] of [
+      ["entry", entryId],
+      ["photo", photoId],
+    ] as const) {
+      const queueId = await queued(type, id, "reports");
+      expect(
+        await decideReview(core(), "op", {
+          queueId,
+          shown: await shownRowOf(queueId),
+          action: "approve",
+        }),
+      ).toBe("resolved");
+    }
+
+    expect(await told(author)).toStrictEqual([]);
+  });
+
+  it.each(["entry", "photo"] as const)(
+    "owes no second 'left it up' for a %s given back just before the decision (#2288)",
+    async (subjectType) => {
+      const author = await addressed();
+      const entryId = await entryOf(author);
+      const subjectId =
+        subjectType === "entry" ? entryId : await photoOn(entryId);
+      await setHidden(subjectType, subjectId, true);
+      const queueId = await queued(subjectType, subjectId, "reports");
+      const shown = await shownRowOf(queueId);
+      const race = beforeNextWriteBatch(() =>
+        setHidden(subjectType, subjectId, false),
+      );
+
+      await decideReview(core(), "op", { queueId, shown, action: "approve" });
+
+      expect(race.fired()).toBe(true);
+      expect(await told(author)).toStrictEqual([]);
+    },
+  );
 
   it("owes no author a 'left it up' for what the check flagged and nobody reported", async () => {
     const author = await addressed();

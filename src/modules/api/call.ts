@@ -15,9 +15,6 @@ import { callTabNow } from "../call/ops";
 type WireCall = z.input<ReturnType<typeof apiCallSchema>>;
 type Tab = Awaited<ReturnType<typeof callTabNow>>;
 
-/**
-The Call tab, as the wire writes it.
-*/
 export function callOf(tab: Tab): WireCall {
   const { header, pieces, paragraph } = tab.view;
   const coverage = [...tab.coverage];
@@ -61,9 +58,6 @@ export function callOf(tab: Tab): WireCall {
   throw new Error("the Call's header is not its state's");
 }
 
-/**
-`GET /v1/call`.
-*/
 export async function callAnswer({
   session,
   query,
@@ -73,5 +67,7 @@ export async function callAnswer({
     z.ZodObject<ReturnType<typeof callQueryShape>, z.core.$strict>
   >;
 }): Promise<WireCall> {
+  // The app's request carries no device zone, so a runner with no saved
+  // place reads the hour on their latest run's clock, as before (#2283).
   return callOf(await callTabNow(session.userId, query));
 }

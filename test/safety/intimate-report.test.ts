@@ -33,7 +33,7 @@ import {
   resetSafetyTables,
 } from "./helpers";
 import { REPORT_HIDES_FLOOR } from "../../src/modules/safety/limits/breakers";
-import { oweInCore } from "../queue-fakes";
+import { oweInCore, oweInCoreWhere } from "../queue-fakes";
 
 /**
  * Design 136 (D-117): an intimate image shared without consent is hidden
@@ -110,7 +110,12 @@ function alert(admin: string, subjectId: string, dueAt: number) {
     reported: { subjectType: "entry", subjectId },
     email: {
       to: { userId: admin },
-      template: { kind: "removal_due", subject: "entry", dueAt },
+      template: {
+        kind: "removal_due",
+        subject: "entry",
+        dueAt,
+        isHidden: true,
+      },
     },
   };
 }
@@ -382,7 +387,7 @@ describe("a later report of an intimate image (#1835)", () => {
   it("alerts for a new removal after a person approved the last one", async () => {
     const entryId = await entry();
     await stranded(entryId, 60 * 3600);
-    await reconcileUnhiddenReports(oweInCore, noPurge);
+    await reconcileUnhiddenReports(oweInCoreWhere, noPurge);
     await core().delete(outbox);
     await core()
       .update(reviewQueue)
@@ -474,7 +479,9 @@ describe("the hourly reconcile, for an intimate report whose hide never landed",
         createdAt: reportedAt - 60,
       });
 
-    expect(await reconcileUnhiddenReports(oweInCore, noPurge)).toStrictEqual({
+    expect(
+      await reconcileUnhiddenReports(oweInCoreWhere, noPurge),
+    ).toStrictEqual({
       found: 1,
       hidden: 1,
     });
@@ -482,7 +489,9 @@ describe("the hourly reconcile, for an intimate report whose hide never landed",
     expect(await owedEmails()).toStrictEqual([
       alert("op-one", entryId, reportedAt + 2 * DAY_S),
     ]);
-    expect(await reconcileUnhiddenReports(oweInCore, noPurge)).toStrictEqual({
+    expect(
+      await reconcileUnhiddenReports(oweInCoreWhere, noPurge),
+    ).toStrictEqual({
       found: 0,
       hidden: 0,
     });
@@ -502,7 +511,9 @@ describe("the hourly reconcile, for an intimate report whose hide never landed",
         createdAt: nowSeconds(),
       });
 
-    expect(await reconcileUnhiddenReports(oweInCore, noPurge)).toStrictEqual({
+    expect(
+      await reconcileUnhiddenReports(oweInCoreWhere, noPurge),
+    ).toStrictEqual({
       found: 1,
       hidden: 1,
     });
@@ -525,7 +536,7 @@ describe("the hourly reconcile, for an intimate report whose hide never landed",
         });
     }
 
-    await reconcileUnhiddenReports(oweInCore, noPurge);
+    await reconcileUnhiddenReports(oweInCoreWhere, noPurge);
 
     expect(await entryStatus(entryId)).toBe("hidden_pending_review");
     expect(await owedEmails()).toStrictEqual([]);
@@ -546,7 +557,7 @@ describe("the Review row's clock", () => {
         reason: "intimate",
         createdAt: reportedAt,
       });
-    await reconcileUnhiddenReports(oweInCore, noPurge);
+    await reconcileUnhiddenReports(oweInCoreWhere, noPurge);
 
     const [row] = await pendingReviewQueue();
     expect(row?.dueAt).toBe(reportedAt + 2 * DAY_S);
@@ -565,7 +576,7 @@ describe("the Review row's clock", () => {
         reason: "intimate",
         createdAt: nowSeconds() - 60 * 3600,
       });
-    await reconcileUnhiddenReports(oweInCore, noPurge);
+    await reconcileUnhiddenReports(oweInCoreWhere, noPurge);
     // A person approved it 45 hours ago.
     await core()
       .update(reviewQueue)
@@ -608,7 +619,7 @@ describe("the Review row's clock", () => {
         reason: "intimate",
         createdAt: nowSeconds() - 60 * 3600,
       });
-    await reconcileUnhiddenReports(oweInCore, noPurge);
+    await reconcileUnhiddenReports(oweInCoreWhere, noPurge);
     await core()
       .update(reviewQueue)
       .set({ status: "approved", approvedAt: nowSeconds() - 45 * 3600 });

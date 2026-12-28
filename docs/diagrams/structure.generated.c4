@@ -87,7 +87,6 @@ model {
     }
     closet = module 'closet' {
       drafts = module 'closet/drafts'
-      genders = module 'closet/genders'
       ops = module 'closet/ops'
       out = module 'closet/out'
       pieces = module 'closet/pieces'
@@ -128,13 +127,14 @@ model {
       speed = module 'ops/speed'
     }
     products = module 'products' {
-      genders = module 'products/genders'
       links = module 'products/links'
       matching = module 'products/matching'
     }
     runs = module 'runs' {
+      awaiting = module 'runs/awaiting'
       garmin = module 'runs/garmin'
       imports = module 'runs/imports'
+      ops = module 'runs/ops'
       parsers = module 'runs/parsers'
       strava = module 'runs/strava'
       writes = module 'runs/writes'
@@ -238,7 +238,7 @@ model {
   cf.app.account.purge -[imports]-> cf.app.safety.takedowns
   cf.app.account.purge -[imports]-> cf.app.weather
   cf.app.account.terms -[imports]-> cf.app.notifications
-  cf.app.account.terms -[imports]-> cf.app.runs
+  cf.app.account.terms -[imports]-> cf.app.runs.awaiting
   cf.app.account.verification -[imports]-> cf.app.email
   cf.app.account.verification -[imports]-> cf.app.ops.createKeys
   cf.app.account.verification -[imports]-> cf.app.ops.limits
@@ -259,6 +259,7 @@ model {
   cf.app.api -[imports]-> cf.app.ops.edge
   cf.app.api -[imports]-> cf.app.ops.sentry
   cf.app.api -[imports]-> cf.app.runs.garmin
+  cf.app.api -[imports]-> cf.app.runs.ops
   cf.app.api -[imports]-> cf.app.safety.ops
   cf.app.api -[imports]-> cf.app.safety.rules
   cf.app.api -[imports]-> cf.app.weather
@@ -285,6 +286,7 @@ model {
   cf.app.call.ops -[imports]-> cf.app.call.ask
   cf.app.call.ops -[imports]-> cf.app.call.screen
   cf.app.call.ops -[imports]-> cf.app.call.tab
+  cf.app.call.ops -[imports]-> cf.app.notifications
   cf.app.call.ops -[imports]-> cf.app.ops.sentry
   cf.app.call.ops -[imports]-> cf.app.weather
   cf.app.call.replay -[imports]-> cf.app.call.contract
@@ -325,7 +327,7 @@ model {
   cf.app.closet.drafts -[imports]-> cf.app.enrichment.linkReads
   cf.app.closet.drafts -[imports]-> cf.app.ops.createKeys
   cf.app.closet.drafts -[imports]-> cf.app.safety.rules
-  cf.app.closet.genders -[imports]-> cf.app.products.genders
+  cf.app.closet.ops -[imports]-> cf.app.notifications
   cf.app.closet.out -[imports]-> cf.app.ops.sentry
   cf.app.closet.out -[imports]-> cf.app.products.links
   cf.app.closet.out -[imports]-> cf.app.safety.rules
@@ -336,7 +338,6 @@ model {
   cf.app.dispatch -[imports]-> cf.app.account.purge
   cf.app.dispatch -[imports]-> cf.app.auth.expiredRows
   cf.app.dispatch -[imports]-> cf.app.closet
-  cf.app.dispatch -[imports]-> cf.app.closet.genders
   cf.app.dispatch -[imports]-> cf.app.enrichment
   cf.app.dispatch -[imports]-> cf.app.feed.moderation
   cf.app.dispatch -[imports]-> cf.app.onboarding
@@ -385,7 +386,7 @@ model {
   cf.app.feed.attach -[imports]-> cf.app.feed.conditions
   cf.app.feed.attach -[imports]-> cf.app.feed.entries
   cf.app.feed.attach -[imports]-> cf.app.notifications
-  cf.app.feed.attach -[imports]-> cf.app.runs
+  cf.app.feed.attach -[imports]-> cf.app.runs.awaiting
   cf.app.feed.conditions -[imports]-> cf.app.ops.sentry
   cf.app.feed.conditions -[imports]-> cf.app.safety.rules
   cf.app.feed.conditions -[imports]-> cf.app.weather
@@ -452,7 +453,7 @@ model {
   cf.app.feed.publicWeb -[imports]-> cf.app.ops.publicWeb
   cf.app.feed.publicWeb -[imports]-> cf.app.safety.rules
   cf.app.notifications -[wiring]-> cf.app.auth
-  cf.app.notifications -[wiring]-> cf.app.runs
+  cf.app.notifications -[wiring]-> cf.app.runs.awaiting
   cf.app.notifications -[wiring]-> cf.app.safety.rules
   cf.app.onboarding -[wiring]-> cf.app.auth
   cf.app.onboarding -[imports]-> cf.app.closet
@@ -545,6 +546,7 @@ model {
   cf.app.safety.reports -[imports]-> cf.app.ops.createKeys
   cf.app.safety.reports -[imports]-> cf.app.ops.limits
   cf.app.safety.reports -[imports]-> cf.app.ops.outbox
+  cf.app.safety.reports -[imports]-> cf.app.ops.sentry
   cf.app.safety.reports -[imports]-> cf.app.safety.limits
   cf.app.safety.reports -[imports]-> cf.app.safety.notices
   cf.app.safety.reports -[imports]-> cf.app.safety.review

@@ -42,7 +42,10 @@ export function ReleaseHolds({
   since: number;
   release: ReleaseHoldsFn;
 }>): JSX.Element | undefined {
-  const { remaining, settle } = useSettled(bursts, causeOf);
+  // Each read of the page counts its own day, so a cause released on this
+  // one is offered again when a later read finds more of it.
+  const inThisDay = (burst: WaitingHolds) => `${burst.cause}:${String(since)}`;
+  const { remaining, settle } = useSettled(bursts, inThisDay);
   const landing = useLanding();
   if (remaining.length === 0) return undefined;
   return (
@@ -64,7 +67,7 @@ export function ReleaseHolds({
             since={since}
             release={release}
             onReleased={() => {
-              settle(burst.cause);
+              settle(inThisDay(burst));
               landing.landAt(index);
             }}
           />
@@ -72,10 +75,6 @@ export function ReleaseHolds({
       </ul>
     </PhotoSection>
   );
-}
-
-function causeOf(burst: WaitingHolds): string {
-  return burst.cause;
 }
 
 /**
@@ -110,10 +109,6 @@ function useLanding(): {
   };
 }
 
-/**
- * One cause's line and its Approve-them-all, which opens the release's
- * sheet.
- */
 function ReleaseLine({
   burst,
   since,
@@ -239,9 +234,6 @@ function ReleaseSheet({
   );
 }
 
-/**
- * How a release that did not finish ended, or `undefined` while none has.
- */
 type Ending = "stopped" | "failed" | undefined;
 
 /**
@@ -306,10 +298,9 @@ function SecondPress({
 }
 
 /**
- * A release, run a batch a press until nothing is left or Stop is asked
- * for, counting what is approved across every run (owner, 2026-11-02). A
- * failed batch is the control's failure, kicker NOT FINISHED; its band is
- * drawn by the sheet with how far it got.
+ * A release: one press runs batch after batch until nothing is left or Stop
+ * is asked for, and the count carries across presses. The sheet draws a
+ * failed batch's band, with how far it got.
  */
 function useRelease(
   burst: WaitingHolds,

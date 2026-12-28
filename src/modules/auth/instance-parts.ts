@@ -1,12 +1,7 @@
 /**
- * What both auth instances are built on (design 370 §A3): the web's
- * (`./instance`) and the API's (`./api-sessions`). One database, one set
- * of emails, one way in, one breach screen, and the gates that refuse a
- * session to a banned runner or one whose purge has started: so a rule a
- * runner is held to on the web holds on the app too, and the two cannot
- * drift.
- *
- * Wired to the bindings, so built on call, as each instance is.
+ * What both auth instances are built on: the web's (`./instance`) and the API's
+ * (`./api-sessions`), so a rule a runner is held to on the web holds in the app
+ * too, and the two cannot drift. Wired to the bindings, so built on call.
  */
 import type { BetterAuthPlugin } from "better-auth";
 
@@ -37,21 +32,18 @@ export function sharedParts(): SharedParts {
       verdict: (password) => breachVerdict(password),
       report: captureException,
     },
-    // Task 126 (ACC-3, ACC-4): the confirm, existing-account and reset
-    // emails, through modules/email.
-    // A reset email lists the read tokens that still work (design 346).
+    // A reset email lists the read tokens that still work, which the reset does
+    // not revoke.
     mail: authMail(
       primaryCoreDb(),
       emailDepsFromEnv,
       captureException,
       stillWorkingTokensOnPrimary,
     ),
-    // Every email above leaves the request path, so no answer is slower for
-    // an address that has an account (review of PR #119).
+    // So no answer is slower for an address that has an account.
     background: waitUntil,
-    // Task 126 (ACC-5): Turnstile and the invite code on sign-up, email and
-    // Google, and the code spent as the account is made.
-    // SA-L09: and an address an operator closed makes no account.
+    // Turnstile, the invite code, and the refusal of an address an operator
+    // closed.
     access: accessGate(
       primaryCoreDb(),
       verifyTurnstileToken,
@@ -62,10 +54,8 @@ export function sharedParts(): SharedParts {
 }
 
 /**
- * The ban gate (task 128 · SAF-4): a banned runner's session is refused
- * wherever one is made — email, Google, any provider added later. The
- * deletion gate (task 126, ACC-9): once an account's purge has started,
- * no session is made for it, by any provider.
+ * Refuse a session wherever one is made, by any provider: to a banned runner,
+ * and to an account whose purge has started (ACC-9).
  */
 export function sessionGates(): BetterAuthPlugin[] {
   return [banGate(), deletionGate(primaryCoreDb())];

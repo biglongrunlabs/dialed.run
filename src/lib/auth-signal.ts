@@ -59,58 +59,40 @@ export function isAuthRequired(error: unknown): boolean {
 }
 
 /**
- * "You have not accepted the current terms" (task 126, ACC-6): the one
- * auth gate refusing a runner behind on them. Here for the same reason as
- * `AUTH_REQUIRED_CODE`: `modules/auth` throws it, and `ui/` has to tell it
- * apart — a refused write sends the runner to the terms prompt rather than
- * to a failure band (decision D-96).
+ * "You have not accepted the current terms" (D-96). `ui/` tells it apart
+ * because a refused write sends the runner to the terms prompt, not to a
+ * failure band.
  */
 export const TERMS_NOT_ACCEPTED_CODE = "TERMS_NOT_ACCEPTED";
 
-/**
- * True for the terms refusal, raised here or cloned back from a server
- * function.
- */
 export function isTermsRefusal(error: unknown): boolean {
   const parsed = signalSchema.safeParse(error);
   return parsed.success && parsed.data.code === TERMS_NOT_ACCEPTED_CODE;
 }
 
 /**
- * "Confirm your email first" (design 133, decision D-113): the one
- * verification gate refusing a runner whose address is not confirmed, for a
- * write other runners see or that trusts the address. Here for the terms
- * refusal's reason: `modules/auth` throws it, and `ui/` answers it by
- * opening the confirm sheet rather than a failure band — nothing failed.
+ * "Confirm your email first" (D-113): refuses a write other runners see, or
+ * that trusts the address. `ui/` answers it with the confirm sheet, not a
+ * failure band: nothing failed.
  */
 export const EMAIL_UNCONFIRMED_CODE = "EMAIL_UNCONFIRMED";
 
 /**
- * The controls that can be refused for want of a confirmed address, by
- * the name "Confirm your email first" leads with (round 27 #17: the body's
- * first word changes with the trigger). A form or control names its own;
- * the sheet, which belongs to `modules/account`, says the sentence. Here
- * because `ui/`'s hooks carry it and may not import a module.
+ * What was refused for want of a confirmed address: it picks the confirm
+ * sheet's first words. Here because `ui/`'s hooks carry it and may not
+ * import `modules/account`, which owns the sheet.
  */
 export type ConfirmTrigger =
   "useful" | "report" | "correct" | "follow" | "email-change" | "share";
 
-/**
- * True for the unconfirmed refusal, raised here or cloned back from a
- * server function.
- */
 export function isUnconfirmedRefusal(error: unknown): boolean {
   const parsed = signalSchema.safeParse(error);
   return parsed.success && parsed.data.code === EMAIL_UNCONFIRMED_CODE;
 }
 
 /**
- * Parsed rather than narrowed by hand. `typeof x === "object"` plus a
- * `"code" in x` guard is three branches the compiler needs and no input can
- * distinguish — every one of them was an equivalent mutant. One schema does
- * the same job with none, and it is the house rule anyway: what arrives
- * from a server function is `unknown` until something parses it. A code
- * is a short word of ours: nothing longer than `SIGNAL_CODE_MAX` is one.
+ * Parsed, since what a server function rejects with is `unknown`. A code is
+ * a short word of ours: nothing longer than `SIGNAL_CODE_MAX` is one.
  */
 const SIGNAL_CODE_MAX = 64;
 const signalSchema = z.object({ code: textUpTo(SIGNAL_CODE_MAX) });
@@ -129,12 +111,8 @@ const signalErrorSchema = z.object({
 });
 
 /**
- * The serialization adapter's options for the auth signals, as
- * `createSerializationAdapter` takes them (`src/start.ts` registers it):
- * an `Error` carrying one of the signal codes goes as `{ code, message }`
- * and comes back as an `Error` with that code, so `isAuthRequired`,
- * `isTermsRefusal` and `isUnconfirmedRefusal` read on the client what the
- * server threw. Anything else is not matched, and keeps the framework's
- * message-only treatment.
+ * The adapter `src/start.ts` registers: an `Error` with one of the signal
+ * codes crosses as `{ code, message }` and comes back with its code. Any
+ * other error keeps the framework's message-only treatment.
  */
 export const signalAdapter = wireErrorAdapter("auth-signal", signalErrorSchema);

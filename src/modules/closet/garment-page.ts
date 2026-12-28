@@ -6,18 +6,11 @@ interface GarmentLoaderContext<Location> {
 }
 
 /**
- * The loader a garment's page runs, for detail and for its edit form
- * alike: the session gate, then the piece and the viewer's units to print
- * its range in (R-94: the range used to print Celsius to everyone).
- *
- * One loader rather than two copies of it, because the two pages read the
- * same things and should go on doing so. The gate and both reads are the
- * route's server functions, handed in, so this file stays importable by a
- * test. The reads go out together, since none waits on another.
- *
- * And the bell's state, since both pages wear it (Design 169.2). After
- * the gate like the rest: a signed-out visitor is sent to log in, and the
- * bell's own read would otherwise race that redirect with an error.
+ * The loader for a garment's detail and edit pages: the session gate, then
+ * the piece, the viewer's units and the bell's state together. All of it
+ * waits for the gate: a signed-out visitor is sent to log in, and a read
+ * would otherwise race that redirect with an error. The gate and reads are
+ * handed in, so a test can import this file.
  */
 export function garmentLoader<Location, Detail, Bell>(
   gate: (location: Location) => Promise<unknown>,

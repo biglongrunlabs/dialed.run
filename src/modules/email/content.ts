@@ -26,7 +26,9 @@ import {
 import { APPEAL_ADDRESS, CONTACT_ADDRESS } from "../../lib/contracts/contact";
 import { outboxBehindSentence } from "../../lib/copy";
 import { counted } from "../../lib/counted";
+import { clockLabel, longMonthDayLabel } from "../../lib/dates";
 import { EXPORT_LINK_DAYS } from "../../lib/contracts/data-export";
+import { ACCESS_CONFIRM_HOURS } from "../../lib/contracts/access";
 import {
   COPYRIGHT_NOTICE_CLAUSE,
   GARMENT_PHOTO_REMOVED,
@@ -66,13 +68,15 @@ export interface EmailContent {
    */
   readonly lines?: readonly string[] | undefined;
   /**
-  Absent only where the board draws none — the ban email.
+  Absent where the email gives its reader nothing to press, as the ban email.
   */
   readonly button?: EmailLink | undefined;
   /**
-  A quiet line under the button: how long the link works, what to ignore.
-  */
-  readonly foot: string;
+   * A quiet line under the button: how long the link works, what to
+   * ignore. Absent only where there is nothing true to say: the reopen
+   * email to a runner with no username.
+   */
+  readonly foot?: string | undefined;
   /**
   A list under the foot, for the reset email's tokens.
   */
@@ -203,7 +207,7 @@ What is left, after the reason.
 const STAYS = {
   photo: "Your run and verdict stay.",
   entry: "The run itself stays.",
-  garment: "The garment stays in your closet.",
+  garment: "The piece stays in your closet.",
 } as const;
 
 /**
@@ -217,10 +221,6 @@ const REMOVED_SUBJECT = {
 } as const;
 
 /**
- * The reopen email's first sentence (round 29 #7): the account named by
- * its handle, or — for a reopen owed without one — by the product's name.
- */
-/**
 What a removal alert says was reported.
 */
 const REPORTED = {
@@ -228,10 +228,6 @@ const REPORTED = {
   photo: "a photo",
 } as const;
 
-/**
- * An epoch second as `2026-10-12 13:05 UTC`: operators read the Desk in
- * UTC, like the digest's day.
- */
 type RemovalReceipt = Extract<
   EmailTemplate,
   { kind: "removal_request_received" }
@@ -261,7 +257,7 @@ function receiptBody(
   if (template.confirmToken === undefined) return `${hidden}${decides}`;
   const about = aboutSentence(template.about, origin);
   if (isWaitingOnConfirm(template)) {
-    return `${hidden}It isn't hidden yet. To have it hidden while we look, confirm this request. ${decides}${about}`;
+    return `${hidden}It isn't hidden yet. Confirm this request so we can hide it while we look. ${decides}${about}`;
   }
   const already = template.isHidden
     ? " The image is already hidden while we look."
@@ -277,12 +273,22 @@ function receiptBody(
 function aboutSentence(about: RemovalReceipt["about"], origin: string): string {
   if (about === undefined) return "";
   if (about.kind === "elsewhere") {
-    return ` This email is about a request for something that isn't on ${new URL(origin).host}. Only confirm it if you sent us that request.`;
+    return ` This email is about a request we couldn't match to a photo or kit on ${new URL(origin).host}. Only confirm it if you sent us that request.`;
   }
   const kit = `${origin}/kit/${about.entryId}`;
   return about.kind === "kit"
     ? ` This email is about the request for the kit at ${kit}. Only confirm it if that is the kit you asked us about.`
     : ` This email is about the request for a photo on the kit at ${kit}. Only confirm it if that is the photo you asked us about.`;
+}
+
+/**
+ * The receipt's deadline as its reader says it (owner, 2026-12-24):
+ * "December 26 at 1:05 PM UTC". A requester may have no account, so no
+ * home zone: read on UTC, and marked so, as every UTC clock is. The
+ * operators' emails keep `utcMinute`.
+ */
+function receiptDue(epochSeconds: number): string {
+  return `${longMonthDayLabel(epochSeconds)} at ${clockLabel(epochSeconds)} UTC`;
 }
 
 function utcMinute(epochSeconds: number): string {
@@ -299,9 +305,6 @@ function closedAccount(handle: string | undefined): string {
   return handle === undefined ? "Your account" : `Your account @${handle}`;
 }
 
-/**
-The runner's handle as an email names it, or `instead` when they have none.
-*/
 function handleOr(handle: string | undefined, instead: string): string {
   return handle === undefined ? instead : `@${handle}`;
 }
@@ -313,11 +316,9 @@ function reopened(handle: string | undefined): string {
 }
 
 /**
- * D5's subject: the two numbers that matter, or the zero day's own line
- * ("A zero day reads 'Nothing waiting. Nothing failed.'"). A day with jobs
- * the system gave up on is not a day when nothing failed, so it says how
- * many after the two (R-119). `gaveUp` is absent from a digest owed by the
- * deploy before it (law 9), and absent is none.
+ * D5's subject: the two numbers that matter, or the zero day's own line.
+ * Jobs the system gave up on are failures, so they are counted too
+ * (R-119). `gaveUp` absent, from an older deploy's row (law 9), is none.
  */
 function digestSubject(
   template: Extract<EmailTemplate, { kind: "digest" }>,
@@ -333,6 +334,15 @@ function digestSubject(
 }
 
 /**
+ * What the digest says of the photos the screener could not finish: they
+ * wait hidden, said in the count's own number.
+ */
+function hiddenLine(unfinished: number): string {
+  if (unfinished === 0) return "";
+  return ` ${unfinished === 1 ? "It's" : "They're"} hidden until someone looks.`;
+}
+
+/**
  * D5's three numbers, each with its sentence — the same three the Desk's
  * Today shows, from the same read.
  */
@@ -344,10 +354,10 @@ function digestBody(
       ? ""
       : ` The oldest has waited ${counted(template.oldestHours, "hour", "hours")}.`;
   const unfinished = template.screenerUnfinished;
-  const hidden = unfinished === 0 ? "" : " It's hidden until someone looks.";
+  const hidden = hiddenLine(unfinished);
   const gaveUp = template.gaveUp ?? 0;
   // Operator Screens D6: "the digest adds one line only when the count is
-  // above zero" — Today's three numbers stay three.
+  // above zero".
   const gaveUpLine =
     gaveUp === 0
       ? []
@@ -409,9 +419,9 @@ const CONTENT: {
   existing_account: (_template, { origin }) => {
     return {
       subject: "You already have a dialed.run account",
-      body: "Someone, probably you, tried to create an account with this address. It already has one.",
+      body: "Someone, probably you, tried to use this address for a dialed.run account. It already has one.",
       button: logIn(origin),
-      foot: "Forgot the password? Reset it from the log-in page. Didn't try to sign up? Ignore this; nothing changed.",
+      foot: "Forgot the password? Reset it from the log-in page. Wasn't you? Ignore this; nothing changed.",
     };
   },
   reset_password: (template, { origin }) => {
@@ -450,7 +460,7 @@ const CONTENT: {
       subject: "Confirm your place on the dialed.run list",
       body: "Someone asked to join dialed.run with this address. If it was you, confirm it here:",
       button: { label: "Confirm my email", href: template.url },
-      foot: "If it wasn't, ignore this email and nothing happens.",
+      foot: `This link expires in ${String(ACCESS_CONFIRM_HOURS)} hours. If it wasn't you, ignore this email and nothing happens.`,
     };
   },
   email_changed: (template, { origin }) => {
@@ -481,12 +491,16 @@ const CONTENT: {
     // D-89, as round 29 #7 draws it: the account named by its handle.
     // A reopen owed before the handle was carried (law 9), or for a
     // runner closed before they picked one, says the account instead.
-    return {
+    const said = {
       subject: "Your dialed.run account is open again",
       body: `${reopened(template.handle)} You can log in, and your runs are back as you shared them.`,
       button: logIn(origin),
-      foot: "Your handle is still yours.",
     };
+    // A runner with no username has none to keep, so no foot (owner,
+    // 2026-12-24). A row owed before `hasUsername` was carried keeps it.
+    return template.hasUsername === false
+      ? said
+      : { ...said, foot: "Your username is still yours." };
   },
   invite: (template, { origin }) => {
     return {
@@ -508,18 +522,16 @@ const CONTENT: {
     };
   },
   api_token_created: (template, { origin }) => {
-    // Round 70 #411.7 (owner, 2026-12-06) in Round 30 #6f's frame. The
-    // body's first sentence is the subject's; its second and the foot are
-    // 6f's, the foot amended because the link asks before it revokes. The
-    // name is quoted (design 346 §Tokens): a runner chose it, so a name
-    // that reads as a link or an instruction reads as a name.
+    // The foot says the link asks before it revokes. The name is quoted
+    // (design 346 §Tokens): a runner chose it, so one that reads as a link
+    // or an instruction still reads as a name.
     return {
-      subject: "A read token was made on your account",
-      body: "A read token was made on your account. If that was you, there's nothing to do.",
+      subject: "A read token was created on your account",
+      body: "A read token was created on your account. If that was you, there's nothing to do.",
       lines: [
         `Name: “${template.name}”`,
         `Reads: ${API_TOKEN_SCOPE_WORDS[template.scope].label}`,
-        `Made: ${template.createdAt}`,
+        `Created: ${template.createdAt}`,
         `Expires: ${template.expiresOn ?? "Never"}`,
       ],
       button: {
@@ -530,23 +542,23 @@ const CONTENT: {
       // 2026-12-13).
       foot:
         template.hasPassword === false
-          ? "It asks before it revokes the token. Then sign out everywhere."
+          ? "It asks before it revokes the token. Then log out everywhere."
           : "It asks before it revokes the token. Then change your password.",
     };
   },
   api_token_link: (template) => {
     // The owner's words (2026-12-13).
     return {
-      subject: "Your link to make a read token",
-      body: "You asked to make a read token. This link lets you make one, once, within the hour.",
-      button: { label: "Make a read token", href: template.url },
-      foot: "If you didn't ask, ignore this email. No token is made without it.",
+      subject: "Your link to create a read token",
+      body: "You asked to create a read token. This link lets you create one, once, within the hour.",
+      button: { label: "Create a read token", href: template.url },
+      foot: "If you didn't ask, ignore this email. No token is created without it.",
     };
   },
   deletion_scheduled: (template, { origin }) => {
     const said = {
-      subject: `Your dialed.run account goes on ${template.day}`,
-      body: `You asked to delete your account. Everything in it goes on ${template.day}.`,
+      subject: `Your dialed.run account will be deleted on ${template.day}`,
+      body: `You asked to delete your account. Everything in it will be deleted on ${template.day}.`,
     };
     // A closed account can't log in to keep it (round 64 #374.4; owner,
     // 2026-11-27): no button, and a reply instead.
@@ -558,33 +570,37 @@ const CONTENT: {
       : {
           ...said,
           button: { label: "Keep my account", href: `${origin}/auth/login` },
-          foot: "Didn't ask? Log in and keep it, then change your password.",
+          // An account with no password logs out everywhere instead
+          // (owner, 2026-12-24), as the token email's foot does.
+          foot:
+            template.hasPassword === false
+              ? "Didn't ask for this? Log in and keep it, then log out everywhere."
+              : "Didn't ask? Log in and keep it, then change your password.",
         };
   },
   deletion_link: (template) => {
     // Round 64 #374.1. It doesn't say "you asked": the Desk sends it.
     return {
       subject: "Delete your closed dialed.run account",
-      body: `${closedAccount(template.handle)} is closed. If you want it deleted too, use this link. Your runs, closet, entries and photos go 7 days after you confirm.`,
+      body: `${closedAccount(template.handle)} is closed. If you want it deleted too, use this link. Your runs, closet, kits, verdicts and photos go 7 days after you confirm.`,
       button: { label: "Delete my account", href: template.url },
       foot: `The link works once, until ${template.until}. If you'd rather keep the account closed, ignore this email and nothing happens.`,
     };
   },
   account_closed_age: (template) => {
-    // Round 64 #374.2: no rule, no reason and no link.
+    // Round 64 #374.2: no community rule, no moderator's reason and no
+    // button.
     return {
       subject: "Your dialed.run account is closed",
-      body: `We closed ${handleOr(template.handle, "your account")} because dialed.run is for runners 18 and over. Your runs, closet, entries and photos will be deleted on ${template.day}.`,
+      body: `We closed ${handleOr(template.handle, "your account")} because dialed.run is for runners 18 and over. Your runs, closet, kits, verdicts and photos will be deleted on ${template.day}.`,
       foot: "If we got your age wrong, reply to this email before then.",
     };
   },
   export_ready: (template, { origin }) => {
-    // Round 27 #13's "Email export", less "and original run files": since
-    // D-116 a file is deleted once read, so the ZIP rarely has one
-    // (design deltas item 57).
+    // Promises no original run files: one is deleted once read (D-116).
     return {
       subject: "Your dialed.run export is ready",
-      body: "Your runs, closet, entries and photos are in one ZIP.",
+      body: "Your runs, closet, kits, verdicts and photos are in one ZIP.",
       button: {
         label: "Download export",
         href: `${origin}/account/export/${template.token}`,
@@ -601,19 +617,23 @@ const CONTENT: {
     };
   },
   removal_due: (template, { origin }) => {
-    // Round 35 #58d: the words design gave (design 136).
     const due = utcMinute(template.dueAt);
+    // One past the day's hides at once is queued and still up (design
+    // 232; the owner's words, 2026-12-24).
+    const standing =
+      template.isHidden === false
+        ? "It isn't hidden yet."
+        : "It's hidden from everyone now.";
     return {
       subject: `Removal due by ${due}`,
-      body: `Someone reported ${REPORTED[template.subject]} as an intimate image shared without consent. It's hidden from everyone now. The law gives us 48 hours to decide.`,
+      body: `Someone reported ${REPORTED[template.subject]} as an intimate image shared without consent. ${standing} The law gives us 48 hours to decide.`,
       button: { label: "Open Review", href: `${origin}/desk/review` },
-      foot: "Sent to every operator, once per report that hides something.",
+      foot: "Sent to every operator when something is reported as an intimate image.",
     };
   },
   removal_requested: (template, { origin }) => {
-    // Design 136. Round 35 #58 gives the report's alert its words and
-    // not this one, so this follows them: what was asked, whether it is
-    // hidden (a link of ours is, #58e), and the deadline.
+    // What was asked, whether it is hidden (only a link of ours is), and
+    // the deadline.
     const due = utcMinute(template.dueAt);
     return {
       subject: `Removal request, due by ${due}`,
@@ -634,7 +654,6 @@ const CONTENT: {
     };
   },
   removal_reminder_summary: (template, { origin }) => {
-    // C6, for the requests reminded of by a count.
     const isOne = template.count === 1;
     const requests = isOne ? "request" : "requests";
     const their = isOne ? "its" : "their";
@@ -646,7 +665,7 @@ const CONTENT: {
     };
   },
   removal_request_received: (template, { origin }) => {
-    const due = utcMinute(template.dueAt);
+    const due = receiptDue(template.dueAt);
     return {
       subject: "We have your removal request",
       // Round 35 #58e. The hidden line is true only of what was hidden.

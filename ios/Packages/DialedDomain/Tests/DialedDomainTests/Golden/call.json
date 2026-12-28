@@ -6,7 +6,7 @@
     {"key":"noneCounted","out":"Verdicts count on runs with conditions. Yours so far have none."},
     {"key":"whyNotOne","out":"why-not"},
     {"key":"whyNotMany","out":"why-nots"},
-    {"key":"coverage","out":"Your coverage"},
+    {"key":"coverage","out":"Your verdicts by temperature"},
     {"key":"noneYet","out":"None yet"},
     {"key":"runnersTitle","out":"Runners in these conditions"},
     {"key":"title","out":"The Call"},
@@ -59,8 +59,8 @@
     {"day":"tomorrow","time":"06:15","isUtc":false,"effort":"race","shown":"Tomorrow · 6:15 AM · Race","said":"Tomorrow, 6:15 AM, race"}
   ],
   "effortLineWords": [
-    {"unit":"f","shown":"Harder runs dress lighter: a workout reads about 9° warmer.","said":"Harder runs dress lighter: a workout reads about 9 degrees warmer."},
-    {"unit":"c","shown":"Harder runs dress lighter: a workout reads about 5° warmer.","said":"Harder runs dress lighter: a workout reads about 5 degrees warmer."}
+    {"unit":"f","shown":"Dress lighter for harder runs: a workout feels about 9° warmer.","said":"Dress lighter for harder runs: a workout feels about 9 degrees warmer."},
+    {"unit":"c","shown":"Dress lighter for harder runs: a workout feels about 5° warmer.","said":"Dress lighter for harder runs: a workout feels about 5 degrees warmer."}
   ],
   "moreWords": [
     {"count":1,"shown":"1 more","said":"1 more why-not"},

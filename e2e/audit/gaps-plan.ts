@@ -9,9 +9,8 @@
  * off Maya or a blocked runner, so `cleanGaps` can find it.
  */
 
-import type { weatherObservations } from "../../src/db/schema-weather";
 import { DAY, HOUR, MAYA_ID } from "./dense-seed";
-import { gaps, NOWHERE } from "./gaps-data";
+import { gaps } from "./gaps-data";
 import type { RowsOf, gapTables } from "./tables";
 
 export {
@@ -296,27 +295,4 @@ export function planGaps(input: GapsInput): { rows: GapsRows; seed: GapSeed } {
       takedownEntryId,
     },
   };
-}
-
-/**
-Readings at the brand-new runner's place, an hour either side of now.
-*/
-export function nowhereObservations(
-  now: number,
-  feelsLikeC: number,
-): (typeof weatherObservations.$inferInsert)[] {
-  return [-1, 0, 1, 2].map((hour) => ({
-    id: `audit-gobs${String(hour + 1)}`,
-    latR: NOWHERE.lat,
-    lngR: NOWHERE.lng,
-    hourBucket: Math.floor(now / HOUR) + hour,
-    tempC: feelsLikeC + 1,
-    feelsLikeC,
-    humidity: 60,
-    windKph: 10,
-    precipMm: 0,
-    condition: "clear",
-    source: "visualcrossing",
-    fetchedAt: now,
-  }));
 }

@@ -285,16 +285,10 @@ export function scopedDb(binding: D1Database, key: DbKey) {
   return drizzle(routedDatabase(binding, (scope) => scope[key]));
 }
 
-/**
- * The core handle `src/env/d1.ts` hands out: `scopedDb` on `core`.
- */
 export function coreDbOver(binding: D1Database) {
   return scopedDb(binding, "core");
 }
 
-/**
- * The weather handle `src/env/d1.ts` hands out: `scopedDb` on `weather`.
- */
 export function weatherDbOver(binding: D1Database) {
   return scopedDb(binding, "weather");
 }
@@ -335,8 +329,9 @@ export interface D1ScopeOptions {
 
 /**
  * Run `work` as one request. `deviceBookmark` is the `__Host-d1b` cookie's value,
- * which only core carries; weather has one writer, the cron, and nobody
- * reads their own write there.
+ * which only core carries. A runner's request writes weather too (a band
+ * they set, a reading a retry fetched), so what reads a runner's own runs
+ * pins weather's primary instead (`pinPrimary`; #2248).
  */
 export function runInD1Scope<T>(
   deviceBookmark: string | undefined,

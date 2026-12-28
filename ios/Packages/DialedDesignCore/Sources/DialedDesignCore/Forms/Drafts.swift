@@ -37,6 +37,8 @@ public final class Drafts {
   private var era = 0
   private var logIns = 0
   private var waiting: [CheckedContinuation<Bool, Never>] = []
+  /// The sign-in the forms on screen belong to.
+  private var turn: Int?
   private let isSignedIn: () async -> Bool
 
   public init(isSignedIn: @escaping () async -> Bool) {
@@ -83,10 +85,16 @@ public final class Drafts {
   /// for the runner to log in again and sends the same thing again, so
   /// `action` makes no new key. It throws a `CancellationError` when they sign
   /// out instead.
+  ///
+  /// Every request in `action` leaves under the sign-in it began with, so what
+  /// belongs together goes in one `action`. One inside another is part of it.
   public func sending<Answer>(_ action: () async throws -> Answer) async throws -> Answer {
+    if SignInTurn.current != nil {
+      return try await action()
+    }
     let (sentIn, sentAfter) = (era, logIns)
     do {
-      return try await action()
+      return try await SignInTurn.$current.withValue(turn) { try await action() }
     } catch let failure as any SessionEnding where failure.endsSession {
       guard await isBack(era: sentIn, logIns: sentAfter) else { throw CancellationError() }
       return try await sending(action)
@@ -113,6 +121,11 @@ public final class Drafts {
   /// Lays something over the form, or takes it away.
   public func show(_ cover: Cover?) {
     self.cover = cover
+  }
+
+  /// What is typed from now on is for the runner of this sign-in.
+  public func belong(to turn: Int?) {
+    self.turn = turn
   }
 
   /// The same runner is back, and what waited is sent.

@@ -15,10 +15,7 @@ import {
   userProfiles,
   wardrobeItems,
 } from "../../src/db/schema-core";
-import {
-  manualConditions,
-  weatherObservations,
-} from "../../src/db/schema-weather";
+import { manualConditions } from "../../src/db/schema-weather";
 import { env } from "../../src/env";
 import { newUlid } from "../../src/lib/ids";
 import { exportData } from "../../src/modules/account/export-build/export";
@@ -32,6 +29,7 @@ import {
 import { buildSheets } from "../../src/modules/account/export-build/export-sheets";
 import { cacheKeyFor } from "../../src/modules/weather/store";
 import { core } from "../email/helpers";
+import { insertObservation } from "../weather-rows";
 
 /**
  * What the export ZIP holds (task 126, ACC-10; round 27 #13), read on
@@ -115,21 +113,22 @@ async function seedRun(
 
 function observationAt(startedAt: number, tempC: number) {
   const key = cacheKeyFor(LAT, LNG, new Date(startedAt * 1000));
-  return weather.insert(weatherObservations).values({
-    id: newUlid(),
-    latR: key.latR,
-    lngR: key.lngR,
-    hourBucket: key.hourBucket,
-    tempC,
-    feelsLikeC: tempC - 3,
-    humidity: 71,
-    windKph: 14,
-    precipMm: 0.4,
-    condition: "overcast",
-    source: "visualcrossing",
-    timeZone: "America/Chicago",
-    fetchedAt: startedAt + 60,
-  });
+  return insertObservation(
+    weather,
+    {
+      latR: key.latR,
+      lngR: key.lngR,
+      hourBucket: key.hourBucket,
+      tempC,
+      feelsLikeC: tempC - 3,
+      humidity: 71,
+      windKph: 14,
+      precipMm: 0.4,
+      condition: "overcast",
+      timeZone: "America/Chicago",
+    },
+    NOW,
+  );
 }
 
 /**
@@ -723,11 +722,11 @@ describe("exportData and exportFiles", () => {
     const data = await exportData(db, userId);
     const { texts } = exportFiles(data, NOTHING_STORED, NOW);
     const readme = textNamed(texts, "README.txt");
-    expect(readme.startsWith(`dialed.run export\nMade ${iso(NOW)}.\n`)).toBe(
+    expect(readme.startsWith(`dialed.run export\nCreated ${iso(NOW)}.\n`)).toBe(
       true,
     );
     expect(readme).toContain(
-      "Times are UTC. Conditions are the reading dialed.run showed for each run: from Visual Crossing, or the band you set yourself.\nWeather data provided by Visual Crossing: https://www.visualcrossing.com/\n",
+      "Times are UTC. Conditions are the reading dialed.run showed for each run: from Visual Crossing, or the temps and sky you set yourself.\nWeather data provided by Visual Crossing: https://www.visualcrossing.com/\n",
     );
     for (const text of texts.slice(1)) {
       const [header = ""] = linesOf(texts, text.name);
@@ -773,9 +772,9 @@ describe("exportData and exportFiles", () => {
     expect(readme).toBe(
       [
         "dialed.run export",
-        `Made ${iso(NOW)}.`,
+        `Created ${iso(NOW)}.`,
         "",
-        "Times are UTC. Conditions are the reading dialed.run showed for each run: from Visual Crossing, or the band you set yourself.",
+        "Times are UTC. Conditions are the reading dialed.run showed for each run: from Visual Crossing, or the temps and sky you set yourself.",
         // D-144: the provider's credit, with the link its licence asks for.
         "Weather data provided by Visual Crossing: https://www.visualcrossing.com/",
         // No upload, so no run-files/ sentence (round 35 #57).

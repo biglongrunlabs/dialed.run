@@ -7,20 +7,13 @@ import { Sheet } from "./Sheet";
 import { useReturnFocus } from "./use-return-focus";
 
 /**
- * A picked photo, on its way through W3's blur, in its sheet — for every
- * screen that takes a photo: the closet's F, Edit and Y, and the feed's A2.
- * One hook because round 28 #5 says "the closet form and AttachKit use the
- * same sheet", and two copies are how one of them would stop doing so.
+ * A picked photo on its way through W3's blur, in its sheet, for every screen
+ * that takes one: the closet's F, Edit and Y, and the feed's A2.
  *
- * **Every photo passes through the step the route hands in**
- * (R-102): the picked file and the step answering for it are held
- * together — so a held file always has the step that opened for it, the
- * pair `VerdictForm` holds for the same reason — until the step hands back
- * the bytes that should actually be used. Those, and never the picked
- * ones, reach `onReady`.
- *
- * One at a time: the step is a screen, and two of them at once is not a
- * thing a runner can answer.
+ * Every photo passes through the step the route hands in (R-102): `onReady`
+ * gets the bytes the step hands back, never the picked file. The file and its
+ * step are held together, so a held file always has the step that opened for
+ * it. One at a time.
  */
 export function usePhotoPick({
   renderPhotoStep,
@@ -34,9 +27,6 @@ export function usePhotoPick({
   */
   stepping: boolean;
   pick: (file: File) => void;
-  /**
-  The step itself, for the screen to render where it belongs.
-  */
   step: (announce: (sentence: string) => void) => ReactNode;
   /**
    * For the well's `inputRef`: when the step closes — Use this photo,
@@ -67,15 +57,10 @@ export function usePhotoPick({
   }, [pending]);
 
   /**
-   * The step closes: on Use this photo, on Cancel, and on Esc or anything
-   * else that shuts the sheet. Saying it twice is harmless — the sheet
-   * reports its own close after either of the first two — because it
-   * only ever shuts the sheet and puts focus back on the well.
-   *
-   * What the step said goes with it (#1117): its instructions are about
-   * a photo grid that is no longer there. Cleared only while the step is
-   * open, so the sheet's own close report, which comes after Use this
-   * photo, cannot clear what the screen said about the photo since.
+   * Closes the step, whichever way. It can run twice, since the sheet reports
+   * its own close after Use this photo or Cancel. So what the step said is
+   * cleared only while it is open: the second report must not clear what the
+   * screen has said about the photo since.
    */
   function close(announce: (sentence: string) => void): void {
     if (isOpen) announce("");
@@ -89,9 +74,7 @@ export function usePhotoPick({
     pick: (file) => {
       setPending({ file, step: renderPhotoStep, open: true });
     },
-    // W3 is a sheet over the screen that picked the photo (round 28 #5:
-    // "the closet form and AttachKit use the same sheet"), kept mounted so
-    // it can travel out as well as in. Its label is the step's own head.
+    // Kept mounted, so the sheet can travel out as well as in.
     step: (announce) => (
       <Sheet
         open={isOpen}
@@ -107,7 +90,6 @@ export function usePhotoPick({
             onReady(ready);
           },
           announce,
-          // Cancel in W3 (round 28 #5): the step closes, nothing is kept.
           () => {
             close(announce);
           },
@@ -124,10 +106,8 @@ export function usePhotoPick({
 export const PHOTO_STEP_LABEL = "Check the blur";
 
 /**
- * The kicker when taking a photo off fails — a garment's on Edit and Y,
- * an entry's on D: the state still true, in round 28 #13's words (was
- * "Photo kept"). Normal case, because the band's capitals come from its
- * CSS and the status line reads this too. One constant for the closet and
- * the feed, so neither can stop saying what the other says.
+ * The kicker when taking a photo off fails, shared by the closet and the feed.
+ * Normal case: the band's CSS does the capitals, and the status line reads
+ * this too.
  */
-export const PHOTO_STILL_ON = "Photo still on";
+export const PHOTO_STILL_ON = "Photo not removed";

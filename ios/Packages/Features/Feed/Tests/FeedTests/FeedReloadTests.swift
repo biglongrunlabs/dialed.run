@@ -44,16 +44,71 @@ final class FeedReloadTests {
   @Test func `a page closed while the feed is being read has it read again`() async {
     source.answer(page("1"))
     let model = model()
-    source.during { [source] in
-      await model.reload()
+    let closed = source.meanwhile { [source] in
       source.answer(page("2"))
+      await model.reload()
     }
     await model.appear()
+    await closed.value
     #expect(source.asked == [nil, nil])
     #expect(tiles(model).map(\.id) == ["2"])
     #expect(!model.isLoading)
     await model.refresh()
     #expect(source.asked.count == 3)
+  }
+
+  @Test func `pulled down while it is being read, it is read again with its photos`() async throws {
+    source.answer(page("1", next: "a"))
+    source.answer(page("2"), after: "a")
+    let model = model()
+    await model.appear()
+    await model.showMore()
+    source.answer(FeedPage(posts: [post(photos: ["p"])], next: "a", following: 1))
+    let pull = source.meanwhile { await model.refresh() }
+    await model.reload()
+    await pull.value
+    // As many pages as were shown, and then only the first.
+    #expect(source.asked == [nil, "a", nil, "a", nil])
+    let photo = try #require(tiles(model).first?.photo)
+    _ = try await model.photo(photo)
+    await model.reload()
+    _ = try await model.photo(photo)
+    #expect(source.photos == 1)
+  }
+
+  @Test func `two who ask while it is being read share the next read`() async {
+    source.answer(page("1"))
+    let model = model()
+    let asked = source.meanwhile {
+      async let one: Void = model.reload()
+      async let other: Void = model.reload()
+      _ = await (one, other)
+    }
+    await model.appear()
+    await asked.value
+    #expect(source.asked == [nil, nil])
+  }
+
+  @Test func `a read that was called off is made on the next visit`() async {
+    source.answer(page("1"))
+    let model = model()
+    await model.appear()
+    source.fail(CancellationError())
+    await model.reload()
+    source.answer(page("2"))
+    await model.appear()
+    #expect(tiles(model).map(\.id) == ["2"])
+    await model.appear()
+    #expect(source.asked.count == 3)
+  }
+
+  @Test func `coming back while it is being read asks nothing more`() async {
+    source.answer(page("1"))
+    let model = model()
+    let back = source.meanwhile { await model.appear() }
+    await model.appear()
+    await back.value
+    #expect(source.asked == [nil])
   }
 
   @Test func `a page asked for while the feed is read again stays`() async {

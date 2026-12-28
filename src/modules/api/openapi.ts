@@ -81,9 +81,6 @@ A schema where JSON Schema lets one stand: an object, or `true` or `false`.
 */
 type Node = z.core.JSONSchema._JSONSchema;
 
-/**
-What the assembler reads of any row.
-*/
 interface Documented {
   readonly id: string;
   /**
@@ -132,9 +129,6 @@ interface Reference {
   readonly $ref: string;
 }
 
-/**
-Names a component and answers the reference to it.
-*/
 type Define = (name: string, schema: JsonSchema) => Reference;
 
 /**
@@ -154,9 +148,7 @@ interface Parameter {
 }
 
 /**
- * What a token's row answers a caller that keeps its last answer: the
- * tag a 200 carries, the header that sends it back, and the 304 that
- * answers it when the answer is the same.
+ * The tag a tagged answer carries (`isTagged`), on its 200 and its 304.
  */
 const ETAG_HEADERS = {
   ETag: {
@@ -335,9 +327,6 @@ function frameProblems(row: DocumentedRow): readonly ApiProblemCode[] {
   }
 }
 
-/**
-What a row's operation asks for: nothing, a personal token, or a session's bearer.
-*/
 function securityOf(
   scheme: DocumentedRow["scheme"],
 ): readonly Readonly<Record<string, readonly string[]>>[] {
@@ -418,9 +407,6 @@ function answerSchema(schema: z.ZodType, metadata: WordsAndNames): JsonSchema {
   );
 }
 
-/**
-One schema or a list of them, each through `open`.
-*/
 function through(child: Node[], open: (node: Node) => Node): Node[];
 function through(
   child: Node | Node[],
@@ -606,9 +592,6 @@ function component(name: string, schema: z.ZodType, into: Into): Reference {
   return into.define(name, opened(into.answer(schema), name, into.define));
 }
 
-/**
-A row's 200 body: its media type and its schema.
-*/
 interface Answer {
   readonly mediaType: string;
   readonly schema: unknown;
@@ -701,7 +684,7 @@ function responsesOf(
         status,
         {
           description: ofStatus.join(", "),
-          ...(ofStatus.includes("RATE_LIMITED") && {
+          ...(status === 429 && {
             headers: RETRY_AFTER_HEADERS,
           }),
           content: {
