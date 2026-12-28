@@ -18,7 +18,7 @@ type Tab = Awaited<ReturnType<typeof callTabNow>>;
 The Call tab, as the wire writes it.
 */
 export function callOf(tab: Tab): WireCall {
-  const { header, pieces, paragraph, whyNot } = tab.view;
+  const { header, pieces, paragraph } = tab.view;
   const coverage = [...tab.coverage];
   if (tab.state === "count" && header.kind === "count") {
     const { title, remaining, noun } = header;
@@ -27,17 +27,17 @@ export function callOf(tab: Tab): WireCall {
   }
   if (tab.state === "call" && header.kind === "call") {
     const { state, day, at, usual, effort, reading, runners } = tab;
-    const { title, body, noForecast, verb } = header;
+    const { title, body, verb } = header;
     return {
       data: {
         state,
         title,
         body,
-        noForecast,
+        noForecast: tab.facts.noForecast,
         verb,
         pieces: [...pieces],
         paragraph,
-        whyNots: [...whyNot],
+        whyNots: [...tab.facts.whyNots],
         day,
         at,
         usual,

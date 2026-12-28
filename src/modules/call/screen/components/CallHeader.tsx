@@ -23,8 +23,13 @@ import {
   type CallTabAsk,
   type CallTime,
 } from "../../ask";
-import { words } from "../../evidence";
-import { clockWords, DAY_WORDS, effortLineWords, pillWords } from "../words";
+import {
+  clockWords,
+  DAY_WORDS,
+  effortLineWords,
+  pillWords,
+  SCREEN_WORDS,
+} from "../words";
 
 /**
  * The hour sheet's other times (Design 428): every quarter hour from
@@ -152,7 +157,7 @@ function EffortSegment({
     <div data-part="effort">
       <ChoiceList
         name="call-effort"
-        legend={words.effort.text}
+        legend={SCREEN_WORDS.effort}
         isLegendHeading
         options={effortSchema.options}
         optionLabels={effortWords}
@@ -200,11 +205,11 @@ function HourSheet({
     other: listedOther(at),
   }));
   return (
-    <Sheet open onClose={onClose} label={words.sheetTitle.text}>
+    <Sheet open onClose={onClose} label={SCREEN_WORDS.sheetTitle}>
       <div className="flex flex-col gap-6">
         <ChoiceList
           name="call-day"
-          legend={words.day.text}
+          legend={SCREEN_WORDS.day}
           options={CALL_DAYS}
           optionLabels={DAY_WORDS}
           optionStep="xs"
@@ -230,7 +235,7 @@ function HourSheet({
           }}
           className={`target w-full ${INK_PILL}`}
         >
-          {words.showHour.text}
+          {SCREEN_WORDS.showHour}
         </button>
       </div>
     </Sheet>
@@ -259,16 +264,16 @@ function TimeRows({
   return (
     <ChoiceList<TimeChoice>
       name="call-time-choice"
-      legend={words.time.text}
+      legend={SCREEN_WORDS.time}
       options={
         usual === undefined
           ? TIME_CHOICES.filter((choice) => choice !== "usual")
           : TIME_CHOICES
       }
       optionLabels={{
-        usual: words.usual.text,
-        now: words.now.text,
-        other: words.otherTime.text,
+        usual: SCREEN_WORDS.usual,
+        now: SCREEN_WORDS.now,
+        other: SCREEN_WORDS.otherTime,
       }}
       optionStep="sm"
       optionNotes={
@@ -281,12 +286,12 @@ function TimeRows({
               },
             }
       }
-      optionHints={isTomorrow ? { now: words.todayOnly.text } : undefined}
+      optionHints={isTomorrow ? { now: SCREEN_WORDS.todayOnly } : undefined}
       optionUnavailable={isTomorrow ? ["now"] : undefined}
       optionAside={{
         other: (
           <Select
-            aria-label={words.otherTime.text}
+            aria-label={SCREEN_WORDS.otherTime}
             value={picked.choice === "other" ? picked.other : NO_CHOICE}
             onChange={(event) => {
               const time = OTHER_TIMES.find(
@@ -296,7 +301,7 @@ function TimeRows({
                 pick({ ...picked, choice: "other", other: time });
             }}
           >
-            <option value={NO_CHOICE}>{words.pick.text}</option>
+            <option value={NO_CHOICE}>{SCREEN_WORDS.pick}</option>
             {OTHER_TIMES.map((option) => (
               <option key={option} value={option}>
                 {clockWords(option, isUtc)}

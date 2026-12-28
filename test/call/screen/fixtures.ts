@@ -1,15 +1,17 @@
 /**
  * One Call per state of screen B2, each a `CallResult` put through the
- * real `b2View`: the screen's tests draw what the view
+ * real `b2View` and `screenFacts`: the screen's tests draw what the view
  * model gives and type no view by hand. The results are built by hand, on
  * the evidence tests' builders, and modelled on Round 62's boards.
  */
 import type { TempUnit } from "../../../src/lib/contracts";
 import type { CallResult } from "../../../src/modules/call/contract";
 import { b2View, type B2View } from "../../../src/modules/call/evidence";
+import { screenFacts } from "../../../src/modules/call/screen";
+import type { ScreenFacts } from "../../../src/modules/call/screen/facts";
 import { names, piece, result } from "../evidence/fixtures";
 
-const NAMES = names({
+export const NAMES = names({
   zip: "Merino half-zip",
   tee: "tee",
   tights: "Winter tights",
@@ -28,10 +30,12 @@ const NAMES = names({
 export interface Drawn {
   result: CallResult;
   view: B2View;
+  facts: ScreenFacts;
 }
 
 export function drawnFrom(call: CallResult, unit: TempUnit = "f"): Drawn {
-  return { result: call, view: b2View(call, { unit, names: NAMES }) };
+  const view = b2View(call, { unit, names: NAMES });
+  return { result: call, view, facts: screenFacts(call, view, NAMES) };
 }
 
 // The 0 °C band, 32–41° to a runner reading °F.
@@ -75,7 +79,7 @@ const KIT = [ZIP, TIGHTS, BEANIE, SOCKS];
 
 /**
  * The pieces the kit left out, one a group, best first in an order that
- * is not the closet's group order: the view has to put them in it.
+ * is not the closet's group order: the screen has to put them in it.
  */
 const LEFT_OUT = [
   piece("racers", "shoes"),

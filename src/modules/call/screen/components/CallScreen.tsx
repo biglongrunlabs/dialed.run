@@ -2,14 +2,9 @@ import { Link } from "@tanstack/react-router";
 import type { JSX, ReactNode } from "react";
 
 import { Mono, Spoken, WeatherAttribution } from "../../../../ui";
-import {
-  type B2Header,
-  type B2View,
-  type CallReading,
-  type Line,
-  words,
-} from "../../evidence";
-import { tagWords } from "../words";
+import type { B2Header, B2View, CallReading, Line } from "../../evidence";
+import type { ScreenFacts } from "../facts";
+import { SCREEN_WORDS, tagWords } from "../words";
 import { CallCount } from "./CallCount";
 import { DrawnLine, WhenLine } from "./DrawnLine";
 import { KitParagraph, KitPieces } from "./KitPieces";
@@ -34,15 +29,12 @@ export interface CallScreenSlots {
 
 interface CallScreenProps {
   view: B2View;
+  facts: ScreenFacts;
   /**
   Below the threshold the screen draws the count alone, and fills no slot.
   */
   slots?: CallScreenSlots | undefined;
   hasVerdicts?: boolean | undefined;
-  /**
-  Whether the runner has a place to ask a forecast for, on a Call.
-  */
-  hasPlace?: boolean | undefined;
   reading?: CallReading | undefined;
 }
 
@@ -50,8 +42,7 @@ type CallHeader = Extract<B2Header, { kind: "call" }>;
 
 /**
  * Screen B2, the Call's answer, in its four states, over the view model
- * (`b2View`), which carries every fact its boards draw but one: whether
- * the runner has a place (`hasPlace`).
+ * (`b2View`) and the facts the boards need beside it (`screenFacts`):
  *
  * - **the Call**, confident or probable (Round 62, "B2 probable"): the
  *   hour line, the verb, the confidence chip, the kit, the hi-viz
@@ -64,7 +55,7 @@ type CallHeader = Extract<B2Header, { kind: "call" }>;
  * - **below the threshold** (C0b): the count alone.
  *
  * It formats nothing and decides no wording: every string is the view's
- * or the evidence table's (`words`). Each part is absent when the
+ * or a Round 62 or 63 ruling's (`SCREEN_WORDS`). Each part is absent when the
  * view has nothing for it; none is hidden by state. So C1b and C0a carry
  * no paragraph because the engine has no sentence there, and why-nots show
  * wherever the view offers one.
@@ -79,9 +70,9 @@ type CallHeader = Extract<B2Header, { kind: "call" }>;
  */
 export function CallScreen({
   view,
+  facts,
   slots,
   hasVerdicts,
-  hasPlace,
   reading,
 }: Readonly<CallScreenProps>): JSX.Element {
   const { header } = view;
@@ -92,14 +83,15 @@ export function CallScreen({
     <div data-part="call" className="flex flex-col gap-6">
       <CallTop
         header={header}
-        hasPlace={hasPlace}
+        noForecast={facts.noForecast}
+        hasPlace={facts.hasPlace}
         when={slots?.when}
         reading={reading}
       />
       <KitPieces pieces={view.pieces} />
       <KitParagraph text={view.paragraph} />
       {slots?.sameConditions}
-      <WhyNots rows={view.whyNot} />
+      <WhyNots rows={facts.whyNots} />
     </div>
   );
 }
@@ -131,29 +123,28 @@ interface Qualifier {
  */
 function CallTop({
   header,
+  noForecast,
   hasPlace,
   when,
   reading,
 }: Readonly<{
   header: CallHeader;
+  noForecast: Line | undefined;
   /**
-  `CallScreen`'s: with none, the no-forecast note says why.
+  `ScreenFacts`' `hasPlace`: none, and the no-forecast note says why.
   */
   hasPlace: boolean | undefined;
   when: ReactNode;
   reading: CallReading | undefined;
 }>): JSX.Element {
-  if (header.noForecast !== undefined) {
+  if (noForecast !== undefined) {
     return (
       <CallHeading
         verb={header.verb}
-        qualifier={{ text: words.noForecast.text, isBorrowed: false }}
+        qualifier={{ text: SCREEN_WORDS.noForecast, isBorrowed: false }}
         when={when}
       >
-        <NoForecastNote
-          chip={header.noForecast}
-          isPlaceless={hasPlace === false}
-        />
+        <NoForecastNote chip={noForecast} isPlaceless={hasPlace === false} />
       </CallHeading>
     );
   }
@@ -290,7 +281,7 @@ function NoForecastNote({
   return (
     <div data-part="no-forecast" className="flex flex-col gap-2">
       <p className="m-0 text-body text-quiet">
-        {isPlaceless ? words.noPlaceBody.text : words.noForecastBody.text}
+        {isPlaceless ? SCREEN_WORDS.noPlaceBody : SCREEN_WORDS.noForecastBody}
       </p>
       {isPlaceless ? <AddPlace /> : undefined}
       <ConfidenceChip line={chip} />

@@ -36,6 +36,7 @@ import {
   type CallTabView,
   type CoverageRung,
   type RunnersMatched,
+  screenFacts,
 } from "../screen";
 import type { CallTabAsk } from "../ask";
 import { callHour, usualStart } from "./hour";
@@ -130,6 +131,7 @@ export async function callTab(
     return {
       state: "count",
       view,
+      facts: screenFacts(bare, view, names),
       coverage,
       hasVerdicts:
         half.history.length > 0 || (await hasAnyVerdict(coreDb(), userId)),
@@ -162,6 +164,10 @@ export async function callTab(
   return {
     state: "call",
     view,
+    facts: {
+      ...screenFacts(result, view, names),
+      hasPlace: place !== undefined,
+    },
     coverage,
     day: hour.day,
     at: hour.at,
@@ -169,7 +175,6 @@ export async function callTab(
     isUtc: homeZone === undefined || homeZone === "UTC",
     effort,
     unit: units.temp,
-    hasPlace: place !== undefined,
     reading: callReading(conditions, units),
     runners: await runnersAt(conditions, userId, deps),
   };

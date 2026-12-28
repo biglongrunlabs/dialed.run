@@ -3,8 +3,8 @@ import type { JSX } from "react";
 import { counted } from "../../../../lib/counted";
 import { Bracketed, Mono, Spoken, WeatherAttribution } from "../../../../ui";
 import type { CoverageRung } from "../view";
-import { words } from "../../evidence";
 import { ListCaption } from "./ListCaption";
+import { SCREEN_WORDS } from "../words";
 
 /**
  * YOUR COVERAGE on the Call tab (Round 69, 363.5): K's ladder, rungs
@@ -24,7 +24,7 @@ export function CoverageRungs({
   if (rungs.length === 0) return undefined;
   return (
     <section data-part="coverage" className="flex flex-col">
-      <ListCaption>{words.coverage.text}</ListCaption>
+      <ListCaption>{SCREEN_WORDS.coverage}</ListCaption>
       <ul role="list" className="m-0 flex list-none flex-col p-0">
         {rungs.map((rung) => (
           <Rung key={rung.bandFloorC} rung={rung} />
@@ -45,7 +45,7 @@ function Rung({ rung }: Readonly<{ rung: CoverageRung }>): JSX.Element {
       </span>
       {rung.verdicts === 0 ? (
         <Mono step="xs" className="text-muted">
-          {words.noneYet.text}
+          {SCREEN_WORDS.noneYet}
         </Mono>
       ) : (
         <Bracketed step="xs">

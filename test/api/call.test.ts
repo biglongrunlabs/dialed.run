@@ -35,6 +35,7 @@ function countTab(): Extract<CallTabView, { state: "count" }> {
       pieces: [],
       whyNot: [],
     },
+    facts: { whyNots: [] },
     coverage,
     hasVerdicts: true,
   };
@@ -47,13 +48,16 @@ function callTab(): Extract<CallTabView, { state: "call" }> {
       header: {
         kind: "call",
         title: line("15 runs in band"),
-        noForecast: line("over 15 runs"),
         body: line("borrowed"),
         verb: "Wear this",
       },
       pieces: [{ pieceId, name: "Tee", line: line("dialed twice") }],
       paragraph: "It is dark.",
-      whyNot: [{ pieceId, question: "Why not the vest?", answer: "Warm." }],
+      whyNot: [pieceId],
+    },
+    facts: {
+      noForecast: line("over 15 runs"),
+      whyNots: [{ pieceId, question: "Why not the vest?", answer: "Warm." }],
     },
     coverage,
     day: "tomorrow",
@@ -62,7 +66,6 @@ function callTab(): Extract<CallTabView, { state: "call" }> {
     isUtc: true,
     effort: "easy",
     unit: "c",
-    hasPlace: true,
     reading: { feels: line("Feels 2°"), air: line("Air 5°") },
     runners: { runners: 9, dialed: 7, windowDays: 3 },
   };

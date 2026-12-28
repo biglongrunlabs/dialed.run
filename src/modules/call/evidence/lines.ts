@@ -10,8 +10,7 @@ import { fill } from "./words";
 import { words } from "./words-data";
 
 /**
-A measured line both ways: `shown` as the page draws it, which is without
-slot brackets (Round 62, 364.1), and `said` as a screen reader says it.
+A measured line both ways: `shown` with its brackets drawn, `said` without.
 */
 export interface Line {
   shown: string;

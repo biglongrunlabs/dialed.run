@@ -56,11 +56,11 @@ function countTab(hasVerdicts = true, counted = 0): CallTabView {
 function callTabView(
   overrides: Partial<Extract<CallTabView, { state: "call" }>> = {},
 ): CallTabView {
-  const { view } = drawnFrom(probableCall());
+  const { view, facts } = drawnFrom(probableCall());
   return {
     state: "call",
     view,
-    hasPlace: true,
+    facts,
     coverage: RUNGS,
     day: "tomorrow",
     at: "06:15",

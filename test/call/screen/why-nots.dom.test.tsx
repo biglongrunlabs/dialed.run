@@ -20,7 +20,7 @@ const QUESTIONS = [
 ];
 
 function rows(count = QUESTIONS.length) {
-  return drawnFrom(probableCall()).view.whyNot.slice(0, count);
+  return drawnFrom(probableCall()).facts.whyNots.slice(0, count);
 }
 
 /**

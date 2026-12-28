@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import type { PieceFact } from "../../../src/modules/call/contract";
+import { factLine } from "../../../src/modules/call/evidence/lines";
 import { fill } from "../../../src/modules/call/evidence/words";
 import { words } from "../../../src/modules/call/evidence/words-data";
 
@@ -37,9 +39,6 @@ describe("words", () => {
       "answerRankedNoForecast",
       "answerDialedOnly",
       "answerDialedBoth",
-      "noPlaceBody",
-      "whyNotOne",
-      "whyNotMany",
     ]);
   });
 
@@ -55,7 +54,6 @@ describe("words", () => {
       "coldRuns",
       "air",
       "confident",
-      "probableAllRuns",
       "borrowed",
       "sourceClimate",
       "bestGuess",
@@ -64,37 +62,10 @@ describe("words", () => {
       "wearThis",
       "probablyWear",
       "whyNotQuestion",
-      "noForecast",
-      "noForecastBody",
-      "whyNot",
-      "more",
-      "verdictsCounted",
-      "noneCounted",
-      "coverage",
-      "noneYet",
-      "runnersTitle",
-      "runnersDialed",
-      "lastThreeDays",
-      "lastTwoWeeks",
-      "title",
-      "effort",
-      "effortLine",
-      "logRun",
-      "today",
-      "tomorrow",
-      "sheetTitle",
-      "day",
-      "time",
-      "now",
-      "usual",
-      "otherTime",
-      "todayOnly",
-      "pick",
-      "showHour",
     ]);
   });
 
-  it("lists the spoken forms of the drawn lines", () => {
+  it("gives every drawn line a spoken form with no brackets", () => {
     const said = keysBy("said");
     expect(said).toEqual([
       "pieceDialedSaid",
@@ -106,65 +77,61 @@ describe("words", () => {
       "noVerdictsSaid",
       "confidentSaid",
       "probableSaid",
-      "probableAllRunsSaid",
     ]);
-  });
-
-  it("types no slot bracket, since the Call draws none (Round 62, 364.1)", () => {
-    for (const [key, word] of Object.entries(words)) {
-      expect(word.text, key).not.toMatch(/[[\]]/);
+    for (const key of said) {
+      const text = words[key as keyof typeof words].text;
+      expect(text).not.toMatch(/[[\]]/);
     }
   });
 
-  it("holds the screen's words as Rounds 62, 63, 69 and 71 and the owner give them", () => {
-    const from = Object.keys(words).indexOf("noForecast");
-    expect(
-      Object.fromEntries(
-        Object.entries(words)
-          .slice(from)
-          .map(([key, word]) => [key, word.text]),
-      ),
-    ).toStrictEqual({
-      noForecast: "No forecast",
-      noForecastBody:
-        "There's no forecast for this hour, so this Call comes from all your runs.",
-      noPlaceBody:
-        "We don't know where you run, so there's no forecast. This Call comes from all your runs.",
-      whyNot: "Why not",
-      more: "{count} more",
-      whyNotOne: "why-not",
-      whyNotMany: "why-nots",
-      verdictsCounted: "{counted} of {threshold} verdicts counted",
-      noneCounted:
-        "Verdicts count on runs with conditions. Yours so far have none.",
-      coverage: "Your verdicts by temperature",
-      noneYet: "None yet",
-      runnersTitle: "Runners in these conditions",
-      runnersDialed: "{dialed} of {runners} dialed",
-      lastThreeDays: "Last 3 days",
-      lastTwoWeeks: "Last 2 weeks",
-      title: "The Call",
-      effort: "Effort",
-      effortLine:
-        "Dress lighter for harder runs: a workout feels about {step} warmer.",
-      logRun: "Log a run",
-      today: "Today",
-      tomorrow: "Tomorrow",
-      sheetTitle: "When",
-      day: "Day",
-      time: "Time",
-      now: "Now",
-      usual: "Usual",
-      otherTime: "Other time",
-      todayOnly: "Today only",
-      pick: "Pick",
-      showHour: "Show this hour",
-    });
+  it("brackets every measured shown form and no said one", () => {
+    const facts: readonly PieceFact[] = [
+      { kind: "personal-piece", pieceId: "a", bandFloorC: 5, dialed: 1, of: 2 },
+      {
+        kind: "personal-flag",
+        pieceId: "a",
+        bandFloorC: 5,
+        flag: "too_much",
+        times: 2,
+      },
+      {
+        kind: "personal-flag",
+        pieceId: "a",
+        bandFloorC: 5,
+        flag: "not_enough",
+        times: 1,
+      },
+      {
+        kind: "cohort-share",
+        group: "tops",
+        rung: "zone",
+        bandFloorC: 5,
+        groupRunners: 5,
+        bandRunners: 6,
+      },
+      {
+        kind: "cohort-share",
+        group: "tops",
+        rung: "everyone",
+        bandFloorC: 5,
+        groupRunners: 5,
+        bandRunners: 6,
+      },
+      { kind: "estimate", pieceId: "a", range: { highC: 9 } },
+    ];
+    for (const unit of ["f", "c"] as const) {
+      for (const fact of facts) {
+        const line = factLine(fact, unit);
+        expect(line?.shown).toContain("[");
+        expect(line?.shown).toContain("]");
+        expect(line?.said).not.toMatch(/[[\]]/);
+      }
+    }
   });
 
   it("fills every slot, however often it appears", () => {
     expect(fill("pieceDialed", { dialed: "8", of: "9", band: "41–50°" })).toBe(
-      "DIALED 8 OF 9 · 41–50°",
+      "DIALED [8 OF 9] · [41–50°]",
     );
     expect(fill("noVerdicts", {})).toBe("NO VERDICTS YET");
   });
