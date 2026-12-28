@@ -11,6 +11,7 @@ import {
   spanSaid,
   timeOfDay,
 } from "../../../../lib/dates";
+import { ControlRefusal } from "../../../../lib/control-refusal";
 import { whileFresh } from "../../../../lib/seen-revision";
 import {
   Bracketed,
@@ -25,7 +26,7 @@ import {
 import type { CeilingReading, HoldCause } from "../../../safety/limits";
 import type { DeskToday, SkippedOperator } from "../desk";
 import { DeskShell } from "./DeskShell";
-import type { GaveUpJob } from "../gave-up";
+import type { GaveUpJob, RetryOutcome } from "../gave-up";
 
 /**
  * Today (Operator Screens D0). Its numbers come from `todayCounts`, which
@@ -172,7 +173,7 @@ const BARE = "cursor-pointer py-2 text-muted";
 
 type Retry = (input: {
   data: { id: string; step: "again" | "extract"; tries: number };
-}) => Promise<unknown>;
+}) => Promise<RetryOutcome>;
 type Drop = (input: {
   data: { id: string; tries: number };
 }) => Promise<unknown>;
@@ -356,7 +357,7 @@ function GaveUp({
   const action = useControlAction<[Press]>({
     kicker: "Still here",
     action: async ({ id, control, tries }) => {
-      await whileFresh(
+      const outcome = await whileFresh<unknown>(
         () =>
           control === "drop"
             ? drop({ data: { id, tries } })
@@ -365,6 +366,13 @@ function GaveUp({
           void onChanged();
         },
       );
+      // Re-run extraction did nothing: there is no stored page, or it can't
+      // be read, or it is another product's (#2289; owner, 2026-12-25).
+      if (outcome === "no-page") {
+        throw new ControlRefusal(
+          "The stored page can't be used for this product. Re-fetch it.",
+        );
+      }
       await onChanged();
     },
   });

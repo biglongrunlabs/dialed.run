@@ -57,6 +57,7 @@ import {
 import { settleOwedEmail } from "../../ops/owed-email";
 import {
   CONFIRM_PURPOSES,
+  claimedPurpose,
   emailLinkSpend,
   emailLinkWrite,
   issueEmailLink,
@@ -343,7 +344,15 @@ export type Landing =
       readonly email: string;
     }
   | { readonly state: "used" }
-  | { readonly state: "expired" };
+  | {
+      readonly state: "expired";
+      /**
+       * A change link that ran out or was replaced: the next one is asked for on the
+       * account's email page, not Au4, which writes to the address the
+       * account still has (#2287).
+       */
+      readonly purpose?: "change";
+    };
 
 const EXPIRED: Landing = { state: "expired" };
 const USED: Landing = { state: "used" };
@@ -399,9 +408,13 @@ async function linkStanding(
   now: number,
 ): Promise<Standing> {
   const link = await readEmailLink(db, token, CONFIRM_PURPOSES);
-  if (link === undefined) return { landing: EXPIRED };
+  const ranOut: Landing =
+    claimedPurpose(token) === "change"
+      ? { state: "expired", purpose: "change" }
+      : EXPIRED;
+  if (link === undefined) return { landing: ranOut };
   if (link.usedAt !== undefined) return { landing: USED };
-  if (link.expiresAt <= now) return { landing: EXPIRED };
+  if (link.expiresAt <= now) return { landing: ranOut };
   const current = await firstColumnWhere(
     db,
     user,
@@ -416,7 +429,7 @@ async function linkStanding(
     link.purpose === "verify"
       ? current !== link.email
       : await hasRowWhere(db, user, user.email, eq(user.email, link.email));
-  return isStale ? { landing: EXPIRED } : { link, current };
+  return isStale ? { landing: ranOut } : { link, current };
 }
 
 /**

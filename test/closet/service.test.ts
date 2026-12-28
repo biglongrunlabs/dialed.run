@@ -1,5 +1,5 @@
 import { eq, inArray } from "drizzle-orm";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import {
   outfitEntries,
@@ -9,7 +9,7 @@ import {
   userProfiles,
   wardrobeItems,
 } from "../../src/db/schema-core";
-import { primaryCoreDb } from "../../src/env";
+import { env, primaryCoreDb } from "../../src/env";
 import { newUlid } from "../../src/lib/ids";
 import {
   createOrGetBrand,
@@ -159,6 +159,22 @@ describe("delete, worn or not (owner's ruling, task 122)", () => {
     );
   });
 
+  it("answers a second Delete as done, and owes nothing more (#2275)", async () => {
+    const userId = newUlid();
+    const item = await createItem(db(), userId, {
+      category: "top",
+      name: "Gone shirt",
+    });
+    await deleteItem(db(), userId, item.id);
+    const batch = vi.spyOn(env.DIALED_CORE, "batch");
+    try {
+      await deleteItem(db(), userId, item.id);
+      expect(batch).not.toHaveBeenCalled();
+    } finally {
+      batch.mockRestore();
+    }
+  });
+
   it("takes a worn piece out of every kit, and leaves the entries and verdicts", async () => {
     const userId = newUlid();
     const client = db();
@@ -240,9 +256,8 @@ describe("cross-user authorization", () => {
     await expect(retireItem(db(), intruder, item.id)).rejects.toBeInstanceOf(
       NotFoundError,
     );
-    await expect(deleteItem(db(), intruder, item.id)).rejects.toBeInstanceOf(
-      NotFoundError,
-    );
+    // A Delete does not say whose it is: it answers as one already done.
+    await deleteItem(db(), intruder, item.id);
 
     // Untouched by the denied calls.
     const stillOwned = await getOwnedItem(db(), owner, item.id);

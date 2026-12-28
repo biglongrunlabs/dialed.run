@@ -163,7 +163,7 @@ views {
 
         **Guard: the idempotency key, once more.** The key is looked for again just before the file is stored, so a repeat whose first import has landed by then stores nothing and answers that import.
 
-        A Garmin import enters here, without the count: each activity imports once.
+        A Garmin import enters here, without the count: each activity imports once, and is fetched again only if its import failed.
       '''
       navigateTo importStory
     }

@@ -1246,6 +1246,63 @@ describe("A1: the parsed card", () => {
     expect(screen.queryByText(/Wrong time\?/u)).toBeNull();
   });
 
+  it("follows the run's zone when it arrives after the card, over a time typed on the old clock (#2273)", async () => {
+    // The weather brings the run's own zone. Until then the card reads the
+    // runner's home zone, two hours behind.
+    const user = setupUser();
+    const retime = vi
+      .fn<Retime>()
+      .mockResolvedValueOnce("refused")
+      .mockResolvedValue("moved");
+    const getOutcome = vi.fn<GetOutcome>(
+      parsed({ clockZone: "America/Los_Angeles" }),
+    );
+    await renderWithRouter(form({ getOutcome, retime }));
+    await user.upload(dropInput(), gpx());
+    await user.click(
+      await screen.findByRole("button", { name: "4:04 AM Change" }),
+    );
+    const typedIn = screen.getByLabelText("Start time");
+    expect(typedIn).toHaveValue("04:04");
+    await user.clear(typedIn);
+    await user.type(typedIn, "04:10");
+    expect(typedIn).toHaveValue("04:10");
+
+    // A refused move reads the run again, now with its zone.
+    getOutcome.mockImplementation(parsed());
+    await user.click(screen.getByRole("button", { name: "Get weather" }));
+
+    await screen.findByText(/The start time is 6:04 AM/u);
+    const field = screen.getByLabelText("Start time");
+    expect(field).toHaveValue("06:04");
+    await user.click(screen.getByRole("button", { name: "Get weather" }));
+    await waitFor(() => {
+      expect(retime).toHaveBeenCalledTimes(2);
+    });
+    expect(retime.mock.calls[1]?.[0].data.startedAt).toBe(SAT_MORNING);
+  });
+
+  it("names the corrected start when Change is opened again (#2273)", async () => {
+    const user = setupUser();
+    const retime = vi.fn<Retime>(() => Promise.resolve("moved"));
+    await renderWithRouter(form({ getOutcome: parsed(), retime }));
+    await user.upload(dropInput(), gpx());
+    await user.click(
+      await screen.findByRole("button", { name: "6:04 AM Change" }),
+    );
+    const field = screen.getByLabelText("Start time");
+    await user.clear(field);
+    await user.type(field, "07:34");
+    await user.click(screen.getByRole("button", { name: "Get weather" }));
+
+    await user.click(
+      await screen.findByRole("button", { name: "7:34 AM Changed" }),
+    );
+
+    expect(screen.getByText(/The start time is 7:34 AM/u)).toBeVisible();
+    expect(screen.getByLabelText("Start time")).toHaveValue("07:34");
+  });
+
   it("moves the start on the run's own clock, and says CHANGED when the weather comes", async () => {
     const user = setupUser();
     const retime = vi.fn<Retime>(() => Promise.resolve("moved"));

@@ -104,6 +104,9 @@ export function RunnerSearch({
     setPrefix(value);
     const trimmed = value.trim();
     latest.current = trimmed;
+    // The last search's failure goes with it, a cleared box's too: there
+    // is nothing left to try again (#2276).
+    setFailed(undefined);
     if (trimmed.length === 0) {
       setResults([]);
       setSearched(undefined);
@@ -112,7 +115,6 @@ export function RunnerSearch({
       return;
     }
     setPending(true);
-    setFailed(undefined);
     // The breathing label is drawn for the eye; this is the reader's.
     setSaid(SEARCHING);
     try {

@@ -68,7 +68,7 @@ import { nowSeconds } from "../../../lib/now";
 import { changedSinceLoaded } from "../../../lib/seen-revision";
 import { guarded } from "../../../lib/sql/batch-guard";
 import { emailDebt } from "../../email";
-import { notificationInsert } from "../../notifications";
+import { notificationRaise } from "../../notifications";
 import { keyRow, keyedTarget } from "../../ops/create-keys";
 import { oweOutbox } from "../../ops/outbox";
 import { purgePublicPages } from "../../ops/public-web";
@@ -132,7 +132,7 @@ import { Uncounted } from "../../ops/limits";
 
 /**
  * The handle every writer here shares: drizzle's own default schema type,
- * which is what `notificationInsert` takes.
+ * which is what `notificationRaise` takes.
  */
 type Db = ReturnType<typeof drizzle<Record<string, never>>>;
 
@@ -492,7 +492,9 @@ async function authorNotice(
     ),
   );
   return {
-    statement: notificationInsert(db, {
+    // Raised, not inserted: what was put back can be taken down again, and
+    // the first notice, long read, would swallow the second (#2289).
+    statement: notificationRaise(db, {
       userId: target.ownerId,
       kind: "content_removed",
       subjectId: input.subjectId,

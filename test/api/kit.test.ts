@@ -226,7 +226,8 @@ describe("GET /v1/runs/{runId}/suggested-kit", () => {
     const { userId, bearer } = await signedIn();
     const before = await makeRun({ userId, lat: 2, lng: 2 });
     await makeManualBand(before, 7, "damp");
-    await makeEntry({ userId, runId: before });
+    const tee = await makeItem({ userId });
+    await makeEntry({ userId, runId: before, itemIds: [tee] });
     const runId = await makeRun({ userId, lat: 2, lng: 2 });
     await makeManualBand(runId, 7, "damp");
     expect(

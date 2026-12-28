@@ -428,12 +428,24 @@ export function VerdictForm({
     chosenTags: tags,
   });
 
+  /**
+   * The answer stands still while Log it is saving it, so what the receipt
+   * shows is what was sent (#2275).
+   */
+  function whileAnswering(change: () => void): void {
+    if (!form.pending) change();
+  }
+
   function setFlag(itemId: string, flag: ItemFlagChoice): void {
-    setFlags((prev) => ({ ...prev, [itemId]: flag }));
+    whileAnswering(() => {
+      setFlags((prev) => ({ ...prev, [itemId]: flag }));
+    });
   }
 
   function toggleTag(tag: EntryTag): void {
-    setTags((prev) => toggledIn(prev, tag));
+    whileAnswering(() => {
+      setTags((prev) => toggledIn(prev, tag));
+    });
   }
 
   // A3b's answer, the sheet's and the page's: A3's own, not a copy.
@@ -504,7 +516,11 @@ export function VerdictForm({
               <VerdictRow
                 verdict={verdict}
                 isLocked={isLocked}
-                onChoose={setVerdict}
+                onChoose={(value) => {
+                  whileAnswering(() => {
+                    setVerdict(value);
+                  });
+                }}
               />
               <FieldMessage name="verdict" error={form.fieldErrors.verdict} />
             </fieldset>
@@ -531,7 +547,11 @@ export function VerdictForm({
               effort={effort.effort}
               watchRpe={effort.watchRpe}
               readOnly={isLocked}
-              onPick={effort.pick}
+              onPick={(next) => {
+                whileAnswering(() => {
+                  effort.pick(next);
+                });
+              }}
             />
 
             {isLocked ? (
@@ -541,7 +561,11 @@ export function VerdictForm({
                 <AudiencePicker
                   audience={audience}
                   isVerified={isVerified}
-                  onChange={setAudience}
+                  onChange={(next) => {
+                    whileAnswering(() => {
+                      setAudience(next);
+                    });
+                  }}
                   field={form.field}
                   privateLine={privateLine}
                 />

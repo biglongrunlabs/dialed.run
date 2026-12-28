@@ -342,15 +342,15 @@ function WeatherFor({
 function StartTimeRow({
   form,
   time,
-  fileSaid,
+  startsAt,
   onTime,
 }: Readonly<{
   form: ReturnType<typeof useRetimeForm>;
   time: string;
-  fileSaid: string;
+  startsAt: string;
   onTime: (time: string) => void;
 }>): JSX.Element {
-  const hint = `The start time is ${fileSaid}. Change it if your watch's clock was off.`;
+  const hint = `The start time is ${startsAt}. Change it if your watch's clock was off.`;
   const error = form.fieldErrors.time;
   const field = form.field("time");
   return (
@@ -522,10 +522,19 @@ export function ParsedCard({
   // zone read here, or this card and the runs list could disagree.
   const zone = run.clockZone;
   const [isRetiming, setIsRetiming] = useState(false);
-  const [time, setTime] = useState(timeOfDay(run.startedAt, zone));
   const [movedTo, setMovedTo] = useState<number | undefined>();
+  // What the runner typed, if anything. Otherwise the field follows the
+  // start as the card shows it: the run's own zone can arrive with its
+  // weather, after the card has (#2273). What was typed on another zone's
+  // clock goes when the zone does: it named a different moment.
+  const [typed, setTyped] = useState<{ text: string; zone: typeof zone }>();
   const [noWeatherFor, setNoWeatherFor] = useState<string | undefined>();
   const shownStartedAt = movedTo ?? run.startedAt;
+  // A run's zone can be missing, so "nothing typed" is asked first.
+  const time =
+    typed !== undefined && typed.zone === zone
+      ? typed.text
+      : timeOfDay(shownStartedAt, zone);
   const form = useRetimeForm({
     run,
     shownStartedAt,
@@ -534,6 +543,7 @@ export function ParsedCard({
     on: {
       moved: (startedAt) => {
         setMovedTo(startedAt);
+        setTyped(undefined);
         setNoWeatherFor(undefined);
         setIsRetiming(false);
         onRetimed();
@@ -586,8 +596,10 @@ export function ParsedCard({
             <StartTimeRow
               form={form}
               time={time}
-              fileSaid={runClockLabel(run.startedAt, zone)}
-              onTime={setTime}
+              startsAt={clock}
+              onTime={(text) => {
+                setTyped({ text, zone });
+              }}
             />
           ) : undefined}
         </div>

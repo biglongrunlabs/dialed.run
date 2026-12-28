@@ -1916,6 +1916,46 @@ describe("VerdictForm: what happens after saving", () => {
     );
   });
 
+  it("holds the answer still while it is saving, so the receipt shows what was sent (#2275)", async () => {
+    const user = userEvent.setup();
+    const saving = Promise.withResolvers<string>();
+    const submitVerdict = vi.fn<
+      (input: { data: Record<string, unknown> }) => Promise<unknown>
+    >(() => saving.promise);
+    await renderWithRouter(
+      form({
+        entry: { items: [item("01JTEMA0000000000000000000", "Houdini")] },
+        submitVerdict,
+      }),
+    );
+    await user.click(screen.getByRole("radio", { name: "Dialed" }));
+    await user.click(screen.getByRole("button", { name: "Log it" }));
+    await waitFor(() => {
+      expect(submitVerdict).toHaveBeenCalledTimes(1);
+    });
+
+    await user.click(screen.getByRole("radio", { name: "Way cold" }));
+    const chafed = screen.getByRole("button", { name: "chafed" });
+    await user.click(chafed);
+    await user.click(screen.getByRole("radio", { name: "Race" }));
+    await user.click(screen.getByRole("radio", { name: /^Private/u }));
+    expect(screen.getByRole("radio", { name: "Dialed" })).toBeChecked();
+    expect(screen.getByRole("radio", { name: /^Shared/u })).toBeChecked();
+    const sheet = await openSpecifics(user);
+    await user.click(within(sheet).getByRole("radio", { name: "Too much" }));
+    expect(within(sheet).getByRole("radio", { name: "Fine" })).toBeChecked();
+    await user.keyboard("{Escape}");
+
+    saving.resolve("saved");
+    await screen.findByText(
+      "Logged. The Call can't use this run without weather.",
+    );
+
+    expect(screen.getByRole("radio", { name: "Dialed" })).toBeChecked();
+    expect(screen.getByRole("radio", { name: "Race" })).not.toBeChecked();
+    expect(chafed).toHaveAttribute("aria-pressed", "false");
+  });
+
   it("holds the answer read-only once it is noted, without dropping it from the tab order", async () => {
     // Read-only, not `disabled`: accessibility rule 07 bans taking a
     // control out of the tab order, and a receipt is for reading.

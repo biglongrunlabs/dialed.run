@@ -242,6 +242,33 @@ describe("/takedown", () => {
     expect(part("form")).toBeNull();
   });
 
+  it("resends the same request under its key, and a corrected one under its own (#2288)", async () => {
+    const request = vi
+      .fn<RequestFn>()
+      .mockRejectedValue(new TypeError("offline"));
+    await renderWithRouter(
+      <TakedownRequest siteKey={undefined} request={request} />,
+    );
+    const user = userEvent.setup();
+    await fillIn(user);
+    const keyOf = (call: number) =>
+      request.mock.calls[call]?.[0].data.idempotencyKey;
+    const press = async (name: string, sent: number) => {
+      await user.click(await screen.findByRole("button", { name }));
+      await waitFor(() => {
+        expect(request).toHaveBeenCalledTimes(sent);
+      });
+    };
+    await press("Send the request", 1);
+    await press("Try again", 2);
+    expect(keyOf(1)).toBe(keyOf(0));
+
+    await user.type(screen.getByLabelText("Link to the image"), "2");
+    await press("Send the request", 3);
+    expect(keyOf(2)).toStrictEqual(A_KEY);
+    expect(keyOf(2)).not.toBe(keyOf(0));
+  });
+
   it("sends the poster's username as a handle, its @ and case forgiven (round 37 #59g)", async () => {
     const request = vi
       .fn<RequestFn>()
