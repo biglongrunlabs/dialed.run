@@ -215,6 +215,34 @@ describe("the cron heartbeat", () => {
     expect(rows[0]?.lastRunAt).toBeLessThanOrEqual(nowSeconds() + 5);
   });
 
+  it("runs the firing's steps when the heartbeat cannot be written, and reports it (#1337)", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(nothing);
+    await coreDb().run(
+      sql`CREATE TRIGGER refuse_heartbeat BEFORE INSERT ON cron_checkpoints WHEN NEW.cron_name = 'weather-retry' BEGIN SELECT RAISE(ABORT, 'heartbeat refused'); END`,
+    );
+    onTestFinished(async () => {
+      await coreDb().run(sql`DROP TRIGGER IF EXISTS refuse_heartbeat`);
+    });
+    const { reporter, checkIns } = recordingReporter();
+    const sweepExports = vi.fn().mockResolvedValue(undefined);
+
+    await handleScheduled({ cron: "0 * * * *" } as ScheduledController, {
+      reporter,
+      upkeep: { sweepExports },
+    });
+
+    expect(sweepExports).toHaveBeenCalledTimes(1);
+    expect(checkIns.map((checkIn) => checkIn.status)).toStrictEqual([
+      "in_progress",
+      "ok",
+    ]);
+    expect(error).toHaveBeenCalledWith(
+      expect.stringContaining("sentry-disabled"),
+      { surface: "cron-heartbeat", cron: "0 * * * *" },
+      expect.any(Error),
+    );
+  });
+
   it("runs the weather retry on its own schedule and finds nothing to say", async () => {
     // The hourly cron reports through `runs.weather_status`, not through
     // the digest, so its outcome carries no anomalies — which is a claim

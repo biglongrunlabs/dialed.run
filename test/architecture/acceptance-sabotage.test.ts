@@ -14,12 +14,10 @@ import { RefusedError, registryOf, runSpec } from "../../acceptance/dsl";
  * given. Anything else (a TypeError from a sabotage driver missing a
  * port) would pass this test for the wrong reason.
  */
-const registry = registryOf(
-  import.meta.glob("../../acceptance/specs/**/*.accept.ts", {
-    eager: true,
-    import: "default",
-  }),
-);
+const SPECS = import.meta.glob("../../acceptance/specs/**/*.accept.ts", {
+  eager: true,
+  import: "default",
+});
 
 function isTheSpecsOwnFailure(error: unknown): boolean {
   return (
@@ -42,19 +40,22 @@ async function failureOf(run: Promise<void>): Promise<unknown> {
 
 describe("the acceptance specs can fail", () => {
   it("finds the specs", () => {
-    expect(registry.length).toBeGreaterThanOrEqual(5);
+    expect(registryOf(SPECS).length).toBeGreaterThanOrEqual(5);
   });
 
   for (const [name, driver] of [
     ["null", nullDriver],
     ["refusing", refusingDriver],
   ] as const) {
-    it.each(registry.map((each) => [each.title, each] as const))(
+    it.each(Object.entries(SPECS))(
       `%s: fails against the ${name} driver`,
-      async (_title, each) => {
-        expect(await failureOf(runSpec(each, driver, expect))).toSatisfy(
-          isTheSpecsOwnFailure,
-        );
+      async (path, made) => {
+        const registry = registryOf({ [path]: made });
+        for (const each of registry) {
+          expect(await failureOf(runSpec(each, driver, expect))).toSatisfy(
+            isTheSpecsOwnFailure,
+          );
+        }
       },
     );
   }

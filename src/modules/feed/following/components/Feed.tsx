@@ -400,7 +400,7 @@ function FollowingEmpty({
         <button
           type="button"
           onClick={onConditions}
-          className="target cursor-pointer border-none bg-transparent p-0 text-left text-body font-bold text-ink underline underline-offset-4"
+          className="target -my-3 cursor-pointer border-none bg-transparent px-0 py-3 text-left text-body font-bold text-ink underline underline-offset-4"
         >
           what people wore in your conditions
         </button>

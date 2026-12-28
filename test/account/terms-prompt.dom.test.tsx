@@ -173,6 +173,8 @@ describe("TermsPrompt · never accepted (round 29 #6)", () => {
     const logOut = screen.getByRole("button", { name: "Log out" });
     expect(logOut).not.toHaveClass("rounded-pill");
     expect(logOut).toHaveClass("target", "underline", "text-ink");
+    // Its 44 target adds no height to the sentence's line (#1587).
+    expect(logOut).toHaveClass("-my-3", "py-3");
     expect(logOut.closest("p")).toHaveTextContent(/^Rather not\?/u);
     const account = screen.getByRole("link", { name: "your account" });
     expect(account).toHaveAttribute("href", "/account/sign-in");

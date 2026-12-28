@@ -199,6 +199,7 @@ function CodeActions({
         <Mono step="xs" className="text-quiet">
           Revoked
         </Mono>
+        {/* line-target -- the row it replaces, Copy link and Revoke, is 44 tall, so the list keeps its place */}
         <button
           type="button"
           className="target font-semibold text-ink underline"

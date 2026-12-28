@@ -108,6 +108,7 @@ async function groundOf(page: Page, selector: string): Promise<string> {
 
 test("the log flow at the desk: A1 in one column; A2 and A3 with a read-only rail beside the step", async ({
   page,
+  afterwards,
 }) => {
   const seeded: Seeded = {
     userId: await userIdOf("verdict"),
@@ -115,6 +116,8 @@ test("the log flow at the desk: A1 in one column; A2 and A3 with a read-only rai
     itemIds: [],
     entryIds: [],
   };
+  afterwards(() => unseed(seeded));
+
   const itemId = await seedItem(seeded, "Rail half-zip", "top");
   const kitless = await seedRun(seeded, {
     observed: true,
@@ -127,68 +130,62 @@ test("the log flow at the desk: A1 in one column; A2 and A3 with a read-only rai
   });
   const entryId = await seedEntry(seeded, judged, [itemId]);
 
-  try {
-    await page.setViewportSize(DESK);
+  await page.setViewportSize(DESK);
 
-    // A1: the parsed card, its conditions and the action in one column.
-    await page.goto("/runs/new");
-    await hydrated(page);
-    await page.setInputFiles('[data-part="drop-zone"] input[type="file"]', {
-      name: "rail_run.gpx",
-      mimeType: "application/gpx+xml",
-      buffer: gpx(1_770_000_000, 6),
-    });
-    await expect(page.locator('[data-slot="parsed-card"]')).toBeVisible({
-      timeout: 20_000,
-    });
-    await expectOneColumn(page);
-    // On a phone the foot line stays centred (R62·340.2).
-    await page.setViewportSize(PHONE);
-    const words = await noFileWords(page);
-    expect((words.left + words.right) / 2).toBeCloseTo(PHONE.width / 2, 0);
-    await page.setViewportSize(DESK);
+  // A1: the parsed card, its conditions and the action in one column.
+  await page.goto("/runs/new");
+  await hydrated(page);
+  await page.setInputFiles('[data-part="drop-zone"] input[type="file"]', {
+    name: "rail_run.gpx",
+    mimeType: "application/gpx+xml",
+    buffer: gpx(1_770_000_000, 6),
+  });
+  await expect(page.locator('[data-slot="parsed-card"]')).toBeVisible({
+    timeout: 20_000,
+  });
+  await expectOneColumn(page);
+  // On a phone the foot line stays centred (R62·340.2).
+  await page.setViewportSize(PHONE);
+  const words = await noFileWords(page);
+  expect((words.left + words.right) / 2).toBeCloseTo(PHONE.width / 2, 0);
+  await page.setViewportSize(DESK);
 
-    await page.goto(`/feed/attach/${kitless}`);
-    await hydrated(page);
-    await expectRailBeside(page, "form, [data-slot='header']");
-    // A1 to A2 doesn't jump: both columns start at the group's left.
-    const next = await page
-      .locator('[data-slot="primary-action"]')
-      .boundingBox();
-    expect(next?.x).toBe(GROUP_LEFT);
-    // A2's header is the title line at the desk too, on the page's ground.
-    const deskGround = await groundOf(page, "html");
-    expect(await groundOf(page, "[data-slot='header']")).toBe(deskGround);
+  await page.goto(`/feed/attach/${kitless}`);
+  await hydrated(page);
+  await expectRailBeside(page, "form, [data-slot='header']");
+  // A1 to A2 doesn't jump: both columns start at the group's left.
+  const next = await page.locator('[data-slot="primary-action"]').boundingBox();
+  expect(next?.x).toBe(GROUP_LEFT);
+  // A2's header is the title line at the desk too, on the page's ground.
+  const deskGround = await groundOf(page, "html");
+  expect(await groundOf(page, "[data-slot='header']")).toBe(deskGround);
 
-    // …and both are still the ink block on the phone: `--ground` is the
-    // night-run ink that `ground-ink` sets (ui/tokens.css).
-    const ink = await page
-      .locator("html")
-      .evaluate((element) =>
-        getComputedStyle(element).getPropertyValue("--night-run").trim(),
-      );
-    expect(ink).not.toBe(deskGround);
-    await page.setViewportSize(PHONE);
-    expect(await groundOf(page, "[data-slot='header']")).toBe(ink);
-    await page.setViewportSize(DESK);
-
-    await page.goto(`/feed/verdict/${entryId}`);
-    await hydrated(page);
-    await expectRailBeside(page, "form");
-    await expect(page.locator('[data-part="rail"]')).toContainText(
-      "Rail half-zip",
+  // …and both are still the ink block on the phone: `--ground` is the
+  // night-run ink that `ground-ink` sets (ui/tokens.css).
+  const ink = await page
+    .locator("html")
+    .evaluate((element) =>
+      getComputedStyle(element).getPropertyValue("--night-run").trim(),
     );
-    // "The ink header becomes the title line" (round 25, DS0 bend 4): at
-    // the desk the header stands on the page's own ground, not on ink.
-    expect(await groundOf(page, "[data-slot='header']")).toBe(
-      await groundOf(page, "html"),
-    );
+  expect(ink).not.toBe(deskGround);
+  await page.setViewportSize(PHONE);
+  expect(await groundOf(page, "[data-slot='header']")).toBe(ink);
+  await page.setViewportSize(DESK);
 
-    // The phone never had these cards, and A3's header is ink there.
-    await page.setViewportSize(PHONE);
-    await expect(page.locator('[data-part="rail"]')).toBeHidden();
-    expect(await groundOf(page, "[data-slot='header']")).toBe(ink);
-  } finally {
-    await unseed(seeded);
-  }
+  await page.goto(`/feed/verdict/${entryId}`);
+  await hydrated(page);
+  await expectRailBeside(page, "form");
+  await expect(page.locator('[data-part="rail"]')).toContainText(
+    "Rail half-zip",
+  );
+  // "The ink header becomes the title line" (round 25, DS0 bend 4): at
+  // the desk the header stands on the page's own ground, not on ink.
+  expect(await groundOf(page, "[data-slot='header']")).toBe(
+    await groundOf(page, "html"),
+  );
+
+  // The phone never had these cards, and A3's header is ink there.
+  await page.setViewportSize(PHONE);
+  await expect(page.locator('[data-part="rail"]')).toBeHidden();
+  expect(await groundOf(page, "[data-slot='header']")).toBe(ink);
 });

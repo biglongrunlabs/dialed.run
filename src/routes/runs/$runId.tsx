@@ -1,5 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 
+import { requireSession } from "../../modules/auth/functions";
 import { viewerUnitsQuery } from "../../modules/feed/functions";
 import { BelledLayout } from "../../modules/notifications/components/BelledLayout";
 import { bellStateFn } from "../../modules/notifications/functions";
@@ -18,6 +19,7 @@ import { beforeItsEntry, runOrNotFound } from "../../modules/runs/client";
 import { Page } from "../../ui";
 
 export const Route = createFileRoute("/runs/$runId")({
+  beforeLoad: ({ location }) => requireSession(location),
   loader: async ({ params }) => {
     const [run, units, bell, removals] = await Promise.all([
       getRunSummaryFn({ data: { runId: params.runId } }),

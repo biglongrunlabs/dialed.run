@@ -546,6 +546,7 @@ model {
   cf.app.safety.reports -[imports]-> cf.app.ops.createKeys
   cf.app.safety.reports -[imports]-> cf.app.ops.limits
   cf.app.safety.reports -[imports]-> cf.app.ops.outbox
+  cf.app.safety.reports -[imports]-> cf.app.ops.sentry
   cf.app.safety.reports -[imports]-> cf.app.safety.limits
   cf.app.safety.reports -[imports]-> cf.app.safety.notices
   cf.app.safety.reports -[imports]-> cf.app.safety.review

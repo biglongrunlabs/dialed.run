@@ -546,9 +546,13 @@ export async function legalPageLoader(slug: LegalSlug) {
  * `/account/terms`' loader (ACC-6): the prompt's view, or home for anyone
  * with nothing to accept.
  */
-export async function termsPromptLoader() {
+export async function termsPromptLoader({
+  parentMatchPromise,
+}: {
+  parentMatchPromise: Promise<unknown>;
+}) {
   const view = await termsPromptQuery();
-  homeIfNothingToSay(view);
+  await homeIfNothingToSay(view, parentMatchPromise);
   return view;
 }
 
