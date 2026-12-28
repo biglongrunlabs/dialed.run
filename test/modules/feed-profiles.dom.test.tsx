@@ -1610,6 +1610,21 @@ describe("RunnerSearch", () => {
     expect(screen.getByRole("status")).toHaveTextContent(/^$/u);
   });
 
+  it("takes a failed search's band away with the search, when the box is cleared (#2276)", async () => {
+    const user = userEvent.setup();
+    await renderFeedScreen(
+      searchScreen(() => Promise.reject(new TypeError("offline"))),
+    );
+    const box = screen.getByLabelText("Search by username");
+    await user.type(box, "A");
+    await screen.findByText("Didn't load");
+
+    await user.clear(box);
+
+    expect(screen.queryByText("Didn't load")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+  });
+
   it("goes quiet again when the box is cleared, whitespace and all", async () => {
     const user = userEvent.setup();
     const found = vi.fn(() => Promise.resolve(results("ana")));

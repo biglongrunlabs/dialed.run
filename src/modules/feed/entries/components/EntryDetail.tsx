@@ -91,6 +91,21 @@ export interface EntryDetailProps {
   noticeBand: typeof NoticeBandShape;
 }
 
+/**
+ * Whether the page is asking for the entry's verdict. Showing the prompt
+ * spends it, so the page read again (a photo deleted, a preloaded page
+ * catching up) says it is not owed: it stays for this visit all the same,
+ * until the verdict is there (#2276).
+ */
+function useShouldAsk(
+  entry: Readonly<Pick<Entry, "id" | "verdict">>,
+  isOwed: boolean,
+): boolean {
+  const [askedOn, setAskedOn] = useState<string | undefined>();
+  if (isOwed && askedOn !== entry.id) setAskedOn(entry.id);
+  return askedOn === entry.id && entry.verdict === undefined;
+}
+
 export function EntryDetail(props: Readonly<EntryDetailProps>) {
   const {
     entry,
@@ -119,6 +134,8 @@ export function EntryDetail(props: Readonly<EntryDetailProps>) {
   useEffect(() => {
     if (shouldPromptVerdict) void recordPrompted({ data: { entryId } });
   }, [shouldPromptVerdict, entryId, recordPrompted]);
+
+  const isAsking = useShouldAsk(entry, shouldPromptVerdict);
 
   const isOwn = viewerId === entry.userId;
   const tags = tagsOf(entry.tags);
@@ -182,9 +199,9 @@ export function EntryDetail(props: Readonly<EntryDetailProps>) {
         onNoneLeft={heading.restore}
       />
 
-      <RunStrip entry={entry} units={units} showBadge={!shouldPromptVerdict} />
+      <RunStrip entry={entry} units={units} showBadge={!isAsking} />
 
-      {shouldPromptVerdict ? (
+      {isAsking ? (
         <Link
           data-part="verdict-prompt"
           to="/feed/verdict/$entryId"

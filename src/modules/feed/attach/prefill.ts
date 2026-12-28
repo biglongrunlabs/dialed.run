@@ -4,9 +4,14 @@
  * run is read at its worst hour (D-165). `nearestMatch` is the one notion of
  * "nearest conditions", and the verdict backlog uses it too.
  */
-import { eq } from "drizzle-orm";
+import { and, eq, exists } from "drizzle-orm";
+import type { DrizzleD1Database } from "drizzle-orm/d1";
 
-import { outfitEntryItems } from "../../../db/schema-core";
+import {
+  outfitEntries,
+  outfitEntryItems,
+  wardrobeItems,
+} from "../../../db/schema-core";
 import { coreDb } from "../../../env";
 import { precipClassOf } from "../../../lib/contracts/temperature";
 import {
@@ -90,12 +95,37 @@ export function nearestMatch<T extends HistoryEntry>(
   return best;
 }
 
+/**
+ * The pieces of past kits that a new kit may still hold: the save refuses
+ * a retired or deleted one (#2242).
+ */
+function wearablePieces(database: DrizzleD1Database) {
+  return database
+    .select({ itemId: outfitEntryItems.itemId })
+    .from(outfitEntryItems)
+    .innerJoin(
+      wardrobeItems,
+      and(
+        eq(wardrobeItems.id, outfitEntryItems.itemId),
+        eq(wardrobeItems.retired, false),
+      ),
+    );
+}
+
+/**
+ * The nearest past kit with something in it still to wear. One whose every
+ * piece is retired or deleted is passed over: A2 drew it as an empty Most
+ * likely card, and That's it then asked for a piece (#2275).
+ */
 export async function nearestPriorEntry(
   userId: string,
   currentConditions: Conditions,
 ): Promise<PrefillCandidate | undefined> {
   const database = coreDb();
-  const own = await recentOwnEntries(database, userId);
+  const stillWearable = wearablePieces(database).where(
+    eq(outfitEntryItems.entryId, outfitEntries.id),
+  );
+  const own = await recentOwnEntries(database, userId, exists(stillWearable));
   // Equivalent mutant: with no history `nearestMatch` finds nothing, and the
   // answer is undefined anyway. The return saves the zone read for a runner
   // with no entries, as on their first attach.
@@ -109,10 +139,9 @@ export async function nearestPriorEntry(
   const best = nearestMatch(own, observations, currentConditions);
   if (!best) return undefined;
 
-  const items = await database
-    .select({ itemId: outfitEntryItems.itemId })
-    .from(outfitEntryItems)
-    .where(eq(outfitEntryItems.entryId, best.entry.id));
+  const items = await wearablePieces(database).where(
+    eq(outfitEntryItems.entryId, best.entry.id),
+  );
 
   return {
     entryId: best.entry.id,

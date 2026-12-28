@@ -142,6 +142,33 @@ export async function startImport(
 }
 
 /**
+ * A failed import of the same Garmin activity lets go of it, so the
+ * activity's one place goes to the import being made (#2273). It made no
+ * run, and it would otherwise answer every later press with its failure.
+ * The cost, accepted: should the Desk retry the failed one after this and
+ * it land, its run says it came from a file, with no Garmin credit.
+ */
+function releasedActivity(
+  db: PrimaryCoreDb,
+  input: Readonly<Pick<StartImportInput, "userId" | "garminActivityId">>,
+) {
+  if (input.garminActivityId === undefined) return [];
+  return [
+    // batch-unguarded -- most activities have no failed import, and one still running keeps its place: the insert's unique index then refuses
+    db
+      .update(imports)
+      .set({ garminActivityId: sql`NULL` })
+      .where(
+        and(
+          eq(imports.userId, input.userId),
+          eq(imports.garminActivityId, input.garminActivityId),
+          eq(imports.status, "failed"),
+        ),
+      ),
+  ];
+}
+
+/**
  * The import's row, with its key's own row first in the batch when it has
  * one (kind `run_import`, design 325), so the key outlives the import and
  * a copy racing past the read above makes nothing. The id of the import a
@@ -176,6 +203,7 @@ async function insertedImport(
       keyRow(db, { ...keyed, targetId: row.id, while: sql`1` }),
       "import-key",
     ),
+    ...releasedActivity(db, input),
     insert,
   ]);
   if (made.ok) return undefined;
@@ -233,8 +261,9 @@ export type FileUpload =
 /**
  * A file a runner uploads: `startImport`, within `UPLOADS_PER_DAY` a
  * runner (SA-M29). A repeat of a submission returns its import and is not
- * counted again. A Garmin import calls `startImport` itself: each
- * activity imports once, so the picker is bounded already.
+ * counted again. A Garmin import calls `startImport` itself and is not
+ * counted: each activity lands once, and only one that failed can be
+ * fetched again (`releasedActivity`).
  *
  * The refusal is an answer, not an error: a thrown one reaches the form
  * as "We had a problem on our end", and this is the runner's to read.

@@ -1,4 +1,4 @@
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link, linkOptions, useNavigate } from "@tanstack/react-router";
 import { useCallback, useState } from "react";
 import type { JSX, ReactNode } from "react";
 
@@ -273,6 +273,38 @@ function NotificationItem({
 }
 
 /**
+Each target as the router's own typed link.
+*/
+function linkTo(target: NotificationTarget) {
+  switch (target.to) {
+    case "garment": {
+      return linkOptions({
+        to: "/closet/$itemId",
+        params: { itemId: target.itemId },
+      });
+    }
+    case "profile": {
+      return linkOptions({
+        to: "/feed/u/$handle",
+        params: { handle: target.handle },
+      });
+    }
+    case "own-profile": {
+      return linkOptions({ to: "/feed/me" });
+    }
+    case "run": {
+      return linkOptions({
+        to: "/runs/$runId",
+        params: { runId: target.runId },
+      });
+    }
+    case "upload": {
+      return linkOptions({ to: "/runs/new", search: { date: target.date } });
+    }
+  }
+}
+
+/**
  * Where a row goes (`notificationTarget`): the row's whole width is the
  * link, so its hit area is the row.
  */
@@ -285,46 +317,9 @@ function TargetLink({
   className: string;
   children: ReactNode;
 }>): JSX.Element {
-  switch (target.to) {
-    case "garment": {
-      return (
-        <Link
-          to="/closet/$itemId"
-          params={{ itemId: target.itemId }}
-          className={`target ${className}`}
-        >
-          {children}
-        </Link>
-      );
-    }
-    case "profile": {
-      return (
-        <Link
-          to="/feed/u/$handle"
-          params={{ handle: target.handle }}
-          className={`target ${className}`}
-        >
-          {children}
-        </Link>
-      );
-    }
-    case "own-profile": {
-      return (
-        <Link to="/feed/me" className={`target ${className}`}>
-          {children}
-        </Link>
-      );
-    }
-    case "upload": {
-      return (
-        <Link
-          to="/runs/new"
-          search={{ date: target.date }}
-          className={`target ${className}`}
-        >
-          {children}
-        </Link>
-      );
-    }
-  }
+  return (
+    <Link {...linkTo(target)} className={`target ${className}`}>
+      {children}
+    </Link>
+  );
 }

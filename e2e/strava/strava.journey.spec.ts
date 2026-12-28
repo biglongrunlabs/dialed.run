@@ -17,8 +17,9 @@
  *
  * **It needs Strava configured**: `STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET`,
  * `STRAVA_SUBSCRIPTION_ID` and `STRAVA_WEBHOOK_PATH_SECRET` in `.dev.vars`
- * (placeholders are enough —
- * nothing here reaches Strava). T1 draws nothing unconfigured, which is its
+ * (placeholders are enough:
+ * only the disconnect asks Strava, which refuses the made-up token; #2438
+ * is to answer it locally). T1 draws nothing unconfigured, which is its
  * rule. CI gains the three placeholders with task 125's CI change (owner,
  * 2026-09-26).
  *

@@ -1,5 +1,6 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 import { PostCard } from "../../src/modules/feed/following/components/PostCard";
@@ -418,6 +419,74 @@ describe("PostCard: Useful", () => {
       "5 Useful, a runner’s run, 2 hours ago",
     );
     expect(button).not.toHaveAttribute("aria-busy");
+  });
+
+  it("shows what the page reads next, over a press's own answer (#2276)", async () => {
+    // Marked on the run's own page while this card was kept: the feed read
+    // again brings the mark, and the press then takes it back.
+    const user = userEvent.setup();
+    const set = vi.fn<Setter>(({ data }) =>
+      Promise.resolve({ status: "set", useful: data.useful, count: 7 }),
+    );
+    const reads = [
+      { usefulCount: 2, viewerHasReacted: false },
+      { usefulCount: 3, viewerHasReacted: true },
+      { usefulCount: 3, viewerHasReacted: false },
+      { usefulCount: 3, viewerHasReacted: true },
+    ];
+    function Feed() {
+      const [read, setRead] = useState(0);
+      return (
+        <>
+          <button
+            type="button"
+            onClick={() => {
+              setRead(read + 1);
+            }}
+          >
+            Read again
+          </button>
+          <PostCard
+            item={feedItem({ entryId: "01A", ...reads[read] })}
+            units={MILES}
+            now={NOW}
+            setUseful={set}
+            onStatus={vi.fn()}
+          />
+        </>
+      );
+    }
+    await renderFeedScreen(<Feed />);
+    const readAgain = screen.getByRole("button", { name: "Read again" });
+
+    await user.click(readAgain);
+    await waitFor(() => {
+      expect(useful()).toHaveTextContent(/^♥3 Useful\[Noting\]$/u);
+    });
+    expect(useful()).toHaveAttribute("aria-pressed", "true");
+
+    await user.click(useful());
+    expect(set).toHaveBeenCalledWith({
+      data: { entryId: "01A", useful: false },
+    });
+    await waitFor(() => {
+      expect(useful()).toHaveTextContent(/^♥7 Useful\[Noting\]$/u);
+    });
+
+    // The mark alone moved: still a newer read than the press's.
+    await user.click(readAgain);
+    await waitFor(() => {
+      expect(useful()).toHaveTextContent(/^♥3 Useful\[Noting\]$/u);
+    });
+    expect(useful()).toHaveAttribute("aria-pressed", "false");
+
+    // Marked again elsewhere: the very read the press answered over, whose
+    // old answer stays gone.
+    await user.click(readAgain);
+    await waitFor(() => {
+      expect(useful()).toHaveAttribute("aria-pressed", "true");
+    });
+    expect(useful()).toHaveTextContent(/^♥3 Useful\[Noting\]$/u);
   });
 
   it("asks to take it back, and shows what the server then has", async () => {

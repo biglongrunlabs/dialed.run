@@ -164,6 +164,16 @@ export function ApiTokens(props: Readonly<ApiTokensProps>): JSX.Element {
   const close = (): void => {
     setOpen(undefined);
   };
+  /**
+   * A token is revoked and its sheet done with. Its row and Revoke are
+   * gone, so the list takes the focus. The ref is empty only once the page
+   * has gone, and ui's focusOnMount already skips that case.
+   */
+  const backToList = (sentence: string): void => {
+    close();
+    setSaid(sentence);
+    focusOnMount(listRef.current);
+  };
   const clock: Clock = { zone: viewer.homeZone, now: nowSeconds() };
 
   return (
@@ -226,7 +236,14 @@ export function ApiTokens(props: Readonly<ApiTokensProps>): JSX.Element {
           remake={async (token) => {
             await revokeOwn(revoke, token.id);
             await onChanged();
-            setOpen({ sheet: "create" });
+            if (props.hasPassword) {
+              setOpen({ sheet: "create" });
+              return;
+            }
+            // The link that made it is spent, and Create could only ask for
+            // a password this account has not got (#2286): back to the page,
+            // whose ask sends the next link.
+            backToList(revokedSentence(token.name, false));
           }}
           onDone={close}
         />
@@ -238,12 +255,7 @@ export function ApiTokens(props: Readonly<ApiTokensProps>): JSX.Element {
           revoke={revoke}
           onRevoked={async () => {
             await onChanged();
-            close();
-            setSaid(revokedSentence(open.token.name, open.isFromEmail));
-            // The row and its Revoke are gone: the list takes the focus.
-            // The ref is empty only once the page has gone, and ui's
-            // focusOnMount already skips that case.
-            focusOnMount(listRef.current);
+            backToList(revokedSentence(open.token.name, open.isFromEmail));
           }}
           onClose={close}
         />

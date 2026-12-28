@@ -1,4 +1,4 @@
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq, type SQL } from "drizzle-orm";
 import type { DrizzleD1Database } from "drizzle-orm/d1";
 
 import { outfitEntries, runs } from "../../../db/schema-core";
@@ -29,9 +29,13 @@ export interface OwnEntryRow {
   indoor: boolean;
 }
 
+/**
+`which` narrows the entries before the cap counts them.
+*/
 export function recentOwnEntries(
   database: DrizzleD1Database,
   userId: string,
+  which?: SQL,
 ): Promise<OwnEntryRow[]> {
   // fallow-ignore-next-line code-duplication -- fallow 3.34 matches drizzle's select/from/join/where grammar across tables; recentOwnEntries is the one read of a runner's last HISTORY_LIMIT entries; prefill.ts and entries.ts call it rather than copying it
   return database
@@ -49,7 +53,7 @@ export function recentOwnEntries(
     })
     .from(outfitEntries)
     .innerJoin(runs, eq(runs.id, outfitEntries.runId))
-    .where(eq(outfitEntries.userId, userId))
+    .where(and(eq(outfitEntries.userId, userId), which))
     .orderBy(desc(outfitEntries.createdAt))
     .limit(HISTORY_LIMIT);
 }

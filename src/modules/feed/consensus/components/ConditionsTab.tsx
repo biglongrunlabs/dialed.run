@@ -99,10 +99,12 @@ export function ConditionsTab({
   // does not prompt for the location again.
   const saved = useRef<Coords>(undefined);
   // The place's name, shown so a bare "Portland" cannot silently be the
-  // wrong one. The browser's own location has none.
-  const [placeName, setPlaceName] = useState(
-    home.coords === undefined ? undefined : home.cityLabel,
-  );
+  // wrong one. The browser's own location has none. Only a city saved here is
+  // state: `home`'s is read each time, or one changed in Settings would show
+  // its weather under the old name (#2276).
+  const [savedName, setSavedName] = useState<string | undefined>();
+  const homeName = home.coords === undefined ? undefined : home.cityLabel;
+  const placeName = savedName ?? homeName;
 
   const lookAt = useCallback(
     async (coords: Coords) => {
@@ -142,7 +144,7 @@ export function ConditionsTab({
         city={{ lookUpCity, saveCity, announce, saying }}
         onSaved={(city) => {
           saved.current = { lat: city.lat, lng: city.lng };
-          setPlaceName(city.cityLabel);
+          setSavedName(city.cityLabel);
           return lookAt(saved.current);
         }}
         onRetry={() => {

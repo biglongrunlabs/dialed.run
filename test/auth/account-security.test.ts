@@ -328,6 +328,11 @@ async function addressOf(userId: string): Promise<string | undefined> {
   return row?.email;
 }
 
+/**
+What a withdrawn change link answers: it has run out, and it was a change's.
+*/
+const RAN_OUT = { state: "expired", purpose: "change" };
+
 describe("an open change-email link, once the password changes hands", () => {
   const next = ["a", "replaced", "long", "passphrase"].join("-");
 
@@ -344,7 +349,7 @@ describe("an open change-email link, once the password changes hands", () => {
     );
 
     expect(reset.status).toBe(200);
-    expect(await confirmEmail(db, link)).toStrictEqual({ state: "expired" });
+    expect(await confirmEmail(db, link)).toStrictEqual(RAN_OUT);
     expect(await addressOf(userId)).toBe(email);
     expect(await confirmEmail(db, theirs)).toMatchObject({
       state: "confirmed",
@@ -363,7 +368,7 @@ describe("an open change-email link, once the password changes hands", () => {
       }),
     ).toStrictEqual({ status: "changed" });
 
-    expect(await confirmEmail(db, link)).toStrictEqual({ state: "expired" });
+    expect(await confirmEmail(db, link)).toStrictEqual(RAN_OUT);
     expect(await addressOf(check.userId)).toBe(before);
   });
 
@@ -408,7 +413,7 @@ describe("an open change-email link, once the password changes hands", () => {
     const response = await auth.handler(post("revoke-sessions", {}, cookie));
 
     expect(response.status).toBe(200);
-    expect(await confirmEmail(db, link)).toStrictEqual({ state: "expired" });
+    expect(await confirmEmail(db, link)).toStrictEqual(RAN_OUT);
     expect(await addressOf(userId)).toBe(email);
   });
 });
