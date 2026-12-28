@@ -61,13 +61,14 @@ import {
 } from "../../safety/rules";
 import { requireOwned, requireOwner } from "../../../lib/sql/owned";
 import { allowedLinksOf, typeWordOf } from "../../closet";
+import { captureException } from "../../ops/sentry";
 import { runEffortStatement } from "../../runs/writes";
 import { newUlid } from "../../../lib/ids";
 import { bandFloorC } from "../../../lib/contracts/temperature";
 import {
   type Conditions,
+  conditionsOrNone,
   observationsForEntries,
-  observationsForRuns,
   entryHalfStatement,
   recentOwnEntries,
 } from "../conditions";
@@ -978,6 +979,7 @@ export async function getEntryDetail(
   entryId: string,
   // fallow-ignore-next-line code-duplication -- the same four-line read of two different entities; merging would couple an entry's detail to a profile's
   viewerId: string | undefined,
+  report: typeof captureException = captureException,
 ): Promise<EntryDetail | undefined> {
   const database = db();
   // Through the one visibility rule (task 128): the owner sees their own
@@ -1071,7 +1073,11 @@ export async function getEntryDetail(
   // Their own run's weather may be what they just set, so it is never read
   // from a replica that lags (#2248). Anyone else may read a stale one.
   if (isOwner) pinPrimary("weather");
-  const observations = await observationsForRuns([run]);
+  const observations = await conditionsOrNone(
+    [run],
+    { entryId: entry.id, surface: "entry-detail-conditions" },
+    report,
+  );
 
   return {
     id: entry.id,

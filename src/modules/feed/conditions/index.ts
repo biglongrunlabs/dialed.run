@@ -4,9 +4,10 @@
  */
 export {
   conditionsAt,
+  conditionsOrNone,
+  entryConditionsOrNone,
   nowReadingFor,
   observationsForEntries,
-  observationsForRuns,
   type Conditions,
   type NowReading,
 } from "./conditions";

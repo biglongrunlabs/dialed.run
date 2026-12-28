@@ -28,10 +28,11 @@ import { firstRowWhere } from "../../../lib/sql/keyed-read";
 import { lookUpHandle } from "../../account/handles";
 import { publicRotation } from "../../closet";
 import { firstPublishedPhotos, publicPageHeaders } from "../../ops/public-web";
+import { captureException } from "../../ops/sentry";
 import { runnerInStanding, worldVisibleEntry } from "../../safety/rules";
 
 import {
-  observationsForRuns,
+  conditionsOrNone,
   type Conditions,
   countWhere,
   unitsFor,
@@ -88,6 +89,7 @@ export function publicClosetShown(): SQL | undefined {
 export async function publicProfileRead(
   handle: string,
   isAll: boolean,
+  report: typeof captureException = captureException,
 ): Promise<PublicProfileRead | undefined> {
   const database = coreDb();
   const found = await lookUpHandle(database, handle);
@@ -112,7 +114,7 @@ export async function publicProfileRead(
     profile: {
       handle: runner.username,
       kitCount,
-      kits: await shapedRows(database, kits, runner.timeZone, units),
+      kits: await shapedRows(database, kits, runner, units, report),
       ...(rotation !== undefined && { rotation }),
     },
     runnerId: runner.userId,
@@ -164,11 +166,16 @@ type KitRow = Awaited<ReturnType<typeof kitRowsOf>>[number];
 async function shapedRows(
   database: Database,
   rows: readonly KitRow[],
-  runnerZone: string | null,
+  runner: Readonly<{ userId: string; timeZone: string | null }>,
   units: Units,
+  report: typeof captureException,
 ): Promise<PublicKitRow[]> {
   const [observed, photos] = await Promise.all([
-    observationsForRuns(rows.map((row) => row.run)),
+    conditionsOrNone(
+      rows.map((row) => row.run),
+      { runnerId: runner.userId, surface: "public-profile-conditions" },
+      report,
+    ),
     firstPublishedPhotos(
       database,
       rows.map((row) => row.entryId),
@@ -178,7 +185,7 @@ async function shapedRows(
     shapedRow(
       row,
       { conditions: observed.get(row.run.id), photo: photos.get(row.entryId) },
-      runnerZone,
+      runner.timeZone,
       units,
     ),
   );
