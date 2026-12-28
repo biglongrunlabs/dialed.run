@@ -1,6 +1,7 @@
-views {
+views '4. The closet and its products' {
   dynamic view enrichmentStory {
     title 'A product link becomes the product\'s specs'
+    order 3
 
     include
       runner with {
@@ -169,6 +170,7 @@ views {
 
   dynamic view enrichmentExtraction {
     title 'The page is fetched, kept and read'
+    order 4
 
     include
       cf.coreDb with {
@@ -283,9 +285,12 @@ views {
       navigateTo enrichmentStory
     }
   }
+}
 
+views '4. The closet and its products / When a step is lost' {
   dynamic view enrichmentRecovery {
     title 'When an enrichment step is lost'
+    order 2
 
     include
       cf.coreDb with {

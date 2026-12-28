@@ -11,6 +11,7 @@ import {
   readAudit,
   storiesIn,
   viewFactsIn,
+  viewPlacesIn,
 } from "../../scripts/diagrams/model";
 
 const SOURCE = [
@@ -353,6 +354,85 @@ describe("elementsIn", () => {
         description: "Does a thing",
       },
       { id: "b", kind: "e", title: "b", technology: "", description: "" },
+    ]);
+  });
+});
+
+const PLACED = [
+  "specification {",
+  "  element e",
+  "}",
+  "model {",
+  "  a = e",
+  "  b = e",
+  "  a -> b",
+  "}",
+  "views '1. Start' {",
+  "  view index {",
+  "    title 'The system'",
+  "    order 1",
+  "    description 'See [[view:told]], then [[view:told|again]]'",
+  "    include *",
+  "    include a with {",
+  "      navigateTo told",
+  "    }",
+  "  }",
+  "}",
+  "views '2. Flows / Lost' {",
+  "  dynamic view told {",
+  "    title 'It is told'",
+  "    order 4",
+  "    a -> b 'asks' {",
+  "      navigateTo retold",
+  "    }",
+  "  }",
+  "}",
+  "views {",
+  "  dynamic view retold {",
+  "    b -> a",
+  "  }",
+  "  view loose {",
+  "    include b",
+  "  }",
+  "}",
+].join("\n");
+
+describe("viewPlacesIn", () => {
+  it("reads each view's folders, its order and every kind of link", async () => {
+    const likec4 = await LikeC4.fromSource(PLACED, { logger: false });
+
+    const places = await viewPlacesIn(likec4);
+
+    expect(places.toSorted((a, b) => a.id.localeCompare(b.id))).toStrictEqual([
+      {
+        id: "index",
+        folders: ["1. Start"],
+        order: 1,
+        links: ["told", "told", "told"],
+      },
+      { id: "loose", folders: [], order: undefined, links: [] },
+      { id: "retold", folders: [], order: undefined, links: [] },
+      {
+        id: "told",
+        folders: ["2. Flows", "Lost"],
+        order: 4,
+        links: ["retold"],
+      },
+    ]);
+  });
+});
+
+describe("a view in a folder", () => {
+  it("keeps its own title for the recording and the audit", async () => {
+    const likec4 = await LikeC4.fromSource(PLACED, { logger: false });
+
+    const facts = await viewFactsIn(likec4);
+    const audited = await auditViewsIn(likec4, () => "flows/x.c4");
+
+    expect(facts.find((view) => view.id === "told")?.title).toBe("It is told");
+    expect(audited.map((view) => view.title)).toStrictEqual([
+      "It is told",
+      "retold",
     ]);
   });
 });

@@ -1,6 +1,7 @@
-views {
+views '6. The runner\'s account and data' {
   dynamic view readApiStory {
     title 'A runner\'s own script reads their runs from the read API'
+    order 6
 
     include
       runner with {
