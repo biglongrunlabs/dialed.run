@@ -1,7 +1,8 @@
 # Design: 503 the journeys on a slow network
 
 > #1252. Design only. The figures come from a rough version that is not in
-> this PR. Building it waits for the owner's answers at the end.
+> this PR. The owner answered its questions on 2026-12-28 (§Decided); the build
+> is a PR of its own.
 
 ## Problem
 
@@ -56,7 +57,7 @@ The 22 journeys and their set-up took **6 min 34 s** as they run today and
 **10 min 41 s** with all three parts: 4 minutes more. One run each, on the built
 app in a cloud session that was also running mutation checks.
 
-- **A. In the `e2e (build)` job (recommended).** It repeats the journeys the
+- **A. In the `e2e (build)` job (chosen).** It repeats the journeys the
   `e2e` job runs, so one of the two can be the slow one. It takes 15 to 21
   minutes, and `e2e` 24 to 34, so a PR should wait no longer. No workflow edit.
 - **B. A job of its own.** About 2 minutes of set-up and build, then the slow
@@ -79,9 +80,21 @@ app in a cloud session that was also running mutation checks.
 
 - #1252 stays open for the build. Opens: none.
 
+## Decided
+
+The owner, 2026-12-28:
+
+1. **It runs in the `e2e (build)` job**, option A.
+2. **It fails a PR from the day it lands**, with no reporting-only time.
+3. **Dropped and failed calls** stay for later.
+
+Because it blocks from the first day, the build runs the 22 slow journeys at
+least five times on a quiet machine before its PR opens, and the PR lists every
+false alarm with its cause. A false alarm is fixed in the watcher's rule, never
+by a retry or by leaving a journey out. The PR also shows each of the four checks
+failing on its planted fault, and the job's time before and after. The build
+starts once #2445 is on main, since both change what every spec runs on.
+
 ## Open questions
 
-1. **Where it runs:** A, B or C. I suggest A.
-2. **When it starts to fail a PR:** at once, or after two weeks of only
-   reporting. I suggest at once, since it has no hits today.
-3. **Dropped or failed calls** are left for later, as #1252 asks.
+None.
