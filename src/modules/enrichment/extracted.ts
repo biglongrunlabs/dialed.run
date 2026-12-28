@@ -1,5 +1,6 @@
 import {
   extractedProductSchema,
+  storedFieldSchemas,
   validExtracted,
   type ExtractedProduct,
 } from "../../lib/contracts";
@@ -33,12 +34,13 @@ const FIELDS = Object.keys(extractedProductSchema.shape);
  * empty object: `isHoldingPage` reads any object as a declared product. A
  * field that fails its own schema is dropped here (SA-L17,
  * `validExtracted`), so a bad value from one rung leaves the field blank for
- * the next.
+ * the next. `stored` is `validExtracted`'s, for a page of many products.
  */
 export function someExtracted(
   fields: Readonly<Partial<Record<keyof ExtractedProduct, unknown>>>,
+  stored = storedFieldSchemas(),
 ): ExtractedProduct | undefined {
-  const found = validExtracted(fields);
+  const found = validExtracted(fields, stored);
   return Object.keys(found).length > 0 ? found : undefined;
 }
 

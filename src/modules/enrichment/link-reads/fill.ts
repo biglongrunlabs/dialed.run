@@ -126,11 +126,15 @@ export function fillFromProduct(product: ProductFacts): LinkFill {
 
 /**
  * A stored extraction, read back: the column is text, so it is `unknown`
- * until the contract says otherwise. Unreadable is nothing to fill.
+ * until the contract says otherwise. Unreadable is nothing to fill. Many
+ * reads hand in one schema for all of them (design 373).
  */
-export function storedExtraction(raw: string | null): ExtractedProduct {
+export function storedExtraction(
+  raw: string | null,
+  extracted = extractedProductSchema,
+): ExtractedProduct {
   try {
-    const parsed = extractedProductSchema.safeParse(JSON.parse(String(raw)));
+    const parsed = extracted.safeParse(JSON.parse(String(raw)));
     return parsed.success ? parsed.data : {};
   } catch {
     return {};

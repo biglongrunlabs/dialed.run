@@ -89,9 +89,10 @@ export const INNOCENT_IN_HANDLES: ReadonlySet<string> = new Set([
 
 /**
  * The words a handle is checked against: the list, compacted, less the
- * innocent ones. A check builds it once and asks it for every part.
+ * innocent ones. A check builds it once and asks it for every part, and
+ * whoever checks many names builds it once for all of them.
  */
-function listedWords(): ReadonlySet<string> {
+export function listedWords(): ReadonlySet<string> {
   const innocent = INNOCENT_IN_HANDLES;
   return new Set(
     PROFANE_WORDS.map((word) => compact(word)).filter(
@@ -158,8 +159,10 @@ function hasListedPart(handle: string, listed: ReadonlySet<string>): boolean {
  * compacted), read as a handle is. What makes no shared brand or product:
  * a name another runner is offered as a suggestion.
  */
-export function isListedName(name: string): boolean {
+export function isListedName(
+  name: string,
+  listed: ReadonlySet<string>,
+): boolean {
   const words = normalizeIdentity(name).split(" ");
-  const listed = listedWords();
   return [...words, words.join("")].some((word) => hasListedPart(word, listed));
 }

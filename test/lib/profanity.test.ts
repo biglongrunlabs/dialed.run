@@ -6,6 +6,7 @@ import {
   parseWordList,
   PROFANE_WORDS,
   isListedName,
+  listedWords,
   readBackDigits,
 } from "../../src/lib/contracts/profanity";
 
@@ -171,13 +172,13 @@ describe("isListedName (design 232)", () => {
     ["Blue Waffle", "a listed phrase, its words run together"],
     ["8itch Tee", "a digit spelling"],
   ])("refuses %s (%s)", (name) => {
-    expect(isListedName(name)).toBe(true);
+    expect(isListedName(name, listedWords())).toBe(true);
   });
 
   it.each(["Hoka Clifton", "Nike", "Scunthorpe Shorts", "ミズノ"])(
     "takes %s",
     (name) => {
-      expect(isListedName(name)).toBe(false);
+      expect(isListedName(name, listedWords())).toBe(false);
     },
   );
 });

@@ -315,7 +315,7 @@ describe("signUp", () => {
   it("puts a Turnstile refusal in the band as NOT SENT (round 27 #12)", async () => {
     client.signUp.mockResolvedValue({
       data: undefined,
-      error: { code: "TURNSTILE_REFUSED_LINE", status: 403 },
+      error: { code: "TURNSTILE_REFUSED", status: 403 },
     });
     const thrown = await caught(signUp(account, TOKEN));
     expect(thrown).toBeInstanceOf(AccessRefused);
@@ -578,7 +578,7 @@ describe("googleConsentUrl", () => {
   it("says a Turnstile refusal as NOT SENT", async () => {
     client.social.mockResolvedValue({
       data: undefined,
-      error: { code: "TURNSTILE_REFUSED_LINE", status: 403 },
+      error: { code: "TURNSTILE_REFUSED", status: 403 },
     });
     expect(
       await caught(

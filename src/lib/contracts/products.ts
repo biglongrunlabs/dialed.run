@@ -169,7 +169,7 @@ function storedCompositionSchema() {
  * no longer than a product link; a composition is held to
  * `COMPOSITION_LIMITS`.
  */
-function storedFieldSchemas(): Readonly<Record<string, z.ZodType>> {
+export function storedFieldSchemas(): Readonly<Record<string, z.ZodType>> {
   return {
     ...extractedProductSchema.shape,
     name: productNameSchema,
@@ -187,12 +187,16 @@ function storedFieldSchemas(): Readonly<Record<string, z.ZodType>> {
  * name, inside a composition or a part, is dropped. Every rung's answer
  * passes through here, and so does the ledger a product stores, so
  * nothing is stored that its reader would refuse.
+ *
+ * `fields` is for a caller with many candidates, which builds the schemas
+ * once for all of them (design 373).
  */
 export function validExtracted(
   candidate: Readonly<Partial<Record<keyof ExtractedProduct, unknown>>>,
+  fields = storedFieldSchemas(),
 ): ExtractedProduct {
   const valid: ExtractedProduct = {};
-  for (const [key, schema] of Object.entries(storedFieldSchemas())) {
+  for (const [key, schema] of Object.entries(fields)) {
     const value: unknown = Reflect.get(candidate, key);
     if (value === undefined) continue;
     const parsed = schema.safeParse(value);

@@ -57,7 +57,7 @@ describe("the app auth instance", () => {
     // a request's scope, as the Worker opens one (design 370 §A4).
     await expect(
       inPlacement(new Request("https://dialed.test/"), signUp),
-    ).rejects.toMatchObject({ body: { code: "TURNSTILE_REFUSED_LINE" } });
+    ).rejects.toMatchObject({ body: { code: "TURNSTILE_REFUSED" } });
     expect(range.mock.calls).toHaveLength(1);
     const call = range.mock.calls[0];
     expect(call?.[0]).toMatch(

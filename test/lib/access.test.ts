@@ -115,8 +115,10 @@ describe("the words", () => {
       inviteCode: "x-invite-code",
       turnstileToken: "x-turnstile-token",
     });
+    // Sent to pages loaded before a deploy, which know only these words: a
+    // renamed constant never changes one.
     expect(ACCESS_CODES).toStrictEqual({
-      turnstile: "TURNSTILE_REFUSED_LINE",
+      turnstile: "TURNSTILE_REFUSED",
       missing: "INVITE_MISSING",
       invalid: "INVITE_INVALID",
     });

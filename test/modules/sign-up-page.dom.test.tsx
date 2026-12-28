@@ -297,7 +297,7 @@ describe("Au2 · submitting with a code", () => {
   it("puts a Turnstile refusal in the band as NOT SENT", async () => {
     client.signUp.mockResolvedValue({
       data: undefined,
-      error: { code: "TURNSTILE_REFUSED_LINE", status: 403 },
+      error: { code: "TURNSTILE_REFUSED", status: 403 },
     });
     const { user } = await signUpPage();
     await fill(user, "DIAL-7K3P-2QXM");
@@ -433,7 +433,7 @@ describe("one band at a time (Round 55 · 177)", () => {
   it("replaces the form's band with Google's when Google fails next, and Google's with the form's when the form is pressed again", async () => {
     client.signUp.mockResolvedValue({
       data: undefined,
-      error: { code: "TURNSTILE_REFUSED_LINE", status: 403 },
+      error: { code: "TURNSTILE_REFUSED", status: 403 },
     });
     client.social.mockResolvedValue({
       data: undefined,
@@ -543,7 +543,7 @@ describe("Au2 · Google in the invite stage", () => {
   it("keeps a Turnstile refusal under Google as NOT SENT, not the page's Not created", async () => {
     client.social.mockResolvedValue({
       data: undefined,
-      error: { code: "TURNSTILE_REFUSED_LINE", status: 403 },
+      error: { code: "TURNSTILE_REFUSED", status: 403 },
     });
     const { user, leave } = await signUpPage();
     await user.click(

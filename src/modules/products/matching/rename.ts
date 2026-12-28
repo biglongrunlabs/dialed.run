@@ -2,6 +2,7 @@ import { and, eq, exists, isNull, ne, not, sql, type SQL } from "drizzle-orm";
 
 import type { PrimaryCoreDb } from "../../../env";
 import { productMatchDecisions, products } from "../../../db/schema-core";
+import { listedWords } from "../../../lib/contracts/profanity";
 import { domainOf } from "../../../lib/domain";
 import { newUlid } from "../../../lib/ids";
 import { nowSeconds } from "../../../lib/now";
@@ -36,7 +37,8 @@ export async function takeBrandName(
     return "notBrand";
   const domains = await brandDomainsOf(db, product.brandId);
   if (!isBrandDomain(domain, domains)) return "notBrand";
-  if (isListedProductName(product.brandName, pageName)) return "listed";
+  if (isListedProductName(product.brandName, pageName, listedWords()))
+    return "listed";
   const name = cleanName(pageName, product.brandName);
   // Without its gender word (design 369 §1): the gender is the product's,
   // which a page never changes.

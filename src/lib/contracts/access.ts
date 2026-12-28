@@ -269,7 +269,7 @@ export const ACCESS_HEADERS = {
  * field, Turnstile's in the band.
  */
 export const ACCESS_CODES = {
-  turnstile: "TURNSTILE_REFUSED_LINE",
+  turnstile: "TURNSTILE_REFUSED",
   missing: "INVITE_MISSING",
   invalid: "INVITE_INVALID",
 } as const;

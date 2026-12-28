@@ -391,7 +391,7 @@ describe("email sign-up through the gate", () => {
     );
     expect(response.status).toBe(403);
     expect(await refusal(response)).toStrictEqual({
-      code: "TURNSTILE_REFUSED_LINE",
+      code: "TURNSTILE_REFUSED",
       message: TURNSTILE_REFUSED_LINE,
     });
     expect(attempts).toStrictEqual([
