@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import {
+  decodedOr,
   imageDimensions,
   photoRefusal,
   pixelBudgetRefusal,
@@ -529,4 +530,45 @@ describe("the refusals' words", () => {
     expect(pixelBudgetRefusal).toBe("Photo must be 16 megapixels or smaller.");
     expect(unreadablePhotoRefusal()).toBe("Photo must be a JPG, PNG or WebP.");
   });
+});
+
+/**
+A decoder part way through a photo. Its `throw` fails with any value, as WASM can, and not only an `Error`.
+*/
+function* decoding(): Generator<string, string> {
+  yield "half an image";
+  return "an image";
+}
+
+describe("decodedOr", () => {
+  const refusal = new Error("not this photo");
+
+  it("answers what decodes, and reports nothing", () => {
+    const report = vi.fn();
+
+    expect(
+      decodedOr(
+        () => "an image",
+        () => refusal,
+        report,
+      ),
+    ).toBe("an image");
+    expect(report).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [new TypeError("bytes of the photo"), "TypeError"],
+    ["bytes of the photo", "string"],
+  ])(
+    "refuses what does not, and reports only what kind of error %s is",
+    (thrown, kind) => {
+      const report = vi.fn();
+      const decode = () => decoding().throw(thrown);
+
+      expect(() => decodedOr(decode, () => refusal, report)).toThrow(refusal);
+      expect(report.mock.calls).toStrictEqual([
+        [new Error(`${kind} from the photo decoder`)],
+      ]);
+    },
+  );
 });

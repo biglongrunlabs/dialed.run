@@ -14,12 +14,8 @@ import {
 import type { SwitchOutcome } from "./saved-switch";
 
 /**
- * Settings › Privacy's PUBLIC PROFILE group (D-151; round 41 #86b), in the
- * board's words. It saves as you switch, like ANONYMOUS TOTALS: a switch
- * moves as it is pressed and flips back if the save fails, under a `Not
- * changed` band (Design 382). Switches at their rows' right, SAVED beside
- * the one that saved, and "Saved." said once a save lands (D-185,
- * R54·166.3).
+ * Settings › Privacy's PUBLIC PROFILE group (D-151). It saves as you
+ * switch.
  */
 export const PUBLIC_PROFILE_LABEL = "Public profile";
 export const SHOW_CLOSET_LABEL = "Show my closet";
@@ -33,9 +29,8 @@ export const SHOW_CLOSET_LINE =
 export const DEFAULT_MOVED_LINE = "New runs now default to Shared.";
 
 /**
- * The "Public profile" switch's sub-line, on or off, naming where the
- * profile is: `app.dialed.run/@{handle}`. There is no switch without a
- * handle (round 42 #92), so there is always an address to name.
+ * The "Public profile" switch's sub-line. There is no switch without a
+ * handle (`NoHandleYet`), so there is always an address to name.
  */
 export function publicProfileLine(isOn: boolean, handle: string): string {
   const address = `app.dialed.run/@${handle}`;
@@ -75,8 +70,8 @@ export function PublicProfileSwitches({
   publicProfile: boolean;
   publicCloset: boolean;
   /**
-   * Each switch's revision as the page holds it, which its press sends
-   * (design 321, #1403). The page keeps them from each save's answer.
+   * Each switch's revision, which its press sends. The page keeps them
+   * from each save's answer.
    */
   revisions: { publicProfile: number; publicCloset: number };
   handle: string;
@@ -108,12 +103,9 @@ export function PublicProfileSwitches({
       );
     },
   });
-  // The group's two switches, by the field each press sends. Every key of
-  // a union, not only the keys its arms share.
+  // Every key of a union, not only the keys its arms share.
   type KeysOf<T> = T extends unknown ? keyof T : never;
   type SwitchName = KeysOf<PublicProfileChoice>;
-  // The press in flight, which its switch shows until the save is back,
-  // and the switch whose tag shows: the one the latest press was on.
   const pressed: Partial<Record<SwitchName, boolean>> =
     control.asked?.[0] ?? {};
   const [flipped, setFlipped] = useState<SwitchName>();
@@ -165,17 +157,10 @@ export function PublicProfileSwitches({
   );
 }
 
-/**
-"Public profile" takes focus as it arrives; nothing as it leaves.
-*/
 function focusSwitch(input: HTMLInputElement | null): void {
   input?.focus();
 }
 
-/**
- * One of the group's switches and the line beneath it, which is its
- * description.
- */
 function SavedSwitch(
   props: Readonly<{
     copy: SwitchCopy;
@@ -206,9 +191,6 @@ function SavedSwitch(
   );
 }
 
-/**
-A switch's field name, label and the line beneath it.
-*/
 interface SwitchCopy {
   name: string;
   label: string;

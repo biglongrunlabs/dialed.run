@@ -103,7 +103,8 @@ export function runDeps(
 }
 
 /**
-The runs a query asks for: from, through, and the page's first run.
+The runs a query asks for: from the later of `from` and `since` through
+`through`, starting at the cursor's run, at most `limit`.
 */
 export interface RunWindow {
   readonly from?: number | undefined;
@@ -178,10 +179,11 @@ function runColumns() {
 }
 
 /**
- * The runs `pieceId` was worn on, newest first, at most `limit`. It
- * seeks `entry_items_item` by the piece, then each kit by its id and
- * each kit's run by its id. `CROSS JOIN` fixes that order, as
- * `./pieces` says. Built apart from its run so a test can read its plan.
+ * The runs `pieceId` was worn on, newest first, and one past `limit` for
+ * the next page's cursor. It seeks `entry_items_item` by the piece, then
+ * each kit by its id and each kit's run by its id. `CROSS JOIN` fixes that
+ * order, as `./pieces` says. Built apart from its run so a test can read
+ * its plan.
  */
 export function pieceRunsSelect(
   db: Db,
@@ -210,16 +212,15 @@ export function pieceRunsSelect(
 }
 
 /**
- * The holder's runs in `window`, newest first, at most `limit`, each
- * with its kit's row when it has one. It reads `runs_user_started`, then
- * each run's kit by `entries_run`.
+ * The holder's runs in `window`, newest first, and one past `limit` for the
+ * next page's cursor, each with its kit's row when it has one. It reads
+ * `runs_user_started`, then each run's kit by `entries_run`.
  *
  * Under `everything` the kit is a `LEFT JOIN`: a run with none is still
- * read. Under `shared_and_public` every run read has a kit, and a
- * `LEFT JOIN` whose `WHERE` asks about the kit is an inner join the
- * planner may start from either end: left to itself it starts from the
- * site's shared kits. `CROSS JOIN` keeps it at the holder's runs, as
- * `./pieces` says.
+ * read. Under `shared_and_public` the `WHERE` asks about the kit, so a
+ * `LEFT JOIN` would be an inner join the planner may start from the site's
+ * shared kits. `CROSS JOIN` keeps it at the holder's runs, as `./pieces`
+ * says.
  */
 export function runsSelect(
   db: Db,
@@ -327,10 +328,8 @@ async function kitOf(
 }
 
 /**
- * The weather's reads for the page: the observations, and under
- * `everything` the bands its runner set, which the capped scope answers
- * none of and so does not read. A read failing is the row's 503: a run
- * is never answered as if it had no band.
+ * The weather's reads for the page. A failed read is the row's 503, never a
+ * run answered as if it had no band.
  */
 async function readingsOf(
   holder: TokenHolder,

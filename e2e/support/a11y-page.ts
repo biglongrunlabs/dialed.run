@@ -9,7 +9,8 @@
 
 /**
  * One problem on one element, as the page reports it. `rule` is an axe
- * rule id, or one of this checker's own: `target-44` and `name-space`.
+ * rule id, or one of this checker's own: `target-44`, `name-space`,
+ * `shared-name` and `bare-verb`.
  */
 export type PageFinding = Readonly<Record<"rule" | "node", string>>;
 
@@ -27,6 +28,25 @@ export type CheckerOptions = Readonly<{
   origin: string;
   rules: readonly string[];
   minTarget: number;
+  /**
+  Names that say an act and not what it acts on, in lower case.
+  */
+  bareVerbs: readonly string[];
+  /**
+  The names a rule leaves alone, in lower case: on every page, or on one.
+  */
+  allowedNames: readonly AllowedName[];
+}>;
+
+/**
+ * A name `shared-name` or `bare-verb` is right about and nobody is misled
+ * by, with the reason.
+ */
+export type AllowedName = Readonly<{
+  rule: "shared-name" | "bare-verb";
+  name: string;
+  page?: string;
+  reason: string;
 }>;
 
 /**
@@ -38,6 +58,13 @@ interface AxeResult {
 
 interface Axe {
   run: (context: Document, runOptions: unknown) => Promise<AxeResult>;
+  setup: (context: Document) => void;
+  teardown: () => void;
+  commons: {
+    text: {
+      accessibleText: (element: Element, isReferenced?: boolean) => string;
+    };
+  };
 }
 
 declare global {
@@ -61,6 +88,17 @@ export function installChecker(options: CheckerOptions): void {
    */
   const NAMED_FROM_CONTENT =
     "h1, h2, h3, h4, h5, h6, a[href], button, label, legend, option, th, [role=button], [role=link], [role=tab], [role=heading]";
+
+  /*
+   * A button or link as it is heard: its name, then its description.
+   */
+  type Heard = Readonly<{ element: Element; name: string; about: string }>;
+
+  /*
+   * What a person picks from a list of a page's buttons and links, and
+   * the folds that open like a button.
+   */
+  const PRESSED = "a[href], button, summary, [role=button], [role=link]";
 
   /*
    * The helpers are methods of one object, not functions of their own:
@@ -143,7 +181,7 @@ export function installChecker(options: CheckerOptions): void {
         return false;
       const beside = (step: "previousSibling" | "nextSibling") => {
         let other = node[step];
-        while (other !== null && other.nodeType === Node.COMMENT_NODE) {
+        while (other?.nodeType === Node.COMMENT_NODE) {
           other = other[step];
         }
         return other?.nodeType;
@@ -206,7 +244,141 @@ export function installChecker(options: CheckerOptions): void {
       }
       return false;
     },
+
+    /*
+     * Whether a screen reader can reach it: drawn, not inert or hidden,
+     * and not behind an open modal.
+     */
+    isReachable(element: Element): boolean {
+      if (
+        !element.checkVisibility({ visibilityProperty: true }) ||
+        element.closest("[inert], [aria-hidden=true]") !== null
+      )
+        return false;
+      const modals = [...document.querySelectorAll("dialog:modal")];
+      return (
+        modals.length === 0 || modals.some((modal) => modal.contains(element))
+      );
+    },
+
+    /*
+     * The words `aria-describedby` points at, read as they are heard: a
+     * photo described by its image is described by the image's `alt`. Words
+     * not drawn, or hidden from the reading order, count too, which axe
+     * reads as none.
+     */
+    descriptionOf(element: Element, axe: Axe): string {
+      return (element.getAttribute("aria-describedby") ?? "")
+        .split(/\s+/u)
+        .filter((id) => id !== "")
+        .map((id) => document.querySelector(`#${CSS.escape(id)}`))
+        .filter((words) => words !== null)
+        .map((words) =>
+          words.checkVisibility() &&
+          words.closest("[aria-hidden=true]") === null
+            ? axe.commons.text.accessibleText(words, true)
+            : words.textContent,
+        )
+        .join(" ")
+        .trim();
+    },
+
+    isInTitledDialog(element: Element): boolean {
+      const dialog = element.closest(
+        "dialog, [role=dialog], [role=alertdialog]",
+      );
+      return (
+        dialog !== null &&
+        (dialog.hasAttribute("aria-labelledby") ||
+          dialog.hasAttribute("aria-label"))
+      );
+    },
+
+    /*
+     * Two links to one page are one place, whatever query each carries.
+     */
+    placeOf(element: Element): unknown {
+      if (!(element instanceof HTMLAnchorElement)) return element;
+      const url = new URL(element.href);
+      return `${url.origin}${url.pathname}`;
+    },
+
+    isAllowed(rule: AllowedName["rule"], name: string): boolean {
+      return options.allowedNames.some(
+        (allowed) =>
+          allowed.rule === rule &&
+          allowed.name === name &&
+          (allowed.page === undefined || allowed.page === location.pathname),
+      );
+    },
   };
+
+  /*
+   * #1585: what every reachable button and link is heard as. A control
+   * with no name is axe's to report.
+   */
+  function heardControls(axe: Axe): Heard[] {
+    axe.setup(document);
+    try {
+      return [...document.querySelectorAll(PRESSED)]
+        .filter((element) => dom.isReachable(element))
+        .map((element) => ({
+          element,
+          name: axe.commons.text.accessibleText(element).trim(),
+          about: dom.descriptionOf(element, axe),
+        }))
+        .filter((heard) => heard.name !== "");
+    } finally {
+      axe.teardown();
+    }
+  }
+
+  /*
+   * Two controls that do different things and are heard the same, name
+   * and description both: "Decline" in every row of a list.
+   */
+  function sharedNames(controls: readonly Heard[]): PageFinding[] {
+    const heardAs = Map.groupBy(controls, (heard) =>
+      JSON.stringify([heard.name.toLowerCase(), heard.about]),
+    );
+    const found: PageFinding[] = [];
+    for (const alike of heardAs.values()) {
+      const places = new Set(alike.map(({ element }) => dom.placeOf(element)));
+      const [first] = alike;
+      if (
+        first === undefined ||
+        places.size < 2 ||
+        dom.isAllowed("shared-name", first.name.toLowerCase())
+      )
+        continue;
+      found.push({
+        rule: "shared-name",
+        node: `"${first.name}" ${dom.describe(first.element)}`,
+      });
+    }
+    return found;
+  }
+
+  /*
+   * A name that is only a verb, with nothing to say what it acts on. A
+   * dialog's title says it for the buttons inside.
+   */
+  function bareVerbs(controls: readonly Heard[]): PageFinding[] {
+    return controls
+      .filter(({ element, name, about }) => {
+        const said = name.toLowerCase();
+        return (
+          options.bareVerbs.includes(said) &&
+          about === "" &&
+          !dom.isInTitledDialog(element) &&
+          !dom.isAllowed("bare-verb", said)
+        );
+      })
+      .map(({ element, name }) => ({
+        rule: "bare-verb",
+        node: `"${name}" ${dom.describe(element)}`,
+      }));
+  }
 
   function smallTargets(): PageFinding[] {
     const found: PageFinding[] = [];
@@ -276,11 +448,18 @@ export function installChecker(options: CheckerOptions): void {
         node: dom.nodeOf(node.target, node.html),
       })),
     );
+    const controls = heardControls(axe);
     await globalThis.__a11yReport({
       key,
       url: location.pathname,
       ms: Math.round(performance.now() - started),
-      findings: [...findings, ...smallTargets(), ...strandedSpaces()],
+      findings: [
+        ...findings,
+        ...smallTargets(),
+        ...strandedSpaces(),
+        ...sharedNames(controls),
+        ...bareVerbs(controls),
+      ],
     });
   }
 

@@ -44,6 +44,21 @@ final class HarnessScreenTests: XCTestCase {
     }
   }
 
+  /// A run that asks for dark, or for the largest text, and is drawn in light
+  /// at the ordinary size passes every other test, having shown nothing. So
+  /// this reads what was asked for itself, not through `RunOptions`.
+  @MainActor
+  func testAStubbedScreenIsDrawnAsTheRunAsked() {
+    let asked = ProcessInfo.processInfo.environment
+    let page = launchStubbed("signedOut", on: "logIn")
+    XCTAssertEqual(
+      RunOptions.appearance(of: page.app.screenshot().image), asked["DIALED_APPEARANCE"] ?? "light"
+    )
+    // The button is one line of text, 48 points tall at the ordinary size.
+    let height = page.button("Log in").frame.height
+    XCTAssertEqual(height > 60, asked["DIALED_SIZE"] == "ax5", "the button is \(height) points tall")
+  }
+
   @MainActor
   private func reading(of defect: String) throws -> ScreenReading {
     let app = RunOptions.current.app(scenario: "a11y-defects.\(defect)")

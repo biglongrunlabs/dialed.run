@@ -242,12 +242,13 @@ owing you anything.
   until a person looks at it. New usernames are screened too (see
   [Your username](#your-username)). Automated screening only holds things
   back; it never removes content or closes accounts.
-- **Reports.** Any signed-in runner with a confirmed email can report a kit,
-  a photo, a profile or a product name. A kit you report leaves your feed
-  straight away, and a runner you report leaves your search. When three different runners report the same kit or photo,
-  it is hidden from everyone but its owner until a person reviews it,
-  unless an unusual number of reports have already hidden things in the
-  past hour; then it goes to a person for review instead of being hidden.
+- **Reports.** Any signed-in runner with a confirmed email can report a kit, a
+  photo, a profile or a product name. A person reviews what runners report,
+  from the first report. A kit you report leaves your feed straight away, and
+  a runner you report leaves your search. When three different runners report
+  the same kit or photo, it is hidden from everyone but its owner until a
+  person reviews it. If an unusual number of reports have already hidden
+  things in the past hour, it is not hidden, and waits for a person's review.
 - **Intimate images shared without consent** are the exception. The first
   three reports a runner files in a day that a kit or photo is an intimate
   image shared without consent each hide it from everyone but its owner at

@@ -121,6 +121,8 @@ describe("OtherPhotos", () => {
       "href",
       "/desk/runners?query=maya_runs&filter=all",
     );
+    // A box, or `target` sizes nothing on a link in a span (#1587).
+    expect(more).toHaveClass("target", "flex", "-my-3.5");
     expect(more.parentElement).toHaveAttribute("data-part", "more-photos");
     expect(more.parentElement?.previousElementSibling?.tagName).toBe("UL");
   });

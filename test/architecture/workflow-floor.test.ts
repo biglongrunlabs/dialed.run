@@ -284,7 +284,7 @@ describe("the issue chooser", () => {
 
   it("sends a security report to private reporting, as SECURITY.md does", () => {
     expect(config).toMatch(
-      /^ {4}url: https:\/\/github\.com\/ddteeter\/dialed\.run\/security\/advisories\/new$/m,
+      /^ {4}url: https:\/\/github\.com\/biglongrunlabs\/dialed\.run\/security\/advisories\/new$/m,
     );
   });
 });
@@ -484,9 +484,9 @@ describe("the Mutation matrix", () => {
   const scopes = codeOf(jobIn(workflowNamed("mutation.yml"), "scopes"));
   const mutate = codeOf(jobIn(workflowNamed("mutation.yml"), "mutate"));
 
-  it("is the selector's, which a push to main asks for in full", () => {
+  it("is the selector's, which main's own run asks for in full when it is due", () => {
     expect(scopes).toContain(
-      '          if [ "$GITHUB_EVENT_NAME" != "pull_request" ]; then\n            list=$(npx tsx scripts/mutation-shards.ts)\n',
+      "              *) list=$(npx tsx scripts/mutation-shards.ts) ;;\n",
     );
     expect(scopes).not.toContain("nameOf");
   });
@@ -551,7 +551,7 @@ describe("the Mutation matrix", () => {
 
   it("runs at most 24 shards at once on main, 8 on a Dependabot PR, and another PR's uncapped (design 360, #1888)", () => {
     expect(mutate).toContain(
-      "      max-parallel: ${{ github.event_name == 'push' && 24 || github.event.pull_request.user.login == 'dependabot[bot]' && 8 || 256 }}\n",
+      "      max-parallel: ${{ github.event_name != 'pull_request' && 24 || github.event.pull_request.user.login == 'dependabot[bot]' && 8 || 256 }}\n",
     );
   });
 
@@ -559,8 +559,9 @@ describe("the Mutation matrix", () => {
     "caps %s's setup steps at ten minutes and looks up no newer Node (#2045)",
     (job) => {
       const code = codeOf(jobIn(workflowNamed("mutation.yml"), job));
-      expect(code).toContain(
-        "      - uses: actions/setup-node@v7.1.0\n        timeout-minutes: 10\n",
+      // Any version: Dependabot moves the tag, and the step is what's held.
+      expect(code).toMatch(
+        /^ {6}- uses: actions\/setup-node@v[\d.]+\n {8}timeout-minutes: 10\n/mu,
       );
       expect(code).toContain(
         "      - name: Install dependencies\n        timeout-minutes: 10\n        run: npm ci\n",
@@ -599,7 +600,7 @@ describe("a PR's mutation shard", () => {
     expect(mutate).not.toContain("actions/cache");
   });
 
-  it("is seeded from a push run on main, measured under its dependencies, keeping only its kills", () => {
+  it("is seeded from one of main's runs, measured under its dependencies, keeping only its kills", () => {
     expect(mutate).toContain("      actions: read");
     expect(mutate).toContain(
       "          DEPS: ${{ github.event.pull_request.user.login == 'dependabot[bot]' && needs.scopes.outputs.toolchain || needs.scopes.outputs.deps }}\n          DIGEST_FILE: ${{ github.event.pull_request.user.login == 'dependabot[bot]' && 'stryker-toolchain.txt' || 'stryker-deps.txt' }}\n",
@@ -623,6 +624,51 @@ describe("a PR's mutation shard", () => {
     expect(mutate).toContain("            reports/stryker-deps.txt\n");
     expect(mutate).toContain("            reports/stryker-toolchain.txt\n");
     expect(mutate).toContain("          retention-days: 7\n");
+  });
+});
+
+describe("main's own Mutation run (#2370, design 473)", () => {
+  const source = workflowNamed("mutation.yml");
+  const code = codeOf(source);
+  const mutate = codeOf(jobIn(source, "mutate"));
+  const status = codeOf(jobIn(source, "main-status"));
+
+  it("starts every night, by hand, and on a merge only for the paths listed", () => {
+    expect(code).toMatch(
+      /\non:\n {2}pull_request:\n {2}push:\n {4}branches: \[main\]\n {4}paths:\n(?: {6}- "[^"]+"\n)+ {2}schedule:\n {4}- cron: "17 4 \* \* \*"\n {2}workflow_dispatch:\n/u,
+    );
+  });
+
+  it("is told by its ref, so no condition is left that only a push passes", () => {
+    expect(code).not.toMatch(/event_name\s*[!=]=\s*'(?!pull_request')/u);
+    expect(code).not.toContain("github.event.schedule");
+  });
+
+  it("has a group for each event, so neither the night, a merge nor a run by hand replaces another that waits", () => {
+    expect(code).toContain(
+      "\nconcurrency:\n  group: mutation-${{ github.event_name }}-${{ github.ref }}\n  cancel-in-progress: ${{ github.event_name == 'pull_request' }}\n",
+    );
+  });
+
+  it("fingerprints, dates and uploads its reports, whatever started it", () => {
+    const own =
+      "        if: \"!cancelled() && github.ref == 'refs/heads/main' && hashFiles('reports/stryker-incremental.json') != ''\"\n";
+    for (const step of [
+      "Fingerprint the report for local seeding",
+      "Record the dependency digest",
+      "Upload the report for seeding",
+    ]) {
+      expect(mutate).toContain(`      - name: ${step}\n${own}`);
+    }
+  });
+
+  it("reports anything but a pass as red, a night cut short included, and a skipped one not at all", () => {
+    expect(status).toContain(
+      "    needs: [scopes, gate]\n    if: always() && github.ref == 'refs/heads/main' && needs.scopes.outputs.relevant != 'false'\n",
+    );
+    expect(status).toContain(
+      "          RESULT: ${{ needs.gate.result == 'success' && 'success' || 'failure' }}\n",
+    );
   });
 });
 

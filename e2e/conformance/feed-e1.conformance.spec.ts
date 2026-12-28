@@ -82,6 +82,7 @@ function zoneAwayFromMidnight(nowS: number): string {
 test("E1's v1 card is composed as the board draws it, with a photo, without, and indoors", async ({
   page,
   baseURL,
+  afterwards,
 }) => {
   if (baseURL === undefined) throw new Error("no baseURL");
 
@@ -111,11 +112,15 @@ test("E1's v1 card is composed as the board draws it, with a photo, without, and
 
   // ---- What we built --------------------------------------------------
   const rows = seeded();
-  // Minutes back, not hours: today's run says only how long ago
-  // (R55·204). The seeded runs have no zone of their own, so each card
-  // reads in its runner's saved place (#925): a zone where now is at least
-  // six hours from midnight, so the runs are today whatever the clock.
-  const startedAt = nowSeconds() - 10 * 60;
+  afterwards(() => removeSeeded(rows));
+
+  // Three hours back: today's run says only how long ago (R55·204), and
+  // by then its hour's weather has settled. The seeded runs have no zone of
+  // their own, so each card reads in its runner's saved place (#925): a
+  // zone where now is at least six hours from midnight, so the runs are
+  // today whatever the clock. They are an hour apart, so what each card's
+  // Useful says of its run is its own (#1585).
+  const startedAt = nowSeconds() - 3 * 3600;
   const runner = await seedRunner(
     rows,
     `e1_runner_${String(Date.now()).slice(-8)}`,
@@ -131,83 +136,78 @@ test("E1's v1 card is composed as the board draws it, with a photo, without, and
   const noPhoto = await seedEntry(rows, {
     userId: runner,
     place: { lat: 61.38, lng: 12.41 },
-    startedAt: startedAt - 60,
+    startedAt: startedAt - 3600,
     feelsLikeC: 8,
     verdict: 1,
   });
   const indoor = await seedEntry(rows, {
     userId: runner,
     place: { lat: 61.39, lng: 12.41 },
-    startedAt: startedAt - 120,
+    startedAt: startedAt - 2 * 3600,
     verdict: 0,
     isIndoor: true,
   });
   await seedPhoto(rows, withPhoto.entryId);
   await seedFollow(await feedUserId(), runner);
 
-  try {
-    await page.setViewportSize(PHONE);
-    await page.goto("/feed");
-    await hydrated(page);
-    // Following anyone opens on Following (round 22).
-    await expect(
-      page.getByRole("button", { name: "Following" }),
-    ).toHaveAttribute("aria-pressed", "true");
+  await page.setViewportSize(PHONE);
+  await page.goto("/feed");
+  await hydrated(page);
+  // Following anyone opens on Following (round 22).
+  await expect(page.getByRole("button", { name: "Following" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
 
-    // **The same parts, in the same fixed order**: author and badge,
-    // photo, strip, Useful — and a missing one absent.
-    expect(await partsIn(page, builtPost(withPhoto.entryId))).toEqual(
-      drawn.withPhoto,
-    );
-    expect(await partsIn(page, builtPost(noPhoto.entryId))).toEqual(
-      drawn.noPhoto,
-    );
-    expect(await partsIn(page, builtPost(indoor.entryId))).toEqual(
-      drawn.indoor,
-    );
+  // **The same parts, in the same fixed order**: author and badge,
+  // photo, strip, Useful — and a missing one absent.
+  expect(await partsIn(page, builtPost(withPhoto.entryId))).toEqual(
+    drawn.withPhoto,
+  );
+  expect(await partsIn(page, builtPost(noPhoto.entryId))).toEqual(
+    drawn.noPhoto,
+  );
+  expect(await partsIn(page, builtPost(indoor.entryId))).toEqual(drawn.indoor);
 
-    // **The badge is the T2 chip** (Round 62 · 361.5, which retired the
-    // board's unfilled off verdicts): dialed teal, as the board draws it,
-    // and an off verdict in its own T2 hue, here warm's quiet grey.
-    expect(
-      await fillOf(
-        page,
-        `${builtPost(withPhoto.entryId)} [data-part="verdict-badge"]`,
-      ),
-    ).toBe(drawn.dialedFill);
-    expect(
-      await fillOf(
-        page,
-        `${builtPost(noPhoto.entryId)} [data-part="verdict-badge"]`,
-      ),
-    ).toBe("--quiet");
-
-    // **No conditions reads INDOOR**, behind the same divider — never a
-    // dash. The distance is data; the divider and the word are not.
-    const strip = await cellsOf(
+  // **The badge is the T2 chip** (Round 62 · 361.5, which retired the
+  // board's unfilled off verdicts): dialed teal, as the board draws it,
+  // and an off verdict in its own T2 hue, here warm's quiet grey.
+  expect(
+    await fillOf(
       page,
-      `${builtPost(indoor.entryId)} [data-part="run-strip"]`,
-    );
-    expect(strip).toHaveLength(drawn.indoorStrip.length);
-    expect(strip.slice(1)).toEqual(drawn.indoorStrip.slice(1));
+      `${builtPost(withPhoto.entryId)} [data-part="verdict-badge"]`,
+    ),
+  ).toBe(drawn.dialedFill);
+  expect(
+    await fillOf(
+      page,
+      `${builtPost(noPhoto.entryId)} [data-part="verdict-badge"]`,
+    ),
+  ).toBe("--quiet");
 
-    // **Zero Useful reads "♡ USEFUL"**, with no zero. The board's "♡" is
-    // not in the shipped Plex Mono subset, so it is drawn as the filled
-    // heart's own "♥" with a stroke and no fill (#632 E2-08): the same
-    // outline, in one face with the filled one.
-    const reactions = `${builtPost(indoor.entryId)} [data-part="reactions"]`;
-    expect(await spoken(page, reactions)).toBe(
-      drawn.zeroUseful.replace("♡", "♥"),
-    );
-    const outline = page.locator(reactions).getByText("♥", { exact: true });
-    await expect(outline).toHaveCSS(
-      "-webkit-text-fill-color",
-      "rgba(0, 0, 0, 0)",
-    );
-    await expect(outline).toHaveCSS("-webkit-text-stroke-width", "1px");
-  } finally {
-    await removeSeeded(rows);
-  }
+  // **No conditions reads INDOOR**, behind the same divider — never a
+  // dash. The distance is data; the divider and the word are not.
+  const strip = await cellsOf(
+    page,
+    `${builtPost(indoor.entryId)} [data-part="run-strip"]`,
+  );
+  expect(strip).toHaveLength(drawn.indoorStrip.length);
+  expect(strip.slice(1)).toEqual(drawn.indoorStrip.slice(1));
+
+  // **Zero Useful reads "♡ USEFUL"**, with no zero. The board's "♡" is
+  // not in the shipped Plex Mono subset, so it is drawn as the filled
+  // heart's own "♥" with a stroke and no fill (#632 E2-08): the same
+  // outline, in one face with the filled one.
+  const reactions = `${builtPost(indoor.entryId)} [data-part="reactions"]`;
+  expect(await spoken(page, reactions)).toBe(
+    drawn.zeroUseful.replace("♡", "♥"),
+  );
+  const outline = page.locator(reactions).getByText("♥", { exact: true });
+  await expect(outline).toHaveCSS(
+    "-webkit-text-fill-color",
+    "rgba(0, 0, 0, 0)",
+  );
+  await expect(outline).toHaveCSS("-webkit-text-stroke-width", "1px");
 });
 
 test("E1's empty Following says what the board says, word for word", async ({

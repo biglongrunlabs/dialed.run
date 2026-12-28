@@ -1,14 +1,15 @@
 import { eq, inArray } from "drizzle-orm";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import {
   outfitEntries,
   outfitEntryItems,
   products,
   runs,
+  userProfiles,
   wardrobeItems,
 } from "../../src/db/schema-core";
-import { primaryCoreDb } from "../../src/env";
+import { env, primaryCoreDb } from "../../src/env";
 import { newUlid } from "../../src/lib/ids";
 import {
   createOrGetBrand,
@@ -31,6 +32,7 @@ import {
 } from "../../src/modules/closet/ops";
 import { addFromTapList } from "../../src/modules/closet/tap-list";
 import { nowSeconds } from "../../src/lib/now";
+import { makeUser } from "../feed/helpers";
 
 function db() {
   return primaryCoreDb();
@@ -157,6 +159,22 @@ describe("delete, worn or not (owner's ruling, task 122)", () => {
     );
   });
 
+  it("answers a second Delete as done, and owes nothing more (#2275)", async () => {
+    const userId = newUlid();
+    const item = await createItem(db(), userId, {
+      category: "top",
+      name: "Gone shirt",
+    });
+    await deleteItem(db(), userId, item.id);
+    const batch = vi.spyOn(env.DIALED_CORE, "batch");
+    try {
+      await deleteItem(db(), userId, item.id);
+      expect(batch).not.toHaveBeenCalled();
+    } finally {
+      batch.mockRestore();
+    }
+  });
+
   it("takes a worn piece out of every kit, and leaves the entries and verdicts", async () => {
     const userId = newUlid();
     const client = db();
@@ -238,9 +256,8 @@ describe("cross-user authorization", () => {
     await expect(retireItem(db(), intruder, item.id)).rejects.toBeInstanceOf(
       NotFoundError,
     );
-    await expect(deleteItem(db(), intruder, item.id)).rejects.toBeInstanceOf(
-      NotFoundError,
-    );
+    // A Delete does not say whose it is: it answers as one already done.
+    await deleteItem(db(), intruder, item.id);
 
     // Untouched by the denied calls.
     const stillOwned = await getOwnedItem(db(), owner, item.id);
@@ -361,6 +378,28 @@ describe("performance stats: verdicts, mileage, pairs-with", () => {
     expect(
       detail.pairedItems.map((pair) => [pair.item.name, pair.count]),
     ).toStrictEqual([["Shorts", 3]]);
+  });
+
+  it("reads the runner's home zone for a retired piece alone, whose day is dated in it (#1618)", async () => {
+    const client = db();
+    const userId = await makeUser();
+    await client
+      .update(userProfiles)
+      .set({ timeZone: "America/Chicago" })
+      .where(eq(userProfiles.userId, userId));
+    const shirt = await createItem(client, userId, {
+      category: "top",
+      name: "Shirt",
+    });
+
+    const inUse = await getItemDetailWithPairs(client, userId, shirt.id);
+    expect(inUse.item.id).toBe(shirt.id);
+    expect(inUse.homeZone).toBeUndefined();
+
+    await retireItem(client, userId, shirt.id);
+    const retired = await getItemDetailWithPairs(client, userId, shirt.id);
+    expect(retired.item.id).toBe(shirt.id);
+    expect(retired.homeZone).toBe("America/Chicago");
   });
 
   it("gives a retired piece no pairs-with slot", async () => {

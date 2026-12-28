@@ -4,6 +4,7 @@ import type { Units } from "../../../../lib/contracts";
 import { measuredLine } from "../../../../lib/contracts/measures";
 import {
   formatTemp,
+  PRECIP_WORD,
   precipClassOf,
 } from "../../../../lib/contracts/temperature";
 import { Mono, RailCard, Spoken, VerdictChip } from "../../../../ui";
@@ -80,15 +81,14 @@ function BandRunRow({
       <span className="flex items-center gap-3">
         <span className="text-body font-semibold">{run.day}</span>
         <Mono step="xs" className="text-muted">
-          {`${formatTemp(run.conditions.tempC, units.temp)} ${precipClassOf(run.conditions.precipMm)}`}
+          {`${formatTemp(run.conditions.tempC, units.temp)} ${PRECIP_WORD[precipClassOf(run.conditions.precipMm)]}`}
         </Mono>
         <span className="ml-auto">
           <VerdictChip verdict={run.verdict} part="verdict-badge" />
         </span>
       </span>
-      {/* A ruled list, TYPE.small, a hairline between, each name wrapping
-          whole words and never truncated (Round 62 · 353.2, #1140): the
-          outlined pills broke a long name mid-word into a lozenge. */}
+      {/* A ruled list, so a long name wraps by whole words and is never
+          truncated. */}
       {run.pieces.length === 0 ? undefined : (
         <ul
           role="list"

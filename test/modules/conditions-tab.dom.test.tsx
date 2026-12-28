@@ -84,6 +84,33 @@ function TabWithRegion(overrides: Readonly<Overrides>) {
 }
 
 /**
+The tab kept while the runner's saved city changes under it.
+*/
+function MovedInSettings() {
+  const [moved, setMoved] = useState(false);
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => {
+          setMoved(true);
+        }}
+      >
+        Move
+      </button>
+      {tab({
+        home: moved
+          ? {
+              coords: { lat: 1, lng: 1 },
+              cityLabel: "Austin, TX, United States",
+            }
+          : { coords: PORTLAND, cityLabel: SAVED.cityLabel },
+      })}
+    </>
+  );
+}
+
+/**
 Types a city, presses Find, and presses Use this on what came back.
 */
 async function findAndUse(
@@ -433,6 +460,20 @@ describe("ConditionsTab: location denied", () => {
     expect(
       document.querySelector('[data-part="resolved-place"]'),
     ).toHaveTextContent("Weather for Portland, OR, United States");
+  });
+
+  it("names the city its weather is for when the saved one changes (#2276)", async () => {
+    const user = userEvent.setup();
+    await renderFeedScreen(<MovedInSettings />);
+    await screen.findByText("No weather yet");
+
+    await user.click(screen.getByRole("button", { name: "Move" }));
+
+    await waitFor(() => {
+      expect(
+        document.querySelector('[data-part="resolved-place"]'),
+      ).toHaveTextContent("Weather for Austin, TX, United States");
+    });
   });
 
   it("names no place for a runner it located, since nothing was typed", async () => {

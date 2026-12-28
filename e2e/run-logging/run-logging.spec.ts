@@ -7,7 +7,8 @@
  * the day's photos are used up: the kit is logged, the photo row says so,
  * and the photo stays held. And A2 over an empty closet, adding a piece in
  * its sheet (#1106), A2 waiting for weather on its way until it lands
- * (#1107), and R for a run with no place (#1111).
+ * (#1107), R for a run with no place (#1111), and the bell's kit reminder
+ * opening the run it names (#2303).
  *
  * Each test removes what it seeded, and what its uploads made, through the
  * conformance fixtures the journey uses too.
@@ -17,7 +18,12 @@ import { readFileSync } from "node:fs";
 import type { Locator, Page } from "@playwright/test";
 import { and, eq } from "drizzle-orm";
 
-import { rateLimits, runs, wardrobeItems } from "../../src/db/schema-core";
+import {
+  notifications,
+  rateLimits,
+  runs,
+  wardrobeItems,
+} from "../../src/db/schema-core";
 import {
   photoLimitReached,
   PHOTO_UPLOADS_PER_DAY,
@@ -106,59 +112,92 @@ async function dropTcx(page: Page, name: string, file: URL): Promise<Locator> {
   return page.locator('[data-slot="parsed-card"]');
 }
 
+test("the bell's kit reminder opens the run it names", async ({
+  page,
+  afterwards,
+}) => {
+  const seeded = await seededFor();
+  afterwards(() => unseed(seeded));
+  const runId = await seedRun(seeded, {
+    observed: false,
+    weatherStatus: "failed",
+    startedAt: nowSeconds() - 86_400,
+  });
+  // `unseed` takes the reminder with its run.
+  const body = "Add your kit for yesterday's run.";
+  await withLocalDb(({ core }) =>
+    core.insert(notifications).values({
+      id: newUlid(),
+      userId: seeded.userId,
+      kind: "kit_reminder",
+      subjectId: runId,
+      body,
+      read: false,
+      createdAt: nowSeconds(),
+    }),
+  );
+
+  await page.goto("/notifications");
+  await hydrated(page);
+  await page.getByRole("link", { name: body }).click();
+  await expect(page).toHaveURL((url) => url.pathname === `/runs/${runId}`);
+  await expect(
+    page.getByRole("heading", { name: "No conditions" }),
+  ).toBeVisible();
+});
+
 test("R2b · no weather came back: set it by picking, never typing, then delete the run", async ({
   page,
+  afterwards,
 }) => {
   // A run the weather gave up on — seeded, because the provider is not
   // this spec's business.
   const seeded = await seededFor();
-  try {
-    const staleRunId = await seedRun(seeded, {
-      observed: false,
-      weatherStatus: "failed",
-      startedAt: nowSeconds() - 10 * 86_400,
-    });
-    await page.goto("/runs");
-    await hydrated(page);
-    const stale = page.locator('[data-slot="run-row"]').filter({
-      has: page.locator(`a[href="/runs/${staleRunId}"]`),
-    });
-    // Round 55 · 235: the control is the row's one badge, and its line
-    // keeps only the distance.
-    await expect(stale).not.toContainText("No weather for this time");
-    await stale.getByRole("button", { name: /Set conditions/u }).click();
-    const sheet = page.getByRole("dialog", { name: "No weather saved" });
-    await expect(sheet).toBeVisible();
-    await sheet
-      .getByRole("button", { name: "Set conditions", exact: true })
-      .click();
-    // Two picks, nothing preselected: how warm, and the sky.
-    const picks = page.getByRole("dialog", { name: "Set conditions" });
-    await expect(picks.getByRole("radio", { checked: true })).toHaveCount(0);
-    await expect(picks.locator("input:not([type='radio'])")).toHaveCount(0);
-    // The band for 10–15 °C, in whichever unit the runner reads.
-    await picks.getByRole("radio").nth(6).check();
-    await picks.getByRole("radio", { name: "Rain" }).check();
-    await picks.getByRole("button", { name: /^Set .+ and rain$/u }).click();
-    await expect(picks).toBeHidden({ timeout: 15_000 });
-    // The badge says the range and the sky, never a midpoint.
-    await expect(stale).toContainText(/Set · .+ · Rain/u, { timeout: 15_000 });
+  afterwards(() => unseed(seeded));
 
-    // ---- Delete a run (task 128 · SAF-3) --------------------------------
-    // A run you'd rather not keep — delete it from its page. The sheet
-    // says what goes with it; then it's gone.
-    await page.goto(`/runs/${staleRunId}`);
-    await hydrated(page);
-    await page.getByRole("button", { name: "Delete this run" }).click();
-    await expect(
-      page.getByRole("heading", { name: "Delete this run?" }),
-    ).toBeVisible();
-    await page.getByRole("button", { name: "Delete", exact: true }).click();
-    await expect(page).toHaveURL(/\/runs$/u);
-    await expect(page.locator(`a[href="/runs/${staleRunId}"]`)).toHaveCount(0);
-  } finally {
-    await unseed(seeded);
-  }
+  const staleRunId = await seedRun(seeded, {
+    observed: false,
+    weatherStatus: "failed",
+    startedAt: nowSeconds() - 10 * 86_400,
+  });
+  await page.goto("/runs");
+  await hydrated(page);
+  const stale = page.locator('[data-slot="run-row"]').filter({
+    has: page.locator(`a[href="/runs/${staleRunId}"]`),
+  });
+  // Round 55 · 235: the control is the row's one badge, and its line
+  // keeps only the distance.
+  await expect(stale).not.toContainText("No weather for this time");
+  await stale.getByRole("button", { name: /Set conditions/u }).click();
+  const sheet = page.getByRole("dialog", { name: "No weather saved" });
+  await expect(sheet).toBeVisible();
+  await sheet
+    .getByRole("button", { name: "Set conditions", exact: true })
+    .click();
+  // Two picks, nothing preselected: how warm, and the sky.
+  const picks = page.getByRole("dialog", { name: "Set conditions" });
+  await expect(picks.getByRole("radio", { checked: true })).toHaveCount(0);
+  await expect(picks.locator("input:not([type='radio'])")).toHaveCount(0);
+  // The band for 10–15 °C, in whichever unit the runner reads.
+  await picks.getByRole("radio").nth(6).check();
+  await picks.getByRole("radio", { name: "Rain" }).check();
+  await picks.getByRole("button", { name: /^Set .+ and rain$/u }).click();
+  await expect(picks).toBeHidden({ timeout: 15_000 });
+  // The badge says the range and the sky, never a midpoint.
+  await expect(stale).toContainText(/Set · .+ · Rain/u, { timeout: 15_000 });
+
+  // ---- Delete a run (task 128 · SAF-3) --------------------------------
+  // A run you'd rather not keep — delete it from its page. The sheet
+  // says what goes with it; then it's gone.
+  await page.goto(`/runs/${staleRunId}`);
+  await hydrated(page);
+  await page.getByRole("button", { name: "Delete this run" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Delete this run?" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(page).toHaveURL(/\/runs$/u);
+  await expect(page.locator(`a[href="/runs/${staleRunId}"]`)).toHaveCount(0);
 });
 
 test("the old import page is gone: its URL lands on A1", async ({ page }) => {
@@ -203,84 +242,85 @@ async function forgetPhotoCount(userId: string): Promise<void> {
 
 test("A2 · the day's photos are used up: the row says so, and the photo stays held", async ({
   page,
+  afterwards,
 }) => {
   const seeded = await seededFor();
-  try {
-    const runId = await seedRun(seeded, {
-      observed: true,
-      weatherStatus: "attached",
-    });
-    await seedItem(seeded, "Photo limit top", "top");
-    await usePhotosUp(seeded.userId);
-
-    await page.goto(`/feed/attach/${runId}`);
-    await hydrated(page);
-    await page.getByRole("button", { name: "Photo limit top" }).click();
-    await page.setInputFiles('[data-part="add-photo"] input[type="file"]', {
-      name: "kit.png",
-      mimeType: "image/png",
-      buffer: PNG_1X1,
-    });
-    const blurSheet = page.getByRole("dialog", { name: "Check the blur" });
-    await blurSheet
-      .getByRole("button", { name: "Use this photo" })
-      .click({ timeout: 20_000 });
-    await expect(blurSheet).toBeHidden();
-
-    await page.getByRole("button", { name: "Next — did it work?" }).click();
-    // Drawn on the row, and said once in the screen's status region, with
-    // what to do now that the kit itself is attached (#1787).
-    const said = `${photoLimitReached()} Your kit is attached. To go on, remove any photo still here and press Next.`;
-    await expect(page.locator("#photo-row-message")).toHaveText(said, {
-      timeout: 15_000,
-    });
-    await expect(
-      page.getByRole("status").filter({ hasText: said }),
-    ).toHaveCount(1);
-    await expect(page).toHaveURL(/\/feed\/attach\//u);
-    await expect(
-      page.getByRole("button", { name: "Photo 1 of 1" }),
-    ).toBeVisible();
-  } finally {
+  afterwards(async () => {
     await forgetPhotoCount(seeded.userId);
     await unseed(seeded);
-  }
+  });
+
+  const runId = await seedRun(seeded, {
+    observed: true,
+    weatherStatus: "attached",
+  });
+  await seedItem(seeded, "Photo limit top", "top");
+  await usePhotosUp(seeded.userId);
+
+  await page.goto(`/feed/attach/${runId}`);
+  await hydrated(page);
+  await page.getByRole("button", { name: "Photo limit top" }).click();
+  await page.setInputFiles('[data-part="add-photo"] input[type="file"]', {
+    name: "kit.png",
+    mimeType: "image/png",
+    buffer: PNG_1X1,
+  });
+  const blurSheet = page.getByRole("dialog", { name: "Check the blur" });
+  await blurSheet
+    .getByRole("button", { name: "Use this photo" })
+    .click({ timeout: 20_000 });
+  await expect(blurSheet).toBeHidden();
+
+  await page.getByRole("button", { name: "Next — did it work?" }).click();
+  // Drawn on the row, and said once in the screen's status region, with
+  // what to do now that the kit itself is attached (#1787).
+  const said = `${photoLimitReached()} Your kit is attached. To go on, remove any photo still here and press Next.`;
+  await expect(page.locator("#photo-row-message")).toHaveText(said, {
+    timeout: 15_000,
+  });
+  await expect(page.getByRole("status").filter({ hasText: said })).toHaveCount(
+    1,
+  );
+  await expect(page).toHaveURL(/\/feed\/attach\//u);
+  await expect(
+    page.getByRole("button", { name: "Photo 1 of 1" }),
+  ).toBeVisible();
 });
 
 test("A1 · a Garmin file writes a lap a mile, and A1 reads every lap (R-130)", async ({
   page,
+  afterwards,
 }) => {
   const seeded = await seededFor();
-  try {
-    const card = await dropTcx(page, "forerunner_six_laps.tcx", SIX_LAPS);
-    // Five auto-lap miles and a short last one, all counted. The card's
-    // headline in the app's own formatters: "5.3 mi · 41:49", where the
-    // first lap alone read "1.0 mi · 8:02".
-    await expect(card).toContainText(
-      `${distanceNumber(SIX_LAPS_METRES, "mi")} mi · ${formatDuration(SIX_LAPS_SECONDS)}`,
-    );
-  } finally {
-    await unseed(seeded);
-  }
+  afterwards(() => unseed(seeded));
+
+  const card = await dropTcx(page, "forerunner_six_laps.tcx", SIX_LAPS);
+  // Five auto-lap miles and a short last one, all counted. The card's
+  // headline in the app's own formatters: "5.3 mi · 41:49", where the
+  // first lap alone read "1.0 mi · 8:02".
+  await expect(card).toContainText(
+    `${distanceNumber(SIX_LAPS_METRES, "mi")} mi · ${formatDuration(SIX_LAPS_SECONDS)}`,
+  );
 });
 
-test("A1 · a pause is part of the run's time (D-111)", async ({ page }) => {
+test("A1 · a pause is part of the run's time (D-111)", async ({
+  page,
+  afterwards,
+}) => {
   const seeded = await seededFor();
-  try {
-    // A run with a stop in it — the watch paused at a light.
-    const card = await dropTcx(page, "paused_at_the_light.tcx", PAUSED);
-    // "2.4 mi · 23:00", where the laps' timer time read "2.4 mi · 20:00";
-    // the pace beside it is elapsed pace too.
-    await expect(card).toContainText(
-      `${distanceNumber(PAUSED_METRES, "mi")} mi · ${formatDuration(PAUSED_ELAPSED_SECONDS)}`,
-    );
-    await expect(card).not.toContainText(formatDuration(PAUSED_TIMER_SECONDS));
-    await expect(card).toContainText(
-      formatPace(PAUSED_ELAPSED_SECONDS, PAUSED_METRES, "mi") ?? "",
-    );
-  } finally {
-    await unseed(seeded);
-  }
+  afterwards(() => unseed(seeded));
+
+  // A run with a stop in it — the watch paused at a light.
+  const card = await dropTcx(page, "paused_at_the_light.tcx", PAUSED);
+  // "2.4 mi · 23:00", where the laps' timer time read "2.4 mi · 20:00";
+  // the pace beside it is elapsed pace too.
+  await expect(card).toContainText(
+    `${distanceNumber(PAUSED_METRES, "mi")} mi · ${formatDuration(PAUSED_ELAPSED_SECONDS)}`,
+  );
+  await expect(card).not.toContainText(formatDuration(PAUSED_TIMER_SECONDS));
+  await expect(card).toContainText(
+    formatPace(PAUSED_ELAPSED_SECONDS, PAUSED_METRES, "mi") ?? "",
+  );
 });
 
 /**
@@ -296,6 +336,7 @@ test.describe("A1 at the phone's width", () => {
 
   test("A1 · the conditions have arrived, and the start-time row is open", async ({
     page,
+    afterwards,
   }) => {
     const seeded = await seededFor();
     // Hours ago, so it never reads as a run already logged.
@@ -306,62 +347,39 @@ test.describe("A1 at the phone's width", () => {
         precipMm: 0,
       }),
     ];
-    try {
-      await page.goto("/runs/new");
-      await hydrated(page);
-      await page.setInputFiles('[data-part="drop-zone"] input[type="file"]', {
-        name: "morning_run.gpx",
-        mimeType: "application/gpx+xml",
-        buffer: gpx(fileStart, 6),
-      });
-      await expect(
-        page.getByText("Loaded · morning_run.gpx", { exact: true }),
-      ).toBeVisible({
-        timeout: 20_000,
-      });
-      await expect(page.locator('[data-slot="conditions"]')).toContainText(
-        "36°F",
-        { timeout: 20_000 },
-      );
-
-      await page
-        .getByRole("button", { name: /^[0-9:]+ [AP]M Change$/u })
-        .click();
-      await expect(page.getByLabel("Start time")).toBeFocused();
-    } finally {
+    afterwards(async () => {
       await unseed(seeded);
       await unseedObservations(observations);
-    }
+    });
+
+    await page.goto("/runs/new");
+    await hydrated(page);
+    await page.setInputFiles('[data-part="drop-zone"] input[type="file"]', {
+      name: "morning_run.gpx",
+      mimeType: "application/gpx+xml",
+      buffer: gpx(fileStart, 6),
+    });
+    await expect(
+      page.getByText("Loaded · morning_run.gpx", { exact: true }),
+    ).toBeVisible({
+      timeout: 20_000,
+    });
+    await expect(page.locator('[data-slot="conditions"]')).toContainText(
+      "36°F",
+      { timeout: 20_000 },
+    );
+
+    await page.getByRole("button", { name: /^[0-9:]+ [AP]M Change$/u }).click();
+    await expect(page.getByLabel("Start time")).toBeFocused();
   });
 });
 
 test("A2 · an empty closet offers + Add a piece: F in a sheet, and the save picks the piece (#1106)", async ({
   page,
+  afterwards,
 }) => {
   const seeded = await seededFor();
-  try {
-    const runId = await seedRun(seeded, {
-      observed: true,
-      weatherStatus: "attached",
-      startedAt: nowSeconds() - 11 * 86_400,
-    });
-    await page.goto(`/feed/attach/${runId}`);
-    await hydrated(page);
-    // The one way on, in place of the chooser.
-    // The "+" is drawn only (#1634 A37).
-    await page.getByRole("button", { name: "Add a piece" }).click();
-    const sheet = page.getByRole("dialog", { name: "Add a piece" });
-    await expect(sheet.getByLabel("Paste a product link")).toBeVisible();
-    await sheet.getByRole("button", { name: "Add by hand" }).click();
-    await sheet.getByLabel("Model / name").fill("Sheet half-zip");
-    await sheet.getByRole("radio", { name: "Half-zip" }).click();
-    await sheet.getByRole("button", { name: "Add to closet" }).click();
-    await expect(sheet).toBeHidden({ timeout: 15_000 });
-    // Back on A2, with the new piece already picked.
-    await expect(
-      page.getByRole("button", { name: "Sheet half-zip" }),
-    ).toHaveAttribute("aria-pressed", "true");
-  } finally {
+  afterwards(async () => {
     await withLocalDb(async ({ core }) => {
       const added = await core
         .select({ id: wardrobeItems.id })
@@ -375,85 +393,103 @@ test("A2 · an empty closet offers + Add a piece: F in a sheet, and the save pic
       seeded.itemIds.push(...added.map((row) => row.id));
     });
     await unseed(seeded);
-  }
+  });
+
+  const runId = await seedRun(seeded, {
+    observed: true,
+    weatherStatus: "attached",
+    startedAt: nowSeconds() - 11 * 86_400,
+  });
+  await page.goto(`/feed/attach/${runId}`);
+  await hydrated(page);
+  // The one way on, in place of the chooser.
+  // The "+" is drawn only (#1634 A37).
+  await page.getByRole("button", { name: "Add a piece" }).click();
+  const sheet = page.getByRole("dialog", { name: "Add a piece" });
+  await expect(sheet.getByLabel("Paste a product link")).toBeVisible();
+  await sheet.getByRole("button", { name: "Add by hand" }).click();
+  await sheet.getByLabel("Model / name").fill("Sheet half-zip");
+  await sheet.getByRole("radio", { name: "Half-zip" }).click();
+  await sheet.getByRole("button", { name: "Add to closet" }).click();
+  await expect(sheet).toBeHidden({ timeout: 15_000 });
+  // Back on A2, with the new piece already picked.
+  await expect(
+    page.getByRole("button", { name: "Sheet half-zip" }),
+  ).toHaveAttribute("aria-pressed", "true");
 });
 
 test("A2 · weather on its way says so, and lands in place (#1107)", async ({
   page,
+  afterwards,
 }) => {
   const seeded = await seededFor();
   const observations: string[] = [];
-  try {
-    const startedAt = nowSeconds() - 12 * 86_400;
-    const runId = await seedRun(seeded, {
-      observed: false,
-      weatherStatus: "pending",
-      startedAt,
-    });
-    await page.goto(`/feed/attach/${runId}`);
-    await hydrated(page);
-    // Drawn with its dot, which is said as a comma (#1639 A9).
-    const waiting = page.getByText(/^The suggestion comes with the weather/u);
-    await expect(waiting).toBeVisible();
-    expect(await drawnTextsOf(waiting)).toEqual([
-      "The suggestion comes with the weather. That can take a couple of hours after a run ends. Pick from the closet for now.",
-    ]);
-    // The reading arrives as the attach would leave it; A2's poll finds it.
-    observations.push(
-      await seedObservation(Math.floor(startedAt / 3600), {
-        tempC: 5,
-        precipMm: 0,
-      }),
-    );
-    // The drawn line: the status region says it too, in words (#1634 A7).
-    await expect(page.getByText(/^No usual kit at feels \d+°/u)).toBeVisible({
-      timeout: 25_000,
-    });
-  } finally {
+  afterwards(async () => {
     await unseed(seeded);
     await unseedObservations(observations);
-  }
+  });
+
+  const startedAt = nowSeconds() - 12 * 86_400;
+  const runId = await seedRun(seeded, {
+    observed: false,
+    weatherStatus: "pending",
+    startedAt,
+  });
+  await page.goto(`/feed/attach/${runId}`);
+  await hydrated(page);
+  // Drawn with its dot, which is said as a comma (#1639 A9).
+  const waiting = page.getByText(/^The suggestion comes with the weather/u);
+  await expect(waiting).toBeVisible();
+  expect(await drawnTextsOf(waiting)).toEqual([
+    "The suggestion comes with the weather. That can take a couple of hours after a run ends. Pick from the closet for now.",
+  ]);
+  // The reading arrives as the attach would leave it; A2's poll finds it.
+  observations.push(
+    await seedObservation(Math.floor(startedAt / 3600), {
+      tempC: 5,
+      precipMm: 0,
+    }),
+  );
+  // The drawn line: the status region says it too, in words (#1634 A7).
+  await expect(page.getByText(/^No usual kit at feels \d+°/u)).toBeVisible({
+    timeout: 25_000,
+  });
 });
 
 test("R · a run with no place says so, and R2b opens at its picks (#1111)", async ({
   page,
+  afterwards,
 }) => {
   const seeded = await seededFor();
-  try {
-    // A run with no place is born `failed` (no cell to ask about).
-    const runId = newUlid();
-    await withLocalDb(async ({ core }) => {
-      await core.insert(runs).values({
-        id: runId,
-        userId: seeded.userId,
-        title: "No place",
-        startedAt: nowSeconds() - 13 * 86_400,
-        durationS: 1800,
-        distanceM: 5000,
-        source: "manual",
-        indoor: false,
-        weatherStatus: "failed",
-      });
+  afterwards(() => unseed(seeded));
+
+  // A run with no place is born `failed` (no cell to ask about).
+  const runId = newUlid();
+  await withLocalDb(async ({ core }) => {
+    await core.insert(runs).values({
+      id: runId,
+      userId: seeded.userId,
+      title: "No place",
+      startedAt: nowSeconds() - 13 * 86_400,
+      durationS: 1800,
+      distanceM: 5000,
+      source: "manual",
+      indoor: false,
+      weatherStatus: "failed",
     });
-    seeded.runIds.push(runId);
-    await page.goto(`/runs/${runId}`);
-    await hydrated(page);
-    await expect(
-      page.getByText(
-        "This run has no location, so we couldn’t get its weather.",
-      ),
-    ).toBeVisible();
-    await expect(
-      page.getByRole("link", { name: "Add where you run" }),
-    ).toBeVisible();
-    await page.getByRole("button", { name: "Set conditions" }).click();
-    const picks = page.getByRole("dialog", { name: "Set conditions" });
-    await expect(picks.getByRole("radio", { name: "Rain" })).toBeVisible();
-    // Nothing to ask the weather about, so nothing to try again.
-    await expect(picks.getByRole("button", { name: "Try again" })).toHaveCount(
-      0,
-    );
-  } finally {
-    await unseed(seeded);
-  }
+  });
+  seeded.runIds.push(runId);
+  await page.goto(`/runs/${runId}`);
+  await hydrated(page);
+  await expect(
+    page.getByText("This run has no location, so we couldn’t get its weather."),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "Add where you run" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Set conditions" }).click();
+  const picks = page.getByRole("dialog", { name: "Set conditions" });
+  await expect(picks.getByRole("radio", { name: "Rain" })).toBeVisible();
+  // Nothing to ask the weather about, so nothing to try again.
+  await expect(picks.getByRole("button", { name: "Try again" })).toHaveCount(0);
 });

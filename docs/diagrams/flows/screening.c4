@@ -1,6 +1,7 @@
-views {
+views '5. Photos and safety' {
   dynamic view screeningStory {
     title 'A runner\'s photo is screened before anyone else sees it'
+    order 1
 
     include
       runner with {
@@ -11,7 +12,7 @@ views {
         description 'The photo\'s pending status is the durable marker'
       }
 
-    // source: src/modules/feed/functions.ts uploadPhotoAction, requireUserId; src/modules/feed/entries/photos.ts uploadPhoto, ownEntry, uploadPhotoAnswer, isUploadRefusal, idempotencyKey; src/modules/ops/create-keys/create-keys.ts keyedTarget; src/lib/photo-pipeline.ts photoRefusal; src/modules/ops/limits/rate-limit.ts claimLimit; src/lib/photo-constraints.ts PHOTO_UPLOADS_PER_DAY (50), photoLimitReached; src/modules/feed/attach/components/AttachKit.tsx NOT_SENT
+    // source: src/modules/feed/functions.ts uploadPhotoAction, requireUserId; src/modules/feed/entries/photos.ts uploadPhoto, ownEntry, uploadPhotoAnswer, isSaidInTheRow, idempotencyKey; src/modules/api/photos.ts addKitPhoto; src/modules/api/photo-refusals.ts photoProblem; src/modules/ops/create-keys/create-keys.ts keyedTarget; src/lib/photo-refusal.ts headerRefusal; src/lib/photo-pipeline.ts photoRefusal; src/modules/ops/limits/rate-limit.ts claimLimit; src/lib/photo-constraints.ts PHOTO_UPLOADS_PER_DAY (50), photoLimitReached; src/modules/feed/attach/components/AttachKit.tsx NOT_SENT
     runner -> cf.app.feed.photoUpload 'adds a photo to a kit, with an idempotency key' {
       notes '''
         **Guard: the idempotency key.** A repeat answers the photo the first one stored, and takes no second place in the kit. The key has its own row, which outlives the photo, so a repeat after Delete photo puts nothing back.
@@ -21,6 +22,8 @@ views {
         **Bounded.** The type, the size and the pixel count are read from the header before anything decodes the file. Each upload then counts one of the runner\'s 50 photo uploads a day, kit and garment alike, as a write of its own: after the repeat check, and before anything is stored. So a retry of a photo already stored is not counted again, and a retry of an upload that failed after the count is.
 
         Two refusals reach the photo row in their own words: the day\'s 50 are used up, or the runner\'s last 10 photos are still being checked. Every other refusal shows the row\'s Not sent line.
+
+        The app\'s upload (`POST /v1/kits/{kitId}/photos`) takes the same path from here, and answers each refusal with a code of its own.
       '''
     }
     // source: src/modules/feed/entries/photos.ts uploadPhoto (env.MEDIA.put), reencoded, entryPhotoKeyFor
@@ -86,7 +89,7 @@ views {
       '''
     }
     opt 'a garment\'s photo, from the closet' {
-      // source: src/modules/closet/functions.ts uploadPhotoFn; src/modules/closet/photos.ts uploadPhotoFromForm, uploadItemPhoto, reasonFrom, answerOf, visibilityWhileRoom, refusalOf, versionKeys, enqueueForReview; src/modules/safety/review/withdrawn.ts withdrawnGarmentUnderReview; src/modules/safety/screening/screening.ts garmentPhotoForgotten
+      // source: src/modules/closet/functions.ts uploadPhotoFn; src/modules/api/photos.ts setPiecePhoto; src/modules/closet/photos.ts uploadPhotoFromForm, uploadItemPhoto, reasonFrom, refusedBy, answerOf, visibilityWhileRoom, refusalOf, versionKeys, enqueueForReview; src/modules/safety/review/withdrawn.ts withdrawnGarmentUnderReview; src/modules/safety/screening/screening.ts garmentPhotoForgotten
       runner -> cf.app.closet.photoUpload 'adds or replaces a garment\'s photo, with an idempotency key' {
         notes '''
           The same guards as a kit\'s: the key, the runner\'s own garment, the day\'s 50, the 10 held photos and the fingerprint hold. What differs is the write. Every upload is a new version of the garment\'s photo, and one batch points the garment at it, forgets the replaced photo\'s verdicts, settles its open review and owes the replaced objects\' delete. A refused batch deletes the objects it just stored.
@@ -95,7 +98,7 @@ views {
 
           A garment\'s photo held as a copy gets its Review row and tells nobody.
 
-          **If it fails:** the upload answers with the failure\'s own reason, and the garment stays saved.
+          **If it fails:** the upload answers with the failure\'s own reason, and the garment stays saved. A failure the pipeline has no reason for is reported. The app\'s upload (`POST /v1/closet/pieces/{pieceId}/photo`) is the same one, and answers each reason with a code of its own.
         '''
       }
       // source: src/modules/closet/photos.ts uploadItemPhoto (screenPhoto); src/modules/safety/screening/screening.ts screenPhoto, holdNoticeFor
@@ -110,14 +113,17 @@ views {
       notes '''
         **Timing boundary: up to an hour later.** Every hour at quarter past, for as long as a photo is `pending`.
 
-        Each firing writes its heartbeat row and opens a Sentry check-in. A step that throws leaves the firing\'s other steps to run, then closes the check-in as an error and is reported. Nothing retries a firing: the next hour\'s is the retry.
+        Each firing writes its heartbeat row and opens a Sentry check-in. A heartbeat that cannot be written is reported, and the firing goes on. A step that throws leaves the firing\'s other steps to run, then closes the check-in as an error and is reported. Nothing retries a firing: the next hour\'s is the retry.
       '''
       navigateTo screeningRecovery
     }
   }
+}
 
+views '5. Photos and safety / When a step is lost' {
   dynamic view screeningRecovery {
     title 'When a photo\'s screening does not finish'
+    order 1
 
     include
       cf.coreDb with {

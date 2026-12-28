@@ -28,10 +28,15 @@ import {
 } from "../../src/modules/safety/takedowns/takedown-requests";
 import { releaseHolds } from "../../src/modules/safety/review/release";
 import { nowSeconds } from "../../src/lib/now";
-import { HIDDEN_NOTICE } from "../../src/modules/safety/notices/notice-copy";
+import {
+  HIDDEN_NOTICE,
+  KEPT_NOTICE,
+} from "../../src/modules/safety/notices/notice-copy";
 import { queriesDuring } from "../d1-spy";
 import { noPurge } from "../purge-spy";
+import { oweInCore } from "../../src/modules/ops/outbox";
 import { oweInCoreWhere } from "../../src/modules/ops/outbox/owe-in-core";
+import { fileReport } from "../../src/modules/safety/reports/reports";
 
 import {
   makeEntry,
@@ -472,6 +477,7 @@ describe("an Approve on a subject a request holds (SA-M23)", () => {
     expect(await keptNoticesFor(photoId)).toStrictEqual([]);
     await decline(id);
     expect(await photoStatus(photoId)).toBe("pending");
+    expect(await keptNoticesFor(photoId)).toHaveLength(1);
   });
 
   it("leaves a kit hidden on a reports row's Approve", async () => {
@@ -612,6 +618,32 @@ describe("the hold a request puts on what it names", () => {
     expect(await entryStatus(entryId)).toBe("ok");
   });
 
+  it("gives it back while a report that hid nothing still waits for a person", async () => {
+    const entryId = await sharedEntry();
+    await fileReport(
+      {
+        reporterId: await makeUser(),
+        subjectType: "entry",
+        subjectId: entryId,
+        reason: "spam",
+      },
+      oweInCore,
+      noPurge,
+    );
+    expect(await entryStatus(entryId)).toBe("ok");
+    const id = await file(entryLink(entryId));
+    expect(await entryStatus(entryId)).toBe("hidden_pending_review");
+
+    await decline(id);
+
+    expect(await entryStatus(entryId)).toBe("ok");
+    const [row] = await core()
+      .select({ status: reviewQueue.status })
+      .from(reviewQueue)
+      .where(eq(reviewQueue.subjectId, entryId));
+    expect(row).toStrictEqual({ status: "pending" });
+  });
+
   it("keeps it hidden after a Decline while another request for it is pending", async () => {
     const entryId = await sharedEntry();
     const first = await file(entryLink(entryId));
@@ -732,6 +764,179 @@ describe("the author's notice of a request's hold (R-163)", () => {
     await sharedEntry();
     await file("https://elsewhere.example/img");
     expect(await core().select().from(notifications)).toStrictEqual([]);
+  });
+});
+
+async function keptFor(userId: string) {
+  const all = await hideNoticesFor(userId);
+  return all.filter((notice) => notice.kind === "content_kept");
+}
+
+describe("the author's notice that a Decline left it up", () => {
+  beforeEach(async () => {
+    await core().delete(notifications);
+  });
+
+  it("tells the author of a kit, unread, in the words an Approve uses", async () => {
+    const entryId = await sharedEntry();
+    const bystander = await authorOf(await sharedEntry());
+    const id = await file(entryLink(entryId));
+
+    await decline(id);
+
+    expect(await keptFor(await authorOf(entryId))).toStrictEqual([
+      {
+        kind: "content_kept",
+        subjectId: entryId,
+        body: KEPT_NOTICE.entry,
+        read: false,
+      },
+    ]);
+    expect(await hideNoticesFor(bystander)).toStrictEqual([]);
+  });
+
+  it("tells the author of a photo, and says nothing of the kit", async () => {
+    const entryId = await sharedEntry();
+    const photoId = await photoOn(entryId, "pass");
+    const id = await file(photoLink(entryId, photoId));
+
+    await decline(id);
+
+    expect(await keptFor(await authorOf(entryId))).toStrictEqual([
+      {
+        kind: "content_kept",
+        subjectId: photoId,
+        body: KEPT_NOTICE.photo,
+        read: false,
+      },
+    ]);
+  });
+
+  it("tells them nothing of a photo whose kit is still hidden", async () => {
+    const entryId = await sharedEntry();
+    const photoId = await photoOn(entryId, "pass");
+    const kit = await file(entryLink(entryId));
+    const photo = await file(photoLink(entryId, photoId));
+    const author = await authorOf(entryId);
+
+    await decline(photo);
+    expect(await entryStatus(entryId)).toBe("hidden_pending_review");
+    expect(await keptFor(author)).toStrictEqual([]);
+
+    await decline(kit);
+    expect(await keptFor(author)).toMatchObject([{ subjectId: entryId }]);
+  });
+
+  it("waits for the last request that holds it, and tells them once", async () => {
+    const entryId = await sharedEntry();
+    const author = await authorOf(entryId);
+    const first = await file(entryLink(entryId));
+    const second = await file(`${entryLink(entryId)}/`);
+
+    await decline(first);
+    expect(await keptFor(author)).toStrictEqual([]);
+
+    await decline(second);
+    expect(await keptFor(author)).toHaveLength(1);
+  });
+
+  it("tells them nothing while a review still holds it", async () => {
+    const entryId = await sharedEntry();
+    const id = await file(entryLink(entryId));
+    await openRow("entry", entryId, "reports");
+
+    await decline(id);
+
+    expect(await entryStatus(entryId)).toBe("hidden_pending_review");
+    expect(await keptFor(await authorOf(entryId))).toStrictEqual([]);
+  });
+
+  it("tells them nothing of a kit no longer hidden, or of one taken down", async () => {
+    const entryId = await sharedEntry();
+    const author = await authorOf(entryId);
+    const id = await file(entryLink(entryId));
+    await core()
+      .update(outfitEntries)
+      .set({ moderationStatus: "ok" })
+      .where(eq(outfitEntries.id, entryId));
+    await decline(id);
+    expect(await keptFor(author)).toStrictEqual([]);
+
+    const again = await file(`${entryLink(entryId)}/`);
+    await decideRemovalRequest(
+      core(),
+      "op-one",
+      again,
+      { shown: await shownRequestOf(again), outcome: "removed" },
+      NOW,
+    );
+    expect(await keptFor(author)).toStrictEqual([]);
+  });
+
+  it("tells them again when it is hidden and left up a second time", async () => {
+    const entryId = await sharedEntry();
+    const author = await authorOf(entryId);
+    await decline(await file(entryLink(entryId)));
+    await core().update(notifications).set({ read: true });
+
+    await decline(await file(`${entryLink(entryId)}/`));
+
+    expect(await keptFor(author)).toMatchObject([{ read: false }]);
+  });
+
+  it("tells each author once when Block declines the requester's others with it", async () => {
+    const one = await sharedEntry();
+    const other = await sharedEntry();
+    await file(entryLink(one));
+    await file(`${entryLink(one)}/`);
+    // Filed as another requester's, since a third open request of one
+    // requester waits for its confirm and hides nothing.
+    await core().update(takedownRequests).set({ requesterKey: "elsewhere" });
+    const pressed = await file(entryLink(other));
+    expect(await entryStatus(other)).toBe("hidden_pending_review");
+    await core().update(takedownRequests).set({
+      requesterKey: "one-address",
+      ipKey: "one-network",
+    });
+
+    const owed = await core().select().from(outbox);
+
+    await blockAndDeclineAll(
+      core(),
+      "op-one",
+      { requestId: pressed, shown: await shownBlockOf(pressed) },
+      nowSeconds(),
+    );
+
+    expect(await entryStatus(one)).toBe("ok");
+    expect(await entryStatus(other)).toBe("ok");
+    expect(await keptFor(await authorOf(one))).toHaveLength(1);
+    expect(await keptFor(await authorOf(other))).toHaveLength(1);
+    // The notice is the whole of it: no email goes with one, or with two.
+    expect(await core().select().from(outbox)).toStrictEqual(owed);
+  });
+
+  it("tells them only of the kit when Block declines a hidden kit's request and its photo's", async () => {
+    const entryId = await sharedEntry();
+    const photoId = await photoOn(entryId, "pass");
+    await file(entryLink(entryId));
+    const photo = await file(photoLink(entryId, photoId));
+    await core().update(takedownRequests).set({
+      requesterKey: "one-address",
+      ipKey: "one-network",
+    });
+
+    await blockAndDeclineAll(
+      core(),
+      "op-one",
+      { requestId: photo, shown: await shownBlockOf(photo) },
+      nowSeconds(),
+    );
+
+    expect(await entryStatus(entryId)).toBe("ok");
+    expect(await keptFor(await authorOf(entryId))).toMatchObject([
+      { subjectId: entryId },
+    ]);
   });
 });
 

@@ -28,11 +28,8 @@ function deliveries(entry: { readonly maxRetries: number }): number {
 const [IMPORTS, ENRICHMENT] = queueRegistry;
 
 /**
- * Queue consumer entry (000 §10): lane 102 owns the dialed-imports consumer
- * + DLQ user-notification; lane 107 owns dialed-enrichment; lane 126 owns
- * dialed-exports (`account/export-build`'s consumers; a test hands in
- * fakes as `exports`). Every consumer acks or retries per message, so one
- * bad message never blocks a batch.
+ * Queue consumer entry (000 §10). Every consumer acks or retries per message,
+ * so one bad message never blocks a batch. `exports` is for a test's fakes.
  */
 export async function handleQueueBatch(
   batch: MessageBatch,

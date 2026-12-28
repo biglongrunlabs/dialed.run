@@ -562,6 +562,7 @@ describe("Au5 · the confirm link's landing", () => {
 
 function code(overrides: Partial<DeskCode> = {}): DeskCode {
   return {
+    uses: (overrides.usedBy ?? ["@dee_k", "@paulo"]).length,
     id: "c1",
     code: "DIAL-TR8K",
     label: "Tuesday track group",
@@ -805,6 +806,18 @@ describe("D7 · Access", () => {
     expect(j.getByText("2d")).toBeVisible();
   });
 
+  it("describes Send invite and Decline by the address they act on (#1585)", async () => {
+    await desk();
+    for (const email of ["sam@example.com", "j@example.com"]) {
+      const row = within(rowOf(email));
+      for (const name of ["Send invite", "Decline"]) {
+        expect(row.getByRole("button", { name })).toHaveAccessibleDescription(
+          email,
+        );
+      }
+    }
+  });
+
   it("counts every request waiting, not the ones on the page", async () => {
     await desk({ desk: { ...DESK, waiting: 1204 } });
     expect(
@@ -890,7 +903,7 @@ describe("D7 · Access", () => {
     expect(codes.getAllByRole("heading", { level: 1 })).toHaveLength(1);
   });
 
-  it("keeps the new-code form to the column and wraps a long address (168.3, N3-09)", async () => {
+  it("keeps the new-code form to the column and wraps a long address or note (168.3, N3-09)", async () => {
     await desk();
     // Only the code table takes the width; its form keeps the column.
     expect(
@@ -902,6 +915,8 @@ describe("D7 · Access", () => {
     expect(within(rowOf("sam@example.com")).getByText("3d")).toHaveClass(
       "shrink-0",
     );
+    // A note can be one long link, which would push a phone sideways (#535).
+    expect(screen.getByText("Winter runner.")).toHaveClass("wrap-anywhere");
   });
 
   it("tags a request from a blocked state, and has no Send invite for it, only why", async () => {
@@ -1441,6 +1456,22 @@ describe("D7 · Access", () => {
     expect(statusOf("codes")).toHaveTextContent("Link copied.");
   });
 
+  it("describes Copy link, Revoke and Undo by their code (#1585)", async () => {
+    const { user } = await desk({ desk: TWO_LIVE });
+    for (const code of ["DIAL-TR8K", "DIAL-ROAD"]) {
+      const row = within(rowOf(code));
+      expect(
+        row.getByRole("button", { name: "Copy link" }),
+      ).toHaveAccessibleDescription(code);
+      const revoke = row.getByRole("button", { name: "Revoke" });
+      expect(revoke).toHaveAccessibleDescription(code);
+      await user.click(revoke);
+      expect(
+        await row.findByRole("button", { name: "Undo" }),
+      ).toHaveAccessibleDescription(code);
+    }
+  });
+
   it("revokes at once, the row staying put with REVOKED and Undo, which puts the code back (round 28 #9)", async () => {
     const { props, user } = await desk();
     await user.click(
@@ -1683,6 +1714,48 @@ describe("D7 · Access", () => {
     expect(busy).toHaveAttribute("aria-busy", "true");
     await user.click(busy);
     expect(props.restore).toHaveBeenCalledTimes(1);
+  });
+
+  it("starts the ten seconds once the revoke is back, however long it took", async () => {
+    vi.useFakeTimers();
+    const pending = Promise.withResolvers<undefined>();
+    await desk({ revoke: vi.fn(() => pending.promise) });
+    await act(async () => {
+      within(rowOf("DIAL-TR8K"))
+        .getByRole("button", { name: "Revoke" })
+        .click();
+      await vi.advanceTimersByTimeAsync(UNDO_WINDOW_MS + 4000);
+    });
+    expect(undo()).toHaveAttribute("aria-busy", "true");
+    await act(async () => {
+      pending.resolve(undefined);
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(undo()).not.toHaveAttribute("aria-busy", "true");
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(UNDO_WINDOW_MS - 1);
+    });
+    expect(undo()).not.toBeNull();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1);
+    });
+    expect(undo()).toBeNull();
+  });
+
+  it("counts a use whose account was deleted since as spent, on the row and in the header", async () => {
+    await desk({
+      desk: {
+        ...DESK,
+        codes: [
+          code({ id: "g", code: "DIAL-GONE", maxUses: 1, uses: 1, usedBy: [] }),
+        ],
+      },
+    });
+    expect(screen.getByText("0 active · 1 used")).toBeVisible();
+    const row = within(rowOf("DIAL-GONE"));
+    expect(row.getByText(/^1 used/u)).toBeVisible();
+    expect(row.queryByRole("button", { name: "Revoke" })).toBeNull();
+    expect(row.queryByText("Not used yet")).toBeNull();
   });
 
   it("drops the Undo after ten seconds, and not before", async () => {

@@ -1,31 +1,18 @@
 /**
  * Every session gate, over the headers a getter hands it rather than
- * TanStack's server context (the iOS plan's API-03, design 346).
- *
- * `require-user.ts` reads the request's headers from TanStack Start,
- * which nothing a test imports can load, so until now the gates' wiring
- * (which decision each one asks, over which session) was out of every
- * test's reach and out of the mutation ratchet. Here it is plain code:
- * `require-user.ts` hands this TanStack's `getRequestHeaders`, and a
- * caller holding a `Request` of its own (#765's API session rows) hands
- * it `() => request.headers`. Each gate reads the headers when it is
- * asked, never before, so the gates can be made once, at module scope.
- *
- * No gate decides anything here. The session is the side's reader's,
- * read once per request (#565); the decisions are ./terms-gate's,
- * ./leaving-gate's and ./session-user's, as they were.
+ * TanStack's server context, so a test can import the wiring. Each gate
+ * reads the headers when it is asked, so the gates can be made once, at
+ * module scope.
  *
  * Each side hands in its own session reader and instance (design 370
- * §A3): `require-user.ts` the web's, over a cookie, inside TanStack,
- * whose cookie plugin writes what Better Auth sets; `api-sessions` the
- * API's, over a bearer, whose instance has no cookie plugin and whose
- * gate hands it the `Authorization` header alone. Outside TanStack the
- * web's instance loses every cookie it sets (design 346), so no other
- * caller may build the gates over it: `test/architecture/request-gates.test.ts`
- * holds the two callers by name.
+ * §A3): `require-user.ts` the web's, over a cookie; `api-sessions` the
+ * API's, over the `Authorization` header alone. Outside TanStack the
+ * web's instance loses every cookie it sets, so no other caller may build
+ * the gates over it: `test/architecture/request-gates.test.ts` holds the
+ * two callers by name.
  *
  * Not on auth's `index.ts`, whose parent door is pinned: a server
- * function reaches these through `require-user.ts`'s names, which are.
+ * function reaches these through `require-user.ts`'s names.
  */
 import { primaryCoreDb } from "../../env";
 import type { PasswordCheck } from "../account/verification";
@@ -181,7 +168,4 @@ export function gatesFor(
   };
 }
 
-/**
-Every session gate.
-*/
 export type RequestGates = ReturnType<typeof gatesFor>;

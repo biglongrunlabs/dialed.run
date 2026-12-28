@@ -1,11 +1,7 @@
 /**
- * Builds the live Strava adapter from configured secrets, or undefined
- * when Strava is not set up.
- *
- * Exists so `modules/ops` can hand one to the queue consumer without
- * deep-importing ./api — cross-module imports go through a module's
- * index.ts (CLAUDE.md architecture rules), and Strava configuration is
- * this module's business, not ops'.
+ * The live Strava adapter from configured secrets, or undefined when Strava
+ * is not set up. Behind the module's index, so `modules/dispatch` can hand
+ * one to the queue consumer without importing `./api`.
  */
 import { env } from "../../../env";
 import {
@@ -15,10 +11,6 @@ import {
   type StravaConfig,
 } from "./api";
 
-/**
-The configured Strava credentials, or undefined when a human has not set
-them yet. The decision is `stravaConfigFrom`'s; this reads the bindings.
-*/
 // Stryker disable next-line BlockStatement
 export function stravaConfigFromEnv(): StravaConfig | undefined {
   return stravaConfigFrom(env.STRAVA_CLIENT_ID, env.STRAVA_CLIENT_SECRET);

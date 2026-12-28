@@ -99,9 +99,11 @@ Object.defineProperties(HTMLCanvasElement.prototype, {
  * (`ui/use-hydrated.ts`), so a later first render would take itself for a
  * client navigation's.
  */
-afterEach(() => {
+afterEach(async () => {
   cleanup();
   delete document.documentElement.dataset.hydrated;
+  await drainTimers("test");
+  starts.owner = "file";
 });
 
 /**
@@ -147,7 +149,8 @@ Object.defineProperty(globalThis, "jest", {
 });
 
 /**
- * A test file is not over until every timer it started has run.
+ * A test is not over until every timer it started has run, and a file is
+ * not over until every timer started outside its tests has.
  *
  * vitest tears happy-dom down when a file's last test returns, and a timer
  * the file started can still be pending then. When it fires into the torn
@@ -161,13 +164,19 @@ Object.defineProperty(globalThis, "jest", {
  * on how long the worker takes to exit, which is why it failed on CI
  * (twice on PR #106, once on #103) and never locally.
  *
- * So this waits for the condition, not a period: every `setTimeout` a file
- * starts is tracked until it fires or is cleared, and the file's last hook
- * polls until none is left. A timer's callback runs its continuations
- * (the `await onSuccess` after the grace) as microtasks before the next
- * poll, so an empty set means the work is done, not just the timer. A
- * file that leaves one pending for good — a leak, or a real delay nothing
- * waits for — fails here by name instead of racing teardown.
+ * So this waits for the condition, not a period: every `setTimeout` is
+ * tracked until it fires or is cleared, and a hook after each test polls
+ * until none of that test's is left. A timer's callback runs its
+ * continuations (the `await onSuccess` after the grace) as microtasks
+ * before the next poll, so an empty set means the work is done, not just the timer. A
+ * test that leaves one pending for good — a leak, or a real delay nothing
+ * waits for — fails here by name instead of racing teardown. It has to be
+ * the test that fails: Stryker records a throw from a file's own hook as a
+ * RuntimeError, not as a kill, and names no test (#1884).
+ *
+ * A timer started outside a test (at module scope, in a `beforeAll`)
+ * belongs to the file, so no test is failed for it: the file's last hook
+ * waits for those.
  *
  * `setInterval` is not tracked: an interval never finishes on its own, and
  * one left running is a different bug. Fake timers replace `setTimeout`
@@ -177,8 +186,21 @@ Object.defineProperty(globalThis, "jest", {
  */
 const realSetTimeout = globalThis.setTimeout;
 const realClearTimeout = globalThis.clearTimeout;
-const pendingTimers = new Map<unknown, number>();
+const realNow = Date.now.bind(Date);
 const DRAIN_LIMIT_MS = 5000;
+
+interface PendingTimer {
+  readonly delay: number;
+  readonly owner: "test" | "file";
+}
+
+const pendingTimers = new Map<
+  Parameters<typeof clearTimeout>[0],
+  PendingTimer
+>();
+
+// Who owns a timer that starts now.
+const starts: { owner: PendingTimer["owner"] } = { owner: "file" };
 
 Object.defineProperties(globalThis, {
   setTimeout: {
@@ -193,7 +215,7 @@ Object.defineProperties(globalThis, {
         pendingTimers.delete(id);
         handler(...args);
       }, delay);
-      pendingTimers.set(id, delay ?? 0);
+      pendingTimers.set(id, { delay: delay ?? 0, owner: starts.owner });
       return id;
     },
   },
@@ -207,17 +229,38 @@ Object.defineProperties(globalThis, {
   },
 });
 
-afterAll(async () => {
-  const started = Date.now();
-  while (pendingTimers.size > 0) {
-    if (Date.now() - started > DRAIN_LIMIT_MS) {
-      const delays = Array.from(pendingTimers.values(), String).join(", ");
+/**
+ * Waits for a test's own timers or, once the file is over, for every timer
+ * left: a test whose cleanup threw never reached its own wait. Any still
+ * pending at the limit are cleared before this throws, so one leak fails
+ * one test, and not the file too.
+ */
+async function drainTimers(owner: PendingTimer["owner"]): Promise<void> {
+  const started = realNow();
+  const pending = () =>
+    [...pendingTimers].filter(
+      ([, timer]) => owner === "file" || timer.owner === owner,
+    );
+  while (pending().length > 0) {
+    if (realNow() - started > DRAIN_LIMIT_MS) {
+      const left = pending();
+      for (const [id] of left) {
+        pendingTimers.delete(id);
+        realClearTimeout(id);
+      }
+      const delays = left.map(([, { delay }]) => String(delay)).join(", ");
       throw new Error(
-        `${String(pendingTimers.size)} timer(s) still pending ${String(DRAIN_LIMIT_MS)}ms after the file's last test (delays: ${delays}ms). They would fire into a torn-down window.`,
+        `${String(left.length)} timer(s) still pending ${String(DRAIN_LIMIT_MS)}ms after the ${owner} ended (delays: ${delays}ms). They would fire into a torn-down window.`,
       );
     }
     await new Promise((resolve) => {
       realSetTimeout(resolve, 10);
     });
   }
+}
+
+beforeEach(() => {
+  starts.owner = "test";
 });
+
+afterAll(() => drainTimers("file"));

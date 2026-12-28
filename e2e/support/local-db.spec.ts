@@ -13,24 +13,26 @@ import { withLocalDb } from "./local-db";
  * Every write here is scoped to its own generated id. A bare
  * `delete(userProfiles)` would take the developer's local closet with it.
  */
+const userId = `e2e-localdb-${String(Date.now())}`;
+
+// A hook, not the test's own `finally`: a test that times out never reaches
+// it (#2150).
+test.afterEach(() =>
+  withLocalDb(({ core }) =>
+    core.delete(userProfiles).where(eq(userProfiles.userId, userId)),
+  ),
+);
+
 test("withLocalDb round-trips a row through the dev server's D1", async () => {
-  const userId = `e2e-localdb-${String(Date.now())}`;
+  await withLocalDb(async ({ core }) => {
+    await core
+      .insert(userProfiles)
+      .values({ userId, username: "local_db_probe" });
+  });
 
-  try {
-    await withLocalDb(async ({ core }) => {
-      await core
-        .insert(userProfiles)
-        .values({ userId, username: "local_db_probe" });
-    });
-
-    const found = await withLocalDb(async ({ core }) =>
-      core.select().from(userProfiles).where(eq(userProfiles.userId, userId)),
-    );
-    expect(found).toHaveLength(1);
-    expect(found[0]?.username).toBe("local_db_probe");
-  } finally {
-    await withLocalDb(async ({ core }) => {
-      await core.delete(userProfiles).where(eq(userProfiles.userId, userId));
-    });
-  }
+  const found = await withLocalDb(async ({ core }) =>
+    core.select().from(userProfiles).where(eq(userProfiles.userId, userId)),
+  );
+  expect(found).toHaveLength(1);
+  expect(found[0]?.username).toBe("local_db_probe");
 });

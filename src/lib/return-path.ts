@@ -1,8 +1,8 @@
 /**
  * A way back, carried in a URL: a path on this site, and never the auth
- * pages themselves. Log-in's `redirect` (`modules/auth/sign-in-search`)
- * and the terms prompt's `from` (`modules/account/route-decisions`, ACC-6)
- * both read one, so the rule lives here rather than in either module.
+ * pages themselves. Both `modules/auth` (log-in's `redirect`) and
+ * `modules/account` (`from` on the terms and leaving pages) read one, so the
+ * rule lives here rather than in either module.
  */
 import { z } from "zod";
 
@@ -28,8 +28,9 @@ const ORIGIN = "https://dialed.invalid";
 const CONTROL = /\p{Cc}/u;
 
 /**
-`%2F` and `%5C`: a slash or backslash the parser would decode into one.
-*/
+ * `%2F` and `%5C`: the URL parser leaves them encoded, and a later decode (a
+ * router's) would turn them into a slash or backslash.
+ */
 const ENCODED_SEPARATOR = /%(?:2f|5c)/iu;
 
 /**
@@ -107,21 +108,16 @@ export const returnPathSchema = z
   .pipe(textUpTo(RESOLVED_PATH_MAX));
 
 /**
- * Where a sign-in lands when no way back was carried, or the one carried
- * was refused: home, which sends a signed-in runner on to their feed.
+ * Where a sign-in lands when no way back was carried, or the one carried was
+ * refused: home.
  */
 export const DEFAULT_LANDING = "/";
 
 /**
- * The page a gate is turning someone away from, as log-in's way back:
- * path and search — never the origin, and never the hash, which no server
- * ever sees. `undefined` when that is not somewhere log-in may return to
- * (an auth page, say), so no gate ever writes one into a URL.
- *
- * Every redirect to log-in takes its `redirect` from here — the loader
- * gates (`modules/auth`'s `requireSession`, `modules/feed`'s
- * `requireSignedIn`) and the router's lapsed-session screen — so the rule
- * for "what counts as the current page" is written once.
+ * The page a gate is turning someone away from, as log-in's way back: path and
+ * search, never the origin or the hash. `undefined` when log-in may not return
+ * there (an auth page, say). Every redirect to log-in takes its `redirect`
+ * from here, so the rule is written once.
  */
 export function returnPathOf(
   location: Readonly<{ pathname: string; searchStr: string }>,
@@ -133,11 +129,9 @@ export function returnPathOf(
 }
 
 /**
- * Where a sign-in goes, decided at the point of use: the carried way back
- * if it is still a path on this site outside the auth pages, and
- * otherwise `DEFAULT_LANDING`. Every way in calls it — password, Google —
- * however the value reached them, so a hostile `redirect` falls back to
- * home rather than leaving the site.
+ * Where a sign-in goes: the carried way back, or `DEFAULT_LANDING`. Parsed
+ * again at the point of use, however the value got here, so a hostile
+ * `redirect` falls back to home rather than leaving the site.
  */
 export function landingAfterSignIn(redirect: unknown): string {
   const parsed = returnPathSchema.safeParse(redirect);

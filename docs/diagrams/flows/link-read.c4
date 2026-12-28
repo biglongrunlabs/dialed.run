@@ -1,6 +1,7 @@
-views {
+views '4. The closet and its products' {
   dynamic view linkReadStory {
     title 'A pasted link is read before the piece is named'
+    order 1
 
     include
       runner with {
@@ -20,7 +21,7 @@ views {
 
         **Degrade, don\'t fail.** The paste never throws. A failure anywhere answers `unread` and is reported, and the runner fills the form by hand. If the connection is lost, the first step stays with Try again, and the link\'s row answers the repeat if the first paste claimed it.
 
-        A runner who has not confirmed their address reads too. A read makes no product and shows nothing to anyone else. The bulk paste reads each of its links this same way, through the same count, claim and send, and its drafts ask after their reads together. The reads come first, then the drafts, one a link, in one batch under the press\'s key. A link past the runner\'s count is drafted with no read and the time the reads come back, and "Read N links" reads it then.
+        A runner who has not confirmed their address reads too. A read makes no product and shows nothing to anyone else. The bulk paste reads each of its links this same way, through the same count, claim and send, and its drafts ask after their reads together: every 3 seconds, then every 30 once each read still owed is past its two minutes. A draft says it is being read for as long as its read is `pending`, and fills when the answer lands. The reads come first, then the drafts, one a link, in one batch under the press\'s key. A link past the runner\'s count is drafted with no read and the time the reads come back, and "Read N links" reads it then.
       '''
     }
     // source: src/modules/enrichment/link-reads/reads.ts readRowOf, isOwedAgain, answerOf, productHitsOf, isSetAside, answerFor, withReadBeneath, activeAmong; src/modules/enrichment/link-reads/state.ts readStateOf, isWithinDeadline; src/modules/enrichment/abandon.ts abandonedBefore, ENRICHMENT_RETRY_WINDOW_S; src/db/schema-core.ts linkReads, link_reads_url
@@ -30,7 +31,7 @@ views {
 
         A read that names a shown product is a catalogue hit: it fills from the product, and what the read found fills only what the product leaves blank. A product the Desk has hidden fills nothing, and its read fills from what it found. So does the read of a link whose page its product read and set aside as another product\'s; a link whose page would not come still fills from the product. A finished read fills from what it found. One still running inside its two minutes answers `pending`, even when a save has named its product and it fills from that. Nothing is counted or sent for any of them.
 
-        One still `pending` past its two minutes answers with what it fills, or as a miss, and nothing is claimed or sent: the hourly sweep owns it.
+        One still `pending` past its two minutes answers with what it fills, or as a miss, and nothing is claimed or sent: the hourly sweep owns it. A bulk paste\'s draft still says it is being read.
 
         Inside its first day, a read that failed answers as a miss, and one that finished with no name and names no product answers with whatever it found, a miss when that is nothing. Past that day either is read again, below.
       '''
@@ -62,10 +63,10 @@ views {
         **Timing boundary: the request ends here.** The runner sees the form at once, and fills it or waits for the page.
       '''
     }
-    // source: src/modules/dispatch/queues.ts handleQueueBatch (dialed-enrichment); src/modules/enrichment/consume.ts handleEnrichmentBatch, contextOf; src/modules/enrichment/queue-messages.ts enrichmentMessageSchema; src/lib/sql/queue-batch.ts consumeEach, invalidMessage; wrangler.jsonc queues.consumers, max_batch_size, max_retries (1 and 3)
+    // source: src/modules/dispatch/queues.ts handleQueueBatch (dialed-enrichment); src/modules/enrichment/consume.ts handleEnrichmentBatch, contextOf; src/modules/enrichment/queue-messages.ts enrichmentMessageSchema; src/lib/sql/queue-batch.ts consumeEach, invalidMessage; wrangler.jsonc queues.consumers, max_batch_size, max_concurrency, max_retries (1, 2 and 3)
     cf.enrichmentQueue -[async]-> cf.app.enrichment.readConsumer 'delivers read-link' {
       notes '''
-        **Timing boundary: seconds later, in a queue consumer.** The product\'s enrichment consumer, which tells the two jobs apart by their type. A batch is one job.
+        **Timing boundary: seconds later, in a queue consumer.** The product\'s enrichment consumer, which tells the two jobs apart by their type. A batch is one job, and two run at once at most, so the last links of a big paste can be read after their two minutes.
 
         **At least once.** The same job can arrive twice, and the sweep can send a second copy. A thrown error retries the message, up to 3 times, then it is dead-lettered. A message that does not parse is reported and acked, never retried, and its read stays `pending` for the sweep.
       '''
@@ -77,7 +78,7 @@ views {
         **Guard: the status.** A job for a read that is `failed`, or gone, is a redelivery, and is acked and ignored. A `done` one re-runs only the apply it may still owe to a product a save named, last below, and only while the read is inside two minutes of its claim, judged when the redelivery arrives.
       '''
     }
-    // source: src/modules/enrichment/link-reads/consume.ts pageFor, fetchAndStore, markReadFailed, processReadJob (captureException); src/modules/safety/rules/denylist.ts isDeniedOnLanding, linkLandings; src/modules/enrichment/home-landing.ts isHomeLanding; src/modules/enrichment/bounds.ts beforeStored; src/modules/enrichment/fetch-page.ts fetchProductPage; src/modules/enrichment/spend-limit.ts claimPageFetch, PAGE_FETCHES_PER_HOUR (200), claimProxyFor, PROXY_CALLS_PER_PRODUCT_PER_DAY (1, the read's id as the subject), PROXY_CALLS_PER_DAY (150)
+    // source: src/modules/enrichment/link-reads/consume.ts pageFor, fetchAndStore, markReadFailed, processReadJob (captureException); src/modules/safety/rules/denylist.ts isDeniedOnLanding, linkLandings; src/modules/enrichment/home-landing.ts isHomeLanding; src/modules/enrichment/bounds.ts beforeStored; src/modules/enrichment/fetch-page.ts fetchProductPage; src/modules/enrichment/spend-limit.ts claimPageFetch, PAGE_FETCHES_PER_HOUR (200), claimProxyFor, PROXY_CALLS_PER_PRODUCT_PER_DAY (1, the read's id as the subject), PROXY_CALLS_PER_DAY (150), forgetProductProxyCall; src/modules/enrichment/bounds.ts ProxyBusyError
     cf.app.enrichment.readConsumer -> shop 'fetches the page' {
       notes '''
         **Bounded.** The product\'s fetch, with its bounds and its proxy: one of 200 page fetches an hour, shared by everyone, and one proxy call a read a day, out of 150 a day shared by everyone. Over the hour\'s fetches the job is acked and the read stays `pending` for the sweep. Over either proxy count, the proxy is not called, and a page that refuses fails the read.
@@ -86,16 +87,20 @@ views {
 
         **If it lands on a denied site, or on the shop\'s home page:** the read is a miss before anything is stored or asked. It is marked `failed`, not reported, and the job is acked.
 
-        **If the page refuses**, a holding page the proxy did not get past included, or the fetch throws before the page is stored, the read is marked `failed` with one try counted, reported, and acked. A database error while a proxy call is counted is not the page\'s failure: the read stays `pending` and the queue retries the job.
+        **If the page refuses**, a holding page the proxy did not get past included, or the fetch throws, the read is marked `failed` with one try counted, reported, and acked. A database error while a proxy call is counted, or while the landing is checked, is not the page\'s failure: the read stays `pending` and the queue retries the job.
+
+        **If the proxy has no room** (a 429, or a 402 with its credits gone): the read is put off, not failed. It is reported and acked, its proxy call is given back, and it stays `pending` for the hourly sweep. A product a save named waits with it.
       '''
       navigateTo enrichmentExtraction
     }
-    // source: src/modules/enrichment/link-reads/consume.ts fetchAndStore, pageFor; src/modules/enrichment/snapshot.ts readSnapshotKey, putPage, readSnapshot; src/modules/enrichment/bounds.ts beforeStored
+    // source: src/modules/enrichment/link-reads/consume.ts fetchAndStore, pageFor; src/modules/enrichment/snapshot.ts readSnapshotKey, putPage, readSnapshot
     cf.app.enrichment.readConsumer -> cf.mediaBucket 'stores the page under the read\'s own key' {
       notes '''
         **Guard: the stored page.** The key goes on the read\'s row as soon as the page is stored, so a redelivery reads the page back rather than fetching it again.
 
-        **Not atomic with the row.** The page goes first. If the row\'s write fails, the read is marked `failed`, one try, and the object is left with no row.
+        **Not atomic with the row.** The page goes first. If the row\'s write fails, the object is left with no row.
+
+        **If the bucket or the row\'s write fails:** the read stays `pending` and the queue retries the job. The retry fetches the page again, counted against the hour\'s 200. Nothing re-drives a failed read inside its day, so a failure here is not the read\'s.
 
         Its own prefix, so nothing that walks a product\'s pages finds it until a save names the product.
       '''
@@ -161,6 +166,7 @@ views {
 
   dynamic view linkReadMatch {
     title 'A read\'s page finds the product it is'
+    order 2
 
     include
       cf.coreDb with {
@@ -223,9 +229,12 @@ views {
       navigateTo enrichmentStory
     }
   }
+}
 
+views '4. The closet and its products / When a step is lost' {
   dynamic view linkReadRecovery {
     title 'When a link\'s read is lost'
+    order 1
 
     include
       cf.coreDb with {
@@ -240,11 +249,13 @@ views {
       // source: src/modules/enrichment/sweep.ts redispatchStalledEnrichments; src/modules/enrichment/link-reads/sweep.ts redispatchStalledReads, READ_STALL_GRACE_S; src/lib/sql/keyed-read.ts stalledPending (limit 100); src/modules/dispatch/scheduled.ts runHourly, failuresOf, handleScheduled; src/modules/ops/desk/crons.ts cronRegistry (30 * * * *)
       cf.app.cronHourly30 -[recovery]-> cf.coreDb 'finds reads pending 15+ minutes after their claim' {
         notes '''
+          A read the consumer put off is found here too: the hour\'s fetches or model calls were spent, or the proxy had no room.
+
           The enrichment sweep\'s hour, before it turns to the products. Fifteen minutes of grace from the claim. At most 100 a firing, drawn at random.
 
-          Past the two-minute deadline nothing waits on the read. The re-drive is for the shared row, which serves the next paste of the link.
+          Past the two-minute deadline only a bulk paste\'s drafts wait on the read: each says it is being read until the read is `done` or `failed`. The re-drive also serves the shared row, for the next paste of the link.
 
-          **If it fails:** nothing catches it inside the sweep, so that hour\'s enrichment re-drive stops there, the products\' included. The firing\'s other hourly upkeep still runs, its check-in closes as an error, and the next hour finds the rows again.
+          **If it fails:** nothing catches this read inside the sweep, so that hour\'s enrichment re-drive stops there, the products\' included. (Giving up one day-old read is caught and reported by itself.) The firing\'s other hourly upkeep still runs, its check-in closes as an error, and the next hour finds the rows again.
         '''
       }
       // source: src/modules/enrichment/link-reads/sweep.ts redispatchStalledReads; src/lib/sql/queue-batch.ts redispatchEach; src/modules/dispatch/scheduled.ts runHourly, hourlyReport; src/modules/enrichment/link-reads/consume.ts fetchAndStore, markDone; src/modules/enrichment/snapshot.ts readSnapshotKey

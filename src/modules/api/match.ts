@@ -3,6 +3,7 @@
  * `path` is a `URLPattern` pathname, compiled as the row is built and
  * matched whole: `/v1/meta/` is not `/v1/meta`.
  */
+import { byName } from "./by-name";
 import type { Method, Operation, RawQuery } from "./operations";
 
 /**
@@ -19,9 +20,6 @@ export type Match =
   | { readonly found: "method"; readonly allow: readonly Method[] }
   | { readonly found: "none" };
 
-/**
-The path's parameters a match carries, leaving out an optional one it does not.
-*/
 function paramsOf(found: URLPatternResult): Record<string, string> {
   const params: Record<string, string> = {};
   for (const [name, value] of Object.entries(found.pathname.groups)) {
@@ -59,16 +57,5 @@ export function matchOperation(
  * its value, one given more than once is every value, in order.
  */
 export function rawQueryOf(search: URLSearchParams): RawQuery {
-  // A Map, not an object: a parameter named `constructor` or `__proto__`
-  // is a caller's word, never a property the object already has.
-  // A repeat is pushed onto its name's array, never copied: a name
-  // repeated n times costs n, not n² (second-model review, PR 2).
-  const query = new Map<string, string | string[]>();
-  for (const [name, value] of search) {
-    const seen = query.get(name);
-    if (seen === undefined) query.set(name, value);
-    else if (typeof seen === "string") query.set(name, [seen, value]);
-    else seen.push(value);
-  }
-  return Object.fromEntries(query);
+  return byName(search);
 }

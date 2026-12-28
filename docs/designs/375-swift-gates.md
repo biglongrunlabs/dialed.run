@@ -46,6 +46,14 @@ and a second skeleton PR under the gates: more pushes, no earlier merge.
     `actions: read` on `changes`. A wrongly skipped deploy is silent, so
     this is PR 2's riskiest line, and `test/scripts/deploy-needed.node.test.ts`
     covers every branch.
+  - **`app` runs in two parts** (owner's grant, 2026-12-28). With the Feed
+    and the Call its screen tests took 48 minutes on GitHub's runner, and the
+    job ran out of its hour after every test had passed. Each part has its
+    own runner and simulator. `ios/scripts/screen-part` takes every other
+    screen suite in the tree for the first part, and the second skips exactly
+    those, so a new suite always runs. The first part also does what is
+    needed once: the hosted tests, the plist and entitlement checks and the
+    Release build. `iOS` takes a skipped job only when nothing iOS changed.
   - **`packages` slims down when GR-13's guardrails job lands.** Once
     `guardrails init` writes the Swift CI job, which builds, tests and lints
     every package, `packages` keeps only preflight and the scripts' own

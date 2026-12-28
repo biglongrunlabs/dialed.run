@@ -39,6 +39,7 @@ import { expect, scene, test } from "../support/demo";
 test.use({ storageState: storageStateFor("verdict") });
 import { withLocalDb } from "../support/local-db";
 import { nowSeconds } from "../../src/lib/now";
+import { insertObservation } from "../../test/weather-rows";
 
 /** Layout stamps html[data-hydrated] once React attaches; driving
  *  controlled inputs before that races hydration's state reset. */
@@ -83,7 +84,8 @@ test("log a verdict on your own run: pick it, flag an item, read the receipt", a
   // Seed a run and an un-verdicted entry owned by the account that just
   // signed up — the verdict screen is owner-only, so the rows have to
   // belong to this user rather than a fixture one.
-  const startedAt = nowSeconds() - 3600;
+  // Three hours back, so its hour has settled and its weather is in.
+  const startedAt = nowSeconds() - 3 * 3600;
   const priorStart = (daysAgo: number): number => startedAt - daysAgo * 86_400;
   await withLocalDb(async ({ core }) => {
     const [row] = await core
@@ -182,22 +184,18 @@ test("log a verdict on your own run: pick it, flag an item, read the receipt", a
       [observationId, startedAt],
       ...priors.map((prior) => [newUlid(), priorStart(prior.daysAgo)] as const),
     ] as const) {
-      await weather
-        .insert(weatherObservations)
-        .values({
-          id,
-          latR,
-          lngR,
-          hourBucket: Math.floor(at / 3600),
-          tempC: 6,
-          feelsLikeC: 4,
-          humidity: 70,
-          windKph: 12,
-          precipMm: 0,
-          condition: "clear",
-          source: "visualcrossing",
-          fetchedAt: at,
-        })
+      await insertObservation(weather, {
+        id,
+        latR,
+        lngR,
+        hourBucket: Math.floor(at / 3600),
+        tempC: 6,
+        feelsLikeC: 4,
+        humidity: 70,
+        windKph: 12,
+        precipMm: 0,
+        condition: "clear",
+      })
         // (lat_r, lng_r, hour_bucket) is the cache key and is UNIQUE, so a
         // re-run inside the same hour hits the row the last run left.
         // Upsert rather than insert: the spec has to be re-runnable, and
@@ -221,7 +219,7 @@ test("log a verdict on your own run: pick it, flag an item, read the receipt", a
   // wears round 21's --dialed-tint behind a teal border.
   await page.goto(`/feed/entry/${entryId}`);
   await hydrated(page);
-  await scene(page, "An entry with no verdict asks for one");
+  await scene(page, "A kit with no verdict asks for one");
   const prompt = page.getByRole("link", {
     name: "You didn’t log a verdict for this run. Add one?",
   });
@@ -237,14 +235,14 @@ test("log a verdict on your own run: pick it, flag an item, read the receipt", a
 
   // R-97: beneath the row, this runner's own history in the run's band —
   // loaded by the route all along, and until round 20 never shown.
-  await scene(page, "Beneath the row: your history in this band");
+  await scene(page, "Beneath the row: your history in these temps");
   await expect(page.getByText(/^Your history in these temps/)).toBeVisible();
 
   // Round 20: the chips are generated, never composed. The Houdini was
   // called cold here last week, so a cold verdict suggests it "not
   // enough"; tags fill the row to five. Per-item signal is a flag, never a
   // second verdict (CLAUDE.md).
-  await scene(page, "Five chips, generated from your history in this band");
+  await scene(page, "Five chips, generated from your history in these temps");
   const houdini = page.getByRole("button", {
     name: "Houdini Jacket not enough",
   });
@@ -255,7 +253,7 @@ test("log a verdict on your own run: pick it, flag an item, read the receipt", a
   // something the chips did not suggest gets said. At the desk it is a
   // push into the column, not a sheet (Round 54 · 164.3): the URL
   // changes, and Done comes back to A3 with the answer still on it.
-  await scene(page, "MORE opens A3b: every garment, all nine tags");
+  await scene(page, "MORE opens A3b: every piece, all nine tags");
   await page.getByRole("button", { name: "More, anything specific" }).click();
   await page.waitForURL(/[?&]specifics=true\b/u);
   await expect(
@@ -314,7 +312,7 @@ test("log a verdict on your own run: pick it, flag an item, read the receipt", a
   await expect(page.getByRole("radio", { name: "A bit cold" })).toBeChecked();
   await audience.getByRole("radio", { name: /^Shared/u }).check();
 
-  await scene(page, "Saving reports the wear rate in this temperature band");
+  await scene(page, "Saving reports the wear rate in these temps");
   await page.getByRole("button", { name: "Log it" }).click();
 
   // With conditions resolved, saving reports the item's wear rate in this
@@ -349,7 +347,7 @@ test("log a verdict on your own run: pick it, flag an item, read the receipt", a
   ).toHaveAttribute("aria-disabled", "true");
 
   // And the verdict is on the entry.
-  await scene(page, "And the verdict is on the entry");
+  await scene(page, "And the verdict is on the kit");
   await page.goto(`/feed/entry/${entryId}`);
   // D's badge, by the part lane 123's D names it.
   const badge = page.locator('[data-part="verdict-badge"]');
@@ -402,7 +400,7 @@ test("log a verdict on your own run: pick it, flag an item, read the receipt", a
   );
   await page.getByRole("button", { name: "Save pieces" }).click();
   await page.waitForURL(`**/feed/entry/${entryId}?saved=true`);
-  await scene(page, "Back on the entry: Pieces saved., and the new kit");
+  await scene(page, "Back on the kit: Pieces saved., and the new pieces");
   await expect(
     page.locator("[data-part='kit-foot']").getByText("Pieces saved."),
   ).toBeVisible();

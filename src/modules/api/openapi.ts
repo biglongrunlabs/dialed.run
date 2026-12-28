@@ -12,7 +12,8 @@
  *
  * - A path's `:pieceId` is written `{pieceId}`; a row's `id` is its
  *   `operationId`, under its method. A row's body is written from its
- *   schema's input side, closed, as JSON.
+ *   schema's input side, closed, as JSON; or, for a row that says
+ *   `files`, as a multipart form, each part's media types in `encoding`.
  * - A parameter is written from its schema's input side, what a caller
  *   sends, unless zod reads that text as a number or a boolean: then from
  *   its output side, where zod can represent it (a digit string piped to
@@ -80,22 +81,23 @@ A schema where JSON Schema lets one stand: an object, or `true` or `false`.
 */
 type Node = z.core.JSONSchema._JSONSchema;
 
-/**
-What the assembler reads of any row.
-*/
 interface Documented {
   readonly id: string;
   /**
   `GET` when left out.
   */
-  readonly method?: "GET" | "POST";
+  readonly method?: "GET" | "POST" | "DELETE";
   readonly path: string;
   readonly params: z.ZodType;
   readonly query: z.ZodType;
   /**
-  The JSON body the row takes; none when left out.
+  The body the row takes, as JSON; none when left out.
   */
   readonly body?: z.ZodType | undefined;
+  /**
+  The media types its file may be, when its body is a multipart form.
+  */
+  readonly files?: readonly string[] | undefined;
   readonly problems: readonly ApiProblemCode[];
   readonly answersBearer?: boolean;
   /**
@@ -127,9 +129,6 @@ interface Reference {
   readonly $ref: string;
 }
 
-/**
-Names a component and answers the reference to it.
-*/
 type Define = (name: string, schema: JsonSchema) => Reference;
 
 /**
@@ -149,9 +148,7 @@ interface Parameter {
 }
 
 /**
- * What a token's row answers a caller that keeps its last answer: the
- * tag a 200 carries, the header that sends it back, and the 304 that
- * answers it when the answer is the same.
+ * The tag a tagged answer carries (`isTagged`), on its 200 and its 304.
  */
 const ETAG_HEADERS = {
   ETag: {
@@ -330,9 +327,6 @@ function frameProblems(row: DocumentedRow): readonly ApiProblemCode[] {
   }
 }
 
-/**
-What a row's operation asks for: nothing, a personal token, or a session's bearer.
-*/
 function securityOf(
   scheme: DocumentedRow["scheme"],
 ): readonly Readonly<Record<string, readonly string[]>>[] {
@@ -413,9 +407,6 @@ function answerSchema(schema: z.ZodType, metadata: WordsAndNames): JsonSchema {
   );
 }
 
-/**
-One schema or a list of them, each through `open`.
-*/
 function through(child: Node[], open: (node: Node) => Node): Node[];
 function through(
   child: Node | Node[],
@@ -601,9 +592,6 @@ function component(name: string, schema: z.ZodType, into: Into): Reference {
   return into.define(name, opened(into.answer(schema), name, into.define));
 }
 
-/**
-A row's 200 body: its media type and its schema.
-*/
 interface Answer {
   readonly mediaType: string;
   readonly schema: unknown;
@@ -711,15 +699,29 @@ function responsesOf(
 }
 
 /**
-A row's body as a caller sends it: JSON, its schema's input side, closed.
-*/
+ * A row's body as a caller sends it: its schema's input side, closed, as
+ * JSON, or as a form whose every part is a file of one of its `files`.
+ */
 function requestBodyOf(row: DocumentedRow): Readonly<Record<string, unknown>> {
   if (row.body === undefined) {
     return {};
   }
   const schema = bare(z.toJSONSchema(row.body, { io: "input" }));
+  if (row.files === undefined) {
+    return {
+      requestBody: { required: true, content: { [JSON_TYPE]: { schema } } },
+    };
+  }
+  const contentType = row.files.join(", ");
+  const parts = Object.keys(membersOf(schema, `${row.id}: its form`));
+  const encoding = Object.fromEntries(
+    parts.map((part) => [part, { contentType }]),
+  );
   return {
-    requestBody: { required: true, content: { [JSON_TYPE]: { schema } } },
+    requestBody: {
+      required: true,
+      content: { "multipart/form-data": { schema, encoding } },
+    },
   };
 }
 

@@ -24,6 +24,7 @@ let package = Package(
   products: [.library(name: "DialedDebugHooks", targets: ["DialedDebugHooks"])],
   dependencies: [
     .package(path: "../Features/Auth"),
+    .package(path: "../Features/Call"),
     .package(path: "../DialedAPI"),
     .package(path: "../DialedClosetStore"),
     .package(path: "../DialedDesignCore"),
@@ -32,6 +33,7 @@ let package = Package(
     .package(path: "../DialedMedia"),
     .package(path: "../DialedPlatform"),
     .package(path: "../DialedTestSupport"),
+    .package(path: "../Features/Feed"),
     .package(path: "../Features/Gates")
   ],
   targets: [
@@ -39,6 +41,7 @@ let package = Package(
       name: "DialedDebugHooks",
       dependencies: [
         .product(name: "Auth", package: "Auth"),
+        .product(name: "Call", package: "Call"),
         .product(name: "DialedAPI", package: "DialedAPI"),
         .product(name: "DialedClosetStore", package: "DialedClosetStore"),
         .product(name: "DialedDesignCore", package: "DialedDesignCore"),
@@ -47,6 +50,7 @@ let package = Package(
         .product(name: "DialedMedia", package: "DialedMedia"),
         .product(name: "DialedPlatform", package: "DialedPlatform"),
         .product(name: "DialedTestSupport", package: "DialedTestSupport"),
+        .product(name: "Feed", package: "Feed"),
         .product(name: "Gates", package: "Gates")
       ],
       swiftSettings: strict

@@ -18,31 +18,52 @@ public struct Website {
 public extension EnvironmentValues {
   /// The app sets it once, at its root.
   @Entry var website: Website?
+  /// Runs each time a page of the website is put away, whichever screen opened
+  /// it. The signed-in app sets it, because what the runner did there may have
+  /// changed what another tab shows.
+  @Entry var webPageClosed: @MainActor @Sendable () -> Void = {}
 }
 
 public extension View {
   /// Opens a page of the website over this screen, in the system's browser
   /// sheet. `closed` runs when it is put away, because what the runner did
   /// there may have changed what is shown here.
-  func webPage(_ page: Binding<WebPage?>, closed: @escaping () -> Void) -> some View {
+  func webPage(
+    _ page: Binding<(some WebsitePage)?>, closed: @escaping () -> Void = {}
+  ) -> some View {
     modifier(WebSheet(page: page, closed: closed))
   }
 }
 
-private struct WebSheet: ViewModifier {
+private struct WebSheet<Page: WebsitePage>: ViewModifier {
   @Environment(\.website) private var website
-  @Binding var page: WebPage?
+  @Environment(\.webPageClosed) private var webPageClosed
+  @Binding var page: Page?
   let closed: () -> Void
 
   func body(content: Content) -> some View {
-    content.sheet(item: $page, onDismiss: closed) { page in
+    content.sheet(item: $page) {
+      closed()
+      webPageClosed()
+    } content: { page in
       if let website {
-        if website.door.state == .open {
-          Browser(address: page.address(on: website.address), door: website.door).ignoresSafeArea()
-        } else {
-          WebsiteWait(door: website.door)
-        }
+        BrowserPage(address: page.address(on: website.address), door: website.door)
       }
+    }
+  }
+}
+
+/// A page in the browser sheet, once pages may open. Every page the app opens
+/// goes through it, also one of another website: they share what is stored.
+struct BrowserPage: View {
+  let address: URL
+  let door: WebsiteDoor
+
+  var body: some View {
+    if door.state == .open {
+      Browser(address: address, door: door).ignoresSafeArea()
+    } else {
+      WebsiteWait(door: door)
     }
   }
 }

@@ -326,6 +326,10 @@ describe("a row's method", () => {
       ["kitPhoto", "GET"],
       ["run", "GET"],
       ["healthRun", "POST"],
+      ["setPiecePhoto", "POST"],
+      ["removePiecePhoto", "DELETE"],
+      ["addKitPhoto", "POST"],
+      ["removeKitPhoto", "DELETE"],
     ]);
     const refused = await serveApi(
       request("/v1/pieces", { method: "POST", body: "{}" }),

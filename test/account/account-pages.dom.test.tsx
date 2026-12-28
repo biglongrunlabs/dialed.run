@@ -496,6 +496,17 @@ describe("LinkLanding", () => {
       "Log in to resend",
       "/auth/login?redirect=%2Faccount%2Fcheck-email",
     ],
+    // A change is asked for again on the email page: Au4 writes to the
+    // address the account still has (#2287).
+    [
+      { state: "expired", purpose: "change" },
+      "Link expired",
+      "text-cold-text",
+      "That link has expired",
+      "Links expire after 24 hours, and a newer one replaces the old. Log in to ask for another.",
+      "Log in to resend",
+      "/auth/login?redirect=%2Faccount%2Femail",
+    ],
   ] as const)(
     "lands %o on its kicker, heading, sentence and way on",
     async (landing, kicker, tone, heading, body, action, href) => {

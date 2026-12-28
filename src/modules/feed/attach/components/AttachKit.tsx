@@ -15,6 +15,7 @@ import {
 } from "../../../../lib/photo-constraints";
 import {
   bandFloorC,
+  PRECIP_WORD,
   precipClassOf,
 } from "../../../../lib/contracts/temperature";
 import { toggledIn } from "../../../../lib/toggled-in";
@@ -33,12 +34,12 @@ import {
   PendingLabel,
   PhoneBell,
   PhotoRow,
-  ScopedQueries,
   Spoken,
   useControlAction,
   usePhotoPick,
   WeatherAttribution,
 } from "../../../../ui";
+import { ScopedQueries } from "../../../../ui/ScopedQueries";
 import type { PhotoStep } from "../../../../ui";
 import type { AttachContext } from "../attach-context";
 import { weatherPollMs } from "../weather-wait";
@@ -62,32 +63,17 @@ import { PushBack, PushFrame } from "./PushPage";
 import { ThisRunCard } from "./ThisRunCard";
 
 /**
- * Attach the kit (screen A2), built to round 22's two frames and round
- * 20's rules.
+ * Attach the kit (screen A2).
  *
- * **Only most-likely waits.** *"The picker, the photo row and the button
- * are A2 at rest, from the first frame"* — the closet comes with the route,
- * and the suggestion is the one thing fetched after it, because it is the
- * one read that scans the runner's history. It used to hide the whole
- * screen behind a skeleton until the browser had been asked for a position
- * and answered, and a denied prompt meant nothing at all.
- *
- * **A kit is required.** The header counts it ("· 0 PIECES" is how "nothing
- * yet" is said), the button never changes its label, and pressing it with
- * nothing chosen marks the picker "Pick at least one piece." — the round-13
- * "Attach 0 items" is superseded.
- *
- * **The photos are here now** (round 20 moved them from A3): the photo row
- * (Round 56 · 249), each photo through W3's blur, held until the attach
- * has made the entry they belong to. They go up only after the attach
- * has landed, and a failed upload is the row's, not the attach's: the
- * entry exists, so the band never says "Nothing attached" about it, and
- * the runner can go on without the photo (law 5 — the secondary thing
- * never fails the primary one).
- *
- * **A failed attach is a control failure** (round 23, item 9): no
- * optimistic step forward, the in-flight label while it waits, and the band
- * under the button saying what is still true — nothing attached.
+ * - **Only the suggestion waits.** The closet comes with the route; the
+ *   suggestion scans the runner's history, so it is fetched after.
+ * - **A kit is required.** With nothing chosen Next looks the same, and a
+ *   press marks the picker.
+ * - **Photos go up only after the attach has landed**, since they belong to
+ *   the entry it makes. A failed upload is the photo row's failure, never
+ *   "Nothing attached", and the runner can go on without it (law 5).
+ * - **A failed attach is a control failure**: no optimistic step forward, and
+ *   the band says nothing was attached.
  */
 
 type Suggestion = PrefillCandidate | "none" | undefined;
@@ -103,17 +89,13 @@ interface HeldPhoto {
   url: string;
 }
 
-/**
-"1 piece", "3 pieces" — and "0 pieces", which is the point.
-*/
 function piecesWords(count: number): string {
   return `${String(count)} ${count === 1 ? "piece" : "pieces"}`;
 }
 
 /**
- * The header's sub-line: "6.2 MI · 41°F DAMP · 0 PIECES". With no
- * conditions *"the header sub-line loses its temperature cell"*. A line
- * of measures (round 52 #158): drawn, and said in words.
+ * The header's sub-line: "6.2 mi · 41°F damp · 0 pieces", without its
+ * temperature when there are no conditions.
  */
 function subLine(
   context: AttachContext,
@@ -137,7 +119,7 @@ The run's reading as A2 draws it: "41°F damp".
 function readingOf(conditions: NonNullable<AttachContext["conditions"]>) {
   return [
     { kind: "temp", tempC: conditions.tempC, withLetter: true },
-    { kind: "word", word: precipClassOf(conditions.precipMm) },
+    { kind: "word", word: PRECIP_WORD[precipClassOf(conditions.precipMm)] },
   ] as const;
 }
 
@@ -157,9 +139,7 @@ interface AttachKitProps {
   */
   context: AttachContext;
   /**
-   * What the run's summary adds for the rail's This run card (Round 55 ·
-   * 242) and the Garmin credit (D2-12): when it started, how long it
-   * took, and who to credit for its data.
+   * For the rail's This run card, and the Garmin credit (D2-12).
    */
   run: {
     startedAt: number;
@@ -218,13 +198,13 @@ interface AttachKitProps {
     data: FormData;
   }) => Promise<{ key: string } | { refusal: string }>;
   /**
-   * W3's step between picking a photo and keeping it — a render slot,
-   * because this module may not reach `modules/safety`.
+   * W3's step between picking a photo and keeping it: a render slot, because
+   * only a route may import another module's component file.
    */
   renderPhotoStep: PhotoStep;
   /**
-   * F in a sheet, for a runner whose closet is empty (Round 22 Coverage,
-   * #1106): the route's, because this module may not reach the closet's.
+   * F in a sheet, for a runner whose closet is empty: the route's, because
+   * only a route may import another module's component file.
    */
   renderAddPiece: RenderAddPiece;
 }
@@ -260,9 +240,8 @@ function useSuggestion(
 
 /**
  * The run's context, asked for again while its weather is on its way
- * (Round 62 · 351, `../weather-wait`), so the conditions swap in where
- * they land. TanStack Query, scoped to this screen, as BulkPaste's: a
- * route loader cannot serve a read that finishes after the page renders.
+ * (`../weather-wait`). A query, because a route loader cannot serve a read
+ * that finishes after the page renders.
  */
 function useLandingContext(
   initial: AttachContext,
@@ -294,10 +273,6 @@ function useLandingContext(
 }
 
 /**
- * The photo well's half of the screen: the held photo and its preview, W3's
- * step between picking and keeping, and the upload once the entry exists.
- */
-/**
 That the held photos did not go up, as distinct from a wrong file's words.
 */
 const NOT_SENT = { notSent: true } as const;
@@ -315,15 +290,14 @@ function useHeldPhoto({
 }: Pick<AttachKitProps, "renderPhotoStep" | "uploadPhoto">) {
   // Design 252 (#668): up to `maxPhotosPerEntry`, in the order picked.
   const [photos, setPhotos] = useState<readonly HeldPhoto[]>([]);
-  // A wrong file's message, or that the held photos did not go up: that
-  // one is worded from the count still held, so it follows a Remove.
+  // A wrong file's message, the server's refusal, or that the held photos
+  // did not go up: that last one is worded from the count still held, so it
+  // follows a Remove.
   const [photoError, setPhotoError] = useState<
     string | typeof NOT_SENT | undefined
   >();
   const [isSendingPhoto, setIsSendingPhoto] = useState(false);
-  // W3, in the sheet the closet's photo uses too (round 28 #5). It closes
-  // back onto the add box it opened from: Use this photo, Cancel and Esc
-  // all return focus there rather than dropping it on the page.
+  // W3, in its sheet. It returns focus to the add box it opened from.
   const pick = usePhotoPick({ renderPhotoStep, onReady: keep });
   useReleasedPreviews(photos);
 
@@ -627,9 +601,8 @@ function AttachKitScreen(props: Readonly<AttachKitProps>): JSX.Element {
           />
         }
       >
-        {/* From 720 the column is 620 of content: gutters are the page's
-            (R57·263), so the group's column starts at x=168 at 1280 as
-            R58·307 draws it, not 20 inside it. */}
+        {/* From 720 the gutters are the page's, so the column is 620 of
+            content. */}
         <div className="mx-auto flex w-full max-w-panel flex-col gap-6 px-5 pt-6 pb-8 wide:max-w-column wide:px-0">
           <PushFrame
             pushed={
@@ -690,10 +663,6 @@ function AttachKitScreen(props: Readonly<AttachKitProps>): JSX.Element {
               />
             )}
 
-            {/* Design 252 (#668): up to the cap, each sent in order, the
-                kicker counting against it. Design 253 (#669): no dashed
-                well, only the add box, and the well's hint is the row's
-                line until a photo is held. */}
             <PhotoRow
               kicker="Photos"
               photos={held.photos}
@@ -729,10 +698,8 @@ function AttachKitScreen(props: Readonly<AttachKitProps>): JSX.Element {
                 />
               </button>
               <ControlFailureBand {...saves.band} />
-              {/* Under a full-width NEXT on a phone it is centred, as drawn;
-                  from 720 NEXT hugs the column's left and this sits under
-                  it (R58·293; GUESS, design 241: the phone keeps its
-                  centre). */}
+              {/* Centred under the phone's full-width NEXT; left from 720, where
+                  NEXT hugs the column's left. */}
               <p className="m-0 text-center text-small text-muted wide:text-left">
                 Not now —{" "}
                 <Link
@@ -752,18 +719,12 @@ function AttachKitScreen(props: Readonly<AttachKitProps>): JSX.Element {
   );
 }
 
-/**
- * A2's header: the question, and the sub-line counting the kit so far.
- */
 function AttachHeader({
   run,
   context,
   units,
   count,
 }: Readonly<{
-  /**
-  The run's id for the way back, and who to credit for its data.
-  */
   run: { runId: string; deviceName: string | undefined };
   context: AttachContext;
   units: Units;
@@ -779,8 +740,6 @@ function AttachHeader({
       data-ground="ink-until-wide"
       className="-mx-5 -mt-6 flex flex-col gap-1 bg-ground px-5 py-5 text-ink wide:mx-0 wide:mt-0 wide:px-0 wide:py-0"
     >
-      {/* "← Back" above the title at both widths, sharing its row with
-          the phone's bell (Round 55 · 242; Design 169.1). */}
       <div className="flex items-center justify-between gap-3">
         <BackToRun runId={run.runId} />
         <PhoneBell />
@@ -910,16 +869,10 @@ function WeatherOnItsWay(): JSX.Element {
 }
 
 /**
- * The most-likely region, in its three states (round 22, "A2 Waiting" and
- * "A2 No suggestion"), and a fourth while the weather is on its way
- * (`WeatherOnItsWay`), each named on `data-state` for the harness:
- *
- * - **waiting** — a hairline card whose line is the breathing brackets:
- *   "[ Checking what you wore at 41° ]".
- * - **suggestion** — the hi-viz card: where it is from, the pieces, "That's
- *   it" to send them and "Change" to take them into the picker.
- * - **none** — *"One line, no card: an empty card is a promise we're not
- *   keeping."* With no conditions the line says why and the sub-line drops.
+ * The most-likely region: waiting, a suggestion, or none, and a fourth state
+ * while the weather is on its way. Each is named on `data-state` for the
+ * harness. None is one line and no card: an empty card is a promise we're not
+ * keeping.
  */
 function MostLikely(props: Readonly<MostLikelyProps>): JSX.Element | undefined {
   const { suggestion, isWeatherPending, isOpen, conditions, units } = props;
@@ -953,9 +906,8 @@ function MostLikely(props: Readonly<MostLikelyProps>): JSX.Element | undefined {
 }
 
 /**
- * Feels-like, the number the suggestion is matched on (#1256; the owner's
- * words, 2026-11-29): "No usual kit at feels 37° yet.", drawn, and said in
- * words, as the header's reading is (#1634 A45).
+ * Feels-like, the number the suggestion is matched on, as it reads inside a
+ * sentence: drawn, and said in words.
  */
 function feelsOf(
   conditions: AttachContext["conditions"],
@@ -1014,11 +966,9 @@ function suggestionDay(suggestion: PrefillCandidate): string {
 }
 
 /**
- * What the screen's status region says when the suggestion comes (#1634
- * A7, the owner, 2026-12-08): the card is outside the region, and a
- * runner already in the picker was never told a one-tap kit was waiting.
- * "Most likely: Houdini, Tights, from feels like 39 degrees, damp, Fri
- * Aug 14.", or with none, the none state's own line.
+ * What the screen's status region says when the suggestion comes. The card is
+ * outside the region, so a runner already in the picker would not otherwise
+ * hear that a one-tap kit is waiting.
  */
 function suggestionSaid(
   suggestion: Exclude<Suggestion, undefined>,
@@ -1043,10 +993,8 @@ function suggestionSaid(
 }
 
 /**
- * Says the suggestion once, when it comes: the one read the screen waits
- * on lands outside the region, so the region says it (#1634 A7). Set
- * while rendering, React's way of following a value that changed, so it
- * is said in the render that draws the card.
+ * Says the suggestion once, when it comes. Set while rendering, so it is said
+ * in the render that draws the card.
  */
 function useSuggestionSaid(
   suggestion: Suggestion,
@@ -1088,8 +1036,7 @@ function WaitingCard({
       <Mono step="xs" className="text-muted">
         Most likely
       </Mono>
-      {/* Left-aligned, with the board's pink brackets (Round 55 · 240).
-          Its reading drawn, and said in words (#1634 A45). */}
+      {/* The reading is drawn, and said in words. */}
       <span className="text-body font-semibold [&_.breathe]:text-action">
         {temp === undefined ? (
           <Checking words={checking} />
@@ -1106,9 +1053,6 @@ function WaitingCard({
   );
 }
 
-/**
-The waiting line's words, between the breathing brackets.
-*/
 function Checking({ words }: Readonly<{ words: string }>): JSX.Element {
   return <PendingLabel align="start" label="" pendingLabel={words} pending />;
 }
@@ -1188,8 +1132,6 @@ function SuggestionCard({
           {suggestionDay(suggestion)}
         </Mono>
       </Drawn>
-      {/* The pieces as outlined mono pills, and Change as the outlined
-          pill beside That's it (Round 55 · 240). */}
       <ul
         role="list"
         aria-hidden={isHeard ? true : undefined}
@@ -1210,8 +1152,7 @@ function SuggestionCard({
           onClick={() => {
             onAccept(shown);
           }}
-          // Described by the same line as Change (#1125): heard alone,
-          // "That's it" did not say what it takes.
+          // Heard alone, "That's it" does not say what it takes.
           aria-describedby={fromId}
           className={`target flex-1 rounded-pill bg-ink px-5 py-3 font-semibold text-ground ${INK_HOVER_CLASS}`}
         >
@@ -1222,9 +1163,8 @@ function SuggestionCard({
           onClick={() => {
             onChange(shown);
           }}
-          // Round 52 #159: heard alone, "Change" did not say what. D-187:
-          // the name is the visible word, and the card's own "Most likely
-          // · from …" line is its description.
+          // D-187: the name is the visible word, so what it changes is the
+          // description.
           aria-describedby={fromId}
           className="target rounded-pill border border-accent-ink bg-transparent px-4 py-3 font-semibold text-accent-ink"
         >

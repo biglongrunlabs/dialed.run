@@ -40,7 +40,7 @@ jobs:
     steps:
       # Audit first (design 196): reports the hosts this job reaches and
       # blocks none. It moves to `block` once that list is known and short.
-      - uses: step-security/harden-runner@v2.23.0
+      - uses: step-security/harden-runner@v2.24.1
         with:
           egress-policy: audit
 
@@ -48,22 +48,23 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/setup-node@v7.1.0
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: 24
           check-latest: true
 
       - run: npm ci
 
-      # The site is served from /<repo>/, so the build is told its base.
-      # Hash routes (`#/view/<id>/`), because Pages serves no fallback page
-      # for a path it has no file for.
+      # The site has its own domain, architecture.dialed.run (the repo's
+      # Pages setting), so it is served from the root. Hash routes
+      # (`#/view/<id>/`), because Pages serves no fallback page for a path
+      # it has no file for.
       - name: Build the site
         env:
-          BASE: /${{ github.event.repository.name }}/
+          BASE: /
         run: npm run diagrams:site -- --base "$BASE" -o "$RUNNER_TEMP/site"
 
-      - uses: actions/upload-pages-artifact@v5.0.0
+      - uses: actions/upload-pages-artifact@v5.0.1
         with:
           path: ${{ runner.temp }}/site
 
@@ -79,7 +80,7 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: step-security/harden-runner@v2.23.0
+      - uses: step-security/harden-runner@v2.24.1
         with:
           egress-policy: audit
 

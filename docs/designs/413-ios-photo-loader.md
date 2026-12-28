@@ -55,6 +55,9 @@ loader.
 - `PhotoSlot`: 4:5 or square. It holds its shape while the photo loads, and
   shows the hatch and "Photo didn't load" when it does not (R55·206, 207).
   Missing and unavailable look the same.
+  It keeps only what it draws: the photo at the slot's size on the
+  screen, cut to its shape. More than two screens from view it lets that go,
+  and takes it back within one screen, from the copy on disk.
 - `PhotoPager`: a run's photos, turned with a swipe. A press opens the one
   shown.
 - `PhotoViewer`: the whole screen (R56·249.1), with pinch to zoom and a pull
@@ -74,6 +77,8 @@ loader.
 - `PhotoLoaderTests` (macOS), on a real folder: each row of the table, on both
   sides of the hour; a clock that moved back; no signal; everything forgotten,
   also while a photo is on its way; the backup mark; a full disk.
+- `SlotPictureTests` and `PhotoReachTests` (macOS): the cut, the size and the
+  colours, a photo kept on its side, and both distances from each side.
 - `PhotoPlaceTests`, `PullToCloseTests` and `PhotoZoomTests` (macOS); `PhotoSpecimenTests`
   (simulator): each photo's name, one that fails, turning, zooming and closing.
 - A journey that shows a seeded piece's photo comes with the closet screen.

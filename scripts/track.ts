@@ -23,24 +23,24 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { promisify } from "node:util";
 
 import {
+  ISSUE_ID_QUERY,
   ISSUE_ITEMS_QUERY,
   ITEMS_QUERY,
   PROJECT_NUMBER,
   PROJECT_OWNER,
   PROJECT_QUERY,
-  REPO_NAME,
-  isAlreadyInProject,
   issueNumberFromUrl,
   isRateLimited,
+  itemIdFor,
   neverListHits,
   parseAddedItem,
-  parseIssueItem,
+  parseIssueId,
   parseItemsPage,
   parseProject,
   selectIssues,
   statusFor,
 } from "./track/core";
-import type { IssueItem, ProjectMeta, TrackedIssue } from "./track/core";
+import type { ProjectMeta, TrackedIssue } from "./track/core";
 
 const run = promisify(execFile);
 
@@ -108,46 +108,59 @@ async function loadProject(): Promise<ProjectMeta> {
   );
 }
 
-async function findItem(meta: ProjectMeta, issue: number): Promise<IssueItem> {
-  return parseIssueItem(
-    await graphql(ISSUE_ITEMS_QUERY, {
-      owner: PROJECT_OWNER,
-      name: REPO_NAME,
-      number: issue,
-    }),
-    meta.id,
+/**
+ * The issue's node id. `gh` fills in `{owner}` and `{repo}` from this
+ * checkout, which is where `gh issue create` files an issue too.
+ */
+async function issueIdOf(issue: number): Promise<string> {
+  const stdout = await gh([
+    "api",
+    "graphql",
+    "-f",
+    `query=${ISSUE_ID_QUERY}`,
+    "-F",
+    "owner={owner}",
+    "-F",
+    "name={repo}",
+    "-F",
+    `number=${String(issue)}`,
+  ]);
+  return parseIssueId(JSON.parse(stdout));
+}
+
+async function addItem(meta: ProjectMeta, issue: number): Promise<string> {
+  return parseAddedItem(
+    await graphql(
+      `
+        mutation ($project: ID!, $content: ID!) {
+          addProjectV2ItemById(
+            input: { projectId: $project, contentId: $content }
+          ) {
+            item {
+              id
+            }
+          }
+        }
+      `,
+      { project: meta.id, content: await issueIdOf(issue) },
+    ),
   );
 }
 
-async function itemIdFor(meta: ProjectMeta, issue: number): Promise<string> {
-  const found = await findItem(meta, issue);
-  if (found.itemId !== undefined) return found.itemId;
-  try {
-    return parseAddedItem(
-      await graphql(
-        `
-          mutation ($project: ID!, $content: ID!) {
-            addProjectV2ItemById(
-              input: { projectId: $project, contentId: $content }
-            ) {
-              item {
-                id
-              }
-            }
-          }
-        `,
-        { project: meta.id, content: found.issueId },
-      ),
-    );
-  } catch (error) {
-    // The auto-add workflow got there between the look and the add.
-    const message = error instanceof Error ? error.message : String(error);
-    const again = isAlreadyInProject(message)
-      ? await findItem(meta, issue)
-      : undefined;
-    if (again?.itemId === undefined) throw error;
-    return again.itemId;
-  }
+async function itemOf(meta: ProjectMeta, issue: number): Promise<string> {
+  return itemIdFor(
+    {
+      page: (search, before) =>
+        graphql(
+          ISSUE_ITEMS_QUERY,
+          before === undefined
+            ? { id: meta.id, search }
+            : { id: meta.id, search, before },
+        ),
+      add: () => addItem(meta, issue),
+    },
+    issue,
+  );
 }
 
 async function setStatus(
@@ -156,7 +169,7 @@ async function setStatus(
   slug: string,
 ): Promise<void> {
   const option = statusFor(meta, slug);
-  const item = await itemIdFor(meta, issue);
+  const item = await itemOf(meta, issue);
   await graphql(
     `
       mutation ($project: ID!, $item: ID!, $field: ID!, $option: String!) {
@@ -184,7 +197,7 @@ async function setLane(
   issue: number,
   lane: string,
 ): Promise<void> {
-  const item = await itemIdFor(meta, issue);
+  const item = await itemOf(meta, issue);
   await (lane === ""
     ? graphql(
         `

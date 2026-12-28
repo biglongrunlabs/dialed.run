@@ -10,8 +10,9 @@
  * Each piece says whether it is on a `shared` run (one that passes
  * `publiclyVisibleEntry()` but not `worldVisibleEntry()`), on a `public`
  * one, and whether the runner's closet is public on the web
- * (`feed/public-web`'s own rule). Each is an `EXISTS` seeking
- * `entry_items_item`; the scope's filter is SQL, before `LIMIT`.
+ * (`feed/public-web`'s own rule). Each is an `EXISTS`: the two about runs
+ * seek `entry_items_item`, the closet's reads the runner's profile. The
+ * scope's filter is SQL, before `LIMIT`.
  *
  * The page's ids are chosen first, in a subquery: the closet read by its
  * owner's index, the scope's filter, sorted by id and limited. Only those
@@ -156,7 +157,8 @@ async function pieceRows(holder: TokenHolder, where: SQL, limit: number) {
   const rows = await piecesSelect(coreDb(), holder, where, limit);
   return rows.map(({ createdAt, retiredAt, ...row }): ApiPiece => ({
     ...row,
-    // The column's own NULL while the piece is in use.
+    // The column's own NULL: a piece in use, or one retired before the
+    // date was kept.
     retiredAt: retiredAt === null ? retiredAt : apiInstant(retiredAt),
     addedAt: apiInstant(createdAt),
   }));

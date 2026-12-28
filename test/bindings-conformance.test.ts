@@ -117,6 +117,7 @@ interface BoundConsumer {
   dlq: string | undefined;
   maxRetries: number | undefined;
   maxBatchSize: number | undefined;
+  maxConcurrency: number | undefined;
 }
 
 function queueConsumers(config: unknown): BoundConsumer[] {
@@ -146,6 +147,10 @@ function queueConsumers(config: unknown): BoundConsumer[] {
       maxBatchSize:
         "max_batch_size" in consumer
           ? Number(consumer.max_batch_size)
+          : undefined,
+      maxConcurrency:
+        "max_concurrency" in consumer
+          ? Number(consumer.max_concurrency)
           : undefined,
     };
   });
@@ -282,6 +287,13 @@ describe("wrangler.jsonc matches the code that depends on it", () => {
     ]) {
       expect(bound.get(queue), `max_batch_size for ${queue}`).toBe(1);
     }
+  });
+
+  it("reads two product pages at once at most, as Firecrawl's plan does (#1431)", () => {
+    const enrichment = queueConsumers(config).find(
+      (consumer) => consumer.queue === "dialed-enrichment",
+    );
+    expect(enrichment?.maxConcurrency).toBe(2);
   });
 
   it("gives the test pool every queue producer the Worker has", () => {

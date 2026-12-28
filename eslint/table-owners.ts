@@ -259,7 +259,7 @@ export const tableOwners: { readonly [N in TableName]: Owners<N> } = {
   reactions: forgottenBy("feed"),
   run_conditions: {
     // Two halves (D-175, design 189): feed writes the entry's, weather the
-    // run's. `test/architecture/run-conditions-writers.test.ts` holds feed's.
+    // run's. `test/architecture/run-conditions-writers.node.test.ts` holds feed's.
     owner: "feed",
     others: {
       account: { delete: true, why: purge },

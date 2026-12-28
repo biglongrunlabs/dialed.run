@@ -11,7 +11,8 @@
  * - proxy calls for one product, one a day, counted before the shared
  *   count below, so a product's later tries that day go direct only and
  *   spend nothing shared (owner, 2026-11-21). A product whose call the
- *   shared count refuses is given its count back;
+ *   shared count refuses, or the proxy had no room for (#1431), is given
+ *   its count back;
  * - proxy calls across everyone, 150 a day, counted before each one. Over
  *   either, a refused page is a failed fetch, as it is with no proxy key;
  * - model calls across everyone, 200 an hour, counted before each one the
@@ -160,7 +161,9 @@ export async function canSpendProductProxyCall(
 
 /**
  * The product's proxy count, forgotten: one statement, for a call the
- * shared count refused, so the product has not had its call.
+ * shared count refused, or one the proxy had no room for
+ * (`ProxyBusyError`), so the product has not had its call. The shared
+ * count keeps the second kind: it bounds how often a busy proxy is asked.
  */
 export function forgetProductProxyCall(db: Db, productId: string) {
   return forgetRateLimit(db, "proxy-product", productId);

@@ -35,16 +35,10 @@ The longest address there is (RFC 5321's path limit, less its brackets).
 */
 export const ADDRESS_MAX = 254;
 
-/**
-A sign-in's body, with the typed address: one of at most `ADDRESS_MAX`.
-*/
 const signInBody = z.object({
   email: textUpTo(ADDRESS_MAX).check(z.email()),
 });
 
-/**
- * A sign-in's body, parsed; nothing on any other path.
- */
 function signInBodyOf(ctx: HookContext) {
   return ctx.path === SIGN_IN_EMAIL_PATH
     ? signInBody.safeParse(ctx.body)

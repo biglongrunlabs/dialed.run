@@ -124,7 +124,6 @@ export function closedStatusOf(panel: ClosedPanel): ClosedStatus | undefined {
         line: undefined,
       };
     }
-    // A deletion is scheduled, by the runner or by the Desk for age.
     case "deleting":
     case "age": {
       return {
@@ -135,7 +134,6 @@ export function closedStatusOf(panel: ClosedPanel): ClosedStatus | undefined {
             : `The runner confirmed on ${monthDayLabel(panel.confirmedAt)}.`,
       };
     }
-    // Owner, 2026-12-02 (#1285).
     case "purging": {
       return {
         tag: "Deletion started",

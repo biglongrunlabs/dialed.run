@@ -15,10 +15,8 @@ type Confirm = (input: {
 }) => Promise<{ outcome: TakedownConfirmResult }>;
 
 /**
- * `/takedown/confirm` (design 137): every receipt's link proves its
- * request's address, and a request past the requester cap waits for it
- * before it hides anything. It asks before it confirms
- * (`ConfirmRequestPanel`). Placeholder words (design deltas).
+ * `/takedown/confirm` (design 137): the link proves the request's address,
+ * and a request past the requester cap hides nothing until it is confirmed.
  */
 export function TakedownConfirm({
   token,
@@ -42,7 +40,6 @@ export function TakedownConfirm({
     return <UnmatchedRequestLink />;
   }
   if (outcome !== undefined) {
-    // The receipt takes the panel's title (R55·181).
     return (
       <SignedOutReceipt
         kicker="Request confirmed"
@@ -75,9 +72,6 @@ export function TakedownConfirm({
   );
 }
 
-/**
-What the receipt says once the confirm is answered.
-*/
 function receiptSaid(
   outcome: TakedownConfirmResult,
   isForAddress: boolean,

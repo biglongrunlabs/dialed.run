@@ -2,7 +2,7 @@
  * The half of `npm run e2e:ci` that is not shell (#877): reads CI's `e2e`
  * job, chooses a free port, and writes the plan `scripts/e2e-ci.sh` runs.
  *
- *   tsx scripts/e2e-ci-plan.ts <plan directory>
+ *   tsx scripts/e2e-ci-plan.ts [--update-snapshots] <plan directory>
  *
  * The directory gets `port`, `legs` (one per line), and per leg one file per
  * step, in CI's order: `NN.sh` to run (its first line is `# <label>`), or
@@ -14,7 +14,12 @@ import { createServer } from "node:net";
 import path from "node:path";
 
 import { garminStubPort } from "../e2e/garmin/stub-origin";
-import { planLeg, readE2eJob, scriptText } from "./e2e-ci/ci-e2e";
+import {
+  planLeg,
+  readE2eJob,
+  scriptText,
+  updatingSnapshots,
+} from "./e2e-ci/ci-e2e";
 
 /**
 App ports to try. The stub follows at +900, which stays clear of 3000–3999, where lane ports sit.
@@ -48,9 +53,14 @@ async function freePort(): Promise<number> {
   );
 }
 
-const [directory] = process.argv.slice(2);
+const UPDATE_FLAG = "--update-snapshots";
+const options = process.argv.slice(2);
+const isUpdating = options.includes(UPDATE_FLAG);
+const directory = options.find((option) => option !== UPDATE_FLAG);
 if (directory === undefined) {
-  throw new Error("usage: tsx scripts/e2e-ci-plan.ts <plan directory>");
+  throw new Error(
+    "usage: tsx scripts/e2e-ci-plan.ts [--update-snapshots] <plan directory>",
+  );
 }
 
 const job = readE2eJob(readFileSync(".github/workflows/ci.yml", "utf8"));
@@ -60,7 +70,9 @@ writeFileSync(path.join(directory, "legs"), `${job.legs.join("\n")}\n`);
 for (const leg of job.legs) {
   const legDirectory = path.join(directory, leg);
   mkdirSync(legDirectory, { recursive: true });
-  for (const [index, step] of planLeg(job, leg, port).entries()) {
+  const planned = planLeg(job, leg, port);
+  const steps = isUpdating ? updatingSnapshots(planned) : planned;
+  for (const [index, step] of steps.entries()) {
     const file = path.join(legDirectory, String(index + 1).padStart(2, "0"));
     if (step.kind === "skip") {
       writeFileSync(`${file}.skip`, `${step.label}\t${step.reason}\n`);

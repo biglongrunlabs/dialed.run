@@ -4,22 +4,12 @@ import { uiGroups } from "../groups";
 import type { UiGroup } from "../groups";
 
 /**
- * Which word each consensus bar carries (round 26 #9: colour is never
- * alone, rule 10), as round 35 #54 words them, amending round 27 #25:
- * "The words claim a share of matched runners, not a rank."
+ * The word each consensus bar carries, since colour is never alone (rule
+ * 10): All is every matched runner, Most is more than half, Some is
+ * anything less.
  *
- * - **All** — every matched runner wore it, whatever sits beside it.
- * - **Most** — more than half of them.
- * - **Some** — anything less, a lone bar at 3 of 14 and a leader at 5 of
- *   14 included.
- *
- * Each bar is read against the matched runners alone, never against the
- * other bars: groups overlap (one runner counts in every group they
- * wore), so two bars can both read Most. Round 27's "Split" is dropped;
- * equal bars carry the same word and the same width, which is the tie.
- *
- * Pink is every word but Some: the quiet grey is the one that says "not
- * most of them".
+ * A bar is read against the matched runners, never against the other bars:
+ * groups overlap, so two bars can both read Most.
  */
 export type BarShare = "all" | "most" | "some";
 
@@ -38,10 +28,6 @@ function shareOf(runners: number, matched: number): BarShare {
   return runners * 2 > matched ? "most" : "some";
 }
 
-/**
- * Each word as the bars and the sentence say it (round 26 #9: a bar's
- * colour is never alone).
- */
 export const SHARE_WORDS = {
   all: "All",
   most: "Most",
@@ -109,9 +95,6 @@ export function summarySentence(
     .join(" ");
 }
 
-/**
-The most a clause names (round 49, 137b′).
-*/
 const CLAUSE_MAX = 3;
 
 /**

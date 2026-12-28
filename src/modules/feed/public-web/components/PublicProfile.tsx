@@ -23,14 +23,12 @@ import {
 } from "./PublicFrame";
 
 /**
- * The open web's profile (round 41 #86d) and its not-public twin (#86f):
- * `/@handle`, for anyone, signed in or not, in the frame every public page
- * wears (`PublicFrame`).
+ * The open web's profile, `/@handle`, in the frame every public page wears
+ * (`PublicFrame`, which also has its not-public twin).
  *
- * Kits first, then the rotation — beside them at the desk (DS1's rail),
- * after them on the phone — and the invite closing the page for the
- * signed out. No follow, no counts but the kits', and a piece never links
- * to its runs.
+ * Kits first, then the rotation, beside them at the desk and after them on
+ * the phone. No follow, no counts but the kits' and the rotation groups', and
+ * a piece never links to its runs.
  */
 
 /**
@@ -161,9 +159,7 @@ function Kits({ profile }: Readonly<{ profile: PublicProfile }>) {
 }
 
 /**
- * One kit, opening its own `/k` page: the tile, the conditions with
- * the measured word teal, the day and distance in mono, the verdict's
- * chip in its hue.
+ * One kit, opening its own `/kit/<id>` page.
  */
 function KitRow({ row }: Readonly<{ row: PublicKitRow }>) {
   return (
@@ -180,8 +176,7 @@ function KitRow({ row }: Readonly<{ row: PublicKitRow }>) {
         <RowConditions row={row} />
         <span className={DAY_PLACE_CLASS}>
           <Mono step="xs" className="text-muted">
-            {/* "6.2 miles" said, not "6.2 m i" (#1581), and the dot a
-                comma (owner, 2026-12-10, #1639). */}
+            {/* The unit said in words, and the dot a comma. */}
             <Spoken
               shown={`${row.day} · ${row.distance.value} ${row.distance.unit}`}
               said={`${row.day}, ${row.distance.value} ${row.distance.said.unit}`}
@@ -221,9 +216,9 @@ function RowConditions({ row }: Readonly<{ row: PublicKitRow }>) {
 }
 
 /**
- * The kit's tile: its first photo as the public bucket serves it (D-153,
- * the one `/k` shows first), cropped to the tile, or the --tint tile when
- * it has none. Decorative either way: the row's own words name the kit.
+ * The kit's tile: its first photo as the public bucket serves it (D-153), the
+ * one `/kit/<id>` shows first, or the --tint tile when it has none. Decorative
+ * either way: the row's own words name the kit.
  */
 function KitTile({ photo }: Readonly<{ photo: string | undefined }>) {
   return photo === undefined ? (
@@ -261,9 +256,6 @@ const PIECE_CLASS =
 const RETIRED_PIECE_CLASS =
   "flex min-h-target items-center justify-between gap-3 border-b border-hairline text-body text-quiet";
 
-/**
-A piece's type in closet words, or a pair's mileage drawn and said.
-*/
 function PieceDetail({
   detail,
 }: Readonly<{ detail: RotationPiece["detail"] }>): JSX.Element {
@@ -289,7 +281,6 @@ function RotationGroup({
       level={3}
       pieces={pieces}
       itemClassName={isRetired ? RETIRED_PIECE_CLASS : PIECE_CLASS}
-      // R55·218d: five a group, then "+ N more"; Retired folds to a line.
       fold={isRetired ? "all" : "after-five"}
       row={(piece) => (
         <>

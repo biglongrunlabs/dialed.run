@@ -6,10 +6,6 @@ import type { ResendAnswer } from "../verification";
 import type { ViewerZone } from "../../../../lib/dates";
 import { ResendLink } from "./ResendLink";
 
-/**
- * The quiet line under the panel's action, and its one link — the Auth
- * board's cross-link.
- */
 const FOOT_LINK_CLASS = "font-bold text-ink underline underline-offset-4";
 
 /**

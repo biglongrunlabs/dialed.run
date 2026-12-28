@@ -87,10 +87,11 @@ describe("Landing, signed out", () => {
     expect(ask).toHaveClass(
       "target",
       ...ACTION_PILL.split(" "),
-      "self-stretch",
       "no-underline",
       "wide:hidden",
     );
+    // It hugs its words (R62·347.3).
+    expect(ask).not.toHaveClass("self-stretch");
     const create = hero.getByRole("link", { name: "Create an account" });
     expect(create).toHaveAttribute("href", "/join");
     expect(create).toHaveClass("font-bold", "text-ink", "underline");

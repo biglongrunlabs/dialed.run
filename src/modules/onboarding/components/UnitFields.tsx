@@ -7,12 +7,8 @@ import { ChoiceList } from "../../../ui";
 import type { FieldProps } from "../../../ui";
 
 /**
- * The words each unit goes by on screen.
- *
- * Exported so a form can put them in its `labels` map for the error
- * summary without writing them a second time — the summary says "Units —
- * pick one", and a form that spelled that differently from its own field
- * label would be pointing at a control the user cannot find.
+ * The two pairs' labels, exported so a form's error summary names each
+ * field as its own legend does.
  */
 export const UNIT_LABELS = {
   tempUnit: "Temperature",
@@ -20,11 +16,9 @@ export const UNIT_LABELS = {
 };
 
 /**
- * The segments' own words: N draws `°F °C` and `MI KM`. Short because a
- * segmented pair is read at a glance, and the legend already says which
- * quantity each pair is. Drawn only: each is said by its word,
- * "Fahrenheit" or "miles", where a reader spells the symbol out (Round 71
- * · 425, `UNIT_NAMES`).
+ * The segments' own words. Drawn only: each is said by its word,
+ * "Fahrenheit" or "miles" (`UNIT_NAMES`), where a reader would spell the
+ * symbol out.
  */
 const TEMP_LABELS: Readonly<Record<TempUnit, string>> = {
   f: "°F",
@@ -37,13 +31,6 @@ const DISTANCE_LABELS: Readonly<Record<DistanceUnit, string>> = {
 
 /**
  * The two unit pairs, which O1 and the units sub-page ask identically.
- *
- * **Two segmented pairs** (round 22, item 19: *"Units: two segmented
- * pairs, °F/°C and mi/km, defaulted from locale"*) — both answers visible
- * at once, which is a radio group's job and not a select's, so each pair
- * is `ChoiceList` laid out as chips. The enums come from the schema
- * (`tempUnitSchema.options`), so the only thing written here is the part a
- * person reads.
  */
 export function UnitFields({
   tempUnit,

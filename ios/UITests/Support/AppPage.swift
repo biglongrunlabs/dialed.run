@@ -19,6 +19,18 @@ struct AppPage {
     app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch
   }
 
+  /// Several texts that VoiceOver reads as one thing, by what is said somewhere
+  /// in it. Such a thing is not a text to XCUITest.
+  func group(saying words: String) -> XCUIElement {
+    app.descendants(matching: .any)
+      .matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch
+  }
+
+  /// A bar of Your conditions, which VoiceOver reads as one thing.
+  func bar(_ label: String) -> XCUIElement {
+    app.descendants(matching: .any)[label].firstMatch
+  }
+
   func button(_ label: String) -> XCUIElement {
     app.buttons[label].firstMatch
   }
@@ -31,8 +43,54 @@ struct AppPage {
     return element.isHittable
   }
 
+  /// Scrolls down slowly until the middle of `element`, or of the square photo
+  /// at its top, is between the clock and Log a run. Pressing a thing that is
+  /// not in view would make XCTest scroll it there.
+  func bring(_ element: XCUIElement, byItsPhoto: Bool = false) -> Bool {
+    let floor = button("Log a run").frame.minY
+    func isInView() -> Bool {
+      guard element.exists else { return false }
+      let frame = element.frame
+      let point = frame.minY + (byItsPhoto ? frame.width : frame.height) / 2
+      return point > app.frame.minY + 80 && point < floor - 20
+    }
+    for _ in 0 ..< 20 where !isInView() {
+      app.swipeUp(velocity: .slow)
+    }
+    return isInView()
+  }
+
   func tab(_ name: String) -> XCUIElement {
     app.tabBars.buttons[name].firstMatch
+  }
+
+  /// A button by the start of what it says, where the rest may change.
+  func button(beginning words: String) -> XCUIElement {
+    app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", words)).firstMatch
+  }
+
+  /// The Call's hour, whichever day it is for.
+  var hourButton: XCUIElement {
+    let words = NSPredicate(format: "label BEGINSWITH 'Today, ' OR label BEGINSWITH 'Tomorrow, '")
+    return app.buttons.matching(words).firstMatch
+  }
+
+  /// The system's time picker, closed.
+  var timePicker: XCUIElement {
+    app.datePickers.firstMatch
+  }
+
+  /// Scrolls until the element can be pressed clear of the screen's edges.
+  func bringToTheMiddle(_ element: XCUIElement) {
+    let middle = app.frame.insetBy(dx: 0, dy: app.frame.height / 6)
+    for _ in 0 ..< 12 where !element.exists || !middle.contains(element.frame) {
+      let isBelow = !element.exists || element.frame.midY > app.frame.midY
+      if isBelow {
+        app.swipeUp(velocity: .slow)
+      } else {
+        app.swipeDown(velocity: .slow)
+      }
+    }
   }
 
   func field(_ label: String) -> XCUIElement {
@@ -135,6 +193,23 @@ struct AppPage {
     }
   }
 
+  /// Waits for something to be drawn on the page's ground under `element`. The
+  /// blocks that stand in for what is loading have no words, so only the picture
+  /// shows them.
+  func isSomethingDrawn(under element: XCUIElement) -> Bool {
+    becomesTrue {
+      let image = app.screenshot().image
+      let inside = element.frame.minX + 24
+      let rows = stride(from: element.frame.maxY + 12, to: button("Log a run").frame.minY - 12, by: 12)
+      return rows.contains { row in
+        guard let ground = pixel(of: image, at: CGPoint(x: 4, y: row))?[1],
+              let drawn = pixel(of: image, at: CGPoint(x: inside, y: row))?[1]
+        else { return false }
+        return abs(Int(ground) - Int(drawn)) > 3
+      }
+    }
+  }
+
   private func becomesTrue(_ isTrue: () -> Bool) -> Bool {
     let end = Date.now.addingTimeInterval(10)
     repeat {
@@ -144,6 +219,16 @@ struct AppPage {
       RunLoop.current.run(until: .now.addingTimeInterval(0.25))
     } while Date.now < end
     return false
+  }
+
+  /// Whether a stub's photo is drawn in the middle of `element`, on a light
+  /// page. It is teal, which has next to no red; the hatch that stands in for a
+  /// photo is close to white.
+  func isPhotoDrawn(in element: XCUIElement) -> Bool {
+    let image = element.screenshot().image
+    let middle = CGPoint(x: image.size.width / 2, y: image.size.height / 2)
+    guard let least = pixel(of: image, at: middle)?.min() else { return false }
+    return least < 100
   }
 
   /// The four bytes of a pixel, one of which is always 255.
@@ -164,22 +249,38 @@ struct AppPage {
     app.descendants(matching: .any)
       .matching(NSPredicate(format: "label BEGINSWITH %@", "\(name), ")).firstMatch
   }
+
+  /// The feed's posts that say `words` somewhere in them, in its own order. A
+  /// post starts with its runner's name; a part of one that XCTest finds inside
+  /// it, such as its verdict, does not.
+  func posts(saying words: String) -> XCUIElementQuery {
+    app.descendants(matching: .any).matching(
+      NSPredicate(format: "label BEGINSWITH '@' AND label CONTAINS %@", words)
+    )
+  }
 }
 
 @MainActor
 extension XCTestCase {
-  /// Launches the app in a state its debug hooks play, with no server, and
-  /// waits for `screen`.
+  /// Launches the app in a state its debug hooks play, with no server, goes to
+  /// `screen` where it is a tab of its own, and waits for it. The look and the
+  /// size are the run's, unless named.
   func launchStubbed(
-    _ scenario: String, on screen: String, _ theme: XCUIDevice.Appearance = .light,
-    size: String = "UICTContentSizeCategoryL"
+    _ scenario: String, on screen: String, _ theme: XCUIDevice.Appearance? = nil,
+    size: String? = nil
   ) -> AppPage {
-    XCUIDevice.shared.appearance = theme
     let app = XCUIApplication()
-    app.launchArguments += ["-UIPreferredContentSizeCategoryName", size]
+    let theme = RunOptions.current.prepare(app, theme, size: size)
     app.launchEnvironment["DIALED_STUB_SCENARIO"] = scenario
     let page = AppPage(app: app)
-    launch(app, until: page.screen(screen), screen)
+    if screen == "closet" {
+      let closet = page.tab("Closet")
+      launch(app, until: closet, "the Closet tab")
+      closet.tap()
+      expect(page.screen(screen), screen)
+    } else {
+      launch(app, until: page.screen(screen), screen)
+    }
     XCTAssertTrue(page.isDrawn(in: theme), "\(screen) is not drawn \(theme == .dark ? "dark" : "light")")
     return page
   }

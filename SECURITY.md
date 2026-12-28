@@ -3,7 +3,7 @@
 ## Reporting a problem
 
 Please report a security problem privately, through
-[GitHub's private vulnerability reporting](https://github.com/ddteeter/dialed.run/security/advisories/new)
+[GitHub's private vulnerability reporting](https://github.com/biglongrunlabs/dialed.run/security/advisories/new)
 (the **Report a vulnerability** button on this repository's Security tab).
 Only the maintainer sees the report.
 

@@ -38,6 +38,10 @@ description: Use before opening a pull request in dialed.run, before pushing a b
    - an error saying `codex update`: update the CLI and run it again.
 
    It runs once, before the first push, not again after its own fixes.
+
+   **In a cloud session** neither Codex nor Antigravity is available. Run
+   only `--check`, and put its result in the PR body under "Second-model
+   review". The coordinator runs the review from the Mac when it is risky.
    The PR body gets a **"Second-model review"** section with one line per
    finding (`fixed`, `rejected: <evidence>` or `deferred: #N`) and the
    model that reviewed, or the
@@ -179,8 +183,10 @@ queues pushes; you never wait for another lane yourself.
   `ship` stops with `error` if HEAD moves, because the gate checked the
   working tree and HEAD is what is pushed. An `error` whose tail says the
   gate passed is a dropped connection: ship again.
-- `ship` attaches demo videos itself: add `--attach=<file>` (repeatable,
-  optionally `--attach=<file>#<alt text>`). It goes on a new PR as the PR
+- `ship` attaches demo videos itself: add `--attach=<file>` (repeatable).
+  Alt text, `--attach=<file>#<alt text>`, is for images only. On a video
+  `gh` refuses it ("cannot set alt text on video") after the push, and a
+  new PR is not opened. The attachment goes on a new PR as the PR
   opens, or on an open PR as one comment, posted again on each run
   (pr-demo-video). A PR with a demo and changed diagrams attaches both,
   as two files, not joined, so a reviewer can watch either alone (design

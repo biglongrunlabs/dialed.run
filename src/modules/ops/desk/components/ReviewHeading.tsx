@@ -4,10 +4,8 @@ import { Bracketed, dotted, Spoken } from "../../../../ui";
 import type { TodayCounts } from "../desk";
 
 /**
- * Review's header on the Desk (round 44 #106): the rail's word for the
- * page, and D1's `[4 WAITING · 2 DECIDED TODAY]` beside it, even at zero.
- * The rail's badge says where to go; this says how the page stands. Both
- * read Today's counts, so they cannot disagree.
+ * Review's header on the Desk, its tally shown even at zero. The rail's badge
+ * reads the same counts, so the two cannot disagree.
  */
 export function ReviewHeading({
   counts,

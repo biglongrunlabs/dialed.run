@@ -19,8 +19,12 @@
   "testTargets": [
     {
       "skippedTests": [
+        "CallScreenTests",
         "ClosetScreenTests",
         "ColorSpecimenTests",
+        "ConditionsScreenTests",
+        "FeedPlaceScreenTests",
+        "FeedScreenTests",
         "FinishFirstScreenTests",
         "FormSpecimenTests",
         "HarnessRuleTests",

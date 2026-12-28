@@ -35,10 +35,8 @@ import type { FileReportResult } from "../reports";
 import { ElsewhereHelp } from "../../components/ElsewhereHelp";
 
 /**
- * What each kind of sheet offers. W1 for an entry, a photo or a product;
- * R55·214's own sheet for a profile, with profile reasons only. The
- * profile's labels lay its sentences over W1's, so the one ChoiceList
- * reads a shared value ("harassment") in the profile's words.
+ * `SHEET_KIND`, below: a profile's labels are laid over W1's, so a value
+ * both share ("harassment") reads in the profile's words.
  */
 /**
  * What ChoiceList shows under a reason while it is the one picked: the
@@ -69,7 +67,7 @@ const SHEET_KIND = {
  *
  * **The reasons are the artboard's sentences, not policy categories.** W1's
  * own note says so: "Reasons are written as sentences a runner would say,
- * not policy categories." They come from `../contracts` rather than being
+ * not policy categories." They come from `rules/contracts` rather than being
  * retyped here, so the stored value and the label a runner reads can never
  * drift apart.
  *
@@ -81,24 +79,19 @@ const SHEET_KIND = {
  * The consequence line and "what happens next" are load-bearing copy, not
  * reassurance: they are what makes filing a report cost the reporter
  * nothing, and each sentence is a promise the code keeps. A person reads
- * it (the review queue, and the digest that reports its depth). The entry
+ * it (its subject goes in the review queue with the first report, whether
+ * or not it is hidden yet, and the digest reports its depth). The entry
  * is hidden from your feed straight away (the report row itself is that
  * hide); the footer says both. They are never told who reported it
- * (nothing in `fileReport` writes a notification), which "what happens
+ * (the notice that theirs was hidden names nobody), which "what happens
  * next" keeps as its one sentence (R58·283).
- */
-/**
- * What is being reported, as one value rather than four loose props.
- *
- * They travel together — every caller has all of them or none — and a
- * component's parameter list is not a good place to keep a record that
- * already exists.
  */
 export interface ReportSubject {
   type: ReportSubjectType;
   id: string;
   /**
-  One line naming what is being reported, for the sheet's own heading.
+  One line naming what is reported: under an entry sheet's title, and in a
+  profile's foot link.
   */
   label: string;
   /**
@@ -114,10 +107,8 @@ export interface ReportSubject {
    */
   authorName?: string | undefined;
   /**
-   * The author's id. Unused by this sheet and used by
-   * `ReportAffordance`, which needs it to decide whether the viewer is
-   * looking at their own thing and whether there is anybody to block. It
-   * lives on the subject because that is what it is a fact about.
+   * The author's id: whom "Block without reporting" blocks, and how
+   * `ReportAffordance` tells the viewer's own thing.
    */
   authorId?: string | undefined;
 }
@@ -157,9 +148,8 @@ export function ReportSheet({
   onClose: () => void;
   subject: ReportSubject;
   /**
-   * Whether to offer W1's "Block them as well". Off for a subject with no
-   * author to block, and off when the viewer has already blocked them:
-   * offering an action that would do nothing is worse than not offering it.
+   * Whether to offer W1's "Send and block": only where the subject is a
+   * person. Without an `authorName` it is not offered either.
    */
   canBlock: boolean;
   fileReport: (input: {
@@ -179,10 +169,8 @@ export function ReportSheet({
   blockRunner?: BlockRunner | undefined;
   onFiled: () => void;
 }>): JSX.Element {
-  // `undefined` rather than `""` for "not chosen yet": that is what
-  // ChoiceList's own value type says, and it is also what the schema
-  // wants — a missing reason and an empty-string reason are the same
-  // fact, and having two spellings of it is how one of them gets missed.
+  // `undefined`, not `""`, for "not chosen yet": ChoiceList and the schema
+  // both read a missing reason that way.
   const [reason, setReason] = useState<ReportReason | undefined>();
   const [note, setNote] = useState("");
   // Which of W1's two buttons sent it (R54·166.6), so only that one shows
@@ -190,7 +178,9 @@ export function ReportSheet({
   const [sentBy, setSentBy] = useState<"report" | "block">();
   // Round 42: an intimate-image report swaps the sheet for its receipt
   // rather than closing, so the other sites are said where it was sent.
-  const [isReceipt, setIsReceipt] = useState(false);
+  // It holds whether the report hid it, which the receipt says; nothing
+  // until there is a receipt to show.
+  const [receipt, setReceipt] = useState<{ isHidden: boolean }>();
   const refused = useReportRefusal();
   const blockKey = useIdempotencyKey();
 
@@ -203,8 +193,8 @@ export function ReportSheet({
     carry: "page",
     schema: fileReportInput(),
     action: (values) => fileReport({ data: values }),
-    onSuccess: () => {
-      if (reason === "intimate") setIsReceipt(true);
+    onSuccess: (filed) => {
+      if (reason === "intimate") setReceipt({ isHidden: hasHidden(filed) });
       else finish();
     },
     successMessage: "Report sent.",
@@ -217,7 +207,11 @@ export function ReportSheet({
     refusal: refused.refusal,
   });
 
-  if (isReceipt) return <ReceiptSheet open={open} onFinish={finish} />;
+  if (receipt !== undefined) {
+    return (
+      <ReceiptSheet open={open} isHidden={receipt.isHidden} onFinish={finish} />
+    );
+  }
 
   if (refused.isGone) {
     return (
@@ -230,25 +224,10 @@ export function ReportSheet({
     );
   }
 
-  // **The block offer needs a name, so it is gated on having one.**
-  //
-  // `canBlock` and `authorName` are two props that have always had to
-  // agree — the caller turns blocking off for a subject with no author —
-  // and nothing made them. A caller passing `canBlock` without a name
-  // rendered "Block  as well", with the gap where the handle goes. The
-  // old guard against that was `authorName ?? "them"`, which is a fallback
-  // for a state the component can simply refuse to be in: ask for the
-  // name, and let its absence be the answer.
-  //
-  // That also removed a string no test could reach. Once the sentence
-  // below stopped using `them` (see `neverTold`), the fallback's only
-  // remaining reader was this label — which never renders without a name —
-  // so the mutation gate correctly reported `"them"` as unobservable.
+  // The block offer names whom it blocks, so without a name there is none,
+  // whatever `canBlock` says.
   const blockableName = blockableNameOf(canBlock, subject);
 
-  // Round 26 #7 (SAF-15): the sheet names whose entry it is, by handle,
-  // once there is a handle to name. A profile is the runner, not an entry
-  // of theirs (owner, 2026-11-12, E1-12).
   const title = titleOf(subject);
   const isProfile = subject.type === "profile";
   const kind = SHEET_KIND[isProfile ? "profile" : "entry"];
@@ -293,19 +272,13 @@ export function ReportSheet({
 
         <SubjectLine subject={subject} />
 
-        {/* Yes, this is valid TSX, and it is not a trick. A JSX element
-            takes explicit type arguments exactly as a call does
-            (TypeScript 2.9+), so `ChoiceList<ReportReason>` says which
-            union this list is over. Without it inference widens `value`
-            and `onChange` to `string` and the compiler stops catching a
-            reason that is not one. Asked on PR #73. */}
+        {/* The explicit type argument stops inference widening `value` to
+            `string`, which would let a reason that is not one compile. */}
         <ChoiceList<ReportReason>
           name="reason"
           legend={kind.legend}
           options={kind.reasons}
           optionLabels={kind.labels}
-          // R55·215, R37: W1's way out sits inside the chosen row, under
-          // the reason's words, once that reason is picked.
           optionDetail={INTIMATE_DETAIL}
           value={reason}
           onChange={setReason}
@@ -359,14 +332,15 @@ export function ReportSheet({
   );
 }
 
-/**
- * Round 42: the receipt an intimate-image report leaves in place of the
- * form.
- */
 function ReceiptSheet({
   open,
+  isHidden,
   onFinish,
-}: Readonly<{ open: boolean; onFinish: () => void }>): JSX.Element {
+}: Readonly<{
+  open: boolean;
+  isHidden: boolean;
+  onFinish: () => void;
+}>): JSX.Element {
   // The native close hands focus back to the Report link, which leads
   // nowhere now; it moves on once that has happened (round 42).
   const closeReceipt = () => {
@@ -380,14 +354,11 @@ function ReceiptSheet({
       kicker="Report sent"
       label="Thanks for telling us."
     >
-      <IntimateReceipt onDone={closeReceipt} />
+      <IntimateReceipt isHidden={isHidden} onDone={closeReceipt} />
     </Sheet>
   );
 }
 
-/**
- * Whether the in-flight send is the one this button made (R54·166.6).
- */
 function isSentBy(
   isPending: boolean,
   sentBy: "report" | "block" | undefined,
@@ -462,9 +433,6 @@ function RefusalBand({
   );
 }
 
-/**
- * Whom a block would name: the author, and only where blocking is offered.
- */
 function blockableNameOf(
   canBlock: boolean,
   subject: ReportSubject,
@@ -496,20 +464,15 @@ function sendOptions({
 }
 
 /**
- * W1's second way to finish (R54·166.6): "Send and block", a hairline pill
- * under Send report, with what blocking does beneath it. It replaced a
- * tick box under the primary, which a runner read past on the way to the
- * big button (audit P2b-03).
+ * W1's second way to finish: "Send and block", with what blocking does
+ * beneath it.
  *
- * **Its name is its words; the handle is its description.** 166.6 named it
- * "Send report and block {handle}", but a name that does not contain the
- * visible label fails WCAG 2.5.3 (axe's `label-content-name-mismatch`): a
- * voice user who says "Send and block" would not reach it. So the name is
- * "Send and block", and the line under it, which names whom it blocks, is
- * its description. A screen reader still hears both acts and the handle.
+ * **Its name is its visible words; the handle is its description.** A name
+ * that does not contain the visible label fails WCAG 2.5.3, and a voice
+ * user could not reach it.
  *
- * A button rather than a second submit, so the form's own submit — Enter
- * in the note — stays plain Send report.
+ * A button, not a second submit, so Enter in the note stays plain Send
+ * report.
  */
 function SendAndBlock({
   name,
@@ -567,15 +530,9 @@ function SubjectLine({
 }
 
 /**
- * The full paragraph at the body's end on W1; the footer says it in one
- * line (R54·164.4). A profile's sheet has neither half of it: nothing is
- * hidden, and R55·214's footer says the rest.
- *
- * The last sentence gets its own string, because the wording changes the
- * verb as well as the word: a name is singular ("Alex is never told"),
- * the pronoun is not ("They are never told"). One string could never have
- * served both, which is how "them is never told" shipped. Raised on PR
- * #73.
+ * What the entry sheet's footer does not say: that the author is never
+ * told who reported it. A profile's footer says that itself. Two strings,
+ * because the verb changes with the subject ("@alex is", "They are").
  */
 function WhatHappensNext({
   subject,
@@ -590,7 +547,6 @@ function WhatHappensNext({
       <h3>
         <Mono step="xs">What happens next</Mono>
       </h3>
-      {/* R58·283: only what the footer's consequence line does not say. */}
       <p>{neverTold}</p>
     </section>
   );
@@ -612,9 +568,6 @@ function ConsequenceLine({
   );
 }
 
-/**
-The block press, as the route hands it in: the runner, and its key.
-*/
 type BlockRunner = (input: {
   data: { userId: string; idempotencyKey: string };
 }) => Promise<unknown>;
@@ -640,10 +593,8 @@ function blockOnlyAct(
 }
 
 /**
- * The footer's ways to block, under Send report: W1's "Send and block",
- * and on a profile R55·214's third way out, "Block without reporting",
- * which asks only for its confirm, in the sheet's own block line (owner,
- * 2026-11-13).
+ * The ways to block, under Send report. "Block without reporting" is a
+ * profile's only, and asks for a confirm but no reason.
  */
 function BlockWays({
   name,
@@ -681,9 +632,8 @@ function BlockWays({
 }
 
 /**
- * Under the intimate-image reason: W1's way out (round 37 #58k). Where
- * else to go waits for the receipt (round 41 #85): here it would crowd the
- * choice. Shown only once that reason is picked, inside its row.
+ * The intimate-image reason's way out. Where else to go waits for the
+ * receipt: here it would crowd the choice.
  */
 function IntimateHelp(): JSX.Element {
   return (
@@ -708,15 +658,21 @@ function IntimateHelp(): JSX.Element {
  *
  * "Within a day" is the owner's word for the board's "today" (2026-10-29),
  * the promise the footer's consequence line makes.
+ *
+ * It says the image is hidden only when this report hid it (owner,
+ * 2026-12-24). One past the day's hides at once only queues, and a repeat
+ * says what it changed, which is nothing.
  */
 function IntimateReceipt({
+  isHidden,
   onDone,
-}: Readonly<{ onDone: () => void }>): JSX.Element {
+}: Readonly<{ isHidden: boolean; onDone: () => void }>): JSX.Element {
   return (
     <SheetReceipt part="report-receipt" onDone={onDone}>
       <p className="m-0 text-body">
-        It&apos;s hidden from everyone now. We&apos;ll review it within a day
-        and keep it down if it breaks the rule.
+        {isHidden
+          ? "It's hidden from everyone now. We'll review it within a day and keep it down if it breaks the rule."
+          : "We'll review it within a day and take it down if it breaks the rule."}
       </p>
       <ElsewhereHelp />
     </SheetReceipt>
@@ -724,11 +680,9 @@ function IntimateReceipt({
 }
 
 /**
- * Where focus goes once the receipt closes (round 42): the next item on
- * the page, else its heading. W1 opens from D and from a profile, each one
- * subject with nothing after it, so that is the heading. A heading is not
- * focusable by default, so it is made reachable by script only; no page
- * heading carries a tabindex of its own to lose.
+ * Where focus goes once the receipt closes: the page's heading, since the
+ * page is one subject with no next item. A heading is not focusable by
+ * default, so it is made reachable by script only.
  */
 function focusPageHeading(): void {
   const heading = document.querySelector<HTMLElement>("h1");
@@ -737,12 +691,14 @@ function focusPageHeading(): void {
 }
 
 /**
- * The sheet's title: whose entry it is, or which runner, by handle once
- * there is one (round 26 #7; R55·214 for a profile).
- */
+Whether a report that was filed hid what it is about.
+*/
+function hasHidden(result: FileReportResult): boolean {
+  return "hiddenPendingReview" in result && result.hiddenPendingReview;
+}
+
 function titleOf(subject: ReportSubject): string {
   if (subject.authorName === undefined) return "Report this kit";
-  // R57 (D-188 drawn): a profile's own sheet, "Report @handle".
   return subject.type === "profile"
     ? `Report @${subject.authorName}`
     : `Report @${subject.authorName}'s kit?`;

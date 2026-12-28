@@ -1,16 +1,12 @@
 /**
- * What a removal request's link names (design 136), when that takes more
- * than its path: a public photo's URL (`https://photos.dialed.run/<key>`,
- * design 163 step 8) names the photo its copy is of, which only
+ * What a removal request's link names, when that takes more than its path:
+ * a public photo's URL names the photo its copy is of, which only
  * `public_photos` knows.
  *
- * **Resolved once, at filing, and recorded.** Holding the photo deletes
- * its copy and the row naming it, so the key names nothing by the time an
- * operator decides. Every later reading — the confirm, Review, the
- * decision, a Decline's give-back, block-and-decline — takes the photo
- * filing recorded on the request first, with the kit it is on, and
- * otherwise the link's path. An unknown key names nothing, as an unknown
- * path does.
+ * Resolved once, at filing, and recorded: holding the photo deletes its
+ * copy and the row naming it, so the key names nothing by the time an
+ * operator decides. Every later reading takes the recorded photo first,
+ * and otherwise the link's path.
  */
 import { and, eq, inArray } from "drizzle-orm";
 import type { drizzle } from "drizzle-orm/d1";
@@ -44,9 +40,6 @@ export async function filedSubjectOf(
   return key === undefined ? undefined : copySubjectOf(db, key);
 }
 
-/**
-The photo a public copy is of, by its key; nothing for a key no row names.
-*/
 async function copySubjectOf(
   db: Db,
   key: string,
@@ -69,10 +62,9 @@ export type FiledRequest = Pick<
  * Each request's subject, in order: the photo filing recorded on it, read
  * with the kit it is really on, else its link's path. The recorded photo
  * comes first (SA-M24): a photo's path names a kit as well, and that kit
- * is only the link's word for it. A recorded subject of another type, or
- * a photo gone since, joins no row, and the path answers as it did when
- * the request was filed. Read by the requests' own ids, an `IN` list at a
- * time.
+ * is only the link's word for it. A recorded kit, or a photo gone since,
+ * joins no row and falls back to the path, which names nothing for a
+ * public copy's URL.
  */
 export async function requestSubjectsOf(
   db: Db,
@@ -88,9 +80,6 @@ export async function requestSubjectsOf(
   );
 }
 
-/**
-The photo each of these requests recorded, with its kit, by request id.
-*/
 async function recordedPhotos(
   db: Db,
   requestIds: readonly string[],
@@ -121,9 +110,6 @@ async function recordedPhotos(
   );
 }
 
-/**
-One request's subject, as `requestSubjectsOf` reads it.
-*/
 export async function requestSubjectOf(
   db: Db,
   request: FiledRequest,

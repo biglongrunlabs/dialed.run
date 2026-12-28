@@ -31,37 +31,23 @@ export function getRouter() {
     defaultPreload: "intent",
     defaultPreloadStaleTime: 0,
     /**
-     * Design round 12: the router reads the navigation type from the edge.
+     * The navigation type comes from the edge, not the destination.
+     * `types` takes a function, evaluated per navigation, so the NAV table
+     * lives in one file instead of on every `Link`; `false` skips the
+     * transition, which is how `cut` is spelled.
      *
-     * **`types` takes a function**, which is the whole reason the NAV table
-     * can live in one file instead of being spread across 60 `Link` sites.
-     * `defaultViewTransition` is itself static, but what it holds is
-     * evaluated per navigation against the locations — and returning
-     * `false` skips the transition entirely, which is how `cut` is spelled.
-     *
-     * `__TSR_index` is the history index, so "is this a back navigation" is
-     * read rather than inferred from the table. It is what lets `push`
-     * reverse on the way out ("Back feels like back because the screen
-     * physically goes back") without a second set of rows.
-     *
-     * The column matters too: at width every move is a `swap` (#1739), so
-     * `lib/browser/nav-transition` reads the window's width.
-     *
-     * Everything above is glue; the decision is `src/lib/nav-types.ts`,
-     * which imports nothing and is tested directly. This file cannot be
-     * imported by a test — `routeTree.gen` pulls every route, and a route
-     * pulls server functions — so nothing that branches belongs here.
+     * The decision is `src/lib/nav-types.ts`, which is tested directly. A
+     * test cannot import this file (`routeTree.gen` pulls every route, and
+     * a route pulls server functions), so nothing that branches belongs
+     * here.
      */
     defaultViewTransition: { types: navTransitionTypes },
     /**
-     * Round 22's system states in place of the framework's defaults: the
-     * shell when signed in and no bars when not, decided inside the
-     * components (`modules/auth/components/SystemState`).
+     * The system states in place of the framework's defaults.
      *
-     * **No pending component, anywhere**, on purpose: X3's *"a slow route
-     * keeps the old screen"* is what the router does when there is none —
-     * the old matches stay up until the new ones resolve — and the tab
-     * label's breathing (`ui/tabs`'s `useSlowRoute`) is the only sign.
+     * **No pending component, anywhere**, on purpose: without one the
+     * router keeps the old screen up until the new one resolves, and the
+     * tab label's breathing (`useSlowRoute`) is the only sign.
      */
     defaultNotFoundComponent: NotFoundPage,
     defaultErrorComponent: RouteFailedPage,

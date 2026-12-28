@@ -1246,6 +1246,63 @@ describe("A1: the parsed card", () => {
     expect(screen.queryByText(/Wrong time\?/u)).toBeNull();
   });
 
+  it("follows the run's zone when it arrives after the card, over a time typed on the old clock (#2273)", async () => {
+    // The weather brings the run's own zone. Until then the card reads the
+    // runner's home zone, two hours behind.
+    const user = setupUser();
+    const retime = vi
+      .fn<Retime>()
+      .mockResolvedValueOnce("refused")
+      .mockResolvedValue("moved");
+    const getOutcome = vi.fn<GetOutcome>(
+      parsed({ clockZone: "America/Los_Angeles" }),
+    );
+    await renderWithRouter(form({ getOutcome, retime }));
+    await user.upload(dropInput(), gpx());
+    await user.click(
+      await screen.findByRole("button", { name: "4:04 AM Change" }),
+    );
+    const typedIn = screen.getByLabelText("Start time");
+    expect(typedIn).toHaveValue("04:04");
+    await user.clear(typedIn);
+    await user.type(typedIn, "04:10");
+    expect(typedIn).toHaveValue("04:10");
+
+    // A refused move reads the run again, now with its zone.
+    getOutcome.mockImplementation(parsed());
+    await user.click(screen.getByRole("button", { name: "Get weather" }));
+
+    await screen.findByText(/The start time is 6:04 AM/u);
+    const field = screen.getByLabelText("Start time");
+    expect(field).toHaveValue("06:04");
+    await user.click(screen.getByRole("button", { name: "Get weather" }));
+    await waitFor(() => {
+      expect(retime).toHaveBeenCalledTimes(2);
+    });
+    expect(retime.mock.calls[1]?.[0].data.startedAt).toBe(SAT_MORNING);
+  });
+
+  it("names the corrected start when Change is opened again (#2273)", async () => {
+    const user = setupUser();
+    const retime = vi.fn<Retime>(() => Promise.resolve("moved"));
+    await renderWithRouter(form({ getOutcome: parsed(), retime }));
+    await user.upload(dropInput(), gpx());
+    await user.click(
+      await screen.findByRole("button", { name: "6:04 AM Change" }),
+    );
+    const field = screen.getByLabelText("Start time");
+    await user.clear(field);
+    await user.type(field, "07:34");
+    await user.click(screen.getByRole("button", { name: "Get weather" }));
+
+    await user.click(
+      await screen.findByRole("button", { name: "7:34 AM Changed" }),
+    );
+
+    expect(screen.getByText(/The start time is 7:34 AM/u)).toBeVisible();
+    expect(screen.getByLabelText("Start time")).toHaveValue("07:34");
+  });
+
   it("moves the start on the run's own clock, and says CHANGED when the weather comes", async () => {
     const user = setupUser();
     const retime = vi.fn<Retime>(() => Promise.resolve("moved"));
@@ -1292,6 +1349,25 @@ describe("A1: the parsed card", () => {
     expect(told()).toHaveTextContent("Start time changed to 7:34 AM.");
     // The run is asked for again, so the block fills in for the new hour.
     expect(getOutcome.mock.calls.length).toBeGreaterThan(asked);
+  });
+
+  it("names a wet reading rain on the Was line (#1610)", async () => {
+    const user = setupUser();
+    const getOutcome = parsed({ conditions: runConditions({ precipMm: 4 }) });
+    const retime = vi.fn<Retime>(
+      () => Promise.withResolvers<"moved">().promise,
+    );
+    await renderWithRouter(form({ getOutcome, retime }));
+    await user.upload(dropInput(), gpx());
+    await user.click(
+      await screen.findByRole("button", { name: "6:04 AM Change" }),
+    );
+    const field = screen.getByLabelText("Start time");
+    await user.clear(field);
+    await user.type(field, "06:34");
+    await user.click(screen.getByRole("button", { name: "Get weather" }));
+
+    expect(await screen.findByText("41°F rain · feels 36°")).toBeVisible();
   });
 
   it("says what it is getting, and what it was, while the weather is fetched", async () => {
@@ -1477,6 +1553,32 @@ describe("A1: the parsed card", () => {
       expect(retime).toHaveBeenCalledTimes(3);
     });
     expect(retime.mock.calls[2]?.[0].data.shownStartedAt).toBe(since);
+  });
+
+  it("forgets what was typed once the start has moved, so a later re-read fills the field", async () => {
+    const user = setupUser();
+    const retime = vi
+      .fn<Retime>()
+      .mockResolvedValueOnce("moved")
+      .mockResolvedValue("refused");
+    const getOutcome = vi.fn<GetOutcome>(parsed());
+    await renderWithRouter(form({ getOutcome, retime }));
+    await user.upload(dropInput(), gpx());
+    await user.click(
+      await screen.findByRole("button", { name: "6:04 AM Change" }),
+    );
+    await user.clear(screen.getByLabelText("Start time"));
+    await user.type(screen.getByLabelText("Start time"), "07:34");
+    await user.click(screen.getByRole("button", { name: "Get weather" }));
+    await user.click(
+      await screen.findByRole("button", { name: "7:34 AM Changed" }),
+    );
+    getOutcome.mockImplementation(parsed({ startedAt: SAT_MORNING + 30 * 60 }));
+
+    await user.click(screen.getByRole("button", { name: "Get weather" }));
+
+    await screen.findByText(/The start time is 6:34 AM/u);
+    expect(screen.getByLabelText("Start time")).toHaveValue("06:34");
   });
 
   it("treats a refused correction as a failure: nothing changed", async () => {
@@ -1787,6 +1889,22 @@ describe("A1: the parsed card", () => {
 });
 
 describe("A1: a run already logged", () => {
+  it("names a wet reading rain, as the Call does (#1610)", async () => {
+    const user = setupUser();
+    const run = runSummary({ conditions: runConditions({ precipMm: 4 }) });
+    await renderWithRouter(
+      form({
+        getOutcome: () =>
+          Promise.resolve(outcome({ status: "duplicate", run })),
+      }),
+    );
+
+    await user.upload(dropInput(), gpx());
+
+    await screen.findByText("Already logged");
+    expect(within(parsedCard()).getByText("41°F rain")).toBeVisible();
+  });
+
   it("is a receipt in the card's place, from the existing run", async () => {
     const user = setupUser();
     await renderWithRouter(

@@ -7,7 +7,11 @@ import {
   wardrobeItems,
 } from "../../../db/schema-core";
 import { coreDb, primaryCoreDb } from "../../../env";
-import { observationsForEntries, observationsForRuns } from "../conditions";
+import {
+  conditionsOrNone,
+  entryConditionsOrNone,
+  HISTORY_LIMIT,
+} from "../conditions";
 import { attachKit } from "../entries";
 import { changedSinceLoaded } from "../../../lib/seen-revision";
 import { pinPrimary } from "../../../lib/sql/d1-session";
@@ -20,6 +24,7 @@ import type {
 } from "../../../lib/contracts";
 import { readInChunks } from "../../../lib/chunked";
 import { viewerZone } from "../../notifications";
+import { captureException } from "../../ops/sentry";
 import { countAwaitingVerdict, runsAwaitingVerdict } from "../../runs/awaiting";
 
 /**
@@ -48,13 +53,6 @@ import { countAwaitingVerdict, runsAwaitingVerdict } from "../../runs/awaiting";
 const BACKLOG_LIMIT = 50;
 
 /**
- * How much history the suggestion looks back over — the same window
- * `nearestPriorEntry` uses, and for the same reason: own history is small
- * at MVP scale and the read is index-backed via `entries_user_created`.
- */
-const HISTORY_LIMIT = 200;
-
-/**
  * Runs this runner has logged that still await a verdict, oldest first —
  * read through `runsAwaitingVerdict`, which owns the query and its index
  * notes.
@@ -78,7 +76,8 @@ async function unjudgedRuns(userId: string) {
  *
  * One read for the whole table. `nearestMatch` is then asked once per row
  * against this one history, which is the reason it is a pure function
- * separate from `nearestPriorEntry`'s scan.
+ * separate from `nearestPriorEntry`'s scan. It reads the last
+ * `HISTORY_LIMIT`, as that scan does through `recentOwnEntries`.
  */
 async function ownHistory(userId: string): Promise<
   (HistoryEntry & {
@@ -196,7 +195,10 @@ export async function unjudgedRunCount(userId: string): Promise<number> {
   return countAwaitingVerdict(coreDb(), userId);
 }
 
-export async function verdictBacklog(userId: string): Promise<Backlog> {
+export async function verdictBacklog(
+  userId: string,
+  report: typeof captureException = captureException,
+): Promise<Backlog> {
   const database = coreDb();
   const unjudged = await unjudgedRuns(userId);
 
@@ -217,9 +219,10 @@ export async function verdictBacklog(userId: string): Promise<Backlog> {
   const history = await ownHistory(userId);
   // The runner's own runs, whose weather they may have just set (#2248).
   pinPrimary("weather");
+  const context = { userId, surface: "backlog-conditions" };
   const [rowConditions, historyConditions, home] = await Promise.all([
-    observationsForRuns(unjudged),
-    observationsForEntries(database, history),
+    conditionsOrNone(unjudged, context, report),
+    entryConditionsOrNone(database, history, context, report),
     viewerZone(database, userId),
   ]);
 
@@ -353,6 +356,7 @@ function suggestionFrom(
     // looked up again — which is why `nearestMatch` hands back the
     // caller's own row instead of a copy of three of its fields.
     wornAt: best.entry.wornAt,
+    timeZone: best.conditions.timeZone,
   };
 }
 

@@ -1,15 +1,9 @@
 /**
- * The browser work W3 needs, behind one interface.
+ * The browser work W3 needs, behind one interface, so a component test can
+ * inject the pixels and observe the decisions: is blur on, what was found,
+ * what the copy says, which file is uploaded.
  *
- * **It is a seam because jsdom cannot do any of it.** `getContext("2d")`
- * returns null there, so a component that called these directly would
- * have no testable behaviour at all — and the behaviour worth testing is
- * the decisions (is blur on, what did we find, what does the copy say,
- * which file gets uploaded), not the pixel pushing. Injecting the pixels
- * leaves the decisions observable.
- *
- * It is also honest about what the default implementation needs: a real
- * browser. Nothing here runs on the Worker.
+ * The default needs a real browser. Nothing here runs on the Worker.
  */
 import { fitWithin, photoLongEdge } from "../../../lib/photo-pipeline";
 

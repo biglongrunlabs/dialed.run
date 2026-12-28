@@ -171,6 +171,25 @@ describe("DeskKit", () => {
     expect(part("kit-run")?.firstElementChild).toHaveClass("font-mono");
   });
 
+  it("names a wet run rain, as the runner's own screens do (#1610)", async () => {
+    await renderWithRouter(
+      <DeskKit
+        kit={kit({
+          run: {
+            startedAt: 1_789_041_600,
+            timeZone: "America/New_York",
+            feelsLikeC: 5,
+            moisture: "wet",
+          },
+        })}
+      />,
+    );
+
+    expect(
+      screen.getByText("Sep 10 · 8:00 AM · 41° · rain"),
+    ).toBeInTheDocument();
+  });
+
   it("gives the temperature in the operator's unit", async () => {
     await renderWithRouter(<DeskKit kit={kit({ tempUnit: "c" })} />);
 

@@ -16,9 +16,8 @@ export interface PhotoRefusal {
 }
 
 /**
- * What the band says when the garment saved and its photo did not — the
- * owner's words (task 122), kept by round 26 #4. Both halves are true at
- * once, so the sentence says both.
+ * What the band says when the garment saved and its photo did not. The words
+ * are the owner's.
  */
 export const PHOTO_NOT_SAVED =
   "Your piece is saved, but the photo didn't upload.";

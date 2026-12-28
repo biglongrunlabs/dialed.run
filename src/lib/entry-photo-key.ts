@@ -1,3 +1,5 @@
+import { keyTail } from "./key-tail";
+
 /**
  * Where an entry photo lives in R2: `entries/{userId}/{entryId}/{photoId}`.
  *
@@ -58,5 +60,5 @@ export function entryPhotoKeyFor(
  * instead — a primary-key lookup rather than a scan.
  */
 export function entryPhotoIdOf(photoKey: string): string {
-  return photoKey.slice(photoKey.lastIndexOf("/") + 1);
+  return keyTail(photoKey);
 }

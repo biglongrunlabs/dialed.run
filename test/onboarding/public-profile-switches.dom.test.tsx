@@ -1014,6 +1014,34 @@ describe("Privacy, each control held to its own revision (design 321)", () => {
     });
   });
 
+  it("drops an unsaved pick when a newer read brings the same default, so it cannot ride on the newer revision", async () => {
+    const user = userEvent.setup();
+    const saves = {
+      sharing: sharingSave(),
+      profile: vi.fn<SaveProfile>(),
+      totals: totalsSave(),
+    };
+    await renderPrivacy({
+      saves,
+      reread: {
+        ...HELD,
+        revisions: { ...HELD.revisions, defaultAudience: 14 },
+      },
+    });
+    await user.click(screen.getByRole("radio", { name: "Private" }));
+    expect(checkedRow()).toBe("private");
+
+    await user.click(screen.getByRole("button", { name: "Read again" }));
+
+    expect(checkedRow()).toBe("world");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      expect(saves.sharing).toHaveBeenCalledWith({
+        data: { defaultAudience: "world", seenRevision: 14 },
+      });
+    });
+  });
+
   it("starts again from a newer read: its settings, and its revisions for every press", async () => {
     const user = userEvent.setup();
     const saves = {

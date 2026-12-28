@@ -327,6 +327,7 @@ model {
   cf.app.closet.drafts -[imports]-> cf.app.enrichment.linkReads
   cf.app.closet.drafts -[imports]-> cf.app.ops.createKeys
   cf.app.closet.drafts -[imports]-> cf.app.safety.rules
+  cf.app.closet.ops -[imports]-> cf.app.notifications
   cf.app.closet.out -[imports]-> cf.app.ops.sentry
   cf.app.closet.out -[imports]-> cf.app.products.links
   cf.app.closet.out -[imports]-> cf.app.safety.rules
@@ -385,6 +386,7 @@ model {
   cf.app.feed.attach -[imports]-> cf.app.feed.conditions
   cf.app.feed.attach -[imports]-> cf.app.feed.entries
   cf.app.feed.attach -[imports]-> cf.app.notifications
+  cf.app.feed.attach -[imports]-> cf.app.ops.sentry
   cf.app.feed.attach -[imports]-> cf.app.runs.awaiting
   cf.app.feed.conditions -[imports]-> cf.app.ops.sentry
   cf.app.feed.conditions -[imports]-> cf.app.safety.rules
@@ -444,11 +446,13 @@ model {
   cf.app.feed.ops -[imports]-> cf.app.feed.entries
   cf.app.feed.ops -[imports]-> cf.app.feed.following
   cf.app.feed.ops -[imports]-> cf.app.ops.publicWeb
+  cf.app.feed.ops -[imports]-> cf.app.ops.sentry
   cf.app.feed.publicWeb -[imports]-> cf.app.account.handles
   cf.app.feed.publicWeb -[imports]-> cf.app.closet
   cf.app.feed.publicWeb -[imports]-> cf.app.feed.conditions
   cf.app.feed.publicWeb -[wiring]-> cf.app.feed.entries
   cf.app.feed.publicWeb -[imports]-> cf.app.ops.publicWeb
+  cf.app.feed.publicWeb -[imports]-> cf.app.ops.sentry
   cf.app.feed.publicWeb -[imports]-> cf.app.safety.rules
   cf.app.notifications -[wiring]-> cf.app.auth
   cf.app.notifications -[wiring]-> cf.app.runs.awaiting
@@ -544,6 +548,7 @@ model {
   cf.app.safety.reports -[imports]-> cf.app.ops.createKeys
   cf.app.safety.reports -[imports]-> cf.app.ops.limits
   cf.app.safety.reports -[imports]-> cf.app.ops.outbox
+  cf.app.safety.reports -[imports]-> cf.app.ops.sentry
   cf.app.safety.reports -[imports]-> cf.app.safety.limits
   cf.app.safety.reports -[imports]-> cf.app.safety.notices
   cf.app.safety.reports -[imports]-> cf.app.safety.review

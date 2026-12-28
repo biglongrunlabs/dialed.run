@@ -19,8 +19,7 @@ export function useDeskToday(): DeskToday {
 
 /**
  * One Desk page: the shell, its rail marking `current`, around the page's
- * own content. What every route under `/desk` would otherwise repeat:
- * reading the layout's data and handing it to `DeskShell`.
+ * own content.
  */
 export function DeskPage({
   current,

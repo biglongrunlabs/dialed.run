@@ -10,13 +10,18 @@ export type NotificationTarget =
   | { readonly to: "garment"; readonly itemId: string }
   | { readonly to: "profile"; readonly handle: string }
   | { readonly to: "own-profile" }
-  | { readonly to: "upload"; readonly date: string };
+  | { readonly to: "upload"; readonly date: string }
+  | { readonly to: "run"; readonly runId: string };
 
 export function notificationTarget(
   row: {
     readonly kind: string;
     readonly linkId: string | null;
     readonly linkHandle: string | null;
+    /**
+    A kit reminder's run, while there is one.
+    */
+    readonly runId: string | null;
     /**
     A follow row about a group of followers, rather than one.
     */
@@ -41,6 +46,11 @@ export function notificationTarget(
       return row.linkHandle === null
         ? undefined
         : { to: "profile", handle: row.linkHandle };
+    }
+    // The run it names, kit or no kit; plain words once that run is
+    // deleted (#2303; owner, 2026-12-25).
+    case "kit_reminder": {
+      return row.runId === null ? undefined : { to: "run", runId: row.runId };
     }
     // A run landed on Strava: the upload, where its file goes, carrying the
     // day the notification arrived on in the runner's home zone (R55·183

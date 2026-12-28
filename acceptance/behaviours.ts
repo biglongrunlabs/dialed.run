@@ -20,6 +20,8 @@ export const behaviours = {
     "A pasted link starts being read, pasted again it is the same read, and text that is no link is refused (F).",
   "closet.bands-worn":
     "A piece says how many bands it has a record in, and one never worn says none (G).",
+  "closet.piece-photo":
+    "A photo put on a piece opens for its runner and no other, and once taken off it opens for nobody (G).",
   "launch.let-in":
     "A new runner with a confirmed address and a handle is let in, in Fahrenheit and miles until they choose, with onboarding still to do (O0, R-52).",
   "session.sign-in":
@@ -37,6 +39,8 @@ export const behaviours = {
     "A run in weather like one before is offered the kit worn then (A2).",
   "kit.open":
     "A kit opens with its pieces and its verdict, for its own runner always and for another only once it is shared (D, D-109).",
+  "kit.photo":
+    "A photo put on a shared kit opens for its runner and for no other while it is being checked, and for nobody once taken off (A2, D).",
   "kit.band-record":
     "A verdict counts in the band its run felt like and in no other, and so do the pieces worn (A3, G).",
   "feed.shared-reaches-followers":
@@ -46,7 +50,7 @@ export const behaviours = {
   "call.below-threshold":
     "A runner with fewer counted verdicts than the threshold gets no Call yet, and the verdict that reaches it changes that (C0, design 194).",
   "call.counts-down":
-    "Below the threshold, the Call says how many verdicts are still to go (C0, design 194).",
+    "Below the threshold, the Call says how many verdicts are still to go, and of how many (C0, design 194).",
   "call.flagged-not-chosen":
     "A piece the runner flagged as too much at a feel is not the Call's pick at that feel (B1, design 194).",
   "call.cohort-five-runners":

@@ -4,37 +4,25 @@ import type { FabricPart } from "../../../lib/contracts";
 import { Dotted, Mono } from "../../../ui";
 
 /**
- * What a garment is made of — design round 10 §AG, and **garment detail
- * only.**
+ * What a garment is made of (§AG), on **garment detail only**: in the grid
+ * it would bury the range, the number that decides what you wear.
  *
- * Design's reason for the one placement, which is also why there is no
- * prop to relax it: *"the closet is for finding. Four-line compositions
- * under every card make the grid a spec sheet and bury the range, which is
- * the number that decides what you wear."* Not the grid, not a filter, not
- * the Call — §AG rules 03 and 04.
+ * **The values are the brand's own text.** No renaming a fibre, reordering
+ * or summing to 100: this formats and never interprets, and a part with no
+ * percentage prints its material alone.
  *
- * **The values are the brand's own text.** No normalising "elastane" to
- * "spandex", no reordering by percentage, no summing to check it reaches
- * 100. A "merino" filter is post-v1 and needs normalised fibres, which is
- * the parser round 5 refused. So this component formats and never
- * interprets: the only thing it composes is the `87% polyester` pair, and
- * a part with no percentage prints the material alone rather than
- * inventing one.
- *
- * Numbers are deliberately **not** mono here, which is the one place this
- * screen departs from the brand's usual tell. §AG: *"a percentage on a
- * label is a claim, not a measurement."* Mono means a sensor or a clock
- * measured it; a hang tag did not.
+ * Numbers are deliberately **not** mono: mono means a sensor or a clock
+ * measured it, and a percentage on a label is a claim.
  */
 export interface Composition {
   /**
-   * `products.fabric_composition` — as published, character for character.
+   * `products.fabric_composition`: copied from the page exactly, or the
+   * value of a correction that was applied.
    */
   readonly verbatim: string | undefined;
   /**
-   * `products.fabric_parts`, parsed. Labelled rows when there is more than
-   * one.
-   */
+  `products.fabric_parts`, parsed.
+  */
   readonly parts: readonly FabricPart[];
   /**
    * Whose label it is. The footer is omitted rather than guessing.
@@ -43,10 +31,8 @@ export interface Composition {
 }
 
 /**
- * `87% polyester · 13% elastane`, or `nylon` when the label gave no split:
- * each material, for `Dotted` to draw with a dot and say with a comma
- * (owner, 2026-12-10, #1639).
- */
+`87% polyester` for each material, or `nylon` when the label gave no split.
+*/
 function materialsOf(part: FabricPart): string[] {
   return part.materials.map((material) =>
     material.pct === undefined
@@ -56,9 +42,8 @@ function materialsOf(part: FabricPart): string[] {
 }
 
 /**
- * Whether there is a block to draw: §AG rule 01's "both absent gives no
- * block at all". The detail page asks first, so a piece with nothing to
- * show has no section, and its WRONG? › stands alone there (R-74).
+ * Whether there is a block to draw. The detail page asks first: with
+ * nothing to show there is no section, and WRONG? stands alone.
  */
 export function hasComposition(
   composition: Pick<Composition, "parts" | "verbatim">,
@@ -82,9 +67,8 @@ export function CompositionBlock({
 }: Readonly<{
   composition: Composition;
   /**
-   * The site whose page it was read from, when it was (round 43 #94): the
-   * kicker names it, since a runner cannot override a composition and so
-   * should know whose it is. Absent, the kicker is the plain "Made of".
+   * The site it was read from, when it was. The kicker names it, since a
+   * runner cannot override a composition and should know whose it is.
    */
   source?: string | undefined;
   /**
@@ -103,29 +87,21 @@ export function CompositionBlock({
           <Mono step="xs">Made of</Mono>
         ) : (
           <Mono step="xs">
-            {/* The dot drawn, a comma said (owner, 2026-12-10, #1639). */}
             <Dotted parts={["Composition", "from"]} />{" "}
             <span className="normal-case">{source}</span>
           </Mono>
         )}
       </h2>
-      {/* Round 55 · 191e: "As labelled by" sits tight under what it
-          credits, not midway to the next line: no gap, the lines' own
-          leading only (N1-10: gap-1 left it 19px under and 21px over). */}
+      {/* No gap: "As labeled by" sits tight under what it credits. */}
       <div data-part="credited" className="flex flex-col">
         {hasLabelledParts ? (
-          // Round 55 · 191a: AG1's two-column table, the part's label
-          // beside what it is made of. A part with no label keeps the
-          // value column.
+          // A part with no label keeps the value column.
           <dl className="m-0 grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-2">
             {parts.map((part, index) => (
               <div
-                // The index, because the brand's order *is* the order: this
-                // list is parsed once per render and never sorted, filtered
-                // or appended to, so position is stable and is the only
-                // thing that distinguishes two "PANELS" rows from each
-                // other. A key built from the label would collide on
-                // exactly that case.
+                // The index: the brand's order is never sorted or filtered,
+                // and a key from the label would collide on two "PANELS"
+                // rows.
                 key={index}
                 className="col-span-2 grid grid-cols-subgrid items-baseline"
               >

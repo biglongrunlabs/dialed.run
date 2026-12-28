@@ -21,7 +21,6 @@ import {
   entryPhotoPrefix,
 } from "../../src/lib/entry-photo-key";
 import { newUlid } from "../../src/lib/ids";
-import { NotFoundError } from "../../src/lib/errors";
 import { deleteRun, deleteRuns } from "../../src/modules/feed";
 // A deep import on purpose: `photoIdInput` is a trust-boundary schema, and
 // the other three left feed's door because no source file imports them
@@ -47,7 +46,7 @@ import {
   NOW,
   resetSafetyTables,
 } from "./helpers";
-import { oweInCore } from "../queue-fakes";
+import { oweInCore, oweInCoreWhere } from "../queue-fakes";
 import { outboxHandlers as registryWith } from "../../src/modules/dispatch/outbox-handlers";
 import { captureException } from "../../src/modules/ops/sentry";
 import { purgePublicPages } from "../operator-purge";
@@ -210,7 +209,32 @@ describe("deleting an entry", () => {
     expect(run?.id).toBe(runId);
   });
 
-  it("refuses another runner's entry as not found, and touches nothing of theirs", async () => {
+  it("answers a delete already done as done, so a retry after a lost answer lands (#2275)", async () => {
+    const userId = await makeUser();
+    const { entryId, runId, photos } = await fullEntry(userId);
+    const [photo] = photos;
+    if (photo === undefined) throw new Error("fixture");
+    const purge = vi.fn();
+    const twice = async (act: () => Promise<void>) => {
+      await act();
+      purge.mockClear();
+      await expect(act()).resolves.toBeUndefined();
+      // Nothing went this time, so no page is purged for it.
+      expect(purge).not.toHaveBeenCalled();
+    };
+
+    await twice(() =>
+      deleteEntryPhoto(core(), userId, photo.id, captureException, purge),
+    );
+    await twice(() =>
+      retractEntry(core(), userId, entryId, captureException, purge),
+    );
+    await twice(() =>
+      deleteRun(core(), userId, runId, captureException, purge),
+    );
+  });
+
+  it("leaves another runner's entry alone, and says nothing of it", async () => {
     const owner = await makeUser();
     const { entryId, photos } = await fullEntry(owner);
     const stranger = await makeUser();
@@ -223,18 +247,7 @@ describe("deleting an entry", () => {
         captureException,
         purgePublicPages,
       ),
-    ).rejects.toThrow(NotFoundError);
-    // The message itself, not just the type — `retractOneOf`'s message is
-    // fixed per entry point, and a blank one would still be a NotFoundError.
-    await expect(
-      retractEntry(
-        core(),
-        stranger,
-        entryId,
-        captureException,
-        purgePublicPages,
-      ),
-    ).rejects.toThrow("entry not found");
+    ).resolves.toBeUndefined();
     const left = await rowsFor(entryId);
     expect(left.entry).toHaveLength(1);
     expect(left.photos).toHaveLength(2);
@@ -298,7 +311,9 @@ describe("deleting an entry", () => {
       .from(reviewQueue)
       .where(eq(reviewQueue.subjectId, entryId));
     expect(queued).toMatchObject({ status: "removed", resolvedBy: userId });
-    expect(await reconcileUnhiddenReports(oweInCore, noPurge)).toStrictEqual({
+    expect(
+      await reconcileUnhiddenReports(oweInCoreWhere, noPurge),
+    ).toStrictEqual({
       found: 0,
       hidden: 0,
     });
@@ -433,7 +448,7 @@ describe("deleting one photo", () => {
     ]);
   });
 
-  it("refuses another runner's photo as not found", async () => {
+  it("leaves another runner's photo alone, and says nothing of it", async () => {
     const owner = await makeUser();
     const { photos } = await fullEntry(owner);
     const [photo] = photos;
@@ -447,7 +462,7 @@ describe("deleting one photo", () => {
         captureException,
         purgePublicPages,
       ),
-    ).rejects.toThrow("photo not found");
+    ).resolves.toBeUndefined();
     expect(await stored(photo.key)).toStrictEqual([photo.key]);
   });
 
@@ -616,7 +631,7 @@ describe("deleting a run", () => {
     expect(await core().select().from(outbox)).toStrictEqual([]);
   });
 
-  it("refuses another runner's run as not found", async () => {
+  it("leaves another runner's run alone, and says nothing of it", async () => {
     const owner = await makeUser();
     const { runId, key } = await importedRun(owner);
 
@@ -628,7 +643,7 @@ describe("deleting a run", () => {
         captureException,
         purgePublicPages,
       ),
-    ).rejects.toThrow("run not found");
+    ).resolves.toBeUndefined();
     expect(
       await core().select().from(runs).where(eq(runs.id, runId)),
     ).toHaveLength(1);

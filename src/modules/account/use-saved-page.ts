@@ -5,16 +5,12 @@ import { wasHydrated } from "../../ui/use-hydrated";
 import { savedPageSchema } from "./route-decisions";
 
 /**
- * The page a refused save left, by name, for the terms prompt's D-102
- * line (SA-L13, design 230): what `ui/terms-refusal`'s navigation put in
- * history state, which a link cannot set. Parsed through
- * `savedPageSchema`, so only a heading's worth of words.
+ * The page a refused save left, by name, for the terms prompt's D-102 line:
+ * from history state (`ui/terms-refusal`), which a link cannot set.
  *
- * **In the first render or never** (R60·60b): read when the prompt is
- * reached by a client navigation, whose first render already has the
- * state. A server-rendered load leaves it out for good, rather than adding
- * it once the page has loaded: the server has no history state, a reload
- * keeps it in the browser, and the line arriving late would move the page.
+ * **In the first render or never**: the server has no history state and a
+ * reload keeps it in the browser, so a server-rendered load leaves the line out
+ * rather than move the page when it arrives late.
  */
 export function useSavedPage(): string | undefined {
   const fromState = useLocation({

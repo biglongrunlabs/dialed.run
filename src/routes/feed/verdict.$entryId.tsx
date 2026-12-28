@@ -107,7 +107,6 @@ function VerdictPage() {
   const { specifics } = Route.useSearch();
   const navigate = Route.useNavigate();
 
-  // DS1b: the bell is on every screen (R-102).
   return (
     <BelledLayout {...bell}>
       <RunRemovals removals={removals} />

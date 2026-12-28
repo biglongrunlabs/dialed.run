@@ -7,16 +7,11 @@ import { ListCaption } from "./ListCaption";
 import { SCREEN_WORDS } from "../words";
 
 /**
- * YOUR COVERAGE on the Call tab (Round 69, 363.5): K's ladder, rungs
- * only. One rung per band in the runner's range, gaps included, coldest
- * first: the band, then its verdicts, bracketed ("[3 VERDICTS]"), or
- * NONE YET in the muted ink. No meter, strip, legend or count in all:
- * C0b's card carries the count toward the Call.
+ * YOUR COVERAGE on the Call tab: one rung per band in the runner's range, gaps
+ * included, coldest first.
  *
- * Under C0b's card below the threshold, and under the Call above it
- * (C0a). The bands are read from the provider's observations, so the
- * credit sits directly under the last rung, at TYPE.small (D-144; Design
- * 429). With no band, nothing.
+ * The bands are read from the provider's observations, so the credit sits
+ * directly under the last rung (D-144).
  */
 export function CoverageRungs({
   rungs,

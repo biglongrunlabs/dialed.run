@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { env } from "../../src/env";
 import {
+  cardAssetLoader,
   cardFaces,
   emojiKey,
   sliceKey,
@@ -43,9 +44,21 @@ const ENTRY: EntryCardData = {
 };
 
 const FACES: readonly CardFace[] = [
-  { name: "fixture-jp", locale: "ja-JP", slices: [[0x30_a0, 0x30_ff]] },
-  { name: "fixture-kr", locale: "ko-KR", slices: [[0xac_00, 0xd7_a3]] },
-  { name: "fixture-ar", locale: "ar-AR", slices: [[0x06_00, 0x06_ff]] },
+  {
+    name: "fixture-jp",
+    locale: "ja-JP",
+    slices: [{ first: 0x30_a0, last: 0x30_ff, lengths: [0x60] }],
+  },
+  {
+    name: "fixture-kr",
+    locale: "ko-KR",
+    slices: [{ first: 0xac_00, last: 0xd7_a3, lengths: [0x2b_a4] }],
+  },
+  {
+    name: "fixture-ar",
+    locale: "ar-AR",
+    slices: [{ first: 0x06_00, last: 0x06_ff, lengths: [0x01_00] }],
+  },
 ];
 
 /**
@@ -112,6 +125,24 @@ afterEach(() => {
 });
 
 describe("a card in any script, with any emoji", () => {
+  // First, and each drawing its own box before its face: satori may keep a
+  // face it was given for the cards after it. In the test, not a hook,
+  // since a mutant a hook covers runs every test (design 363).
+  it.each(KIT.map((name) => [name]))(
+    "draws %s from the store, where it drew a box before",
+    async (name) => {
+      watchTheNetwork();
+      const boxed = await svgOf([name], { store: EMPTY, faces: FACES });
+      const drawn = await svgOf([name], {
+        store: fixtureStore(),
+        faces: FACES,
+      });
+
+      expect(boxed).toContain("<svg");
+      expect(drawn).not.toBe(boxed);
+    },
+  );
+
   it("reads each face and emoji its kit needs from the store, and asks nothing else", async () => {
     const network = watchTheNetwork();
     const store = fixtureStore();
@@ -129,20 +160,6 @@ describe("a card in any script, with any emoji", () => {
       ]),
     );
   });
-
-  it.each(KIT.map((name) => [name]))(
-    "draws %s from the store, where it drew a box before",
-    async (name) => {
-      watchTheNetwork();
-      const boxed = await svgOf([name], { store: EMPTY, faces: FACES });
-      const drawn = await svgOf([name], {
-        store: fixtureStore(),
-        faces: FACES,
-      });
-
-      expect(drawn).not.toBe(boxed);
-    },
-  );
 
   it("draws the emoji as its SVG", async () => {
     const svg = await svgOf(["🏃"], { store: fixtureStore(), faces: FACES });
@@ -197,11 +214,14 @@ function generatedFaces() {
 describe("the generated table", () => {
   it("is refused when a row lost its shape", () => {
     expect(() => cardFaces([{ name: "x", slices: [[1]] }])).toThrow();
+    expect(() => cardFaces([{ name: "x", slices: [[]] }])).toThrow();
+    // A row that ends on a gap.
+    expect(() => cardFaces([{ name: "x", slices: [[1, 2, 3]] }])).toThrow();
     expect(() => cardFaces([{ name: "", slices: [] }])).toThrow();
     expect(() => cardFaces([{ name: "x", locale: "", slices: [] }])).toThrow();
     expect(() => cardFaces([{ name: "x", slices: [[1.5, 2]] }])).toThrow();
     expect(cardFaces([{ name: "x", slices: [[1, 2]] }])).toStrictEqual([
-      { name: "x", slices: [[1, 2]] },
+      { name: "x", slices: [{ first: 1, last: 2, lengths: [2] }] },
     ]);
   });
 
@@ -213,11 +233,36 @@ describe("the generated table", () => {
   it("holds each face's slices in order, none overlapping", () => {
     for (const face of generatedFaces()) {
       let previous = -1;
-      for (const [first, last] of face.slices) {
+      for (const { first, last } of face.slices) {
         expect(first, face.name).toBeGreaterThan(previous);
         expect(last, face.name).toBeGreaterThanOrEqual(first);
         previous = last;
       }
+    }
+  });
+
+  it("knows a character its first face only spans, and reads it from one that holds it (#1673)", async () => {
+    // U+4E06 (丆) is inside the Japanese face's first Han slice's span, and
+    // only the Simplified Chinese face holds it.
+    const store = fixtureStore();
+    const load = cardAssetLoader({
+      store,
+      faces: generatedFaces(),
+      timeoutMs: CARD_ASSET_TIMEOUT_MS,
+      cache: new Map(),
+      report: vi.fn(),
+    });
+    await load("ja-JP", "丆");
+
+    expect(store.asked).toHaveLength(1);
+    expect(store.asked[0]).toMatch(
+      /^fonts\/noto-sans-sc-[\da-f]{8}\/\d+\.woff$/u,
+    );
+  });
+
+  it("names each face with the hash of how it was cut (#1674)", () => {
+    for (const { name } of generatedFaces()) {
+      expect(name).toMatch(/^noto-sans(?:-[a-z\d]+)*-[\da-f]{8}$/u);
     }
   });
 

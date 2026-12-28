@@ -1,11 +1,6 @@
 /**
- * What a set of conditions *is*, with no way to read one: the shape the
- * weather module derives for a run and the feed renders (design 189 moved
- * it here from `feed/conditions-shape.ts` so weather can build it too).
- *
- * Pure and isomorphic, like the rest of `lib/contracts`: a component may
- * import it, which is why it never lived beside the reads that need
- * `src/env`.
+ * What a set of conditions is, with no way to read one. Pure and
+ * isomorphic, so a component may import it: the reads need `src/env`.
  */
 import { precipClassOf } from "./temperature";
 import type { ManualSky } from "./weather";
@@ -18,9 +13,8 @@ export type ConditionsSource = (typeof CONDITIONS_SOURCES)[number];
 
 export interface Conditions {
   /**
-   * The **starting** hour, still — every reader that had one number before
-   * this lane keeps the same one. What a run is *judged* at is a separate
-   * question with a separate answer: see `judgedFeelsLikeC`.
+   * The starting hour's. What a run is judged at is `judgedFeelsLikeC`
+   * (`feed/judged-conditions.ts`).
    */
   tempC: number;
   feelsLikeC: number;
@@ -29,11 +23,9 @@ export interface Conditions {
   windKph: number;
   source: ConditionsSource;
   /**
-   * The sky the runner picked in R2b, on a band they set (`source:
-   * "manual"`), so every screen reads a band back the same way: the
-   * backlog's `SET · 47–56° · DRY` as the runs list draws it (R2-RUNS-04;
-   * owner, 2026-11-14). Absent on a provider's reading and on a band set
-   * before the sheet asked for a sky.
+   * The sky the runner picked, on a band they set (`source: "manual"`).
+   * Absent on a provider's reading and on a band set before the sheet asked
+   * for a sky.
    */
   sky?: ManualSky;
   /**

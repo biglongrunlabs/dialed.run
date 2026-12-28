@@ -84,6 +84,7 @@ export const UNREAD: BodyReader = () =>
  */
 export const BARE = {
   readBody: UNREAD,
+  readPhotoForm: UNREAD,
   bodyType: undefined,
   connectingIp: undefined,
   ifNoneMatch: undefined,

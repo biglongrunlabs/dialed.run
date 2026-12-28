@@ -16,13 +16,25 @@ export function beforeNextWriteBatch(
   act: () => Promise<unknown>,
   binding: D1Database = env.DIALED_CORE,
 ): { fired: () => boolean } {
-  let isFired = false;
+  return beforeWriteBatch(1, act, binding);
+}
+
+/**
+ * `beforeNextWriteBatch` for the `nth` batch that writes from now, where
+ * the code under test sends more than one: a report files in its first
+ * and hides in its second. `act` may send batches of its own.
+ */
+export function beforeWriteBatch(
+  nth: number,
+  act: () => Promise<unknown>,
+  binding: D1Database = env.DIALED_CORE,
+): { fired: () => boolean } {
+  let sent = 0;
   beforeEachWriteBatch(async () => {
-    if (isFired) return;
-    isFired = true;
-    await act();
+    sent += 1;
+    if (sent === nth) await act();
   }, binding);
-  return { fired: () => isFired };
+  return { fired: () => sent >= nth };
 }
 
 /**
@@ -67,15 +79,30 @@ What runs a prepared statement: D1's four ways to send one.
 const SENDS = new Set<string | symbol>(["all", "raw", "run", "first"]);
 
 /**
+ * The real statement behind each of `sentAfter`'s, which is what D1's own
+ * `batch` has to be handed.
+ */
+const behind = new WeakMap<D1PreparedStatement, D1PreparedStatement>();
+
+/**
+The statement `sentAfter` was given or bound, or nothing for any other.
+*/
+export function statementBehind(
+  statement: D1PreparedStatement,
+): D1PreparedStatement | undefined {
+  return behind.get(statement);
+}
+
+/**
  * `statement`, and every one bound from it, sending only after `gate`.
  * A proxy, since D1's statements are the runtime's own objects: each
  * method runs on the real statement.
  */
-function sentAfter(
+export function sentAfter(
   statement: D1PreparedStatement,
   gate: () => Promise<unknown>,
 ): D1PreparedStatement {
-  return new Proxy(statement, {
+  const gated = new Proxy(statement, {
     get(target, key) {
       const value: unknown = Reflect.get(target, key);
       if (typeof value !== "function") return value;
@@ -96,6 +123,8 @@ function sentAfter(
       };
     },
   });
+  behind.set(gated, statement);
+  return gated;
 }
 
 /**

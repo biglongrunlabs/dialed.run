@@ -38,7 +38,7 @@ import type {
 } from "../../lib/contracts/api-v1/sessions";
 import { runInD1Scope } from "../../lib/sql/d1-session";
 import type { HolderAnswer, TokenHolder } from "../auth/api-tokens";
-import { apiRequestBody } from "../ops/edge";
+import { apiPhotoBody, apiRequestBody } from "../ops/edge";
 import type { KeepAlive } from "../ops/sentry";
 import { conditional } from "./etag";
 import { matchOperation, rawQueryOf } from "./match";
@@ -104,9 +104,8 @@ function limited(
 }
 
 /**
- * Round 70 #10's sentence for the first parameter that failed. A path's
- * first member is a parameter the row's schema declares: an unknown one
- * fails with an empty path, so no word a caller made up is ever echoed.
+ * The 400's sentence, naming the first member that failed. An unknown
+ * member fails with an empty path, so no word a caller made up is echoed.
  */
 function detailOf(issues: QueryIssues): string | undefined {
   const named = issues.find(({ path }) => path.length > 0)?.path[0];
@@ -282,6 +281,7 @@ export async function serveApi(
           params,
           query: rawQueryOf(url.searchParams),
           readBody: () => apiRequestBody(request),
+          readPhotoForm: () => apiPhotoBody(request),
           bodyType: request.headers.get("content-type") ?? undefined,
           connectingIp: request.headers.get("cf-connecting-ip") ?? undefined,
           ifNoneMatch: request.headers.get("if-none-match") ?? undefined,

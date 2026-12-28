@@ -245,6 +245,15 @@ describe("deciding", () => {
 
   const QUEUE_ID = "01HZZZZZZZZZZZZZZZZZZZZZZZ";
 
+  it("describes Approve and Remove by the open row, as it is heard (#1585)", () => {
+    renderQueue([row({ subject: { photoKeys: [], owner: "n8" } })]);
+    for (const name of ["Approve", "Remove"]) {
+      expect(screen.getByRole("button", { name })).toHaveAccessibleDescription(
+        "entry, e-1, @n8. From reports.",
+      );
+    }
+  });
+
   it("approves without a reason and takes the row off the list", async () => {
     const user = userEvent.setup();
     const { resolve } = renderQueue([row()]);
@@ -959,6 +968,34 @@ describe("deciding", () => {
     });
     // Focusable by script only: a sentence, not a stop in the tab order.
     expect(line).toHaveAttribute("tabindex", "-1");
+  });
+
+  it("lists a decided row again once new reports open it again", async () => {
+    const user = userEvent.setup();
+    const props: Props = {
+      asOf: 0,
+      queue: [row()],
+      resolve: vi
+        .fn<Props["resolve"]>()
+        .mockResolvedValue({ outcome: "resolved" }),
+      reviewHandle: vi.fn<Props["reviewHandle"]>(),
+      onDecided: vi.fn<() => void>(),
+    };
+    const { rerender } = render(<ReviewQueue {...props} />);
+    await user.click(screen.getByRole("button", { name: "Approve" }));
+    expect(await screen.findByText(/Nothing waiting/)).toBeInTheDocument();
+
+    // The same opening, read again before the decision shows: still gone.
+    rerender(<ReviewQueue {...props} queue={[row({ readAt: 1 })]} />);
+    expect(screen.getByText(/Nothing waiting/)).toBeInTheDocument();
+
+    rerender(
+      <ReviewQueue {...props} queue={[row({ openedAt: 1_755_000_100 })]} />,
+    );
+    expect(screen.queryByText(/Nothing waiting/)).toBeNull();
+    expect(
+      screen.getByRole("button", { name: rowNamed("entry, e-1") }),
+    ).toBeInTheDocument();
   });
 
   it("returns focus on Cancel even when the press that asked never held it", async () => {
@@ -1685,6 +1722,15 @@ function flagged(overrides: Partial<QueueRow> = {}): QueueRow {
 
 describe("a handle the re-ask flagged (D-97)", () => {
   const QUEUE_ID = "01HZZZZZZZZZZZZZZZZZZZZZZZ";
+
+  it("describes Keep and Rename by the open row, as it is heard (#1585)", () => {
+    renderQueue([flagged()]);
+    for (const name of ["Keep", "Rename"]) {
+      expect(screen.getByRole("button", { name })).toHaveAccessibleDescription(
+        "handle, re-check, @quadzilla_69. From the classifier.",
+      );
+    }
+  });
 
   it("offers Keep and Rename with D8's reasons, and never Remove", () => {
     renderQueue([flagged()]);

@@ -9,6 +9,7 @@ import type { ReactElement } from "react";
 import { describe, expect, it } from "vitest";
 
 import { HowItWorksPage } from "../../src/modules/account/terms/components/HowItWorksPage";
+import { ACTION_PILL_UNTIL_WIDE } from "../../src/ui";
 import { drawnText, saidText } from "../modules/spoken-text";
 
 /**
@@ -197,7 +198,14 @@ describe("HowItWorksPage", () => {
       throw new TypeError("no closing ask");
     const ask = within(closing).getByRole("link", { name: "Request access" });
     expect(ask).toHaveAttribute("href", "/account/request-access");
-    expect(ask).toHaveClass("bg-action", "self-stretch", "desk:self-start");
+    // Pink below 720 and ink from there, where the bar shows the pink one
+    // (R62·343), hugging its words (R62·347.3).
+    expect(ask).toHaveClass(
+      "target",
+      "no-underline",
+      ...ACTION_PILL_UNTIL_WIDE.split(" "),
+    );
+    expect(ask).not.toHaveClass("self-stretch");
     const logIn = within(closing).getByRole("link", { name: "Log in" });
     expect(logIn).toHaveAttribute("href", "/auth/login");
     expect(logIn.closest("p")).toHaveClass("wide:hidden");

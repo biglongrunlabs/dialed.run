@@ -1,7 +1,7 @@
 # Issue tracker: GitHub Issues and the dialed.run Project
 
 **Open work lives here** (design 181): every build item, Design ask, owner
-question and watch item is an issue on ddteeter/dialed.run, and its workflow
+question and watch item is an issue on biglongrunlabs/dialed.run, and its workflow
 state lives in one Project, [dialed.run](https://github.com/users/ddteeter/projects/2).
 Law and history stay in the repo: decisions in `docs/decisions.md`, the
 design record in `design/`, `docs/design-deltas.md` (the archive) and

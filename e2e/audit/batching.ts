@@ -4,10 +4,25 @@
  * clear what an earlier seed left. Glue only; every row comes from the pure,
  * tested planners.
  */
-import { sql } from "drizzle-orm";
+import { and, eq, sql, type SQL } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import type { DrizzleD1Database } from "drizzle-orm/d1";
 import type { SQLiteTable } from "drizzle-orm/sqlite-core";
+
+import { weatherForecasts } from "../../src/db/schema-weather";
+
+/**
+The readings Your conditions matches on, at one place.
+*/
+export function forecastsAt(place: {
+  lat: number;
+  lng: number;
+}): SQL | undefined {
+  return and(
+    eq(weatherForecasts.latR, place.lat),
+    eq(weatherForecasts.lngR, place.lng),
+  );
+}
 
 /**
 Statements per `batch()`: one round trip each, well under D1's limits.
