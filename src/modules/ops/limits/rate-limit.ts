@@ -602,7 +602,7 @@ const DAY_S = 24 * 60 * 60;
  * id), `/takedown`'s receipts per address (lowercased, as the request
  * is), a runner's "delete scheduled" emails (their id), Au5's
  * confirmed asks and confirm links per address (lowercased), the
- * Google sign-ins started across everyone (`GLOBAL_SUBJECT`), the
+ * Google sign-ins started across everyone (`globalSubject()`), the
  * shared brand and product rows a runner's saves make (their id), a
  * runner's handle claims (their id), the read tokens a runner makes
  * (their id), and the busy-hour alerts an operator is owed (their id).

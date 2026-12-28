@@ -125,15 +125,15 @@ function partsMismatch() {
   return "parts do not match the metric";
 }
 
-/**
- * One metric, parsed on its own. The browser drops a metric that fails it
- * rather than send a beacon the endpoint would refuse whole.
- */
 // One part's time, held like the metric's own.
 function partSchema() {
   return amountUpTo(LONGEST_MS, partsMismatch());
 }
 
+/**
+ * One metric, parsed on its own. The browser drops a metric that fails it
+ * rather than send a beacon the endpoint would refuse whole.
+ */
 export function vitalMetricSchema() {
   return z
     .strictObject({

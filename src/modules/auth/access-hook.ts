@@ -69,7 +69,7 @@ export type InviteClaim = "redeemed" | "used" | "invalid";
  */
 export interface AccessGate {
   /**
-  `lib/contracts/access.ts`'s `IS_SIGN_UP_INVITE_ONLY`, handed in so a test can turn it off.
+  `lib/contracts/access.ts`'s `isSignUpInviteOnly()`, handed in so a test can turn it off.
   */
   isInviteOnly: boolean;
   /**

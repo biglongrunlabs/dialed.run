@@ -312,4 +312,4 @@ gate (decision 2).
 - The public `/takedown` page and its abuse limits (#169 and #176) and the
   D-117 amendment #169 proposes. Those are that session's, and the
   amendment is yours to sign off there.
-- Flipping `IS_INVITE_ONLY` (open decision 3).
+- Flipping `isSignUpInviteOnly` (open decision 3).
