@@ -1,11 +1,26 @@
 /**
- * TCX parser, read as a stream (`xml-events.ts`). Laps carry their own time and
- * distance independent of GPS, so a treadmill export (no `<Position>`) imports
- * as `indoor` with real totals.
+ * TCX parser (102 §3), XXE-safe and read as a stream (see gpx.ts and
+ * `xml-events.ts`): only each lap's totals, first position and altitudes
+ * are kept (design 246).
+ * Unlike GPX, TCX carries lap-level `TotalTimeSeconds`/`DistanceMeters`
+ * independent of GPS fix — a treadmill export naturally has laps with no
+ * `<Position>` on any trackpoint, which is exactly the "no GPS track"
+ * signal the packet asks for (imports as `indoor` with real duration and
+ * distance from the lap totals, no separate code path).
  *
- * A run is every lap, not the first: a Garmin export writes one per auto-lap.
- * A lap's `TotalTimeSeconds` stops when the watch is paused, so the laps' sum
- * is moving time (D-111); the run's duration is `elapsedSeconds`.
+ * A run is every lap, not the first one. A Garmin export writes one
+ * `<Lap>` per auto-lap — often each mile — so a 6-mile run is six laps,
+ * and reading only the first imported it as its first mile (R-130).
+ * Distance is the sum of every lap's totals; the start time is the first
+ * lap's.
+ *
+ * Time is read two ways (D-111, design 132). A lap's `TotalTimeSeconds` is
+ * timer time — it stops when the watch is paused — so the laps' sum is the
+ * run's moving time. The run's duration is elapsed time, which keeps
+ * running through a pause: from the first lap's start to the latest lap
+ * end — a lap's own `StartTime` plus its timer time — and never less than
+ * the laps' sum. See `elapsedSeconds` for why trackpoint times are not
+ * read for it.
  */
 import { runDraftSchema } from "../../../lib/contracts";
 import type { ParseTally, RunDraft, RunSource } from "../../../lib/contracts";
@@ -62,6 +77,7 @@ interface LapReading {
  * A lap as the file gave it, before its totals are judged.
  */
 interface LapFound {
+  // The lap's `StartTime` attribute.
   startTime: string | undefined;
   // Every `TotalTimeSeconds` and `DistanceMeters` directly under the lap.
   // One of each is a total; none, or more than one, is not.
@@ -160,15 +176,23 @@ function readLap(lap: LapFound): LapReading {
 }
 
 /**
- * Elapsed seconds from the run's start to the latest lap end, never less than
- * the laps' timer time. A lap ends at its own `StartTime` plus its timer time.
+ * Elapsed seconds from the run's start to the latest lap end, never less
+ * than the laps' timer time. A lap ends at its own `StartTime` plus its
+ * timer time; a lap whose start is unreadable adds no end of its own.
  *
- * Read off the laps, not the trackpoints: one point with a bad clock would set
- * the whole duration, and no cap tells that from a real pause.
+ * Read off the laps, not the trackpoints. The latest trackpoint time was
+ * the first answer, and one bad fix set the whole duration: a point dated
+ * a year ahead (a GPS week rollover, a clock that never synced) made a
+ * half-hour run 31,537,800 seconds long. A cap on how far a trackpoint may
+ * reach would only move the problem — an hour's timezone slip is as
+ * corrupt as a year's and sits under any cap a real pause also fits. Lap
+ * starts are different in kind: one per lap, written by the watch's own
+ * lap logic off the same clock as the timer, rather than one per GPS fix.
  *
- * A pause between laps is counted, because the next lap starts after it. One
- * inside the last lap is not, so this can under-read elapsed time but never
- * invents it.
+ * A pause between laps is in it, because the next lap starts after it. A
+ * pause inside the last lap is not — the lap's timer stopped for it — so a
+ * single-lap file paused mid-run reads as its timer time. That under-reads
+ * elapsed rather than inventing it, and it is the trade this makes.
  */
 function elapsedSeconds(
   readings: readonly LapReading[],
@@ -197,7 +221,8 @@ export const tcxSource: RunSource = {
       });
     }
 
-    // For the refusals below, which name the lap they found wrong.
+    // Every refusal below names the lap, or the laps, it found wrong: the
+    // reason is how a maintainer tells one bad file from another.
     const count = String(laps.length);
     const startedAtDate = readDate(firstLap.startTime);
     if (startedAtDate === undefined)

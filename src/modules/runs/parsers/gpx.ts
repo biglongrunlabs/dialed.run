@@ -1,12 +1,13 @@
 /**
- * GPX parser (102 §3), XXE-safe: the reader (`xml-events.ts`) refuses a
- * DOCTYPE and expands no entity a file defines, so a hostile upload can't
- * smuggle an external-entity or billion-laughs payload through the parser.
- * The file is read as a stream: only its track points are kept.
+ * GPX parser (102 §3), XXE-safe: the reader (`xml-events.ts`) reads no
+ * DTD and expands no entity, so a hostile upload can't smuggle an
+ * external-entity or billion-laughs payload through the parser. The file
+ * is read as a stream: only its track points are kept (design 246).
  *
- * GPX has no lap-level totals, so every value is derived from the track
- * points. Unlike FIT and TCX, a file with no usable track is refused, never
- * imported as an indoor run.
+ * GPX has no lap-level distance/duration total — every value is derived
+ * from trackpoints — so unlike FIT/TCX there is no meaningful "no GPS
+ * track" case here (a real treadmill export is GPX only if the device
+ * fakes points, which we treat as malformed rather than guess at intent).
  */
 import { runDraftSchema } from "../../../lib/contracts";
 import type { ParseTally, RunDraft, RunSource } from "../../../lib/contracts";
@@ -39,11 +40,13 @@ export const PAUSE_GAP_S = 10;
 
 /**
  * A longer gap is a pause when the runner covered it slower than this.
- * Auto-pause stops recording, so a pause is a long gap that ends about where
- * it began; a long gap the runner ran through (a sparse file, a tunnel) is
- * moving. 0.5 m/s is faster than GPS drift while stood still. The cost, which
- * the owner accepted: a slower climb in a sparse file reads as all pause
- * (`gpx.test.ts` pins it).
+ * Auto-pause stops recording, so a pause shows up as a long gap that ends
+ * about where it began; a long gap the runner ran through (a sparse file,
+ * a tunnel) is moving. 0.5 m/s is about 33 min/km, 54 min/mile — slower
+ * than any running or walking pace, faster than GPS drift while stood
+ * still. Kept at 0.5 by the owner's decision (2026-10-04) after review
+ * asked whether a slow, sparse climb needed it lower; `gpx.test.ts` pins
+ * that climb, which still reads as all pause.
  */
 export const STOPPED_SPEED_MPS = 0.5;
 
@@ -164,8 +167,9 @@ function totalDistanceMeters(points: readonly TrackPoint[]): number {
 export const gpxSource: RunSource = {
   kind: "gpx",
   async parse(bytes: ArrayBuffer, tally: ParseTally = {}): Promise<RunDraft> {
-    // The reader is synchronous; the await keeps this a genuine async fn, as the
-    // RunSource contract asks.
+    // The reader is synchronous; the await keeps this a genuine async fn
+    // matching the RunSource contract shared with FIT (which does await
+    // internally) rather than a sync function wearing a Promise.
     await Promise.resolve();
     const segments = segmentsIn(bytes, tally);
     const points = segments.flat();

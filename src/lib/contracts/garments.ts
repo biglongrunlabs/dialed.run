@@ -1,12 +1,19 @@
 /**
- * Garments and the account forms: a section of the shared contracts,
- * re-exported whole by `../contracts.ts`.
+ * Garments — one section of the shared contracts, re-exported whole by
+ * `../contracts.ts`. Import from there, not from here.
  *
- * The account forms' schemas, the coordinates and the group tables are
- * built on every call, never cached: at module scope, every mutant in them
- * is static. The garment union is built at load, with its parts, because
- * `garment-fields` derives from it the lookups the closet calls per field
- * and per row, and one build costs about half a millisecond.
+ * The account forms (sign-in, sign-up, the handle) sit here because they
+ * sat under this section heading in the one file this was split from, and
+ * the split moved code without rearranging it.
+ *
+ * **The account forms' schemas, the coordinates and the group tables are
+ * built on every call, never cached** (design 283, design 363, #570):
+ * built at module scope, every mutant in them was static. A caller builds
+ * one where it parses. **The garment union is still built at load**, with
+ * the parts it is made of: `garment-fields` derives the lookups the closet
+ * calls per field and per row from it, and one build of the union costs
+ * about half a millisecond, which per call would cost a form render or a
+ * closet page tens of milliseconds.
  */
 import { z } from "zod";
 
@@ -24,6 +31,8 @@ import { birthDateField } from "./age";
 import { productLinkSchema, withoutHiddenControls } from "./common";
 import { PRODUCT_GENDERS } from "./product-genders";
 
+// ---- Garments: discriminated union on category ----------------------------
+
 export const garmentCategories = [
   "top",
   "bottom",
@@ -35,11 +44,21 @@ export const garmentCategories = [
   "accessory",
 ] as const;
 
+/**
+ * A category, parsed: what the add form's category select reads its
+ * value through, since a DOM value is a plain string.
+ */
 export const garmentCategorySchema = z.enum(garmentCategories);
 
 /**
- * The words a category goes by on screen: one copy, so two screens cannot
- * call a `neckwear` different things.
+ * The words a category goes by on screen.
+ *
+ * Here rather than in `GarmentForm`, because it was there and P2.5 needs
+ * the same words: design's Z ruling makes a generic garment's subtitle
+ * `type ?? categoryLabel + " · GENERIC"`, so the naming screen and the add
+ * form must agree on what a `neckwear` is called. A second copy is how one
+ * screen ends up saying "Neck" and the other "Neckwear" — the same rival
+ * truth `uiGroupLabels` below already exists to prevent.
  */
 export const garmentCategoryLabels = {
   top: "Top",
@@ -53,10 +72,21 @@ export const garmentCategoryLabels = {
 } as const satisfies Record<(typeof garmentCategories)[number], string>;
 
 /**
- * The colour names, in their two classes. The classes are the source and
- * the enum is derived, because the kit rule keys off the class. The list is
- * locked: no "multi", no "other". Hi-viz is not a colour but a reason, and
- * `garmentVisibilitySchema` below holds it.
+ * The thirteen colour names, in their two classes — design round 11 §AH.
+ *
+ * **The classes are the source and the enum is derived**, because the rule
+ * keys off the class and a hand-written second list is what drifts. §AH's
+ * own rule 01: *"Two classes. Neutral: black, white, grey, navy, brown,
+ * beige. Colour: red, orange, yellow, green, blue, purple, pink. Thirteen
+ * names, locked; no 'multi', no 'other'."*
+ *
+ * Berlin-Kay's eleven, plus navy and beige "because that's what's on the
+ * hang tag". Hi-viz is deliberately **not** a fourteenth: it is not a
+ * colour, it is a reason, and `garmentVisibilitySchema` below holds it.
+ *
+ * The Call's tiebreak that reads these — the name rule and the OKLCH
+ * refinement — is Epic 200 and is not built. What ships is collection and
+ * display.
  */
 export const neutralColorNames = [
   "black",
@@ -77,9 +107,14 @@ export const chromaticColorNames = [
 ] as const;
 
 /**
- * The names as one ordered tuple. Exported as the tuple as well as the
- * schema because `wardrobe_items.color_name`'s drizzle enum wants the
- * values and cannot take a zod type.
+ * The thirteen as one ordered tuple — the single list everything else
+ * reads, including `wardrobe_items.color_name`'s drizzle enum.
+ *
+ * Exported as the tuple rather than only as a schema because `text(…, {
+ * enum })` wants the values and cannot take a zod type. Before this, the
+ * schema column spelled all thirteen out again and nothing compared the
+ * two: adding a fourteenth name here would have left the column silently
+ * accepting twelve.
  */
 export const colorNames = [
   ...neutralColorNames,
@@ -90,19 +125,25 @@ export const colorNameSchema = z.enum(colorNames);
 export type ColorName = z.infer<typeof colorNameSchema>;
 
 /**
- * Which class a name belongs to, read off the arrays above. Neutrals pair
- * with anything; two different chromatic names are what fails a kit.
- * Nothing in v1 calls this.
+ * Which class a name belongs to, read off the arrays above rather than
+ * written a second time.
+ *
+ * Neutrals pair with anything; two *different* chromatic names are what
+ * fails a kit. Nothing in v1 calls this — Epic 200 does — but the
+ * classification is part of the contract the names are collected under,
+ * and deriving it here is what stops the Call lane restating the split.
  */
 export function colorClass(name: ColorName): "neutral" | "chromatic" {
   return isOneOf(neutralColorNames, name) ? "neutral" : "chromatic";
 }
 
 /**
- * What a runner reads for anything but a six-digit lowercase hex with its
- * `#`. Three-digit shorthand is refused, not expanded: the field is filled
- * by sampling a photo or pasting what a brand published, and neither gives
- * `#abc`.
+ * A six-digit hex, lowercased, with the `#`.
+ *
+ * Level 2 of §AH, and optional at both levels: a runner who gives only a
+ * name gets a coarser Call, not a different one. Three-digit shorthand is
+ * rejected rather than expanded — the field is filled by sampling a photo
+ * or by pasting what a brand published, and neither produces `#abc`.
  */
 export const HEX_ASK = "Use a six-digit hex like #1f2a44.";
 
@@ -114,13 +155,21 @@ export const colorHexSchema = textUpTo(7, HEX_ASK).regex(
 );
 
 /**
- * How much a garment is built to be seen. Not `visibility`, which
- * `wardrobe_items` has already as the photo's moderation state: writing
- * this there would overwrite a trust-and-safety field with nothing failing.
+ * How much a garment is built to be seen — §AH's VISIBILITY attribute.
  *
- * `hi_viz` exempts a garment from the colour rule, because the runner said
- * so and never because a hex is bright. `reflective` does not: the base
- * colour is what shows.
+ * **Not `visibility`**, which `wardrobe_items` already has and which means
+ * the moderation state (`ok` / `pending` / `pass` / `flagged` /
+ * `hidden_pending_review`, written by `closet/service.ts` and owned by
+ * lane 106). Two facts, one word, one table: naming this one `visibility`
+ * would have overwritten a trust-and-safety field and nothing would have
+ * failed loudly. The artboard's label still says VISIBILITY; that is
+ * raised in `docs/design-deltas.md`.
+ *
+ * Three values, and all three are load-bearing. §AH rule 04: a `hi_viz`
+ * garment is *invisible* to the colour rule — "not Neutral, not Colour,
+ * not counted. It's safety because the runner said so, never because a hex
+ * is bright." `reflective` is **not** exempt: "the base colour is what
+ * shows."
  */
 export const garmentVisibilities = ["plain", "reflective", "hi_viz"] as const;
 
@@ -178,9 +227,17 @@ export function shownNameSchema() {
 export type ShownName = z.infer<ReturnType<typeof shownNameSchema>>;
 
 /**
- * Error copy lives in the schema, in zod's `message`, never in the component
- * that renders it (`docs/product.md`, Forms & failure): without one a
- * runner meets zod's default. Second person, says what to do, no apology.
+ * The sentences are part of the schema, not of whatever renders it.
+ *
+ * `docs/product.md` §Forms & failure: "Error copy lives in the schema, in
+ * zod's `message`. A component authoring its own sentence is the same
+ * problem one layer down." Without them a user meets zod's default — the
+ * closet form's real output was *"Too small: expected string to have >=1
+ * characters"* — and every form that renders this schema would have had to
+ * translate it, which is four translations of one rule.
+ *
+ * Second person, says what to do, no apology. `signUpSchema` below sets
+ * the register.
  */
 const garmentBase = z.strictObject({
   name: z
@@ -196,8 +253,12 @@ const garmentBase = z.strictObject({
   size: z.string().max(20, GARMENT_SIZE_TOO_LONG).optional(),
   color: z.string().max(30, GARMENT_COLOR_TOO_LONG).optional(),
   /**
-   * The structured reading beside `color`, which is the colourway the runner
-   * typed ("Obsidian") and is never parsed into these.
+   * §AH, and additive: the free-text `color` above is the *colourway* the
+   * runner typed ("Obsidian") and stays exactly as it was, as the row's
+   * caption. These two are the structured reading beside it.
+   *
+   * Nothing is parsed and nothing is backfilled — mapping "Obsidian" to
+   * black is the parser round 5 rejected.
    */
   colorName: colorNameSchema.optional(),
   colorHex: colorHexSchema.optional(),
@@ -227,6 +288,22 @@ export const layeredAttributes = {
   waterResistant: z.boolean().optional(),
 };
 const layered = garmentBase.extend(layeredAttributes);
+/**
+ * Sign-in and sign-up, the two forms with no server function of their own —
+ * Better Auth owns the endpoints, so this schema is the *only* validation
+ * before the request goes out.
+ *
+ * Error copy lives here, in zod's `message`, and nowhere else (§Forms &
+ * failure, "Error copy lives in the schema"). A component authoring its own
+ * sentence is the four-lanes problem in miniature: same rule, four
+ * wordings. The copy rules are binding — one sentence, under ten words,
+ * sentence case, ends in a period, and it names the fix rather than the
+ * rule ("Use at least 10 characters", not "Value too short").
+ *
+ * Lives in contracts rather than the design's suggested `lib/schemas/`
+ * because this file already *is* that module: importable by both sides,
+ * importing nothing from a server.
+ */
 /**
  * The longest address any field takes (`lib/sized`): one number for every
  * form that asks for an address. A longer one is refused with the format
@@ -264,16 +341,19 @@ export function signInSchema() {
 }
 
 /**
- * The shortest password an account may have. The forms read it to say so
- * before the round trip, and `createAuth` hands it to Better Auth as
- * `minPasswordLength`, so the server refuses exactly what they do.
+ * The shortest password an account may have (owner, 2026-09-24: ten, as
+ * Au1's placeholder says). One number for both sides: this schema reads it
+ * so the form says so before the round trip, and `createAuth` hands the
+ * same constant to Better Auth as `minPasswordLength` so the server refuses
+ * exactly what the form does.
  */
 export const PASSWORD_MIN_LENGTH = 10;
 
 /**
- * A new password, for sign-up, a reset and a change. Sign-up asks for no
- * handle: that is picked at O0, so a taken handle never shares a screen
- * with "is this email registered?".
+ * Sign-up asks for email and password only (round 26 #7): the handle is
+ * picked at O0, the first onboarding step, so email and Google share one
+ * path and a taken handle never shares a screen with "is this email
+ * registered?".
  */
 function newPasswordField() {
   return z
@@ -332,10 +412,17 @@ export function resetRequestSchema() {
   return z.object({ email: emailField() });
 }
 
+/**
+ACC-4's second step: the new password, on the same floor as sign-up's.
+*/
 export function newPasswordSchema() {
   return z.object({ password: newPasswordField() });
 }
 
+/**
+ * ACC-7: the current password proves it is the runner, and the new one
+ * meets sign-up's floor.
+ */
 /**
  * The current password, which a change to the account asks for first
  * (ACC-7, ACC-8). Only present: whether it matches is the server's to say,
@@ -390,9 +477,11 @@ export function accountDeletionInput() {
 }
 
 /**
- * `accountDeletionInput` with the field required, for an account with a
- * password. The server's floor is "at most this long"; the client's is "you
- * must type one".
+ * `accountDeletionInput`, with the field required — an account with a
+ * password proves itself with it, as every change to the account does.
+ * Extended rather than a second `z.object()` restating the same key
+ * ("derive, don't mirror"): the two floors for one field are the
+ * server-side "at most this long" and the client-side "you must type one".
  */
 export function accountDeletionSchema() {
   return accountDeletionInput().extend({
@@ -452,6 +541,9 @@ export const USERNAME_MAX_LENGTH = 20;
  */
 const USERNAME_TYPED_MAX = 64;
 
+/**
+ * One character a handle may hold (round 26 #7: "letters, numbers or _").
+ */
 const HANDLE_CHARACTER = "[a-z0-9_]";
 
 /**
@@ -475,13 +567,15 @@ export function normalizeUsername(typed: string): string {
 }
 
 /**
- * A handle's shape. The refusals come one at a time: the shape first, and
- * "can't start with _" only for a handle whose shape is otherwise fine.
- * Uniqueness and the reserved list are the server's
- * (`modules/account/handles/username.ts`).
+ * A handle (round 26 #7). The two refusals are the board's, one at a time:
+ * the shape first, and "can't start with _" only for a handle whose shape
+ * is otherwise fine — so `_x` reads the first, not both. Uniqueness and the
+ * reserved list are the server's (`modules/account/handles/username.ts`), because
+ * only it can know them.
  *
- * No `u` flag: it changes no match here, so it would be a mutant no input
- * can kill.
+ * No `u` flag: the class is pure ASCII and the pattern has no `.`, `\p{}`
+ * or `i`, so the flag changes no match — and an inert argument is a
+ * mutant no input can kill.
  */
 function usernameShape() {
   return new RegExp(
@@ -508,9 +602,14 @@ export function canStartAHandle(typed: string): boolean {
 }
 
 /**
- * The two shape refusals, as drawn and as said: a screen reader reads
- * "3–20 … or _" as "3 dash 20 … or underscore", or skips the marks. The
- * schema sends `shown`, and the form finds `said` by it (`spokenFormOf`).
+ * The two shape refusals, drawn as the board words them (round 26 #7) and
+ * said in words: a screen reader reads "3–20 … or _" as "3 dash 20 … or
+ * underscore", or skips the marks (a11y judgment audit, R-179). The same
+ * pair as `HANDLE_COPY.rule`, for the same reason.
+ *
+ * The schema sends `shown`, a plain string, from either side; the form
+ * finds `said` by it (`spokenFormOf`), so the message and the key it is
+ * looked up by are one constant rather than two copies of a sentence.
  */
 export const USERNAME_SHAPE_REFUSAL = {
   shown: "Use 3–20 letters, numbers or _.",
@@ -571,8 +670,11 @@ export const HANDLE_SCREEN_STATES = [
 ] as const;
 
 /**
-A WGS84 coordinate, bounded.
-*/
+ * A WGS84 coordinate pair, bounded. Written out four times before this —
+ * twice here and twice in `modules/feed/functions.ts` — which is four
+ * places to get a sign or a bound wrong, and no way for them to disagree
+ * loudly.
+ */
 export function latitudeSchema() {
   return z.number().min(-90).max(90);
 }
@@ -581,18 +683,32 @@ export function longitudeSchema() {
 }
 
 /**
- * The specific thing a garment is, within its category. The values are named
- * for the icon pack's glyphs, so a garment's icon is its type with no
- * mapping table; `test/garment-fields.test.ts` fails if the two drift.
+ * The specific thing a garment *is*, within its category. A `top` is a
+ * singlet or a tee or a half-zip; the category alone cannot tell you, and
+ * anything that has to show a garment — an icon, a recommendation, a
+ * consensus bucket — needs to know which.
  *
- * The type says what shape a thing is, not what it is for: "Wind shell" and
- * "Rain jacket" are both `jacket`, told apart by `windResistant` and
- * `waterResistant`, and the display name stays free text on `name`.
+ * The vocabulary is not invented here. It is the design's own: the P2
+ * tap-list is a list of these ("SINGLET · SHORT-SLEEVE TEE · MERINO BASE
+ * L/S · HALF-ZIP · 5\u2033 SHORTS · TIGHTS · WIND SHELL · BEANIE · BUFF"),
+ * and the Icon Pack draws one glyph per entry to render it. So the values
+ * are named for the glyphs and a garment's icon *is* its type — an identity
+ * function rather than a mapping table anyone could get wrong. A test in
+ * `test/garment-fields.test.ts` fails if the two ever drift apart.
  *
- * Optional everywhere: a garment written before the column existed has none.
- * Treat `undefined` as "not known", never as a category default.
+ * Display labels stay free text on `name`. "Wind shell" and "Rain jacket"
+ * are both `jacket`, told apart by `windResistant`/`waterResistant`;
+ * "Mittens" is `gloves`; "Trail shoes" is `shoes`; "Buff" is `neckGaiter`.
+ * The type says what shape a thing is, not what it is for.
+ *
+ * Optional everywhere, because it has to be: every garment written before
+ * this column existed has none, and CLAUDE.md law 8 is expand-then-contract.
+ * Treat `undefined` as "not known yet", never as a category default.
  */
 export const garmentTypesByCategory = {
+  // `sportsBra` and `armSleeves` arrived with the Icon Pack marked
+  // provisional. They are real tap-list rows on P2 (ARM WARMERS is on the
+  // screen), so they ship.
   top: [
     "singlet",
     "tee",
@@ -661,9 +777,14 @@ export const garmentSchema = z.discriminatedUnion("category", [
 export type Garment = z.infer<typeof garmentSchema>;
 
 /**
- * Closet UI groups: the code form of docs/contracts.md's derived-group
- * table, from category and layer, never stored. Here because the closet and
- * the feed's kit picker both group by it.
+ * Closet UI groups — the code form of docs/contracts.md's derived-group
+ * table (design screen C). Derived from category x layer, never stored.
+ *
+ * Here rather than in modules/closet because it is a shared contract with
+ * two consumers: the closet renders it and the feed's kit picker groups by
+ * it. Lane 104 wrote its own copy for exactly that reason, with a comment
+ * saying the predicate table was the shared thing and the code was not —
+ * which is how two implementations of one table start.
  */
 export const uiGroups = [
   "tops",
@@ -676,8 +797,11 @@ export const uiGroups = [
 export type UiGroup = (typeof uiGroups)[number];
 
 /**
-Group headings, one copy for the closet and the feed's kit picker.
-*/
+ * Group headings, as they appear on screen C. Here rather than in a lane
+ * because the closet renders them and the feed's kit picker renders the
+ * same headings over the same rows — a second copy would let one screen
+ * rename a group and the other not.
+ */
 export function uiGroupLabels(): Record<UiGroup, string> {
   return {
     tops: "Tops",
@@ -707,14 +831,17 @@ export function uiGroupSetsWarmth(): Readonly<Record<UiGroup, boolean>> {
 }
 
 /**
- * Which group an item falls in. A table on purpose, not a mirror of the
- * garment schema: the groups are how the screen is laid out, and nothing in
- * the union says so.
+ * Which group an item falls in. A product judgement keyed by category, not
+ * a restatement of the garment schema — headwear, neckwear and gloves
+ * share a group because that is how the screen is laid out, and nothing in
+ * the union says so. So this is a table, deliberately, and the
+ * derive-don't-mirror rule does not apply to it.
  */
 export function uiGroupFor(
   category: Garment["category"],
-  // `null` is a drizzle row's unset column, `undefined` a parsed `Garment`'s:
-  // both mean no layer.
+  // `null` because a drizzle row gives null for an unset column, and
+  // `undefined` because a parsed `Garment` gives that for the same fact.
+  // Both mean "no layer" and the function does not care which.
   layer: z.infer<typeof layerSchema> | null | undefined,
 ): UiGroup {
   if (layer === "outer") return "outer";
@@ -741,8 +868,10 @@ export function uiGroupFor(
 }
 
 /**
-Performance buckets (D-27): how an item is doing, from its verdict history.
-*/
+ * Performance buckets (D-27): how an item is doing, derived from verdict
+ * history. Shared so the zod filter enum and the TypeScript type cannot
+ * drift — they were two independent lists before.
+ */
 export const performanceBuckets = [
   "most_dialed",
   "never_worked",
