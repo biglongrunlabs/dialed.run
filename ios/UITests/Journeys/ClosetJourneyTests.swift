@@ -18,6 +18,8 @@ final class ClosetJourneyTests: XCTestCase {
     let app = XCUIApplication()
     try app.launch(as: account)
     let page = AppPage(app: app)
+    XCTAssertTrue(page.screen("feed").waitForExistence(timeout: 30), "the feed, where the app opens")
+    page.tab("Closet").tap()
     XCTAssertTrue(page.piece("Cotton tee").waitForExistence(timeout: 30), "the closet")
     XCTAssertTrue(page.heading("Closet, 6 pieces").exists, "the retired one is left out")
     XCTAssertFalse(page.piece("Harrier Merino half-zip").exists, "not there yet")

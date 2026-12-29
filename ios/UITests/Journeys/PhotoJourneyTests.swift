@@ -52,6 +52,8 @@ final class PhotoJourneyTests: XCTestCase {
     app.launchArguments += ["-FakeCamera", "photo", "-dialed.blurFaces", "on"] + arguments
     try app.launch(as: account)
     let page = AppPage(app: app)
+    XCTAssertTrue(page.screen("feed").waitForExistence(timeout: 30), "the feed, where the app opens")
+    page.tab("Closet").tap()
     XCTAssertTrue(page.piece("Cotton tee").waitForExistence(timeout: 30), "the closet")
     page.button("Add a piece").tap()
     page.field("Paste a product link").tap()

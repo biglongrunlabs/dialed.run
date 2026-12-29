@@ -226,6 +226,12 @@ than 5 pixels on screen, and the Dynamic Type check moves a scrolled page a few
 points, which left one. On three new simulators, contrast asked for last got
 stuck 6 of 6 times on one view of the harness, and asked for first 0 of 6.
 
+It asks for Dynamic Type and clipped text last, since those two may move or
+resize the page. With them in one step with the rest, some boots of a simulator
+reported "Potentially inaccessible text" with no element, on the add-by-link
+form. On one such boot, the same three tests passed with the three steps, failed
+with two, and passed again with three.
+
 **A test that runs out of time in the audit** may have stopped the page with a
 sliver of text at the edge: scroll it a little further. The time limit is what
 fails it, so an audit with no answer never passes. The loop keeps a core of the
