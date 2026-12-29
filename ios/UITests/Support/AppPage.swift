@@ -232,7 +232,7 @@ struct AppPage {
       .matching(NSPredicate(format: "identifier BEGINSWITH 'BrowserView'"))
     let choices = [browser.buttons.matching(name).firstMatch, app.buttons.matching(name).firstMatch]
     var found: XCUIElement?
-    let isOpen = becomesTrue {
+    let isOpen = becomesTrue(within: .browser) {
       found = choices.first { $0.exists && $0.isHittable }
       return found != nil
     }
@@ -284,8 +284,8 @@ struct AppPage {
     }
   }
 
-  private func becomesTrue(_ isTrue: () -> Bool) -> Bool {
-    let end = Date.now.addingTimeInterval(10)
+  private func becomesTrue(within limit: TimeInterval = 10, _ isTrue: () -> Bool) -> Bool {
+    let end = Date.now.addingTimeInterval(limit)
     repeat {
       if isTrue() {
         return true
