@@ -32,8 +32,13 @@ const ENTRIES = { from: "src/db/schema-core", name: "outfitEntries" };
 const COPIED = new Set(["audience", "verdict"]);
 const HALF = "entryHalfStatement";
 
+/**
+`\u{60}` is a backtick. A bare one in a regex makes TypeScript's quick import
+scan read the rest of this file as template text, and the gate's import
+tracing then gives up on it (guardrails #481).
+*/
 const SQL_WRITE =
-  /\b(?:update|into)\s+(?:\$\{\s*(?:\w+\.)?outfitEntries\s*\}|[`"\\]*outfit_entries\b)/iu;
+  /\b(?:update|into)\s+(?:\$\{\s*(?:\w+\.)?outfitEntries\s*\}|[\u{60}"\\]*outfit_entries\b)/iu;
 
 /**
 The method a call calls (`update` in `db.update(t)`), or undefined.
@@ -262,6 +267,7 @@ describe("the check for the copy's half", () => {
   it.each([
     "db.run(sql`update ${outfitEntries} set verdict = 1`)",
     'db.run("INSERT INTO outfit_entries (id) VALUES (1)")',
+    'db.run("UPDATE `outfit_entries` SET verdict = 1")',
   ])("refuses SQL text: %s", (body) => {
     expect(textWritesIn(feedFile(body))).toHaveLength(1);
   });
