@@ -158,7 +158,7 @@ export function declarationsIn(
 /**
  * Each server function in a set of `functions.ts` sources, by name
  * (`account/functions.ts claimUsernameFn`), with its own text. Shared by
- * `terms-exempt`, `verification-class` and `runner-purges`, which ask
+ * `terms-exempt` and `verification-class`, which ask
  * different questions of the same functions.
  */
 export function serverFunctionsIn(

@@ -11,6 +11,7 @@ import type {
 import { newUlid } from "../../src/lib/ids";
 import { expect, test } from "../support/a11y";
 import { storageStateFor } from "../support/accounts";
+import { hydrated } from "../support/hydrated";
 import { isServerFnCall } from "../support/server-fn";
 
 /**
@@ -217,9 +218,7 @@ test("a server function answers only this app's own pages", async ({
   // bell page's loader, run in the browser after a client-side navigation.
   // Before hydration the link is a plain one and the page loads whole.
   await page.goto("/closet");
-  await page
-    .locator('html[data-hydrated="true"]')
-    .waitFor({ state: "attached" });
+  await hydrated(page);
   const sent = page.waitForRequest(
     (request) =>
       request.url().includes("/_serverFn/") && request.method() === "GET",

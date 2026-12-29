@@ -28,6 +28,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 
 import { ESLint, Linter, type Rule, type Scope } from "eslint";
+import ts from "typescript";
 import tseslint from "typescript-eslint";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
@@ -39,7 +40,14 @@ import {
   type FetchRow,
   type SinkCall,
 } from "../../eslint/fetch-sinks-data";
-import { codeOnly, withoutComments } from "./source-text";
+import { parse, pickNodes } from "../../scripts/diagrams/syntax";
+import {
+  lastNameOf,
+  membersReadAt,
+  namesHolding,
+  takenBy,
+} from "./source-tree";
+import { withoutComments } from "./source-text";
 
 const RULE = "no-restricted-globals";
 
@@ -67,24 +75,30 @@ function globalFetchUses(code: string): number {
     .filter((message) => message.ruleId === RULE).length;
 }
 
+const GLOBALS = new Set(["globalThis", "self", "window"]);
+
 /**
  * `fetch` reached as a property of the global object, which no scope
- * sees: `globalThis.fetch` in code, `self["fetch"]` with the name
- * written as a string, or `const { fetch: f } = window`.
+ * sees: `globalThis.fetch`, `self["fetch"]` with the name written as a
+ * string, `window.self.fetch`, and `{ fetch: f } = window` as a variable,
+ * a parameter's default or an assignment. In a type, `typeof
+ * globalThis.fetch` counts too: a value of it is a fetch.
  */
-function doesReachThroughGlobal(source: string): boolean {
-  const owner = String.raw`\b(?:globalThis|self|window)\b`;
-  const code = codeOnly(source);
-  return (
-    new RegExp(String.raw`${owner}\s*\.\s*fetch\b`, "u").test(code) ||
-    new RegExp(
-      String.raw`\{[^{}]*\bfetch\b[^{}]*\}\s*=\s*${owner}(?!\s*[.[])`,
-      "u",
-    ).test(code) ||
-    new RegExp(`${owner}\\s*\\[\\s*(["'\`])fetch\\1\\s*\\]`, "u").test(
-      withoutComments(source),
-    )
+function isGlobalReach(node: ts.Node): boolean {
+  if (ts.isQualifiedName(node)) {
+    const { left, right } = node;
+    const of = ts.isIdentifier(left) ? left : left.right;
+    return right.text === "fetch" && GLOBALS.has(of.text);
+  }
+  return membersReadAt(node).some(
+    ({ name, of = "" }) => name === "fetch" && GLOBALS.has(of),
   );
+}
+
+function doesReachThroughGlobal(source: string): boolean {
+  if (!source.includes("fetch")) return false;
+  const file = parse("probe.tsx", source);
+  return pickNodes(file, (node) => isGlobalReach(node) || undefined).length > 0;
 }
 
 const fetchName = z.object({
@@ -256,12 +270,12 @@ function fetchCalls(code: string): { calls: number[]; untimed: number[] } {
 }
 
 /**
-Whether `source` imports the module at `file`, by any relative path.
+Whether the file at `reader` takes anything from the one at `file`.
 */
-function doesImport(source: string, file: string): boolean {
-  const name = path.posix.basename(file, ".ts");
-  return new RegExp(String.raw`from "\.{1,2}/(?:[\w.-]+/)*${name}"`, "u").test(
-    source,
+function doesImport(reader: string, file: string): boolean {
+  const from = file.replace(/(?:\/index)?\.tsx?$/u, "");
+  return takenBy(parse(reader, read(reader))).some(
+    (taken) => taken.from === from,
   );
 }
 
@@ -284,13 +298,31 @@ The file that mints receipts, and spends them for its callers.
 const LIMITER = "src/modules/ops/limits/rate-limit.ts";
 
 /**
-The kinds `file` spends a receipt as, one per `spendReceipt` call.
+The kinds a source spends a receipt as, one per `spendReceipt` call. One
+that is not a plain string answers as it is written, which no row names.
 */
+function spentIn(source: string): string[] {
+  if (!source.includes(SPEND)) return [];
+  const file = parse("probe.ts", source);
+  const spenders = namesHolding(file, SPEND);
+  return pickNodes(file, (node) => {
+    if (
+      !ts.isCallExpression(node) ||
+      !spenders.has(lastNameOf(node.expression) ?? "")
+    ) {
+      return;
+    }
+    const kind = node.arguments[1];
+    return kind !== undefined && ts.isStringLiteralLike(kind)
+      ? kind.text
+      : node.getText();
+  });
+}
+
+const SPEND = "spendReceipt";
+
 function spends(file: string): string[] {
-  return Array.from(
-    withoutComments(read(file)).matchAll(/\bspendReceipt\(\w+, "([\w-]+)"\)/gu),
-    (match) => match[1] ?? "",
-  );
+  return spentIn(read(file));
 }
 
 function callsOf(row: FetchRow): readonly SinkCall[] {
@@ -356,7 +388,7 @@ describe("the fetch registry", () => {
       expect(read("src/env/env.d.ts")).toContain(`${row.movedBy}?: string`);
     }
     if (row.parsed !== "here") {
-      expect(doesImport(read(row.parsed.by), file)).toBe(true);
+      expect(doesImport(row.parsed.by, file)).toBe(true);
     }
     const calls = callsOf(row);
     for (const entry of calls) {
@@ -466,19 +498,54 @@ describe("ESLint's fetch rule", () => {
     );
   });
 
-  it("would catch fetch through the global object", () => {
-    expect(doesReachThroughGlobal("globalThis.fetch(url)")).toBe(true);
-    expect(doesReachThroughGlobal("window . fetch")).toBe(true);
-    expect(doesReachThroughGlobal('self["fetch"](url)')).toBe(true);
-    expect(doesReachThroughGlobal("globalThis.crypto")).toBe(false);
-    expect(doesReachThroughGlobal("const { fetch: f } = globalThis;")).toBe(
-      true,
-    );
-    expect(doesReachThroughGlobal("const { fetch } = window.deps;")).toBe(
-      false,
-    );
-    expect(doesReachThroughGlobal("window[reach]")).toBe(false);
-    expect(doesReachThroughGlobal('const m = "globalThis.fetch";')).toBe(false);
+  it.each([
+    "globalThis.fetch(url)",
+    "window . fetch",
+    'self["fetch"](url)',
+    "globalThis?.fetch(url)",
+    "(globalThis as Deps).fetch(url)",
+    "`${await self.fetch(url)}`",
+    "window.self.fetch(url)",
+    "globalThis.window.fetch(url)",
+    "const { fetch: f } = globalThis;",
+    "const { window: { fetch } } = globalThis;",
+    "({ fetch: go } = globalThis);",
+    "({ fetch } = window);",
+    "function f({ fetch } = globalThis) {}",
+    "const f = ({ fetch: go } = self) => go(url);",
+    "const { deps: { fetch } = globalThis } = options;",
+    "type Go = typeof globalThis.fetch;",
+  ])("would catch fetch through the global object: %s", (source) => {
+    expect(doesReachThroughGlobal(source)).toBe(true);
+  });
+
+  it.each([
+    "globalThis.crypto",
+    "const { fetch } = window.deps;",
+    "function f({ fetch }) {}",
+    "({ fetch: go } = deps);",
+    "window[reach]",
+    'const m = "globalThis.fetch";',
+  ])("does not count: %s", (source) => {
+    expect(doesReachThroughGlobal(source)).toBe(false);
+  });
+
+  it("would find a receipt spent however the call is written", () => {
+    expect(spentIn('spendReceipt(receipt, "page-fetch");')).toStrictEqual([
+      "page-fetch",
+    ]);
+    expect(
+      spentIn('spendReceipt(\n  counted.receipt,\n  "page-fetch",\n);'),
+    ).toStrictEqual(["page-fetch"]);
+    expect(
+      spentIn(
+        'import { spendReceipt as spend } from "../ops/limits";\nspend(receipt, "page-fetch");',
+      ),
+    ).toStrictEqual(["page-fetch"]);
+    expect(spentIn("spendReceipt(receipt, kind);")).toStrictEqual([
+      "spendReceipt(receipt, kind)",
+    ]);
+    expect(spentIn('// spendReceipt(receipt, "page-fetch")')).toStrictEqual([]);
   });
 
   it("would find a fetch held in a binding, and one without a signal", () => {

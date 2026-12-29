@@ -588,12 +588,4 @@ export async function fillOf(page: Page, selector: string): Promise<string> {
   return colorRole(computed);
 }
 
-/**
- * Waits for React to attach. A spec that drives controlled inputs needs
- * it: a fill that lands before hydration is silently reset.
- */
-export async function hydrated(page: Page): Promise<void> {
-  await page
-    .locator('html[data-hydrated="true"]')
-    .waitFor({ state: "attached" });
-}
+export { hydrated } from "./hydrated";
