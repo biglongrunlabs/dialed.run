@@ -20,7 +20,7 @@ import { userProfiles } from "../../src/db/schema-core";
 import { counted } from "../../src/lib/counted";
 import { storageStateFor } from "../support/accounts";
 import { clearRunner } from "../support/clear-runner";
-import { expect, scene, test } from "../support/demo";
+import { expect, hydrated, scene, test } from "../support/demo";
 import { userIdOf } from "../conformance/logging-fixtures";
 import { MINNEAPOLIS, seedCity } from "../support/cities";
 import { withLocalDb } from "../support/local-db";
@@ -28,14 +28,6 @@ import { withLocalDb } from "../support/local-db";
 // Signed in already, and deliberately NOT past onboarding: the setup leaves
 // this one account unfinished, because walking the flow is the journey.
 test.use({ storageState: storageStateFor("onboarding") });
-
-/** Layout stamps html[data-hydrated] once React attaches; driving
- *  controlled inputs before that races hydration's state reset. */
-async function hydrated(page: import("@playwright/test").Page): Promise<void> {
-  await page
-    .locator('html[data-hydrated="true"]')
-    .waitFor({ state: "attached" });
-}
 
 test("calibrate -> tap what you own -> now go run -> an honest ladder", async ({
   page,

@@ -358,7 +358,7 @@ async function batchUnlessHeld(
  * Every delete here takes its purge from the caller, with no default: a
  * runner's own delete hands in the purge counted against them
  * (`purgePublicPagesFor`), and only a system path, such as the account
- * purge, hands in the uncounted one (`test/architecture/runner-purges.test.ts`).
+ * purge, hands in the uncounted one (`test/architecture/runner-purges.node.test.ts`).
  */
 type ScopedDelete = (
   db: PrimaryCoreDb,

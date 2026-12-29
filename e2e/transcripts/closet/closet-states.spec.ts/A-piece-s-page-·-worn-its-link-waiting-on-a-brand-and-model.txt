@@ -1,0 +1,55 @@
+document
+banner
+link, dialed.run
+dialed.run
+end of link, dialed.run
+navigation, Main
+list
+listitem, level 1, position 1, set size 4
+link, Feed
+end of listitem, level 1, position 1, set size 4
+listitem, level 1, position 2, set size 4
+link, Closet, current item
+end of listitem, level 1, position 2, set size 4
+listitem, level 1, position 3, set size 4
+link, Call
+end of listitem, level 1, position 3, set size 4
+listitem, level 1, position 4, set size 4
+link, You
+end of listitem, level 1, position 4, set size 4
+end of list
+end of navigation, Main
+link, Find a runner
+link, Notifications, # run needs a verdict
+Notifications, # run needs a verdict
+end of link, Notifications, # run needs a verdict
+button, Log a run
+Log a run
+end of button, Log a run
+end of banner
+main
+status
+link, Closet
+paragraph
+Top
+,
+Generic
+end of paragraph
+heading, Dune tee, level 1
+link, Shop page
+janji.example
+paragraph
+Not read
+,
+Add a brand and model
+end of paragraph
+# miles logged
+paragraph
+Untested
+end of paragraph
+link, Edit, Dune tee
+button, Retire, Dune tee
+button, Delete, Dune tee
+end of main
+status
+end of document

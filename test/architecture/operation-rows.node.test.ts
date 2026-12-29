@@ -51,6 +51,7 @@ const FIELDS = new Set([
   "repeats",
   "response",
   "run",
+  "skipsLimit",
 ]);
 
 const LITERALS = new Set([

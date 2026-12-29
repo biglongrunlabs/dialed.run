@@ -3,6 +3,7 @@ import { eq, inArray } from "drizzle-orm";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
+  accountDeletions,
   rateLimits,
   stravaConnections,
   stravaRevocations,
@@ -134,6 +135,12 @@ async function owedRevoke(token: string, claimedAt?: number): Promise<void> {
   await primaryCoreDb()
     .insert(stravaRevocations)
     .values({ id: newUlid(), createdAt: 1, refreshToken: token, claimedAt });
+}
+
+async function setToBeDeleted(userId: string): Promise<void> {
+  await primaryCoreDb()
+    .insert(accountDeletions)
+    .values({ userId, requestedAt: 1, purgeAfter: 2 });
 }
 
 function exchanging(athleteId: string, refreshToken: string): StravaApi {
@@ -834,6 +841,92 @@ describe("connectFromCallback (the callback, as one decision)", () => {
 
     expect(result).toMatchObject({ ok: false, full: false });
     expect(await getStravaConnection(db, userId)).toBeUndefined();
+    // That token is dead: there is nothing left to revoke.
+    expect(await owedFor(token)).toStrictEqual([]);
+  });
+
+  it("connects only an account that is not set to be deleted, and revokes the grant", async () => {
+    const db = primaryCoreDb();
+    const userId = newUlid();
+    const token = `refresh-${userId}`;
+    const spy = captureExceptionSpy();
+
+    const result = await connectFromCallback(
+      db,
+      fakeApi({
+        exchangeCode: async () => {
+          await setToBeDeleted(userId);
+          return { athleteId: newUlid(), refreshToken: token };
+        },
+      }),
+      userId,
+      GOOD,
+      spy.captureException,
+    );
+
+    expect(result).toStrictEqual({
+      ok: false,
+      reason: "Strava didn't connect.",
+      full: false,
+    });
+    expect(await getStravaConnection(db, userId)).toBeUndefined();
+    expect(await owedFor(token)).toHaveLength(1);
+    expect(spy.reports).toStrictEqual([]);
+  });
+
+  it.each([
+    ["the same grant", "refresh-shared"],
+    ["a later one", "refresh-later"],
+  ])(
+    "leaves a connection that holds the athlete, on %s, as it is",
+    async (_, held) => {
+      const db = primaryCoreDb();
+      const [staying, leaving, athleteId] = [newUlid(), newUlid(), newUlid()];
+      const token = `refresh-shared-${athleteId}`;
+      const connected = await connectFromCallback(
+        db,
+        exchanging(athleteId, `${held}-${athleteId}`),
+        staying,
+        GOOD,
+        captureExceptionSpy().captureException,
+      );
+      expect(connected).toStrictEqual({ ok: true });
+
+      const result = await connectFromCallback(
+        db,
+        fakeApi({
+          exchangeCode: async () => {
+            await setToBeDeleted(leaving);
+            return { athleteId, refreshToken: token };
+          },
+        }),
+        leaving,
+        GOOD,
+        captureExceptionSpy().captureException,
+      );
+
+      expect(result).toMatchObject({ ok: false, full: false });
+      expect(await getStravaConnection(db, leaving)).toBeUndefined();
+      expect(await getStravaConnection(db, staying)).toMatchObject({
+        athleteId,
+        refreshToken: `${held}-${athleteId}`,
+      });
+      expect(await owedFor(token)).toStrictEqual([]);
+    },
+  );
+
+  it("connects while another runner's account is set to be deleted", async () => {
+    await setToBeDeleted(newUlid());
+
+    const result = await connectFromCallback(
+      primaryCoreDb(),
+      fakeApi(),
+      newUlid(),
+      GOOD,
+      captureExceptionSpy().captureException,
+    );
+
+    expect(result).toStrictEqual({ ok: true });
   });
 
   it("connects while another grant's revoke is on its way", async () => {

@@ -1,3 +1,4 @@
+import { anAddress } from "../../an-address";
 import type { Driver, Runner, WorldPort } from "../../dsl";
 import { appCall } from "./call";
 import { appCloset, tokenCloset } from "./closet";
@@ -23,20 +24,6 @@ interface MadeRunner {
   readonly account: Credentials & { readonly userId: string };
   readonly runner: Runner;
 }
-
-const OCTET = 256;
-
-/**
-Addresses in the range kept for tests (RFC 2544), one for each runner made.
-*/
-function* testAddresses(): Generator<string, never> {
-  for (let made = 1; ; made += 1) {
-    const third = Math.floor(made / OCTET) % OCTET;
-    yield `198.18.${String(third)}.${String(made % OCTET)}`;
-  }
-}
-
-const addresses = testAddresses();
 
 /**
  * Who asks `/v1`: the app, on a session it signed in for, or a runner's
@@ -67,7 +54,7 @@ export function httpDriver(
     surface: "api",
     newRunner: async () => {
       const { account, runner } = await signedUp();
-      const signsIn = { ...account, address: addresses.next().value };
+      const signsIn = { ...account, address: anAddress() };
       const session = httpSession(transport, signsIn);
       if (caller === "token") {
         const read = reader(transport, await readToken(account.userId));
