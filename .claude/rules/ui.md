@@ -125,9 +125,10 @@ them and says it in words (`temperature.ts` converts). A page takes a pair,
 `dialed/measures-door` (design 339) reports, outside those two files, a
 stored value (`tempC`, `windKph`, `mileageM`, `precipMm`) scaled, rounded or
 printed by hand, a conversion constant, a unit mark typed as text, a unit's
-key printed as its mark, and a drawn-only formatter (`formatDistance`,
+key printed as its mark, a drawn-only formatter (`formatDistance`,
 `formatWind`, `formatPace`, `formatDuration`, `formatTempRange`,
-`formatWorksAt`, `bandLabel`). A unit's key alone (`"km"`) and a table keyed
+`formatWorksAt`, `bandLabel`), and a rain class (`PrecipClass`) printed
+without `PRECIP_WORD`, where "wet" reads "rain" (design 514). A unit's key alone (`"km"`) and a table keyed
 by unit whose values carry their own key's mark pass. Text that is not a
 measure on a page (the export's column notes, Michigan's "MI") says why on
 the line before: `// measures-door -- <reason, 20+ characters>`, or

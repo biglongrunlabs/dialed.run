@@ -42,6 +42,9 @@ measure by hand:
   `worksAtForms`, `distanceForms`). `formatTemp` stays: a single temperature
   is said as drawn (Round 53 · 162.3).
 
+A sixth, **F**, a rain class printed without its word, came later (#1853,
+design 514).
+
 The message names the door function to use, or the opt-out on the line
 before:
 
