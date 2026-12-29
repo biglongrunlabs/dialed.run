@@ -46,13 +46,15 @@ is one worker, for finding a fault. A recording and a styling capture take one.
   merge is the one that joined a single worker's tests.
 - Transcripts: one file per test, and no worker or port in its name or text.
 
-No baseline is re-recorded and no floor moves.
+No baseline is re-recorded and no floor moves. Against one worker, two gave the
+same query table, transcripts and 149 paths, and 77.7% coverage against 77.8%.
 
 **Tests no longer lean on each other.** Which files share a server changes from
 run to run. Five runs in shuffled order found ten tests that failed out of the
-usual order, and one query count over its baseline. Nine journeys left rows on
-a shared account or the Desk, and now clear them (`clearRunner`); the safety
-journey left its account closed, and reopens it; the closet journey made its two products only when no earlier spec had, and now seeds them.
+usual order, and one query count over its baseline. Nine journeys left rows on a
+shared account or the Desk, and now clear them (`clearRunner`); the safety
+journey left its account closed, and reopens it; the closet journey made its two
+products only when no earlier spec had, and seeds them.
 
 ## Contract touches
 
