@@ -127,6 +127,13 @@
       "when": 1797985747692,
       "tag": "0017_add_run_external_id",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "6",
+      "when": 1798420232659,
+      "tag": "0018_add_owed_read_indexes",
+      "breakpoints": true
     }
   ]
 }

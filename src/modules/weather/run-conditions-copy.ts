@@ -12,6 +12,7 @@ import type { DrizzleD1Database } from "drizzle-orm/d1";
 import { runConditions, runs } from "../../db/schema-core";
 import { weatherHalfOf } from "../../lib/contracts";
 import { inJsonList } from "../../lib/sql/json-list";
+import { rowWhere } from "../../lib/sql/row-where";
 import { conditionsForRuns } from "./run-conditions";
 
 type CoreDb = DrizzleD1Database<Record<string, unknown>>;
@@ -36,7 +37,7 @@ const NO_WEATHER = {
  * In a list, never bare: a drizzle builder is thenable, so an async
  * function returning one would run it when its promise resolved, and hand
  * back the result instead of the statement. The list is empty when the
- * run is gone.
+ * run is gone, and the statement writes nothing when it has gone since.
  */
 export async function weatherHalfStatements(db: CoreDb, runId: string) {
   const [run] = await db
@@ -57,9 +58,17 @@ export async function weatherHalfStatements(db: CoreDb, runId: string) {
   const half =
     conditions === undefined ? NO_WEATHER : weatherHalfOf(conditions);
   return [
+    // batch-unguarded -- a run deleted since the read has no copy to write, and
+    // the status write beside it finds no run either
     db
       .insert(runConditions)
-      .values({ runId: run.id, userId: run.userId, ...half })
+      .select(
+        rowWhere(
+          runConditions,
+          { runId: run.id, userId: run.userId, ...half },
+          sql`exists (select 1 from ${runs} where ${eq(runs.id, run.id)})`,
+        ),
+      )
       .onConflictDoUpdate({ target: runConditions.runId, set: half }),
   ];
 }

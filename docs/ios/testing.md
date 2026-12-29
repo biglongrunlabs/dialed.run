@@ -51,6 +51,12 @@ booted for a run is shut down after it.
 Each boot switches the simulator to dark and back once. A new or erased one
 ignores a test's own switch to dark until that is done (#2194).
 
+CI's simulators start with 142 of iOS's own services off
+(`ios/scripts/quiet-simulator`): the ones that index, sync and draw widgets
+and the wallpaper. Measured on 2026-12-29, a part's tests took about 25
+minutes so, against about 30. Two such simulators on one of GitHub's Macs took
+45 and failed, so each part keeps a Mac of its own.
+
 ### Waits
 
 `UITests/Support/Waits.swift` has the five limits, and a test names one:

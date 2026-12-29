@@ -12,6 +12,7 @@ import {
 import { OtherProfile } from "../../src/modules/feed/following/components/OtherProfile";
 import { OwnProfile } from "../../src/modules/feed/following/components/OwnProfile";
 import { RunnerSearch } from "../../src/modules/feed/following/components/RunnerSearch";
+import type { ViewerZone } from "../../src/lib/dates";
 import type {
   OtherProfile as OtherProfileData,
   OwnProfile as OwnProfileData,
@@ -141,6 +142,11 @@ function results(...names: string[]): SearchResult[] {
   }));
 }
 
+/**
+A viewer with no place and no device zone, whose clock is UTC.
+*/
+const NO_ZONE: ViewerZone = { homeZone: undefined };
+
 function searchScreen(
   found: (prefix: string) => Promise<SearchResult[]> = () =>
     Promise.resolve([]),
@@ -148,6 +154,7 @@ function searchScreen(
   return (
     <RunnerSearch
       search={({ data }) => found(data.prefix)}
+      viewer={NO_ZONE}
       follow={followed}
       unfollow={done}
     />
@@ -1073,6 +1080,7 @@ describe("Follow, on the control-failure pattern", () => {
     await renderFeedScreen(
       <RunnerSearch
         search={() => Promise.resolve(results("ana"))}
+        viewer={NO_ZONE}
         follow={() => out.promise}
         unfollow={() => back.promise}
       />,
@@ -1245,6 +1253,7 @@ describe("a follow that changed since the page loaded (#1831)", () => {
             results("ana").map((result) => ({ ...result, followedAt })),
           )
         }
+        viewer={NO_ZONE}
         follow={followed}
         unfollow={unfollow}
       />,
@@ -1386,6 +1395,39 @@ describe("RunnerSearch", () => {
       "3 runs",
     );
   });
+
+  it.each([
+    { homeZone: "America/Chicago", month: "Oct" },
+    { homeZone: undefined, month: "Nov" },
+  ])(
+    "reads the month on the viewer's clock, $month for $homeZone (#1842)",
+    async ({ homeZone, month }) => {
+      const user = userEvent.setup();
+      // 8 PM on October 31 in Chicago, and November already in UTC.
+      const sharedSince = Date.UTC(2026, 10, 1, 1) / 1000;
+      const found = () =>
+        Promise.resolve(
+          results("ana").map((result) => ({
+            ...result,
+            sharedRuns: 2,
+            sharedSince,
+          })),
+        );
+      await renderFeedScreen(
+        <RunnerSearch
+          search={found}
+          viewer={{ homeZone }}
+          follow={followed}
+          unfollow={done}
+        />,
+      );
+      await user.type(screen.getByLabelText("Search by username"), "a");
+      const line = await screen.findByText(/^2 runs/u);
+      expect(line.textContent).toBe(
+        `2 runs\u{A0}· since\u{A0}${month}\u{A0}2026`,
+      );
+    },
+  );
 
   it("breathes its trailing label while a search is out, and only then", async () => {
     const user = userEvent.setup();
@@ -1698,6 +1740,7 @@ describe("RunnerSearch", () => {
     await renderFeedScreen(
       <RunnerSearch
         search={() => Promise.resolve(results("ana"))}
+        viewer={NO_ZONE}
         follow={() => Promise.reject(new TypeError("offline"))}
         unfollow={done}
       />,

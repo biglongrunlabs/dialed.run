@@ -20,11 +20,7 @@ import {
 } from "../../../db/schema-core";
 import { columnWhere } from "../../../lib/sql/keyed-read";
 import { qualified } from "../../../lib/sql/qualified";
-import {
-  notificationInsert,
-  notificationRaise,
-  notificationRaiseWhere,
-} from "../../notifications";
+import { notificationRaise, notificationRaiseWhere } from "../../notifications";
 
 import type { ReportSubjectType } from "../rules";
 import {
@@ -334,59 +330,77 @@ export function lastToldOutcome(userId: string, subjectId: string): SQL {
  * row an Approve settles (`approvedIn`), only a reporter whose report was filed by the
  * Approve that row records, as the batch has just written it, is told: the
  * notices and the count read one moment.
+ *
+ * The reporters are found as the statement runs, so the batch tells
+ * everyone whose report is there when the decision lands.
  */
-export async function reporterNotices(
+export function reporterNotices(
   db: Db,
   subjectType: ReportSubjectType,
   subjectId: string,
   outcome: ReportOutcome,
   onlyIf: SQL = ALWAYS,
   approvedIn?: string,
-): Promise<BatchItem<"sqlite">[]> {
-  const reporters = await reporterIdsOf(db, subjectType, subjectId);
+): BatchItem<"sqlite"> {
   const approvedAt = sql`(select ${qualified(reviewQueue, reviewQueue.approvedAt)} from ${reviewQueue} where ${qualified(reviewQueue, reviewQueue.id)} = ${approvedIn})`;
-  const filedInTime = (userId: string) =>
+  const inTime =
     approvedIn === undefined
-      ? onlyIf
-      : sql`${onlyIf} and exists (select 1 from ${reports} where ${and(eq(reports.reporterId, userId), eq(reports.subjectType, subjectType), eq(reports.subjectId, subjectId))} and ${reports.createdAt} <= ${approvedAt})`;
-  const kind = OUTCOME_KIND[outcome];
-  const untold = (userId: string) =>
-    sql`not exists (select 1 from ${notifications} inner join ${reports} on ${and(eq(qualified(reports, reports.reporterId), userId), eq(qualified(reports, reports.subjectType), subjectType), eq(qualified(reports, reports.subjectId), subjectId))} where ${qualified(notifications, notifications.userId)} = ${userId} and ${qualified(notifications, notifications.kind)} = ${kind} and ${qualified(notifications, notifications.subjectId)} = ${subjectId} and ${qualified(notifications, notifications.createdAt)} > ${qualified(reports, reports.createdAt)})`;
-  return reporters.map((userId) =>
-    notificationRaiseWhere(
-      db,
-      { userId, kind, subjectId, body: REPORT_OUTCOME[outcome] },
-      sql`${filedInTime(userId)} and ${untold(userId)}`,
-    ),
+      ? ALWAYS
+      : sql`${REPORT.createdAt} <= ${approvedAt}`;
+  return outcomeNotices(
+    db,
+    outcome,
+    sql`from ${reports}`,
+    sql`${REPORT.subjectType} = ${subjectType} and ${REPORT.subjectId} = ${subjectId} and ${onlyIf} and ${inTime}`,
   );
 }
 
 /**
  * The reporters of the photos on a kit the Desk removed (R-162): what they
- * reported went with the kit, so each is told it was removed. Read before
- * the batch deletes the photos.
+ * reported went with the kit, so each is told it was removed. It finds the
+ * photos as it runs, so it goes **before the deletes** in its batch.
  */
-export async function photoReporterNotices(
+export function photoReporterNotices(
   db: Db,
   entryId: string,
-): Promise<BatchItem<"sqlite">[]> {
-  const reported = await db
-    .select({ userId: reports.reporterId, subjectId: reports.subjectId })
-    .from(reports)
-    .innerJoin(
-      entryPhotos,
-      and(
-        eq(reports.subjectType, "photo"),
-        eq(reports.subjectId, entryPhotos.id),
-      ),
-    )
-    .where(eq(entryPhotos.entryId, entryId));
-  return reported.map(({ userId, subjectId }) =>
-    notificationInsert(db, {
-      userId,
-      kind: OUTCOME_KIND.removed,
-      subjectId,
-      body: REPORT_OUTCOME.removed,
-    }),
+): BatchItem<"sqlite"> {
+  return outcomeNotices(
+    db,
+    "removed",
+    sql`from ${reports} inner join ${entryPhotos} on ${REPORT.subjectType} = 'photo' and ${REPORT.subjectId} = ${qualified(entryPhotos, entryPhotos.id)}`,
+    sql`${qualified(entryPhotos, entryPhotos.entryId)} = ${entryId}`,
+  );
+}
+
+const REPORT = {
+  id: qualified(reports, reports.id),
+  reporterId: sql<string>`${qualified(reports, reports.reporterId)}`,
+  subjectType: qualified(reports, reports.subjectType),
+  subjectId: sql<string>`${qualified(reports, reports.subjectId)}`,
+  createdAt: qualified(reports, reports.createdAt),
+};
+
+/**
+ * One outcome's notice to the reporter of each report `from` finds as the
+ * statement runs, but for one whose notice is newer than their report.
+ */
+function outcomeNotices(
+  db: Db,
+  outcome: ReportOutcome,
+  from: SQL,
+  onlyIf: SQL,
+): BatchItem<"sqlite"> {
+  const kind = OUTCOME_KIND[outcome];
+  const untold = sql`not exists (select 1 from ${notifications} where ${qualified(notifications, notifications.userId)} = ${REPORT.reporterId} and ${qualified(notifications, notifications.kind)} = ${kind} and ${qualified(notifications, notifications.subjectId)} = ${REPORT.subjectId} and ${qualified(notifications, notifications.createdAt)} > ${REPORT.createdAt})`;
+  return notificationRaiseWhere(
+    db,
+    {
+      userId: REPORT.reporterId,
+      kind,
+      subjectId: REPORT.subjectId,
+      body: REPORT_OUTCOME[outcome],
+    },
+    sql`${onlyIf} and ${untold}`,
+    { from, rowId: REPORT.id },
   );
 }

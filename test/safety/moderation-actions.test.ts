@@ -34,7 +34,7 @@ import {
   entryPhotoKeyFor,
   quarantineKeyFor,
 } from "../../src/lib/entry-photo-key";
-import { newUlid, type Ulid } from "../../src/lib/ids";
+import { newUlid, ulidSchema, type Ulid } from "../../src/lib/ids";
 import { nowSeconds } from "../../src/lib/now";
 import {
   decideReview,
@@ -742,13 +742,20 @@ describe("the removal email names the run's day (round 40 C3)", () => {
 /**
 Someone's report of this photo; the reporter's id.
 */
-async function reportedPhoto(photoId: string): Promise<string> {
+function reportedPhoto(photoId: string): Promise<string> {
+  return reportOf("photo", photoId);
+}
+
+async function reportOf(
+  subjectType: "entry" | "photo",
+  subjectId: string,
+): Promise<string> {
   const reporterId = await makeUser();
   await core().insert(reports).values({
     id: newUlid(),
     reporterId,
-    subjectType: "photo",
-    subjectId: photoId,
+    subjectType,
+    subjectId,
     reason: "intimate",
     createdAt: NOW,
   });
@@ -785,6 +792,46 @@ describe("a kit's removal tells its photos' reporters (R-162 b)", () => {
         body: "We removed what you reported.",
       },
     ]);
+  });
+
+  it("tells everyone whose report is there when the removal lands", async () => {
+    const { entryId, photoId } = await postedPhoto();
+    const early = await reportOf("entry", entryId);
+    let late: string[] = [];
+    beforeNextWriteBatch(async () => {
+      late = [await reportOf("entry", entryId), await reportedPhoto(photoId)];
+    });
+
+    await moderateContent(
+      core(),
+      {
+        actorId: "desk",
+        action: "remove",
+        subjectType: "entry",
+        subjectId: entryId,
+        reason: "home",
+      },
+      quiet,
+    );
+
+    const body = "We removed what you reported.";
+    const kind = "report_removed";
+    const [lateOnKit = "", lateOnPhoto = ""] = late;
+    expect(await noticesFor(early)).toStrictEqual([
+      { kind, subjectId: entryId, body },
+    ]);
+    expect(await noticesFor(lateOnKit)).toStrictEqual([
+      { kind, subjectId: entryId, body },
+    ]);
+    expect(await noticesFor(lateOnPhoto)).toStrictEqual([
+      { kind, subjectId: photoId, body },
+    ]);
+    const rows = await core()
+      .select({ id: notifications.id })
+      .from(notifications);
+    expect(
+      rows.filter(({ id }) => !ulidSchema.safeParse(id).success),
+    ).toStrictEqual([]);
   });
 
   it("tells a photo's reporter nothing when only another photo on the kit goes", async () => {

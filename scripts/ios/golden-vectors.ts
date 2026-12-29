@@ -116,6 +116,11 @@ import {
 import { postedLabel } from "../../src/modules/feed/posted";
 import { photoVectors } from "./photo-vectors";
 import { verdictHue, verdictTextHue } from "../../src/ui/verdict-hue";
+import {
+  type PhraseVectors,
+  WORD_SOURCES,
+  type WordSource,
+} from "./call-word-sources";
 
 type Value = string | number | boolean;
 
@@ -669,38 +674,30 @@ function closet(): Readonly<Record<string, readonly Vector[]>> {
   };
 }
 
+function isWordKey(key: string): key is WordKey {
+  return Object.hasOwn(words, key);
+}
+
 /**
- * The Call's words the app holds itself, by their key in the evidence table.
- * The rest of a Call is sentences the API sends. `logRun` is the shell's word,
- * and `pick` has no use where the time picker is the system's. `noPlaceBody`
- * needs to know the runner has no place, which `GET /v1/call` does not say.
+ * The words the app holds whole.
  */
-const CALL_WORDS = [
-  "noForecast",
-  "noForecastBody",
-  "whyNot",
-  "noneCounted",
-  "whyNotOne",
-  "whyNotMany",
-  "coverage",
-  "noneYet",
-  "runnersTitle",
-  "title",
-  "effort",
-  "sheetTitle",
-  "day",
-  "time",
-  "now",
-  "usual",
-  "otherTime",
-  "todayOnly",
-  "showHour",
-] as const satisfies readonly WordKey[];
+const CALL_WORDS = Object.entries<WordSource>(WORD_SOURCES)
+  .filter(([, source]) => source.from === "app" && source.heldIn === "words")
+  .map(([key]) => key)
+  .filter((key) => isWordKey(key));
+
+type CallVectors =
+  | PhraseVectors
+  | "clockWords"
+  | "effortWords"
+  | "pillWords"
+  | "whenWords"
+  | "words";
 
 /**
  * What the Call's screen words for itself.
  */
-function call(): Readonly<Record<string, readonly Vector[]>> {
+function call(): Readonly<Record<CallVectors, readonly Vector[]>> {
   const times = ["00:00", "04:00", "06:15", "11:45", "12:00", "13:05", "22:00"];
   const inUtc = [false, true];
   return {

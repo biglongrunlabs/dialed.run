@@ -13,7 +13,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import type { drizzle } from "drizzle-orm/d1";
 
 import { user } from "../../../db/schema-auth";
-import { dayLabel } from "../../../lib/dates";
+import { dayLabel, utc } from "../../../lib/dates";
 import type { EmailTemplate } from "../../../lib/contracts/email";
 import { guarded, runGuarded } from "../../../lib/sql/batch-guard";
 import { columnWhere } from "../../../lib/sql/keyed-read";
@@ -51,7 +51,7 @@ export function digestTemplate(
 ): Extract<EmailTemplate, { kind: "digest" }> {
   return {
     kind: "digest",
-    day: dayLabel(now),
+    day: dayLabel(now, utc()),
     waiting: counts.waiting,
     oldestHours:
       counts.oldestWaitingAt === undefined
