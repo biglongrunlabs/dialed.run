@@ -10,7 +10,9 @@ import { isTimeZone } from "./dates";
  * The cookie's name. Not `__Host-`: that prefix needs `Secure`, which a
  * page on plain http (the dev server) cannot write.
  */
-export const ZONE_COOKIE = "dialed_tz";
+export function zoneCookie() {
+  return "dialed_tz";
+}
 
 /**
  * A year (the owner, 2026-12-05), renewed on every page view.
@@ -27,7 +29,7 @@ export const ZONE_COOKIE_MAX_AGE_S = 31_536_000;
 export function zoneFromCookieHeader(
   cookieHeader: string | null,
 ): string | undefined {
-  const prefix = `${ZONE_COOKIE}=`;
+  const prefix = `${zoneCookie()}=`;
   const pair = cookieHeader
     ?.split(";")
     .map((part) => part.trim())

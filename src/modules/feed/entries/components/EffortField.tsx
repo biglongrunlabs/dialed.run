@@ -112,7 +112,7 @@ export function EffortField({
         )}
       </div>
       <div className="grid grid-cols-4 gap-2">
-        {effortSchema.options.map((option) => {
+        {effortSchema().options.map((option) => {
           const choose = (): void => {
             if (!readOnly) onPick(option);
           };
@@ -139,7 +139,7 @@ export function EffortField({
                 onChange={choose}
                 className={EFFORT_RADIO}
               />
-              <Mono step="sm">{effortWords[option]}</Mono>
+              <Mono step="sm">{effortWords()[option]}</Mono>
             </label>
           );
         })}

@@ -21,7 +21,7 @@ import {
   type VitalsRouter,
 } from "../../src/lib/browser/vitals";
 import {
-  VITALS_PATH,
+  vitalsPath,
   vitalsPayloadSchema,
 } from "../../src/lib/contracts/vitals";
 
@@ -352,7 +352,7 @@ describe("startVitalsReporter, the hard load", () => {
     page.hide();
     expect(page.beacons).toHaveLength(2);
     for (const beacon of page.beacons) {
-      expect(vitalsPayloadSchema.safeParse(beacon).success).toBe(true);
+      expect(vitalsPayloadSchema().safeParse(beacon).success).toBe(true);
     }
   });
 });
@@ -401,7 +401,7 @@ describe("startVitalsReporter, navigations", () => {
     }
     page.hide();
     expect(
-      page.beacons.map((beacon) => vitalsPayloadSchema.parse(beacon).metrics),
+      page.beacons.map((beacon) => vitalsPayloadSchema().parse(beacon).metrics),
     ).toEqual([
       expect.objectContaining({ length: 20 }),
       [{ name: "nav", value: 20, parts: [] }],
@@ -584,7 +584,7 @@ describe("what the reporter restates, pinned to its source", () => {
 
   it("the beacon's path is the endpoint's route", () => {
     expect(source("../../src/routes/api/vitals.ts")).toContain(
-      `createFileRoute("${VITALS_PATH}")`,
+      `createFileRoute("${vitalsPath()}")`,
     );
   });
 });

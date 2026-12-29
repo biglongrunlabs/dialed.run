@@ -102,9 +102,11 @@ function withoutBrand(name: string, brand: string | undefined): string {
 export function isListedProductName(
   brandName: string,
   productName: string,
+  listed: ReadonlySet<string>,
 ): boolean {
   return (
-    isListedName(productName) || isListedName(cleanName(productName, brandName))
+    isListedName(productName, listed) ||
+    isListedName(cleanName(productName, brandName), listed)
   );
 }
 

@@ -48,7 +48,7 @@ export function oneRunSchema() {
   const conditions = z.strictObject({
     ...weatherReadingShape(),
     source: z.enum(CONDITIONS_SOURCES),
-    sky: manualSkySchema.optional(),
+    sky: manualSkySchema().optional(),
   });
   const run = z.strictObject({
     id: apiIdSchema(),
@@ -80,7 +80,7 @@ export function healthRunBodySchema() {
     durationS: z.number().int().positive().max(RUN_SECONDS_MAX),
     distanceM: z.number().positive().max(RUN_METERS_MAX),
     indoor: z.boolean().optional(),
-    rpe: rpeSchema.optional(),
+    rpe: rpeSchema().optional(),
     lat: latitudeSchema().optional(),
     lng: longitudeSchema().optional(),
     externalId: z.uuid().max(36),

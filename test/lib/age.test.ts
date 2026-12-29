@@ -2,11 +2,11 @@ import { describe, expect, it } from "vitest";
 
 import {
   AGE_CODES,
-  AGE_COPY,
-  AGE_LINE,
-  AGE_REFUSED_COOKIE,
-  AGE_REFUSED_SECONDS,
-  BIRTH_DATE_HEADER,
+  ageCopy,
+  ageLine,
+  ageRefusedCookie,
+  ageRefusedSeconds,
+  birthDateHeader,
   MINIMUM_AGE,
   birthDateField,
   isOldEnough,
@@ -45,44 +45,44 @@ describe("today's date", () => {
 });
 
 function messages(typed: string): string[] | undefined {
-  return birthDateField
+  return birthDateField()
     .safeParse(typed)
     .error?.issues.map((issue) => issue.message);
 }
 
 describe("the date field", () => {
   it("asks for a date when there is none", () => {
-    expect(messages("")).toEqual([AGE_COPY.missing]);
+    expect(messages("")).toEqual([ageCopy().missing]);
   });
 
   it("refuses something that is not a calendar date", () => {
-    expect(messages("1990-02-30")).toEqual([AGE_COPY.invalid]);
-    expect(messages("21/04/1990")).toEqual([AGE_COPY.invalid]);
+    expect(messages("1990-02-30")).toEqual([ageCopy().invalid]);
+    expect(messages("21/04/1990")).toEqual([ageCopy().invalid]);
   });
 
   it("takes 1900 to today, and checks the year either side", () => {
-    expect(birthDateField.parse("1900-01-01")).toBe("1900-01-01");
-    expect(messages("1899-12-31")).toEqual([AGE_COPY.year]);
+    expect(birthDateField().parse("1900-01-01")).toBe("1900-01-01");
+    expect(messages("1899-12-31")).toEqual([ageCopy().year]);
     const today = isoDayOf(nowSeconds());
-    expect(birthDateField.parse(today)).toBe(today);
+    expect(birthDateField().parse(today)).toBe(today);
     const tomorrow = isoDayOf(nowSeconds() + 86_400);
-    expect(messages(tomorrow)).toEqual([AGE_COPY.year]);
+    expect(messages(tomorrow)).toEqual([ageCopy().year]);
   });
 
   it("does not check the age, which is the server's to decide", () => {
     const today = isoDayOf(nowSeconds());
-    expect(birthDateField.safeParse(today).success).toBe(true);
+    expect(birthDateField().safeParse(today).success).toBe(true);
   });
 });
 
 describe("the words and the wire", () => {
   it("says the cut-off under Au2 in the refusal's own sentence (D-71's line)", () => {
-    expect(AGE_LINE).toBe("dialed.run is for runners 18 and over.");
-    expect(AGE_COPY.refused).toBe(AGE_LINE);
+    expect(ageLine()).toBe("dialed.run is for runners 18 and over.");
+    expect(ageCopy().refused).toBe(ageLine());
   });
 
   it("says each refusal in one sentence that names the fix", () => {
-    expect(AGE_COPY).toEqual({
+    expect(ageCopy()).toEqual({
       missing: "Enter your date of birth.",
       invalid: "Enter a real date.",
       year: "Check the year.",
@@ -91,12 +91,12 @@ describe("the words and the wire", () => {
   });
 
   it("names the header, the codes and a day-long cookie", () => {
-    expect(BIRTH_DATE_HEADER).toBe("x-birth-date");
+    expect(birthDateHeader()).toBe("x-birth-date");
     expect(AGE_CODES).toEqual({
       missing: "AGE_MISSING",
       refused: "AGE_REFUSED",
     });
-    expect(AGE_REFUSED_COOKIE).toBe("__Host-dialed_age_refused");
-    expect(AGE_REFUSED_SECONDS).toBe(86_400);
+    expect(ageRefusedCookie()).toBe("__Host-dialed_age_refused");
+    expect(ageRefusedSeconds()).toBe(86_400);
   });
 });

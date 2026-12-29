@@ -55,7 +55,7 @@ Ofcom's guidance sets two stages
   that Ofcom's guidance (3.9, 4.2, 4.11) does not allow a "not likely to
   be accessed" conclusion on an 18+ term and a date-of-birth prompt.
 - Sign-up is invite-only today (`src/lib/contracts/access.ts`
-  `IS_INVITE_ONLY`). An invite is not age assurance either, and it ends at
+  `isSignUpInviteOnly`). An invite is not age assurance either, and it ends at
   public launch.
 
 ## Stage 2: the child user condition

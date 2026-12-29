@@ -351,7 +351,7 @@ async function fetchTimeline(
     // undefined`, which `exactOptionalPropertyTypes` would reject.
     ...(isTimeZone(parsed.timezone) && { timeZone: parsed.timezone }),
   };
-  const observation = weatherObservationSchema.safeParse(mapped);
+  const observation = weatherObservationSchema().safeParse(mapped);
   if (!observation.success) {
     throw new WeatherUnavailableError(
       "invalid-shape",

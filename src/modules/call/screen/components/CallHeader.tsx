@@ -152,8 +152,8 @@ function EffortSegment({
         name="call-effort"
         legend={words.effort.text}
         isLegendHeading
-        options={effortSchema.options}
-        optionLabels={effortWords}
+        options={effortSchema().options}
+        optionLabels={effortWords()}
         optionStep="xs"
         layout="segmented"
         value={picked}

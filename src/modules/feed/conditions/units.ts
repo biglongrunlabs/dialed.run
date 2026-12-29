@@ -21,7 +21,7 @@ export async function unitsFor(
   database: DrizzleD1Database,
   userId: string | undefined,
 ): Promise<Units> {
-  if (userId === undefined) return defaultUnits;
+  if (userId === undefined) return defaultUnits();
 
   // By the profile's key: one row or none.
   const rows = await database
@@ -41,11 +41,11 @@ export async function unitsFor(
 export function unitsOf(
   row: { temp: unknown; distance: unknown } | undefined,
 ): Units {
-  if (row === undefined) return defaultUnits;
-  const temp = tempUnitSchema.safeParse(row.temp);
-  const distance = distanceUnitSchema.safeParse(row.distance);
+  if (row === undefined) return defaultUnits();
+  const temp = tempUnitSchema().safeParse(row.temp);
+  const distance = distanceUnitSchema().safeParse(row.distance);
   return {
-    temp: temp.success ? temp.data : defaultUnits.temp,
-    distance: distance.success ? distance.data : defaultUnits.distance,
+    temp: temp.success ? temp.data : defaultUnits().temp,
+    distance: distance.success ? distance.data : defaultUnits().distance,
   };
 }

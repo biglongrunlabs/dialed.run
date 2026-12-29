@@ -18,7 +18,7 @@ import {
   DeniedLinkError,
   withResolvedProduct,
 } from "../../src/modules/closet/service";
-import { isListedName } from "../../src/lib/contracts/profanity";
+import { isListedName, listedWords } from "../../src/lib/contracts/profanity";
 import { denyDomain } from "../../src/modules/safety/rules/denylist";
 import { resolveProduct } from "../../src/modules/products/service";
 import { addAccount } from "../feed/helpers";
@@ -827,7 +827,7 @@ describe("a listed word makes no shared row (design 232)", () => {
   it("saves a garment whose cleaned name is a listed phrase as typed, and makes no product", async () => {
     const userId = await runner(true);
     const name = "Blue Waffle | Shop";
-    expect(isListedName(name)).toBe(false);
+    expect(isListedName(name, listedWords())).toBe(false);
 
     const resolved = await withResolvedProduct(
       db(),
@@ -873,7 +873,7 @@ describe("a listed word makes no shared row (design 232)", () => {
     const userId = await runner(true);
     const itemId = await tapListRow(userId);
     const identity = { brand: "Ordinary", model: "Ordinary Blue Waffle" };
-    expect(isListedName(identity.model)).toBe(false);
+    expect(isListedName(identity.model, listedWords())).toBe(false);
 
     const named = await nameItem(db(), userId, itemId, identity);
 

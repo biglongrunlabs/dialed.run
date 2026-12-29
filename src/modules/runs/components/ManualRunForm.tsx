@@ -4,7 +4,7 @@ import type { z } from "zod";
 
 import type { DistanceUnit, effortSchema } from "../../../lib/contracts";
 import { effortWords } from "../../../lib/contracts/runs";
-import { metresPer, UNIT_NAMES } from "../../../lib/contracts/measures";
+import { metresPer, unitNames } from "../../../lib/contracts/measures";
 import { isOneOf } from "../../../lib/narrow";
 import {
   FlowStep,
@@ -23,7 +23,7 @@ import {
 } from "../../../ui";
 import { manualRunInput } from "../inputs";
 
-type Effort = z.infer<typeof effortSchema>;
+type Effort = z.infer<ReturnType<typeof effortSchema>>;
 
 const EFFORTS: readonly Effort[] = ["easy", "steady", "workout", "race"];
 
@@ -69,7 +69,7 @@ function labelsFor(unit: DistanceUnit) {
     durationS: "Minutes",
     distanceM: {
       shown: DISTANCE_LABELS[unit],
-      said: `Distance in ${UNIT_NAMES.distance[unit]}`,
+      said: `Distance in ${unitNames().distance[unit]}`,
     },
   };
 }
@@ -278,7 +278,7 @@ export function ManualRunForm({
             <option value="">Not set</option>
             {EFFORTS.map((value) => (
               <option key={value} value={value}>
-                {effortWords[value]}
+                {effortWords()[value]}
               </option>
             ))}
           </Select>

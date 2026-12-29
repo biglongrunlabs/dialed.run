@@ -196,7 +196,7 @@ in it. Before the deploy that binds `PUBLIC_PHOTOS`:
    [default cache behavior](https://developers.cloudflare.com/cache/concepts/default-cache-behavior/)),
    and a photo's key has none, so without the rule no photo is cached and
    the scanning tool sees none of them. The TTLs come from each object's
-   own `Cache-Control` (`PUBLIC_PHOTO_CACHE_CONTROL`), short enough that a
+   own `Cache-Control` (`publicPhotoCacheControl`), short enough that a
    retracted photo leaves the edge within the time the privacy policy
    promises; never set a TTL in the rule that overrides it. Check it after
    the first public kit: deployment plan §11, "Platform checks at the first

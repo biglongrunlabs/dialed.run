@@ -35,7 +35,7 @@ export async function onIfSignedIn(
   if (cause === "stay") return;
   const { signedIn } = await ask();
   if (!signedIn) return;
-  const parsed = returnPathSchema.safeParse(search.redirect);
+  const parsed = returnPathSchema().safeParse(search.redirect);
   redirect({
     href: parsed.success ? parsed.data : SIGNED_IN_LANDING,
     throw: true,

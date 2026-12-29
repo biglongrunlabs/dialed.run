@@ -85,7 +85,7 @@ function ledgerSchema() {
   );
   return z.object({
     rung: textUpTo(RUNG_MAX),
-    found: extractedProductSchema,
+    found: extractedProductSchema(),
     written: z.object(cells),
     // Absent on a ledger written before #2247, while no page has given a
     // value, or for an address too long.

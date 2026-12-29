@@ -25,7 +25,7 @@
 import { z } from "zod";
 
 import type { apiSignedInSchema } from "../../lib/contracts/api-v1/auth";
-import { ACCOUNT_CLOSED_CODE } from "../../lib/contracts/access";
+import { accountClosedCode } from "../../lib/contracts/access";
 import { ROW_ID_MAX } from "../../lib/ids";
 import { nowSeconds } from "../../lib/now";
 import { EMAIL_MAX_LENGTH, LAST_SECOND, textUpTo } from "../../lib/sized";
@@ -101,7 +101,7 @@ const BAD_CREDENTIALS_CODE = "INVALID_EMAIL_OR_PASSWORD";
 
 const REFUSALS: Readonly<Record<string, ForwardRefusal>> = {
   [`401 ${BAD_CREDENTIALS_CODE}`]: "CREDENTIALS_REFUSED",
-  [`403 ${ACCOUNT_CLOSED_CODE}`]: "ACCOUNT_UNAVAILABLE",
+  [`403 ${accountClosedCode()}`]: "ACCOUNT_UNAVAILABLE",
 };
 
 /**

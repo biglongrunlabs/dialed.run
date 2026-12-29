@@ -13,7 +13,7 @@ import {
   CONDITIONS_SOURCES,
   colorNames,
   strangerAudiences,
-  WORLD_AUDIENCE,
+  worldAudienceName,
   effortSources,
   garmentFabrics,
   garmentVisibilities,
@@ -29,7 +29,7 @@ import { GAVE_UP_KINDS } from "../lib/contracts/gave-up";
 import { REVIEW_SOURCES } from "../lib/contracts/hold-causes";
 import { RATE_LIMIT_KINDS } from "../lib/contracts/rate-limits";
 import { PRECIP_LEVELS } from "../lib/contracts/temperature";
-import { STORED_REPORT_REASONS } from "../lib/contracts/report-reasons";
+import { storedReportReasons } from "../lib/contracts/report-reasons";
 import {
   CORRECTION_FIELDS,
   CORRECTION_STATUSES,
@@ -60,18 +60,20 @@ import {
  * literals because a bound parameter cannot prove the index's condition.
  */
 export function sharedAudience(audience: SQLiteColumn): SQL {
-  const values = strangerAudiences.map((value) => `'${value}'`).join(", ");
+  const values = strangerAudiences()
+    .map((value) => `'${value}'`)
+    .join(", ");
   return sql`${audience} in (${sql.raw(values)})`;
 }
 
 /**
- * "Public on the open web": the entry's audience is `WORLD_AUDIENCE`
+ * "Public on the open web": the entry's audience is `worldAudienceName()`
  * (D-151). `entries_user_world_created` is partial on exactly this, and
  * the open-web rule (`worldVisibleEntry`) calls it, for the same reasons
  * as `sharedAudience` above.
  */
 export function worldAudience(audience: SQLiteColumn): SQL {
-  const literal = "'" + WORLD_AUDIENCE + "'";
+  const literal = "'" + worldAudienceName() + "'";
   return sql`${audience} = ${sql.raw(literal)}`;
 }
 
@@ -1720,7 +1722,7 @@ export const reports = /*#__PURE__*/ sqliteTable(
     // Read from the report sheets' tables (R-77, #413): W1's reasons and a
     // profile's (R55·214). Plain text in SQLite, so a new value needs no
     // migration.
-    reason: text("reason", { enum: STORED_REPORT_REASONS }).notNull(),
+    reason: text("reason", { enum: storedReportReasons() }).notNull(),
     note: text("note"),
     createdAt: integer("created_at").notNull(),
   },

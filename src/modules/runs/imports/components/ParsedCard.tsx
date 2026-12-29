@@ -7,7 +7,7 @@ import type { Units } from "../../../../lib/contracts";
 import { dayLabel, startAtTimeOfDay, timeOfDay } from "../../../../lib/dates";
 import { measuredLine, paceForms } from "../../../../lib/contracts/measures";
 import {
-  PRECIP_WORD,
+  precipWord,
   precipClassOf,
 } from "../../../../lib/contracts/temperature";
 import {
@@ -287,7 +287,10 @@ function conditionsWords(
     [
       [
         { kind: "temp", tempC: conditions.tempC, withLetter: true },
-        { kind: "word", word: PRECIP_WORD[precipClassOf(conditions.precipMm)] },
+        {
+          kind: "word",
+          word: precipWord()[precipClassOf(conditions.precipMm)],
+        },
       ],
       [{ kind: "temp", tempC: conditions.feelsLikeC, feels: "feels" }],
     ],
@@ -763,7 +766,7 @@ export function DuplicateCard({
                 { kind: "temp", tempC: conditions.tempC, withLetter: true },
                 {
                   kind: "word",
-                  word: PRECIP_WORD[precipClassOf(conditions.precipMm)],
+                  word: precipWord()[precipClassOf(conditions.precipMm)],
                 },
               ],
             ],

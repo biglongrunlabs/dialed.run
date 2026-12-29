@@ -17,7 +17,7 @@ import {
 import { coreDb, env } from "../../src/env";
 import type { Audience } from "../../src/lib/contracts";
 import { newUlid } from "../../src/lib/ids";
-import { PUBLIC_PHOTOS_ORIGIN } from "../../src/lib/public-photos";
+import { productionPhotosOrigin } from "../../src/lib/public-photos";
 import { publicRotation } from "../../src/modules/closet";
 import { worldVisibleEntry } from "../../src/modules/safety/rules";
 import {
@@ -429,7 +429,7 @@ describe("publicProfileRead: a public profile", () => {
     expect(read?.profile.kits[0]).not.toHaveProperty("photo");
     expect(read?.profile.kits[1]).toStrictEqual({
       entryId: withPhotos,
-      photo: `${PUBLIC_PHOTOS_ORIGIN}/first`,
+      photo: `${productionPhotosOrigin()}/first`,
       day: "Thu Oct 16",
       indoor: true,
       distance: { value: "3.1", unit: "mi", said: { unit: "miles" } },

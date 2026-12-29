@@ -13,8 +13,8 @@ import { entryPhotoKeyFor } from "../../src/lib/entry-photo-key";
 import { newUlid } from "../../src/lib/ids";
 import {
   newPublicPhotoKey,
-  PUBLIC_PHOTO_CACHE_CONTROL,
-  PUBLIC_PHOTOS_ORIGIN,
+  publicPhotoCacheControl,
+  productionPhotosOrigin,
   publicPhotoKeyOf,
   publicPhotoUrl,
 } from "../../src/lib/public-photos";
@@ -174,14 +174,14 @@ describe("the key", () => {
       expect(copy?.key.toLowerCase()).not.toContain(id.toLowerCase());
     }
     expect(await bucketKeys()).toStrictEqual([copy?.key]);
-    expect(publicPhotoUrl(PUBLIC_PHOTOS_ORIGIN, "abc")).toBe(
+    expect(publicPhotoUrl(productionPhotosOrigin(), "abc")).toBe(
       "https://photos.dialed.run/abc",
     );
   });
 
   it("is read back from a copy's URL, and from nothing else", () => {
     const key = newPublicPhotoKey();
-    const url = publicPhotoUrl(PUBLIC_PHOTOS_ORIGIN, key);
+    const url = publicPhotoUrl(productionPhotosOrigin(), key);
 
     expect(publicPhotoKeyOf(url)).toBe(key);
     expect(publicPhotoKeyOf(`${url}?from=share`)).toBe(key);
@@ -195,12 +195,12 @@ describe("the key", () => {
       `${url}/more`,
       `https://photos.dialed.run/x/${key}`,
       publicPhotoUrl(
-        PUBLIC_PHOTOS_ORIGIN,
+        productionPhotosOrigin(),
         key.toUpperCase().replace(/^./u, "A"),
       ),
-      publicPhotoUrl(PUBLIC_PHOTOS_ORIGIN, key.slice(1)),
-      publicPhotoUrl(PUBLIC_PHOTOS_ORIGIN, `${key}0`),
-      publicPhotoUrl(PUBLIC_PHOTOS_ORIGIN, `${key.slice(1)}g`),
+      publicPhotoUrl(productionPhotosOrigin(), key.slice(1)),
+      publicPhotoUrl(productionPhotosOrigin(), `${key}0`),
+      publicPhotoUrl(productionPhotosOrigin(), `${key.slice(1)}g`),
       `photos.dialed.run/${key}`,
       "a photo on someone's profile",
     ]) {
@@ -224,7 +224,7 @@ describe("copying", () => {
       contentType: "image/jpeg",
       cacheControl: "public, max-age=60",
     });
-    expect(PUBLIC_PHOTO_CACHE_CONTROL).toBe("public, max-age=60");
+    expect(publicPhotoCacheControl()).toBe("public, max-age=60");
     const [copy] = await copies();
     expect(copy).toMatchObject({
       key: "k1",
@@ -760,7 +760,7 @@ describe("the switch and the Worker's wiring", () => {
     expect(publicPhotosOrigin("")).toBeUndefined();
     expect(publicPhotosOrigin(undefined)).toBeUndefined();
     // The test pool's config sets it, as production's does.
-    expect(env.PUBLIC_PHOTOS_ORIGIN).toBe(PUBLIC_PHOTOS_ORIGIN);
+    expect(env.PUBLIC_PHOTOS_ORIGIN).toBe(productionPhotosOrigin());
   });
 
   it("copies from the photos to the public bucket, with fresh keys and Sentry", () => {

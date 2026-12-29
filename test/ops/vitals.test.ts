@@ -38,7 +38,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const parse = (value: unknown) => vitalsPayloadSchema.safeParse(value);
+const parse = (value: unknown) => vitalsPayloadSchema().safeParse(value);
 
 /**
 Whether the beacon with these fields changed would be accepted.
@@ -195,7 +195,7 @@ describe("vitalsPayloadSchema", () => {
 
 describe("toDataPoints", () => {
   it("writes one data point per metric, indexed by route, in the dataset's layout", () => {
-    const parsed = vitalsPayloadSchema.parse(
+    const parsed = vitalsPayloadSchema().parse(
       payload({
         device: "wide",
         navigationType: "soft",
