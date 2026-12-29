@@ -16,6 +16,7 @@ import {
   DRAWN_ONLY,
   MARKS,
   marksIn,
+  PRECIP_CLASSES,
   UNIT_KEY_SETS,
 } from "../../eslint/measures-door";
 import * as measures from "../../src/lib/contracts/measures";
@@ -38,7 +39,11 @@ import {
   wholeDistanceForms,
   worksAtForms,
 } from "../../src/lib/contracts/measures";
-import { bandLabel, formatTemp } from "../../src/lib/contracts/temperature";
+import {
+  bandLabel,
+  formatTemp,
+  PRECIP_LEVELS,
+} from "../../src/lib/contracts/temperature";
 import {
   distanceUnitSchema,
   tempUnitSchema,
@@ -57,10 +62,11 @@ const AT = "src/modules/feed/following/follows.ts";
 const AT_TSX = "src/modules/feed/following/components/OwnProfile.tsx";
 
 /**
-The probes' shared head. The unit types are written out, not imported:
+The probes' shared head. The unit types and the rain class are written out, not imported:
 Stryker rewrites `profile.ts` in its sandbox, where a planted mutant widens
 `"mi" | "km"`, and a probe typed off it reads no unit key. The pin on
-`UNIT_KEY_SETS` below ties the rule's keys to the schemas instead.
+`UNIT_KEY_SETS` below, and the one on `PRECIP_CLASSES`, tie the rule's keys
+to their sources instead.
 */
 function headFor(up: string): string {
   return `
@@ -71,9 +77,10 @@ import {
   formatWind,
   measuredLine,
 } from "${up}lib/contracts/measures";
-import { bandLabel, formatTemp } from "${up}lib/contracts/temperature";
+import { bandLabel, formatTemp, PRECIP_WORD } from "${up}lib/contracts/temperature";
 type DistanceUnit = "mi" | "km";
 type TempUnit = "f" | "c";
+type PrecipClass = "dry" | "damp" | "wet";
 interface Units {
   temp: TempUnit;
   distance: DistanceUnit;
@@ -86,6 +93,9 @@ declare const unit: DistanceUnit;
 declare const temp: TempUnit;
 declare const units: Units;
 declare const ok: boolean;
+declare const precip: PrecipClass;
+declare const band: { precip: PrecipClass } | undefined;
+declare function precipOf(precipMm: number): PrecipClass;
 declare const run: { distanceM: number; conditions?: { tempC: number } };
 declare function sql(parts: TemplateStringsArray, ...values: unknown[]): unknown;
 declare function use(...values: unknown[]): void;
@@ -304,6 +314,73 @@ use(formatPace());`;
   });
 });
 
+describe("F: a rain class printed raw", () => {
+  it("fails one in a template, from a name, a field or a call", async () => {
+    const body = `
+use(\`and \${precip}\`);
+use(\`and \${band?.precip ?? "dry"}\`);
+use(\`and \${precipOf(3)}\`);
+use(\`and \${ok ? precip : "dry"}\`);
+use(\`and \${precip.toUpperCase()}\`);`;
+    expect(await hitsIn(body)).toStrictEqual([
+      { id: "precip", line: 2 },
+      { id: "precip", line: 3 },
+      { id: "precip", line: 4 },
+      { id: "precip", line: 5 },
+      { id: "precip", line: 6 },
+    ]);
+  });
+
+  it("fails one drawn as a JSX child", async () => {
+    const body = [
+      "export const Named = () => <p>{precip}</p>;",
+      "export const Called = () => <p>{precipOf(3)}</p>;",
+    ].join("\n");
+    expect(await hitsIn(body, AT_TSX)).toStrictEqual([
+      { id: "precip", line: 1 },
+      { id: "precip", line: 2 },
+    ]);
+  });
+
+  it("fails one handed to measuredLine as a word, written out or by name", async () => {
+    const body = `
+use(measuredLine([[{ kind: "word", word: precipOf(3) }]], units));
+use(measuredLine([[{ kind: "word", word: band?.precip ?? "dry" }]], units));
+const word = precipOf(3);
+use(measuredLine([[{ kind: "word", word } as const]], units));`;
+    expect(await hitsIn(body)).toStrictEqual([
+      { id: "precip", line: 2 },
+      { id: "precip", line: 3 },
+      { id: "precip", line: 5 },
+    ]);
+  });
+
+  it("passes the class's word, and a class compared, kept or used as a key", async () => {
+    const body = `
+use(\`and \${PRECIP_WORD[precip]}\`);
+use(measuredLine([[{ kind: "word", word: PRECIP_WORD[precipOf(3)] }]], units));
+use(precip === "wet" ? "umbrella" : "none");
+use({ precip, moisture: precipOf(3), [precip]: 1 });
+use({ kind: "sky", word: precip }, { word: precip });
+use(precipOf(3));`;
+    expect(await hitsIn(body)).toStrictEqual([]);
+  });
+
+  it("passes a word of another set that shares some of the classes", async () => {
+    const body = `
+declare const sky: "dry" | "damp" | "rain";
+use(\`and \${sky}\`);`;
+    expect(await hitsIn(body)).toStrictEqual([]);
+  });
+
+  it("passes one a board draws on purpose, with the reason on the line before", async () => {
+    const body = `
+// measures-door -- the board draws the class itself here
+use(\`and \${precip}\`);`;
+    expect(await hitsIn(body)).toStrictEqual([]);
+  });
+});
+
 describe("the opt-out", () => {
   it("passes a measure with a reason on the line before, or before its statement", async () => {
     const body = `
@@ -449,6 +526,12 @@ describe("the unit keys are the schemas'", () => {
       new Set(distanceUnitSchema().options),
       new Set(tempUnitSchema().options),
     ]);
+  });
+});
+
+describe("the rain classes are the contract's", () => {
+  it("holds each class, and no others", () => {
+    expect(PRECIP_CLASSES).toStrictEqual(new Set(PRECIP_LEVELS));
   });
 });
 

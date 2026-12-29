@@ -33,6 +33,7 @@ import { weatherObservations } from "../../src/db/schema-weather";
 import { newUlid } from "../../src/lib/ids";
 import { nowSeconds } from "../../src/lib/now";
 import { accountEmail, storageStateFor } from "../support/accounts";
+import { clearRunner } from "../support/clear-runner";
 import { expect, hydrated, scene, test } from "../support/demo";
 import { withLocalDb } from "../support/local-db";
 import { insertObservation } from "../../test/weather-rows";
@@ -68,6 +69,7 @@ async function pickOnA3(
 
 test("make a kit and a profile public, see them as a stranger, take the kit back", async ({
   page,
+  afterwards,
 }, testInfo) => {
   testInfo.setTimeout(150_000);
 
@@ -85,6 +87,7 @@ test("make a kit and a profile public, see them as a stranger, take the kit back
       .where(eq(user.email, email))
       .limit(1);
     if (!row) throw new Error("signup did not create a user row");
+    afterwards(() => clearRunner(row.id));
     const [profile] = await core
       .select({ username: userProfiles.username })
       .from(userProfiles)

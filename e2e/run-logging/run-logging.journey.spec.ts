@@ -31,8 +31,6 @@
  * Deliberately excluded: Strava OAuth (no credentials, and the connect flow
  * redirects off-app so it can't be recorded).
  */
-import { eq } from "drizzle-orm";
-
 import { notifications } from "../../src/db/schema-core";
 import { clockLabel, timeOfDay } from "../../src/lib/dates";
 import { newUlid } from "../../src/lib/ids";
@@ -49,6 +47,7 @@ import {
 import type { Seeded } from "../conformance/logging-fixtures";
 import { storageStateFor } from "../support/accounts";
 import { DESK, PHONE, bar, launcher } from "../support/bars";
+import { clearRunner } from "../support/clear-runner";
 import { expect, scene, test } from "../support/demo";
 import { withLocalDb } from "../support/local-db";
 
@@ -153,9 +152,9 @@ test("log a run: read a file in place, pick the kit, note it, enter one by hand"
   afterwards(async () => {
     await unseed(seeded);
     await unseedObservations(observations);
-    await withLocalDb(async ({ core }) => {
-      await core.delete(notifications).where(eq(notifications.id, reminderId));
-    });
+    // The run entered by hand and the kit logged on the screens, whose ids
+    // no fixture knows, and the reminder.
+    await clearRunner(seeded.userId);
   });
 
   await withLocalDb(async ({ core }) => {

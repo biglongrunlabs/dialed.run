@@ -148,26 +148,29 @@ export async function observationsForRuns(
  * Cells per read in `observationsAtCells`: three bound parameters each,
  * under D1's hundred, with room to spare.
  */
-export const CELLS_PER_ROW_READ = 20;
+const CELLS_PER_ROW_READ = 20;
 
 /**
  * The cached real observations at exactly these cells, as stored rows, for
  * `conditionsForRuns`, which needs each row's own key and zone. In no
  * particular order, and a cell nothing was fetched for is absent: the caller
- * matches by key.
+ * matches by key. Runs that share a cell and hour ask for it once.
  */
 export async function observationsAtCells(
   keys: readonly CacheKey[],
 ): Promise<ObservationRow[]> {
   const db = weatherDb();
   const found: ObservationRow[] = [];
-  for (const chunk of chunked(keys, CELLS_PER_ROW_READ)) {
-    const cells = chunk.map((key) => matchesKey(key));
+  const byCell = new Map(
+    keys.map((key) => [keyString(key.latR, key.lngR, key.hourBucket), key]),
+  );
+  const cells = Array.from(byCell.values(), (key) => matchesKey(key));
+  for (const chunk of chunked(cells, CELLS_PER_ROW_READ)) {
     found.push(
       ...(await db
         .select()
         .from(weatherObservations)
-        .where(or(...cells))),
+        .where(or(...chunk))),
     );
   }
   return found;

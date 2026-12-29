@@ -3,10 +3,17 @@ import { inArray } from "drizzle-orm";
 import { cronCheckpoints } from "../../../db/schema-core";
 import { coreDb, env } from "../../../env";
 import { nowSeconds } from "../../../lib/now";
+import { claimLimit } from "../limits";
+import {
+  captureException,
+  captureReport,
+  sentryEnvironmentFor,
+} from "../sentry";
 import { cronPeriods, type CronName } from "./crons";
 import { isOperator } from "./desk";
 import {
   deploymentConfig,
+  doesFailHealth,
   isNamedByDigest,
   type DeploymentValue,
 } from "./deployment-config";
@@ -66,12 +73,16 @@ function configStatus(): Record<string, "set" | "missing"> {
 }
 
 /**
- * The missing values a production deployment cannot do without, which a
- * binding check would never notice (`failsHealth`, `deployment-config.ts`).
+ * The missing values this deployment cannot do without, which a binding
+ * check would never notice (`doesFailHealth`, `deployment-config.ts`).
  */
 function missingConfig(): string[] {
+  const isProduction =
+    sentryEnvironmentFor(env.BETTER_AUTH_URL) === "production";
   return deploymentConfig
-    .filter((value) => value.failsHealth && !isSet(value.name))
+    .filter(
+      (value) => doesFailHealth(value, isProduction) && !isSet(value.name),
+    )
     .map((value) => value.name);
 }
 
@@ -179,17 +190,76 @@ export async function checkHealth(): Promise<HealthReport> {
 }
 
 /**
+ * Tell the owner which values are missing, by name and never by value
+ * (#2441). The answer cannot: a stranger is not told why, and the smoke
+ * test's log is public. Sent wherever health fails for one, not in
+ * production alone, because a deployment without `BETTER_AUTH_URL` does
+ * not count as production.
+ *
+ * Anyone may ask for `/api/health`, so one version reports one set of
+ * names at most once an hour, by a count every isolate shares. When the
+ * count cannot be made, the names go to the Worker's own log.
+ */
+async function reportMissing(report: HealthReport): Promise<void> {
+  if (report.missing.length === 0) return;
+  const names = report.missing.join(", ");
+  const error = new Error(
+    `Settings this deployment needs are missing: ${names}`,
+  );
+  const context = { surface: "health", version: report.version };
+  try {
+    const claim = await claimLimit(
+      coreDb(),
+      "health-missing",
+      `${report.version} ${names}`,
+      report.at,
+    );
+    if (!claim.isAllowed) return;
+  } catch {
+    console.error("[health-missing]", context, error);
+    return;
+  }
+  captureReport(error, {
+    context,
+    tags: {},
+    fingerprint: ["health-missing", names],
+  });
+}
+
+/**
+ * Who is asking, and whether auth could say. Auth does not start without
+ * its own settings, and those are among what health reports, so its
+ * failure is an unhealthy answer rather than the end of the request.
+ */
+async function viewerFrom(
+  ask: () => Promise<string | undefined>,
+): Promise<{ readonly id: string | undefined; readonly isAuthUp: boolean }> {
+  try {
+    return { id: await ask(), isAuthUp: true };
+  } catch (error) {
+    captureException(error, { surface: "health" });
+    return { id: undefined, isAuthUp: false };
+  }
+}
+
+/**
  * `/api/health`'s answer, 200 when healthy and 503 when not, for anyone.
  * Only an operator (the Desk's question, `isOperator`) is told why: the
  * checks, the missing configuration, the stopped crons and every
- * deployment value's line. A stranger gets `ok`, `version` and `at`.
+ * deployment value's line. A stranger gets `ok`, `version` and `at`, and
+ * so does everyone while auth cannot say who is asking.
  */
-export async function healthResponse(viewerId: string): Promise<Response> {
+export async function healthResponse(
+  askViewer: () => Promise<string | undefined>,
+): Promise<Response> {
+  const viewer = await viewerFrom(askViewer);
   const report = await checkHealth();
-  const status = report.ok ? 200 : 503;
-  if (isOperator(viewerId)) return Response.json(report, { status });
+  await reportMissing(report);
+  const isHealthy = report.ok && viewer.isAuthUp;
+  const status = isHealthy ? 200 : 503;
+  if (isOperator(viewer.id)) return Response.json(report, { status });
   const answer: PublicHealth = {
-    ok: report.ok,
+    ok: isHealthy,
     version: report.version,
     at: report.at,
   };

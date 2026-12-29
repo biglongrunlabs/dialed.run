@@ -63,26 +63,40 @@ final class FeedPlaceScreenTests: XCTestCase {
 
   @MainActor
   func testANoticeWaitsUntilItsPlaceIsInView() {
-    checkANoticeWaits()
+    let page = openFeed("feedDrops")
+    checkTheNoticeWaits(on: page)
+    checkTheNoticeGoes(on: page)
   }
 
   @MainActor
   func testAtTheLargestTextANoticeWaitsUntilItsPlaceIsInView() {
-    checkANoticeWaits(size: "UICTContentSizeCategoryAccessibilityXXXL")
+    checkTheNoticeWaits(on: openFeed("feedDrops", size: "UICTContentSizeCategoryAccessibilityXXXL"))
   }
 
-  /// The feed cannot be read again, and then it can. Down the feed neither
-  /// moves the run being read, and the notice comes and goes on the way back up.
   @MainActor
-  private func checkANoticeWaits(size: String? = nil) {
-    let page = openFeed("feedDrops", size: size)
-    let reading = page.piece("@mark_t")
-    checkNothingMoves(over: reading, on: page)
+  func testAtTheLargestTextTheNoticeGoesOnceTheFeedIsRead() {
+    let page = openFeed("feedDrops", size: "UICTContentSizeCategoryAccessibilityXXXL")
+    closeTheReport(of: "@dana_k", on: page)
+    page.goUp(to: page.dropped)
+    expect(page.dropped, "the notice")
+    checkTheNoticeGoes(on: page)
+  }
+
+  /// The feed cannot be read again. Down the feed that does not move the run
+  /// being read, and the notice comes on the way back up.
+  @MainActor
+  private func checkTheNoticeWaits(on page: AppPage) {
+    checkNothingMoves(over: page.piece("@mark_t"), on: page)
     page.goUp(to: page.dropped)
     keepScreenshot(of: page.app, "feed, the notice on the way back")
     expect(page.dropped, "the notice")
+  }
 
-    checkNothingMoves(over: reading, on: page)
+  /// The feed can be read again, with the notice up. Down the feed that does
+  /// not move the run being read either, and at the top the notice is gone.
+  @MainActor
+  private func checkTheNoticeGoes(on page: AppPage) {
+    checkNothingMoves(over: page.piece("@mark_t"), on: page)
     page.goUp(to: page.button("Find a runner, opens the web"))
     XCTAssertFalse(page.dropped.exists, "the notice, gone")
   }
