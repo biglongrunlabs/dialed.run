@@ -99,18 +99,13 @@ export async function banUser(
   // The closure's time: its email's key and generation name it (#1417).
   bannedAt = nowSeconds(),
 ): Promise<void> {
-  // The runner's reporters are told it went (C8, D-132), read before the
-  // batch — unless it is suspected CSAM, which tells nobody (D-70). An
+  // The runner's reporters are told it went (C8, D-132), found as the
+  // batch runs — unless it is suspected CSAM, which tells nobody (D-70). An
   // age closure tells them too (owner, 2026-11-27).
   const told =
     input.rule === "suspected_csam"
       ? []
-      : await reporterNotices(
-          primaryCoreDb(),
-          "profile",
-          input.userId,
-          "removed",
-        );
+      : [reporterNotices(primaryCoreDb(), "profile", input.userId, "removed")];
   // The follow rows on others' bells that name them go with the ban: the
   // handle is out of everyone's sight from now on.
   const profile = await firstRowWhere(
