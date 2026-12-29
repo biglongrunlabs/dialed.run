@@ -26,7 +26,7 @@ import {
 import { APPEAL_ADDRESS, CONTACT_ADDRESS } from "../../lib/contracts/contact";
 import { outboxBehindSentence } from "../../lib/copy";
 import { counted } from "../../lib/counted";
-import { clockLabel, longMonthDayLabel, UTC } from "../../lib/dates";
+import { clockLabel, longMonthDayLabel, utc } from "../../lib/dates";
 import { EXPORT_LINK_DAYS } from "../../lib/contracts/data-export";
 import { ACCESS_CONFIRM_HOURS } from "../../lib/contracts/access";
 import {
@@ -288,7 +288,7 @@ function aboutSentence(about: RemovalReceipt["about"], origin: string): string {
  * operators' emails keep `utcMinute`.
  */
 function receiptDue(epochSeconds: number): string {
-  return `${longMonthDayLabel(epochSeconds, UTC)} at ${clockLabel(epochSeconds, UTC)} UTC`;
+  return `${longMonthDayLabel(epochSeconds, utc())} at ${clockLabel(epochSeconds, utc())} UTC`;
 }
 
 function utcMinute(epochSeconds: number): string {

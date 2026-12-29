@@ -23,7 +23,7 @@ import {
 import { coreDb, env, type PrimaryCoreDb, primaryCoreDb } from "../../../env";
 import { chunked, IN_LIST_CHUNK } from "../../../lib/chunked";
 import type { GaveUpKind } from "../../../lib/contracts/gave-up";
-import { clockLabel, monthDayLabel, UTC } from "../../../lib/dates";
+import { clockLabel, monthDayLabel, utc } from "../../../lib/dates";
 import { changedSinceLoaded } from "../../../lib/seen-revision";
 import { heldDelete, didTakeAsShown } from "../../../lib/sql/held-delete";
 import { firstColumnWhere, firstRowWhere } from "../../../lib/sql/keyed-read";
@@ -115,7 +115,7 @@ export function doingOf(
     case "weather": {
       const run = facts.runs.get(row.subjectId);
       if (run === undefined) return "Fetch weather for a run that is gone";
-      const at = `${monthDayLabel(run.startedAt, UTC)} · ${clockLabel(run.startedAt, UTC)}`;
+      const at = `${monthDayLabel(run.startedAt, utc())} · ${clockLabel(run.startedAt, utc())}`;
       return `Fetch weather for ${who(run.handle)}'s run, ${at}`;
     }
     case "import": {

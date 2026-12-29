@@ -33,7 +33,7 @@
  * **Every label here takes its zone as a required argument** (#1842). A
  * call that named none drew the day in UTC, and nothing said so: #1609's
  * line dated a Saturday evening run on Sunday. A caller that means UTC (the
- * Desk, an operator's email) says so with `UTC`.
+ * Desk, an operator's email) says so with `utc()`.
  *
  * A formatter is built per call rather than cached per zone. A cache would
  * be a branch whose miss produces the same text as its hit — a mutant no
@@ -67,14 +67,16 @@ export function isTimeZone(value: unknown): value is string {
 
 /**
  * UTC, for a caller that means it: the Desk's clock, an operator's email.
- * One constant, not the text at each call: a zone `Intl` refuses reads as
+ * One function, not the text at each call: a zone `Intl` refuses reads as
  * UTC, so a misspelling there would draw the right day and no test could
  * tell.
  */
-export const UTC = "UTC";
+export function utc(): string {
+  return "UTC";
+}
 
 function zoneOf(timeZone: string | undefined): string {
-  return isTimeZone(timeZone) ? timeZone : UTC;
+  return isTimeZone(timeZone) ? timeZone : utc();
 }
 
 function part(
@@ -356,7 +358,7 @@ export function startOfDayAfter(
   const [year = 0, month = 1, date = 1] = day.split("-").map(Number);
   const nextMidnightUtc = Date.UTC(year, month - 1, date + 1) / 1000;
   // The day after `day`, read in the zone its midnight was made in.
-  const next = isoCalendarDay(nextMidnightUtc, UTC);
+  const next = isoCalendarDay(nextMidnightUtc, utc());
   let at = nextMidnightUtc - ZONE_REACH_S;
   while (isoCalendarDay(at, timeZone) < next) at += QUARTER_HOUR_S;
   return at;
@@ -478,7 +480,7 @@ function clockZoneOf(viewer: ViewerZone | undefined): string | undefined {
  * day alone rarely moves with the zone (owner, 2026-11-05).
  */
 function markedIfUtc(label: string, timeZone: string | undefined): string {
-  return zoneOf(timeZone) === UTC ? `${label} UTC` : label;
+  return zoneOf(timeZone) === utc() ? `${label} UTC` : label;
 }
 
 /**

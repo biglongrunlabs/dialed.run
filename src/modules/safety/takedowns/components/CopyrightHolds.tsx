@@ -4,7 +4,7 @@ import type { JSX, ReactNode } from "react";
 import type { z } from "zod";
 
 import { isoDayOf } from "../../../../lib/contracts/age";
-import { monthDayLabel, UTC } from "../../../../lib/dates";
+import { monthDayLabel, utc } from "../../../../lib/dates";
 import { nowSeconds } from "../../../../lib/now";
 import {
   Bracketed,
@@ -107,12 +107,12 @@ Where the hold stands, in a line: what the sweep will do, and when.
 */
 export function holdState(hold: CopyrightHoldSummary): string {
   if (hold.courtActionAt !== null) {
-    return `court action ${monthDayLabel(hold.courtActionAt, UTC)}: held until the case is over`;
+    return `court action ${monthDayLabel(hold.courtActionAt, utc())}: held until the case is over`;
   }
   if (hold.restoreAt !== null) {
-    return `counter-notice received: back ${monthDayLabel(hold.restoreAt, UTC)}`;
+    return `counter-notice received: back ${monthDayLabel(hold.restoreAt, utc())}`;
   }
-  return `no counter-notice: deleted ${monthDayLabel(hold.purgeAt, UTC)}`;
+  return `no counter-notice: deleted ${monthDayLabel(hold.purgeAt, utc())}`;
 }
 
 const COUNTER_NOTICE: Readonly<
@@ -292,7 +292,7 @@ function HoldFacts({
         }}
         date={{
           part: "hidden-at",
-          label: `Hidden ${monthDayLabel(held.hiddenAt, UTC)}`,
+          label: `Hidden ${monthDayLabel(held.hiddenAt, utc())}`,
         }}
       />
       <span className="flex flex-col gap-1">

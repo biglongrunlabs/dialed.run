@@ -20,12 +20,13 @@ included, takes `timeZone: string | undefined`. Leaving it out is now a type
 error. Passing `undefined` still means "none known, read as UTC", because a
 runner may have no zone yet.
 
-**A caller that means UTC passes `UTC`,** a constant `lib/dates` exports: 36
+**A caller that means UTC passes `utc()`,** which `lib/dates` exports (a
+function, since a mutated file builds nothing at module scope, design 373): 36
 calls on the Desk and in the operators' and the removal receipt's emails.
 What they draw does not change. The issue suggested the text `"UTC"` at each
 call. A zone `Intl` refuses is read as UTC, so a misspelt text would draw the
 right day and no test could tell: each call would also hold a mutant nothing
-can kill. With one constant, which the fallback reads too, a wrong value
+can kill. With one function, which the fallback reads too, a wrong value
 fails the suite.
 
 **Find a runner reads the month on the viewer's clock.** The time is when the

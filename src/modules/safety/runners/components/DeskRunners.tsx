@@ -5,7 +5,7 @@ import type { JSX } from "react";
 import { z } from "zod";
 
 import { DELETION_GRACE_S } from "../../../../lib/contracts/garments";
-import { monthDayLabel, proseDayLabel, UTC } from "../../../../lib/dates";
+import { monthDayLabel, proseDayLabel, utc } from "../../../../lib/dates";
 import { keysOf } from "../../../../lib/narrow";
 import { textUpTo } from "../../../../lib/sized";
 import {
@@ -559,7 +559,7 @@ function CloseAccountPanel({
           still there if the submit fails. Desk days are UTC. */}
       {rule === "under_18" ? (
         <p className="m-0 text-small">
-          {`Closing for age also deletes the account on ${proseDayLabel(now + DELETION_GRACE_S, UTC)}. No link is sent.`}
+          {`Closing for age also deletes the account on ${proseDayLabel(now + DELETION_GRACE_S, utc())}. No link is sent.`}
         </p>
       ) : undefined}
     </DeskForm>
@@ -614,7 +614,7 @@ function FlaggedPanel({
           Flagged
         </Mono>
       </h2>
-      <p className="text-body">{`A takedown of an image they posted was upheld on ${monthDayLabel(flaggedAt, UTC)}. Nothing has happened to the account. Keep it, or ban it below.`}</p>
+      <p className="text-body">{`A takedown of an image they posted was upheld on ${monthDayLabel(flaggedAt, utc())}. Nothing has happened to the account. Keep it, or ban it below.`}</p>
       <button
         type="button"
         {...inFlight(control.pending)}

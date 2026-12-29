@@ -15,7 +15,7 @@ import {
   userProfiles,
 } from "../../../db/schema-core";
 import { coreDb } from "../../../env";
-import { calendarDay, UTC } from "../../../lib/dates";
+import { calendarDay, utc } from "../../../lib/dates";
 import { nowSeconds } from "../../../lib/now";
 import { maskedAddress } from "../../email";
 import { waitingCorrectionsCountOf } from "../../products";
@@ -337,7 +337,7 @@ export async function deskToday(viewerId: string): Promise<DeskToday> {
   const at = counts.digestUnconfirmedAt;
   // Only on the day the digest skipped someone: tomorrow's tries again.
   const isToday =
-    at !== undefined && calendarDay(at, UTC) === calendarDay(asOf, UTC);
+    at !== undefined && calendarDay(at, utc()) === calendarDay(asOf, utc());
   return {
     counts,
     asOf,
