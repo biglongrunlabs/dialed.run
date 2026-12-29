@@ -1,9 +1,9 @@
 /**
- * CI's screen tests are split over two runners (design 375), and
- * `ios/scripts/screen-part` says which runs what. The first part runs the
- * suites it names and the second skips the ones it names, so each suite runs
- * once when the two name the same ones. What is checked is that they do, and
- * that what they name is half of the screen suites in the tree.
+ * CI's screen tests are split over three runners (design 375), and
+ * `ios/scripts/screen-part` says which runs what. The first two parts run the
+ * suites they name and the last skips the ones it names, so each suite runs
+ * once when the last names what the others do. What is checked is that it
+ * does, and that each part has a third of the screen suites in the tree.
  *
  * In the `node` project because it runs a shell.
  */
@@ -30,6 +30,16 @@ function part(name: string) {
   return { status, lines: stdout.split("\n").filter(Boolean) };
 }
 
+/**
+The suites a part names, each after the flag that part gives xcodebuild.
+*/
+function named(name: string, flag: string): readonly string[] {
+  const { lines } = part(name);
+  const prefix = `${flag}:DialedUITests/`;
+  expect(lines.filter((line) => !line.startsWith(prefix))).toStrictEqual([]);
+  return lines.map((line) => line.slice(prefix.length));
+}
+
 function suitesOf(file: string): readonly string[] {
   const suites = readFileSync(file, "utf8").matchAll(SUITE);
   return Array.from(suites, (match) => match[1] ?? "");
@@ -49,21 +59,21 @@ function screenSuites(): ReadonlySet<string> {
   return new Set(suites.filter((suite) => !skipped.has(suite)));
 }
 
-describe("the two halves of CI's screen tests", () => {
+describe("the three parts of CI's screen tests", () => {
   it("run every screen suite once between them", () => {
     const suites = screenSuites();
-    const named = part("1").lines.map((line) =>
-      line.replace("-only-testing:DialedUITests/", ""),
-    );
-    expect(named.filter((suite) => !suites.has(suite))).toStrictEqual([]);
-    expect(new Set(named).size).toBe(Math.ceil(suites.size / 2));
-    expect(part("2").lines).toStrictEqual(
-      named.map((suite) => `-skip-testing:DialedUITests/${suite}`),
-    );
+    const first = named("1", "-only-testing");
+    const second = named("2", "-only-testing");
+    const both = [...first, ...second];
+    expect(both.filter((suite) => !suites.has(suite))).toStrictEqual([]);
+    expect(new Set(both).size).toBe(both.length);
+    expect(first).toHaveLength(Math.floor(suites.size / 3));
+    expect(second).toHaveLength(Math.ceil(suites.size / 3));
+    expect(new Set(named("3", "-skip-testing"))).toStrictEqual(new Set(both));
   });
 
-  it("are both run by ios.yml, and there is no third", () => {
-    expect(readFileSync(WORKFLOW, "utf8")).toContain("part: [1, 2]");
-    expect(part("3").status).toBe(3);
+  it("are all run by ios.yml, and there is no fourth", () => {
+    expect(readFileSync(WORKFLOW, "utf8")).toContain("part: [1, 2, 3]");
+    expect(part("4").status).toBe(3);
   });
 });

@@ -1,0 +1,49 @@
+#!/bin/sh
+# shellcheck source-path=SCRIPTDIR
+# Turns off what a new simulator runs beside the app:
+#   quiet-simulator <udid>          before its first boot: writes the services
+#                                   it leaves off, which it reads as it starts
+#   quiet-simulator --check <udid>  once booted: how many are off. Exit 1 when
+#                                   none is, since it then runs all of them
+# A new simulator starts some 200 processes that index, sync and draw widgets
+# and the wallpaper, and they share the processor with the tests. The names in
+# lib/simulator-services-off.txt are from simslim's list
+# (github.com/MobAI-App/simslim, MIT, Copyright (c) 2026 Interlap), without
+# Health's, the photo library's and accessibility's, which the app or its
+# tests may use. SIM_STATE_DIR is where CoreSimulator keeps each simulator's
+# launchd state; a test gives its own.
+set -eu
+# shellcheck source=lib/toolchain.sh
+. "$(dirname -- "$0")/lib/toolchain.sh"
+
+usage() {
+  echo "usage: quiet-simulator [--check] <udid>" >&2
+  exit 3
+}
+
+check=false
+if [ "${1:-}" = --check ]; then
+  check=true
+  shift
+fi
+[ "$#" -eq 1 ] && [ -n "$1" ] || usage
+udid=$1
+
+if [ "$check" = true ]; then
+  off=$(xcrun simctl spawn "$udid" launchctl print-disabled system | grep -c '=> disabled') || true
+  echo "quiet-simulator: ${off:-0} services off"
+  [ "${off:-0}" -gt 0 ]
+  exit
+fi
+
+names="$IOS_DIR/scripts/lib/simulator-services-off.txt"
+state="${SIM_STATE_DIR:-/private/var/tmp}/com.apple.CoreSimulator.SimDevice.$udid"
+mkdir -p "$state"
+chmod 700 "$state"
+{
+  echo '<?xml version="1.0" encoding="UTF-8"?>'
+  echo '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">'
+  echo '<plist version="1.0"><dict>'
+  sed -n 's|^\([A-Za-z0-9._-]\{1,\}\)$|<key>\1</key><true/>|p' "$names"
+  echo '</dict></plist>'
+} >"$state/disabled.plist"
