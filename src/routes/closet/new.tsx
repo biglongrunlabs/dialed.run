@@ -28,8 +28,8 @@ import {
 export const Route = createFileRoute("/closet/new")({
   // D-102's name for the page, in round 30 #4b's words.
   staticData: { savedPage: "Add a piece" },
-  loader: async ({ location }) => {
-    await requireSession(location);
+  beforeLoad: ({ location }) => requireSession(location),
+  loader: async () => {
     // F at the desk's rail card (round 26 #10, task 128 · SAF-18).
     // The drafts waiting, which "Paste several links" names (390.1).
     const [nearby, units, bell, zone, drafts] = await Promise.all([

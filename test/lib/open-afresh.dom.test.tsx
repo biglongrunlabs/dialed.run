@@ -4,11 +4,18 @@ import {
   ACCOUNT_CHANGED_KEY,
   onAccountNews,
   openAfresh,
+  reloadWhenPutBack,
 } from "../../src/lib/browser/open-afresh";
+import {
+  CARRIED_EMAIL_KEY,
+  writeCarriedEmail,
+} from "../../src/lib/browser/carried-email";
 import { SESSION_OWNER_KEY } from "../../src/lib/browser/session-memo";
 
 afterEach(() => {
   localStorage.clear();
+  sessionStorage.clear();
+  document.documentElement.hidden = false;
   vi.restoreAllMocks();
 });
 
@@ -38,6 +45,13 @@ describe("openAfresh", () => {
     expect(load.mock.calls).toEqual([["/feed"], ["/"]]);
     expect(told).toEqual([expect.any(String), expect.any(String)]);
     expect(told[0]).not.toBe(told[1]);
+  });
+
+  it("drops the address kept for log-in", () => {
+    watchLoads();
+    writeCarriedEmail("dana.k@hey.com");
+    void openAfresh("/");
+    expect(sessionStorage.getItem(CARRIED_EMAIL_KEY)).toBeNull();
   });
 
   it("loads the page when storage is refused", () => {
@@ -80,16 +94,22 @@ describe("onAccountNews", () => {
     expect(hear).not.toHaveBeenCalled();
     stop();
   });
+});
 
-  it("hears a page the browser put back, not one it loaded, until unsubscribed", () => {
-    const hear = vi.fn();
-    const stop = onAccountNews(hear);
+describe("reloadWhenPutBack", () => {
+  it("hides and reloads a page the browser put back, not one it loaded, until unsubscribed", () => {
+    const seen: unknown[] = [];
+    vi.spyOn(globalThis.location, "reload").mockImplementation(() => {
+      seen.push(document.documentElement.hidden);
+    });
+    const stop = reloadWhenPutBack();
     show(false);
-    expect(hear).not.toHaveBeenCalled();
+    expect(seen).toEqual([]);
+    expect(document.documentElement.hidden).toBe(false);
     show(true);
-    expect(hear).toHaveBeenCalledTimes(1);
+    expect(seen).toEqual([true]);
     stop();
     show(true);
-    expect(hear).toHaveBeenCalledTimes(1);
+    expect(seen).toEqual([true]);
   });
 });

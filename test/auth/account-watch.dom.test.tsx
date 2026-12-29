@@ -23,6 +23,7 @@ const nobody = (): Promise<Who> => Promise.resolve({});
 afterEach(() => {
   cleanup();
   sessionStorage.clear();
+  document.documentElement.hidden = false;
   vi.restoreAllMocks();
 });
 
@@ -52,6 +53,12 @@ function hearFromAnotherTab(): void {
   globalThis.dispatchEvent(
     new StorageEvent("storage", { key: ACCOUNT_CHANGED_KEY }),
   );
+}
+
+function putBack(): void {
+  const event = new Event("pageshow");
+  Object.assign(event, { persisted: true });
+  globalThis.dispatchEvent(event);
 }
 
 describe("AccountWatch", () => {
@@ -104,6 +111,17 @@ describe("AccountWatch", () => {
     unmount();
     hearFromAnotherTab();
     expect(ask).not.toHaveBeenCalled();
+  });
+
+  it("reloads a page the browser put back, asking nothing, until it is gone", async () => {
+    const ask = vi.fn(() => Promise.resolve({ email: RUNNER }));
+    const { reload, unmount } = await openPage(RUNNER, ask);
+    putBack();
+    expect(reload).toHaveBeenCalledTimes(1);
+    expect(ask).not.toHaveBeenCalled();
+    unmount();
+    putBack();
+    expect(reload).toHaveBeenCalledTimes(1);
   });
 
   it("drops the address kept for log-in on a page loaded signed in, and keeps it signed out", async () => {

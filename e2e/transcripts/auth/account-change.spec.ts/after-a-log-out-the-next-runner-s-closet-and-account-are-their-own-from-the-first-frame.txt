@@ -37,18 +37,18 @@ Log-in
 end of heading, Log-in, level 2
 list
 listitem, level 1, position 1, set size 5
-link, Email closet-#@example.com Change
+link, Email feed-#@example.com Change
 Email
-closet-#@example.com
+feed-#@example.com
 Change
-end of link, Email closet-#@example.com Change
+end of link, Email feed-#@example.com Change
 end of listitem, level 1, position 1, set size 5
 listitem, level 1, position 2, set size 5
-link, Username @closet_# Change
+link, Username @feed_# Change
 Username
-@closet_#
+@feed_#
 Change
-end of link, Username @closet_# Change
+end of link, Username @feed_# Change
 end of listitem, level 1, position 2, set size 5
 listitem, level 1, position 3, set size 5
 link, Password Set Change

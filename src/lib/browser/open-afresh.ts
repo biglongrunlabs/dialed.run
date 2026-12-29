@@ -4,6 +4,7 @@
  * than a navigation, so everything the page held in memory starts again:
  * the router's pages, query data, module state.
  */
+import { writeCarriedEmail } from "./carried-email";
 import { SESSION_OWNER_KEY } from "./session-memo";
 
 /**
@@ -13,12 +14,14 @@ export const ACCOUNT_CHANGED_KEY = "dialed.run:account-changed";
 
 /**
  * Loads `href`, a path on this site, in place of this page, and tells the
- * other tabs.
+ * other tabs. The address kept for log-in's email field goes too: log-in has
+ * used it by now, and it was the last runner's.
  *
  * **Never settles**, so the control that asked stays in flight until the
  * page is gone.
  */
 export async function openAfresh(href: string): Promise<never> {
+  writeCarriedEmail(undefined);
   try {
     globalThis.localStorage.setItem(ACCOUNT_CHANGED_KEY, crypto.randomUUID());
   } catch {
@@ -32,8 +35,8 @@ export async function openAfresh(href: string): Promise<never> {
 
 /**
  * Calls `hear` when the account may have changed under this page: another
- * tab said so, or named a new owner, or the browser put this page back as it
- * was left. `storage` fires only in the other tabs. Returns the unsubscribe.
+ * tab said so, or named a new owner. `storage` fires only in the other tabs.
+ * Returns the unsubscribe.
  */
 export function onAccountNews(hear: () => void): () => void {
   const heardStorage = (event: StorageEvent): void => {
@@ -45,13 +48,25 @@ export function onAccountNews(hear: () => void): () => void {
       hear();
     }
   };
-  const heardShow = (event: PageTransitionEvent): void => {
-    if (event.persisted) hear();
-  };
   globalThis.addEventListener("storage", heardStorage);
-  globalThis.addEventListener("pageshow", heardShow);
   return () => {
     globalThis.removeEventListener("storage", heardStorage);
+  };
+}
+
+/**
+ * Loads this page again whenever the browser puts it back as it was left
+ * (Back to a page load it kept whole). It is hidden first, since a page
+ * stays drawn until the one replacing it answers. Returns the unsubscribe.
+ */
+export function reloadWhenPutBack(): () => void {
+  const heardShow = (event: PageTransitionEvent): void => {
+    if (!event.persisted) return;
+    document.documentElement.hidden = true;
+    globalThis.location.reload();
+  };
+  globalThis.addEventListener("pageshow", heardShow);
+  return () => {
     globalThis.removeEventListener("pageshow", heardShow);
   };
 }

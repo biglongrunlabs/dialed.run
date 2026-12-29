@@ -68,10 +68,10 @@ import { nowSeconds } from "../../lib/now";
 export const Route = createFileRoute("/account/$section")({
   validateSearch: accountSectionSearch,
   loaderDeps: ({ search }) => ({ link: search.link }),
-  loader: async ({ params, location, deps }) => {
-    // Signed in first: a signed-out visitor to a bad section is sent to
-    // log in, not told the page does not exist.
-    await requireSession(location);
+  // Signed in first: a signed-out visitor to a bad section is sent to
+  // log in, not told the page does not exist.
+  beforeLoad: ({ location }) => requireSession(location),
+  loader: async ({ params, deps }) => {
     const section = accountSectionOrNotFound(params.section);
     const link = tokenLinkOn(section, deps.link);
     return {

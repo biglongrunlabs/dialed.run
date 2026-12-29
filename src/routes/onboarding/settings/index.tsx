@@ -28,8 +28,8 @@ import { ThemeSwitch } from "../../../ui/ThemeSwitch";
  */
 export const Route = createFileRoute("/onboarding/settings/")({
   staticData: { title: "Settings" },
-  loader: async ({ location }) => {
-    await requireSession(location);
+  beforeLoad: ({ location }) => requireSession(location),
+  loader: async () => {
     const [
       current,
       { blockedCount },
