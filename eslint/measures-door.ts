@@ -27,7 +27,7 @@
 import ts from "typescript";
 
 import { optOutRule } from "./opt-out.ts";
-import { unwrap } from "./typed.ts";
+import { unwrap, unwrapUp } from "./typed.ts";
 
 /**
 The door's two files, where a measure is built by hand on purpose.
@@ -125,22 +125,6 @@ function isSame(one: ts.Node, other: ts.Node): boolean {
 
 function isDoor(fileName: string): boolean {
   return DOOR.some((file) => fileName.endsWith(file));
-}
-
-/**
-The expression a node sits in, climbing through what changes nothing.
-*/
-function unwrapUp(node: ts.Node): ts.Node {
-  let current = node;
-  while (
-    ts.isParenthesizedExpression(current.parent) ||
-    ts.isNonNullExpression(current.parent) ||
-    ts.isAsExpression(current.parent) ||
-    ts.isSatisfiesExpression(current.parent)
-  ) {
-    current = current.parent;
-  }
-  return current;
 }
 
 /**

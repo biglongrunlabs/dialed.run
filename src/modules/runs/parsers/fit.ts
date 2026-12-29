@@ -34,7 +34,7 @@ failing a file that is otherwise a good run.
 */
 export function rpeFrom(workoutRpe: unknown): number | undefined {
   if (typeof workoutRpe !== "number") return undefined;
-  const rating = rpeSchema.safeParse(Math.round(workoutRpe / 10));
+  const rating = rpeSchema().safeParse(Math.round(workoutRpe / 10));
   return rating.success ? rating.data : undefined;
 }
 

@@ -158,10 +158,12 @@ export function formatPace(
   return paceForms(durationS, distanceM, unit)?.shown;
 }
 
-const UNIT_WORD: Record<DistanceUnit, string> = {
-  mi: "mile",
-  km: "kilometre",
-};
+function unitWord(): Record<DistanceUnit, string> {
+  return {
+    mi: "mile",
+    km: "kilometre",
+  };
+}
 
 /**
  * A distance both ways, to the tenth, with the unit spaced: "6.2 mi"
@@ -216,7 +218,7 @@ function spacedForms(
  * public kit's stats, round 41 #86c).
  */
 export function distanceUnitSaid(value: string, unit: DistanceUnit): string {
-  const word = UNIT_WORD[unit];
+  const word = unitWord()[unit];
   return value === "1" ? word : `${word}s`;
 }
 
@@ -242,7 +244,7 @@ export function paceNumber(
 A pace's unit: "/mi" shown, "per mile" said.
 */
 export function paceUnit(unit: DistanceUnit): { shown: string; said: string } {
-  return { shown: `/${unit}`, said: `per ${UNIT_WORD[unit]}` };
+  return { shown: `/${unit}`, said: `per ${unitWord()[unit]}` };
 }
 
 /**
@@ -326,15 +328,15 @@ export function gainNumber(
  * value, and the range should collapse when the numbers a person sees are
  * the same.
  */
-export const formatTempRange = (
+export function formatTempRange(
   minC: number,
   maxC: number,
   unit: TempUnit,
-): string => {
+): string {
   const low = formatTemp(minC, unit);
   const high = formatTemp(maxC, unit);
   return low === high ? low : `${low.replace("°", "")}–${high}`;
-};
+}
 
 /**
  * One measure in a line of them, as `measuredLine` draws and says it.
@@ -443,7 +445,7 @@ function saidPart(part: MeasuredPart, units: Units): string {
       const feels =
         part.feels === undefined ? "" : `${part.feels.toLowerCase()} like `;
       const letter =
-        part.withLetter === true ? ` ${TEMP_UNIT_WORD[units.temp]}` : "";
+        part.withLetter === true ? ` ${tempUnitWord()[units.temp]}` : "";
       return `${feels}${degrees(tempInUnit(part.tempC, units.temp))}${letter}`;
     }
     case "range": {
@@ -459,7 +461,7 @@ function saidPart(part: MeasuredPart, units: Units): string {
     }
     case "wind": {
       const speed = windNumber(part.windKph, units.distance);
-      const word = UNIT_WORD[units.distance];
+      const word = unitWord()[units.distance];
       return `wind ${String(speed)} ${word}${speed === 1 ? "" : "s"} per hour`;
     }
     case "distance": {
@@ -477,10 +479,12 @@ function saidPart(part: MeasuredPart, units: Units): string {
 /**
 "Fahrenheit" for the "F" after a temperature.
 */
-const TEMP_UNIT_WORD: Record<TempUnit, string> = {
-  f: "Fahrenheit",
-  c: "Celsius",
-};
+function tempUnitWord(): Record<TempUnit, string> {
+  return {
+    f: "Fahrenheit",
+    c: "Celsius",
+  };
+}
 
 /**
  * Each unit by its word, for a line or a choice that names a unit alone:
@@ -488,16 +492,18 @@ const TEMP_UNIT_WORD: Record<TempUnit, string> = {
  * "Fahrenheit" and "miles" (Round 71 · 425, #1124's rule), and U1's Units
  * row. The words a measure's said form ends in, so the two cannot differ.
  */
-export const UNIT_NAMES: Readonly<{
+export function unitNames(): Readonly<{
   temp: Readonly<Record<TempUnit, string>>;
   distance: Readonly<Record<DistanceUnit, string>>;
-}> = {
-  temp: TEMP_UNIT_WORD,
-  distance: {
-    mi: `${UNIT_WORD.mi}s`,
-    km: `${UNIT_WORD.km}s`,
-  },
-};
+}> {
+  return {
+    temp: tempUnitWord(),
+    distance: {
+      mi: `${unitWord().mi}s`,
+      km: `${unitWord().km}s`,
+    },
+  };
+}
 
 /**
 "Minus 3" for -3: a screen reader may say a hyphen as "dash".
@@ -668,7 +674,7 @@ export function spanInUnit(
 ): { shown: string; said: string } {
   return {
     shown: `${drawnNumber(low)}–${drawnNumber(high)}${tempUnitMark(unit)}`,
-    said: `${span(low, high)} ${TEMP_UNIT_WORD[unit]}`,
+    said: `${span(low, high)} ${tempUnitWord()[unit]}`,
   };
 }
 
@@ -686,11 +692,11 @@ export function openSpanInUnit(
   if ("low" in end) {
     return {
       shown: `${drawnNumber(end.low)}${letter}+`,
-      said: `${degrees(end.low)} ${TEMP_UNIT_WORD[unit]} and up`,
+      said: `${degrees(end.low)} ${tempUnitWord()[unit]} and up`,
     };
   }
   return {
     shown: `under ${drawnNumber(end.high)}${letter}`,
-    said: `under ${degrees(end.high)} ${TEMP_UNIT_WORD[unit]}`,
+    said: `under ${degrees(end.high)} ${tempUnitWord()[unit]}`,
   };
 }

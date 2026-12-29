@@ -6,7 +6,7 @@ import { manualSkies } from "../../../lib/contracts";
 import {
   bandForms,
   tempUnitMark,
-  UNIT_NAMES,
+  unitNames,
 } from "../../../lib/contracts/measures";
 import {
   ChoiceList,
@@ -235,7 +235,7 @@ function SetConditionsForm({
         legend={
           <Spoken
             shown={dotted("How warm", tempUnitMark(units.temp)).shown}
-            said={dotted("How warm", UNIT_NAMES.temp[units.temp]).said}
+            said={dotted("How warm", unitNames().temp[units.temp]).said}
           />
         }
         layout="chip-grid"

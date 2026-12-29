@@ -19,19 +19,25 @@ import { textUpTo } from "./sized";
  * a parser would quietly rewrite is refused outright: control characters,
  * and slashes or backslashes spelled as escapes.
  */
-const ORIGIN = "https://dialed.invalid";
+function origin() {
+  return "https://dialed.invalid";
+}
 
 /**
  * Tab, newline and every other control character (Unicode's `Cc`: C0, DEL
  * and C1), all of which a URL parser strips, rejects or percent-encodes.
  */
-const CONTROL = /\p{Cc}/u;
+function control() {
+  return /\p{Cc}/u;
+}
 
 /**
  * `%2F` and `%5C`: the URL parser leaves them encoded, and a later decode (a
  * router's) would turn them into a slash or backslash.
  */
-const ENCODED_SEPARATOR = /%(?:2f|5c)/iu;
+function encodedSeparator() {
+  return /%(?:2f|5c)/iu;
+}
 
 /**
  * An escape that could spell part of `auth`. A router decodes
@@ -39,12 +45,14 @@ const ENCODED_SEPARATOR = /%(?:2f|5c)/iu;
  * leaves it encoded, so the loop rule decodes before it looks. Every
  * letter of `auth`, in either case, is a two-decimal-digit escape
  * (`%41`–`%75`), so decimal digits are exactly what this needs; a slash
- * spelled `%2F` never gets here, refused as `ENCODED_SEPARATOR`.
+ * spelled `%2F` never gets here, refused as `encodedSeparator()`.
  */
-const ENCODED_BYTE = /%\d\d/gu;
+function encodedByte() {
+  return /%\d\d/gu;
+}
 
 function decodeLetters(pathname: string): string {
-  return pathname.replaceAll(ENCODED_BYTE, (escape) =>
+  return pathname.replaceAll(encodedByte(), (escape) =>
     String.fromCodePoint(Number.parseInt(escape.slice(1), 16)),
   );
 }
@@ -74,9 +82,9 @@ function isAuthPage(pathname: string): boolean {
  * (`//` with no host) is refused too, rather than thrown.
  */
 function resolveOnSite(path: string): string | undefined {
-  if (!URL.canParse(path, ORIGIN)) return undefined;
-  const url = new URL(path, ORIGIN);
-  return url.origin === ORIGIN &&
+  if (!URL.canParse(path, origin())) return undefined;
+  const url = new URL(path, origin());
+  return url.origin === origin() &&
     !url.pathname.startsWith("//") &&
     !isAuthPage(url.pathname)
     ? `${url.pathname}${url.search}`
@@ -98,20 +106,26 @@ export const MAX_RETURN_PATH = 2048;
  */
 const RESOLVED_PATH_MAX = 18_432;
 
-export const returnPathSchema = z
-  .string()
-  .max(MAX_RETURN_PATH)
-  .startsWith("/")
-  .refine((path) => !CONTROL.test(path) && !ENCODED_SEPARATOR.test(path))
-  // A refused path resolves to `undefined`, which the pipe turns away.
-  .transform(resolveOnSite)
-  .pipe(textUpTo(RESOLVED_PATH_MAX));
+export function returnPathSchema() {
+  return (
+    z
+      .string()
+      .max(MAX_RETURN_PATH)
+      .startsWith("/")
+      .refine((path) => !control().test(path) && !encodedSeparator().test(path))
+      // A refused path resolves to `undefined`, which the pipe turns away.
+      .transform(resolveOnSite)
+      .pipe(textUpTo(RESOLVED_PATH_MAX))
+  );
+}
 
 /**
  * Where a sign-in lands when no way back was carried, or the one carried was
  * refused: home.
  */
-export const DEFAULT_LANDING = "/";
+export function defaultLanding() {
+  return "/";
+}
 
 /**
  * The page a gate is turning someone away from, as log-in's way back: path and
@@ -122,18 +136,18 @@ export const DEFAULT_LANDING = "/";
 export function returnPathOf(
   location: Readonly<{ pathname: string; searchStr: string }>,
 ): string | undefined {
-  const parsed = returnPathSchema.safeParse(
+  const parsed = returnPathSchema().safeParse(
     `${location.pathname}${location.searchStr}`,
   );
   return parsed.success ? parsed.data : undefined;
 }
 
 /**
- * Where a sign-in goes: the carried way back, or `DEFAULT_LANDING`. Parsed
+ * Where a sign-in goes: the carried way back, or `defaultLanding()`. Parsed
  * again at the point of use, however the value got here, so a hostile
  * `redirect` falls back to home rather than leaving the site.
  */
 export function landingAfterSignIn(redirect: unknown): string {
-  const parsed = returnPathSchema.safeParse(redirect);
-  return parsed.success ? parsed.data : DEFAULT_LANDING;
+  const parsed = returnPathSchema().safeParse(redirect);
+  return parsed.success ? parsed.data : defaultLanding();
 }

@@ -7,7 +7,7 @@ import { z } from "zod";
 import { session, user } from "../../src/db/schema-auth";
 import { userProfiles } from "../../src/db/schema-core";
 import { env } from "../../src/env";
-import { ACCOUNT_CLOSED_CODE } from "../../src/lib/contracts/access";
+import { accountClosedCode } from "../../src/lib/contracts/access";
 import { newUlid } from "../../src/lib/ids";
 import { nowSeconds } from "../../src/lib/now";
 import { createAuth } from "../../src/modules/auth/create-auth";
@@ -107,7 +107,7 @@ describe("a banned runner signing in (SAF-4)", () => {
 
     expect(refused.status).toBe(403);
     const body: unknown = await refused.json();
-    expect(body).toMatchObject({ code: ACCOUNT_CLOSED_CODE });
+    expect(body).toMatchObject({ code: accountClosedCode() });
     // The code alone: neither the operator's reason nor the ban's date
     // leaves the server (item 23's band prints neither).
     expect(JSON.stringify(body)).not.toContain("supplement");
@@ -135,7 +135,7 @@ describe("a banned runner signing in (SAF-4)", () => {
     const context = await auth().$context;
     await expect(
       context.internalAdapter.createSession(userId),
-    ).rejects.toMatchObject({ body: { code: ACCOUNT_CLOSED_CODE } });
+    ).rejects.toMatchObject({ body: { code: accountClosedCode() } });
   });
 
   it("signs in again once unbanned", async () => {
@@ -180,14 +180,14 @@ describe("a banned runner signing in (SAF-4)", () => {
       context.internalAdapter.createSession(newUlid()),
     ).rejects.toMatchObject({
       status: "FORBIDDEN",
-      body: { code: ACCOUNT_CLOSED_CODE },
+      body: { code: accountClosedCode() },
     });
     // Exactly the code — no `message`, which Better Auth's redirect would
     // forward as `error_description`. `toHaveProperty` compares the whole
     // body.
     await expect(
       context.internalAdapter.createSession(newUlid()),
-    ).rejects.toHaveProperty("body", { code: ACCOUNT_CLOSED_CODE });
+    ).rejects.toHaveProperty("body", { code: accountClosedCode() });
   });
 
   it("deletes the session when a ban lands while it is being made", async () => {
@@ -229,7 +229,7 @@ describe("a banned runner signing in (SAF-4)", () => {
     );
 
     expect(refused.status).toBe(403);
-    expect(await refused.json()).toEqual({ code: ACCOUNT_CLOSED_CODE });
+    expect(await refused.json()).toEqual({ code: accountClosedCode() });
     expect(refused.headers.getSetCookie()).toEqual([]);
     expect(looked).toEqual([userId, userId]);
     const left = await core()
@@ -268,7 +268,7 @@ describe("a banned runner signing in (SAF-4)", () => {
     const refused = await signIn(email);
 
     expect(refused.status).toBe(403);
-    expect(await refused.json()).toMatchObject({ code: ACCOUNT_CLOSED_CODE });
+    expect(await refused.json()).toMatchObject({ code: accountClosedCode() });
   });
 });
 
@@ -388,7 +388,7 @@ describe("a banned runner signing in with Google (SAF-4)", () => {
       "http://localhost",
     );
     expect(landing.pathname).toBe("/auth/login");
-    expect(landing.searchParams.get("error")).toBe(ACCOUNT_CLOSED_CODE);
+    expect(landing.searchParams.get("error")).toBe(accountClosedCode());
     // Never the reason: a URL lands in browser history and edge logs.
     expect(landing.href).not.toContain("supplement");
     expect(landing.searchParams.get("error_description") ?? "").not.toContain(

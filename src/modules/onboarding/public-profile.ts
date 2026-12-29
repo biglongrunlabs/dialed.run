@@ -4,8 +4,8 @@ import type { PrimaryCoreDb } from "../../env";
 import { userProfiles } from "../../db/schema-core";
 import { profileCacheTags, type PurgeTags } from "../../lib/cache-tags";
 import {
-  SHARED_AUDIENCE,
-  WORLD_AUDIENCE,
+  sharedAudience,
+  worldAudienceName,
   writableAudienceOf,
 } from "../../lib/contracts";
 import type { WritableAudience } from "../../lib/contracts";
@@ -64,7 +64,7 @@ export async function saveSharing(
     defaultAudienceRevision: sql`${revision} + 1`,
   };
   const [written] =
-    defaultAudience === WORLD_AUDIENCE
+    defaultAudience === worldAudienceName()
       ? await db
           .update(userProfiles)
           .set(set)
@@ -171,10 +171,10 @@ function setOf(name: SwitchName, isOn: boolean) {
   const revision = REVISION_OF[name];
   const own = { [name]: isOn, [revision]: sql`${userProfiles[revision]} + 1` };
   if (name === "publicCloset" || isOn) return own;
-  const onWorld = sql`${userProfiles.defaultAudience} = ${WORLD_AUDIENCE}`;
+  const onWorld = sql`${userProfiles.defaultAudience} = ${worldAudienceName()}`;
   return {
     ...own,
-    defaultAudience: sql`CASE WHEN ${onWorld} THEN ${SHARED_AUDIENCE} ELSE ${userProfiles.defaultAudience} END`,
+    defaultAudience: sql`CASE WHEN ${onWorld} THEN ${sharedAudience()} ELSE ${userProfiles.defaultAudience} END`,
     defaultAudienceRevision: sql`${userProfiles.defaultAudienceRevision} + CASE WHEN ${onWorld} THEN 1 ELSE 0 END`,
   };
 }
@@ -223,7 +223,7 @@ async function privacyRow(
     row ?? {
       publicProfile: false,
       publicCloset: false,
-      defaultAudience: SHARED_AUDIENCE,
+      defaultAudience: sharedAudience(),
       publicProfileRevision: 0,
       publicClosetRevision: 0,
       defaultAudienceRevision: 0,

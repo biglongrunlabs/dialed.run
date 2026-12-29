@@ -13,6 +13,7 @@ import {
   SECONDARY_PILL,
   inFlight,
   useControlAction,
+  Spoken,
 } from "../../../../ui";
 import type { ResendAnswer } from "../verification";
 
@@ -148,7 +149,10 @@ export function ResendLink({
       </button>
       {isSent ? (
         <p data-state="sent" className="m-0 text-body">
-          <span className="font-semibold">Sent ✓</span> {SENT_SENTENCE}
+          <span className="font-semibold">
+            <Spoken shown="Sent ✓" said="Sent." />
+          </span>{" "}
+          {SENT_SENTENCE}
         </p>
       ) : undefined}
       {/* No Try again: pressing again inside the limit is refused again

@@ -9,7 +9,7 @@ import {
   openSpanInUnit,
   spanInUnit,
   tempUnitMark,
-  UNIT_NAMES,
+  unitNames,
   worksAtForms,
 } from "../../../lib/contracts/measures";
 import { Bracketed, dotted, Mono, MONO_CASED_CLASS, Spoken } from "../../../ui";
@@ -636,7 +636,7 @@ export function WorksAt({
           ) : (
             <Spoken
               shown={dotted(WORKS_AT, tempUnitMark(tempUnit)).shown}
-              said={dotted(WORKS_AT, UNIT_NAMES.temp[tempUnit]).said}
+              said={dotted(WORKS_AT, unitNames().temp[tempUnit]).said}
             />
           )
         }

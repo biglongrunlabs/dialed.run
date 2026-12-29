@@ -48,16 +48,16 @@ import type {
   itemFlagSchema,
 } from "../../../lib/contracts";
 import { kitCacheTags, type PurgeTags } from "../../../lib/cache-tags";
-import { WORLD_AUDIENCE } from "../../../lib/contracts";
+import { worldAudienceName } from "../../../lib/contracts";
 import { ForbiddenError, NotFoundError } from "../../../lib/errors";
 import { readInChunks } from "../../../lib/chunked";
 import { forIds } from "../../../lib/for-ids";
 import {
   entryVisibleTo,
-  heldPhotoStatus,
   isUnderReviewForAuthor,
-  publicPhotoStatus,
+  photoItsAuthorSees,
   publiclyVisibleEntry,
+  publicPhoto,
 } from "../../safety/rules";
 import { requireOwned, requireOwner } from "../../../lib/sql/owned";
 import { allowedLinksOf, typeWordOf } from "../../closet";
@@ -80,7 +80,7 @@ import { nowSeconds } from "../../../lib/now";
 import { changedSinceLoaded } from "../../../lib/seen-revision";
 
 type EntryTag = (typeof entryTags)[number];
-type ItemFlag = z.infer<typeof itemFlagSchema>;
+type ItemFlag = z.infer<ReturnType<typeof itemFlagSchema>>;
 
 function db() {
   return coreDb();
@@ -497,7 +497,10 @@ export async function submitVerdict(
   // kit leaving PUBLIC is a retraction; one coming to it replaces the
   // not-public page cached at its path. Either way the edge is told, and
   // a kit that was never PUBLIC has nothing there to purge.
-  if (audience === WORLD_AUDIENCE || owned.audience === WORLD_AUDIENCE) {
+  if (
+    audience === worldAudienceName() ||
+    owned.audience === worldAudienceName()
+  ) {
     purge(kitCacheTags(input.userId, input.entryId));
   }
 }
@@ -979,9 +982,7 @@ export async function getEntryDetail(
       and(
         eq(entryPhotos.entryId, entryId),
         // The author sees all but a photo a copyright takedown holds.
-        entry.userId === viewerId
-          ? ne(entryPhotos.screenStatus, heldPhotoStatus)
-          : eq(entryPhotos.screenStatus, publicPhotoStatus),
+        entry.userId === viewerId ? photoItsAuthorSees() : publicPhoto(),
       ),
     )
     .orderBy(entryPhotos.position);

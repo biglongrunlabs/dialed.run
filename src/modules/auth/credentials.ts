@@ -3,17 +3,13 @@ import { z } from "zod";
 import {
   ACCESS_CODES,
   ACCESS_HEADERS,
-  ACCOUNT_CLOSED_CODE,
+  accountClosedCode,
   INVITE_COPY,
-  REGION_BLOCKED_CODE,
+  regionBlockedCode,
   signInLimitedCode,
   signInLimitedMessage,
 } from "../../lib/contracts/access";
-import {
-  AGE_CODES,
-  AGE_COPY,
-  BIRTH_DATE_HEADER,
-} from "../../lib/contracts/age";
+import { AGE_CODES, ageCopy, birthDateHeader } from "../../lib/contracts/age";
 import { forgetSession } from "../../lib/browser/session-memo";
 import { LAST_SECOND } from "../../lib/sized";
 import {
@@ -116,7 +112,7 @@ const NEW_PASSWORD_REFUSALS: FieldRefusals = new Map([
  */
 const SIGN_UP_REFUSALS: FieldRefusals = new Map([
   [BREACHED_CODE, BREACHED_REFUSAL],
-  [AGE_CODES.missing, { field: "birthDate", message: AGE_COPY.missing }],
+  [AGE_CODES.missing, { field: "birthDate", message: ageCopy().missing }],
   ...(["missing", "invalid"] as const).map(
     (refusal) =>
       [
@@ -177,7 +173,7 @@ interface SignInValues {
 export async function signIn(values: SignInValues): Promise<void> {
   const authClient = await loadAuthClient();
   const { error } = await authClient.signIn.email(values);
-  if (error?.code === ACCOUNT_CLOSED_CODE) throw new AccountClosedRefusal();
+  if (error?.code === accountClosedCode()) throw new AccountClosedRefusal();
   throwIfLimited(error);
   throwIfRefused(error, SIGN_IN_REFUSALS);
   // A different runner may be signed in now: what the browser remembered
@@ -203,7 +199,7 @@ function admissionHeaders({
 }: Admission): Record<string, string> {
   return {
     [ACCESS_HEADERS.inviteCode]: inviteCode,
-    [BIRTH_DATE_HEADER]: birthDate,
+    [birthDateHeader()]: birthDate,
     [ACCESS_HEADERS.turnstileToken]: turnstileToken,
   };
 }
@@ -233,7 +229,7 @@ export async function signUp(
   );
   if (error?.code === ACCESS_CODES.turnstile) throw turnstileRefused();
   if (error?.code === AGE_CODES.refused) throw ageRefused();
-  if (error?.code === REGION_BLOCKED_CODE) throw regionRefused();
+  if (error?.code === regionBlockedCode()) throw regionRefused();
   throwIfRefused(error, SIGN_UP_REFUSALS);
 }
 

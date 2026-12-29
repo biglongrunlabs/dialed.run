@@ -22,7 +22,7 @@ export {
   REPORTS_PER_DAY,
   reportSubjectsThatHide,
   type ReportSubjectType,
-  STORED_REPORT_REASONS,
+  storedReportReasons,
 } from "./contracts";
 export {
   type DeniedDomain,
@@ -43,7 +43,9 @@ export {
   heldPhotoStatus,
   isUnderReviewForAuthor,
   notBlockedEitherWay,
+  photoItsAuthorSees,
   publiclyVisibleEntry,
+  publicPhoto,
   publicPhotoStatus,
   runnerVisibleToViewer,
   worldVisibleEntry,

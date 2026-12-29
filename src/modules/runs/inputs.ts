@@ -87,7 +87,7 @@ export const conditionsBandInput = z.object({
     error: "Pick one of the ranges.",
   }),
   // Round 26, item 2: the sky is required, as the band is.
-  sky: manualSkySchema,
+  sky: manualSkySchema(),
 });
 
 /**

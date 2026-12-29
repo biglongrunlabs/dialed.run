@@ -7,7 +7,7 @@
 import { useRef, useState } from "react";
 import type { JSX } from "react";
 
-import { ACCOUNT_CLOSED_CODE } from "../../../lib/contracts/access";
+import { accountClosedCode } from "../../../lib/contracts/access";
 import { PendingLabel, inFlight, useControlAction } from "../../../ui";
 import type { ControlAction } from "../../../ui";
 import {
@@ -161,7 +161,7 @@ export function useGoogleSignIn({
       ? undefined
       : onThePage(refusal ?? FAILED, isSignUp);
   // A closed account's return is the page's notice, not this button's band.
-  const isClosed = showsReturned && returnedError === ACCOUNT_CLOSED_CODE;
+  const isClosed = showsReturned && returnedError === accountClosedCode();
   const failure =
     failed ??
     (showsReturned && !isClosed

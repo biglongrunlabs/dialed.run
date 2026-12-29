@@ -196,7 +196,7 @@ test("a runner corrects a product, the Desk applies it, and the bell says so", a
   await hydrated(page);
 
   const row = page.getByRole("article", {
-    name: `Janji · ${productName}`,
+    name: `Janji, ${productName}`,
   });
   await scene(page, "One row: the field, its runners, now and suggested");
   await expect(row.getByText(/^Weight · 1 runner · oldest /u)).toBeVisible();
@@ -233,6 +233,9 @@ test("a runner corrects a product, the Desk applies it, and the bell says so", a
   await expect(fixed).toHaveAttribute("href", `/closet/${garmentId}`);
   await fixed.click();
   await expect(page).toHaveURL(new RegExp(`/closet/${garmentId}$`, "u"));
+  // The URL changes before the piece has loaded, and the cleanup deletes
+  // it: wait for the piece.
+  await expect(page.getByRole("button", { name: /^Wrong\?/u })).toBeVisible();
 
   await withLocalDb(async ({ core }) => {
     const audits = await core

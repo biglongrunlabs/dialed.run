@@ -99,7 +99,7 @@ views '2. A runner logs a run' {
       '''
       navigateTo consensusStory
     }
-    // source: src/modules/feed/entries/entries.ts submitVerdict, purge, WORLD_AUDIENCE; src/modules/ops/public-web/public-photos.ts syncPublicPhotos
+    // source: src/modules/feed/entries/entries.ts submitVerdict, purge, worldAudienceName; src/modules/ops/public-web/public-photos.ts syncPublicPhotos
     cf.app.feed.entries -> cf.app.ops.publicWeb 'puts a PUBLIC kit\'s photos on the open web' {
       notes '''
         Only for a PUBLIC kit, which anyone can open without an account. Its screened photos are copied after the save has answered.

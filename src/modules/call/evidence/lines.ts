@@ -10,7 +10,7 @@ import { fill } from "./words";
 import { words } from "./words-data";
 
 /**
-A measured line both ways: `shown`, whose slot brackets the screen strips (`drawn`), and `said`, without them.
+A measured line both ways: `shown`, with no slot brackets (Round 62, 364.1), and `said`.
 */
 export interface Line {
   shown: string;

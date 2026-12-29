@@ -69,6 +69,7 @@ function idOf(floorC: number, ceilingC: number): string {
  */
 export function apiBands(): readonly ApiBand[] {
   const steps = floors();
+  const unit = tempUnitSchema().enum;
   return steps.slice(0, -1).map((floorC, index) => {
     const ceilingC = Number(steps[index + 1]);
     return {
@@ -76,9 +77,9 @@ export function apiBands(): readonly ApiBand[] {
       floorC,
       ceilingC,
       // measures-door -- an API field's label, not a measure on a page
-      labelC: bandLabel(floorC, tempUnitSchema.enum.c),
+      labelC: bandLabel(floorC, unit.c),
       // measures-door -- an API field's label, not a measure on a page
-      labelF: bandLabel(floorC, tempUnitSchema.enum.f),
+      labelF: bandLabel(floorC, unit.f),
       guidePublished: false,
       guideUrl: apiNull(),
     };

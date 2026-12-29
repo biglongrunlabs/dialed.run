@@ -78,7 +78,7 @@ export const newInviteInput = newInviteSchema.extend(idempotentPress.shape);
  */
 export function requestAccessInput() {
   return requestAccessSchema().extend({
-    turnstileToken: turnstileTokenSchema,
+    turnstileToken: turnstileTokenSchema(),
     ...idempotentPress.shape,
   });
 }
@@ -143,7 +143,7 @@ export const acceptTermsInput = z.object({
  */
 export const exportRequestInput = idempotentPress;
 
-export const themeInput = z.object({ theme: themeChoiceSchema });
+export const themeInput = z.object({ theme: themeChoiceSchema() });
 
 /**
  * A handle claim as O0 and Settings › Username send it (#1408): the

@@ -2,6 +2,8 @@ import { drizzle, type DrizzleD1Database } from "drizzle-orm/d1";
 import { getPlatformProxy } from "wrangler";
 
 import { LockRetryingDatabase } from "./busy-retry";
+import { serverOrigin } from "./server-origin";
+import { ServerDatabase } from "./server-storage";
 
 /**
  * Handles onto the same local D1 databases the dev server reads. Verified
@@ -24,9 +26,13 @@ export interface LocalDatabases {
  * opens the bindings from `wrangler.jsonc` directly, so nothing test-only
  * is added to the deployed Worker.
  *
- * Every statement retries, briefly, while the server under test holds the
- * database's lock: the two processes share one SQLite file, and this is the
- * one place every seed and read passes through (`./busy-retry`).
+ * Under Playwright there is a server to ask, and every statement goes
+ * through it (`./server-storage`): a second process on the same SQLite file
+ * makes the server's own statements fail (#2437).
+ *
+ * Outside it (the iOS seed server) this opens the file, and every statement
+ * retries, briefly, while the Worker holds the database's lock
+ * (`./busy-retry`).
  *
  * Always dispose: a leaked proxy keeps the process alive and Playwright
  * hangs after the last test.
@@ -34,6 +40,13 @@ export interface LocalDatabases {
 export async function withLocalDb<T>(
   fn: (db: LocalDatabases) => Promise<T>,
 ): Promise<T> {
+  const origin = serverOrigin();
+  if (origin !== undefined) {
+    return fn({
+      core: drizzle(new ServerDatabase(origin, "DIALED_CORE")),
+      weather: drizzle(new ServerDatabase(origin, "DIALED_WEATHER")),
+    });
+  }
   const { env, dispose } = await getPlatformProxy<Env>();
   try {
     return await fn({

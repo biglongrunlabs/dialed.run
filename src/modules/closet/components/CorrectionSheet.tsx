@@ -206,7 +206,7 @@ function CorrectionForm({
   const facts = context ?? NO_FACTS;
   const form = useFormSubmit({
     carry: "page",
-    schema: fileCorrectionSchema,
+    schema: fileCorrectionSchema(),
     action: (values) => fileCorrection({ data: values }),
     onSuccess: onSent,
     successMessage: "Correction sent.",
@@ -349,9 +349,9 @@ function ValueInput({
       <ChoiceField
         {...shared}
         label={label}
-        options={productGenderSchema.options}
+        options={productGenderSchema().options}
         optionLabels={GENDER_LABELS}
-        value={productGenderSchema.safeParse(value).data ?? NO_CHOICE}
+        value={productGenderSchema().safeParse(value).data ?? NO_CHOICE}
         onChange={onChange}
       />
     );
@@ -385,9 +385,9 @@ function ValueInput({
       <ChoiceList
         {...shared}
         legend={label}
-        options={yesNoSchema.options}
+        options={yesNoSchema().options}
         optionLabels={YES_NO_LABELS}
-        value={yesNoSchema.safeParse(value).data}
+        value={yesNoSchema().safeParse(value).data}
         onChange={onChange}
       />
     );

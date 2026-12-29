@@ -147,8 +147,8 @@ function verdictOf(stored: number | null): ApiRun["verdict"] {
 function elevationOf(gainM: number | null): ApiRun["elevation"] {
   if (gainM === null) return gainM;
   return {
-    m: Number(gainNumber(gainM, distanceUnitSchema.enum.km).value),
-    ft: Number(gainNumber(gainM, distanceUnitSchema.enum.mi).value),
+    m: Number(gainNumber(gainM, distanceUnitSchema().enum.km).value),
+    ft: Number(gainNumber(gainM, distanceUnitSchema().enum.mi).value),
   };
 }
 
@@ -168,9 +168,9 @@ function membersOf(
     timeZone: timeZone ?? apiNull(),
     distance: {
       // measures-door -- the API's two numeric fields, not a measure on a page
-      mi: toHundredths(run.distanceM / metresPer(distanceUnitSchema.enum.mi)),
+      mi: toHundredths(run.distanceM / metresPer(distanceUnitSchema().enum.mi)),
       // measures-door -- the API's two numeric fields, not a measure on a page
-      km: toHundredths(run.distanceM / metresPer(distanceUnitSchema.enum.km)),
+      km: toHundredths(run.distanceM / metresPer(distanceUnitSchema().enum.km)),
     },
     durationS: run.durationS,
     indoor: run.indoor,

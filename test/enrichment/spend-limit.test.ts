@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { rateLimits } from "../../src/db/schema-core";
 import { env } from "../../src/env";
 import {
-  GLOBAL_SUBJECT,
+  globalSubject,
   type RateLimitKind,
 } from "../../src/lib/contracts/rate-limits";
 import { newUlid } from "../../src/lib/ids";
@@ -50,7 +50,7 @@ beforeEach(async () => {
 
 async function countOf(
   kind: RateLimitKind,
-  subject = GLOBAL_SUBJECT,
+  subject = globalSubject(),
 ): Promise<number | undefined> {
   const [row] = await db
     .select({ count: rateLimits.count })
@@ -204,7 +204,7 @@ describe("claimProxyFor", () => {
       .values(
         countRow(
           "proxy-call",
-          GLOBAL_SUBJECT,
+          globalSubject(),
           PROXY_CALLS_PER_DAY,
           nowSeconds(),
         ),
@@ -264,7 +264,7 @@ describe("claimModelTurn", () => {
       .values(
         countRow(
           "model-call",
-          GLOBAL_SUBJECT,
+          globalSubject(),
           MODEL_CALLS_PER_HOUR,
           nowSeconds(),
         ),
