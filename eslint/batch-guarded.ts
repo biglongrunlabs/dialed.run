@@ -83,6 +83,7 @@ import {
   eachNode,
   enclosingFunction,
   isNamedHelper,
+  isWrapper,
   scopeOf,
   tableReader,
   typeAtPath,
@@ -193,12 +194,7 @@ function isTransparent(
   if (ts.isBinaryExpression(parent)) {
     return LOGICAL.has(parent.operatorToken.kind);
   }
-  return (
-    ts.isParenthesizedExpression(parent) ||
-    ts.isNonNullExpression(parent) ||
-    ts.isSatisfiesExpression(parent) ||
-    ts.isAsExpression(parent)
-  );
+  return isWrapper(parent);
 }
 
 function isAsync(fn: FunctionLike): boolean {
