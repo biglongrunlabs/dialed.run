@@ -37,6 +37,7 @@ import { createOrGetProduct } from "../../src/modules/products/service";
 import { addProductLink } from "../../src/modules/products/links";
 import {
   DEAD_LETTER_REASON,
+  gaveUpUpsert,
   MAX_RAW_ERROR_LENGTH,
 } from "../../src/modules/ops/gave-up/gave-up";
 import {
@@ -66,7 +67,10 @@ import {
 import { denyDomain } from "../../src/modules/safety/rules/denylist";
 import { nowSeconds } from "../../src/lib/now";
 import { reportException } from "../../src/modules/ops/sentry/sentry";
-import { beforeNextWriteBatch } from "../before-write-batch";
+import {
+  beforeEachWriteBatch,
+  beforeNextWriteBatch,
+} from "../before-write-batch";
 import { withFailingCount } from "../failing-count";
 import { gaveUpRow } from "../gave-up-rows";
 import { batchOf, fakeMessage, type SpiedMessage } from "../queue-fakes";
@@ -1488,6 +1492,47 @@ describe("the Desk's Gave up (R-119): only what the system stopped retrying", ()
 
     expect(await statusOf(productId)).toBe("done");
     await expectNothingParked(productId);
+  });
+
+  it("keeps a failure that landed after its read finished the product (#1594)", async () => {
+    const productId = await pendingProduct();
+    let refusals = 0;
+    // Another ask claimed the product once it was done, and was refused.
+    beforeEachWriteBatch(async () => {
+      if (refusals > 0 || (await statusOf(productId)) !== "done") return;
+      refusals += 1;
+      await db()
+        .update(products)
+        .set({
+          extractionStatus: "failed",
+          extractionError: "Page returned 403",
+          extractionTries: 1,
+        })
+        .where(eq(products.id, productId));
+      await gaveUpUpsert(
+        db(),
+        {
+          kind: "enrichment",
+          subjectId: productId,
+          reason: "The shop returned 403.",
+          tries: 1,
+        },
+        nowSeconds(),
+      );
+    });
+
+    await handleEnrichmentBatch(
+      batchOf("dialed-enrichment", [jobFor(productId)]),
+      depsWith(serving(PAGE)),
+    );
+
+    expect(refusals).toBe(1);
+    expect(await rowOf(productId)).toMatchObject({
+      extractionStatus: "failed",
+      extractionError: "Page returned 403",
+      extractionTries: 1,
+    });
+    expect(await gaveUpRow("enrichment", productId)).toBeDefined();
   });
 
   it("parks a dead letter inside the day: failed, its tries counted, no error, not listed", async () => {

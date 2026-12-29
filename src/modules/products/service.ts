@@ -235,6 +235,9 @@ export async function createOrGetProduct(
   const row = await insertThenRead(
     async () => {
       try {
+        // separate-writes -- a stop between leaves a product with no link, as
+        // one saved by name: the save sent again finds it here and adds the
+        // link
         // batch-unguarded -- `insertThenRead` reads the product after it,
         // whichever caller made it, or the held one when the catch below
         // takes it, and the link is written to the row that read found
