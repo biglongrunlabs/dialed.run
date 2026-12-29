@@ -123,14 +123,15 @@ describe("the failure path is deliberately static", () => {
       // The pending state is the exception, and it is the doctrine's own:
       // the brackets breathe while work is in flight.
       //
-      // It is `PendingLabel` that holds them now, not `SubmitButton`.
-      // Design's round 13 gave the same treatment to eight controls that
-      // used to dim to 40% instead, so the device was extracted — and the
-      // exception has to follow the brackets rather than stay on the
-      // component that used to own them, or the rule would exempt a button
-      // that no longer moves and catch the one that does.
+      // It is `PendingWords` that holds them, not `SubmitButton`, nor the
+      // `PendingLabel` a control draws them through. Design's round 13 gave
+      // the same treatment to eight controls that used to dim to 40%
+      // instead, and a slow link hangs them beside its label (#2477), so
+      // the exception has to follow the brackets rather than stay on a
+      // component that used to own them, or the rule would exempt one that
+      // no longer moves and catch the one that does.
       const reporting = components(withoutComments(source)).filter(
-        ([name]) => name !== "PendingLabel",
+        ([name]) => name !== "PendingWords",
       );
       for (const [name, body] of reporting) {
         expect([surface, name, moveIn(body)]).toEqual([
@@ -145,11 +146,17 @@ describe("the failure path is deliberately static", () => {
   it("keeps the breathing brackets on the pending state, where they belong", () => {
     const form = withoutComments(sources["../../src/ui/form.tsx"] ?? "");
     if (isInstrumented(form)) return;
+    const words = components(form).find(([name]) => name === "PendingWords");
+    // A control's brackets sit inline either side of the words
+    // (`breathe mr-1`, `breathe ml-1`), so a wrap keeps `]` after the last
+    // word. A slow link's hang there instead, and breathe the same.
+    expect(words?.[1]).toContain('"breathe mr-1"');
+    expect(words?.[1]).toContain('"breathe ml-1"');
+    expect(words?.[1]).toContain('"breathe absolute -translate-x-full pr-1"');
+    expect(words?.[1]).toContain('"breathe absolute pl-1"');
+    // `PendingLabel` draws a control's through it.
     const pending = components(form).find(([name]) => name === "PendingLabel");
-    // The brackets sit inline either side of the words (`breathe mr-1`,
-    // `breathe ml-1`), so a wrap keeps `]` after the last word.
-    expect(pending?.[1]).toMatch(/className="breathe mr-1"/u);
-    expect(pending?.[1]).toMatch(/className="breathe ml-1"/u);
+    expect(pending?.[1]).toContain("<PendingWords");
     // And `SubmitButton` no longer draws them itself — it delegates, which
     // is what keeps nine controls from growing nine sets of brackets.
     const submit = components(form).find(([name]) => name === "SubmitButton");
