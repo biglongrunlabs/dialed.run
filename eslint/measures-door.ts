@@ -9,7 +9,7 @@
  * no spoken form skips one or both, and nothing fails: #92 (wind in km/h
  * for everyone), #349 (Celsius under a bare °), #681 (mileage in km), #770
  * (a "Distance (km)" label) and #616 (measures drawn and never said).
- * Outside the door this reports five ways of building a measure by hand:
+ * Outside the door this reports six ways of building a measure by hand:
  *
  * - A, a stored value (a number named for its unit: `tempC`, `windKph`,
  *   `mileageM`, `precipMm`) multiplied or divided, rounded, or reaching
@@ -17,16 +17,17 @@
  * - B, a conversion constant;
  * - C, a unit mark typed as text;
  * - D, a unit's key (`DistanceUnit`, `TempUnit`) printed as its mark;
- * - E, a drawn-only formatter called outside the door.
+ * - E, a drawn-only formatter called outside the door;
+ * - F, a rain class (`PrecipClass`) printed raw, "wet" where every screen
+ *   says "rain" (`PRECIP_WORD`; #1610, #1853).
  *
  * Opt-out, on the line before: `// measures-door -- <reason>`, 20
  * characters or more; in JSX, `{/* measures-door -- <reason> *\/}`.
  */
-import type { Rule } from "eslint";
 import ts from "typescript";
 
-import { optOutAbove, reportMarkers } from "./opt-out.ts";
-import { type Report, typedRule, unwrapUp } from "./typed.ts";
+import { optOutRule } from "./opt-out.ts";
+import { unwrap, unwrapUp } from "./typed.ts";
 
 /**
 The door's two files, where a measure is built by hand on purpose.
@@ -73,6 +74,16 @@ export const UNIT_KEY_SETS: readonly ReadonlySet<string>[] = [
 ];
 
 /**
+The rain classes, as `PrecipClass` holds them. A test pins them to
+`PRECIP_LEVELS`.
+*/
+export const PRECIP_CLASSES: ReadonlySet<string> = new Set([
+  "dry",
+  "damp",
+  "wet",
+]);
+
+/**
 A stored measure's name: its unit is its suffix.
 */
 const STORED = /[a-z](?:C|Kph|Mm|M)$/u;
@@ -104,8 +115,6 @@ const NOT_TEXT_ATTRIBUTE =
 const TEXT_METHODS = new Set(["toString", "toLocaleString"]);
 const ROUND_METHODS = new Set(["toFixed", "toPrecision"]);
 const CASE_METHODS = new Set(["toUpperCase", "toLowerCase"]);
-
-const MARKER = "measures-door";
 
 /**
 Whether two nodes are one, whatever their kinds.
@@ -276,6 +285,40 @@ function textReach(start: ts.Node, canCompute: boolean): ts.Node | undefined {
 }
 
 /**
+ * The part of a `measuredLine` a value is the word of, `{ kind: "word",
+ * word: value }`, written out or as `{ word }`, climbing through a
+ * fallback or a branch.
+ */
+function wordPartOf(start: ts.Node): ts.Node | undefined {
+  let at = unwrapUp(start);
+  for (;;) {
+    const next = stepThroughOperator(at, false);
+    if (!("next" in next)) break;
+    at = unwrapUp(next.next);
+  }
+  const property = at.parent;
+  const isWord =
+    (ts.isPropertyAssignment(property) ||
+      ts.isShorthandPropertyAssignment(property)) &&
+    property.name.getText() === "word" &&
+    property.parent.properties.some((other) => isWordKind(other));
+  return isWord ? property : undefined;
+}
+
+/**
+Whether a property is the `kind: "word"` of a `measuredLine` part.
+*/
+function isWordKind(property: ts.ObjectLiteralElementLike): boolean {
+  if (!ts.isPropertyAssignment(property)) return false;
+  const kind = unwrap(property.initializer);
+  return (
+    property.name.getText() === "kind" &&
+    ts.isStringLiteral(kind) &&
+    kind.text === "word"
+  );
+}
+
+/**
 The marks a piece of text holds, with a degree's letter when it has one.
 */
 export function marksIn(text: string): readonly string[] {
@@ -337,13 +380,20 @@ function createChecks(checker: ts.TypeChecker) {
   }
 
   /**
-  Whether a value is a number, or a number that may be missing (`a?.tempC`).
+  What a value can be when it is not missing.
   */
-  function isNumber(expression: ts.Node): boolean {
-    const parts = partsOf(expression).filter(
+  function presentPartsOf(expression: ts.Node): readonly ts.Type[] {
+    return partsOf(expression).filter(
       (part) =>
         (part.flags & (ts.TypeFlags.Undefined | ts.TypeFlags.Null)) === 0,
     );
+  }
+
+  /**
+  Whether a value is a number, or a number that may be missing (`a?.tempC`).
+  */
+  function isNumber(expression: ts.Node): boolean {
+    const parts = presentPartsOf(expression);
     return (
       parts.length > 0 &&
       parts.every((part) => (part.flags & ts.TypeFlags.NumberLike) !== 0)
@@ -359,6 +409,19 @@ function createChecks(checker: ts.TypeChecker) {
     );
     return UNIT_KEY_SETS.some((keys) =>
       values.every((value) => value !== undefined && keys.has(value)),
+    );
+  }
+
+  /**
+  Whether a value is a rain class, or one that may be missing.
+  */
+  function isPrecipClass(expression: ts.Node): boolean {
+    const parts = presentPartsOf(expression);
+    return (
+      parts.length > 0 &&
+      parts.every(
+        (part) => part.isStringLiteral() && PRECIP_CLASSES.has(part.value),
+      )
     );
   }
 
@@ -408,6 +471,17 @@ function createChecks(checker: ts.TypeChecker) {
   }
 
   /**
+  F: a rain class printed raw, or handed to `measuredLine` as its word.
+  */
+  function precipClass(node: ts.Node): Found | undefined {
+    if (!isPrecipSource(node) || !isPrecipClass(node)) return undefined;
+    const reach = textReach(node, false) ?? wordPartOf(node);
+    return reach === undefined
+      ? undefined
+      : { node: reach, messageId: "precip", data: { value: node.getText() } };
+  }
+
+  /**
   E: a drawn-only formatter used outside the door.
   */
   function drawnOnly(node: ts.Identifier): Found | undefined {
@@ -426,7 +500,18 @@ function createChecks(checker: ts.TypeChecker) {
       : undefined;
   }
 
-  return { storedValue, unitKey, drawnOnly };
+  return { storedValue, unitKey, precipClass, drawnOnly };
+}
+
+type Checks = ReturnType<typeof createChecks>;
+
+/**
+An expression a rain class comes from: a name read, a call, or an entry.
+*/
+function isPrecipSource(node: ts.Node): boolean {
+  return ts.isIdentifier(node) || ts.isPropertyAccessExpression(node)
+    ? isRead(node) || ts.isShorthandPropertyAssignment(node.parent)
+    : ts.isCallExpression(node) || ts.isElementAccessExpression(node);
 }
 
 function isScaling(op: ts.SyntaxKind): boolean {
@@ -565,16 +650,27 @@ function anchorOf(node: ts.Node): ts.Node {
   return anchor ?? node;
 }
 
-const meta: Rule.RuleMetaData = {
-  type: "problem",
-  docs: {
-    description:
-      "A measure's text comes from the measures door, which puts it in the runner's units and says it (design 339, #1581).",
-  },
-  schema: [],
+/**
+What builds a measure by hand at a node, one site for each way it is.
+*/
+function sitesAt(checks: Checks, node: ts.Node): readonly Found[] {
+  const isName = ts.isIdentifier(node) || ts.isPropertyAccessExpression(node);
+  return [
+    isName ? checks.storedValue(node) : undefined,
+    isName ? checks.unitKey(node) : undefined,
+    checks.precipClass(node),
+    ts.isIdentifier(node) ? checks.drawnOnly(node) : undefined,
+    conversion(node),
+    typedMark(node),
+  ].filter((site) => site !== undefined);
+}
+
+export const measuresDoor = optOutRule({
+  name: "measures-door",
+  marker: "measures-door",
+  description:
+    "A measure's text comes from the measures door, which puts it in the runner's units and says it (design 339, #1581).",
   messages: {
-    noTypes:
-      "dialed/measures-door needs type information: run it with typed linting.",
     stored:
       "`{{name}}` is a stored value, {{how}} by hand here. Hand it to the measures door (src/lib/contracts/measures.ts: `measuredLine`, `distanceForms`, `formatTemp`), which converts it to the runner's units and says it in words. If this is not a measure on a page, say why on the line before: `// measures-door -- <reason>`.",
     conversion:
@@ -582,60 +678,26 @@ const meta: Rule.RuleMetaData = {
     mark: "A unit mark ({{mark}}) typed as text skips the runner's units and a screen reader's words. Draw the measure with the door (`measuredLine`, `distanceForms`, `tempUnitMark`), or key the text by unit. If this is not a measure on a page, say why on the line before: `// measures-door -- <reason>`.",
     unitKey:
       "`{{key}}` is a unit's key printed as its mark, which a screen reader spells out. Take the mark and its words from the door (`tempUnitMark`, `distanceForms`, `paceUnit`). If this is not a measure on a page, say why on the line before: `// measures-door -- <reason>`.",
+    precip:
+      '`{{value}}` is a rain class printed raw: it reads "wet" where every screen says "rain". Print `PRECIP_WORD[…]` (src/lib/contracts/temperature.ts). If a board draws the class on purpose, say so on the line before: `// measures-door -- <reason>`.',
     drawnOnly:
       "`{{name}}` draws a measure with no spoken form, so a screen reader reads its letters. Take a pair from the door instead: {{pair}}, rendered with `ui/Spoken`. If this is not a measure on a page, say why on the line before: `// measures-door -- <reason>`.",
-    shortReason:
-      "A `measures-door` opt-out gives its reason after `--`, in at least {{min}} characters: why this is not a measure on a page.",
-    unused:
-      "This `measures-door` opt-out is on the line before nothing the rule reports. Remove it, or move it to the line before the measure.",
   },
-};
-
-function findAll(
-  checker: ts.TypeChecker,
-  sourceFile: ts.SourceFile,
-): readonly Found[] {
-  const checks = createChecks(checker);
-  const found: Found[] = [];
-  const add = (site: Found | undefined): void => {
-    if (site !== undefined) found.push(site);
-  };
-  const visit = (node: ts.Node): void => {
-    if (ts.isIdentifier(node) || ts.isPropertyAccessExpression(node)) {
-      add(checks.storedValue(node));
-      add(checks.unitKey(node));
-    }
-    if (ts.isIdentifier(node)) add(checks.drawnOnly(node));
-    add(conversion(node));
-    add(typedMark(node));
-    ts.forEachChild(node, visit);
-  };
-  visit(sourceFile);
-  return found;
-}
-
-function checkFile(
-  context: Rule.RuleContext,
-  program: ts.Program,
-  sourceFile: ts.SourceFile,
-  report: Report,
-): void {
-  const used = new Map<number, string>();
-  for (const site of findAll(program.getTypeChecker(), sourceFile)) {
-    const optOut =
-      optOutAbove(MARKER, site.node) ??
-      optOutAbove(MARKER, anchorOf(site.node));
-    if (optOut === undefined) report(site.node, site.messageId, site.data);
-    else used.set(optOut.line, optOut.reason);
-  }
-  reportMarkers(context, sourceFile, MARKER, used);
-}
-
-export const measuresDoor = typedRule(
-  meta,
-  (context, program, sourceFile, report) => {
-    if (!isDoor(context.filename)) {
-      checkFile(context, program, sourceFile, report);
-    }
+  optOut: {
+    says: "why this is not a measure on a page",
+    nothing: "nothing the rule reports",
+    site: "the measure",
   },
-);
+  visitor(program, sourceFile) {
+    const checks = createChecks(program.getTypeChecker());
+    return (node, report, optOuts) => {
+      if (isDoor(sourceFile.fileName)) return;
+      for (const site of sitesAt(checks, node)) {
+        if (optOuts.covers(site.node) || optOuts.covers(anchorOf(site.node))) {
+          continue;
+        }
+        report(site.node, site.messageId, site.data);
+      }
+    };
+  },
+});
