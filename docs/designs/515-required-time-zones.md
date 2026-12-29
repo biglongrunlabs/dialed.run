@@ -32,7 +32,9 @@ fails the suite.
 first shared kit was shared, not when a run was run, so `ViewerZone`'s rule
 holds (R-96 (3), D-226): the viewer's place's zone, then the browser's, then
 UTC. The route loads it with `viewerZoneFn`, as Blocked runners does. It is
-one more small read on that page's load, so `e2e/query-baseline.json` is recorded again.
+one more server call as that page loads, 4 statements in 2 round trips (its
+own sign-in check, then the zone), so `e2e/query-baseline.json` is recorded
+again.
 
 **A stale reason goes.** `ops/desk/gave-up.ts` said a run carries no zone of
 its own. It does; the Desk reads in UTC by rule.

@@ -1,7 +1,7 @@
 {
   "routes": {
     "/": {
-      "count": 12,
+      "count": 13,
       "statements": {
         "p50": 0,
         "max": 14
@@ -41,8 +41,8 @@
         "max": 23
       },
       "rowsRead": {
-        "p50": 56,
-        "max": 62
+        "p50": 61,
+        "max": 67
       }
     },
     "/account/confirm-access": {
@@ -191,8 +191,8 @@
         "max": 17
       },
       "rowsRead": {
-        "p50": 51,
-        "max": 111
+        "p50": 56,
+        "max": 121
       }
     },
     "/auth/login": {
@@ -356,8 +356,8 @@
         "max": 14
       },
       "rowsRead": {
-        "p50": 271,
-        "max": 271
+        "p50": 296,
+        "max": 296
       }
     },
     "/desk/codes": {
@@ -371,8 +371,8 @@
         "max": 14
       },
       "rowsRead": {
-        "p50": 273,
-        "max": 273
+        "p50": 298,
+        "max": 298
       }
     },
     "/desk/corrections": {
@@ -432,7 +432,7 @@
       },
       "rowsRead": {
         "p50": 73,
-        "max": 604
+        "max": 656
       }
     },
     "/feed/": {
@@ -477,7 +477,7 @@
       },
       "rowsRead": {
         "p50": 19,
-        "max": 24
+        "max": 25
       }
     },
     "/feed/me": {
@@ -513,16 +513,16 @@
     "/feed/search": {
       "count": 5,
       "statements": {
-        "p50": 9,
-        "max": 9
+        "p50": 13,
+        "max": 13
       },
       "roundTrips": {
-        "p50": 9,
-        "max": 9
+        "p50": 11,
+        "max": 11
       },
       "rowsRead": {
-        "p50": 4,
-        "max": 4
+        "p50": 6,
+        "max": 6
       }
     },
     "/feed/u/$handle": {
@@ -552,7 +552,7 @@
       },
       "rowsRead": {
         "p50": 18,
-        "max": 85
+        "max": 86
       }
     },
     "/how-it-works": {
@@ -776,8 +776,8 @@
         "max": 22
       },
       "rowsRead": {
-        "p50": 35,
-        "max": 35
+        "p50": 37,
+        "max": 37
       }
     },
     "/runs/import/$importId": {
@@ -926,8 +926,8 @@
         "max": 4
       },
       "rowsRead": {
-        "p50": 239,
-        "max": 239
+        "p50": 264,
+        "max": 264
       }
     },
     "serverFn:account/accountPageQuery": {
@@ -941,8 +941,8 @@
         "max": 12
       },
       "rowsRead": {
-        "p50": 54,
-        "max": 56
+        "p50": 59,
+        "max": 61
       }
     },
     "serverFn:account/claimUsernameFn": {
@@ -1006,7 +1006,7 @@
       }
     },
     "serverFn:account/handleGateQuery": {
-      "count": 103,
+      "count": 102,
       "statements": {
         "p50": 5,
         "max": 5
@@ -1021,7 +1021,7 @@
       }
     },
     "serverFn:account/howItWorksPageQuery": {
-      "count": 1,
+      "count": 2,
       "statements": {
         "p50": 4,
         "max": 4
@@ -1196,8 +1196,8 @@
         "max": 21
       },
       "rowsRead": {
-        "p50": 153,
-        "max": 153
+        "p50": 168,
+        "max": 168
       }
     },
     "serverFn:account/requestEmailChangeFn": {
@@ -1212,7 +1212,7 @@
       },
       "rowsRead": {
         "p50": 5,
-        "max": 55
+        "max": 60
       }
     },
     "serverFn:account/requestExportFn": {
@@ -1276,7 +1276,7 @@
       }
     },
     "serverFn:account/usernameQuery": {
-      "count": 5,
+      "count": 4,
       "statements": {
         "p50": 6,
         "max": 6
@@ -1316,8 +1316,8 @@
         "max": 23
       },
       "rowsRead": {
-        "p50": 51,
-        "max": 109
+        "p50": 56,
+        "max": 119
       }
     },
     "serverFn:auth/createApiTokenFn": {
@@ -1332,11 +1332,11 @@
       },
       "rowsRead": {
         "p50": 57,
-        "max": 153
+        "max": 168
       }
     },
     "serverFn:auth/getSession": {
-      "count": 130,
+      "count": 129,
       "statements": {
         "p50": 2,
         "max": 2
@@ -1752,7 +1752,7 @@
       },
       "rowsRead": {
         "p50": 5,
-        "max": 29
+        "max": 28
       }
     },
     "serverFn:feed/bandSignalsQuery": {
@@ -1767,7 +1767,7 @@
       },
       "rowsRead": {
         "p50": 7,
-        "max": 25
+        "max": 26
       }
     },
     "serverFn:feed/changePiecesAction": {
@@ -1781,8 +1781,8 @@
         "max": 7
       },
       "rowsRead": {
-        "p50": 10,
-        "max": 10
+        "p50": 11,
+        "max": 11
       }
     },
     "serverFn:feed/compactConditionsQuery": {
@@ -1961,8 +1961,8 @@
         "max": 9
       },
       "rowsRead": {
-        "p50": 12,
-        "max": 12
+        "p50": 13,
+        "max": 13
       }
     },
     "serverFn:feed/prefillForRunQuery": {
@@ -2156,8 +2156,8 @@
         "max": 14
       },
       "rowsRead": {
-        "p50": 25,
-        "max": 25
+        "p50": 27,
+        "max": 27
       }
     },
     "serverFn:feed/verdictBandCountsQuery": {
@@ -2206,7 +2206,7 @@
       }
     },
     "serverFn:notifications/bellStateFn": {
-      "count": 101,
+      "count": 100,
       "statements": {
         "p50": 5,
         "max": 5
@@ -2251,7 +2251,7 @@
       }
     },
     "serverFn:notifications/viewerZoneFn": {
-      "count": 17,
+      "count": 20,
       "statements": {
         "p50": 6,
         "max": 6
@@ -2341,7 +2341,7 @@
       }
     },
     "serverFn:onboarding/markPrivacySeenFn": {
-      "count": 10,
+      "count": 9,
       "statements": {
         "p50": 6,
         "max": 6
@@ -2401,7 +2401,7 @@
       }
     },
     "serverFn:onboarding/requiresOnboardingQuery": {
-      "count": 8,
+      "count": 7,
       "statements": {
         "p50": 3,
         "max": 3
@@ -2891,8 +2891,8 @@
         "max": 12
       },
       "rowsRead": {
-        "p50": 16,
-        "max": 16
+        "p50": 22,
+        "max": 22
       }
     },
     "serverFn:safety/blockedCountQuery": {
@@ -3056,8 +3056,8 @@
         "max": 14
       },
       "rowsRead": {
-        "p50": 167,
-        "max": 172
+        "p50": 182,
+        "max": 187
       }
     },
     "serverFn:safety/fileReportAction": {
@@ -3271,7 +3271,7 @@
       }
     },
     "unmatched": {
-      "count": 9,
+      "count": 11,
       "statements": {
         "p50": 0,
         "max": 6
