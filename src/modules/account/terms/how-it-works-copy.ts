@@ -10,7 +10,7 @@
  */
 import {
   CALL_VERDICT_THRESHOLD,
-  GUIDES_REBUILT_WITHIN,
+  guidesRebuiltWithin,
 } from "../../../lib/contracts/profile";
 
 /**
@@ -100,7 +100,7 @@ export const GUIDES: readonly { term: string; definition: string }[] = [
   },
   {
     term: "Turning it off",
-    definition: `Settings › Privacy › "Count my runs in anonymous totals". Your runs leave the guides at the next rebuild, ${GUIDES_REBUILT_WITHIN}.`,
+    definition: `Settings › Privacy › "Count my runs in anonymous totals". Your runs leave the guides at the next rebuild, ${guidesRebuiltWithin()}.`,
   },
 ];
 

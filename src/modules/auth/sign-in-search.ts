@@ -68,7 +68,7 @@ export function parseSignInSearch(
   search: Readonly<Record<string, unknown>>,
 ): SignInSearch {
   return {
-    redirect: kept(returnPathSchema, search.redirect),
+    redirect: kept(returnPathSchema(), search.redirect),
     carried: kept(carriedFormSchema, search.carried),
     error: kept(googleErrorSchema, search.error),
     code: kept(inviteSearchSchema, search.code),

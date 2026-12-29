@@ -21,7 +21,7 @@ import type { MetricWithAttribution } from "web-vitals/attribution";
 import {
   MAX_METRICS_PER_BEACON,
   VITAL_METRICS,
-  VITALS_PATH,
+  vitalsPath,
   vitalMetricSchema,
   vitalsPayloadSchema,
   type VitalsPayload,
@@ -90,7 +90,7 @@ export function browserVitalsDeps(): VitalsReporterDeps {
       void observeOnLoad(report);
     },
     send: (body) => {
-      navigator.sendBeacon(VITALS_PATH, body);
+      navigator.sendBeacon(vitalsPath(), body);
     },
     onHidden: (flush) => {
       const listener = (): void => {
@@ -158,11 +158,13 @@ function beaconsOf(
     const group = groups.get(key) ?? { route, navigationType, metrics: [] };
     groups.set(key, { ...group, metrics: [...group.metrics, metric] });
   }
+  // One schema for every beacon of the flush (design 373).
+  const payload = vitalsPayloadSchema();
   const beacons: VitalsPayload[] = [];
   for (const { route, navigationType, metrics } of groups.values()) {
     const rest = [...metrics];
     while (rest.length > 0) {
-      const parsed = vitalsPayloadSchema.safeParse({
+      const parsed = payload.safeParse({
         route,
         navigationType,
         device,
@@ -180,8 +182,7 @@ function beaconsOf(
  * sinking its beacon.
  */
 function beaconMetricOf(metric: unknown): BeaconMetric | undefined {
-  const parsed = vitalMetricSchema.safeParse(metric);
-  return parsed.success ? parsed.data : undefined;
+  return vitalMetricSchema().safeParse(metric).data;
 }
 
 /**

@@ -56,7 +56,7 @@ export function callQueryShape() {
       .max(CLOCK_LENGTH)
       .regex(/^(?:now|(?:[01]\d|2[0-3]):(?:00|15|30|45))$/u)
       .optional(),
-    effort: effortSchema.optional(),
+    effort: effortSchema().optional(),
   };
 }
 
@@ -143,8 +143,8 @@ function callStateSchema() {
     usual: clock.optional(),
     // The hour is read in UTC, the runner's zone being unknown.
     inUtc: z.boolean(),
-    effort: effortSchema,
-    temperatureUnit: tempUnitSchema,
+    effort: effortSchema(),
+    temperatureUnit: tempUnitSchema(),
     reading: z.strictObject({ feels: line, air: line }).optional(),
     // How many runners matched the hour's conditions, and how many of
     // them dialed it.

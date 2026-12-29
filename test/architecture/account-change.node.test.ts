@@ -7,8 +7,8 @@
  * load; `goOnSignedIn` is log-in's way to it. Sign-up is not here: it sends
  * an email and signs nobody in.
  *
- * A route asks for the session in `beforeLoad`, never in its `loader`: the
- * router draws the page it kept from an earlier visit while the loader runs.
+ * A route asks for the session in `beforeLoad`, never in its `loader`: a page
+ * is drawn only once that has answered.
  *
  * Read as code: a route cannot be imported by a test.
  */

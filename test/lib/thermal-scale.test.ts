@@ -19,7 +19,7 @@ import { thermalOffsetSaid } from "../../src/lib/contracts/measures";
 describe("thermalScale", () => {
   it("offers a value the schema accepts for every answer", () => {
     for (const { value } of thermalScale) {
-      expect(thermalLevelSchema.safeParse(value).success).toBe(true);
+      expect(thermalLevelSchema().safeParse(value).success).toBe(true);
     }
   });
 

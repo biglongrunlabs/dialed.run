@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  ZONE_COOKIE,
+  zoneCookie,
   ZONE_COOKIE_MAX_AGE_S,
   zoneFromCookieHeader,
 } from "../../src/lib/zone-cookie";
@@ -16,7 +16,7 @@ const NO_HEADER = new Headers().get("cookie");
 
 describe("zoneFromCookieHeader", () => {
   it("names the cookie and keeps it a year (the owner, 2026-12-05)", () => {
-    expect(ZONE_COOKIE).toBe("dialed_tz");
+    expect(zoneCookie()).toBe("dialed_tz");
     expect(ZONE_COOKIE_MAX_AGE_S).toBe(365 * 24 * 60 * 60);
   });
 

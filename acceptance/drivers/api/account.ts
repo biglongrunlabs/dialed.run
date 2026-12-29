@@ -20,7 +20,7 @@
 import { env, primaryCoreDb } from "../../../src/env";
 import { usernameInput } from "../../../src/lib/contracts";
 import { ACCESS_HEADERS } from "../../../src/lib/contracts/access";
-import { BIRTH_DATE_HEADER } from "../../../src/lib/contracts/age";
+import { birthDateHeader } from "../../../src/lib/contracts/age";
 import { newUlid } from "../../../src/lib/ids";
 import { accessGate } from "../../../src/modules/account/access";
 import { createInviteCode } from "../../../src/modules/account/access/invites";
@@ -130,7 +130,7 @@ export async function signUp(): Promise<Account> {
     headers: new Headers({
       [ACCESS_HEADERS.inviteCode]: code,
       [ACCESS_HEADERS.turnstileToken]: "acceptance",
-      [BIRTH_DATE_HEADER]: BIRTH_DATE,
+      [birthDateHeader()]: BIRTH_DATE,
     }),
   });
   await Promise.all(sends);

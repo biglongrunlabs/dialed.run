@@ -34,6 +34,7 @@ import {
   recordLinkRead,
 } from "../../src/modules/products/links";
 import type { MatchModel } from "../../src/modules/products/matching/decide";
+import { listedWords } from "../../src/lib/contracts/profanity";
 import { isListedProductName } from "../../src/modules/products/matching/names";
 import { CURATED_BRANDS } from "../../src/modules/products/seed-brands";
 import { normalizeIdentity } from "../../src/lib/normalize";
@@ -974,19 +975,27 @@ describe("resolveProduct matches before it makes (design 364 §5)", () => {
 
 describe("isListedProductName checks the name as typed and as cleaned (design 232, 364 §6)", () => {
   it("passes a name clean both ways", () => {
-    expect(isListedProductName("Janji", "Janji Rover Tee | Shop")).toBe(false);
+    expect(
+      isListedProductName("Janji", "Janji Rover Tee | Shop", listedWords()),
+    ).toBe(false);
   });
 
   it("refuses a name listed as typed", () => {
-    expect(isListedProductName("Janji", "Blue Waffle")).toBe(true);
+    expect(isListedProductName("Janji", "Blue Waffle", listedWords())).toBe(
+      true,
+    );
   });
 
   it("refuses a name whose shop tail, once dropped, leaves a listed phrase", () => {
-    expect(isListedProductName("Janji", "Blue Waffle | Shop")).toBe(true);
+    expect(
+      isListedProductName("Janji", "Blue Waffle | Shop", listedWords()),
+    ).toBe(true);
   });
 
   it("refuses a name whose leading brand, once dropped, leaves a listed phrase", () => {
-    expect(isListedProductName("Janji", "Janji Blue Waffle")).toBe(true);
+    expect(
+      isListedProductName("Janji", "Janji Blue Waffle", listedWords()),
+    ).toBe(true);
   });
 });
 

@@ -49,7 +49,7 @@ it("sends what the endpoint accepts, from a real load", async () => {
       () => {
         for (const flush of flushes) flush();
         for (const beacon of beacons) {
-          for (const metric of vitalsPayloadSchema.parse(beacon).metrics) {
+          for (const metric of vitalsPayloadSchema().parse(beacon).metrics) {
             names.add(metric.name);
           }
         }
@@ -62,6 +62,6 @@ it("sends what the endpoint accepts, from a real load", async () => {
 
   expect(beacons.length).toBeGreaterThan(0);
   for (const beacon of beacons) {
-    expect(vitalsPayloadSchema.safeParse(beacon).success).toBe(true);
+    expect(vitalsPayloadSchema().safeParse(beacon).success).toBe(true);
   }
 });

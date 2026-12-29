@@ -31,6 +31,6 @@ export type CallTime = z.infer<typeof callTimeSchema>;
 export const callAskSchema = z.object({
   day: z.enum(CALL_DAYS).optional().catch(undefined),
   at: callTimeSchema.optional().catch(undefined),
-  effort: effortSchema.optional().catch(undefined),
+  effort: effortSchema().optional().catch(undefined),
 });
 export type CallTabAsk = z.infer<typeof callAskSchema>;

@@ -7,7 +7,7 @@ import {
   bandMiddleC,
   formatTemp,
   PRECIP_LEVELS,
-  PRECIP_WORD,
+  precipWord,
   precipClassOf,
   tempInUnit,
   unitToC,
@@ -166,12 +166,12 @@ describe("unitToC", () => {
 
 describe("PRECIP_WORD", () => {
   it("names every precip class in the app's sky words, the wettest as rain", () => {
-    expect(PRECIP_WORD).toStrictEqual({
+    expect(precipWord()).toStrictEqual({
       dry: "dry",
       damp: "damp",
       wet: "rain",
     });
-    expect(Object.keys(PRECIP_WORD)).toStrictEqual([...PRECIP_LEVELS]);
+    expect(Object.keys(precipWord())).toStrictEqual([...PRECIP_LEVELS]);
   });
 });
 

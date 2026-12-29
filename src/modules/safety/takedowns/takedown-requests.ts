@@ -44,7 +44,7 @@ import {
   userProfiles,
 } from "../../../db/schema-core";
 import {
-  BLOCKED_REASON,
+  blockedReason,
   removalRequestNotice,
   takedownSubjectNamed,
 } from "../../../lib/contracts/takedown";
@@ -344,7 +344,7 @@ function decisionWrites(
       .update(takedownRequests)
       .set({
         status: "declined",
-        declineReason: BLOCKED_REASON,
+        declineReason: blockedReason(),
         resolvedAt: now,
       })
       .where(and(row, eq(takedownRequests.holdState, "blocked"))),
@@ -1545,7 +1545,7 @@ export async function blockAndDeclineAll(
   // A row this block's batch declined.
   const declinedHere = and(
     eq(takedownRequests.status, "declined"),
-    eq(takedownRequests.declineReason, BLOCKED_REASON),
+    eq(takedownRequests.declineReason, blockedReason()),
     eq(takedownRequests.resolvedAt, now),
     eq(takedownRequests.resolvedBy, actorId),
   );
@@ -1590,7 +1590,7 @@ export async function blockAndDeclineAll(
       .update(takedownRequests)
       .set({
         status: "declined",
-        declineReason: BLOCKED_REASON,
+        declineReason: blockedReason(),
         resolvedAt: now,
         resolvedBy: actorId,
       })

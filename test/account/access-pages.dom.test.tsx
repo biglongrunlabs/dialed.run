@@ -20,7 +20,7 @@ import { z } from "zod";
 import {
   ACCESS_CONFIRM_HOURS,
   regionCopy,
-  TURNSTILE_REFUSED,
+  turnstileRefusedLine,
 } from "../../src/lib/contracts/access";
 import type {
   AccessConfirmResult,
@@ -363,7 +363,7 @@ describe("Au5 · Request access", () => {
       return found;
     });
     expect(band).toHaveTextContent("Not sent");
-    expect(band).toHaveTextContent(TURNSTILE_REFUSED);
+    expect(band).toHaveTextContent(turnstileRefusedLine());
     expect(request).toHaveBeenLastCalledWith({
       data: {
         email: "sam@example.com",
@@ -434,7 +434,9 @@ describe("Au5 · Request access", () => {
       onTestFinished(() => {
         spy.mockRestore();
       });
-      expect(refusalMessage({ status: "refused" })).toBe(TURNSTILE_REFUSED);
+      expect(refusalMessage({ status: "refused" })).toBe(
+        turnstileRefusedLine(),
+      );
       // 2027-01-15T08:00:00Z.
       expect(refusalMessage({ status: "limited", until: 1_800_000_000 })).toBe(
         `Too many requests from here. You can send another at ${clock}.`,

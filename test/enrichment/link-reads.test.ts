@@ -33,7 +33,7 @@ import {
 import { READ_DEADLINE_S } from "../../src/lib/contracts";
 import { redispatchStalledReads } from "../../src/modules/enrichment/link-reads/sweep";
 import type { EnrichmentMessage } from "../../src/modules/enrichment/queue-messages";
-import { GLOBAL_SUBJECT } from "../../src/lib/contracts/rate-limits";
+import { globalSubject } from "../../src/lib/contracts/rate-limits";
 import {
   PageFetchError,
   ProxyBusyError,
@@ -1642,7 +1642,7 @@ async function spendTheHour(kind: "page-fetch" | "model-call", count: number) {
     .insert(rateLimits)
     .values({
       kind,
-      subject: GLOBAL_SUBJECT,
+      subject: globalSubject(),
       windowStartedAt: nowSeconds(),
       count,
     })

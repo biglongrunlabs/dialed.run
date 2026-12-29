@@ -10,7 +10,7 @@ import {
   thermalOffsetLabel,
 } from "../../../lib/contracts/temperature";
 import type { TempUnit } from "../../../lib/contracts";
-import { thermalOffsetSaid, UNIT_NAMES } from "../../../lib/contracts/measures";
+import { thermalOffsetSaid, unitNames } from "../../../lib/contracts/measures";
 import {
   AUDIENCE_LABELS,
   ChoiceList,
@@ -242,7 +242,7 @@ export function SettingsIndex(
           to="/onboarding/settings/$section"
           params={{ section: "units" }}
           label="Units"
-          value={`${UNIT_NAMES.temp[current.tempUnit]}, ${UNIT_NAMES.distance[current.distanceUnit]}`}
+          value={`${unitNames().temp[current.tempUnit]}, ${unitNames().distance[current.distanceUnit]}`}
         />
       </SettingsGroup>
       <SettingsGroup title="Who sees what">

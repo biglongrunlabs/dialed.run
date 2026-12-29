@@ -66,7 +66,7 @@ describe("carriedWayBack", () => {
   it("keeps the longest way back of the widest characters, as the parser escapes it", () => {
     // Nine characters for each one typed: the most a path can grow.
     const widest = `/${"\u{20AC}".repeat(2047)}`;
-    const kept = returnPathSchema.parse(widest);
+    const kept = returnPathSchema().parse(widest);
     expect(kept).toBe(`/${"%E2%82%AC".repeat(2047)}`);
     expect(carriedWayBack(widest)).toBe(kept);
   });
@@ -102,7 +102,7 @@ describe("carriedWayBack", () => {
 });
 
 function isAccepted(path: string): boolean {
-  return returnPathSchema.safeParse(path).success;
+  return returnPathSchema().safeParse(path).success;
 }
 
 describe("returnPathSchema's loop rule", () => {

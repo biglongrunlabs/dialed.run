@@ -23,12 +23,16 @@ function signal(code: string, message = "Refused."): Error {
 }
 
 describe("signalAdapter", () => {
-  it.each([
-    AUTH_REQUIRED_CODE,
-    TERMS_NOT_ACCEPTED_CODE,
-    EMAIL_UNCONFIRMED_CODE,
-  ])("takes an Error carrying %s", (code) => {
-    expect(signalAdapter.test(signal(code))).toBe(true);
+  it("takes an Error carrying each code it sends", () => {
+    const codes = [
+      AUTH_REQUIRED_CODE,
+      TERMS_NOT_ACCEPTED_CODE,
+      EMAIL_UNCONFIRMED_CODE,
+    ];
+
+    expect(codes.map((code) => signalAdapter.test(signal(code)))).toStrictEqual(
+      [true, true, true],
+    );
   });
 
   it("keeps its wire key: a tab from the last deploy reads this one's answers", () => {
@@ -117,13 +121,17 @@ describe("signalAdapter on the way in", () => {
   it.each([
     ["no code", { message: "x" }],
     ["a code it does not send", { code: "ACCOUNT_BANNED", message: "x" }],
-    [
-      "a message that is not a string",
-      { code: AUTH_REQUIRED_CODE, message: {} },
-    ],
     ["nothing", undefined],
     ["a string", "x"],
   ])("refuses %s", (_name, value) => {
+    expect(() => signalAdapter.fromSerializable(arriving(value))).toThrow(
+      z.ZodError,
+    );
+  });
+
+  it("refuses a message that is not a string", () => {
+    const value = { code: AUTH_REQUIRED_CODE, message: {} };
+
     expect(() => signalAdapter.fromSerializable(arriving(value))).toThrow(
       z.ZodError,
     );
