@@ -9,6 +9,7 @@ import { forgetManualBands } from "../../src/modules/weather";
 import { observationsAtCells } from "../../src/modules/weather/read";
 import type { CacheKey } from "../../src/modules/weather/store";
 import { upsertRealObservation } from "../../src/modules/weather/store";
+import { queryCounts } from "../d1-spy";
 
 /**
  * The reads and the delete other modules reach `dialed-weather` through
@@ -68,9 +69,37 @@ describe("observationsAtCells", () => {
     for (const [index, key] of keys.entries()) await plant(key, index);
     const never = { latR: 62.11, lngR: 22.11, hourBucket: 492_000 };
 
-    const rows = await observationsAtCells([...keys, never]);
+    let rows: Awaited<ReturnType<typeof observationsAtCells>> = [];
+    const counts = await queryCounts(async () => {
+      rows = await observationsAtCells([...keys, never]);
+    });
 
     expect(temps(rows)).toStrictEqual(keys.map((_key, index) => index));
+    // 46 different hours, twenty to a statement.
+    expect(counts.weather).toBe(3);
+  });
+
+  it("asks for a cell many runs share once, and still for each neighbour (#492)", async () => {
+    const shared = { latR: 63.11, lngR: 23.11, hourBucket: 493_000 };
+    // One apart in each part of the key: a cell taken for another here
+    // would lose its reading.
+    const neighbours = [
+      { ...shared, latR: 63.12 },
+      { ...shared, lngR: 23.12 },
+      { ...shared, hourBucket: 493_001 },
+    ];
+    for (const [index, key] of [shared, ...neighbours].entries())
+      await plant(key, index);
+    // Two reads' worth of runs in the one cell, each with its own key.
+    const runs = Array.from({ length: 40 }, () => ({ ...shared }));
+
+    let rows: Awaited<ReturnType<typeof observationsAtCells>> = [];
+    const counts = await queryCounts(async () => {
+      rows = await observationsAtCells([...runs, ...neighbours]);
+    });
+
+    expect(temps(rows)).toStrictEqual([0, 1, 2, 3]);
+    expect(counts.weather).toBe(1);
   });
 });
 
