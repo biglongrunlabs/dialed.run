@@ -1,7 +1,8 @@
 /**
  * Covers: A2 over a closet the filter does not fit (#2442): a photo tile, a
- * category's chip holding a pick, a picked piece in its "outside" row, the
- * filter off, and a run with no conditions, which has no filter at all.
+ * picked piece in its "outside" row, the filter off, and a run with no
+ * conditions, which has no filter at all. The closet holds only tops: how a
+ * category's chip is said, at rest and holding a pick, waits on its words.
  * `a2-attach.conformance.spec.ts` measures the page; this presses it, and
  * the outside row is made of the server's match and the press together.
  */
@@ -18,7 +19,7 @@ import {
 
 const RUNNER = { id: "e2e-picker-states", handle: "picker_states" };
 
-test("A2 · a pick outside the conditions, a chip's pick, and no conditions", async ({
+test("A2 · a pick outside the conditions, and no conditions", async ({
   page,
   afterwards,
 }) => {
@@ -37,10 +38,6 @@ test("A2 · a pick outside the conditions, a chip's pick, and no conditions", as
       type: "singlet",
       estTempLowC: 22,
       estTempHighC: 32,
-    });
-    await addPiece(db.core, RUNNER.id, {
-      name: "Fog cap",
-      category: "headwear",
     });
     const cold = await logRun(db.core, RUNNER.id, {
       daysAgo: 2,

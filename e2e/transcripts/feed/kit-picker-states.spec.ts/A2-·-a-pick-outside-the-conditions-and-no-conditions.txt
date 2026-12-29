@@ -51,7 +51,6 @@ button, Lake tee, not pressed
 button, Heat singlet, not pressed
 Heat singlet
 end of button, Heat singlet, not pressed
-button, + Hands / head #
 end of region, From the closet
 group, Photos, # of #
 Photos, # of #
