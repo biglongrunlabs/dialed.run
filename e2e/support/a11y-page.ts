@@ -432,9 +432,23 @@ export function installChecker(options: CheckerOptions): void {
     ]);
   }
 
+  /*
+   * A document a navigation has just committed has no body until it is
+   * parsed, and its URL is enough for a spec's `toHaveURL` to pass. One
+   * that never gets a body is an error, so it can't read as a page checked.
+   */
+  async function parsedBody(): Promise<void> {
+    const deadline = performance.now() + 5000;
+    while (document.querySelector("body") === null) {
+      if (performance.now() > deadline) throw new Error("the page has no body");
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+  }
+
   async function check(): Promise<void> {
     const axe = globalThis.axe;
     if (axe === undefined) return;
+    await parsedBody();
     await settled();
     const key = await stateKey();
     if (await globalThis.hasA11yChecked(key)) return;
