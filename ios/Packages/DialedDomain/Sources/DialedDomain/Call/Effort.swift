@@ -1,6 +1,6 @@
 import Foundation
 
-/// How hard a run is meant to be. The raw value is the API's.
+/// How hard a run is meant to be, or was. The raw value is the API's.
 public enum Effort: String, CaseIterable, Sendable {
   case easy
   case steady

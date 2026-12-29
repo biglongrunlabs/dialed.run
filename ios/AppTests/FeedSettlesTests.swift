@@ -60,9 +60,11 @@ struct FeedSettlesTests {
   private func signedIn(_ root: CompositionRoot, _ home: HomeModel) -> some View {
     let model = root.rootModel()
     return HomeView(model: home) { _, home in
-      FeedView(model: root.feedModel(root: model) {}, pagesClosed: home.pagesClosed) { run in
+      FeedView(model: root.feedModel(root: model) { _ in } openTheCall: {}, pagesClosed: home.pagesClosed) { run in
         root.entryModel(run, root: model)
       }
+    } logRun: { _ in
+      EmptyView()
     }
     .environment(\.scenePhase, .active)
   }

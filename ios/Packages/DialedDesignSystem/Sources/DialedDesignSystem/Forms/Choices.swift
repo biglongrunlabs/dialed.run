@@ -137,7 +137,7 @@ public struct Segmented<Value: Hashable>: View {
   }
 }
 
-private struct ChoiceButton<Value: Hashable>: View {
+struct ChoiceButton<Value: Hashable>: View {
   let choice: Choice<Value>
   let isPicked: Bool
   let hasEdge: Bool

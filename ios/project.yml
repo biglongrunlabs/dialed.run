@@ -80,6 +80,14 @@ packages:
     path: Packages/Features/Closet
   ClosetFeatureUI:
     path: Packages/FeatureUI/ClosetFeatureUI
+  Log:
+    path: Packages/Features/Log
+  LogFeatureUI:
+    path: Packages/FeatureUI/LogFeatureUI
+  Runs:
+    path: Packages/Features/Runs
+  RunsFeatureUI:
+    path: Packages/FeatureUI/RunsFeatureUI
   Call:
     path: Packages/Features/Call
   CallFeatureUI:
@@ -118,6 +126,10 @@ targets:
       - package: GatesFeatureUI
       - package: Closet
       - package: ClosetFeatureUI
+      - package: Log
+      - package: LogFeatureUI
+      - package: Runs
+      - package: RunsFeatureUI
       - package: Call
       - package: CallFeatureUI
       - package: Feed

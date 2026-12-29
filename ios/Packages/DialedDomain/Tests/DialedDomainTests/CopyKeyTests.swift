@@ -18,6 +18,7 @@ struct CopyKeyTests {
     FormCopy.allCases.map(CopyKey.form),
     GarmentCopy.allCases.map(CopyKey.garment),
     GateCopy.allCases.map(CopyKey.gate),
+    LogCopy.allCases.map(CopyKey.log),
     PhotoCopy.allCases.map(CopyKey.photo),
     PieceCopy.allCases.map(CopyKey.piece),
     PluralCopy.allCases.map(CopyKey.plural),
@@ -45,8 +46,16 @@ struct CopyKeyTests {
   @Test func `screens are named by stable ids`() {
     #expect(ScreenID.allCases.map(\.rawValue) == [
       "placeholder", "update", "logIn", "logInAgain", "finishFirst", "closet", "feed", "entry",
-      "call", "you", "pieceDetail", "addByLink"
+      "call", "you", "pieceDetail", "addByLink", "logRun", "runDistance", "attachKit", "kitCategory",
+      "verdict", "specifics"
     ])
+  }
+
+  @Test func `a paragraph is its sentences, a space apart`() {
+    #expect(
+      CopyKey.paragraph(.noneYetFinished, .healthChoice).text
+        == "Finished one and don't see it? You choose who sees it."
+    )
   }
 
   @Test func `one piece is not counted as pieces`() {

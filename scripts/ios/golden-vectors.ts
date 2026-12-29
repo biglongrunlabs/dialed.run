@@ -30,6 +30,8 @@ import {
   formatDuration,
   formatPace,
   formatWind,
+  measuredLine,
+  metresPer,
   paceForms,
   paceUnit,
   rangeForms,
@@ -52,13 +54,19 @@ import {
   distanceUnitSchema,
   tempUnitSchema,
 } from "../../src/lib/contracts/profile";
-import { effortSchema, effortWords } from "../../src/lib/contracts/runs";
+import {
+  effortSchema,
+  effortWords,
+  RUN_METERS_MAX,
+  runDraftSchema,
+} from "../../src/lib/contracts/runs";
 import {
   bandFloorC,
   bandFloorOf,
   bandLabel,
   bandMiddleC,
   formatTemp,
+  precipClassOf,
   precipWord,
   tempInUnit,
   thermalOffsetLabel,
@@ -70,7 +78,7 @@ import {
 } from "../../src/lib/contracts/garment-fields";
 import { genderOfName } from "../../src/lib/contracts/product-genders";
 import { estimateTempRange } from "../../src/lib/contracts/thermal";
-import { verdictScale } from "../../src/lib/contracts/verdicts";
+import { entryTags, verdictScale } from "../../src/lib/contracts/verdicts";
 import {
   clockLabel,
   dayLabel,
@@ -107,6 +115,9 @@ import {
   garmentTypeLabels,
   kindLabel,
 } from "../../src/modules/closet/type-labels";
+import { chipLabel, suggestChips } from "../../src/modules/feed/entries/chips";
+import type { Chip } from "../../src/modules/feed/entries/chips";
+import { judgedFeelsLikeC } from "../../src/modules/feed/judged-conditions";
 import { SHARE_WORDS } from "../../src/modules/feed/consensus/bar-share";
 import {
   feelsConditions,
@@ -120,16 +131,16 @@ import { verdictHue, verdictTextHue } from "../../src/ui/verdict-hue";
 type Value = string | number | boolean;
 
 /**
- * What a vector's field may hold: a value, or a shape made of them.
+ * A list or a record, for a rule that reads several things at once.
  */
-type Field = Value | readonly Field[] | { readonly [name: string]: Field };
+type Nested = readonly unknown[] | Readonly<Record<string, unknown>>;
 
 /**
  * One call: its inputs by name, and `out`, the answer. An input or an answer
  * that is "nothing" is `undefined` here and left out of the file, which
  * Swift reads as `nil`.
  */
-type Vector = Readonly<Record<string, Field | undefined>>;
+type Vector = Readonly<Record<string, Value | Nested | undefined>>;
 
 const TEMP_UNITS = tempUnitSchema().options;
 const DISTANCE_UNITS = distanceUnitSchema().options;
@@ -149,6 +160,22 @@ const TEMPS_C = [
  */
 const DISTANCES_M = [
   0, 80, 250, 1000, 1250, 1350, 1609.34, 2250, 5000, 10_000, 13_035.65, 42_195,
+];
+
+/**
+ * What a runner may type for a distance: ordinary, no distance at all, and
+ * both sides of the most a run can be, which is a whole number of
+ * kilometres.
+ */
+const TYPED_DISTANCES = [
+  "6.2",
+  "5",
+  "0.01",
+  "0",
+  "-1",
+  "",
+  String(RUN_METERS_MAX / 1000),
+  String(RUN_METERS_MAX / 1000 + 1),
 ];
 
 const DURATIONS_S = [
@@ -315,7 +342,19 @@ function measures(): Readonly<Record<string, readonly Vector[]>> {
       }),
     ),
     paceUnit: DISTANCE_UNITS.map((unit) => ({ unit, ...paceUnit(unit) })),
+    typedDistance: TYPED_DISTANCES.flatMap((typed) =>
+      DISTANCE_UNITS.map((unit) => ({ typed, unit, out: metresOf(typed, unit) })),
+    ),
   };
+}
+
+/**
+ * The metres the manual form saves for what was typed, or nothing when its
+ * schema refuses them.
+ */
+function metresOf(typed: string, unit: "km" | "mi"): number | undefined {
+  const { distanceM } = runDraftSchema().shape;
+  return distanceM.safeParse(Number(typed) * metresPer(unit)).data;
 }
 
 function temperature(): Readonly<Record<string, readonly Vector[]>> {
@@ -670,6 +709,137 @@ function closet(): Readonly<Record<string, readonly Vector[]>> {
 }
 
 /**
+ * A kit whose pieces differ in what they are and in how they have done here,
+ * two of them tied on their share of dialed runs.
+ */
+const KIT = [
+  { itemId: "P1", name: "Rover", category: "top", layer: "mid" },
+  { itemId: "P2", name: "Pegasus", category: "shoes", layer: undefined },
+  { itemId: "P3", name: "Session", category: "bottom", layer: undefined },
+  { itemId: "P4", name: "Houdini", category: "top", layer: "outer" },
+  { itemId: "P5", name: "Power", category: "gloves", layer: undefined },
+];
+
+const RECORDS = {
+  P1: { total: 4, dialed: 2, colder: 2, warmer: 0 },
+  P2: { total: 9, dialed: 0, colder: 9, warmer: 0 },
+  P3: { total: 8, dialed: 4, colder: 1, warmer: 3 },
+  P4: { total: 1, dialed: 0, colder: 1, warmer: 0 },
+  P5: { total: 6, dialed: 5, colder: 0, warmer: 1 },
+};
+
+const EVEN = { P1: { total: 4, dialed: 2, colder: 1, warmer: 1 } };
+const TAG_USE = { chafed: 3, hands_cold: 3, sleeves_damp: 5 };
+
+type ChipCase = Omit<
+  Parameters<typeof suggestChips>[0],
+  "kit" | "chosenTags"
+> & { readonly chosenTags: readonly string[] };
+
+const NOTHING_CHOSEN = { chosenFlags: {}, chosenTags: [] };
+
+const CHIP_CASES: readonly ChipCase[] = [
+  ...[undefined, -2, -1, 0, 1, 2].map((verdict) => ({
+    verdict,
+    records: RECORDS,
+    tagUse: TAG_USE,
+    ...NOTHING_CHOSEN,
+  })),
+  { verdict: 0, records: EVEN, tagUse: {}, ...NOTHING_CHOSEN },
+  { verdict: -1, records: {}, tagUse: {}, ...NOTHING_CHOSEN },
+  {
+    verdict: 1,
+    records: RECORDS,
+    tagUse: TAG_USE,
+    chosenFlags: { P3: "not_enough" },
+    chosenTags: ["hands_sweaty", "chafed"],
+  },
+  {
+    verdict: 1,
+    records: RECORDS,
+    tagUse: TAG_USE,
+    chosenFlags: { P5: "too_much", P1: "too_much", P3: "not_enough" },
+    chosenTags: ["cold_first_mile", "wind_cut_through", "perfect_warmup"],
+  },
+];
+
+function chipOut(chip: Chip): Readonly<Record<string, string>> {
+  const words = chipLabel(chip);
+  return chip.kind === "flag"
+    ? { pieceId: chip.itemId, flag: chip.flag, words }
+    : { tag: chip.tag, words };
+}
+
+/**
+ * A run's conditions as its kit and its verdict read them, and the chips.
+ */
+function kit(): Readonly<Record<string, readonly Vector[]>> {
+  const span = {
+    minTempC: -1,
+    maxTempC: 6,
+    minFeelsLikeC: -3,
+    maxFeelsLikeC: 5,
+  };
+  return {
+    sky: [0, 0.1, 0.11, 2.5, 2.51, 12].map((precipMm) => ({
+      precipMm,
+      out: precipClassOf(precipMm),
+    })),
+    reading: each("tempC", TEMPS_C, TEMP_UNITS, (tempC, temp) =>
+      measuredLine(
+        [
+          [
+            { kind: "temp", tempC, withLetter: true },
+            { kind: "word", word: "damp" },
+          ],
+        ],
+        { temp, distance: "mi" },
+      ),
+    ),
+    matched: each("feelsLikeC", TEMPS_C, TEMP_UNITS, (tempC, temp) =>
+      measuredLine(
+        [
+          [
+            { kind: "temp", tempC, feels: "feels" },
+            { kind: "word", word: "damp" },
+          ],
+        ],
+        { temp, distance: "mi" },
+      ),
+    ),
+    judgedBand: verdictScale.map(({ value }) => ({
+      verdict: value,
+      out: noMinusZero(
+        bandFloorC(
+          judgedFeelsLikeC(
+            {
+              tempC: 3,
+              feelsLikeC: 2,
+              precipMm: 0,
+              windKph: 0,
+              condition: "Clear",
+              source: "visualcrossing",
+              span,
+            },
+            value,
+          ),
+        ),
+      ),
+    })),
+    tags: entryTags.map((tag) => ({ tag })),
+    chips: CHIP_CASES.map((given) => ({
+      ...given,
+      kit: KIT,
+      out: suggestChips({
+        ...given,
+        kit: KIT,
+        chosenTags: new Set(given.chosenTags),
+      }).map((chip) => chipOut(chip)),
+    })),
+  };
+}
+
+/**
  * The Call's words the app holds itself, by their key in the evidence table.
  * The rest of a Call is sentences the API sends. `logRun` is the shell's word,
  * and `pick` has no use where the time picker is the system's. `noPlaceBody`
@@ -887,6 +1057,7 @@ export function goldenFiles(): ReadonlyMap<string, string> {
     days,
     feed,
     garments,
+    kit,
     measures,
     photo: photoVectors,
     temperature,

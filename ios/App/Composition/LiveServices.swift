@@ -79,6 +79,50 @@ struct LiveServices: AppServices {
     try await client.addPiece(piece, key: key)
   }
 
+  func kitOptions(for runID: String) async throws -> KitOptions {
+    try await client.kitOptions(for: runID)
+  }
+
+  func suggestedKit(for runID: String) async throws -> SuggestedKit? {
+    try await client.suggestedKit(for: runID)
+  }
+
+  func attachKit(_ kit: KitToSend, to runID: String, key: String) async throws -> String {
+    try await client.attachKit(kit, to: runID, key: key)
+  }
+
+  func changeKit(_ id: String, to kit: KitToSend, revision: Int) async throws {
+    try await client.changeKit(id, to: kit, revision: revision)
+  }
+
+  func kit(_ id: String) async throws -> Kit {
+    try await client.kit(id)
+  }
+
+  func submitVerdict(_ verdict: VerdictToSend, on kitID: String) async throws {
+    try await client.submitVerdict(verdict, on: kitID)
+  }
+
+  func record(of kitID: String, in band: Band) async throws -> BandRecord {
+    try await client.record(of: kitID, in: band)
+  }
+
+  func verdicts(in band: Band, except kitID: String) async throws -> [Verdict: Int] {
+    try await client.verdicts(in: band, except: kitID)
+  }
+
+  func wear(of pieceID: String, in band: Band) async throws -> BandWear {
+    try await client.wear(of: pieceID, in: band)
+  }
+
+  func countsInTotals() async throws -> Bool {
+    try await client.countsInTotals()
+  }
+
+  func account() async throws -> Account {
+    try await client.account()
+  }
+
   func call(_ ask: CallAsk) async throws -> CallAnswer {
     try await client.call(ask)
   }

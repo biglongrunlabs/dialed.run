@@ -34,9 +34,11 @@ let package = Package(
     .package(path: "../DialedMedia"),
     .package(path: "../DialedOutbox"),
     .package(path: "../DialedPlatform"),
+    .package(path: "../DialedRunStore"),
     .package(path: "../DialedTestSupport"),
     .package(path: "../Features/Feed"),
-    .package(path: "../Features/Gates")
+    .package(path: "../Features/Gates"),
+    .package(path: "../Features/Log")
   ],
   targets: [
     .target(
@@ -53,9 +55,11 @@ let package = Package(
         .product(name: "DialedMedia", package: "DialedMedia"),
         .product(name: "DialedOutbox", package: "DialedOutbox"),
         .product(name: "DialedPlatform", package: "DialedPlatform"),
+        .product(name: "DialedRunStore", package: "DialedRunStore"),
         .product(name: "DialedTestSupport", package: "DialedTestSupport"),
         .product(name: "Feed", package: "Feed"),
-        .product(name: "Gates", package: "Gates")
+        .product(name: "Gates", package: "Gates"),
+        .product(name: "Log", package: "Log")
       ],
       swiftSettings: strict
     )

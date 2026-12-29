@@ -8,21 +8,26 @@ public struct Words: View {
   private let words: Forms
   private let step: TypeStep
   private let role: Role
+  private let isStrong: Bool
 
   public init(_ key: CopyKey, _ step: TypeStep = .body, in role: Role = .ink) {
     self.init(Forms(key.text), step, in: role)
   }
 
-  /// Words that are not fixed copy, such as what a label says.
-  public init(_ words: Forms, _ step: TypeStep = .body, in role: Role = .ink) {
+  /// Words that are not fixed copy, such as a garment's name. `isStrong` sets
+  /// them semibold.
+  public init(
+    _ words: Forms, _ step: TypeStep = .body, in role: Role = .ink, isStrong: Bool = false
+  ) {
     self.words = words
     self.step = step
     self.role = role
+    self.isStrong = isStrong
   }
 
   public var body: some View {
     Text(verbatim: words.shown)
-      .lettered(step, role)
+      .lettered(step, role, isStrong ? .semibold : .regular)
       .multilineTextAlignment(.leading)
       .accessibilityLabel(words.said)
   }

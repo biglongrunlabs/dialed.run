@@ -13,4 +13,10 @@ public enum ScreenID: String, CaseIterable, Sendable {
   case you
   case pieceDetail
   case addByLink
+  case logRun
+  case runDistance
+  case attachKit
+  case kitCategory
+  case verdict
+  case specifics
 }

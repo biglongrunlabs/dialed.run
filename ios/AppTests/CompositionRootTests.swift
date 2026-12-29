@@ -59,7 +59,7 @@ struct CompositionRootTests {
     let account = Account(id: "stub", email: "dana@example.com", isEmailConfirmed: false)
     #expect(root.logInAgainModel(account, root: model).screen == .logInAgain)
     #expect(root.closetModel(root: model).screen == .closet)
-    #expect(root.feedModel(root: model) {}.screen == .feed)
+    #expect(root.feedModel(root: model) { _ in } openTheCall: {}.screen == .feed)
     #expect(root.homeModel(root: model).tab == .feed)
   }
 

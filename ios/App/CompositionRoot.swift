@@ -32,6 +32,9 @@ struct CompositionRoot {
   let version = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String)
     .flatMap(AppVersion.init)
   let camera: any Camera
+  /// Apple Health and the runs to log. None until the app can send a run
+  /// (#1916), and the website logs it.
+  let runEdges: RunEdges?
   /// Where the last answer about what is unfinished is kept.
   let gateMemory: URL
 
@@ -46,6 +49,7 @@ struct CompositionRoot {
     services = debug.services(sessions)
       ?? LiveServices(client: DialedClient(server: api, sessions: sessions))
     camera = debug.camera() ?? SystemCamera()
+    runEdges = debug.runs()
     let folder = debug.folder()
     let kept = folder ?? URL.applicationSupportDirectory.appending(path: "Runner")
     closet = PhoneClosetStore(source: services, file: kept.appending(path: "closet"), clock: clock)

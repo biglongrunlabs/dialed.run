@@ -1,5 +1,12 @@
 import XCTest
 
+extension XCUIAccessibilityAuditType {
+  /// What a screen of the app is audited for.
+  static let screen: XCUIAccessibilityAuditType = [
+    .contrast, .hitRegion, .sufficientElementDescription, .dynamicType, .textClipped
+  ]
+}
+
 @MainActor
 extension XCUIApplication {
   /// Apple's audit in three steps: contrast on its own, then what reads the page

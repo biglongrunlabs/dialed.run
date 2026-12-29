@@ -97,6 +97,7 @@ The rule: **test-only code is never compiled into a Release app and never bundle
 | `API_BASE_URL`                 | env  | the lane Worker's origin (section 7)                         |
 | `DIALED_TEST_SESSION`          | env  | a bearer token held in memory, skipping the Keychain         |
 | `DIALED_STUB_SCENARIO`         | env  | the stub API client with a named `StubScenario`              |
+| `DIALED_LOG_RUN`               | env  | starts at logging this run of the server's, until #1972      |
 | `-reduceMotion`                | arg  | motion as if Reduce Motion is on (`simctl ui` cannot set it) |
 | `-forceAppearance light\|dark` | arg  | colour-scheme override                                       |
 | `-seedHealth <scenario>`       | arg  | writes the named workouts after authorisation                |
