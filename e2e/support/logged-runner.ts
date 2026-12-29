@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { eq, inArray } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import type { DrizzleD1Database } from "drizzle-orm/d1";
 
 import {
@@ -14,7 +14,7 @@ import { nowSeconds } from "../../src/lib/now";
 import type { Afterwards } from "./a11y";
 import { signInAsKnownUser } from "./known-user";
 import { withLocalDb, type LocalDatabases } from "./local-db";
-import { deleteOwnRows } from "./own-rows";
+import { deleteEntryRows, deleteOwnRows } from "./own-rows";
 
 /**
  * A runner of a spec's own, for a state that depends on everything the
@@ -30,13 +30,9 @@ export interface LoggedRunner {
 
 async function forgetLogged(userId: string): Promise<void> {
   await withLocalDb(async ({ core }) => {
-    const mine = core
-      .select({ id: outfitEntries.id })
-      .from(outfitEntries)
-      .where(eq(outfitEntries.userId, userId));
-    await core
-      .delete(outfitEntryItems)
-      .where(inArray(outfitEntryItems.entryId, mine));
+    await deleteEntryRows(core, userId, [
+      [outfitEntryItems, outfitEntryItems.entryId],
+    ]);
     await deleteOwnRows(core, userId, [outfitEntries, runs, wardrobeItems]);
   });
 }

@@ -10,7 +10,7 @@
  * Not the profile or the sign-in: the account is the next spec's. A walk
  * that changes one of those puts it back itself.
  */
-import { eq, inArray } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import type { SQLiteColumn, SQLiteTable } from "drizzle-orm/sqlite-core";
 
 import {
@@ -32,6 +32,7 @@ import {
   wardrobeItems,
 } from "../../src/db/schema-core";
 import { withLocalDb } from "./local-db";
+import { deleteEntryRows } from "./own-rows";
 
 /**
  * Tables and the column that finds the rows to delete.
@@ -74,14 +75,8 @@ const byRunner = (): Rows => [
 
 export async function clearRunner(userId: string): Promise<void> {
   await withLocalDb(async ({ core }) => {
-    const entries = core
-      .select({ id: outfitEntries.id })
-      .from(outfitEntries)
-      .where(eq(outfitEntries.userId, userId));
     // Children first: each is found through an entry that is still there.
-    for (const [table, column] of byEntry()) {
-      await core.delete(table).where(inArray(column, entries));
-    }
+    await deleteEntryRows(core, userId, byEntry());
     for (const [table, column] of byRunner()) {
       await core.delete(table).where(eq(column, userId));
     }
