@@ -24,7 +24,7 @@ import {
 import { OPEN_DRAFTS_CAP } from "../../src/modules/closet/drafts/lines";
 import type {
   LinkRead,
-  StartingValues,
+  ReadFill,
 } from "../../src/modules/enrichment/link-reads";
 import { beforeNextWriteBatch } from "../before-write-batch";
 import { keyRowsOf } from "../feed/helpers";
@@ -38,15 +38,21 @@ A paste's press, with a key of its own.
 const pressOf = (text: string) => ({ text, idempotencyKey: newUlid() });
 
 /**
+A read's fill, whose `isOwed` a case may leave to its `state`.
+*/
+type Fill = Omit<ReadFill, "isOwed"> & Partial<Pick<ReadFill, "isOwed">>;
+
+/**
  * Enrichment's reads, answering as each case needs: a link with no
- * answer of its own is read and pending, its read id `read:<url>`.
+ * answer of its own is read and pending, its read id `read:<url>`. A
+ * fill is owed while `pending`, unless the case says.
  */
 function reads({
   answers = {},
   fills = {},
 }: {
   answers?: Readonly<Record<string, LinkRead>>;
-  fills?: Readonly<Record<string, StartingValues>>;
+  fills?: Readonly<Record<string, Fill>>;
 } = {}) {
   const asked: string[] = [];
   const filled: (readonly string[])[] = [];
@@ -68,7 +74,8 @@ function reads({
       filled.push(readIds);
       const found = readIds.flatMap((id) => {
         const fill = fills[id];
-        return fill === undefined ? [] : [[id, fill] as const];
+        const isOwed = fill?.state === "pending";
+        return fill === undefined ? [] : [[id, { isOwed, ...fill }] as const];
       });
       return Promise.resolve(new Map(found));
     },
@@ -491,6 +498,27 @@ describe("listDrafts", () => {
     ]);
   });
 
+  it("keeps a draft READING while its read is owed, its two minutes gone (#2392)", async () => {
+    const userId = newUlid();
+    await seedDraft(userId, link("late"), "r1", NOW - 2);
+    // A shared product fills the whole garment while the read still runs.
+    await seedDraft(userId, link("late-hit"), "r2", NOW - 1);
+    await seedDraft(userId, link("given-up"), "r3", NOW);
+    const fake = reads({
+      fills: {
+        r1: { state: "missed", values: {}, isOwed: true },
+        r2: { state: "filled", values: harrier, isOwed: true },
+        r3: { state: "missed", values: {}, isOwed: false },
+      },
+    });
+    const rows = await listDrafts(primaryCoreDb(), userId, fake, NOW);
+    expect(rows.map(({ state, read }) => ({ state, read }))).toStrictEqual([
+      { state: "reading", read: { id: "r1", state: "missed" } },
+      { state: "reading", read: { id: "r2", state: "filled" } },
+      { state: "needs-you", read: { id: "r3", state: "missed" } },
+    ]);
+  });
+
   it("asks for no fills when no draft has a read", async () => {
     const userId = newUlid();
     await seedDraft(userId, link("a"), undefined);
@@ -711,7 +739,7 @@ describe("addDraft", () => {
 describe("addFilledDrafts", () => {
   it("adds the FILLED drafts ten at a time and never one that needs the runner", async () => {
     const userId = newUlid();
-    const fills: Record<string, StartingValues> = {
+    const fills: Record<string, Fill> = {
       missed: { state: "missed", values: harrier },
     };
     await seedDraft(userId, link("needs"), "missed", NOW - 1);

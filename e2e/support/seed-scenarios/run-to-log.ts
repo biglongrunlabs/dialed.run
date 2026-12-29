@@ -4,6 +4,7 @@ import type { RunnerSession } from "../seed-accounts";
 import { parseBody, runnerSchema, type Scenario } from "./scenario";
 import {
   addPiece,
+  atHomeScenario,
   attachKit,
   earlierToday,
   logJudgedRun,
@@ -75,19 +76,15 @@ const runWaiting: Scenario = async (world, body) => {
 /**
 A run with its kit, whose verdict was never given.
 */
-const kitWithoutVerdict: Scenario = async (world, body) => {
-  const { userId } = parseBody(runnerSchema, body);
-  return world.asRunner(userId, async (runner) => {
-    await onboard(runner, { atHome: true });
-    const pieces = await topAndBottom(runner);
-    const runId = await logRun(runner, {
-      startedAt: earlierToday(),
-      atHome: true,
-    });
-    const entryId = await attachKit(runner, runId, [pieces.top, pieces.bottom]);
-    return { ...pieces, runId, entryId };
+const kitWithoutVerdict = atHomeScenario(async (runner) => {
+  const pieces = await topAndBottom(runner);
+  const runId = await logRun(runner, {
+    startedAt: earlierToday(),
+    atHome: true,
   });
-};
+  const entryId = await attachKit(runner, runId, [pieces.top, pieces.bottom]);
+  return { ...pieces, runId, entryId };
+});
 
 export const runToLogScenarios = [
   ["run-waiting", runWaiting],

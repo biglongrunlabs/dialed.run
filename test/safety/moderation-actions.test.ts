@@ -464,6 +464,47 @@ describe("moderateContent: Remove deletes (SAF-5)", () => {
     ]);
   });
 
+  it("rings the author's bell again when what was put back is taken down again (#2289)", async () => {
+    const { author, photoId } = await postedPhoto();
+    const [photo] = await core()
+      .select()
+      .from(entryPhotos)
+      .where(eq(entryPhotos.id, photoId));
+    if (photo === undefined) throw new Error("fixture");
+    const moderator = await makeUser();
+    const remove = (reason: "home" | "spam") =>
+      moderateContent(
+        core(),
+        {
+          actorId: moderator,
+          action: "remove",
+          subjectType: "photo",
+          subjectId: photoId,
+          reason,
+        },
+        quiet,
+      );
+    await remove("home");
+    await core()
+      .update(notifications)
+      .set({ read: true, createdAt: 1 })
+      .where(eq(notifications.userId, author));
+    await core().insert(entryPhotos).values(photo);
+
+    expect(await remove("spam")).toBe("removed");
+
+    const rows = await core()
+      .select()
+      .from(notifications)
+      .where(eq(notifications.userId, author));
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      read: false,
+      body: removalNotice("photo", "remove", "spam"),
+    });
+    expect(rows[0]?.createdAt).toBeGreaterThan(1);
+  });
+
   it("deletes a whole entry with its photos, and settles its open review as the moderator", async () => {
     const { author, entryId, key } = await postedPhoto();
     const moderator = await makeUser();

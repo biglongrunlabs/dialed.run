@@ -37,8 +37,32 @@ struct LiveServices: AppServices {
     try await client.closet()
   }
 
+  func feed(after cursor: String?) async throws -> FeedPage {
+    try await client.feed(after: cursor)
+  }
+
+  func entry(_ id: String) async throws -> Entry {
+    try await client.entry(id)
+  }
+
+  func feedPlace() async throws -> FeedPlace {
+    try await client.feedPlace()
+  }
+
+  func wornNow(at spot: Spot) async throws -> WornNow? {
+    try await client.wornNow(at: spot)
+  }
+
+  func savedWornNow() async throws -> WornNow? {
+    try await client.savedWornNow()
+  }
+
   func units() async throws -> Units {
     try await client.units()
+  }
+
+  func call(_ ask: CallAsk) async throws -> CallAnswer {
+    try await client.call(ask)
   }
 
   func bytes(of address: PhotoAddress) async throws -> Data {
@@ -47,8 +71,7 @@ struct LiveServices: AppServices {
       try await client.closetPhoto(
         of: id, PhotoSize(rawValue: size.rawValue) ?? .card, version: version
       )
-    // No screen shows a kit's photo yet, and the client cannot ask for one.
-    case .kit: throw APIFailure.unreadable(status: 404)
+    case let .kit(id, photo): try await client.kitPhoto(photo, of: id)
     }
   }
 }

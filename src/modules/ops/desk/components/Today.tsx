@@ -1,5 +1,5 @@
 import { Link, useRouter } from "@tanstack/react-router";
-import { useState } from "react";
+import { useId, useState } from "react";
 import type { JSX, ReactNode } from "react";
 
 import type { GaveUpKind } from "../../../../lib/contracts/gave-up";
@@ -11,6 +11,7 @@ import {
   spanSaid,
   timeOfDay,
 } from "../../../../lib/dates";
+import { ControlRefusal } from "../../../../lib/control-refusal";
 import { whileFresh } from "../../../../lib/seen-revision";
 import {
   Bracketed,
@@ -25,7 +26,7 @@ import {
 import type { CeilingReading, HoldCause } from "../../../safety/limits";
 import type { DeskToday, SkippedOperator } from "../desk";
 import { DeskShell } from "./DeskShell";
-import type { GaveUpJob } from "../gave-up";
+import type { GaveUpJob, RetryOutcome } from "../gave-up";
 
 /**
  * Today (Operator Screens D0). Its numbers come from `todayCounts`, which
@@ -172,7 +173,7 @@ const BARE = "cursor-pointer py-2 text-muted";
 
 type Retry = (input: {
   data: { id: string; step: "again" | "extract"; tries: number };
-}) => Promise<unknown>;
+}) => Promise<RetryOutcome>;
 type Drop = (input: {
   data: { id: string; tries: number };
 }) => Promise<unknown>;
@@ -194,6 +195,7 @@ function JobControl({
   pending,
   className,
   unavailable = false,
+  describedBy,
   onPress,
 }: Readonly<{
   label: string;
@@ -201,6 +203,10 @@ function JobControl({
   pending: boolean;
   className: string;
   unavailable?: boolean;
+  /**
+  The id of the job's line: another job's row has the same controls.
+  */
+  describedBy: string;
   onPress: () => void;
 }>) {
   const busy = inFlight(pending);
@@ -209,6 +215,7 @@ function JobControl({
       type="button"
       className={`target ${className}`}
       {...busy}
+      aria-describedby={describedBy}
       aria-disabled={unavailable || busy["aria-disabled"]}
       onClick={() => {
         if (!unavailable) onPress();
@@ -245,6 +252,7 @@ function JobRow({ job, asOf, inFlight, band, onPress }: JobRowProps) {
     inFlight?.id === job.id && inFlight.control === control;
   const tries = job.tries === 1 ? "1 try" : `${String(job.tries)} tries`;
   const isEnrichment = job.kind === "enrichment";
+  const doingId = useId();
   return (
     <li className="flex flex-col gap-3 border-t border-hairline py-4">
       <span className="flex items-baseline gap-4">
@@ -259,7 +267,9 @@ function JobRow({ job, asOf, inFlight, band, onPress }: JobRowProps) {
         </Mono>
       </span>
       <span className="flex flex-col gap-1">
-        <span className="font-semibold">{job.doing}</span>
+        <span id={doingId} className="font-semibold">
+          {job.doing}
+        </span>
         <span className="text-quiet">{job.reason}</span>
         <Mono step="xs" className="text-muted">
           {`${tries} · last ${lastTryOf(job.lastFailedAt, asOf)}`}
@@ -291,6 +301,7 @@ function JobRow({ job, asOf, inFlight, band, onPress }: JobRowProps) {
           label={isEnrichment ? "Re-fetch page" : "Retry"}
           pendingLabel={isEnrichment ? "Re-fetching" : "Retrying"}
           pending={isPending("again")}
+          describedBy={doingId}
           className={PILL}
           onPress={() => {
             onPress("again");
@@ -301,6 +312,7 @@ function JobRow({ job, asOf, inFlight, band, onPress }: JobRowProps) {
             label="Re-run extraction"
             pendingLabel="Re-running"
             pending={isPending("extract")}
+            describedBy={doingId}
             className={job.hasStoredPage ? PILL : PILL_UNAVAILABLE}
             unavailable={!job.hasStoredPage}
             onPress={() => {
@@ -312,6 +324,7 @@ function JobRow({ job, asOf, inFlight, band, onPress }: JobRowProps) {
           label="Drop"
           pendingLabel="Dropping"
           pending={isPending("drop")}
+          describedBy={doingId}
           className={BARE}
           onPress={() => {
             onPress("drop");
@@ -356,7 +369,7 @@ function GaveUp({
   const action = useControlAction<[Press]>({
     kicker: "Still here",
     action: async ({ id, control, tries }) => {
-      await whileFresh(
+      const outcome = await whileFresh<unknown>(
         () =>
           control === "drop"
             ? drop({ data: { id, tries } })
@@ -365,6 +378,13 @@ function GaveUp({
           void onChanged();
         },
       );
+      // Re-run extraction did nothing: there is no stored page, or it can't
+      // be read, or it is another product's (#2289; owner, 2026-12-25).
+      if (outcome === "no-page") {
+        throw new ControlRefusal(
+          "The stored page can't be used for this product. Re-fetch it.",
+        );
+      }
       await onChanged();
     },
   });

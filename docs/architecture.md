@@ -3,7 +3,7 @@
 One Worker, SSR-first, everything on the Cloudflare $5 plan. This document is
 the shared map: humans review against it, agents build against it. Its
 diagrams are views of the model in `docs/diagrams/`, published at
-[ddteeter.github.io/dialed.run](https://ddteeter.github.io/dialed.run/) from
+[architecture.dialed.run](https://architecture.dialed.run/) from
 `main` (`npm run diagrams` opens your branch's copy). **If your change alters a boundary shown here, update the
 model in the same PR** (skill `architecture-diagrams`).
 
@@ -12,13 +12,18 @@ same backend shape).
 
 ## System context
 
-The picture is the [`index`](https://ddteeter.github.io/dialed.run/#/view/index/) view of the model in `docs/diagrams/` (the
-people, the app and every system it calls), and [`platform`](https://ddteeter.github.io/dialed.run/#/view/platform/) is the same app
+The picture is the [`index`](https://architecture.dialed.run/#/view/index/) view of the model in `docs/diagrams/` (the
+people, the app and every system it calls), and [`platform`](https://architecture.dialed.run/#/view/platform/) is the same app
 opened up: the Worker with each database, bucket and queue bound to it.
 `npm run diagrams` opens both. The databases, buckets, queues and crons in
 them are generated from `wrangler.jsonc` and the cron registry
 (`docs/diagrams/structure.generated.c4`), so they cannot differ from what
 is bound.
+
+The site opens on `index`, and its description gives the order to read the
+rest in. [`logRunStory`](https://architecture.dialed.run/#/view/logRunStory/)
+comes next: what a runner does to log a run, with a link from each step to
+the flow behind it.
 
 Two things on the edge of the picture are not drawn, because no element
 kind fits them. Public pages (`/kit/<id>`, `/@handle`, the kit's card) are
@@ -163,7 +168,7 @@ Key decisions embedded here:
 
 ## Module dependency graph (enforced by dependency-cruiser)
 
-The graph is the [`modules`](https://ddteeter.github.io/dialed.run/#/view/modules/) view of the model in `docs/diagrams/`: every
+The graph is the [`modules`](https://architecture.dialed.run/#/view/modules/) view of the model in `docs/diagrams/`: every
 module, and an arrow wherever one's service code imports from another. It
 is generated from the imports themselves, as dependency-cruiser resolves
 them (`npm run diagrams:generate`; `npm run diagrams:check` fails when it
@@ -277,7 +282,7 @@ its `Cookie` header, the app's host goes to TanStack Start without its
 read on the app's host alone, and a read token (from design 346's PR 4) on the
 API's alone. On a local `http` origin the API is mounted under `/v1/` on the
 app's host instead, for dev and e2e. A read, from the token to the answer, is
-the [`readApiStory`](https://ddteeter.github.io/dialed.run/#/view/readApiStory/)
+the [`readApiStory`](https://architecture.dialed.run/#/view/readApiStory/)
 view of the model in `docs/diagrams/`; its contract is `docs/contracts.md`
 §The read API, v1.
 
@@ -334,11 +339,11 @@ broke".
 
 ## Import pipeline (lane 102)
 
-The file path is the [`importStory`](https://ddteeter.github.io/dialed.run/#/view/importStory/) view of the model in `docs/diagrams/`:
+The file path is the [`importStory`](https://architecture.dialed.run/#/view/importStory/) view of the model in `docs/diagrams/`:
 the upload, the queue, the consumer and the weather attach
-([`weatherStory`](https://ddteeter.github.io/dialed.run/#/view/weatherStory/)), one step at a
-time, with what makes each step safe to repeat. [`importUpload`](https://ddteeter.github.io/dialed.run/#/view/importUpload/) is the
-guards before a file is stored, and [`importRecovery`](https://ddteeter.github.io/dialed.run/#/view/importRecovery/) is what
+([`weatherStory`](https://architecture.dialed.run/#/view/weatherStory/)), one step at a
+time, with what makes each step safe to repeat. [`importUpload`](https://architecture.dialed.run/#/view/importUpload/) is the
+guards before a file is stored, and [`importRecovery`](https://architecture.dialed.run/#/view/importRecovery/) is what
 happens when a step is lost.
 
 The Strava path is not drawn, because it carries no run. The webhook's
@@ -366,16 +371,16 @@ the run started.
 
 ## Product enrichment pipeline (lane 107)
 
-The flow is the [`enrichmentStory`](https://ddteeter.github.io/dialed.run/#/view/enrichmentStory/) view of the model in
-`docs/diagrams/`, with [`enrichmentExtraction`](https://ddteeter.github.io/dialed.run/#/view/enrichmentExtraction/) for the
-fetch and the read, and [`enrichmentRecovery`](https://ddteeter.github.io/dialed.run/#/view/enrichmentRecovery/) for a lost step.
+The flow is the [`enrichmentStory`](https://architecture.dialed.run/#/view/enrichmentStory/) view of the model in
+`docs/diagrams/`, with [`enrichmentExtraction`](https://architecture.dialed.run/#/view/enrichmentExtraction/) for the
+fetch and the read, and [`enrichmentRecovery`](https://architecture.dialed.run/#/view/enrichmentRecovery/) for a lost step.
 A link pasted before the piece is named is read on its own (design 318):
-[`linkReadStory`](https://ddteeter.github.io/dialed.run/#/view/linkReadStory/), with
-[`linkReadRecovery`](https://ddteeter.github.io/dialed.run/#/view/linkReadRecovery/) for a lost step. A save whose link
+[`linkReadStory`](https://architecture.dialed.run/#/view/linkReadStory/), with
+[`linkReadRecovery`](https://architecture.dialed.run/#/view/linkReadRecovery/) for a lost step. A save whose link
 has a read uses it rather than asking for enrichment.
 A product link a page prints opens through `/out` (design 364, #1680), which
 redirects to the garment's stored link and counts the open:
-[`linkOutStory`](https://ddteeter.github.io/dialed.run/#/view/linkOutStory/).
+[`linkOutStory`](https://architecture.dialed.run/#/view/linkOutStory/).
 
 Pasted product URL → server function validates https + resolves/creates the
 product row (garment saves immediately, never blocked) → enqueue EnrichJob on
@@ -412,12 +417,12 @@ a late result.
 
 ## Feed read paths (lane 104)
 
-The reads are the [`followingStory`](https://ddteeter.github.io/dialed.run/#/view/followingStory/) and
-[`consensusStory`](https://ddteeter.github.io/dialed.run/#/view/consensusStory/) views of the model in
+The reads are the [`followingStory`](https://architecture.dialed.run/#/view/followingStory/) and
+[`consensusStory`](https://architecture.dialed.run/#/view/consensusStory/) views of the model in
 `docs/diagrams/`. A public kit's photos are
-[`publicPhotosStory`](https://ddteeter.github.io/dialed.run/#/view/publicPhotosStory/), with
-[`publicPhotosWithdraw`](https://ddteeter.github.io/dialed.run/#/view/publicPhotosWithdraw/) for a kit taken back and
-[`publicPhotosRecovery`](https://ddteeter.github.io/dialed.run/#/view/publicPhotosRecovery/) for a lost step.
+[`publicPhotosStory`](https://architecture.dialed.run/#/view/publicPhotosStory/), with
+[`publicPhotosWithdraw`](https://architecture.dialed.run/#/view/publicPhotosWithdraw/) for a kit taken back and
+[`publicPhotosRecovery`](https://architecture.dialed.run/#/view/publicPhotosRecovery/) for a lost step.
 
 **Following feed** — fanout-on-read, one indexed query driven from the
 authors: the viewer's followees (`follows(follower_id, followee_id)`) plus
@@ -538,15 +543,15 @@ Design target: **weeks of unattended operation**; the system reports by
 exception, the human never polls dashboards.
 
 What picks up a lost step is drawn per flow in the model in
-`docs/diagrams/`: [`importRecovery`](https://ddteeter.github.io/dialed.run/#/view/importRecovery/),
-[`enrichmentRecovery`](https://ddteeter.github.io/dialed.run/#/view/enrichmentRecovery/),
-[`linkReadRecovery`](https://ddteeter.github.io/dialed.run/#/view/linkReadRecovery/),
-[`publicPhotosRecovery`](https://ddteeter.github.io/dialed.run/#/view/publicPhotosRecovery/),
-[`exportRecovery`](https://ddteeter.github.io/dialed.run/#/view/exportRecovery/),
-[`deletionRecovery`](https://ddteeter.github.io/dialed.run/#/view/deletionRecovery/),
-[`screeningRecovery`](https://ddteeter.github.io/dialed.run/#/view/screeningRecovery/),
-[`outboxRecovery`](https://ddteeter.github.io/dialed.run/#/view/outboxRecovery/) and
-[`removalRecovery`](https://ddteeter.github.io/dialed.run/#/view/removalRecovery/). The rest is below, in
+`docs/diagrams/`: [`importRecovery`](https://architecture.dialed.run/#/view/importRecovery/),
+[`enrichmentRecovery`](https://architecture.dialed.run/#/view/enrichmentRecovery/),
+[`linkReadRecovery`](https://architecture.dialed.run/#/view/linkReadRecovery/),
+[`publicPhotosRecovery`](https://architecture.dialed.run/#/view/publicPhotosRecovery/),
+[`exportRecovery`](https://architecture.dialed.run/#/view/exportRecovery/),
+[`deletionRecovery`](https://architecture.dialed.run/#/view/deletionRecovery/),
+[`screeningRecovery`](https://architecture.dialed.run/#/view/screeningRecovery/),
+[`outboxRecovery`](https://architecture.dialed.run/#/view/outboxRecovery/) and
+[`removalRecovery`](https://architecture.dialed.run/#/view/removalRecovery/). The rest is below, in
 words.
 
 - **Queues**: `max_retries: 3` with delayed retry; DLQ bound and consumed —
@@ -571,8 +576,8 @@ words.
   photo still pending a day after upload goes to the Desk's review queue
   instead of Gave up (D-157, `safety/screening/stuck.ts`), as `unscreened` or
   `missing_file`, since Review is where photos are decided. Drawn as
-  [`screeningStory`](https://ddteeter.github.io/dialed.run/#/view/screeningStory/)
-  and [`screeningRecovery`](https://ddteeter.github.io/dialed.run/#/view/screeningRecovery/).
+  [`screeningStory`](https://architecture.dialed.run/#/view/screeningStory/)
+  and [`screeningRecovery`](https://architecture.dialed.run/#/view/screeningRecovery/).
 - **Two systems, one outbox** (law 8c): a write that owes work to another
   system records the debt in the generic `outbox` table in the same
   `db.batch()` as the change, runs the work as a fast path, and deletes the
@@ -605,8 +610,8 @@ words.
   settle. A fast path passes a map of its own kinds' handlers to
   `settleOutbox`, and the dispatch assembles the full registry for the
   drains (`dispatch/outbox-handlers.ts`). Drawn as
-  [`outboxStory`](https://ddteeter.github.io/dialed.run/#/view/outboxStory/)
-  and [`outboxRecovery`](https://ddteeter.github.io/dialed.run/#/view/outboxRecovery/).
+  [`outboxStory`](https://architecture.dialed.run/#/view/outboxStory/)
+  and [`outboxRecovery`](https://architecture.dialed.run/#/view/outboxRecovery/).
 - **A copyright hold** (D-130, design 149) is **reconciliation**: the
   `copyright_holds` row is the marker. A takedown hides and writes it in
   one batch; the daily firing (the dispatch's `DailyUpkeep.sweepCopyrightHolds`, `feed`'s)
@@ -616,10 +621,10 @@ words.
   the Desk's "Case over: delete", which claims it `purging` the same way,
   or "Case over: restore". A removal request (design 136) holds its
   subject the same way until the Desk takes it down or declines it. Drawn as
-  [`removalStory`](https://ddteeter.github.io/dialed.run/#/view/removalStory/),
-  [`removalDecision`](https://ddteeter.github.io/dialed.run/#/view/removalDecision/),
-  [`copyrightHoldStory`](https://ddteeter.github.io/dialed.run/#/view/copyrightHoldStory/)
-  and [`removalRecovery`](https://ddteeter.github.io/dialed.run/#/view/removalRecovery/).
+  [`removalStory`](https://architecture.dialed.run/#/view/removalStory/),
+  [`removalDecision`](https://architecture.dialed.run/#/view/removalDecision/),
+  [`copyrightHoldStory`](https://architecture.dialed.run/#/view/copyrightHoldStory/)
+  and [`removalRecovery`](https://architecture.dialed.run/#/view/removalRecovery/).
 - **Account deletion** (task 126, ACC-9) is **reconciliation**, not an
   outbox: the claim row in `account_deletions` is the durable "not
   finished" marker. A request writes it with every session's deletion and
@@ -641,11 +646,11 @@ words.
   holds the account closed. An "Under 18" closure also marks the claim
   (`closed_under_18_at`), a runner's own earlier one included, and an age
   closure's purge keeps no address fingerprints. Drawn as
-  [`deletionStory`](https://ddteeter.github.io/dialed.run/#/view/deletionStory/),
-  [`deletionLinkStory`](https://ddteeter.github.io/dialed.run/#/view/deletionLinkStory/),
-  [`deletionForAge`](https://ddteeter.github.io/dialed.run/#/view/deletionForAge/),
-  [`deletionPurge`](https://ddteeter.github.io/dialed.run/#/view/deletionPurge/)
-  and [`deletionRecovery`](https://ddteeter.github.io/dialed.run/#/view/deletionRecovery/).
+  [`deletionStory`](https://architecture.dialed.run/#/view/deletionStory/),
+  [`deletionLinkStory`](https://architecture.dialed.run/#/view/deletionLinkStory/),
+  [`deletionForAge`](https://architecture.dialed.run/#/view/deletionForAge/),
+  [`deletionPurge`](https://architecture.dialed.run/#/view/deletionPurge/)
+  and [`deletionRecovery`](https://architecture.dialed.run/#/view/deletionRecovery/).
 - **Data export** (task 126, ACC-10) is **reconciliation** too:
   `data_exports.status` is the marker. A request writes the `pending` row,
   then sends `account_export` on `dialed-exports` (its own queue and DLQ,
@@ -660,8 +665,8 @@ words.
   deletes each, then its row, and deletes a week-old failure's ZIP with
   its row; an R2 lifecycle rule on `exports/` (8 days, D-85) is the net
   behind it. Drawn as
-  [`exportStory`](https://ddteeter.github.io/dialed.run/#/view/exportStory/)
-  and [`exportRecovery`](https://ddteeter.github.io/dialed.run/#/view/exportRecovery/).
+  [`exportStory`](https://architecture.dialed.run/#/view/exportStory/)
+  and [`exportRecovery`](https://architecture.dialed.run/#/view/exportRecovery/).
 - **Email** (task 126, decision D-42): `modules/email` is the only sender
   and the only reader of the `send_email` binding `EMAIL`
   (`test/bindings-conformance.test.ts` pins both). What the runner just

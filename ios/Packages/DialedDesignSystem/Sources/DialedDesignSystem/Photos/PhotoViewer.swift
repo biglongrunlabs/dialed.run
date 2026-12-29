@@ -111,7 +111,7 @@ private struct WholePhoto: View {
     .accessibilityAddTraits(.isImage)
     // Nothing is said while it loads, so this is how a test knows it has.
     .accessibilityIdentifier("photo.shown", isEnabled: phase.isShown)
-    .loading(photo, into: $phase)
+    .loading(photo, .whole, into: $phase)
   }
 }
 

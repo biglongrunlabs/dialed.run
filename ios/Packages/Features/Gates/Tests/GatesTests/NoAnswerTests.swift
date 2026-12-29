@@ -85,9 +85,8 @@ final class NoAnswerTests: GatePhone {
     #expect(root.screen == .logIn)
   }
 
-  private func end(_ loop: Task<Void, Never>) async {
+  override func end(_ loop: Task<Void, Never>) async {
     release.finish()
-    loop.cancel()
-    await loop.value
+    await super.end(loop)
   }
 }

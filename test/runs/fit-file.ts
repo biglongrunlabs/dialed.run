@@ -10,12 +10,14 @@ import type {
   Encodable,
   FieldDescriptionMesg,
   FileIdMesg,
+  RecordMesg,
   SessionMesg,
 } from "@garmin/fitsdk";
 
 const MESG_NUM = {
   FILE_ID: 0,
   SESSION: 18,
+  RECORD: 20,
   ACTIVITY: 34,
   FIELD_DESCRIPTION: 206,
   DEVELOPER_DATA_ID: 207,
@@ -26,13 +28,15 @@ export const START = new Date("2026-08-15T12:00:00Z");
 A FIT activity file with one session, built to order. `omit` leaves a
 required session field out altogether — `exactOptionalPropertyTypes` means
 a key set to `undefined` is not the same thing as an absent one, and the
-SDK is being asked about the absent one.
+SDK is being asked about the absent one. `records` go before the session,
+as a watch writes them.
 */
 type OmittableSessionField = "startTime" | "totalElapsedTime" | "totalDistance";
 
 export function fitFile(
   session: Partial<Encodable<SessionMesg>> = {},
   omit?: OmittableSessionField,
+  records: readonly Partial<Encodable<RecordMesg>>[] = [],
 ): ArrayBuffer {
   const encoder = new Encoder();
   const fileId: Encodable<FileIdMesg> = {
@@ -43,6 +47,13 @@ export function fitFile(
     timeCreated: START,
   };
   encoder.writeMesg(fileId);
+  for (const record of records) {
+    encoder.writeMesg({
+      mesgNum: MESG_NUM.RECORD,
+      timestamp: START,
+      ...record,
+    });
+  }
   encoder.writeMesg({
     mesgNum: MESG_NUM.SESSION,
     timestamp: START,

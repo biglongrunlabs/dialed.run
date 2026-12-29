@@ -98,7 +98,7 @@ async function renderToday(
     today?: ReturnType<typeof desk>;
   } = {},
 ) {
-  const retry = vi.fn(() => Promise.resolve("retried"));
+  const retry = vi.fn(() => Promise.resolve("retried" as const));
   const drop = vi.fn(() => Promise.resolve());
   const onChanged = vi.fn(() => Promise.resolve());
   await renderWithRouter(
@@ -125,8 +125,8 @@ function rows(): HTMLElement[] {
 /**
 A server that never answers: the press stays in flight.
 */
-function never(): Promise<unknown> {
-  return new Promise<unknown>(() => {
+function never(): Promise<"retried"> {
+  return new Promise<"retried">(() => {
     /*
     Never settles.
     */
@@ -345,6 +345,26 @@ describe("Gave up, on Today", () => {
     expect(rerun).toHaveClass("text-muted");
   });
 
+  it("describes each job's controls by what it was doing (#1585)", async () => {
+    await renderToday([
+      job(),
+      job({ id: "g2", kind: "enrichment", doing: "Read a product page" }),
+    ]);
+
+    const abouts = [
+      "Fetch weather for @sam's run, Sep 14 · 6:10 AM",
+      "Read a product page",
+    ];
+    const buttons = rows().map((row) => within(row).getAllByRole("button"));
+    expect(buttons.map((row) => row.length)).toStrictEqual([2, 3]);
+    for (const [index, about] of abouts.entries()) {
+      const controls = buttons[index] ?? [];
+      for (const button of controls) {
+        expect(button).toHaveAccessibleDescription(about);
+      }
+    }
+  });
+
   it("does nothing when a disabled re-run is pressed", async () => {
     const { retry } = await renderToday([
       job({ kind: "enrichment", hasStoredPage: false }),
@@ -471,9 +491,28 @@ describe("Gave up, on Today", () => {
     expect(drop).not.toHaveClass("rounded-pill");
   });
 
+  it("says the stored page can't be used when a re-run did nothing (#2289)", async () => {
+    const { onChanged } = await renderToday(
+      [job({ id: "a", kind: "enrichment", hasStoredPage: true })],
+      { handlers: { retry: () => Promise.resolve("no-page") } },
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", { name: /^Re-run extraction/u }),
+    );
+
+    expect(await screen.findByText("Still here")).toBeVisible();
+    expect(
+      screen.getByText(
+        "The stored page can't be used for this product. Re-fetch it.",
+      ),
+    ).toBeVisible();
+    expect(onChanged).not.toHaveBeenCalled();
+  });
+
   it("says a failed retry under its own row, and Try again repeats it", async () => {
     const retry = vi
-      .fn<() => Promise<unknown>>()
+      .fn<() => Promise<"retried">>()
       .mockRejectedValueOnce(new TypeError("Failed to fetch"))
       .mockResolvedValue("retried");
     const { onChanged } = await renderToday(
@@ -545,7 +584,7 @@ describe("a press on a job that gave up again since the page loaded", () => {
     "reads the page again when %s is refused, so the next press carries the tries it then shows",
     async (_, name, sent) => {
       const press = vi
-        .fn<() => Promise<unknown>>()
+        .fn<() => Promise<"retried">>()
         .mockRejectedValueOnce(changedSinceLoaded())
         .mockResolvedValue("retried");
       await renderWithRouter(

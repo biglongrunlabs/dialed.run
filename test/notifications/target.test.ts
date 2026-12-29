@@ -15,7 +15,8 @@ const row = (
   linkId: string | null = NOTHING,
   linkHandle: string | null = NOTHING,
   isGroup = false,
-) => ({ kind, linkId, linkHandle, isGroup, createdAt: LATE_CHICAGO });
+  runId: string | null = NOTHING,
+) => ({ kind, linkId, linkHandle, isGroup, runId, createdAt: LATE_CHICAGO });
 
 describe("where a bell row goes", () => {
   it("opens the garment for a correction's outcome (R48·129f)", () => {
@@ -60,9 +61,21 @@ describe("where a bell row goes", () => {
     });
   });
 
-  it("goes nowhere for any other kind", () => {
+  it("opens a kit reminder's run, and goes nowhere once it is deleted (#2303)", () => {
+    expect(
+      notificationTarget(
+        row("kit_reminder", NOTHING, NOTHING, false, "01R"),
+        OWED,
+      ),
+    ).toStrictEqual({ to: "run", runId: "01R" });
     expect(
       notificationTarget(row("kit_reminder", "01R", "x"), OWED),
+    ).toBeUndefined();
+  });
+
+  it("goes nowhere for any other kind", () => {
+    expect(
+      notificationTarget(row("import_failed", "01R", "x", false, "01R"), OWED),
     ).toBeUndefined();
   });
 });

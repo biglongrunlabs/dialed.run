@@ -42,7 +42,7 @@ jobs:
     steps:
       # Audit first (design 196): reports the hosts this job reaches and
       # blocks none. It moves to `block` once that list is known and short.
-      - uses: step-security/harden-runner@v2.23.0
+      - uses: step-security/harden-runner@v2.24.1
         with:
           egress-policy: audit
 
@@ -86,7 +86,7 @@ jobs:
     steps:
       # Audit first (design 196): reports the hosts this job reaches and
       # blocks none. It moves to `block` once that list is known and short.
-      - uses: step-security/harden-runner@v2.23.0
+      - uses: step-security/harden-runner@v2.24.1
         with:
           egress-policy: audit
 
@@ -95,7 +95,7 @@ jobs:
           # The gate diffs against the merge-base, which needs history.
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-node@v7.1.0
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: "24"
           check-latest: true
@@ -129,20 +129,29 @@ jobs:
   # The app: the generated project matches the committed Info.plist and
   # entitlements, the build carries the Personal entitlements and no
   # test-only surface in Release, and the hosted and screen tiers pass on
-  # a simulator this job makes and deletes.
+  # a simulator each part makes and deletes. The screen tests are split
+  # over two runners, because one no longer finishes them in time;
+  # ios/scripts/screen-part says which part runs what. The first part does
+  # everything that is needed once.
   app:
-    name: iOS app
+    name: iOS app (${{ matrix.part }} of 2)
     needs: changes
     if: needs.changes.outputs.ios == 'true'
+    strategy:
+      # One part's failure must not hide the other's.
+      fail-fast: false
+      matrix:
+        part: [1, 2]
     runs-on: macos-26
     timeout-minutes: 60
     env:
+      PART: ${{ matrix.part }}
       DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
       DERIVED: ios/.derived/dd
     steps:
       # Audit first (design 196): reports the hosts this job reaches and
       # blocks none. It moves to `block` once that list is known and short.
-      - uses: step-security/harden-runner@v2.23.0
+      - uses: step-security/harden-runner@v2.24.1
         with:
           egress-policy: audit
 
@@ -156,6 +165,7 @@ jobs:
       - name: Preflight
         run: ios/scripts/preflight
       - name: The generated plists are the committed ones
+        if: matrix.part == 1
         run: git diff --exit-code -- ios/App
       # Signed ad hoc, with no team: a simulator build carries its
       # entitlements only when it is signed.
@@ -167,6 +177,7 @@ jobs:
             CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= \
             | xcbeautify --quiet
       - name: Personal entitlements only
+        if: matrix.part == 1
         run: ios/scripts/check-entitlements "$DERIVED/Build/Products/Debug-iphonesimulator/Dialed.app" personal
       - name: Hosted and screen tiers
         id: tiers
@@ -174,6 +185,7 @@ jobs:
           set -a
           . ios/toolchain.env
           set +a
+          suites="$(ios/scripts/screen-part "$PART")"
           runtime="com.apple.CoreSimulator.SimRuntime.iOS-$(echo "$IOS_RUNTIME" | tr . -)"
           udid="$(xcrun simctl create ci-iphone com.apple.CoreSimulator.SimDeviceType.iPhone-17 "$runtime")"
           # A new simulator ignores a test's switch to dark until simctl has
@@ -185,11 +197,20 @@ jobs:
           xcrun simctl ui "$udid" appearance light
           sleep 2
           status=0
-          for plan in Hosted Screens; do
+          plans=(Screens)
+          [ "$PART" != 1 ] || plans=(Hosted Screens)
+          for plan in "${plans[@]}"; do
+            # The hosted tests read the screen from inside the app, which needs this on.
+            # The screen tests fail to start with it on.
+            reading=false
+            [ "$plan" != Hosted ] || reading=true
+            only=()
+            [ "$plan" != Screens ] || while IFS= read -r suite; do only+=("$suite"); done <<<"$suites"
+            xcrun simctl spawn "$udid" defaults write com.apple.Accessibility ApplicationAccessibilityEnabled -bool "$reading"
             xcodebuild test-without-building -project ios/Dialed.xcodeproj \
               -scheme Dialed -testPlan "$plan" -destination "id=$udid" \
               -derivedDataPath "$DERIVED" \
-              -resultBundlePath "ios/.derived/results/$plan.xcresult" \
+              -resultBundlePath "ios/.derived/results/$plan.xcresult" "${only[@]}" \
               | xcbeautify --quiet || status=1
           done
           xcrun simctl delete "$udid"
@@ -201,20 +222,24 @@ jobs:
         if: failure() && steps.tiers.outcome == 'failure'
         uses: actions/upload-artifact@v7.0.2
         with:
-          # The attempt, since a re-run cannot reuse a name.
-          name: ios-screens-${{ github.run_attempt }}
+          # The part and the attempt, since no two uploads can share a name.
+          name: ios-screens-${{ matrix.part }}-${{ github.run_attempt }}
           path: ios/.derived/results/Screens.xcresult
           # `.derived` counts as a hidden folder.
           include-hidden-files: true
           if-no-files-found: warn
           retention-days: 3
+      # A failed screen test must not hide whether the Release app is sound.
       - name: Build Release
+        id: release
+        if: ${{ !cancelled() && matrix.part == 1 && steps.tiers.outcome != 'skipped' }}
         run: |
           xcodebuild build -project ios/Dialed.xcodeproj -scheme Dialed \
             -configuration Release -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath "$DERIVED" -disableAutomaticPackageResolution \
             CODE_SIGNING_ALLOWED=NO | xcbeautify --quiet
       - name: No test-only surface in Release
+        if: ${{ !cancelled() && matrix.part == 1 && steps.release.outcome == 'success' }}
         run: ios/scripts/check-release "$DERIVED/Build/Products/Release-iphonesimulator/Dialed.app"
 
   # The one context the main ruleset requires (once it has reported on a
@@ -228,13 +253,14 @@ jobs:
     steps:
       # Audit first (design 196): reports the hosts this job reaches and
       # blocks none. It moves to `block` once that list is known and short.
-      - uses: step-security/harden-runner@v2.23.0
+      - uses: step-security/harden-runner@v2.24.1
         with:
           egress-policy: audit
 
       - name: Check the iOS jobs
         env:
           changes: ${{ needs.changes.result }}
+          ios: ${{ needs.changes.outputs.ios }}
           packages: ${{ needs.packages.result }}
           app: ${{ needs.app.result }}
         run: |
@@ -243,8 +269,12 @@ jobs:
             echo "::error::Could not classify the change."
             exit 1
           fi
+          # `app` is one result for both parts. A job may be skipped only when
+          # nothing iOS changed.
+          wanted=success
+          [ "$ios" = true ] || wanted=skipped
           for result in "$packages" "$app"; do
-            if [ "$result" != "success" ] && [ "$result" != "skipped" ]; then
+            if [ "$result" != "$wanted" ]; then
               echo "::error::An iOS job did not pass. See the one that failed."
               exit 1
             fi

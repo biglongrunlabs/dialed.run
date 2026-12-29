@@ -1,16 +1,18 @@
 /**
  * Covers, beside `closet.journey.spec.ts`, what happens to a piece once it
  * is saved: §AG (what a garment is made of) with round 43 #94's specs from
- * the page; round 26 #4 (F · saved, photo refused) with R-114 (the rail
+ * the page, and what is said while that page is being read, when it could
+ * not be read and when it says nothing; round 26 #4 (F · saved, photo refused) with R-114 (the rail
  * listing a save F kept); and round 26 #3 (Y · delete with runs).
  *
  * The closet account is the journey's too, and the journey opens on an
  * empty closet: every test here removes what it made — the rows it seeded
  * by their ids, and what a save made by its name.
  */
-import { inArray } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 
 import {
+  linkReads,
   outfitEntries,
   outfitEntryItems,
   runs,
@@ -116,6 +118,72 @@ test("§AG · what a piece is made of, from its product page, in grey", async ({
     page.getByText("87% polyester · 13% elastane", { exact: true }),
   ).toBeVisible();
   await expect(page.getByText("As labeled by Patagonia")).toBeVisible();
+});
+
+test("what came of a piece's link: not read, nothing on it, still being read", async ({
+  page,
+  afterwards,
+}) => {
+  const LINK = "https://harrier.invalid/relay-shell";
+  const seedRead = (
+    name: string,
+    extractionStatus: "done" | "failed" | "pending",
+  ) =>
+    seedProductPiece(
+      {
+        category: "top",
+        type: "jacket",
+        layer: "outer",
+        brand: "Harrier",
+        name,
+        productUrl: LINK,
+        origin: "manual",
+      },
+      { sourceUrl: LINK, extractionStatus },
+    );
+  const failed = await seedRead("Relay Vest", "failed");
+  const empty = await seedRead("Relay Pullover", "done");
+  // Claimed just now, with no job sent, so it stays being read for as long
+  // as this test looks, and no site is asked (#2435). The tile reads the
+  // link's own row, and the piece's page its product's.
+  const reading = await seedRead("Relay Shell", "pending");
+  afterwards(async () => {
+    await withLocalDb(({ core }) =>
+      core.delete(linkReads).where(eq(linkReads.productId, reading.productId)),
+    );
+    await removeProductPieces([failed, empty, reading]);
+  });
+  await withLocalDb(({ core }) =>
+    core.insert(linkReads).values({
+      id: newUlid(),
+      url: `${LINK}?read=${reading.productId}`,
+      status: "pending",
+      productId: reading.productId,
+      claimedAt: nowSeconds(),
+      createdAt: nowSeconds(),
+    }),
+  );
+
+  const line = page.locator("[data-part='shop-page'] p");
+  await page.goto(`/closet/${failed.itemId}`);
+  await hydrated(page);
+  await expect(line).toContainText("Couldn't read harrier.invalid");
+  await expect(line).toContainText("Trying again today");
+
+  await page.goto(`/closet/${empty.itemId}`);
+  await hydrated(page);
+  await expect(line).toContainText("No specs on harrier.invalid");
+
+  // 390.2: the tile says it too, and only the one being read does.
+  await page.goto("/closet");
+  await hydrated(page);
+  const tag = page.locator("[data-part='reading-tag']");
+  await expect(tag).toHaveCount(1);
+  const tile = page.getByRole("link", { name: /Harrier Relay Shell/ });
+  await expect(tile.locator(tag)).toHaveText("[Reading]");
+  await tile.click();
+  await expect(line).toContainText("Reading the page");
+  await expect(line).toContainText("Usually under a minute");
 });
 
 test("F · the photo is refused and the piece is kept; deleting it with runs asks to retire it", async ({

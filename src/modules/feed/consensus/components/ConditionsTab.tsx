@@ -8,8 +8,8 @@ import type {
   Place,
 } from "../../../../lib/contracts/city-lookup";
 import type { ResolvedPlace, Units } from "../../../../lib/contracts";
-import { measuredLine, rangeForms } from "../../../../lib/contracts/measures";
-import { formatTemp, PRECIP_WORD } from "../../../../lib/contracts/temperature";
+import { rangeForms } from "../../../../lib/contracts/measures";
+import { PRECIP_WORD } from "../../../../lib/contracts/temperature";
 import {
   Bracketed,
   BracketHeadline,
@@ -24,6 +24,7 @@ import {
 import type { ConsensusBand, ConsensusResult, WindowDays } from "../consensus";
 import { SHARE_WORDS, summarySentence, withShares } from "../bar-share";
 import type { BarShare } from "../bar-share";
+import { matchedConditions, sameConditionsSaid } from "../conditions-words";
 import { chipPlaceName } from "../../../../lib/place-name";
 import { uiGroupLabels } from "../../groups";
 import { lookupFailure } from "../../lookup-failure";
@@ -98,10 +99,12 @@ export function ConditionsTab({
   // does not prompt for the location again.
   const saved = useRef<Coords>(undefined);
   // The place's name, shown so a bare "Portland" cannot silently be the
-  // wrong one. The browser's own location has none.
-  const [placeName, setPlaceName] = useState(
-    home.coords === undefined ? undefined : home.cityLabel,
-  );
+  // wrong one. The browser's own location has none. Only a city saved here is
+  // state: `home`'s is read each time, or one changed in Settings would show
+  // its weather under the old name (#2276).
+  const [savedName, setSavedName] = useState<string | undefined>();
+  const homeName = home.coords === undefined ? undefined : home.cityLabel;
+  const placeName = savedName ?? homeName;
 
   const lookAt = useCallback(
     async (coords: Coords) => {
@@ -141,7 +144,7 @@ export function ConditionsTab({
         city={{ lookUpCity, saveCity, announce, saying }}
         onSaved={(city) => {
           saved.current = { lat: city.lat, lng: city.lng };
-          setPlaceName(city.cityLabel);
+          setSavedName(city.cityLabel);
           return lookAt(saved.current);
         }}
         onRetry={() => {
@@ -246,31 +249,6 @@ function Eyebrow({ children }: Readonly<{ children: ReactNode }>) {
 }
 
 /**
- * What was matched, in words: `44° and damp`. The viewer's own feels-like,
- * because the eyebrow already says FEELS and gives the band.
- */
-export function matchedConditions(band: ConsensusBand, units: Units): string {
-  return `${formatTemp(band.feelsC, units.temp)} and ${PRECIP_WORD[band.precip]}`;
-}
-
-/**
- * The same, in the app's drawn feels-like form: `feels 36° damp` (D-212),
- * as the kit picker's chip says it. E1's compact line speaks this way
- * (R65·383).
- */
-export function feelsConditions(band: ConsensusBand, units: Units): string {
-  return measuredLine(
-    [
-      [
-        { kind: "temp", tempC: band.feelsC, feels: "feels" },
-        { kind: "word", word: PRECIP_WORD[band.precip] },
-      ],
-    ],
-    units,
-  ).shown;
-}
-
-/**
  * `SAME CONDITIONS · FEELS [41–47°] · DAMP · 3 DAYS`. Names only what was
  * matched: no wind and no place, because the match ignores both.
  */
@@ -281,17 +259,7 @@ export function SameConditionsEyebrow({
 }: Readonly<{ band: ConsensusBand; windowDays?: WindowDays; units: Units }>) {
   // Drawn with the range in brackets, said in words (round 53 #162.3):
   // "38–46°" is read as a dash, a minus or nothing.
-  const { said } = measuredLine(
-    [
-      [{ kind: "word", word: "Same conditions" }],
-      [{ kind: "range", minC: band.minC, maxC: band.maxC, feels: "feels" }],
-      [{ kind: "word", word: PRECIP_WORD[band.precip] }],
-      ...(windowDays === undefined
-        ? []
-        : [[{ kind: "word", word: `${String(windowDays)} days` } as const]]),
-    ],
-    units,
-  );
+  const said = sameConditionsSaid(band, windowDays, units);
   return (
     <Mono step="xs">
       {/* Each "·" bound to the words after it, and the window one phrase

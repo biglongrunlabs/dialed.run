@@ -3,10 +3,6 @@
 Role.placeholder
 Role.dialedText
 Role.unread
-Role.hivizText
-Role.dialedTint
-Role.teal
-TypeStep.display
 Glyph.log
 Glyph.singlet
 Glyph.tee
@@ -54,7 +50,6 @@ Glyph.save
 Glyph.duplicate
 Glyph.more
 Glyph.back
-Glyph.forward
 Glyph.check
 Glyph.drag
 Glyph.undo

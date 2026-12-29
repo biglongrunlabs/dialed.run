@@ -61,7 +61,7 @@ public struct SignInView: View {
 }
 
 /// The account was closed. Nothing here can be tried again.
-private struct ClosedAccount: View {
+struct ClosedAccount: View {
   @Environment(\.announcer) private var announcer
 
   var body: some View {

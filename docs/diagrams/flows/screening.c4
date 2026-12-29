@@ -1,6 +1,7 @@
-views {
+views '5. Photos and safety' {
   dynamic view screeningStory {
     title 'A runner\'s photo is screened before anyone else sees it'
+    order 1
 
     include
       runner with {
@@ -117,9 +118,12 @@ views {
       navigateTo screeningRecovery
     }
   }
+}
 
+views '5. Photos and safety / When a step is lost' {
   dynamic view screeningRecovery {
     title 'When a photo\'s screening does not finish'
+    order 1
 
     include
       cf.coreDb with {

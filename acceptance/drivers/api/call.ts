@@ -13,6 +13,7 @@
  * reported by its id and failing fields, never what the row held.
  */
 import type { CallPort } from "../../dsl";
+import { CALL_VERDICT_THRESHOLD } from "../../../src/lib/contracts";
 import type { CallResult, PieceFact } from "../../../src/modules/call/contract";
 import type { ForecastFetch } from "../../../src/modules/call/request";
 import { homeConditions } from "../../../src/modules/call/request/conditions";
@@ -76,7 +77,9 @@ export function callPort(userId: string, forecast: ForecastFetch): CallPort {
     },
     verdictsToGo: async () => {
       const { view } = await callTabNow(userId, {});
-      return view.header.kind === "count" ? view.header.remaining : undefined;
+      return view.header.kind === "count"
+        ? { left: view.header.remaining, of: CALL_VERDICT_THRESHOLD }
+        : undefined;
     },
   };
 }

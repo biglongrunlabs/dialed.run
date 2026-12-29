@@ -3045,6 +3045,8 @@ extension Components {
             internal var title: Swift.String
             /// - Remark: Generated from `#/components/schemas/CallDataCount/remaining`.
             internal var remaining: Swift.Int
+            /// - Remark: Generated from `#/components/schemas/CallDataCount/threshold`.
+            internal var threshold: Swift.Int
             /// - Remark: Generated from `#/components/schemas/CallDataCount/noun`.
             internal var noun: Swift.String
             /// - Remark: Generated from `#/components/schemas/CallDataCount/hasVerdicts`.
@@ -3094,6 +3096,7 @@ extension Components {
             ///   - state:
             ///   - title:
             ///   - remaining:
+            ///   - threshold:
             ///   - noun:
             ///   - hasVerdicts:
             ///   - coverage:
@@ -3101,6 +3104,7 @@ extension Components {
                 state: Components.Schemas.CallDataCount.StatePayload,
                 title: Swift.String,
                 remaining: Swift.Int,
+                threshold: Swift.Int,
                 noun: Swift.String,
                 hasVerdicts: Swift.Bool,
                 coverage: Components.Schemas.CallDataCount.CoveragePayload
@@ -3108,6 +3112,7 @@ extension Components {
                 self.state = state
                 self.title = title
                 self.remaining = remaining
+                self.threshold = threshold
                 self.noun = noun
                 self.hasVerdicts = hasVerdicts
                 self.coverage = coverage
@@ -3116,6 +3121,7 @@ extension Components {
                 case state
                 case title
                 case remaining
+                case threshold
                 case noun
                 case hasVerdicts
                 case coverage

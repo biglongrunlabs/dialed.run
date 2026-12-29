@@ -25,14 +25,16 @@ final class SignInJourneyTests: XCTestCase {
     password.tap()
     password.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 40))
     password.typeText("\(account.password)\n")
-    XCTAssertTrue(page.screen("closet").waitForExistence(timeout: 30), "the closet")
+    XCTAssertTrue(page.screen("feed").waitForExistence(timeout: 30), "the feed")
     page.declineToSaveThePassword()
+    page.tab("Closet").tap()
     XCTAssertTrue(page.piece("Journey shell").waitForExistence(timeout: 20), "the runner's piece")
     keepScreenshot(of: page.app, "the closet, from the server")
 
     page.app.terminate()
     page.app.launch()
-    XCTAssertTrue(page.screen("closet").waitForExistence(timeout: 20), "still signed in")
+    XCTAssertTrue(page.screen("feed").waitForExistence(timeout: 20), "still signed in")
+    page.tab("Closet").tap()
     XCTAssertTrue(page.piece("Journey shell").waitForExistence(timeout: 20), "the piece again")
 
     for (tab, screen) in [("Feed", "feed"), ("Call", "call"), ("You", "you")] {

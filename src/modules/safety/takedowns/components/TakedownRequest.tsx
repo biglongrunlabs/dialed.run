@@ -85,12 +85,16 @@ export function TakedownRequest({
 }>): JSX.Element {
   const [draft, setDraft] = useState({ ...BLANK, location });
   const { email, signature, posterUsername, isAttested } = draft;
+  const { idempotencyKey, rotate } = useIdempotencyKey();
   const edit =
     <Key extends keyof Draft>(key: Key) =>
     (value: Draft[Key]) => {
       setDraft((before) => ({ ...before, [key]: value }));
+      // A changed request is another one. Under the first one's key a
+      // corrected link was answered with "We have your request", and the
+      // wrong link kept, when the first answer was lost (#2288).
+      rotate();
     };
-  const { idempotencyKey } = useIdempotencyKey();
   const [outcome, setOutcome] = useState<TakedownRequestResult>();
   // A token works once: each request takes it, and the widget answers again.
   const turnstile = useTurnstileToken();

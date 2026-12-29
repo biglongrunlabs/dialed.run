@@ -1,6 +1,7 @@
-views {
+views '3. A runner\'s core flows' {
   dynamic view importStory {
     title 'A run file becomes a run'
+    order 1
 
     include
       cf.coreDb with {
@@ -125,6 +126,7 @@ views {
 
   dynamic view importUpload {
     title 'Before a run file is stored'
+    order 2
 
     // source: src/modules/runs/imports/components/UploadForm.tsx freshAttempt, checkUpload; src/server.ts boundedRequest; src/modules/ops/edge/body-cap.ts multipartBodyLimit, MEGABYTE, boundedRequest; src/lib/photo-constraints.ts maxPhotoBytes; src/start.ts createCsrfMiddleware; src/modules/runs/inputs.ts importUploadFrom, importUploadFields; src/modules/runs/upload-limits.ts MAX_IMPORT_BYTES; src/modules/runs/functions.ts startFileImport, requireUserId; src/modules/auth/terms-gate.ts agreedUserId
     runner -> cf.app.runs.upload 'sends the file and its key' {
@@ -163,14 +165,17 @@ views {
 
         **Guard: the idempotency key, once more.** The key is looked for again just before the file is stored, so a repeat whose first import has landed by then stores nothing and answers that import.
 
-        A Garmin import enters here, without the count: each activity imports once.
+        A Garmin import enters here, without the count: each activity imports once, and is fetched again only if its import failed.
       '''
       navigateTo importStory
     }
   }
+}
 
+views '3. A runner\'s core flows / When a step is lost' {
   dynamic view importRecovery {
     title 'When a step is lost'
+    order 1
 
     include
       cf.coreDb with {
@@ -270,9 +275,12 @@ views {
       }
     }
   }
+}
 
+views '3. A runner\'s core flows' {
   dynamic view weatherStory {
     title 'The run gets its conditions'
+    order 3
 
     // source: src/modules/weather/attach.ts attachObservation
     cf.app.runs.consumer -> cf.app.weather 'attachObservation(runId)'
@@ -344,9 +352,12 @@ views {
       }
     }
   }
+}
 
+views '3. A runner\'s core flows / When a step is lost' {
   dynamic view weatherGaveUp {
     title 'A run whose weather gave up is asked again, or given a band'
+    order 2
 
     include
       cf.coreDb with {

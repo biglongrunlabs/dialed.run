@@ -64,16 +64,16 @@ export const INVITE_COPY = {
 } as const;
 
 /**
- * A code as it is stored and compared: case ignored, spaces dropped, the
- * `DIAL-` a runner left off put back, and the groups' hyphen put where it
- * goes whether or not it was typed.
+ * A code as it is stored and compared: case ignored, spaces and
+ * hyphens dropped, then `DIAL-` and the groups' hyphen put where they go,
+ * whether or not they were typed. `DIAL` can only be the prefix: the
+ * alphabet has no `I`, so no code starts with it (#2290).
  */
 export function normalizeInviteCode(typed: string): string {
-  const compact = typed.replaceAll(/\s/gu, "").toUpperCase();
-  const body = compact.startsWith(INVITE_PREFIX)
-    ? compact.slice(INVITE_PREFIX.length)
-    : compact;
-  return `${INVITE_PREFIX}${grouped(body.replaceAll("-", ""))}`;
+  const compact = typed.replaceAll(/[\s-]/gu, "").toUpperCase();
+  const word = INVITE_PREFIX.replace("-", "");
+  const body = compact.startsWith(word) ? compact.slice(word.length) : compact;
+  return `${INVITE_PREFIX}${grouped(body)}`;
 }
 
 /**

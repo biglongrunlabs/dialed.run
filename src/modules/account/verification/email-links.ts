@@ -303,6 +303,17 @@ export interface ReadLink<Purpose extends LinkPurpose = LinkPurpose> {
   readonly tokenHash: string;
 }
 
+/**
+ * What a token says it is for, whether or not it names a live link: a
+ * replaced link's row holds the newer one's secret, so the token is all
+ * that is left to say which page asks for the next (#2287). Anyone can
+ * write one, so it chooses a page's words and nothing else.
+ */
+export function claimedPurpose(token: unknown): LinkPurpose | undefined {
+  const parsed = linkTokenSchema.safeParse(token);
+  return parsed.success ? parsed.data[0] : undefined;
+}
+
 export async function readEmailLink<Purpose extends LinkPurpose>(
   db: Db,
   token: unknown,

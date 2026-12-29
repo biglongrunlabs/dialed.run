@@ -1,6 +1,7 @@
-views {
+views '6. The runner\'s account and data' {
   dynamic view deletionStory {
     title 'A runner deletes their account, and has a week to keep it'
+    order 2
 
     include
       runner with {
@@ -133,6 +134,7 @@ views {
 
   dynamic view deletionLinkStory {
     title 'A closed account is deleted through a link the Desk sends'
+    order 4
 
     include
       runner with {
@@ -225,6 +227,7 @@ views {
 
   dynamic view deletionForAge {
     title 'The Desk closes an account for age, and its deletion is scheduled'
+    order 5
 
     include
       cf.coreDb with {
@@ -312,6 +315,7 @@ views {
 
   dynamic view deletionPurge {
     title 'An account is purged at the end of its week'
+    order 3
 
     include
       cf.coreDb with {
@@ -417,9 +421,12 @@ views {
       '''
     }
   }
+}
 
+views '6. The runner\'s account and data / When a step is lost' {
   dynamic view deletionRecovery {
     title 'When a deletion\'s step is lost'
+    order 2
 
     include
       cf.coreDb with {

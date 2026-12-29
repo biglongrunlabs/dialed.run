@@ -50,14 +50,19 @@ final class ClosetScreenTests: XCTestCase {
 
   @MainActor
   func testTryAgainBringsThePhotosBackToo() {
-    let page = launchStubbed("closetComesBack", on: "closet")
+    // In dark a tile with no photo is as dark as one with it.
+    let page = launchStubbed("closetComesBack", on: "closet", .light)
     let jacket = page.piece("Patagonia Houdini Jacket")
     expect(page.text(containing: "Your connection dropped."), "the reason")
-    expect(jacket, "the jacket, from the copy")
+    XCTAssertTrue(page.bring(jacket, byItsPhoto: true), "the jacket, from the copy")
     keepScreenshot(of: page.app, "a photo that did not load")
     page.button("Try again").tap()
+    XCTAssertTrue(
+      page.text(containing: "Your connection dropped.").waitForNonExistence(timeout: .change),
+      "the reason, gone"
+    )
+    XCTAssertTrue(page.bring(jacket, byItsPhoto: true), "the jacket")
     XCTAssertTrue(page.showsItsPhoto(jacket), "the jacket's photo")
-    XCTAssertFalse(page.text(containing: "Your connection dropped.").exists)
     keepScreenshot(of: page.app, "the photo, after Try again")
   }
 

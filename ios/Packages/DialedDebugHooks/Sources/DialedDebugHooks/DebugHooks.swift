@@ -1,15 +1,19 @@
 #if DEBUG
   public import Auth
+  public import Call
   public import DialedClosetStore
   public import DialedMedia
   public import DialedPlatform
+  public import Feed
   public import Foundation
   public import Gates
+  import DialedDomain
   import DialedTestSupport
 
   /// Everything the app's screens ask of the server. The API client is it, and
   /// a screen test's stub.
-  public typealias AppServices = ClosetSource & GateService & PhotoSource & SignInService
+  public typealias AppServices = CallSource & ClosetSource & ConditionsSource & EntrySource & FeedSource
+    & GateService & PhotoSource & SignInService
 
   /// What a test run asked of a Debug build through its launch environment
   /// and arguments (docs/ios/workplan/05-testing.md, section 4).
@@ -44,6 +48,10 @@
     /// and never reaches the Keychain.
     public let testSession: String?
 
+    private static let runner = Account(
+      id: "stub", email: "dana@example.com", isEmailConfirmed: false
+    )
+
     /// A Keychain that ends with the app, for a run that must leave nothing on
     /// the phone. None in an ordinary run.
     public func keychain() -> (any KeychainStore)? {
@@ -51,6 +59,10 @@
       let keychain = MemoryKeychain()
       if let session = testSession ?? (stubScenario?.startsSignedIn == true ? "stub" : nil) {
         try? keychain.write(Data(session.utf8), to: .session)
+      }
+      // A journey's comes from the server.
+      if stubScenario?.startsSignedIn == true, let runner = try? JSONEncoder().encode(Self.runner) {
+        try? keychain.write(runner, to: .account)
       }
       return keychain
     }
@@ -63,6 +75,8 @@
       if let saved = stubScenario?.saved {
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try? JSONEncoder().encode(saved).write(to: folder.appending(path: "closet"))
+        // Whose it is, or the app removes it.
+        try? Data(Self.runner.id.utf8).write(to: folder.appending(path: "gate.owner"))
       }
       return folder
     }
@@ -105,15 +119,18 @@
   }
 #else
   public import Auth
+  public import Call
   public import DialedClosetStore
   public import DialedMedia
   public import DialedPlatform
+  public import Feed
   public import Foundation
   public import Gates
 
   /// Everything the app's screens ask of the server. The API client is it, and
   /// a screen test's stub.
-  public typealias AppServices = ClosetSource & GateService & PhotoSource & SignInService
+  public typealias AppServices = CallSource & ClosetSource & ConditionsSource & EntrySource & FeedSource
+    & GateService & PhotoSource & SignInService
 
   public enum DialedDebugHooks {
     public static func configure(_: [String: String]) -> DebugSettings {

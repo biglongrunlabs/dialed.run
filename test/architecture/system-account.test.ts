@@ -76,6 +76,7 @@ const READERS: Readonly<Record<string, Reason>> = {
   "src/modules/closet/service.ts": "own",
   "src/modules/feed/attach/backlog.ts": "own",
   "src/modules/feed/attach/pieces.ts": "own",
+  "src/modules/feed/attach/prefill.ts": "own",
   "src/modules/feed/entries/band-runs.ts": "own",
   "src/modules/feed/entries/band-signals.ts": "own",
   "src/modules/feed/consensus/consensus.ts": "floor",

@@ -50,7 +50,9 @@ final class PhotoSpecimenTests: XCTestCase {
     page.window.swipeDown()
     expectToStay(page.button("Close"), "the zoomed photo's Close")
     keepScreenshot(of: page.app, "a zoomed photo, pulled down")
-    photo.pinch(withScale: 0.1, velocity: -3)
+    // A pinch lasts its scale over its velocity, so a second, as above. At -3 it
+    // was two frames, which a slow Mac did not take for a pinch.
+    photo.pinch(withScale: 0.1, velocity: -0.1)
     page.window.swipeDown()
     XCTAssertTrue(page.button("Close").waitForNonExistence(timeout: .change))
   }

@@ -5,7 +5,8 @@ import type { JSX, RefObject } from "react";
 import type { Units } from "../../../../lib/contracts";
 import { WeatherAttribution } from "../../../../ui";
 import type { CompactConditions as Matched } from "../compact-conditions";
-import { feelsConditions, SameConditionsEyebrow } from "./ConditionsTab";
+import { feelsConditions } from "../conditions-words";
+import { SameConditionsEyebrow } from "./ConditionsTab";
 
 /**
  * E1's compact line (FEED-9), above the posts in Following. Teal, because

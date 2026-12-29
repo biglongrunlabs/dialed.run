@@ -1,3 +1,4 @@
+import DialedDomain
 import DialedPlatform
 import Foundation
 import HTTPTypes
@@ -46,12 +47,15 @@ struct SessionMiddleware: ClientMiddleware {
   }
 
   /// A Keychain that cannot be read yet is its own failure, never signed out.
+  /// Part of a send that began under another sign-in does not leave.
   private func token() async throws -> SessionToken? {
     if let ended = Self.ended {
       return ended
     }
     do {
-      return try await sessions.token()
+      return try await sessions.token(at: SignInTurn.current)
+    } catch let changed as SignInChanged {
+      throw changed
     } catch {
       throw APIFailure.locked
     }
