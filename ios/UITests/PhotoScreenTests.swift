@@ -69,6 +69,7 @@ final class PhotoScreenTests: XCTestCase {
     let page = check(faces: "none")
     let use = page.button("Use this photo")
     page.button("Blur top").tap()
+    page.scrollBackToClose()
     page.closeTopSheet()
     expect(page.heading("Discard this photo?"), "the question")
     keepScreenshot(of: page.app, "check the blur, leaving")
@@ -96,6 +97,7 @@ final class PhotoScreenTests: XCTestCase {
     XCTAssertTrue(page.button("Open Settings").exists)
     XCTAssertTrue(page.button("Choose from Library").exists)
     keepScreenshot(of: page.app, "camera access off")
+    page.scrollTheAlert(to: "Cancel")
     page.button("Cancel").tap()
     XCTAssertTrue(page.heading("Camera access is off").waitForNonExistence(timeout: .change))
   }

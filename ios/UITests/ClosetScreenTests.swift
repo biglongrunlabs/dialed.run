@@ -20,10 +20,11 @@ final class ClosetScreenTests: XCTestCase {
   }
 
   /// VoiceOver finds a tile where it is drawn: a column wide, round its own
-  /// name, and never over the tile beside it.
+  /// name, and never over the tile beside it. At the default size in every run:
+  /// at the largest, the tiles are too high to be on the screen together.
   @MainActor
   func testATileIsHeardWhereItIsDrawn() {
-    let page = launchStubbed("closetFull", on: "closet")
+    let page = launchStubbed("closetFull", on: "closet", size: "UICTContentSizeCategoryL")
     let names = ["Janji Rover Half-zip", "Tee", "Patagonia Houdini Jacket"]
     expect(page.piece(names[0]), "the half-zip")
     let frames = names.map { page.piece($0).frame }
@@ -94,9 +95,10 @@ final class ClosetScreenTests: XCTestCase {
     checkScreen(page.app, .closet, state: "closet-filters-no-ranges", over: behind)
   }
 
+  /// At the default size in every run, where both tiles are on the screen.
   @MainActor
   func testSortedByMostDialedAWornPieceComesBeforeAnUnwornOne() {
-    let page = launchStubbed("closetFull", on: "closet")
+    let page = launchStubbed("closetFull", on: "closet", size: "UICTContentSizeCategoryL")
     let jacket = page.piece("Patagonia Houdini Jacket")
     let tee = page.piece("Tee")
     expect(jacket, "the jacket")

@@ -43,11 +43,12 @@ final class AddByLinkScreenTests: XCTestCase {
   /// VoiceOver all of it.
   @MainActor
   func testALongLinkIsCutForTheEyeAlone() {
+    let short = paste(in: "linkMissed").field("Product link, optional").frame.height
     let link = "shop.example/collections/running/products/a-rather-long-half-zip-name-in-navy"
     let page = paste(link, in: "linkMissed")
     let field = page.field("Product link, optional")
     XCTAssertEqual(field.value as? String, "https://\(link)")
-    XCTAssertLessThan(field.frame.height, 90, "one line, under its label")
+    XCTAssertEqual(field.frame.height, short, accuracy: 1, "as high as with a short link")
     keepScreenshot(of: page.app, "add by link, a long link")
   }
 
@@ -59,6 +60,31 @@ final class AddByLinkScreenTests: XCTestCase {
     let reason = page.text(containing: missed)
     XCTAssertGreaterThan(reason.frame.minY, page.button("Close").frame.minY, "why it is empty, under it")
     keepScreenshot(of: page.app, "add by link, missed, at the largest text")
+  }
+
+  /// Every field and menu here whose label says more than its name. Its place
+  /// for VoiceOver takes the label in, which at this size is higher than the
+  /// box. A press still has to land in the box.
+  @MainActor
+  func testAtTheLargestTextAPressLandsInTheBox() {
+    let page = paste(in: "closetFull", size: "UICTContentSizeCategoryAccessibilityXXXL")
+    for (label, picked) in [
+      ("Category, From link", "Top"), ("Layer, From link", "Mid"),
+      ("Weight, From link", "Light"), ("Fabric, From link", "Merino")
+    ] {
+      page.bringToTheMiddle(page.button(label))
+      page.scrollALittle()
+      page.button(label).tap()
+      expect(page.button(picked), "\(label): its menu, open")
+      page.button(picked).tap()
+    }
+    for label in ["Model / name, From link", "Brand, From link", "Product link, optional"] {
+      page.bringToTheMiddle(page.field(label))
+      page.scrollALittle()
+      page.field(label).tap()
+      XCTAssertTrue(page.takesKeyboard(page.field(label)), "\(label): typing goes to it")
+      XCTAssertTrue(page.putTheKeyboardAway(), "\(label): the keyboard, put away")
+    }
   }
 
   @MainActor

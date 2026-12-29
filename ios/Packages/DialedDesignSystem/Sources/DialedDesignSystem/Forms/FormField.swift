@@ -153,7 +153,7 @@ private struct Typed<Field: FormFieldName>: ViewModifier {
       .accessibilityFocused(scope.reading, equals: .field(field))
       // The field is as tall as its text; the box is what is aimed at.
       .frame(minHeight: Height.field)
-      .modifier(CoversCaption(notes: notes))
+      .modifier(CoversCaption(notes: notes, aim: .wherever))
   }
 }
 
@@ -168,9 +168,14 @@ struct FieldFrame<Field: FormFieldName, Input: View>: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: Space.step2) {
-      // Said by the input, which it names.
+      // Said by the input, which it names. A press on it goes to the input, down
+      // to the box: for VoiceOver it is part of the input's place.
       FieldCaption(label: field.label, notes: notes)
         .onGeometryChange(for: Double.self) { $0.size.height } action: { captionHeight = $0 }
+        .padding(.bottom, Space.step2)
+        .contentShape(.rect)
+        .onTapGesture { scope.typing.wrappedValue = field }
+        .padding(.bottom, -Space.step2)
         .accessibilityHidden(true)
       HStack(spacing: Space.step3) { input }
         .environment(\.captionReach, captionHeight + Space.step2)
@@ -246,13 +251,32 @@ extension EnvironmentValues {
 /// caption over it where that says more than the label: a finger on "From link"
 /// then finds the field that says it. A press still lands in the box.
 struct CoversCaption: ViewModifier {
-  @Environment(\.captionReach) private var reach
+  /// A text field takes a press anywhere in its place, its caption too, and
+  /// is given no point of its own: one stays where it was when the form is
+  /// scrolled. A menu opens only from its box, and its point moves with it.
+  enum Aim { case wherever, box }
+
+  @Environment(\.captionReach) private var captionReach
+  @State private var height = 0.0
   let notes: FieldNotes
+  let aim: Aim
 
   func body(content: Content) -> some View {
     content
-      .contentShape(.accessibility, WithCaption(reach: notes.addsToTheLabel ? reach : 0))
-      .accessibilityActivationPoint(.center)
+      .onGeometryChange(for: Double.self) { $0.size.height } action: { height = $0 }
+      .contentShape(.accessibility, WithCaption(reach: reach))
+      .accessibilityActivationPoint(middleOfTheBox, isEnabled: aim == .box)
+  }
+
+  private var reach: Double {
+    notes.addsToTheLabel ? captionReach : 0
+  }
+
+  /// In the whole place, caption and all, whose own middle is on the caption
+  /// where the text is large.
+  private var middleOfTheBox: UnitPoint {
+    guard height > 0 else { return .center }
+    return UnitPoint(x: 0.5, y: (reach + height / 2) / (reach + height))
   }
 }
 

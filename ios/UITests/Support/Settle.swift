@@ -105,6 +105,24 @@ private extension XCUIElement {
   }
 }
 
+@MainActor
+extension AppPage {
+  /// Scrolls the sheet up to its Close, as a runner does who has scrolled past
+  /// it. Not once it is in view: a sheet pulled down at its top would close.
+  func scrollBackToClose() {
+    let sheet = app.descendants(matching: .any)["sheet"].firstMatch
+    for _ in 0 ..< 6 where pressableClose == nil {
+      sheet.drag(from: 0.4, to: 0.8)
+    }
+  }
+
+  /// Scrolls by a thumb's width, as a runner may before a press. What is
+  /// pressed next has moved since the page last changed for any other reason.
+  func scrollALittle() {
+    app.drag(from: 0.56, to: 0.5)
+  }
+}
+
 enum ScreenCheckError: Error, CustomStringConvertible {
   case neverSettled
   case endless(String)

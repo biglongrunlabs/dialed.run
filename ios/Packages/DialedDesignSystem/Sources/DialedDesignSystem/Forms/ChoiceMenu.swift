@@ -59,7 +59,7 @@ public struct ChoiceMenu<Field: FormFieldName, Value: Hashable>: View {
       .accessibilityValue(words.said)
       .accessibilityHint(scope.form.messages[field] ?? "")
       .accessibilityFocused(scope.reading, equals: .field(field))
-      .modifier(CoversCaption(notes: notes))
+      .modifier(CoversCaption(notes: notes, aim: .box))
     }
   }
 

@@ -77,7 +77,7 @@ struct AppPage {
   func closeOfTheTopSheet(file: StaticString = #filePath, line: UInt = #line) -> XCUIElement? {
     var close: XCUIElement?
     let isOpen = becomesTrue {
-      close = app.buttons.matching(identifier: "Close").allElementsBoundByIndex.last { $0.isHittable }
+      close = pressableClose
       return close != nil
     }
     XCTAssertTrue(isOpen, "no sheet is open with a Close that can be pressed", file: file, line: line)
@@ -86,6 +86,10 @@ struct AppPage {
 
   func closeTopSheet(file: StaticString = #filePath, line: UInt = #line) {
     closeOfTheTopSheet(file: file, line: line)?.tap()
+  }
+
+  var pressableClose: XCUIElement? {
+    app.buttons.matching(identifier: "Close").allElementsBoundByIndex.last { $0.isHittable }
   }
 
   /// Scrolls down slowly until the middle of `element`, or of the square photo
@@ -371,5 +375,24 @@ extension XCTestCase {
   /// `limit` is `.session` where the app is signing in or out.
   func expect(_ element: XCUIElement, _ what: String, within limit: TimeInterval = .change) {
     XCTAssertTrue(element.waitForExistence(timeout: limit), what)
+  }
+}
+
+extension AppPage {
+  /// Whether typing goes to it, or does before long.
+  func takesKeyboard(_ element: XCUIElement) -> Bool {
+    becomesTrue { NSPredicate(format: "hasKeyboardFocus == true").evaluate(with: element) }
+  }
+
+  /// Scrolls the answers of Apple's own alert, which are in its lower half,
+  /// until one can be pressed. At the largest text they do not all fit.
+  func scrollTheAlert(to answer: String) {
+    let start = app.alerts.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8))
+    for _ in 0 ..< 4 where !app.alerts.buttons[answer].firstMatch.isHittable {
+      start.press(
+        forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -200)),
+        withVelocity: .slow, thenHoldForDuration: 0.1
+      )
+    }
   }
 }

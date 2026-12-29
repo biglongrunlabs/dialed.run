@@ -13,7 +13,9 @@ import Shell
 import Testing
 
 /// The hosted tier's smoke test: the app's composition root builds each
-/// screen's model from a launch environment.
+/// screen's model from a launch environment. One test at a time: they share the
+/// app's defaults, where a start with nobody signed in turns the blur back on.
+@Suite(.serialized)
 struct CompositionRootTests {
   @Test func `a clean launch is the real app on the real website`() {
     let root = CompositionRoot(environment: [:])
@@ -104,12 +106,14 @@ struct CompositionRootTests {
     #expect(root.websiteDoor.state == .waiting)
   }
 
+  /// The scenario is one with something kept from an earlier start, and so with
+  /// whose it is: a start that does not know that turns the blur back on.
   @MainActor
   @Test func `blur turned off stays off until nobody is signed in`() async {
     let preference = SystemBlurPreference()
     preference.remember(isBlurOn: false)
     defer { preference.remember(isBlurOn: true) }
-    await CompositionRoot(environment: ["DIALED_STUB_SCENARIO": "closetEmpty"]).rootModel().askAgain()
+    await CompositionRoot(environment: ["DIALED_STUB_SCENARIO": "closetOffTheShelf"]).rootModel().askAgain()
     #expect(!preference.isBlurOn())
     await CompositionRoot(environment: ["DIALED_STUB_SCENARIO": "signedOut"]).rootModel().askAgain()
     #expect(preference.isBlurOn())
