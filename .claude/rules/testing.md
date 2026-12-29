@@ -62,8 +62,16 @@ and real paths.
 
 Decide this in the design doc's test plan, before writing any test. Vitest
 is the default; a Playwright spec has to name what only a real browser and
-server can show. The e2e suite runs on one worker in CI (11 minutes at 125
-tests, 2026-11-06), so every spec costs every PR.
+server can show. The e2e suite is minutes of every PR, on two workers, so
+every spec costs every PR.
+
+**A spec leaves its server as it found it.** Each worker has its own server
+(design 516), and which files share one, and in what order, changes from run to
+run. The demo accounts and the Desk belong to every spec on that server, so a
+spec clears what it added in `afterwards(…)`; a walk that adds through the
+screens uses `clearRunner` (`e2e/support/clear-runner.ts`). To look for a spec
+that leans on another, run `npx playwright test --shuffle <seed>` with a few
+seeds; to look at a fault alone, set `E2E_WORKERS=1`.
 
 | kind                          | file                                               | write or update it when                                                                                                                                                                                                                                       | not for                                                                 |
 | ----------------------------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
