@@ -26,8 +26,8 @@ import { bellStateFn } from "../../modules/notifications/functions";
 import { PieceNotFoundPage } from "../../named-not-found";
 
 export const Route = createFileRoute("/closet/$itemId")({
+  beforeLoad: ({ location }) => requireSession(location),
   loader: garmentLoader(
-    requireSession,
     (itemId) => getItemFn({ data: { itemId } }),
     viewerUnitsQuery,
     bellStateFn,

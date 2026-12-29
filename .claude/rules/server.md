@@ -173,7 +173,7 @@ construct a garment object outside it.
 ## Server functions
 
 - **One gate per concern.** `requireUserId` (server functions) and
-  `requireSession` (route loaders) in `modules/auth` are the only auth gates;
+  `requireSession` (a route's `beforeLoad`) in `modules/auth` are the only auth gates;
   an eslint rule rejects new ones. A write other runners can see, or one that
   trusts the address, takes `verifiedUserId()` instead (D-113): follow,
   Useful, report, email change, the Desk. Every server function and route

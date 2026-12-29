@@ -318,7 +318,7 @@ there is no session:
 | call                          | for                                 | on no session                  |
 | ----------------------------- | ----------------------------------- | ------------------------------ |
 | `requireUserId()`             | server functions                    | throws `AuthRequiredError`     |
-| `requireSession()`            | route loaders                       | redirects to `/auth/login`     |
+| `requireSession()`            | a route's `beforeLoad`              | redirects to `/auth/login`     |
 | `sessionFromRequest(request)` | raw `server.handlers` routes        | returns `null`, caller decides |
 | `getSession()`                | anything rendering signed-out state | returns `null`                 |
 

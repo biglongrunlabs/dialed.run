@@ -16,6 +16,7 @@ import {
 } from "../modules/account/functions";
 import { gateOnHandle, withOwnTheme } from "../modules/account/client";
 import { SITE_LINKS, SITE_META } from "../modules/ops/client";
+import { AccountWatch } from "../modules/auth/components/AccountWatch";
 import { signedInQuery } from "../modules/auth/functions";
 import { Devtools } from "../ui/Devtools";
 import { SessionLapseAnswer } from "../ui/session-lapse";
@@ -138,6 +139,8 @@ function RootDocument({ children }: Readonly<{ children: ReactNode }>) {
         </TermsRefusalAnswer>
         {/* The account's theme over the device's (design 185). */}
         <ThemeSync />
+        {/* One account per page load, in every tab. */}
+        <AccountWatch ask={signedInQuery} />
         {/* How long each screen takes, by route id (design 165). */}
         <VitalsReporter />
         <Devtools />
