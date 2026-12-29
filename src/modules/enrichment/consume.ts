@@ -1,4 +1,15 @@
-import { and, desc, eq, exists, gt, gte, or, sql, type SQL } from "drizzle-orm";
+import {
+  and,
+  desc,
+  eq,
+  exists,
+  gt,
+  gte,
+  ne,
+  or,
+  sql,
+  type SQL,
+} from "drizzle-orm";
 import type { DrizzleD1Database } from "drizzle-orm/d1";
 
 import {
@@ -366,6 +377,8 @@ async function dropSource(
   product: ProductRef,
   sourceUrl: string,
 ): Promise<void> {
+  // separate-writes -- a stop between leaves the link on a product that is
+  // `none`: the next read of it lands there again and drops it
   await db
     .update(products)
     .set({ extractionStatus: "none" })
@@ -553,12 +566,27 @@ async function processEnrichJob(
   // the write-back's batch, which is the products module's own; if this fails,
   // the redelivery finds the product `done` and leaves the row, which the
   // operator's Retry clears.
+  // Only while it has not failed again: another ask can claim the product
+  // and be refused before this batch runs, and that failure is not this
+  // read's to clear.
+  const notFailedSince = and(
+    eq(products.id, productId),
+    ne(products.extractionStatus, "failed"),
+  );
+  // separate-writes -- a stop between leaves the product `done`: the redelivery
+  // finds it so and asks for the re-read above
   await deps.db.batch([
-    gaveUpClear(deps.db, "enrichment", productId),
+    gaveUpClear(
+      deps.db,
+      "enrichment",
+      deps.db.select({ id: products.id }).from(products).where(notFailedSince),
+    ),
+    // batch-unguarded -- a product that failed since keeps what that failure
+    // parked, and the clear before this asks the same
     deps.db
       .update(products)
       .set({ extractionError: sql`NULL`, extractionTries: sql`NULL` })
-      .where(eq(products.id, productId)),
+      .where(notFailedSince),
   ]);
   // A save that added the brand's link while this read the retailer's
   // moved `source_url` to it, and could not ask for its read: the product

@@ -19,7 +19,7 @@
  *
  * Exactly one test() per journey spec.
  */
-import { and, eq, inArray, like } from "drizzle-orm";
+import { eq, inArray, like } from "drizzle-orm";
 import { z } from "zod";
 
 import {
@@ -36,11 +36,12 @@ import { readOutboxRow } from "../../src/lib/sql/outbox";
 import { newConfirmToken } from "../../src/modules/safety/takedowns/takedown-limits";
 import { nowSeconds } from "../../src/lib/now";
 import { signInAsOperator } from "../desk/operator";
+import { clearRunner } from "../support/clear-runner";
 import { expect, hydrated, scene, test } from "../support/demo";
 import { turnstileAnswered } from "../support/invites";
 import { withLocalDb } from "../support/local-db";
 import { putSamplePhotos } from "../support/media";
-import { seedRunnerRow } from "./moderation-support";
+import { removeRunnerRows, seedRunnerRow } from "./moderation-support";
 
 test("someone with no account asks for an intimate image to come down, and an operator takes it down", async ({
   page,
@@ -63,17 +64,12 @@ test("someone with no account asks for an intimate image to come down, and an op
   const firstPhotoId = newUlid();
   const fingerprint = `${suffix}0f0f0f0f`;
   afterwards(async () => {
-    // A walk that fails partway leaves its requests waiting on Review for
-    // every later spec's Desk (design 238). Only what still waits goes.
+    // Its requests wait on Review, or count as decided, for every later
+    // spec's Desk (design 238), and its poster is flagged there.
     await withLocalDb(async ({ core }) => {
       await core
         .delete(takedownRequests)
-        .where(
-          and(
-            like(takedownRequests.requesterEmail, `asker-${suffix}%`),
-            eq(takedownRequests.status, "pending"),
-          ),
-        );
+        .where(like(takedownRequests.requesterEmail, `asker-${suffix}%`));
       await core
         .delete(removedFingerprints)
         .where(eq(removedFingerprints.fingerprint, fingerprint));
@@ -81,6 +77,8 @@ test("someone with no account asks for an intimate image to come down, and an op
         .delete(takedownBlocks)
         .where(eq(takedownBlocks.key, requester));
     });
+    await clearRunner(runnerId);
+    await removeRunnerRows([runnerId]);
   });
 
   // Earlier runs' requests, by this demo's own address prefix: each one

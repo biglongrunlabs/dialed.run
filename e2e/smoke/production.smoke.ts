@@ -30,6 +30,13 @@ The garment the checklist has the owner add to the smoke account.
 const SMOKE_GARMENT = "Smoke test shirt";
 
 /**
+ * What an unhealthy version's failure says. Never which setting: this
+ * log is public (#2441).
+ */
+const UNHEALTHY =
+  'The uploaded version is not healthy, so it takes no traffic. This log is public, so it cannot say why: a missing setting is named in Sentry (surface: health), or in Workers Logs when SENTRY_DSN is unset. docs/deployment.md §9, "A refused release".';
+
+/**
  * Where Cloudflare serves the Turnstile widget's frame from, as the
  * policy's `frame-src` names it.
  */
@@ -75,10 +82,10 @@ test("the override reaches the uploaded version, and it is healthy", async ({
   // the old version without a word, and every check below would pass on
   // the old code.
   expect(body).toMatchObject({ version: target.versionId });
-  expect(response.status()).toBe(200);
+  expect(response.status(), UNHEALTHY).toBe(200);
   // The smoke account is no operator, so it reads `ok` without the why
   // (design 237); `ok` is false whenever anything is missing or stale.
-  expect(body).toMatchObject({ ok: true });
+  expect(body, UNHEALTHY).toMatchObject({ ok: true });
 });
 
 test("the read API's host answers /v1/meta from the same Worker (design 346)", async ({

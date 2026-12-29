@@ -5,6 +5,7 @@ import { account, session, user } from "../../src/db/schema-auth";
 import { termsAcceptances, userProfiles } from "../../src/db/schema-core";
 import { admissionHeaders, ensureInviteCode } from "./invites";
 import { withLocalDb } from "./local-db";
+import { deleteOwnRows } from "./own-rows";
 
 /**
  * A signed-in user with a *known id*, for a feature whose "who" is
@@ -66,8 +67,7 @@ export async function signInAsKnownUser(
     const from = row.userId;
     // The last run's user goes first: the id is fixed, so it is taken.
     await core.delete(user).where(eq(user.id, id));
-    await core.delete(userProfiles).where(eq(userProfiles.userId, id));
-    await core.delete(termsAcceptances).where(eq(termsAcceptances.userId, id));
+    await deleteOwnRows(core, id, [userProfiles, termsAcceptances]);
     // One batch, with foreign keys checked at the end of it rather than per
     // statement: mid-batch, the session briefly points at a user id that
     // does not exist yet.

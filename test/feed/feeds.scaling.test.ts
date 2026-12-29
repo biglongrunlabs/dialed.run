@@ -213,8 +213,8 @@ describe("the verdict backlog", () => {
     expect(many.counts.core).toBe(one.counts.core);
     expect(many.counts.coreRowsRead).toBeGreaterThan(one.counts.coreRowsRead);
     // Weather: the rows' conditions (`observationsForRuns`, backlog.ts:228)
-    // walk the cells twenty to a statement, and the one-entry history's
-    // walk is constant.
+    // ask for the cell they share once, and the one-entry history's walk
+    // is constant.
     const history = observationWalk(1).weather;
     expect(one.counts.weather).toBe(observationWalk(1).weather + history);
     expect(many.counts.weather).toBe(observationWalk(25).weather + history);

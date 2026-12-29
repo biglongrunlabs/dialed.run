@@ -123,6 +123,36 @@ describe("a run, shaped", () => {
     expect(runSchemas().shared_and_public.parse(run)).toStrictEqual(run);
   });
 
+  it("answers a public run's moving time and climb under shared_and_public, and nothing else its runner alone sees", () => {
+    const open = { ...ROW, visibility: "public" } as const;
+    const kit = [
+      { entryId: ENTRY_ID, id: PIECE_ID, name: "Tights", flag: "too_much" },
+    ] as const;
+    const run = runOf(open, facts({ kit }), "shared_and_public");
+    expect(run).toMatchObject({
+      movingS: 3045,
+      elevation: { m: 48, ft: 157 },
+      entryUrl: `https://app.dialed.run/kit/${ENTRY_ID}`,
+      kit: [{ id: PIECE_ID, name: "Tights" }],
+    });
+    for (const withheld of ["title", "effort"]) {
+      expect(Object.keys(run)).not.toContain(withheld);
+    }
+    expect(runSchemas().shared_and_public.parse(run)).toStrictEqual(run);
+  });
+
+  it("answers null for each a public run's file had none of, under shared_and_public", () => {
+    const bare = {
+      ...ROW,
+      visibility: "public",
+      movingS: NULL,
+      elevationGainM: NULL,
+    } as const;
+    const run = runOf(bare, NOTHING, "shared_and_public");
+    expect(run).toMatchObject({ movingS: NULL, elevation: NULL });
+    expect(runSchemas().shared_and_public.parse(run)).toStrictEqual(run);
+  });
+
   it("answers the weather's band under shared_and_public, on that place's clock, though the runner set one", () => {
     const readings = facts({
       observations: new Map([[RUN_ID, OBSERVED]]),

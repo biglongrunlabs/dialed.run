@@ -60,8 +60,8 @@ import { decisionReach } from "./decision-reach.ts";
 import { optOutRule } from "./opt-out.ts";
 import {
   declarationOf,
-  enclosingFunction,
   isNamedHelper,
+  scopeOf,
   unwrap,
   type FunctionLike,
   type Report,
@@ -93,21 +93,6 @@ const READS: ReadonlySet<string> = new Set([
 How many properties of an argument are searched for a handle.
 */
 const WIDEST_BAG = 16;
-
-/**
- * The code that runs before a write: its function, and, while that is a
- * callback written in place, the function the callback is written in.
- */
-function scopeOf(write: ts.Node): ts.Node {
-  let fn = enclosingFunction(write);
-  for (;;) {
-    if (fn === undefined) return write.getSourceFile();
-    if (isNamedHelper(fn)) return fn;
-    const outer = enclosingFunction(fn);
-    if (outer === undefined) return fn;
-    fn = outer;
-  }
-}
 
 /**
  * Whether `isMatch` holds for any node in `fn`'s body, kept in `memo` so a

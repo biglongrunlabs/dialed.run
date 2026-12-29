@@ -2,15 +2,16 @@
  * The runs port over the runs and feed modules' service layers, the way
  * their server functions' handlers call them: R1's `submitManualRun` and
  * the runs list's `listRunSummariesFn` (`src/modules/runs/functions.ts`),
- * A2's `attachKitAction` and A3's `submitVerdictAction`
- * (`src/modules/feed/functions.ts`). Each write parses with the same input
+ * A2's `attachKitAction` and `changePiecesAction`, and A3's
+ * `submitVerdictAction` (`src/modules/feed/functions.ts`). Each write parses with the same input
  * schema, then calls the same service function, as the signed-up runner.
  *
  * Deep imports (design 282's debt): `saveManualRun` and `listRunPage`
  * (`src/modules/runs/service.ts:233`, `:508`), `manualRunInput` and
  * `runListInput` (`src/modules/runs/inputs.ts`), `RUNS_LISTED`
- * (`src/modules/runs/run-months.ts:7`), and `attachKitInput` and
- * `submitVerdictInput` (`src/modules/feed/inputs.ts`). They clear at
+ * (`src/modules/runs/run-months.ts:7`), and `attachKitInput`,
+ * `changePiecesInput` and `submitVerdictInput`
+ * (`src/modules/feed/inputs.ts`). They clear at
  * P1's `ops.ts`.
  */
 import {
@@ -35,6 +36,7 @@ import {
 } from "../../../src/modules/feed/entries";
 import {
   attachKitInput,
+  changePiecesInput,
   submitVerdictInput,
 } from "../../../src/modules/feed/inputs";
 import {
@@ -43,6 +45,7 @@ import {
   kitPhotoKey,
   photoResponse,
   prefillForRun,
+  savePieces,
   uploadPhotoAnswer,
 } from "../../../src/modules/feed/ops";
 import { purgePublicPagesFor } from "../../../src/modules/ops/public-web";
@@ -219,6 +222,17 @@ export function runsPort(userId: string): RunsPort {
         });
         const kitId = await attachKit({ userId, ...data });
         return { kitId };
+      }, refusalOf),
+    changePieces: (kitId, pieceIds) =>
+      attempt(async () => {
+        // Change pieces sends back the revision its loader read, too.
+        const opened = await entryDetailForViewer(kitId, userId);
+        const data = changePiecesInput.parse({
+          entryId: kitId,
+          itemIds: pieceIds,
+          seenRevision: opened?.revision ?? 0,
+        });
+        await savePieces({ userId, ...data });
       }, refusalOf),
     giveVerdict: (kitId, verdict, audience, flags = []) =>
       attempt(async () => {

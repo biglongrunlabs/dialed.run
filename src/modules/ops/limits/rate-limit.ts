@@ -594,6 +594,12 @@ export const GOOGLE_STARTS_PER_HOUR = 500;
  */
 export const NEW_SHARED_ROWS_PER_RUNNER_PER_DAY = 50;
 
+/**
+ * How many times an hour one version reports one set of missing settings
+ * (#2441): anyone may ask for `/api/health`, and each ask would send one.
+ */
+export const HEALTH_MISSING_REPORTS_PER_HOUR = 1;
+
 const DAY_S = 24 * 60 * 60;
 
 /**
@@ -605,7 +611,8 @@ const DAY_S = 24 * 60 * 60;
  * Google sign-ins started across everyone (`globalSubject()`), the
  * shared brand and product rows a runner's saves make (their id), a
  * runner's handle claims (their id), the read tokens a runner makes
- * (their id), and the busy-hour alerts an operator is owed (their id).
+ * (their id), the busy-hour alerts an operator is owed (their id), and
+ * the reports of a version's missing settings (the version and the names).
  */
 const LIMIT_OF = {
   "resend-visitor": {
@@ -629,6 +636,10 @@ const LIMIT_OF = {
   "api-token-runner": { limit: API_TOKENS_MADE_PER_DAY, windowS: DAY_S },
   "takedown-valve": {
     limit: TAKEDOWN_VALVE_ALERTS_PER_HOUR,
+    windowS: SEND_WINDOW_S,
+  },
+  "health-missing": {
+    limit: HEALTH_MISSING_REPORTS_PER_HOUR,
     windowS: SEND_WINDOW_S,
   },
 } as const satisfies Partial<

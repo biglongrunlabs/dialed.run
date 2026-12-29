@@ -1,3 +1,4 @@
+import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { entryPhotos, userProfiles } from "../../src/db/schema-core";
@@ -387,7 +388,8 @@ describe("a runner's profile", () => {
         shown: "quadzilla_69",
         typed: "runner_4821",
         reason: "Offensive or sexual",
-        recordedAs: () => core().select().from(userProfiles).limit(0),
+        recordedAs: () =>
+          core().select().from(userProfiles).where(eq(userProfiles.userId, "")),
       },
       spy.purge,
     );
@@ -409,7 +411,8 @@ describe("a runner's profile", () => {
         shown: "quadzilla_69",
         typed: "runner_4821",
         reason: "Offensive or sexual",
-        recordedAs: () => core().select().from(userProfiles).limit(0),
+        recordedAs: () =>
+          core().select().from(userProfiles).where(eq(userProfiles.userId, "")),
       },
       spy.purge,
     );

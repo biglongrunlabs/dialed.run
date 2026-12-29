@@ -1,4 +1,4 @@
-# Design: 502 an interleaving harness, one table first
+# Design: 502 an interleaving harness, a few tables first
 
 ## Problem
 
@@ -16,60 +16,118 @@ dates. What is left must be what one of the orders leaves. A writer that was ref
 the page loaded.") must have written nothing, so then what the other leaves
 alone is right too.
 
-**Each writer runs as the app runs it.** The runner's request and Keep ask the
-app's own sign-in gates (`gatesFor`) over a real session row, as their server
-functions do. Without them the test reaches states the app refuses, and calls
+**Each writer runs as the app runs it.** Every press a runner makes asks the
+app's own sign-in gates (`gatesFor`) over a real session row, as its server
+function does. Without them the test reaches states the app refuses, and calls
 them bugs.
 
 **Only what matters to someone is compared.** An owed email counts if it would
 still be sent, by what it says. A press's idempotency key is its own receipt, so
 it counts only when it outlives the account.
 
-No pair needs its own assertion. A table's file has the registry (`WRITERS`),
-the starts, and a reader of what the writers leave. Three things keep it
+No pair needs its own assertion. A table's file has the writers, the starts,
+and a reader of what the writers leave, and hands them to `registry.ts`. The
+runner, the gates and the purge they share are in `world.ts`. Three things keep it
 honest: every function that writes the table must have a row, every writer must
 change the table from some start, and the harness is tested on a lost update it
 has to find.
 
-**The first table is `account_deletions`:** six writers (the runner's request
-and Keep, the emailed link, the Desk's age closure and Reopen, the purge), four
-starts, so 36 pairs and 144 combinations.
+**A fault the app still has is named in its table** (`known`), and expected to
+miss. Fixing it fails that test until the line goes.
+
+## The tables so far
+
+| table                      | writers | starts | combinations | test time, one worker |
+| -------------------------- | ------- | ------ | ------------ | --------------------- |
+| `account_deletions`        | 6       | 4      | 144          | 19 s                  |
+| `notification_preferences` | 5       | 4      | 100          | 8 s                   |
+| `strava_connections`       | 7       | 3      | 147          | 17 s                  |
+| `processed_webhook_events` | 4       | 3      | 48           | 4 s                   |
+| `photo_screenings`         | 5       | 3      | 75           | 13 s                  |
+| `outfit_entry_items`       | 5       | 3      | 75           | 8 s                   |
+
+The last five were chosen because #1595's fixes touched them and at most five
+functions write each. A writer here is a press or a job, so one function can be
+two: a switch turned on and the same switch turned off.
+
+`photo_screenings` has more presses than rows. Every delete of a photo carries
+the one statement `screeningDeletes`. The runner's three deletes stand for it;
+deleting or replacing a garment's photo and the Desk's removals are not tried.
 
 ## What it found
 
-**On main, nothing.** All 144 combinations fit one of the two orders.
+**`account_deletions`, `processed_webhook_events`, `photo_screenings` and
+`outfit_entry_items`: nothing.**
 
-The first version of this test reported four hits, all in
-`requestAccountDeletion`. They came from the test and not the app: it called the
-function without the sign-in check in front of it, which refuses a runner who
-already has a deletion pending.
+**Two faults, both still there.** Each was reached again through the server
+functions themselves. Only their TanStack wrapper, the reading of the session's
+cookie, the settings and Strava's answer were replaced:
+
+1. **A Strava connection made while the account closes** (`strava_connections`,
+   8 combinations). The callback is let in, and Strava has up to ten seconds to
+   answer it. If the runner asks for deletion in that time, or the Desk closes
+   the account for age, Strava is disconnected, and the connection then lands
+   after it. It stands until the purge a week later, which does revoke it.
+   #1497 asked for that disconnect to be at once.
+2. **An unsubscribe while the purge runs** (`notification_preferences`, 1
+   combination). The link is read, the purge takes the account, and the switch
+   is written for a runner who is gone. The row holds an id, the kind and "off".
+   Nothing clears it. The moment is a few milliseconds.
+
+**One hit was not real.** The hourly screening sweep, inside the purge, leaves
+a review of a photo whose owner is gone. The purge starts at 12:00 and the
+sweep at a quarter past, and a firing ends within fifteen minutes, so they do
+not meet. That pair is left out (`apart`), with the reason beside it.
+
+The first version of `account_deletions` reported four hits that came from the
+test: it called the function without the sign-in check in front of it. That is
+why every press now asks its gate.
 
 **With an old fix undone, it fails.** Each was undone on its own, in the code as
 it is now:
 
-| undone                                                     | combinations that fail |
-| ---------------------------------------------------------- | ---------------------- |
-| #1378: Keep leaves an age closure's deletion alone         | 1                      |
-| #1377: an age closure holds to the deletion it read        | 2                      |
-| #1345: an age closure's new deletion is always a week away | 3                      |
+| table                      | undone                                                        | combinations that fail |
+| -------------------------- | ------------------------------------------------------------- | ---------------------- |
+| `account_deletions`        | #1378: Keep leaves an age closure's deletion alone            | 1                      |
+| `account_deletions`        | #1377: an age closure holds to the deletion it read           | 2                      |
+| `account_deletions`        | #1345: an age closure's new deletion is always a week away    | 3                      |
+| `strava_connections`       | #1094: Strava's own disconnect holds to the grant it is about | 4                      |
+| `strava_connections`       | #1497: an age closure takes a connection made since it looked | 2                      |
+| `processed_webhook_events` | #1101: a reminder is claimed only with its pairing            | 2                      |
+| `photo_screenings`         | #1086: a verdict is not written for a photo that is gone      | 3                      |
+| `outfit_entry_items`       | #1091: a kit takes no garment deleted since it was read       | 2                      |
 
-#1378 and #1377 were fixed in #1435, and #1345 in #1390. Both are on #1595's
-list.
+**What it does not see.** With #1403 or #1408 undone it still passes. Those two
+hold a press to what its page showed, and a late press leaves just what one of
+the two orders leaves. A stale press has a test of its own. So does #1331, a
+second copy of one reminder: undone, it passes here too. So
+`notification_preferences` has no old fix that shows it at work, only the fault
+above.
 
-## The other tables
+## The tables left
 
-A count of the functions under `src/modules` that write each table, squared. It
-is a floor: a helper that is handed its table is not counted.
+Functions that write each table, the purge included. The time assumes three
+starts and the 0.11 s a combination that these five took.
 
-| tables                                  | pairs | added test time, one worker |
-| --------------------------------------- | ----- | --------------------------- |
-| this one                                | 36    | 15 to 19 s                  |
-| the 17 others the issue's fixes touched | 1,155 | about 8 to 10 min           |
-| all 60                                  | 2,077 | about 14 to 18 min          |
+| table                 | functions | pairs | added test time, one worker |
+| --------------------- | --------- | ----- | --------------------------- |
+| `run_conditions`      | 6         | 36    | 12 s                        |
+| `invite_codes`        | 6         | 36    | 12 s                        |
+| `data_exports`        | 6         | 36    | 12 s                        |
+| `imports`             | 7         | 49    | 16 s                        |
+| `review_queue`        | 7         | 49    | 16 s                        |
+| `entry_photos`        | 8         | 64    | 21 s                        |
+| `moderation_actions`  | 9         | 81    | 27 s                        |
+| `email_verifications` | 9         | 81    | 27 s                        |
+| `outfit_entries`      | 10        | 100   | 33 s                        |
+| `runs`                | 12        | 144   | 48 s                        |
+| `notifications`       | 15        | 225   | 74 s                        |
+| `user_profiles`       | 19        | 361   | 119 s                       |
 
-The time assumes four starts a table, as here, and is shared by the suite's
-workers. `user_profiles` alone is 361 pairs, most of them of columns that have
-nothing to do with each other.
+`moderation_actions` is written by four functions, but two are helpers with
+eight callers between them, so it is counted by caller. `run_conditions` counts
+one write that names the table through a variable. `user_profiles` is not worth
+it: most of its pairs are of columns that have nothing to do with each other.
 
 ## Contract touches
 
@@ -80,7 +138,7 @@ run, while the writers' own tests kill those mutants.
 ## Test plan
 
 - `test/interleaving/interleave.test.ts` (worker): the harness.
-- `test/interleaving/account-deletions.test.ts` (worker): the registry.
+- The six other tests in `test/interleaving/` (worker): a table each.
 
 ## Issues
 
@@ -89,4 +147,4 @@ run, while the writers' own tests kill those mutants.
 
 ## Open questions
 
-- Which tables next, if any.
+- Which of the tables left are worth their time, if any.

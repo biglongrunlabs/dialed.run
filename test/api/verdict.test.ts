@@ -1,7 +1,6 @@
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { user } from "../../src/db/schema-auth";
 import {
   entryPhotos,
   entryTags,
@@ -32,7 +31,7 @@ import {
   NOW,
   resetTables,
 } from "../feed/helpers";
-import { bodyOf, call } from "./helpers";
+import { bodyOf, call, confirm } from "./helpers";
 
 /**
  * A kit's verdict, the kit as it is read, and the runner's own record in
@@ -54,10 +53,7 @@ A signed-in runner whose address is confirmed, so they may share and count.
 */
 async function confirmed() {
   const signed = await signedIn();
-  await db
-    .update(user)
-    .set({ emailVerified: true })
-    .where(eq(user.id, signed.userId));
+  await confirm(signed.userId);
   return signed;
 }
 

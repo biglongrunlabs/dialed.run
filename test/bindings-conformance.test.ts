@@ -455,16 +455,23 @@ describe("wrangler.jsonc matches the code that depends on it", () => {
     });
   });
 
-  it("binds the read API's limiter in both configs, read by its one module (design 346)", () => {
+  it("binds the API's two limiters in both configs, each read by one module (designs 346 and 420)", () => {
     // Owner-approved for design 346 PR 4 (design 130 §Cost controls): 60
     // requests a minute per token. Its one reader is
     // `src/modules/api/rate-limit.ts`, after the gate, keyed by the token.
+    // Owner-approved for design 420 (2026-12-23): 600 a minute per session,
+    // read by the same file.
     const testConfig: unknown = JSON.parse(stripJsonc(testWranglerJsonc));
     const expected = [
       {
         name: "READ_API_LIMITER",
         namespace_id: "1001",
         simple: { limit: 60, period: 60 },
+      },
+      {
+        name: "API_LIMITER",
+        namespace_id: "1002",
+        simple: { limit: 600, period: 60 },
       },
     ];
     for (const bound of [config, testConfig]) {
@@ -474,10 +481,12 @@ describe("wrangler.jsonc matches the code that depends on it", () => {
           : undefined,
       ).toStrictEqual(expected);
     }
-    const readers = Object.entries(sources)
-      .filter(([, source]) => /\.READ_API_LIMITER\b/u.test(source))
-      .map(([path]) => path);
-    expect(readers).toStrictEqual(["../src/modules/api/rate-limit.ts"]);
+    for (const reads of [/\.READ_API_LIMITER\b/u, /\.API_LIMITER\b/u]) {
+      const readers = Object.entries(sources)
+        .filter(([, source]) => reads.test(source))
+        .map(([path]) => path);
+      expect(readers).toStrictEqual(["../src/modules/api/rate-limit.ts"]);
+    }
   });
 
   it("binds the email sender the email module reads, and nothing else sends", () => {

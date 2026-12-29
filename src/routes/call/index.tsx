@@ -14,8 +14,8 @@ The Call tab (design 361): C0b below the threshold, else C0 and the Call.
 export const Route = createFileRoute("/call/")({
   validateSearch: (search) => callAskSchema.parse(search),
   loaderDeps: ({ search }) => search,
-  loader: async ({ location, deps }) => {
-    await requireSession(location);
+  beforeLoad: ({ location }) => requireSession(location),
+  loader: async ({ deps }) => {
     // fallow-ignore-next-line code-duplication -- two signed-in routes with a two-call loader are the same route shape by mandate: createFileRoute + Promise.all + shell is what server-functions-are-glue requires of a route
     const [tab, bell] = await Promise.all([
       callTabQuery({ data: deps }),
