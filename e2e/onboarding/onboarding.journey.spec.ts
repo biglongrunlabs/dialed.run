@@ -19,6 +19,7 @@ import { eq, sql } from "drizzle-orm";
 import { userProfiles } from "../../src/db/schema-core";
 import { counted } from "../../src/lib/counted";
 import { storageStateFor } from "../support/accounts";
+import { clearRunner } from "../support/clear-runner";
 import { expect, scene, test } from "../support/demo";
 import { userIdOf } from "../conformance/logging-fixtures";
 import { MINNEAPOLIS, seedCity } from "../support/cities";
@@ -38,7 +39,10 @@ async function hydrated(page: import("@playwright/test").Page): Promise<void> {
 
 test("calibrate -> tap what you own -> now go run -> an honest ladder", async ({
   page,
+  afterwards,
 }, testInfo) => {
+  const runnerId = await userIdOf("onboarding");
+  afterwards(() => clearRunner(runnerId));
   // ~30 actions at the demo project's slowMo 1800 is ~54s of pacing before
   // any real work, past Playwright's 30s default. Same bump as the closet
   // and run-logging demos.
