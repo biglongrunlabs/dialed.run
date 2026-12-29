@@ -40,7 +40,7 @@ import { hasRowWhere } from "../../lib/sql/keyed-read";
 import { orSqlNull } from "../../lib/sql/sql-null";
 import { garmentTypesFor } from "../../lib/contracts/garment-fields";
 import type { ProductGender } from "../../lib/contracts/product-genders";
-import { isListedName } from "../../lib/contracts/profanity";
+import { isListedName, listedWords } from "../../lib/contracts/profanity";
 import {
   FIELD_REFUSAL_CODE,
   type FieldRefusalOnTheWire,
@@ -1095,10 +1095,11 @@ async function resolvedProduct(
   // the link (`linkTypedGarments`). Nor does a listed word, ever (design 232),
   // in the name as typed or as the product would be made under it.
   // A name the catalogue cannot take ("?") saves as typed too.
+  const listed = listedWords();
   if (
     !isCatalogueName(brand, garment.name) ||
-    isListedName(brand) ||
-    isListedProductName(brand, garment.name) ||
+    isListedName(brand, listed) ||
+    isListedProductName(brand, garment.name, listed) ||
     (await isUnconfirmed(db, createdBy))
   ) {
     return garment;

@@ -52,7 +52,7 @@ import { deleteKeys } from "../../../lib/sql/r2-delete";
 import { nowSeconds } from "../../../lib/now";
 import {
   newPublicPhotoKey,
-  PUBLIC_PHOTO_CACHE_CONTROL,
+  publicPhotoCacheControl,
   publicPhotoUrl,
 } from "../../../lib/public-photos";
 import { publicPhoto, worldVisibleEntry } from "../../safety/rules";
@@ -265,9 +265,12 @@ async function copy(deps: PublicPhotoDeps, photo: Owed): Promise<void> {
   await deps.bucket.put(key, await object.arrayBuffer(), {
     httpMetadata: {
       ...object.httpMetadata,
-      cacheControl: PUBLIC_PHOTO_CACHE_CONTROL,
+      cacheControl: publicPhotoCacheControl(),
     },
   });
+  // separate-writes -- the copy is withdrawn only when this marked nothing; a
+  // stop before that leaves a copy the rule no longer admits, which the sweep
+  // withdraws
   const landed = await deps.db
     .update(publicPhotos)
     .set({ publishedAt: nowSeconds() })

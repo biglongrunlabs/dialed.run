@@ -7,14 +7,14 @@ import { noInput } from "../../src/lib/no-input";
  */
 describe("noInput", () => {
   it("takes an empty object", () => {
-    expect(noInput.parse({})).toStrictEqual({});
+    expect(noInput().parse({})).toStrictEqual({});
   });
 
   it("keeps nothing a caller adds", () => {
-    expect(noInput.parse({ extra: 1 })).toStrictEqual({});
+    expect(noInput().parse({ extra: 1 })).toStrictEqual({});
   });
 
   it.each([undefined, "x", 1])("refuses %j", (value) => {
-    expect(noInput.safeParse(value).success).toBe(false);
+    expect(noInput().safeParse(value).success).toBe(false);
   });
 });

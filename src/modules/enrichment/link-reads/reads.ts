@@ -9,6 +9,7 @@ import {
   products,
 } from "../../../db/schema-core";
 import {
+  extractedProductSchema,
   productLinkSchema,
   type ExtractedProduct,
 } from "../../../lib/contracts";
@@ -104,7 +105,7 @@ export async function readProductLink(
   now = nowSeconds(),
 ): Promise<LinkRead> {
   try {
-    const link = productLinkSchema.safeParse(url);
+    const link = productLinkSchema().safeParse(url);
     if (!link.success) return { state: "unread", reason: "not-a-link" };
     if (await deps.isDenied(link.data)) {
       return { state: "unread", reason: "denied" };
@@ -234,7 +235,7 @@ async function answerOf(
   now: number,
 ): Promise<StartingValues> {
   const hits = await productHitsOf(db, productIdsOf([row]));
-  return answerFor(row, hits, now);
+  return answerFor(row, { hits, extraction: extractedProductSchema() }, now);
 }
 
 /**
@@ -275,10 +276,15 @@ async function valuesOfRows(
   now: number,
 ): Promise<Map<string, ReadFill>> {
   const hits = await productHitsOf(db, productIdsOf(rows));
+  // One schema for the page of reads, not one a read (design 373).
+  const extraction = extractedProductSchema();
   return new Map(
     rows.map((row): [string, ReadFill] => [
       row.id,
-      { ...answerFor(row, hits, now), isOwed: row.status === "pending" },
+      {
+        ...answerFor(row, { hits, extraction }, now),
+        isOwed: row.status === "pending",
+      },
     ]),
   );
 }
@@ -301,6 +307,14 @@ interface ProductHit {
 }
 
 /**
+What every answer of one batch shares.
+*/
+interface AnswerParts {
+  readonly hits: ReadonlyMap<string, ProductHit>;
+  readonly extraction: ReturnType<typeof extractedProductSchema>;
+}
+
+/**
  * One read's answer, from the products its batch found. A read that names
  * no product looks up `"null"`, which no id is.
  *
@@ -319,13 +333,13 @@ interface ProductHit {
  */
 function answerFor(
   row: ReadRow,
-  hits: ReadonlyMap<string, ProductHit>,
+  { hits, extraction }: AnswerParts,
   now: number,
 ): StartingValues {
   const hit = hits.get(String(row.productId));
   const product =
     hit === undefined || isSetAside(row, hit) ? undefined : hit.facts;
-  const extracted = storedExtraction(row.extracted);
+  const extracted = storedExtraction(row.extracted, extraction);
   const values =
     product === undefined
       ? fillFromExtracted(extracted)

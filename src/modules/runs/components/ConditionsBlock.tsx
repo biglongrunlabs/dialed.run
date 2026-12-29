@@ -3,7 +3,7 @@ import type { JSX, ReactNode } from "react";
 
 import type { Units } from "../../../lib/contracts";
 import { measuredLine } from "../../../lib/contracts/measures";
-import { PRECIP_WORD, precipClassOf } from "../../../lib/contracts/temperature";
+import { precipWord, precipClassOf } from "../../../lib/contracts/temperature";
 import { Dotted, Mono, Spoken, WeatherAttribution } from "../../../ui";
 import { setBandForms, SKY_WORDS } from "../run-conditions";
 import type { RunConditions, RunSummary } from "../service";
@@ -45,7 +45,7 @@ export function ConditionsBlock({
   const band = setBandForms(conditions.tempC, units.temp);
   // The provider's class in the app's one set of sky words, where "wet"
   // reads "rain" (the owner, 2026-12-01).
-  const provided = PRECIP_WORD[precipClassOf(conditions.precipMm)];
+  const provided = precipWord()[precipClassOf(conditions.precipMm)];
   const precip = conditions.isSetByYou ? sky && SKY_WORDS[sky] : provided;
   const temp = conditions.isSetByYou
     ? band.shown

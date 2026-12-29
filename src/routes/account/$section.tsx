@@ -32,6 +32,7 @@ import {
 import { ApiTokens } from "../../modules/auth/api-tokens/components/ApiTokens";
 import { liveTokenCount } from "../../modules/auth/api-tokens/components/token-words";
 import { TokensStillWorking } from "../../modules/auth/api-tokens/components/TokensStillWorking";
+import { openAfresh } from "../../lib/browser/open-afresh";
 import { signOutEverywhere } from "../../modules/auth/client";
 import { ChangePassword } from "../../modules/auth/components/ChangePassword";
 import { SignOutButton } from "../../modules/auth/components/SignOutButton";
@@ -67,10 +68,10 @@ import { nowSeconds } from "../../lib/now";
 export const Route = createFileRoute("/account/$section")({
   validateSearch: accountSectionSearch,
   loaderDeps: ({ search }) => ({ link: search.link }),
-  loader: async ({ params, location, deps }) => {
-    // Signed in first: a signed-out visitor to a bad section is sent to
-    // log in, not told the page does not exist.
-    await requireSession(location);
+  // Signed in first: a signed-out visitor to a bad section is sent to
+  // log in, not told the page does not exist.
+  beforeLoad: ({ location }) => requireSession(location),
+  loader: async ({ params, deps }) => {
     const section = accountSectionOrNotFound(params.section);
     const link = tokenLinkOn(section, deps.link);
     return {
@@ -127,8 +128,7 @@ function AccountSectionRoute() {
         isEverywhere
         signOut={async () => {
           await signOutEverywhere();
-          await router.invalidate();
-          await navigate({ to: "/" });
+          await openAfresh("/");
         }}
       />
       {stillWorking("h3")}
@@ -151,13 +151,14 @@ function AccountSectionRoute() {
       isReturningFromGoogle={search.deleting === true}
       viewer={page.account.viewer}
       onScheduled={async (purgeAfter) => {
-        await router.invalidate();
-        await navigate({
-          to: "/account/leaving",
-          // The home zone rides along: the runner is signed out by the
-          // time that page names the day (R-96 (3)).
-          search: { on: purgeAfter, zone: page.account.viewer.homeZone },
-        });
+        await openAfresh(
+          router.buildLocation({
+            to: "/account/leaving",
+            // The home zone rides along: the runner is signed out by the
+            // time that page names the day (R-96 (3)).
+            search: { on: purgeAfter, zone: page.account.viewer.homeZone },
+          }).href,
+        );
       }}
     />
   );

@@ -4,7 +4,7 @@ import { z } from "zod";
 import { carriedFormSchema } from "../../lib/carried-form";
 import type { CarriedForm } from "../../lib/carried-form";
 import {
-  landingAfterSignIn,
+  carriedWayBack,
   MAX_RETURN_PATH,
   returnPathSchema,
 } from "../../lib/return-path";
@@ -68,7 +68,7 @@ export function parseSignInSearch(
   search: Readonly<Record<string, unknown>>,
 ): SignInSearch {
   return {
-    redirect: kept(returnPathSchema, search.redirect),
+    redirect: kept(returnPathSchema(), search.redirect),
     carried: kept(carriedFormSchema, search.carried),
     error: kept(googleErrorSchema, search.error),
     code: kept(inviteSearchSchema, search.code),
@@ -123,7 +123,10 @@ function failedReturn(
 /**
  * Where Google's round trip lands, both ways.
  *
- * Success goes where the log-in would have (`redirect`, or home). Failure
+ * Success goes where the log-in would have: to `redirect`, or with none to
+ * log-in itself, which sends a runner who is signed in on to the feed or to
+ * onboarding (`onIfSignedIn`). Google's return is named before anyone knows
+ * who is coming back, so it can't name either itself. Failure
  * comes back to *the page it left from* — sign-up stays sign-up — carrying
  * the same `redirect` and `carried`, so a failed Google attempt from Au7
  * is still Au7, with its notice and its way back.
@@ -141,7 +144,7 @@ export function googleReturn(
   return {
     // Validated again here, at the point of use, rather than trusted
     // because `parseSignInSearch` ran: this is where the runner is sent.
-    callbackURL: landingAfterSignIn(search.redirect),
+    callbackURL: carriedWayBack(search.redirect) ?? "/auth/login",
     errorCallbackURL:
       errorCallbackURL.length <= MAX_RETURN_PATH
         ? errorCallbackURL

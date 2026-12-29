@@ -378,7 +378,7 @@ function kitMatches(db: Db, probes: readonly Probe[]) {
         photoKey: entryPhotos.photoKey,
         entryId: entryPhotos.entryId,
         isPrivate: sql<boolean>`${notInArray(outfitEntries.audience, [
-          ...strangerAudiences,
+          ...strangerAudiences(),
         ])}`.mapWith(Boolean),
         ...ownerColumns(ranked, owner),
       },

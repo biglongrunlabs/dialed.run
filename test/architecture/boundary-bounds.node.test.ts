@@ -329,8 +329,26 @@ function isClosedSet(
 }
 
 /**
+Does this function do one thing, return `z.enum(…)` or `z.literal(…)`?
+*/
+function doesReturnClosedSet(
+  node: ts.FunctionDeclaration,
+  names: ReadonlySet<string>,
+): boolean {
+  const [only, ...others] = node.body?.statements ?? [];
+  return (
+    others.length === 0 &&
+    only !== undefined &&
+    ts.isReturnStatement(only) &&
+    isClosedSet(only.expression, names)
+  );
+}
+
+/**
  * Every name a file declares, as a variable or a parameter, each with
- * whether what it is given is a closed set.
+ * whether what it is given is a closed set; and every function, written
+ * as its call (`keys()`), with whether a closed set is all it returns
+ * (design 373: a schema is built by a function, and read by calling it).
  */
 function declarationsIn(code: string, file: string): [string, boolean][] {
   const source = sourceOf(code, file);
@@ -345,6 +363,9 @@ function declarationsIn(code: string, file: string): [string, boolean][] {
         node.name.text,
         ts.isVariableDeclaration(node) && isClosedSet(node.initializer, names),
       ]);
+    }
+    if (ts.isFunctionDeclaration(node) && node.name !== undefined) {
+      found.push([`${node.name.text}()`, doesReturnClosedSet(node, names)]);
     }
     ts.forEachChild(node, visit);
   };
@@ -380,11 +401,26 @@ interface Reading {
   readonly closed: ReadonlySet<string>;
 }
 
+/**
+ * The name a record's keys are read by: a bare name, or a call of one
+ * with no arguments, written as `declarationsIn` writes a function.
+ */
+function keysName(keys: ts.Expression | undefined): string | undefined {
+  if (keys === undefined) return undefined;
+  if (ts.isIdentifier(keys)) return keys.text;
+  return ts.isCallExpression(keys) &&
+    ts.isIdentifier(keys.expression) &&
+    keys.arguments.length === 0
+    ? `${keys.expression.text}()`
+    : undefined;
+}
+
 function hasClosedKeys(call: ts.CallExpression, reading: Reading): boolean {
   const keys = call.arguments[0];
-  return keys !== undefined && ts.isIdentifier(keys)
-    ? reading.closed.has(keys.text)
-    : isClosedSet(keys, reading.names);
+  const name = keysName(keys);
+  return name === undefined
+    ? isClosedSet(keys, reading.names)
+    : reading.closed.has(name);
 }
 
 /**
@@ -573,6 +609,20 @@ function said(code: string): string[] {
   ).map(({ key, what }) => `${key.replace("probe.ts ", "")}: ${what}`);
 }
 
+type Sources = readonly (readonly [file: string, code: string])[];
+
+/**
+What is unbounded in `uses`, read against the names `sources` declare.
+*/
+function leavesAcross(
+  uses: readonly [file: string, code: string],
+  sources: Sources,
+): string[] {
+  return unboundedLeaves(uses[1], uses[0], closedNames(sources)).map(
+    ({ what }) => what,
+  );
+}
+
 /**
 Leaves of one file's code, closed over that file alone.
 */
@@ -666,11 +716,11 @@ function isAlwaysThere(): boolean {
  * it. A row covers every leaf at or under its key.
  */
 const ALLOWED: Readonly<Record<string, Allowance>> = {
-  "src/lib/contracts/product-corrections.ts correctionEntrySchema.value": {
+  "src/lib/contracts/product-corrections.ts correctionEntrySchema().value": {
     passThrough:
       "`correctionValueSchemas` parses each field's value next, with that field's own limit and sentence",
   },
-  "src/lib/query-report.ts queryBaselineSchema.routes": {
+  "src/lib/query-report.ts queryBaselineSchema().routes": {
     heldFile: "e2e/query-baseline.json",
     why: "parsed only through `parseQueryBaseline`, which the e2e teardown calls with the file the repo commits (a whole-suite run with QUERY_RECORD=1 writes it)",
   },
@@ -987,13 +1037,52 @@ describe("the checker", () => {
     const declares = ["a.ts", `${zod}export const keys = z.enum(K);`] as const;
     const uses = ["b.ts", `${zod}${record}`] as const;
     const reuses = ["c.ts", "const keys = [1, 2];"] as const;
-    const leaves = (sources: readonly (readonly [string, string])[]) =>
-      unboundedLeaves(uses[1], uses[0], closedNames(sources)).map(
-        ({ what }) => what,
-      );
+    const leaves = (sources: Sources) => leavesAcross(uses, sources);
     expect(leaves([declares, uses])).toEqual([]);
     expect(leaves([uses])).toEqual(["a record whose keys are not an enum"]);
     expect(leaves([declares, uses, reuses])).toEqual([
+      "a record whose keys are not an enum",
+    ]);
+  });
+
+  it("takes a record's keys from a function only while an enum is all it returns", () => {
+    const record = "const a = z.record(keys(), z.boolean());";
+    const open = ["a: a record whose keys are not an enum"];
+    const withKeys = (keys: string) => said(`${keys}\n${record}`);
+    expect(withKeys("function keys() { return z.enum(K); }")).toEqual([]);
+    expect(withKeys('function keys() { return z.literal("b"); }')).toEqual([]);
+    expect(
+      withKeys("function keys() { return z.enum(K).optional(); }"),
+    ).toEqual(open);
+    expect(
+      withKeys("function keys() { const k = z.enum(K); return k; }"),
+    ).toEqual(open);
+    expect(withKeys("function keys() { return K; }")).toEqual(open);
+    // No function of the name, or a constant of it: a call reads neither.
+    expect(said(record)).toEqual(open);
+    expect(withKeys("const keys = z.enum(K);")).toEqual(open);
+    // A call with an argument is not the function's one answer.
+    expect(
+      said(
+        "function keys() { return z.enum(K); }\nconst a = z.record(keys(K), z.boolean());",
+      ),
+    ).toEqual(open);
+
+    // Across files, a second function of the name that returns something
+    // else opens it.
+    const zod = 'import { z } from "zod";\n';
+    const uses = ["b.ts", `${zod}${record}`] as const;
+    const closes = [
+      "a.ts",
+      `${zod}export function keys() { return z.enum(K); }`,
+    ] as const;
+    const opens = [
+      "c.ts",
+      `${zod}function keys() { return z.string().max(5); }`,
+    ] as const;
+    const leaves = (sources: Sources) => leavesAcross(uses, sources);
+    expect(leaves([closes, uses])).toEqual([]);
+    expect(leaves([closes, uses, opens])).toEqual([
       "a record whose keys are not an enum",
     ]);
   });

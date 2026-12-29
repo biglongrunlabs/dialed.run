@@ -16,7 +16,7 @@ import type {
 import type { PrecipClass } from "../../../lib/contracts/temperature";
 import type { TempRange } from "../../../lib/contracts/thermal";
 
-export type ItemFlag = z.infer<typeof itemFlagSchema>;
+export type ItemFlag = z.infer<ReturnType<typeof itemFlagSchema>>;
 
 /**
  * A piece worn on a past run, with the runner's optional flag on it.

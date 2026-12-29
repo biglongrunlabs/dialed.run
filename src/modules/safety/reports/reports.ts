@@ -56,7 +56,7 @@ import {
   hiddenByReport,
   REMOVAL_DUE_SECONDS,
   reasonsOnTheClock,
-  STORED_REPORT_REASONS,
+  storedReportReasons,
   type ReportReason,
   type ReportSubjectType,
 } from "../rules";
@@ -268,6 +268,8 @@ export async function fileReport(
   // report (owner, 2026-12-24). One that reaches the bar is hidden below,
   // which makes the row say so; a Worker that stops between the two leaves
   // the row waiting for a person, and for the sweep to finish the hide.
+  // separate-writes -- a stop between leaves the report and its Review row,
+  // waiting for a person, and the sweep finishes a hide the bar asked for
   const [added] = await primary.batch([
     filing,
     enqueueUnderBar(primary, input, {
@@ -586,7 +588,7 @@ export async function reconcileUnhiddenReports(
  * `CASE` (they are integers the config parsed, not input).
  */
 function lowestFiledBar(thresholds: ModerationThresholds | undefined): SQL {
-  const bars = STORED_REPORT_REASONS.map((reason) => {
+  const bars = storedReportReasons().map((reason) => {
     const bar = sql.raw(String(reportersToHide(reason, thresholds)));
     return sql`when ${reason} then ${bar}`;
   });

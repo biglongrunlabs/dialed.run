@@ -4,7 +4,7 @@ import type { DrizzleD1Database } from "drizzle-orm/d1";
 import { userProfiles } from "../../db/schema-core";
 import {
   defaultUnits,
-  SHARED_AUDIENCE,
+  sharedAudience,
   writableAudienceOf,
 } from "../../lib/contracts";
 import { isFirstPartyRequest } from "../../lib/fetch-site";
@@ -50,6 +50,8 @@ export async function saveCalibration(
     await calibration;
     return;
   }
+  // separate-writes -- a stop between leaves the place with no zone, as a
+  // failed lookup does: the hourly fill finds it
   await db.batch([calibration, placeWrite(db, userId, placeColumns(input))]);
   fillZoneInBackground(db, userId, input, zones);
 }
@@ -68,6 +70,8 @@ export async function savePlace<TPlace extends StoredPlace>(
   place: TPlace,
   zones: SaveZoneDeps,
 ): Promise<TPlace> {
+  // separate-writes -- a stop between leaves the place with no zone, as a
+  // failed lookup does: the hourly fill finds it
   await placeWrite(db, userId, placeColumns(place));
   fillZoneInBackground(db, userId, place, zones);
   return place;
@@ -353,10 +357,10 @@ export async function currentSettings(
     .limit(1);
   return {
     thermalLevel: row?.thermalLevel ?? undefined,
-    tempUnit: row?.tempUnit ?? defaultUnits.temp,
-    distanceUnit: row?.distanceUnit ?? defaultUnits.distance,
+    tempUnit: row?.tempUnit ?? defaultUnits().temp,
+    distanceUnit: row?.distanceUnit ?? defaultUnits().distance,
     defaultAudience: writableAudienceOf(
-      row?.defaultAudience ?? SHARED_AUDIENCE,
+      row?.defaultAudience ?? sharedAudience(),
     ),
     countInTotals: row?.countInTotals ?? true,
     publicProfile: row?.publicProfile ?? false,

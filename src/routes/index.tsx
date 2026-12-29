@@ -3,6 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { usernameQuery } from "../modules/account/functions";
 import { Landing } from "../modules/auth/components/Landing";
 import { getSession } from "../modules/auth/functions";
+import { openAfreshUnlessSame } from "../lib/browser/page-account";
 import { signedInOnly } from "../modules/auth/client";
 import { startOnboardingIfNeeded } from "../modules/onboarding/client";
 import { NotificationBell } from "../modules/notifications/components/NotificationBell";
@@ -18,22 +19,36 @@ import { requiresOnboardingQuery } from "../modules/onboarding/functions";
  * root route has already sent a runner with no handle to O0.
  */
 export const Route = createFileRoute("/")({
-  loader: async () => {
-    const [session, isUnfinished] = await Promise.all([
-      getSession(),
-      requiresOnboardingQuery(),
-    ]);
-    startOnboardingIfNeeded(isUnfinished);
-    // Signed in, the landing's first row names who, and ends in the bell
-    // (R57·271).
-    const viewer = await signedInOnly(session, async () => {
-      const [{ username }, bell] = await Promise.all([
-        usernameQuery(),
-        bellStateFn(),
+  loader: {
+    // This page has two faces, so one kept from before a log-in or a log-out
+    // is never drawn while the answer is on its way (#2452).
+    staleReloadMode: "blocking",
+    handler: async ({ cause, location, parentMatchPromise }) => {
+      const [session, isUnfinished] = await Promise.all([
+        getSession(),
+        requiresOnboardingQuery(),
       ]);
-      return { username, bell };
-    });
-    return { viewer };
+      await openAfreshUnlessSame(
+        { email: session?.user.email },
+        {
+          rootMatch: await parentMatchPromise,
+          href: location.href,
+          cause,
+          isInBrowser: typeof document !== "undefined",
+        },
+      );
+      startOnboardingIfNeeded(isUnfinished);
+      // Signed in, the landing's first row names who, and ends in the bell
+      // (R57·271).
+      const viewer = await signedInOnly(session, async () => {
+        const [{ username }, bell] = await Promise.all([
+          usernameQuery(),
+          bellStateFn(),
+        ]);
+        return { username, bell };
+      });
+      return { viewer };
+    },
   },
   component: Home,
 });

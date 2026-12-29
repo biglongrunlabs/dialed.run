@@ -22,7 +22,7 @@ import { FlushBand } from "./FlushBand";
 import type { ConfirmBand } from "./FlushBand";
 import {
   formatTemp,
-  PRECIP_WORD,
+  precipWord,
   precipClassOf,
 } from "../../../../lib/contracts/temperature";
 import { bandVerdict } from "../../consensus/coverage";
@@ -196,7 +196,7 @@ function NextStep({
   const learning =
     step.conditions === undefined
       ? "what works"
-      : `what works at ${formatTemp(step.conditions.feelsLikeC, units.temp)} and ${PRECIP_WORD[precipClassOf(step.conditions.precipMm)]}`;
+      : `what works at ${formatTemp(step.conditions.feelsLikeC, units.temp)} and ${precipWord()[precipClassOf(step.conditions.precipMm)]}`;
   return (
     <div
       data-part="next-step"

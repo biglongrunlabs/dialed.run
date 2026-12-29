@@ -812,6 +812,11 @@
       "count": 1
     },
     {
+      "key": "src/lib/contracts/profanity.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- one line asking whether any spelling of a handle is a listed word; it rhymes with products/links/roles.ts's isBrandDomain only in the shape of an any-piece-in-a-set check",
+      "reason": "Design 373 (#2021): with the word list built on call, a check builds it once and hands it to hasListedPart, which then matches products/links/roles.ts's isBrandDomain: each is one line asking whether any piece of a string is in a set. The pieces are a handle's spellings and a domain with its parents, the sets are listed words and a brand's domains, and neither rule would change with the other, so there is nothing to extract. Owner's call, 2026-12-22.",
+      "count": 1
+    },
+    {
       "key": "guardrails.config.json|tool-config-escape|\"stacks\": [",
       "reason": "Owner, 2026-12-21 (#1918, design 375): the Swift stack beside the TypeScript one, approved as drafted. The auditor flags every new line of a stacks block; the web stack's scope loses only ios/, and the packages outside the mutation bar are the ones 04-swift-gates.md exempts."
     },

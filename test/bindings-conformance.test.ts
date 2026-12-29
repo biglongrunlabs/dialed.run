@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import wranglerJsonc from "../wrangler.jsonc?raw";
 import testWranglerJsonc from "./wrangler.test.jsonc?raw";
 
-import { PUBLIC_PHOTOS_ORIGIN } from "../src/lib/public-photos";
+import { productionPhotosOrigin } from "../src/lib/public-photos";
 import { cronSchedules } from "../src/modules/ops/desk/crons";
 import { API_ORIGIN } from "../src/lib/api-origin";
 import { PUBLIC_ORIGIN } from "../src/lib/public-origin";
@@ -344,7 +344,7 @@ describe("wrangler.jsonc matches the code that depends on it", () => {
       "PUBLIC_PHOTOS_ORIGIN" in vars
         ? vars.PUBLIC_PHOTOS_ORIGIN
         : undefined;
-    expect(photos).toBe(PUBLIC_PHOTOS_ORIGIN);
+    expect(photos).toBe(productionPhotosOrigin());
   });
 
   it("binds the buckets, the public one by name, in the Worker and the test pool alike", () => {

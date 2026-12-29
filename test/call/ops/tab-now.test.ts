@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-import { ZONE_COOKIE } from "../../../src/lib/zone-cookie";
+import { zoneCookie } from "../../../src/lib/zone-cookie";
 import { callTabNow } from "../../../src/modules/call/ops";
 import { inDeviceZone } from "../../../src/modules/notifications";
 import {
@@ -62,7 +62,7 @@ it("reads the hour on the asking device's clock for a runner with no saved place
   pinNow(NOW);
   mockVisualCrossing();
 
-  const tab = await inDeviceZone(`${ZONE_COOKIE}=America/Denver`, () =>
+  const tab = await inDeviceZone(`${zoneCookie()}=America/Denver`, () =>
     callTabNow(userId, {}),
   );
 

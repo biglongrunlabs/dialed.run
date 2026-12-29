@@ -1,4 +1,4 @@
-import { MARKETING_HOST } from "./marketing";
+import { marketingHost } from "./marketing";
 
 /**
  * Reading a product link's domain. In `lib/` because a component cannot import
@@ -53,7 +53,7 @@ export function withoutRootDot(host: string): string {
 export function isOwnHost(hostname: string): boolean {
   let host = hostname.toLowerCase();
   while (host.endsWith(".")) host = host.slice(0, -1);
-  return host === MARKETING_HOST || host.endsWith(`.${MARKETING_HOST}`);
+  return host === marketingHost() || host.endsWith(`.${marketingHost()}`);
 }
 
 /**

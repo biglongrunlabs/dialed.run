@@ -35,6 +35,9 @@ export async function follow(
   // followed; anyone else is ignored as silently as a self-follow, so the
   // answer says nothing about who is there. The rule is the insert's own
   // WHERE, so it holds as the row lands, not as a read before it did.
+  // separate-writes -- a stop between leaves the follow without its bell row,
+  // which is a courtesy: the follow is what was asked for, and never fails for
+  // it
   const inserted = await db()
     .insert(follows)
     .select(

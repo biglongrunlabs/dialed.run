@@ -13,7 +13,7 @@ import type { SQL } from "drizzle-orm";
 import type { drizzle } from "drizzle-orm/d1";
 
 import { rateLimits } from "../../../db/schema-core";
-import { SIGN_IN_TRIES, SIGN_IN_WINDOW_S } from "../../../lib/contracts/access";
+import { SIGN_IN_TRIES, signInWindowS } from "../../../lib/contracts/access";
 import { API_TOKENS_MADE_PER_DAY } from "../../../lib/contracts/api-tokens";
 import { EMAIL_SENDS_PER_HOUR } from "../../../lib/contracts/email";
 import {
@@ -135,7 +135,7 @@ export function rateLimitSweepRules(now: number): readonly SQL[] {
     sql`${rateLimits.kind} = ${kind} and ${rateLimits.windowStartedAt} < ${cutoff}`;
   return [
     lt(rateLimits.windowStartedAt, now - SEND_WINDOW_S - RATE_LIMIT_KEPT_S),
-    ofKindBefore("sign-in", now - SIGN_IN_WINDOW_S - SHORT_KEPT_S),
+    ofKindBefore("sign-in", now - signInWindowS() - SHORT_KEPT_S),
     ofKindBefore("verify", now - SEND_WINDOW_S - SHORT_KEPT_S),
   ];
 }
@@ -521,7 +521,7 @@ export async function claimRunnerChange(
 
 /**
  * Count one email sign-in for the typed address, and say whether it may
- * be tried: `SIGN_IN_TRIES` in `SIGN_IN_WINDOW_S`, the address lowercased
+ * be tried: `SIGN_IN_TRIES` in `signInWindowS()`, the address lowercased
  * as Better Auth looks it up.
  */
 export async function claimSignInTry(
@@ -534,7 +534,7 @@ export async function claimSignInTry(
     "sign-in",
     sendSubject(address),
     SIGN_IN_TRIES,
-    SIGN_IN_WINDOW_S,
+    signInWindowS(),
     now,
   );
 }
@@ -594,6 +594,12 @@ export const GOOGLE_STARTS_PER_HOUR = 500;
  */
 export const NEW_SHARED_ROWS_PER_RUNNER_PER_DAY = 50;
 
+/**
+ * How many times an hour one version reports one set of missing settings
+ * (#2441): anyone may ask for `/api/health`, and each ask would send one.
+ */
+export const HEALTH_MISSING_REPORTS_PER_HOUR = 1;
+
 const DAY_S = 24 * 60 * 60;
 
 /**
@@ -602,10 +608,11 @@ const DAY_S = 24 * 60 * 60;
  * id), `/takedown`'s receipts per address (lowercased, as the request
  * is), a runner's "delete scheduled" emails (their id), Au5's
  * confirmed asks and confirm links per address (lowercased), the
- * Google sign-ins started across everyone (`GLOBAL_SUBJECT`), the
+ * Google sign-ins started across everyone (`globalSubject()`), the
  * shared brand and product rows a runner's saves make (their id), a
  * runner's handle claims (their id), the read tokens a runner makes
- * (their id), and the busy-hour alerts an operator is owed (their id).
+ * (their id), the busy-hour alerts an operator is owed (their id), and
+ * the reports of a version's missing settings (the version and the names).
  */
 const LIMIT_OF = {
   "resend-visitor": {
@@ -629,6 +636,10 @@ const LIMIT_OF = {
   "api-token-runner": { limit: API_TOKENS_MADE_PER_DAY, windowS: DAY_S },
   "takedown-valve": {
     limit: TAKEDOWN_VALVE_ALERTS_PER_HOUR,
+    windowS: SEND_WINDOW_S,
+  },
+  "health-missing": {
+    limit: HEALTH_MISSING_REPORTS_PER_HOUR,
     windowS: SEND_WINDOW_S,
   },
 } as const satisfies Partial<

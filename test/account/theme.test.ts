@@ -62,7 +62,7 @@ describe("the theme column", () => {
   });
 
   it("stores the contract's values and no others", () => {
-    expect(themeChoiceSchema.options).toStrictEqual([
+    expect(themeChoiceSchema().options).toStrictEqual([
       "system",
       "light",
       "dark",

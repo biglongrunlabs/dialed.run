@@ -48,7 +48,7 @@ import type {
   itemFlagSchema,
 } from "../../../lib/contracts";
 import { kitCacheTags, type PurgeTags } from "../../../lib/cache-tags";
-import { WORLD_AUDIENCE } from "../../../lib/contracts";
+import { worldAudienceName } from "../../../lib/contracts";
 import { ForbiddenError, NotFoundError } from "../../../lib/errors";
 import { readInChunks } from "../../../lib/chunked";
 import { forIds } from "../../../lib/for-ids";
@@ -80,7 +80,7 @@ import { nowSeconds } from "../../../lib/now";
 import { changedSinceLoaded } from "../../../lib/seen-revision";
 
 type EntryTag = (typeof entryTags)[number];
-type ItemFlag = z.infer<typeof itemFlagSchema>;
+type ItemFlag = z.infer<ReturnType<typeof itemFlagSchema>>;
 
 function db() {
   return coreDb();
@@ -229,6 +229,8 @@ export async function attachKit(input: AttachKitInput): Promise<string> {
   // Reads the entry's row back (D-175), so it follows the insert.
   const copy = entryHalfStatement(database, entryId);
   const key = keyRow(database, { ...keyed, targetId: entryId, while: sql`1` });
+  // separate-writes -- what writes after this runs only when a guard missed and
+  // rolled this back, so there is nothing for a stop to leave half done
   const attached = await runGuarded(database, [
     // First, so a copy of this press racing past the read above finds the
     // key taken and makes nothing.
@@ -497,7 +499,10 @@ export async function submitVerdict(
   // kit leaving PUBLIC is a retraction; one coming to it replaces the
   // not-public page cached at its path. Either way the edge is told, and
   // a kit that was never PUBLIC has nothing there to purge.
-  if (audience === WORLD_AUDIENCE || owned.audience === WORLD_AUDIENCE) {
+  if (
+    audience === worldAudienceName() ||
+    owned.audience === worldAudienceName()
+  ) {
     purge(kitCacheTags(input.userId, input.entryId));
   }
 }

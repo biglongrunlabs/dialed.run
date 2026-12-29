@@ -12,7 +12,7 @@ views '4. The closet and its products' {
         description 'The products row is the durable marker'
       }
 
-    // source: src/modules/closet/functions.ts createItemFn, updateItemFn, addDraftFn, addFilledDraftsFn; src/modules/closet/drafts/service.ts addDraft, addFilledDrafts, FILLED_ADDS_PER_CALL (10); src/lib/contracts/common.ts productLinkSchema, productLinkProblem, linkProblem, MAX_PRODUCT_LINK_LENGTH (2048), TRACKING_PARAMETERS; src/modules/closet/service.ts createItemWithProduct (keyedItem, then withResolvedProduct), withResolvedProduct, updateItemWithProduct, isCatalogueName, isListedName, isUnconfirmed, assertLinkAllowed, productLinkFor (isDeniedLink), claimSharedRows; src/modules/products/service.ts newRowsFor; src/modules/ops/limits/rate-limit.ts NEW_SHARED_ROWS_PER_RUNNER_PER_DAY (50); src/modules/onboarding/functions.ts nameGarmentFn; src/modules/closet/product-link.ts nameItem, linkedColumns, linkTypedGarments, LINK_BATCH (25), productLinkFor, productLinkHandler; src/modules/account/verification/verification.ts confirmEmail; src/modules/dispatch/scheduled.ts drainProductLinks; src/modules/ops/outbox/outbox.ts OUTBOX_DRAIN_CAPS (5 a firing)
+    // source: src/modules/closet/functions.ts createItemFn, updateItemFn, addDraftFn, addFilledDraftsFn; src/modules/closet/drafts/service.ts addDraft, addFilledDrafts, FILLED_ADDS_PER_CALL (10); src/lib/contracts/common.ts productLinkSchema, productLinkProblem, linkProblem, MAX_PRODUCT_LINK_LENGTH (2048), trackingParameters; src/modules/closet/service.ts createItemWithProduct (keyedItem, then withResolvedProduct), withResolvedProduct, updateItemWithProduct, isCatalogueName, isListedName, isUnconfirmed, assertLinkAllowed, productLinkFor (isDeniedLink), claimSharedRows; src/modules/products/service.ts newRowsFor; src/modules/ops/limits/rate-limit.ts NEW_SHARED_ROWS_PER_RUNNER_PER_DAY (50); src/modules/onboarding/functions.ts nameGarmentFn; src/modules/closet/product-link.ts nameItem, linkedColumns, linkTypedGarments, LINK_BATCH (25), productLinkFor, productLinkHandler; src/modules/account/verification/verification.ts confirmEmail; src/modules/dispatch/scheduled.ts drainProductLinks; src/modules/ops/outbox/outbox.ts OUTBOX_DRAIN_CAPS (5 a firing)
     runner -> cf.app.closet.saveGarment 'saves a garment with a brand, a model and a product link' {
       notes '''
         **Guard: the input parse.** The link must be a web link of at most 2,048 characters, to a shop\'s host and not a dialed.run page. It is kept on https, with known tracking parameters taken off, before anything below runs, and that form is what the steps below compare.
@@ -271,6 +271,8 @@ views '4. The closet and its products' {
     cf.app.enrichment.consumer -> cf.coreDb 'clears any give-up left from earlier tries' {
       notes '''
         **Not atomic with the write-back.** A clear that fails throws, and the redelivery finds the product `done` and reads no page. That leaves a Gave up row on a product that is `done`: the operator\'s Retry finds nothing to claim and the row goes, or Drop removes it.
+
+        **Guard: the product has not failed since.** Another ask can claim it once it is `done` and be refused before the clear runs. That failure stays, with its row.
       '''
     }
     // source: src/modules/enrichment/consume.ts processEnrichJob, rereadIfOwed; src/modules/enrichment/enqueue.ts rereadIfOwed; src/modules/enrichment/request.ts requestReread, sourceUnread, claimAndSend

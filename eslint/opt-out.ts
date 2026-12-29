@@ -109,17 +109,18 @@ export function reportMarkers(
         end: context.sourceCode.getLocFromIndex(start + length),
       },
       messageId: reason === undefined ? "unused" : "shortReason",
-      data: { min: String(MIN_REASON) },
+      data: { min: String(MIN_REASON), marker },
     });
   }
 }
 
 /**
- * One file's opt-outs for a marker: `covers` says whether a node carries
- * one, and remembers that the rule leaned on it.
+ * One file's opt-outs: `covers` says whether a node carries one, for the
+ * rule's own marker or another of its `markers`, and remembers that the
+ * rule leaned on it.
  */
 export interface OptOuts {
-  readonly covers: (node: ts.Node) => boolean;
+  readonly covers: (node: ts.Node, marker?: string) => boolean;
 }
 
 /**
@@ -131,6 +132,10 @@ interface OptOutRule {
   */
   readonly name: string;
   readonly marker: string;
+  /**
+  Markers for the rule's other questions, each settled on its own.
+  */
+  readonly otherMarkers?: readonly string[];
   readonly description: string;
   /**
   The rule's own messages, by id.
@@ -162,7 +167,7 @@ interface OptOutRule {
  * whose reason is too short, are reported after it.
  */
 export function optOutRule(rule: OptOutRule): Rule.RuleModule {
-  const { marker, optOut } = rule;
+  const { marker, otherMarkers = [], optOut } = rule;
   const meta: Rule.RuleMetaData = {
     type: "problem",
     docs: { description: rule.description },
@@ -170,15 +175,15 @@ export function optOutRule(rule: OptOutRule): Rule.RuleModule {
     messages: {
       noTypes: `dialed/${rule.name} needs type information: run it with typed linting.`,
       ...rule.messages,
-      shortReason: `A \`${marker}\` opt-out gives its reason after \`--\`, in at least {{min}} characters: ${optOut.says}.`,
-      unused: `This \`${marker}\` opt-out is on the line before ${optOut.nothing}. Remove it, or move it to the line before ${optOut.site}.`,
+      shortReason: `A \`{{marker}}\` opt-out gives its reason after \`--\`, in at least {{min}} characters: ${optOut.says}.`,
+      unused: `This \`{{marker}}\` opt-out is on the line before ${optOut.nothing}. Remove it, or move it to the line before ${optOut.site}.`,
     },
   };
   return typedRule(meta, (context, program, sourceFile, report) => {
     const used = new Map<number, string>();
     const optOuts: OptOuts = {
-      covers(node) {
-        const found = optOutAbove(marker, node);
+      covers(node, asked = marker) {
+        const found = optOutAbove(asked, node);
         if (found !== undefined) used.set(found.line, found.reason);
         return found !== undefined;
       },
@@ -187,6 +192,8 @@ export function optOutRule(rule: OptOutRule): Rule.RuleModule {
     eachNode(sourceFile, (node) => {
       visit(node, report, optOuts);
     });
-    reportMarkers(context, sourceFile, marker, used);
+    for (const each of [marker, ...otherMarkers]) {
+      reportMarkers(context, sourceFile, each, used);
+    }
   });
 }

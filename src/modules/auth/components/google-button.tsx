@@ -7,7 +7,7 @@
 import { useRef, useState } from "react";
 import type { JSX } from "react";
 
-import { ACCOUNT_CLOSED_CODE } from "../../../lib/contracts/access";
+import { accountClosedCode } from "../../../lib/contracts/access";
 import { PendingLabel, inFlight, useControlAction } from "../../../ui";
 import type { ControlAction } from "../../../ui";
 import {
@@ -104,7 +104,7 @@ export function useGoogleSignIn({
   admission,
 }: Readonly<{
   /**
-  Where Google's success lands: `/` or the carried way back (`googleReturn`), or Delete account's own page.
+  Where Google's success lands: the carried way back or log-in, which sends the runner on (`googleReturn`), or Delete account's own page.
   */
   callbackURL: string;
   /**
@@ -161,7 +161,7 @@ export function useGoogleSignIn({
       ? undefined
       : onThePage(refusal ?? FAILED, isSignUp);
   // A closed account's return is the page's notice, not this button's band.
-  const isClosed = showsReturned && returnedError === ACCOUNT_CLOSED_CODE;
+  const isClosed = showsReturned && returnedError === accountClosedCode();
   const failure =
     failed ??
     (showsReturned && !isClosed
