@@ -102,5 +102,9 @@ test("C and a piece's page · every state between added and judged", async ({
   await page.goto(`/closet/${ids.retired}`);
   await hydrated(page);
   await page.getByRole("button", { name: "Unretire" }).click();
-  await expect(page.getByRole("button", { name: "Retire" })).toBeVisible();
+  // Exact: "Unretire" holds "retire", so a loose name is met before the page
+  // reloads, and the clean-up then takes the piece out from under it.
+  await expect(
+    page.getByRole("button", { name: "Retire", exact: true }),
+  ).toBeVisible();
 });
