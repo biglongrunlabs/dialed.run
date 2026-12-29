@@ -125,8 +125,8 @@ const STARTS: readonly Start[] = [
 
 async function seed(start: Start): Promise<World> {
   const runner = await onlyRunner();
-  // The request disconnects Strava, so a leaving runner is connected only
-  // when a callback let in before it lands after it: the row below.
+  // The request disconnects Strava and nothing connects a leaving runner, so
+  // the app writes no such row now. The purge still takes one that is there.
   if (start === "connected, and leaving") await request(runner.sessionId);
   if (start !== "not connected") {
     await db.insert(stravaConnections).values({
