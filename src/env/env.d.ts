@@ -26,9 +26,14 @@ declare namespace Cloudflare {
     // the feature (`modules/runs/garmin/config.ts`).
     GARMIN_API_KEY?: string;
     GARMIN_OWNER_USER_ID?: string;
-    // Set only by e2e, which serves a stub Personal API; Garmin's own
-    // origin otherwise.
+    // The next three and `TURNSTILE_VERIFY_ORIGIN` are set only by e2e,
+    // which answers each service on this machine (#2438). Each is ignored
+    // unless it and `BETTER_AUTH_URL` are plain http on this machine
+    // (`lib/stand-in-origin.ts`), and no deployment sets any, which
+    // `test/e2e-support/stand-ins.node.test.ts` holds.
     GARMIN_API_ORIGIN?: string;
+    STRAVA_API_ORIGIN?: string;
+    PWNED_PASSWORDS_ORIGIN?: string;
     STRAVA_CLIENT_ID?: string;
     STRAVA_CLIENT_SECRET?: string;
     STRAVA_WEBHOOK_VERIFY_TOKEN?: string;
@@ -74,9 +79,8 @@ declare namespace Cloudflare {
      * loader. A var, not a secret: it is printed into the page. */
     TURNSTILE_SITE_KEY?: string;
     /** Set only by e2e, which answers siteverify on this machine (#1501);
-     * Cloudflare's origin otherwise, and for any origin that is not
-     * loopback (`ops/edge/turnstile.ts`'s `siteverifyUrl`). No deployment
-     * sets it, which `test/ops/turnstile.test.ts` holds. */
+     * ignored as `GARMIN_API_ORIGIN` is, and unless the secret is the
+     * always-pass test one (`ops/edge/siteverify.ts`). */
     TURNSTILE_VERIFY_ORIGIN?: string;
     /** The app's public origin, `https://…` in production (125, OPS-4).
      * Better Auth builds its callbacks from it, and its scheme decides the

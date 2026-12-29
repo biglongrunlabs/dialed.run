@@ -35,5 +35,9 @@ export default {
   "allowed-package-name-aliases": [
     // @cf-wasm/resvg's own dependency, `npm:@resvg/resvg-wasm`.
     "@resvg/resvg-wasm-legacy:@resvg/resvg-wasm",
+    // What the design boards load, at their versions (design 517).
+    "board-babel:@babel/standalone",
+    "board-react:react",
+    "board-react-dom:react-dom",
   ],
 };

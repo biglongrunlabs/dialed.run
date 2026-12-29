@@ -26,6 +26,10 @@ An alias's real package, pinned here. A new alias fails until added.
 const ALIASES: Aliases = {
   // @cf-wasm/resvg's own dependency, `npm:@resvg/resvg-wasm`.
   "@resvg/resvg-wasm-legacy": "@resvg/resvg-wasm",
+  // What the design boards load, at their versions (design 517).
+  "board-babel": "@babel/standalone",
+  "board-react": "react",
+  "board-react-dom": "react-dom",
 };
 
 const entrySchema = z.looseObject({

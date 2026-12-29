@@ -4,8 +4,7 @@
  *
  * Every worker's server has a stub of its own (`../support/worker-server`).
  * Handing its address over is the awkward half, because the Worker reads
- * `GARMIN_API_ORIGIN` (and `TURNSTILE_VERIFY_ORIGIN`, #1501) from a vars
- * file and never from the process environment while a `.dev.vars` exists
+ * `GARMIN_API_ORIGIN` and the other stand-ins' settings from a vars file and never from the process environment while a `.dev.vars` exists
  * (https://developers.cloudflare.com/workers/development-testing/environment-variables/).
  * So each server gets a vars file of its own, written here into its folder
  * and put where the server looks by `../support/serve.sh`:
@@ -29,17 +28,33 @@ Where `npm run build` writes the Worker's vars for `vite preview`.
 const BUILT_DEV_VARS = "dist/server/.dev.vars";
 
 /**
- * What a server's own vars say in place of the shared file's: the stub, for
- * Garmin's Personal API and for Turnstile's siteverify (#1501), which the
- * stub answers too so no spec waits on Cloudflare; and the server's own
- * address, which Better Auth refuses a sign-in without.
+ * What a server's own vars say in place of the shared file's:
+ *
+ * - the stub, for each service it answers: Garmin's Personal API,
+ *   Turnstile's siteverify (#1501), Strava's revoke and the
+ *   breached-password range (#2438). It listens on 127.0.0.1 alone, so
+ *   that is the address given;
+ * - the server's own address, which Better Auth refuses a sign-in without,
+ *   and which the stand-ins are honoured only beside
+ *   (`src/lib/stand-in-origin.ts`);
+ * - blank, the keys of the services with no stand-in, so a laptop whose
+ *   `.dev.vars` holds real ones sends as little as CI does: nothing.
  */
-function ownVariables(server: WorkerServer): Readonly<Record<string, string>> {
-  const stub = `http://localhost:${String(server.stubPort)}`;
+export function ownVariables(
+  server: WorkerServer,
+): Readonly<Record<string, string>> {
+  const stub = `http://127.0.0.1:${String(server.stubPort)}`;
   return {
     GARMIN_API_ORIGIN: stub,
+    PWNED_PASSWORDS_ORIGIN: stub,
+    STRAVA_API_ORIGIN: stub,
     TURNSTILE_VERIFY_ORIGIN: stub,
     BETTER_AUTH_URL: server.origin,
+    ANALYTICS_SQL_TOKEN: "",
+    FIRECRAWL_API_KEY: "",
+    OPENAI_API_KEY: "",
+    SENTRY_DSN: "",
+    VISUAL_CROSSING_API_KEY: "",
   };
 }
 

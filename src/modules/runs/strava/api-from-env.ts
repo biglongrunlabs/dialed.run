@@ -4,6 +4,8 @@
  * one to the queue consumer without importing `./api`.
  */
 import { env } from "../../../env";
+import { standInOrigin } from "../../../lib/stand-in-origin";
+import { STRAVA_ORIGIN } from "./addresses";
 import {
   createStravaApi,
   stravaConfigFrom,
@@ -28,5 +30,14 @@ export function stravaApiFromEnv(): StravaApi | undefined {
   // reached. `test/runs/strava-api.test.ts` covers both arms of the
   // decision where it actually lives.
   // Stryker disable next-line ConditionalExpression
-  return config === undefined ? undefined : createStravaApi(config);
+  return config === undefined
+    ? undefined
+    : createStravaApi(
+        config,
+        standInOrigin(
+          env.STRAVA_API_ORIGIN,
+          env.BETTER_AUTH_URL,
+          STRAVA_ORIGIN,
+        ),
+      );
 }

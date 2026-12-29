@@ -1129,6 +1129,24 @@
       "project": "https://www.deque.com/axe/"
     },
     {
+      "name": "board-babel",
+      "version": "7.29.0",
+      "licence": "MIT",
+      "project": "https://babel.dev/docs/en/next/babel-standalone"
+    },
+    {
+      "name": "board-react",
+      "version": "18.3.1",
+      "licence": "MIT",
+      "project": "https://reactjs.org/"
+    },
+    {
+      "name": "board-react-dom",
+      "version": "18.3.1",
+      "licence": "MIT",
+      "project": "https://reactjs.org/"
+    },
+    {
       "name": "canvas",
       "version": "3.2.4",
       "licence": "MIT",
