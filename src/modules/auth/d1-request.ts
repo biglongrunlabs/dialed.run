@@ -8,7 +8,7 @@ import {
   runInD1Scope,
   scopeOutcome,
 } from "../../lib/sql/d1-session";
-import { formatQueryHeader, QUERY_HEADER } from "../../lib/query-report";
+import { formatQueryHeader, queryHeader } from "../../lib/query-report";
 import { storeRunnerBookmark } from "./d1-bookmark";
 
 type Db = ReturnType<typeof drizzle>;
@@ -104,7 +104,7 @@ export async function respondInD1Scope(
       added.push(["set-cookie", deviceBookmarkCookie(moved)]);
     }
     if (queries !== undefined) {
-      added.push([QUERY_HEADER, formatQueryHeader(queries)]);
+      added.push([queryHeader(), formatQueryHeader(queries)]);
     }
     if (added.length === 0) return response;
     const sent = new Response(response.body, response);

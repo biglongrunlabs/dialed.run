@@ -32,6 +32,8 @@ export const DECISION_PREDICATES: readonly DecisionPredicate[] = [
   { name: "worldVisibleEntry", file: VISIBILITY },
   { name: "notBlockedEitherWay", file: VISIBILITY },
   { name: "runnerVisibleToViewer", file: VISIBILITY },
+  { name: "publicPhoto", file: VISIBILITY },
+  { name: "photoItsAuthorSees", file: VISIBILITY },
   { name: "runnerInStanding", file: STANDING },
   { name: "runnerNotLeaving", file: STANDING },
   {

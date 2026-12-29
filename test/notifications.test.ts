@@ -337,6 +337,7 @@ describe("what a notification row records", () => {
       "linkId",
       "markable",
       "read",
+      "runId",
     ]);
     expect(Object.values(row ?? {})).not.toContain(reported);
     expect(row?.linkId).toBeNull();
@@ -643,6 +644,37 @@ describe("mark all read never clears a verdict still owed", () => {
 });
 
 describe("what a row links to (design 183)", () => {
+  it("carries a kit reminder's run while the runner has it, and no other row's (#2303)", async () => {
+    const db = coreDb();
+    const userId = await makeUser();
+    const runId = await makeRun({ userId });
+    const otherRunId = await makeRun({ userId: await makeUser() });
+    for (const [kind, subjectId] of [
+      [KIT_REMINDER, runId],
+      [KIT_REMINDER, newUlid()],
+      [KIT_REMINDER, otherRunId],
+      ["import_failed", runId],
+    ] as const) {
+      await createNotification(db, {
+        userId,
+        kind,
+        subjectId,
+        body: subjectId,
+      });
+    }
+
+    const rows = await listNotifications(
+      db,
+      userId,
+      runnerVisibleToViewer(userId),
+    );
+
+    expect(rows).toHaveLength(4);
+    expect(rows.filter((row) => row.runId !== null)).toStrictEqual([
+      expect.objectContaining({ kind: KIT_REMINDER, body: runId, runId }),
+    ]);
+  });
+
   it("carries a follow row's follower by the handle they have now", async () => {
     const db = coreDb();
     const userId = newUlid();
@@ -717,6 +749,7 @@ describe("what a row links to (design 183)", () => {
         "linkId",
         "markable",
         "read",
+        "runId",
       ],
     ]);
     expect(JSON.stringify(rows)).not.toContain(ada);

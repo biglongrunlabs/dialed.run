@@ -36,7 +36,7 @@ export function productPatch(
       return { name: value, normalizedName: identityName(value) };
     }
     case "gender": {
-      return { gender: productGenderSchema.parse(value) };
+      return { gender: productGenderSchema().parse(value) };
     }
     case "weight": {
       return { weight: weightSchema.parse(value) };

@@ -52,14 +52,40 @@ describe("callHeader", () => {
     expect(callHeader(result({ personalRunsInBand: 11 }))).toEqual({
       kind: "call",
       title: {
-        shown: "CONFIDENT · [11 RUNS] LIKE THIS",
+        shown: "CONFIDENT · 11 RUNS LIKE THIS",
         said: "Confident, 11 runs like this",
       },
       verb: "Wear this",
     });
     expect(callHeader(result({ personalRunsInBand: 1 }))).toMatchObject({
-      title: { shown: "CONFIDENT · [1 RUN] LIKE THIS" },
+      title: { shown: "CONFIDENT · 1 RUN LIKE THIS" },
     });
+  });
+
+  it("says a Call with no band over all the runner's runs, with no LIKE THIS (366.3)", () => {
+    const noBand = {
+      bandFloorC: undefined,
+      verdictsSoFar: 23,
+      personalRunsInBand: 0,
+    };
+    expect(
+      callHeader(result({ ...noBand, confidence: "probable" })),
+    ).toStrictEqual({
+      kind: "call",
+      title: {
+        shown: "PROBABLE · 0 RUNS LIKE THIS",
+        said: "Probable, 0 runs like this",
+      },
+      noForecast: { shown: "PROBABLE · 23 RUNS", said: "Probable, 23 runs" },
+      verb: "Probably wear",
+    });
+    expect(callHeader(result({ confidence: "probable" }))).not.toHaveProperty(
+      "noForecast",
+    );
+    // The count asks for no forecast, so it has none to miss.
+    expect(
+      callHeader(result({ ...noBand, confidence: "below-threshold" })),
+    ).not.toHaveProperty("noForecast");
   });
 
   it("hedges when probable", () => {
@@ -68,7 +94,7 @@ describe("callHeader", () => {
     ).toEqual({
       kind: "call",
       title: {
-        shown: "PROBABLE · [3 RUNS] LIKE THIS",
+        shown: "PROBABLE · 3 RUNS LIKE THIS",
         said: "Probable, 3 runs like this",
       },
       verb: "Probably wear",

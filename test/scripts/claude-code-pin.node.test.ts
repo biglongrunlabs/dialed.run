@@ -5,14 +5,17 @@ import { describe, expect, it } from "vitest";
 
 import a11yReview from "../../.github/workflows/a11y-review.yml?raw";
 import dependabotPr from "../../.github/workflows/dependabot-pr.yml?raw";
+import supplyChain from "../../.github/workflows/supply-chain.yml?raw";
 import {
   agree,
   bunVersionFromActionYml,
+  checkResult,
   checksumFromManifest,
   claudeCodeVersionFromSdkEntry,
   differences,
   digestFromRelease,
   fileFromTgz,
+  PINS_DIFFER,
   readActionTag,
   readPins,
   resolvePins,
@@ -288,5 +291,33 @@ describe("resolvePins", () => {
         new Response("", { status: 500 }),
     });
     await expect(resolvePins("v9", fetcher)).rejects.toThrow(/HTTP 500/);
+  });
+});
+
+describe("the check", () => {
+  const texts = [{ file: "a.yml", text: WORKFLOW }];
+
+  it("passes when the pins match", () => {
+    expect(checkResult(texts, readPins(WORKFLOW), "v1.0.1")).toEqual({
+      message: "Pins match claude-code-action v1.0.1.\n",
+      exitCode: 0,
+    });
+  });
+
+  it("has an exit code of its own for pins that differ, and says the fix", () => {
+    const { message, exitCode } = checkResult(texts, NEW, "v1.0.2");
+    // Node exits 1 on an error nobody caught, a failed download's among them.
+    expect(exitCode).toBe(PINS_DIFFER);
+    expect(PINS_DIFFER).toBeGreaterThan(1);
+    expect(message).toContain("a.yml: BUN_VERSION is 1.0.0, expected 1.2.3");
+    expect(message).toContain("Run `npm run pins:claude-code` and push.");
+  });
+
+  it("is told to push new pins by CI only on that code", () => {
+    expect(supplyChain).toMatch(
+      new RegExp(
+        String.raw`\[ "\$code" -eq ${String(PINS_DIFFER)} \]; then\s+echo "::error::[^\n]+do not match[^\n]+pins:claude-code' and push\."\s+elif \[ "\$code" -ne 0 \]; then\s+echo "::error::[^\n]+could not be checked`,
+      ),
+    );
   });
 });

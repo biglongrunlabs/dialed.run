@@ -6,7 +6,7 @@
  *
  * **The form checks the date's shape, never the age.** The age is the
  * server's decision, and its refusal sets a cookie that holds for a day
- * (`AGE_REFUSED_COOKIE`), so Back and an earlier year does not get
+ * (`ageRefusedCookie()`), so Back and an earlier year does not get
  * through. The cut-off itself is no secret — Au2 says it under the form
  * (D-71's line) and the terms say it — so the field does not pretend to
  * be a neutral screen.
@@ -28,23 +28,29 @@ export const MINIMUM_AGE = 18;
  * The earliest date the field takes. A year before it is a typo, not a
  * runner, and says so rather than passing as very old.
  */
-const EARLIEST_BIRTH_DATE = "1900-01-01";
+function earliestBirthDate() {
+  return "1900-01-01";
+}
 
 /**
  * Au2's line under the form (D-71, round 27 #12), and the refusal's words:
  * one sentence, so the page and the server never say different ages.
  */
-export const AGE_LINE = `dialed.run is for runners ${String(MINIMUM_AGE)} and over.`;
+export function ageLine() {
+  return `dialed.run is for runners ${String(MINIMUM_AGE)} and over.`;
+}
 
 /**
 The words, one sentence each, naming the fix (§Forms & failure).
 */
-export const AGE_COPY = {
-  missing: "Enter your date of birth.",
-  invalid: "Enter a real date.",
-  year: "Check the year.",
-  refused: AGE_LINE,
-} as const;
+export function ageCopy() {
+  return {
+    missing: "Enter your date of birth.",
+    invalid: "Enter a real date.",
+    year: "Check the year.",
+    refused: ageLine(),
+  } as const;
+}
 
 /**
  * Today's date in UTC as `YYYY-MM-DD`, from epoch seconds. UTC rather than
@@ -76,19 +82,23 @@ const DAY_LENGTH = 10;
  * The field, as Au2 and the server parse it: a real calendar date, from
  * 1900 to today. Its age is not checked here (see the module comment).
  */
-export const birthDateField = textUpTo(DAY_LENGTH, AGE_COPY.invalid)
-  .min(1, AGE_COPY.missing)
-  .pipe(z.iso.date({ error: AGE_COPY.invalid, abort: true }))
-  .refine(
-    (date) => date >= EARLIEST_BIRTH_DATE && date <= isoDayOf(nowSeconds()),
-    AGE_COPY.year,
-  );
+export function birthDateField() {
+  return textUpTo(DAY_LENGTH, ageCopy().invalid)
+    .min(1, ageCopy().missing)
+    .pipe(z.iso.date({ error: ageCopy().invalid, abort: true }))
+    .refine(
+      (date) => date >= earliestBirthDate() && date <= isoDayOf(nowSeconds()),
+      ageCopy().year,
+    );
+}
 
 /**
  * The header sign-up carries the date in, beside the invite code
  * (`ACCESS_HEADERS`) and for the same reason: Better Auth's body is its own.
  */
-export const BIRTH_DATE_HEADER = "x-birth-date";
+export function birthDateHeader() {
+  return "x-birth-date";
+}
 
 /**
 The codes the gate's refusals carry, which Au2 reads to place each one.
@@ -104,5 +114,9 @@ export const AGE_CODES = {
  * so a runner who mistyped their year is not shut out for long. `__Host-`
  * (SA-M35, design 230): only this host can set it.
  */
-export const AGE_REFUSED_COOKIE = "__Host-dialed_age_refused";
-export const AGE_REFUSED_SECONDS = 24 * 60 * 60;
+export function ageRefusedCookie() {
+  return "__Host-dialed_age_refused";
+}
+export function ageRefusedSeconds() {
+  return 24 * 60 * 60;
+}

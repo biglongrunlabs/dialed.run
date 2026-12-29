@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import type { DrizzleD1Database } from "drizzle-orm/d1";
 
 import { userProfiles } from "../../../db/schema-core";
-import { SHARED_AUDIENCE, writableAudienceOf } from "../../../lib/contracts";
+import { sharedAudience, writableAudienceOf } from "../../../lib/contracts";
 import type { WritableAudience } from "../../../lib/contracts";
 import { isUnconfirmed } from "../../account/verification";
 
@@ -30,7 +30,7 @@ export async function defaultAudienceFor(
   // No profile row yet: `test/feed/share-default.test.ts` covers the fallback.
   return (await isUnconfirmed(database, userId))
     ? "private"
-    : writableAudienceOf(profile?.defaultAudience ?? SHARED_AUDIENCE);
+    : writableAudienceOf(profile?.defaultAudience ?? sharedAudience());
 }
 
 /**

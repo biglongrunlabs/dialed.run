@@ -21,7 +21,7 @@ import type { SQLiteUpdateSetSource } from "drizzle-orm/sqlite-core";
 
 import { wardrobeItems } from "../../db/schema-core";
 import type { ShownName } from "../../lib/contracts";
-import { isListedName } from "../../lib/contracts/profanity";
+import { isListedName, listedWords } from "../../lib/contracts/profanity";
 import { ownedBy } from "../../lib/sql/owned";
 import { normalizeIdentity } from "../../lib/normalize";
 import { changedSinceLoaded } from "../../lib/seen-revision";
@@ -156,10 +156,11 @@ export async function nameItem(
   // Unconfirmed, a listed word (design 232) as typed or as the product
   // would be made under it, or a name the catalogue cannot take (#1211, as
   // `isLinkable`): saved as typed, no shared row.
+  const listed = listedWords();
   if (
     !isCatalogueName(typed.brand, typed.name) ||
-    isListedName(typed.brand) ||
-    isListedProductName(typed.brand, typed.name) ||
+    isListedName(typed.brand, listed) ||
+    isListedProductName(typed.brand, typed.name, listed) ||
     (await isUnconfirmed(db, userId))
   ) {
     return writtenName(db, { userId, itemId, values: asTyped, held });
@@ -246,13 +247,13 @@ async function writtenName(
  * `createOrGetBrand` or `resolveProduct` throw on every run, so it stays as
  * typed and is not retried.
  */
-function isLinkable(row: TypedRow): boolean {
+function isLinkable(row: TypedRow, listed: ReadonlySet<string>): boolean {
   return (
     isCatalogueName(row.brand, row.name) &&
     // A listed word makes no shared row (design 232), as typed or as the
     // product would be made under it.
-    !isListedName(row.brand) &&
-    !isListedProductName(row.brand, row.name)
+    !isListedName(row.brand, listed) &&
+    !isListedProductName(row.brand, row.name, listed)
   );
 }
 
@@ -301,7 +302,8 @@ export async function linkTypedGarments(
         sql`${typedBrand()} <> ''`,
       ),
     );
-  const linkable = rows.filter((row) => isLinkable(row));
+  const listed = listedWords();
+  const linkable = rows.filter((row) => isLinkable(row, listed));
   let failed = 0;
   for (const row of linkable.slice(0, LINK_BATCH)) {
     try {

@@ -14,7 +14,7 @@ import { APIError } from "better-auth/api";
 
 import { session as sessions } from "../../../db/schema-auth";
 import { primaryCoreDb } from "../../../env";
-import { ACCOUNT_CLOSED_CODE } from "../../../lib/contracts/access";
+import { accountClosedCode } from "../../../lib/contracts/access";
 import { banStateOf, type BanState } from "./bans";
 
 /**
@@ -29,13 +29,13 @@ async function dropSession(sessionId: string): Promise<void> {
 }
 
 function closed(): APIError {
-  return new APIError("FORBIDDEN", { code: ACCOUNT_CLOSED_CODE });
+  return new APIError("FORBIDDEN", { code: accountClosedCode() });
 }
 
 /**
  * The plugin. `stateOf` is injectable for tests.
  *
- * The refusal carries a code (`ACCOUNT_CLOSED_CODE`), because a 403 alone does
+ * The refusal carries a code (`accountClosedCode()`), because a 403 alone does
  * not tell the sign-in form the account is closed. **The code and nothing
  * else:** Better Auth forwards a refusal's message into Google's error
  * redirect URL, which lands in browser history and request logs, so never the

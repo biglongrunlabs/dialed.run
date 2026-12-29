@@ -8,7 +8,10 @@
  * owner's of 2026-12-24: the Call's line, now that the Call is built, and
  * what a public kit shows of when it was run (the day, never the time).
  */
-import { CALL_VERDICT_THRESHOLD } from "../../../lib/contracts/profile";
+import {
+  CALL_VERDICT_THRESHOLD,
+  guidesRebuiltWithin,
+} from "../../../lib/contracts/profile";
 
 /**
  * The wordmark as the copy writes it. The page draws each one as the
@@ -97,8 +100,7 @@ export const GUIDES: readonly { term: string; definition: string }[] = [
   },
   {
     term: "Turning it off",
-    definition:
-      'Settings › Privacy › "Count my runs in anonymous totals". Your runs leave the guides at the next rebuild, within a month.',
+    definition: `Settings › Privacy › "Count my runs in anonymous totals". Your runs leave the guides at the next rebuild, ${guidesRebuiltWithin()}.`,
   },
 ];
 

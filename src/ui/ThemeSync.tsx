@@ -15,7 +15,7 @@ import { applyTheme, followOtherTabs } from "../lib/browser/theme";
  * Parsed, because a match's loader data is `unknown` here.
  */
 const rootMatchSchema = z.object({
-  loaderData: z.object({ theme: themeChoiceSchema }),
+  loaderData: z.object({ theme: themeChoiceSchema() }),
 });
 
 export function ThemeSync(): undefined {

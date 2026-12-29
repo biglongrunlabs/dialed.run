@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { user } from "../../src/db/schema-auth";
 import { primaryCoreDb } from "../../src/env";
 import {
-  REGION_BLOCKED_CODE,
+  regionBlockedCode,
   type BlockedRegion,
 } from "../../src/lib/contracts/access";
 import { newUlid } from "../../src/lib/ids";
@@ -155,7 +155,7 @@ describe("a sign-up inside a blocked request", () => {
       inPlacement(TENNESSEE, () =>
         auth.api.signUpEmail({ body: { email, password: PASSWORD, name: "" } }),
       ),
-    ).rejects.toMatchObject({ body: { code: REGION_BLOCKED_CODE } });
+    ).rejects.toMatchObject({ body: { code: regionBlockedCode() } });
     expect(await accountFor(email)).toBeUndefined();
   });
 
@@ -167,7 +167,7 @@ describe("a sign-up inside a blocked request", () => {
     );
     expect(answered.status).toBe(403);
     await expect(answered.json()).resolves.toMatchObject({
-      code: REGION_BLOCKED_CODE,
+      code: regionBlockedCode(),
     });
     expect(await accountFor(email)).toBeUndefined();
   });

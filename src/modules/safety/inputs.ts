@@ -19,7 +19,7 @@ import { EMAIL_MAX_LENGTH, usernameSchema } from "../../lib/contracts/garments";
 import { takedownRequestSchema } from "../../lib/contracts/takedown";
 import {
   MAX_PRODUCT_LINK_LENGTH,
-  PRODUCT_LINK_TOO_LONG,
+  productLinkTooLong,
 } from "../../lib/contracts/common";
 import { isSiteName, typedSite } from "../../lib/domain";
 import { rowIdSchema, ulidSchema } from "../../lib/ids";
@@ -432,7 +432,7 @@ export function denyDomainInput() {
       .trim()
       .min(1, "Enter a domain.")
       // A pasted link is held to the product link's own cap (SA-M17).
-      .max(MAX_PRODUCT_LINK_LENGTH, PRODUCT_LINK_TOO_LONG)
+      .max(MAX_PRODUCT_LINK_LENGTH, productLinkTooLong())
       .refine(
         (value) => isSiteName(typedSite(value)),
         "That isn't a domain or an https link.",
@@ -478,7 +478,7 @@ export function undenyDomainInput() {
  */
 export function takedownRequestInput() {
   return takedownRequestSchema().extend({
-    turnstileToken: turnstileTokenSchema,
+    turnstileToken: turnstileTokenSchema(),
   });
 }
 

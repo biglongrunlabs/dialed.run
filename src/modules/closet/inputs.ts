@@ -119,7 +119,7 @@ function endC(
 }
 
 export function closetSearch(search: Record<string, unknown>): ClosetSearch {
-  const unit = tempUnitSchema.catch("c").parse(search.unit);
+  const unit = tempUnitSchema().catch("c").parse(search.unit);
   const group = groupParam.safeParse(search.group);
   const coverage = coverageParam.safeParse(search.coverage);
   const sort = sortParam.safeParse(search.sort);

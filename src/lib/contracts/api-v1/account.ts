@@ -31,8 +31,8 @@ export function apiAccountSchema() {
 export function apiPreferencesSchema() {
   return z.strictObject({
     units: z.strictObject({
-      temperature: tempUnitSchema,
-      distance: distanceUnitSchema,
+      temperature: tempUnitSchema(),
+      distance: distanceUnitSchema(),
     }),
     timeZone: z.string().max(ZONE_MAX).optional(),
   });

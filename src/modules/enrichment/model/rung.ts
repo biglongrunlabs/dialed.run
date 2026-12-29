@@ -6,7 +6,8 @@ import { pageTextFor } from "./page-text";
 /**
  * The model rung: the one source of composition, filling whatever the
  * declared rungs left blank. It runs on every page when a model is
- * configured, since no declared rung supplies a composition.
+ * configured, since no declared rung supplies a composition; a page that
+ * names another product costs no call (#2289).
  *
  * It never overwrites: `fillBlanksFrom` is the ladder's own rule, so a name
  * or an image the shop declared stays.

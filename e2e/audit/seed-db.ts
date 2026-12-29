@@ -21,7 +21,6 @@ import type { Page } from "@playwright/test";
 import type { BatchItem } from "drizzle-orm/batch";
 import type { DrizzleD1Database } from "drizzle-orm/d1";
 import { and, eq, inArray, like, ne, sql } from "drizzle-orm";
-import { getPlatformProxy } from "wrangler";
 import { z } from "zod";
 
 import { user } from "../../src/db/schema-auth";
@@ -37,8 +36,9 @@ import {
   weatherObservations,
 } from "../../src/db/schema-weather";
 import { nowSeconds } from "../../src/lib/now";
-import { PUBLIC_PHOTOS_ORIGIN } from "../../src/lib/public-photos";
+import { productionPhotosOrigin } from "../../src/lib/public-photos";
 import { withLocalDb } from "../support/local-db";
+import { putPhotos } from "../support/media";
 import {
   deleteWhereLike,
   forecastsAt,
@@ -265,15 +265,17 @@ function photoAt(
  * spec's `page.unrouteAll` leaves it standing.
  */
 export async function servePublicPhotos(page: Page): Promise<void> {
-  await page.context().route(`${PUBLIC_PHOTOS_ORIGIN}/**`, async (route) => {
-    const { pathname } = new URL(route.request().url());
-    const file = `${PUBLIC_DIR}/${path.basename(pathname)}`;
-    await route.fulfill(
-      existsSync(file)
-        ? { contentType: "image/jpeg", path: file }
-        : { status: 404 },
-    );
-  });
+  await page
+    .context()
+    .route(`${productionPhotosOrigin()}/**`, async (route) => {
+      const { pathname } = new URL(route.request().url());
+      const file = `${PUBLIC_DIR}/${path.basename(pathname)}`;
+      await route.fulfill(
+        existsSync(file)
+          ? { contentType: "image/jpeg", path: file }
+          : { status: 404 },
+      );
+    });
 }
 
 /**
@@ -311,16 +313,13 @@ export async function seedAudit(page: Page): Promise<AuditSeed> {
   for (const { key } of seed.publicObjects) {
     writeFileSync(`${PUBLIC_DIR}/${key}`, photoAt(photos, key));
   }
-  const media = await getPlatformProxy<Env>();
-  try {
-    for (const object of seed.objects) {
-      await media.env.MEDIA.put(object.key, photoAt(photos, object.key), {
-        httpMetadata: { contentType: object.contentType },
-      });
-    }
-  } finally {
-    await media.dispose();
-  }
+  await putPhotos(
+    seed.objects.map(({ key, contentType }) => ({
+      key,
+      bytes: new Uint8Array(photoAt(photos, key)),
+      contentType,
+    })),
+  );
   return seed.summary;
 }
 

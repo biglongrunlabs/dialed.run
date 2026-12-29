@@ -122,6 +122,20 @@ describe("the roster", () => {
     expect(screen.getByText("@gearfiend22")).toBeInTheDocument();
   });
 
+  it("describes each Unblock by the runner it is about (#1585)", () => {
+    render(
+      <BlockedRunners
+        viewer={UTC_VIEWER}
+        blocked={[runner(), runner({ userId: "u-2", username: "gearfiend22" })]}
+        unblock={vi.fn()}
+      />,
+    );
+
+    const [first, second] = screen.getAllByRole("button", { name: "Unblock" });
+    expect(first).toHaveAccessibleDescription("@j_holloway");
+    expect(second).toHaveAccessibleDescription("@gearfiend22");
+  });
+
   it("reads the blocked day on the runner's home clock, as every date is (R57·259d, #677)", () => {
     // 1_755_000_000 is Aug 12 at noon UTC, and already Aug 13 at UTC+14.
     render(

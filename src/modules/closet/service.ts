@@ -36,10 +36,11 @@ import type {
   weightSchema,
 } from "../../lib/contracts";
 import { garmentSchema, uiGroupFor } from "../../lib/contracts";
+import { hasRowWhere } from "../../lib/sql/keyed-read";
 import { orSqlNull } from "../../lib/sql/sql-null";
 import { garmentTypesFor } from "../../lib/contracts/garment-fields";
 import type { ProductGender } from "../../lib/contracts/product-genders";
-import { isListedName } from "../../lib/contracts/profanity";
+import { isListedName, listedWords } from "../../lib/contracts/profanity";
 import {
   FIELD_REFUSAL_CODE,
   type FieldRefusalOnTheWire,
@@ -469,7 +470,16 @@ export async function deleteItem(
   userId: string,
   itemId: string,
 ): Promise<void> {
-  await getOwnedItem(db, userId, itemId);
+  // Already deleted, or somebody else's, which it does not say: a retry
+  // whose first answer was lost would otherwise read "Not deleted" for good
+  // (#2275).
+  const isThere = await hasRowWhere(
+    db,
+    wardrobeItems,
+    wardrobeItems.id,
+    ownedItemWhere(userId, itemId),
+  );
+  if (!isThere) return;
   const debt = oweOutbox({ kind: "photo_delete", payload: { userId, itemId } });
   // Through this runner's entries, not by `item_id` alone, so the delete can
   // only reach their own kits.
@@ -1085,10 +1095,11 @@ async function resolvedProduct(
   // the link (`linkTypedGarments`). Nor does a listed word, ever (design 232),
   // in the name as typed or as the product would be made under it.
   // A name the catalogue cannot take ("?") saves as typed too.
+  const listed = listedWords();
   if (
     !isCatalogueName(brand, garment.name) ||
-    isListedName(brand) ||
-    isListedProductName(brand, garment.name) ||
+    isListedName(brand, listed) ||
+    isListedProductName(brand, garment.name, listed) ||
     (await isUnconfirmed(db, createdBy))
   ) {
     return garment;

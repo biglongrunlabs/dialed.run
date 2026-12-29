@@ -1,6 +1,7 @@
-views {
+views '5. Photos and safety' {
   dynamic view deskReviewStory {
     title 'The Desk decides a photo held for review'
+    order 4
 
     include
       operator with {
@@ -77,6 +78,7 @@ views {
 
   dynamic view deskReviewDecision {
     title 'The Desk keeps, removes or quarantines a held photo'
+    order 5
 
     include
       cf.coreDb with {
@@ -103,7 +105,7 @@ views {
         '''
         navigateTo screeningRecovery
       }
-      // source: src/modules/dispatch/scheduled.ts sweepPublicPhotoCopies; src/modules/ops/public-web/public-photos.ts publicPhotoStatus, worldVisibleEntry; src/modules/ops/desk/crons.ts cronRegistry (15 * * * *)
+      // source: src/modules/dispatch/scheduled.ts sweepPublicPhotoCopies; src/modules/ops/public-web/public-photos.ts publicPhoto, worldVisibleEntry; src/modules/ops/desk/crons.ts cronRegistry (15 * * * *)
       cf.app.cronHourly15 -[recovery]-> cf.app.ops.publicWeb.sync 'copies it out within the hour, once it is published and its kit is PUBLIC' {
         notes '''
           **Timing boundary: up to an hour later.** An Approve makes no purge of its own, so the hourly sweep is the path that copies its photo out. It runs after the screening retry in the same firing, so a photo screened there is copied that hour.
@@ -175,6 +177,7 @@ views {
 
   dynamic view deskReviewQuarantine {
     title 'The Desk removes a photo as suspected CSAM and keeps the evidence'
+    order 6
 
     // source: src/modules/feed/moderation/moderation.ts takeDownOf, moderateContent; src/modules/safety/review/components/RemovalDecision.tsx RemovalDecision (Remove as suspected CSAM, onConfirm)
     operator -> cf.app.feed.decideReview 'presses Remove as suspected CSAM, with a reason, and confirms when asked again'
@@ -249,9 +252,12 @@ views {
       '''
     }
   }
+}
 
+views '5. Photos and safety / When a step is lost' {
   dynamic view deskReviewRecovery {
     title 'When a Desk decision on a photo does not land'
+    order 3
 
     include
       cf.coreDb with {

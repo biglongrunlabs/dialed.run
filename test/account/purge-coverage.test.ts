@@ -10,7 +10,7 @@ import * as opsSchema from "../../src/db/schema-ops";
 import * as weatherSchema from "../../src/db/schema-weather";
 import { env, primaryCoreDb } from "../../src/env";
 import {
-  GLOBAL_SUBJECT,
+  globalSubject,
   RATE_LIMIT_KINDS,
 } from "../../src/lib/contracts/rate-limits";
 import type { GaveUpKind } from "../../src/lib/contracts/gave-up";
@@ -941,7 +941,7 @@ describe("the purge's coverage", () => {
       ...groupKeys("runner", stranger),
       ...groupKeys("address", "stranger@example.test"),
       ...groupKeys("visitor", "203.0.113.0/24"),
-      ...groupKeys("global", GLOBAL_SUBJECT),
+      ...groupKeys("global", globalSubject()),
       ...groupKeys("product", product),
     ].toSorted((a, b) => a.localeCompare(b));
     for (const rows of [
@@ -950,7 +950,7 @@ describe("the purge's coverage", () => {
       groupRows("address", address.toLowerCase(), NOW),
       groupRows("address", "stranger@example.test", NOW),
       groupRows("visitor", "203.0.113.0/24", NOW),
-      groupRows("global", GLOBAL_SUBJECT, NOW),
+      groupRows("global", globalSubject(), NOW),
       groupRows("product", product, NOW),
     ]) {
       await core.insert(coreSchema.rateLimits).values(rows);

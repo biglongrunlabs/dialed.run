@@ -1,6 +1,7 @@
-views {
+views '4. The closet and its products' {
   dynamic view enrichmentStory {
     title 'A product link becomes the product\'s specs'
+    order 3
 
     include
       runner with {
@@ -11,7 +12,7 @@ views {
         description 'The products row is the durable marker'
       }
 
-    // source: src/modules/closet/functions.ts createItemFn, updateItemFn, addDraftFn, addFilledDraftsFn; src/modules/closet/drafts/service.ts addDraft, addFilledDrafts, FILLED_ADDS_PER_CALL (10); src/lib/contracts/common.ts productLinkSchema, productLinkProblem, linkProblem, MAX_PRODUCT_LINK_LENGTH (2048), TRACKING_PARAMETERS; src/modules/closet/service.ts createItemWithProduct (keyedItem, then withResolvedProduct), withResolvedProduct, updateItemWithProduct, isCatalogueName, isListedName, isUnconfirmed, assertLinkAllowed, productLinkFor (isDeniedLink), claimSharedRows; src/modules/products/service.ts newRowsFor; src/modules/ops/limits/rate-limit.ts NEW_SHARED_ROWS_PER_RUNNER_PER_DAY (50); src/modules/onboarding/functions.ts nameGarmentFn; src/modules/closet/product-link.ts nameItem, linkedColumns, linkTypedGarments, LINK_BATCH (25), productLinkFor, productLinkHandler; src/modules/account/verification/verification.ts confirmEmail; src/modules/dispatch/scheduled.ts drainProductLinks; src/modules/ops/outbox/outbox.ts OUTBOX_DRAIN_CAPS (5 a firing)
+    // source: src/modules/closet/functions.ts createItemFn, updateItemFn, addDraftFn, addFilledDraftsFn; src/modules/closet/drafts/service.ts addDraft, addFilledDrafts, FILLED_ADDS_PER_CALL (10); src/lib/contracts/common.ts productLinkSchema, productLinkProblem, linkProblem, MAX_PRODUCT_LINK_LENGTH (2048), trackingParameters; src/modules/closet/service.ts createItemWithProduct (keyedItem, then withResolvedProduct), withResolvedProduct, updateItemWithProduct, isCatalogueName, isListedName, isUnconfirmed, assertLinkAllowed, productLinkFor (isDeniedLink), claimSharedRows; src/modules/products/service.ts newRowsFor; src/modules/ops/limits/rate-limit.ts NEW_SHARED_ROWS_PER_RUNNER_PER_DAY (50); src/modules/onboarding/functions.ts nameGarmentFn; src/modules/closet/product-link.ts nameItem, linkedColumns, linkTypedGarments, LINK_BATCH (25), productLinkFor, productLinkHandler; src/modules/account/verification/verification.ts confirmEmail; src/modules/dispatch/scheduled.ts drainProductLinks; src/modules/ops/outbox/outbox.ts OUTBOX_DRAIN_CAPS (5 a firing)
     runner -> cf.app.closet.saveGarment 'saves a garment with a brand, a model and a product link' {
       notes '''
         **Guard: the input parse.** The link must be a web link of at most 2,048 characters, to a shop\'s host and not a dialed.run page. It is kept on https, with known tracking parameters taken off, before anything below runs, and that form is what the steps below compare.
@@ -169,6 +170,7 @@ views {
 
   dynamic view enrichmentExtraction {
     title 'The page is fetched, kept and read'
+    order 4
 
     include
       cf.coreDb with {
@@ -222,15 +224,15 @@ views {
       notes '''
         **Before the ladder runs.** The row is written with no rung yet, so a read that throws leaves a page the retry finds and reads again instead of fetching it again.
 
-        **Not atomic with the write-back.** The rung that read it is set on the row once the model has answered, in its own statement before the write-back. A delivery that fails after it leaves a page with a rung and the product `pending`: the queue\'s retry of the same job still reads that page, but the sweep\'s re-send reads it only within the hour, and past that fetches the page again.
+        **Not atomic with the write-back.** The rung that read it is set on the row once the model has answered, or once the page is set aside without it, in its own statement before the write-back. A delivery that fails after it leaves a page with a rung and the product `pending`: the queue\'s retry of the same job still reads that page, but the sweep\'s re-send reads it only within the hour, and past that fetches the page again.
 
         **If it fails:** the try is failed as a refused fetch\'s is (`failed`, reported, acked, its link recorded as not read), and the stored page is left with no row.
       '''
     }
     // source: src/modules/enrichment/ladder.ts RUNGS, runLadder; src/modules/enrichment/extracted.ts fillBlanksFrom; src/modules/enrichment/model/rung.ts modelPass, pageTextFor; src/modules/enrichment/model/page-text.ts pageTextFor, MAX_CHARS (40,000), MAX_NODE_CHARS (8,000); src/modules/enrichment/model/chat-completions.ts createChatCompletionsModel, TIMEOUT_MS, MAX_ANSWER_TOKENS, UnreadableAnswerError, ModelUnavailableError, bodyOf (MAX_BYTES); src/modules/enrichment/bounds.ts MAX_BYTES (6 MB); src/modules/enrichment/model/from-env.ts extractionModelFromEnv; src/modules/enrichment/consume.ts latestSnapshot, markFailed, processEnrichJob (captureException); src/modules/enrichment/spend-limit.ts claimModelTurn, claimModelCall, MODEL_CALLS_PER_HOUR (200)
-    cf.app.enrichment.consumer -> openai 'asks the model about every page, to fill what its declared data left blank' {
+    cf.app.enrichment.consumer -> openai 'asks the model about a page that may be this product\'s, to fill what its declared data left blank' {
       notes '''
-        **After the page\'s declared data.** The ladder reads JSON-LD first, then Shopify\'s own data, then Open Graph, and each field keeps the first answer. With a model configured, every page is then put to it, and its answer fills only what they left blank. It is the only source of the composition.
+        **After the page\'s declared data.** The ladder reads JSON-LD first, then Shopify\'s own data, then Open Graph, and each field keeps the first answer. A page that names itself and does not agree with the product is set aside there, and the model is not asked. With a model configured, every other page is then put to it, one with no name included, and its answer fills only what they left blank. It is the only source of the composition.
 
         **Bounded.** 200 model calls an hour, shared by everyone, counted before the ladder reads the stored page, a re-read of one included. Over that, the job is acked and the product stays `pending` for the sweep, with the page kept for it: a stored page no rung has read is read on the next try whatever its age. The Desk\'s re-run is not counted. The model is shown at most 40,000 characters of the page\'s text, whole text nodes in order, any one over 8,000 left out; a spec past the cap is never seen. The answer is capped at 4,000 tokens, and a field the contract refuses is dropped, keeping the rest.
 
@@ -283,9 +285,12 @@ views {
       navigateTo enrichmentStory
     }
   }
+}
 
+views '4. The closet and its products / When a step is lost' {
   dynamic view enrichmentRecovery {
     title 'When an enrichment step is lost'
+    order 2
 
     include
       cf.coreDb with {

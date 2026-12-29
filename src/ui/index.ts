@@ -16,6 +16,7 @@ export {
   RECORD_BAR,
   RECORD_PANEL,
   RecordHead,
+  type DeskSubmit,
 } from "./DeskForm";
 export { shortId } from "./short-id";
 export { DeskSplit, RailCard } from "./DeskSplit";

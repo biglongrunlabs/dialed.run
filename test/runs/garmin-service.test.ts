@@ -1,4 +1,4 @@
-import { eq, sql } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
 
 import { imports, runs, userProfiles } from "../../src/db/schema-core";
@@ -452,6 +452,64 @@ describe("importGarminActivity", () => {
 
     expect(again).toEqual(first);
     expect(stub.downloads).toHaveLength(1);
+  });
+
+  it("fetches an activity again when its import failed, in the failed one's place (#2273)", async () => {
+    const userId = newUlid();
+    const stub = garminStub({});
+    const { deps } = importDeps(userId, stub);
+    const press = () =>
+      importGarminActivity(deps(), userId, {
+        activityId: "7",
+        idempotencyKey: newUlid(),
+      });
+    const failed = startedId(await press());
+    // Another activity's failure, and another runner's of this one, are
+    // no part of the press.
+    const other = startedId(
+      await importGarminActivity(deps(), userId, {
+        activityId: "70",
+        idempotencyKey: newUlid(),
+      }),
+    );
+    const theirs = newUlid();
+    const { deps: theirDeps } = importDeps(theirs, stub);
+    const elsewhere = startedId(
+      await importGarminActivity(theirDeps(), theirs, {
+        activityId: "7",
+        idempotencyKey: newUlid(),
+      }),
+    );
+    await primaryCoreDb()
+      .update(imports)
+      .set({ status: "failed" })
+      .where(inArray(imports.id, [failed, other, elsewhere]));
+
+    const again = startedId(await press());
+
+    expect(again).not.toBe(failed);
+    expect(stub.downloads).toHaveLength(4);
+    const rows = await primaryCoreDb()
+      .select({
+        id: imports.id,
+        status: imports.status,
+        activityId: imports.garminActivityId,
+      })
+      .from(imports)
+      .where(inArray(imports.id, [failed, other, elsewhere, again]));
+    const placeOf = ({ id, status, activityId }: (typeof rows)[number]) =>
+      [id, { status, activityId: activityId ?? undefined }] as const;
+    expect(new Map(rows.map((row) => placeOf(row)))).toEqual(
+      new Map([
+        [failed, { status: "failed", activityId: undefined }],
+        [other, { status: "failed", activityId: "70" }],
+        [elsewhere, { status: "failed", activityId: "7" }],
+        [again, { status: "pending", activityId: "7" }],
+      ]),
+    );
+    // On its way now, it answers the next press as any import does.
+    expect(startedId(await press())).toBe(again);
+    expect(stub.downloads).toHaveLength(4);
   });
 
   it("answers a race with the import that won it", async () => {

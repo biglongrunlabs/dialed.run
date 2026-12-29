@@ -22,6 +22,7 @@ import {
   userProfiles,
 } from "../../db/schema-core";
 import { newUlid } from "../../lib/ids";
+import { qualified } from "../../lib/sql/qualified";
 import { orSqlNull } from "../../lib/sql/sql-null";
 import { BELL_NUMBER_CAP } from "./bell-cap";
 import type { BellState } from "./bell-state";
@@ -264,6 +265,11 @@ export async function listNotifications(
       // The follower's handle as it is now, for a follow row's link
       // (R48·131c): a handle changes, and the row's body keeps the old one.
       linkHandle: userProfiles.username,
+      // The run a kit reminder names, while the runner has it (#2303). A
+      // primary-key probe, on those rows alone.
+      runId: sql<
+        string | null
+      >`(case when ${notifications.kind} = 'kit_reminder' then (select ${qualified(runs, runs.id)} from ${runs} where ${qualified(runs, runs.id)} = ${notifications.subjectId} and ${qualified(runs, runs.userId)} = ${userId}) end)`,
     })
     .from(notifications)
     .leftJoin(userProfiles, followerProfile)

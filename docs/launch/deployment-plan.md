@@ -456,7 +456,7 @@ From the first deploy on, every merged security fix is deployed at once
   operator, so the first code is a deployment step, not a migration (a
   code in the repo would be a public way in). A code is `DIAL-` and two
   groups of four (design 225), so pick eight characters from
-  `INVITE_ALPHABET` (`src/lib/contracts/access.ts`), upper case, and
+  `inviteAlphabet` (`src/lib/contracts/access.ts`), upper case, and
   store them with both hyphens, as `normalizeInviteCode` writes a code:
   sign-up refuses any other shape. Run, once:
   `npx wrangler d1 execute dialed-core --remote --command "INSERT INTO invite_codes (id, code, label, max_uses, created_at) VALUES ('owner-seed', 'DIAL-XXXX-XXXX', 'owner', 1, unixepoch())"`.

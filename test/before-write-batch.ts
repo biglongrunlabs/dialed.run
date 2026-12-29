@@ -79,15 +79,30 @@ What runs a prepared statement: D1's four ways to send one.
 const SENDS = new Set<string | symbol>(["all", "raw", "run", "first"]);
 
 /**
+ * The real statement behind each of `sentAfter`'s, which is what D1's own
+ * `batch` has to be handed.
+ */
+const behind = new WeakMap<D1PreparedStatement, D1PreparedStatement>();
+
+/**
+The statement `sentAfter` was given or bound, or nothing for any other.
+*/
+export function statementBehind(
+  statement: D1PreparedStatement,
+): D1PreparedStatement | undefined {
+  return behind.get(statement);
+}
+
+/**
  * `statement`, and every one bound from it, sending only after `gate`.
  * A proxy, since D1's statements are the runtime's own objects: each
  * method runs on the real statement.
  */
-function sentAfter(
+export function sentAfter(
   statement: D1PreparedStatement,
   gate: () => Promise<unknown>,
 ): D1PreparedStatement {
-  return new Proxy(statement, {
+  const gated = new Proxy(statement, {
     get(target, key) {
       const value: unknown = Reflect.get(target, key);
       if (typeof value !== "function") return value;
@@ -108,6 +123,8 @@ function sentAfter(
       };
     },
   });
+  behind.set(gated, statement);
+  return gated;
 }
 
 /**

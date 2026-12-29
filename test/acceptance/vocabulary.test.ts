@@ -56,7 +56,9 @@ describe("the DSL's vocabulary", () => {
   });
 
   it("has the per-item flags", () => {
-    expectTypeOf<ItemFlag>().toEqualTypeOf<z.infer<typeof itemFlagSchema>>();
+    expectTypeOf<ItemFlag>().toEqualTypeOf<
+      z.infer<ReturnType<typeof itemFlagSchema>>
+    >();
   });
 
   it("has the condition classes", () => {

@@ -9,17 +9,19 @@ import { listUpTo, textUpTo } from "../sized";
 
 /** UI: +2 "always freezing" … −2 "sweating in a t-shirt at 40°".
  *  Degree mapping (code, not DB): level × 2.2 °C. */
-export const thermalLevelSchema = z
-  .number({
-    // Error copy lives in the schema (§Forms & failure), and this one is
-    // load-bearing: O1 submits `Number(undefined)` when nobody has picked,
-    // so without a message a runner who taps straight past the question is
-    // told "expected number, received nan".
-    error: "Pick the one that sounds most like you.",
-  })
-  .int()
-  .min(-2)
-  .max(2);
+export function thermalLevelSchema() {
+  return z
+    .number({
+      // Error copy lives in the schema (§Forms & failure), and this one is
+      // load-bearing: O1 submits `Number(undefined)` when nobody has picked,
+      // so without a message a runner who taps straight past the question is
+      // told "expected number, received nan".
+      error: "Pick the one that sounds most like you.",
+    })
+    .int()
+    .min(-2)
+    .max(2);
+}
 
 /**
  * Positive means runs cold: +2 is "Always freezing", someone who needs more
@@ -80,11 +82,15 @@ export type ThermalLevel = ThermalAnswer["value"];
  * stores SI regardless (`temp_c`, `distance_m`). `unit-contract.test.ts`
  * pins both against the columns.
  */
-export const tempUnitSchema = z.enum(["f", "c"]);
-export type TempUnit = z.infer<typeof tempUnitSchema>;
+export function tempUnitSchema() {
+  return z.enum(["f", "c"]);
+}
+export type TempUnit = z.infer<ReturnType<typeof tempUnitSchema>>;
 
-export const distanceUnitSchema = z.enum(["mi", "km"]);
-export type DistanceUnit = z.infer<typeof distanceUnitSchema>;
+export function distanceUnitSchema() {
+  return z.enum(["mi", "km"]);
+}
+export type DistanceUnit = z.infer<ReturnType<typeof distanceUnitSchema>>;
 
 /**
  * U1 › Display › Theme (R48·133): follow the system, or pin one ground.
@@ -94,8 +100,10 @@ export type DistanceUnit = z.infer<typeof distanceUnitSchema>;
  * values from this tuple (`db/schema-core.ts`), and the schema is built on it.
  */
 export const THEME_CHOICES = ["system", "light", "dark"] as const;
-export const themeChoiceSchema = z.enum(THEME_CHOICES);
-export type ThemeChoice = z.infer<typeof themeChoiceSchema>;
+export function themeChoiceSchema() {
+  return z.enum(THEME_CHOICES);
+}
+export type ThemeChoice = z.infer<ReturnType<typeof themeChoiceSchema>>;
 
 /**
  * What the app shows when a person has not chosen. O1 offers a guess from
@@ -107,8 +115,18 @@ export interface Units {
   distance: DistanceUnit;
 }
 
-export const defaultUnits: Readonly<Units> = { temp: "f", distance: "mi" };
+export function defaultUnits(): Readonly<Units> {
+  return { temp: "f", distance: "mi" };
+}
 export const CALL_VERDICT_THRESHOLD = 15;
+
+/**
+ * How soon a runner's runs leave the guides once totals are off, as copy
+ * says it. The privacy policy promises the same (`test/account/legal.test.ts`).
+ */
+export function guidesRebuiltWithin() {
+  return "within a month";
+}
 
 /**
  * How many verdicts in one 5°C band before the ladder calls it covered:
@@ -152,17 +170,21 @@ export function coverageOfVerdicts(verdicts: number): VerdictCoverage {
 const TAP_KEYS_MAX = 1000;
 const TAP_KEY_MAX = 64;
 
-export const tapListSelectionSchema = z.object({
-  // The message is what a zero-tap "Next" says, and it names the way out:
-  // O3 is skippable, and design's rule is that Next is live from the first
-  // tap. A `disabled` button is how that is usually drawn and is forbidden
-  // by §Forms & failure — it drops focus and announces nothing — so the
-  // sentence does the job the grey button was drawn to do, out loud.
-  keys: listUpTo(textUpTo(TAP_KEY_MAX), TAP_KEYS_MAX).min(1, {
-    error: "Tap what you own, or skip for now.",
-  }),
-  // One per press (law 8b; #1407, design 325), each tapped piece keyed by
-  // it and its own tap key, so a late copy makes no piece twice.
-  idempotencyKey: ulidSchema,
-});
-export type TapListSelection = z.infer<typeof tapListSelectionSchema>;
+export function tapListSelectionSchema() {
+  return z.object({
+    // The message is what a zero-tap "Next" says, and it names the way out:
+    // O3 is skippable, and design's rule is that Next is live from the first
+    // tap. A `disabled` button is how that is usually drawn and is forbidden
+    // by §Forms & failure — it drops focus and announces nothing — so the
+    // sentence does the job the grey button was drawn to do, out loud.
+    keys: listUpTo(textUpTo(TAP_KEY_MAX), TAP_KEYS_MAX).min(1, {
+      error: "Tap what you own, or skip for now.",
+    }),
+    // One per press (law 8b; #1407, design 325), each tapped piece keyed by
+    // it and its own tap key, so a late copy makes no piece twice.
+    idempotencyKey: ulidSchema,
+  });
+}
+export type TapListSelection = z.infer<
+  ReturnType<typeof tapListSelectionSchema>
+>;

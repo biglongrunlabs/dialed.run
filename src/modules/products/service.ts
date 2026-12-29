@@ -652,7 +652,7 @@ function parseParts(raw: string | null): readonly FabricPart[] {
     // No null guard: `String(null)` is `"null"`, which parses to `null`,
     // which the schema rejects, so a guard would be a branch no test sees.
     const parsed: unknown = JSON.parse(String(raw));
-    const result = fabricPartsSchema.safeParse(parsed);
+    const result = fabricPartsSchema().safeParse(parsed);
     return result.success ? result.data : [];
   } catch {
     return [];

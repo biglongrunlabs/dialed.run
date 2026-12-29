@@ -9,6 +9,7 @@ import {
   products,
 } from "../../../db/schema-core";
 import {
+  extractedProductSchema,
   productLinkSchema,
   type ExtractedProduct,
 } from "../../../lib/contracts";
@@ -38,6 +39,16 @@ What a link's read gives F or a draft now: its state and the fields it fills.
 export interface StartingValues {
   state: ReadState;
   values: LinkFill;
+}
+
+/**
+ * What a draft's read gives it now, and whether it is still owed: its row
+ * is `pending`, however long ago it was claimed (design 480). Past the
+ * deadline F stops waiting, so `state` says the read missed, while the
+ * queue or the hourly sweep still brings its answer.
+ */
+export interface ReadFill extends StartingValues {
+  isOwed: boolean;
 }
 
 /**
@@ -94,7 +105,7 @@ export async function readProductLink(
   now = nowSeconds(),
 ): Promise<LinkRead> {
   try {
-    const link = productLinkSchema.safeParse(url);
+    const link = productLinkSchema().safeParse(url);
     if (!link.success) return { state: "unread", reason: "not-a-link" };
     if (await deps.isDenied(link.data)) {
       return { state: "unread", reason: "denied" };
@@ -224,7 +235,7 @@ async function answerOf(
   now: number,
 ): Promise<StartingValues> {
   const hits = await productHitsOf(db, productIdsOf([row]));
-  return answerFor(row, hits, now);
+  return answerFor(row, { hits, extraction: extractedProductSchema() }, now);
 }
 
 /**
@@ -237,7 +248,10 @@ export async function startingValuesFor(
   now = nowSeconds(),
 ): Promise<StartingValues> {
   const many = await startingValuesForMany(db, [readId], now);
-  return many.get(readId) ?? { state: "missed", values: {} };
+  const fill = many.get(readId);
+  return fill === undefined
+    ? { state: "missed", values: {} }
+    : { state: fill.state, values: fill.values };
 }
 
 /**
@@ -248,7 +262,7 @@ export async function startingValuesForMany(
   db: Db,
   readIds: readonly string[],
   now = nowSeconds(),
-): Promise<Map<string, StartingValues>> {
+): Promise<Map<string, ReadFill>> {
   const ids = [...new Set(readIds)];
   const rows = await readInChunks(ids, (chunk) =>
     db.select().from(linkReads).where(inArray(linkReads.id, chunk)),
@@ -260,12 +274,17 @@ async function valuesOfRows(
   db: Db,
   rows: readonly ReadRow[],
   now: number,
-): Promise<Map<string, StartingValues>> {
+): Promise<Map<string, ReadFill>> {
   const hits = await productHitsOf(db, productIdsOf(rows));
+  // One schema for the page of reads, not one a read (design 373).
+  const extraction = extractedProductSchema();
   return new Map(
-    rows.map((row): [string, StartingValues] => [
+    rows.map((row): [string, ReadFill] => [
       row.id,
-      answerFor(row, hits, now),
+      {
+        ...answerFor(row, { hits, extraction }, now),
+        isOwed: row.status === "pending",
+      },
     ]),
   );
 }
@@ -288,6 +307,14 @@ interface ProductHit {
 }
 
 /**
+What every answer of one batch shares.
+*/
+interface AnswerParts {
+  readonly hits: ReadonlyMap<string, ProductHit>;
+  readonly extraction: ReturnType<typeof extractedProductSchema>;
+}
+
+/**
  * One read's answer, from the products its batch found. A read that names
  * no product looks up `"null"`, which no id is.
  *
@@ -306,13 +333,13 @@ interface ProductHit {
  */
 function answerFor(
   row: ReadRow,
-  hits: ReadonlyMap<string, ProductHit>,
+  { hits, extraction }: AnswerParts,
   now: number,
 ): StartingValues {
   const hit = hits.get(String(row.productId));
   const product =
     hit === undefined || isSetAside(row, hit) ? undefined : hit.facts;
-  const extracted = storedExtraction(row.extracted);
+  const extracted = storedExtraction(row.extracted, extraction);
   const values =
     product === undefined
       ? fillFromExtracted(extracted)

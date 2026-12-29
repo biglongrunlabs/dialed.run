@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { rateLimits } from "../../src/db/schema-core";
 import { primaryCoreDb } from "../../src/env";
 import {
-  GLOBAL_SUBJECT,
+  globalSubject,
   RATE_LIMIT_KINDS,
   RATE_LIMIT_KINDS_BY_SUBJECT,
   SEND_LIMIT_KINDS,
@@ -84,7 +84,7 @@ describe("the rate-limit kinds", () => {
     await countLimit(db, "access-confirm-to", "someone@example.test", NOW);
     await isWithinRateLimit(db, "correction-runner", runner, 20, 86_400, NOW);
     await isWithinRateLimit(db, "strava-connect-runner", runner, 5, 3600, NOW);
-    await claimLimit(db, "google-start", GLOBAL_SUBJECT, NOW);
+    await claimLimit(db, "google-start", globalSubject(), NOW);
     await claimLimit(db, "shared-row-runner", runner, NOW);
     await createManualRun(db, runner, {
       title: "Morning run",
@@ -116,7 +116,7 @@ describe("the rate-limit kinds", () => {
       ...groupKeys("address", "someone@example.test"),
       ...groupKeys("visitor", "2001:db8:1:2::/64"),
       ...groupKeys("runner", runner),
-      ...groupKeys("global", GLOBAL_SUBJECT),
+      ...groupKeys("global", globalSubject()),
       ...groupKeys("product", product),
     ];
     expect(await countedKeys(db)).toStrictEqual(
@@ -140,6 +140,6 @@ describe("the rate-limit kinds", () => {
       "access",
       "takedown",
     ]);
-    expect(GLOBAL_SUBJECT).toBe("global");
+    expect(globalSubject()).toBe("global");
   });
 });

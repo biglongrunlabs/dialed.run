@@ -51,7 +51,7 @@ export const FIELD_GUIDE = {
   category: PRODUCTION_GUIDE.categoryHint,
 };
 
-export const evalProductSchema = extractedProductSchema
+export const evalProductSchema = extractedProductSchema()
   .omit({
     imageUrl: true,
     categoryHint: true,

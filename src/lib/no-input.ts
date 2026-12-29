@@ -9,4 +9,6 @@ import { z } from "zod";
  * `test/architecture/post-functions-take-input.test.ts` holds every POST
  * function to having a validator.
  */
-export const noInput = z.object({});
+export function noInput() {
+  return z.object({});
+}

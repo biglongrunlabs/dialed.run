@@ -37,8 +37,8 @@ import {
 import type {
   LinkFill,
   LinkRead,
+  ReadFill,
   ReadState,
-  StartingValues,
 } from "../../enrichment/link-reads";
 import { linesOf, OPEN_DRAFTS_CAP } from "./lines";
 
@@ -61,7 +61,7 @@ export interface DraftReads {
   readonly fills: (
     readIds: readonly string[],
     now: number,
-  ) => Promise<ReadonlyMap<string, StartingValues>>;
+  ) => Promise<ReadonlyMap<string, ReadFill>>;
 }
 
 /**
@@ -255,7 +255,8 @@ export async function readWaitingDrafts(
 
 /**
  * A draft's state on the list (390.4): FILLED when its read is done and
- * its fill is a whole garment with a type, READING while its read is out,
+ * its fill is a whole garment with a type, READING while its read is owed
+ * (its row is `pending`, past the two-minute deadline too; design 480),
  * NEEDS YOU otherwise: no read, a read that missed, a fill the runner has
  * to finish, or a link denied since it was read, which F's save refuses.
  */
@@ -266,8 +267,9 @@ export interface DraftRow {
   readonly url: string;
   /**
    * Its read, and the read's own state, which opens F with the right
-   * tags and its poll while READING. None for a draft unread, whose F
-   * opens with the miss band, or the no-reads band under `readsBackAt`.
+   * tags and its poll while `pending`; a READING draft past its two minutes
+   * opens as a miss. None for a draft unread, whose F opens with the miss
+   * band, or the no-reads band under `readsBackAt`.
    */
   readonly read?: Readonly<{ id: string; state: ReadState }>;
   readonly state: DraftState;
@@ -323,7 +325,7 @@ export async function listDrafts(
   }
   const [fills, denied] = await Promise.all([
     readIds.length === 0
-      ? new Map<string, StartingValues>()
+      ? new Map<string, ReadFill>()
       : reads.fills(readIds, now),
     deniedLinksOf(
       db,
@@ -353,7 +355,7 @@ export async function draftCount(db: Db, userId: string): Promise<number> {
   return db.$count(closetDrafts, eq(closetDrafts.userId, userId));
 }
 
-type FoundRead = Readonly<{ id: string; fill: StartingValues }>;
+type FoundRead = Readonly<{ id: string; fill: ReadFill }>;
 
 function stateOf(
   url: string,
@@ -363,7 +365,7 @@ function stateOf(
   if (found === undefined) return { state: "needs-you", values: {} };
   const { fill } = found;
   const read = { id: found.id, state: fill.state };
-  if (fill.state === "pending") {
+  if (fill.isOwed) {
     return { state: "reading", values: fill.values, read };
   }
   // FILLED is "category and type known" (390.4), on a fill that is a

@@ -30,7 +30,8 @@ interface LandingCopy {
   readonly tone: "done" | "expired";
   readonly heading: string;
   readonly body: string;
-  readonly action: "feed" | "home" | "log-in" | "log-in-to-feed";
+  readonly action:
+    "feed" | "home" | "log-in" | "log-in-to-change" | "log-in-to-feed";
   /**
   The address log-in's field is filled with: only "Email confirmed"'s,
   signed out (Design 381).
@@ -83,7 +84,7 @@ export function landingCopy(
         tone: "expired",
         heading: "That link has expired",
         body: "Links expire after 24 hours, and a newer one replaces the old. Log in to ask for another.",
-        action: "log-in",
+        action: landing.purpose === "change" ? "log-in-to-change" : "log-in",
       };
     }
   }
@@ -124,6 +125,19 @@ function LandingAction({
         <Link
           to="/auth/login"
           search={{ redirect: "/account/check-email" }}
+          className={ACTION_CLASS}
+        >
+          Log in to resend
+        </Link>
+      );
+    }
+    case "log-in-to-change": {
+      // The change is asked for again where it was: Au4 would write to the
+      // old address (#2287).
+      return (
+        <Link
+          to="/auth/login"
+          search={{ redirect: "/account/email" }}
           className={ACTION_CLASS}
         >
           Log in to resend

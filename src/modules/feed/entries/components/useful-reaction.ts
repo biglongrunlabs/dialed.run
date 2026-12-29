@@ -37,14 +37,28 @@ export function useUsefulReaction({
   viewerHasReacted,
   setUseful,
 }: UsefulReactionInput) {
-  const [useful, setState] = useState({
-    count: usefulCount,
-    reacted: viewerHasReacted,
-  });
+  // What the server answered a press with, over what the page had read by
+  // then. It stands until the page reads something else: a card kept from
+  // before a press on the run's own page showed the old count for good,
+  // since the fresh read never reached it (#2276).
+  const [answer, setAnswer] = useState<{
+    over: { count: number; reacted: boolean };
+    now: { count: number; reacted: boolean };
+  }>();
+  const read = { count: usefulCount, reacted: viewerHasReacted };
+  const isAnswerCurrent =
+    answer?.over.count === read.count && answer.over.reacted === read.reacted;
+  // Dropped, not only passed over: a later read that happens to match what
+  // it answered over would bring it back.
+  if (answer !== undefined && !isAnswerCurrent) setAnswer(undefined);
+  const useful = isAnswerCurrent ? answer.now : read;
   const markUseful = useControlAction({
     action: async (isUseful: boolean) => {
       const result = await setUseful({ data: { entryId, useful: isUseful } });
-      setState({ count: result.count, reacted: result.useful });
+      setAnswer({
+        over: read,
+        now: { count: result.count, reacted: result.useful },
+      });
     },
     kicker: useful.reacted ? "Still marked" : "Not marked",
     confirmTrigger: "useful",

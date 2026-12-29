@@ -36,7 +36,7 @@ export const pageFactsSchema = z.object({
   categoryHint: z.string().optional(),
   type: z.string().optional(),
   composition: z.string().optional(),
-  codes: z.array(productCodeSchema),
+  codes: z.array(productCodeSchema()),
 });
 export type PageFacts = z.infer<typeof pageFactsSchema>;
 

@@ -104,6 +104,113 @@ test("checks a state a spec only asserts on, once its expect passes (R-189)", as
   expect(a11y.findings().map((finding) => finding.rule)).toContain("image-alt");
 });
 
+/*
+ * #1585: one of each name that tells a listener too little. Around them,
+ * what must pass: the same name described apart (by an image, by words not heard),
+ * two links to one page, a verb in a titled dialog, a copy that is hidden
+ * or on its way out, and the names left alone on purpose.
+ */
+const NAMES = `<!doctype html>
+<html lang="en"><head><title>Names</title>
+<style>button, a { display: inline-block; min-width: 44px; min-height: 44px }</style>
+</head>
+<body><main>
+  <h1>Names</h1>
+  <ul>
+    <li>Ann <button class="ann">Send</button></li>
+    <li>Bo <button class="bo">Send</button></li>
+  </ul>
+  <button class="alone">Retire</button>
+  <p id="cap">Cap</p><button aria-describedby="cap">Remove</button>
+  <span hidden id="vest">Vest</span><button aria-describedby="vest">Remove</button>
+  <img id="sock" src="/x.png" alt="Sock"><button aria-describedby="sock">Remove</button>
+  <p id="belt" aria-hidden="true">Belt</p><button aria-describedby="belt">Remove</button>
+  <a href="/closet?from=bar">Closet</a> <a href="/closet">Closet</a>
+  <dialog open aria-label="Delete this run?"><button>Delete</button></dialog>
+  <button>Pick</button><button style="display:none">Pick</button>
+  <span inert><button>Pick</button></span>
+  <button>Log a run</button> <a href="/runs/new">Log a run</a>
+</main></body></html>`;
+
+async function nameFindings(
+  page: Page,
+  a11y: A11y,
+  body: string,
+): Promise<string[]> {
+  await page.route(`**${PROBE}`, (route) =>
+    route.fulfill({ contentType: "text/html", body }),
+  );
+  await page.goto(PROBE);
+  await a11y.checkNow();
+  return a11y.findings().map((finding) => `${finding.rule} ${finding.node}`);
+}
+
+test("names two controls that are heard the same, and a verb alone (#1585)", async ({
+  page,
+  a11y,
+}) => {
+  expect(await nameFindings(page, a11y, NAMES)).toStrictEqual([
+    'shared-name "Send" button.ann',
+    'bare-verb "Retire" button.alone',
+  ]);
+});
+
+test("a name behind an open modal is not heard with those in it (#1585)", async ({
+  page,
+  a11y,
+}) => {
+  const body = NAMES.replace(
+    "</main>",
+    `</main><dialog class="top" aria-label="Send it?"><button>Send</button></dialog>
+    <script>document.querySelector(".top").showModal();</script>`,
+  );
+  expect(await nameFindings(page, a11y, body)).toStrictEqual([]);
+});
+
+/**
+ * Takes the probe's `<body>` away, and puts it back `forMs` later: a
+ * document a navigation has just committed has none until it is parsed.
+ */
+async function withoutBody(page: Page, forMs: number): Promise<void> {
+  await page.evaluate((ms) => {
+    const { document } = globalThis;
+    const { body } = document;
+    body.remove();
+    globalThis.setTimeout(() => {
+      document.body = body;
+    }, ms);
+  }, forMs);
+}
+
+test("a check waits for a page that has no body yet", async ({
+  page,
+  a11y,
+}) => {
+  await page.route(`**${PROBE}`, (route) =>
+    route.fulfill({ contentType: "text/html", body: PLANTED }),
+  );
+  await page.goto(PROBE);
+  await withoutBody(page, 500);
+  await a11y.checkNow();
+
+  expect(a11y.errors()).toStrictEqual([]);
+  expect(a11y.findings().map((finding) => finding.rule)).toContain("image-alt");
+});
+
+test("a page that never gets a body is an error, not a pass", async ({
+  page,
+  a11y,
+}) => {
+  await page.route(`**${PROBE}`, (route) =>
+    route.fulfill({ contentType: "text/html", body: PLANTED }),
+  );
+  await page.goto(PROBE);
+  await withoutBody(page, 8000);
+  await a11y.checkNow();
+
+  expect(a11y.errors()).toStrictEqual(["Error: the page has no body"]);
+});
+
 /**
  * Step 2's rules: what the end-of-test walk and reflow check report.
  */

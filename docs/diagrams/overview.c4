@@ -1,17 +1,43 @@
-views {
+// The site opens here (likec4.config.json). A folder's number and a view's
+// `order` make the reading order; skill `architecture-diagrams` says how a new
+// view picks its place, and test/architecture/diagram-order.node.test.ts holds
+// every view to having one.
+views '1. Start here' {
   // What a new element joins is a choice: each view names what it includes.
   view index {
     title 'dialed.run: system context'
+    order 1
+    description '''
+      dialed.run is where a runner logs a run, says what they wore and how it felt, and shares it. This view is the whole system: the people, the app on Cloudflare, and every service it calls.
+
+      Read the rest in this order, the most critical first:
+
+      1. **Start here**: this view, then [[view:platform]] [[view:modules]]
+      2. **A runner logs a run**, the app\'s main journey and the way into the flows behind it: [[view:logRunStory]]
+      3. **A runner\'s core flows**: [[view:importStory]] [[view:weatherStory]] [[view:followingStory]] [[view:consensusStory]]
+      4. **The closet and its products**: [[view:linkReadStory]] [[view:enrichmentStory]] [[view:linkOutStory]]
+      5. **Photos and safety**: [[view:screeningStory]] [[view:publicPhotosStory]] [[view:deskReviewStory]] [[view:removalStory]] [[view:copyrightHoldStory]]
+      6. **The runner\'s account and data**: [[view:exportStory]] [[view:deletionStory]] [[view:deletionLinkStory]] [[view:deletionForAge]] [[view:readApiStory]]
+      7. **How work survives failure**, the pattern the other flows rely on: [[view:outboxStory]]
+
+      A flow\'s steps link to its smaller parts and to what happens when a step is lost. The back arrow at the top returns to where you were, and the title beside it opens the menu of every view.
+    '''
     include *
+    include
+      runner with {
+        navigateTo logRunStory
+      }
   }
 
   view platform of cf {
     title 'Inside Cloudflare'
+    order 2
     include cf.*
   }
 
   view modules of cf.app {
     title 'The modules and what each one\'s service code imports'
+    order 3
     description '''
       Four modules meet nearly every other one, and their arrows would bury the rest, so the map leaves them out: dispatch, the queue and cron handlers, which imports the modules whose work it runs; email, which every module that sends mail imports; and the arrows into ops and safety, which most modules import. For all of one module\'s arrows, hover it, browse its relationships and set the scope to Global.
     '''

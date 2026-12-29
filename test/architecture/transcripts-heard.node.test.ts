@@ -3,7 +3,7 @@
  * 2026-12-08 and 2026-12-10 on #1639). Each file under `e2e/transcripts/`
  * is what Guidepup's virtual reader says on a test's last screen, one
  * phrase a line, normalized by `e2e/support/a11y-transcript.ts` (`#` for
- * digits). Four problems the screen-reader audit fixed by hand are
+ * digits). Five problems the screen-reader audits fixed by hand are
  * checked here so they cannot come back unnoticed:
  *
  * 1. **No glyph heard**: a "·", "›", "▾" or "✓", or a "+" said as a word
@@ -17,6 +17,9 @@
  *    with the sheet (a reader artifact, skill `a11y-judgment`), but
  *    `Sheet` titles itself with an h2, so a sheet adds no h1 and the
  *    count needs no carve-out.
+ * 5. **No sentence heard twice**: what the status region says is not also
+ *    a line of its own (#1123, #1856). A control described by the status
+ *    sentence is not a repeat: its line starts with its role and name.
  *
  * Each rule reports every transcript and line at once, not the first.
  * In the `node` project because it reads the transcripts from disk.
@@ -26,13 +29,18 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
+import { DRAWN_GLYPH } from "./drawn-glyphs";
+
 const TRANSCRIPTS = "e2e/transcripts";
 
 /**
  * A glyph drawn for the eye, or a "+" standing alone as a word ("+ Add").
  * A "+" before a number ("+#", a verdict) is a sign, not a word.
  */
-const GLYPH = /[·›▾✓]|(?:^|\s)\+(?=\s|$)/u;
+const GLYPH = new RegExp(
+  String.raw`${DRAWN_GLYPH.source}|(?:^|\s)\+(?=\s|$)`,
+  "u",
+);
 
 /**
  * A unit mark with no number before it. "°F" and "°C" start with "°".
@@ -97,6 +105,68 @@ function currentItemsOverOne(lines: readonly string[]): readonly number[] {
 
 function h1Lines(lines: readonly string[]): readonly number[] {
   return linesMatching(lines, H1);
+}
+
+const STATUS_START = /^status(?:,|$)/u;
+const STATUS_END = /^end of status(?:,|$)/u;
+
+/**
+ * The fewest words that make part of what a region says a sentence, rather
+ * than a name or a measure two places may share ("# to # degrees" is two: a "#" is a digit).
+ */
+const SENTENCE_WORDS = 4;
+
+/**
+A line for comparing: its case and final period aside.
+*/
+function plain(line: string): string {
+  return line.toLowerCase().replace(/\.$/u, "");
+}
+
+/**
+ * Each status region that says something, from its start to its end. An
+ * empty one is a "status" line alone: the reader closes only a region it
+ * found words in.
+ */
+function statusRegions(
+  lines: readonly string[],
+): readonly Readonly<{ said: string; from: number; to: number }>[] {
+  const edges = lines
+    .map((line, at) => ({ line, at }))
+    .filter(({ line }) => STATUS_START.test(line) || STATUS_END.test(line));
+  return edges
+    .map(({ line, at }, index) => ({ line, from: at, end: edges[index + 1] }))
+    .filter(
+      ({ line, end }) =>
+        STATUS_START.test(line) &&
+        end !== undefined &&
+        STATUS_END.test(end.line),
+    )
+    .map(({ from, end }) => {
+      const to = end?.at ?? from;
+      return { said: plain(lines.slice(from + 1, to).join(" ")), from, to };
+    });
+}
+
+/**
+ * Every line outside a status region that says all the region does, or a
+ * sentence of it.
+ */
+function heardTwice(lines: readonly string[]): readonly number[] {
+  const regions = statusRegions(lines);
+  return lines
+    .map((line, index) => {
+      const sentence = plain(line);
+      const words = sentence.match(/\p{L}\S*/gu) ?? [];
+      const isSentence = words.length >= SENTENCE_WORDS;
+      const isRepeat = regions.some(
+        ({ said, from, to }) =>
+          (index < from || index > to) &&
+          (said === sentence || (isSentence && said.includes(sentence))),
+      );
+      return isRepeat ? index + 1 : 0;
+    })
+    .filter((number) => number > 0);
 }
 
 interface Transcript {
@@ -190,6 +260,65 @@ describe("the rules, on samples", () => {
   });
 });
 
+describe("a sentence the status region says", () => {
+  const status = [
+    "status",
+    "Not found yet. Couldn't look that up.",
+    "end of status",
+  ];
+
+  it("is not heard again, whole or in part, whatever its case or period", () => {
+    expect(
+      heardTwice([
+        "Couldn't look that up.",
+        ...status,
+        "not found yet. couldn't look that up",
+        "heading, City, level 1",
+      ]),
+    ).toEqual([1, 5]);
+  });
+
+  it("is compared with every region, but not past an empty one", () => {
+    expect(
+      heardTwice([
+        ...status,
+        "status",
+        "We sent you a link.",
+        "status, Codes",
+        "We sent you a link. It works once.",
+        "end of status, Codes",
+        "status",
+        "Pick one of these cities.",
+        "Pick one of these cities.",
+      ]),
+    ).toEqual([5]);
+  });
+
+  it("is not heard again however short, when it is all the region says", () => {
+    expect(
+      heardTwice([
+        "Account closed",
+        "status",
+        "Account closed.",
+        "end of status",
+      ]),
+    ).toEqual([1]);
+  });
+
+  it("may describe a button, share a short phrase or a measure", () => {
+    expect(
+      heardTwice([
+        "status",
+        "Couldn't look that up. It feels # to # degrees.",
+        "end of status",
+        "button, Try again, Couldn't look that up.",
+        "Look that up",
+        "# to # degrees",
+      ]),
+    ).toEqual([]);
+  });
+});
+
 describe("every transcript", () => {
   const all = transcripts();
 
@@ -209,6 +338,11 @@ describe("every transcript", () => {
     expect(
       all.flatMap((t) => located(t, currentItemsOverOne(t.lines))),
     ).toEqual([]);
+  });
+
+  it("hears no sentence of the status region twice", () => {
+    expect(all.some((t) => statusRegions(t.lines).length > 0)).toBe(true);
+    expect(all.flatMap((t) => located(t, heardTwice(t.lines)))).toEqual([]);
   });
 
   it("hears exactly one h1", () => {

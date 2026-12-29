@@ -2,11 +2,11 @@
  * FIT parser (102 §3): `@garmin/fitsdk` is pure JS and Workers-compatible
  * (verified by test/runs/parsers.test.ts running it in the workers pool).
  * The session message carries duration/distance independent of GPS, so a
- * treadmill FIT file (no start position) naturally parses as `indoor` with
+ * treadmill FIT file (no position anywhere) naturally parses as `indoor` with
  * real duration/distance — no separate code path needed.
  */
 import { Decoder, Profile, Stream, Utils } from "@garmin/fitsdk";
-import type { MesgDefinition } from "@garmin/fitsdk";
+import type { MesgDefinition, RecordMesg } from "@garmin/fitsdk";
 
 import { rpeSchema, runDraftSchema } from "../../../lib/contracts";
 import type { RunDraft, RunSource } from "../../../lib/contracts";
@@ -34,7 +34,7 @@ failing a file that is otherwise a good run.
 */
 export function rpeFrom(workoutRpe: unknown): number | undefined {
   if (typeof workoutRpe !== "number") return undefined;
-  const rating = rpeSchema.safeParse(Math.round(workoutRpe / 10));
+  const rating = rpeSchema().safeParse(Math.round(workoutRpe / 10));
   return rating.success ? rating.data : undefined;
 }
 
@@ -142,7 +142,7 @@ export function fitReadLimits(
 
 /**
  * What the decoder is asked to leave undone (SA-L23). The parser reads the
- * session's own numbers and nothing else, so the conversions the decoder
+ * session's own numbers, and the records' places when it has none, so the conversions the decoder
  * would make on every message of the file (sub-fields and components
  * expanded, types named, timestamps made into `Date`s, heart rates merged
  * into records) are work and memory nothing reads. `toDate` takes the raw
@@ -156,6 +156,32 @@ export const FIT_READ_OPTIONS = {
   convertDateTimesToDates: false,
   mergeHeartRates: false,
 } as const;
+
+interface Position {
+  lat: number;
+  lng: number;
+}
+
+function positionFrom(lat: unknown, long: unknown): Position | undefined {
+  return typeof lat === "number" && typeof long === "number"
+    ? { lat: lat * SEMICIRCLE_TO_DEGREES, lng: long * SEMICIRCLE_TO_DEGREES }
+    : undefined;
+}
+
+/**
+ * The first place the watch recorded. A run started before the watch had
+ * a GPS fix has no start position of its own, and is still an outdoor run
+ * (#2273). A treadmill's records carry no place at all.
+ */
+function firstFix(
+  records: readonly RecordMesg[] | undefined,
+): Position | undefined {
+  const fix = records?.find(
+    (record) =>
+      positionFrom(record.positionLat, record.positionLong) !== undefined,
+  );
+  return positionFrom(fix?.positionLat, fix?.positionLong);
+}
 
 export const fitSource: RunSource = {
   kind: "fit",
@@ -208,15 +234,9 @@ export const fitSource: RunSource = {
       );
     }
 
-    const { startPositionLat, startPositionLong } = session;
     const startPosition =
-      typeof startPositionLat === "number" &&
-      typeof startPositionLong === "number"
-        ? {
-            lat: startPositionLat * SEMICIRCLE_TO_DEGREES,
-            lng: startPositionLong * SEMICIRCLE_TO_DEGREES,
-          }
-        : undefined;
+      positionFrom(session.startPositionLat, session.startPositionLong) ??
+      firstFix(messages.recordMesgs);
 
     const isIndoor = startPosition === undefined;
     const parsed = runDraftSchema().safeParse({
