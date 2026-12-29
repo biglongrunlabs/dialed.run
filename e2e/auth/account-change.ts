@@ -2,10 +2,10 @@
  * What the log-in and log-out specs share: held answers, a watch on every
  * frame, and two runners with a piece each (#2452).
  */
-import { request } from "@playwright/test";
 import type { Page } from "@playwright/test";
-import { inArray } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 
+import { session } from "../../src/db/schema-auth";
 import { wardrobeItems } from "../../src/db/schema-core";
 import { newUlid } from "../../src/lib/ids";
 import { nowSeconds } from "../../src/lib/now";
@@ -171,18 +171,23 @@ export function logOutButton(page: Page) {
 
 /**
  * Ends this browser's session on the server and leaves its cookie, as when
- * it is ended from another device.
+ * it is ended from another device. That session alone: the demo accounts'
+ * saved ones are other specs'.
  */
 export async function endSession(page: Page): Promise<void> {
-  const { origin } = new URL(page.url());
-  const elsewhere = await request.newContext({
-    baseURL: origin,
-    extraHTTPHeaders: { origin },
-    storageState: await page.context().storageState(),
-  });
-  const answer = await elsewhere.post("/api/auth/sign-out", { data: {} });
-  expect(answer.ok()).toBe(true);
-  await elsewhere.dispose();
+  const cookies = await page.context().cookies();
+  const [token] =
+    cookies
+      .find(({ name }) => name.endsWith("session_token"))
+      ?.value.split(".", 1) ?? [];
+  if (token === undefined) throw new Error("no session cookie to end");
+  const ended = await withLocalDb(({ core }) =>
+    core
+      .delete(session)
+      .where(eq(session.token, decodeURIComponent(token)))
+      .returning({ id: session.id }),
+  );
+  expect(ended).toHaveLength(1);
 }
 
 /**
