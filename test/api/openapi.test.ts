@@ -611,12 +611,13 @@ A session's row, behind `gate`.
 */
 type SessionRow = Extract<DocumentedRow, { scheme: "session" }>;
 
-function sessionRow(gate: SessionRow["gate"]): SessionRow {
+function sessionRow(gate: SessionRow["gate"], isLimited = true): SessionRow {
   return {
     id: "mine",
     path: "/v1/mine",
     scheme: "session",
     gate,
+    isLimited,
     problems: [],
     params: z.strictObject({}),
     query: z.strictObject({}),
@@ -652,15 +653,28 @@ describe("a session's row", () => {
     });
   });
 
-  it("answers what its gate can refuse, by status", () => {
+  it("answers what its gate and its limiter can refuse, by status", () => {
     expect(statusesOf(sessionRow("requireUserId"))).toStrictEqual([
       ["200", "OK"],
       ["400", "INVALID_REQUEST"],
       ["401", "AUTH_REQUIRED"],
       ["403", "ACCOUNT_LEAVING, TERMS_NOT_ACCEPTED"],
+      ["429", "RATE_LIMITED"],
       ["500", "INTERNAL"],
     ]);
     expect(statusesOf(sessionRow("requireUserIdWhileLeaving"))).toStrictEqual([
+      ["200", "OK"],
+      ["400", "INVALID_REQUEST"],
+      ["401", "AUTH_REQUIRED"],
+      ["429", "RATE_LIMITED"],
+      ["500", "INTERNAL"],
+    ]);
+  });
+
+  it("answers no 429 for a row that skips the limiter", () => {
+    expect(
+      statusesOf(sessionRow("requireUserIdWhileLeaving", false)),
+    ).toStrictEqual([
       ["200", "OK"],
       ["400", "INVALID_REQUEST"],
       ["401", "AUTH_REQUIRED"],

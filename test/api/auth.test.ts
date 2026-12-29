@@ -793,7 +793,7 @@ describe("what a 500 off a token's row reports", () => {
 describe("GET /v1/session and POST /v1/auth/sign-out", () => {
   it("are the session rows, with the gates they name", () => {
     const rows = operationRows().filter(({ id }) =>
-      ["sign-in", "sign-out", "session"].includes(id),
+      ["sign-in", "sign-out", "signOutEverywhere", "session"].includes(id),
     );
     expect(
       rows.map((row) => ({
@@ -817,6 +817,14 @@ describe("GET /v1/session and POST /v1/auth/sign-out", () => {
         id: "sign-out",
         method: "POST",
         path: "/v1/auth/sign-out",
+        scheme: "session",
+        gate: "requireUserIdWhileLeaving",
+        takesBody: false,
+      },
+      {
+        id: "signOutEverywhere",
+        method: "POST",
+        path: "/v1/auth/sign-out-everywhere",
         scheme: "session",
         gate: "requireUserIdWhileLeaving",
         takesBody: false,
@@ -899,6 +907,7 @@ describe("GET /v1/session and POST /v1/auth/sign-out", () => {
   it.each([
     ["GET", "/v1/session"],
     ["POST", "/v1/auth/sign-out"],
+    ["POST", "/v1/auth/sign-out-everywhere"],
   ])(
     "%s %s answers a gone row, a wrong signature, an expired row and one past the cap alike",
     async (method, path) => {

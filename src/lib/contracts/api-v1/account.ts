@@ -6,6 +6,7 @@
 import { z } from "zod";
 
 import { EMAIL_MAX_LENGTH, textUpTo } from "../../sized";
+import { USERNAME_MAX_LENGTH } from "../garments";
 import { distanceUnitSchema, tempUnitSchema } from "../profile";
 
 /**
@@ -14,12 +15,14 @@ The longest IANA zone name there is, with room.
 const ZONE_MAX = 64;
 
 /**
- * `GET /v1/account`: the address, and whether it is confirmed.
+ * `GET /v1/account`: the address, whether it is confirmed, and the
+ * runner's handle, left out before they have one.
  */
 export function apiAccountSchema() {
   return z.strictObject({
     email: textUpTo(EMAIL_MAX_LENGTH).min(1),
     emailConfirmed: z.boolean(),
+    handle: textUpTo(USERNAME_MAX_LENGTH).min(1).optional(),
   });
 }
 

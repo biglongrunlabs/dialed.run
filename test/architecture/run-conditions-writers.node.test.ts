@@ -155,19 +155,25 @@ function textWritesIn(tree: SourceTree): string[] {
 
 describe("writes of an entry's audience or verdict", () => {
   const app = appTree();
-  const home = "src/modules/feed/entries/entries.ts";
+  const writers = [
+    // Who sees a kit, chosen with its pieces.
+    { home: "src/modules/feed/attach/pieces.ts", names: ["changePieces"] },
+    {
+      home: "src/modules/feed/entries/entries.ts",
+      names: ["attachKit", "submitVerdict", "judgeKit"],
+    },
+  ];
 
   it("are where the copy's writer is, and no further afield", () => {
-    // The scan reaches the one file that writes them, so an empty answer
-    // elsewhere is not an empty scan. A mutation run of that file hides it.
+    // The scan reaches the files that write them, so an empty answer
+    // elsewhere is not an empty scan. A mutation run of one hides it.
     // A new writer joins this list in the PR that adds it, beside its
     // `entryHalfStatement`.
-    expect(copiedWritesIn(app).map(({ at }) => at)).toStrictEqual(
-      app.paths.includes(home)
-        ? ["attachKit", "submitVerdict", "judgeKit"].map(
-            (name) => `${home} ${name}`,
-          )
-        : [],
+    const listed = writers
+      .filter(({ home }) => app.paths.includes(home))
+      .flatMap(({ home, names }) => names.map((name) => `${home} ${name}`));
+    expect(new Set(copiedWritesIn(app).map(({ at }) => at))).toStrictEqual(
+      new Set(listed),
     );
   });
 
