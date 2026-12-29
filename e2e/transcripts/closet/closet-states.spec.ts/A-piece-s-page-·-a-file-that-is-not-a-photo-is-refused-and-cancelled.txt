@@ -20,9 +20,9 @@ end of listitem, level 1, position 4, set size 4
 end of list
 end of navigation, Main
 link, Find a runner
-link, Notifications, # run needs a verdict
-Notifications, # run needs a verdict
-end of link, Notifications, # run needs a verdict
+link, Notifications
+Notifications
+end of link, Notifications
 button, Log a run
 Log a run
 end of button, Log a run
@@ -31,27 +31,21 @@ main
 status
 link, Closet
 paragraph
-Shoes
+Top, Tee
 ,
 Generic
 end of paragraph
-heading, Pier shoe, level 1
+heading, Lake tee, level 1
+image, Lake tee
+Replace
+Replace, Lake tee
+button, Remove, Lake tee
 # miles logged
 ,
 # of # runs dialed
-heading, Pairs with, when dialed, level 2
-Pairs with, when dialed
-end of heading, Pairs with, when dialed, level 2
-list
-listitem, level 1, position 1, set size 1
-Lake tee
-,
-#
-end of listitem, level 1, position 1, set size 1
-end of list
-link, Edit, Pier shoe
-button, Retire, Pier shoe
-button, Delete, Pier shoe
+link, Edit, Lake tee
+button, Retire, Lake tee
+button, Delete, Lake tee
 end of main
 status
 end of document
