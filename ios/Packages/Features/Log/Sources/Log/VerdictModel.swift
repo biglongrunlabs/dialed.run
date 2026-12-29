@@ -22,6 +22,8 @@ public final class VerdictModel: ChoosesAudience {
   /// Counts those presses, so that each is said.
   public private(set) var asks = 0
   public private(set) var saving = ControlModel()
+  /// A try may have landed, whatever came back.
+  public private(set) var mayBeSaved = false
   /// The answer is saved, and can no longer be changed here.
   public private(set) var isNoted = false
   /// What the save moved. None where it could not be read.
@@ -38,6 +40,8 @@ public final class VerdictModel: ChoosesAudience {
   private var isSaved = false
   /// The kit is newer than the one this screen read.
   private var isStale = false
+  /// The audiences the run may have now, once a try may have landed.
+  private var tried: Set<WritableAudience>
   private let onSaved: @MainActor () async -> Void
 
   init(
@@ -47,7 +51,11 @@ public final class VerdictModel: ChoosesAudience {
     self.beside = beside
     self.context = context
     self.onSaved = onSaved
-    answer = kit.answer
+    let place = OwedAudiences.Place.kit(kit.id)
+    tried = context.owed.tried(at: place)
+    var answer = kit.answer
+    answer.audience = context.owed.settling(answer.audience, at: place)
+    self.answer = answer
     band = kit.band
   }
 
@@ -79,9 +87,17 @@ public final class VerdictModel: ChoosesAudience {
     }
   }
 
-  /// Whether closing would lose an answer.
+  /// Whether closing would lose an answer. An audience that is owed is not
+  /// lost.
   public var isChanged: Bool {
-    !isSaved && answer != kit.answer
+    var kept = kit.answer
+    kept.audience = context.owed.settling(kept.audience, at: place)
+    return !isSaved && answer != kept
+  }
+
+  /// Whether what was sent may be saved, as far as this screen knows.
+  var isUnsure: Bool {
+    !isSaved && (mayBeSaved || saving.isSending)
   }
 
   /// What was sent is what Noted shows, so it cannot change on the way.
@@ -178,9 +194,24 @@ public final class VerdictModel: ChoosesAudience {
     }
     if canShare {
       answer.audience = audience
+      owe()
     } else {
       confirmEmail()
     }
+  }
+
+  private var place: OwedAudiences.Place {
+    .kit(kit.id)
+  }
+
+  /// The narrower audience that reaches the kit later, if an earlier try
+  /// turns out to have landed.
+  var owed: WritableAudience? {
+    context.owed.audience(at: place)
+  }
+
+  private func owe() {
+    context.owed.choose(audience, at: place, tried: tried)
   }
 
   /// A page of the website closed, and may have changed what it was opened
@@ -201,14 +232,19 @@ public final class VerdictModel: ChoosesAudience {
       return
     }
     guard saving.begin() else { return }
+    // Read once. A send that waits for a new log-in goes to whoever was shown
+    // when Log it was pressed.
+    let audience = audience
     do {
       try await context.drafts.sending {
-        if isStale {
-          kit = try await context.service.kit(kit.id)
-          isStale = false
+        if isStale, try await catchUp() {
+          throw SeenByFewer()
         }
-        try await context.service.submitVerdict(sending(verdict), on: kit.id)
+        try await submit(sending(verdict, to: audience))
       }
+    } catch is SeenByFewer {
+      sayWhoSeesIt()
+      return
     } catch is CancellationError {
       saving.finish()
       return
@@ -218,17 +254,53 @@ public final class VerdictModel: ChoosesAudience {
     }
     // Nothing after this can say it was not.
     isSaved = true
+    mayBeSaved = false
+    context.owed.forget(place)
     await onSaved()
     isNoted = true
     saving.finish()
     noted = await sentence()
   }
 
+  /// Reads the kit again, and answers whether fewer can see it now than are
+  /// shown. Then that is what is shown.
+  private func catchUp() async throws -> Bool {
+    kit = try await context.service.kit(kit.id)
+    isStale = false
+    guard audience.isWider(than: kit.answer.audience) else { return false }
+    answer.audience = kit.answer.audience
+    return true
+  }
+
+  private func submit(_ verdict: VerdictToSend) async throws {
+    do {
+      try await context.service.submitVerdict(verdict, on: kit.id)
+    } catch {
+      if mayHaveLanded(error) {
+        mayBeSaved = true
+        tried.formUnion([verdict.audience, kit.answer.audience])
+      }
+      throw error
+    }
+  }
+
+  private func sayWhoSeesIt() {
+    let failure = LogFailure(changedTo: audience)
+    saving.fail(because: failure.cause, canRetry: failure.canRetry)
+  }
+
   private func refuse(_ error: any Error) async {
     let code = problemCode(of: error)
+    owe()
     // Said first, and then sent over what the server has now if the runner
     // asks for it.
-    isStale = code == .conflict
+    if code == .conflict {
+      isStale = true
+      if await (try? catchUp()) == true {
+        sayWhoSeesIt()
+        return
+      }
+    }
     if code == .emailUnconfirmed {
       beside.sharing.email = .unconfirmed
     }
@@ -237,7 +309,7 @@ public final class VerdictModel: ChoosesAudience {
     await context.notice(error)
   }
 
-  private func sending(_ verdict: Verdict) -> VerdictToSend {
+  private func sending(_ verdict: Verdict, to audience: WritableAudience) -> VerdictToSend {
     VerdictToSend(
       verdict: verdict, audience: audience, tags: answer.tags,
       flags: kit.pieces.map { .init(pieceID: $0.id, flag: answer.flags[$0.id]) },
@@ -252,6 +324,8 @@ public final class VerdictModel: ChoosesAudience {
     return wear.map { $0.noted(first.name, in: band.forms(in: units.temperature)) }
   }
 }
+
+private struct SeenByFewer: Error {}
 
 private extension Optional where Wrapped: Sendable {
   func asyncMap<Answer: Sendable>(

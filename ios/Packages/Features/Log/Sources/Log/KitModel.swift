@@ -33,6 +33,8 @@ public final class KitModel: ChoosesAudience {
   /// Whether only what suits the run's conditions is shown.
   public var isFiltered: Bool
   public private(set) var attaching = ControlModel()
+  /// A try may have landed, whatever came back.
+  public private(set) var mayBeSaved = false
   /// The page of the website that is open over this screen.
   public var page: WebPage?
 
@@ -42,8 +44,10 @@ public final class KitModel: ChoosesAudience {
   /// Pressed on this screen, so shown still once unpicked: a tile never goes
   /// from under a finger.
   private var pressed: Set<String> = []
-  /// The audience the runner picked here. Until then it is the server's.
+  /// The audience the runner picked here. Until then it is their default.
   private var chosen: WritableAudience?
+  /// It stays as the screen showed it first, whatever is read later.
+  private var usual: WritableAudience
   private var sharing: Sharing
   private let runID: String
   private let sender: KitSender
@@ -57,8 +61,17 @@ public final class KitModel: ChoosesAudience {
   ) {
     self.options = options
     self.sharing = sharing
+    usual = options.audience
     self.runID = runID
-    sender = KitSender(runID: runID, service: context.service, makeKey: makeKey)
+    let place = OwedAudiences.Place.run(runID)
+    sender = KitSender(
+      runID: runID, tried: context.owed.tried(at: place), service: context.service, makeKey: makeKey
+    )
+    // Where a choice is still owed, what is shown counts as picked here: an
+    // earlier try may yet land with a wider one.
+    chosen = context.owed.audience(at: place).map {
+      options.audience.isWider(than: $0) ? $0 : options.audience
+    }
     self.context = context
     self.onAttached = onAttached
     suggestion = options.isWeatherPending ? .onItsWay : .checking
@@ -72,6 +85,11 @@ public final class KitModel: ChoosesAudience {
   /// Whether closing would lose a pick.
   public var isChanged: Bool {
     !isAttached && !picked.isEmpty
+  }
+
+  /// Whether what was sent may be saved, as far as this screen knows.
+  var isUnsure: Bool {
+    !isAttached && (mayBeSaved || attaching.isSending)
   }
 
   public var isClosetEmpty: Bool {
@@ -95,7 +113,7 @@ public final class KitModel: ChoosesAudience {
   }
 
   public var audience: WritableAudience {
-    canShare ? chosen ?? options.audience : .private
+    canShare ? chosen ?? usual : .private
   }
 
   public var totals: TotalsSetting {
@@ -108,9 +126,24 @@ public final class KitModel: ChoosesAudience {
     }
     if canShare {
       chosen = audience
+      owe()
     } else {
       confirmEmail()
     }
+  }
+
+  private var place: OwedAudiences.Place {
+    .run(runID)
+  }
+
+  /// The narrower audience that reaches the run later, if an earlier try
+  /// turns out to have landed.
+  var owed: WritableAudience? {
+    context.owed.audience(at: place)
+  }
+
+  private func owe() {
+    context.owed.choose(audience, at: place, tried: sender.tried)
   }
 
   // MARK: The suggestion
@@ -211,8 +244,13 @@ public final class KitModel: ChoosesAudience {
   /// A page of the website closed, and may have added a piece, or changed who
   /// can see a run.
   public func reload() async {
+    let couldShare = canShare
     await reloadOptions()
     sharing = await sharing.latest(from: context.service)
+    if !couldShare {
+      // What the server said before was for a runner who could not.
+      usual = options.audience
+    }
     await look()
   }
 
@@ -265,13 +303,18 @@ public final class KitModel: ChoosesAudience {
         sharing = await sharing.latest(from: context.service)
       }
       let kit = KitToSend(pieceIDs: pieceIDs, audience: audience)
-      let kitID = try await context.drafts.sending { try await sender.send(kit) }
+      let chosen = canShare ? chosen : nil
+      let kitID = try await context.drafts.sending { try await sender.send(kit, chosen: chosen) }
       isAttached = true
+      mayBeSaved = false
+      context.owed.forget(place)
       await onAttached(kitID)
       attaching.finish()
     } catch is CancellationError {
       attaching.finish()
     } catch {
+      mayBeSaved = !sender.tried.isEmpty
+      owe()
       // A suggestion that would not send is picked, so Try again sends it.
       picked = pieceIDs
       if problemCode(of: error) == .conflict {

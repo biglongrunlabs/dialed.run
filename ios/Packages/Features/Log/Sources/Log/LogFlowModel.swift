@@ -35,6 +35,7 @@ public final class LogFlowModel {
   private var context: LogContext
   private let makeKey: @Sendable () -> String
   private var isOpening = false
+  private var runID: String?
 
   /// `makeKey` makes the key of an attach, which is new for every run.
   public init(
@@ -66,6 +67,9 @@ public final class LogFlowModel {
         step = .finished
         return
       }
+      runID = run.id
+      // Before the step is read, so that it shows who sees the run now.
+      await context.owed.send()
       context.units = try await context.service.units()
       if let kitID = run.kitID {
         step = try await verdict(on: kitID)
@@ -82,11 +86,13 @@ public final class LogFlowModel {
   }
 
   /// What Close asks first. Nothing where there is nothing to lose.
-  public var closeQuestion: CopyKey? {
+  public var closeQuestion: CloseQuestion? {
     switch step {
-    case let .distance(model) where !model.typed.isEmpty: .action(.discardQuestion)
-    case let .kit(model) where model.isChanged: .log(.discardPicks)
-    case let .verdict(model) where model.isChanged: .log(.discardAnswers)
+    case let .distance(model) where !model.typed.isEmpty: CloseQuestion(.action(.discardQuestion))
+    case let .kit(model) where model.isUnsure: CloseQuestion(owed: model.owed)
+    case let .verdict(model) where model.isUnsure: CloseQuestion(owed: model.owed)
+    case let .kit(model) where model.isChanged: CloseQuestion(.log(.discardPicks))
+    case let .verdict(model) where model.isChanged: CloseQuestion(.log(.discardAnswers))
     default: nil
     }
   }
@@ -105,6 +111,7 @@ public final class LogFlowModel {
   /// A run attached elsewhere already has its kit, and goes on to the verdict.
   private func kit(on runID: String) async throws -> Step {
     let service = context.service
+    self.runID = runID
     async let sharing = Sharing().latest(from: service)
     let options = try await service.kitOptions(for: runID)
     if let kitID = options.kitID {
@@ -122,6 +129,9 @@ public final class LogFlowModel {
 
   private func verdict(on kitID: String) async throws -> Step {
     let kit = try await context.service.kit(kitID)
+    if let runID {
+      context.owed.move(runID, to: kitID)
+    }
     return .verdict(VerdictModel(kit: kit, context: context) { [source] in
       await source.savedVerdict()
     })
@@ -143,5 +153,28 @@ public final class LogFlowModel {
     step = .stopped(failure)
     failures += 1
     await context.notice(error)
+  }
+}
+
+/// What Close asks, in the system's own sheet.
+public struct CloseQuestion: Equatable, Sendable {
+  public let text: String
+  /// What the app does after it, where that is something.
+  public let note: String?
+  /// The button that closes.
+  public let button: CopyKey
+
+  /// What was chosen here is lost.
+  init(_ question: CopyKey) {
+    text = question.text
+    note = nil
+    button = .action(.discard)
+  }
+
+  /// A try may have landed. `owed` is who may see the run if it did.
+  init(owed: WritableAudience?) {
+    text = CopyKey.log(.mayBeSavedQuestion).text
+    note = owed.map(CopyKey.log(.narrowsLater).naming)
+    button = .action(.close)
   }
 }

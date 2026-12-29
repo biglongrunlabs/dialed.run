@@ -88,8 +88,13 @@ final class LogScreenTests: XCTestCase {
     page.button("Next — did it work?").tap()
     expect(page.text(containing: "Your connection dropped."), "the reason")
     expect(page.button("Try again"), "the retry")
+    expect(page.text(containing: "It may have saved"), "what is not known")
     expect(page.text(containing: "3 pieces"), "the picks")
     keepScreenshot(of: page.app, "kit, not sent")
+    page.button("Private").tap()
+    page.button("Close").tap()
+    expect(page.text(containing: "This may already be saved."), "the question")
+    expect(page.text(containing: "change it to Private when"), "what happens after")
   }
 
   @MainActor

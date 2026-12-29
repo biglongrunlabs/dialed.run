@@ -8,6 +8,7 @@ import DialedMedia
 import DialedPlatform
 import DialedRunStore
 import Foundation
+import Log
 
 /// Builds the real dependencies once. The models screens bind to are made in
 /// `Composition/`, in one file per feature. It calls
@@ -26,8 +27,15 @@ struct CompositionRoot {
   let services: any AppServices
   let closet: any ClosetStore
   let photos: PhotoLoader
-  /// The runs waiting to be logged, told who is signed in.
-  let runs: any RunOwnership = NoRunsYet()
+  /// The narrower audiences still to reach the server.
+  let owed: OwedAudiences
+  /// What is one runner's and is nowhere else, told who is signed in. The run
+  /// store joins it once the app notices runs (#1972): there are none on the
+  /// phone yet to hide or forget.
+  var runs: any RunOwnership {
+    owed
+  }
+
   /// This build's own. Nothing where it is not one the server could name.
   let version = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String)
     .flatMap(AppVersion.init)
@@ -53,6 +61,9 @@ struct CompositionRoot {
     let folder = debug.folder()
     let kept = folder ?? URL.applicationSupportDirectory.appending(path: "Runner")
     closet = PhoneClosetStore(source: services, file: kept.appending(path: "closet"), clock: clock)
+    owed = OwedAudiences(file: kept.appending(path: "audiences"), service: services, clock: clock) {
+      try await Task.sleep(for: $0)
+    }
     gateMemory = kept.appending(path: "gate")
     let browser = debug.websiteData() ?? websiteData
     websiteDoor = WebsiteDoor(note: kept.appending(path: "website")) { await browser.clear() }

@@ -100,10 +100,15 @@ public enum LogCopy: String, CaseIterable, Sendable {
   case notedNoWeather = "Logged. No weather came with this run, so no temperature record moved."
   case notedNoKit = "Logged. No kit on this run, so no garment record moved."
 
-  // Closing with something chosen. GUESS: the owner is asked with the
-  // screens (design 432, Open questions).
+  // Closing with something chosen (owner, 2026-12-24).
   case discardPicks = "Discard your picks?"
   case discardAnswers = "Discard your answers?"
+
+  // A try whose answer was lost (owner, 2026-12-25).
+  case mayBeSaved = "It may have saved"
+  case mayBeSavedQuestion = "This may already be saved. Close anyway?"
+  case narrowsLater = "If it did save, we'll change it to {audience} when you're back online."
+  case changedAudience = "This changed since you loaded it. It's now {audience}."
 
   // What stops it.
   case connectionDropped = "Your connection dropped."

@@ -1,5 +1,6 @@
 import DialedAPI
 import DialedDomain
+import DialedTestSupport
 import Foundation
 import Log
 import Synchronization
@@ -23,6 +24,8 @@ final class ToldService: LogService {
     var isConfirmed: Result<Bool, APIFailure> = .failure(.unreachable)
     /// Runs while an attach or a verdict is on its way.
     var during: (@Sendable () async -> Void)?
+    /// Runs while a change of a kit is on its way.
+    var duringChange: (@Sendable () async -> Void)?
     /// Runs while the wear Noted is written from is read.
     var duringWear: (@Sendable () async -> Void)?
 
@@ -83,10 +86,12 @@ final class ToldService: LogService {
   }
 
   func changeKit(_ id: String, to kit: KitToSend, revision: Int) async throws {
-    try told.withLock { told in
+    let (answer, during) = told.withLock { told in
       told.changed.append(Change(id: id, kit: kit, revision: revision))
-      return told.change
-    }.get()
+      return (told.change, told.duringChange)
+    }
+    await during?()
+    try answer.get()
   }
 
   func kit(_ id: String) async throws -> Kit {
@@ -145,6 +150,16 @@ final class ToldService: LogService {
   private func known<Answer>(_ answer: Answer?) throws -> Answer {
     guard let answer else { throw APIFailure.unreachable }
     return answer
+  }
+}
+
+extension OwedAudiences {
+  /// For what does not look at it: kept in a file of its own.
+  static func test(_ service: ToldService) -> OwedAudiences {
+    OwedAudiences(
+      file: FileManager.default.temporaryDirectory.appending(path: UUID().uuidString),
+      service: service, clock: FixedClock(Date(timeIntervalSince1970: 1_788_001_440))
+    ) { _ in throw CancellationError() }
   }
 }
 

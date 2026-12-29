@@ -24,7 +24,7 @@ struct KitModelTests {
         return "key-\(keys.count)"
       },
       context: LogContext(
-        service: service, drafts: Drafts { true },
+        service: service, drafts: Drafts { true }, owed: .test(service),
         askGate: { [gates] in gates.add() },
         pause: { [pauses] _ in
           pauses.add()

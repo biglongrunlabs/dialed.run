@@ -2,7 +2,7 @@ import DialedAPI
 import DialedDesignCore
 import DialedDomain
 import DialedPlatform
-import Log
+@testable import Log
 import Testing
 
 /// The flow, and the three steps as it opens them.
@@ -12,12 +12,17 @@ struct LogFlowModelTests {
   /// Still signed in, so what a session ended under is sent again at once.
   let drafts = Drafts { true }
   let gates = Tally()
+  let owed: OwedAudiences
+
+  init() {
+    owed = .test(service)
+  }
 
   func flow(_ run: ToldRun) -> LogFlowModel {
     LogFlowModel(
       source: run,
       context: LogContext(
-        service: service, drafts: drafts, askGate: { [gates] in gates.add() },
+        service: service, drafts: drafts, owed: owed, askGate: { [gates] in gates.add() },
         pause: { _ in try Task.checkCancellation() }
       ),
       makeKey: { "one-key" }
@@ -353,9 +358,9 @@ struct WrongStep: Error {}
 /// What Close would have asked, each time it was looked at.
 @MainActor
 final class Asked {
-  private(set) var questions: [CopyKey?] = []
+  private(set) var questions: [CloseQuestion?] = []
 
-  func take(_ question: CopyKey?) {
+  func take(_ question: CloseQuestion?) {
     questions.append(question)
   }
 }

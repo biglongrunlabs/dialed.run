@@ -26,7 +26,7 @@ struct VerdictModelTests {
     VerdictModel(
       kit: kit, beside: beside,
       context: LogContext(
-        service: service, drafts: drafts,
+        service: service, drafts: drafts, owed: .test(service),
         askGate: { [gates] in gates.add() }, pause: { _ in }
       ),
       onSaved: { [saved, whenSaved] in
@@ -279,7 +279,6 @@ extension VerdictModelTests {
     model.choose(.dialed)
     await model.save()
     #expect(model.saving.failure?.cause == "This changed since you loaded it.")
-    #expect(service.now.asked.isEmpty)
     service.tell { $0.submit = .success(()) }
     await model.save()
     #expect(service.now.submitted.map(\.revision) == [3, 8])

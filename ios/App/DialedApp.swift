@@ -20,6 +20,7 @@ import SwiftUI
 struct DialedApp: App {
   private let root: CompositionRoot
   private let run: (any RunBeingLogged)?
+  @Environment(\.scenePhase) private var phase
   @State private var isLogged = false
   @State private var model: RootModel
 
@@ -80,10 +81,18 @@ struct DialedApp: App {
         }
       } logRun: { home in
         if let runs = root.runEdges {
-          let close: () -> Void = { Task { await home.closeLogRun() } }
+          let close: () -> Void = {
+            Task { await home.closeLogRun() }
+            Task { await root.owed.keepTrying() }
+          }
           LogRunView(model: root.logRunModel(runs), opening: home.runToLog, close: close) { workout in
             flow(root.storedRun(workout, runs), close: close)
           }
+        }
+      }
+      .task(id: phase) {
+        if phase == .active {
+          await root.owed.keepTrying()
         }
       }
     }

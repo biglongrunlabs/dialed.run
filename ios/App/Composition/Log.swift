@@ -10,7 +10,7 @@ extension CompositionRoot {
     LogFlowModel(
       source: run,
       context: LogContext(
-        service: services, drafts: root.drafts, askGate: { await root.askAgain() },
+        service: services, drafts: root.drafts, owed: owed, askGate: { await root.askAgain() },
         pause: { try await Task.sleep(for: $0) }
       ),
       makeKey: { [clock] in Self.attachKey(at: clock.now()) }

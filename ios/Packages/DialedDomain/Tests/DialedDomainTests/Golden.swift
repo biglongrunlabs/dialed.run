@@ -25,7 +25,6 @@ struct Golden<File: Decodable> {
 }
 
 extension Audience: Decodable {}
-extension WritableAudience: Decodable {}
 
 struct MeasuresFile: Decodable {
   struct DistanceLabel: Decodable { let distanceM: Double, unit: DistanceUnit, out: String }

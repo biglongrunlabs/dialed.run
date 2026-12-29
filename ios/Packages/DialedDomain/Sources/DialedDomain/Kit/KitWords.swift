@@ -25,6 +25,11 @@ public extension CopyKey {
     }
   }
 
+  /// These words, with the audience's name in them.
+  func naming(_ audience: WritableAudience) -> String {
+    text.replacing("{audience}", with: CopyKey.audience(audience).text)
+  }
+
   static func audienceWhy(_ audience: WritableAudience) -> CopyKey {
     switch audience {
     case .private: log(.onlyYouWhy)

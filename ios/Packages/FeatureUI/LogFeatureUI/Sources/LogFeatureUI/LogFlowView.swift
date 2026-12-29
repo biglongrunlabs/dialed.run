@@ -31,7 +31,9 @@ public struct LogFlowView: View {
       .holdsDraft(model.closeQuestion != nil)
       .closeOnBar(leave)
       .asksToDiscard(
-        model.closeQuestion ?? .action(.discardQuestion), isPresented: $isAsking, discard: close
+        model.closeQuestion?.text ?? CopyKey.action(.discardQuestion).text, because: model.closeQuestion?.note,
+        button: model.closeQuestion?.button ?? .action(.discard), isPresented: $isAsking,
+        discard: close
       )
       .task { await model.start() }
       .onChange(of: model.step.screen) { AccessibilityNotification.ScreenChanged().post() }

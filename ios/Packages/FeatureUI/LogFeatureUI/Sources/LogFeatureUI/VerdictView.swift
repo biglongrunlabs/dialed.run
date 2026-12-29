@@ -23,7 +23,10 @@ struct VerdictView: View {
           ActionButton(.action(.done), .action, action: done)
         } else {
           AudienceChoice(model: model)
-          ControlAction(model.saving, ifItFails: .form(.nothingSaved), run: save) {
+          ControlAction(
+            model.saving, ifItFails: model.mayBeSaved ? .log(.mayBeSaved) : .form(.nothingSaved),
+            run: save
+          ) {
             SubmitButton(
               ButtonWords(.log(.logIt), working: .log(.logging)),
               isSending: model.saving.isSending, action: save

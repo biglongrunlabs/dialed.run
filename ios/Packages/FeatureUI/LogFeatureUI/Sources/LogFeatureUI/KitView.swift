@@ -40,7 +40,7 @@ struct KitView: View {
       if model.needsAPiece {
         FieldMessage(CopyKey.log(.pickOne).text)
       }
-      ControlAction(model.attaching, ifItFails: .log(.nothingAttached), run: attach) {
+      ControlAction(model.attaching, ifItFails: .log(model.mayBeSaved ? .mayBeSaved : .nothingAttached), run: attach) {
         SubmitButton(
           ButtonWords(.log(.kitNext), working: .log(.attaching)),
           isSending: model.attaching.isSending, action: attach

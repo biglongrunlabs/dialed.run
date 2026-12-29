@@ -32,7 +32,7 @@ extension KitModelTests {
     service.tell { $0.options = [.success(.test(audience: .world))] }
     let untouched = model()
     await untouched.reload()
-    #expect(untouched.audience == .world)
+    #expect(untouched.audience == .runners)
     let picked = model()
     picked.share(with: .private)
     await picked.reload()
@@ -80,14 +80,12 @@ extension KitModelTests {
     Kit.test(pieces: [.test("P2")]),
     .test(answer: KitAnswer(audience: .world), pieces: [.test("P1")])
   ])
-  func `the first kit sent is put over the one it was answered with`(had: Kit) async {
+  func `a kit the run got elsewhere is left as it is`(had: Kit) async {
     service.tell { $0.kit = .success(had) }
     let model = model()
     model.toggle("P1")
     await model.next()
-    #expect(service.now.changed == [
-      .init(id: "K1", kit: KitToSend(pieceIDs: ["P1"], audience: .runners), revision: 3)
-    ])
+    #expect(service.now.changed.isEmpty)
     #expect(service.now.attached == [["R1", "key-1", "P1"]])
     #expect(attached.count == 1)
   }
@@ -162,7 +160,8 @@ extension KitModelTests {
     model.toggle("P2")
     await model.next()
     #expect(service.now.attached == [["R1", "key-1", "P1"], ["R1", "key-2", "P1", "P2"]])
-    #expect(service.now.changed.isEmpty)
+    // Sent again, since the read it was compared with may be behind.
+    #expect(service.now.changed.map(\.kit.pieceIDs) == [["P1", "P2"]])
     #expect(attached.count == 1)
   }
 

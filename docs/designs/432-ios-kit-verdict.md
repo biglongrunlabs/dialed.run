@@ -35,11 +35,21 @@ Two packages, `Log` (logic) and `LogFeatureUI` (views), over calls
   they never go under that key: `KitSender` changes the kit the run has by then,
   from the revision it reads, and a run with none gets it under a new key. The
   server answers a run that has a kit with that one, so what comes back is
-  compared after every attach. A
-  verdict carries the revision the
+  compared after every attach. A kit chosen elsewhere stays, and is only narrowed,
+  to an audience the runner picked here. A verdict carries the revision the
   screen read, so a repeat is answered as saved and a stale one is refused.
   The app then says "This changed since you loaded it.", and a second Log it
-  saves over the newer one.
+  saves over the newer one. Where fewer can see the kit by then, the screen shows
+  that audience first.
+- **A lost answer is not a refusal.** A send that got no answer the app could use
+  may have saved, so the screen says that, and Close asks about that. A narrower
+  audience picked after it is kept on the phone (`OwedAudiences`) and sent
+  when the flow closes, when the app comes back and before the run opens
+  again. It only narrows, and only a kit that has an audience sent from here. It
+  is dropped once an earlier try can no longer land. Until then the run opens
+  on it. A session that ends keeps it for the same runner, and a sign-out sends
+  it first, for three seconds at most.
+- **The audience is read once**, when Next or Log it is pressed.
 - **A session that ends on the way** is logged in to again over the form, and the
   same thing is sent: the distance, the kit and the verdict each go through
   `Drafts.sending`.
@@ -99,7 +109,11 @@ tests and wiring; the journey. Photos on the kit are a change of their own, afte
 
 ## Open questions
 
-None. The owner answered all three on 2026-12-24, each as built:
+None. The owner chose the words for a lost answer on 2026-12-25, knowing the one
+exception to "If it did save, we'll change it to Private when you're back
+online.": a runner who signs out before the change gets through leaves the run as
+it was saved, and is not told. They answered these three on 2026-12-24, each as
+built:
 
 - **Closing with pieces or answers chosen** asks first, and the question names
   what would be lost. Back drops the picks without asking.

@@ -185,6 +185,14 @@ struct KitTests {
     #expect(CopyKey.flag(flag).text == words)
   }
 
+  @Test func `a sentence about who sees a run names them`() {
+    #expect(WritableAudience.allCases.map(CopyKey.log(.changedAudience).naming) == [
+      "This changed since you loaded it. It's now Private.",
+      "This changed since you loaded it. It's now Shared.",
+      "This changed since you loaded it. It's now Public."
+    ])
+  }
+
   @Test func `efforts, audiences and groups have the website's words`() {
     #expect(Effort.allCases.map { CopyKey.effort($0).text } == ["Easy", "Steady", "Workout", "Race"])
     #expect(WritableAudience.allCases.map { CopyKey.audience($0).text } == ["Private", "Shared", "Public"])
