@@ -24,16 +24,14 @@ const routeSources: Record<string, string> = import.meta.glob(
 );
 
 /**
- * What a route does first, from its `beforeLoad` where it has one, else
- * its `loader`: nothing under it runs until that has answered.
+ * What a route does first, in its `beforeLoad`: nothing under it runs, and
+ * no page is drawn, until that has answered.
  */
 const ASKS_FIRST = [
   /\bbeforeLoad: \(\{ location \}\) => requireSession\(location\)/u,
   /\bbeforeLoad: \(\{ location \}\) => viewerContext\(getSession, location\)/u,
   /\bbeforeLoad: async \(\{ location \}\) => (?:\(\{\s*\w+: |\{\s*)requireSignedIn\(await getSession\(\), location\)/u,
   /\bbeforeLoad: async \(\{[\w\s,]*\blocation\b[\w\s,]*\}\) => \{\s*const context = await viewerContext\(getSession, location\)/u,
-  /\bloader: async \(\{[\w\s,:]*\blocation\b[\w\s,:]*\}\) => \{\s*(?:const session = )?await requireSession\(location\)/u,
-  /\bloader: garmentLoader\(\s*requireSession,/u,
 ];
 
 function doesAskFirst(source: string): boolean {
@@ -68,11 +66,11 @@ describe("every signed-in route asks for the session before it reads", () => {
     expect(doesAskFirst(source)).toBe(true);
   });
 
-  it("refuses a loader that reads beside its check, or with none", () => {
+  it("refuses a check in the loader, or none", () => {
     expect(doesAskFirst("loader: async () => bellStateFn(),")).toBe(false);
     expect(
       doesAskFirst(
-        "loader: async ({ location }) => { await Promise.all([requireSession(location), bellStateFn()]); }",
+        "loader: async ({ location }) => { await requireSession(location); return bellStateFn(); }",
       ),
     ).toBe(false);
     expect(

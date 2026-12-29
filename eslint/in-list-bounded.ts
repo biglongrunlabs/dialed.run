@@ -44,10 +44,9 @@
  * with a reason of at least `MIN_REASON` characters. An opt-out on the
  * line before nothing the rule holds is reported too.
  */
-import type { Rule } from "eslint";
 import ts from "typescript";
 
-import { optOutAbove, reportMarkers, type OptOut } from "./opt-out.ts";
+import { optOutAbove, optOutRule, type OptOuts } from "./opt-out.ts";
 import {
   bodyReader,
   builtAs,
@@ -56,7 +55,6 @@ import {
   isFunctionLike,
   isNamedHelper,
   typeAtPath,
-  typedRule,
   valueDeclarationOf,
   unwrap,
   type FunctionLike,
@@ -154,7 +152,7 @@ function refusalOf(verdict: Verdict, room: Room): string | undefined {
     : undefined;
 }
 
-type OnOptOut = (optOut: OptOut) => void;
+type Covers = OptOuts["covers"];
 
 function strip(expression: ts.Expression): ts.Expression {
   let current = expression;
@@ -614,10 +612,11 @@ function isClosedSet(checker: ts.TypeChecker, type: ts.Type): boolean {
 }
 
 /**
- * Classifies lists. `onOptOut` hears of each opt-out the classification
- * leans on, so the file being linted can tell a used marker from a stray.
+ * Classifies lists. `covers` says whether a declaration's statement
+ * carries an opt-out, and is where the file being linted hears of each one
+ * the classification leans on, to tell a used marker from a stray.
  */
-function createClassifier(reader: Reader, onOptOut: OnOptOut) {
+function createClassifier(reader: Reader, covers: Covers) {
   const { checker, cap } = reader;
 
   function runtime(bound: number, origins: readonly Origin[]): Verdict {
@@ -676,15 +675,6 @@ function createClassifier(reader: Reader, onOptOut: OnOptOut) {
       : undefined;
   }
 
-  /**
-  The opt-out before a declaration's statement, told to `onOptOut`.
-  */
-  function isOptedOut(node: ts.Node): boolean {
-    const optOut = optOutAbove(MARKER, node);
-    if (optOut !== undefined) onOptOut(optOut);
-    return optOut !== undefined;
-  }
-
   function fromParameter(
     parameter: ts.ParameterDeclaration,
     path: readonly string[],
@@ -736,7 +726,7 @@ function createClassifier(reader: Reader, onOptOut: OnOptOut) {
         chunkedSize(loop.expression) ?? unbounded("an item of a loop's list")
       );
     }
-    if (ts.isVariableStatement(loop) && isOptedOut(loop)) return SETTLED;
+    if (ts.isVariableStatement(loop) && covers(loop)) return SETTLED;
     if ((list.flags & ts.NodeFlags.Const) === 0) {
       return unbounded("a `let` can be given another list");
     }
@@ -930,9 +920,13 @@ function createClassifier(reader: Reader, onOptOut: OnOptOut) {
 
 const MAX_DEPTH = 24;
 
-function ignoreOptOut(): void {
-  // A helper's lists are read for every file that calls it; only the
-  // file that holds a marker says whether it is used.
+/**
+ * Whether a node carries an opt-out, told to no one: a helper's lists are
+ * read for every file that calls it, and only the file that holds a marker
+ * says whether it is used.
+ */
+function hasOptOut(node: ts.Node): boolean {
+  return optOutAbove(MARKER, node) !== undefined;
 }
 
 /**
@@ -940,7 +934,7 @@ function ignoreOptOut(): void {
  * parameters, through any helpers it calls, for one program.
  */
 function createHelpers(reader: Reader) {
-  const quiet = createClassifier(reader, ignoreOptOut);
+  const quiet = createClassifier(reader, hasOptOut);
   const inserts = createInsertReader(reader);
 
   /**
@@ -984,7 +978,7 @@ function createHelpers(reader: Reader) {
   The parameters a function puts into an IN list or an insert, through any helpers it calls.
   */
   const helperOrigins = bodyReader<Origin & Room>((node, fn) => {
-    if (!ts.isCallExpression(node) || optOutAbove(MARKER, node) !== undefined) {
+    if (!ts.isCallExpression(node) || hasOptOut(node)) {
       return [];
     }
     return listsAt(node).flatMap((located) => {
@@ -1018,35 +1012,6 @@ function forProgram(program: ts.Program) {
   programs.set(program, made);
   return made;
 }
-
-const meta: Rule.RuleMetaData = {
-  type: "problem",
-  docs: {
-    description:
-      "An IN list or an insert's rows, read at run time, are chunked, or state what caps them, under D1's 100 bound parameters (#1584, #1852).",
-  },
-  schema: [],
-  messages: {
-    noTypes:
-      "dialed/in-list-bounded needs type information: run it with typed linting.",
-    unbounded:
-      "D1 refuses a statement with more than 100 bound parameters, and this IN list's length is set at run time: {{why}}. Read it through `readInChunks` (src/lib/chunked.ts), make it a subquery, or say what caps it on the line before: `// in-list-bounded -- <reason>`.",
-    unboundedArgument:
-      "`{{callee}}` puts this into an IN list, and D1 refuses a statement with more than 100 bound parameters: its length is set at run time ({{why}}). Read it through `readInChunks` (src/lib/chunked.ts), or say what caps it on the line before this call: `// in-list-bounded -- <reason>`.",
-    unboundedRows:
-      "D1 refuses a statement with more than 100 bound parameters. This insert binds {{width}} a row, so it has room for {{most}} rows, and these are not held to that: {{why}}. Insert them through `chunked(rows, {{most}})` (src/lib/chunked.ts), or say what caps them on the line before: `// in-list-bounded -- <reason>`.",
-    unboundedRowsArgument:
-      "`{{callee}}` puts this into an insert that binds {{width}} a row, and D1 refuses a statement with more than 100 bound parameters, so it has room for {{most}} rows: {{why}}. Hand it `chunked(rows, {{most}})` (src/lib/chunked.ts) a chunk at a time, or say what caps them on the line before this call: `// in-list-bounded -- <reason>`.",
-    helperAsValue:
-      "`{{callee}}` puts a parameter into an IN list or an insert and is handed on here as a value, so what its callers pass cannot be checked. Call it, or say what caps the list on the line before its `inArray` or insert.",
-    sharedWhere:
-      "These {{count}} IN lists share one statement's 100 bound parameters, and the rule cannot prove that together they hold at most IN_LIST_CHUNK ({{cap}}). Read each through `readInChunks` in a statement of its own.",
-    shortReason:
-      "An `in-list-bounded` opt-out gives its reason after `--`, in at least {{min}} characters: what caps the list.",
-    unused:
-      "This `in-list-bounded` opt-out is on the line before nothing the rule checks. Remove it, or move it to the line before the `inArray` or the insert, the list's declaration, or the call that hands the list over.",
-  },
-};
 
 /**
 The outermost `and()`/`or()`/`not()` an IN list sits in, or its `.where()`.
@@ -1111,32 +1076,26 @@ interface Group {
   readonly lists: Runtime[];
 }
 
+/**
+Checks a whole file at once: lists that share a statement are added up
+after the last of them is read.
+*/
 function checkFile(
-  context: Rule.RuleContext,
   program: ts.Program,
   sourceFile: ts.SourceFile,
   report: Report,
+  optOuts: OptOuts,
 ): void {
   const { reader, helpers } = forProgram(program);
-  const used = new Map<number, string>();
-  const loud = createClassifier(reader, (optOut) => {
-    if (optOut.sourceFile === sourceFile) {
-      used.set(optOut.line, optOut.reason);
-    }
-  });
+  const loud = createClassifier(reader, (node) =>
+    node.getSourceFile() === sourceFile
+      ? optOuts.covers(node)
+      : hasOptOut(node),
+  );
   const groups = new Map<ts.Node, Group>();
 
-  /**
-  The opt-out before a node, recorded as used when there is one.
-  */
-  const isOptedOut = (node: ts.Node): boolean => {
-    const optOut = optOutAbove(MARKER, node);
-    if (optOut !== undefined) used.set(optOut.line, optOut.reason);
-    return optOut !== undefined;
-  };
-
   const checkOwnList = (call: ts.CallExpression, list: Located): void => {
-    if (isOptedOut(call)) return;
+    if (optOuts.covers(call)) return;
     const verdict = loud.classify(list);
     const why = refusalOf(verdict, list);
     if (why !== undefined) {
@@ -1160,7 +1119,7 @@ function checkFile(
       return;
     }
     const lists = helpers.listsAt(call);
-    if (lists.length === 0 || isOptedOut(call)) return;
+    if (lists.length === 0 || optOuts.covers(call)) return;
     const fn = declarationOf(reader.checker, call);
     for (const located of lists) {
       const why = refusalOf(loud.classify(located), located);
@@ -1168,7 +1127,7 @@ function checkFile(
       const at = call.arguments.includes(located.expression)
         ? located.expression
         : call;
-      if (at !== call && isOptedOut(at)) continue;
+      if (at !== call && optOuts.covers(at)) continue;
       const isRows = located.width !== undefined;
       report(at, isRows ? "unboundedRowsArgument" : "unboundedArgument", {
         callee: fn === undefined ? "this function" : nameOf(fn),
@@ -1201,8 +1160,33 @@ function checkFile(
       });
     }
   }
-
-  reportMarkers(context, sourceFile, MARKER, used);
 }
 
-export const inListBounded = typedRule(meta, checkFile);
+export const inListBounded = optOutRule({
+  name: "in-list-bounded",
+  marker: MARKER,
+  description:
+    "An IN list or an insert's rows, read at run time, are chunked, or state what caps them, under D1's 100 bound parameters (#1584, #1852).",
+  messages: {
+    unbounded:
+      "D1 refuses a statement with more than 100 bound parameters, and this IN list's length is set at run time: {{why}}. Read it through `readInChunks` (src/lib/chunked.ts), make it a subquery, or say what caps it on the line before: `// in-list-bounded -- <reason>`.",
+    unboundedArgument:
+      "`{{callee}}` puts this into an IN list, and D1 refuses a statement with more than 100 bound parameters: its length is set at run time ({{why}}). Read it through `readInChunks` (src/lib/chunked.ts), or say what caps it on the line before this call: `// in-list-bounded -- <reason>`.",
+    unboundedRows:
+      "D1 refuses a statement with more than 100 bound parameters. This insert binds {{width}} a row, so it has room for {{most}} rows, and these are not held to that: {{why}}. Insert them through `chunked(rows, {{most}})` (src/lib/chunked.ts), or say what caps them on the line before: `// in-list-bounded -- <reason>`.",
+    unboundedRowsArgument:
+      "`{{callee}}` puts this into an insert that binds {{width}} a row, and D1 refuses a statement with more than 100 bound parameters, so it has room for {{most}} rows: {{why}}. Hand it `chunked(rows, {{most}})` (src/lib/chunked.ts) a chunk at a time, or say what caps them on the line before this call: `// in-list-bounded -- <reason>`.",
+    helperAsValue:
+      "`{{callee}}` puts a parameter into an IN list or an insert and is handed on here as a value, so what its callers pass cannot be checked. Call it, or say what caps the list on the line before its `inArray` or insert.",
+    sharedWhere:
+      "These {{count}} IN lists share one statement's 100 bound parameters, and the rule cannot prove that together they hold at most IN_LIST_CHUNK ({{cap}}). Read each through `readInChunks` in a statement of its own.",
+  },
+  optOut: {
+    says: "what caps the list",
+    nothing: "nothing the rule checks",
+    site: "the `inArray` or the insert, the list's declaration, or the call that hands the list over",
+  },
+  visitor: (program, sourceFile) => (node, report, optOuts) => {
+    if (node === sourceFile) checkFile(program, sourceFile, report, optOuts);
+  },
+});

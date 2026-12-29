@@ -109,6 +109,7 @@ describe("the rate-limit kinds", () => {
     await claimLimit(db, "handle-runner", runner, NOW);
     await countLimit(db, "api-token-runner", runner, NOW);
     await countLimit(db, "takedown-valve", runner, NOW);
+    await claimLimit(db, "health-missing", "a-version A_SETTING", NOW);
 
     // What a count of each group is stored under: the address lowercased,
     // the visitor's network, the ids as they are.
@@ -118,6 +119,7 @@ describe("the rate-limit kinds", () => {
       ...groupKeys("runner", runner),
       ...groupKeys("global", globalSubject()),
       ...groupKeys("product", product),
+      ...groupKeys("deployment", "a-version A_SETTING"),
     ];
     expect(await countedKeys(db)).toStrictEqual(
       expected.toSorted((a, b) => a.localeCompare(b)),

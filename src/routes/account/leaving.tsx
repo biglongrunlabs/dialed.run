@@ -1,8 +1,4 @@
-import {
-  createFileRoute,
-  useNavigate,
-  useRouter,
-} from "@tanstack/react-router";
+import { createFileRoute, useRouter } from "@tanstack/react-router";
 
 import { Leaving } from "../../modules/account/data/components/Leaving";
 import { keepAccountFn, leavingQuery } from "../../modules/account/functions";
@@ -11,6 +7,7 @@ import {
   leavingSearch,
   useGoBackTo,
 } from "../../modules/account/client";
+import { openAfresh } from "../../lib/browser/open-afresh";
 import { signOut } from "../../modules/auth/client";
 
 /**
@@ -32,7 +29,6 @@ export const Route = createFileRoute("/account/leaving")({
 function LeavingPage() {
   const view = Route.useLoaderData();
   const router = useRouter();
-  const navigate = useNavigate();
   const afterKept = useGoBackTo(Route.useSearch().from);
 
   return (
@@ -42,8 +38,7 @@ function LeavingPage() {
       onStale={() => void router.invalidate()}
       logOut={async () => {
         await signOut();
-        await router.invalidate();
-        await navigate({ to: "/" });
+        await openAfresh("/");
       }}
       onKept={afterKept}
     />

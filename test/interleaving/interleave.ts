@@ -64,11 +64,21 @@ interface Outcome {
 /**
  * A refusal is an answer, not a failure: "This changed since the page
  * loaded." is what a guard says when it works, and a sign-in gate turns
- * away a runner who is signed out, leaving or gone. Any other error is the
- * test's to report.
+ * away a runner who is signed out, leaving or gone. So is a press on a run,
+ * a kit or a garment that has gone. Any other error is the test's to report.
  */
-const REFUSED =
-  /changed since the page loaded\.$|^signed in to an account that is gone$|^Sign in required\.$|^This account is set to be deleted\.$/u;
+const REFUSED = new RegExp(
+  [
+    String.raw`changed since the page loaded\.$`,
+    "^signed in to an account that is gone$",
+    String.raw`^Sign in required\.$`,
+    String.raw`^This account is set to be deleted\.$`,
+    "^(?:run|entry) not found$",
+    "^picker may only use the user's own items$",
+    "^a kit may take only the runner's own pieces still in the closet$",
+  ].join("|"),
+  "u",
+);
 
 export async function didLand(act: () => Promise<unknown>): Promise<boolean> {
   try {

@@ -19,7 +19,11 @@ import { gfmTableFromMarkdown } from "mdast-util-gfm-table";
 import { gfmTable } from "micromark-extension-gfm-table";
 import { describe, expect, it } from "vitest";
 
-import { deploymentConfig } from "../../src/modules/ops/desk/deployment-config";
+import {
+  configNeeds,
+  deploymentConfig,
+  doesFailHealth,
+} from "../../src/modules/ops/desk/deployment-config";
 
 const SECTION = "2. Vars and secrets";
 const PLAN = "docs/launch/deployment-plan.md";
@@ -143,6 +147,38 @@ describe("the deployment list against the plan's §2", () => {
         .map(({ name, kind, need }) => ({ name, kind, need }))
         .toSorted(byName),
     ).toStrictEqual(plan.toSorted(byName));
+  });
+});
+
+function failing(isProduction: boolean) {
+  return deploymentConfig.filter((value) =>
+    doesFailHealth(value, isProduction),
+  );
+}
+
+describe("which values fail health when missing (#2441)", () => {
+  it("is every value at the three levels the owner chose, in production", () => {
+    const levels = new Set(failing(true).map((value) => value.need));
+
+    expect(levels).toStrictEqual(
+      new Set(["yes", "before friends", "before public"]),
+    );
+    // The whole level each time, not some of its values.
+    for (const need of configNeeds) {
+      const atLevel = deploymentConfig.filter((value) => value.need === need);
+      const failingHere = atLevel.filter((value) =>
+        doesFailHealth(value, true),
+      );
+      expect(failingHere, need).toStrictEqual(levels.has(need) ? atLevel : []);
+    }
+  });
+
+  it("is the three that fail anywhere, outside production", () => {
+    expect(failing(false).map((value) => value.name)).toStrictEqual([
+      "BETTER_AUTH_URL",
+      "BETTER_AUTH_SECRET",
+      "UNSUBSCRIBE_SECRET",
+    ]);
   });
 });
 

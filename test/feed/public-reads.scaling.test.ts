@@ -146,8 +146,8 @@ describe("publicProfileRead", () => {
     expect(many.counts.core).toBe(one.counts.core);
     expect(many.counts.coreRowsRead).toBeGreaterThan(one.counts.coreRowsRead);
     // Every kit row is dated and labelled from its run's conditions
-    // (`observationsForRuns`, public-profile.ts:149), so the cells grow
-    // twenty to a statement.
+    // (`observationsForRuns`, public-profile.ts:149), and they
+    // all share one cell, asked for once.
     expect(one.counts.weather).toBe(observationWalk(1).weather);
     expect(many.counts.weather).toBe(observationWalk(25).weather);
   });

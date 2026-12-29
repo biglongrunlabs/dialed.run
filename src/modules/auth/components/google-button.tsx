@@ -104,7 +104,7 @@ export function useGoogleSignIn({
   admission,
 }: Readonly<{
   /**
-  Where Google's success lands: `/` or the carried way back (`googleReturn`), or Delete account's own page.
+  Where Google's success lands: the carried way back or log-in, which sends the runner on (`googleReturn`), or Delete account's own page.
   */
   callbackURL: string;
   /**
