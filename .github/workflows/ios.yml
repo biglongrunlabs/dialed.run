@@ -130,18 +130,18 @@ jobs:
   # entitlements, the build carries the Personal entitlements and no
   # test-only surface in Release, and the hosted and screen tiers pass on
   # a simulator each part makes and deletes. The screen tests are split
-  # over two runners, because one no longer finishes them in time;
+  # over three runners, because two no longer finish them in time;
   # ios/scripts/screen-part says which part runs what. The first part does
   # everything that is needed once.
   app:
-    name: iOS app (${{ matrix.part }} of 2)
+    name: iOS app (${{ matrix.part }} of 3)
     needs: changes
     if: needs.changes.outputs.ios == 'true'
     strategy:
-      # One part's failure must not hide the other's.
+      # One part's failure must not hide another's.
       fail-fast: false
       matrix:
-        part: [1, 2]
+        part: [1, 2, 3]
     runs-on: macos-26
     timeout-minutes: 60
     env:
@@ -275,7 +275,7 @@ jobs:
             echo "::error::Could not classify the change."
             exit 1
           fi
-          # `app` is one result for both parts. A job may be skipped only when
+          # `app` is one result for all the parts. A job may be skipped only when
           # nothing iOS changed.
           wanted=success
           [ "$ios" = true ] || wanted=skipped
