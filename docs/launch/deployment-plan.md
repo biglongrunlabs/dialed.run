@@ -85,8 +85,11 @@ is in `src/modules/ops/desk/deployment-config.ts`** (design 237), with its kind
 and its "required" level, and a test holds the two together: a row added
 here without an entry there fails, and so does the reverse. `/api/health` shows an operator every name as set or missing,
 never a value, and the daily digest names each missing one that is
-required or needed by a stage. Write each name in full, one per backtick
-pair, so the test can read it.
+required or needed by a stage. **Production needs the value before the
+change that lists it as `yes`, `before friends` or `before public`
+merges**: without it `/api/health` fails and the release is refused
+(`docs/deployment.md` §9, "A refused release"). Write each name in full,
+one per backtick pair, so the test can read it.
 
 | name                                                                        | kind   | required       | read by / written by                        | without it                                                                                                                                                                                                                                                                                                                                                                                                   |
 | --------------------------------------------------------------------------- | ------ | -------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |

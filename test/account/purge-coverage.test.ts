@@ -943,6 +943,7 @@ describe("the purge's coverage", () => {
       ...groupKeys("visitor", "203.0.113.0/24"),
       ...groupKeys("global", globalSubject()),
       ...groupKeys("product", product),
+      ...groupKeys("deployment", "a-version A_SETTING"),
     ].toSorted((a, b) => a.localeCompare(b));
     for (const rows of [
       groupRows("runner", runner, NOW),
@@ -952,6 +953,7 @@ describe("the purge's coverage", () => {
       groupRows("visitor", "203.0.113.0/24", NOW),
       groupRows("global", globalSubject(), NOW),
       groupRows("product", product, NOW),
+      groupRows("deployment", "a-version A_SETTING", NOW),
     ]) {
       await core.insert(coreSchema.rateLimits).values(rows);
     }

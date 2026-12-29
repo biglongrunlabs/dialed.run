@@ -1097,7 +1097,8 @@ async function renamedFrom(
     shown: handle,
     typed: placeholder,
     reason: "Offensive or sexual",
-    recordedAs: () => db.select().from(userProfiles).limit(0),
+    recordedAs: () =>
+      db.select().from(userProfiles).where(eq(userProfiles.userId, "")),
   });
   expect(renamed).toMatchObject({ kind: "renamed" });
   return userId;
@@ -1179,7 +1180,8 @@ describe("the rename notice (ACC-12; round 27 #16)", () => {
       shown: "second_pick",
       typed: "runner_4821",
       reason: "Advertising",
-      recordedAs: () => db.select().from(userProfiles).limit(0),
+      recordedAs: () =>
+        db.select().from(userProfiles).where(eq(userProfiles.userId, "")),
     });
     expect(await renameNoticeOf(db, userId)).toMatchObject({
       previous: "second_pick",
@@ -1198,7 +1200,8 @@ describe("the rename notice (ACC-12; round 27 #16)", () => {
       userId,
       typed: "runner_4821",
       reason: "Advertising",
-      recordedAs: () => db.select().from(userProfiles).limit(0),
+      recordedAs: () =>
+        db.select().from(userProfiles).where(eq(userProfiles.userId, "")),
     };
     await forceRename(db, { ...rename, shown: "second_pick" });
     await db
@@ -1227,7 +1230,8 @@ describe("the rename notice (ACC-12; round 27 #16)", () => {
       shown: "first_pick",
       typed: "runner_4821",
       reason: "Advertising",
-      recordedAs: () => db.select().from(userProfiles).limit(0),
+      recordedAs: () =>
+        db.select().from(userProfiles).where(eq(userProfiles.userId, "")),
     });
     const [row] = await db
       .select({
@@ -1320,7 +1324,8 @@ describe("the rename notice (ACC-12; round 27 #16)", () => {
       shown: "runner_4821",
       typed: "runner_5555",
       reason: "Advertising",
-      recordedAs: () => db.select().from(userProfiles).limit(0),
+      recordedAs: () =>
+        db.select().from(userProfiles).where(eq(userProfiles.userId, "")),
     });
 
     await expect(keepPlaceholder(db, userId, "runner_4821")).rejects.toThrow(
@@ -1372,7 +1377,8 @@ describe("a forced rename whose handle changed as it was written", () => {
           shown: "quadzilla_69",
           typed: "runner_4821",
           reason: "Advertising",
-          recordedAs: () => db.select().from(userProfiles).limit(0),
+          recordedAs: () =>
+            db.select().from(userProfiles).where(eq(userProfiles.userId, "")),
         },
         purge,
       ),

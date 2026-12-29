@@ -1,11 +1,7 @@
-import {
-  Outlet,
-  createFileRoute,
-  useNavigate,
-  useRouter,
-} from "@tanstack/react-router";
+import { Outlet, createFileRoute } from "@tanstack/react-router";
 
 import { SignOutButton } from "../../modules/auth/components/SignOutButton";
+import { openAfresh } from "../../lib/browser/open-afresh";
 import { signOut } from "../../modules/auth/client";
 import { operatorOrNotFound } from "../../modules/ops/client";
 import { DeskSignOutProvider } from "../../modules/ops/desk/components/DeskSignOut";
@@ -28,8 +24,6 @@ export const Route = createFileRoute("/desk")({
 });
 
 function DeskLayout() {
-  const router = useRouter();
-  const navigate = useNavigate();
   return (
     <DeskSignOutProvider
       value={
@@ -37,9 +31,7 @@ function DeskLayout() {
           isDeskBar
           signOut={async () => {
             await signOut();
-            // The shell reads "signed in" once, at the root; tell it.
-            await router.invalidate();
-            await navigate({ to: "/" });
+            await openAfresh("/");
           }}
         />
       }

@@ -1,6 +1,7 @@
 import { applyD1Migrations, reset } from "cloudflare:test";
 
 import { env } from "../src/env";
+import { explainEveryStatement } from "./platform/query-plans";
 import { refuseNetwork } from "./platform/refuse-network";
 import { refuseLikeR2 } from "./platform/strict-r2";
 
@@ -20,3 +21,7 @@ refuseLikeR2();
 // that made one fails, even where the code under it caught the refusal
 // (`platform/refuse-network.ts`).
 refuseNetwork();
+
+// Every statement the app sends is explained when the file ends, and one
+// that reads a whole table fails it (`platform/query-plans.ts`).
+explainEveryStatement();

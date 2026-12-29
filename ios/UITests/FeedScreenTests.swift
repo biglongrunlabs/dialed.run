@@ -46,7 +46,7 @@ final class FeedScreenTests: XCTestCase {
     let following = goToTheTop(of: page)
     let before = following.frame.minY
     closeTheReport(of: "@dana_k", on: page)
-    XCTAssertFalse(following.wait(for: \.isHittable, toEqual: false, timeout: 4), "still at the top")
+    XCTAssertTrue(following.staysHittable(for: 4), "still at the top")
     XCTAssertEqual(following.frame.minY, before, accuracy: 2, "where it was")
   }
 
@@ -56,7 +56,7 @@ final class FeedScreenTests: XCTestCase {
     let page = openFeed("feedNoMoreLate")
     press("Show more", on: page)
     let following = goToTheTop(of: page)
-    XCTAssertFalse(following.wait(for: \.isHittable, toEqual: false, timeout: 10), "still at the top")
+    XCTAssertTrue(following.staysHittable(for: 10), "still at the top")
     let reason = page.text(containing: "Couldn't load more")
     XCTAssertFalse(reason.exists && reason.isHittable, "the reason, at the other end")
     for _ in 0 ..< 12 where !reason.exists || !reason.isHittable {

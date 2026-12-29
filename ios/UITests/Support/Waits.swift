@@ -21,6 +21,26 @@ extension TimeInterval {
 }
 
 @MainActor
+extension XCUIElement {
+  /// Whether this can be pressed for all of `duration`, the end included.
+  /// Not `wait(for: \.isHittable, toEqual: false, timeout:)`, which passes such
+  /// a test only by running out: XCTest then stops a look it is in the middle
+  /// of, and records that look as a failure.
+  func staysHittable(for duration: TimeInterval) -> Bool {
+    let end = Date.now.addingTimeInterval(duration)
+    var isLast = false
+    while exists, isHittable {
+      if isLast {
+        return true
+      }
+      RunLoop.current.run(until: .now.addingTimeInterval(0.25))
+      isLast = Date.now >= end
+    }
+    return false
+  }
+}
+
+@MainActor
 extension XCTestCase {
   /// Checks that something is there, and still is a moment later. `state` says
   /// what else to read when it is not.

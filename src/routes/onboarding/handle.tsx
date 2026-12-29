@@ -21,10 +21,8 @@ import { OnboardingShell, Page } from "../../ui";
  * (ACC-12), and goes home.
  */
 export const Route = createFileRoute("/onboarding/handle")({
-  loader: async ({ location }) => {
-    await requireSession(location);
-    return renameNoticeQuery();
-  },
+  beforeLoad: ({ location }) => requireSession(location),
+  loader: () => renameNoticeQuery(),
   component: HandlePage,
 });
 

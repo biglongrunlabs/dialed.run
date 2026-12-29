@@ -796,6 +796,9 @@ export async function retimeRun(
     return "moved";
   }
   // One write: the new start and the marker that says its weather is owed.
+  // separate-writes -- the weather is fetched between the two, which no batch
+  // can hold: a stop leaves the run moved and `pending`, which the weather
+  // backlog attaches
   const asked = await db
     .update(runs)
     .set({ startedAt, weatherStatus: "pending" })

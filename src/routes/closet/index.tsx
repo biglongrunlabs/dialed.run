@@ -16,8 +16,8 @@ export const Route = createFileRoute("/closet/")({
   // /closet omits it, and the rail's filters (R-94). A delete's landing
   // rides history state instead.
   validateSearch: closetSearch,
-  loader: async ({ location }) => {
-    await requireSession(location);
+  beforeLoad: ({ location }) => requireSession(location),
+  loader: async () => {
     const [listing, units, bell] = await Promise.all([
       listItemsFn({ data: { includeRetired: true } }),
       viewerUnitsQuery(),
