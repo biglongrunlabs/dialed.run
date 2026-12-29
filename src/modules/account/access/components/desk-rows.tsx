@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { JSX } from "react";
 
-import { monthDayLabel } from "../../../../lib/dates";
+import { monthDayLabel, utc } from "../../../../lib/dates";
 import { whileFresh } from "../../../../lib/seen-revision";
 import { FailureBand, useControlAction } from "../../../../ui";
 
@@ -24,7 +24,7 @@ export function ageLabel(createdAt: number, asOf: number): string {
   if (seconds < HOUR_S) return `${String(Math.floor(seconds / MINUTE_S))}m`;
   if (seconds < DAY_S) return `${String(Math.floor(seconds / HOUR_S))}h`;
   if (seconds < DATED_FROM_S) return `${String(Math.floor(seconds / DAY_S))}d`;
-  return monthDayLabel(createdAt);
+  return monthDayLabel(createdAt, utc());
 }
 
 /**
