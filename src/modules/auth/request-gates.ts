@@ -8,7 +8,7 @@
  * §A3): `require-user.ts` the web's, over a cookie; `api-sessions` the
  * API's, over the `Authorization` header alone. Outside TanStack the
  * web's instance loses every cookie it sets, so no other caller may build
- * the gates over it: `test/architecture/request-gates.test.ts` holds the
+ * the gates over it: `test/architecture/request-gates.node.test.ts` holds the
  * two callers by name.
  *
  * Not on auth's `index.ts`, whose parent door is pinned: a server

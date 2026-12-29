@@ -361,7 +361,7 @@ describe("wrangler.jsonc matches the code that depends on it", () => {
       { binding: "MEDIA_BACKUP", bucket_name: "dialed-media-backup" },
       // The share cards' faces and emoji (design 343, #966): a bucket of
       // their own, never `dialed-media`, which holds runners' photos.
-      // test/architecture/static-bucket.test.ts pins what the Worker does
+      // test/architecture/static-bucket.node.test.ts pins what the Worker does
       // with it.
       { binding: "STATIC", bucket_name: "dialed-static" },
     ]);
