@@ -161,14 +161,4 @@ describeWriters("stravaConnections", {
       JSON.stringify(await emailsToSend()),
     ].join("\n--\n"),
   rows: () => db.select().from(stravaConnections),
-  // The callback is let in, and the account is closed or asked to be
-  // deleted while Strava answers it. Both disconnect Strava, and the
-  // connection then lands after them: it stands until the purge.
-  known: ["not connected", "connected"].flatMap((start) =>
-    [ATHLETE_ONE, ATHLETE_TWO].flatMap((athlete) =>
-      [ASKS, CLOSES].map(
-        (leaves) => `${start}: the runner connects ${athlete}, while ${leaves}`,
-      ),
-    ),
-  ),
 });
