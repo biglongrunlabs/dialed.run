@@ -53,7 +53,9 @@ struct CompositionRoot {
     // A lane's own Worker is both.
     website = debug.apiBaseURL ?? Self.production
     api = debug.apiBaseURL ?? DialedClient.contractServer ?? website
-    sessions = SessionStore(keychain: debug.keychain() ?? SystemKeychain())
+    sessions = SessionStore(keychain: debug.keychain() ?? InstalledKeychain(
+      SystemKeychain(), mark: .applicationSupportDirectory.appending(path: "installed")
+    ))
     services = debug.services(sessions)
       ?? LiveServices(client: DialedClient(server: api, sessions: sessions))
     camera = debug.camera() ?? SystemCamera()
