@@ -13,8 +13,9 @@ name: iOS
 # test/architecture/ios-layout.node.test.ts fails when toolchain.env, that
 # script, the Swift stack's `tools` and the Xcode path here disagree.
 on:
+  pull_request:
   push:
-    branches: [trial/w35-quiet-simulator]
+    branches: [main]
 
 permissions:
   contents: read
@@ -77,7 +78,7 @@ jobs:
   packages:
     name: iOS packages
     needs: changes
-    if: false
+    if: needs.changes.outputs.ios == 'true'
     runs-on: macos-26
     timeout-minutes: 60
     env:
@@ -133,15 +134,14 @@ jobs:
   # ios/scripts/screen-part says which part runs what. The first part does
   # everything that is needed once.
   app:
-    name: Quiet, part ${{ matrix.part }}, sample ${{ matrix.sample }}
+    name: iOS app (${{ matrix.part }} of 2)
     needs: changes
     if: needs.changes.outputs.ios == 'true'
     strategy:
       # One part's failure must not hide the other's.
       fail-fast: false
       matrix:
-        part: [1, 2, both]
-        sample: [1, 2]
+        part: [1, 2]
     runs-on: macos-26
     timeout-minutes: 60
     env:
@@ -185,51 +185,35 @@ jobs:
           set -a
           . ios/toolchain.env
           set +a
+          suites="$(ios/scripts/screen-part "$PART")"
           runtime="com.apple.CoreSimulator.SimRuntime.iOS-$(echo "$IOS_RUNTIME" | tr . -)"
-          # Part 1 or 2 runs its half on one simulator, as main does. `both`
-          # runs the two halves at once on two, on this one machine.
-          halves=("$PART")
-          [ "$PART" != both ] || halves=(1 2)
-          (while :; do echo "LOAD $(date +%T) $(sysctl -n vm.loadavg) $(memory_pressure | tail -1)"; sleep 20; done) >"$RUNNER_TEMP/load.txt" &
-          sampler=$!
-          half() {
-            local part="$1" udid status=0 only=() plans=(Screens) plan reading suite run
-            udid="$(xcrun simctl create "ci-iphone-$part" com.apple.CoreSimulator.SimDeviceType.iPhone-17 "$runtime")"
-            ios/scripts/quiet-simulator "$udid"
-            xcrun simctl boot "$udid"
-            xcrun simctl bootstatus "$udid" >/dev/null
-            xcrun simctl ui "$udid" appearance dark
-            sleep 2
-            xcrun simctl ui "$udid" appearance light
-            sleep 2
-            echo "Services off: $(xcrun simctl spawn "$udid" launchctl print-disabled system 2>/dev/null | grep -c '=> disabled' || true)"
-            [ "$part" != 1 ] || plans=(Hosted Screens)
-            for plan in "${plans[@]}"; do
-              reading=false
-              [ "$plan" != Hosted ] || reading=true
-              only=()
-              [ "$plan" != Screens ] || while IFS= read -r suite; do only+=("$suite"); done < <(ios/scripts/screen-part "$part")
-              xcrun simctl spawn "$udid" defaults write com.apple.Accessibility ApplicationAccessibilityEnabled -bool "$reading"
-              echo "START $plan $part $(date +%T)"
-              run=("$DERIVED"/Build/Products/Dialed_"$plan"_*.xctestrun)
-              xcodebuild test-without-building -xctestrun "${run[0]}" \
-                -destination "id=$udid" -derivedDataPath "$RUNNER_TEMP/dd-$part" \
-                -resultBundlePath "ios/.derived/results/$plan-$part.xcresult" "${only[@]}" \
-                | xcbeautify --quiet || status=1
-              echo "END $plan $part $(date +%T) status $status"
-            done
-            return "$status"
-          }
-          pids=()
-          for one in "${halves[@]}"; do half "$one" & pids+=($!); done
+          udid="$(xcrun simctl create ci-iphone com.apple.CoreSimulator.SimDeviceType.iPhone-17 "$runtime")"
+          # A new simulator ignores a test's switch to dark until simctl has
+          # switched it once (#2194). A restart alone does not fix it.
+          xcrun simctl boot "$udid"
+          xcrun simctl bootstatus "$udid" >/dev/null
+          xcrun simctl ui "$udid" appearance dark
+          sleep 2
+          xcrun simctl ui "$udid" appearance light
+          sleep 2
           status=0
-          for pid in "${pids[@]}"; do wait "$pid" || status=1; done
-          kill "$sampler" || true
-          cat "$RUNNER_TEMP/load.txt"
-          for one in "${halves[@]}"; do
-            xcrun xcresulttool get test-results tests --path "ios/.derived/results/Screens-$one.xcresult" --compact \
-              | jq -r '.. | objects | select(.nodeType? == "Test Case") | "TEST \(.result) \(.duration) \(.nodeIdentifier)"' || true
+          plans=(Screens)
+          [ "$PART" != 1 ] || plans=(Hosted Screens)
+          for plan in "${plans[@]}"; do
+            # The hosted tests read the screen from inside the app, which needs this on.
+            # The screen tests fail to start with it on.
+            reading=false
+            [ "$plan" != Hosted ] || reading=true
+            only=()
+            [ "$plan" != Screens ] || while IFS= read -r suite; do only+=("$suite"); done <<<"$suites"
+            xcrun simctl spawn "$udid" defaults write com.apple.Accessibility ApplicationAccessibilityEnabled -bool "$reading"
+            xcodebuild test-without-building -project ios/Dialed.xcodeproj \
+              -scheme Dialed -testPlan "$plan" -destination "id=$udid" \
+              -derivedDataPath "$DERIVED" \
+              -resultBundlePath "ios/.derived/results/$plan.xcresult" "${only[@]}" \
+              | xcbeautify --quiet || status=1
           done
+          xcrun simctl delete "$udid"
           exit "$status"
       # What the screens showed when a test failed. Anyone signed in to GitHub
       # can download this, so it stays safe only while this job is given no
@@ -239,8 +223,8 @@ jobs:
         uses: actions/upload-artifact@v7.0.2
         with:
           # The part and the attempt, since no two uploads can share a name.
-          name: ios-screens-${{ matrix.part }}-${{ matrix.sample }}-${{ github.run_attempt }}
-          path: ios/.derived/results
+          name: ios-screens-${{ matrix.part }}-${{ github.run_attempt }}
+          path: ios/.derived/results/Screens.xcresult
           # `.derived` counts as a hidden folder.
           include-hidden-files: true
           if-no-files-found: warn

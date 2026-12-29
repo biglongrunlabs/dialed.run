@@ -1,0 +1,163 @@
+name: iOS quiet trial
+
+# The iOS app's checks (design 375, REPO-08; docs/ios/workplan/06-repo.md,
+# "CI"). Every pull request runs this workflow, with no `paths:` filter: the
+# required context `iOS` must always arrive, so the jobs that cost a macOS
+# runner skip themselves when `changes` finds nothing iOS in the diff, and
+# `iOS` passes on that. `journeys` (REPO-05, TEST-07) joins later.
+#
+# The toolchain is ios/toolchain.env's. The runner image and Xcode's path
+# are pinned here; tools the image lacks, or carries at another version,
+# come from .github/guardrails/swift-ci-setup.sh (seeded by `guardrails
+# init`): release assets checked by SHA-256, never an unpinned brew install.
+# test/architecture/ios-layout.node.test.ts fails when toolchain.env, that
+# script, the Swift stack's `tools` and the Xcode path here disagree.
+on:
+  push:
+    branches: [trial/w35-quiet-simulator]
+
+permissions:
+  contents: read
+
+# `shell: bash` named, not left to the default, so every step runs with
+# `-o pipefail`: an xcodebuild piped into xcbeautify fails its step.
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  # The app: the generated project matches the committed Info.plist and
+  # entitlements, the build carries the Personal entitlements and no
+  # test-only surface in Release, and the hosted and screen tiers pass on
+  # a simulator each part makes and deletes. The screen tests are split
+  # over two runners, because one no longer finishes them in time;
+  # ios/scripts/screen-part says which part runs what. The first part does
+  # everything that is needed once.
+  app:
+    name: Quiet, part ${{ matrix.part }}, sample ${{ matrix.sample }}
+    strategy:
+      # One part's failure must not hide the other's.
+      fail-fast: false
+      matrix:
+        part: [1, 2, both]
+        sample: [1, 2]
+    runs-on: macos-26
+    timeout-minutes: 60
+    env:
+      PART: ${{ matrix.part }}
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+      DERIVED: ios/.derived/dd
+    steps:
+      # Audit first (design 196): reports the hosts this job reaches and
+      # blocks none. It moves to `block` once that list is known and short.
+      - uses: step-security/harden-runner@v2.24.1
+        with:
+          egress-policy: audit
+
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the pinned tools
+        run: bash .github/guardrails/swift-ci-setup.sh "$RUNNER_TEMP/swift-tools"
+      # Preflight regenerates the project, and with it App/Info.plist and
+      # the entitlements, from project.yml.
+      - name: Preflight
+        run: ios/scripts/preflight
+      - name: The generated plists are the committed ones
+        if: matrix.part == 1
+        run: git diff --exit-code -- ios/App
+      # Signed ad hoc, with no team: a simulator build carries its
+      # entitlements only when it is signed.
+      - name: Build for testing
+        run: |
+          xcodebuild build-for-testing -project ios/Dialed.xcodeproj \
+            -scheme Dialed -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$DERIVED" -disableAutomaticPackageResolution \
+            CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= \
+            | xcbeautify --quiet
+      - name: Personal entitlements only
+        if: matrix.part == 1
+        run: ios/scripts/check-entitlements "$DERIVED/Build/Products/Debug-iphonesimulator/Dialed.app" personal
+      - name: Hosted and screen tiers
+        id: tiers
+        run: |
+          set -a
+          . ios/toolchain.env
+          set +a
+          runtime="com.apple.CoreSimulator.SimRuntime.iOS-$(echo "$IOS_RUNTIME" | tr . -)"
+          # Part 1 or 2 runs its half on one simulator, as main does. `both`
+          # runs the two halves at once on two, on this one machine.
+          halves=("$PART")
+          [ "$PART" != both ] || halves=(1 2)
+          (while :; do echo "LOAD $(date +%T) $(sysctl -n vm.loadavg) $(memory_pressure | tail -1)"; sleep 20; done) >"$RUNNER_TEMP/load.txt" &
+          sampler=$!
+          half() {
+            local part="$1" udid status=0 only=() plans=(Screens) plan reading suite run
+            udid="$(xcrun simctl create "ci-iphone-$part" com.apple.CoreSimulator.SimDeviceType.iPhone-17 "$runtime")"
+            .github/ios-trial/quiet-simulator "$udid"
+            xcrun simctl boot "$udid"
+            xcrun simctl bootstatus "$udid" >/dev/null
+            xcrun simctl ui "$udid" appearance dark
+            sleep 2
+            xcrun simctl ui "$udid" appearance light
+            sleep 2
+            echo "Services off: $(xcrun simctl spawn "$udid" launchctl print-disabled system 2>/dev/null | grep -c '=> disabled' || true)"
+            [ "$part" != 1 ] || plans=(Hosted Screens)
+            for plan in "${plans[@]}"; do
+              reading=false
+              [ "$plan" != Hosted ] || reading=true
+              only=()
+              [ "$plan" != Screens ] || while IFS= read -r suite; do only+=("$suite"); done < <(ios/scripts/screen-part "$part")
+              xcrun simctl spawn "$udid" defaults write com.apple.Accessibility ApplicationAccessibilityEnabled -bool "$reading"
+              echo "START $plan $part $(date +%T)"
+              run=("$DERIVED"/Build/Products/Dialed_"$plan"_*.xctestrun)
+              xcodebuild test-without-building -xctestrun "${run[0]}" \
+                -destination "id=$udid" -derivedDataPath "$RUNNER_TEMP/dd-$part" \
+                -resultBundlePath "ios/.derived/results/$plan-$part.xcresult" "${only[@]}" \
+                | xcbeautify --quiet || status=1
+              echo "END $plan $part $(date +%T) status $status"
+            done
+            return "$status"
+          }
+          pids=()
+          for one in "${halves[@]}"; do half "$one" & pids+=($!); done
+          status=0
+          for pid in "${pids[@]}"; do wait "$pid" || status=1; done
+          kill "$sampler" || true
+          cat "$RUNNER_TEMP/load.txt"
+          for one in "${halves[@]}"; do
+            xcrun xcresulttool get test-results tests --path "ios/.derived/results/Screens-$one.xcresult" --compact \
+              | jq -r '.. | objects | select(.nodeType? == "Test Case") | "TEST \(.result) \(.duration) \(.nodeIdentifier)"' || true
+          done
+          exit "$status"
+      # What the screens showed when a test failed. Anyone signed in to GitHub
+      # can download this, so it stays safe only while this job is given no
+      # secret and the screen tests run on stubbed data.
+      - name: Keep the screen tests' report
+        if: failure() && steps.tiers.outcome == 'failure'
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          # The part and the attempt, since no two uploads can share a name.
+          name: ios-screens-${{ matrix.part }}-${{ matrix.sample }}-${{ github.run_attempt }}
+          path: ios/.derived/results
+          # `.derived` counts as a hidden folder.
+          include-hidden-files: true
+          if-no-files-found: warn
+          retention-days: 3
+      # A failed screen test must not hide whether the Release app is sound.
+      - name: Build Release
+        id: release
+        if: ${{ !cancelled() && matrix.part == 1 && steps.tiers.outcome != 'skipped' }}
+        run: |
+          xcodebuild build -project ios/Dialed.xcodeproj -scheme Dialed \
+            -configuration Release -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$DERIVED" -disableAutomaticPackageResolution \
+            CODE_SIGNING_ALLOWED=NO | xcbeautify --quiet
+      - name: No test-only surface in Release
+        if: ${{ !cancelled() && matrix.part == 1 && steps.release.outcome == 'success' }}
+        run: ios/scripts/check-release "$DERIVED/Build/Products/Release-iphonesimulator/Dialed.app"
+
