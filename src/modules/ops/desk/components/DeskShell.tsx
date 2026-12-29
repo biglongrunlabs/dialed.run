@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
-import { timeOfDay } from "../../../../lib/dates";
+import { timeOfDay, utc } from "../../../../lib/dates";
 import { Mono, MONO_CASED_CLASS, Page, Spoken, Wordmark } from "../../../../ui";
 import type { DeskToday } from "../desk";
 import { DeskSignOut } from "./DeskSignOut";
@@ -170,7 +170,9 @@ function RailFooter({ today }: Readonly<{ today: DeskToday }>) {
           Last digest
         </Mono>
         <Mono step="xs" className="text-ink tabular-nums">
-          {lastDigestAt === undefined ? "Not yet" : timeOfDay(lastDigestAt)}
+          {lastDigestAt === undefined
+            ? "Not yet"
+            : timeOfDay(lastDigestAt, utc())}
         </Mono>
       </span>
     </div>

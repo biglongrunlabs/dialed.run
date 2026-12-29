@@ -47,26 +47,26 @@ describe("dayLabel", () => {
   it("formats a mono label's shape — weekday, short month, day", () => {
     // US order, month before day (round 26, item 9), and no comma: the
     // mono step sets it as "MON SEP 21".
-    expect(dayLabel(LATE_ON_THE_21ST)).toBe("Mon Sep 21");
+    expect(dayLabel(LATE_ON_THE_21ST, "UTC")).toBe("Mon Sep 21");
   });
 
   it("keeps the month to three letters, September included", () => {
     // en-GB's short September is "Sept"; the boards draw "SEP".
-    expect(dayLabel(LATE_ON_THE_21ST)).not.toContain("Sept");
+    expect(dayLabel(LATE_ON_THE_21ST, "UTC")).not.toContain("Sept");
   });
 });
 
 describe("monthDayLabel", () => {
   it("drops the weekday, in the runner's zone when given one", () => {
-    expect(monthDayLabel(LATE_ON_THE_21ST)).toBe("Sep 21");
+    expect(monthDayLabel(LATE_ON_THE_21ST, "UTC")).toBe("Sep 21");
     expect(monthDayLabel(LATE_ON_THE_21ST, "Asia/Tokyo")).toBe("Sep 22");
   });
 });
 
 describe("proseDayLabel", () => {
   it("writes the day as a sentence says it — with the comma", () => {
-    expect(proseDayLabel(LATE_ON_THE_21ST)).toBe("Mon, Sep 21");
-    expect(proseDayLabel(0)).toBe("Thu, Jan 1");
+    expect(proseDayLabel(LATE_ON_THE_21ST, "UTC")).toBe("Mon, Sep 21");
+    expect(proseDayLabel(0, "UTC")).toBe("Thu, Jan 1");
   });
 
   it("dates the day in the run's own zone, like dayLabel", () => {
@@ -74,29 +74,31 @@ describe("proseDayLabel", () => {
     expect(proseDayLabel(afterUtcMidnight, "America/Chicago")).toBe(
       "Mon, Sep 21",
     );
-    expect(proseDayLabel(afterUtcMidnight)).toBe("Tue, Sep 22");
+    expect(proseDayLabel(afterUtcMidnight, "UTC")).toBe("Tue, Sep 22");
   });
 
   it("reads the epoch in UTC, whatever the runtime's zone is", () => {
     // Half an hour later is the next UTC day. Both assertions together
     // are what pin the zone: one of them moves if `timeZone` is dropped
     // and the test host is not on UTC.
-    expect(dayTimeLabel(LATE_ON_THE_21ST)).toBe("Mon Sep 21, 23:30");
-    expect(dayLabel(EARLY_ON_THE_22ND)).toBe("Tue Sep 22");
+    expect(dayTimeLabel(LATE_ON_THE_21ST, "UTC")).toBe("Mon Sep 21, 23:30");
+    expect(dayLabel(EARLY_ON_THE_22ND, "UTC")).toBe("Tue Sep 22");
   });
 
   it("takes seconds, not milliseconds", () => {
     // Every `*_at` column stores seconds. Passing milliseconds is the
     // mistake this signature exists to make impossible to forget, and it
     // lands about 55,000 years out rather than failing loudly.
-    expect(dayLabel(0)).toBe("Thu Jan 1");
-    expect(dayLabel(86_400)).toBe("Fri Jan 2");
+    expect(dayLabel(0, "UTC")).toBe("Thu Jan 1");
+    expect(dayLabel(86_400, "UTC")).toBe("Fri Jan 2");
   });
 
   it("is stable across calls, so a shared formatter is safe to reuse", () => {
     // The `Intl.DateTimeFormat` instances are module scope — constructed
     // once and used per row. That is only sound if they carry no state.
-    expect(dayLabel(LATE_ON_THE_21ST)).toBe(dayLabel(LATE_ON_THE_21ST));
+    expect(dayLabel(LATE_ON_THE_21ST, "UTC")).toBe(
+      dayLabel(LATE_ON_THE_21ST, "UTC"),
+    );
   });
 });
 
@@ -104,12 +106,12 @@ describe("dayTimeLabel", () => {
   it("adds a zero-padded 24-hour time to the day", () => {
     // Two notifications on the same day are indistinguishable without
     // it, and a list sorted by time would look unsorted.
-    expect(dayTimeLabel(EARLY_ON_THE_22ND)).toBe("Tue Sep 22, 00:30");
+    expect(dayTimeLabel(EARLY_ON_THE_22ND, "UTC")).toBe("Tue Sep 22, 00:30");
   });
 
   it("pads both halves, so the column does not ragged-edge", () => {
     const nineOhFive = Math.floor(Date.UTC(2026, 8, 2, 9, 5) / 1000);
-    expect(dayTimeLabel(nineOhFive)).toBe("Wed Sep 2, 09:05");
+    expect(dayTimeLabel(nineOhFive, "UTC")).toBe("Wed Sep 2, 09:05");
   });
 
   it("renders midnight as 00:00, never 24:00", () => {
@@ -118,7 +120,7 @@ describe("dayTimeLabel", () => {
     // guards the engine rather than the code — which is why it is pinned
     // rather than left to be noticed.
     const midnight = Math.floor(Date.UTC(2026, 8, 22, 0, 0) / 1000);
-    expect(dayTimeLabel(midnight)).toBe("Tue Sep 22, 00:00");
+    expect(dayTimeLabel(midnight, "UTC")).toBe("Tue Sep 22, 00:00");
   });
 
   it("carries the same day as dayLabel for the same epoch", () => {
@@ -126,8 +128,8 @@ describe("dayTimeLabel", () => {
     // option bags, so nothing but a test stops them drifting apart — and
     // a notification dated differently from the entry it points at is
     // exactly the kind of quiet wrongness this file is about.
-    expect(dayTimeLabel(LATE_ON_THE_21ST)).toContain(
-      dayLabel(LATE_ON_THE_21ST),
+    expect(dayTimeLabel(LATE_ON_THE_21ST, "UTC")).toContain(
+      dayLabel(LATE_ON_THE_21ST, "UTC"),
     );
   });
 });
@@ -139,7 +141,7 @@ const AFTER_UTC_MIDNIGHT = Math.floor(Date.UTC(2026, 8, 22, 3, 30) / 1000);
 
 describe("the run's own zone (R-96)", () => {
   it("dates a run where it happened, not where UTC is", () => {
-    expect(dayLabel(AFTER_UTC_MIDNIGHT)).toBe("Tue Sep 22");
+    expect(dayLabel(AFTER_UTC_MIDNIGHT, "UTC")).toBe("Tue Sep 22");
     expect(dayLabel(AFTER_UTC_MIDNIGHT, "America/Chicago")).toBe("Mon Sep 21");
     // East of UTC too, so the zone is not merely "subtract five hours".
     expect(dayLabel(AFTER_UTC_MIDNIGHT, "Asia/Tokyo")).toBe("Tue Sep 22");
@@ -199,9 +201,9 @@ describe("runDayOf (R-96)", () => {
       dayLabel(lateFriday, "America/Chicago"),
     );
     expect(runDayOf(lateFriday, undefined, undefined)).toBe(
-      dayLabel(lateFriday),
+      dayLabel(lateFriday, "UTC"),
     );
-    expect(dayLabel(lateFriday)).not.toBe(
+    expect(dayLabel(lateFriday, "UTC")).not.toBe(
       dayLabel(lateFriday, "America/Chicago"),
     );
   });
@@ -237,10 +239,10 @@ describe("clockLabel", () => {
   it("draws the board's twelve-hour clock, in capitals", () => {
     // The minutes keep their leading zero where the hour does not, and
     // half past midnight is twelve, not zero.
-    expect(clockLabel(LATE_ON_THE_21ST)).toBe("11:30 PM");
-    expect(clockLabel(EARLY_ON_THE_22ND)).toBe("12:30 AM");
+    expect(clockLabel(LATE_ON_THE_21ST, "UTC")).toBe("11:30 PM");
+    expect(clockLabel(EARLY_ON_THE_22ND, "UTC")).toBe("12:30 AM");
     const sixOhFour = Math.floor(Date.UTC(2026, 7, 29, 6, 4) / 1000);
-    expect(clockLabel(sixOhFour)).toBe("6:04 AM");
+    expect(clockLabel(sixOhFour, "UTC")).toBe("6:04 AM");
   });
 
   it("reads the time where the run happened", () => {
@@ -255,8 +257,8 @@ describe("clockLabel", () => {
 
 describe("timeOfDay", () => {
   it("writes the clock as a time input does, padded and 24-hour", () => {
-    expect(timeOfDay(LATE_ON_THE_21ST)).toBe("23:30");
-    expect(timeOfDay(EARLY_ON_THE_22ND)).toBe("00:30");
+    expect(timeOfDay(LATE_ON_THE_21ST, "UTC")).toBe("23:30");
+    expect(timeOfDay(EARLY_ON_THE_22ND, "UTC")).toBe("00:30");
     expect(timeOfDay(LATE_ON_THE_21ST, "America/Chicago")).toBe("18:30");
   });
 });
@@ -359,7 +361,7 @@ describe("deviceTimeZone", () => {
 describe("calendarDay", () => {
   it("keys the day an instant falls on, in the zone asked", () => {
     const lateChicago = Math.floor(Date.UTC(2026, 8, 22, 3, 30) / 1000);
-    expect(calendarDay(lateChicago)).toBe("22 Sept 2026");
+    expect(calendarDay(lateChicago, "UTC")).toBe("22 Sept 2026");
     expect(calendarDay(lateChicago, "America/Chicago")).toBe("21 Sept 2026");
   });
 });
@@ -367,7 +369,7 @@ describe("calendarDay", () => {
 describe("isoCalendarDay (R55·183's carried day)", () => {
   it("writes the day in the zone asked, as a date field does", () => {
     const lateChicago = Math.floor(Date.UTC(2026, 10, 13, 3, 30) / 1000);
-    expect(isoCalendarDay(lateChicago)).toBe("2026-11-13");
+    expect(isoCalendarDay(lateChicago, "UTC")).toBe("2026-11-13");
     expect(isoCalendarDay(lateChicago, "America/Chicago")).toBe("2026-11-12");
   });
 
@@ -379,7 +381,7 @@ describe("isoCalendarDay (R55·183's carried day)", () => {
 
 describe("longDayLabel (the Desk's Today heading, STR-13)", () => {
   it("spells the weekday out, then month and day, in US order", () => {
-    expect(longDayLabel(LATE_ON_THE_21ST)).toBe("Monday, Sep 21");
+    expect(longDayLabel(LATE_ON_THE_21ST, "UTC")).toBe("Monday, Sep 21");
   });
 
   it("reads the day in the zone it is given", () => {
@@ -391,7 +393,7 @@ describe("longDayLabel (the Desk's Today heading, STR-13)", () => {
 
 describe("longMonthDayLabel (the removal receipt's deadline)", () => {
   it("spells the month out, then the day, with no weekday", () => {
-    expect(longMonthDayLabel(LATE_ON_THE_21ST)).toBe("September 21");
+    expect(longMonthDayLabel(LATE_ON_THE_21ST, "UTC")).toBe("September 21");
   });
 
   it("reads the day in the zone it is given", () => {
@@ -403,12 +405,12 @@ describe("longMonthDayLabel (the removal receipt's deadline)", () => {
 
 describe("monthYearLabel (the closet rail, round 28 #13; STR-13)", () => {
   it("is the three-letter month and the year, with no day", () => {
-    expect(monthYearLabel(LATE_ON_THE_21ST)).toBe("Sep 2026");
+    expect(monthYearLabel(LATE_ON_THE_21ST, "UTC")).toBe("Sep 2026");
   });
 
   it("turns the year in the zone it is given", () => {
     const lastOf2025 = Math.floor(Date.UTC(2025, 11, 31, 23, 30) / 1000);
-    expect(monthYearLabel(lastOf2025)).toBe("Dec 2025");
+    expect(monthYearLabel(lastOf2025, "UTC")).toBe("Dec 2025");
     expect(monthYearLabel(lastOf2025, "Pacific/Auckland")).toBe("Jan 2026");
   });
 });
@@ -417,7 +419,7 @@ describe("previousCalendarDay (the runner's yesterday, design 140)", () => {
   const NEW_YORK = "America/New_York";
 
   it("is the day before, in the zone it is given", () => {
-    expect(previousCalendarDay(LATE_ON_THE_21ST)).toBe("20 Sept 2026");
+    expect(previousCalendarDay(LATE_ON_THE_21ST, "UTC")).toBe("20 Sept 2026");
     expect(previousCalendarDay(LATE_ON_THE_21ST, "Pacific/Auckland")).toBe(
       "21 Sept 2026",
     );
@@ -425,7 +427,7 @@ describe("previousCalendarDay (the runner's yesterday, design 140)", () => {
 
   it("is still yesterday at midnight exactly", () => {
     const midnight = Math.floor(Date.UTC(2026, 8, 22) / 1000);
-    expect(previousCalendarDay(midnight)).toBe("21 Sept 2026");
+    expect(previousCalendarDay(midnight, "UTC")).toBe("21 Sept 2026");
   });
 
   it("is yesterday in the first hour after a 23-hour day", () => {
@@ -582,7 +584,9 @@ function at(iso: string): number {
 
 describe("startOfDayAfter (design 346: a token's chosen expiry)", () => {
   it("is the next midnight in UTC, with no zone or with UTC", () => {
-    expect(startOfDayAfter("2026-12-31")).toBe(at("2027-01-01T00:00:00Z"));
+    expect(startOfDayAfter("2026-12-31", undefined)).toBe(
+      at("2027-01-01T00:00:00Z"),
+    );
     expect(startOfDayAfter("2026-01-31", "UTC")).toBe(
       at("2026-02-01T00:00:00Z"),
     );
