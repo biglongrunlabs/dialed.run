@@ -32,11 +32,9 @@ test.beforeAll(seedPieces);
 test.afterAll(removePieces);
 
 /**
-The second runner, logging in on the way to the closet, sees their own closet
-and account.
+The second runner, logged in, is shown their own closet and account.
 */
 async function secondRunnerLooksRound(page: Page): Promise<void> {
-  await logIn(page, SECOND.account);
   await onTheCloset(page, SECOND.piece);
   await page.getByRole("link", { name: "You", exact: true }).click();
   await page.getByRole("link", { name: "Settings" }).first().click();
@@ -61,7 +59,9 @@ test("after a log-out, the next runner's closet and account are their own from t
   await logOutButton(page).click();
   await expect(page.getByRole("link", { name: "Log in" })).toBeVisible();
   seen.clear();
-  await openHydrated(page, "/auth/login?redirect=%2Fcloset");
+  await page.getByRole("link", { name: "Log in" }).click();
+  await logIn(page, SECOND.account);
+  await page.getByRole("link", { name: "Closet", exact: true }).click();
   await secondRunnerLooksRound(page);
   expect(framesOf(seen, "first runner")).toEqual([]);
 });
@@ -80,6 +80,7 @@ test("once the session has ended, a page opened before asks for a log-in, and th
   // before is not drawn in its place.
   expect(framesOf(seen, "first runner").join(" ")).not.toContain("piece");
   seen.clear();
+  await logIn(page, SECOND.account);
   await secondRunnerLooksRound(page);
   expect(framesOf(seen, "first runner")).toEqual([]);
 });

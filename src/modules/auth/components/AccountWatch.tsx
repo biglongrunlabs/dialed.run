@@ -33,9 +33,13 @@ export function AccountWatch({
         // refused or answered on its own.
       }
     };
-    return onAccountNews(() => {
+    const stopHearing = onAccountNews(() => {
       void check();
     });
+    const stopReloading = reloadWhenPutBack();
+    return () => {
+      stopHearing();
+      stopReloading();
+    };
   }, [router, ask]);
-  useEffect(() => reloadWhenPutBack(), []);
 }

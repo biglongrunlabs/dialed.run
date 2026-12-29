@@ -82,7 +82,8 @@ export async function watchSlowly(page: Page): Promise<Set<string>> {
     look();
   }, MARKS);
   await page.route("**/_serverFn/**", async (route) => {
-    const response = await route.fetch();
+    // A kept connection the server has just closed is asked again.
+    const response = await route.fetch({ maxRetries: 2 });
     await new Promise((resolve) => {
       setTimeout(resolve, HELD_MS);
     });
