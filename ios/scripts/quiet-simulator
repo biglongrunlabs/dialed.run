@@ -1,0 +1,26 @@
+#!/bin/bash
+# quiet-simulator <udid>: writes the services a new simulator leaves off,
+# before its first boot. Its launchd reads this file when it starts.
+#
+# A simulator just booted starts some 200 processes that index, sync and
+# draw widgets and the wallpaper, and they share the processor with the
+# tests. The names in simulator-services-off.txt are from simslim's list
+# (github.com/MobAI-App/simslim, MIT, Copyright (c) 2026 Interlap), without
+# Health's, the photo library's and accessibility's, which the app or its
+# tests may use.
+set -euo pipefail
+udid="${1:?usage: quiet-simulator <udid>}"
+names="$(dirname "$0")/simulator-services-off.txt"
+store="/private/var/tmp/com.apple.CoreSimulator.SimDevice.$udid"
+mkdir -p "$store"
+chmod 700 "$store"
+{
+  echo '<?xml version="1.0" encoding="UTF-8"?>'
+  echo '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">'
+  echo '<plist version="1.0"><dict>'
+  while IFS= read -r label; do
+    [ -z "$label" ] || printf '<key>%s</key><true/>\n' "$label"
+  done <"$names"
+  echo '</dict></plist>'
+} >"$store/disabled.plist"
+plutil -lint "$store/disabled.plist"
