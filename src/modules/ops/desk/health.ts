@@ -233,12 +233,12 @@ async function reportMissing(report: HealthReport): Promise<void> {
  */
 async function viewerFrom(
   ask: () => Promise<string | undefined>,
-): Promise<{ readonly id: string; readonly isAuthUp: boolean }> {
+): Promise<{ readonly id: string | undefined; readonly isAuthUp: boolean }> {
   try {
-    return { id: (await ask()) ?? "", isAuthUp: true };
+    return { id: await ask(), isAuthUp: true };
   } catch (error) {
     captureException(error, { surface: "health" });
-    return { id: "", isAuthUp: false };
+    return { id: undefined, isAuthUp: false };
   }
 }
 

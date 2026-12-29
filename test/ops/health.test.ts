@@ -24,6 +24,7 @@ import {
 } from "../../src/modules/ops/desk/health";
 import { cronPeriods } from "../../src/modules/ops/desk/crons";
 import { nowSeconds } from "../../src/lib/now";
+import { sentItems } from "./sent-items";
 
 /**
  * `/health` is read by whatever pages when this app is down — an uptime
@@ -509,6 +510,29 @@ describe("a deployment missing a value it needs (#2441)", () => {
         "Settings this deployment needs are missing: OPENAI_API_KEY, TAKEDOWN_SECRET",
       ),
     );
+  });
+
+  it("groups the report by the names missing, and sends no setting's value", async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(new Response("{}"));
+    set("SENTRY_DSN", "https://abc123@o1.ingest.sentry.io/42");
+    set("TAKEDOWN_SECRET", undefined);
+    set("OPENAI_API_KEY", undefined);
+
+    await health();
+    await vi.waitFor(() => {
+      expect(fetchSpy).toHaveBeenCalled();
+    });
+
+    const items = sentItems(fetchSpy);
+    expect(items).toContainEqual(
+      expect.objectContaining({
+        fingerprint: ["health-missing", "OPENAI_API_KEY, TAKEDOWN_SECRET"],
+      }),
+    );
+    const sent = JSON.stringify(items);
+    for (const name of names(true)) expect(sent).not.toContain(`set-${name}`);
   });
 
   it("reports again when the names change, and when the hour is over", async () => {
