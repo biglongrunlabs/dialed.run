@@ -51,8 +51,7 @@ export interface MeantScan {
 export const MEANT_SCANS: readonly MeantScan[] = [
   {
     table: "user",
-    // `accountCount`, which returns its count rather than awaiting it.
-    at: NO_CALLER,
+    at: "modules/account/access/accounts.ts#accountCount",
     because: "the Desk's count of every account",
   },
   {

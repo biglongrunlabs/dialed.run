@@ -252,7 +252,7 @@ describe("the lists", () => {
     expect(listed.filter((name) => !tables.has(name))).toStrictEqual([]);
   });
 
-  it.each(MEANT_SCANS.map(({ at }) => at).filter((at) => at !== NO_CALLER))(
+  it.each(MEANT_SCANS.map(({ at }) => at))(
     "name a function that exists: %s",
     async (at) => {
       const [file = "", name = ""] = at.split("#", 2);
