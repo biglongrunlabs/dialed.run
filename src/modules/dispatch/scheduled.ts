@@ -117,6 +117,9 @@ export async function handleScheduled(
   // cron last ran, and a throw here would cost the firing every step and
   // the check-in that reports it (#1337).
   try {
+    // separate-writes -- the checkpoint says the cron fired, not that its work
+    // finished: a stop after it is what the check-in reports, and the next
+    // firing's jobs re-run
     await db
       .insert(cronCheckpoints)
       .values({ cronName: cronName ?? "unknown", lastRunAt: nowSeconds() })
