@@ -1,0 +1,57 @@
+document
+banner
+link, dialed.run
+dialed.run
+end of link, dialed.run
+navigation, Main
+list
+listitem, level 1, position 1, set size 4
+link, Feed
+end of listitem, level 1, position 1, set size 4
+listitem, level 1, position 2, set size 4
+link, Closet, current item
+end of listitem, level 1, position 2, set size 4
+listitem, level 1, position 3, set size 4
+link, Call
+end of listitem, level 1, position 3, set size 4
+listitem, level 1, position 4, set size 4
+link, You
+end of listitem, level 1, position 4, set size 4
+end of list
+end of navigation, Main
+link, Find a runner
+link, Notifications
+Notifications
+end of link, Notifications
+button, Log a run
+Log a run
+end of button, Log a run
+end of banner
+main
+status
+link, Closet
+paragraph
+Shoes
+,
+Generic
+end of paragraph
+heading, Pier shoe, level 1
+# miles logged
+,
+# of # runs dialed
+heading, Pairs with, when dialed, level 2
+Pairs with, when dialed
+end of heading, Pairs with, when dialed, level 2
+list
+listitem, level 1, position 1, set size 1
+Lake tee
+,
+#
+end of listitem, level 1, position 1, set size 1
+end of list
+link, Edit, Pier shoe
+button, Retire, Pier shoe
+button, Delete, Pier shoe
+end of main
+status
+end of document

@@ -34,6 +34,18 @@ export async function ranIn(
 }
 
 /**
+A tee and shorts from the runner's closet, worn on a run: the ids of each.
+*/
+export async function ranInTeeAndShorts(
+  runner: Runner,
+  run: Parameters<typeof ranIn>[2],
+) {
+  const top = await pieceIn(runner, "Merino tee", "top");
+  const shorts = await pieceIn(runner, "Split shorts", "bottom");
+  return { top, shorts, ...(await ranIn(runner, [top, shorts], run)) };
+}
+
+/**
 Trainers in the runner's closet, worn on one run of 10 km that was judged and shown to `audience`: their id and the kit's.
 */
 export async function trainersJudged(

@@ -120,7 +120,9 @@ No screen changes. These are what the API answers that designs 130 and
   and `elevation` are always `null`, and its `band` is the weather's at
   the run or `null`: the app shows another runner those two measures
   only on the open web's kit page, and never a band a runner set. An
-  `everything` token reads all of them.
+  `everything` token reads all of them. **Revised 2026-12-21 (owner,
+  #2151):** a public run answers its moving time and climb under this scope
+  too, since the open web already shows them.
 - **The band list is wider than the Set conditions sheet's twelve**
   (owner, 2026-12-15, on #438): `/v1/bands` lists every 5 °C band from
   −60 °C to 60 °C, because an observed feels-like is not held to the

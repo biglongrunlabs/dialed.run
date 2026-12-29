@@ -56,23 +56,15 @@ deleting or replacing a garment's photo and the Desk's removals are not tried.
 
 ## What it found
 
-**`account_deletions`, `processed_webhook_events`, `photo_screenings` and
-`outfit_entry_items`: nothing.**
+**`account_deletions`, `strava_connections`, `processed_webhook_events`,
+`photo_screenings` and `outfit_entry_items`: nothing.**
 
-**Two faults, both still there.** Each was reached again through the server
-functions themselves. Only their TanStack wrapper, the reading of the session's
-cookie, the settings and Strava's answer were replaced:
-
-1. **A Strava connection made while the account closes** (`strava_connections`,
-   8 combinations). The callback is let in, and Strava has up to ten seconds to
-   answer it. If the runner asks for deletion in that time, or the Desk closes
-   the account for age, Strava is disconnected, and the connection then lands
-   after it. It stands until the purge a week later, which does revoke it.
-   #1497 asked for that disconnect to be at once.
-2. **An unsubscribe while the purge runs** (`notification_preferences`, 1
-   combination). The link is read, the purge takes the account, and the switch
-   is written for a runner who is gone. The row holds an id, the kind and "off".
-   Nothing clears it. The moment is a few milliseconds.
+**One fault, still there: an unsubscribe while the purge runs**
+(`notification_preferences`, 1 combination). The link is read, the purge takes
+the account, and the switch is written for a runner who is gone. The row holds
+an id, the kind and "off". Nothing clears it. The moment is a few milliseconds.
+It was reached again through `unsubscribeFn` itself, with only its TanStack
+wrapper and the settings replaced.
 
 **One hit was not real.** The hourly screening sweep, inside the purge, leaves
 a review of a photo whose owner is gone. The purge starts at 12:00 and the

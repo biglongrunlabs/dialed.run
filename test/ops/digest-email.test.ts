@@ -78,7 +78,7 @@ describe("digestTemplate", () => {
     const now = 1_000_000 + 19 * HOUR + HOUR - 1;
     expect(digestTemplate(COUNTS, now)).toStrictEqual({
       kind: "digest",
-      day: dayLabel(now),
+      day: dayLabel(now, "UTC"),
       waiting: 4,
       oldestHours: 19,
       screenerUnfinished: 1,
@@ -135,7 +135,7 @@ describe("oweDigestEmail", () => {
       }),
       now,
     );
-    const day = dayLabel(now);
+    const day = dayLabel(now, "UTC");
     expect(await owedDigests()).toStrictEqual([
       `digest:${day}:op-a`,
       `digest:${day}:op-b`,
@@ -308,7 +308,7 @@ describe("the daily firing sends it (D5)", () => {
       },
     });
     expect(await owedDigests()).toStrictEqual([
-      `digest:${dayLabel(nowSeconds())}:op-a`,
+      `digest:${dayLabel(nowSeconds(), "UTC")}:op-a`,
     ]);
   });
 
@@ -328,7 +328,10 @@ describe("the daily firing sends it (D5)", () => {
       },
     });
     expect(seen).toStrictEqual([
-      { owed: [`digest:${dayLabel(nowSeconds())}:op-a`], isSpeedRun: true },
+      {
+        owed: [`digest:${dayLabel(nowSeconds(), "UTC")}:op-a`],
+        isSpeedRun: true,
+      },
     ]);
   });
 
@@ -421,7 +424,7 @@ describe("only to a confirmed address (OPS-11)", () => {
       },
     });
     expect(await owedDigests()).toStrictEqual([
-      `digest:${dayLabel(nowSeconds())}:op-a`,
+      `digest:${dayLabel(nowSeconds(), "UTC")}:op-a`,
     ]);
     expect(settled).toHaveLength(1);
     expect(await unconfirmedMark()).toStrictEqual([]);
@@ -455,7 +458,7 @@ describe("only to a confirmed address (OPS-11)", () => {
       digestMail(["op-a", "op-c", "op-b"], () => Promise.resolve()),
       now,
     );
-    const day = dayLabel(now);
+    const day = dayLabel(now, "UTC");
     expect(await owedDigests()).toStrictEqual([
       `digest:${day}:op-a`,
       `digest:${day}:op-b`,

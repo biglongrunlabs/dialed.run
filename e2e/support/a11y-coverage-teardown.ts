@@ -10,6 +10,7 @@ import {
   loadCoverageBaseline,
   readVisits,
   routesOf,
+  writeMissed,
 } from "./a11y-coverage";
 
 /**
@@ -19,6 +20,7 @@ import {
 export default async function a11yCoverageTeardown(): Promise<void> {
   if (!IS_MEASURING) return;
   const results = await coverageReport({ all: allComponents() }).generate();
+  writeMissed(results?.files ?? []);
   const pct = results?.summary.branches.pct;
   const branches = typeof pct === "number" ? pct : 0;
   const routes = routesOf(readFileSync("src/routeTree.gen.ts", "utf8"));

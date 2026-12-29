@@ -4,3 +4,4 @@
  */
 export { ownAddressView } from "./address";
 export { handleGate } from "./gate";
+export { usernameOf } from "../handles";
