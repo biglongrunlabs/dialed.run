@@ -14,14 +14,12 @@ export const ACCOUNT_CHANGED_KEY = "dialed.run:account-changed";
 
 /**
  * Loads `href`, a path on this site, in place of this page, and tells the
- * other tabs. The address kept for log-in's email field goes too: log-in has
- * used it by now, and it was the last runner's.
+ * other tabs.
  *
  * **Never settles**, so the control that asked stays in flight until the
  * page is gone.
  */
-export async function openAfresh(href: string): Promise<never> {
-  writeCarriedEmail(undefined);
+export async function loadInPlace(href: string): Promise<never> {
   try {
     globalThis.localStorage.setItem(ACCOUNT_CHANGED_KEY, crypto.randomUUID());
   } catch {
@@ -31,6 +29,16 @@ export async function openAfresh(href: string): Promise<never> {
   return new Promise<never>(() => {
     // Left pending: see above.
   });
+}
+
+/**
+ * What every log-in and log-out ends in, once the server has said yes:
+ * `loadInPlace`, and the address kept for log-in's email field goes. Log-in
+ * has used it by now, and it was the last runner's.
+ */
+export async function openAfresh(href: string): Promise<never> {
+  writeCarriedEmail(undefined);
+  return loadInPlace(href);
 }
 
 /**

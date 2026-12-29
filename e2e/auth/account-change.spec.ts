@@ -21,12 +21,16 @@ import {
   logIn,
   logOutButton,
   onTheCloset,
+  onTheFeed,
   openClosetThenSettings,
   openHydrated,
   removePieces,
   seedPieces,
   watchSlowly,
 } from "./account-change";
+
+// Two log-ins and a dozen held answers a test.
+test.describe.configure({ timeout: 60_000 });
 
 test.beforeAll(seedPieces);
 test.afterAll(removePieces);
@@ -61,6 +65,7 @@ test("after a log-out, the next runner's closet and account are their own from t
   seen.clear();
   await page.getByRole("link", { name: "Log in" }).click();
   await logIn(page, SECOND.account);
+  await onTheFeed(page);
   await page.getByRole("link", { name: "Closet", exact: true }).click();
   await secondRunnerLooksRound(page);
   expect(framesOf(seen, "first runner")).toEqual([]);
@@ -75,7 +80,7 @@ test("once the session has ended, a page opened before asks for a log-in, and th
   seen.clear();
   await page.getByRole("link", { name: "Closet", exact: true }).click();
   await expect(page).toHaveURL(/\/auth\/login\?redirect=%2Fcloset/u);
-  await hydrated(page);
+  await expect(page.getByRole("heading", { name: "Log in" })).toBeVisible();
   // The page being left stays until the server answers; the closet kept from
   // before is not drawn in its place.
   expect(framesOf(seen, "first runner").join(" ")).not.toContain("piece");

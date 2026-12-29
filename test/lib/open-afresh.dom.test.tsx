@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   ACCOUNT_CHANGED_KEY,
+  loadInPlace,
   onAccountNews,
   openAfresh,
   reloadWhenPutBack,
@@ -52,6 +53,14 @@ describe("openAfresh", () => {
     writeCarriedEmail("dana.k@hey.com");
     void openAfresh("/");
     expect(sessionStorage.getItem(CARRIED_EMAIL_KEY)).toBeNull();
+  });
+
+  it("keeps the address for log-in when a page is only loaded in place", () => {
+    const load = watchLoads();
+    writeCarriedEmail("dana.k@hey.com");
+    void loadInPlace("/auth/login");
+    expect(load.mock.calls).toEqual([["/auth/login"]]);
+    expect(sessionStorage.getItem(CARRIED_EMAIL_KEY)).toBe("dana.k@hey.com");
   });
 
   it("loads the page when storage is refused", () => {

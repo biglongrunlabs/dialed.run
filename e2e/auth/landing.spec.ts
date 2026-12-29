@@ -37,11 +37,12 @@ test("home, opened again after a log-in in another tab, shows its logged-in face
   const otherTab = await context.newPage();
   await openHydrated(otherTab, "/auth/login");
   await logIn(otherTab, "feed");
-  await onTheFeed(otherTab);
-  await otherTab.close();
-  // This tab hears of the log-in, and loads its page again.
+  // This tab hears of the log-in, and loads its page again. Waited for
+  // first: every assertion, the other tab's too, has this page checked.
   await loadedAgain;
   await hydrated(page);
+  await onTheFeed(otherTab);
+  await otherTab.close();
   seen.clear();
   await page.goBack();
   await expect(

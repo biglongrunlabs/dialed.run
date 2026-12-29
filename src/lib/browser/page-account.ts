@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { openAfresh } from "./open-afresh";
+import { loadInPlace } from "./open-afresh";
 import { EMAIL_MAX_LENGTH, textUpTo } from "../sized";
 
 /**
@@ -31,6 +31,8 @@ export function isPageOf(rootMatch: unknown, who: Who): boolean {
 /**
  * For a page whose loader has just heard who is signed in: when that is not
  * who this page was loaded for, load its address afresh. Otherwise nothing.
+ * The address kept for log-in's email field stays: a session that ended
+ * brings its runner to log-in through here, and log-in is about to use it.
  *
  * `isInBrowser` is the caller's to say; on the server every page is afresh.
  */
@@ -52,5 +54,5 @@ export async function openAfreshUnlessSame(
   }>,
 ): Promise<void> {
   if (!isInBrowser || cause === "preload" || isPageOf(rootMatch, who)) return;
-  await openAfresh(href);
+  await loadInPlace(href);
 }

@@ -99,6 +99,7 @@ export async function openHydrated(page: Page, path: string): Promise<void> {
 
 export async function logIn(page: Page, account: DemoAccount): Promise<void> {
   await expect(page.getByRole("heading", { name: "Log in" })).toBeVisible();
+  await hydrated(page);
   await page.getByLabel("Email").fill(accountEmail(account));
   await page.getByLabel("Password").fill(PASSPHRASE);
   await page.getByRole("button", { name: "Log in" }).click();
