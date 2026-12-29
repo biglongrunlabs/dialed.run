@@ -287,7 +287,7 @@ written, and the runner can try again once it
 has landed.
 
 Nor does it connect an account set to be deleted. The grant Strava made is
-then owed a revoke, as any that no connection holds.
+then owed a revoke, unless a connection holds its athlete.
 */
 export async function completeStravaConnect(
   db: PrimaryCoreDb,
@@ -352,9 +352,11 @@ export async function completeStravaConnect(
       .where(eq(stravaRevocations.refreshToken, tokens.refreshToken)),
   ]);
   if (!wasOwed && !made.ok) {
-    // The exchange made a grant that no row holds. Unless its revoke is
-    // owed already, it is owed here, and the daily digest dispatches it. A
+    // The exchange made a grant this batch did not keep. It is owed a revoke
+    // here, and the daily digest dispatches it, unless one is owed already
+    // or a connection holds the athlete: a revoke would end that one too. A
     // token that was owed one before the exchange has it still, or is dead.
+    const itsAthletes = sql`select 1 from ${stravaConnections} where ${stravaConnections.athleteId} = ${tokens.athleteId}`;
     const owed = {
       id: newUlid(),
       createdAt: connection.connectedAt,
@@ -363,7 +365,11 @@ export async function completeStravaConnect(
     await db
       .insert(stravaRevocations)
       .select(
-        rowWhere(stravaRevocations, owed, sql`not exists (${itsRevoke})`),
+        rowWhere(
+          stravaRevocations,
+          owed,
+          sql`not exists (${itsRevoke}) and not exists (${itsAthletes})`,
+        ),
       );
   }
   return { ok: made.ok };
