@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import type { JSX } from "react";
 
-import { monthDayLabel } from "../../../../lib/dates";
+import { monthDayLabel, UTC } from "../../../../lib/dates";
 import {
   Bracketed,
   Dot,
@@ -291,7 +291,7 @@ function RemovedTile({
           <Spoken
             {...dotted(
               bitsLabel(image.distance),
-              `removed ${monthDayLabel(image.removedAt)}`,
+              `removed ${monthDayLabel(image.removedAt, UTC)}`,
             )}
           />
         </Mono>
@@ -457,7 +457,7 @@ export function RemovedMatchLine({
   match,
 }: Readonly<{ match: RemovedMatch | undefined }>): JSX.Element | undefined {
   if (match === undefined) return undefined;
-  const removed = <Mono step="xs">{monthDayLabel(match.removedAt)}</Mono>;
+  const removed = <Mono step="xs">{monthDayLabel(match.removedAt, UTC)}</Mono>;
   return (
     <p data-part="removed-match" className="m-0 text-body">
       {match.distance === 0 ? (

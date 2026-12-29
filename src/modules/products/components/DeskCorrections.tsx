@@ -15,7 +15,7 @@ import type {
   DeclineReason,
 } from "../../../lib/contracts/product-corrections";
 import { valueWords } from "../../../lib/correction-words";
-import { monthDayLabel } from "../../../lib/dates";
+import { monthDayLabel, UTC } from "../../../lib/dates";
 import {
   Bracketed,
   FailureBand,
@@ -131,7 +131,7 @@ function CorrectionRow({
         <Mono step="xs" id={`${headId}-line`} className="text-muted">
           {FIELD_KICKER[group.field]} ·{" "}
           {counted(group.filers.length, "runner", "runners")} · oldest{" "}
-          {monthDayLabel(group.firstAt)}
+          {monthDayLabel(group.firstAt, UTC)}
         </Mono>
         <h2 id={headId} className="m-0 text-body font-bold wrap-anywhere">
           {title}
@@ -222,7 +222,7 @@ function FilerLine({
   const who = filer.handle === null ? "A deleted runner" : `@${filer.handle}`;
   return (
     <li className="text-small wrap-anywhere">
-      {who} · {monthDayLabel(filer.createdAt)}
+      {who} · {monthDayLabel(filer.createdAt, UTC)}
       {filer.note === null ? undefined : <> · &ldquo;{filer.note}&rdquo;</>}
     </li>
   );

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { JSX } from "react";
 
-import { monthDayLabel } from "../../../../lib/dates";
+import { monthDayLabel, UTC } from "../../../../lib/dates";
 import {
   Bracketed,
   Dotted,
@@ -60,7 +60,7 @@ export function TakedownBlocks({
  * Its facts, drawn with a dot between them and said with a comma (#1639).
  */
 function blockNamed(block: TakedownBlockListed): string[] {
-  const when = `blocked ${monthDayLabel(block.createdAt)}`;
+  const when = `blocked ${monthDayLabel(block.createdAt, UTC)}`;
   if (block.kind === "email") return [block.key, when];
   return block.address === undefined
     ? [when]

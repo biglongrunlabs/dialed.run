@@ -2,7 +2,7 @@ import { useRouter } from "@tanstack/react-router";
 import { useEffect, useId, useState } from "react";
 import type { JSX } from "react";
 
-import { monthDayLabel } from "../../../lib/dates";
+import { monthDayLabel, UTC } from "../../../lib/dates";
 import { typedSite } from "../../../lib/domain";
 import { whileFresh } from "../../../lib/seen-revision";
 import {
@@ -197,7 +197,7 @@ function DenyDomainForm({
  * as a comma (#1639 A10).
  */
 export function addedLine(row: DeniedDomain): { shown: string; said: string } {
-  const denied = `Denied ${monthDayLabel(row.createdAt)}`;
+  const denied = `Denied ${monthDayLabel(row.createdAt, UTC)}`;
   return row.who === undefined ? dotted(denied) : dotted(denied, row.who);
 }
 

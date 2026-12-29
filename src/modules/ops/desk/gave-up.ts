@@ -23,7 +23,7 @@ import {
 import { coreDb, env, type PrimaryCoreDb, primaryCoreDb } from "../../../env";
 import { chunked, IN_LIST_CHUNK } from "../../../lib/chunked";
 import type { GaveUpKind } from "../../../lib/contracts/gave-up";
-import { clockLabel, monthDayLabel } from "../../../lib/dates";
+import { clockLabel, monthDayLabel, UTC } from "../../../lib/dates";
 import { changedSinceLoaded } from "../../../lib/seen-revision";
 import { heldDelete, didTakeAsShown } from "../../../lib/sql/held-delete";
 import { firstColumnWhere, firstRowWhere } from "../../../lib/sql/keyed-read";
@@ -99,7 +99,7 @@ interface SubjectFacts {
  * What each row was doing, in the board's grammar ("Read the product page
  * for …", "Fetch weather for @sam's run, Sep 14 · 6:10 AM"). A subject that
  * has since gone still gets a sentence, so a row never renders blank. The
- * run's time is UTC, the Desk's clock: a run carries no zone of its own.
+ * run's time is UTC, the Desk's clock, not the zone it was run in.
  */
 export function doingOf(
   row: { kind: GaveUpKind; subjectId: string },
@@ -115,7 +115,7 @@ export function doingOf(
     case "weather": {
       const run = facts.runs.get(row.subjectId);
       if (run === undefined) return "Fetch weather for a run that is gone";
-      const at = `${monthDayLabel(run.startedAt)} · ${clockLabel(run.startedAt)}`;
+      const at = `${monthDayLabel(run.startedAt, UTC)} · ${clockLabel(run.startedAt, UTC)}`;
       return `Fetch weather for ${who(run.handle)}'s run, ${at}`;
     }
     case "import": {

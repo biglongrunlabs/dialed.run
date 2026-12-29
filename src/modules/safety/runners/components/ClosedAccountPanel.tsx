@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { JSX } from "react";
 
 import { DELETION_LINK_TTL_S } from "../../../../lib/contracts/garments";
-import { proseDayLabel } from "../../../../lib/dates";
+import { proseDayLabel, UTC } from "../../../../lib/dates";
 import { whileFresh } from "../../../../lib/seen-revision";
 import {
   Bracketed,
@@ -202,7 +202,7 @@ function ClosedActs({
  * nothing is deleted unless they use it. Desk days are UTC.
  */
 function linkAskOf(runner: DeskRunner, now: number): string {
-  const until = proseDayLabel(now + DELETION_LINK_TTL_S);
+  const until = proseDayLabel(now + DELETION_LINK_TTL_S, UTC);
   return `Send a deletion link to ${runner.maskedEmail}? It works once, until ${until}. Nothing is deleted unless they use it.`;
 }
 

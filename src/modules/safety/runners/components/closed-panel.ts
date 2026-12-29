@@ -2,7 +2,7 @@ import {
   DELETION_LINK_TTL_S,
   LINK_SEND_WINDOW_S,
 } from "../../../../lib/contracts/garments";
-import { monthDayLabel, timeOfDay } from "../../../../lib/dates";
+import { monthDayLabel, timeOfDay, UTC } from "../../../../lib/dates";
 import type { DeskRunner } from "../runners";
 
 /**
@@ -107,31 +107,31 @@ export function closedStatusOf(panel: ClosedPanel): ClosedStatus | undefined {
   switch (panel.kind) {
     case "sent": {
       return {
-        tag: `Sent ${monthDayLabel(panel.sentAt)}`,
-        line: `The link works until ${monthDayLabel(panel.until)}. Reopening cancels it.`,
+        tag: `Sent ${monthDayLabel(panel.sentAt, UTC)}`,
+        line: `The link works until ${monthDayLabel(panel.until, UTC)}. Reopening cancels it.`,
       };
     }
     // Owner, 2026-12-03 (#1469): a time of day, UTC as every Desk time.
     case "live": {
       return {
-        tag: `Live until ${timeOfDay(panel.until)}`,
+        tag: `Live until ${timeOfDay(panel.until, UTC)}`,
         line: "Send again after it runs out.",
       };
     }
     case "expired": {
       return {
-        tag: `Link expired ${monthDayLabel(panel.expiredAt)}`,
+        tag: `Link expired ${monthDayLabel(panel.expiredAt, UTC)}`,
         line: undefined,
       };
     }
     case "deleting":
     case "age": {
       return {
-        tag: `Deletes ${monthDayLabel(panel.purgeAfter)}`,
+        tag: `Deletes ${monthDayLabel(panel.purgeAfter, UTC)}`,
         line:
           panel.kind === "age"
             ? "Reopening before then also cancels the deletion."
-            : `The runner confirmed on ${monthDayLabel(panel.confirmedAt)}.`,
+            : `The runner confirmed on ${monthDayLabel(panel.confirmedAt, UTC)}.`,
       };
     }
     case "purging": {
@@ -157,7 +157,7 @@ export function closedLineOf(
   const closedForAgeAt = closedForAgeOf(panel);
   return closedForAgeAt === undefined
     ? banReason
-    : `Under 18 · closed ${monthDayLabel(closedForAgeAt)}`;
+    : `Under 18 · closed ${monthDayLabel(closedForAgeAt, UTC)}`;
 }
 
 function closedForAgeOf(panel: ClosedPanel): number | undefined {

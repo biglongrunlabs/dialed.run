@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { JSX } from "react";
 
-import { monthDayLabel } from "../../../../lib/dates";
+import { monthDayLabel, UTC } from "../../../../lib/dates";
 import {
   ControlFailureBand,
   Mono,
@@ -110,7 +110,7 @@ function ReporterList({
             ? "A closed account"
             : `@${reporter.handle}`}{" "}
           · {reportReasonLabels[reporter.reason]} ·{" "}
-          {monthDayLabel(reporter.createdAt)}
+          {monthDayLabel(reporter.createdAt, UTC)}
           <ReporterNote note={reporter.note} />
         </li>
       ))}

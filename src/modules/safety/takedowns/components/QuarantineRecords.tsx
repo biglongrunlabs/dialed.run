@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { JSX } from "react";
 
-import { monthDayLabel } from "../../../../lib/dates";
+import { monthDayLabel, UTC } from "../../../../lib/dates";
 import {
   Bracketed,
   FormStatus,
@@ -35,7 +35,7 @@ type RecordReport = (input: {
  */
 function yearDayLabel(epochSeconds: number): string {
   const year = new Date(epochSeconds * 1000).getUTCFullYear();
-  return `${monthDayLabel(epochSeconds)} ${String(year)}`;
+  return `${monthDayLabel(epochSeconds, UTC)} ${String(year)}`;
 }
 
 function quarantineCount(shown: number, total: number): string {
