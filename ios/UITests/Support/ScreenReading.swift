@@ -23,6 +23,8 @@ struct ScreenReading {
   private var overflows: [String: (element: ScreenElement, window: CGRect)] = [:]
   /// Each control, and whether its middle was ever on screen.
   private var reached: [String: Bool] = [:]
+  /// The rows that scroll sideways, which hold what is in them.
+  private var rows: [String: SidewaysRow] = [:]
 
   init(over page: PageBehind? = nil, larger: [LargerText] = []) {
     isPageClean = page?.isClean == true
@@ -49,7 +51,10 @@ struct ScreenReading {
   @MainActor
   private mutating func read(_ app: XCUIApplication, screen: String, isLargest: Bool) throws {
     try app.eachViewport(of: screen, fromTheTop: isLargest) { view in
-      guard !isLargest else { return add(view, issues: []) }
+      guard !isLargest else {
+        add(view, issues: [])
+        return try lookAlongTheRows(of: view, in: app)
+      }
       // Before the audit, which moves the page.
       let picture = app.screenshot().image
       let all = try Self.audit(app)
@@ -66,6 +71,19 @@ struct ScreenReading {
         view, issues: found.map(\.issue).filter { !hidden.contains($0) && !cleared.contains($0) },
         hidden: hidden, behind: behind.map(\.issue), measured: measured
       )
+    }
+  }
+
+  /// Scrolls each row that has something past the side, once, where no bar is
+  /// over it.
+  @MainActor
+  private mutating func lookAlongTheRows(of root: ScreenElement, in app: XCUIApplication) throws {
+    let open = OpenPart(of: root)
+    for row in SidewaysRow.split(root.top).rows where !open.hides(row.frame) {
+      let key = SidewaysRow.key(row)
+      guard var found = rows[key], !found.isLookedAlong, !found.pastTheEdge.isEmpty else { continue }
+      try app.lookAlong(&found)
+      rows[key] = found
     }
   }
 
@@ -121,7 +139,11 @@ struct ScreenReading {
       targets[element.line] = element
     }
     let window = view.frame
-    for element in view.all.dropFirst() where !element.frame.isEmpty {
+    let (rest, sideways) = SidewaysRow.split(view)
+    for row in sideways {
+      rows[SidewaysRow.key(row), default: SidewaysRow(row)].look(row, in: root)
+    }
+    for element in rest.dropFirst() where !element.frame.isEmpty {
       let isControl = ScreenElement.interactive[element.type] != nil
       if isControl {
         let isSeen = window.contains(CGPoint(x: element.frame.midX, y: element.frame.midY))
@@ -174,11 +196,20 @@ struct ScreenReading {
 
   /// What crosses the window's side, with the window it crosses.
   var pastTheEdge: [(element: ScreenElement, window: CGRect)] {
-    overflows.sorted { $0.key < $1.key }.map(\.value)
+    overflows.sorted { $0.key < $1.key }.map(\.value) + inOrder.flatMap(\.pastTheEdge)
   }
 
   var neverReached: [String] {
-    reached.filter { !$0.value }.keys.sorted()
+    reached.filter { !$0.value }.keys.sorted() + inOrder.flatMap(\.neverReached)
+  }
+
+  /// What a look along its row brought whole onto the screen.
+  var clearedSideways: [ScreenElement] {
+    inOrder.flatMap(\.cleared)
+  }
+
+  private var inOrder: [SidewaysRow] {
+    rows.sorted { $0.key < $1.key }.map(\.value)
   }
 }
 

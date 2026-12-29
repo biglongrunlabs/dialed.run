@@ -189,6 +189,11 @@ At that size the check first goes up to the top of the page, so a control the
 runner can scroll back to counts as reached. At the default size it starts where
 the test left the page, and does not look above that.
 
+A row that scrolls sideways is scrolled there too. A part of it past the
+screen's side is an `ax5` finding until it has been whole on the screen, and
+the run prints a `CLEARED` line for each that was. A row that is cut off and
+does not scroll, and a part wider than its row, stay findings.
+
 ## Checking a screen
 
 A test reaches the app through a page object in `ios/UITests/Support/Screens/`,
@@ -216,6 +221,7 @@ label as an argument, and the design system's rules hold the traits.
 | text cut off by its frame           | the audit, `textClipped`               |
 | a font that ignores the text size   | the audit, `dynamicType`               |
 | a button under 44 points            | the target walk                        |
+| a row cut off at the screen's side  | the largest-size check, `ax5`          |
 | a symbol with only its own name     | nothing                                |
 | text that acts as a button          | nothing                                |
 | bold text that is not a heading     | nothing                                |
