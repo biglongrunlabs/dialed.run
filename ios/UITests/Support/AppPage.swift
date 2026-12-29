@@ -247,7 +247,7 @@ struct AppPage {
       .matching(NSPredicate(format: "identifier BEGINSWITH 'BrowserView'"))
     let choices = [browser.buttons.matching(name).firstMatch, app.buttons.matching(name).firstMatch]
     var found: XCUIElement?
-    let isOpen = becomesTrue {
+    let isOpen = becomesTrue(within: .browser) {
       found = choices.first { $0.exists && $0.isHittable }
       return found != nil
     }
@@ -259,9 +259,9 @@ struct AppPage {
     XCTAssertTrue((gone ?? close).waitForNonExistence(timeout: .change), "the website, put away")
   }
 
-  /// Asks again for ten seconds.
-  func becomesTrue(_ isTrue: () -> Bool) -> Bool {
-    let end = Date.now.addingTimeInterval(10)
+  /// Asks again until `limit` is up.
+  func becomesTrue(within limit: TimeInterval = 10, _ isTrue: () -> Bool) -> Bool {
+    let end = Date.now.addingTimeInterval(limit)
     repeat {
       if isTrue() {
         return true

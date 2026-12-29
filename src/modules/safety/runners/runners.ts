@@ -103,10 +103,10 @@ const onProfile = eq(reports.subjectType, "profile");
 
 /**
  * D8's filter as the rows that name its accounts (#1602). Reported, the
- * reports on a profile (`reports_subject`), and Closed, the banned profiles
- * (`user_profiles_banned_at`), are read through an index; Flagged, the
- * removals that flag their owner (`account-flags.ts`), scans the audit
- * rows. All is no filter at all.
+ * reports on a profile (`reports_subject`), Closed, the banned profiles
+ * (`user_profiles_banned_at`), and Flagged, the removals that flag their
+ * owner (`account-flags.ts`, `moderation_actions_action`), are read through
+ * an index. All is no filter at all.
  */
 export function runnersAmong(
   filter: RunnersFilter["filter"],

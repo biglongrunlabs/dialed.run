@@ -21,6 +21,7 @@ import {
   clearWeatherHalves,
   weatherHalfStatements,
 } from "../../src/modules/weather/run-conditions-copy";
+import { beforeNextWriteBatch } from "../before-write-batch";
 import {
   cacheKeyFor,
   upsertRealObservation,
@@ -182,6 +183,17 @@ describe("the weather half, written as a run settles", () => {
     await cache(0, reading(6));
     await attachObservation(runId);
     expect(await copied(runId, "userId")).toBe(userId);
+  });
+
+  it("copies nothing for a run deleted before it settles", async () => {
+    const runId = await insertRun();
+    await cache(0, reading(6));
+    const deleted = beforeNextWriteBatch(() =>
+      core().delete(runs).where(eq(runs.id, runId)),
+    );
+    await attachObservation(runId);
+    expect(deleted.fired()).toBe(true);
+    expect(await copyOf(runId)).toBeUndefined();
   });
 
   it("classes the starting hour's precipitation", async () => {

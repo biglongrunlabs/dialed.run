@@ -51,8 +51,7 @@ export interface MeantScan {
 export const MEANT_SCANS: readonly MeantScan[] = [
   {
     table: "user",
-    // `accountCount`, which returns its count rather than awaiting it.
-    at: NO_CALLER,
+    at: "modules/account/access/accounts.ts#accountCount",
     because: "the Desk's count of every account",
   },
   {
@@ -98,76 +97,5 @@ export const MEANT_SCANS: readonly MeantScan[] = [
     table: "removed_fingerprints",
     at: "modules/safety/review/removed-fingerprints.ts#removedMatchOf",
     because: "nearness of two fingerprints is no index's order",
-  },
-];
-
-/**
- * A scan that is a fault, and that only a new index mends. An index is a
- * schema change, so each waits for the owner's yes. The PR that adds the
- * index takes the row out: `query-plans.test.ts` fails while both stand.
- */
-export interface OwedIndex {
-  readonly table: string;
-  /**
-  The columns the index leads with.
-  */
-  readonly columns: readonly string[];
-  /**
-  The places that scan for want of it.
-  */
-  readonly at: readonly string[];
-}
-
-export const OWED_INDEXES: readonly OwedIndex[] = [
-  {
-    table: "account",
-    columns: ["user_id"],
-    at: [
-      NO_CALLER,
-      "lib/sql/keyed-read.ts#hasRowWhere",
-      "modules/account/purge/purge.ts#deleteAccountRows",
-      "modules/account/verification/email-links.ts#claimFreshEmailLink",
-      "modules/api/auth-forward.ts#forwardSignIn",
-      "modules/auth/api-tokens/create.ts#createApiToken",
-    ],
-  },
-  {
-    table: "imports",
-    columns: ["created_at"],
-    at: ["modules/runs/imports/stalled.ts#redispatchStalledImports"],
-  },
-  {
-    table: "invite_redemptions",
-    columns: ["held_until"],
-    at: ["modules/account/access/invites.ts#forgetDeadClaims"],
-  },
-  {
-    table: "moderation_actions",
-    columns: ["action"],
-    at: [
-      "modules/account/access/accounts.ts#accountCount",
-      "modules/account/access/accounts.ts#listAccounts",
-      "modules/ops/desk/desk.ts#todayCounts",
-    ],
-  },
-  {
-    table: "products",
-    columns: ["created_by"],
-    at: ["modules/account/purge/purge.ts#deleteAccountRows"],
-  },
-  {
-    table: "reactions",
-    columns: ["user_id"],
-    at: ["modules/account/purge/purge.ts#deleteAccountRows"],
-  },
-  {
-    table: "runs",
-    columns: ["weather_status"],
-    at: ["modules/weather/backlog/backlog.ts#checkWeatherBacklog"],
-  },
-  {
-    table: "wardrobe_items",
-    columns: ["visibility"],
-    at: ["modules/safety/screening/screening.ts#pendingGarmentPhotos"],
   },
 ];
