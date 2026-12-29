@@ -1,7 +1,8 @@
 import { writeFileSync } from "node:fs";
 
-import { test as base, wrapActions } from "./a11y";
+import { wrapActions } from "./a11y";
 import type { A11y } from "./a11y";
+import { test as base } from "./slow-network";
 
 import { forSpeech, paceOf, recordAt as recordAtWhen } from "./caption";
 import type { Cue, Frame, Pace } from "./caption";
