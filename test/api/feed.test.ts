@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { user } from "../../src/db/schema-auth";
 import {
@@ -218,6 +218,15 @@ describe("what runners wore in the conditions now", () => {
     maxFeelsLikeC: 10,
     precip: "dry",
   };
+
+  // Held still: the forecast is seeded for this hour and read for the hour
+  // it is then, so both must be one hour.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"], now: Date.now() });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
 
   /**
   `count` runners who logged these conditions just now, each dialed in a tee.

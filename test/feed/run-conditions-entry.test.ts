@@ -18,6 +18,7 @@ import {
   retractEntries,
 } from "../../src/modules/feed/entries/retract";
 import { makeRun, makeVerifiedUser, resetTables, revisionOf } from "./helpers";
+import { beforeNextWriteBatch } from "../before-write-batch";
 import { purgePublicPages } from "../operator-purge";
 import { newUlid } from "../../src/lib/ids";
 
@@ -243,5 +244,30 @@ describe("the copy as entries and runs go", () => {
 
     expect(await copyOf(runId)).toBeUndefined();
     expect(await copyOf(theirs)).toBeDefined();
+  });
+
+  it("takes a kit logged before the delete lands with the run", async () => {
+    const userId = await makeVerifiedUser();
+    const runId = await runOf(userId);
+    const kept = await runOf(userId);
+    await attachKit({
+      idempotencyKey: newUlid(),
+      userId,
+      runId: kept,
+      itemIds: [],
+    });
+    const logged = beforeNextWriteBatch(() =>
+      attachKit({ idempotencyKey: newUlid(), userId, runId, itemIds: [] }),
+    );
+
+    await deleteRuns(core(), userId, [runId], quiet, nothingToPurge);
+
+    expect(logged.fired()).toBe(true);
+    const left = await core()
+      .select({ runId: outfitEntries.runId })
+      .from(outfitEntries)
+      .where(eq(outfitEntries.userId, userId));
+    expect(left).toStrictEqual([{ runId: kept }]);
+    expect(await copyOf(runId)).toBeUndefined();
   });
 });

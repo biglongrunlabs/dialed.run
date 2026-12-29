@@ -2,12 +2,7 @@ import { afterAll } from "vitest";
 import { z } from "zod";
 
 import { env } from "../../src/env";
-import {
-  MEANT_SCANS,
-  NO_CALLER,
-  OWED_INDEXES,
-  SMALL_TABLES,
-} from "./known-scans";
+import { MEANT_SCANS, NO_CALLER, SMALL_TABLES } from "./known-scans";
 
 /**
  * Every statement the app sends in a worker test, explained (#1338, design
@@ -173,8 +168,7 @@ export function scansIn(
 function isListed({ table, at }: Scan): boolean {
   return (
     Object.hasOwn(SMALL_TABLES, table) ||
-    MEANT_SCANS.some((scan) => scan.table === table && scan.at === at) ||
-    OWED_INDEXES.some((owed) => owed.table === table && owed.at.includes(at))
+    MEANT_SCANS.some((scan) => scan.table === table && scan.at === at)
   );
 }
 

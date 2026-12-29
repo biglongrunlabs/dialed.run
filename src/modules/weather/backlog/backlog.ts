@@ -1,4 +1,5 @@
-import { and, eq, lt, or } from "drizzle-orm";
+import { and, eq, lt } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 
 import { runs } from "../../../db/schema-core";
 import { coreDb } from "../../../env";
@@ -25,10 +26,13 @@ export async function checkWeatherBacklog(anomalies: string[]): Promise<void> {
     eq(runs.weatherStatus, "pending"),
     lt(runs.startedAt, staleBefore),
   );
-  const stuck = await db
-    .select({ id: runs.id })
-    .from(runs)
-    .where(or(eq(runs.weatherStatus, "failed"), stuckPending));
+  // Two reads joined, not one `OR`: each state has a partial index, and
+  // SQLite walks every run to answer both at once (#1338).
+  const idsOf = (state: SQL | undefined) =>
+    db.select({ id: runs.id }).from(runs).where(state);
+  const stuck = await idsOf(eq(runs.weatherStatus, "failed")).unionAll(
+    idsOf(stuckPending),
+  );
   if (stuck.length > 0) {
     anomalies.push(
       `weather backlog: ${String(stuck.length)} run(s) failed/stuck pending`,

@@ -3,6 +3,9 @@
 # the credential scripts/api-contract/seed.ts made for it, from the
 # environment: nothing here is a credential.
 
+# Every upload is sent under a key of its own (`hooks.py` says why).
+hooks = "scripts/api-contract/hooks.py"
+
 [auth.openapi.apiToken]
 bearer = "${API_CONTRACT_TOKEN}"
 
