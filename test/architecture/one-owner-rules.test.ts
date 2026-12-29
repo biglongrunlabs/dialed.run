@@ -70,7 +70,7 @@ const RULES: readonly OneOwnerRule[] = [
   },
   {
     rule: "how many of a runner's own entries are read (#1837)",
-    instead: "import HISTORY_LIMIT from feed/conditions",
+    instead: "recentOwnEntries (feed/conditions)",
     pattern: /\bHISTORY_LIMIT\s*=/u,
     allowed: {
       "src/modules/feed/conditions/own-history.ts": "its one declaration",
