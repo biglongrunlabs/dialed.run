@@ -47,7 +47,7 @@ public struct WeatherCredit: View {
   }
 
   private var words: some View {
-    Text(verbatim: CopyKey.weather(form == .label ? .creditLabel : .credit).text)
+    Text(verbatim: form.step.drawn(CopyKey.weather(form == .label ? .creditLabel : .credit).text))
       .underline()
       .lettered(form.step, .muted)
   }

@@ -9,7 +9,7 @@ final class AddByLinkScreenTests: XCTestCase {
   @MainActor
   func testAReadPageFillsTheFormAndItIsAdded() {
     let page = paste(in: "closetFull")
-    XCTAssertEqual(page.field("Model / name").value as? String, "Rover Half-zip")
+    XCTAssertEqual(page.field("Model / name, From link").value as? String, "Rover Half-zip")
     expect(page.heading("Already in your closet, Tops"), "the pieces like it")
     keepScreenshot(of: page.app, "add by link, filled")
     checkScreen(page.app, .addByLink, state: "add-by-link-filled")
@@ -21,7 +21,7 @@ final class AddByLinkScreenTests: XCTestCase {
   func testWhileThePageIsReadTheEmptyFieldsWait() {
     let page = paste(in: "linkReading")
     expect(page.text(containing: "Reading"), "the wait")
-    XCTAssertEqual(page.field("Brand").value as? String, "Janji")
+    XCTAssertEqual(page.field("Brand, From link").value as? String, "Janji")
     keepScreenshot(of: page.app, "add by link, reading")
     checkScreen(page.app, .addByLink, state: "add-by-link-reading")
   }
@@ -39,6 +39,28 @@ final class AddByLinkScreenTests: XCTestCase {
     expect(page.text(containing: "Give it a name."), "the field to fix")
   }
 
+  /// The field cuts a long address to one line (owner, 2026-12-28), and gives
+  /// VoiceOver all of it.
+  @MainActor
+  func testALongLinkIsCutForTheEyeAlone() {
+    let link = "shop.example/collections/running/products/a-rather-long-half-zip-name-in-navy"
+    let page = paste(link, in: "linkMissed")
+    let field = page.field("Product link, optional")
+    XCTAssertEqual(field.value as? String, "https://\(link)")
+    XCTAssertLessThan(field.frame.height, 90, "one line, under its label")
+    keepScreenshot(of: page.app, "add by link, a long link")
+  }
+
+  /// At this size the first step is scrolled to reach Continue.
+  @MainActor
+  func testAtTheLargestTextTheFormOpensAtItsTop() {
+    let page = paste(in: "linkMissed", size: "UICTContentSizeCategoryAccessibilityXXXL")
+    XCTAssertTrue(page.button("Close").isHittable, "Close, in view")
+    let reason = page.text(containing: missed)
+    XCTAssertGreaterThan(reason.frame.minY, page.button("Close").frame.minY, "why it is empty, under it")
+    keepScreenshot(of: page.app, "add by link, missed, at the largest text")
+  }
+
   @MainActor
   func testOutOfReadsItSaysWhenTheyAreBack() {
     let page = paste(in: "linkNoReads")
@@ -53,6 +75,9 @@ final class AddByLinkScreenTests: XCTestCase {
     expect(page.text(containing: "That link isn't allowed here."), "the reason")
     XCTAssertFalse(page.button("Add to closet").exists)
     keepScreenshot(of: page.app, "add by link, refused")
+    // The refusal puts the cursor back in the field. The checks look at a page
+    // with no keyboard.
+    XCTAssertTrue(page.putTheKeyboardAway(), "the keyboard, put away")
     checkScreen(page.app, .addByLink, state: "add-by-link-refused")
   }
 
@@ -118,10 +143,10 @@ final class AddByLinkScreenTests: XCTestCase {
     page.button("Add to closet").tap()
     expect(page.heading("Our terms changed"), "the terms, over the form")
     keepScreenshot(of: page.app, "add by link, new terms")
-    page.button("Read the terms").tap()
+    page.button("Read the terms, opens the web").tap()
     page.closeTheWebsite(until: page.heading("Our terms changed"))
     expect(page.button("Add to closet"), "the form is back")
-    XCTAssertEqual(page.field("Model / name").value as? String, "Rover Half-zip")
+    XCTAssertEqual(page.field("Model / name, From link").value as? String, "Rover Half-zip")
     page.button("Add to closet").tap()
     XCTAssertTrue(page.screen("addByLink").waitForNonExistence(timeout: .change), "it is added")
   }
@@ -147,12 +172,12 @@ final class AddByLinkScreenTests: XCTestCase {
 
   @MainActor
   private func paste(
-    in scenario: String, _ theme: XCUIDevice.Appearance? = nil,
+    _ link: String = "janji.com/rover", in scenario: String, _ theme: XCUIDevice.Appearance? = nil,
     size: String? = nil, opensTheForm: Bool = true, website: String? = nil
   ) -> AppPage {
     let page = open(in: scenario, theme, size: size, website: website)
     page.field("Paste a product link").tap()
-    page.app.typeText("janji.com/rover")
+    page.app.typeText(link)
     page.button("Continue").tap()
     if opensTheForm {
       expect(page.button("Add to closet"), "the form")

@@ -43,6 +43,9 @@ public struct PieceTile: View {
     .background(.role(.panel))
     .clipShape(shape)
     .overlay { ControlEdge(shape: shape) }
+    // The hatch's lines run on past what is clipped, and VoiceOver would count
+    // them as part of the tile, over the one beside it.
+    .contentShape(.accessibility, shape)
     // One stop, and its name comes first.
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(said)
@@ -120,9 +123,9 @@ private struct NoPhoto: View {
       .aspectRatio(1, contentMode: .fit)
       .overlay {
         if let word {
-          Text(verbatim: word.text)
-            .textCase(.uppercase)
+          Text(verbatim: word.text.uppercased())
             .lettered(TypeStep.heading, .muted)
+            .accessibilityLabel(word.text)
             .multilineTextAlignment(.center)
             .padding(Space.step2)
         }

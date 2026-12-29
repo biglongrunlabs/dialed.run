@@ -33,8 +33,8 @@ public struct CheckField<Field: FormFieldName>: View {
         }
       }
       .toggleStyle(CheckBox())
-      .accessibilityLabel(field.label)
-      .accessibilityHint(scope.form.messages[field] ?? notes.source?.text ?? "")
+      .accessibilityLabel(notes.said(after: field.label))
+      .accessibilityHint(scope.form.messages[field] ?? "")
       .accessibilityFocused(scope.reading, equals: .field(field))
       FieldFooter(message: scope.form.messages[field], hint: nil)
     }

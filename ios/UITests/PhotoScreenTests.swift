@@ -73,7 +73,7 @@ final class PhotoScreenTests: XCTestCase {
     expect(page.heading("Discard this photo?"), "the question")
     keepScreenshot(of: page.app, "check the blur, leaving")
     page.button("Keep editing").tap()
-    XCTAssertTrue(use.isHittable, "it stays")
+    XCTAssertNotNil(page.closeOfTheTopSheet(), "it stays")
     page.closeTopSheet()
     page.button("Discard").tap()
     XCTAssertTrue(use.waitForNonExistence(timeout: .change), "it closes")
@@ -208,6 +208,7 @@ final class PhotoScreenTests: XCTestCase {
     let page = form(in: scenario, camera: camera, faces: faces, blur: blur, theme, size: size)
     takePhoto(page)
     expect(page.heading("Check the blur"), "the sheet")
+    XCTAssertNotNil(page.closeOfTheTopSheet(), "the sheet, in view")
     return page
   }
 

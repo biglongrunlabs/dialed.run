@@ -93,10 +93,7 @@ private struct PieceIdentity: View {
   }
 
   @ViewBuilder private func shopPage(_ shop: PiecePage.Shop) -> some View {
-    WrapLine {
-      WebLink(.piece(.shopPage)) { open(.shop(shop.site.link)) }
-      MonoText(Forms(shop.site.name), .extraSmall, in: .muted, keepsCase: true)
-    }
+    WebLink(.piece(.shopPage), site: shop.site.name) { open(.shop(shop.site.link)) }
     if let outcome = shop.outcome {
       MonoText(outcome, .extraSmall, in: .quiet, keepsCase: true)
     }
@@ -228,9 +225,6 @@ private struct WrapLine<Content: View>: View {
   @ViewBuilder let content: Content
 
   var body: some View {
-    ViewThatFits(in: .horizontal) {
-      HStack(alignment: .firstTextBaseline, spacing: Space.step2) { content }
-      VStack(alignment: .leading, spacing: Space.step1) { content }
-    }
+    WrappingRows(gap: Space.step2, rowGap: Space.step1) { content }
   }
 }

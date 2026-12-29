@@ -55,10 +55,11 @@ public struct ChoiceMenu<Field: FormFieldName, Value: Hashable>: View {
         .contentShape(.rect)
       }
       .buttonStyle(.plain)
-      .accessibilityLabel(field.label)
+      .accessibilityLabel(notes.said(after: field.label))
       .accessibilityValue(words.said)
-      .accessibilityHint(scope.form.messages[field] ?? notes.source?.text ?? "")
+      .accessibilityHint(scope.form.messages[field] ?? "")
       .accessibilityFocused(scope.reading, equals: .field(field))
+      .modifier(CoversCaption(notes: notes))
     }
   }
 

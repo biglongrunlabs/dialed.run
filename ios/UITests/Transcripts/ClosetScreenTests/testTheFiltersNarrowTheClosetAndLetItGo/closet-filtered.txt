@@ -1,0 +1,22 @@
+group, id: screen.closet
+text, Closet, :n, Tops
+text, Filtered: Covered
+button, Sort, value: Group
+button
+text, Sort:
+text, Group
+button, Add a piece
+button, Filter, :n
+button, Janji Rover Half-zip, :n of :n runs dialed, :n miles, :n to :n degrees, Most dialed
+text, Half-zip
+text, Most dialed
+text, Janji Rover Half-zip
+text, :n of :n runs dialed, :n miles
+text, :n to :n degrees
+button, Log a run
+text, Log a run
+tab bar, Tab Bar
+button, Feed
+button, Closet
+button, Call
+button, You

@@ -18,6 +18,8 @@ public struct WorkingMark: View {
     }
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(words.text)
+    // Words to read, and nothing to press.
+    .accessibilityAddTraits(.isStaticText)
   }
 
   private func bracket(_ side: String) -> some View {

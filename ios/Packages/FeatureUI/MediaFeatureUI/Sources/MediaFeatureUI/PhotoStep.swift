@@ -24,7 +24,7 @@ private struct PhotoStep: ViewModifier {
         instead: MenuAction(.photo(.choose)) { step.chooseFromLibrary() }
       )
       .brandSheet(
-        isPresented: isChecking, SheetTitle(CopyKey.blur(.title).text),
+        isPresented: isChecking, SheetTitle(CopyKey.blur(.title).text), size: .full,
         leaving: step.check?.hasChanged == true ? .asks(.blur(.discardQuestion)) : .free
       ) {
         if let check = step.check {

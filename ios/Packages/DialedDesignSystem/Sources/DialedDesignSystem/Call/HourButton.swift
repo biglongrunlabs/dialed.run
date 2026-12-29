@@ -50,7 +50,7 @@ public struct HourLine: View {
   }
 
   public var body: some View {
-    SlowLabel(hour, isLoading: isLoading, hangs: true)
+    SlowLabel(hour, isLoading: isLoading, hangs: true, in: .monoXs)
       .lettered(TypeStep.monoXs, .label)
       .multilineTextAlignment(.leading)
   }

@@ -49,6 +49,19 @@ struct AppPage {
     return element.isHittable
   }
 
+  /// Scrolls down until no bar is over a text, and answers where it then is.
+  @discardableResult
+  func scrollIntoTheOpen(_ label: String) -> CGRect? {
+    let text = app.staticTexts[label].firstMatch
+    for _ in 0 ..< 10 {
+      if text.exists, let root = try? app.settled(), !OpenPart(of: root).hides(text.frame) {
+        return text.frame
+      }
+      app.swipeUp(velocity: .slow)
+    }
+    return nil
+  }
+
   func image(_ label: String) -> XCUIElement {
     app.images[label].firstMatch
   }
@@ -58,11 +71,21 @@ struct AppPage {
     app.images.matching(NSPredicate(format: "label BEGINSWITH 'Photo'")).firstMatch
   }
 
-  /// Closes the sheet on top. The screen under it may have a Close too, which
-  /// can't be pressed.
-  func closeTopSheet() {
-    app.buttons.matching(identifier: "Close").allElementsBoundByIndex
-      .last { $0.isHittable }?.tap()
+  /// The Close of the sheet on top, once it can be pressed. XCTest finds the
+  /// parts of a sheet that is not in view, so finding one says nothing. The
+  /// screen under the sheet may have a Close too, which can't be pressed.
+  func closeOfTheTopSheet(file: StaticString = #filePath, line: UInt = #line) -> XCUIElement? {
+    var close: XCUIElement?
+    let isOpen = becomesTrue {
+      close = app.buttons.matching(identifier: "Close").allElementsBoundByIndex.last { $0.isHittable }
+      return close != nil
+    }
+    XCTAssertTrue(isOpen, "no sheet is open with a Close that can be pressed", file: file, line: line)
+    return close
+  }
+
+  func closeTopSheet(file: StaticString = #filePath, line: UInt = #line) {
+    closeOfTheTopSheet(file: file, line: line)?.tap()
   }
 
   /// Scrolls down slowly until the middle of `element`, or of the square photo
@@ -80,6 +103,15 @@ struct AppPage {
       app.swipeUp(velocity: .slow)
     }
     return isInView()
+  }
+
+  /// Pulls the page down, as a runner does to see what the keyboard covers.
+  func putTheKeyboardAway() -> Bool {
+    let keyboard = app.keyboards.firstMatch
+    let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+    let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95))
+    start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.1)
+    return keyboard.waitForNonExistence(timeout: .change)
   }
 
   func tab(_ name: String) -> XCUIElement {
@@ -189,8 +221,21 @@ struct AppPage {
   /// own, and has changed between versions. Over a screen with a Close of its
   /// own, `gone` is something else that goes only once the sheet has.
   func closeTheWebsite(until gone: XCUIElement? = nil) {
-    let close = app.buttons.matching(NSPredicate(format: "label IN {'Done', 'Close'}")).firstMatch
-    XCTAssertTrue(close.waitForExistence(timeout: .change), "the sheet's own button")
+    let name = NSPredicate(format: "label IN {'Done', 'Close'}")
+    // The screen under it may have a Close too, so the browser's own is looked
+    // for first, and only one that can be pressed will do.
+    let browser = app.descendants(matching: .any)
+      .matching(NSPredicate(format: "identifier BEGINSWITH 'BrowserView'"))
+    let choices = [browser.buttons.matching(name).firstMatch, app.buttons.matching(name).firstMatch]
+    var found: XCUIElement?
+    let isOpen = becomesTrue {
+      found = choices.first { $0.exists && $0.isHittable }
+      return found != nil
+    }
+    guard isOpen, let close = found else {
+      XCTFail("the website has no button that closes it")
+      return
+    }
     close.tap()
     XCTAssertTrue((gone ?? close).waitForNonExistence(timeout: .change), "the website, put away")
   }
@@ -278,6 +323,11 @@ struct AppPage {
   func piece(_ name: String) -> XCUIElement {
     app.descendants(matching: .any)
       .matching(NSPredicate(format: "label BEGINSWITH %@", "\(name), ")).firstMatch
+  }
+
+  /// The name as the piece draws it.
+  func nameOfPiece(_ name: String) -> XCUIElement {
+    piece(name).staticTexts[name].firstMatch
   }
 
   /// The feed's posts that say `words` somewhere in them, in its own order. A

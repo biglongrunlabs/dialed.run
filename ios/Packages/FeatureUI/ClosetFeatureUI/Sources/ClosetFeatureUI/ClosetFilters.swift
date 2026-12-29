@@ -7,6 +7,7 @@ import SwiftUI
 /// What is over the grid: what is in view, its order, and the way in to the
 /// filters.
 struct ShelfControls: View {
+  @Environment(\.dynamicTypeSize) private var size
   @Bindable var model: ClosetModel
   let shelf: ClosetShelf
   let filter: () -> Void
@@ -19,16 +20,11 @@ struct ShelfControls: View {
       if let stillGeneric = shelf.stillGeneric {
         Words(Forms(stillGeneric), .small, in: .quiet)
       }
-      // At a large text size each is a line of its own.
-      ViewThatFits(in: .horizontal) {
-        HStack(spacing: Space.step3) {
-          sort.frame(maxWidth: .infinity, alignment: .leading)
-          TextButton(.closet(.addPiece), action: model.add)
-        }
-        VStack(alignment: .leading) {
-          sort
-          TextButton(.closet(.addPiece), action: model.add)
-        }
+      // At a large text size each is a line of its own. It is one layout or the
+      // other, not two copies, so VoiceOver keeps its place as the text grows.
+      layout {
+        sort.frame(maxWidth: .infinity, alignment: .leading)
+        TextButton(.closet(.addPiece), action: model.add)
       }
       PillButton(model.filter.name, isOn: model.filter.count > 0, action: filter)
       if shelf.isNoMatch {
@@ -36,6 +32,12 @@ struct ShelfControls: View {
         TextButton(.closet(.clearFilters)) { model.filter.clear() }
       }
     }
+  }
+
+  private var layout: AnyLayout {
+    size.isAccessibilitySize
+      ? AnyLayout(VStackLayout(alignment: .leading))
+      : AnyLayout(HStackLayout(spacing: Space.step3))
   }
 
   private var sort: some View {

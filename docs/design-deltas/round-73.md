@@ -175,6 +175,19 @@ and `design/iOS Run With No Distance.dc.html`)
   - VoiceOver, on "Check the blur" while a tap does nothing (blur off, or still
     looking): "Outfit photo." Otherwise it keeps the website's "Outfit photo. Tap a
     spot to blur it." (#2260)
+- **iOS-2 item 10b · How tall "Check the blur" is** (owner, 2026-12-28). It opens
+  at full height, with no grabber, and scrolls. This is a third size of sheet,
+  for a task taller than the screen or one whose height is not known until
+  something is read. Adds to round 72, item 7f.
+- **iOS-2 item 16 · Controls in a sheet at half height** (owner, 2026-12-28). iOS
+  draws a sheet at half height smaller than it is laid out, so a control of 44
+  points is about 42 there. That is accepted in a sheet at half height only.
+  Apple's own grabber is not ours to size. Everywhere else the least is 44.
+- **iOS-2 item 4 · A long product link** (owner, 2026-12-28). The field stays on one
+  line at every text size.
+- **iOS-1 item 7a · Log a run at a large text size.** Its words grow with the
+  runner's text size, on one line, as far as the system's bar has room (the
+  second accessibility size). Touching and holding still shows them larger.
 - **No bell in the friends build.** It comes with #2009, with the list it
   opens. Round 72's item 7b and this round's boards draw one beside the tab
   titles; until #2009 the title stands alone.

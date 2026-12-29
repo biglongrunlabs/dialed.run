@@ -1,0 +1,15 @@
+group, id: screen.addByLink
+text, Add a piece
+button, Close
+text field, Paste a product link, value: janji.com/rover, placeholder: https://
+text, That link isn't allowed here. Remove it to save the rest.
+button, Continue
+text, Continue
+text, [
+text, Continuing
+text, ]
+button, Add by hand, opens the web
+text, Add by hand
+group
+button, Paste several links, opens the web
+text, Paste several links

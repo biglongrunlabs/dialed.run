@@ -1,0 +1,11 @@
+group, id: screen.addByLink
+text, Add a piece
+button, Close
+text, Photo not added
+text, Garment saved, photo didn't. Try again?
+text, Your connection dropped.
+button, Try again
+button, Pick another
+button
+text, Pick another
+button, Done

@@ -149,11 +149,11 @@ private struct Typed<Field: FormFieldName>: ViewModifier {
         }
       }
       .accessibilityLabel(notes.said(after: field.label))
-      .accessibilityHint(scope.form.messages[field] ?? notes.source?.text ?? hint ?? "")
+      .accessibilityHint(scope.form.messages[field] ?? hint ?? "")
       .accessibilityFocused(scope.reading, equals: .field(field))
       // The field is as tall as its text; the box is what is aimed at.
       .frame(minHeight: Height.field)
-      .contentShape(.accessibility, .rect)
+      .modifier(CoversCaption(notes: notes))
   }
 }
 
@@ -164,12 +164,16 @@ struct FieldFrame<Field: FormFieldName, Input: View>: View {
   let hint: String?
   var notes = FieldNotes()
   @ViewBuilder let input: Input
+  @State private var captionHeight = 0.0
 
   var body: some View {
     VStack(alignment: .leading, spacing: Space.step2) {
       // Said by the input, which it names.
-      FieldCaption(label: field.label, notes: notes).accessibilityHidden(true)
+      FieldCaption(label: field.label, notes: notes)
+        .onGeometryChange(for: Double.self) { $0.size.height } action: { captionHeight = $0 }
+        .accessibilityHidden(true)
       HStack(spacing: Space.step3) { input }
+        .environment(\.captionReach, captionHeight + Space.step2)
         .padding(.horizontal, Space.step4)
         .frame(maxWidth: .infinity, minHeight: Height.field)
         .background {
@@ -222,8 +226,45 @@ struct FieldCaption: View {
 }
 
 extension FieldNotes {
+  /// All that the caption draws, as a group of chips says its own.
   func said(after label: String) -> String {
-    [label, aside?.text].compactMap(\.self).joined(separator: ", ")
+    [label, aside?.text, source?.text].compactMap(\.self).joined(separator: ", ")
+  }
+
+  /// Whether the caption draws more than the field's label.
+  var addsToTheLabel: Bool {
+    aside != nil || source != nil
+  }
+}
+
+extension EnvironmentValues {
+  /// How far above its box a field's caption starts.
+  @Entry var captionReach = 0.0
+}
+
+/// Makes a field's place on the screen, for VoiceOver, its box and also the
+/// caption over it where that says more than the label: a finger on "From link"
+/// then finds the field that says it. A press still lands in the box.
+struct CoversCaption: ViewModifier {
+  @Environment(\.captionReach) private var reach
+  let notes: FieldNotes
+
+  func body(content: Content) -> some View {
+    content
+      .contentShape(.accessibility, WithCaption(reach: notes.addsToTheLabel ? reach : 0))
+      .accessibilityActivationPoint(.center)
+  }
+}
+
+/// A field's box, less its padding, stretched to its edges and up over the
+/// caption. With no reach it is the field as it is.
+private nonisolated struct WithCaption: Shape {
+  let reach: Double
+
+  func path(in rect: CGRect) -> Path {
+    guard reach > 0 else { return Path(rect) }
+    let box = rect.insetBy(dx: -Space.step4, dy: 0)
+    return Path(CGRect(x: box.minX, y: box.minY - reach, width: box.width, height: box.height + reach))
   }
 }
 

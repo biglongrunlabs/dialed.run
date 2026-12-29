@@ -180,10 +180,18 @@ private struct ChoiceButton<Value: Hashable>: View {
 }
 
 /// Items side by side on one baseline, on as many rows as they need.
-struct WrappingRows: Layout {
-  let gap: Double
+public struct WrappingRows: Layout {
+  private let gap: Double
+  private let rowGap: Double
 
-  func sizeThatFits(
+  /// `rowGap` is what is between the rows, where it is not what is between the
+  /// items.
+  public init(gap: Double, rowGap: Double? = nil) {
+    self.gap = gap
+    self.rowGap = rowGap ?? gap
+  }
+
+  public func sizeThatFits(
     proposal: ProposedViewSize, subviews: Subviews, cache _: inout Void
   ) -> CGSize {
     let rows = rows(of: subviews, in: proposal.width ?? .infinity)
@@ -193,11 +201,11 @@ struct WrappingRows: Layout {
     }
     return CGSize(
       width: widths.max() ?? 0,
-      height: heights.reduce(0, +) + gap * Double(max(rows.count - 1, 0))
+      height: heights.reduce(0, +) + rowGap * Double(max(rows.count - 1, 0))
     )
   }
 
-  func placeSubviews(
+  public func placeSubviews(
     in bounds: CGRect, proposal _: ProposedViewSize, subviews: Subviews, cache _: inout Void
   ) {
     var top = bounds.minY
@@ -210,7 +218,7 @@ struct WrappingRows: Layout {
         )
         leading += item.size.width + gap
       }
-      top += row.rise + row.drop + gap
+      top += row.rise + row.drop + rowGap
     }
   }
 

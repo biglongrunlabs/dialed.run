@@ -185,6 +185,10 @@ text size (`--size ax5`) the audit does not run; `ax5` lines and the
 screenshots of every state are written instead, and the transcript is compared
 with the default size's.
 
+At that size the check first goes up to the top of the page, so a control the
+runner can scroll back to counts as reached. At the default size it starts where
+the test left the page, and does not look above that.
+
 ## Checking a screen
 
 A test reaches the app through a page object in `ios/UITests/Support/Screens/`,
@@ -227,13 +231,48 @@ sliver of text at the edge: scroll it a little further. The time limit is what
 fails it, so an audit with no answer never passes. The loop keeps a core of the
 Mac busy until the simulator shuts down.
 
+**What `checkScreen` clears.** Apple's audit is sometimes wrong, and the same run
+can show it. These findings do not count, and each one is printed as `CLEARED`
+with its reason. A finding that a rule can't settle still fails.
+
+- **Low contrast on a text a bar partly hides**, when the same control passes
+  in the same run where nothing hides it.
+- **Low contrast on a text that is drawn at 7 to 1 or more.** `DrawnText` reads
+  the text's own pixels from a picture taken before the audit. It answers only
+  for a plain ground, so a pattern, a shade or a photo is never cleared, and
+  every stroke has to pass, so a dark icon does not stand in for a pale text.
+- **A text that keeps its size**, when the same run saw it at a large text size
+  (`textAtALargeSize`), wholly in view, with letters a fifth taller or more and
+  no such finding there. For a text that moves when the size changes, as a
+  closet tile does when two columns become one.
+- **Text out of reach under a sheet at half height**, when the sheet passes at
+  full height and the page passes with no sheet over it (`pageBehind`).
+
+`DrawnTextTests`, `HarnessRuleTests` and `HarnessScreenTests` plant what these
+rules must not clear.
+
 The audit's "Label not human-readable" is ignored for the label "dialed.run",
 the wordmark's name, and for nothing else (owner, 2026-12-23).
 `a11y-audit-baseline.json` is a protected path: a change to it needs the
 owner's label.
+Its four entries are the one-line product link's "Text clipped" (owner,
+2026-12-28, #2463), which `ios-baselines.node.test.ts` allows nowhere else.
 
 ## Measured limits
 
-**Not measured yet** (#1936). `SIM_SLOTS=2` in `toolchain.env` is the plan's
-guess. The table of build times, and of one and two simulators with and
-without a Stryker gate, goes here. Changing the number is the owner's call.
+**Two simulators at once** (2026-12-28, one Mac, no Stryker gate running). A
+light run of 41 screen tests and a dark one of 24 took 12 min 17 s and 11 min
+26 s side by side, and 12 min 11 s and 11 min 38 s one after the other. The
+least free memory was 26%, so nothing else heavy fits beside them.
+
+That light run had "Potentially inaccessible text" on form, closet, piece and
+photo screens. None of it came back when those tests ran alone, on a later
+build. The cause is not known. So **repeat a new finding alone, on the same
+build, before you act on it.**
+
+With the app built and the simulator booted, a rebuild after one change took 10
+to 15 seconds, the tests started 2 to 10 seconds later, and most screen tests
+took 12 to 35.
+
+**Not measured yet** (#1936): a simulator beside a Stryker gate. `SIM_SLOTS=2` in
+`toolchain.env` is the owner's to change.

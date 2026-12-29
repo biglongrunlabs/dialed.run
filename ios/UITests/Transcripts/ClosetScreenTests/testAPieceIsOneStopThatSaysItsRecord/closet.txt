@@ -1,0 +1,33 @@
+group, id: screen.closet
+text, Closet, :n pieces
+text, :n of :n pieces are still generic. Name the ones you reach for.
+button, Sort, value: Group
+button
+text, Sort:
+text, Group
+button, Add a piece
+button, Filter
+button, Janji Rover Half-zip, :n of :n runs dialed, :n miles, :n to :n degrees, Most dialed
+text, Half-zip
+text, Most dialed
+text, Janji Rover Half-zip
+text, :n of :n runs dialed, :n miles
+text, :n to :n degrees
+button, Tee, No runs yet, Generic
+text, Top
+text, Generic
+text, Tee
+text, No runs yet
+button, Patagonia Houdini Jacket, :n of :n run dialed, :n miles, Reading, Being checked, other runners can't see this photo
+image, Photos
+text, Reading
+text, Being checked, other runners can't see this photo
+text, Patagonia Houdini Jacket
+text, :n of :n run dialed, :n miles
+button, Log a run
+text, Log a run
+tab bar, Tab Bar
+button, Feed
+button, Closet
+button, Call
+button, You

@@ -37,14 +37,14 @@ public struct AddByLinkView<PhotoField: View, OwedPhoto: View>: View {
             dismiss()
           }
       }
-      if model.owed != nil {
-        owedPhoto
-      } else if model.isFormOpen {
-        PieceForm(model: model, photo: photo, photoField: photoField)
-      } else {
-        PasteForm(model: model)
+      switch step {
+      case .paste: PasteForm(model: model)
+      case .form: PieceForm(model: model, photo: photo, photoField: photoField)
+      case .photo: owedPhoto
       }
     }
+    // Each step starts at its top, wherever the one before was scrolled to.
+    .id(step)
     .webPage($model.page) {}
     .onChange(of: model.added) {
       if model.added != nil {
@@ -54,6 +54,13 @@ public struct AddByLinkView<PhotoField: View, OwedPhoto: View>: View {
     .holdsDraft(model.holdsDraft)
   }
 
+  private var step: AddStep {
+    if model.owed != nil {
+      return .photo
+    }
+    return model.isFormOpen ? .form : .paste
+  }
+
   private func close() {
     if model.hasWork {
       isAsking = true
@@ -61,6 +68,10 @@ public struct AddByLinkView<PhotoField: View, OwedPhoto: View>: View {
       dismiss()
     }
   }
+}
+
+private enum AddStep {
+  case paste, form, photo
 }
 
 private struct PasteForm: View {

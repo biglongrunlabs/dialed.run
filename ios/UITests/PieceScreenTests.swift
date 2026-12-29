@@ -8,7 +8,7 @@ final class PieceScreenTests: XCTestCase {
     let page = open("Janji Rover Half-zip", in: "closetFull")
     expect(page.heading("Janji Rover Half-zip"), "its name")
     expect(page.text(containing: "87% merino"), "what its body is made of")
-    expect(page.button("Shop page, opens the web"), "the shop's page")
+    expect(page.button("Shop page, shop.example, opens the web"), "the shop's page")
     expect(page.button("Retire, opens the web"), "Retire")
     keepScreenshot(of: page.app, "piece")
     checkScreen(page.app, .pieceDetail, state: "piece")
@@ -96,7 +96,10 @@ final class PieceScreenTests: XCTestCase {
     size: String? = nil
   ) -> AppPage {
     let page = launchStubbed(scenario, on: "closet", theme, size: size)
-    page.piece(piece).tap()
+    let tile = page.piece(piece)
+    // At the largest text size the later tiles are not there until scrolled to.
+    XCTAssertTrue(page.reach(tile), piece)
+    tile.tap()
     expect(page.screen("pieceDetail"), "the piece's page")
     return page
   }

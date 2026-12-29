@@ -1,5 +1,6 @@
 public import DialedDomain
 public import SwiftUI
+import DialedDesignCore
 
 /// One thing to do, by its words: a line of a menu or a button of an alert.
 public struct MenuAction {
@@ -30,7 +31,7 @@ public struct MenuButton: View {
         Button(action.words.text, action: action.run)
       }
     } label: {
-      Text(verbatim: words.text)
+      Text(verbatim: tone.step.drawn(words.text)).accessibilityLabel(words.text)
     }
     .menuStyle(.button)
     .buttonStyle(ToneStyle(tone: tone))
