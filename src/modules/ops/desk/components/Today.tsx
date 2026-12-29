@@ -22,6 +22,7 @@ import {
   inFlight,
   Spoken,
   useControlAction,
+  Dotted,
 } from "../../../../ui";
 import type { CeilingReading, HoldCause } from "../../../safety/limits";
 import type { DeskToday, SkippedOperator } from "../desk";
@@ -272,7 +273,9 @@ function JobRow({ job, asOf, inFlight, band, onPress }: JobRowProps) {
         </span>
         <span className="text-quiet">{job.reason}</span>
         <Mono step="xs" className="text-muted">
-          {`${tries} · last ${lastTryOf(job.lastFailedAt, asOf)}`}
+          <Dotted
+            parts={[tries, `last ${lastTryOf(job.lastFailedAt, asOf)}`]}
+          />
         </Mono>
         {job.rawError === undefined ? undefined : (
           // Review's fold mark, the text ▸ in the label's colour, not the
@@ -446,7 +449,13 @@ function GaveUp({
             setExpanded(true);
           }}
         >
-          <Mono step="sm">{`+ ${String(more)} more · Show all`}</Mono>
+          <Mono step="sm">
+            {/* The "+" is drawn, not said, as the top bar's is. */}
+            <Spoken
+              shown={`+ ${String(more)} more · Show all`}
+              said={`${String(more)} more, Show all`}
+            />
+          </Mono>
         </button>
       ) : undefined}
     </section>

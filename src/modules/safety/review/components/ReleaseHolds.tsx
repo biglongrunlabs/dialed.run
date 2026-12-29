@@ -13,6 +13,7 @@ import {
   SECONDARY_PILL,
   Sheet,
   useControlAction,
+  Dotted,
 } from "../../../../ui";
 import type { ControlAction } from "../../../../ui";
 import type { ReleaseOutcome, WaitingHolds } from "../release";
@@ -128,7 +129,11 @@ function ReleaseLine({
       data-part="release-line"
       className="flex flex-wrap items-center justify-between gap-x-4 border-b border-hairline"
     >
-      <Mono step="xs">{`${CAUSE_LABEL[burst.cause]} · ${String(burst.waiting)} waiting`}</Mono>
+      <Mono step="xs">
+        <Dotted
+          parts={[CAUSE_LABEL[burst.cause], `${String(burst.waiting)} waiting`]}
+        />
+      </Mono>
       <button
         type="button"
         className="target cursor-pointer border-none bg-transparent p-0 text-body font-bold text-ink underline underline-offset-4"

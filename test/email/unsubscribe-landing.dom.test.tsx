@@ -13,6 +13,7 @@ import { changedSinceLoaded } from "../../src/lib/seen-revision";
 import { UnsubscribeLanding } from "../../src/modules/email/components/UnsubscribeLanding";
 import type { SubscriptionLanding } from "../../src/modules/email/landing";
 import { carriedSince } from "../ui/carry-spy";
+import { drawnText } from "../modules/spoken-text";
 
 /**
  * The unsubscribe landing (round 26 #19, D-64): opening the link asks,
@@ -61,11 +62,11 @@ describe("UnsubscribeLanding (round 27 #8)", () => {
     expect(screen.queryByText(/push/iu)).toBeNull();
     expect(screen.queryByRole("button", { name: "Unsubscribe" })).toBeNull();
     const settingsLink = screen.getByRole("link", {
-      name: "Settings › Notifications",
+      name: /^Settings ?, then Notifications$/u,
     });
     expect(settingsLink).toHaveAttribute("href", "/account/notifications");
     expect(settingsLink).toHaveClass("underline");
-    expect(settingsLink.closest("p")).toHaveTextContent(
+    expect(drawnText(settingsLink.closest("p"))).toBe(
       "See every kind of email in Settings › Notifications.",
     );
   });
@@ -226,11 +227,11 @@ describe("UnsubscribeLanding (round 27 #8)", () => {
     expect(
       screen.getByRole("heading", { name: "That link doesn't work" }),
     ).toBeVisible();
-    expect(screen.getByText(/^Change emails in/u)).toHaveTextContent(
+    expect(drawnText(screen.getByText(/^Change emails in/u))).toBe(
       "Change emails in Settings › Notifications.",
     );
     expect(
-      screen.getByRole("link", { name: "Settings › Notifications" }),
+      screen.getByRole("link", { name: /^Settings ?, then Notifications$/u }),
     ).toHaveAttribute("href", "/account/notifications");
   });
 

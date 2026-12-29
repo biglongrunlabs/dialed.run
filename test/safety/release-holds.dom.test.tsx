@@ -10,6 +10,7 @@ import {
 import type { ReleaseOutcome } from "../../src/modules/safety/review/release";
 import { INK_PILL, SECONDARY_PILL } from "../../src/ui";
 import { renderWithRouter } from "../modules/run-fixtures";
+import { drawnText } from "../modules/spoken-text";
 
 /**
  * Design 164: Review offers to release a burst of one cause's holds from
@@ -44,12 +45,13 @@ describe("ReleaseHolds", () => {
         release={release}
       />,
     );
-    expect(part("release-holds")).toHaveTextContent(
+    expect(drawnText(part("release-holds"))).toBe(
       "Held in the last day" +
         "Fingerprint matches · 37 waitingApprove all 37" +
         "Reports · 2 waitingApprove all 2" +
         "Screener · 4 waitingApprove all 4",
     );
+    expect(screen.getByText("Reports, 2 waiting")).toHaveClass("sr-only");
     // Beside Review's own lists, under its h1: a heading a screen reader
     // can move to, at their level.
     expect(

@@ -31,6 +31,7 @@ import type { DeskRunner } from "../../src/modules/safety/runners/runners";
 import { bracketed } from "../ui/bracketed";
 import { carriedSince } from "../ui/carry-spy";
 import { atWidth } from "../ui/desk-width";
+import { drawnText, saidText } from "../modules/spoken-text";
 
 /**
  * D8 (round 27 #22), its Rename (#16) and Close account (D3), and SAF-6's
@@ -450,7 +451,7 @@ describe("selecting a runner", () => {
     );
     const pane = screen.getByRole("complementary", { name: "@ada" });
     expect(pane).toHaveClass("bg-panel", "desk:sticky");
-    expect(pane.firstElementChild).toHaveTextContent(
+    expect(drawnText(pane.firstElementChild)).toBe(
       "@adaada@example.com[ACTIVE]12 runs · 2 reports on name · joined 2025-09-04",
     );
     expect(
@@ -491,8 +492,11 @@ describe("selecting a runner", () => {
     const line = screen.getByText(/^joined 2025-09-04$/u);
     // The date never breaks from its word (168.3).
     expect(line).toHaveClass("whitespace-nowrap");
-    expect(line.parentElement).toHaveTextContent(
-      /^1 run · 1 report on name · joined 2025-09-04$/u,
+    expect(drawnText(line.parentElement)).toBe(
+      "1 run · 1 report on name · joined 2025-09-04",
+    );
+    expect(saidText(line.parentElement)).toBe(
+      "1 run, 1 report on name, joined 2025-09-04",
     );
   });
 

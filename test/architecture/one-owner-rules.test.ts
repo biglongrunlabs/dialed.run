@@ -78,6 +78,23 @@ const RULES: readonly OneOwnerRule[] = [
     finds: ["const HISTORY_LIMIT = 200;"],
     leaves: [".limit(HISTORY_LIMIT)", "HISTORY_LIMITS = 3"],
   },
+  {
+    rule: "whether a kit's photo may be shown (#1601)",
+    instead: "publicPhoto or photoItsAuthorSees (safety/rules)",
+    pattern:
+      /\b(?:eq|ne|inArray|notInArray)\(\s*entryPhotos\.screenStatus\b|\$\{entryPhotos\.screenStatus\}/u,
+    allowed: {
+      "src/modules/safety/": "the rule, and the writers that change the status",
+      "src/modules/feed/moderation/missing-photo.ts":
+        "whether a photo still waits for screening, not whether it shows",
+    },
+    finds: [
+      "eq(entryPhotos.screenStatus, publicPhotoStatus)",
+      "ne(\n  entryPhotos.screenStatus,\n  heldPhotoStatus,\n)",
+      "sql`${entryPhotos.screenStatus} = ${status}`",
+    ],
+    leaves: ["and(publicPhoto(), kit)", "{ status: entryPhotos.screenStatus }"],
+  },
 ];
 
 function isCovered(entry: string, path: string): boolean {

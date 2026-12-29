@@ -260,6 +260,7 @@ const SILENT_A11Y: A11y = {
   checkNow: () => Promise.resolve(),
   endOfTest: () => Promise.resolve(),
   findings: () => [],
+  errors: () => [],
 };
 
 export const test: typeof paced =

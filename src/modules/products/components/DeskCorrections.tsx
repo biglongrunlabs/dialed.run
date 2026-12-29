@@ -26,6 +26,9 @@ import {
   PickOne,
   RECORD_PANEL,
   QuietAction,
+  Dotted,
+  dotted,
+  Spoken,
 } from "../../../ui";
 import type {
   ApplyOutcome,
@@ -80,7 +83,12 @@ export function DeskCorrections({
           Corrections
         </h1>
         <Bracketed step="xs" className="text-muted">
-          {`${String(queue.waiting)} waiting · ${String(queue.decidedToday)} decided today`}
+          <Dotted
+            parts={[
+              `${String(queue.waiting)} waiting`,
+              `${String(queue.decidedToday)} decided today`,
+            ]}
+          />
         </Bracketed>
       </div>
       {queue.groups.length === 0 ? (
@@ -119,22 +127,26 @@ function CorrectionRow({
     field: group.field,
     value: group.value,
   };
-  const title = `${group.brandName} · ${group.productName}`;
+  const title = dotted(group.brandName, group.productName);
   const headId = useId();
   return (
     <li>
       <article
-        aria-label={title}
+        aria-label={title.said}
         // R58·278: 197's round card, as every Desk row that stands alone.
         className={RECORD_PANEL}
       >
         <Mono step="xs" id={`${headId}-line`} className="text-muted">
-          {FIELD_KICKER[group.field]} ·{" "}
-          {counted(group.filers.length, "runner", "runners")} · oldest{" "}
-          {monthDayLabel(group.firstAt)}
+          <Dotted
+            parts={[
+              FIELD_KICKER[group.field],
+              counted(group.filers.length, "runner", "runners"),
+              `oldest ${monthDayLabel(group.firstAt)}`,
+            ]}
+          />
         </Mono>
         <h2 id={headId} className="m-0 text-body font-bold wrap-anywhere">
-          {title}
+          <Spoken {...title} />
         </h2>
         <NowAndSuggested group={group} />
         <Filers filers={group.filers} />
@@ -222,8 +234,13 @@ function FilerLine({
   const who = filer.handle === null ? "A deleted runner" : `@${filer.handle}`;
   return (
     <li className="text-small wrap-anywhere">
-      {who} · {monthDayLabel(filer.createdAt)}
-      {filer.note === null ? undefined : <> · &ldquo;{filer.note}&rdquo;</>}
+      <Dotted
+        parts={[
+          who,
+          monthDayLabel(filer.createdAt),
+          ...(filer.note === null ? [] : [`“${filer.note}”`]),
+        ]}
+      />
     </li>
   );
 }

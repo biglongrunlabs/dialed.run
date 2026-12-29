@@ -1,8 +1,9 @@
 import type { JSX } from "react";
 
 import { Mono, Spoken, WeatherAttribution } from "../../../../ui";
+import { words } from "../../evidence";
 import type { RunnersMatched } from "../view";
-import { runnersWords, SCREEN_WORDS } from "../words";
+import { runnersWords } from "../words";
 
 /**
  * B2's RUNNERS IN THESE CONDITIONS, matched on the Call hour's feels-like
@@ -22,7 +23,7 @@ export function CallConditions({
         className="flex flex-col gap-1 rounded-card bg-teal px-5 py-4 text-accent-ink"
       >
         <h2 id="call-conditions-title" className="m-0">
-          <Mono step="xs">{SCREEN_WORDS.runnersTitle}</Mono>
+          <Mono step="xs">{words.runnersTitle.text}</Mono>
         </h2>
         <Mono step="sm" className="font-semibold">
           <Spoken {...runnersWords(runners)} />

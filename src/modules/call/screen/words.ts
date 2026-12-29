@@ -1,3 +1,7 @@
+/**
+ * The Call screen's words that are put together: a clock, a line of parts,
+ * a count. Every string is `call/evidence`'s table's (`words`).
+ */
 import {
   type Effort,
   effortWords,
@@ -7,56 +11,12 @@ import { differenceForms } from "../../../lib/contracts/measures";
 import { EFFORT_WARMTH_C } from "../scorer";
 import type { WindowDays } from "../../feed/consensus";
 import type { CallDay } from "../ask";
+import { fill, words } from "../evidence";
 import type { RunnersMatched } from "./view";
 
-/**
- * The words B2's screen draws that `call/evidence`'s table does not hold:
- * each is the text of a Round 62 or 63 ruling (`design/Round 62
- * Rulings.dc.html`, `design/Round 63 Rulings.dc.html`), named in the
- * comment above it. They belong in the evidence table once the
- * contract settles (design 302, Q5).
- *
- * Mono captions are typed in sentence case and drawn in capitals by `Mono`,
- * so a screen reader says a word and does not spell one.
- */
-export const SCREEN_WORDS = {
-  // Round 63, 371: the heading's tag, NO FORECAST, and the sentence
-  // under the heading. They replace 366.3's card.
-  noForecast: "No forecast",
-  noForecastBody:
-    "There's no forecast for this hour, so this Call comes from all your runs.",
-  // The owner's wording (2026-12-24), not a board's: the sentence when
-  // there is no place to ask a forecast for, so none comes until one is
-  // added. `noForecastBody` stays for a forecast that failed.
-  noPlaceBody:
-    "We don't know where you run, so there's no forecast. This Call comes from all your runs.",
-  whyNot: "Why not",
-  // 362: the line when the runner has verdicts and none counts.
-  noneCounted:
-    "Verdicts count on runs with conditions. Yours so far have none.",
-  // Heard after "N more", which draws no subject.
-  whyNotOne: "why-not",
-  whyNotMany: "why-nots",
-  coverage: "Your verdicts by temperature",
-  noneYet: "None yet",
-  runnersTitle: "Runners in these conditions",
-  title: "The Call",
-  effort: "Effort",
-  logRun: "Log a run",
-  sheetTitle: "When",
-  day: "Day",
-  time: "Time",
-  now: "Now",
-  usual: "Usual",
-  otherTime: "Other time",
-  todayOnly: "Today only",
-  pick: "Pick",
-  showHour: "Show this hour",
-} as const;
-
 export const DAY_WORDS: Readonly<Record<CallDay, string>> = {
-  today: "Today",
-  tomorrow: "Tomorrow",
+  today: words.today.text,
+  tomorrow: words.tomorrow.text,
 };
 
 /**
@@ -98,10 +58,6 @@ export function whenWords(
   };
 }
 
-function effortLine(step: string): string {
-  return `Dress lighter for harder runs: a workout feels about ${step} warmer.`;
-}
-
 /**
  * 366.2's line, in the runner's unit (366.4): the effort table's workout
  * step said of runs, "about 9°" in Fahrenheit and "about 5°" in Celsius.
@@ -111,18 +67,9 @@ export function effortLineWords(unit: TempUnit): {
   said: string;
 } {
   const step = differenceForms(EFFORT_WARMTH_C.workout, unit);
-  return { shown: effortLine(step.shown), said: effortLine(step.said) };
-}
-
-/**
- * The chip with no forecast, "PROBABLE · 20 RUNS": no "IN BAND", since there is
- * no band. The said form drops the mark, as the evidence table's said forms do.
- */
-export function allRunsWords(runs: number): { shown: string; said: string } {
-  const count = String(runs);
   return {
-    shown: `PROBABLE · ${count} RUNS`,
-    said: `Probable, ${count} runs`,
+    shown: fill("effortLine", { step: step.shown }),
+    said: fill("effortLine", { step: step.said }),
   };
 }
 
@@ -139,14 +86,16 @@ export function tagWords(text: string): { shown: string; said: string } {
  * "N more", said with its subject: "2 more why-nots".
  */
 export function moreWords(count: number): { shown: string; said: string } {
-  const shown = `${String(count)} more`;
-  const subject =
-    count === 1 ? SCREEN_WORDS.whyNotOne : SCREEN_WORDS.whyNotMany;
+  const shown = fill("more", { count: String(count) });
+  const subject = count === 1 ? words.whyNotOne.text : words.whyNotMany.text;
   return { shown, said: `${shown} ${subject}` };
 }
 
 export function countedWords(counted: number, threshold: number): string {
-  return `${String(counted)} of ${String(threshold)} verdicts counted`;
+  return fill("verdictsCounted", {
+    counted: String(counted),
+    threshold: String(threshold),
+  });
 }
 
 /**
@@ -154,15 +103,18 @@ export function countedWords(counted: number, threshold: number): string {
  * look, or the one widening.
  */
 const WINDOW_WORDS: Readonly<Record<WindowDays, string>> = {
-  3: "Last 3 days",
-  14: "Last 2 weeks",
+  3: words.lastThreeDays.text,
+  14: words.lastTwoWeeks.text,
 };
 
 export function runnersWords(runners: RunnersMatched): {
   shown: string;
   said: string;
 } {
-  const dialed = `${String(runners.dialed)} of ${String(runners.runners)} dialed`;
+  const dialed = fill("runnersDialed", {
+    dialed: String(runners.dialed),
+    runners: String(runners.runners),
+  });
   const window = WINDOW_WORDS[runners.windowDays];
   return {
     shown: `${dialed} · ${window}`,
