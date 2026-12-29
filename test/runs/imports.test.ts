@@ -220,6 +220,20 @@ describe("getImportOutcome: what A1 draws in place", () => {
     });
   });
 
+  it("fails while the weather can't be read, rather than carry a run with none", async () => {
+    const { db, userId, importId } = await landed("done");
+    const failure = new Error("weather down");
+    const weather = vi
+      .spyOn(env.DIALED_WEATHER, "prepare")
+      .mockImplementation(() => {
+        throw failure;
+      });
+    await expect(getImportOutcome(db, userId, importId)).rejects.toThrow(
+      failure,
+    );
+    weather.mockRestore();
+  });
+
   it("carries the run already logged, with its entry, for a duplicate", async () => {
     const { db, userId, runId, importId } = await landed("duplicate", {
       withEntry: true,

@@ -581,6 +581,20 @@ describe("R: the one line, and badges only for exceptions", () => {
     expect(row.querySelectorAll(".rounded-pill")).toHaveLength(0);
   });
 
+  it("shows a run's distance alone when its weather can't be read", async () => {
+    await renderWithRouter(
+      list([runSummary({ conditions: undefined, isWeatherUnread: true })]),
+    );
+
+    const row = onlyRow();
+    expect(within(row).getByText("6.2 mi")).toHaveAttribute(
+      "aria-hidden",
+      "true",
+    );
+    expect(row).not.toHaveTextContent("No weather for this time");
+    expect(within(row).queryByRole("button")).toBeNull();
+  });
+
   it("makes the one badge that is a control: SET CONDITIONS › into R2b, as tall as the others", async () => {
     await renderWithRouter(
       list([
