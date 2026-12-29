@@ -1,7 +1,7 @@
 {
   "routes": {
     "/": {
-      "count": 13,
+      "count": 19,
       "statements": {
         "p50": 0,
         "max": 14
@@ -91,7 +91,7 @@
       }
     },
     "/account/leaving": {
-      "count": 2,
+      "count": 4,
       "statements": {
         "p50": 8,
         "max": 8
@@ -181,33 +181,33 @@
       }
     },
     "/api/auth/$": {
-      "count": 20,
+      "count": 30,
       "statements": {
-        "p50": 7,
+        "p50": 10,
         "max": 19
       },
       "roundTrips": {
-        "p50": 6,
+        "p50": 10,
         "max": 17
       },
       "rowsRead": {
-        "p50": 56,
+        "p50": 32,
         "max": 121
       }
     },
     "/auth/login": {
-      "count": 47,
+      "count": 58,
       "statements": {
         "p50": 0,
-        "max": 5
+        "max": 6
       },
       "roundTrips": {
         "p50": 0,
-        "max": 5
+        "max": 6
       },
       "rowsRead": {
         "p50": 0,
-        "max": 3
+        "max": 4
       }
     },
     "/auth/signup": {
@@ -241,7 +241,7 @@
       }
     },
     "/closet/": {
-      "count": 19,
+      "count": 24,
       "statements": {
         "p50": 15,
         "max": 17
@@ -251,7 +251,7 @@
         "max": 15
       },
       "rowsRead": {
-        "p50": 11,
+        "p50": 9,
         "max": 23
       }
     },
@@ -432,11 +432,11 @@
       },
       "rowsRead": {
         "p50": 73,
-        "max": 656
+        "max": 657
       }
     },
     "/feed/": {
-      "count": 32,
+      "count": 34,
       "statements": {
         "p50": 20,
         "max": 31
@@ -466,7 +466,7 @@
       }
     },
     "/feed/entry/$entryId": {
-      "count": 20,
+      "count": 21,
       "statements": {
         "p50": 25,
         "max": 28
@@ -476,12 +476,12 @@
         "max": 26
       },
       "rowsRead": {
-        "p50": 19,
+        "p50": 20,
         "max": 25
       }
     },
     "/feed/me": {
-      "count": 3,
+      "count": 4,
       "statements": {
         "p50": 23,
         "max": 26
@@ -511,7 +511,7 @@
       }
     },
     "/feed/search": {
-      "count": 5,
+      "count": 6,
       "statements": {
         "p50": 13,
         "max": 13
@@ -616,7 +616,7 @@
       }
     },
     "/onboarding/calibrate": {
-      "count": 3,
+      "count": 10,
       "statements": {
         "p50": 6,
         "max": 6
@@ -633,20 +633,20 @@
     "/onboarding/done": {
       "count": 4,
       "statements": {
+        "p50": 12,
+        "max": 12
+      },
+      "roundTrips": {
         "p50": 10,
         "max": 10
       },
-      "roundTrips": {
+      "rowsRead": {
         "p50": 8,
         "max": 8
-      },
-      "rowsRead": {
-        "p50": 6,
-        "max": 6
       }
     },
     "/onboarding/handle": {
-      "count": 2,
+      "count": 5,
       "statements": {
         "p50": 12,
         "max": 12
@@ -656,7 +656,7 @@
         "max": 9
       },
       "rowsRead": {
-        "p50": 8,
+        "p50": 3,
         "max": 10
       }
     },
@@ -676,7 +676,7 @@
       }
     },
     "/onboarding/settings/": {
-      "count": 12,
+      "count": 14,
       "statements": {
         "p50": 22,
         "max": 22
@@ -721,18 +721,18 @@
       }
     },
     "/privacy": {
-      "count": 1,
+      "count": 2,
       "statements": {
         "p50": 0,
-        "max": 0
+        "max": 8
       },
       "roundTrips": {
         "p50": 0,
-        "max": 0
+        "max": 8
       },
       "rowsRead": {
         "p50": 0,
-        "max": 0
+        "max": 4
       }
     },
     "/runs/": {
@@ -746,7 +746,7 @@
         "max": 20
       },
       "rowsRead": {
-        "p50": 16,
+        "p50": 17,
         "max": 31
       }
     },
@@ -796,7 +796,7 @@
       }
     },
     "/runs/manual": {
-      "count": 2,
+      "count": 3,
       "statements": {
         "p50": 10,
         "max": 10
@@ -931,7 +931,7 @@
       }
     },
     "serverFn:account/accountPageQuery": {
-      "count": 11,
+      "count": 13,
       "statements": {
         "p50": 13,
         "max": 13
@@ -1006,7 +1006,7 @@
       }
     },
     "serverFn:account/handleGateQuery": {
-      "count": 102,
+      "count": 89,
       "statements": {
         "p50": 5,
         "max": 5
@@ -1017,7 +1017,7 @@
       },
       "rowsRead": {
         "p50": 3,
-        "max": 4
+        "max": 3
       }
     },
     "serverFn:account/howItWorksPageQuery": {
@@ -1081,18 +1081,33 @@
       }
     },
     "serverFn:account/leavingQuery": {
-      "count": 3,
+      "count": 1,
       "statements": {
         "p50": 3,
-        "max": 4
+        "max": 3
       },
       "roundTrips": {
         "p50": 3,
-        "max": 4
+        "max": 3
       },
       "rowsRead": {
         "p50": 2,
+        "max": 2
+      }
+    },
+    "serverFn:account/legalPageQuery": {
+      "count": 2,
+      "statements": {
+        "p50": 0,
         "max": 4
+      },
+      "roundTrips": {
+        "p50": 0,
+        "max": 4
+      },
+      "rowsRead": {
+        "p50": 0,
+        "max": 2
       }
     },
     "serverFn:account/openSourcePageQuery": {
@@ -1126,7 +1141,7 @@
       }
     },
     "serverFn:account/ownAccountQuery": {
-      "count": 12,
+      "count": 17,
       "statements": {
         "p50": 7,
         "max": 7
@@ -1141,7 +1156,7 @@
       }
     },
     "serverFn:account/ownThemeQuery": {
-      "count": 45,
+      "count": 41,
       "statements": {
         "p50": 3,
         "max": 3
@@ -1149,21 +1164,6 @@
       "roundTrips": {
         "p50": 3,
         "max": 3
-      },
-      "rowsRead": {
-        "p50": 3,
-        "max": 3
-      }
-    },
-    "serverFn:account/renameNoticeQuery": {
-      "count": 3,
-      "statements": {
-        "p50": 8,
-        "max": 8
-      },
-      "roundTrips": {
-        "p50": 5,
-        "max": 5
       },
       "rowsRead": {
         "p50": 3,
@@ -1276,7 +1276,7 @@
       }
     },
     "serverFn:account/usernameQuery": {
-      "count": 4,
+      "count": 10,
       "statements": {
         "p50": 6,
         "max": 6
@@ -1291,7 +1291,7 @@
       }
     },
     "serverFn:auth/apiTokensQuery": {
-      "count": 11,
+      "count": 13,
       "statements": {
         "p50": 4,
         "max": 4
@@ -1336,7 +1336,7 @@
       }
     },
     "serverFn:auth/getSession": {
-      "count": 129,
+      "count": 139,
       "statements": {
         "p50": 2,
         "max": 2
@@ -1381,7 +1381,7 @@
       }
     },
     "serverFn:auth/signedInQuery": {
-      "count": 70,
+      "count": 60,
       "statements": {
         "p50": 2,
         "max": 2
@@ -1561,7 +1561,7 @@
       }
     },
     "serverFn:closet/listItemsFn": {
-      "count": 11,
+      "count": 12,
       "statements": {
         "p50": 9,
         "max": 9
@@ -1571,7 +1571,7 @@
         "max": 7
       },
       "rowsRead": {
-        "p50": 13,
+        "p50": 11,
         "max": 14
       }
     },
@@ -1636,7 +1636,7 @@
       }
     },
     "serverFn:email/notificationSettingsQuery": {
-      "count": 3,
+      "count": 8,
       "statements": {
         "p50": 7,
         "max": 7
@@ -1846,7 +1846,7 @@
       }
     },
     "serverFn:feed/entryDetailQuery": {
-      "count": 11,
+      "count": 10,
       "statements": {
         "p50": 17,
         "max": 17
@@ -1921,7 +1921,7 @@
       }
     },
     "serverFn:feed/itemBandWearStatQuery": {
-      "count": 5,
+      "count": 3,
       "statements": {
         "p50": 10,
         "max": 10
@@ -1936,7 +1936,7 @@
       }
     },
     "serverFn:feed/ownProfileQuery": {
-      "count": 2,
+      "count": 7,
       "statements": {
         "p50": 14,
         "max": 15
@@ -1946,7 +1946,7 @@
         "max": 13
       },
       "rowsRead": {
-        "p50": 8,
+        "p50": 7,
         "max": 12
       }
     },
@@ -2176,7 +2176,7 @@
       }
     },
     "serverFn:feed/viewerUnitsQuery": {
-      "count": 60,
+      "count": 59,
       "statements": {
         "p50": 3,
         "max": 3
@@ -2206,7 +2206,7 @@
       }
     },
     "serverFn:notifications/bellStateFn": {
-      "count": 100,
+      "count": 112,
       "statements": {
         "p50": 5,
         "max": 5
@@ -2221,7 +2221,7 @@
       }
     },
     "serverFn:notifications/listNotificationsFn": {
-      "count": 3,
+      "count": 2,
       "statements": {
         "p50": 6,
         "max": 6
@@ -2251,7 +2251,7 @@
       }
     },
     "serverFn:notifications/viewerZoneFn": {
-      "count": 20,
+      "count": 16,
       "statements": {
         "p50": 6,
         "max": 6
@@ -2296,7 +2296,7 @@
       }
     },
     "serverFn:onboarding/isPrivacyReviewDueQuery": {
-      "count": 3,
+      "count": 8,
       "statements": {
         "p50": 7,
         "max": 7
@@ -2311,7 +2311,7 @@
       }
     },
     "serverFn:onboarding/localeUnitsQuery": {
-      "count": 6,
+      "count": 2,
       "statements": {
         "p50": 0,
         "max": 0
@@ -2401,7 +2401,7 @@
       }
     },
     "serverFn:onboarding/requiresOnboardingQuery": {
-      "count": 7,
+      "count": 10,
       "statements": {
         "p50": 3,
         "max": 3
@@ -2491,7 +2491,7 @@
       }
     },
     "serverFn:onboarding/settingsQuery": {
-      "count": 8,
+      "count": 13,
       "statements": {
         "p50": 6,
         "max": 6
@@ -2521,7 +2521,7 @@
       }
     },
     "serverFn:ops/deskAccessQuery": {
-      "count": 30,
+      "count": 31,
       "statements": {
         "p50": 7,
         "max": 7
@@ -2536,7 +2536,7 @@
       }
     },
     "serverFn:ops/deskGaveUpQuery": {
-      "count": 2,
+      "count": 3,
       "statements": {
         "p50": 13,
         "max": 13
@@ -2551,7 +2551,7 @@
       }
     },
     "serverFn:ops/deskTodayQuery": {
-      "count": 19,
+      "count": 18,
       "statements": {
         "p50": 20,
         "max": 20
@@ -2776,7 +2776,7 @@
       }
     },
     "serverFn:runs/getStravaStatusFn": {
-      "count": 6,
+      "count": 11,
       "statements": {
         "p50": 7,
         "max": 7
@@ -2896,7 +2896,7 @@
       }
     },
     "serverFn:safety/blockedCountQuery": {
-      "count": 3,
+      "count": 8,
       "statements": {
         "p50": 6,
         "max": 6
@@ -3166,7 +3166,7 @@
       }
     },
     "serverFn:safety/reviewQueueQuery": {
-      "count": 11,
+      "count": 10,
       "statements": {
         "p50": 26,
         "max": 31
@@ -3181,7 +3181,7 @@
       }
     },
     "serverFn:safety/runRemovalsQuery": {
-      "count": 13,
+      "count": 12,
       "statements": {
         "p50": 6,
         "max": 6

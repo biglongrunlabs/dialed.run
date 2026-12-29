@@ -34,10 +34,9 @@ function nearbyBut(itemId: string) {
 }
 
 export const Route = createFileRoute("/closet/edit/$itemId")({
+  beforeLoad: ({ location }) => requireSession(location),
   // Round 54 · 168.2: edit, as add, has "Already in your closet" beside it.
-  // Both are read behind the loader's session check (#2267).
   loader: garmentLoader(
-    requireSession,
     (itemId) =>
       Promise.all([getItemFn({ data: { itemId } }), nearbyBut(itemId)]),
     viewerUnitsQuery,

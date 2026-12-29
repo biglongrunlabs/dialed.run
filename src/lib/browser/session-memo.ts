@@ -23,7 +23,7 @@
 /**
 The shared key. Changing it only costs every tab one extra question.
 */
-const OWNER_KEY = "dialed.run:session-owner";
+export const SESSION_OWNER_KEY = "dialed.run:session-owner";
 
 interface OwnerStore {
   readonly read: () => string | undefined;
@@ -50,10 +50,10 @@ const tabStore: OwnerStore = tabScopedStore();
 
 function sharedStore(storage: Storage): OwnerStore {
   return {
-    read: () => storage.getItem(OWNER_KEY) ?? undefined,
+    read: () => storage.getItem(SESSION_OWNER_KEY) ?? undefined,
     write: (owner) => {
-      if (owner === undefined) storage.removeItem(OWNER_KEY);
-      else storage.setItem(OWNER_KEY, owner);
+      if (owner === undefined) storage.removeItem(SESSION_OWNER_KEY);
+      else storage.setItem(SESSION_OWNER_KEY, owner);
     },
   };
 }
@@ -117,8 +117,8 @@ export function isRememberedForSession(fact: string): boolean {
 }
 
 /**
- * Called by every sign-in and sign-out that does not reload the page
- * (Google's does), and by a refusal that says a fact went stale. Clearing
+ * Called by every sign-in and sign-out on this page (Google's is not on it),
+ * and by a refusal that says a fact went stale. Clearing
  * the shared owner is what tells the other tabs.
  */
 export function forgetSession(): void {

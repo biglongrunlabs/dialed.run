@@ -15,8 +15,8 @@ import { OnboardingShell, Page } from "../../ui";
 export const Route = createFileRoute("/onboarding/done")({
   // `again`: back from a refused Strava receipt's Try again (round 39 #66).
   validateSearch: tryAgainSearch,
-  loader: async ({ location }) => {
-    await requireSession(location);
+  beforeLoad: ({ location }) => requireSession(location),
+  loader: async () => {
     await completeOnboardingFn({ data: {} });
   },
   component: DonePage,

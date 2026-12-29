@@ -23,7 +23,7 @@ const routeSources: Record<string, string> = import.meta.glob(
 /**
  * The loaders that fetch the bell for a route, each reaching
  * `bellStateFn` or `bellState` itself. The closet's `garmentLoader` takes
- * `bellStateFn` as its last argument, read after the session gate.
+ * `bellStateFn` as its last argument.
  */
 const BELL_SOURCES =
   /\bbellStateFn\(\)|\bbellStateFn,\s*\)|\blegalPageLoader\(|\bopenSourcePageLoader\(/u;

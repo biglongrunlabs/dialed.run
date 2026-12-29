@@ -13,7 +13,6 @@ import { describe, expect, it, vi } from "vitest";
 
 import {
   useGoBackTo,
-  useGoHome,
   useTermsPromptWiring,
 } from "../../src/modules/account/use-go-home";
 
@@ -51,15 +50,6 @@ async function renderWithRouter(element: ReactElement) {
   return { router, invalidate, ...render(<RouterProvider router={router} />) };
 }
 
-function GoHome() {
-  const goHome = useGoHome();
-  return (
-    <button type="button" onClick={() => void goHome()}>
-      Go
-    </button>
-  );
-}
-
 /**
 What the wired Log out let fall, for the test that fails it.
 */
@@ -93,17 +83,6 @@ function Wired({
     </>
   );
 }
-
-describe("useGoHome", () => {
-  it("invalidates the router's data and navigates to /", async () => {
-    const { router, invalidate } = await renderWithRouter(<GoHome />);
-    await userEvent.setup().click(screen.getByRole("button", { name: "Go" }));
-    await waitFor(() => {
-      expect(router.state.location.pathname).toBe("/");
-    });
-    expect(invalidate).toHaveBeenCalled();
-  });
-});
 
 function GoBack({ from }: Readonly<{ from?: string }>) {
   const goBack = useGoBackTo(from);
@@ -167,16 +146,22 @@ describe("useTermsPromptWiring", () => {
     expect(invalidate).toHaveBeenCalled();
   });
 
-  it("signs out, then goes home", async () => {
+  it("signs out, then loads home as a page of its own", async () => {
     const signOut = vi.fn(() => Promise.resolve());
-    const { router } = await renderWithRouter(<Wired signOut={signOut} />);
+    const replace = vi
+      .spyOn(globalThis.location, "replace")
+      .mockImplementation(() => {
+        // The page load itself is not the hook's.
+      });
+    await renderWithRouter(<Wired signOut={signOut} />);
     await userEvent
       .setup()
       .click(screen.getByRole("button", { name: "Log out" }));
     await waitFor(() => {
-      expect(router.state.location.pathname).toBe("/");
+      expect(replace.mock.calls).toEqual([["/"]]);
     });
     expect(signOut).toHaveBeenCalledTimes(1);
+    replace.mockRestore();
   });
 
   it("goes nowhere when signing out fails", async () => {
