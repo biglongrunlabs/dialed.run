@@ -1,4 +1,5 @@
 import {
+  RouterContextProvider,
   RouterProvider,
   createMemoryHistory,
   createRootRoute,
@@ -44,7 +45,7 @@ async function openPage(email: string | undefined, ask: () => Promise<Who>) {
     history: createMemoryHistory({ initialEntries: ["/"] }),
   });
   await router.load();
-  return { reload, ...render(<RouterProvider router={router} />) };
+  return { reload, router, ...render(<RouterProvider router={router} />) };
 }
 
 function hearFromAnotherTab(): void {
@@ -78,6 +79,23 @@ describe("AccountWatch", () => {
       setTimeout(resolve, 0);
     });
     expect(reload).not.toHaveBeenCalled();
+  });
+
+  it("asks by the way it was last given", async () => {
+    const first = vi.fn(nobody);
+    const second = vi.fn(nobody);
+    const { router, unmount } = await openPage(RUNNER, nobody);
+    unmount();
+    const watchBy = (ask: () => Promise<Who>) => (
+      <RouterContextProvider router={router}>
+        <AccountWatch ask={ask} />
+      </RouterContextProvider>
+    );
+    const { rerender } = render(watchBy(first));
+    rerender(watchBy(second));
+    hearFromAnotherTab();
+    expect(first).not.toHaveBeenCalled();
+    expect(second).toHaveBeenCalledTimes(1);
   });
 
   it("stops listening once it is gone", async () => {

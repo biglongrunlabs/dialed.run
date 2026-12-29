@@ -19,6 +19,14 @@ function watchLoads() {
 }
 
 describe("openAfresh", () => {
+  it("speaks under one of the app's own storage names", () => {
+    watchLoads();
+    void openAfresh("/feed");
+    expect(Object.keys(localStorage)).toEqual([
+      expect.stringMatching(/^dialed\.run:./),
+    ]);
+  });
+
   it("tells the other tabs something new each time, then loads the page in this one's place", () => {
     const load = watchLoads();
     const told: unknown[] = [];
