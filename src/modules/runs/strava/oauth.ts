@@ -30,7 +30,11 @@ import type { PrimaryCoreDb } from "../../../env";
 import { eq, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
-import { stravaConnections, stravaRevocations } from "../../../db/schema-core";
+import {
+  accountDeletions,
+  stravaConnections,
+  stravaRevocations,
+} from "../../../db/schema-core";
 import type { CoreDb } from "../core-db";
 import { newUlid } from "../../../lib/ids";
 import { stravaOriginSchema } from "../../../lib/strava-origin";
@@ -281,6 +285,9 @@ the token this exchange was handed, nor once one did while Strava was
 answering (#1834). That call takes the new grant with it, so nothing is
 written, and the runner can try again once it
 has landed.
+
+Nor does it connect an account set to be deleted. The grant Strava made is
+then owed a revoke, unless a connection holds its athlete.
 */
 export async function completeStravaConnect(
   db: PrimaryCoreDb,
@@ -313,17 +320,27 @@ export async function completeStravaConnect(
   const itsRevoke = sql`select 1 from ${stravaRevocations} where ${stravaRevocations.refreshToken} = ${tokens.refreshToken}`;
   const notRevokedSince = wasOwed ? sql`exists (${itsRevoke})` : sql`1`;
   const noRevokeOnItsWay = sql`not exists (${itsRevoke} and ${stravaRevocations.claimedAt} > ${leaseStart}) and ${notRevokedSince}`;
+  const notLeaving = sql`not exists (select 1 from ${accountDeletions} where ${accountDeletions.userId} = ${userId})`;
   const row = { userId, ...connection };
   const connect = db
     .insert(stravaConnections)
-    .select(rowWhere(stravaConnections, row, noRevokeOnItsWay))
+    .select(
+      rowWhere(
+        stravaConnections,
+        row,
+        sql`${noRevokeOnItsWay} and ${notLeaving}`,
+      ),
+    )
     .onConflictDoUpdate({
       target: stravaConnections.userId,
       set: connection,
     });
+  // separate-writes -- the write after this runs only when this one wrote
+  // nothing. A stop between them leaves the new grant unrecorded, as a stop
+  // right after the exchange does
   const made = await runGuarded(db, [
     revocationOf(db, newUlid(), connection.connectedAt, anotherAthletes),
-    ...guarded(db, connect, "revoke-on-its-way"),
+    ...guarded(db, connect, "connect"),
     // A reconnect cancels a revocation still owed for the same grant, in
     // the same batch: Strava may hand back the refresh token it issued
     // before, and a stale `strava_revocations` row would then revoke the
@@ -334,6 +351,27 @@ export async function completeStravaConnect(
       .delete(stravaRevocations)
       .where(eq(stravaRevocations.refreshToken, tokens.refreshToken)),
   ]);
+  if (!wasOwed && !made.ok) {
+    // The exchange made a grant this batch did not keep. It is owed a revoke
+    // here, and the daily digest dispatches it, unless one is owed already
+    // or a connection holds the athlete: a revoke would end that one too. A
+    // token that was owed one before the exchange has it still, or is dead.
+    const itsAthletes = sql`select 1 from ${stravaConnections} where ${stravaConnections.athleteId} = ${tokens.athleteId}`;
+    const owed = {
+      id: newUlid(),
+      createdAt: connection.connectedAt,
+      refreshToken: tokens.refreshToken,
+    };
+    await db
+      .insert(stravaRevocations)
+      .select(
+        rowWhere(
+          stravaRevocations,
+          owed,
+          sql`not exists (${itsRevoke}) and not exists (${itsAthletes})`,
+        ),
+      );
+  }
   return { ok: made.ok };
 }
 
