@@ -1,0 +1,71 @@
+document
+banner
+link, dialed.run
+dialed.run
+end of link, dialed.run
+link, Log in
+link, Request access
+end of banner
+main
+heading, @open_web_states_runs, level 1
+@open_web_states_runs
+end of heading, @open_web_states_runs, level 1
+:day :month #
+Verdict:
+Dialed
+term
+miles
+end of term
+definition
+#.#
+end of definition
+term
+moving
+end of term
+definition
+# minutes
+end of definition
+term
+per mile
+end of term
+definition
+# minutes # seconds
+end of definition
+term
+ft gain
+end of term
+definition
+#
+end of definition
+heading, The kit, #, level 2
+The kit, #
+end of heading, The kit, #, level 2
+list
+listitem, level 1, position 1, set size 1
+Lake tee
+Top
+end of listitem, level 1, position 1, set size 1
+end of list
+heading, Wear what worked., level 2
+paragraph
+dialed.run keeps what you wore on each run and how it felt, then tells you what to wear when that weather comes around again.
+end of paragraph
+link, Request access
+paragraph
+Have a code?
+link, Create an account
+end of paragraph
+paragraph
+link, Report this kit
+end of paragraph
+end of main
+contentinfo
+paragraph
+link, Privacy policy
+link, Terms
+link, Copyright
+link, Open source
+link, Report an intimate image
+end of paragraph
+end of contentinfo
+end of document
