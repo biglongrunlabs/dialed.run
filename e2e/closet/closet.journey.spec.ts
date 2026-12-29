@@ -29,19 +29,64 @@
  * lives on screen: the fifth attribute inside F's already-collapsed group,
  * then the exact shade behind it.
  */
+import { eq } from "drizzle-orm";
+
+import { brands, products } from "../../src/db/schema-core";
+import { newUlid } from "../../src/lib/ids";
+import { normalizeIdentity } from "../../src/lib/normalize";
+import { nowSeconds } from "../../src/lib/now";
 import { storageStateFor } from "../support/accounts";
 import { bar } from "../support/bars";
+import { clearRunner } from "../support/clear-runner";
 import { expect, hydrated, scene, test } from "../support/demo";
 import { drawnTextsOf } from "../support/drawn-text";
+import { userIdOf } from "../conformance/logging-fixtures";
+import { withLocalDb } from "../support/local-db";
 import { PNG_1X1 } from "./closet-support";
 
 // Signed in already: the account is created by the `demo-setup` project, so
 // this video opens on the closet rather than on a signup form.
 test.use({ storageState: storageStateFor("closet") });
 
+/**
+ * The two products this walk types, as a runner before it left them: real
+ * shoes and a real jacket are in the catalog already. Whoever saves a
+ * product first also makes it, which asks the database more, and whether
+ * an earlier spec had was the order's to say.
+ */
+async function seedKnownProducts(): Promise<void> {
+  await withLocalDb(async ({ core }) => {
+    for (const [brand, name] of [
+      ["Nike", "Pegasus 41"],
+      ["Patagonia", "Houdini Jacket"],
+    ] as const) {
+      const [row] = await core
+        .select({ id: brands.id })
+        .from(brands)
+        .where(eq(brands.normalized, normalizeIdentity(brand)));
+      if (row === undefined) throw new Error(`no ${brand} in the brand list`);
+      await core
+        .insert(products)
+        .values({
+          id: newUlid(),
+          brandId: row.id,
+          name,
+          normalizedName: normalizeIdentity(name),
+          createdBy: newUlid(),
+          createdAt: nowSeconds(),
+        })
+        .onConflictDoNothing();
+    }
+  });
+}
+
 test("add garments with product identity -> detail in round 22's order -> retire through the confirm", async ({
   page,
+  afterwards,
 }, testInfo) => {
+  const runnerId = await userIdOf("closet");
+  afterwards(() => clearRunner(runnerId));
+  await seedKnownProducts();
   // Generous, because recording pace is not a latency budget. `scene()`
   // holds a beat at each boundary and slowMo paces the actions between
   // them (R-58), so a recorded run is minutes where CI's is seconds — and
