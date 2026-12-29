@@ -54,6 +54,7 @@ import type { TurnstileApi } from "../../src/ui/Turnstile";
 import { bracketed } from "../ui/bracketed";
 import { carriedSince } from "../ui/carry-spy";
 import { atWidth } from "../ui/desk-width";
+import { saidText } from "../modules/spoken-text";
 
 /**
  * Au5 · Request access and Desk D7 · Access (task 126, ACC-5; round 26
@@ -128,7 +129,10 @@ describe("Au5 · Request access", () => {
       ),
     ).toBeVisible();
     expect(screen.getByLabelText("Email")).toHaveAttribute("type", "email");
-    expect(screen.getByLabelText("Note · optional")).toBeVisible();
+    // The dot is drawn, a comma said (#1843).
+    expect(
+      screen.getByRole("textbox", { name: "Note, optional" }),
+    ).toBeVisible();
     expect(
       screen.getByText("Where you run, or who sent you. One line."),
     ).toBeVisible();
@@ -150,7 +154,7 @@ describe("Au5 · Request access", () => {
     await renderWithRouter(
       <RequestAccess siteKey={undefined} request={vi.fn<RequestFn>()} />,
     );
-    const note = screen.getByLabelText("Note · optional");
+    const note = screen.getByLabelText(/Note, optional$/u);
     fireEvent.change(note, { target: { value: "n".repeat(119) } });
     expect(screen.queryByText(/\/ 140$/u)).toBeNull();
     // Only the field's hint, which is heard with it (M6).
@@ -189,7 +193,7 @@ describe("Au5 · Request access", () => {
     await renderWithRouter(
       <RequestAccess siteKey={undefined} request={vi.fn<RequestFn>()} />,
     );
-    const note = screen.getByLabelText("Note · optional");
+    const note = screen.getByLabelText(/Note, optional$/u);
     const status = screen.getByRole("status");
     fireEvent.change(note, { target: { value: "n".repeat(119) } });
     expect(status).toHaveTextContent(/^$/u);
@@ -206,7 +210,7 @@ describe("Au5 · Request access", () => {
     await renderWithRouter(
       <RequestAccess siteKey={undefined} request={vi.fn<RequestFn>()} />,
     );
-    const note = screen.getByLabelText("Note · optional");
+    const note = screen.getByLabelText(/Note, optional$/u);
     fireEvent.change(note, { target: { value: "n".repeat(141) } });
     // R54·167.1: this surface's primary is the ink pill, never pink caps.
     expect(screen.getByRole("button", { name: "Send request" })).toHaveClass(
@@ -270,7 +274,7 @@ describe("Au5 · Request access", () => {
     await renderWithRouter(<RequestAccess siteKey="site" request={request} />);
     const user = userEvent.setup();
     await user.type(screen.getByLabelText("Email"), "sam@example.com");
-    await user.type(screen.getByLabelText("Note · optional"), "Duluth.");
+    await user.type(screen.getByLabelText(/Note, optional$/u), "Duluth.");
     await user.click(screen.getByRole("button", { name: "Send request" }));
     const sent = await waitFor(() => {
       const found = part("check-email");
@@ -309,13 +313,13 @@ describe("Au5 · Request access", () => {
     );
     const user = userEvent.setup();
     await user.type(screen.getByLabelText("Email"), "nope");
-    fireEvent.change(screen.getByLabelText("Note · optional"), {
+    fireEvent.change(screen.getByLabelText(/Note, optional$/u), {
       target: { value: "n".repeat(141) },
     });
     await user.click(screen.getByRole("button", { name: "Send request" }));
     expect(await screen.findByRole("button", { name: /^Email/ })).toBeVisible();
     expect(
-      screen.getByRole("button", { name: /Note · optional/ }),
+      screen.getByRole("button", { name: /^Note, optional/u }),
     ).toBeVisible();
     expect(request).not.toHaveBeenCalled();
   });
@@ -823,7 +827,7 @@ describe("D7 · Access", () => {
     expect(
       screen.getByRole("heading", {
         level: 2,
-        name: "Requests · 1204 waiting · oldest first",
+        name: "Requests, 1204 waiting, oldest first",
       }),
     ).toBeVisible();
   });
@@ -880,7 +884,7 @@ describe("D7 · Access", () => {
     // count, as Review's sections.
     const requests = access.getByRole("heading", {
       level: 2,
-      name: "Requests · 2 waiting · oldest first",
+      name: "Requests, 2 waiting, oldest first",
     });
     expect(requests).toHaveClass("m-0");
     expect(requests).not.toHaveClass("font-display");
@@ -1073,6 +1077,7 @@ describe("D7 · Access", () => {
   it("lists codes with their label, who used them and their uses, and counts them", async () => {
     await desk();
     expect(screen.getByText("1 active · 3 used")).toBeVisible();
+    expect(screen.getByText("1 active, 3 used")).toHaveClass("sr-only");
     const open = within(rowOf("DIAL-TR8K"));
     expect(open.getByText("Tuesday track group")).toBeVisible();
     // R55·200: the count, then each runner a link to them on Runners.
@@ -1220,6 +1225,9 @@ describe("D7 · Access", () => {
     expect(paneName.firstElementChild).toHaveClass("font-mono", "text-mono-lg");
     expect(within(pane).getByText("e2e harness")).toBeVisible();
     expect(within(pane).getByText("29 used · 29 / 1,000,000")).toBeVisible();
+    expect(within(pane).getByText("29 used, 29 / 1,000,000")).toHaveClass(
+      "sr-only",
+    );
     expect(
       within(pane)
         .getAllByRole("link")
@@ -1901,7 +1909,10 @@ describe("D7 · Access", () => {
     const createCode = vi.fn(() => Promise.resolve({ code: "DIAL-NEW2" }));
     const { props, user } = await desk({ createCode });
     expect(screen.getByLabelText("Uses")).toHaveValue("1");
-    await user.type(screen.getByLabelText("Label · for you only"), "Sister");
+    await user.type(
+      screen.getByRole("textbox", { name: "Label, for you only" }),
+      "Sister",
+    );
     await user.clear(screen.getByLabelText("Uses"));
     await user.type(screen.getByLabelText("Uses"), "3");
     await user.click(screen.getByRole("button", { name: "Create code" }));
@@ -1911,6 +1922,7 @@ describe("D7 · Access", () => {
         "DIAL-NEW2 made · link copied",
       );
     });
+    expect(saidText(part("status-line"))).toBe("DIAL-NEW2 made, link copied");
     expect(part("status-line")).toHaveAttribute("role", "status");
     expect(props.copy).toHaveBeenCalledWith(joinLink("DIAL-NEW2"));
     // The form's own status region, distinct from the desk-wide one above.
@@ -1921,7 +1933,7 @@ describe("D7 · Access", () => {
       data: { label: "Sister", maxUses: 3, idempotencyKey: ANY_STRING },
     });
     expect(props.onChanged).toHaveBeenCalled();
-    expect(screen.getByLabelText("Label · for you only")).toHaveValue("");
+    expect(screen.getByLabelText(/Label, for you only$/u)).toHaveValue("");
     expect(screen.getByLabelText("Uses")).toHaveValue("1");
     await user.click(screen.getByRole("button", { name: "Create code" }));
     await waitFor(() => {
@@ -1966,14 +1978,14 @@ describe("D7 · Access", () => {
   it("names both fields by their labels in the summary when both are wrong", async () => {
     const { user } = await desk();
     await user.type(
-      screen.getByLabelText("Label · for you only"),
+      screen.getByLabelText(/Label, for you only$/u),
       "x".repeat(61),
     );
     await user.clear(screen.getByLabelText("Uses"));
     await user.type(screen.getByLabelText("Uses"), "0");
     await user.click(screen.getByRole("button", { name: "Create code" }));
     expect(
-      await screen.findByRole("button", { name: /Label · for you only/ }),
+      await screen.findByRole("button", { name: /^Label, for you only/u }),
     ).toBeVisible();
     expect(screen.getByRole("button", { name: /^Uses/ })).toBeVisible();
   });
@@ -2029,8 +2041,11 @@ describe("D7's labels", () => {
   });
 
   it("says a made code, and whether its link was copied", () => {
-    expect(madeLine("DIAL-7QX2", true)).toBe("DIAL-7QX2 made · link copied");
-    expect(madeLine("DIAL-7QX2", false)).toBe("DIAL-7QX2 made");
+    expect(madeLine("DIAL-7QX2", true)).toStrictEqual([
+      "DIAL-7QX2 made",
+      "link copied",
+    ]);
+    expect(madeLine("DIAL-7QX2", false)).toStrictEqual(["DIAL-7QX2 made"]);
   });
 
   it("counts a code active while it has a use left and is not revoked", () => {
@@ -2040,7 +2055,7 @@ describe("D7's labels", () => {
         code({ maxUses: 1, usedBy: ["@b"] }),
         code({ revokedAt: 50, usedBy: [] }),
       ]),
-    ).toBe("1 active · 2 used");
+    ).toStrictEqual(["1 active", "2 used"]);
   });
 });
 

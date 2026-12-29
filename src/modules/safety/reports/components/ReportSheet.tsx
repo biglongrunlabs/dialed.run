@@ -21,6 +21,7 @@ import {
   TextField,
   useFormSubmit,
   useIdempotencyKey,
+  Dotted,
 } from "../../../../ui";
 import {
   profileReportReasonLabels,
@@ -289,7 +290,7 @@ export function ReportSheet({
         {kind.hasNote(reason) ? (
           <TextField
             name="note"
-            label="Anything else · optional"
+            label={<Dotted parts={["Anything else", "optional"]} />}
             value={note}
             onChange={setNote}
             field={form.field}

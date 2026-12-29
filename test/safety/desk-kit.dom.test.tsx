@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { DeskKit } from "../../src/modules/safety/review/components/DeskKit";
 import type { DeskKit as Kit } from "../../src/modules/safety/review/desk-kit";
-import { drawnText } from "../modules/spoken-text";
+import { drawnText, saidText } from "../modules/spoken-text";
 import { renderWithRouter } from "../modules/run-fixtures";
 
 /**
@@ -67,8 +67,11 @@ describe("DeskKit", () => {
     ).toHaveClass("sr-only");
     // R51·153: one bordered strip, dot-separated, the handle in its own
     // case and the words in capitals (G-18).
-    expect(part("kit-band")).toHaveTextContent(
+    expect(drawnText(part("kit-band"))).toMatch(
       /^@k_lopes · private · hidden pending review$/u,
+    );
+    expect(saidText(part("kit-band"))).toMatch(
+      /^@k_lopes, private, hidden pending review$/u,
     );
     expect(part("kit-band")).toHaveClass(
       "border",
@@ -112,14 +115,14 @@ describe("DeskKit", () => {
         <DeskKit kit={kit({ audience, moderationStatus })} />,
       );
 
-      expect(part("kit-band")).toHaveTextContent(`@k_lopes${words}`);
+      expect(drawnText(part("kit-band"))).toBe(`@k_lopes${words}`);
     },
   );
 
   it("names a runner with no handle by their account id, unlinked", async () => {
     await renderWithRouter(<DeskKit kit={kit({ handle: undefined })} />);
 
-    expect(part("kit-band")).toHaveTextContent(
+    expect(drawnText(part("kit-band"))).toMatch(
       /^01JRUNNER00000000000000001 · /u,
     );
     expect(screen.queryByRole("link", { name: /^@/u })).not.toBeInTheDocument();
@@ -253,7 +256,7 @@ describe("DeskKit", () => {
     expect(
       screen.queryByRole("heading", { name: /^Photos/u }),
     ).not.toBeInTheDocument();
-    expect(part("kit-band")).toHaveTextContent(/ · removed$/u);
+    expect(drawnText(part("kit-band"))).toMatch(/ · removed$/u);
     expect(part("kit-run")).toHaveTextContent(/^Sep 10/u);
   });
 
@@ -317,10 +320,13 @@ describe("DeskKit", () => {
       screen.getByRole("heading", { level: 2, name: "Garments" }),
     ).toBeInTheDocument();
     expect(
-      [...(garments?.querySelectorAll("li") ?? [])].map((li) => li.textContent),
+      [...(garments?.querySelectorAll("li") ?? [])].map((li) => [
+        drawnText(li),
+        saidText(li),
+      ]),
     ).toStrictEqual([
-      "Thermal tights · bottom",
-      "Wind shell · Patagonia · top",
+      ["Thermal tights · bottom", "Thermal tights, bottom"],
+      ["Wind shell · Patagonia · top", "Wind shell, Patagonia, top"],
     ]);
   });
 
