@@ -931,16 +931,37 @@ export function PendingLabel({
 }
 
 /**
-The in-flight verb between its breathing brackets.
-*/
-function PendingWords({ label }: Readonly<{ label: ReactNode }>): JSX.Element {
+ * Words between their breathing brackets: a control's in-flight verb, or,
+ * hanging, a slow link's label (`SlowLabel`).
+ *
+ * Hanging brackets take no room in the line, so the words stay where they
+ * are at rest (#2477). Each is out of the flow with no inset, which leaves
+ * it where the line would have put it: the closing one after the last word,
+ * wrapped or not, and the opening one drawn back by its own width, into
+ * the space before the first.
+ */
+export function PendingWords({
+  label,
+  isHanging = false,
+}: Readonly<{
+  label: ReactNode;
+  isHanging?: boolean | undefined;
+}>): JSX.Element {
   return (
     <>
-      <span className="breathe mr-1" aria-hidden="true">
+      <span
+        className={
+          isHanging ? "breathe absolute -translate-x-full pr-1" : "breathe mr-1"
+        }
+        aria-hidden="true"
+      >
         [
       </span>
       {label}
-      <span className="breathe ml-1" aria-hidden="true">
+      <span
+        className={isHanging ? "breathe absolute pl-1" : "breathe ml-1"}
+        aria-hidden="true"
+      >
         ]
       </span>
     </>

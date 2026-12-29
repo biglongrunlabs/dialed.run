@@ -1,25 +1,7 @@
 import { Link, type LinkProps } from "@tanstack/react-router";
 import type { JSX, ReactNode } from "react";
 
-import { PendingLabel } from "./form";
 import { PAGE_ONLY } from "./tabs";
-
-/**
- * A tab's label: the word, or — once its screen has taken over 300ms — the
- * word with breathing brackets.
- *
- * Only while waiting, so a resting tab's text is its label and nothing else.
- */
-export function TabLabel({
-  label,
-  waiting,
-}: Readonly<{ label: string; waiting: boolean }>): JSX.Element {
-  return waiting ? (
-    <PendingLabel label={label} pendingLabel={label} pending />
-  ) : (
-    <>{label}</>
-  );
-}
 
 /**
  * One bar destination, shared by the phone bar and the wide one.

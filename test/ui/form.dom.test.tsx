@@ -3365,6 +3365,16 @@ function pendingLayers(): {
 }
 
 describe("PendingLabel", () => {
+  // A slow link's hang outside the line instead (`SlowLabel`, #2477).
+  it("keeps room in the line for a control's brackets", () => {
+    const { container } = render(
+      <PendingLabel label="Save" pendingLabel="Saving" pending />,
+    );
+    const [opening, closing] = container.querySelectorAll(".breathe");
+    expect(opening).toHaveClass("breathe mr-1", { exact: true });
+    expect(closing).toHaveClass("breathe ml-1", { exact: true });
+  });
+
   it("centres the shorter label in the longer one's width by default", () => {
     render(
       <PendingLabel
