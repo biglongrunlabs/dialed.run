@@ -39,6 +39,9 @@ const BUILT_DEV_VARS = "dist/server/.dev.vars";
  *   (`src/lib/stand-in-origin.ts`);
  * - blank, the keys of the services with no stand-in, so a laptop whose
  *   `.dev.vars` holds real ones sends as little as CI does: nothing.
+ *   Google's two are left alone: blank ones would turn its log-in on
+ *   (`googleCredentials`), and a spec that presses its button answers the
+ *   press itself.
  */
 export function ownVariables(
   server: WorkerServer,

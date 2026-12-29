@@ -49,6 +49,16 @@ function deployedFiles(): string[] {
   ];
 }
 
+/**
+Whether a line of `text` that is not a comment names one of the settings.
+*/
+function doesNameMover(text: string): boolean {
+  const setting = new RegExp(String.raw`\b(?:${movers().join("|")})\b`, "u");
+  return text
+    .split("\n")
+    .some((line) => !/^\s*(?:#|\/\/)/u.test(line) && setting.test(line));
+}
+
 const servers: Server[] = [];
 
 afterEach(() => {
@@ -86,15 +96,14 @@ describe("the settings that move a service", () => {
     }
   });
 
-  it("are set by no deployed configuration", () => {
-    const setting = new RegExp(
-      String.raw`\b(?:${movers().join("|")})\b["']?\s*[:=]`,
-      "u",
+  it("are named by no deployed configuration, but in a comment", () => {
+    expect(doesNameMover("run: wrangler secret put STRAVA_API_ORIGIN")).toBe(
+      true,
     );
-    expect(setting.test('"STRAVA_API_ORIGIN": "x"')).toBe(true);
+    expect(doesNameMover("  # STRAVA_API_ORIGIN is not set here")).toBe(false);
     expect(
       deployedFiles().filter((file) =>
-        setting.test(readFileSync(file, "utf8")),
+        doesNameMover(readFileSync(file, "utf8")),
       ),
     ).toEqual([]);
   });
