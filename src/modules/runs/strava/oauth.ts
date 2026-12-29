@@ -335,6 +335,9 @@ export async function completeStravaConnect(
       target: stravaConnections.userId,
       set: connection,
     });
+  // separate-writes -- the write after this runs only when this one wrote
+  // nothing. A stop between them leaves the new grant unrecorded, as a stop
+  // right after the exchange does
   const made = await runGuarded(db, [
     revocationOf(db, newUlid(), connection.connectedAt, anotherAthletes),
     ...guarded(db, connect, "connect"),
