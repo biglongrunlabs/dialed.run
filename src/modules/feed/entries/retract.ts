@@ -590,7 +590,15 @@ export async function deleteRuns(
             ),
           );
     const bandRuns = scope === "all" ? [] : await ownedRuns;
-    const theirEntries = owned(db, outfitEntries, userId, entryScope);
+    // The entries go by the run they are on, found as the batch runs. What
+    // was read above names only the media owed and the tags to purge.
+    const theirEntries = owned(
+      db,
+      outfitEntries,
+      userId,
+      "all",
+      scope === "all" ? undefined : inArray(outfitEntries.runId, ownedRuns),
+    );
     // The runs' keys, and their uploads', outlive the runs named (design
     // 325). "All" is the account purge's, which forgets the runner: no key
     // naming them may survive it, so it keeps none.
