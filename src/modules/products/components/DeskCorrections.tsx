@@ -15,7 +15,7 @@ import type {
   DeclineReason,
 } from "../../../lib/contracts/product-corrections";
 import { valueWords } from "../../../lib/correction-words";
-import { monthDayLabel } from "../../../lib/dates";
+import { monthDayLabel, utc } from "../../../lib/dates";
 import {
   Bracketed,
   FailureBand,
@@ -141,7 +141,7 @@ function CorrectionRow({
             parts={[
               FIELD_KICKER[group.field],
               counted(group.filers.length, "runner", "runners"),
-              `oldest ${monthDayLabel(group.firstAt)}`,
+              `oldest ${monthDayLabel(group.firstAt, utc())}`,
             ]}
           />
         </Mono>
@@ -237,7 +237,7 @@ function FilerLine({
       <Dotted
         parts={[
           who,
-          monthDayLabel(filer.createdAt),
+          monthDayLabel(filer.createdAt, utc()),
           ...(filer.note === null ? [] : [`“${filer.note}”`]),
         ]}
       />
