@@ -346,13 +346,14 @@ coordinates. The people who run [dialed.run] can see them only for the
 reasons under
 [Our access to your content](#our-access-to-your-content).
 
-**Sharing is on by default.** You choose shared, private or public for
-each kit when you give the verdict, and you can make private your default
-in settings. Public can be your default only while your public profile is
-on; turning the profile off makes shared your default again. Until you
-confirm your email address, the kits you log are saved private, and none
-can be made public; your public profile is not shown until then
-either.
+**Sharing is on by default.** You choose shared, private or public for each
+kit: in the app when you pick what you wore or change its pieces, and in the
+app or on the website when you give the verdict. Until you choose, your
+default applies, and you can make private your default in settings. Public
+can be your default only while your public profile is on; turning the
+profile off makes shared your default again. Until you confirm your email
+address, the kits you log are saved private, and none can be made public;
+your public profile is not shown until then either.
 Private kits never appear in feeds or in anyone's conditions numbers. They
 do count, without your name, in anonymous totals unless you turn that off
 (see [Anonymous totals](#anonymous-totals)).

@@ -1,10 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  behaviours,
-  notYetBound,
-  notYetOnHttp,
-} from "../../acceptance/behaviours";
+import { notYetBound, notYetOnHttp } from "../../acceptance/behaviours";
+import { behaviours } from "../../acceptance/behaviours-data";
 
 const httpClosetSource = Object.values(
   import.meta.glob<string>("../../acceptance/drivers/http/closet.ts", {

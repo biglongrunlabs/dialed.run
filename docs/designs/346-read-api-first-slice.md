@@ -532,7 +532,7 @@ never a filter after `LIMIT`.
 | run title          | yes              | never                                                                                        |
 | run effort         | yes              | never                                                                                        |
 | a kit piece's flag | yes              | never                                                                                        |
-| moving time, climb | yes              | always `null`                                                                                |
+| moving time, climb | yes              | on a `public` run; `null` on a `shared` one                                                  |
 | run band           | set, or observed | observed or `null`, never the one the runner set                                             |
 
 The last five follow one rule: a capped token reads what another
@@ -540,8 +540,10 @@ signed-in runner sees of a shared kit in the app (owner, 2026-12-18 and
 2026-12-19; the design first held back the title alone). Title, effort
 and flag are shown to a kit's own runner alone. Moving time and climb
 are shown to others only on the open web's kit page, never on a shared
-kit's card or page, so the capped scope answers `null` for both on every
-run. Every screen another runner sees reads `observationsForRuns` alone,
+kit's card or page, so the capped scope answers both for a `public` run and
+`null` for a `shared` one (owner, 2026-12-21, #2151; first `null` on every
+run). `visibility`, which gives a run its `entryUrl`, decides it, so the two
+cannot disagree. Every screen another runner sees reads `observationsForRuns` alone,
 so under the capped scope a band the runner set is neither read nor
 answered, and the run's clock is the observation's zone, else the
 runner's.

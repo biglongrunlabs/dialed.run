@@ -19,7 +19,10 @@ export type ForwardRefusal = Extract<
 export type RowRefusal =
   | ForwardRefusal
   | PhotoProblem
-  | Extract<ApiProblemCode, "CONFLICT" | "DAILY_LIMIT" | "LINK_DENIED">;
+  | Extract<
+      ApiProblemCode,
+      "AUTH_REQUIRED" | "CONFLICT" | "DAILY_LIMIT" | "LINK_DENIED"
+    >;
 
 /**
 What a photo's row can come back with (design 393, `./photo-refusals`).

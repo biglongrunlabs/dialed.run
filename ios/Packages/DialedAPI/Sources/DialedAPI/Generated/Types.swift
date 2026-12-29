@@ -27,6 +27,9 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /v1/auth/sign-out`.
     /// - Remark: Generated from `#/paths//v1/auth/sign-out/post(sign-out)`.
     func signOut(_ input: Operations.SignOut.Input) async throws -> Operations.SignOut.Output
+    /// - Remark: HTTP `POST /v1/auth/sign-out-everywhere`.
+    /// - Remark: Generated from `#/paths//v1/auth/sign-out-everywhere/post(signOutEverywhere)`.
+    func signOutEverywhere(_ input: Operations.SignOutEverywhere.Input) async throws -> Operations.SignOutEverywhere.Output
     /// - Remark: HTTP `GET /v1/session`.
     /// - Remark: Generated from `#/paths//v1/session/get(session)`.
     func session(_ input: Operations.Session.Input) async throws -> Operations.Session.Output
@@ -81,6 +84,9 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /v1/kits/{kitId}`.
     /// - Remark: Generated from `#/paths//v1/kits/{kitId}/get(kit)`.
     func kit(_ input: Operations.Kit.Input) async throws -> Operations.Kit.Output
+    /// - Remark: HTTP `PUT /v1/kits/{kitId}/pieces`.
+    /// - Remark: Generated from `#/paths//v1/kits/{kitId}/pieces/put(changeKitPieces)`.
+    func changeKitPieces(_ input: Operations.ChangeKitPieces.Input) async throws -> Operations.ChangeKitPieces.Output
     /// - Remark: HTTP `POST /v1/kits/{kitId}/verdict`.
     /// - Remark: Generated from `#/paths//v1/kits/{kitId}/verdict/post(submitVerdict)`.
     func submitVerdict(_ input: Operations.SubmitVerdict.Input) async throws -> Operations.SubmitVerdict.Output
@@ -207,6 +213,11 @@ extension APIProtocol {
     /// - Remark: Generated from `#/paths//v1/auth/sign-out/post(sign-out)`.
     internal func signOut(headers: Operations.SignOut.Input.Headers = .init()) async throws -> Operations.SignOut.Output {
         try await signOut(Operations.SignOut.Input(headers: headers))
+    }
+    /// - Remark: HTTP `POST /v1/auth/sign-out-everywhere`.
+    /// - Remark: Generated from `#/paths//v1/auth/sign-out-everywhere/post(signOutEverywhere)`.
+    internal func signOutEverywhere(headers: Operations.SignOutEverywhere.Input.Headers = .init()) async throws -> Operations.SignOutEverywhere.Output {
+        try await signOutEverywhere(Operations.SignOutEverywhere.Input(headers: headers))
     }
     /// - Remark: HTTP `GET /v1/session`.
     /// - Remark: Generated from `#/paths//v1/session/get(session)`.
@@ -378,6 +389,19 @@ extension APIProtocol {
         try await kit(Operations.Kit.Input(
             path: path,
             headers: headers
+        ))
+    }
+    /// - Remark: HTTP `PUT /v1/kits/{kitId}/pieces`.
+    /// - Remark: Generated from `#/paths//v1/kits/{kitId}/pieces/put(changeKitPieces)`.
+    internal func changeKitPieces(
+        path: Operations.ChangeKitPieces.Input.Path,
+        headers: Operations.ChangeKitPieces.Input.Headers = .init(),
+        body: Operations.ChangeKitPieces.Input.Body
+    ) async throws -> Operations.ChangeKitPieces.Output {
+        try await changeKitPieces(Operations.ChangeKitPieces.Input(
+            path: path,
+            headers: headers,
+            body: body
         ))
     }
     /// - Remark: HTTP `POST /v1/kits/{kitId}/verdict`.

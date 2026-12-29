@@ -17,7 +17,7 @@ import path from "node:path";
 
 import ts from "typescript";
 
-import { parse, pickNodes } from "../../scripts/diagrams/syntax";
+import { hasModifier, parse, pickNodes } from "../../scripts/diagrams/syntax";
 import { isInstrumented } from "./source-text";
 
 /**
@@ -163,6 +163,174 @@ export function isNameOf(
         isHeldBy(expression.expression.text, "*");
 }
 
+/**
+ * Every name and text a file writes in its code: each identifier, each
+ * string, each piece of a template and what stands in its holes. Comments
+ * are not code. For a rule about who may name a thing at all, an alias or
+ * a namespace is no way round it: the name is still written once.
+ */
+export function wordsIn(file: ts.SourceFile): string[] {
+  return pickNodes(file, (node) =>
+    ts.isIdentifier(node) ||
+    ts.isStringLiteralLike(node) ||
+    ts.isTemplateHead(node) ||
+    ts.isTemplateMiddleOrTemplateTail(node) ||
+    ts.isRegularExpressionLiteral(node)
+      ? node.text
+      : undefined,
+  );
+}
+
+/**
+What a cast, a `!` or a parenthesis is written round.
+*/
+export function unwrapped(expression: ts.Expression): ts.Expression {
+  return ts.isParenthesizedExpression(expression) ||
+    ts.isAsExpression(expression) ||
+    ts.isSatisfiesExpression(expression) ||
+    ts.isNonNullExpression(expression)
+    ? unwrapped(expression.expression)
+    : expression;
+}
+
+/**
+The last name of what is read or called: `insert` of `db.insert`.
+*/
+export function lastNameOf(written: ts.Expression): string | undefined {
+  const expression = unwrapped(written);
+  if (ts.isIdentifier(expression)) return expression.text;
+  if (ts.isPropertyAccessExpression(expression)) return expression.name.text;
+  return ts.isElementAccessExpression(expression) &&
+    ts.isStringLiteralLike(expression.argumentExpression)
+    ? expression.argumentExpression.text
+    : undefined;
+}
+
+/**
+A member read off something, and the last name of what it is read off.
+*/
+export interface MemberRead {
+  readonly name: string;
+  /**
+  `""` when it has no name (`(await load()).a`); undefined when the code
+  does not say (`({ a }) => a`).
+  */
+  readonly of: string | undefined;
+}
+
+function textOf(name: ts.PropertyName | ts.BindingName): string {
+  return ts.isIdentifier(name) || ts.isStringLiteralLike(name)
+    ? name.text
+    : name.getText();
+}
+
+/**
+What an object pattern is matched against: its default, or what it is given.
+*/
+function sourceOf(
+  node: ts.VariableDeclaration | ts.ParameterDeclaration | ts.BindingElement,
+): string | undefined {
+  if (node.initializer !== undefined) return lastNameOf(node.initializer) ?? "";
+  return ts.isBindingElement(node) && node.propertyName !== undefined
+    ? textOf(node.propertyName)
+    : undefined;
+}
+
+/**
+ * The members a node reads, however it is written: `a.b`, `a["b"]`, and
+ * `{ b } = a` as a variable, a parameter's default, a pattern inside
+ * another, or an assignment.
+ */
+export function membersReadAt(node: ts.Node): MemberRead[] {
+  if (
+    ts.isPropertyAccessExpression(node) ||
+    ts.isElementAccessExpression(node)
+  ) {
+    const name = lastNameOf(node);
+    const of = lastNameOf(node.expression) ?? "";
+    return name === undefined ? [] : [{ name, of }];
+  }
+  if (
+    (ts.isVariableDeclaration(node) ||
+      ts.isParameter(node) ||
+      ts.isBindingElement(node)) &&
+    ts.isObjectBindingPattern(node.name)
+  ) {
+    const of = sourceOf(node);
+    return node.name.elements.map(({ name, propertyName }) => ({
+      name: textOf(propertyName ?? name),
+      of,
+    }));
+  }
+  if (
+    ts.isBinaryExpression(node) &&
+    node.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
+    ts.isObjectLiteralExpression(node.left)
+  ) {
+    const of = lastNameOf(node.right) ?? "";
+    return node.left.properties.flatMap(({ name }) =>
+      name === undefined ? [] : { name: textOf(name), of },
+    );
+  }
+  return [];
+}
+
+/**
+ * What a file calls the thing `name` names: the name itself, the one an
+ * import or a destructuring gives it, and a variable that holds it or
+ * drizzle's `alias` of it. Read by name alone, so ask it only of a name
+ * the app uses for one thing.
+ */
+export function namesHolding(file: ts.SourceFile, name: string): Set<string> {
+  const names = new Set([name]);
+  const isHolding = (value: ts.Expression | undefined): boolean => {
+    if (value === undefined) return false;
+    if (
+      ts.isCallExpression(value) &&
+      lastNameOf(value.expression) === "alias"
+    ) {
+      return isHolding(value.arguments[0]);
+    }
+    return names.has(lastNameOf(value) ?? "");
+  };
+  // In source order, so a variable is read after what it is given.
+  pickNodes(file, (node): undefined => {
+    const isHolder =
+      ((ts.isImportSpecifier(node) || ts.isBindingElement(node)) &&
+        node.propertyName !== undefined &&
+        (ts.isIdentifier(node.propertyName) ||
+          ts.isStringLiteral(node.propertyName)) &&
+        node.propertyName.text === name) ||
+      (ts.isVariableDeclaration(node) && isHolding(node.initializer));
+    if (!isHolder || !ts.isIdentifier(node.name)) return;
+    names.add(node.name.text);
+  });
+  return names;
+}
+
+/**
+Whether a function is called where it is written: `(() => …)()`.
+*/
+function isCalledInPlace(node: ts.Node): boolean {
+  const { parent } = node;
+  return ts.isParenthesizedExpression(parent)
+    ? isCalledInPlace(parent)
+    : ts.isCallExpression(parent) && parent.expression === node;
+}
+
+/**
+ * Whether a node runs when its file loads: no function holds it, bar one
+ * called in place, and it is not a field each instance builds.
+ */
+export function isRunAtLoad(node: ts.Node): boolean {
+  if (ts.isSourceFile(node)) return true;
+  const isDeferred =
+    (ts.isFunctionLike(node) && !isCalledInPlace(node)) ||
+    (ts.isPropertyDeclaration(node) &&
+      !hasModifier(node, ts.SyntaxKind.StaticKeyword));
+  return !isDeferred && isRunAtLoad(node.parent);
+}
+
 export class SourceTree {
   private readonly parsed = new Map<string, ts.SourceFile>();
   private readonly texts: ReadonlyMap<string, string>;
@@ -208,12 +376,22 @@ export class SourceTree {
 }
 
 /**
- * What the app ships, less any file Stryker is rewriting
+ * The files a glob finds, less any file Stryker is rewriting
  * (`isInstrumented` says why).
  */
-export function appTree(): SourceTree {
-  const texts = globSync("src/**/*.{ts,tsx}")
+export function treeOf(pattern: string): SourceTree {
+  const texts = globSync(pattern, { withFileTypes: true })
+    // A folder can be named like a file: a spec's screenshots are.
+    .filter((entry) => entry.isFile())
+    .map((entry) => path.join(entry.parentPath, entry.name))
     .map((at) => [at, readFileSync(at, "utf8")] as const)
     .filter(([, text]) => !isInstrumented(text));
   return new SourceTree(Object.fromEntries(texts));
+}
+
+/**
+What the app ships.
+*/
+export function appTree(): SourceTree {
+  return treeOf("src/**/*.{ts,tsx}");
 }
