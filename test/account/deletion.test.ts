@@ -224,7 +224,7 @@ describe("requestAccountDeletion", () => {
     expect(mail.sent).toHaveLength(1);
     expect(mail.sent[0]).toMatchObject({
       to: email,
-      subject: `Your dialed.run account will be deleted on ${proseDayLabel(purgeAfter)}`,
+      subject: `Your dialed.run account will be deleted on ${proseDayLabel(purgeAfter, "UTC")}`,
     });
     expect(mail.sent[0]?.text).toContain(
       "Didn't ask? Log in and keep it, then change your password.",
@@ -475,7 +475,7 @@ describe("requestAccountDeletion", () => {
         closedUnder18At: undefined,
       },
     ]);
-    const subject = `Your dialed.run account will be deleted on ${proseDayLabel(purgeAfter)}`;
+    const subject = `Your dialed.run account will be deleted on ${proseDayLabel(purgeAfter, "UTC")}`;
     expect(mail.sent.map((message) => message.subject)).toStrictEqual([
       subject,
       subject,
