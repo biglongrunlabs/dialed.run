@@ -194,7 +194,7 @@ export const heldPhotoStatus = "removed";
  *
  * Outside `safety`, a read says which photos show with this and
  * `photoItsAuthorSees`, and compares no status of its own
- * (`one-owner-rules.test.ts`): three reads that each wrote the comparison
+ * (`one-owner-rules.node.test.ts`): three reads that each wrote the comparison
  * came to disagree (#1356).
  */
 export function publicPhoto(): SQL {
