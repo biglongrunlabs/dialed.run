@@ -877,6 +877,7 @@ function hidAs(opening: {
  * The subject's row, unless it is in the one state a report's hide must
  * not overwrite, while the report still holds to `heldTo`.
  */
+// fallow-ignore-next-line code-duplication -- a clause over a row's id and status; it rhymes with lib/sql's ownedBy only as an and() of two columns, and this one is not about ownership
 function hideableWhere(
   columns: Readonly<{ id: SQLiteColumn; status: SQLiteColumn }>,
   hide: Readonly<{ subjectId: string; notOver: string; heldTo: SQL }>,

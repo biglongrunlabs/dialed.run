@@ -189,7 +189,6 @@ export async function unlessNotTheirs<T>(
     if (error instanceof NotFoundError || error instanceof ForbiddenError) {
       return undefined;
     }
-    // fallow-ignore-next-line code-duplication -- one helper's tail and kitOptions' head; they rhyme with kitCardOf's tail and oneKit's head only as a read, a miss and a wrapped answer
     throw error;
   }
 }

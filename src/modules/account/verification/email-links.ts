@@ -17,6 +17,7 @@ import { z } from "zod";
 
 import { user } from "../../../db/schema-auth";
 import { emailVerifications } from "../../../db/schema-core";
+import { base64Url } from "../../../lib/base64url";
 import {
   DELETION_LINK_TTL_S,
   LINK_SEND_WINDOW_S,
@@ -75,19 +76,12 @@ const linkTokenSchema = textUpTo(LINK_TOKEN_MAX)
     ]),
   );
 
-function toBase64Url(bytes: Uint8Array): string {
-  return btoa(String.fromCodePoint(...bytes))
-    .replaceAll("+", "-")
-    .replaceAll("/", "_")
-    .replaceAll("=", "");
-}
-
 async function sha256(text: string): Promise<string> {
   const digest = await crypto.subtle.digest(
     "SHA-256",
     new TextEncoder().encode(text),
   );
-  return toBase64Url(new Uint8Array(digest));
+  return base64Url(new Uint8Array(digest));
 }
 
 /**
@@ -143,7 +137,7 @@ async function freshLink(
   link: Readonly<{ userId: string; purpose: LinkPurpose; email: string }>,
   now: number,
 ) {
-  const secret = toBase64Url(crypto.getRandomValues(new Uint8Array(32)));
+  const secret = base64Url(crypto.getRandomValues(new Uint8Array(32)));
   return {
     token: `${link.purpose}.${link.userId}.${secret}`,
     values: {

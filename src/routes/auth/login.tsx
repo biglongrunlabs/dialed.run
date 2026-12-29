@@ -49,7 +49,6 @@ function LoginPage() {
   const google = useGoogleSignIn({
     ...returns,
     returnedError: search.error,
-    // fallow-ignore-next-line code-duplication -- two routes of the same kind are the same shape by mandate: createFileRoute + loader + useLoaderData + shell is exactly what server-functions-are-glue requires, and the branching that would make them differ is what it forbids
     leave: (url) => {
       globalThis.location.assign(url);
     },
@@ -67,7 +66,6 @@ function LoginPage() {
   });
 
   return (
-    // fallow-ignore-next-line code-duplication -- the AuthPage call both auth screens make; what differs is the fields, which is the entire content of the two screens
     <AuthPage
       heading="Log in"
       kicker={AUTH_KICKER}

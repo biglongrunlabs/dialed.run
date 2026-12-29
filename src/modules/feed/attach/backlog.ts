@@ -1,22 +1,22 @@
-import { and, desc, eq, inArray, isNull, type SQL } from "drizzle-orm";
+import { and, eq, inArray, isNull, type SQL } from "drizzle-orm";
 
 import {
   outfitEntries,
   outfitEntryItems,
-  runs,
   wardrobeItems,
 } from "../../../db/schema-core";
 import { coreDb, primaryCoreDb } from "../../../env";
 import {
   conditionsOrNone,
   entryConditionsOrNone,
-  HISTORY_LIMIT,
+  recentOwnEntries,
+  type OwnEntryRow,
 } from "../conditions";
 import { attachKit } from "../entries";
 import { changedSinceLoaded } from "../../../lib/seen-revision";
 import { pinPrimary } from "../../../lib/sql/d1-session";
 import { firstColumnWhere } from "../../../lib/sql/keyed-read";
-import { nearestMatch, type BestMatch, type HistoryEntry } from "./prefill";
+import { nearestMatch, type BestMatch } from "./prefill";
 import type {
   Backlog,
   BacklogOwnKit,
@@ -69,35 +69,6 @@ async function unjudgedRuns(userId: string) {
   // at any age. A row that already has a kit saves through `attachKit`'s
   // existing-entry path, which writes the verdict and leaves the kit.
   return runsAwaitingVerdict(coreDb(), userId, BACKLOG_LIMIT);
-}
-
-/**
- * The runner's own recent entries, with the run each was worn on.
- *
- * One read for the whole table. `nearestMatch` is then asked once per row
- * against this one history, which is the reason it is a pure function
- * separate from `nearestPriorEntry`'s scan. It reads the last
- * `HISTORY_LIMIT`, as that scan does through `recentOwnEntries`.
- */
-async function ownHistory(userId: string): Promise<
-  (HistoryEntry & {
-    wornAt: number;
-  })[]
-> {
-  return coreDb()
-    .select({
-      id: outfitEntries.id,
-      // fallow-ignore-next-line code-duplication -- fallow 3.34 matches drizzle's select/from/join/where grammar across tables; ownHistory is the same window as own-history.ts's recentOwnEntries plus each run's start (wornAt), which needs the join to runs that recentOwnEntries does not make
-      runId: outfitEntries.runId,
-      verdict: outfitEntries.verdict,
-      createdAt: outfitEntries.createdAt,
-      wornAt: runs.startedAt,
-    })
-    .from(outfitEntries)
-    .innerJoin(runs, eq(runs.id, outfitEntries.runId))
-    .where(eq(outfitEntries.userId, userId))
-    .orderBy(desc(outfitEntries.createdAt))
-    .limit(HISTORY_LIMIT);
 }
 
 /**
@@ -203,7 +174,7 @@ export async function verdictBacklog(
   const unjudged = await unjudgedRuns(userId);
 
   // **No early return for an empty backlog**, deliberately. One would
-  // save `ownHistory` a query — the two weather reads already guard
+  // save `recentOwnEntries` a query — the two weather reads already guard
   // themselves — but it cannot change the answer, because an empty list
   // produces no rows through every step below. That is an equivalent
   // mutant by construction, and the guard is not worth a suppression for
@@ -216,7 +187,9 @@ export async function verdictBacklog(
   // and D1 cannot join across them (CLAUDE.md law 8c).
   // The runner's saved zone is read beside them: a row with no observed
   // zone is dated in it, as every other screen dates such a run (#1578).
-  const history = await ownHistory(userId);
+  // One read for the whole table: `nearestMatch` is asked once per row
+  // against this one history.
+  const history = await recentOwnEntries(database, userId);
   // The runner's own runs, whose weather they may have just set (#2248).
   pinPrimary("weather");
   const context = { userId, surface: "backlog-conditions" };
@@ -342,7 +315,7 @@ async function ownEntriesOf(
  * all retired or deleted since.
  */
 function suggestionFrom(
-  best: BestMatch<HistoryEntry & { wornAt: number }> | undefined,
+  best: BestMatch<OwnEntryRow> | undefined,
   kits: ReadonlyMap<string, WornKit>,
 ): BacklogSuggestion | undefined {
   if (best === undefined) return undefined;
@@ -355,7 +328,7 @@ function suggestionFrom(
     // The day the kit was worn, carried through the match rather than
     // looked up again — which is why `nearestMatch` hands back the
     // caller's own row instead of a copy of three of its fields.
-    wornAt: best.entry.wornAt,
+    wornAt: best.entry.startedAt,
     timeZone: best.conditions.timeZone,
   };
 }

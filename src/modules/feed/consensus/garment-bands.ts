@@ -37,7 +37,6 @@ export async function garmentBandCount(
   // Scoped by the entry's runner, with the kit row matched on both the entry
   // and the item.
   const worn = await db
-    // fallow-ignore-next-line code-duplication -- fallow 3.34 matches drizzle's select/from/join/where grammar across tables; garmentBandCount reads one garment's verdicted runs for its band counts
     .select({ runId: outfitEntries.runId, verdict: outfitEntries.verdict })
     .from(outfitEntries)
     .innerJoin(

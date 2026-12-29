@@ -135,7 +135,7 @@ describe("email links", () => {
     // '/' and the padding '=' every 32-byte secret has (32 mod 3 == 2, so
     // there is always exactly one) — the three characters the URL-safe
     // transform must remove or replace. The expected value is computed here
-    // independently of `toBase64Url`, so a broken replacement in production
+    // independently of `base64Url`, so a broken replacement in production
     // shows up as a mismatch rather than being masked by both sides sharing
     // one (possibly buggy) transform.
     const bytes = new Uint8Array(32).fill(0xff);
@@ -168,6 +168,16 @@ describe("email links", () => {
       expect(secret).not.toContain("+");
       expect(secret).not.toContain("/");
       expect(secret).not.toContain("=");
+      // The row keeps the secret's SHA-256, worked out apart from the code
+      // with `printf '%s' "$SECRET" | openssl dgst -sha256 -binary | base64`,
+      // then put in the URL alphabet.
+      const [row] = await db
+        .select({ tokenHash: emailVerifications.tokenHash })
+        .from(emailVerifications)
+        .where(eq(emailVerifications.userId, userId));
+      expect(row?.tokenHash).toBe(
+        "47SSTtYefIXjU2qYK6mR6_EJZuhcZBWUa4StyhSjpEM",
+      );
     } finally {
       getRandomValues.mockRestore();
     }

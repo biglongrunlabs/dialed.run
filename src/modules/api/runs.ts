@@ -299,7 +299,6 @@ export function kitSelect(
       id: wardrobeItems.id,
       name: wardrobeItems.name,
       flag: outfitEntryItems.flag,
-      // fallow-ignore-next-line code-duplication -- drizzle's from/innerJoin/where grammar; kitSelect reads a page's kit pieces and rhymes with safety's review-queue read only in query shape, other tables
     })
     .from(outfitEntryItems)
     .innerJoin(

@@ -56,6 +56,7 @@ async function runsOfEntries(
   // more than 100 bound parameters in one statement.
   return readInChunks(
     entries.map((entry) => entry.runId),
+    // fallow-ignore-next-line code-duplication -- a chunked read of runs by id; it rhymes with products' and weather's chunked reads in query shape, and each selects what its own caller needs
     (runIds) =>
       database
         .select({

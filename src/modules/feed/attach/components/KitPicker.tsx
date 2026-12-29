@@ -264,7 +264,7 @@ export function fullName(item: PickerItem): string {
  * "+ CATEGORY" opens A2b for that group: a sheet below the desk, a push into
  * the column at it, because a list that can grow pushes.
  */
-// fallow-ignore-next-line code-duplication -- a ten-prop signature that matches closet/components/GarmentForm.tsx only by destructuring one prop per line; one picks a kit, the other edits a garment, and they share nothing to extract
+// fallow-ignore-next-line code-duplication -- an eleven-prop signature that matches onboarding/components/NamePieces.tsx only by destructuring one prop per line; one lists a closet to pick from, the other names one piece, and they share nothing to extract
 export function KitList({
   groups,
   conditions,

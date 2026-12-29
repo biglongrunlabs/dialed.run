@@ -125,7 +125,6 @@ async function logIfTaken(
   identity: string,
   name: string,
 ): Promise<"taken" | "kept"> {
-  // fallow-ignore-next-line code-duplication -- a drizzle read of a product and its brand's names; it rhymes with feed and safety reads only in query shape
   const [holder] = await db
     .select({ id: products.id })
     .from(products)

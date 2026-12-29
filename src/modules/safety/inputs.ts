@@ -147,27 +147,30 @@ export function shownRowSchema() {
   });
 }
 
+/**
+The queue row a decision is about, and that row as the page showed it.
+*/
+function decidedRowFields() {
+  return { queueId: ulidSchema, shown: shownRowSchema() };
+}
+
 export function reviewActionInput() {
   return z.discriminatedUnion("action", [
     z.object({
-      queueId: ulidSchema,
-      shown: shownRowSchema(),
+      ...decidedRowFields(),
       action: z.literal("approve"),
     }),
     z.object({
-      queueId: ulidSchema,
-      shown: shownRowSchema(),
+      ...decidedRowFields(),
       action: z.literal("clear"),
     }),
     z.object({
-      queueId: ulidSchema,
-      shown: shownRowSchema(),
+      ...decidedRowFields(),
       action: z.literal("remove"),
       reason: removalReasonSchema,
     }),
     z.object({
-      queueId: ulidSchema,
-      shown: shownRowSchema(),
+      ...decidedRowFields(),
       action: z.literal("quarantine"),
       reason: removalReasonSchema,
     }),
@@ -201,16 +204,15 @@ export type GarmentMatchActionValues = z.infer<
  * Rename is the moderator's force-rename, whose reason the runner is shown.
  * Never Remove.
  */
+// fallow-ignore-next-line code-duplication -- a union of a handle's two decisions, beside the four a content row takes; the fields they share are decidedRowFields
 export function handleReviewInput() {
   return z.discriminatedUnion("action", [
     z.object({
-      queueId: ulidSchema,
-      shown: shownRowSchema(),
+      ...decidedRowFields(),
       action: z.literal("keep"),
     }),
     z.object({
-      queueId: ulidSchema,
-      shown: shownRowSchema(),
+      ...decidedRowFields(),
       // The handle the row showed: a Rename takes away only that one.
       handle: usernameSchema(),
       action: z.literal("rename"),

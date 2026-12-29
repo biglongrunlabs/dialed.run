@@ -159,7 +159,6 @@ async function requireUsableItems(
  * verdict is refused, since the row it was pressed on showed no kit.
  */
 export async function attachKit(input: AttachKitInput): Promise<string> {
-  // fallow-ignore-next-line code-duplication -- two owner-scoped reads in one function, over runs and over entries; see the note on the second
   const database = primaryCoreDb();
   const keyed = {
     userId: input.userId,
@@ -170,7 +169,6 @@ export async function attachKit(input: AttachKitInput): Promise<string> {
   if (made !== undefined) return made;
 
   const [runRow] = await database
-    // fallow-ignore-next-line code-duplication -- read-a-row-then-guard over two tables; these read by id and check the owner in code on purpose, so 404 and 403 stay distinct -- selectOwnedRow scopes in SQL and would collapse them
     .select({ id: runs.id, userId: runs.userId })
     .from(runs)
     .where(eq(runs.id, input.runId))
@@ -248,7 +246,6 @@ export async function attachKit(input: AttachKitInput): Promise<string> {
 }
 
 async function entryOnRun(database: PrimaryCoreDb, runId: string) {
-  // fallow-ignore-next-line code-duplication -- read-a-row-then-guard; owned.ts records why each call site keeps its own columns and predicate -- one of those choices is a covering index
   const [entry] = await database
     .select({ id: outfitEntries.id, userId: outfitEntries.userId })
     .from(outfitEntries)
@@ -364,7 +361,6 @@ export async function ownEntry(
   runId: string;
   audience: Audience;
 }> {
-  // fallow-ignore-next-line code-duplication -- two different reads of outfit_entries that happen to select three columns each: this one gates ownership of a single entry by id, the other scans the user's last 200 for a band statistic
   const [entry] = await database
     .select({
       id: outfitEntries.id,
@@ -778,7 +774,6 @@ export async function itemBandWearStat(
   return { worn: wearingItem.length, total: inBand.length };
 }
 
-// fallow-ignore-next-line code-duplication -- same read shape, different question: one asks whether to prompt for a verdict, the other whether a viewer may react at all
 export async function shouldPromptForVerdict(
   userId: string,
   entryId: string,
@@ -917,7 +912,6 @@ function runEffortOf(run: typeof runs.$inferSelect): RunEffort {
 
 export async function getEntryDetail(
   entryId: string,
-  // fallow-ignore-next-line code-duplication -- the same four-line read of two different entities; merging would couple an entry's detail to a profile's
   viewerId: string | undefined,
   report: typeof captureException = captureException,
 ): Promise<EntryDetail | undefined> {

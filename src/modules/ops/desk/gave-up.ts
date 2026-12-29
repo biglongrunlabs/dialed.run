@@ -182,24 +182,18 @@ async function chunkFacts(
           // One column, worded in SQL: both tables call theirs `name`, and
           // D1 hands rows back keyed by column name. A product whose brand
           // row is gone is named alone.
-          // fallow-ignore-next-line code-duplication -- fallow 3.34 matches drizzle's select/from/join/where grammar across tables; subjectFacts reads one fact per kind of gave-up subject (product name, stored page, run, import, athlete) from its own table; the two identical handle reads are already ownerHandles
           label: sql<string>`coalesce(${brands.name} || ' ', '') || ${products.name}`,
         })
         .from(products)
-        // fallow-ignore-next-line code-duplication -- fallow 3.34 matches drizzle's select/from/join/where grammar across tables; subjectFacts reads one fact per kind of gave-up subject (product name, stored page, run, import, athlete) from its own table; the two identical handle reads are already ownerHandles
         .leftJoin(brands, eq(brands.id, products.brandId))
         .where(inArray(products.id, subjects)),
       db
         .selectDistinct({ id: productSnapshots.productId })
         .from(productSnapshots)
-        // fallow-ignore-next-line code-duplication -- fallow 3.34 matches drizzle's select/from/join/where grammar across tables; subjectFacts reads one fact per kind of gave-up subject (product name, stored page, run, import, athlete) from its own table; the two identical handle reads are already ownerHandles
         .where(inArray(productSnapshots.productId, subjects)),
-      // fallow-ignore-next-line code-duplication -- fallow 3.34 matches drizzle's select/from/join/where grammar across tables; subjectFacts reads one fact per kind of gave-up subject (product name, stored page, run, import, athlete) from its own table; the two identical handle reads are already ownerHandles
       db
         .select({
-          // fallow-ignore-next-line code-duplication -- fallow 3.34 matches drizzle's select/from/join/where grammar across tables; subjectFacts reads one fact per kind of gave-up subject (product name, stored page, run, import, athlete) from its own table; the two identical handle reads are already ownerHandles
           id: runs.id,
-          // fallow-ignore-next-line code-duplication -- fallow 3.34 matches drizzle's select/from/join/where grammar across tables; subjectFacts reads one fact per kind of gave-up subject (product name, stored page, run, import, athlete) from its own table; the two identical handle reads are already ownerHandles
           startedAt: runs.startedAt,
           handle: userProfiles.username,
         })

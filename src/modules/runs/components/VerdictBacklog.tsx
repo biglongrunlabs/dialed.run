@@ -84,6 +84,7 @@ function runDay(row: BacklogRow, runnerZone: string | undefined): string {
  * DS2 also draws humidity and wind direction. `Conditions` carries neither,
  * so the line leaves them out.
  */
+// fallow-ignore-next-line code-duplication -- one call of measuredLine, the shared part; Garmin's row label draws a run's day, distance and time, and this one draws its weather
 function conditionsLine(
   conditions: Conditions,
   units: Units,

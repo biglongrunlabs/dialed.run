@@ -387,13 +387,10 @@ function wornBeyondItsMaker(): SQL {
  * runs it in its last batch.
  */
 export function forgetMaker(db: Db, userId: string) {
-  return (
-    db
-      .update(products)
-      // fallow-ignore-next-line code-duplication -- forgetMaker's update and newRowsFor's signature and first read; they rhyme with feed's bandSignals only in shape
-      .set({ createdBy: sql`'deleted:' || ${products.id}` })
-      .where(eq(products.createdBy, userId))
-  );
+  return db
+    .update(products)
+    .set({ createdBy: sql`'deleted:' || ${products.id}` })
+    .where(eq(products.createdBy, userId));
 }
 
 /**
@@ -570,7 +567,6 @@ export interface ProductForDetail {
   }>;
 }
 
-// fallow-ignore-next-line code-duplication -- a product and the page it last read, batched; it rhymes with linkRolesOf's batch only in query shape
 export async function getProductForDetail(
   db: Db,
   productId: string,

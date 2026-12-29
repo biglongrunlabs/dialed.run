@@ -8,7 +8,6 @@ import path from "node:path";
 
 const WORKFLOWS = ".github/workflows";
 
-// fallow-ignore-next-line code-duplication -- two small interfaces, a workflow's jobs and closet's PairWith, that look alike only as lists of fields
 export interface WorkflowJob {
   readonly name: string;
   /**

@@ -145,7 +145,6 @@ function sourceUnread(db: Db): SQL {
   const itsUnreadSource = and(
     eq(productLinks.productId, qualified(products, products.id)),
     eq(productLinks.url, qualified(products, products.sourceUrl)),
-    // fallow-ignore-next-line code-duplication -- an unread-source EXISTS over product_links; it rhymes with rename.ts's name-taken EXISTS only in query shape, another table
     isNull(productLinks.lastReadAt),
   );
   return exists(

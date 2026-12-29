@@ -323,6 +323,7 @@ function checkpointAt(
  * The viewer's runner handle, for the shell's top bar (R55·194), by the
  * profile's primary key; absent for an operator with no profile row.
  */
+// fallow-ignore-next-line code-duplication -- one column of one row by its key; it rhymes with a feed test helper's revision read over another table
 async function handleOf(userId: string): Promise<string | undefined> {
   const [profile] = await coreDb()
     .select({ handle: userProfiles.username })

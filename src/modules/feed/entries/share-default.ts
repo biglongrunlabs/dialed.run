@@ -17,7 +17,6 @@ import { isUnconfirmed } from "../../account/verification";
  * An unconfirmed runner's entries start private (D-50). The stored default is
  * left alone, so confirming brings it back.
  */
-// fallow-ignore-next-line code-duplication -- rhymes with onboarding/profile.ts's hasOnboarded: same select-by-userId-with-limit-1-then-??-default shape, but a different column with a different default (public-by-default vs not-yet-onboarded) that will evolve on its own product timeline
 export async function defaultAudienceFor(
   database: DrizzleD1Database,
   userId: string,
