@@ -636,6 +636,7 @@ describe("ReportSheet on a profile (R55·214)", () => {
       screen.getByRole("radio", { name: "Something else" }),
     );
     const note = screen.getByLabelText(/Anything else · optional/u);
+    expect(note).toHaveAccessibleName("Anything else, optional");
     expect(note).toHaveAccessibleDescription(
       expect.stringContaining("One or two lines is plenty.") as string,
     );

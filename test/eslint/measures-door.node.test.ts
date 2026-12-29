@@ -446,8 +446,8 @@ describe("the drawn-only list is the door's", () => {
 describe("the unit keys are the schemas'", () => {
   it("holds each unit type's keys, and no others", () => {
     expect(UNIT_KEY_SETS).toStrictEqual([
-      new Set(distanceUnitSchema.options),
-      new Set(tempUnitSchema.options),
+      new Set(distanceUnitSchema().options),
+      new Set(tempUnitSchema().options),
     ]);
   });
 });

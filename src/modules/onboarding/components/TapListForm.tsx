@@ -107,7 +107,7 @@ export function TapListForm({
 
   const form = useFormSubmit({
     carry: "page",
-    schema: tapListSelectionSchema,
+    schema: tapListSelectionSchema(),
     action: (values) => saveTapList({ data: values }),
     onSuccess: onSaved,
     successMessage: "Closet started.",

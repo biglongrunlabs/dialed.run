@@ -129,7 +129,7 @@ function byId(a: string, b: string) {
 /**
  * Forces `mintInviteCode`'s next code, by controlling the bytes its default
  * `crypto.getRandomValues` source hands back — every byte becomes `byte`,
- * so the code is `INVITE_ALPHABET[byte % 32]` four times over.
+ * so the code is `inviteAlphabet()[byte % 32]` four times over.
  */
 function forceCode(byte: number) {
   return vi

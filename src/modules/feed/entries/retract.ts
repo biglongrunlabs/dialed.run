@@ -31,7 +31,7 @@ import {
   reactions,
   runs,
 } from "../../../db/schema-core";
-import { WORLD_AUDIENCE } from "../../../lib/contracts";
+import { worldAudienceName } from "../../../lib/contracts";
 import { ControlRefusal } from "../../../lib/control-refusal";
 import { ulidSchema } from "../../../lib/ids";
 import {
@@ -454,7 +454,7 @@ export async function deleteEntryPhoto(
     report,
     { entries: eq(copyrightHolds.entryId, photo.entryId), noun: "photo" },
   );
-  if (photo.audience === WORLD_AUDIENCE) {
+  if (photo.audience === worldAudienceName()) {
     purge(kitCacheTags(userId, photo.entryId));
   }
 }

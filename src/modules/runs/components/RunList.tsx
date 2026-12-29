@@ -7,7 +7,7 @@ import type { Units } from "../../../lib/contracts";
 import type { MeasuredLine } from "../../../lib/contracts/measures";
 import { dayLabel } from "../../../lib/dates";
 import { measuredLine } from "../../../lib/contracts/measures";
-import { PRECIP_WORD, precipClassOf } from "../../../lib/contracts/temperature";
+import { precipWord, precipClassOf } from "../../../lib/contracts/temperature";
 import {
   Bracketed,
   Dot,
@@ -329,7 +329,7 @@ function leadOf(run: RunSummary): MeasuredLine[number] | undefined {
     if (conditions.isSetByYou) return undefined;
     return [
       { kind: "temp", tempC: conditions.tempC, withLetter: true },
-      { kind: "word", word: PRECIP_WORD[precipClassOf(conditions.precipMm)] },
+      { kind: "word", word: precipWord()[precipClassOf(conditions.precipMm)] },
     ];
   }
   if (run.indoor) return [{ kind: "word", word: "Indoor" }];

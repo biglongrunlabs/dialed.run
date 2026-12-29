@@ -9,7 +9,7 @@
  */
 import { z } from "zod";
 
-import { SERVER_FN_ROUTE } from "../../../lib/query-report";
+import { serverFnRoute } from "../../../lib/query-report";
 import {
   analyticsNumber,
   dayWindow,
@@ -49,7 +49,7 @@ export function knownRouteClause(routes: readonly string[]): string[] {
   return [
     `AND (${[
       `index1 = '${UNMATCHED}'`,
-      `startsWith(index1, '${SERVER_FN_ROUTE}')`,
+      `startsWith(index1, '${serverFnRoute()}')`,
       ...inTree,
     ].join(" OR ")})`,
   ];

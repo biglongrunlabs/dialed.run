@@ -101,7 +101,7 @@ export const starterListQuery = createServerFn({ method: "GET" }).handler(
 );
 
 export const completeOnboardingFn = createServerFn({ method: "POST" })
-  .validator((data: unknown) => noInput.parse(data))
+  .validator((data: unknown) => noInput().parse(data))
   .handler(async () =>
     completeOnboarding(db(), await requireUserId(), getRequestHeaders()),
   );
@@ -196,7 +196,7 @@ export const isPrivacyReviewDueQuery = createServerFn({
  * state, so an unconfirmed runner stamps it too.
  */
 export const markPrivacySeenFn = createServerFn({ method: "POST" })
-  .validator((data: unknown) => noInput.parse(data))
+  .validator((data: unknown) => noInput().parse(data))
   .handler(async () =>
     markPrivacySeen(db(), await requireUserId(), nowSeconds()),
   );
@@ -206,7 +206,7 @@ export const markPrivacySeenFn = createServerFn({ method: "POST" })
  * Find, never per keystroke. Saves nothing.
  */
 export const lookUpCityFn = createServerFn({ method: "POST" })
-  .validator((data: unknown) => cityLookupInput.parse(data))
+  .validator((data: unknown) => cityLookupInput().parse(data))
   .handler(async ({ data }) => {
     const userId = await requireUserId();
     return lookUpCity({

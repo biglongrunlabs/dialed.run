@@ -22,6 +22,8 @@ import {
   useFormSubmit,
   DeskForm,
   PickOne,
+  Dot,
+  Dotted,
 } from "../../../../ui";
 import {
   CLOSURE_HAIRLINES,
@@ -649,7 +651,13 @@ function RunnerHead({ runner }: Readonly<{ runner: DeskRunner }>): JSX.Element {
       </span>
       <StateTags runner={runner} />
       <Mono step="xs" className="text-muted">
-        {`${counted(runner.runs, "run", "runs")} · ${counted(runner.reports, "report", "reports")} on name · `}
+        <Dotted
+          parts={[
+            counted(runner.runs, "run", "runs"),
+            `${counted(runner.reports, "report", "reports")} on name`,
+          ]}
+        />
+        <Dot />
         <span className="whitespace-nowrap">{`joined ${joinedLabel(runner.joinedAt)}`}</span>
       </Mono>
     </div>

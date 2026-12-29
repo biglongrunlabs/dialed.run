@@ -13,7 +13,7 @@ import {
 } from "../../acceptance/drivers/api/handle";
 import { usernameInput } from "../../src/lib/contracts";
 import {
-  PROFANE_WORDS,
+  profaneWords,
   readBackDigits,
 } from "../../src/lib/contracts/profanity";
 import { isReservedHandle } from "../../src/modules/account/handles/username";
@@ -29,9 +29,9 @@ describe("a made-up handle", () => {
       "u",
     );
 
-    expect(PROFANE_WORDS.length).toBeGreaterThan(100);
-    expect(PROFANE_WORDS).not.toContain("spec");
-    expect(PROFANE_WORDS.filter((word) => spelled.test(word))).toStrictEqual(
+    expect(profaneWords().length).toBeGreaterThan(100);
+    expect(profaneWords()).not.toContain("spec");
+    expect(profaneWords().filter((word) => spelled.test(word))).toStrictEqual(
       [],
     );
   });

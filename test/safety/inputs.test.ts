@@ -36,10 +36,10 @@ import {
 import { LAST_SECOND } from "../../src/lib/sized";
 import { isoDayOf } from "../../src/lib/contracts/age";
 import { HOLD_STATES } from "../../src/lib/contracts/hold-states";
-import { PRODUCT_LINK_TOO_LONG } from "../../src/lib/contracts/common";
+import { productLinkTooLong } from "../../src/lib/contracts/common";
 import { nowSeconds } from "../../src/lib/now";
 import { declineReasonField } from "../../src/modules/safety/rules/contracts";
-import { BLOCKED_REASON } from "../../src/lib/contracts/takedown";
+import { blockedReason } from "../../src/lib/contracts/takedown";
 
 /**
 Not reported yet, as Review shows it: the column's null.
@@ -473,7 +473,7 @@ describe("denying a domain", () => {
       domain: linkOfLength(2049),
       reason: why,
     });
-    expect(long.error?.issues[0]?.message).toBe(PRODUCT_LINK_TOO_LONG);
+    expect(long.error?.issues[0]?.message).toBe(productLinkTooLong());
   });
 
   it("trims what was pasted, because a clipboard carries whitespace", () => {
@@ -633,7 +633,7 @@ describe("an operator's decision on a request (design 136)", () => {
   });
 
   it("refuses Block's own reason as a decline's, padded or not", () => {
-    for (const reason of [BLOCKED_REASON, ` ${BLOCKED_REASON} `]) {
+    for (const reason of [blockedReason(), ` ${blockedReason()} `]) {
       const parsed = removalDecisionInput().safeParse({
         requestId,
         outcome: "declined",

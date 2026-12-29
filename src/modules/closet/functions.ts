@@ -135,7 +135,7 @@ export const deleteItemFn = createServerFn({ method: "POST" })
   });
 
 export const addFromTapListFn = createServerFn({ method: "POST" })
-  .validator((data: unknown) => tapListSelectionSchema.parse(data))
+  .validator((data: unknown) => tapListSelectionSchema().parse(data))
   .handler(async ({ data }) => {
     const userId = await requireUserId();
     return addFromTapList(primaryCoreDb(), userId, data);
@@ -216,7 +216,7 @@ export const draftCountFn = createServerFn({ method: "GET" }).handler(
 );
 
 const readWaitingDraftsFn = createServerFn({ method: "POST" })
-  .validator((data: unknown) => noInput.parse(data))
+  .validator((data: unknown) => noInput().parse(data))
   .handler(async () => {
     const userId = await requireUserId();
     const client = primaryCoreDb();
@@ -246,7 +246,7 @@ export const addDraftFn = createServerFn({ method: "POST" })
 "Add N filled pieces": one bounded run, which the page repeats.
 */
 const addFilledDraftsFn = createServerFn({ method: "POST" })
-  .validator((data: unknown) => noInput.parse(data))
+  .validator((data: unknown) => noInput().parse(data))
   .handler(async () => {
     const userId = await requireUserId();
     const client = primaryCoreDb();

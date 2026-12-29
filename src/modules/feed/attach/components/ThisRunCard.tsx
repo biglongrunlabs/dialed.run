@@ -3,7 +3,7 @@ import type { JSX } from "react";
 import type { Units } from "../../../../lib/contracts";
 import { measuredLine } from "../../../../lib/contracts/measures";
 import {
-  PRECIP_WORD,
+  precipWord,
   precipClassOf,
 } from "../../../../lib/contracts/temperature";
 import { dayLabel, viewerClockLabel } from "../../../../lib/dates";
@@ -70,7 +70,7 @@ export function ThisRunCard({
                     },
                     {
                       kind: "word",
-                      word: PRECIP_WORD[precipClassOf(conditions.precipMm)],
+                      word: precipWord()[precipClassOf(conditions.precipMm)],
                     },
                   ],
                   [

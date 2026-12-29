@@ -35,11 +35,13 @@ export function precipClassOf(precipMm: number): PrecipClass {
  * every screen that names a class, so the feed's match and the Call's
  * reading say the same word (owner, 2026-12-01).
  */
-export const PRECIP_WORD: Readonly<Record<PrecipClass, string>> = {
-  dry: "dry",
-  damp: "damp",
-  wet: "rain",
-};
+export function precipWord(): Readonly<Record<PrecipClass, string>> {
+  return {
+    dry: "dry",
+    damp: "damp",
+    wet: "rain",
+  };
+}
 
 /**
 5 °C coverage bands: floor of the band containing feelsLikeC.

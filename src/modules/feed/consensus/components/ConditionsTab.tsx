@@ -9,7 +9,7 @@ import type {
 } from "../../../../lib/contracts/city-lookup";
 import type { ResolvedPlace, Units } from "../../../../lib/contracts";
 import { rangeForms } from "../../../../lib/contracts/measures";
-import { PRECIP_WORD } from "../../../../lib/contracts/temperature";
+import { precipWord } from "../../../../lib/contracts/temperature";
 import {
   Bracketed,
   BracketHeadline,
@@ -270,7 +270,7 @@ export function SameConditionsEyebrow({
           {rangeForms(band.minC, band.maxC, units.temp).shown}
         </Bracketed>
         {BOUND_SEPARATOR}
-        {PRECIP_WORD[band.precip]}
+        {precipWord()[band.precip]}
         {windowDays === undefined
           ? undefined
           : `${BOUND_SEPARATOR}${String(windowDays)}\u{A0}days`}

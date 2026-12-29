@@ -34,19 +34,23 @@ export function weatherReadingShape() {
 /**
 An hour's weather.
 */
-export const weatherObservationSchema = z.object({
-  ...weatherReadingShape(),
-  /**
-   * The IANA zone of the place observed, as the provider names it (R-96).
-   *
-   * Optional, and additive: a manual observation has none, and neither
-   * does anything cached before the column existed. Refined rather than
-   * any string, because an invalid zone does not fail here — it throws
-   * inside `Intl` at render time, on every screen that shows the run.
-   */
-  timeZone: textUpTo(ZONE_NAME_MAX).refine(isTimeZone).optional(),
-});
-export type WeatherObservation = z.infer<typeof weatherObservationSchema>;
+export function weatherObservationSchema() {
+  return z.object({
+    ...weatherReadingShape(),
+    /**
+     * The IANA zone of the place observed, as the provider names it (R-96).
+     *
+     * Optional, and additive: a manual observation has none, and neither
+     * does anything cached before the column existed. Refined rather than
+     * any string, because an invalid zone does not fail here — it throws
+     * inside `Intl` at render time, on every screen that shows the run.
+     */
+    timeZone: textUpTo(ZONE_NAME_MAX).refine(isTimeZone).optional(),
+  });
+}
+export type WeatherObservation = z.infer<
+  ReturnType<typeof weatherObservationSchema>
+>;
 
 /**
  * R2b's second pick (design round 26, item 2): the sky a runner says they
@@ -55,8 +59,10 @@ export type WeatherObservation = z.infer<typeof weatherObservationSchema>;
  * first. Like the band, it is excluded from every aggregate.
  */
 export const manualSkies = ["dry", "damp", "rain", "snow"] as const;
-export const manualSkySchema = z.enum(manualSkies);
-export type ManualSky = z.infer<typeof manualSkySchema>;
+export function manualSkySchema() {
+  return z.enum(manualSkies);
+}
+export type ManualSky = z.infer<ReturnType<typeof manualSkySchema>>;
 
 /**
  * What a place is like in a season, rather than on a day.

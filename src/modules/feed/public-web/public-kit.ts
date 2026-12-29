@@ -38,7 +38,7 @@ import {
   paceNumber,
   paceUnit,
 } from "../../../lib/contracts/measures";
-import { PRECIP_WORD, precipClassOf } from "../../../lib/contracts/temperature";
+import { precipWord, precipClassOf } from "../../../lib/contracts/temperature";
 import { entryCacheTag } from "../../../lib/cache-tags";
 import { runDayOf } from "../../../lib/dates";
 import { ulidSchema } from "../../../lib/ids";
@@ -157,7 +157,7 @@ export function conditionsOf(
     kind: "temp",
     tempC: judgedFeelsLikeC(conditions, verdict),
   } as const;
-  const sky = PRECIP_WORD[precipClassOf(conditions.precipMm)];
+  const sky = precipWord()[precipClassOf(conditions.precipMm)];
   return {
     conditions: {
       feelsLike: measuredLine([[feelsLike]], units).shown,

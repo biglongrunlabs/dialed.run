@@ -594,11 +594,13 @@ function spanParts(seconds: number): { count: number; unit: SpanUnit } {
 
 type SpanUnit = "minute" | "hour" | "day";
 
-const SPAN_MARKS: Readonly<Record<SpanUnit, string>> = {
-  minute: "m",
-  hour: "h",
-  day: "d",
-};
+function spanMarks(): Readonly<Record<SpanUnit, string>> {
+  return {
+    minute: "m",
+    hour: "h",
+    day: "d",
+  };
+}
 
 /**
  * How long, in the Desk boards' largest whole unit: "45m", "6h", "2d" —
@@ -606,7 +608,7 @@ const SPAN_MARKS: Readonly<Record<SpanUnit, string>> = {
  */
 export function spanLabel(seconds: number): string {
   const { count, unit } = spanParts(seconds);
-  return `${String(count)}${SPAN_MARKS[unit]}`;
+  return `${String(count)}${spanMarks()[unit]}`;
 }
 
 /**

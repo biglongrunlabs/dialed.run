@@ -90,7 +90,7 @@ export const tokenLinkQuery = createServerFn({ method: "GET" })
  * password on one Create.
  */
 export const sendTokenLinkFn = createServerFn({ method: "POST" })
-  .validator((data: unknown) => noInput.parse(data))
+  .validator((data: unknown) => noInput().parse(data))
   .handler(async () =>
     sendTokenLink(primaryCoreDb(), await verifiedUserId(), emailDepsFromEnv()),
   );

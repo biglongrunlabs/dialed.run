@@ -15,7 +15,7 @@ import {
 } from "../../../../lib/photo-constraints";
 import {
   bandFloorC,
-  PRECIP_WORD,
+  precipWord,
   precipClassOf,
 } from "../../../../lib/contracts/temperature";
 import { toggledIn } from "../../../../lib/toggled-in";
@@ -119,7 +119,7 @@ The run's reading as A2 draws it: "41°F damp".
 function readingOf(conditions: NonNullable<AttachContext["conditions"]>) {
   return [
     { kind: "temp", tempC: conditions.tempC, withLetter: true },
-    { kind: "word", word: PRECIP_WORD[precipClassOf(conditions.precipMm)] },
+    { kind: "word", word: precipWord()[precipClassOf(conditions.precipMm)] },
   ] as const;
 }
 

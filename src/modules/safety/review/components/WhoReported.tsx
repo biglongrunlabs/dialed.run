@@ -7,6 +7,7 @@ import {
   Mono,
   inFlight,
   useControlAction,
+  Dotted,
 } from "../../../../ui";
 import { reportReasonLabels } from "../../rules/contracts";
 import type { Reporter } from "../review-audit";
@@ -56,7 +57,7 @@ export function WhoReported({
         className="target cursor-pointer self-start border-none bg-transparent p-0 text-ink"
       >
         <Mono step="xs">
-          {`Who reported · ${String(count)} `}
+          <Dotted parts={["Who reported", String(count)]} />{" "}
           <span aria-hidden="true">{isOpen ? "▾" : "▸"}</span>
         </Mono>
       </button>
@@ -106,11 +107,15 @@ function ReporterList({
     >
       {reporters.map((reporter, index) => (
         <li key={index} className="wrap-anywhere">
-          {reporter.handle === null
-            ? "A closed account"
-            : `@${reporter.handle}`}{" "}
-          · {reportReasonLabels[reporter.reason]} ·{" "}
-          {monthDayLabel(reporter.createdAt, UTC)}
+          <Dotted
+            parts={[
+              reporter.handle === null
+                ? "A closed account"
+                : `@${reporter.handle}`,
+              reportReasonLabels[reporter.reason],
+              monthDayLabel(reporter.createdAt, UTC),
+            ]}
+          />
           <ReporterNote note={reporter.note} />
         </li>
       ))}

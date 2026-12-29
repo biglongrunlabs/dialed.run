@@ -24,7 +24,7 @@ import { eq } from "drizzle-orm";
 import { user } from "../../src/db/schema-auth";
 import { termsAcceptances } from "../../src/db/schema-core";
 import { INVITE_COPY } from "../../src/lib/contracts/access";
-import { AGE_CODES, AGE_COPY } from "../../src/lib/contracts/age";
+import { AGE_CODES, ageCopy } from "../../src/lib/contracts/age";
 import { signInAsOperator } from "../desk/operator";
 import { expect, scene, test } from "../support/demo";
 import {
@@ -100,14 +100,14 @@ test("request access -> an invite from the Desk -> create an account -> sign out
   await page.route("**/api/auth/sign-up/email", (route) =>
     route.fulfill({
       status: 403,
-      json: { code: AGE_CODES.refused, message: AGE_COPY.refused },
+      json: { code: AGE_CODES.refused, message: ageCopy().refused },
     }),
   );
   await turnstileAnswered(page);
   await page.getByRole("button", { name: "Create account" }).click();
   const ageBand = page.locator("[data-part='failure-band']");
   await expect(ageBand).toContainText("Not created", { timeout: 15_000 });
-  await expect(ageBand).toContainText(AGE_COPY.refused);
+  await expect(ageBand).toContainText(ageCopy().refused);
   // Round 35 #56c: a retry is refused for a day, so nothing to press.
   await expect(ageBand.getByRole("button", { name: "Try again" })).toHaveCount(
     0,
@@ -163,7 +163,7 @@ test("request access -> an invite from the Desk -> create an account -> sign out
   ).toBeVisible();
   await page.getByLabel("Email").fill(email);
   await page
-    .getByLabel("Note · optional")
+    .getByLabel("Note, optional")
     .fill("Winter runner. Maya said to ask.");
   await turnstileAnswered(page);
   await page.getByRole("button", { name: "Send request" }).click();

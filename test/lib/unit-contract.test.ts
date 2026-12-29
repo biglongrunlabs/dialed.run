@@ -24,13 +24,13 @@ function columnEnum(name: "tempUnit" | "distanceUnit"): readonly string[] {
 
 describe("the unit contract and the columns that store it", () => {
   it("offers exactly the temperature units the column accepts", () => {
-    expect(new Set(tempUnitSchema.options)).toStrictEqual(
+    expect(new Set(tempUnitSchema().options)).toStrictEqual(
       new Set(columnEnum("tempUnit")),
     );
   });
 
   it("offers exactly the distance units the column accepts", () => {
-    expect(new Set(distanceUnitSchema.options)).toStrictEqual(
+    expect(new Set(distanceUnitSchema().options)).toStrictEqual(
       new Set(columnEnum("distanceUnit")),
     );
   });
@@ -44,14 +44,14 @@ describe("the unit contract and the columns that store it", () => {
   });
 
   it("defaults to units the contract itself admits", () => {
-    expect(tempUnitSchema.safeParse(defaultUnits.temp).success).toBe(true);
-    expect(distanceUnitSchema.safeParse(defaultUnits.distance).success).toBe(
-      true,
-    );
+    expect(tempUnitSchema().safeParse(defaultUnits().temp).success).toBe(true);
+    expect(
+      distanceUnitSchema().safeParse(defaultUnits().distance).success,
+    ).toBe(true);
   });
 
   it("refuses a unit neither vocabulary contains", () => {
-    expect(tempUnitSchema.safeParse("k").success).toBe(false);
-    expect(distanceUnitSchema.safeParse("furlong").success).toBe(false);
+    expect(tempUnitSchema().safeParse("k").success).toBe(false);
+    expect(distanceUnitSchema().safeParse("furlong").success).toBe(false);
   });
 });

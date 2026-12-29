@@ -5,7 +5,7 @@
  * this branch yet). Originals only for now; derived sizes follow 101's
  * photon-wasm benchmark rather than duplicating a wasm pipeline here.
  */
-import { and, eq, exists, ne, notExists, or, sql } from "drizzle-orm";
+import { and, eq, exists, notExists, or, sql } from "drizzle-orm";
 
 import {
   entryPhotos,
@@ -57,9 +57,9 @@ import { captureException } from "../../ops/sentry";
 import { filePartFrom } from "../../../lib/file-part";
 import type { FilePartProblem } from "../../../lib/file-part";
 import {
-  heldPhotoStatus,
+  photoItsAuthorSees,
   isAdmin,
-  publicPhotoStatus,
+  publicPhoto,
   publiclyVisibleEntry,
 } from "../../safety/rules";
 import { screeningHoldNotice } from "../../safety/notices";
@@ -503,14 +503,11 @@ export async function isPhotoVisible(
     eq(entryPhotos.id, entryPhotoIdOf(photoKey)),
     eq(entryPhotos.photoKey, photoKey),
   );
-  const shownToOthers = and(
-    publiclyVisibleEntry(viewerId),
-    eq(entryPhotos.screenStatus, publicPhotoStatus),
-  );
+  const shownToOthers = and(publiclyVisibleEntry(viewerId), publicPhoto());
   // The author's own, but not one a copyright takedown holds (D-130).
   const ownedByViewer = and(
     eq(outfitEntries.userId, viewerId),
-    ne(entryPhotos.screenStatus, heldPhotoStatus),
+    photoItsAuthorSees(),
   );
   const allowed = or(ownedByViewer, shownToOthers);
   const rows = await db()
