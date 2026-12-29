@@ -105,7 +105,7 @@ views '5. Photos and safety' {
         '''
         navigateTo screeningRecovery
       }
-      // source: src/modules/dispatch/scheduled.ts sweepPublicPhotoCopies; src/modules/ops/public-web/public-photos.ts publicPhotoStatus, worldVisibleEntry; src/modules/ops/desk/crons.ts cronRegistry (15 * * * *)
+      // source: src/modules/dispatch/scheduled.ts sweepPublicPhotoCopies; src/modules/ops/public-web/public-photos.ts publicPhoto, worldVisibleEntry; src/modules/ops/desk/crons.ts cronRegistry (15 * * * *)
       cf.app.cronHourly15 -[recovery]-> cf.app.ops.publicWeb.sync 'copies it out within the hour, once it is published and its kit is PUBLIC' {
         notes '''
           **Timing boundary: up to an hour later.** An Approve makes no purge of its own, so the hourly sweep is the path that copies its photo out. It runs after the screening retry in the same firing, so a photo screened there is copied that hour.

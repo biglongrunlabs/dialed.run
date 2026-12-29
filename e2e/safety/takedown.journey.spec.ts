@@ -175,7 +175,7 @@ test("someone with no account asks for an intimate image to come down, and an op
   await page
     .getByLabel("Link to the image")
     .fill(`https://dialed.run/feed/entry/${entryId}`);
-  await page.getByLabel("What it shows · optional").fill("A photo of me");
+  await page.getByLabel("What it shows, optional").fill("A photo of me");
   await page.getByRole("checkbox").check();
   await turnstileAnswered(page);
   await page.getByRole("button", { name: "Send the request" }).click();
@@ -238,7 +238,7 @@ test("someone with no account asks for an intimate image to come down, and an op
     .fill(`https://dialed.run/feed/entry/${secondEntryId}`);
   // Round 37 #59g: who posted it, when the requester knows.
   await page
-    .getByLabel("Their dialed.run username · optional")
+    .getByLabel("Their dialed.run username, optional")
     .fill(`@${handle}`);
   await page.getByRole("checkbox").check();
   await turnstileAnswered(page);
@@ -400,6 +400,10 @@ test("someone with no account asks for an intimate image to come down, and an op
   );
   await page.getByRole("link", { name: "← Back to the soonest due" }).click();
   await expect(page).toHaveURL(/\/desk\/review$/u);
+  // Loaded, not only named in the URL, before its rows are deleted.
+  await expect(page.locator("[data-part='requests-shown']")).toHaveText(
+    /^Showing \d+ of \d+\./u,
+  );
   await withLocalDb(async ({ core }) =>
     core.delete(takedownRequests).where(
       inArray(

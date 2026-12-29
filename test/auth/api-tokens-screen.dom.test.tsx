@@ -321,8 +321,9 @@ describe("ApiTokens: Create (Round 30 #6c, Round 70 #411.1–.3)", () => {
     expect(group).toHaveTextContent(
       API_TOKEN_SCOPE_WORDS.shared_and_public.hint,
     );
-    const expires = within(sheet).getByLabelText("Expires · optional");
+    const expires = within(sheet).getByLabelText(/Expires, optional$/u);
     expect(expires).toHaveAttribute("type", "date");
+    expect(expires).toHaveAccessibleName("Expires, optional");
     expect(expires).toHaveAccessibleDescription(CREATE_WORDS.expiresHint);
     const password = within(sheet).getByLabelText("Your password");
     expect(password).toHaveAttribute("type", "password");
@@ -354,7 +355,7 @@ describe("ApiTokens: Create (Round 30 #6c, Round 70 #411.1–.3)", () => {
       within(sheet).getByRole("radio", { name: /^Shared and public only/u }),
     );
     await user.type(
-      within(sheet).getByLabelText("Expires · optional"),
+      within(sheet).getByLabelText(/Expires, optional$/u),
       "2030-03-01",
     );
     await fillAndCreate(user, sheet);
@@ -406,7 +407,7 @@ describe("ApiTokens: Create (Round 30 #6c, Round 70 #411.1–.3)", () => {
     [{ status: "wrong-password" }, "Your password", CREATE_WORDS.passwordWrong],
     [
       { status: "expiry-not-after-today" },
-      "Expires · optional",
+      /Expires, optional$/u,
       CREATE_WORDS.expiresRefused,
     ],
   ] as const)(

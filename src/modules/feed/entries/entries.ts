@@ -54,10 +54,10 @@ import { readInChunks } from "../../../lib/chunked";
 import { forIds } from "../../../lib/for-ids";
 import {
   entryVisibleTo,
-  heldPhotoStatus,
   isUnderReviewForAuthor,
-  publicPhotoStatus,
+  photoItsAuthorSees,
   publiclyVisibleEntry,
+  publicPhoto,
 } from "../../safety/rules";
 import { requireOwned, requireOwner } from "../../../lib/sql/owned";
 import { allowedLinksOf, typeWordOf } from "../../closet";
@@ -979,9 +979,7 @@ export async function getEntryDetail(
       and(
         eq(entryPhotos.entryId, entryId),
         // The author sees all but a photo a copyright takedown holds.
-        entry.userId === viewerId
-          ? ne(entryPhotos.screenStatus, heldPhotoStatus)
-          : eq(entryPhotos.screenStatus, publicPhotoStatus),
+        entry.userId === viewerId ? photoItsAuthorSees() : publicPhoto(),
       ),
     )
     .orderBy(entryPhotos.position);

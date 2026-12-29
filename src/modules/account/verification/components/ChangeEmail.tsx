@@ -17,6 +17,7 @@ import {
   TextField,
   useFormSubmit,
   useIdempotencyKey,
+  Spoken,
 } from "../../../../ui";
 import { PasswordField } from "../../../../ui/PasswordField";
 import type { ChangeResult } from "../verification";
@@ -146,8 +147,11 @@ export function ChangeEmail({
       />
       {outcome?.status === "sent" ? (
         <p data-state="sent" className="m-0 text-body">
-          <span className="font-semibold">Sent ✓</span> Open the link we sent to
-          the new address. Your email stays {current} until you do.
+          <span className="font-semibold">
+            <Spoken shown="Sent ✓" said="Sent." />
+          </span>{" "}
+          Open the link we sent to the new address. Your email stays {current}{" "}
+          until you do.
         </p>
       ) : undefined}
       {outcome?.status === "limited" || outcome?.status === "runner-limited" ? (

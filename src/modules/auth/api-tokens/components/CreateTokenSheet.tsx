@@ -23,6 +23,7 @@ import {
   TextField,
   useFormSubmit,
   useIdempotencyKey,
+  Dotted,
 } from "../../../../ui";
 import { PasswordField } from "../../../../ui/PasswordField";
 import type { ApiTokenCreated } from "../create";
@@ -231,7 +232,7 @@ export function CreateTokenSheet({
         />
         <TextField
           name="expiresOn"
-          label="Expires · optional"
+          label={<Dotted parts={["Expires", "optional"]} />}
           type="date"
           value={expiresOn}
           onChange={setExpiresOn}

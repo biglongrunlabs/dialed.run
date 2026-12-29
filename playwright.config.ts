@@ -4,6 +4,7 @@ import path from "node:path";
 import { defineConfig } from "@playwright/test";
 
 import { garminStubPort, pointServerAtStub } from "./e2e/garmin/stub-origin";
+import { SERVER_ORIGIN_VARIABLE } from "./e2e/support/server-origin";
 
 /** `.git`'s text when it is a file (a worktree's pointer to its gitdir),
  *  or `undefined` when it is the gitdir itself. Read, not checked first:
@@ -56,6 +57,10 @@ function resolvePort(): number {
 }
 
 const port = resolvePort();
+const origin = `http://localhost:${String(port)}`;
+// The specs' seeds and reads go through the server under test (#2437).
+// Set here because each test process loads this file.
+process.env[SERVER_ORIGIN_VARIABLE] = origin;
 const stubPort = garminStubPort(port);
 
 /**
@@ -194,7 +199,7 @@ export default defineConfig({
   // met, so only a failing test takes longer.
   expect: { timeout: 15_000 },
   use: {
-    baseURL: `http://localhost:${String(port)}`,
+    baseURL: origin,
     // The browser's zone reaches the server in its cookie (#1110), and a
     // time on a UTC clock is marked " UTC". Pinned, so a transcript reads
     // the same on a laptop as on CI's runners, which are UTC.
@@ -310,9 +315,12 @@ export default defineConfig({
         // Each response says what it asked D1 (design 182); the dev leg
         // only, since a build made without it folds the counter away.
         VITE_D1_QUERY_TALLY: "1",
+        // The door the specs' seeds and reads use (`server-storage.ts`),
+        // on by default today.
+        X_LOCAL_EXPLORER: "true",
         ...pointServerAtStub(server, stubPort),
       },
-      url: `http://localhost:${String(port)}`,
+      url: origin,
       // Never reuse: with per-worktree ports there is nothing legitimate to
       // reuse, and a busy port must fail loudly rather than hand these tests a
       // server built from a different worktree.
