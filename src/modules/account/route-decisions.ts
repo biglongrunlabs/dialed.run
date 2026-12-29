@@ -475,7 +475,7 @@ export const leavingSearch = z.object({
   zone: z.string().max(64).optional().catch(undefined),
   // The page the gate turned a runner away from, for Keep to return to:
   // a token email's revoke (design 346). A path on this site, or nothing.
-  from: returnPathSchema.optional().catch(undefined),
+  from: returnPathSchema().optional().catch(undefined),
 });
 
 /**
@@ -490,7 +490,7 @@ const SAVED_PAGE_MAX = 100;
  * them to — a path on this site, or nothing, and Accept goes home.
  */
 export const termsPromptSearch = z.object({
-  from: returnPathSchema.optional().catch(undefined),
+  from: returnPathSchema().optional().catch(undefined),
 });
 
 /**

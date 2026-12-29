@@ -36,7 +36,7 @@ import {
   weatherObservations,
 } from "../../src/db/schema-weather";
 import { nowSeconds } from "../../src/lib/now";
-import { PUBLIC_PHOTOS_ORIGIN } from "../../src/lib/public-photos";
+import { productionPhotosOrigin } from "../../src/lib/public-photos";
 import { withLocalDb } from "../support/local-db";
 import { putPhotos } from "../support/media";
 import {
@@ -265,15 +265,17 @@ function photoAt(
  * spec's `page.unrouteAll` leaves it standing.
  */
 export async function servePublicPhotos(page: Page): Promise<void> {
-  await page.context().route(`${PUBLIC_PHOTOS_ORIGIN}/**`, async (route) => {
-    const { pathname } = new URL(route.request().url());
-    const file = `${PUBLIC_DIR}/${path.basename(pathname)}`;
-    await route.fulfill(
-      existsSync(file)
-        ? { contentType: "image/jpeg", path: file }
-        : { status: 404 },
-    );
-  });
+  await page
+    .context()
+    .route(`${productionPhotosOrigin()}/**`, async (route) => {
+      const { pathname } = new URL(route.request().url());
+      const file = `${PUBLIC_DIR}/${path.basename(pathname)}`;
+      await route.fulfill(
+        existsSync(file)
+          ? { contentType: "image/jpeg", path: file }
+          : { status: 404 },
+      );
+    });
 }
 
 /**

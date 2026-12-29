@@ -1,6 +1,6 @@
 import type { Units } from "../../../lib/contracts";
 import { measuredLine } from "../../../lib/contracts/measures";
-import { formatTemp, PRECIP_WORD } from "../../../lib/contracts/temperature";
+import { formatTemp, precipWord } from "../../../lib/contracts/temperature";
 import type { ConsensusBand, WindowDays } from "./consensus";
 
 /**
@@ -8,7 +8,7 @@ import type { ConsensusBand, WindowDays } from "./consensus";
  * because the eyebrow already says FEELS and gives the band.
  */
 export function matchedConditions(band: ConsensusBand, units: Units): string {
-  return `${formatTemp(band.feelsC, units.temp)} and ${PRECIP_WORD[band.precip]}`;
+  return `${formatTemp(band.feelsC, units.temp)} and ${precipWord()[band.precip]}`;
 }
 
 /**
@@ -21,7 +21,7 @@ export function feelsConditions(band: ConsensusBand, units: Units): string {
     [
       [
         { kind: "temp", tempC: band.feelsC, feels: "feels" },
-        { kind: "word", word: PRECIP_WORD[band.precip] },
+        { kind: "word", word: precipWord()[band.precip] },
       ],
     ],
     units,
@@ -42,7 +42,7 @@ export function sameConditionsSaid(
     [
       [{ kind: "word", word: "Same conditions" }],
       [{ kind: "range", minC: band.minC, maxC: band.maxC, feels: "feels" }],
-      [{ kind: "word", word: PRECIP_WORD[band.precip] }],
+      [{ kind: "word", word: precipWord()[band.precip] }],
       ...(windowDays === undefined
         ? []
         : [[{ kind: "word", word: `${String(windowDays)} days` } as const]]),

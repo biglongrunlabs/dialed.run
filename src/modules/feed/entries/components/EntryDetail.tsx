@@ -295,7 +295,7 @@ function KitFoot({
  */
 function tagsOf(stored: readonly string[]): EntryTag[] {
   return stored.flatMap((tag) => {
-    const parsed = entryTagSchema.safeParse(tag);
+    const parsed = entryTagSchema().safeParse(tag);
     return parsed.success ? parsed.data : [];
   });
 }

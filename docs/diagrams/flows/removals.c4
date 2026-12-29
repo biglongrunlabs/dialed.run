@@ -203,7 +203,7 @@ views '5. Photos and safety' {
     opt 'Block and decline all' {
       // source: src/modules/safety/functions.ts blockTakedownRequesterAction; src/modules/safety/takedowns/takedown-requests.ts blockAndDeclineAll, BlockShown
       operator -> cf.app.safety.blockRequester 'presses Block and decline all'
-      // source: src/modules/safety/takedowns/takedown-requests.ts blockAndDeclineAll (db.batch), giveBacks, releaseHoldWrites, notTakenDown, BLOCKED_REASON; src/modules/safety/takedowns/takedown-blocks.ts unblockTakedownKey; src/modules/safety/reports/retention.ts moderationRecordDeletes, MODERATION_RECORD_KEPT_SECONDS
+      // source: src/modules/safety/takedowns/takedown-requests.ts blockAndDeclineAll (db.batch), giveBacks, releaseHoldWrites, notTakenDown, blockedReason; src/modules/safety/takedowns/takedown-blocks.ts unblockTakedownKey; src/modules/safety/reports/retention.ts moderationRecordDeletes, MODERATION_RECORD_KEPT_SECONDS
       cf.app.safety.blockRequester -> cf.coreDb 'declines the request and its requester\'s others, blocks them, gives back what each hid and tells its author, in one batch' {
         notes '''
           **Guard: held to the pressed request still pending, as the page showed it.** Its decline goes first, and every other write lands only where it did. A request a Take it down was recorded for is declined by none of it.

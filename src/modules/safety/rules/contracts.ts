@@ -8,14 +8,14 @@
  */
 import { z } from "zod";
 
-import { BLOCKED_REASON } from "../../../lib/contracts/takedown";
+import { blockedReason } from "../../../lib/contracts/takedown";
 import { keysOf, nonEmpty } from "../../../lib/narrow";
 import { textUpTo } from "../../../lib/sized";
 
 import {
   profileReportReasons,
   reportReasons,
-  STORED_REPORT_REASONS,
+  storedReportReasons,
   type EntryReportReason,
   type ProfileReportReason,
   type ReportReason,
@@ -40,7 +40,7 @@ import {
 export {
   profileReportReasons,
   reportReasons,
-  STORED_REPORT_REASONS,
+  storedReportReasons,
   type EntryReportReason,
   type ProfileReportReason,
   type ReportReason,
@@ -59,7 +59,7 @@ const REASON_LABEL_MAX = 200;
  * Anything `reports.reason` may hold: what the Desk reads back. Derived
  * from the two tables, as the column is.
  */
-export const reportReasonSchema = z.enum(STORED_REPORT_REASONS, PICK_ONE);
+export const reportReasonSchema = z.enum(storedReportReasons(), PICK_ONE);
 
 /**
  * What W1 may file against an entry, a photo or a product: the reasons
@@ -193,7 +193,7 @@ export function declineReasonField() {
     .min(1, "Say why, for the person who asked.")
     .max(500, "Keep it under 500 characters.")
     .refine(
-      (reason) => reason !== BLOCKED_REASON,
+      (reason) => reason !== blockedReason(),
       "That is Block's reason. Say why in other words.",
     );
 }

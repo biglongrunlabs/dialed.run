@@ -27,7 +27,7 @@ import {
   GARMENT_NAME_TOO_LONG,
   GARMENT_SIZE_TOO_LONG,
   HEX_ASK,
-  PRODUCT_LINK_TOO_LONG,
+  productLinkTooLong,
 } from "../../lib/contracts";
 import { hasGarmentAttribute } from "../../lib/contracts/garment-fields";
 import {
@@ -61,7 +61,7 @@ const formValues = z.object({
   colorName: z.union([colorNameSchema, unanswered]),
   colorHex: textUpTo(TYPED_MAX, HEX_ASK),
   visibilityLevel: z.union([garmentVisibilitySchema, unanswered]),
-  productUrl: textUpTo(TYPED_MAX, PRODUCT_LINK_TOO_LONG),
+  productUrl: textUpTo(TYPED_MAX, productLinkTooLong()),
   // The product's cut (design 369 §4): `""` is none.
   gender: z.union([z.enum(PRODUCT_GENDERS), unanswered]),
   layer: z.union([layerSchema, unanswered]),
@@ -181,7 +181,7 @@ export type GarmentFormValues = z.input<typeof garmentFormSchema>;
  * asks for a link; "Add by hand" is the way on without one.
  */
 export const pasteLinkSchema = z.object({
-  productUrl: textUpTo(TYPED_MAX, PRODUCT_LINK_TOO_LONG)
+  productUrl: textUpTo(TYPED_MAX, productLinkTooLong())
     .transform((value) => withScheme(value) ?? value)
-    .pipe(productLinkSchema),
+    .pipe(productLinkSchema()),
 });

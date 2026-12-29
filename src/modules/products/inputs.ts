@@ -21,7 +21,7 @@ export const brandSearchInput = z.object({ prefix: z.string().max(60) });
  * WRONG?'s sheet (R48·129): the contract's own schema, which the sheet
  * runs first.
  */
-export const fileCorrectionInput = fileCorrectionSchema;
+export const fileCorrectionInput = fileCorrectionSchema();
 
 /**
  * The product the sheet opens on: the read answers with what it says now
@@ -32,5 +32,5 @@ export const correctionContextInput = z.object({ productId: ulidSchema });
 /**
  * The Desk's decisions (R48·130), the contract's own schemas.
  */
-export const correctionKeyInput = correctionKeySchema;
+export const correctionKeyInput = correctionKeySchema();
 export { declineCorrectionSchema as declineCorrectionInput } from "../../lib/contracts/product-corrections";

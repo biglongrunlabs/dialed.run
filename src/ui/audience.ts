@@ -7,7 +7,7 @@ import type { WritableAudience } from "../lib/contracts";
  * ever shows. In `ui/` because feed and onboarding both draw the picker.
  */
 export const PICKED_AUDIENCES: readonly WritableAudience[] =
-  writableAudienceSchema.options;
+  writableAudienceSchema().options;
 
 /**
  * In sentence case, as `Bracketed` asks: the board's PRIVATE / SHARED /

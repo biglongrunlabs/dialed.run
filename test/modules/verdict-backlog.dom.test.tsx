@@ -92,7 +92,7 @@ async function renderTable(
     <VerdictBacklog
       rows={rows}
       runnerZone={runnerZone}
-      units={defaultUnits}
+      units={defaultUnits()}
       saveRow={saveRow}
       judgeKit={judgeKit}
     />
@@ -119,7 +119,7 @@ async function renderTableWatching(
     <VerdictBacklog
       rows={rows}
       runnerZone={undefined}
-      units={defaultUnits}
+      units={defaultUnits()}
       saveRow={saveRow}
       judgeKit={vi.fn()}
     />
@@ -590,7 +590,7 @@ function ReadAgain({
       </button>
       <VerdictBacklog
         rows={rows}
-        units={defaultUnits}
+        units={defaultUnits()}
         runnerZone={undefined}
         saveRow={saveRow}
         judgeKit={vi.fn()}

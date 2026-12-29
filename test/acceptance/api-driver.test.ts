@@ -71,7 +71,7 @@ describe("the API driver's held weather", () => {
   it("is a reading the product accepts, at the feel held", () => {
     const reading = readingOf({ feelsLikeC: 12, precip: "damp" });
 
-    expect(weatherObservationSchema.parse(reading)).toStrictEqual(reading);
+    expect(weatherObservationSchema().parse(reading)).toStrictEqual(reading);
     expect(reading).toMatchObject({ feelsLikeC: 12, precipMm: PRECIP_MM.damp });
   });
 });

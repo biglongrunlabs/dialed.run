@@ -79,7 +79,7 @@ export const applyCorrectionFn = createServerFn({ method: "POST" })
   });
 
 export const declineCorrectionFn = createServerFn({ method: "POST" })
-  .validator((data: unknown) => declineCorrectionInput.parse(data))
+  .validator((data: unknown) => declineCorrectionInput().parse(data))
   .handler(async ({ data }) => {
     const { reason, ...key } = data;
     const actorId = requireAdmin(await verifiedUserId());

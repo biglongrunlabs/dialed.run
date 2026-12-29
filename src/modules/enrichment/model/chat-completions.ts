@@ -69,7 +69,7 @@ export function promptAddress(url: string): string {
  * scope its mutants would be static, each re-running every related test.
  */
 function askedSchema() {
-  return extractedProductSchema
+  return extractedProductSchema()
     .omit({ codes: true, availability: true, gender: true })
     .extend({ categoryHint: z.enum(garmentCategories).optional() });
 }

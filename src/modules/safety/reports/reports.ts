@@ -56,7 +56,7 @@ import {
   hiddenByReport,
   REMOVAL_DUE_SECONDS,
   reasonsOnTheClock,
-  STORED_REPORT_REASONS,
+  storedReportReasons,
   type ReportReason,
   type ReportSubjectType,
 } from "../rules";
@@ -586,7 +586,7 @@ export async function reconcileUnhiddenReports(
  * `CASE` (they are integers the config parsed, not input).
  */
 function lowestFiledBar(thresholds: ModerationThresholds | undefined): SQL {
-  const bars = STORED_REPORT_REASONS.map((reason) => {
+  const bars = storedReportReasons().map((reason) => {
     const bar = sql.raw(String(reportersToHide(reason, thresholds)));
     return sql`when ${reason} then ${bar}`;
   });

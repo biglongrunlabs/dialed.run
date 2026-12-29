@@ -29,7 +29,7 @@ import { PASSWORD_ATTEMPTS_PER_WINDOW } from "../../src/lib/contracts";
 import {
   signInLimitedCode,
   SIGN_IN_TRIES,
-  SIGN_IN_WINDOW_S,
+  signInWindowS,
 } from "../../src/lib/contracts/access";
 import { nowSeconds } from "../../src/lib/now";
 import { ADDRESS_MAX } from "../../src/modules/auth/sign-in-limit";
@@ -871,8 +871,8 @@ describe("email sign-in's tries per typed address", () => {
       .object({ code: z.string(), until: z.number() })
       .parse(await limited.json());
     expect(body.code).toBe(signInLimitedCode());
-    expect(body.until).toBeGreaterThanOrEqual(before + SIGN_IN_WINDOW_S - 5);
-    expect(body.until).toBeLessThanOrEqual(nowSeconds() + SIGN_IN_WINDOW_S);
+    expect(body.until).toBeGreaterThanOrEqual(before + signInWindowS() - 5);
+    expect(body.until).toBeLessThanOrEqual(nowSeconds() + signInWindowS());
     const sessions = await db
       .select({ id: session.id })
       .from(session)
