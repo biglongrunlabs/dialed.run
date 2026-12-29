@@ -108,6 +108,11 @@ export interface AttachKitInput {
    * is both, and they land in one `batch()` or not at all.
    */
   verdict?: number | undefined;
+  /**
+   * Who sees the entry, where the runner chose as they picked the kit (the
+   * app); left out, it starts at their default.
+   */
+  audience?: WritableAudience | undefined;
 }
 
 /**
@@ -191,7 +196,10 @@ export async function attachKit(input: AttachKitInput): Promise<string> {
     await requireUsableItems(database, input.userId, input.itemIds);
   }
 
-  const audience = await defaultAudienceFor(database, input.userId);
+  const audience =
+    input.audience === undefined
+      ? await defaultAudienceFor(database, input.userId)
+      : await audienceAsChosen(database, input.userId, input.audience);
 
   const entryId = newUlid();
   // One batch: an entry without its items cannot be told from a deliberate bare
@@ -214,9 +222,10 @@ export async function attachKit(input: AttachKitInput): Promise<string> {
         id: entryId,
         runId: input.runId,
         userId: input.userId,
-        // Only where this entry starts: the runner's default, copied onto its
-        // own column. Changing the preference later republishes nothing, and an
-        // entry made private stays private.
+        // Only where this entry starts: what they chose as they picked the kit,
+        // or the runner's default, copied onto its own column. Changing the
+        // preference later republishes nothing, and an entry made private
+        // stays private.
         audience,
         // `undefined` inserts NULL, the unjudged state `shouldPromptForVerdict`
         // looks for.

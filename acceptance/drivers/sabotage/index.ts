@@ -4,6 +4,7 @@ import {
   refused,
   type Result,
   type Runner,
+  type SessionPort,
   type WorldPort,
 } from "../../dsl";
 
@@ -90,13 +91,17 @@ const NO_RECORD = {
   wearOf: () => Promise.resolve({ worn: 0, total: 0 }),
 };
 
+const nullSession: SessionPort = {
+  signIn: yes(undefined),
+  signOut: yes(undefined),
+  signOutEverywhere: yes(undefined),
+  onAnotherDevice: () => nullSession,
+  signedInAs: NONE,
+};
+
 const nullRunner: Runner = {
   handle: "null-runner",
-  session: {
-    signIn: yes(undefined),
-    signOut: yes(undefined),
-    signedInAs: NONE,
-  },
+  session: nullSession,
   launch: NO_LAUNCH,
   closet: {
     addPiece: yes({ pieceId: "null-piece" }),
@@ -112,6 +117,7 @@ const nullRunner: Runner = {
     logRun: yes({ runId: "null-run" }),
     sendWorkout: yes({ runId: "null-run", wasThere: false }),
     wear: yes({ kitId: "null-kit" }),
+    changePieces: yes(undefined),
     giveVerdict: yes(undefined),
     addPhotoTo: yes({ photoId: "null-photo" }),
     takePhotoOff: yes(undefined),
@@ -124,9 +130,17 @@ const nullRunner: Runner = {
 
 const REFUSED = () => Promise.resolve(refused("forbidden"));
 
+const refusingSession: SessionPort = {
+  signIn: REFUSED,
+  signOut: REFUSED,
+  signOutEverywhere: REFUSED,
+  onAnotherDevice: () => refusingSession,
+  signedInAs: NONE,
+};
+
 const refusingRunner: Runner = {
   handle: "refusing-runner",
-  session: { signIn: REFUSED, signOut: REFUSED, signedInAs: NONE },
+  session: refusingSession,
   launch: NO_LAUNCH,
   closet: {
     addPiece: REFUSED,
@@ -142,6 +156,7 @@ const refusingRunner: Runner = {
     logRun: REFUSED,
     sendWorkout: REFUSED,
     wear: REFUSED,
+    changePieces: REFUSED,
     giveVerdict: REFUSED,
     addPhotoTo: REFUSED,
     takePhotoOff: REFUSED,

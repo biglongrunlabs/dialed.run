@@ -19,7 +19,8 @@ import { eq, sql } from "drizzle-orm";
 import { userProfiles } from "../../src/db/schema-core";
 import { counted } from "../../src/lib/counted";
 import { storageStateFor } from "../support/accounts";
-import { expect, scene, test } from "../support/demo";
+import { clearRunner } from "../support/clear-runner";
+import { expect, hydrated, scene, test } from "../support/demo";
 import { userIdOf } from "../conformance/logging-fixtures";
 import { MINNEAPOLIS, seedCity } from "../support/cities";
 import { withLocalDb } from "../support/local-db";
@@ -28,17 +29,12 @@ import { withLocalDb } from "../support/local-db";
 // this one account unfinished, because walking the flow is the journey.
 test.use({ storageState: storageStateFor("onboarding") });
 
-/** Layout stamps html[data-hydrated] once React attaches; driving
- *  controlled inputs before that races hydration's state reset. */
-async function hydrated(page: import("@playwright/test").Page): Promise<void> {
-  await page
-    .locator('html[data-hydrated="true"]')
-    .waitFor({ state: "attached" });
-}
-
 test("calibrate -> tap what you own -> now go run -> an honest ladder", async ({
   page,
+  afterwards,
 }, testInfo) => {
+  const runnerId = await userIdOf("onboarding");
+  afterwards(() => clearRunner(runnerId));
   // ~30 actions at the demo project's slowMo 1800 is ~54s of pacing before
   // any real work, past Playwright's 30s default. Same bump as the closet
   // and run-logging demos.

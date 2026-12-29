@@ -15,14 +15,20 @@ import {
 } from "../../../db/schema-core";
 import { coreDb, primaryCoreDb, type PrimaryCoreDb } from "../../../env";
 import { kitCacheTags, type PurgeTags } from "../../../lib/cache-tags";
-import type { Audience } from "../../../lib/contracts";
+import type { Audience, WritableAudience } from "../../../lib/contracts";
 import { worldAudienceName } from "../../../lib/contracts";
-import { ForbiddenError } from "../../../lib/errors";
 import { guarded, runGuarded } from "../../../lib/sql/batch-guard";
+import { columnWhere } from "../../../lib/sql/keyed-read";
 import { selectOwnedRow } from "../../../lib/sql/owned";
 import { changedSinceLoaded } from "../../../lib/seen-revision";
-import type { Conditions } from "../conditions";
-import { heldTo, kitRowsOf, ownEntry } from "../entries";
+import { entryHalfStatement, type Conditions } from "../conditions";
+import {
+  audienceAsChosen,
+  heldTo,
+  kitRowsOf,
+  ownEntry,
+  UnusablePieceError,
+} from "../entries";
 import { ownRunConditions } from "./attach-context";
 import { pickerGroups, type PickerGroup } from "./picker";
 
@@ -117,15 +123,23 @@ export interface ChangePiecesInput {
   The entry's revision the screen loaded (design 321).
   */
   seenRevision: number;
+  /**
+  Who sees the kit from now on, where the runner chose with the pieces (the
+  app); left out, it stays as it is.
+  */
+  audience?: WritableAudience | undefined;
 }
 
 /**
  * Makes the kit hold `itemIds`, in one batch. A piece that stays keeps its row,
  * and so its flag and its place in the order; an added one comes with no flag.
+ * Who sees the kit changes only if `audience` says; an unconfirmed runner's
+ * stays private (D-50).
  *
  * Held to the revision the screen loaded (design 321): a late duplicate of an
  * older press, after the kit changed since, is refused and writes nothing. A
- * press whose list is the kit as it stands answers as saved.
+ * press whose list is the kit as it stands answers as saved, and so does a
+ * copy of a press still landing.
  *
  * An added piece must be the runner's own and not retired; a retired one
  * already on the kit may stay, since staying is not joining.
@@ -135,54 +149,98 @@ export async function changePieces(
   purge: PurgeTags,
 ): Promise<void> {
   const database = primaryCoreDb();
-  const entry = await ownEntry(
-    database,
-    input.entryId,
-    input.userId,
-    "cannot change another user's kit",
-  );
-
-  const kitRows = await database
-    .select({ itemId: outfitEntryItems.itemId })
-    .from(outfitEntryItems)
-    .where(eq(outfitEntryItems.entryId, input.entryId));
-  const onKitIds = kitRows.map((row) => row.itemId);
-  const onKit = new Set(onKitIds);
-  const wanted = new Set(input.itemIds);
-  // Once each, however often the list names a piece.
-  const added = [
-    ...new Set(input.itemIds.filter((itemId) => !onKit.has(itemId))),
-  ];
-  const removed = onKitIds.filter((itemId) => !wanted.has(itemId));
+  const change = await changeFrom(database, input);
+  const { added, removed, audience } = change;
   await requireJoinable(database, input.userId, added);
-
-  const statements = [
-    ...(removed.length === 0
-      ? []
-      : [removedRows(database, input.entryId, removed)]),
-    ...(added.length === 0 ? [] : [addedRows(database, input.entryId, added)]),
-  ];
-  const [first, ...rest] = statements;
   // The same kit again: nothing to write, and nothing changed to purge.
-  if (first === undefined) return;
+  if (isNoChange(change)) return;
+
   // A changed kit is a new revision of the entry (design 321): a verdict
   // or a backlog row loaded over the old pieces is then refused, rather
   // than saved against pieces it never showed.
   const held = heldTo(input);
   const heldUpdate = database
     .update(outfitEntries)
-    .set({ revision: held.revision })
+    .set({ audience, revision: held.revision })
     .where(held.where);
   const saved = await runGuarded(database, [
     ...guarded(database, heldUpdate, "kit-revision"),
-    first,
-    ...rest,
+    ...(removed.length === 0
+      ? []
+      : [removedRows(database, input.entryId, removed)]),
+    ...(added.length === 0 ? [] : [addedRows(database, input.entryId, added)]),
+    // The audience into the run's copy (D-175), as the update left it.
+    ...(audience === undefined
+      ? []
+      : [entryHalfStatement(database, input.entryId)]),
   ]);
-  if (!saved.ok) throw changedSinceLoaded();
-  // Design 163: a PUBLIC kit's page lists its pieces.
-  if (entry.audience === worldAudienceName()) {
+  if (!saved.ok) {
+    // Another press landed since the read. When it left the kit asked for,
+    // as this press's own copy does, there is nothing to refuse.
+    if (isNoChange(await changeFrom(database, input))) return;
+    throw changedSinceLoaded();
+  }
+  // Design 163: a PUBLIC kit's page lists its pieces, and one leaving
+  // PUBLIC or coming to it changes what its path answers.
+  if ([change.current, audience].includes(worldAudienceName())) {
     purge(kitCacheTags(input.userId, input.entryId));
   }
+}
+
+interface KitChange {
+  /**
+  The pieces to add, once each however often the list names one.
+  */
+  readonly added: string[];
+  readonly removed: string[];
+  /**
+  Who sees the kit as it stands.
+  */
+  readonly current: Audience;
+  /**
+  Who is to see it, as it may be stored; none when the press does not say.
+  */
+  readonly audience: WritableAudience | undefined;
+}
+
+/**
+What makes the runner's own kit, as it stands, the one asked for.
+*/
+async function changeFrom(
+  database: PrimaryCoreDb,
+  { userId, entryId, itemIds, audience }: ChangePiecesInput,
+): Promise<KitChange> {
+  const entry = await ownEntry(
+    database,
+    entryId,
+    userId,
+    "cannot change another user's kit",
+  );
+  const pieces = await columnWhere(
+    database,
+    outfitEntryItems,
+    outfitEntryItems.itemId,
+    eq(outfitEntryItems.entryId, entryId),
+  );
+  const onKit = new Set(pieces);
+  const wanted = new Set(itemIds);
+  return {
+    added: [...new Set(itemIds.filter((itemId) => !onKit.has(itemId)))],
+    removed: pieces.filter((itemId) => !wanted.has(itemId)),
+    current: entry.audience,
+    audience:
+      audience === undefined
+        ? undefined
+        : await audienceAsChosen(database, userId, audience),
+  };
+}
+
+/**
+Whether the kit is already as asked: its pieces, and who sees it if the press says.
+*/
+function isNoChange({ added, removed, current, audience }: KitChange) {
+  const isAudienceKept = audience === undefined || audience === current;
+  return isAudienceKept && added.length + removed.length === 0;
 }
 
 function removedRows(
@@ -222,7 +280,7 @@ async function requireJoinable(
     );
   const joinable = new Set(rows.map((row) => row.id));
   if (itemIds.some((itemId) => !joinable.has(itemId))) {
-    throw new ForbiddenError(
+    throw new UnusablePieceError(
       "a kit may take only the runner's own pieces still in the closet",
     );
   }

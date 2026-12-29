@@ -2,8 +2,8 @@
  * The runs port over `/v1`, as each of the API's two callers has it
  * (design 395): a personal token reads the history, every page
  * (`/v1/runs`), and the app sends a workout and opens its run, picks a
- * kit, attaches it, judges it, opens it and puts photos on it. What a
- * caller cannot do goes to the in-process port.
+ * kit, attaches it, changes its pieces, judges it, opens it and puts photos
+ * on it. What a caller cannot do goes to the in-process port.
  */
 import {
   attempt,
@@ -173,6 +173,12 @@ export function appRuns(
           await write("/v1/kits", { runId, pieceIds }),
         );
         return { kitId: data.id };
+      }, refusalOf),
+    changePieces: (kitId, pieceIds) =>
+      attempt(async () => {
+        const { revision = 0 } = await kitAt(read, kitId);
+        const body = { pieceIds, revision };
+        await write(`/v1/kits/${kitId}/pieces`, body, "PUT");
       }, refusalOf),
     giveVerdict: (kitId, verdict, audience, flags = []) =>
       attempt(async () => {

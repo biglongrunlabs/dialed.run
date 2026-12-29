@@ -1,3 +1,4 @@
+import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { userProfiles } from "../../src/db/schema-core";
@@ -77,7 +78,8 @@ const STEPS: Readonly<Record<string, Step>> = {
         shown: held,
         typed,
         reason: "Offensive or sexual",
-        recordedAs: () => core().select().from(userProfiles).limit(0),
+        recordedAs: () =>
+          core().select().from(userProfiles).where(eq(userProfiles.userId, "")),
       },
       purge,
     );

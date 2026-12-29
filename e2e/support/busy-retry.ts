@@ -37,9 +37,8 @@ export function isLocked(error: unknown): boolean {
  * The server under test writes to the same local D1 file this process
  * seeds and reads, and a write it is still finishing (a notification it
  * records when a page opens, a session it touches) can hold SQLite's lock
- * at the moment a spec's statement runs. `workers: 1` in
- * playwright.config.ts keeps specs from contending with each other; it
- * cannot keep the server from contending with the spec.
+ * at the moment a statement runs. Under Playwright nothing needs this: each
+ * worker's statements go through its own server (`./server-storage`).
  *
  * Retrying is safe because it is one statement: D1 runs each one (and each
  * batch) in its own transaction, so a statement that lost the lock
