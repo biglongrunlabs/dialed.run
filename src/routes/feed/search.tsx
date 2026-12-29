@@ -9,24 +9,29 @@ import {
 } from "../../modules/feed/functions";
 import { requireSignedIn } from "../../modules/feed/client";
 import { BelledLayout } from "../../modules/notifications/components/BelledLayout";
-import { bellStateFn } from "../../modules/notifications/functions";
+import { withBell } from "../../modules/notifications/client";
+import {
+  bellStateFn,
+  viewerZoneFn,
+} from "../../modules/notifications/functions";
 
 export const Route = createFileRoute("/feed/search")({
   staticData: { title: "Find a runner" },
   beforeLoad: async ({ location }) => {
     requireSignedIn(await getSession(), location);
   },
-  loader: async () => ({ bell: await bellStateFn() }),
+  loader: async () => withBell(viewerZoneFn(), bellStateFn()),
   component: SearchPage,
 });
 
 function SearchPage() {
-  const { bell } = Route.useLoaderData();
+  const { data: viewer, bell } = Route.useLoaderData();
 
   return (
     <BelledLayout {...bell}>
       <RunnerSearch
         search={searchQuery}
+        viewer={viewer}
         follow={followAction}
         unfollow={unfollowAction}
       />
