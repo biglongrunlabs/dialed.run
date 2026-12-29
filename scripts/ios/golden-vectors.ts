@@ -70,6 +70,8 @@ import {
 } from "../../src/lib/dates";
 import { chipPlaceName, regionsAbbreviatedAs } from "../../src/lib/place-name";
 import { CALL_DAYS } from "../../src/modules/call/ask";
+import type { WordKey } from "../../src/modules/call/evidence/words";
+import { words } from "../../src/modules/call/evidence/words-data";
 import {
   clockWords,
   countedWords,
@@ -78,7 +80,6 @@ import {
   moreWords,
   pillWords,
   runnersWords,
-  SCREEN_WORDS,
   whenWords,
 } from "../../src/modules/call/screen/words";
 import { garmentTypeLabels } from "../../src/modules/closet/type-labels";
@@ -407,19 +408,41 @@ function closet(): Readonly<Record<string, readonly Vector[]>> {
 }
 
 /**
- * What the Call's screen words for itself. The rest of a Call is sentences
- * the API sends. `logRun` is the shell's word, and `pick` has no use where
- * the time picker is the system's. `noPlaceBody` needs to know the runner
- * has no place, which `GET /v1/call` does not say.
+ * The Call's words the app holds itself, by their key in the evidence table.
+ * The rest of a Call is sentences the API sends. `logRun` is the shell's word,
+ * and `pick` has no use where the time picker is the system's. `noPlaceBody`
+ * needs to know the runner has no place, which `GET /v1/call` does not say.
+ */
+const CALL_WORDS = [
+  "noForecast",
+  "noForecastBody",
+  "whyNot",
+  "noneCounted",
+  "whyNotOne",
+  "whyNotMany",
+  "coverage",
+  "noneYet",
+  "runnersTitle",
+  "title",
+  "effort",
+  "sheetTitle",
+  "day",
+  "time",
+  "now",
+  "usual",
+  "otherTime",
+  "todayOnly",
+  "showHour",
+] as const satisfies readonly WordKey[];
+
+/**
+ * What the Call's screen words for itself.
  */
 function call(): Readonly<Record<string, readonly Vector[]>> {
-  const elsewhere = new Set(["logRun", "noPlaceBody", "pick"]);
   const times = ["00:00", "04:00", "06:15", "11:45", "12:00", "13:05", "22:00"];
   const inUtc = [false, true];
   return {
-    words: Object.entries(SCREEN_WORDS)
-      .filter(([key]) => !elsewhere.has(key))
-      .map(([key, out]) => ({ key, out })),
+    words: CALL_WORDS.map((key) => ({ key, out: words[key].text })),
     dayWords: CALL_DAYS.map((day) => ({ day, out: DAY_WORDS[day] })),
     effortWords: effortSchema.options.map((effort) => ({
       effort,
