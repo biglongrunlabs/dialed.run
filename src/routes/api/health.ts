@@ -12,7 +12,7 @@ import { healthResponse } from "../../modules/ops/desk";
 export const Route = createFileRoute("/api/health")({
   server: {
     handlers: {
-      GET: async () => healthResponse((await optionalVerifiedUserId()) ?? ""),
+      GET: async () => healthResponse(() => optionalVerifiedUserId()),
     },
   },
 });

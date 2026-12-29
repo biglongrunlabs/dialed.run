@@ -8,6 +8,7 @@ import {
   sentryEnvironmentFor,
   workerTarget,
 } from "../../src/modules/ops/sentry/sentry";
+import { sentItems } from "./sent-items";
 
 /**
  * The error reporter, which is the one thing that must not fail.
@@ -208,24 +209,6 @@ function contextsOf(envelope: string): unknown {
     throw new Error(`no event with contexts in envelope: ${envelope}`);
   }
   return contexts;
-}
-
-/**
- * Every JSON line of every envelope the fetch spy was handed.
- */
-function sentItems(fetchSpy: { mock: { calls: unknown[][] } }): unknown[] {
-  return fetchSpy.mock.calls.flatMap((call) => {
-    const init = call[1];
-    const body =
-      typeof init === "object" && init !== null && "body" in init
-        ? init.body
-        : undefined;
-    const text = typeof body === "string" ? body : "";
-    return text
-      .split("\n")
-      .filter((line) => line.length > 0)
-      .map((line): unknown => JSON.parse(line));
-  });
 }
 
 function checkInIdOf(item: unknown): unknown {
