@@ -112,7 +112,7 @@ function ConditionsCell({
 }: Readonly<{ conditions: Conditions; units: Units }>): JSX.Element {
   if (conditions.source === "manual") {
     return (
-      <Mono step="sm" className="text-label">
+      <Mono step="sm" className="text-label desk:text-quiet">
         <Spoken
           {...setConditionsForms(conditions.tempC, conditions.sky, units.temp)}
         />

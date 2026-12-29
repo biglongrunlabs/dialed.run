@@ -177,6 +177,11 @@
       // from `golden-vectors.ts` so the ignore covers the rows and not the
       // code that reads them. Owner-approved 2026-12-29.
       "scripts/ios/call-word-sources.ts", // word table: rows and their types only, no behaviour
+      // The acceptance suite's behaviour catalog (#1039): one id and one
+      // line of text per behaviour, so it has the shape of any list of
+      // strings. Split from `behaviours.ts` so the ignore covers the list
+      // and not the tables and types beside it. Owner-approved 2026-12-25.
+      "acceptance/behaviours-data.ts", // behaviour catalog: id and text rows only, no behaviour
     ],
   },
 }

@@ -254,6 +254,14 @@
       "namespace_id": "1001",
       "simple": { "limit": 60, "period": 60 },
     },
+    // Owner-approved for design 420 (2026-12-23): the app's ceiling, 600
+    // requests a minute, keyed by the session's id after the gate. Its one
+    // reader is the same file, and 1002 is as unique as 1001.
+    {
+      "name": "API_LIMITER",
+      "namespace_id": "1002",
+      "simple": { "limit": 600, "period": 60 },
+    },
   ],
   // Matched against src/modules/ops/desk/crons.ts by the conformance test. A
   // schedule changed here and not there sends every firing to the `unknown`

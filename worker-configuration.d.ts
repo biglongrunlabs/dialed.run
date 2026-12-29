@@ -18,6 +18,7 @@ interface __BaseEnv_Env {
 	EXPORTS_QUEUE: Queue;
 	CF_VERSION_METADATA: WorkerVersionMetadata;
 	READ_API_LIMITER: RateLimit;
+	API_LIMITER: RateLimit;
 	BETTER_AUTH_SECRET: string;
 }
 declare namespace Cloudflare {

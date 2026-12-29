@@ -289,7 +289,7 @@ but runs still carry phone-made ids and idempotency keys.
 
 - **API-03**: #1708. `src/modules/auth/request-gates.ts` (`gatesFor(headers, side,
 terms?)`) and `src/modules/auth/require-user.ts`; the sessions branch adds the
-  API's callers, pinned by `test/architecture/request-gates.test.ts`.
+  API's callers, pinned by `test/architecture/request-gates.node.test.ts`.
 - **API-05a**: #1719 and #1872 (design 346). Built differently from the plan:
   three-way dispatch in `src/modules/api/dispatch.ts`, the host registry in
   `src/lib/api-origin.ts`, one `operations.ts` with `path`, `scheme`, `params`,

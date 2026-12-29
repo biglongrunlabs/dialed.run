@@ -1,6 +1,6 @@
 /**
  * The session port over `/v1` (design 395): the app's sign-in, its
- * session and its sign-out, holding the bearer sign-in answered.
+ * session and its two sign-outs, holding the bearer sign-in answered.
  */
 import { attempt, refused, type Refusal, type SessionPort } from "../../dsl";
 import {
@@ -41,9 +41,17 @@ function signedOutOf(error: unknown): Refusal | undefined {
 
 export function httpSession(
   transport: Transport,
-  { handle, email, password, address }: SignsIn,
+  signsIn: SignsIn,
 ): SessionPort {
+  const { handle, email, password, address } = signsIn;
   let bearer = "";
+
+  function end(path: string): ReturnType<SessionPort["signOut"]> {
+    return attempt(async () => {
+      apiSignedOutSchema().parse(await writer(transport, bearer)(path));
+    }, refusalOf);
+  }
+
   return {
     signIn: (which) =>
       attempt(async () => {
@@ -54,12 +62,9 @@ export function httpSession(
           address,
         });
       }, refusalOf),
-    signOut: () =>
-      attempt(async () => {
-        apiSignedOutSchema().parse(
-          await writer(transport, bearer)("/v1/auth/sign-out"),
-        );
-      }, refusalOf),
+    signOut: () => end("/v1/auth/sign-out"),
+    signOutEverywhere: () => end("/v1/auth/sign-out-everywhere"),
+    onAnotherDevice: () => httpSession(transport, signsIn),
     signedInAs: async () => {
       const asked = await attempt(async () => {
         const { user } = apiSessionViewSchema().parse(

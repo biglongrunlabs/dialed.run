@@ -72,10 +72,10 @@ A query as it arrives: each parameter once, or every value of a repeated one.
 */
 export type RawQuery = Readonly<Record<string, string | readonly string[]>>;
 
-export type Method = "GET" | "POST" | "DELETE";
+export type Method = "GET" | "POST" | "PUT" | "DELETE";
 
 /**
- * What makes a repeat of a `POST` safe (law 8b), which every one says:
+ * What makes a repeat of a write safe (law 8b), which every one says:
  *
  * - `header-key`: it creates a row, once per runner and `Idempotency-Key`.
  *   Its `run` is handed the key, and it answers 201 with `Location`, a
@@ -224,6 +224,10 @@ export interface TokenOperation extends Row {
 export interface SessionOperation extends Row {
   readonly scheme: "session";
   readonly gate: SessionGateName;
+  /**
+  Whether the row counts against its session's limit (design 420).
+  */
+  readonly isLimited: boolean;
   readonly response: z.ZodType;
   readonly handle: (
     input: OperationInput & InSession,
@@ -285,7 +289,7 @@ interface RowSpec<
   */
   readonly files?: readonly string[];
   /**
-  What makes a repeat safe, which a `POST` must say.
+  What makes a repeat safe, which a write must say.
   */
   readonly repeats?: Repeats;
 }
@@ -388,6 +392,10 @@ interface OpenSpec {
 
 interface SessionSpec extends OpenSpec {
   readonly gate: SessionGateName;
+  /**
+  A session past its limit may still make this request: for a row that ends one.
+  */
+  readonly skipsLimit?: true;
 }
 
 /**
@@ -820,6 +828,7 @@ export const sessionOperation = builderOf<
 >((row, common, handle) => ({
   ...common,
   gate: row.gate,
+  isLimited: row.skipsLimit !== true,
   scheme: "session",
   handle: ({ session, ...input }) => handle(input, { session }),
 }));

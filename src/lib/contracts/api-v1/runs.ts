@@ -280,16 +280,29 @@ function ownShape() {
 /**
  * A run under `shared_and_public`: what another signed-in runner sees of a
  * shared kit in the app. So no `title` (D-197), `effort` or `flag`;
- * `movingS` and `elevation` are always `null`; and `band` is never the
- * runner's own pick.
+ * `movingS` and `elevation` are a `public` run's alone (`isAsShown`); and
+ * `band` is never the runner's own pick.
  */
 function sharedShape() {
   return {
     ...runShape(z.strictObject(pieceShape())),
-    movingS: z.null(),
-    elevation: z.null(),
     band: bandShape(z.literal("observed")),
   };
+}
+
+/**
+ * Whether a run says no more than another runner sees of it: its moving
+ * time and climb are on the open web's kit page, so a `public` run may
+ * answer them (owner, 2026-12-21), and on no shared kit, so any other
+ * answers `null` for both.
+ */
+function isAsShown(
+  run: z.infer<z.ZodObject<ReturnType<typeof sharedShape>>>,
+): boolean {
+  return (
+    run.visibility === "public" ||
+    (run.movingS === null && run.elevation === null)
+  );
 }
 
 /**
@@ -299,7 +312,7 @@ function sharedShape() {
 export function runSchemas(names: ApiSchemaNames = apiSchemaNames()) {
   return namedByScope(names, "RunRecord", {
     everything: z.strictObject(ownShape()),
-    shared_and_public: z.strictObject(sharedShape()),
+    shared_and_public: z.strictObject(sharedShape()).refine(isAsShown),
   });
 }
 

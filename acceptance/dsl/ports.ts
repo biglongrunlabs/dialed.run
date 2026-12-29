@@ -99,6 +99,14 @@ export interface SessionPort {
   */
   signOut(): Promise<Result<void>>;
   /**
+  Ends every session of the runner's, on any device: this one too, and it keeps what it held as `signOut` does.
+  */
+  signOutEverywhere(): Promise<Result<void>>;
+  /**
+  The same runner on a device they have not signed in on yet.
+  */
+  onAnotherDevice(): SessionPort;
+  /**
   Whose session it is, by handle: none when signed out.
   */
   signedInAs(): Promise<string | undefined>;
@@ -205,6 +213,13 @@ export interface RunsPort {
     runId: string,
     pieceIds: readonly string[],
   ): Promise<Result<{ readonly kitId: string }>>;
+  /**
+  Change a kit to hold these pieces, whole (A2 over a logged kit).
+  */
+  changePieces(
+    kitId: string,
+    pieceIds: readonly string[],
+  ): Promise<Result<void>>;
   /**
   The verdict on the run a kit was worn on (A3), who sees it, and any piece flagged (A3b).
   */

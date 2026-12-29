@@ -14,7 +14,7 @@ import {
 import { apiSessionGate } from "../auth/api-sessions";
 import { captureException, captureReport } from "../ops/sentry";
 import { operations } from "./operation-table";
-import { isWithinReadLimit } from "./rate-limit";
+import { isWithinReadLimit, isWithinSessionLimit } from "./rate-limit";
 import type { ApiDeps } from "./serve";
 
 const isolate: { refusals?: RefusalMemory } = {};
@@ -35,6 +35,7 @@ export function apiDeps(now = nowSeconds()): ApiDeps {
         report: captureReport,
       }),
     withinLimit: (tokenId) => isWithinReadLimit(tokenId),
+    withinSessionLimit: (sessionId) => isWithinSessionLimit(sessionId),
     touch: (holder) => touchApiToken(primaryCoreDb(), holder, now),
     keepAlive: waitUntil,
     sessionGate: apiSessionGate,

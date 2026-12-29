@@ -78,13 +78,12 @@ import {
   leavingSearch,
 } from "./route-decisions";
 import { acceptTerms, termsPromptView } from "./terms/terms-acceptance";
-import { handleGate, ownAddressView } from "./ops";
+import { handleGate, ownAddressView, usernameOf } from "./ops";
 import { ownTheme, setOwnTheme } from "./theme";
 import {
   claimUsername,
   keepPlaceholder,
   renameNoticeOf,
-  usernameOf,
 } from "./handles/username";
 import {
   confirmEmail,
