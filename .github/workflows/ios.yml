@@ -221,16 +221,27 @@ jobs:
           done
           xcrun simctl delete "$udid"
           exit "$status"
-      # What the screens showed when a test failed. Anyone signed in to GitHub
-      # can download this, so it stays safe only while this job is given no
-      # secret and the screen tests run on stubbed data.
-      - name: Keep the screen tests' report
-        if: failure() && steps.tiers.outcome == 'failure'
+      # macOS writes a report when the app under test dies, or when it runs out
+      # of memory and ends something. Without one, a dead app only shows as
+      # every test it had begun failing at once (2026-12-29).
+      - name: Collect the crash reports
+        if: always() && (steps.tiers.outcome == 'failure' || steps.tiers.outcome == 'cancelled')
+        run: |
+          mkdir -p ios/.derived/results/crashes
+          find ~/Library/Logs/DiagnosticReports /Library/Logs/DiagnosticReports \
+            \( -name 'Dialed*' -o -name 'JetsamEvent*' \) -type f \
+            -exec cp {} ios/.derived/results/crashes/ \; 2>/dev/null || true
+          ls ios/.derived/results/crashes
+      # What the tests saw when one failed or the job ran out of its hour.
+      # Anyone signed in to GitHub can download this, so it stays safe only
+      # while this job is given no secret and the tests run on stubbed data.
+      - name: Keep the hosted and screen tests' reports
+        if: always() && (steps.tiers.outcome == 'failure' || steps.tiers.outcome == 'cancelled')
         uses: actions/upload-artifact@v7.0.2
         with:
           # The part and the attempt, since no two uploads can share a name.
           name: ios-screens-${{ matrix.part }}-${{ github.run_attempt }}
-          path: ios/.derived/results/Screens.xcresult
+          path: ios/.derived/results
           # `.derived` counts as a hidden folder.
           include-hidden-files: true
           if-no-files-found: warn
