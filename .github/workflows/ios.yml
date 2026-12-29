@@ -188,10 +188,16 @@ jobs:
           suites="$(ios/scripts/screen-part "$PART")"
           runtime="com.apple.CoreSimulator.SimRuntime.iOS-$(echo "$IOS_RUNTIME" | tr . -)"
           udid="$(xcrun simctl create ci-iphone com.apple.CoreSimulator.SimDeviceType.iPhone-17 "$runtime")"
+          # A new simulator runs some 200 processes of its own beside the
+          # tests. Most are left off, which took about 5 minutes off a part
+          # (2026-12-29). Before the first boot, which reads the list.
+          ios/scripts/quiet-simulator "$udid"
           # A new simulator ignores a test's switch to dark until simctl has
           # switched it once (#2194). A restart alone does not fix it.
           xcrun simctl boot "$udid"
           xcrun simctl bootstatus "$udid" >/dev/null
+          ios/scripts/quiet-simulator --check "$udid" \
+            || echo "::warning::The simulator runs all its services, so the tests are slower."
           xcrun simctl ui "$udid" appearance dark
           sleep 2
           xcrun simctl ui "$udid" appearance light
