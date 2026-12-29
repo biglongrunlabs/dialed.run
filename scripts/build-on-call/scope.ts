@@ -22,7 +22,7 @@
  */
 import ts from "typescript";
 
-import { unwrap } from "../../eslint/typed";
+import { isWrapper } from "../../eslint/typed";
 import { hasModifier } from "../diagrams/syntax";
 
 export interface Site {
@@ -98,6 +98,19 @@ function namesOf(source: ts.SourceFile): Names {
   return { local, project };
 }
 
+/**
+ * The expression inside its wrappers, as far as a cast. The lint rules'
+ * `unwrap` steps through a cast as well; here `as const` decides whether
+ * the value holds a mutant, so it has to be seen (#2440).
+ */
+export function unwrapToCast(expression: ts.Expression): ts.Expression {
+  let current = expression;
+  while (isWrapper(current) && !ts.isAsExpression(current)) {
+    current = current.expression;
+  }
+  return current;
+}
+
 function isConstType(type: ts.TypeNode): boolean {
   return (
     ts.isTypeReferenceNode(type) &&
@@ -153,8 +166,8 @@ function isPlainProperty(property: ts.ObjectLiteralElementLike): boolean {
  * arrays, objects and templates of them. What `as const` may wrap.
  */
 function isPlainData(expression: ts.Expression): boolean {
-  let at = unwrap(expression);
-  while (isConstAssertion(at)) at = unwrap(at.expression);
+  let at = unwrapToCast(expression);
+  while (isConstAssertion(at)) at = unwrapToCast(at.expression);
   if (isScalarLiteral(at) || isNameChain(at)) return true;
   if (ts.isPrefixUnaryExpression(at)) {
     return (
@@ -177,7 +190,7 @@ function isPlainData(expression: ts.Expression): boolean {
 }
 
 function isTable(expression: ts.Expression): boolean {
-  const at = unwrap(expression);
+  const at = unwrapToCast(expression);
   return ts.isArrayLiteralExpression(at) || ts.isObjectLiteralExpression(at);
 }
 
@@ -237,9 +250,9 @@ const WHAT = new Map<ts.SyntaxKind, string>([
  * else. An `as const` stays, since what it wraps holds no mutant.
  */
 function uncast(expression: ts.Expression): ts.Expression {
-  let at = unwrap(expression);
+  let at = unwrapToCast(expression);
   while (ts.isAsExpression(at) && !isConstType(at.type)) {
-    at = unwrap(at.expression);
+    at = unwrapToCast(at.expression);
   }
   return at;
 }
