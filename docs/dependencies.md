@@ -148,6 +148,9 @@ dependency lists, so it needs the `owner-approved` label.
 - `@tailwindcss/typography` › `postcss-selector-parser`: the typography
   plugin pins 6.0.10 exactly at its latest release; this moves it to the
   current 6.1 patch (design 337). The built CSS is byte-identical.
+- `domutils`: `html-to-text` and `@hedgedoc/html-to-react` bring
+  `htmlparser2` versions that ask for 3.x; one 4.1.2 copy for every
+  dependent. It can be removed once those two accept 4.x.
 - `miniflare` › `sharp`: the alpha miniflare that
   `@cloudflare/vitest-pool-workers` holds pins an exact sharp; this takes
   it to the version the current miniflare already uses (design 337).
