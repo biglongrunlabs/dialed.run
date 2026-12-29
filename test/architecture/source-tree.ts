@@ -182,15 +182,97 @@ export function wordsIn(file: ts.SourceFile): string[] {
 }
 
 /**
+What a cast, a `!` or a parenthesis is written round.
+*/
+export function unwrapped(expression: ts.Expression): ts.Expression {
+  return ts.isParenthesizedExpression(expression) ||
+    ts.isAsExpression(expression) ||
+    ts.isSatisfiesExpression(expression) ||
+    ts.isNonNullExpression(expression)
+    ? unwrapped(expression.expression)
+    : expression;
+}
+
+/**
 The last name of what is read or called: `insert` of `db.insert`.
 */
-export function lastNameOf(expression: ts.Expression): string | undefined {
+export function lastNameOf(written: ts.Expression): string | undefined {
+  const expression = unwrapped(written);
   if (ts.isIdentifier(expression)) return expression.text;
   if (ts.isPropertyAccessExpression(expression)) return expression.name.text;
   return ts.isElementAccessExpression(expression) &&
     ts.isStringLiteralLike(expression.argumentExpression)
     ? expression.argumentExpression.text
     : undefined;
+}
+
+/**
+A member read off something, and the last name of what it is read off.
+*/
+export interface MemberRead {
+  readonly name: string;
+  /**
+  `""` when it has no name (`(await load()).a`); undefined when the code
+  does not say (`({ a }) => a`).
+  */
+  readonly of: string | undefined;
+}
+
+function textOf(name: ts.PropertyName | ts.BindingName): string {
+  return ts.isIdentifier(name) || ts.isStringLiteralLike(name)
+    ? name.text
+    : name.getText();
+}
+
+/**
+What an object pattern is matched against: its default, or what it is given.
+*/
+function sourceOf(
+  node: ts.VariableDeclaration | ts.ParameterDeclaration | ts.BindingElement,
+): string | undefined {
+  if (node.initializer !== undefined) return lastNameOf(node.initializer) ?? "";
+  return ts.isBindingElement(node) && node.propertyName !== undefined
+    ? textOf(node.propertyName)
+    : undefined;
+}
+
+/**
+ * The members a node reads, however it is written: `a.b`, `a["b"]`, and
+ * `{ b } = a` as a variable, a parameter's default, a pattern inside
+ * another, or an assignment.
+ */
+export function membersReadAt(node: ts.Node): MemberRead[] {
+  if (
+    ts.isPropertyAccessExpression(node) ||
+    ts.isElementAccessExpression(node)
+  ) {
+    const name = lastNameOf(node);
+    const of = lastNameOf(node.expression) ?? "";
+    return name === undefined ? [] : [{ name, of }];
+  }
+  if (
+    (ts.isVariableDeclaration(node) ||
+      ts.isParameter(node) ||
+      ts.isBindingElement(node)) &&
+    ts.isObjectBindingPattern(node.name)
+  ) {
+    const of = sourceOf(node);
+    return node.name.elements.map(({ name, propertyName }) => ({
+      name: textOf(propertyName ?? name),
+      of,
+    }));
+  }
+  if (
+    ts.isBinaryExpression(node) &&
+    node.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
+    ts.isObjectLiteralExpression(node.left)
+  ) {
+    const of = lastNameOf(node.right) ?? "";
+    return node.left.properties.flatMap(({ name }) =>
+      name === undefined ? [] : { name: textOf(name), of },
+    );
+  }
+  return [];
 }
 
 /**
@@ -227,15 +309,26 @@ export function namesHolding(file: ts.SourceFile, name: string): Set<string> {
 }
 
 /**
- * Whether a node runs when its file loads: no function holds it, and it is
- * not a field each instance builds.
+Whether a function is called where it is written: `(() => …)()`.
+*/
+function isCalledInPlace(node: ts.Node): boolean {
+  const { parent } = node;
+  return ts.isParenthesizedExpression(parent)
+    ? isCalledInPlace(parent)
+    : ts.isCallExpression(parent) && parent.expression === node;
+}
+
+/**
+ * Whether a node runs when its file loads: no function holds it, bar one
+ * called in place, and it is not a field each instance builds.
  */
 export function isRunAtLoad(node: ts.Node): boolean {
+  if (ts.isSourceFile(node)) return true;
   const isDeferred =
-    ts.isFunctionLike(node) ||
+    (ts.isFunctionLike(node) && !isCalledInPlace(node)) ||
     (ts.isPropertyDeclaration(node) &&
       !hasModifier(node, ts.SyntaxKind.StaticKeyword));
-  return !isDeferred && (ts.isSourceFile(node) || isRunAtLoad(node.parent));
+  return !isDeferred && isRunAtLoad(node.parent);
 }
 
 export class SourceTree {

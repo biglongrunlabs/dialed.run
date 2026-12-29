@@ -68,13 +68,23 @@ name and text in a file's code (`wordsIn`), the names a thing goes by
 | `lint-tests-outside-stryker`     | `eslint["lintText"]`, and a test that lints through a helper                                            |
 | `fetch-sinks`                    | `globalThis?.fetch`, and a receipt that is not a plain variable                                         |
 
+**What every converted test holds to**, here and in the later groups: an empty
+scan fails (tried: all twelve fail), and each form the old text rule caught is
+still caught, kept as a planted case where it was nearly lost.
+
+Mutation testing never runs these tests. Stryker asks Vitest for the tests
+related to the file it rewrites, by import, and a test that reads `src/` from
+disk imports none of it. Asked for the tests related to every file in `src/`,
+Vitest answers with 634 files and none of these. So no check here allows for a
+rewritten file.
+
 Half of `client-bundle` had nothing left to find: it looked for `XMLParser`,
 from a package the app no longer uses. The rule is now about any package.
 Two of the four `one-owner-rules` rows only look for a name, where text missed
 nothing; they moved with the file.
 
-Left: `d1-access` (named in an owner's config), and `api-thrown` and
-`system-account`, whose lists the iOS API branch probably adds to.
+Left: `d1-access` (named in an owner's config), `system-account`, which the
+iOS API branch changes, and `api-thrown`, which follows with it.
 `server-fn-path-reader` stays text: it looks for a word in a string.
 
 ## Leaving the Workers runtime

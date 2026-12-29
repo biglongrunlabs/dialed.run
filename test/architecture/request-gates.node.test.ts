@@ -2,7 +2,7 @@ import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
 import { pickNodes } from "../../scripts/diagrams/syntax";
-import { appTree, SourceTree } from "./source-tree";
+import { appTree, SourceTree, wordsIn } from "./source-tree";
 
 /**
  * **`gatesFor` has two production callers** (designs 346 and 370).
@@ -19,6 +19,9 @@ import { appTree, SourceTree } from "./source-tree";
  * through every gate.
  */
 const DECLARED_IN = "src/modules/auth/request-gates.ts";
+const GATE = "src/modules/auth/api-sessions/gate.ts";
+const REQUIRE_USER = "src/modules/auth/require-user.ts";
+const SIDES = [GATE, REQUIRE_USER];
 const BUILDER = "gatesFor";
 
 /**
@@ -65,21 +68,33 @@ function gatesIn(tree: SourceTree): { path: string; given: string }[] {
     .toSorted((a, b) => a.path.localeCompare(b.path));
 }
 
+/**
+Every file that writes the name in code, an import of it included.
+*/
+function namingIn(tree: SourceTree): string[] {
+  return tree
+    .naming(BUILDER)
+    .filter((file) => wordsIn(file).includes(BUILDER))
+    .map((file) => file.fileName)
+    .filter((path) => path !== DECLARED_IN)
+    .toSorted((a, b) => a.localeCompare(b));
+}
+
 describe("gatesFor", () => {
   it("is used once a side in src, each over its own headers and session, and the published terms", () => {
     const app = appTree();
-    const sides = [
+    // Both sides are in the answer, so an empty scan fails.
+    expect(gatesIn(app)).toStrictEqual([
       {
-        path: "src/modules/auth/api-sessions/gate.ts",
+        path: GATE,
         given: "() => presented, side()",
       },
       {
-        path: "src/modules/auth/require-user.ts",
+        path: REQUIRE_USER,
         given: "getRequestHeaders, { session: requestSession, auth }",
       },
-      // Stryker's rewrite of a file hides it from the scan.
-    ].filter(({ path }) => app.paths.includes(path));
-    expect(gatesIn(app)).toStrictEqual(sides);
+    ]);
+    expect(namingIn(app)).toStrictEqual(SIDES);
   });
 
   it.each([
@@ -120,11 +135,14 @@ describe("gatesFor", () => {
     ]);
   });
 
-  it("leaves an import and a comment alone", () => {
+  it("sees a file that only imports it, and leaves a comment alone", () => {
+    const at = "src/modules/feed/gates.ts";
     const tree = new SourceTree({
-      "src/modules/feed/gates.ts":
-        'import { gatesFor } from "../auth/request-gates";\n// gatesFor(a, b)',
+      [at]: 'import { gatesFor } from "../auth/request-gates";\n// gatesFor(a, b)',
     });
     expect(gatesIn(tree)).toStrictEqual([]);
+    expect(namingIn(tree)).toStrictEqual([at]);
+    const comment = new SourceTree({ [at]: "// gatesFor(a, b)" });
+    expect(namingIn(comment)).toStrictEqual([]);
   });
 });

@@ -11,8 +11,6 @@
  * It reads names, so a rule restated under another name passes. A table is
  * followed through an import's other name and drizzle's `alias`.
  */
-import { globSync } from "node:fs";
-
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
@@ -20,8 +18,10 @@ import { pickNodes } from "../../scripts/diagrams/syntax";
 import {
   appTree,
   lastNameOf,
+  membersReadAt,
   namesHolding,
   SourceTree,
+  unwrapped,
   wordsIn,
 } from "./source-tree";
 
@@ -31,21 +31,36 @@ type Writes = (file: ts.SourceFile) => boolean;
 A rule whose names are its own: a file that says one writes the rule.
 */
 function saysAnyOf(...names: readonly string[]): Writes {
-  return (file) => wordsIn(file).some((word) => names.includes(word));
+  const name = new RegExp(String.raw`\b(?:${names.join("|")})\b`, "u");
+  return (file) => wordsIn(file).some((word) => name.test(word));
+}
+
+/**
+The name a node gives a value: a variable, a field, an enum's member, a
+function, a default, or one assigned to.
+*/
+function givesValueTo(node: ts.Node): string | undefined {
+  if (
+    ts.isBinaryExpression(node) &&
+    node.operatorToken.kind === ts.SyntaxKind.EqualsToken
+  ) {
+    return lastNameOf(node.left);
+  }
+  return ts.isVariableDeclaration(node) ||
+    ts.isPropertyDeclaration(node) ||
+    ts.isEnumMember(node) ||
+    ts.isFunctionDeclaration(node) ||
+    ((ts.isBindingElement(node) || ts.isParameter(node)) &&
+      node.initializer !== undefined)
+    ? node.name?.getText()
+    : undefined;
 }
 
 /**
 A constant declared, with or without its type.
 */
 function declares(name: string): Writes {
-  return (file) =>
-    pickNodes(
-      file,
-      (node) =>
-        ((ts.isVariableDeclaration(node) || ts.isFunctionDeclaration(node)) &&
-          node.name?.getText() === name) ||
-        undefined,
-    ).length > 0;
+  return (file) => pickNodes(file, givesValueTo).includes(name);
 }
 
 const COMPARISONS = new Set(["eq", "ne", "inArray", "notInArray"]);
@@ -61,10 +76,9 @@ function compares(table: string, column: string): Writes {
       [...COMPARISONS].flatMap((name) => [...namesHolding(file, name)]),
     );
     const isColumn = (value: ts.Expression): boolean =>
-      (ts.isPropertyAccessExpression(value) ||
-        ts.isElementAccessExpression(value)) &&
-      lastNameOf(value) === column &&
-      tables.has(lastNameOf(value.expression) ?? "");
+      membersReadAt(unwrapped(value)).some(
+        (read) => read.name === column && tables.has(read.of ?? ""),
+      );
     const isCompared = (node: ts.Node): boolean =>
       (ts.isTemplateSpan(node) && isColumn(node.expression)) ||
       (ts.isCallExpression(node) &&
@@ -147,6 +161,10 @@ const RULES: readonly OneOwnerRule[] = [
     finds: [
       "const HISTORY_LIMIT = 200;",
       "export const HISTORY_LIMIT: number = 200;",
+      "class History { static HISTORY_LIMIT = 200; }",
+      "enum Limits { HISTORY_LIMIT = 200 }",
+      "HISTORY_LIMIT = 200;",
+      "function read(HISTORY_LIMIT = 200) {}",
     ],
     leaves: [".limit(HISTORY_LIMIT)", "const HISTORY_LIMITS = 3;"],
   },
@@ -165,6 +183,7 @@ const RULES: readonly OneOwnerRule[] = [
       "ne(\n  entryPhotos.screenStatus,\n  heldPhotoStatus,\n)",
       "sql`${entryPhotos.screenStatus} = ${status}`",
       "eq(status, entryPhotos.screenStatus)",
+      "eq(entryPhotos.screenStatus as Status, status)",
       'const shown = alias(entryPhotos, "shown");\neq(shown.screenStatus, status);',
       'import { entryPhotos as photos } from "../db";\neq(photos.screenStatus, status);',
       'import { eq as is } from "drizzle-orm";\nis(entryPhotos.screenStatus, status);',
@@ -189,11 +208,6 @@ function writersIn(
 }
 
 const app = appTree();
-// Stryker's rewrite of a file hides it from the scan, so a reason is only
-// stale when its files are there to be read.
-const read = new Set(app.paths);
-const hidden = globSync("src/**/*.{ts,tsx}").filter((path) => !read.has(path));
-
 describe.each(RULES)("$rule", ({ instead, allowed, ...rule }) => {
   it("is written only where it has a reason to be", () => {
     const writers = writersIn(app, rule);
@@ -202,12 +216,9 @@ describe.each(RULES)("$rule", ({ instead, allowed, ...rule }) => {
       writers.filter((path) => entries.every((e) => !isCovered(e, path))),
       `use ${instead}`,
     ).toEqual([]);
+    // Every row has a reason that is needed, so an empty scan fails.
     expect(
-      entries.filter(
-        (e) =>
-          hidden.every((path) => !isCovered(e, path)) &&
-          writers.every((path) => !isCovered(e, path)),
-      ),
+      entries.filter((e) => writers.every((path) => !isCovered(e, path))),
       "nothing here needs this reason any more",
     ).toEqual([]);
   });

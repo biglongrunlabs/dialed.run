@@ -216,8 +216,7 @@ function runnersReaching(declarations: readonly Declared[]): string[] {
 }
 
 describe("every runner write's purge is the counted one", () => {
-  const app = appTree();
-  const declarations = declarationsIn(app);
+  const declarations = declarationsIn(appTree());
 
   it("finds the server functions it checks", () => {
     // A scan that found nothing would pass everything below.
@@ -235,12 +234,8 @@ describe("every runner write's purge is the counted one", () => {
 
   it("the uncounted purge is named only where a row here says why", () => {
     // Never by a runner's server function: no row here is one.
-    const rows = Object.keys(UNCOUNTED)
-      // Stryker's rewrite of a file hides it from the scan.
-      .filter((name) =>
-        app.paths.includes(`src/modules/${name.split(" ", 1)[0] ?? ""}`),
-      )
-      .toSorted((a, b) => a.localeCompare(b));
+    // Every row is in the answer, so an empty scan fails.
+    const rows = Object.keys(UNCOUNTED).toSorted((a, b) => a.localeCompare(b));
     expect(namingUncounted(declarations)).toStrictEqual(rows);
   });
 

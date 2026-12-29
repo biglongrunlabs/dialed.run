@@ -41,7 +41,12 @@ import {
   type SinkCall,
 } from "../../eslint/fetch-sinks-data";
 import { parse, pickNodes } from "../../scripts/diagrams/syntax";
-import { lastNameOf, namesHolding, takenBy } from "./source-tree";
+import {
+  lastNameOf,
+  membersReadAt,
+  namesHolding,
+  takenBy,
+} from "./source-tree";
 import { withoutComments } from "./source-text";
 
 const RULE = "no-restricted-globals";
@@ -72,31 +77,22 @@ function globalFetchUses(code: string): number {
 
 const GLOBALS = new Set(["globalThis", "self", "window"]);
 
-function isGlobalObject(value: ts.Expression | undefined): boolean {
-  if (value === undefined) return false;
-  return ts.isParenthesizedExpression(value) ||
-    ts.isAsExpression(value) ||
-    ts.isNonNullExpression(value)
-    ? isGlobalObject(value.expression)
-    : ts.isIdentifier(value) && GLOBALS.has(value.text);
-}
-
 /**
  * `fetch` reached as a property of the global object, which no scope
  * sees: `globalThis.fetch`, `self["fetch"]` with the name written as a
- * string, or `const { fetch: f } = window`.
+ * string, `window.self.fetch`, and `{ fetch: f } = window` as a variable,
+ * a parameter's default or an assignment. In a type, `typeof
+ * globalThis.fetch` counts too: a value of it is a fetch.
  */
 function isGlobalReach(node: ts.Node): boolean {
-  return ts.isPropertyAccessExpression(node) ||
-    ts.isElementAccessExpression(node)
-    ? lastNameOf(node) === "fetch" && isGlobalObject(node.expression)
-    : ts.isVariableDeclaration(node) &&
-        ts.isObjectBindingPattern(node.name) &&
-        isGlobalObject(node.initializer) &&
-        node.name.elements.some(
-          ({ name, propertyName }) =>
-            (propertyName ?? name).getText() === "fetch",
-        );
+  if (ts.isQualifiedName(node)) {
+    const { left, right } = node;
+    const of = ts.isIdentifier(left) ? left : left.right;
+    return right.text === "fetch" && GLOBALS.has(of.text);
+  }
+  return membersReadAt(node).some(
+    ({ name, of = "" }) => name === "fetch" && GLOBALS.has(of),
+  );
 }
 
 function doesReachThroughGlobal(source: string): boolean {
@@ -502,24 +498,36 @@ describe("ESLint's fetch rule", () => {
     );
   });
 
-  it("would catch fetch through the global object", () => {
-    expect(doesReachThroughGlobal("globalThis.fetch(url)")).toBe(true);
-    expect(doesReachThroughGlobal("window . fetch")).toBe(true);
-    expect(doesReachThroughGlobal('self["fetch"](url)')).toBe(true);
-    expect(doesReachThroughGlobal("globalThis?.fetch(url)")).toBe(true);
-    expect(doesReachThroughGlobal("(globalThis as Deps).fetch(url)")).toBe(
-      true,
-    );
-    expect(doesReachThroughGlobal("`${await self.fetch(url)}`")).toBe(true);
-    expect(doesReachThroughGlobal("globalThis.crypto")).toBe(false);
-    expect(doesReachThroughGlobal("const { fetch: f } = globalThis;")).toBe(
-      true,
-    );
-    expect(doesReachThroughGlobal("const { fetch } = window.deps;")).toBe(
-      false,
-    );
-    expect(doesReachThroughGlobal("window[reach]")).toBe(false);
-    expect(doesReachThroughGlobal('const m = "globalThis.fetch";')).toBe(false);
+  it.each([
+    "globalThis.fetch(url)",
+    "window . fetch",
+    'self["fetch"](url)',
+    "globalThis?.fetch(url)",
+    "(globalThis as Deps).fetch(url)",
+    "`${await self.fetch(url)}`",
+    "window.self.fetch(url)",
+    "globalThis.window.fetch(url)",
+    "const { fetch: f } = globalThis;",
+    "const { window: { fetch } } = globalThis;",
+    "({ fetch: go } = globalThis);",
+    "({ fetch } = window);",
+    "function f({ fetch } = globalThis) {}",
+    "const f = ({ fetch: go } = self) => go(url);",
+    "const { deps: { fetch } = globalThis } = options;",
+    "type Go = typeof globalThis.fetch;",
+  ])("would catch fetch through the global object: %s", (source) => {
+    expect(doesReachThroughGlobal(source)).toBe(true);
+  });
+
+  it.each([
+    "globalThis.crypto",
+    "const { fetch } = window.deps;",
+    "function f({ fetch }) {}",
+    "({ fetch: go } = deps);",
+    "window[reach]",
+    'const m = "globalThis.fetch";',
+  ])("does not count: %s", (source) => {
+    expect(doesReachThroughGlobal(source)).toBe(false);
   });
 
   it("would find a receipt spent however the call is written", () => {

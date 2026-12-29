@@ -56,11 +56,10 @@ function usesIn(tree: SourceTree): { path: string; isStore: boolean }[] {
 
 describe("the STATIC bucket", () => {
   it("is named in code by the card renderer alone, once, as the loader's read-only store", () => {
-    const app = appTree();
-    // Stryker's rewrite of the renderer hides it from the scan.
-    expect(usesIn(app)).toStrictEqual(
-      app.paths.includes(RENDERER) ? [{ path: RENDERER, isStore: true }] : [],
-    );
+    // The one use is in the answer, so an empty scan fails.
+    expect(usesIn(appTree())).toStrictEqual([
+      { path: RENDERER, isStore: true },
+    ]);
   });
 
   it.each([

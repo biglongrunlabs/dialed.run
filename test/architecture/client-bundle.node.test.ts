@@ -184,10 +184,7 @@ describe("the client bundle carries no server-only code", () => {
     // constant and one empty error class, holding the Garmin SDK in the
     // browser.
     expect(doesReachImports(app)).toBe(false);
-    // Stryker's rewrite of the file hides it from the scan.
-    expect(takenByInputs(app).includes(LIMITS)).toBe(
-      app.paths.includes(INPUTS),
-    );
+    expect(takenByInputs(app)).toContain(LIMITS);
   });
 
   it.each([
@@ -231,6 +228,7 @@ describe("the client bundle carries no server-only code", () => {
     "export const parser = sax.parser(true);",
     "const all = { xml: sax.parser(true) };",
     "class Reader { static parser = new Decoder(bytes); }",
+    "const parser = (() => new Decoder(bytes))();",
     "sax.parser(true);",
   ])("sees a parser started at module scope: %s", (source) => {
     const at = `${PARSERS}planted.ts`;

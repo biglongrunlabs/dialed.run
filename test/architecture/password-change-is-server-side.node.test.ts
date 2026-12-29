@@ -2,7 +2,7 @@ import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
 import { pickNodes } from "../../scripts/diagrams/syntax";
-import { appTree, lastNameOf, SourceTree } from "./source-tree";
+import { appTree, membersReadAt, SourceTree } from "./source-tree";
 
 /**
  * Change password goes through the server (register R-124, D-98), where the
@@ -20,27 +20,12 @@ import { appTree, lastNameOf, SourceTree } from "./source-tree";
  */
 const CHANGE = "changePassword";
 
-function isServerApi(value: ts.Expression | undefined): boolean {
-  return value !== undefined && lastNameOf(value) === "api";
-}
-
 /**
 Whether a node reads `changePassword` off anything but `auth.api`.
 */
 function isClientChange(node: ts.Node): boolean {
-  if (
-    ts.isPropertyAccessExpression(node) ||
-    ts.isElementAccessExpression(node)
-  ) {
-    return lastNameOf(node) === CHANGE && !isServerApi(node.expression);
-  }
-  if (!ts.isVariableDeclaration(node)) return false;
-  return (
-    ts.isObjectBindingPattern(node.name) &&
-    node.name.elements.some(
-      ({ name, propertyName }) => (propertyName ?? name).getText() === CHANGE,
-    ) &&
-    !isServerApi(node.initializer)
+  return membersReadAt(node).some(
+    ({ name, of }) => name === CHANGE && of !== undefined && of !== "api",
   );
 }
 
@@ -68,6 +53,9 @@ describe("Change password is the server's (R-124)", () => {
     "const { changePassword } = await loadAuthClient();",
     "const { changePassword: change } = authClient;",
     'await authClient["changePassword"](input);',
+    'const { authClient: { changePassword } } = await import("./auth-client");',
+    "({ changePassword } = authClient);",
+    "function change({ changePassword } = authClient) {}",
   ])("would catch %j", (source) => {
     const tree = new SourceTree({ "src/planted.ts": source });
     expect(callersIn(tree)).toStrictEqual(["src/planted.ts"]);
@@ -76,6 +64,7 @@ describe("Change password is the server's (R-124)", () => {
   it.each([
     "await auth.api.changePassword({ body, headers });",
     "const { changePassword } = auth.api;",
+    "function Form({ changePassword }: Props) {}",
     "// authClient.changePassword skips the count",
     "interface Api { readonly changePassword: () => Promise<void>; }",
     "schema: changePasswordSchema(),",

@@ -9,30 +9,19 @@
  */
 import { readFileSync } from "node:fs";
 
-import ts from "typescript";
+import type ts from "typescript";
 import { describe, expect, it } from "vitest";
 
 import { pickNodes } from "../../scripts/diagrams/syntax";
-import { lastNameOf, SourceTree, takenBy, treeOf } from "./source-tree";
+import { membersReadAt, SourceTree, takenBy, treeOf } from "./source-tree";
 
 const LINTS = new Set(["lintText", "lintFiles"]);
 const LEFT_OUT = /^test\/(?:eslint|lint)\//u;
 
-/**
-What a node reads off something: `eslint.lintText`, `{ lintText }`.
-*/
-function memberReadAt(node: ts.Node): string | undefined {
-  if (ts.isBindingElement(node)) {
-    return (node.propertyName ?? node.name).getText();
-  }
-  return ts.isPropertyAccessExpression(node) ||
-    ts.isElementAccessExpression(node)
-    ? lastNameOf(node)
-    : undefined;
-}
-
 function doesLint(file: ts.SourceFile): boolean {
-  return pickNodes(file, memberReadAt).some((name) => LINTS.has(name));
+  return pickNodes(file, membersReadAt)
+    .flat()
+    .some(({ name }) => LINTS.has(name));
 }
 
 function moduleOf(at: string): string {
