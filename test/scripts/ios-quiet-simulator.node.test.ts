@@ -14,6 +14,8 @@ import path from "node:path";
 
 import { describe, expect, it, onTestFinished } from "vitest";
 
+import { withoutGitEnv } from "./git-env";
+
 const LIST = "ios/scripts/lib/simulator-services-off.txt";
 const WORKFLOW = ".github/workflows/ios.yml";
 
@@ -30,7 +32,7 @@ function quiet(...args: readonly string[]) {
     ["ios/scripts/quiet-simulator", ...args],
     {
       encoding: "utf8",
-      env: { ...process.env, SIM_STATE_DIR: state },
+      env: { ...withoutGitEnv(process.env), SIM_STATE_DIR: state },
       timeout: 60_000,
       killSignal: "SIGKILL",
     },
