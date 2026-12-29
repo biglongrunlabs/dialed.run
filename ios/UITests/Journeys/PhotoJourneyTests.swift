@@ -21,7 +21,9 @@ final class PhotoJourneyTests: XCTestCase {
     page.button("Choose from Library").tap()
     let photo = page.firstLibraryPhoto
     XCTAssertTrue(photo.waitForExistence(timeout: 30), "the library")
-    photo.tap()
+    // Apple draws the picker in another process, where XCTest finds a photo but
+    // never calls it hittable. So the tap goes to where the photo is.
+    photo.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
     addThePiece(page)
   }
 
@@ -59,7 +61,7 @@ final class PhotoJourneyTests: XCTestCase {
     page.field("Paste a product link").tap()
     app.typeText(link)
     page.button("Continue").tap()
-    let name = page.field("Model / name")
+    let name = page.field("Model / name, From link")
     XCTAssertTrue(name.waitForExistence(timeout: 20), "the form")
     let filled = expectation(for: NSPredicate(format: "value == %@", "Merino half-zip"), evaluatedWith: name)
     await fulfillment(of: [filled], timeout: 30)

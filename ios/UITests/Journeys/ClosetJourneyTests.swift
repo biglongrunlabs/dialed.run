@@ -28,7 +28,7 @@ final class ClosetJourneyTests: XCTestCase {
     page.field("Paste a product link").tap()
     page.app.typeText(link)
     page.button("Continue").tap()
-    let name = page.field("Model / name")
+    let name = page.field("Model / name, From link")
     XCTAssertTrue(name.waitForExistence(timeout: 20), "the form")
     let filled = expectation(for: NSPredicate(format: "value == %@", "Merino half-zip"), evaluatedWith: name)
     await fulfillment(of: [filled], timeout: 30)

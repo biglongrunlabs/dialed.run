@@ -47,8 +47,38 @@ struct PhotoPipelineTests {
     #expect(pixels.main(1400, 1900) == .green)
   }
 
+  /// Every way a file can say its picture is turned or mirrored.
+  @Test(arguments: [UTType.heic, .jpeg, .png], Turn.all)
+  private func `a turned photo is turned upright`(type: UTType, turn: Turn) async throws {
+    let file = try Picture.file(Picture.card(width: 800, height: 600), as: type, mark: turn.mark)
+    let pixels = try await Pixels(open(file).finished().jpeg)
+    #expect(pixels.width == (turn.isOnItsSide ? 600 : 800))
+    #expect(pixels.height == (turn.isOnItsSide ? 800 : 600))
+    let right = pixels.width - 100
+    let bottom = pixels.height - 100
+    let corners = [
+      pixels.main(100, 100), pixels.main(right, 100), pixels.main(100, bottom), pixels.main(right, bottom)
+    ]
+    #expect(corners == turn.corners)
+  }
+
+  /// iOS reads what it can of a file that was cut off. What it reads is what
+  /// the runner is shown, and still says nothing about where it was taken.
+  @Test(arguments: [UTType.heic, .jpeg, .png], [0.02, 0.5])
+  func `a file that was cut off is refused, or shown as far as it goes`(type: UTType, part: Double) async throws {
+    let file = try Picture.file(Picture.card(width: 800, height: 600), as: type)
+    do {
+      let sent = try await open(file.prefix(Int(Double(file.count) * part))).finished()
+      let after = try Picture.properties(of: sent.jpeg)
+      #expect(after[kCGImagePropertyGPSDictionary] == nil)
+      #expect(after[kCGImagePropertyExifDictionary] == nil)
+    } catch {
+      #expect(error as? PhotoFailure == .unreadable)
+    }
+  }
+
   @Test func `a covered spot is blocks, where it was tapped and nowhere else`() async throws {
-    let file = try Picture.file(Picture.stripes(width: 1000, height: 600), as: .png, turned: false)
+    let file = try Picture.file(Picture.stripes(width: 1000, height: 600), as: .png, mark: 1)
     var draft = try await open(file)
     #expect(try await Pixels(draft.finished().jpeg).contrast(200, 100) > 150)
 
@@ -64,7 +94,7 @@ struct PhotoPipelineTests {
   }
 
   @Test func `every part is looked at, and no one is found in stripes`() async throws {
-    let file = try Picture.file(Picture.stripes(width: 1000, height: 600), as: .png, turned: false)
+    let file = try Picture.file(Picture.stripes(width: 1000, height: 600), as: .png, mark: 1)
     #expect(try await open(file).search == .found(0))
   }
 
@@ -76,7 +106,7 @@ struct PhotoPipelineTests {
   ])
   func `a face is covered where it is`(photo: CGSize, place: CGRect) async throws {
     let drawn = try Picture.face(at: place, on: photo)
-    let draft = try await open(Picture.file(drawn, as: .png, turned: false))
+    let draft = try await open(Picture.file(drawn, as: .png, mark: 1))
     #expect(draft.search == .found(1))
     for spot in DrawnFace.features(of: place) {
       let region = try #require(draft.marks.marks.first?.region)
@@ -106,9 +136,10 @@ struct PhotoPipelineTests {
   }
 
   @MainActor
-  @Test func `the simulator has no camera, and says so`() async {
-    #expect(!SystemCamera().isPresent)
-    guard case .closed = await SystemCamera().takePhoto() else {
+  @Test func `a phone with no camera says so, and asks for nothing`() async {
+    let camera = SystemCamera { false }
+    #expect(!camera.isPresent)
+    guard case .closed = await camera.takePhoto() else {
       Issue.record("it answered with something else")
       return
     }
@@ -167,11 +198,11 @@ private enum Picture {
   }
 
   /// A file that says where, when and with what it was taken.
-  static func file(_ image: CGImage, as type: UTType, turned: Bool = true) throws -> Data {
+  static func file(_ image: CGImage, as type: UTType, mark: Int = 6) throws -> Data {
     let data = NSMutableData()
     let target = try #require(CGImageDestinationCreateWithData(data, type.identifier as CFString, 1, nil))
     let properties: [CFString: Any] = [
-      kCGImagePropertyOrientation: turned ? 6 : 1,
+      kCGImagePropertyOrientation: mark,
       kCGImagePropertyGPSDictionary: [
         kCGImagePropertyGPSLatitude: 41.88, kCGImagePropertyGPSLatitudeRef: "N",
         kCGImagePropertyGPSLongitude: 87.63, kCGImagePropertyGPSLongitudeRef: "W"
@@ -187,6 +218,28 @@ private enum Picture {
   static func properties(of file: Data) throws -> [CFString: Any] {
     let source = try #require(CGImageSourceCreateWithData(file as CFData, nil))
     return try #require(CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any])
+  }
+}
+
+/// A mark in a file, and where it puts the card's quarters: top left, top right,
+/// bottom left and bottom right. Grey is `.none`.
+private nonisolated struct Turn {
+  static let all = [
+    Turn(mark: 1, corners: [.red, .green, .blue, .none]),
+    Turn(mark: 2, corners: [.green, .red, .none, .blue]),
+    Turn(mark: 3, corners: [.none, .blue, .green, .red]),
+    Turn(mark: 4, corners: [.blue, .none, .red, .green]),
+    Turn(mark: 5, corners: [.red, .blue, .green, .none]),
+    Turn(mark: 6, corners: [.blue, .red, .none, .green]),
+    Turn(mark: 7, corners: [.none, .green, .blue, .red]),
+    Turn(mark: 8, corners: [.green, .none, .red, .blue])
+  ]
+
+  let mark: Int
+  let corners: [Pixels.Main]
+
+  var isOnItsSide: Bool {
+    mark > 4
   }
 }
 
@@ -216,8 +269,13 @@ private struct Pixels {
     #expect(drawn.byteOrderInfo == .order32Little)
   }
 
-  /// Red, green and blue. The bytes are the other way round.
+  /// Red, green and blue. The bytes are the other way round. A spot outside the
+  /// picture is an issue and black, so that the other tests still run.
   private func channels(_ left: Int, _ top: Int) -> [Int] {
+    guard (0 ..< width).contains(left), (0 ..< height).contains(top) else {
+      Issue.record("\(left), \(top) is outside a picture of \(width) by \(height)")
+      return [0, 0, 0]
+    }
     let start = top * rowLength + left * 4
     return bytes[start ..< start + 3].reversed().map(Int.init)
   }

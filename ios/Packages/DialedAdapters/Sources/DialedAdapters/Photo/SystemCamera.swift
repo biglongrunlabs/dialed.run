@@ -6,12 +6,20 @@ import UIKit
 /// Apple's own camera screen, over whatever the app is showing.
 @MainActor
 public final class SystemCamera: Camera {
+  private let isAvailable: () -> Bool
   private var session: CameraSession?
 
-  public init() {}
+  public convenience init() {
+    self.init { UIImagePickerController.isSourceTypeAvailable(.camera) }
+  }
+
+  /// A test says there is none: some simulators say they have one.
+  public init(isAvailable: @escaping () -> Bool) {
+    self.isAvailable = isAvailable
+  }
 
   public var isPresent: Bool {
-    UIImagePickerController.isSourceTypeAvailable(.camera)
+    isAvailable()
   }
 
   public func takePhoto() async -> CameraAnswer {

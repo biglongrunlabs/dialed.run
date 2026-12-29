@@ -227,10 +227,10 @@ points, which left one. On three new simulators, contrast asked for last got
 stuck 6 of 6 times on one view of the harness, and asked for first 0 of 6.
 
 It asks for Dynamic Type and clipped text last, since those two may move or
-resize the page. With them in one step with the rest, some boots of a simulator
-reported "Potentially inaccessible text" with no element, on the add-by-link
-form. On one such boot, the same three tests passed with the three steps, failed
-with two, and passed again with three.
+resize the page. With them in one step with the rest, runs sometimes reported
+"Potentially inaccessible text" with no element, on the add-by-link form. The
+cause is not known. On a simulator where the two-step audit failed the same three
+tests 3 of 3, before and after, the three-step audit passed them 3 of 3, twice.
 
 **A test that runs out of time in the audit** may have stopped the page with a
 sliver of text at the edge: scroll it a little further. The time limit is what
