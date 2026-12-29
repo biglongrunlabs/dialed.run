@@ -142,7 +142,7 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         ITSAppUsesNonExemptEncryption: false
         LSRequiresIPhoneOS: true
-        NSCameraUsageDescription: Take photos of your kit and your closet pieces.
+        NSCameraUsageDescription: dialed.run uses the camera to photograph your kit and closet pieces, and uploads the photos you choose to use.
         NSHealthShareUsageDescription: dialed.run reads your finished runs from Health so it can ask what you wore and match the run to its weather.
         # The files in App/Resources/Fonts (DES-06).
         UIAppFonts:

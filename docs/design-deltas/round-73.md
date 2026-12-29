@@ -44,10 +44,11 @@ website disagree on anything not listed, the website is right.
   - **10b** "Check the blur" keeps the website's words, in a sheet with Close
     and no second Cancel. The hints drop file types and keyboard focus. With
     blur off, the photo stays in view; the website hides it.
-  - **10c** The camera purpose string is "Take photos of your kit and your
-    closet pieces." Take Photo after Don't Allow shows "Camera access is off"
-    / "Turn it on in Settings, or choose a photo from your library.", with
-    Open Settings, Choose from Library and Cancel.
+  - **10c** The camera purpose string is "dialed.run uses the camera to
+    photograph your kit and closet pieces, and uploads the photos you choose to
+    use." (reworded by the owner, 2026-12-29). Take Photo after Don't Allow
+    shows "Camera access is off" / "Turn it on in Settings, or choose a photo
+    from your library.", with Open Settings, Choose from Library and Cancel.
   - **10d** A failed upload never loses the kit or the piece. The words are the
     website's: "The photo didn't upload. Your kit is attached — press Next to
     try again, or remove the photo to go on." and "Garment saved, photo
