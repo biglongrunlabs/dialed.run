@@ -272,11 +272,34 @@ async function extractFrom(
   result: LadderResult,
   link?: ReadLink,
 ): Promise<ApplyReport | undefined> {
+  const { extracted } = result;
+  const weigh = () =>
+    pageAgreement(deps.db, productId, {
+      landed: snapshot.url,
+      name: extracted.name,
+      codes: extracted.codes ?? [],
+      gender: extracted.gender,
+    });
+  const recordRung = (rung: LadderResult["rung"]) =>
+    deps.db
+      .update(productSnapshots)
+      .set({ rung })
+      .where(eq(productSnapshots.id, snapshot.id));
+  // A page that names itself is weighed before the model is paid (#2289):
+  // the model is asked for no code and no gender, and fills only blanks,
+  // so its answer cannot change how such a page is weighed. A page with no
+  // name waits for the model, which may find one.
+  const early = extracted.name === undefined ? undefined : await weigh();
+  if (early?.agrees === false) {
+    await recordRung(result.rung);
+    await setPageAside(deps.db, early.product, link?.url);
+    return undefined;
+  }
   // The model runs last and only over a blank the deterministic rungs left
   // — see `model/rung.ts`. Unconfigured, it does not run at all and the
   // deterministic answer is the answer, which is the same degradation the
   // proxy fetch makes (law 5).
-  // **Always, when one is configured.** There used to be a
+  // **Every page still here, when one is configured.** There used to be a
   // `requiresModel(result.extracted)` gate here — ask only where the
   // deterministic rungs left the composition blank — and it stopped meaning
   // anything when the last of those rungs gave the field up
@@ -286,20 +309,8 @@ async function extractFrom(
     html,
     url: snapshot.url,
   });
-  // separate-writes -- a stop between leaves the product `pending` with its
-  // page stored: the redelivery, or the sweep, reads that page again and writes
-  // the rung with the rest
-  await deps.db
-    .update(productSnapshots)
-    .set({ rung })
-    .where(eq(productSnapshots.id, snapshot.id));
-  const { extracted } = result;
-  const check = await pageAgreement(deps.db, productId, {
-    landed: snapshot.url,
-    name: extracted.name,
-    codes: extracted.codes ?? [],
-    gender: extracted.gender,
-  });
+  await recordRung(rung);
+  const check = early ?? (await weigh());
   if (!check.agrees) {
     await setPageAside(deps.db, check.product, link?.url);
     return undefined;
