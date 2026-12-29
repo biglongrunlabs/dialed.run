@@ -422,14 +422,17 @@ function logged(): MockInstance<typeof console.error> {
   return vi.spyOn(console, "error").mockReturnValue();
 }
 
+/**
+Every value's name, by whether production is unhealthy without it.
+*/
+function names(isNeeded: boolean): string[] {
+  return deploymentConfig
+    .filter((value) => doesFailHealth(value, true) === isNeeded)
+    .map((value) => value.name);
+}
+
 describe("a deployment missing a value it needs (#2441)", () => {
   const db = drizzle(env.DIALED_CORE);
-  const NEEDED = deploymentConfig
-    .filter((value) => doesFailHealth(value, true))
-    .map((value) => value.name);
-  const NOT_NEEDED = deploymentConfig
-    .filter((value) => !doesFailHealth(value, true))
-    .map((value) => value.name);
   let restore: (() => void)[] = [];
 
   /**
@@ -442,8 +445,8 @@ describe("a deployment missing a value it needs (#2441)", () => {
   beforeEach(async () => {
     await db.delete(rateLimits);
     // Production as it should be: every value it needs, and nothing else.
-    for (const name of NEEDED) set(name, `set-${name}`);
-    for (const name of NOT_NEEDED) set(name, undefined);
+    for (const name of names(true)) set(name, `set-${name}`);
+    for (const name of names(false)) set(name, undefined);
     set("BETTER_AUTH_URL", PUBLIC_ORIGIN);
   });
 
@@ -457,26 +460,30 @@ describe("a deployment missing a value it needs (#2441)", () => {
 
     const response = await health();
 
-    expect(NOT_NEEDED).toContain("SENTRY_DSN");
+    expect(names(false)).toContain("SENTRY_DSN");
     expect(response.status).toBe(200);
     expect(lines).not.toHaveBeenCalled();
   });
 
-  it.each(NEEDED)(
-    "refuses a release without %s, or with it blank",
-    async (name) => {
-      logged();
+  it("refuses a release without any one of them, or with it blank", async () => {
+    logged();
+    const needed = names(true);
+
+    expect(needed).toContain("TAKEDOWN_SECRET");
+    for (const name of needed) {
       for (const value of [undefined, ""]) {
         set(name, value);
 
         const response = await health();
-
-        expect(response.status, String(value)).toBe(503);
         const report = await checkHealth();
+
+        expect(response.status, `${name}: ${String(value)}`).toBe(503);
         expect(report.missing).toStrictEqual([name]);
+        // Put it back, so the next one is missing alone.
+        restore.shift()?.();
       }
-    },
-  );
+    }
+  });
 
   it("asks less of a deployment that is not production", async () => {
     set("BETTER_AUTH_URL", "http://localhost:3000");
