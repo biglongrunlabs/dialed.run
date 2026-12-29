@@ -12,6 +12,7 @@ import {
 } from "../../../../ui";
 import { normalizeUsername } from "../../../../lib/contracts";
 import { monthYearLabel } from "../../../../lib/dates";
+import type { ViewerZone } from "../../../../lib/dates";
 import { counted } from "../../../../lib/counted";
 import { lookupFailure } from "../../lookup-failure";
 import { BOUND_SEPARATOR } from "../../posted";
@@ -80,10 +81,16 @@ function searchOutcome(prefix: string, count: number): string {
 
 export function RunnerSearch({
   search,
+  viewer,
   follow,
   unfollow,
 }: Readonly<{
   search: (input: { data: { prefix: string } }) => Promise<SearchResult[]>;
+  /**
+  Whose clock "since Oct 2026" is read on: when a kit was shared is not a
+  run's time, so it is the viewer's (`ViewerZone`, D-226).
+  */
+  viewer: ViewerZone;
   follow: FollowAction;
   unfollow: UnfollowAction;
 }>) {
@@ -197,6 +204,7 @@ export function RunnerSearch({
             <ResultRow
               key={result.userId}
               result={result}
+              viewer={viewer}
               follow={follow}
               unfollow={unfollow}
               onStatus={setStatus}
@@ -221,21 +229,25 @@ function bound(phrase: string): string {
   return phrase.replaceAll(" ", "\u{A0}");
 }
 
-function sharedLine(result: SearchResult): string {
+function sharedLine(result: SearchResult, viewer: ViewerZone): string {
   if (result.sharedRuns === 0) return "No shared runs yet";
   const runs = counted(result.sharedRuns, "run", "runs");
   if (result.sharedSince === undefined) return runs;
-  const since = bound(`since ${monthYearLabel(result.sharedSince)}`);
+  const since = bound(
+    `since ${monthYearLabel(result.sharedSince, viewer.homeZone)}`,
+  );
   return `${runs}${BOUND_SEPARATOR}${since}`;
 }
 
 function ResultRow({
   result,
+  viewer,
   follow,
   unfollow,
   onStatus,
 }: Readonly<{
   result: SearchResult;
+  viewer: ViewerZone;
   follow: FollowAction;
   unfollow: UnfollowAction;
   onStatus: (status: string) => void;
@@ -265,7 +277,7 @@ function ResultRow({
               next, the shared runs and since when. Outside the link, so
               the link is named by the handle alone. */}
           <Mono step="xs" className="text-muted">
-            {sharedLine(result)}
+            {sharedLine(result, viewer)}
           </Mono>
         </span>
         {/* Whose pill it is, from the handle drawn beside it (D-187). */}
