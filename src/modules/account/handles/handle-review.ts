@@ -9,7 +9,6 @@
  */
 import { and, eq, inArray, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
-import type { BatchItem } from "drizzle-orm/batch";
 
 import { reviewQueue, userProfiles } from "../../../db/schema-core";
 import type { PrimaryCoreDb } from "../../../env";
@@ -53,14 +52,7 @@ async function keep(db: PrimaryCoreDb, row: HandleRow, reviewerId: string) {
   const { queueId, userId } = row;
   const settled = { reviewerId, status: "approved", at: nowSeconds() } as const;
   const here = settledHere(queueId, settled);
-  const told: BatchItem<"sqlite">[] = await reporterNotices(
-    db,
-    "profile",
-    userId,
-    "kept",
-    here,
-    queueId,
-  );
+  const told = reporterNotices(db, "profile", userId, "kept", here, queueId);
   // The settle first, and the verdict only if it landed (SA-L11): a Keep
   // racing another decision on the row clears nothing once it lost.
   // batch-unguarded -- the verdict is cleared only where the settle before it
@@ -91,7 +83,7 @@ async function keep(db: PrimaryCoreDb, row: HandleRow, reviewerId: string) {
       row.readAt,
     ).returning({ id: reviewQueue.id }),
     cleared,
-    ...told,
+    told,
     unreadReports(db, row, here),
   ]);
   return {
