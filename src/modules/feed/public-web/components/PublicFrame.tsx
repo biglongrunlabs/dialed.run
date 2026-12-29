@@ -2,10 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { Fragment, useEffect, useState } from "react";
 import type { JSX, ReactNode } from "react";
 
-import {
-  MARKETING_INVITE_URL,
-  MARKETING_ORIGIN,
-} from "../../../../lib/marketing";
+import { marketingInviteUrl, marketingOrigin } from "../../../../lib/marketing";
 import {
   ACTION_PILL_UNTIL_WIDE,
   BAR_INK_PILL,
@@ -426,7 +423,7 @@ export function Invite() {
         dialed.run keeps what you wore on each run and how it felt, then tells
         you what to wear when that weather comes around again.
       </p>
-      <a href={MARKETING_INVITE_URL} className={INVITE_PILL_CLASS}>
+      <a href={marketingInviteUrl()} className={INVITE_PILL_CLASS}>
         Request access
       </a>
       <p data-part="cross-link" className="m-0 text-small">
@@ -480,7 +477,7 @@ export function NotPublicPage({
           className="flex flex-col items-start gap-3"
         >
           <p className="m-0 text-body">{line}</p>
-          <a href={MARKETING_ORIGIN} className={WHAT_IS_CLASS}>
+          <a href={marketingOrigin()} className={WHAT_IS_CLASS}>
             What is dialed.run?
           </a>
         </section>

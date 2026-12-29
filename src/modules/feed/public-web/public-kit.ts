@@ -38,7 +38,7 @@ import {
   paceNumber,
   paceUnit,
 } from "../../../lib/contracts/measures";
-import { PRECIP_WORD, precipClassOf } from "../../../lib/contracts/temperature";
+import { precipWord, precipClassOf } from "../../../lib/contracts/temperature";
 import { entryCacheTag } from "../../../lib/cache-tags";
 import { runDayOf } from "../../../lib/dates";
 import { ulidSchema } from "../../../lib/ids";
@@ -50,11 +50,12 @@ import {
   publicPageTags,
   publishedPhotoUrls,
 } from "../../ops/public-web";
+import { captureException } from "../../ops/sentry";
 import { allowedLinksOf, typeWordOf } from "../../closet";
 import { kitPiecesSelect, worldVisibleEntry } from "../../safety/rules";
 
 import {
-  observationsForRuns,
+  conditionsOrNone,
   type Conditions,
   isProvidersReading,
   unitsFor,
@@ -81,6 +82,7 @@ export interface PublicKitRead {
 
 export async function publicKitRead(
   entryId: string,
+  report: typeof captureException = captureException,
 ): Promise<PublicKitRead | undefined> {
   // A path that is not an id is a kit that never existed, without a read.
   const id = ulidSchema.safeParse(entryId);
@@ -108,7 +110,11 @@ export async function publicKitRead(
   const [units, pieces, observed, photos] = await Promise.all([
     unitsFor(database, entry.userId),
     piecesOf(database, entry.id),
-    observationsForRuns([run]),
+    conditionsOrNone(
+      [run],
+      { entryId: entry.id, surface: "public-kit-conditions" },
+      report,
+    ),
     publishedPhotoUrls(database, entry.id),
   ]);
   const conditions = observed.get(run.id);
@@ -151,7 +157,7 @@ export function conditionsOf(
     kind: "temp",
     tempC: judgedFeelsLikeC(conditions, verdict),
   } as const;
-  const sky = PRECIP_WORD[precipClassOf(conditions.precipMm)];
+  const sky = precipWord()[precipClassOf(conditions.precipMm)];
   return {
     conditions: {
       feelsLike: measuredLine([[feelsLike]], units).shown,

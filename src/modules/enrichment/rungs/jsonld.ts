@@ -1,6 +1,10 @@
 import { z } from "zod";
 
-import type { ExtractedProduct, PageExtractor } from "../../../lib/contracts";
+import {
+  storedFieldSchemas,
+  type ExtractedProduct,
+  type PageExtractor,
+} from "../../../lib/contracts";
 import {
   genderOfWord,
   type ProductGender,
@@ -177,18 +181,24 @@ function isNamedBy(
  * one source, the model rung, which reads it better than a parse of this
  * field did.
  */
-function productFrom(node: object): ExtractedProduct | undefined {
+function productFrom(
+  node: object,
+  stored: ReturnType<typeof storedFieldSchemas>,
+): ExtractedProduct | undefined {
   const codes = jsonLdCodes(node);
   const audience = first(Reflect.get(node, "audience"));
-  return someExtracted({
-    name: textAt(node, "name"),
-    brand: firstOf(NAMED, Reflect.get(node, "brand")),
-    categoryHint: textAt(node, "category"),
-    imageUrl: firstOf(LINKED, Reflect.get(node, "image")),
-    codes: codes.length > 0 ? codes : undefined,
-    availability: jsonLdAvailability(node),
-    gender: audienceGender(audience),
-  });
+  return someExtracted(
+    {
+      name: textAt(node, "name"),
+      brand: firstOf(NAMED, Reflect.get(node, "brand")),
+      categoryHint: textAt(node, "category"),
+      imageUrl: firstOf(LINKED, Reflect.get(node, "image")),
+      codes: codes.length > 0 ? codes : undefined,
+      availability: jsonLdAvailability(node),
+      gender: audienceGender(audience),
+    },
+    stored,
+  );
 }
 
 /**
@@ -226,12 +236,14 @@ export const jsonLdExtractor: PageExtractor = {
   extract(url, html): ExtractedProduct | undefined {
     const page = readPage(html);
     const declared: Declared[] = [];
+    // Once for the page, which may list any number of products.
+    const stored = storedFieldSchemas();
     for (const { attribs, body } of page.scripts) {
       // Case-folded: the type is a MIME string, and shops write it both ways.
       if (attribs.type?.toLowerCase() !== LD_TYPE) continue;
       const nodes = productsIn(parseJson(body));
       for (const node of nodes) {
-        const extracted = productFrom(node);
+        const extracted = productFrom(node, stored);
         if (extracted !== undefined) declared.push({ node, extracted });
       }
     }

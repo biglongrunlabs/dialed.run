@@ -91,6 +91,42 @@ describe("fit: the position conversion", () => {
     expect(draft.indoor).toBe(true);
     expect(draft.lat).toBeUndefined();
   });
+
+  it("takes the first place recorded when the run started before a GPS fix (#2273)", async () => {
+    const draft = await fitSource.parse(
+      fitFile({}, undefined, [
+        { heartRate: 120 },
+        // Half a place is none, as in the session.
+        { positionLat: 2 ** 28 },
+        { positionLat: 2 ** 29, positionLong: -(2 ** 30) },
+        { positionLat: 2 ** 27, positionLong: 2 ** 27 },
+      ]),
+    );
+
+    expect(draft.indoor).toBe(false);
+    expect(draft.lat).toBeCloseTo(45, 6);
+    expect(draft.lng).toBeCloseTo(-90, 6);
+  });
+
+  it("keeps the session's own start over the records'", async () => {
+    const draft = await fitSource.parse(
+      fitFile({ startPositionLat: 0, startPositionLong: 0 }, undefined, [
+        { positionLat: 2 ** 29, positionLong: 2 ** 29 },
+      ]),
+    );
+
+    expect(draft.lat).toBe(0);
+    expect(draft.lng).toBe(0);
+  });
+
+  it("reads a run whose records name no place as indoors", async () => {
+    const draft = await fitSource.parse(
+      fitFile({}, undefined, [{ heartRate: 120 }, { heartRate: 130 }]),
+    );
+
+    expect(draft.indoor).toBe(true);
+    expect(draft.lat).toBeUndefined();
+  });
 });
 
 describe("fit: every way it refuses", () => {

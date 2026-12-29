@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { JSX } from "react";
+import type { JSX, ReactNode } from "react";
 
 import { takedownRequestSchema } from "../../../../lib/contracts/takedown";
 import { TURNSTILE_ACTIONS } from "../../../../lib/turnstile-actions";
@@ -11,6 +11,8 @@ import {
   useFormSubmit,
   useIdempotencyKey,
   useTurnstileToken,
+  Spoken,
+  dotted,
 } from "../../../../ui";
 import {
   SignedOutPanel,
@@ -31,8 +33,6 @@ const LABELS = {
   email: "Email",
   signature: "Full name",
   location: "Link to the image",
-  posterUsername: "Their dialed.run username · optional",
-  description: "What it shows · optional",
   isAttested: "Statement",
 } as const;
 
@@ -85,19 +85,29 @@ export function TakedownRequest({
 }>): JSX.Element {
   const [draft, setDraft] = useState({ ...BLANK, location });
   const { email, signature, posterUsername, isAttested } = draft;
+  const { idempotencyKey, rotate } = useIdempotencyKey();
   const edit =
     <Key extends keyof Draft>(key: Key) =>
     (value: Draft[Key]) => {
       setDraft((before) => ({ ...before, [key]: value }));
+      // A changed request is another one. Under the first one's key a
+      // corrected link was answered with "We have your request", and the
+      // wrong link kept, when the first answer was lost (#2288).
+      rotate();
     };
-  const { idempotencyKey } = useIdempotencyKey();
   const [outcome, setOutcome] = useState<TakedownRequestResult>();
   // A token works once: each request takes it, and the widget answers again.
   const turnstile = useTurnstileToken();
+  // The dots are drawn, commas said, here and in the error summary.
+  const labels = {
+    ...LABELS,
+    posterUsername: dotted("Their dialed.run username", "optional"),
+    description: dotted("What it shows", "optional"),
+  };
   const form = useFormSubmit({
     schema: takedownRequestSchema(),
     successMessage: "Request sent.",
-    labels: LABELS,
+    labels,
     action: (values) =>
       request({ data: { ...values, turnstileToken: turnstile.take() } }),
     onSuccess: setOutcome,
@@ -105,11 +115,12 @@ export function TakedownRequest({
   if (outcome?.status === "received") return <Receipt email={email} />;
   const plainField = (
     key: "location" | "posterUsername" | "description",
+    label: ReactNode,
     hint: string,
   ) => (
     <TextField
       name={key}
-      label={LABELS[key]}
+      label={label}
       hint={hint}
       value={draft[key]}
       onChange={edit(key)}
@@ -158,9 +169,21 @@ export function TakedownRequest({
         />
         {/* Plain text, not `url`: the hint invites words, and a phone's
               URL keyboard has no space bar to type them with. */}
-        {plainField("location", "A dialed.run link, or say where it is.")}
-        {plainField("posterUsername", "If you know who posted it.")}
-        {plainField("description", "A sentence or two is enough.")}
+        {plainField(
+          "location",
+          LABELS.location,
+          "A dialed.run link, or say where it is.",
+        )}
+        {plainField(
+          "posterUsername",
+          <Spoken {...labels.posterUsername} />,
+          "If you know who posted it.",
+        )}
+        {plainField(
+          "description",
+          <Spoken {...labels.description} />,
+          "A sentence or two is enough.",
+        )}
         {/* A checkbox with an error is not `ToggleField`'s job, so its
               sentence goes under it, as O3's tap-list does with a group's. */}
         <div className="flex flex-col gap-2">

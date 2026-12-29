@@ -16,7 +16,7 @@ type WireCall = z.input<ReturnType<typeof apiCallSchema>>;
 type Tab = Awaited<ReturnType<typeof callTabNow>>;
 
 export function callOf(tab: Tab): WireCall {
-  const { header, pieces, paragraph } = tab.view;
+  const { header, pieces, paragraph, whyNot } = tab.view;
   const coverage = [...tab.coverage];
   if (tab.state === "count" && header.kind === "count") {
     const { title, remaining, noun } = header;
@@ -28,17 +28,17 @@ export function callOf(tab: Tab): WireCall {
   }
   if (tab.state === "call" && header.kind === "call") {
     const { state, day, at, usual, effort, reading, runners } = tab;
-    const { title, body, verb } = header;
+    const { title, body, noForecast, verb } = header;
     return {
       data: {
         state,
         title,
         body,
-        noForecast: tab.facts.noForecast,
+        noForecast,
         verb,
         pieces: [...pieces],
         paragraph,
-        whyNots: [...tab.facts.whyNots],
+        whyNots: [...whyNot],
         day,
         at,
         usual,

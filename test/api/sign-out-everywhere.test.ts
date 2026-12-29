@@ -110,7 +110,10 @@ describe("POST /v1/auth/sign-out-everywhere", () => {
 
     await signOutEverywhere(bearer);
 
-    expect(await confirmEmail(db, link)).toStrictEqual({ state: "expired" });
+    expect(await confirmEmail(db, link)).toStrictEqual({
+      state: "expired",
+      purpose: "change",
+    });
     expect(await confirmEmail(db, theirs)).toMatchObject({
       state: "confirmed",
     });

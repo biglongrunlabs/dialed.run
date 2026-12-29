@@ -41,6 +41,13 @@ export interface StoredObjects {
   readonly imports: ReadonlyMap<string, number>;
 }
 
+/**
+The folders the ZIP's files go in, as the names and the README both say them.
+*/
+const KIT_PHOTOS = "photos/entries/";
+const GARMENT_PHOTOS = "photos/closet/";
+const RUN_FILES = "run-files/";
+
 type Garment = ExportData["garments"][number];
 type Entry = ExportData["entries"][number];
 type Upload = ExportData["uploads"][number];
@@ -64,7 +71,7 @@ function garmentPhoto(
       return {
         bucket: "media",
         key: candidate.key,
-        name: `photos/closet/${garment.id}.${candidate.extension}`,
+        name: `${GARMENT_PHOTOS}${garment.id}.${candidate.extension}`,
         size,
       };
     }
@@ -81,7 +88,7 @@ function entryPhoto(
   return {
     bucket: "media",
     key: photo.photoKey,
-    name: `photos/entries/${photo.entryId}-${String(photo.position + 1)}.jpg`,
+    name: `${KIT_PHOTOS}${photo.entryId}-${String(photo.position + 1)}.jpg`,
     size,
   };
 }
@@ -99,7 +106,7 @@ function runFile(
   return {
     bucket: "imports",
     key: upload.r2Key,
-    name: `run-files/${upload.id}.${extension}`,
+    name: `${RUN_FILES}${upload.id}.${extension}`,
     size,
   };
 }
@@ -136,10 +143,8 @@ function countsInTotals({ account, profile }: ExportData): boolean | undefined {
   return account === undefined ? undefined : true;
 }
 
-const PHOTOS_LINE =
-  "photos/ holds your kit photos (photos/entries/) and garment photos (photos/closet/), at the size dialed.run keeps.";
-const RUN_FILES_LINE =
-  "run-files/ holds the GPX, FIT and TCX files you uploaded, as uploaded.";
+const PHOTOS_LINE = `photos/ holds your kit photos (${KIT_PHOTOS}) and garment photos (${GARMENT_PHOTOS}), at the size dialed.run keeps.`;
+const RUN_FILES_LINE = `${RUN_FILES} holds the GPX, FIT and TCX files you uploaded, as uploaded.`;
 
 /**
  * Everything the ZIP holds: the CSVs and the README as text, and the photos

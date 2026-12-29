@@ -44,7 +44,7 @@ import {
   userProfiles,
 } from "../../../db/schema-core";
 import {
-  BLOCKED_REASON,
+  blockedReason,
   removalRequestNotice,
   takedownSubjectNamed,
 } from "../../../lib/contracts/takedown";
@@ -80,7 +80,7 @@ import {
 import { adminUserIds } from "../rules";
 import { REMOVAL_DUE_SECONDS, removalDueLabel } from "../rules";
 import { subjectCacheTagsOf } from "../rules";
-import { givenBackNotice, hiddenNotice } from "../notices";
+import { subjectAuthorNotice, givenBackNotice } from "../notices";
 import { otherPhotosOf, type OtherPhotos } from "../review";
 import { photoMatchesOf, type PhotoMatches } from "../review";
 import {
@@ -344,7 +344,7 @@ function decisionWrites(
       .update(takedownRequests)
       .set({
         status: "declined",
-        declineReason: BLOCKED_REASON,
+        declineReason: blockedReason(),
         resolvedAt: now,
       })
       .where(and(row, eq(takedownRequests.holdState, "blocked"))),
@@ -784,7 +784,13 @@ function holdNotice(
   subject: TakedownSubject,
   onlyIf: SQL,
 ): Promise<BatchItem<"sqlite">[]> {
-  return hiddenNotice(db, subject.subjectType, subject.subjectId, onlyIf);
+  return subjectAuthorNotice(
+    db,
+    "hidden",
+    subject.subjectType,
+    subject.subjectId,
+    onlyIf,
+  );
 }
 
 /**
@@ -1539,7 +1545,7 @@ export async function blockAndDeclineAll(
   // A row this block's batch declined.
   const declinedHere = and(
     eq(takedownRequests.status, "declined"),
-    eq(takedownRequests.declineReason, BLOCKED_REASON),
+    eq(takedownRequests.declineReason, blockedReason()),
     eq(takedownRequests.resolvedAt, now),
     eq(takedownRequests.resolvedBy, actorId),
   );
@@ -1584,7 +1590,7 @@ export async function blockAndDeclineAll(
       .update(takedownRequests)
       .set({
         status: "declined",
-        declineReason: BLOCKED_REASON,
+        declineReason: blockedReason(),
         resolvedAt: now,
         resolvedBy: actorId,
       })

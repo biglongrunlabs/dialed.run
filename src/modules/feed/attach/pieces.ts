@@ -16,7 +16,7 @@ import {
 import { coreDb, primaryCoreDb, type PrimaryCoreDb } from "../../../env";
 import { kitCacheTags, type PurgeTags } from "../../../lib/cache-tags";
 import type { Audience, WritableAudience } from "../../../lib/contracts";
-import { WORLD_AUDIENCE } from "../../../lib/contracts";
+import { worldAudienceName } from "../../../lib/contracts";
 import { guarded, runGuarded } from "../../../lib/sql/batch-guard";
 import { columnWhere } from "../../../lib/sql/keyed-read";
 import { selectOwnedRow } from "../../../lib/sql/owned";
@@ -182,7 +182,7 @@ export async function changePieces(
   }
   // Design 163: a PUBLIC kit's page lists its pieces, and one leaving
   // PUBLIC or coming to it changes what its path answers.
-  if ([change.current, audience].includes(WORLD_AUDIENCE)) {
+  if ([change.current, audience].includes(worldAudienceName())) {
     purge(kitCacheTags(input.userId, input.entryId));
   }
 }

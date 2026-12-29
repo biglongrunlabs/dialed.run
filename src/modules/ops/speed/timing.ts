@@ -7,7 +7,7 @@
  * its time to first byte; the invocation's own wall time, which Workers
  * Logs records beside this line, covers the rest of the body.
  */
-import { SERVER_FN_ROUTE } from "../../../lib/query-report";
+import { serverFnRoute } from "../../../lib/query-report";
 
 import { serverFnIdOf } from "../edge";
 import { captureException } from "../sentry";
@@ -22,7 +22,7 @@ import { knownRouteClause, UNMATCHED } from "./vitals-queries";
  */
 export type RequestNamer = (url: URL) => string;
 
-const FAILED_SERVER_FN = `${SERVER_FN_ROUTE}failed`;
+const FAILED_SERVER_FN = `${serverFnRoute()}failed`;
 
 /**
  * The name a timing line records: a server function that did not answer
@@ -32,7 +32,7 @@ const FAILED_SERVER_FN = `${SERVER_FN_ROUTE}failed`;
  */
 export function timedName(name: string, status: number): string {
   const isAnswered = status >= 200 && status < 300;
-  return !isAnswered && name.startsWith(SERVER_FN_ROUTE)
+  return !isAnswered && name.startsWith(serverFnRoute())
     ? FAILED_SERVER_FN
     : name;
 }
@@ -102,7 +102,7 @@ export function knownRoutes(
     return (
       ids === undefined ||
       name === UNMATCHED ||
-      name.startsWith(SERVER_FN_ROUTE) ||
+      name.startsWith(serverFnRoute()) ||
       Object.hasOwn(ids, name)
     );
   };
@@ -146,7 +146,7 @@ export function requestNamer(
     const id = serverFnIdOf(url);
     return id === undefined
       ? namePage()(url.pathname)
-      : `${SERVER_FN_ROUTE}${id}`;
+      : `${serverFnRoute()}${id}`;
   };
 }
 

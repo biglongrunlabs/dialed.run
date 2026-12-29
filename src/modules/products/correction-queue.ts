@@ -25,8 +25,8 @@ import {
 } from "../../db/schema-core";
 import { coreDb, primaryCoreDb, type PrimaryCoreDb } from "../../env";
 import {
-  CORRECTION_FIELD_NOUNS,
-  DECLINE_REASON_LABELS,
+  correctionFieldNouns,
+  declineReasonLabels,
   type CorrectionField,
   type DeclineReason,
 } from "../../lib/contracts/product-corrections";
@@ -396,7 +396,7 @@ export async function applyCorrection({
       status: "applied",
       actorId,
       reason: undefined,
-      body: `We fixed the ${CORRECTION_FIELD_NOUNS[key.field]} on ${named}. Thanks.`,
+      body: `We fixed the ${correctionFieldNouns()[key.field]} on ${named}. Thanks.`,
       onlyIf: stillWaited,
     }),
   ]);
@@ -441,7 +441,7 @@ async function isIdentityTaken(
       ? eq(products.normalizedName, identityName(key.value))
       : and(
           eq(products.normalizedName, product.normalizedName),
-          eq(products.gender, productGenderSchema.parse(key.value)),
+          eq(products.gender, productGenderSchema().parse(key.value)),
         );
   const takenElsewhere = and(
     eq(products.brandId, product.brandId),
@@ -471,8 +471,8 @@ export async function declineCorrection({
   // Nobody left waiting (a repeat) writes nothing: the update matches the
   // filers' own rows and each notice is one filer's, so none means none.
   const { filers, product } = await toDecide(key, false);
-  const said = reason === "none" ? undefined : DECLINE_REASON_LABELS[reason];
-  const kept = `We kept the ${CORRECTION_FIELD_NOUNS[key.field]} on ${product.name} as it is.`;
+  const said = reason === "none" ? undefined : declineReasonLabels()[reason];
+  const kept = `We kept the ${correctionFieldNouns()[key.field]} on ${product.name} as it is.`;
   const db = primaryCoreDb();
   await db.batch([
     ...decisionWrites(db, filers, {

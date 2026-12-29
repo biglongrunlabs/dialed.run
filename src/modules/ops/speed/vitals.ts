@@ -189,7 +189,7 @@ async function readPayload(request: Request): Promise<VitalsPayload> {
     MAX_VITALS_BYTES,
     () => new VitalsRefusedError("too-large"),
   );
-  const parsed = vitalsPayloadSchema.safeParse(parseJson(body));
+  const parsed = vitalsPayloadSchema().safeParse(parseJson(body));
   if (!parsed.success) throw new VitalsRefusedError("invalid");
   return parsed.data;
 }

@@ -24,10 +24,7 @@ import { apiSignedOutSchema } from "../../src/lib/contracts/api-v1/auth";
 import { newUlid } from "../../src/lib/ids";
 import { nowSeconds } from "../../src/lib/now";
 import { endApiSessionOf } from "../../src/modules/auth/api-sessions";
-import {
-  SIGN_IN_TRIES,
-  SIGN_IN_WINDOW_S,
-} from "../../src/lib/contracts/access";
+import { SIGN_IN_TRIES, signInWindowS } from "../../src/lib/contracts/access";
 import { CLOSED_AUTH_PATHS } from "../../src/modules/auth/closed-paths";
 import { account, PASSWORD, rowOf, signedIn } from "../auth/app-sessions";
 import { z } from "zod";
@@ -326,7 +323,7 @@ describe("POST /v1/auth/sign-in/email", () => {
     expect(last.status).toBe(429);
     const wait = Number(last.headers.get("retry-after"));
     expect(wait).toBeGreaterThan(60);
-    expect(wait).toBeLessThanOrEqual(SIGN_IN_WINDOW_S);
+    expect(wait).toBeLessThanOrEqual(signInWindowS());
   });
 });
 

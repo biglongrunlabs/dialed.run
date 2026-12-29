@@ -1,6 +1,7 @@
-views {
+views '7. How work survives failure' {
   dynamic view outboxStory {
     title 'A debt to another system is written with its change, and paid at once'
+    order 1
 
     include
       runner with {
@@ -93,9 +94,12 @@ views {
       navigateTo outboxRecovery
     }
   }
+}
 
+views '7. How work survives failure / When a step is lost' {
   dynamic view outboxRecovery {
     title 'When a fast path does not pay its debt'
+    order 1
 
     include
       cf.coreDb with {

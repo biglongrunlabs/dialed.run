@@ -11,7 +11,6 @@ import {
   inArray,
   lt,
   lte,
-  ne,
   or,
   sql,
 } from "drizzle-orm";
@@ -32,18 +31,18 @@ import {
 import { coreDb } from "../../../env";
 import { tallyOf } from "../../../lib/top-by-count";
 import {
+  conditionsOrNone,
   garmentNamesByIds,
-  observationsForRuns,
   type Conditions,
 } from "../conditions";
 import { type EntryRunFields, countedUsefulOf } from "../entries";
 import { followingCount } from "./follows";
 import { captureException } from "../../ops/sentry";
 import {
-  heldPhotoStatus,
   isUnderReviewForAuthor,
-  publicPhotoStatus,
+  photoItsAuthorSees,
   publiclyVisibleEntry,
+  publicPhoto,
 } from "../../safety/rules";
 
 export interface FeedCursor {
@@ -205,28 +204,6 @@ export interface FeedPage {
 type Report = typeof captureException;
 
 /**
- * The cards' conditions, or none. **Degrades rather than fails** (law 5):
- * they read the weather cache — another database — after the core batch,
- * so a weather read that throws would otherwise take the whole feed down
- * with it, as the compact line beside it guards against
- * (`consensus/compact-conditions.ts`). The failure goes to Sentry with the
- * viewer, and the cards draw without conditions, as a run with no
- * observation already does.
- */
-async function conditionsOrNone(
-  runRows: Parameters<typeof observationsForRuns>[0],
-  viewerId: string,
-  report: Report,
-): Promise<Map<string, Conditions>> {
-  try {
-    return await observationsForRuns(runRows);
-  } catch (error) {
-    report(error, { userId: viewerId, surface: "following-feed-conditions" });
-    return new Map();
-  }
-}
-
-/**
  * Batches the core-DB hydration reads (CLAUDE.md D1 discipline: db.batch()).
  */
 async function hydrateEntries(
@@ -270,11 +247,8 @@ async function hydrateEntries(
     .filter((entry) => entry.userId === viewerId)
     .map((entry) => entry.id);
   const showable = or(
-    eq(entryPhotos.screenStatus, publicPhotoStatus),
-    and(
-      inArray(entryPhotos.entryId, ownEntryIds),
-      ne(entryPhotos.screenStatus, heldPhotoStatus),
-    ),
+    publicPhoto(),
+    and(inArray(entryPhotos.entryId, ownEntryIds), photoItsAuthorSees()),
   );
   const photosQuery = database
     .select()
@@ -323,7 +297,11 @@ async function hydrateEntries(
   const itemIds = [...new Set(itemRows.map((i) => i.itemId))];
   const garmentNameById = await garmentNamesByIds(database, itemIds);
 
-  const observations = await conditionsOrNone(runRows, viewerId, report);
+  const observations = await conditionsOrNone(
+    runRows,
+    { userId: viewerId, surface: "following-feed-conditions" },
+    report,
+  );
 
   const usefulCounts = tallyOf(reactionRows.map((row) => row.entryId));
   const reactedByViewer = new Set(markedRows.map((row) => row.entryId));

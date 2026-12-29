@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  DEFAULT_LANDING,
+  defaultLanding,
   landingAfterSignIn,
   returnPathOf,
   returnPathSchema,
@@ -67,13 +67,13 @@ describe("landingAfterSignIn", () => {
   it("keeps the longest way back of the widest characters, as the parser escapes it", () => {
     // Nine characters for each one typed: the most a path can grow.
     const widest = `/${"\u{20AC}".repeat(2047)}`;
-    const kept = returnPathSchema.parse(widest);
+    const kept = returnPathSchema().parse(widest);
     expect(kept).toBe(`/${"%E2%82%AC".repeat(2047)}`);
     expect(landingAfterSignIn(widest)).toBe(kept);
   });
 
   it("falls back to home with nothing carried", () => {
-    expect(DEFAULT_LANDING).toBe("/");
+    expect(defaultLanding()).toBe("/");
     expect(landingAfterSignIn(undefined)).toBe("/");
   });
 
@@ -104,7 +104,7 @@ describe("landingAfterSignIn", () => {
 });
 
 function isAccepted(path: string): boolean {
-  return returnPathSchema.safeParse(path).success;
+  return returnPathSchema().safeParse(path).success;
 }
 
 describe("returnPathSchema's loop rule", () => {

@@ -304,6 +304,12 @@ test("a server function answers only this app's own pages", async ({
   } finally {
     elsewhere.close();
   }
+
+  // The press is only waited for as far as its first request: end on the
+  // page it opens, not on the one it left.
+  await expect(
+    page.getByRole("heading", { name: "Notifications", level: 1 }),
+  ).toBeVisible();
 });
 
 test("a server-function path with no function id is answered with a 404", async ({

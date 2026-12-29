@@ -33,7 +33,7 @@ import {
 import { READ_DEADLINE_S } from "../../src/lib/contracts";
 import { redispatchStalledReads } from "../../src/modules/enrichment/link-reads/sweep";
 import type { EnrichmentMessage } from "../../src/modules/enrichment/queue-messages";
-import { GLOBAL_SUBJECT } from "../../src/lib/contracts/rate-limits";
+import { globalSubject } from "../../src/lib/contracts/rate-limits";
 import {
   PageFetchError,
   ProxyBusyError,
@@ -929,10 +929,40 @@ describe("startingValuesFor: the deadline", () => {
 
     expect(many).toStrictEqual(
       new Map([
-        [done, { state: "filled", values: { brand: "Janji" } }],
-        [pending, { state: "pending", values: {} }],
+        [done, { state: "filled", values: { brand: "Janji" }, isOwed: false }],
+        [pending, { state: "pending", values: {}, isOwed: true }],
       ]),
     );
+  });
+
+  it("says a read is owed while its row is pending, however late, and not once it is given up (#2392)", async () => {
+    const claimedAt = nowSeconds();
+    const readId = await insertRead({ claimedAt });
+    const failed = await insertRead({ claimedAt, status: "failed" });
+    const at = async (now: number) => {
+      const many = await startingValuesForMany(db(), [readId, failed], now);
+      return [many.get(readId), many.get(failed)?.isOwed];
+    };
+    const late = claimedAt + READ_DEADLINE_S;
+    expect(await at(late)).toStrictEqual([
+      { state: "missed", values: {}, isOwed: true },
+      false,
+    ]);
+    const dayOver = claimedAt + 24 * 60 * 60 + 1;
+    expect(await at(dayOver)).toStrictEqual([
+      { state: "missed", values: {}, isOwed: true },
+      false,
+    ]);
+    await redispatchStalledReads(
+      db(),
+      [],
+      { queue: { send: vi.fn() }, captureException: vi.fn() },
+      dayOver,
+    );
+    expect(await at(dayOver)).toStrictEqual([
+      { state: "missed", values: {}, isOwed: false },
+      false,
+    ]);
   });
 
   it("reads the products only of the reads that name one", async () => {
@@ -1612,7 +1642,7 @@ async function spendTheHour(kind: "page-fetch" | "model-call", count: number) {
     .insert(rateLimits)
     .values({
       kind,
-      subject: GLOBAL_SUBJECT,
+      subject: globalSubject(),
       windowStartedAt: nowSeconds(),
       count,
     })

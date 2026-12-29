@@ -12,7 +12,7 @@ import { takedownRequestFn } from "../../modules/safety/functions";
  * this kit with its link filled in (round 41 #86c).
  */
 export const Route = createFileRoute("/takedown/")({
-  validateSearch: takedownSearchSchema,
+  validateSearch: takedownSearchSchema(),
   loader: async () => turnstileSiteKeyQuery(),
   component: TakedownPage,
 });

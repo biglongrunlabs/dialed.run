@@ -83,7 +83,9 @@ test("DS2 · two runs with no outfit are a queue: 1–5 sets the verdict, Enter 
         userId,
         title: `Imported run ${String(index + 1)}`,
         startedAt: at,
-        durationS: 2400,
+        // One day, so only their times and distances tell them apart to a
+        // listener (#1585).
+        durationS: 2400 + index * 300,
         distanceM: 7000,
         source: "file",
         indoor: false,

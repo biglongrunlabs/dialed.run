@@ -1,5 +1,5 @@
 import { Link, useRouter } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import type { JSX } from "react";
 
 import {
@@ -15,6 +15,9 @@ import {
   TextField,
   useFormSubmit,
   useIdempotencyKey,
+  Dotted,
+  dotted,
+  Spoken,
 } from "../../../../ui";
 import { REVOKE_UNDO_S } from "../../../../lib/contracts/access";
 import { newInviteSchema } from "../../inputs";
@@ -41,10 +44,10 @@ function isActive(code: DeskCode): boolean {
  * The Codes header's counts: "12 active · 31 used", where used is every
  * account a code let in, those deleted since included.
  */
-export function codeCounts(codes: readonly DeskCode[]): string {
+export function codeCounts(codes: readonly DeskCode[]): readonly string[] {
   const active = codes.filter((code) => isActive(code)).length;
   const used = codes.reduce((sum, code) => sum + code.uses, 0);
-  return `${String(active)} active · ${String(used)} used`;
+  return [`${String(active)} active`, `${String(used)} used`];
 }
 
 /**
@@ -67,8 +70,8 @@ export function orderedCodes(
  * The status line when a code is made. A failed copy shows its link in the row's
  * band instead.
  */
-export function madeLine(code: string, isCopied: boolean): string {
-  return isCopied ? `${code} made · link copied` : `${code} made`;
+export function madeLine(code: string, isCopied: boolean): readonly string[] {
+  return isCopied ? [`${code} made`, "link copied"] : [`${code} made`];
 }
 
 function labelOf(code: DeskCode): string {
@@ -155,10 +158,15 @@ function undoOf(
  */
 function CodeActions({
   code,
+  codeId,
   state,
   on,
 }: Readonly<{
   code: DeskCode;
+  /**
+  The id of the code drawn in the row, which its actions are described by.
+  */
+  codeId: string;
   state: Pick<CodeRowState, "isHeld" | "isCopied">;
   on: Readonly<{
     copy: () => void;
@@ -183,6 +191,7 @@ function CodeActions({
           type="button"
           className="target font-semibold text-ink underline"
           onClick={onUndo}
+          aria-describedby={codeId}
           {...inFlight(onUndo === undefined)}
         >
           Undo
@@ -210,6 +219,7 @@ function CodeActions({
         type="button"
         className="target font-semibold underline"
         onClick={onCopy}
+        aria-describedby={codeId}
       >
         Copy link
       </button>
@@ -222,6 +232,7 @@ function CodeActions({
         type="button"
         className="target text-quiet underline"
         onClick={onRevoke}
+        aria-describedby={codeId}
       >
         Revoke
       </button>
@@ -303,6 +314,7 @@ function CodeRow({
   */
   band: JSX.Element | undefined;
 }>): JSX.Element {
+  const codeId = useId();
   const isStruck = isRevoked(code) || state.isHeld;
   const tone = isActive(code) && !state.isHeld ? "text-ink" : "text-quiet";
   // The strike carries the meaning without colour.
@@ -311,7 +323,7 @@ function CodeRow({
     <li data-state={isActive(code) ? undefined : "spent"} className={CODE_ROW}>
       <span className={isStruck ? `${CODE_CELLS} text-quiet` : CODE_CELLS}>
         <span className="flex items-baseline gap-2 whitespace-nowrap">
-          <Mono step="sm" className={codeTone}>
+          <Mono step="sm" id={codeId} className={codeTone}>
             {code.code}
           </Mono>
           {state.isNew ? (
@@ -337,6 +349,7 @@ function CodeRow({
         </span>
         <CodeActions
           code={code}
+          codeId={codeId}
           state={state}
           on={{ copy: onCopy, revoke: onRevoke, undo: onUndo }}
         />
@@ -418,7 +431,7 @@ function CodePane({ code }: Readonly<{ code: DeskCode }>): JSX.Element {
         </DeskPaneName>
         <span className="wrap-anywhere">{labelOf(code)}</span>
         <Mono step="xs" className="text-muted">
-          {`${usedLine(code.uses)} · ${usesLine(code)}`}
+          <Dotted parts={[usedLine(code.uses), usesLine(code)]} />
         </Mono>
       </div>
       <ul role="list" className="m-0 flex list-none flex-col gap-2 p-0">
@@ -447,12 +460,14 @@ function NewCodeForm({
   const [label, setLabel] = useState("");
   const [maxUses, setMaxUses] = useState("1");
   const { idempotencyKey, rotate } = useIdempotencyKey();
+  // The label field's words, on the field and in the error summary.
+  const labelField = dotted("Label", "for you only");
   const form = useFormSubmit({
     carry: "page",
     schema: newInviteSchema,
     action: (values) => createCode({ data: { ...values, idempotencyKey } }),
     successMessage: "Code created.",
-    labels: { label: "Label · for you only", maxUses: "Uses" },
+    labels: { label: labelField, maxUses: "Uses" },
     onSuccess: async ({ code }) => {
       rotate();
       setLabel("");
@@ -470,7 +485,7 @@ function NewCodeForm({
     >
       <TextField
         name="label"
-        label="Label · for you only"
+        label={<Spoken {...labelField} />}
         value={label}
         onChange={setLabel}
         field={form.field}
@@ -559,7 +574,7 @@ function useCopies(link: {
   copy: (text: string) => Promise<void>;
 }) {
   const { linkFor, copy } = link;
-  const [madeStatus, setMadeStatus] = useState("");
+  const [madeStatus, setMadeStatus] = useState<readonly string[]>([]);
   const [copied, setCopied] = useState<string>();
   const [uncopied, setUncopied] = useState<string>();
   const wasCopied = async (code: string): Promise<boolean> => {
@@ -573,7 +588,7 @@ function useCopies(link: {
     }
   };
   const clear = () => {
-    setMadeStatus("");
+    setMadeStatus([]);
     setCopied(undefined);
   };
   return {
@@ -663,7 +678,7 @@ function CodesSection({
         Codes
       </h1>
       <Mono step="xs" className="text-muted">
-        {codeCounts(codes)}
+        <Dotted parts={codeCounts(codes)} />
       </Mono>
       <div className="max-w-column">
         <NewCodeForm
@@ -676,7 +691,9 @@ function CodesSection({
         />
       </div>
       <p role="status" data-part="status-line" className="m-0">
-        <Mono step="xs">{copies.madeStatus}</Mono>
+        <Mono step="xs">
+          <Dotted parts={copies.madeStatus} />
+        </Mono>
       </p>
       <DeskDetail
         onUnpick={() => {

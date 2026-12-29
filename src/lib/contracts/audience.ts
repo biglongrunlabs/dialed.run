@@ -11,33 +11,39 @@ import { z } from "zod";
  */
 export const audiences = ["private", "groups", "runners", "world"] as const;
 
-export const audienceSchema = z.enum(audiences);
-export type Audience = z.infer<typeof audienceSchema>;
+export function audienceSchema() {
+  return z.enum(audiences);
+}
+export type Audience = z.infer<ReturnType<typeof audienceSchema>>;
 
 /**
  * What a writer may store until groups ship. `extract`, not
  * `exclude(["groups"])`: an audience added later is unwritable until it is
  * named here, rather than writable by default.
  */
-export const writableAudienceSchema = audienceSchema.extract([
-  "private",
-  "runners",
-  "world",
-]);
-export type WritableAudience = z.infer<typeof writableAudienceSchema>;
+export function writableAudienceSchema() {
+  return audienceSchema().extract(["private", "runners", "world"]);
+}
+export type WritableAudience = z.infer<
+  ReturnType<typeof writableAudienceSchema>
+>;
 
 /**
  * SHARED on screen: runners signed in to dialed.run. A new runner's
  * default.
  */
-export const SHARED_AUDIENCE = "runners" satisfies WritableAudience;
+export function sharedAudience(): "runners" {
+  return "runners" satisfies WritableAudience;
+}
 
 /**
  * PUBLIC on screen: anyone with the link, no sign-in (D-151). Only
  * `safety/rules/visibility.ts`'s `worldVisibleEntry` shows it to a signed-out
  * visitor.
  */
-export const WORLD_AUDIENCE = "world" satisfies WritableAudience;
+export function worldAudienceName(): "world" {
+  return "world" satisfies WritableAudience;
+}
 
 /**
  * The audiences a signed-in stranger sees. Every read that shows an entry to
@@ -45,16 +51,18 @@ export const WORLD_AUDIENCE = "world" satisfies WritableAudience;
  * (`safety/rules/visibility.ts`), so a `groups` row is hidden from
  * strangers without anyone having to remember it.
  */
-export const strangerAudiences = [
-  SHARED_AUDIENCE,
-  WORLD_AUDIENCE,
-] as const satisfies readonly WritableAudience[];
+export function strangerAudiences() {
+  return [
+    sharedAudience(),
+    worldAudienceName(),
+  ] as const satisfies readonly WritableAudience[];
+}
 
 /**
  * `strangerAudiences` read in memory, for a row already loaded.
  */
 export function isStrangerAudience(audience: Audience): boolean {
-  const shown: readonly Audience[] = strangerAudiences;
+  const shown: readonly Audience[] = strangerAudiences();
   return shown.includes(audience);
 }
 
@@ -64,7 +72,7 @@ export function isStrangerAudience(audience: Audience): boolean {
  * it.
  */
 export function writableAudienceOf(audience: Audience): WritableAudience {
-  const parsed = writableAudienceSchema.safeParse(audience);
+  const parsed = writableAudienceSchema().safeParse(audience);
   return parsed.success ? parsed.data : "private";
 }
 

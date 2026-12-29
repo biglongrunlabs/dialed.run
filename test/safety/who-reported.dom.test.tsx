@@ -7,6 +7,7 @@ import {
   WhoReported,
   type LoadReporters,
 } from "../../src/modules/safety/review/components/WhoReported";
+import { drawnText, saidText } from "../modules/spoken-text";
 
 const NOTHING = z.null().parse(JSON.parse("null"));
 const QUEUE = "01HZZZZZZZZZZZZZZZZZZZZZZQ";
@@ -18,7 +19,8 @@ describe("WHO REPORTED (D-164, R-66)", () => {
     render(<WhoReported queueId={QUEUE} count={2} load={load} />);
     const fold = screen.getByRole("button", { name: /Who reported/u });
     expect(fold).toHaveAttribute("aria-expanded", "false");
-    expect(fold).toHaveTextContent("Who reported · 2 ▸");
+    expect(drawnText(fold)).toBe("Who reported · 2 ▸");
+    expect(fold).toHaveAccessibleName("Who reported, 2");
     expect(
       screen.getByText(
         "Folded. Opening it is logged. Never shown to the author.",
@@ -45,13 +47,16 @@ describe("WHO REPORTED (D-164, R-66)", () => {
     await waitFor(() => {
       expect(fold).toHaveAttribute("aria-expanded", "true");
     });
-    expect(fold).toHaveTextContent("Who reported · 2 ▾");
+    expect(drawnText(fold)).toBe("Who reported · 2 ▾");
     expect(
-      screen.getAllByRole("listitem").map((item) => item.textContent),
+      screen.getAllByRole("listitem").map((item) => drawnText(item)),
     ).toStrictEqual([
       "@ada · It's an ad, or it's spam · Nov 6",
       "A closed account · Harassment aimed at someone · Nov 6Their noteThe jacket's name is about my sister.",
     ]);
+    expect(saidText(screen.getAllByRole("listitem")[0])).toBe(
+      "@ada, It's an ad, or it's spam, Nov 6",
+    );
     // Only the reporter who wrote one has a note under their line.
     const notes = document.querySelectorAll("[data-part='reporter-note']");
     expect(notes).toHaveLength(1);

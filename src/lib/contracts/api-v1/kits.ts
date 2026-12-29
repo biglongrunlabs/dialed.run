@@ -87,7 +87,7 @@ function conditionsSchema() {
     windKph,
     condition,
     source: z.enum(CONDITIONS_SOURCES),
-    sky: manualSkySchema.optional(),
+    sky: manualSkySchema().optional(),
     span: z.strictObject({
       minTempC: celsius(),
       maxTempC: celsius(),
@@ -190,7 +190,7 @@ function kitCardShape(conditions: ConditionsSchema) {
     device: textUpTo(LABEL_MAX).optional(),
     conditions: conditions.optional(),
     verdict: verdictSchema().optional(),
-    tags: listUpTo(entryTagSchema, entryTagSchema.options.length),
+    tags: listUpTo(entryTagSchema(), entryTagSchema().options.length),
     photos: listUpTo(photo, LISTED_MAX),
     usefulCount: countSchema(),
     markedUseful: z.boolean(),
@@ -211,12 +211,12 @@ function kitSchema(conditions: ConditionsSchema) {
     category: z.enum(garmentCategories),
     layer: z.enum(garmentLayers).optional(),
     kind: textUpTo(LABEL_MAX).optional(),
-    flag: itemFlagSchema.optional(),
+    flag: itemFlagSchema().optional(),
     url: textUpTo(LINK_MAX).optional(),
   });
   const effort = z.strictObject({
-    chosen: effortSchema.optional(),
-    watchRpe: rpeSchema.optional(),
+    chosen: effortSchema().optional(),
+    watchRpe: rpeSchema().optional(),
   });
   return z.strictObject({
     ...kitCardShape(conditions),
@@ -335,14 +335,14 @@ export function kitIdSchema() {
 export function verdictBodySchema() {
   const flag = z.strictObject({
     pieceId: apiIdSchema(),
-    flag: itemFlagSchema.optional(),
+    flag: itemFlagSchema().optional(),
   });
   return z.strictObject({
     verdict: verdictSchema(),
     visibility: z.enum(kitVisibilities),
-    tags: listUpTo(entryTagSchema, entryTagSchema.options.length),
+    tags: listUpTo(entryTagSchema(), entryTagSchema().options.length),
     flags: listUpTo(flag, KIT_MAX),
-    effort: effortSchema.optional(),
+    effort: effortSchema().optional(),
     revision: seenRevisionSchema,
   });
 }
@@ -372,10 +372,10 @@ export function kitSignalsSchema() {
     colder: count,
     warmer: count,
   });
-  const used = z.strictObject({ tag: entryTagSchema, uses: count });
+  const used = z.strictObject({ tag: entryTagSchema(), uses: count });
   const signals = z.strictObject({
     pieces: listUpTo(piece, KIT_MAX),
-    tags: listUpTo(used, entryTagSchema.options.length),
+    tags: listUpTo(used, entryTagSchema().options.length),
   });
   return dataOf(signals);
 }

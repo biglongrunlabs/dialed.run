@@ -45,11 +45,11 @@ describe("factLine, one per kind and unit", () => {
       of: 9,
     } as const;
     expect(factLine(fact, "f")).toEqual({
-      shown: "DIALED [8 OF 9] · [41–50°]",
+      shown: "DIALED 8 OF 9 · 41–50°",
       said: "Dialed 8 of 9, 41 to 50 degrees",
     });
     expect(factLine(fact, "c")).toEqual({
-      shown: "DIALED [8 OF 9] · [5–10°]",
+      shown: "DIALED 8 OF 9 · 5–10°",
       said: "Dialed 8 of 9, 5 to 10 degrees",
     });
   });
@@ -67,7 +67,7 @@ describe("factLine, one per kind and unit", () => {
         "f",
       ),
     ).toEqual({
-      shown: "TOO MUCH [TWICE] · [23–32°]",
+      shown: "TOO MUCH TWICE · 23–32°",
       said: "Too much twice, 23 to 32 degrees",
     });
     expect(
@@ -82,7 +82,7 @@ describe("factLine, one per kind and unit", () => {
         "c",
       ),
     ).toEqual({
-      shown: "NOT ENOUGH [3 TIMES] · [−5–0°]",
+      shown: "NOT ENOUGH 3 TIMES · −5–0°",
       said: "Not enough 3 times, minus 5 to 0 degrees",
     });
     expect(
@@ -108,15 +108,15 @@ describe("factLine, one per kind and unit", () => {
       bandRunners: 100,
     } as const;
     expect(factLine({ ...share, rung: "zone-and-thermal" }, "f")).toEqual({
-      shown: "RUNNERS IN YOUR CLIMATE · [91%] AT [77–86°]",
+      shown: "RUNNERS IN YOUR CLIMATE · 91% AT 77–86°",
       said: "Runners in your climate, 91 percent at 77 to 86 degrees",
     });
     expect(factLine({ ...share, rung: "zone" }, "c")).toEqual({
-      shown: "RUNNERS IN YOUR CLIMATE · [91%] AT [25–30°]",
+      shown: "RUNNERS IN YOUR CLIMATE · 91% AT 25–30°",
       said: "Runners in your climate, 91 percent at 25 to 30 degrees",
     });
     expect(factLine({ ...share, rung: "everyone" }, "f")).toEqual({
-      shown: "ALL RUNNERS · [91%] AT [77–86°]",
+      shown: "ALL RUNNERS · 91% AT 77–86°",
       said: "All runners, 91 percent at 77 to 86 degrees",
     });
   });
@@ -131,26 +131,26 @@ describe("factLine, one per kind and unit", () => {
     } as const;
     expect(MIN_RUNNERS).toBe(5);
     expect(factLine({ ...share, bandRunners: MIN_RUNNERS }, "c")?.shown).toBe(
-      "RUNNERS IN YOUR CLIMATE · [80%] AT [5–10°]",
+      "RUNNERS IN YOUR CLIMATE · 80% AT 5–10°",
     );
     expect(
       factLine({ ...share, bandRunners: MIN_RUNNERS - 1 }, "c"),
     ).toBeUndefined();
     expect(
       factLine({ ...share, bandRunners: MIN_RUNNERS + 1 }, "c")?.shown,
-    ).toBe("RUNNERS IN YOUR CLIMATE · [67%] AT [5–10°]");
+    ).toBe("RUNNERS IN YOUR CLIMATE · 67% AT 5–10°");
   });
 
   it("draws an estimate as the closet's works-at range", () => {
     const estimate = { kind: "estimate", pieceId: "p1" } as const;
     expect(factLine({ ...estimate, range: { lowC: 3 } }, "f")).toEqual({
-      shown: "WORKS AT [37°+]",
+      shown: "WORKS AT 37°+",
       said: "Works at 37 degrees and up",
     });
     expect(
       factLine({ ...estimate, range: { lowC: 4, highC: 14 } }, "c"),
     ).toEqual({
-      shown: "WORKS AT [4–14°]",
+      shown: "WORKS AT 4–14°",
       said: "Works at 4 to 14 degrees",
     });
     expect(factLine({ ...estimate, range: {} }, "c")).toBeUndefined();
@@ -189,17 +189,17 @@ describe("pieceEvidenceLine", () => {
   it("picks personal before cohort before estimate, whatever the order", () => {
     const facts = [estimate, share, flag, own];
     expect(pieceEvidenceLine(piece("zip", "tops", facts), "c").shown).toBe(
-      "DIALED [8 OF 9] · [5–10°]",
+      "DIALED 8 OF 9 · 5–10°",
     );
     expect(
       pieceEvidenceLine(piece("zip", "tops", [estimate, share, flag]), "c")
         .shown,
-    ).toBe("NOT ENOUGH [TWICE] · [5–10°]");
+    ).toBe("NOT ENOUGH TWICE · 5–10°");
     expect(
       pieceEvidenceLine(piece("zip", "tops", [estimate, share]), "c").shown,
-    ).toBe("ALL RUNNERS · [75%] AT [5–10°]");
+    ).toBe("ALL RUNNERS · 75% AT 5–10°");
     expect(pieceEvidenceLine(piece("zip", "tops", [estimate]), "c")).toEqual({
-      shown: "WORKS AT [3°+]",
+      shown: "WORKS AT 3°+",
       said: "Works at 3 degrees and up",
     });
   });
@@ -209,14 +209,14 @@ describe("pieceEvidenceLine", () => {
     expect(
       pieceEvidenceLine(piece("zip", "tops", [estimate, second, own]), "c")
         .shown,
-    ).toBe("DIALED [2 OF 4] · [5–10°]");
+    ).toBe("DIALED 2 OF 4 · 5–10°");
   });
 
   it("falls past a fact that shows nothing", () => {
     const thin = { ...share, bandRunners: 4, groupRunners: 4 };
     expect(
       pieceEvidenceLine(piece("zip", "tops", [thin, estimate]), "c").shown,
-    ).toBe("WORKS AT [3°+]");
+    ).toBe("WORKS AT 3°+");
   });
 
   it("ignores facts about another piece or another group", () => {
@@ -232,7 +232,7 @@ describe("pieceEvidenceLine", () => {
     });
     expect(
       pieceEvidenceLine(piece("zip", "tops", [...facts, share]), "c").shown,
-    ).toBe("ALL RUNNERS · [75%] AT [5–10°]");
+    ).toBe("ALL RUNNERS · 75% AT 5–10°");
   });
 
   it("says no verdicts yet for a piece with nothing counted", () => {

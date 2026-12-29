@@ -10,6 +10,7 @@ import type {
 import { CITY_HINT, CityFinder } from "../../src/ui";
 import { INK_HOVER_CLASS } from "../../src/ui/form";
 import type { FieldProps } from "../../src/ui";
+import { drawnText, saidText } from "../modules/spoken-text";
 
 /**
  * The typed city (round 26 #12; #967): the field and Find beside it, each
@@ -318,20 +319,20 @@ describe("CityFinder", () => {
     const list = await screen.findByRole("list");
     const rows = within(list).getAllByRole("listitem");
     expect(rows).toHaveLength(2);
-    expect(rows[0]).toHaveTextContent(
-      /^Portland Maine · United StatesUse this/u,
-    );
-    expect(rows[1]).toHaveTextContent(
-      /^Portland Oregon · United StatesUse this/u,
+    expect(rows.map((row) => drawnText(row.querySelector("p")))).toEqual([
+      "Portland Maine · United States",
+      "Portland Oregon · United States",
+    ]);
+    expect(saidText(rows[0]?.querySelector("p"))).toBe(
+      "Portland Maine, United States",
     );
     for (const row of rows) {
       expect(within(row).getByText("Portland").tagName).toBe("STRONG");
     }
     expect(announce).toHaveBeenCalledWith("2 places match. Pick yours.");
-    // No row is what the region said, so each is drawn for a reader too.
+    // No row is what the region said, so each is heard too, its dot aside.
     for (const row of rows) {
       expect(row.querySelector("p")?.closest("[aria-hidden]")).toBeNull();
-      expect(row.querySelector(":scope p [aria-hidden]")).toBeNull();
     }
     // The hint once, under the list, not beside each button.
     expect(screen.getAllByText("Not it? Add more to the name.")).toHaveLength(
@@ -347,11 +348,11 @@ describe("CityFinder", () => {
     });
     expect(maineButton).toHaveAttribute("type", "button");
     expect(maineButton).toHaveAccessibleDescription(
-      "Portland Maine · United States",
+      "Portland Maine, United States",
     );
     expect(oregon).toHaveAttribute("type", "button");
     expect(oregon).toHaveAccessibleDescription(
-      "Portland Oregon · United States",
+      "Portland Oregon, United States",
     );
     await user.click(maineButton ?? document.body);
     expect(onUse).toHaveBeenCalledExactlyOnceWith(MAINE);

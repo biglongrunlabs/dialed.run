@@ -31,9 +31,8 @@ import {
   reactions,
   runs,
 } from "../../../db/schema-core";
-import { WORLD_AUDIENCE } from "../../../lib/contracts";
+import { worldAudienceName } from "../../../lib/contracts";
 import { ControlRefusal } from "../../../lib/control-refusal";
-import { NotFoundError } from "../../../lib/errors";
 import { ulidSchema } from "../../../lib/ids";
 import {
   kitCacheTags,
@@ -298,34 +297,23 @@ export async function retractEntries(
 }
 
 /**
- * The row a single-item delete is about. A missing id and someone else's answer
- * the same "not found": a 403 would confirm the row exists.
- */
-async function assertOwned(
-  db: Db,
-  table: typeof outfitEntries | typeof runs,
-  userId: string,
-  id: string,
-  notFoundMessage: string,
-): Promise<void> {
-  const [row] = await owned(db, table, userId, [id]).limit(1);
-  if (row === undefined) throw new NotFoundError(notFoundMessage);
-}
-
-/**
- * One row, the runner's own, then the scoped delete that does the rest.
+ * One row, the runner's own, then the scoped delete that does the rest. A
+ * row that is not there is a delete already done: the first answer can be
+ * lost on the way, and the retry must not say "Not deleted" (#2275).
+ * Somebody else's row answers the same and is left alone, so nothing says
+ * it exists.
  */
 async function retractOne(
   db: PrimaryCoreDb,
   table: typeof outfitEntries | typeof runs,
   userId: string,
   id: string,
-  notFoundMessage: string,
   effects: { readonly report: Report; readonly purge: PurgeTags },
   deleteScoped: ScopedDelete,
   held: HeldCheck,
 ): Promise<void> {
-  await assertOwned(db, table, userId, id, notFoundMessage);
+  const [row] = await owned(db, table, userId, [id]).limit(1);
+  if (row === undefined) return;
   await deleteScoped(db, userId, [id], effects.report, effects.purge, held);
 }
 
@@ -382,11 +370,10 @@ type ScopedDelete = (
 ) => Promise<void>;
 
 /**
- * `retractOne`, fixed to one table, message, scoped delete and hold check.
+ * `retractOne`, fixed to one table, scoped delete and hold check.
  */
 function retractOneOf(
   table: typeof outfitEntries | typeof runs,
-  notFoundMessage: string,
   deleteScoped: ScopedDelete,
   heldOf: (id: string) => HeldCheck,
 ): (
@@ -402,7 +389,6 @@ function retractOneOf(
       table,
       userId,
       id,
-      notFoundMessage,
       { report, purge },
       deleteScoped,
       heldOf(id),
@@ -410,12 +396,10 @@ function retractOneOf(
 }
 
 /**
- * One entry, the runner's own. A missing entry and somebody else's answer
- * the same "not found" — a 403 would confirm the entry exists.
- */
+One entry, the runner's own; nothing for one that is gone, or anyone else's.
+*/
 export const retractEntry = retractOneOf(
   outfitEntries,
-  "entry not found",
   retractEntries,
   (entryId) => ({ entries: eq(copyrightHolds.entryId, entryId), noun: "kit" }),
 );
@@ -458,7 +442,8 @@ export async function deleteEntryPhoto(
     db,
     and(eq(entryPhotos.id, photoId), eq(outfitEntries.userId, userId)),
   );
-  if (photo === undefined) throw new NotFoundError("photo not found");
+  // Already deleted, or somebody else's: `retractOne`'s answer.
+  if (photo === undefined) return;
   // A photo under review keeps its fingerprint and its record (design
   // 232), asked in the batch.
   const kept = withdrawnUnderReview(db, userId, eq(entryPhotos.id, photoId));
@@ -469,7 +454,7 @@ export async function deleteEntryPhoto(
     report,
     { entries: eq(copyrightHolds.entryId, photo.entryId), noun: "photo" },
   );
-  if (photo.audience === WORLD_AUDIENCE) {
+  if (photo.audience === worldAudienceName()) {
     purge(kitCacheTags(userId, photo.entryId));
   }
 }
@@ -660,12 +645,7 @@ export async function deleteRunsThrough(
   purge(deletionCacheTags(userId, "all"));
 }
 
-export const deleteRun = retractOneOf(
-  runs,
-  "run not found",
-  deleteRuns,
-  (runId) => ({
-    entries: sql`${copyrightHolds.entryId} in (select ${outfitEntries.id} from ${outfitEntries} where ${outfitEntries.runId} = ${runId})`,
-    noun: "run",
-  }),
-);
+export const deleteRun = retractOneOf(runs, deleteRuns, (runId) => ({
+  entries: sql`${copyrightHolds.entryId} in (select ${outfitEntries.id} from ${outfitEntries} where ${outfitEntries.runId} = ${runId})`,
+  noun: "run",
+}));

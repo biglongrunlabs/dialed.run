@@ -46,6 +46,13 @@ const PLACEHOLDER =
   /\[yyyy\]|\{yyyy\}|<year>|\[year\]|\[fullname\]|\[name of/iu;
 
 /**
+ * How a licence's title ends: "MIT License", "(The MIT License)", "The MIT
+ * License (MIT)". A clause that only mentions one goes on past it:
+ * "Licensed Technology or (c) Modifications".
+ */
+const TITLE_END = /licen[cs]e(?:\)| \(\w+\))?$/iu;
+
+/**
  * A copyright line's holder, or `undefined` when the line is not one.
  *
  * The mark must be followed by a year, a © or a capitalised name:
@@ -61,9 +68,10 @@ export function holderOf(line: string): string | undefined {
   if (!isLine || PLACEHOLDER.test(line)) return undefined;
   const rest = line.slice(at).replace(MARK, "");
   if (!/^[\d(©\p{Lu}]/u.test(rest) || PROSE.test(rest)) return undefined;
-  // A bare "(c)" needs a year after it: Apache 2.0's third condition opens
-  // "(c) You must retain", and is no holder.
-  if (/^\(c\)/iu.test(line.slice(at)) && !/^\d/u.test(rest)) return undefined;
+  // A bare "(c)" needs a year after it, or a whole title before it: Apache
+  // 2.0's third condition opens "(c) You must retain", and is no holder.
+  const isBare = /^\(c\)/iu.test(line.slice(at)) && !/^\d/u.test(rest);
+  if (isBare && !TITLE_END.test(line.slice(0, at).trim())) return undefined;
   const holder = withoutBracketed(rest)
     .replaceAll(/\(https?:[^()]*\)/gu, "")
     .replaceAll(/\s+/gu, " ")

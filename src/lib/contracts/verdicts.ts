@@ -8,11 +8,9 @@ import { z } from "zod";
  * The sentence is here so every screen can refuse a missing verdict with a
  * reason: a `disabled` submit button drops focus and says nothing.
  */
-export const verdictSchema = z
-  .number({ error: "Say how the kit felt." })
-  .int()
-  .min(-2)
-  .max(2);
+export function verdictSchema() {
+  return z.number({ error: "Say how the kit felt." }).int().min(-2).max(2);
+}
 
 /**
  * The verdict scale, once. Coldest to warmest: the order the A3 choices render
@@ -35,7 +33,9 @@ if there is no verdict to word.
 export function verdictLabel(value: number | undefined): string | undefined {
   return verdictScale.find((entry) => entry.value === value)?.label;
 }
-export const itemFlagSchema = z.enum(["too_much", "not_enough"]);
+export function itemFlagSchema() {
+  return z.enum(["too_much", "not_enough"]);
+}
 export const entryTags = [
   "cold_first_mile",
   "cold_throughout",
@@ -47,4 +47,6 @@ export const entryTags = [
   "hands_cold",
   "hands_sweaty",
 ] as const;
-export const entryTagSchema = z.enum(entryTags);
+export function entryTagSchema() {
+  return z.enum(entryTags);
+}

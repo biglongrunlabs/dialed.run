@@ -7,7 +7,8 @@
  * the day's photos are used up: the kit is logged, the photo row says so,
  * and the photo stays held. And A2 over an empty closet, adding a piece in
  * its sheet (#1106), A2 waiting for weather on its way until it lands
- * (#1107), and R for a run with no place (#1111).
+ * (#1107), R for a run with no place (#1111), and the bell's kit reminder
+ * opening the run it names (#2303).
  *
  * Each test removes what it seeded, and what its uploads made, through the
  * conformance fixtures the journey uses too.
@@ -17,7 +18,12 @@ import { readFileSync } from "node:fs";
 import type { Locator, Page } from "@playwright/test";
 import { and, eq } from "drizzle-orm";
 
-import { rateLimits, runs, wardrobeItems } from "../../src/db/schema-core";
+import {
+  notifications,
+  rateLimits,
+  runs,
+  wardrobeItems,
+} from "../../src/db/schema-core";
 import {
   photoLimitReached,
   PHOTO_UPLOADS_PER_DAY,
@@ -106,6 +112,40 @@ async function dropTcx(page: Page, name: string, file: URL): Promise<Locator> {
   return page.locator('[data-slot="parsed-card"]');
 }
 
+test("the bell's kit reminder opens the run it names", async ({
+  page,
+  afterwards,
+}) => {
+  const seeded = await seededFor();
+  afterwards(() => unseed(seeded));
+  const runId = await seedRun(seeded, {
+    observed: false,
+    weatherStatus: "failed",
+    startedAt: nowSeconds() - 86_400,
+  });
+  // `unseed` takes the reminder with its run.
+  const body = "Add your kit for yesterday's run.";
+  await withLocalDb(({ core }) =>
+    core.insert(notifications).values({
+      id: newUlid(),
+      userId: seeded.userId,
+      kind: "kit_reminder",
+      subjectId: runId,
+      body,
+      read: false,
+      createdAt: nowSeconds(),
+    }),
+  );
+
+  await page.goto("/notifications");
+  await hydrated(page);
+  await page.getByRole("link", { name: body }).click();
+  await expect(page).toHaveURL((url) => url.pathname === `/runs/${runId}`);
+  await expect(
+    page.getByRole("heading", { name: "No conditions" }),
+  ).toBeVisible();
+});
+
 test("R2b · no weather came back: set it by picking, never typing, then delete the run", async ({
   page,
   afterwards,
@@ -157,6 +197,9 @@ test("R2b · no weather came back: set it by picking, never typing, then delete 
   ).toBeVisible();
   await page.getByRole("button", { name: "Delete", exact: true }).click();
   await expect(page).toHaveURL(/\/runs$/u);
+  // The URL changes before the list is drawn, and the run's own page has no
+  // link to it either: wait for the list, or the cleanup beats it.
+  await expect(page.getByText("No runs yet")).toBeVisible();
   await expect(page.locator(`a[href="/runs/${staleRunId}"]`)).toHaveCount(0);
 });
 

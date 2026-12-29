@@ -4,7 +4,7 @@
  * other-profile query strips everything but display info + recent public
  * entries (no aggregates, no offset translation).
  */
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, count, desc, eq, max } from "drizzle-orm";
 import type { DrizzleD1Database } from "drizzle-orm/d1";
 
 import {
@@ -16,17 +16,15 @@ import {
 import { coreDb } from "../../../env";
 import {
   garmentNamesByIds,
-  observationsForEntries,
-  observationsForRuns,
+  conditionsOrNone,
+  entryConditionsOrNone,
   recentOwnEntries,
   unitsFor,
   countWhere,
   runnersVisibleTo,
   outfitEntriesSelect,
 } from "../conditions";
-import { readInChunks } from "../../../lib/chunked";
 import { proseDayLabel, runDayOf } from "../../../lib/dates";
-import { tallyOf, topByCount } from "../../../lib/top-by-count";
 import {
   bandsAscending,
   countedVerdictsOf,
@@ -35,6 +33,7 @@ import {
 } from "../consensus";
 import { followedSince, followerCount, followingCount } from "./follows";
 import { lookUpHandle } from "../../account/handles";
+import { captureException } from "../../ops/sentry";
 import {
   isUnderReviewForAuthor,
   publiclyVisibleEntry,
@@ -51,7 +50,7 @@ function db() {
 const RECENT_LIMIT = 20;
 
 /**
- * What `observationsForRuns` keys a run's weather on: its id, place, start
+ * What `conditionsOrNone` keys a run's weather on: its id, place, start
  * and span. One projection for H's rows and G's next step.
  */
 const RUN_OBSERVATION_KEY = {
@@ -118,7 +117,10 @@ export interface OwnProfile {
  * sort them (no in-memory `.sort()`, per house lint rule).
  */
 
-export async function ownProfile(userId: string): Promise<OwnProfile> {
+export async function ownProfile(
+  userId: string,
+  report: typeof captureException = captureException,
+): Promise<OwnProfile> {
   // Their own runs' weather, never older than their last write (D-123).
   pinPrimary("weather");
   const database = db();
@@ -133,7 +135,12 @@ export async function ownProfile(userId: string): Promise<OwnProfile> {
   // Only the rows shown carry their conditions. Coverage counts what the
   // Call tab's ladder and the Call count, the settled copies in core
   // (#1659), so it needs no weather of its own.
-  const observations = await observationsForEntries(database, recent);
+  const observations = await entryConditionsOrNone(
+    database,
+    recent,
+    { userId, surface: "own-profile-conditions" },
+    report,
+  );
   const units = await unitsFor(database, userId);
 
   const tally = tallyJudged(
@@ -141,20 +148,12 @@ export async function ownProfile(userId: string): Promise<OwnProfile> {
     units.temp,
   );
 
-  const entryIds = profileEntries.map((e) => e.id);
-  // In chunks: the history is up to 200 entries, past D1's 100-parameter
-  // cap for one statement.
-  const itemRows = await readInChunks(entryIds, (chunk) =>
-    database
-      .select({ itemId: outfitEntryItems.itemId })
-      .from(outfitEntryItems)
-      .where(inArray(outfitEntryItems.entryId, chunk)),
+  const mostWorn = await mostWornBy(database, userId);
+  const nameById = await garmentNamesByIds(
+    database,
+    mostWorn.map(({ itemId }) => itemId),
+    { withBrand: true },
   );
-  const wearCounts = tallyOf(itemRows.map((row) => row.itemId));
-  const topItemIds = topByCount(wearCounts, 5).map(([itemId]) => itemId);
-  const nameById = await garmentNamesByIds(database, topItemIds, {
-    withBrand: true,
-  });
 
   const [followers, following, runCount] = await Promise.all([
     followerCount(userId),
@@ -174,10 +173,10 @@ export async function ownProfile(userId: string): Promise<OwnProfile> {
     entryCount: profileEntries.length,
     runCount,
     coverage: bandsAscending(tally),
-    mostWornItems: topItemIds.map((itemId) => ({
+    mostWornItems: mostWorn.map(({ itemId, wearCount }) => ({
       itemId,
       name: nameById.get(itemId) ?? "[removed item]",
-      wearCount: wearCounts.get(itemId) ?? 0,
+      wearCount,
     })),
     units,
     recentEntries: recent.map((e) => {
@@ -201,9 +200,28 @@ export async function ownProfile(userId: string): Promise<OwnProfile> {
     // With no entries, the latest run if there is one: no run, no step.
     nextStep:
       profileEntries.length === 0
-        ? await lastRunWithNoKit(database, userId)
+        ? await lastRunWithNoKit(database, userId, report)
         : undefined,
   };
+}
+
+const MOST_WORN_LIMIT = 5;
+
+/**
+ * The pieces worn on the most of a runner's kits, every kit counted, as the
+ * closet counts a piece's runs: read over the last 200, the two disagreed
+ * (#2276). Of two worn as often, the one worn more recently is first.
+ */
+async function mostWornBy(database: DrizzleD1Database, userId: string) {
+  const wearCount = count();
+  return database
+    .select({ itemId: outfitEntryItems.itemId, wearCount })
+    .from(outfitEntryItems)
+    .innerJoin(outfitEntries, eq(outfitEntries.id, outfitEntryItems.entryId))
+    .where(eq(outfitEntries.userId, userId))
+    .groupBy(outfitEntryItems.itemId)
+    .orderBy(desc(wearCount), desc(max(outfitEntries.createdAt)))
+    .limit(MOST_WORN_LIMIT);
 }
 
 /**
@@ -215,6 +233,7 @@ export async function ownProfile(userId: string): Promise<OwnProfile> {
 async function lastRunWithNoKit(
   database: DrizzleD1Database,
   userId: string,
+  report: typeof captureException,
 ): Promise<OwnProfile["nextStep"]> {
   const [run] = await database
     .select(RUN_OBSERVATION_KEY)
@@ -223,7 +242,11 @@ async function lastRunWithNoKit(
     .orderBy(desc(runs.startedAt))
     .limit(1);
   if (run === undefined) return undefined;
-  const observed = await observationsForRuns([run]);
+  const observed = await conditionsOrNone(
+    [run],
+    { userId, surface: "own-profile-next-step" },
+    report,
+  );
   return { runId: run.id, conditions: observed.get(run.id) };
 }
 
@@ -325,6 +348,7 @@ only for a runner `visibleRunnerStatement` lets the viewer see.
 export async function otherProfile(
   userId: string,
   viewerId: string,
+  report: typeof captureException = captureException,
 ): Promise<OtherProfile | undefined> {
   const database = db();
   const [profile] = await visibleRunnerStatement(database, userId, viewerId);
@@ -336,7 +360,11 @@ export async function otherProfile(
     viewerId,
   );
   const [observed, [runnerZone], units] = await Promise.all([
-    observationsForRuns(entries.map((e) => e.run)),
+    conditionsOrNone(
+      entries.map((e) => e.run),
+      { userId: viewerId, surface: "runner-profile-conditions" },
+      report,
+    ),
     columnWhere(
       database,
       userProfiles,

@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { useId } from "react";
 import type { JSX } from "react";
 
+import { guidesRebuiltWithin } from "../../../lib/contracts/profile";
 import type { CountInTotalsPress, CountInTotalsState } from "../inputs";
 import { SavedSwitchRow } from "./saved-switch";
 
@@ -17,8 +18,7 @@ import { SavedSwitchRow } from "./saved-switch";
 export const TOTALS_LABEL = "Count my runs in anonymous totals";
 export const TOTALS_ON =
   "Shared and private runs add their weather, month, kit and verdict to the guides and reports. Shared runs also count in Same conditions, which other runners see. Never your name, notes, photos, the day or time you ran, or anywhere more precise than a broad climate zone.";
-export const TOTALS_OFF =
-  "Off. Your runs leave the guides at the next rebuild, within a month. They leave Same conditions now, and it still works for you. Reports already published stay as they are.";
+export const TOTALS_OFF = `Off. Your runs leave the guides at the next rebuild, ${guidesRebuiltWithin()}. They leave Same conditions now, and it still works for you. Reports already published stay as they are.`;
 
 /**
  * An unconfirmed runner's lines. Totals count confirmed accounts only

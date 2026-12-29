@@ -13,7 +13,14 @@ import {
   stopMeasuring,
 } from "./a11y-coverage";
 import type { Finding } from "./a11y-findings";
-import { findingOf, keyOf, loadBaseline, RULES } from "./a11y-findings";
+import {
+  ALLOWED_NAMES,
+  BARE_VERBS,
+  findingOf,
+  keyOf,
+  loadBaseline,
+  RULES,
+} from "./a11y-findings";
 import { endOfTest } from "./a11y-end";
 import type { CheckReport } from "./a11y-page";
 import { installChecker } from "./a11y-page";
@@ -157,6 +164,10 @@ export interface A11y {
    */
   readonly endOfTest: () => Promise<void>;
   readonly findings: () => readonly Finding[];
+  /**
+   * What stopped a check from running, which fails a test like a finding.
+   */
+  readonly errors: () => readonly string[];
 }
 
 /**
@@ -299,6 +310,8 @@ async function arm(
     origin: new URL(baseURL).origin,
     rules: RULES,
     minTarget: MIN_TARGET,
+    bareVerbs: BARE_VERBS,
+    allowedNames: ALLOWED_NAMES,
   });
   await page.addInitScript(installWalk, new URL(baseURL).origin);
 }
@@ -514,6 +527,7 @@ export const test = base.extend<{
           checkNow: () => checkNow(page),
           endOfTest: () => runEndOfTest(page, appURL, collected),
           findings: () => distinct(collected.findings),
+          errors: () => [...collected.errors],
         });
         if (testInfo.status === testInfo.expectedStatus) {
           await hydrated(page, appURL, collected);

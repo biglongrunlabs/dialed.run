@@ -295,8 +295,9 @@ function liveRetryDeps(): RetryDeps {
  * What a retry did: sent the job back (`retried`), found nothing left to
  * retry (`gone` — the row already went, to a second press or another
  * operator, or the job's subject did: its product, run or import, or the
- * run file an import would read), or found no stored page to re-extract
- * (`no-page`, the row stays). A `gone` row is cleared, never re-sent.
+ * run file an import would read), or found no stored page this product
+ * can use (`no-page`, the row stays and the Desk says so). A `gone` row is
+ * cleared, never re-sent.
  */
 export type RetryOutcome = "retried" | "gone" | "no-page";
 
