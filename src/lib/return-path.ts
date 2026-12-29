@@ -108,12 +108,6 @@ export const returnPathSchema = z
   .pipe(textUpTo(RESOLVED_PATH_MAX));
 
 /**
- * Where a sign-in lands when no way back was carried, or the one carried was
- * refused: home.
- */
-export const DEFAULT_LANDING = "/";
-
-/**
  * The page a gate is turning someone away from, as log-in's way back: path and
  * search, never the origin or the hash. `undefined` when log-in may not return
  * there (an auth page, say). Every redirect to log-in takes its `redirect`
@@ -129,11 +123,11 @@ export function returnPathOf(
 }
 
 /**
- * Where a sign-in goes: the carried way back, or `DEFAULT_LANDING`. Parsed
- * again at the point of use, however the value got here, so a hostile
- * `redirect` falls back to home rather than leaving the site.
+ * The way back a sign-in carried, or `undefined` when it carried none or one
+ * it may not follow. Parsed again at the point of use, however the value got
+ * here, so a hostile `redirect` never leaves the site.
  */
-export function landingAfterSignIn(redirect: unknown): string {
+export function carriedWayBack(redirect: unknown): string | undefined {
   const parsed = returnPathSchema.safeParse(redirect);
-  return parsed.success ? parsed.data : DEFAULT_LANDING;
+  return parsed.success ? parsed.data : undefined;
 }

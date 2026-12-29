@@ -1,0 +1,91 @@
+document
+banner
+link, dialed.run
+dialed.run
+end of link, dialed.run
+navigation, Main
+list
+listitem, level 1, position 1, set size 4
+link, Feed
+end of listitem, level 1, position 1, set size 4
+listitem, level 1, position 2, set size 4
+link, Closet
+end of listitem, level 1, position 2, set size 4
+listitem, level 1, position 3, set size 4
+link, Call
+end of listitem, level 1, position 3, set size 4
+listitem, level 1, position 4, set size 4
+link, You, current item
+end of listitem, level 1, position 4, set size 4
+end of list
+end of navigation, Main
+link, Find a runner
+link, Notifications
+Notifications
+end of link, Notifications
+button, Log a run
+Log a run
+end of button, Log a run
+end of banner
+main
+link, Settings
+Settings
+end of link, Settings
+heading, Account, level 1
+heading, Log-in, level 2
+Log-in
+end of heading, Log-in, level 2
+list
+listitem, level 1, position 1, set size 5
+link, Email closet-#@example.com Change
+Email
+closet-#@example.com
+Change
+end of link, Email closet-#@example.com Change
+end of listitem, level 1, position 1, set size 5
+listitem, level 1, position 2, set size 5
+link, Username @closet_# Change
+Username
+@closet_#
+Change
+end of link, Username @closet_# Change
+end of listitem, level 1, position 2, set size 5
+listitem, level 1, position 3, set size 5
+link, Password Set Change
+Password
+Set
+Change
+end of link, Password Set Change
+end of listitem, level 1, position 3, set size 5
+listitem, level 1, position 4, set size 5
+link, API tokens None
+API tokens
+None
+end of link, API tokens None
+end of listitem, level 1, position 4, set size 5
+listitem, level 1, position 5, set size 5
+button, Log out every device, Every device Logs you out here and everywhere else
+Log out
+every device
+end of button, Log out every device, Every device Logs you out here and everywhere else
+end of listitem, level 1, position 5, set size 5
+end of list
+heading, Your data, level 2
+Your data
+end of heading, Your data, level 2
+list
+listitem, level 1, position 1, set size 1
+Export your data
+Runs, closet, kits, verdicts and photos
+button, Get a copy
+Get a copy
+end of button, Get a copy
+end of listitem, level 1, position 1, set size 1
+end of list
+heading, Leave, level 2
+Leave
+end of heading, Leave, level 2
+button, Delete account, Deleted after # days. Log in before then to keep it.
+end of main
+status
+end of document

@@ -1,8 +1,4 @@
-import {
-  createFileRoute,
-  useNavigate,
-  useRouter,
-} from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 
 import {
   ownThemeQuery,
@@ -11,6 +7,7 @@ import {
 } from "../../../modules/account/functions";
 import { notificationSettingsQuery } from "../../../modules/email/functions";
 import { SignOutButton } from "../../../modules/auth/components/SignOutButton";
+import { openAfresh } from "../../../lib/browser/open-afresh";
 import { signOut } from "../../../modules/auth/client";
 import { requireSession } from "../../../modules/auth/functions";
 import { getStravaStatusFn } from "../../../modules/runs/functions";
@@ -77,8 +74,6 @@ function SettingsPage() {
     isPrivacyReviewDue,
     isStravaConnected,
   } = Route.useLoaderData();
-  const router = useRouter();
-  const navigate = useNavigate();
 
   return (
     <BelledLayout {...bell}>
@@ -96,9 +91,7 @@ function SettingsPage() {
               username={username}
               signOut={async () => {
                 await signOut();
-                // The shell reads "signed in" once, at the root; tell it.
-                await router.invalidate();
-                await navigate({ to: "/" });
+                await openAfresh("/");
               }}
             />
           }

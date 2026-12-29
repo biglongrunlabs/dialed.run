@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  DEFAULT_LANDING,
-  landingAfterSignIn,
+  carriedWayBack,
   returnPathOf,
   returnPathSchema,
 } from "../../src/lib/return-path";
@@ -43,25 +42,25 @@ describe("returnPathOf", () => {
   });
 });
 
-describe("landingAfterSignIn", () => {
+describe("carriedWayBack", () => {
   it("goes where the runner was going", () => {
-    expect(landingAfterSignIn("/feed/entry/01ENTRY?from=mail")).toBe(
+    expect(carriedWayBack("/feed/entry/01ENTRY?from=mail")).toBe(
       "/feed/entry/01ENTRY?from=mail",
     );
   });
 
   it("goes to the path a router would land on, not the spelling it came in", () => {
-    expect(landingAfterSignIn("/feed/./entry/../me?tab=kits")).toBe(
+    expect(carriedWayBack("/feed/./entry/../me?tab=kits")).toBe(
       "/feed/me?tab=kits",
     );
-    expect(landingAfterSignIn("/feed?q=a b")).toBe("/feed?q=a%20b");
+    expect(carriedWayBack("/feed?q=a b")).toBe("/feed?q=a%20b");
   });
 
   it("keeps a way back as long as any real page, and no longer", () => {
     const longest = `/${"a".repeat(2047)}`;
     expect(longest).toHaveLength(2048);
-    expect(landingAfterSignIn(longest)).toBe(longest);
-    expect(landingAfterSignIn(`${longest}a`)).toBe("/");
+    expect(carriedWayBack(longest)).toBe(longest);
+    expect(carriedWayBack(`${longest}a`)).toBeUndefined();
   });
 
   it("keeps the longest way back of the widest characters, as the parser escapes it", () => {
@@ -69,15 +68,14 @@ describe("landingAfterSignIn", () => {
     const widest = `/${"\u{20AC}".repeat(2047)}`;
     const kept = returnPathSchema.parse(widest);
     expect(kept).toBe(`/${"%E2%82%AC".repeat(2047)}`);
-    expect(landingAfterSignIn(widest)).toBe(kept);
+    expect(carriedWayBack(widest)).toBe(kept);
   });
 
-  it("falls back to home with nothing carried", () => {
-    expect(DEFAULT_LANDING).toBe("/");
-    expect(landingAfterSignIn(undefined)).toBe("/");
+  it("is nothing with nothing carried", () => {
+    expect(carriedWayBack(undefined)).toBeUndefined();
   });
 
-  it("falls back to home for every hostile way back", () => {
+  it("is nothing for every hostile way back", () => {
     for (const hostile of [
       "https://evil.example/",
       "//evil.example/",
@@ -98,7 +96,7 @@ describe("landingAfterSignIn", () => {
       "",
       42,
     ]) {
-      expect(landingAfterSignIn(hostile)).toBe("/");
+      expect(carriedWayBack(hostile)).toBeUndefined();
     }
   });
 });
