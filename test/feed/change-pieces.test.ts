@@ -9,7 +9,7 @@ import {
   runs,
   wardrobeItems,
 } from "../../src/db/schema-core";
-import { coreDb } from "../../src/env";
+import { coreDb, env } from "../../src/env";
 import {
   changePieces,
   piecesContext,
@@ -298,6 +298,55 @@ describe("changePieces", () => {
     );
     // The first purged the public page; the replay changed nothing.
     expect(purge).toHaveBeenCalledTimes(1);
+  });
+
+  it("sends no insert when nothing is added, and no delete when nothing comes off", async () => {
+    const kit = await judgedKit();
+    for (const [itemIds, sent] of [
+      [[kit.halfZip, kit.socks], ["delete from"]],
+      [[kit.halfZip, kit.socks, kit.shell], ["insert into"]],
+    ] as const) {
+      const press = {
+        userId: kit.userId,
+        entryId: kit.entryId,
+        seenRevision: await revisionOf(kit.entryId),
+        itemIds,
+      };
+      const prepare = vi.spyOn(env.DIALED_CORE, "prepare");
+
+      await changePieces(press, noPurge());
+
+      const statements = prepare.mock.calls.map(([query]) => query);
+      prepare.mockRestore();
+      expect(
+        statements.flatMap(
+          (query) =>
+            /^(delete from|insert into) "outfit_entry_items"/u.exec(query)?.[1] ??
+            [],
+        ),
+      ).toStrictEqual(sent);
+    }
+  });
+
+  it("leaves an unconfirmed runner's kit shown as it was when the press does not say who sees it", async () => {
+    const kit = await judgedKit("world");
+    await addAccount(kit.userId, false);
+
+    await changePieces(
+      {
+        userId: kit.userId,
+        entryId: kit.entryId,
+        seenRevision: await revisionOf(kit.entryId),
+        itemIds: [kit.shell],
+      },
+      noPurge(),
+    );
+
+    const [entry] = await coreDb()
+      .select({ audience: outfitEntries.audience })
+      .from(outfitEntries)
+      .where(eq(outfitEntries.id, kit.entryId));
+    expect(entry).toStrictEqual({ audience: "world" });
   });
 
   it("purges a PUBLIC kit's page, by the kit and its runner", async () => {
