@@ -53,6 +53,9 @@ Six Playwright tests, in `*-states.spec.ts` under `verdict/`, `closet/`,
 `public-pages/` and `feed/`; each header says what it covers. The figure counts
 only what a browser reached, and contrast, Tab order and reflow need one. No
 journey is extended: each state needs an account that holds nothing else.
+A seventh, `account/delete-refused.spec.ts`, holds the delete sheet's two password
+refusals. Since #2452 the account's journey leaves that sheet by a page load,
+which the figure doesn't count (design 161).
 `support/a11y-coverage.spec.ts` gains a check that the missed branch is named.
 
 ## Issues
