@@ -1,0 +1,49 @@
+document
+banner
+link, dialed.run, current page
+dialed.run
+end of link, dialed.run, current page
+navigation, Main
+list
+listitem, level 1, position 1, set size 4
+link, Feed, current page
+end of listitem, level 1, position 1, set size 4
+listitem, level 1, position 2, set size 4
+link, Closet
+end of listitem, level 1, position 2, set size 4
+listitem, level 1, position 3, set size 4
+link, Call
+end of listitem, level 1, position 3, set size 4
+listitem, level 1, position 4, set size 4
+link, You
+end of listitem, level 1, position 4, set size 4
+end of list
+end of navigation, Main
+link, Find a runner
+link, Notifications
+Notifications
+end of link, Notifications
+button, Log a run
+Log a run
+end of button, Log a run
+end of banner
+main
+heading, Feed, level 1
+link, Find a runner
+button, Following, not pressed
+button, Your conditions, pressed
+status
+paragraph
+Weather for
+Duluth, MN, United States
+end of paragraph
+heading, No weather yet, level 2
+paragraph
+No weather for
+Duluth, MN, United States
+yet. It shows after the first reading.
+end of paragraph
+link, Open the Call
+end of main
+status
+end of document
