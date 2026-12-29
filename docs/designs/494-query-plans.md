@@ -25,14 +25,16 @@ and fails on a full read of a table that `known-scans.ts` does not list.
 - **Not under Stryker.** A mutant that drops a `WHERE` should be killed by the
   test that sees the wrong rows.
 
-`known-scans.ts` has three lists: small tables, reads that mean to walk one, and
-reads that wait for an index. A test fails when a listed index exists and its
-row is still there.
+`known-scans.ts` has two lists: small tables, and reads that mean to walk one. A
+new scan that needs an index gets the index, once the owner has said yes.
 
 **What it cannot see:** a statement no worker test sends; a partial index that
 itself grows large; the same SQL sent from a second place in one test file; and a
 query returned from an `async` function rather than awaited, whose sender is
-"an unnamed caller".
+"an unnamed caller". Nor does it see an index that takes a read over from a better
+one: a full index on `moderation_actions.action` did that to about seven, found by
+listing every plan that used a new index. So that one is partial, and only a query
+that writes its list out uses it.
 
 ## Two rules measured and not added
 
@@ -51,20 +53,21 @@ third of what it found.
 
 ## Contract touches
 
-- Schema changes needed: **none here**. Eight indexes are asked for in the PR.
+- Schema changes needed: eight additive indexes, in
+  `0018_add_owed_read_indexes` (owner, 2026-12-27). They are a PR of their own.
 - New bindings, queues, crons, routes, screens: **none**
 
 ## Test plan
 
 - `test/platform/query-plans.test.ts` (worker): who sent a statement, what counts
-  as a full read, the recorder end to end, the failure, and the three lists.
+  as a full read, the recorder end to end, the failure, and the two lists.
 - `test/safety/stuck-photos.test.ts` fails under the check without the fix to
   `heldFlagsAmong`.
 
 ## Issues
 
-- Closes: none. #1338 stays open until its indexes are decided.
+- Closes: #1338, with the indexes.
 
 ## Open questions
 
-- Which of the eight indexes to add (asked in the turn).
+None.
