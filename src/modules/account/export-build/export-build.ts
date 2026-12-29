@@ -245,6 +245,9 @@ export async function buildExport(
 ): Promise<void> {
   const { db, now } = deps;
   const claimId = newUlid();
+  // separate-writes -- a stop between leaves the row `building` under this
+  // claim: a redelivery or the sweep, past the lease, claims it afresh and
+  // builds again
   const [row] = await db
     .update(dataExports)
     .set({ status: "building", claimedAt: now, claimId })

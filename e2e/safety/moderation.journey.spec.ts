@@ -38,12 +38,14 @@ import { newUlid } from "../../src/lib/ids";
 import { nowSeconds } from "../../src/lib/now";
 import { userIdOf } from "../conformance/logging-fixtures";
 import { signInAsOperator } from "../desk/operator";
+import { clearRunner } from "../support/clear-runner";
 import { expect, hydrated, scene, test } from "../support/demo";
 import { deletionLinkFor } from "../support/email-links";
 import { withLocalDb } from "../support/local-db";
 import {
   openRow,
   queueRowFor,
+  removeRunnerRows,
   seedRunnerRow,
   signInAsAccount,
 } from "./moderation-support";
@@ -67,19 +69,19 @@ test("an operator renames and closes a runner, and a Remove deletes", async ({
   const sharedEntryId = newUlid();
   const garmentId = newUlid();
   afterwards(async () => {
-    // A walk that fails partway leaves these waiting on Review for every
-    // later spec's Desk (design 238). Only what still waits goes: a row
-    // the walk decided is Today's count, and other specs read it.
+    // Decided or still waiting, these are on Review and in Today's counts
+    // for every later spec's Desk (design 238). By subject: the Desk has
+    // deleted what some of them name.
     await withLocalDb(async ({ core }) =>
       core
         .delete(reviewQueue)
         .where(
-          and(
-            inArray(reviewQueue.subjectId, [entryId, sharedEntryId, garmentId]),
-            eq(reviewQueue.status, "pending"),
-          ),
+          inArray(reviewQueue.subjectId, [entryId, sharedEntryId, garmentId]),
         ),
     );
+    await clearRunner(runnerId);
+    await removeRunnerRows([runnerId]);
+    await clearRunner(authorId);
   });
 
   // One runner with one reported public entry. Scoped to ids generated
