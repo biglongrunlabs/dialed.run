@@ -32,6 +32,7 @@ import { user } from "../../src/db/schema-auth";
 import { weatherObservations } from "../../src/db/schema-weather";
 import { newUlid } from "../../src/lib/ids";
 import { accountEmail, storageStateFor } from "../support/accounts";
+import { clearRunner } from "../support/clear-runner";
 import { expect, scene, test } from "../support/demo";
 
 // Signed in already: the account is created by the `demo-setup` project, so
@@ -51,6 +52,7 @@ async function hydrated(page: import("@playwright/test").Page): Promise<void> {
 
 test("log a verdict on your own run: pick it, flag an item, read the receipt", async ({
   page,
+  afterwards,
 }, testInfo) => {
   // Paced runs (npm run demo) need headroom; at full speed this is quick.
   testInfo.setTimeout(150_000);
@@ -94,6 +96,7 @@ test("log a verdict on your own run: pick it, flag an item, read the receipt", a
       .where(eq(user.email, email))
       .limit(1);
     if (!row) throw new Error("signup did not create a user row");
+    afterwards(() => clearRunner(row.id));
 
     // Counted, as a new runner is (D-108 D), whatever a previous run of
     // this spec left behind.

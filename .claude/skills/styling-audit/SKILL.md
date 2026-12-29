@@ -44,8 +44,7 @@ Start from a fresh local D1:
 2. Run `npm run db:migrate:local:core`, `:weather` and `:ops`.
 3. Put CI's placeholder `STRAVA_*` and `GARMIN_*` values in `.dev.vars`,
    or the Strava and Garmin screens fail before they can be shot.
-4. Use a free `DIALED_E2E_PORT`, with a matching `BETTER_AUTH_URL`, since
-   other worktrees run e2e too.
+4. Use a free `DIALED_E2E_PORT`, since other worktrees run e2e too.
 
 ```sh
 OUT=<scratchpad>/shots
