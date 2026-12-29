@@ -17,24 +17,22 @@
  *   `test/weather/`: it stores what it is handed, and its caller is what
  *   checks the hour.
  *
- * It reads names, so a table imported under another name, or inserted by a
- * helper that is not called an insert, passes.
+ * The table and the writer are followed through an import's other name, a
+ * destructuring and a variable (`namesHolding`). A table handed to a helper
+ * that is not called an insert passes.
  */
-import path from "node:path";
-
+import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
-import { withoutComments } from "./source-text";
+import { pickNodes } from "../../scripts/diagrams/syntax";
+import { lastNameOf, namesHolding, SourceTree, treeOf } from "./source-tree";
 
-const SOURCES: Record<string, string> = import.meta.glob(
-  "../../{test,e2e,acceptance}/**/*.{ts,tsx}",
-  { query: "?raw", import: "default", eager: true },
-);
+const TABLE = "weatherObservations";
+const TABLE_IN_SQL = "weather_observations";
+const WRITER = "upsertRealObservation";
 
-const TABLE_INSERT = /insert\w*\(\s*(?:\w+\.)?weatherObservations\b/iu;
 const TEXT_INSERT =
   /insert\s+(?:or\s+\w+\s+)?into\s+[\\"'`]*weather_observations\b/iu;
-const WRITER = /\bupsertRealObservation\(/u;
 
 /**
 The builder, and each file with a reason to write a row without it.
@@ -46,40 +44,67 @@ const ALLOWED: Readonly<Record<string, string>> = {
 };
 
 /**
-The repo-relative path of a glob key, which Vite writes from this folder.
+A string or a template as SQL reads it, with the table's name in its holes.
 */
-function fileOf(key: string): string {
-  return path.join("test/architecture", key);
+function sqlOf(node: ts.Node, tables: ReadonlySet<string>): string | undefined {
+  if (ts.isStringLiteralLike(node)) return node.text;
+  if (!ts.isTemplateExpression(node)) return undefined;
+  const pieces = node.templateSpans.map(({ expression, literal }) => {
+    const isTable = tables.has(lastNameOf(expression) ?? "");
+    return `${isTable ? TABLE_IN_SQL : "?"}${literal.text}`;
+  });
+  return `${node.head.text}${pieces.join("")}`;
 }
 
-function doesWriteARow(file: string, source: string): boolean {
-  const code = withoutComments(source);
-  return (
-    TABLE_INSERT.test(code) ||
-    TEXT_INSERT.test(code) ||
-    (WRITER.test(code) && !file.startsWith("test/weather/"))
-  );
+function doesWriteARow(file: ts.SourceFile): boolean {
+  const tables = namesHolding(file, TABLE);
+  const writers = namesHolding(file, WRITER);
+  const isOwnTest = file.fileName.startsWith("test/weather/");
+  const isInsert = (node: ts.Node): boolean => {
+    if (!ts.isCallExpression(node)) {
+      return TEXT_INSERT.test(sqlOf(node, tables) ?? "");
+    }
+    const called = lastNameOf(node.expression) ?? "";
+    const [given] = node.arguments;
+    return (
+      (/insert/iu.test(called) &&
+        given !== undefined &&
+        tables.has(lastNameOf(given) ?? "")) ||
+      (writers.has(called) && !isOwnTest)
+    );
+  };
+  return pickNodes(file, (node) => isInsert(node) || undefined).length > 0;
 }
+
+function writersIn(tree: SourceTree): string[] {
+  const files = [TABLE, TABLE_IN_SQL, WRITER].flatMap((name) =>
+    tree.naming(name),
+  );
+  return [...new Set(files)]
+    .filter((file) => doesWriteARow(file))
+    .map((file) => file.fileName)
+    .toSorted((a, b) => a.localeCompare(b));
+}
+
+const PLANTED = "e2e/feed/planted.spec.ts";
 
 describe("rows in the shared weather cache", () => {
+  const tests = treeOf("{test,e2e,acceptance}/**/*.{ts,tsx}");
+
   it("are inserted by the builder alone", () => {
-    const writers = Object.entries(SOURCES)
-      .map(([key, source]) => [fileOf(key), source] as const)
-      // This file holds the planted inserts below.
-      .filter(([file]) => !file.endsWith("/weather-rows.node.test.ts"))
-      .filter(([file, source]) => doesWriteARow(file, source))
-      .map(([file]) => file);
+    // This file holds the planted inserts below.
+    const writers = writersIn(tests).filter(
+      (file) => !file.endsWith("/weather-rows.node.test.ts"),
+    );
     // Both ways: an insert that is new, and a reason nothing needs.
     expect(
-      writers.toSorted((a, b) => a.localeCompare(b)),
+      writers,
       "seed it with insertObservation (test/weather-rows.ts)",
     ).toStrictEqual(Object.keys(ALLOWED));
   });
 
   it("reads the e2e specs and the acceptance specs too", () => {
-    const folders = Object.keys(SOURCES).map(
-      (key) => fileOf(key).split("/", 1)[0],
-    );
+    const folders = tests.paths.map((file) => file.split("/", 1)[0]);
     expect(new Set(folders)).toStrictEqual(
       new Set(["test", "e2e", "acceptance"]),
     );
@@ -93,8 +118,13 @@ describe("rows in the shared weather cache", () => {
     'db.prepare("INSERT INTO weather_observations (id) VALUES (?)")',
     "db.prepare('INSERT OR IGNORE INTO \"weather_observations\" (id) VALUES (?)')",
     "await upsertRealObservation(key, reading);",
+    'import { weatherObservations as hours } from "../../src/db/schema-weather";\nawait db.insert(hours).values(row);',
+    "const { weatherObservations: hours } = schema;\nawait db.insert(hours).values(row);",
+    "const table = weatherObservations;\nawait db.insert(table).values(row);",
+    "await db.run(sql`insert into ${weatherObservations} (id) values (${id})`);",
+    'import { upsertRealObservation as put } from "../../src/modules/weather/store";\nawait put(key, reading);',
   ])("finds %j", (source) => {
-    expect(doesWriteARow("e2e/feed/planted.spec.ts", source)).toBe(true);
+    expect(writersIn(new SourceTree({ [PLANTED]: source }))).toEqual([PLANTED]);
   });
 
   it.each([
@@ -102,12 +132,16 @@ describe("rows in the shared weather cache", () => {
     "await db.insert(weatherForecasts).values(row);",
     "await db.delete(weatherObservations);",
     "// db.insert(weatherObservations)",
+    'const note = "db.insert(weatherObservations)";',
+    "await db.run(sql`insert into ${forecasts} select id from ${weatherObservations}`);",
   ])("leaves %j", (source) => {
-    expect(doesWriteARow("e2e/feed/planted.spec.ts", source)).toBe(false);
+    expect(writersIn(new SourceTree({ [PLANTED]: source }))).toEqual([]);
   });
 
   it("leaves the writer to its own module's tests", () => {
     const source = "await upsertRealObservation(key, reading);";
-    expect(doesWriteARow("test/weather/attach.test.ts", source)).toBe(false);
+    expect(
+      writersIn(new SourceTree({ "test/weather/attach.test.ts": source })),
+    ).toEqual([]);
   });
 });

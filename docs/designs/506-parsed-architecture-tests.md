@@ -1,7 +1,8 @@
 # Design: 506 architecture tests that parse the code (`source-tree`)
 
 > #1663, first step: this plan, and the three tests where matching text is
-> most likely to miss something. The rest waits for the owner's answer.
+> most likely to miss something. The owner then said yes to both questions
+> below; group 1 follows.
 
 ## Problem
 
@@ -36,18 +37,45 @@ code around it would be the same. It would also be a new dependency.
 
 ## The other tests
 
-| group                                         | tests                                                                                                                                                                                                                                                                                                                     | plan                                                 |
-| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| **Parse: who names or imports what**          | `api-thrown`, `client-bundle`, `d1-access`, `one-link-rule`, `password-change-is-server-side`, `request-gates`, `runner-purges`, `seed-server-stays-out`, `server-fn-path-reader`, `static-bucket`, `system-account`; in Node already: `fetch-sinks`, `side-effect-imports`, `weather-rows`, `lint-tests-outside-stryker` | next: `takenBy` answers most of them                 |
-| **Parse: what a server function's body does** | `api-parity`, `ops-are-shared`, `post-functions-take-input`, `server-functions-are-glue`, `server-functions-declare-method`, `terms-exempt`, `verification-class`                                                                                                                                                         | one PR: they share `serverFunctionsIn` and `classOf` |
-| **Parse: routes and markup**                  | `bell-routes`, `failure-path-is-static`, `forms-use-primitives`, `no-disabled-attribute`, `one-h1-per-route`, `open-source-route`, `routes-stamp-hydration`, `signed-in-routes`, `targets-and-focus`                                                                                                                      | on `jsx-tree.ts`                                     |
-| **Parse: one statement's shape**              | `daily-upkeep`, `email-link-landings`, `hold-moves-one-way`, `server-fn-request-check`                                                                                                                                                                                                                                    | last                                                 |
-| **Stay: class names**                         | `accent-ink`, `measures`, `opacity-encodes-nothing`, `palette-only`                                                                                                                                                                                                                                                       | the rule is about a word in a string                 |
-| **Stay: words, comments, generated code**     | `annotations-are-not-copy`, `audience-only`, `contact-addresses`, `fallow-ignore-has-reason`, `route-tree-registration`, `sign-up-placement`                                                                                                                                                                              | the rule is about text                               |
-| **Stay: not `src/`**                          | the tests of workflows, lockfile, docs, configs and acceptance specs, and every `ios-*`                                                                                                                                                                                                                                   | YAML, JSON, Markdown, Swift                          |
+| group                                         | tests                                                                                                                                                                                                                                                                                                               | plan                                                 |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| **Parse: who names or imports what**          | `api-thrown`, `client-bundle`, `d1-access`, `one-link-rule`, `one-owner-rules`, `password-change-is-server-side`, `request-gates`, `runner-purges`, `seed-server-stays-out`, `static-bucket`, `system-account`; in Node already: `fetch-sinks`, `side-effect-imports`, `weather-rows`, `lint-tests-outside-stryker` | **done**, bar the three below                        |
+| **Parse: what a server function's body does** | `api-parity`, `ops-are-shared`, `post-functions-take-input`, `server-functions-are-glue`, `server-functions-declare-method`, `terms-exempt`, `verification-class`                                                                                                                                                   | one PR: they share `serverFunctionsIn` and `classOf` |
+| **Parse: routes and markup**                  | `bell-routes`, `failure-path-is-static`, `forms-use-primitives`, `no-disabled-attribute`, `one-h1-per-route`, `open-source-route`, `routes-stamp-hydration`, `signed-in-routes`, `targets-and-focus`                                                                                                                | on `jsx-tree.ts`                                     |
+| **Parse: one statement's shape**              | `daily-upkeep`, `email-link-landings`, `hold-moves-one-way`, `server-fn-request-check`                                                                                                                                                                                                                              | last                                                 |
+| **Stay: class names**                         | `accent-ink`, `measures`, `opacity-encodes-nothing`, `palette-only`                                                                                                                                                                                                                                                 | the rule is about a word in a string                 |
+| **Stay: words, comments, generated code**     | `annotations-are-not-copy`, `audience-only`, `contact-addresses`, `fallow-ignore-has-reason`, `route-tree-registration`, `server-fn-path-reader`, `sign-up-placement`                                                                                                                                               | the rule is about text                               |
+| **Stay: not `src/`**                          | the tests of workflows, lockfile, docs, configs and acceptance specs, and every `ios-*`                                                                                                                                                                                                                             | YAML, JSON, Markdown, Swift                          |
 
-#2424 adds `one-owner-rules`, which reads names as text; it joins the first
-group once merged. No test in the other open PRs was a better pick than these.
+## Group 1: who names or imports what
+
+Twelve tests, 0 hits on main. `source-tree.ts` gained the shared answers: every
+name and text in a file's code (`wordsIn`), the names a thing goes by
+(`namesHolding`), and whether code runs at load (`isRunAtLoad`).
+
+| converted                        | what the old test missed, and the new one catches                                                       |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `one-link-rule`                  | a query's text, and a table in a template's hole                                                        |
+| `password-change-is-server-side` | the client under any other name; the app loads it on demand, so that is how a call would look           |
+| `client-bundle`                  | a table exported by default or typed, a table outside `src/db`, any package started at load by a parser |
+| `request-gates`                  | the builder held in a variable and called with something else                                           |
+| `runner-purges`                  | a purge imported under another name, or named in a template's hole                                      |
+| `seed-server-stays-out`          | a path in backticks, `import.meta.glob`                                                                 |
+| `static-bucket`                  | `env["STATIC"]`                                                                                         |
+| `one-owner-rules`                | a typed constant, a comparison written the other way round, a renamed or aliased table                  |
+| `side-effect-imports`            | `import {} from`, and an import that doesn't start its line                                             |
+| `weather-rows`                   | the table or its writer under another name, SQL with the table in a hole                                |
+| `lint-tests-outside-stryker`     | `eslint["lintText"]`, and a test that lints through a helper                                            |
+| `fetch-sinks`                    | `globalThis?.fetch`, and a receipt that is not a plain variable                                         |
+
+Half of `client-bundle` had nothing left to find: it looked for `XMLParser`,
+from a package the app no longer uses. The rule is now about any package.
+Two of the four `one-owner-rules` rows only look for a name, where text missed
+nothing; they moved with the file.
+
+Left: `d1-access` (named in an owner's config), and `api-thrown` and
+`system-account`, whose lists the iOS API branch probably adds to.
+`server-fn-path-reader` stays text: it looks for a word in a string.
 
 ## Leaving the Workers runtime
 
