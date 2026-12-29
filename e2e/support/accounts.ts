@@ -1,6 +1,9 @@
 import { readFileSync } from "node:fs";
+import path from "node:path";
 
 import { z } from "zod";
+
+import { serverHome, workerIndex } from "./worker-server";
 
 /**
  * The demo accounts, created once per run before any demo is recorded.
@@ -14,8 +17,7 @@ import { z } from "zod";
  * **One account each, never a shared one.** `closet` asserts "Nothing in
  * here yet", `verdict` seeds rows owned by its own user, and `feed` builds
  * a follower graph — a single shared login would leak state between
- * journeys, and the suite is serial (`workers: 1`) so the leak would be
- * silent and ordered rather than flaky and obvious.
+ * journeys, and a file's place in the run decides which leak it sees.
  */
 export const DEMO_ACCOUNTS = [
   "closet",
@@ -51,16 +53,31 @@ export type DemoAccount = (typeof DEMO_ACCOUNTS)[number];
  * the pacing, and the unpaced suite finished before the reload landed.
  *
  * `node_modules` is the one directory Vite ignores by default, so the
- * state goes there. Nothing else in the harness writes inside the watched
+ * state goes there, in the folder of the server the account was signed up
+ * on (`./worker-server`): a session is only good on its own server, so each
+ * worker has a set. Nothing else in the harness writes inside the watched
  * tree while a test is running.
  */
-const AUTH_DIR = "node_modules/.cache/dialed-demo-auth";
-
-export function storageStateFor(account: DemoAccount): string {
-  return `${AUTH_DIR}/${account}.json`;
+function authFile(name: string, worker: number): string {
+  return path.join(serverHome(worker), "auth", `${name}.json`);
 }
 
-const ACCOUNTS_FILE = `${AUTH_DIR}/accounts.json`;
+/**
+ * The saved session of `account` on this worker's server, or on `worker`'s.
+ */
+export function storageStateFor(
+  account: DemoAccount,
+  worker = workerIndex(),
+): string {
+  return authFile(account, worker);
+}
+
+/**
+ * Where the setup writes the addresses it signed up on `worker`'s server.
+ */
+export function accountsFile(worker = workerIndex()): string {
+  return authFile("accounts", worker);
+}
 
 const accountsSchema = z.record(z.string(), z.string());
 
@@ -79,14 +96,14 @@ const accountsSchema = z.record(z.string(), z.string());
  * setup project, which runs after these modules are imported.
  */
 export function accountEmail(account: DemoAccount): string {
-  const raw: unknown = JSON.parse(readFileSync(ACCOUNTS_FILE, "utf8"));
+  const raw: unknown = JSON.parse(readFileSync(accountsFile(), "utf8"));
   // Parsed rather than cast: this file is written by another process and is
   // `unknown` until something checks it, which is the same rule the app
   // follows at every other trust boundary.
   const found = accountsSchema.safeParse(raw).data?.[account];
   if (typeof found !== "string") {
     throw new TypeError(
-      `No demo account for "${account}" in ${ACCOUNTS_FILE}. Run the demo-setup project first.`,
+      `No demo account for "${account}" in ${accountsFile()}. Run the demo-setup project first.`,
     );
   }
   return found;

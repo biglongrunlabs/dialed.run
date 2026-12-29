@@ -1,9 +1,15 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 
-import { DEMO_ACCOUNTS, storageStateFor } from "./accounts";
+import path from "node:path";
+
+import type { Browser } from "@playwright/test";
+
+import { accountsFile, DEMO_ACCOUNTS, storageStateFor } from "./accounts";
 import { test as setup } from "./csp-violations";
 import { ensureInviteCode } from "./invites";
 import { signUpRunner } from "./runner";
+import { onServer } from "./server-origin";
+import { serverBeside, workerCount } from "./worker-server";
 
 /**
  * Creates every demo's account and saves its session, before any demo runs.
@@ -15,8 +21,11 @@ import { signUpRunner } from "./runner";
  * the form knows nothing, and costs a few seconds in a project that
  * records no video.
  *
- * **One test, not one per account**, so the accounts file is written once
- * with no read-modify-write race. It writes under `node_modules`, because
+ * **One test per server, not one per account** (#461): each worker's
+ * server has a database of its own, so each needs its own accounts, and
+ * each accounts file is written once with no read-modify-write race.
+ * Playwright doesn't say which worker takes which of these tests, so each
+ * names the server it signs up on rather than using its worker's. It writes under `node_modules`, because
  * Vite watches the source tree and a mid-run write there hot-reloads the
  * app out from under a running demo — see `./accounts.ts`. Each account gets its own browser
  * context, so no session leaks from one to the next.
@@ -25,8 +34,6 @@ import { signUpRunner } from "./runner";
  * account opens its confirm link — the feed and verdict demos need runners
  * whose entries can be public (decision D-50) — and then logs in.
  */
-const AUTH_DIR = "node_modules/.cache/dialed-demo-auth";
-
 /**
  * The accounts this run needs. `scratch` serves only a recording (its
  * specs run only then, design 180), so a bare run, CI's included, signs
@@ -47,12 +54,12 @@ function demoHandle(account: string, suffix: string): string {
   return `${account.replace("-", "_")}_${suffix.slice(-6)}`;
 }
 
-setup("create the demo accounts", async ({ browser, baseURL }, testInfo) => {
-  // Five signups through a real browser, serially. Nothing here is paced —
-  // the setup project is not the demo project — but it is still five round
-  // trips through Better Auth.
-  testInfo.setTimeout(120_000);
-  mkdirSync(AUTH_DIR, { recursive: true });
+async function createAccounts(
+  browser: Browser,
+  baseURL: string,
+  worker: number,
+): Promise<void> {
+  mkdirSync(path.dirname(accountsFile(worker)), { recursive: true });
   const suffix = String(Date.now());
   const accounts: Record<string, string> = {};
   // Sign-up is invite-only (task 126, ACC-5): the harness's own code.
@@ -69,13 +76,29 @@ setup("create the demo accounts", async ({ browser, baseURL }, testInfo) => {
       finishOnboarding: account !== "onboarding",
     });
 
-    await context.storageState({ path: storageStateFor(account) });
+    await context.storageState({ path: storageStateFor(account, worker) });
     await context.close();
     accounts[account] = email;
   }
 
   writeFileSync(
-    `${AUTH_DIR}/accounts.json`,
+    accountsFile(worker),
     `${JSON.stringify(accounts, undefined, 2)}\n`,
   );
-});
+}
+
+setup.describe.configure({ mode: "parallel" });
+
+for (let index = 0; index < workerCount(process.env); index += 1) {
+  setup(
+    `create the demo accounts of server ${String(index)}`,
+    async ({ browser, baseURL: appURL = "" }, testInfo) => {
+      // Five signups through a real browser, serially. Nothing here is paced —
+      // the setup project is not the demo project — but it is still five round
+      // trips through Better Auth.
+      testInfo.setTimeout(120_000);
+      const { origin } = serverBeside(appURL, index);
+      await onServer(origin, () => createAccounts(browser, origin, index));
+    },
+  );
+}
