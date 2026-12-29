@@ -172,6 +172,11 @@
       // `test/architecture/operation-rows.node.test.ts` refuses anything in
       // the file but imports and rows. Owner-approved 2026-12-21.
       "src/modules/api/operation-rows.ts", // operation table: rows only, no behaviour
+      // Where the iPhone app gets each of the Call's words: one row per word,
+      // so every row has the shape of every other and of any flat list. Split
+      // from `golden-vectors.ts` so the ignore covers the rows and not the
+      // code that reads them. Owner-approved 2026-12-29.
+      "scripts/ios/call-word-sources.ts", // word table: rows and their types only, no behaviour
       // The acceptance suite's behaviour catalog (#1039): one id and one
       // line of text per behaviour, so it has the shape of any list of
       // strings. Split from `behaviours.ts` so the ignore covers the list

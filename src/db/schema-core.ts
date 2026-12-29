@@ -552,6 +552,10 @@ export const inviteRedemptions = /*#__PURE__*/ sqliteTable(
     index("invite_redemptions_code").on(t.codeId),
     // A retried sign-up's live claim, found by address.
     index("invite_redemptions_email").on(t.email),
+    // The daily clean-up of claims no account came from (#1338).
+    index("invite_redemptions_unconfirmed")
+      .on(t.heldUntil)
+      .where(sql`${t.confirmedAt} IS NULL`),
   ],
 );
 
@@ -720,6 +724,8 @@ export const products = /*#__PURE__*/ sqliteTable(
     index("products_extraction_done")
       .on(t.createdAt)
       .where(sql`${t.extractionStatus} = 'done'`),
+    // The rows a runner made, unnamed when their account is purged (#1338).
+    index("products_created_by").on(t.createdBy),
   ],
 );
 
@@ -1050,6 +1056,11 @@ export const wardrobeItems = /*#__PURE__*/ sqliteTable(
     // Scoped to the user, like runs': keys come from the client, so one
     // account's key must never return another's row.
     uniqueIndex("wardrobe_idempotency").on(t.userId, t.idempotencyKey),
+    // The hourly retry of garment photos still to be screened (#1338).
+    // Partial, so it holds those few and not every garment.
+    index("wardrobe_screening_pending")
+      .on(t.visibility)
+      .where(sql`${t.visibility} = 'pending'`),
   ],
 );
 
@@ -1150,6 +1161,11 @@ export const runs = /*#__PURE__*/ sqliteTable(
     index("runs_weather_pending")
       .on(t.userId, t.startedAt)
       .where(sql`${t.weatherStatus} = 'pending'`),
+    // The runs whose weather was given up on, for the daily backlog check
+    // (#1338). Partial, as the one above.
+    index("runs_weather_failed")
+      .on(t.weatherStatus)
+      .where(sql`${t.weatherStatus} = 'failed'`),
   ],
 );
 
@@ -1478,7 +1494,11 @@ export const reactions = /*#__PURE__*/ sqliteTable(
       .default("useful"),
     createdAt: integer("created_at").notNull(),
   },
-  (t) => [uniqueIndex("reactions_pk").on(t.entryId, t.userId)],
+  (t) => [
+    uniqueIndex("reactions_pk").on(t.entryId, t.userId),
+    // A runner's own marks, deleted when their account is purged (#1338).
+    index("reactions_user").on(t.userId),
+  ],
 );
 
 export const notifications = /*#__PURE__*/ sqliteTable(
@@ -1699,6 +1719,10 @@ export const imports = /*#__PURE__*/ sqliteTable(
     // A run's import: the weather retry joins on it (#1566), and without
     // this SQLite builds an automatic index over every import each time.
     index("imports_run").on(t.runId),
+    // The daily re-send of imports nothing picked up, oldest first (#1338).
+    index("imports_pending")
+      .on(t.createdAt)
+      .where(sql`${t.status} = 'pending'`),
   ],
 );
 
@@ -2087,6 +2111,13 @@ export const moderationActions = /*#__PURE__*/ sqliteTable(
     index("moderation_actions_run").on(t.runId),
     // The 3-year sweep (D-131, design 150): actions taken before its line.
     index("moderation_actions_created").on(t.createdAt),
+    // The removals that flag a runner, which the Desk counts and lists
+    // (#1338). Partial, and only for a query that writes this list out
+    // (`account-flags.ts`): a full index on `action` drew reads of one
+    // subject, one run or one runner away from their own.
+    index("moderation_actions_action")
+      .on(t.action, t.createdAt)
+      .where(sql`${t.action} IN ('remove', 'takedown', 'withdrawn')`),
   ],
 );
 

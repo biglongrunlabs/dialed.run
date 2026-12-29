@@ -117,7 +117,7 @@ export async function accountCount(
   db: Db,
   among?: NamingRows,
 ): Promise<number> {
-  if (among === undefined) return db.$count(user);
+  if (among === undefined) return await db.$count(user);
   const accounts = matched(db, among);
   const rows = await db
     .select({ accounts: count() })

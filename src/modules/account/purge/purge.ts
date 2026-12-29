@@ -784,7 +784,6 @@ async function deleteAccountRows(
     userId,
   );
   // Tables whose rows are found by a plain `user_id` column, in any order.
-  // `reactions_pk` leads with the entry, so that delete scans once.
   const byUserId = [
     reactions,
     notifications,

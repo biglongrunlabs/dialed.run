@@ -6,13 +6,8 @@ import { coreDb, env } from "../../src/env";
 import { runInD1Scope } from "../../src/lib/sql/d1-session";
 import { todayCounts } from "../../src/modules/ops/desk/desk";
 import { retryPendingWeather } from "../../src/modules/weather/attach";
-import { checkWeatherBacklog } from "../../src/modules/weather/backlog/backlog";
-import {
-  MEANT_SCANS,
-  NO_CALLER,
-  OWED_INDEXES,
-  SMALL_TABLES,
-} from "./known-scans";
+import { duplicateProducts } from "../../src/modules/safety/review/duplicates";
+import { MEANT_SCANS, NO_CALLER, SMALL_TABLES } from "./known-scans";
 import {
   failOnUnlisted,
   type Frame,
@@ -164,16 +159,17 @@ describe("the recorder", () => {
     return scans.map(({ table, at }) => `${table} ${at}`);
   }
 
-  const BACKLOG = "runs modules/weather/backlog/backlog.ts#checkWeatherBacklog";
+  const DUPLICATES =
+    "products modules/safety/review/duplicates.ts#duplicateProducts";
 
   it("names a full read the app sends, and the function that sent it", async () => {
-    await checkWeatherBacklog([]);
-    expect(await places()).toStrictEqual([BACKLOG]);
+    await duplicateProducts();
+    expect(await places()).toStrictEqual([DUPLICATES]);
   });
 
   it("sees a read sent through a request's session", async () => {
-    await runInD1Scope(undefined, () => checkWeatherBacklog([]));
-    expect(await places()).toStrictEqual([BACKLOG]);
+    await runInD1Scope(undefined, () => duplicateProducts());
+    expect(await places()).toStrictEqual([DUPLICATES]);
   });
 
   it("sees the statements of a batch", async () => {
@@ -200,7 +196,7 @@ describe("the recorder", () => {
 
   it("records nothing once stopped", async () => {
     recorder.stop();
-    await checkWeatherBacklog([]);
+    await duplicateProducts();
     expect(await places()).toStrictEqual([]);
   });
 });
@@ -231,13 +227,6 @@ describe("a file's end", () => {
         at: "modules/safety/reports/reports.ts#reconcileUnhiddenReports",
       },
     ],
-    [
-      "a read that waits for an index",
-      {
-        ...scan,
-        at: "modules/weather/backlog/backlog.ts#checkWeatherBacklog",
-      },
-    ],
   ])("lets %s through", (_, listed) => {
     expect(() => {
       failOnUnlisted([listed]);
@@ -259,34 +248,16 @@ describe("the lists", () => {
     const listed = [
       ...Object.keys(SMALL_TABLES),
       ...MEANT_SCANS.map(({ table }) => table),
-      ...OWED_INDEXES.map(({ table }) => table),
     ];
     expect(listed.filter((name) => !tables.has(name))).toStrictEqual([]);
   });
 
-  it.each(
-    [
-      ...MEANT_SCANS.map(({ at }) => at),
-      ...OWED_INDEXES.flatMap(({ at }) => at),
-    ].filter((at) => at !== NO_CALLER),
-  )("name a function that exists: %s", async (at) => {
-    const [file = "", name = ""] = at.split("#", 2);
-    const text = await sources[`../../src/${file}`]?.();
-    expect(text).toMatch(new RegExp(String.raw`\bfunction ${name}\b`, "u"));
-  });
-
-  it.each(OWED_INDEXES)(
-    "keep $table's place only while no index leads with $columns",
-    async ({ table, columns }) => {
-      const { results } = await env.DIALED_CORE.prepare(
-        "select i.name, group_concat(c.name) as columns from pragma_index_list(?) i, pragma_index_info(i.name) c group by i.name",
-      )
-        .bind(table)
-        .all<{ name: string; columns: string }>();
-      const leading = results.filter((index) =>
-        `${index.columns},`.startsWith(`${columns.join(",")},`),
-      );
-      expect(leading).toStrictEqual([]);
+  it.each(MEANT_SCANS.map(({ at }) => at))(
+    "name a function that exists: %s",
+    async (at) => {
+      const [file = "", name = ""] = at.split("#", 2);
+      const text = await sources[`../../src/${file}`]?.();
+      expect(text).toMatch(new RegExp(String.raw`\bfunction ${name}\b`, "u"));
     },
   );
 });

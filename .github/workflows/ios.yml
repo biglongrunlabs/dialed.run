@@ -130,18 +130,18 @@ jobs:
   # entitlements, the build carries the Personal entitlements and no
   # test-only surface in Release, and the hosted and screen tiers pass on
   # a simulator each part makes and deletes. The screen tests are split
-  # over two runners, because one no longer finishes them in time;
+  # over three runners, because two no longer finish them in time;
   # ios/scripts/screen-part says which part runs what. The first part does
   # everything that is needed once.
   app:
-    name: iOS app (${{ matrix.part }} of 2)
+    name: iOS app (${{ matrix.part }} of 3)
     needs: changes
     if: needs.changes.outputs.ios == 'true'
     strategy:
-      # One part's failure must not hide the other's.
+      # One part's failure must not hide another's.
       fail-fast: false
       matrix:
-        part: [1, 2]
+        part: [1, 2, 3]
     runs-on: macos-26
     timeout-minutes: 60
     env:
@@ -188,10 +188,16 @@ jobs:
           suites="$(ios/scripts/screen-part "$PART")"
           runtime="com.apple.CoreSimulator.SimRuntime.iOS-$(echo "$IOS_RUNTIME" | tr . -)"
           udid="$(xcrun simctl create ci-iphone com.apple.CoreSimulator.SimDeviceType.iPhone-17 "$runtime")"
+          # A new simulator runs some 200 processes of its own beside the
+          # tests. Most are left off, which took about 5 minutes off a part
+          # (2026-12-29). Before the first boot, which reads the list.
+          ios/scripts/quiet-simulator "$udid"
           # A new simulator ignores a test's switch to dark until simctl has
           # switched it once (#2194). A restart alone does not fix it.
           xcrun simctl boot "$udid"
           xcrun simctl bootstatus "$udid" >/dev/null
+          ios/scripts/quiet-simulator --check "$udid" \
+            || echo "::warning::The simulator runs all its services, so the tests are slower."
           xcrun simctl ui "$udid" appearance dark
           sleep 2
           xcrun simctl ui "$udid" appearance light
@@ -215,16 +221,27 @@ jobs:
           done
           xcrun simctl delete "$udid"
           exit "$status"
-      # What the screens showed when a test failed. Anyone signed in to GitHub
-      # can download this, so it stays safe only while this job is given no
-      # secret and the screen tests run on stubbed data.
-      - name: Keep the screen tests' report
-        if: failure() && steps.tiers.outcome == 'failure'
+      # macOS writes a report when the app under test dies, or when it runs out
+      # of memory and ends something. Without one, a dead app only shows as
+      # every test it had begun failing at once (2026-12-29).
+      - name: Collect the crash reports
+        if: always() && (steps.tiers.outcome == 'failure' || steps.tiers.outcome == 'cancelled')
+        run: |
+          mkdir -p ios/.derived/results/crashes
+          find ~/Library/Logs/DiagnosticReports /Library/Logs/DiagnosticReports \
+            \( -name 'Dialed*' -o -name 'JetsamEvent*' \) -type f \
+            -exec cp {} ios/.derived/results/crashes/ \; 2>/dev/null || true
+          ls ios/.derived/results/crashes
+      # What the tests saw when one failed or the job ran out of its hour.
+      # Anyone signed in to GitHub can download this, so it stays safe only
+      # while this job is given no secret and the tests run on stubbed data.
+      - name: Keep the hosted and screen tests' reports
+        if: always() && (steps.tiers.outcome == 'failure' || steps.tiers.outcome == 'cancelled')
         uses: actions/upload-artifact@v7.0.2
         with:
           # The part and the attempt, since no two uploads can share a name.
           name: ios-screens-${{ matrix.part }}-${{ github.run_attempt }}
-          path: ios/.derived/results/Screens.xcresult
+          path: ios/.derived/results
           # `.derived` counts as a hidden folder.
           include-hidden-files: true
           if-no-files-found: warn
@@ -269,7 +286,7 @@ jobs:
             echo "::error::Could not classify the change."
             exit 1
           fi
-          # `app` is one result for both parts. A job may be skipped only when
+          # `app` is one result for all the parts. A job may be skipped only when
           # nothing iOS changed.
           wanted=success
           [ "$ios" = true ] || wanted=skipped
