@@ -75,7 +75,7 @@ final class ClosetScreenTests: XCTestCase {
     let before = lowest.value as? String
     let start = lowest.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
     let end = start.withOffset(CGVector(dx: page.app.frame.width * 0.4, dy: 0))
-    start.press(forDuration: 0.1, thenDragTo: end)
+    start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.1)
     XCTAssertNotEqual(lowest.value as? String, before, "the drag moves the thumb")
     keepScreenshot(of: page.app, "closet filters, a range")
     page.button("Close").tap()
@@ -107,7 +107,7 @@ final class ClosetScreenTests: XCTestCase {
     expect(page.button("Most dialed"), "the other order")
     page.button("Most dialed").tap()
     let isPicked = NSPredicate(format: "value == %@", "Most dialed")
-    wait(for: [expectation(for: isPicked, evaluatedWith: page.button("Sort"))], timeout: 5)
+    wait(for: [expectation(for: isPicked, evaluatedWith: page.button("Sort"))], timeout: .change)
     XCTAssertLessThan(jacket.frame.minY, tee.frame.minY, "the worn one is first")
     keepScreenshot(of: page.app, "closet, most dialed first")
   }

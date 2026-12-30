@@ -161,16 +161,16 @@ struct AppPage {
 
   /// iOS offers to save a password that signed someone in, over the page. It
   /// may not, so this waits for the offer and asks nothing of it. A tap on the
-  /// offer as it arrives is lost, so it gets a second before each one. So is
+  /// offer as it arrives is lost, so it gets a look before each one. So is
   /// a tap made while it is still fading, so this waits for that too.
   @discardableResult
   func refuseTheOfferToSave() -> Bool {
     let decline = button("Not Now")
-    guard decline.waitForExistence(timeout: 5) else { return false }
-    for _ in 0 ..< 5 where !decline.waitForNonExistence(timeout: 1) {
+    guard decline.waitForExistence(timeout: .offer) else { return false }
+    for _ in 0 ..< 5 where !decline.waitForNonExistence(timeout: .look) {
       decline.tap()
     }
-    XCTAssertTrue(decline.waitForNonExistence(timeout: 5), "the offer to save, gone")
+    XCTAssertTrue(decline.waitForNonExistence(timeout: .change), "the offer to save, gone")
     return true
   }
 
@@ -178,7 +178,7 @@ struct AppPage {
   func declineToSaveThePassword() {
     if refuseTheOfferToSave() {
       XCTAssertTrue(
-        tab("Feed").wait(for: \.isHittable, toEqual: true, timeout: 5), "the tabs, uncovered"
+        tab("Feed").wait(for: \.isHittable, toEqual: true, timeout: .change), "the tabs, uncovered"
       )
     }
   }
@@ -189,7 +189,7 @@ struct AppPage {
     let website = app.webViews
     let email = website.textFields.matching(named("Email")).firstMatch
     let password = website.secureTextFields.matching(named("Password")).firstMatch
-    XCTAssertTrue(email.waitForExistence(timeout: 30), "the website's Log in")
+    XCTAssertTrue(email.waitForExistence(timeout: .server), "the website's Log in")
     waitForThePageToAnswer(website)
     // The password goes first: the bar over the keyboard covers its field
     // once Email has the keyboard, and never reaches Email's.
@@ -198,7 +198,7 @@ struct AppPage {
     email.tap()
     email.typeText("\(account.email)\n")
     refuseTheOfferToSave()
-    XCTAssertTrue(password.waitForNonExistence(timeout: 30), "still on Log in")
+    XCTAssertTrue(password.waitForNonExistence(timeout: .server), "still on Log in")
   }
 
   /// The page is drawn before its code runs, and a form sent in between
@@ -209,11 +209,11 @@ struct AppPage {
     let hide = website.buttons.matching(named("Hide")).firstMatch
     for _ in 0 ..< 15 where !hide.exists {
       show.tap()
-      _ = hide.waitForExistence(timeout: 2)
+      _ = hide.waitForExistence(timeout: .look)
     }
     XCTAssertTrue(hide.exists, "the website's Log in, answering")
     hide.tap()
-    XCTAssertTrue(show.waitForExistence(timeout: 5), "the password, hidden again")
+    XCTAssertTrue(show.waitForExistence(timeout: .change), "the password, hidden again")
   }
 
   private func named(_ label: String) -> NSPredicate {

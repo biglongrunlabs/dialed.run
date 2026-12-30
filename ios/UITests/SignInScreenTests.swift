@@ -24,14 +24,14 @@ final class SignInScreenTests: XCTestCase {
   }
 
   @MainActor
-  func testAPageThatMayNotOpenYetSaysSo() {
+  func testAPageThatMayNotOpenYetSaysSo() throws {
     let page = launchStubbed("websiteStaysShut", on: "logIn")
     page.button("Create an account, opens the web").tap()
     let waiting = page.text(containing: "Getting the website ready.")
     expect(waiting, "the wait")
     keepScreenshot(of: page.app, "website, waiting")
-    let late = page.text(containing: "The website isn't ready yet.")
-    XCTAssertTrue(late.waitForExistence(timeout: 20), "the wait, too long")
+    try StubOrder.websiteIsLate.give()
+    expect(page.text(containing: "The website isn't ready yet."), "the wait, too long")
     keepScreenshot(of: page.app, "website, late")
     page.button("Try again").tap()
     expect(waiting, "the wait, again")
@@ -41,14 +41,16 @@ final class SignInScreenTests: XCTestCase {
   }
 
   @MainActor
-  func testAPageThatWaitedOpensByItself() {
+  func testAPageThatWaitedOpensByItself() throws {
     let page = launchStubbed("websiteOpensLate", on: "logIn")
     page.button("Privacy policy, opens the web").tap()
     let waiting = page.text(containing: "Getting the website ready.")
     expect(waiting, "the wait")
+    try StubOrder.websiteIsLate.give()
     let late = page.text(containing: "The website isn't ready yet.")
-    XCTAssertTrue(late.waitForExistence(timeout: 20), "the wait, too long")
-    XCTAssertTrue(late.waitForNonExistence(timeout: 20), "the page did not open")
+    expect(late, "the wait, too long")
+    try StubOrder.websiteIsClear.give()
+    XCTAssertTrue(late.waitForNonExistence(timeout: .change), "the page did not open")
     XCTAssertFalse(waiting.exists, "it waits again")
     page.closeTheWebsite()
     keepScreenshot(of: page.app, "log in, after the page")
@@ -56,7 +58,7 @@ final class SignInScreenTests: XCTestCase {
   }
 
   @MainActor
-  func testAPageThatMayNotOpenYetSaysSoInDarkAtTheLargestText() {
+  func testAPageThatMayNotOpenYetSaysSoInDarkAtTheLargestText() throws {
     let page = launchStubbed(
       "websiteStaysShut", on: "logIn", .dark, size: "UICTContentSizeCategoryAccessibilityXXXL"
     )
@@ -65,8 +67,9 @@ final class SignInScreenTests: XCTestCase {
     link.tap()
     expect(page.text(containing: "Getting the website ready."), "the wait")
     keepScreenshot(of: page.app, "website, waiting, dark, largest text")
+    try StubOrder.websiteIsLate.give()
     let again = page.button("Try again")
-    XCTAssertTrue(again.waitForExistence(timeout: 20), "the wait, too long")
+    expect(again, "the wait, too long")
     XCTAssertTrue(page.reach(again), "Try again")
     keepScreenshot(of: page.app, "website, late, dark, largest text")
     page.closeTheWebsite()
@@ -113,6 +116,7 @@ final class SignInScreenTests: XCTestCase {
   private func signIn(_ page: AppPage) {
     page.field("Email").tap()
     page.field("Email").typeText("runner@example.com\n")
+    XCTAssertTrue(page.takesKeyboard(page.secureField("Password")), "Return goes on to Password")
     page.secureField("Password").typeText("a long enough password\n")
   }
 }
