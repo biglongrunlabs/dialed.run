@@ -114,7 +114,7 @@ function prune(machine: Machine, ...args: string[]): Run {
 }
 
 describe("a machine's ports", () => {
-  it("are its own until it is deleted", () => {
+  it("are its own until its test ends", () => {
     const { portBase } = newMachine();
     expect(() => holdPorts([portBase])).toThrow("is taken");
   });

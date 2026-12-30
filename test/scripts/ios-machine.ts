@@ -14,6 +14,7 @@ import {
   cpSync,
   existsSync,
   mkdirSync,
+  mkdtempSync,
   readFileSync,
   realpathSync,
   rmSync,
@@ -350,28 +351,25 @@ function isTaken(portBase: number): boolean {
 }
 
 /**
- * The first of these bases that no other machine holds and no program answers
- * on. The machine's folder is named after its base, so making the folder holds
- * the ports against every test running beside this one, and deleting it gives
- * them back.
+ * The first of these bases that no other test holds and no program answers
+ * on. An empty folder named after the base holds its ports against every test
+ * running beside this one. It goes when the test ends, after everything the
+ * test cleans up later than this call, so after a machine's servers stop.
  */
-export function holdPorts(portBases: readonly number[]): {
-  directory: string;
-  portBase: number;
-} {
+export function holdPorts(portBases: readonly number[]): number {
   for (const portBase of portBases) {
-    const directory = path.join(
-      realpathSync(tmpdir()),
-      `ios-machine-${String(portBase)}`,
-    );
-    if (existsSync(directory) || isTaken(portBase)) continue;
+    const hold = path.join(tmpdir(), `ios-ports-${String(portBase)}`);
+    if (existsSync(hold) || isTaken(portBase)) continue;
     try {
-      mkdirSync(directory, { mode: 0o700 });
+      mkdirSync(hold, { mode: 0o700 });
     } catch (error) {
-      if (existsSync(directory)) continue;
+      if (existsSync(hold)) continue;
       throw error;
     }
-    return { directory, portBase };
+    onTestFinished(() => {
+      rmSync(hold, { recursive: true, force: true });
+    });
+    return portBase;
   }
   throw new Error("every port a machine could use is taken");
 }
@@ -381,10 +379,12 @@ A machine for the running test. When it ends, its Workers are stopped and it is 
 */
 export function newMachine(): Machine {
   const first = randomInt(PORT_BASES.length);
-  const { directory, portBase } = holdPorts([
+  const portBase = holdPorts([
     ...PORT_BASES.slice(first),
     ...PORT_BASES.slice(0, first),
   ]);
+  const prefix = path.join(tmpdir(), "ios-machine-");
+  const directory = realpathSync(mkdtempSync(prefix));
   const repo = path.join(directory, "repo");
   const bin = path.join(directory, "bin");
   const state = path.join(directory, "devices.json");
