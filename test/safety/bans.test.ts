@@ -16,7 +16,7 @@ import {
 } from "../../src/db/schema-core";
 import { env, primaryCoreDb } from "../../src/env";
 import { ageClosure } from "../../src/modules/account/data";
-import { issueEmailLink } from "../../src/modules/account/verification/email-links";
+import { issueEmailLink } from "../issue-email-link";
 import {
   ControlRefusal,
   controlRefusalMessage,
