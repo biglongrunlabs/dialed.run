@@ -243,6 +243,7 @@ interface RunFacts {
   durationS: number;
   deviceName: string | undefined;
   clockZone: string | undefined;
+  isWeatherUnread: boolean;
 }
 
 /**
@@ -253,6 +254,7 @@ const RUN: RunFacts = {
   durationS: 3098,
   deviceName: undefined,
   clockZone: "America/Chicago",
+  isWeatherUnread: false,
 };
 
 const noPush = () => {
@@ -799,6 +801,37 @@ describe("AttachKit: most likely", () => {
     // Said once, by the region; with no measure in it, drawn once too.
     expect(none.textContent).toBe("No weather on this run, so no suggestion.");
     expect(screen.queryByText(/next time the weather is like this/)).toBeNull();
+  });
+
+  it("says the conditions didn't load when the weather can't be read (#2498)", async () => {
+    await renderWithRouter(
+      attach({
+        context: context({ conditions: undefined }),
+        run: { isWeatherUnread: true },
+      }),
+    );
+
+    await waitFor(() => {
+      expect(region("most-likely")).toHaveAttribute("data-state", "none");
+    });
+    // The region says the words the line shows, and the line is then hidden
+    // from a reader, so they are heard once.
+    const words = "Conditions didn't load, so no suggestion.";
+    const line = within(region("most-likely")).getByText(words);
+    expect(line).toBeVisible();
+    expect(line).toHaveAttribute("aria-hidden", "true");
+    expect(screen.getByRole("status").textContent).toBe(words);
+    expect(screen.queryByText(/No weather on this run/u)).toBeNull();
+  });
+
+  it("names the measure when its own read brought the conditions, though the run's did not", async () => {
+    await renderWithRouter(attach({ run: { isWeatherUnread: true } }));
+
+    await waitFor(() => {
+      expect(region("most-likely")).toHaveAttribute("data-state", "none");
+    });
+    expect(screen.getByRole("status")).toHaveTextContent(/^No usual kit at/u);
+    expect(screen.queryByText(/Conditions didn't load/u)).toBeNull();
   });
 
   it("treats a suggestion that failed to load as no suggestion", async () => {
