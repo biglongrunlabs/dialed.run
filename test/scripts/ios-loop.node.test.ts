@@ -601,6 +601,18 @@ describe("the simulator tiers", () => {
     );
   });
 
+  it("leaves no record of touches running when it is stopped", () => {
+    const machine = machineWithLane();
+    command(machine, "build");
+    machine.flag("stops-run", true);
+    expect(command(machine, "test-screens").status).toBe(143);
+    const recorder = readFileSync(
+      path.join(machine.directory, "recorder"),
+      "utf8",
+    ).trim();
+    expect(machine.run("ps", ["-p", recorder]).status).toBe(1);
+  });
+
   it("is an environment failure when xcodebuild fails and no test did", () => {
     const machine = machineWithLane();
     command(machine, "build");

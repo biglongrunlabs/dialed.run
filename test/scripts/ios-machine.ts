@@ -59,7 +59,7 @@ case "$1 $2" in
 "simctl spawn")
   [ "$(state_of "$3")" = Booted ] || exit 1
   case "$4 $5 $6 $7 $8" in
-  "log stream "*) cat "$MACHINE/touches" 2>/dev/null; exec sleep 300 ;;
+  "log stream "*) echo $$ >"$MACHINE/recorder"; exec sleep 300 ;;
   "defaults read com.apple.Accessibility ApplicationAccessibilityEnabled ") cat "$MACHINE/reading" ;;
   "defaults delete com.apple.Accessibility ApplicationAccessibilityEnabled ") rm "$MACHINE/reading" ;;
   "defaults write com.apple.Accessibility ApplicationAccessibilityEnabled -bool")
@@ -106,7 +106,8 @@ echo "	Duration: 99.000 seconds"
  * bundle holding what the test put in `bundle/`, prints `xcode-log`, and
  * exits with the number in `xcode-exit`. The app it builds has the Debug-only
  * keys, or the plist in `built-plist`. It records the test runner's
- * environment, and whether the simulator's screen is read.
+ * environment, and whether the simulator's screen is read. With `stops-run`
+ * it stops the script that called it, once the touches are being recorded.
  */
 const XCODEBUILD = `#!/bin/sh
 if [ "$1" = -version ]; then echo "Xcode $XCODE_VERSION"; exit 0; fi
@@ -118,6 +119,10 @@ while [ "$#" -gt 0 ]; do
   shift
 done
 cat "$MACHINE/xcode-log" 2>/dev/null
+if [ -e "$MACHINE/stops-run" ]; then
+  while [ ! -s "$MACHINE/recorder" ]; do sleep 0.05; done
+  kill -TERM "$PPID"
+fi
 [ ! -d "$MACHINE/bundle" ] || cp -R "$MACHINE/bundle" "$bundle"
 app="$IOS_DIR/.derived/dd/Build/Products/Debug-iphonesimulator/Dialed.app"
 mkdir -p "$app"

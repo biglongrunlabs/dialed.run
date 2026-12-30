@@ -134,12 +134,17 @@ run_plan() {
   : >"$RUN_DIR/touches.ndjson"
   "$IOS_DIR/scripts/touch-log" keep "$SIM_UDID" "$RUN_DIR/touches.ndjson" 2>/dev/null 9>&- &
   touches=$!
+  # It outlives this script otherwise, when the run is stopped.
+  trap '{ kill "$touches" && wait "$touches"; } 2>/dev/null' EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
   xcodebuild test-without-building -project "$PROJECT" -scheme Dialed \
     -destination "id=$SIM_UDID" -derivedDataPath "$DERIVED" \
     -disableAutomaticPackageResolution \
     -resultBundlePath "$RUN_DIR/$plan.xcresult" "$@" >"$RUN_DIR/xcodebuild.log" 2>&1
   code=$?
   { kill "$touches" && wait "$touches"; } 2>/dev/null
+  trap - EXIT INT TERM
   # Back to what it was, whether the tests passed or not.
   if [ "$command" = test-hosted ]; then
     case "$reading" in
