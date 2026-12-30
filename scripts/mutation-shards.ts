@@ -14,7 +14,7 @@
  * why each shard was kept. The decisions are in `mutation-shards/select.ts`.
  *
  * `--docs-only` is asked of the PR's own diff first: `true` when it
- * changes only docs that nothing reads (`mutation-shards/docs.ts`, design
+ * changes only docs that nothing imports (`mutation-shards/docs.ts`, design
  * 360), and the workflow then runs no shard.
  *
  * `--static-budget` is asked after a shard runs, of the report it wrote:
@@ -37,10 +37,8 @@ import {
 import staticBudget from "./mutation-shards/static-budget.json";
 import { readCoverage } from "./mutation-shards/coverage";
 import { isDocsOnly } from "./mutation-shards/docs";
-import { readGraph, readPathLiterals } from "./mutation-shards/graph";
-import { namedPaths } from "./mutation-shards/literals";
+import { readGraph } from "./mutation-shards/graph";
 import {
-  describeHelpers,
   keptShards,
   parseNameStatus,
   selectShards,
@@ -85,27 +83,21 @@ if (changesFile === undefined) {
   }
   const graph = await readGraph();
   const changes = parseNameStatus(readFileSync(ownChanges, "utf8"));
-  const named = namedPaths(readPathLiterals(graph));
-  console.log(String(isDocsOnly(changes, graph, named)));
+  console.log(String(isDocsOnly(changes, graph)));
 } else if (reportsDirectory === undefined) {
   throw new Error("usage: tsx scripts/mutation-shards.ts <changes> <reports>");
 } else {
   const changes = parseNameStatus(readFileSync(changesFile, "utf8"));
   const graph = await readGraph();
-  const named = namedPaths(readPathLiterals(graph));
   const selection = selectShards(
     shards,
     changes,
     graph,
     readCoverage(reportsDirectory, shards),
-    named,
   );
   if (selection.kind === "all") {
     console.error(`Every shard: ${selection.reason}.`);
   } else {
-    for (const line of describeHelpers(shards, changes, graph, named)) {
-      console.error(line);
-    }
     for (const [name, why] of selection.kept) console.error(`${name}: ${why}`);
     console.error(
       `${String(selection.kept.size)} of ${String(shards.length)} shards.`,

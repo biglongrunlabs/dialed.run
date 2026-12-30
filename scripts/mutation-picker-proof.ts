@@ -28,8 +28,7 @@ import {
   reportSchema,
   testFileOf,
 } from "./mutation-shards/coverage";
-import { readGraph, readPathLiterals } from "./mutation-shards/graph";
-import { namedPaths } from "./mutation-shards/literals";
+import { readGraph } from "./mutation-shards/graph";
 import {
   isInScope,
   keptShards,
@@ -99,7 +98,6 @@ if (reports === undefined) {
 const shards = shardsOf(strykerConfig.mutate);
 const coverage = readCoverage(reports, shards);
 const graph = await readGraph();
-const named = namedPaths(readPathLiterals(graph));
 const imports = new Map<string, readonly string[]>();
 const keptFor = new Map<string, ReadonlySet<string>>();
 
@@ -127,7 +125,7 @@ function shardsKept(helper: string): ReadonlySet<string> {
   const known = keptFor.get(helper);
   if (known !== undefined) return known;
   const change = { path: helper, deleted: false };
-  const selection = selectShards(shards, [change], graph, coverage, named);
+  const selection = selectShards(shards, [change], graph, coverage);
   const kept = new Set(keptShards(shards, selection).map(({ name }) => name));
   keptFor.set(helper, kept);
   return kept;

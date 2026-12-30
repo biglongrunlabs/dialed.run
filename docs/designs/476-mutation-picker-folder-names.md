@@ -1,6 +1,8 @@
 # Design: 476 a folder a file only takes off a path is not one it reads (`mutation-picker-folder-names`)
 
 > Wave 35. #2371. Amends rule (f) of design 360.
+>
+> **Replaced by design 478**: the picker no longer reads string literals.
 
 ## Problem
 
