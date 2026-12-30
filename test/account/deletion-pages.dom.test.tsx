@@ -144,7 +144,7 @@ describe("DeleteAccount (U1's last row)", () => {
     expect(
       within(sheet).getByRole("heading", { name: "Delete your account?" }),
     ).toBeInTheDocument();
-    const day = proseDayLabel(nowSeconds() + DELETION_GRACE_S);
+    const day = proseDayLabel(nowSeconds() + DELETION_GRACE_S, "UTC");
     expect(sheet).toHaveTextContent(
       `Your runs, closet, kits, verdicts and photos will be deleted in 7 days. Shared runs leave the feed now. Log in before ${day} to keep everything.`,
     );

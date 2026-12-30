@@ -1339,7 +1339,7 @@ async function decisionNotices(
   const { subjectType, subjectId } = row;
   if (subjectType === "garment") return [];
   if (decision === "approve") {
-    const reporters = await reporterNotices(
+    const reporters = reporterNotices(
       primaryCoreDb(),
       subjectType,
       subjectId,
@@ -1356,10 +1356,18 @@ async function decisionNotices(
       subjectId,
       sql`${here} and ${notHeldByRequest(subjectType, subjectId)} and not ${underBarRow(subjectType, subjectId)}`,
     );
-    return [...reporters, ...author];
+    return [reporters, ...author];
   }
   return decision === "remove" && subjectType === "product"
-    ? reporterNotices(primaryCoreDb(), subjectType, subjectId, "removed", here)
+    ? [
+        reporterNotices(
+          primaryCoreDb(),
+          subjectType,
+          subjectId,
+          "removed",
+          here,
+        ),
+      ]
     : [];
 }
 
