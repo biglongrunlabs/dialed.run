@@ -12,10 +12,10 @@ final class MotionSpecimenTests: XCTestCase {
     XCTAssertLessThan(base.frame.minY, shell.frame.minY)
     page.button("Play").tapAtRest()
     XCTAssertTrue(arrival.waitForExistence(timeout: .change))
-    XCTAssertGreaterThan(base.frame.minY, shell.frame.minY)
+    XCTAssertTrue(becomesTrue { base.frame.minY > shell.frame.minY })
     page.button("Play").tapAtRest()
     XCTAssertTrue(arrival.waitForNonExistence(timeout: .change))
-    XCTAssertLessThan(base.frame.minY, shell.frame.minY)
+    XCTAssertTrue(becomesTrue { base.frame.minY < shell.frame.minY })
   }
 
   /// The first half shows that the shots can tell a breath from stillness.

@@ -98,7 +98,7 @@ final class FeedPlaceScreenTests: XCTestCase {
   private func checkTheNoticeGoes(on page: AppPage) {
     checkNothingMoves(over: page.piece("@mark_t"), on: page)
     page.goUp(to: page.button("Find a runner, opens the web"))
-    XCTAssertFalse(page.dropped.exists, "the notice, gone")
+    XCTAssertTrue(page.dropped.waitForNonExistence(timeout: .change), "the notice, gone")
   }
 
   /// The feed is read again while `reading` is on screen, by the report's page
@@ -106,7 +106,7 @@ final class FeedPlaceScreenTests: XCTestCase {
   @MainActor
   private func checkNothingMoves(over reading: XCUIElement, on page: AppPage) {
     XCTAssertTrue(page.bring(reading), "the run being read")
-    let before = reading.frame.minY
+    let before = reading.frameAtRest().minY
     closeTheReport(of: "@mark_t", on: page)
     // Time for the answer to be drawn, which nothing on screen may show.
     expectToStay(reading, "the run being read")
@@ -151,7 +151,7 @@ final class FeedPlaceScreenTests: XCTestCase {
     let post = page.piece("@dana_k")
     expect(post, "the first post")
     // The runs begin just under the screen's top edge.
-    let goingUp = post.frame.minY - 90
+    let goingUp = post.frameAtRest().minY - 90
     let start = page.app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.7))
     start.press(
       forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -goingUp)), withVelocity: .slow,
@@ -159,7 +159,7 @@ final class FeedPlaceScreenTests: XCTestCase {
     )
     closeTheReport(of: "@dana_k", on: page)
     expect(page.dropped, "the notice")
-    let place = page.dropped.frame
+    let place = page.dropped.frameAtRest()
     keepScreenshot(of: page.app, "feed, the notice where its place was half in view")
     expectToStay(page.dropped, "the notice, still there")
     XCTAssertEqual(page.dropped.frame.minY, place.minY, accuracy: 1, "where it came")
@@ -214,7 +214,7 @@ extension XCTestCase {
     let report = page.button("Report this entry, opens the web")
     expect(report, "the menu")
     keepScreenshot(of: page.app, "feed, a post's menu")
-    let top = post.frame.minY
+    let top = post.frameAtRest().minY
     report.tapAtRest()
     let close = page.button("Close")
     XCTAssertTrue(close.waitForExistence(timeout: .change), "the website")

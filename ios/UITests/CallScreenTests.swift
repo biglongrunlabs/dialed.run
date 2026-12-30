@@ -134,7 +134,7 @@ final class CallScreenTests: XCTestCase {
     expect(page.heading("When"), "the sheet")
     let now = page.button(beginning: "Now")
     XCTAssertFalse(now.isEnabled, "Now, tomorrow")
-    let last = page.button("Other time").frame
+    let last = page.button("Other time").frameAtRest()
     XCTAssertEqual(page.timePicker.frame.midY, last.midY, accuracy: 2, "the time is on its own row")
     keepScreenshot(of: page.app, "the hour's sheet")
     // A row wider than the sheet widens the whole sheet, past both its edges.
@@ -163,7 +163,7 @@ final class CallScreenTests: XCTestCase {
     XCTAssertFalse(page.button("Why not the Trail Cap?").exists)
     more.tapAtRest()
     expect(page.button("Why not the Trail Cap?"), "the last one")
-    XCTAssertFalse(more.exists)
+    XCTAssertTrue(more.waitForNonExistence(timeout: .change), "no more to show")
     keepScreenshot(of: page.app, "why-nots")
   }
 }

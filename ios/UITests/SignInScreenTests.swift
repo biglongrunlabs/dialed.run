@@ -8,7 +8,7 @@ final class SignInScreenTests: XCTestCase {
     keepScreenshot(of: page.app, "log in")
     signIn(page)
     expect(page.screen("feed"), "the feed", within: .session)
-    XCTAssertFalse(page.screen("logIn").exists)
+    XCTAssertTrue(page.screen("logIn").waitForNonExistence(timeout: .change), "log in, gone")
   }
 
   @MainActor

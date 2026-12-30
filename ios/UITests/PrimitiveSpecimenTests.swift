@@ -53,7 +53,7 @@ final class PrimitiveSpecimenTests: XCTestCase {
     // Before it is measured, since a tap scrolls to what is off screen.
     page.app.swipeUp()
     XCTAssertTrue(label.isHittable)
-    let resting = label.frame
+    let resting = label.frameAtRest()
     label.tapAtRest()
     // Past the 300 ms after which it shows.
     expectToStay(label, "the label")

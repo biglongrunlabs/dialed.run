@@ -73,6 +73,7 @@ final class ClosetScreenTests: XCTestCase {
     let lowest = page.control("Lowest")
     expect(lowest, "the lower thumb")
     let before = lowest.value as? String
+    _ = lowest.frameAtRest()
     let start = lowest.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
     let end = start.withOffset(CGVector(dx: page.app.frame.width * 0.4, dy: 0))
     start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.1)
@@ -108,7 +109,7 @@ final class ClosetScreenTests: XCTestCase {
     page.button("Most dialed").tapAtRest()
     let isPicked = NSPredicate(format: "value == %@", "Most dialed")
     wait(for: [expectation(for: isPicked, evaluatedWith: page.button("Sort"))], timeout: .change)
-    XCTAssertLessThan(jacket.frame.minY, tee.frame.minY, "the worn one is first")
+    XCTAssertTrue(becomesTrue { jacket.frame.minY < tee.frame.minY }, "the worn one is first")
     keepScreenshot(of: page.app, "closet, most dialed first")
   }
 

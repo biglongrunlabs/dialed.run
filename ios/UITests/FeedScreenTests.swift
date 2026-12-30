@@ -44,7 +44,7 @@ final class FeedScreenTests: XCTestCase {
     press("Show more", on: page)
     expect(page.text(containing: "Couldn't load more"), "what failed")
     let following = goToTheTop(of: page)
-    let before = following.frame.minY
+    let before = following.frameAtRest().minY
     closeTheReport(of: "@dana_k", on: page)
     XCTAssertTrue(following.staysHittable(for: 4), "still at the top")
     XCTAssertEqual(following.frame.minY, before, accuracy: 2, "where it was")

@@ -81,7 +81,7 @@ final class FormSpecimenTests: XCTestCase {
     XCTAssertTrue(page.takesKeyboard(page.field("Note")))
     page.field("Note").typeText("a")
     XCTAssertTrue(page.text("Check the note.").waitForNonExistence(timeout: .change))
-    XCTAssertFalse(page.button("Note — Check the note.").exists)
+    XCTAssertTrue(page.button("Note — Check the note.").waitForNonExistence(timeout: .change))
     XCTAssertTrue(page.text("Check the email.").exists)
   }
 

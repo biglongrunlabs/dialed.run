@@ -99,10 +99,21 @@ extension XCUIElement {
   /// Taps this once it has stopped moving. A tap on a sheet that is still
   /// rising lands where the button was.
   func tapAtRest(file: StaticString = #filePath, line: UInt = #line) {
-    // One look, where asking `exists` and then `frame` would be two.
-    let isAtRest = comesToRest { try? snapshot().frame }
-    XCTAssertTrue(isAtRest, "never at rest to be tapped: \(self)", file: file, line: line)
+    _ = frameAtRest(file: file, line: line)
     tap()
+  }
+
+  /// Where this is once it has stopped moving, to compare with later or to drag
+  /// from.
+  func frameAtRest(file: StaticString = #filePath, line: UInt = #line) -> CGRect {
+    var place: CGRect?
+    let isAtRest = comesToRest {
+      // One look, where asking `exists` and then `frame` would be two.
+      place = try? snapshot().frame
+      return place
+    }
+    XCTAssertTrue(isAtRest, "never at rest: \(self)", file: file, line: line)
+    return place ?? .null
   }
 }
 

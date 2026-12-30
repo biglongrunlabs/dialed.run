@@ -40,6 +40,6 @@ final class TabsScreenTests: XCTestCase {
     page.tab("You").tapAtRest()
     page.button("Sign out, On this iPhone").tapAtRest()
     expect(page.screen("logIn"), "log in", within: .session)
-    XCTAssertFalse(page.tab("You").exists)
+    XCTAssertTrue(page.tab("You").waitForNonExistence(timeout: .change), "the tabs, gone")
   }
 }

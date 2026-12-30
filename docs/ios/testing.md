@@ -64,6 +64,11 @@ where XCTest's rest for a second first. For anything else to become true, use
 `becomesTrue`. Tap with `tapAtRest()`, which waits until its target has stopped
 moving.
 
+A screen that has come does not mean the one before it has gone: a sheet is
+still sliding away. So after a change, never ask `exists` once of what should
+have left. Wait with `waitForNonExistence`. Read a place that is compared later,
+or dragged from, with `frameAtRest()`.
+
 `UITests/Support/Waits.swift` has the limits, and a test names one:
 
 - `.change`, 15 s, for what should come or go. It ends as soon as that is so.

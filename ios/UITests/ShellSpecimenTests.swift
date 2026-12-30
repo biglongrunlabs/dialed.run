@@ -58,9 +58,9 @@ final class ShellSpecimenTests: XCTestCase {
       page.button("A pushed screen").tapAtRest()
       let block = page.text("Under the bar")
       XCTAssertTrue(block.waitForExistence(timeout: .change))
+      let start = block.frameAtRest().minY
       let title = page.barTitleText("Run")
       let atRest = title.screenshot().pngRepresentation
-      let start = block.frame.minY
       page.drag(block, by: -120)
       keepScreenshot(of: page.app, "pushed, scrolled \(theme == .dark ? "dark" : "light")")
       XCTAssertLessThan(block.frame.minY, start - 60)
