@@ -20,6 +20,7 @@ import {
   entryPhotoKeyFor,
   entryPhotoPrefix,
 } from "../../src/lib/entry-photo-key";
+import { kitCacheTags, runnerCacheTag } from "../../src/lib/cache-tags";
 import { newUlid } from "../../src/lib/ids";
 import { deleteRun, deleteRuns } from "../../src/modules/feed";
 // A deep import on purpose: `photoIdInput` is a trust-boundary schema, and
@@ -566,6 +567,20 @@ describe("deleting a run", () => {
     );
 
     expect(await left()).toStrictEqual(every.slice(2));
+  });
+
+  it("purges the page of the kit on it, and the runner's for all of them", async () => {
+    const userId = await makeUser();
+    const { runId, entryId } = await importedRun(userId);
+    await importedRun(userId);
+    const purge = vi.fn();
+
+    await deleteRuns(core(), userId, [runId], captureException, purge);
+    expect(purge.mock.calls).toStrictEqual([[kitCacheTags(userId, entryId)]]);
+
+    purge.mockClear();
+    await deleteRuns(core(), userId, "all", captureException, purge);
+    expect(purge.mock.calls).toStrictEqual([[[runnerCacheTag(userId)]]]);
   });
 
   it("deletes a run with no entry", async () => {

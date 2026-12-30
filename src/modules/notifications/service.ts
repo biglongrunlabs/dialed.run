@@ -112,12 +112,12 @@ export function notificationInsert(
  * A draft to a runner named by id, or by a subquery that finds them as the
  * statement runs.
  */
-type ToldTo<Runner extends string | SQL<string>> = Omit<
+type ToldTo<Found extends string | SQL<string>> = Omit<
   NotificationDraft,
-  "userId"
-> & { readonly userId: Runner };
+  "userId" | "subjectId"
+> & { readonly userId: Found; readonly subjectId?: Found | string };
 
-function rowOf<Runner extends string | SQL<string>>(draft: ToldTo<Runner>) {
+function rowOf<Found extends string | SQL<string>>(draft: ToldTo<Found>) {
   return {
     id: newUlid(),
     userId: draft.userId,
@@ -177,19 +177,29 @@ export function notificationInsertWhere(
 }
 
 /**
-`notificationRaise`, landing only if `onlyIf` is true when it runs.
-*/
+ * `notificationRaise`, landing only if `onlyIf` is true when it runs.
+ *
+ * Given `each`, one notice to every row it finds as the statement runs, so
+ * a batch tells people without reading them first. The draft and `onlyIf`
+ * may name those rows' columns. SQL can't mint an id, so each notice takes
+ * this moment's time and the random part of its row's own ULID.
+ */
 export function notificationRaiseWhere(
   db: NotificationsDb,
   draft: ToldTo<string | SQL<string>>,
   onlyIf: SQL,
+  each?: { readonly from: SQL; readonly rowId: SQL },
 ) {
   const row = rowOf(draft);
+  const id =
+    each === undefined
+      ? sql`${row.id}`
+      : sql`${row.id.slice(0, ULID_TIME)} || substr(${each.rowId}, ${ULID_TIME + 1})`;
   // batch-unguarded -- it writes nothing only when `onlyIf` says the
   // change it tells of did not happen, and then there is nothing to tell
   return db
     .insert(notifications)
-    .select(selectedRow(row, onlyIf))
+    .select(selectedRow({ ...row, id }, onlyIf, each?.from))
     .onConflictDoUpdate({
       target: [
         notifications.userId,
@@ -204,14 +214,22 @@ export function notificationRaiseWhere(
  * A row as a one-row `SELECT`, in the table's column order, which is the
  * order drizzle names them in: a column added to the table fails this
  * loudly, as a count mismatch, on the first test that sends a notice.
- * No `FROM`: the condition is the whole of the `WHERE`.
+ * No `FROM` unless given one: the condition is the whole of the `WHERE`.
  */
 function selectedRow(
-  row: ReturnType<typeof rowOf<string | SQL<string>>>,
+  row: Omit<ReturnType<typeof rowOf<string | SQL<string>>>, "id"> & {
+    readonly id: string | SQL;
+  },
   onlyIf: SQL,
+  from: SQL = sql``,
 ): SQL {
-  return sql`select ${row.id}, ${row.userId}, ${row.kind}, ${orSqlNull(row.subjectId)}, ${row.body}, ${orSqlNull(row.linkId)}, 0, ${row.createdAt} where ${onlyIf}`;
+  return sql`select ${row.id}, ${row.userId}, ${row.kind}, ${orSqlNull(row.subjectId)}, ${row.body}, ${orSqlNull(row.linkId)}, 0, ${row.createdAt} ${from} where ${onlyIf}`;
 }
+
+/**
+How many of a ULID's characters are its time.
+*/
+const ULID_TIME = 10;
 
 /**
 Standalone form. Only tests call it.

@@ -219,7 +219,7 @@ the iOS jobs.
   linters, the regenerate-client diff, the token and fixture checks.
 - `app` (macOS): XcodeGen, `build-for-testing` with
   `CODE_SIGNING_ALLOWED=NO`, the screen tiers against the stubbed client,
-  the screen tests split over two runners (`ios/scripts/screen-part`).
+  the screen tests split over three runners (`ios/scripts/screen-part`).
 - `journeys` (macOS): the seeded local Worker and the UI journeys with the
   accessibility audit, one retry for journeys only.
 - `mutation-ios` (macOS, sharded) when the mutation runner is adopted
