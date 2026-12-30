@@ -11,6 +11,9 @@
  * refused only from then on.
  *
  * In the `node` project because it reads the files from disk.
+ *
+ * Read as text: no Swift parser is installed here, and each ban is a name or a
+ * call that Swift spells one way.
  */
 import { describe, expect, it } from "vitest";
 

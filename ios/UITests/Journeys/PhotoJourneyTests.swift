@@ -23,7 +23,9 @@ final class PhotoJourneyTests: XCTestCase {
     XCTAssertTrue(photo.waitForExistence(timeout: .server), "the library")
     // Apple draws the picker in another process, where XCTest finds a photo but
     // never calls it hittable. So the tap goes to where the photo is.
-    photo.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+    touch("a tap on the photo") {
+      photo.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+    }
     addThePiece(page)
   }
 

@@ -14,6 +14,10 @@ import issueTracker from "../../docs/agents/issue-tracker.md?raw";
  *
  * The files are read as text, inlined by Vite via `?raw`, because the
  * workers pool sandboxes the real filesystem.
+ *
+ * Read as text, not parsed: every workflow and form is written in one layout,
+ * zizmor's ignores are comments, and no YAML parser is a direct dependency
+ * here.
  */
 
 const workflows: Record<string, string> = import.meta.glob(

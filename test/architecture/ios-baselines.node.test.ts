@@ -14,6 +14,9 @@
  *   fixed or the entry is argued for again.
  *
  * In the `node` project because it reads the files from disk.
+ *
+ * Read as text: only the `ScreenID` cases, because no Swift parser is
+ * installed here. The JSON files are parsed.
  */
 import { existsSync, readFileSync } from "node:fs";
 

@@ -21,8 +21,9 @@ import path from "node:path";
 import { text } from "node:stream/consumers";
 
 import { describe, expect, it, onTestFinished, vi } from "vitest";
+import { z } from "zod";
 
-import { newMachine, type Machine, type Run } from "./ios-machine";
+import { holdPorts, newMachine, type Machine, type Run } from "./ios-machine";
 
 function laneFile(tree: string): string {
   return path.join(tree, "ios/.derived/lane.env");
@@ -74,8 +75,19 @@ function isServing(machine: Machine, tree: string): boolean {
 function machineWithServers(): Machine {
   const machine = newMachine();
   mkdirSync(path.join(machine.repo, "node_modules"));
-  machine.script(machine.repo, "lane-up", "a");
+  expect(machine.script(machine.repo, "lane-up", "a").out).toContain(
+    "RESULT lane-up passed",
+  );
   return machine;
+}
+
+/**
+Starts the lane's servers. A start that failed fails the test with the script's reason.
+*/
+function startServers(machine: Machine, tree = machine.repo): void {
+  expect(machine.script(tree, "lane-env", "start").out).toContain(
+    "RESULT lane-env passed",
+  );
 }
 
 function isSeeding(machine: Machine): boolean {
@@ -100,6 +112,27 @@ function prune(machine: Machine, ...args: string[]): Run {
     args,
   );
 }
+
+describe("a machine's ports", () => {
+  it("are its own until its test ends", () => {
+    const { portBase } = newMachine();
+    expect(() => holdPorts([portBase])).toThrow("is taken");
+  });
+
+  it("are never ones a program answers on", async () => {
+    const other = createServer();
+    other.listen(0, "127.0.0.1");
+    await once(other, "listening");
+    onTestFinished(() => {
+      other.close();
+    });
+    const { port: taken } = z
+      .object({ port: z.number() })
+      .parse(other.address());
+    expect(() => holdPorts([taken - 1])).toThrow("is taken");
+    expect(() => holdPorts([taken - 101])).toThrow("is taken");
+  });
+});
 
 describe("lane-up", () => {
   it("makes the lane's simulator and writes its lane.env", () => {
@@ -267,9 +300,7 @@ describe("lane-env", () => {
     mkdirSync(path.join(machine.repo, "node_modules"));
     machine.script(machine.repo, "lane-up", "a");
     const written = path.join(machine.repo, ".dev.vars.ios");
-    expect(machine.script(machine.repo, "lane-env", "start").out).toContain(
-      "RESULT lane-env passed",
-    );
+    startServers(machine);
     expect(readFileSync(written, "utf8")).toBe(
       `# Written by ios/scripts/lane-env from .dev.vars.example; edit that instead.\nBETTER_AUTH_SECRET=a-placeholder\nBETTER_AUTH_URL=http://localhost:${port(machine, 1)}\n`,
     );
@@ -278,9 +309,7 @@ describe("lane-env", () => {
       path.join(machine.repo, ".dev.vars"),
       "BETTER_AUTH_URL=http://localhost:3000\nMINE=1\n",
     );
-    expect(machine.script(machine.repo, "lane-env", "start").out).toContain(
-      "RESULT lane-env passed",
-    );
+    startServers(machine);
     expect(readFileSync(written, "utf8")).toBe(
       `# Written by ios/scripts/lane-env from .dev.vars; edit that instead.\nMINE=1\nBETTER_AUTH_URL=http://localhost:${port(machine, 1)}\n`,
     );
@@ -297,9 +326,7 @@ describe("lane-env", () => {
       expect(machine.script(tree, "lane-up", lane).out).toContain(
         "RESULT lane-up passed",
       );
-      expect(machine.script(tree, "lane-env", "start").out).toContain(
-        "RESULT lane-env passed",
-      );
+      startServers(machine, tree);
     }
     expect(isServing(machine, machine.repo)).toBe(true);
     expect(isServing(machine, other)).toBe(true);
@@ -347,7 +374,7 @@ describe("lane-env", () => {
 describe("lane-env's seed server", () => {
   it("starts beside the Worker, and stops with it", () => {
     const machine = machineWithServers();
-    machine.script(machine.repo, "lane-env", "start");
+    startServers(machine);
     expect(isSeeding(machine)).toBe(true);
     const stopped = machine.script(machine.repo, "lane-env", "stop");
     expect(stopped.out).toContain("worker=stopped seed=stopped");
@@ -357,10 +384,10 @@ describe("lane-env's seed server", () => {
 
   it("is started again alone when only it has died, and stop still works", () => {
     const machine = machineWithServers();
-    machine.script(machine.repo, "lane-env", "start");
+    startServers(machine);
     const worker = serverPid(machine, "worker");
     process.kill(serverPid(machine, "seed"), "SIGKILL");
-    expect(machine.script(machine.repo, "lane-env", "start").status).toBe(0);
+    startServers(machine);
     expect(isSeeding(machine)).toBe(true);
     expect(serverPid(machine, "worker")).toBe(worker);
     process.kill(serverPid(machine, "seed"), "SIGKILL");
@@ -378,7 +405,7 @@ describe("lane-env's seed server", () => {
     expect(isServing(machine, machine.repo)).toBe(false);
 
     machine.flag("no-seed", false);
-    machine.script(machine.repo, "lane-env", "start");
+    startServers(machine);
     process.kill(serverPid(machine, "seed"), "SIGKILL");
     machine.flag("no-seed", true);
     expect(machine.script(machine.repo, "lane-env", "start").status).toBe(3);
@@ -418,7 +445,7 @@ describe("lane-down", () => {
     mkdirSync(path.join(machine.repo, "node_modules"));
     machine.addDevice("iPhone 17");
     machine.script(machine.repo, "lane-up", "a");
-    machine.script(machine.repo, "lane-env", "start");
+    startServers(machine);
     const run = machine.script(machine.repo, "lane-down");
     expect(run.status).toBe(0);
     expect(run.out).toContain("RESULT lane-down passed lane=a");

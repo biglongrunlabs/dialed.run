@@ -29,7 +29,7 @@ final class FeedPlaceScreenTests: XCTestCase {
     let page = openFeed("feedGrows", size: "UICTContentSizeCategoryAccessibilityXXXL")
     let reading = page.piece("@mark_t")
     expect(reading, "the second post")
-    page.app.swipeUp(velocity: .slow)
+    page.app.move("a swipe up") { page.app.swipeUp(velocity: .slow) }
     let before = closeTheReport(of: "@mark_t", on: page)
     let newest = page.piece("@new_2")
     expectToStay(reading, "the run being read")
@@ -118,7 +118,7 @@ final class FeedPlaceScreenTests: XCTestCase {
   func testTheNoticeIsThereAfterAFlickToTheTop() {
     let page = openFeed("feedDrops")
     checkNothingMoves(over: page.piece("@mark_t"), on: page)
-    page.app.swipeDown(velocity: .fast)
+    page.app.move("a flick down") { page.app.swipeDown(velocity: .fast) }
     page.goUp(to: page.dropped)
     expect(page.dropped, "the notice")
   }
@@ -127,7 +127,9 @@ final class FeedPlaceScreenTests: XCTestCase {
   func testTheNoticeIsThereAfterATapOnTheStatusBar() {
     let page = openFeed("feedDrops")
     checkNothingMoves(over: page.piece("@mark_t"), on: page)
-    page.app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 60, dy: 20)).tap()
+    touch("a tap on the status bar") {
+      page.app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 60, dy: 20)).tap()
+    }
     expect(page.dropped, "the notice")
     XCTAssertTrue(page.dropped.isHittable, "in view")
   }
@@ -153,10 +155,12 @@ final class FeedPlaceScreenTests: XCTestCase {
     // The runs begin just under the screen's top edge.
     let goingUp = post.frameAtRest().minY - 90
     let start = page.app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.7))
-    start.press(
-      forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -goingUp)), withVelocity: .slow,
-      thenHoldForDuration: 0.5
-    )
+    page.app.move("a drag up") {
+      start.press(
+        forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -goingUp)), withVelocity: .slow,
+        thenHoldForDuration: 0.5
+      )
+    }
     closeTheReport(of: "@dana_k", on: page)
     expect(page.dropped, "the notice")
     let place = page.dropped.frameAtRest()

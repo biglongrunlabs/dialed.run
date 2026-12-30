@@ -76,7 +76,9 @@ final class ClosetScreenTests: XCTestCase {
     _ = lowest.frameAtRest()
     let start = lowest.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
     let end = start.withOffset(CGVector(dx: page.app.frame.width * 0.4, dy: 0))
-    start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.1)
+    page.app.move("a drag of the thumb") {
+      start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.1)
+    }
     XCTAssertNotEqual(lowest.value as? String, before, "the drag moves the thumb")
     keepScreenshot(of: page.app, "closet filters, a range")
     page.button("Close").tapAtRest()
