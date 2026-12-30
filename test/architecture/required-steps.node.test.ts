@@ -698,7 +698,7 @@ function isForwardFromOutside(one: Site, supplied: Set<Step>, census: Census) {
  * supplies, a forward counting only from a step that is itself one.
  */
 function everySiteSupplies(census: Census): Set<Step> {
-  // A loop, not a spread or `.toArray()`: see measures.test.ts's note.
+  // A loop, not a spread or `.toArray()`: see measures.node.test.ts's note.
   const supplied = new Set<Step>();
   for (const step of census.steps.values()) {
     if (

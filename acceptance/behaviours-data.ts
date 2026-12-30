@@ -3,7 +3,7 @@
  * in one line drawn from the logging loop (`docs/product.md` §The v1
  * logging loop) and the journeys' `Covers:` lines. Every id is covered by
  * exactly one spec's `Covers:` line, and a spec cites only ids from here
- * (`test/architecture/acceptance-catalog.test.ts`). A journey keeps citing
+ * (`test/architecture/acceptance-catalog.node.test.ts`). A journey keeps citing
  * screen ids; it never cites one of these.
  */
 export const behaviours = {

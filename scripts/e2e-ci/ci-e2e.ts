@@ -58,8 +58,8 @@ const JOB = "e2e";
 /**
  * Steps that set up the machine rather than test the change. A worktree
  * already has them, and two would harm it: `npm ci` deletes the
- * `node_modules` another command may be using, and `--with-deps` installs
- * system packages through apt.
+ * `node_modules` another command may be using, and `install-browser.sh`
+ * installs system packages through apt.
  */
 const SETUP_RUNS: readonly {
   readonly prefix: string;
@@ -67,7 +67,7 @@ const SETUP_RUNS: readonly {
 }[] = [
   { prefix: "npm ci", reason: "this worktree's own install" },
   {
-    prefix: "npx playwright install",
+    prefix: "scripts/install-browser.sh",
     reason: "the browser is already installed",
   },
   // #1752: a runner's apt source, dropped before that install. Run here,

@@ -36,6 +36,7 @@ workflows:
         - 'actions/setup-node@v7.2.0'
         - 'step-security/harden-runner@v2.24.1'
     '.github/workflows/ios.yml':
+        - 'actions/cache@v6.1.0'
         - 'actions/checkout@v7.0.1'
         - 'actions/setup-node@v7.2.0'
         - 'actions/upload-artifact@v7.0.2'

@@ -28,8 +28,7 @@ function preflightOf(config: unknown): unknown {
  * until CI fails for an unrelated reason, or a sanction with no grant is
  * pushed. `docs/guardrails/init-drift.md` gives the reasons (#556).
  *
- * The files are read as text, inlined by Vite via `?raw`, because the
- * workers pool sandboxes the real filesystem.
+ * The files are read as text, inlined by Vite via `?raw`.
  */
 describe("what a forced guardrails init would remove", () => {
   it("runs sanctions-check in the pre-push hook, after the gate", () => {

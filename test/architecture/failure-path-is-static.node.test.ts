@@ -138,10 +138,15 @@ describe("the failure path is deliberately static", () => {
   });
 
   it("keeps the breathing brackets on the pending state, where they belong", () => {
-    // The brackets sit inline either side of the words, so a wrap keeps `]`
-    // after the last word.
-    expect(drawnBy("PendingWords").classes).toEqual([
+    // A button's brackets sit inline either side of the words, so a wrap
+    // keeps `]` after the last word. A slow link's hang outside the line.
+    const written = drawnBy("PendingWords").classes.flatMap(
+      (classes) => classes.match(/"[^"]*"/g) ?? [],
+    );
+    expect(written).toEqual([
+      '"breathe absolute -translate-x-full pr-1"',
       '"breathe mr-1"',
+      '"breathe absolute pl-1"',
       '"breathe ml-1"',
     ]);
     expect(drawnBy("PendingLabel").tags).toContain("PendingWords");

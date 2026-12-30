@@ -294,8 +294,12 @@ describe("lane-env", () => {
       [other, "b"],
     ] as const) {
       mkdirSync(path.join(tree, "node_modules"));
-      machine.script(tree, "lane-up", lane);
-      expect(machine.script(tree, "lane-env", "start").status).toBe(0);
+      expect(machine.script(tree, "lane-up", lane).out).toContain(
+        "RESULT lane-up passed",
+      );
+      expect(machine.script(tree, "lane-env", "start").out).toContain(
+        "RESULT lane-env passed",
+      );
     }
     expect(isServing(machine, machine.repo)).toBe(true);
     expect(isServing(machine, other)).toBe(true);

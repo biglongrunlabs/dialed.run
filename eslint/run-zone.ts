@@ -24,7 +24,7 @@
 import ts from "typescript";
 
 import { optOutRule } from "./opt-out.ts";
-import { unwrap } from "./typed.ts";
+import { unwrap, unwrapUp } from "./typed.ts";
 
 const MARKER = "run-zone";
 
@@ -139,29 +139,15 @@ function readZone(
 }
 
 /**
-The node's place once parentheses and `!` are stepped out of.
-*/
-function outerOf(node: ts.Node): ts.Node {
-  let current = node;
-  while (
-    ts.isParenthesizedExpression(current.parent) ||
-    ts.isNonNullExpression(current.parent)
-  ) {
-    current = current.parent;
-  }
-  return current;
-}
-
-/**
  * The node's parent, if it is of the kind `isKind` names and holds the node
- * (past parentheses and `!`) in the slot `slot` reads.
+ * (past its wrappers) in the slot `slot` reads.
  */
 function heldBy<T extends ts.Node>(
   node: ts.Node,
   isKind: (parent: ts.Node) => parent is T,
   slot: (parent: T) => ts.Node | undefined,
 ): T | undefined {
-  const outer = outerOf(node);
+  const outer = unwrapUp(node);
   const { parent } = outer;
   return isKind(parent) && slot(parent) === outer ? parent : undefined;
 }

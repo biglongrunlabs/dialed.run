@@ -8,7 +8,8 @@ import type { JSX, ReactNode } from "react";
 
 import { ACTION_PILL } from "./form";
 import { Icon } from "./icons";
-import { TabItem, TabLabel } from "./TabItem";
+import { SlowLabel } from "./SlowLabel";
+import { TabItem } from "./TabItem";
 import {
   LAUNCHER,
   PAGE_ONLY,
@@ -139,9 +140,9 @@ export function TopBar({
                 >
                   {/* X3 at desk: the lit link's label breathes once its
                       screen is slow. */}
-                  <TabLabel
+                  <SlowLabel
                     label={tab.label}
-                    waiting={index === active && isSlow}
+                    isWaiting={index === active && isSlow}
                   />
                 </TabItem>
               ),

@@ -139,7 +139,7 @@ export function newerBookmark(
   return b < a ? a : b;
 }
 
-const READ_STATEMENT = /^\s*select\b/i;
+const SELECT_STATEMENT = /^\s*select\b/i;
 
 /**
  * Whether a statement may change rows, so the request's bookmark is worth
@@ -148,16 +148,27 @@ const READ_STATEMENT = /^\s*select\b/i;
  * The test is one-sided on purpose. A statement whose first word is
  * `SELECT` is a SQLite select-stmt, and that grammar cannot write: a CTE
  * inside it is a select too, `RETURNING` belongs only to
- * INSERT/UPDATE/DELETE, and D1 has no user functions. Everything else
- * counts as a write — a leading comment, `WITH … SELECT`, a `PRAGMA`,
+ * INSERT/UPDATE/DELETE, and D1 has no user functions.
+ *
+ * `WITH` can lead a select or any of the four writes, so a statement that
+ * starts with it is a read only when none of their words is anywhere in
+ * it. A read that mentions one, such as the `replace()` function, counts
+ * as a write; a name that only holds one, such as `deleted_at`, does not.
+ *
+ * Everything else counts as a write — a leading comment, a `PRAGMA`,
  * whatever drizzle emits next — and the cost of being wrong that way is
- * one idempotent UPDATE. Listing the write verbs instead would fail the
- * other way, silently. D1's own `meta.changed_db` cannot replace this:
- * drizzle reads every query with fields, `.returning()` included, through
- * `raw()`, which carries no meta.
+ * one idempotent UPDATE, and what the request holds (`requestCache`) read
+ * again. Listing the write verbs for those too would fail the other way,
+ * silently. D1's own `meta.changed_db` cannot replace this: drizzle reads
+ * every query with fields, `.returning()` included, through `raw()`, which
+ * carries no meta.
  */
 export function isWriteStatement(sql: string): boolean {
-  return !READ_STATEMENT.test(sql);
+  const isRead =
+    SELECT_STATEMENT.test(sql) ||
+    (/^\s*with\b/i.test(sql) &&
+      !/\b(?:insert|update|delete|replace)\b/i.test(sql));
+  return !isRead;
 }
 
 function primaryBookmarkOf(scope: Scope): string | undefined {
