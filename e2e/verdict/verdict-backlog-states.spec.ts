@@ -5,9 +5,11 @@
  * the one that clears the queue. Only the page and its server together
  * show the last two: the queue is asked for again once it is clear.
  */
+import type { Page } from "@playwright/test";
+
 import { manualConditions } from "../../src/db/schema-weather";
 import { nowSeconds } from "../../src/lib/now";
-import { expect, test } from "../support/a11y";
+import { expect, test, type Afterwards } from "../support/a11y";
 import { hydrated } from "../support/demo";
 import { logRun, signInAsLoggedRunner } from "../support/logged-runner";
 import { isServerFnCall } from "../support/server-fn";
@@ -67,6 +69,65 @@ test("DS2 · what a row still needs, a save that fails, and a queue cleared", as
   await hydrated(page);
   await expect(without).toBeVisible();
   await expect(withKit).toHaveCount(0);
+});
+
+/**
+ * Signs in to the queue with `daysAgo`'s runs in it, each with a kit, fails
+ * the first run's save from the keyboard, and presses Try again there too.
+ */
+async function retryFirstRow(
+  page: Page,
+  afterwards: Afterwards,
+  daysAgo: readonly number[],
+): Promise<void> {
+  await signInAsLoggedRunner(page, afterwards, RUNNER, async (db) => {
+    for (const each of daysAgo) {
+      await logRun(db.core, RUNNER.id, { daysAgo: each, kit: [] });
+    }
+  });
+  await page.goto("/runs/backlog");
+  await hydrated(page);
+  let isFailing = true;
+  await page.route("**/_serverFn/**", (route) =>
+    isFailing && isServerFnCall(route.request().url(), "judgeBacklogKit")
+      ? route.abort()
+      : route.fallback(),
+  );
+  const row = page.getByRole("row").nth(1);
+  await row.press("3");
+  await row.press("Enter");
+  const again = page.getByRole("button", { name: "Try again" });
+  await expect(again).toBeVisible();
+  isFailing = false;
+  await again.press("Enter");
+}
+
+test("DS2 · Try again saves its row, and focus goes to the next (#2460)", async ({
+  page,
+  afterwards,
+}) => {
+  await retryFirstRow(page, afterwards, [3, 2]);
+  await expect(page.getByText(/1 of 2 saved/u)).toBeVisible();
+  const next = page.getByRole("row").nth(2);
+  await expect(next).toBeFocused();
+  await expect(next).toHaveAttribute("aria-current", "true");
+  // The keys go on from there. It also leaves the first row in the tab
+  // order, for the Tab walk at the end: Tab through an earlier row's
+  // buttons selects that row, so the walk meets only the first.
+  await next.press("ArrowUp");
+  await expect(page.getByRole("row").nth(1)).toBeFocused();
+});
+
+test("DS2 · Try again saves the last row, and focus goes to what the page says next (#2460)", async ({
+  page,
+  afterwards,
+}) => {
+  await retryFirstRow(page, afterwards, [2]);
+  await expect(page.getByText(/^Every run has a verdict\./u)).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(
+    page.getByRole("link", { name: "Go to your runs" }),
+  ).toBeFocused();
 });
 
 test("DS2 · with nothing waiting, the page says so", async ({
