@@ -1,8 +1,8 @@
 # Design: 503 the journeys on a slow network
 
-> #1252. Design only. The figures come from a rough version that is not in
-> this PR. The owner answered its questions on 2026-12-28 (§Decided); the build
-> is a PR of its own.
+> #1252. The figures come from a rough version, made before the build. The
+> owner answered the questions on 2026-12-28 (§Decided). What the build does
+> differently is in §As built.
 
 ## Problem
 
@@ -71,14 +71,14 @@ app in a cloud session that was also running mutation checks.
 
 ## Test plan
 
-- `e2e/support/slow-net.spec.ts` (edge case: only a browser draws frames): for
+- `e2e/support/slow-network.spec.ts` (edge case: only a browser draws frames): for
   each check, a page that must fail it. Two that must pass: a press that starts a
   load, and a page left with its failure showing.
 - The journeys, unchanged. No new journey.
 
 ## Issues
 
-- #1252 stays open for the build. Opens: none.
+- The build closes #1252. Opens: none.
 
 ## Decided
 
@@ -94,6 +94,25 @@ false alarm with its cause. A false alarm is fixed in the watcher's rule, never
 by a retry or by leaving a journey out. The PR also shows each of the four checks
 failing on its planted fault, and the job's time before and after. The build
 starts once #2445 is on main, since both change what every spec runs on.
+
+## As built
+
+- `e2e/support/slow-network.ts` holds the calls and waits for quiet;
+  `slow-watch.ts` is the watcher in the page. Both ride on `demo.ts`'s `test`,
+  on for the `demo` project against the build, and off while recording.
+- **Quiet counts calls too**: no call pending for 250 ms, as well as nothing
+  drawn. A loader that makes several calls in a row has none pending for a
+  moment between two, and a journey slipped through there.
+- **A press restarts the quiet wait**, since what it sets off takes a frame or
+  two to show.
+- **A button that rests before a new document** counts, not only before the
+  router's own move. This found two faults the rough version could not: Strava's
+  Disconnect, and a form whose session had lapsed. Both are fixed with the build.
+- The whole job took 6 min 36 s without this and 9 min 48 s with it, on two
+  workers in a cloud session.
+- A slow journey has three times its usual time limit (`testInfo.slow()`).
+- Only the test's own context is slow. A second browser that a journey opens is
+  not, and is not watched.
 
 ## Open questions
 

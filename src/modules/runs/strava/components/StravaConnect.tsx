@@ -12,6 +12,7 @@ import {
   StravaConsent,
   useControlAction,
 } from "../../../../ui";
+import { loadAgain } from "../../../../lib/browser/open-afresh";
 import { whileFresh } from "../../../../lib/seen-revision";
 import type { ConnectionShown, StravaStatus } from "../oauth";
 
@@ -58,9 +59,7 @@ export function StravaConnect({
     kicker: "Still connected",
     action: (shown: ConnectionShown) =>
       whileFresh(() => disconnect({ data: shown }), onStale),
-    onSuccess: () => {
-      globalThis.location.reload();
-    },
+    onSuccess: loadAgain,
   });
 
   if (!configured) return undefined;

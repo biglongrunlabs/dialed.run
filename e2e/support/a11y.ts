@@ -179,12 +179,22 @@ const worker: {
   measure: Measure | undefined;
   isWrapped: boolean;
   origin: string;
+  before: (() => Promise<void>) | undefined;
 } = {
+  before: undefined,
   origin: "",
   current: undefined,
   measure: undefined,
   isWrapped: false,
 };
+
+/**
+ * What to run before each wrapped action, ahead of its check: the slow
+ * network's wait for a quiet screen (`slow-network.ts`).
+ */
+export function beforeActions(run: (() => Promise<void>) | undefined): void {
+  worker.before = run;
+}
 
 async function checkNow(page: Page): Promise<void> {
   if (page.isClosed() || audit.isShooting) return;
@@ -207,6 +217,7 @@ function wrap(prototype: object, names: readonly string[]): void {
       prototype,
       name,
       async function checked(this: unknown, ...args: unknown[]) {
+        await worker.before?.();
         if (worker.current !== undefined) await checkNow(worker.current);
         if (worker.measure !== undefined && NAVIGATIONS.has(name)) {
           await flushCoverage(worker.measure);
