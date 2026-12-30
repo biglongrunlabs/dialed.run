@@ -25,6 +25,7 @@
         "ClosetScreenTests",
         "ColorSpecimenTests",
         "ConditionsScreenTests",
+        "DrawnLinesTests",
         "DrawnTextTests",
         "FeedPlaceScreenTests",
         "FeedScreenTests",

@@ -186,4 +186,31 @@ final class LogScreenTests: XCTestCase {
       XCTAssertEqual(warm.frame.minX == cold.frame.minX, areRows, size)
     }
   }
+
+  /// At each size where they are boxes side by side, not picked and picked.
+  @MainActor
+  func testNoVerdictIsCutOff() throws {
+    for size in ["XS", "S", "M", "L"] {
+      let page = launchStubbed("logVerdict", on: "verdict", size: "UICTContentSizeCategory\(size)")
+      expect(page.button("A bit cold"), "the verdicts")
+      try checkTheVerdictsAreWhole(on: page, "\(size), none picked")
+      page.button("A bit cold").tapAtRest()
+      XCTAssertTrue(page.button("A bit cold").wait(for: \.isSelected, toEqual: true, timeout: .change))
+      try checkTheVerdictsAreWhole(on: page, "\(size), one picked")
+    }
+  }
+
+  @MainActor
+  private func checkTheVerdictsAreWhole(on page: AppPage, _ state: String) throws {
+    let verdicts = ["Way cold", "A bit cold", "Dialed", "A bit warm", "Way warm"]
+    let frames = verdicts.map { page.button($0).frameAtRest() }
+    XCTAssertEqual(Set(frames.map(\.minY)).count, 1, "\(state): the verdicts are not side by side")
+    let picture = page.app.screenshot().image
+    for (verdict, frame) in zip(verdicts, frames) {
+      // Inside the box's edge and its brackets.
+      let lines = try XCTUnwrap(DrawnLines(picture, in: frame.insetBy(dx: 10, dy: 6)), "\(state): \(verdict)")
+      let whole = verdict.contains(" ") ? [false, false] : [false]
+      XCTAssertEqual(lines.areCut, whole, "\(state): \(verdict)")
+    }
+  }
 }

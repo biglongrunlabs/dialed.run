@@ -9,8 +9,8 @@ button, Weather data provided by Visual Crossing, opens the web
 group, Did it work?
 button, Way cold
 button, A bit cold
-text, [
 text, A bit cold
+text, [
 text, ]
 button, Dialed
 button, A bit warm

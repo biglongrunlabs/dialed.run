@@ -118,37 +118,36 @@ private struct VerdictCell: View {
   }
 }
 
-/// A verdict's words between their brackets.
+/// A verdict's words, and its brackets once it is picked. They lie over the
+/// room beside the words, which is there either way, so the words don't move.
+/// Keep them there: beside the words in a stack, they look the same, but
+/// Apple's audit reports words that are whole as clipped (iOS 26.5).
 private struct VerdictFace: View {
   let words: String
   let said: String
   let isPicked: Bool
 
   var body: some View {
-    HStack(spacing: Space.step1 / 2) {
-      bracket("[")
-      Text(verbatim: words)
-        .accessibilityLabel(said)
-        .frame(maxWidth: .infinity)
-      bracket("]")
-    }
-    .multilineTextAlignment(.center)
-    .padding(.vertical, Space.step3)
-    .padding(.horizontal, Space.step1)
+    Text(verbatim: words)
+      .accessibilityLabel(said)
+      .multilineTextAlignment(.center)
+      .frame(maxWidth: .infinity)
+      .padding(.horizontal, Space.step1 + Space.step1 / 2)
+      .overlay(alignment: .leading) { bracket("[") }
+      .overlay(alignment: .trailing) { bracket("]") }
+      .padding(.vertical, Space.step3)
+      .padding(.horizontal, Space.step1)
   }
 
-  /// It keeps its place while it is hidden, so the word doesn't move.
   @ViewBuilder
   private func bracket(_ side: String) -> some View {
     if isPicked {
       Text(verbatim: side)
-    } else {
-      Text(verbatim: side).hidden()
     }
   }
 }
 
-private extension Verdict {
+extension Verdict {
   /// Broken before the last word, so its width is what its longest line needs.
   var inTwoLines: String {
     let words = label.uppercased()
