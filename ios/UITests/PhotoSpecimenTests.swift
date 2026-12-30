@@ -18,7 +18,7 @@ final class PhotoSpecimenTests: XCTestCase {
     keepScreenshot(of: page.app, "whole photo")
     page.window.swipeLeft()
     XCTAssertTrue(page.text("Photo 2 of 3").waitForExistence(timeout: .change))
-    page.button("Close").tap()
+    page.button("Close").tapAtRest()
     XCTAssertTrue(page.button("Close").waitForNonExistence(timeout: .change))
   }
 
@@ -59,7 +59,7 @@ final class PhotoSpecimenTests: XCTestCase {
   private func open(_ page: SpecimenPage) {
     let first = page.button("Photo 1 of 3")
     XCTAssertTrue(first.waitForExistence(timeout: .change))
-    first.tap()
+    first.tapAtRest()
     XCTAssertTrue(page.button("Close").waitForExistence(timeout: .change))
   }
 }

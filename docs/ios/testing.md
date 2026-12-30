@@ -58,6 +58,17 @@ minutes so, against about 30. Two such simulators on one of GitHub's Macs took
 
 ### Waits
 
+`waitForExistence`, `waitForNonExistence` and `wait(for:toEqual:timeout:)` are
+our own in these tests, under XCTest's names (design 519): they look at once,
+where XCTest's rest for a second first. For anything else to become true, use
+`becomesTrue`. Tap with `tapAtRest()`, which waits until its target has stopped
+moving. Go to a tab with `choose()`, which also sees that the bar kept the press.
+
+A screen that has come does not mean the one before it has gone: a sheet is
+still sliding away. So after a change, never ask `exists` once of what should
+have left. Wait with `waitForNonExistence`. Read a place that is compared later,
+or dragged from, with `frameAtRest()`.
+
 `UITests/Support/Waits.swift` has the limits, and a test names one:
 
 - `.change`, 15 s, for what should come or go. It ends as soon as that is so.
