@@ -122,34 +122,36 @@ interface SlowLink {
   readonly press: (row: Locator) => Locator;
 }
 
+interface AtWidth {
+  readonly at: string;
+  readonly drawn: Drawn;
+}
+
 /**
- * Presses the link while every server call is held, and compares its row
- * before and while it waits, at each width.
+ * What is drawn at each width. The page is made narrower and wider and never
+ * loaded again: a load is most of what these tests cost.
  */
-async function expectStill(page: Page, link: SlowLink): Promise<void> {
+async function drawnAtEach(page: Page, row: Locator): Promise<AtWidth[]> {
+  const each: AtWidth[] = [];
   for (const size of WIDTHS) {
     await page.setViewportSize(size);
-    await page.goto(link.url);
-    await hydrated(page);
-    await fontsReady(page);
-    const row = link.row(page);
-    const resting = await drawnIn(row);
-    expect(resting.words).not.toHaveLength(0);
-    expect(resting.brackets).toHaveLength(0);
+    each.push({
+      at: `at ${String(size.width)}`,
+      drawn: await drawnIn(row),
+    });
+  }
+  return each;
+}
 
-    await page.route("**/_serverFn/**", holdForever);
-    await link.press(row).click();
-    await expect(row.locator(".breathe:visible")).toHaveCount(2);
-
+/**
+Neither bracket is past the screen's edge, nor makes the page scroll sideways.
+*/
+async function expectOnScreen(page: Page, row: Locator): Promise<void> {
+  for (const size of WIDTHS) {
+    await page.setViewportSize(size);
     const at = `at ${String(size.width)}`;
-    const waiting = await drawnIn(row);
-    expect(waiting.words, `a word moved ${at}`).toStrictEqual(resting.words);
-    expectFramed(waiting, at);
-
-    // Neither bracket is past the screen's edge, and neither gives the
-    // page a sideways scroll.
-    const drawn = await row.locator(".breathe:visible").all();
-    for (const bracket of drawn) {
+    const brackets = await row.locator(".breathe:visible").all();
+    for (const bracket of brackets) {
       const box = await bracket.boundingBox();
       if (box === null) throw new Error("a bracket is not drawn");
       expect(box.x, `cut off ${at}`).toBeGreaterThanOrEqual(0);
@@ -161,12 +163,56 @@ async function expectStill(page: Page, link: SlowLink): Promise<void> {
       .locator("html")
       .evaluate((html) => html.scrollWidth - html.clientWidth);
     expect(overflow, `scrolls sideways ${at}`).toBe(0);
-
-    await page.unrouteAll({ behavior: "ignoreErrors" });
   }
-  // Leave on a settled page, for the checks that run as the test ends.
+}
+
+/**
+ * Presses the link while every server call is held, and compares its row
+ * before and while it waits, at each width.
+ */
+async function expectStill(page: Page, link: SlowLink): Promise<void> {
   await page.goto(link.url);
   await hydrated(page);
+  await fontsReady(page);
+  const row = link.row(page);
+  const resting = await drawnAtEach(page, row);
+  for (const { drawn } of resting) {
+    expect(drawn.words).not.toHaveLength(0);
+    expect(drawn.brackets).toHaveLength(0);
+  }
+
+  await page.route("**/_serverFn/**", holdForever);
+  await link.press(row).click();
+  await expect(row.locator(".breathe:visible")).toHaveCount(2);
+
+  const waiting = await drawnAtEach(page, row);
+  for (const [index, { at, drawn }] of waiting.entries()) {
+    expect(drawn.words, `a word moved ${at}`).toStrictEqual(
+      resting[index]?.drawn.words,
+    );
+    expectFramed(drawn, at);
+  }
+  await expectOnScreen(page, row);
+
+  // Leave on a settled page, for the checks that run as the test ends.
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+  await page.goto(link.url);
+  await hydrated(page);
+}
+
+/**
+The first post in Following whose author line has these words.
+*/
+function postSaying(said: string): SlowLink {
+  return {
+    url: "/feed",
+    row: (on) =>
+      on
+        .locator("[data-part='post']")
+        .filter({ has: on.locator("[data-part='author']").getByText(said) })
+        .first(),
+    press: (row) => row.locator("[data-part='author']"),
+  };
 }
 
 test("a Settings row's label stays where it is while its page loads", async ({
@@ -180,7 +226,7 @@ test("a Settings row's label stays where it is while its page loads", async ({
   });
 });
 
-test("a post's time stays where it is while the kit loads", async ({
+test("the time on another runner's post stays where it is while the kit loads", async ({
   page,
   afterwards,
 }) => {
@@ -191,6 +237,22 @@ test("a post's time stays where it is while the kit loads", async ({
     await unfollowEveryone(viewerId);
   });
   const { username } = await seedFollowedPost(rows, viewerId);
+
+  await expectStill(page, postSaying(username));
+});
+
+test("the time on your own post stays where it is while the kit loads", async ({
+  page,
+  afterwards,
+}) => {
+  const rows = seeded();
+  const viewerId = await feedUserId();
+  afterwards(async () => {
+    await removeSeeded(rows);
+    await unfollowEveryone(viewerId);
+  });
+  // Following has the viewer's own runs only once they follow someone.
+  await seedFollowedPost(rows, viewerId);
   await seedEntry(rows, {
     userId: viewerId,
     place: RUNNER_PLACE,
@@ -198,19 +260,7 @@ test("a post's time stays where it is while the kit loads", async ({
     verdict: 0,
   });
 
-  for (const said of [username, "You"]) {
-    await expectStill(page, {
-      url: "/feed",
-      row: (on) =>
-        on
-          .locator("[data-part='post']")
-          .filter({
-            has: on.locator("[data-part='author']").getByText(said),
-          })
-          .first(),
-      press: (row) => row.locator("[data-part='author']"),
-    });
-  }
+  await expectStill(page, postSaying("You"));
 });
 
 test("a run's day on a profile stays where it is while the kit loads", async ({
@@ -241,29 +291,29 @@ test("a run's day on a profile stays where it is while the kit loads", async ({
 test("a bar's tabs stay where they are while a tab's page loads", async ({
   page,
 }) => {
-  for (const size of WIDTHS) {
-    await page.setViewportSize(size);
-    await page.goto("/feed");
-    await hydrated(page);
-    await fontsReady(page);
-    const tabs = bar(page);
+  await page.goto("/feed");
+  await hydrated(page);
+  await fontsReady(page);
+  const tabs = bar(page);
 
-    const held = Promise.withResolvers<undefined>();
-    await page.route("**/_serverFn/**", async (route) => {
-      await held.promise;
-      await route.continue();
-    });
-    await tabs.getByRole("link", { name: "Closet" }).click();
-    await expect(tabs.locator(".breathe")).toHaveCount(2);
-    const waiting = await drawnIn(tabs);
+  const held = Promise.withResolvers<undefined>();
+  await page.route("**/_serverFn/**", async (route) => {
+    await held.promise;
+    await route.continue();
+  });
+  await tabs.getByRole("link", { name: "Closet" }).click();
+  await expect(tabs.locator(".breathe")).toHaveCount(2);
+  const waiting = await drawnAtEach(page, tabs);
 
-    held.resolve(undefined);
-    await expect(page).toHaveURL(/\/closet/u);
-    await expect(tabs.locator(".breathe")).toHaveCount(0);
-    const arrived = await drawnIn(tabs);
-    const at = `at ${String(size.width)}`;
-    expect(waiting.words, `a tab moved ${at}`).toStrictEqual(arrived.words);
-    expectFramed(waiting, at);
-    await page.unrouteAll({ behavior: "wait" });
+  held.resolve(undefined);
+  await expect(page).toHaveURL(/\/closet/u);
+  await expect(tabs.locator(".breathe")).toHaveCount(0);
+  const arrived = await drawnAtEach(page, tabs);
+  for (const [index, { at, drawn }] of waiting.entries()) {
+    expect(drawn.words, `a tab moved ${at}`).toStrictEqual(
+      arrived[index]?.drawn.words,
+    );
+    expectFramed(drawn, at);
   }
+  await page.unrouteAll({ behavior: "wait" });
 });
