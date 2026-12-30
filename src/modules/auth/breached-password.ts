@@ -17,7 +17,13 @@ import { listUpTo, textUpTo } from "../../lib/sized";
  * the response size with decoy rows of count 0, which never match.
  */
 
-const RANGE_API = "https://api.pwnedpasswords.com/range/";
+export const RANGE_ORIGIN = "https://api.pwnedpasswords.com";
+
+/**
+The range's path, before its five characters: on the API's own origin, or
+on the e2e stand-in's (`e2e/support/outside-stubs.ts`).
+*/
+export const RANGE_PATH = "/range/";
 const TIMEOUT_MS = 10_000;
 
 /**
@@ -73,6 +79,7 @@ async function sha1Hex(text: string): Promise<string> {
 export async function breachVerdict(
   password: string,
   fetchImpl: typeof fetch = fetch,
+  origin: string = RANGE_ORIGIN,
 ): Promise<BreachVerdict> {
   const hash = await sha1Hex(password);
   const prefix = hash.slice(0, 5);
@@ -80,7 +87,7 @@ export async function breachVerdict(
 
   let body: unknown;
   try {
-    const response = await fetchImpl(`${RANGE_API}${prefix}`, {
+    const response = await fetchImpl(`${origin}${RANGE_PATH}${prefix}`, {
       headers: { "Add-Padding": "true" },
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
