@@ -26,8 +26,21 @@ export async function loadInPlace(href: string): Promise<never> {
     // Storage refused: this tab still loads afresh.
   }
   globalThis.location.replace(href);
+  return untilGone();
+}
+
+/**
+ * Loads this page again, for a change only the server can draw. **Never
+ * settles**, as `loadInPlace` does not and for its reason.
+ */
+export async function loadAgain(): Promise<never> {
+  globalThis.location.reload();
+  return untilGone();
+}
+
+function untilGone(): Promise<never> {
   return new Promise<never>(() => {
-    // Left pending: see above.
+    // Left pending: the page is leaving.
   });
 }
 

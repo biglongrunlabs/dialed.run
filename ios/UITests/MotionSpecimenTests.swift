@@ -22,19 +22,25 @@ final class MotionSpecimenTests: XCTestCase {
   @MainActor
   func testBracketsBreatheUnlessTheRunAsksForReduceMotion() {
     let moving = launchSpecimen("motion", .light)
-    XCTAssertGreaterThan(looks(of: moving.text("[ ]")), 1)
+    XCTAssertTrue(isSeenToMove(moving.text("[ ]"), lookingFor: .change), "the brackets breathe")
     let still = launchSpecimen("motion", .light, arguments: ["-reduceMotion"])
-    XCTAssertEqual(looks(of: still.text("[ ]")), 1)
+    XCTAssertFalse(isSeenToMove(still.text("[ ]"), lookingFor: .hold), "the brackets are still")
   }
 
-  /// How many ways an element is drawn over two of its breaths.
+  /// Whether two shots of an element differ. It looks for `duration`, two
+  /// breaths or more, and takes ten shots however long they take: on a slow
+  /// machine one can outlast the time, and one shot alone never differs.
   @MainActor
-  private func looks(of element: XCUIElement) -> Int {
-    let end = Date(timeIntervalSinceNow: 1.8)
-    var shots: Set<Data> = []
-    while Date.now < end || shots.isEmpty {
-      shots.insert(element.screenshot().pngRepresentation)
+  private func isSeenToMove(_ element: XCUIElement, lookingFor duration: TimeInterval) -> Bool {
+    let end = Date.now.addingTimeInterval(duration)
+    let first = element.screenshot().pngRepresentation
+    var shots = 1
+    while shots < 10 || Date.now < end {
+      if element.screenshot().pngRepresentation != first {
+        return true
+      }
+      shots += 1
     }
-    return shots.count
+    return false
   }
 }

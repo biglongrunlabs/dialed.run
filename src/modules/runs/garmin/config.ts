@@ -1,3 +1,6 @@
+import { standInOrigin } from "../../../lib/stand-in-origin";
+import { GARMIN_PERSONAL_ORIGIN } from "./api";
+
 /**
  * Whether "Import from Garmin" exists on this deployment, and for whom.
  *
@@ -10,18 +13,21 @@ export interface GarminConfig {
   apiKey: string;
   ownerUserId: string;
   /**
-  Garmin's own origin unless a test points it at a stub.
+  Garmin's own origin unless e2e points it at a stub.
   */
-  origin: string | undefined;
+  origin: string;
 }
 
 /**
-The three settings it reads, by the names the Worker binds them under
+The settings it reads, by the names the Worker binds them under
 (`src/env/env.d.ts`), so a renamed secret fails the build here.
 */
 export type GarminVars = Pick<
   Cloudflare.Env,
-  "GARMIN_API_KEY" | "GARMIN_OWNER_USER_ID" | "GARMIN_API_ORIGIN"
+  | "GARMIN_API_KEY"
+  | "GARMIN_OWNER_USER_ID"
+  | "GARMIN_API_ORIGIN"
+  | "BETTER_AUTH_URL"
 >;
 
 /**
@@ -39,9 +45,15 @@ export function garminConfigFor(
   if (apiKey === "" || !ownerUserId || ownerUserId !== userId) {
     return undefined;
   }
-  // `GARMIN_API_ORIGIN`: set only by e2e, which serves a stub.
-  const origin = vars.GARMIN_API_ORIGIN?.trim() ?? "";
-  return { apiKey, ownerUserId, origin: origin === "" ? undefined : origin };
+  return {
+    apiKey,
+    ownerUserId,
+    origin: standInOrigin(
+      vars.GARMIN_API_ORIGIN,
+      vars.BETTER_AUTH_URL,
+      GARMIN_PERSONAL_ORIGIN,
+    ),
+  };
 }
 
 /**

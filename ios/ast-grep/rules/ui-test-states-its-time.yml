@@ -1,0 +1,26 @@
+# A screen test that assumes the machine keeps up fails on a slow one, though
+# the app is right (#2434). So a pinch says how long it lasts, a drag says how
+# fast it goes, and a wait uses a limit named in UITests/Support/Waits.swift,
+# which says what the limit is for.
+id: ui-test-states-its-time
+language: swift
+severity: error
+message: Use pinch(to:lasting:), give a drag withVelocity, and wait for a limit named in Waits.swift.
+files:
+  - UITests/**/*.swift
+ignores:
+  - UITests/Support/Pinch.swift
+rule:
+  any:
+    - pattern: '$VIEW.pinch(withScale: $SCALE, velocity: $SPEED)'
+    - pattern: '$VIEW.press(forDuration: $TIME, thenDragTo: $PLACE)'
+    - kind: value_argument
+      all:
+        - has:
+            field: name
+            regex: ^timeout$
+        - has:
+            field: value
+            any:
+              - kind: integer_literal
+              - kind: real_literal

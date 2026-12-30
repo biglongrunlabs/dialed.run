@@ -7,6 +7,7 @@ import { listRunSummaries } from "../../src/modules/runs/service";
 import { CELLS_PER_READ } from "../../src/modules/weather/read";
 import { queryCounts } from "../d1-spy";
 import { makeObservation, resetTables } from "../feed/helpers";
+import { failsTheTest } from "../weather-unread";
 
 /**
  * The runs list costs the same statements for one run as for twenty-five
@@ -76,7 +77,7 @@ async function countedList(userId: string) {
   let withConditions = 0;
   let withEntry = 0;
   const counts = await queryCounts(async () => {
-    const summaries = await listRunSummaries(coreDb(), userId);
+    const summaries = await listRunSummaries(coreDb(), userId, failsTheTest);
     listed = summaries.length;
     withConditions = summaries.filter((run) => run.conditions).length;
     withEntry = summaries.filter((run) => run.hasVerdict).length;

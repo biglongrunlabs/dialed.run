@@ -21,7 +21,7 @@ components. Nothing imports from `routes/`, and route files never import each
 other.
 
 A route cannot be imported by any test, so
-`test/architecture/server-functions-are-glue.test.ts` requires it to be glue:
+`test/architecture/server-functions-are-glue.node.test.ts` requires it to be glue:
 it may import, wire and delegate, and may not branch, loop, throw, declare a
 schema, `.map(`, or choose markup with a ternary or an `&&`. Input schemas go
 in `inputs.ts` next door, decisions in a plain sibling, and anything a route

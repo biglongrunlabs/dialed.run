@@ -32,7 +32,7 @@ final class FeedPlaceScreenTests: XCTestCase {
     page.app.swipeUp(velocity: .slow)
     let before = closeTheReport(of: "@mark_t", on: page)
     let newest = page.piece("@new_2")
-    _ = newest.waitForExistence(timeout: 3)
+    expectToStay(reading, "the run being read")
     XCTAssertFalse(newest.exists && newest.isHittable, "a run far above")
     XCTAssertTrue(reading.exists, "the run, still there")
     XCTAssertEqual(reading.frame.minY, before, accuracy: 10, "where it was")
@@ -48,9 +48,9 @@ final class FeedPlaceScreenTests: XCTestCase {
     let before = reading.frame.minY
 
     closeTheReport(of: runner, on: page)
-    // Time for the runs to go in, which nothing on screen may show.
+    // Time for the runs to be drawn, which nothing on screen may show.
     let newest = page.piece("@new_2")
-    _ = newest.waitForExistence(timeout: 3)
+    expectToStay(reading, "the run being read")
     keepScreenshot(of: page.app, "feed, runs above")
     XCTAssertFalse(newest.exists && newest.isHittable, "a run far above")
     XCTAssertTrue(reading.exists, "the run, still there")
@@ -108,8 +108,8 @@ final class FeedPlaceScreenTests: XCTestCase {
     XCTAssertTrue(page.bring(reading), "the run being read")
     let before = reading.frame.minY
     closeTheReport(of: "@mark_t", on: page)
-    // Time for the feed to be read, which nothing on screen may show.
-    _ = page.dropped.waitForExistence(timeout: 3)
+    // Time for the answer to be drawn, which nothing on screen may show.
+    expectToStay(reading, "the run being read")
     XCTAssertFalse(page.dropped.isInView(of: page.app), "a notice, out of sight")
     XCTAssertEqual(reading.frame.minY, before, accuracy: 2, "where it was")
   }
@@ -161,8 +161,7 @@ final class FeedPlaceScreenTests: XCTestCase {
     expect(page.dropped, "the notice")
     let place = page.dropped.frame
     keepScreenshot(of: page.app, "feed, the notice where its place was half in view")
-    _ = page.button("Never there").waitForExistence(timeout: 2)
-    XCTAssertTrue(page.dropped.exists, "the notice, still there")
+    expectToStay(page.dropped, "the notice, still there")
     XCTAssertEqual(page.dropped.frame.minY, place.minY, accuracy: 1, "where it came")
   }
 
@@ -205,8 +204,9 @@ extension XCTestCase {
     launchStubbed(scenario, on: "feed", theme, size: size)
   }
 
-  /// Opens the report from the post's menu, and closes the website again. Says
-  /// where the post's top was with its menu open.
+  /// Opens the report from the post's menu, closes the website again, and waits
+  /// for the read of the feed that follows. Says where the post's top was with
+  /// its menu open.
   @discardableResult
   func closeTheReport(of runner: String, on page: AppPage) -> CGFloat {
     let post = page.piece(runner)
@@ -218,8 +218,10 @@ extension XCTestCase {
     report.tap()
     let close = page.button("Close")
     XCTAssertTrue(close.waitForExistence(timeout: .change), "the website")
+    let read = StubSignal.feedRead.expectation()
     close.tap()
     XCTAssertTrue(close.waitForNonExistence(timeout: .change), "the feed again")
+    wait(for: [read], timeout: .change)
     return top
   }
 }

@@ -11,7 +11,10 @@ import ts from "typescript";
 
 import { importedNames } from "./scope";
 
-function patternNames(name: ts.BindingName): string[] {
+/**
+Each name a variable's name or pattern binds.
+*/
+export function patternNames(name: ts.BindingName): string[] {
   return ts.isIdentifier(name)
     ? [name.text]
     : name.elements.flatMap((element) =>

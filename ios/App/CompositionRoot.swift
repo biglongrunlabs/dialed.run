@@ -51,7 +51,11 @@ struct CompositionRoot {
     closet = PhoneClosetStore(source: services, file: kept.appending(path: "closet"), clock: clock)
     gateMemory = kept.appending(path: "gate")
     let browser = debug.websiteData() ?? websiteData
-    websiteDoor = WebsiteDoor(note: kept.appending(path: "website")) { await browser.clear() }
+    websiteDoor = WebsiteDoor(
+      note: kept.appending(path: "website"),
+      sleep: debug.websitePatience() ?? { try await Task.sleep(for: $0) },
+      clear: { await browser.clear() }
+    )
     photos = PhotoLoader(
       source: services, folder: (folder ?? .cachesDirectory).appending(path: "Photos"),
       clock: clock

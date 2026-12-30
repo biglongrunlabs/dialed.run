@@ -1,8 +1,8 @@
 import { eq, sql } from "drizzle-orm";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { runs } from "../../src/db/schema-core";
-import { primaryCoreDb } from "../../src/env";
+import { env, primaryCoreDb } from "../../src/env";
 import { newUlid } from "../../src/lib/ids";
 import { signedIn } from "../auth/app-sessions";
 import {
@@ -107,6 +107,21 @@ describe("GET /v1/runs/{runId}", () => {
     expect(await bodyOf(`/v1/runs/${id}`, bearer)).toMatchObject({
       data: { canSetConditions: true, hasPlace: false },
     });
+  });
+
+  it("fails while the weather can't be read, rather than send a run with none", async () => {
+    const { userId } = await signedIn();
+    const runId = await makeRun({ userId, weatherStatus: "attached" });
+    const failure = new Error("weather down");
+    const weather = vi
+      .spyOn(env.DIALED_WEATHER, "prepare")
+      .mockImplementation(() => {
+        throw failure;
+      });
+    await expect(
+      answeredBy("run", userId, { params: { runId } }),
+    ).rejects.toThrow(failure);
+    weather.mockRestore();
   });
 
   it("answers through a table built for the call", async () => {

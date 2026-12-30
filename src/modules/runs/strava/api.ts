@@ -11,6 +11,7 @@ import { z } from "zod";
 import { readCappedText } from "../../../lib/read-capped";
 import { PROVIDER_ID_MAX, textUpTo } from "../../../lib/sized";
 import { spendReceipt, type Receipt } from "../../ops/limits";
+import { STRAVA_ORIGIN, STRAVA_PATHS } from "./addresses";
 
 export interface StravaConfig {
   clientId: string;
@@ -47,12 +48,6 @@ export interface StravaApi {
   revoke(refreshToken: string): Promise<void>;
 }
 
-const TOKEN_URL = "https://www.strava.com/oauth/token";
-/**
- * The successor to `/oauth/deauthorize`, which Strava stops supporting on
- * 1 June 2027. Authenticated with HTTP Basic client credentials.
- */
-const REVOKE_URL = "https://www.strava.com/oauth/revoke";
 const FETCH_TIMEOUT_MS = 10_000;
 
 /**
@@ -164,12 +159,19 @@ function basicAuth(config: StravaConfig): string {
   return `Basic ${btoa(pair)}`;
 }
 
-export function createStravaApi(config: StravaConfig): StravaApi {
+/**
+ * `origin` is Strava's own unless e2e points it at a stub
+ * (`./api-from-env`).
+ */
+export function createStravaApi(
+  config: StravaConfig,
+  origin: string = STRAVA_ORIGIN,
+): StravaApi {
   return {
     async exchangeCode(receipt, code) {
       spendReceipt(receipt, "strava-connect-runner");
       const response = await post(
-        TOKEN_URL,
+        `${origin}${STRAVA_PATHS.token}`,
         {
           client_id: config.clientId,
           client_secret: config.clientSecret,
@@ -195,7 +197,7 @@ export function createStravaApi(config: StravaConfig): StravaApi {
     async revoke(refreshToken) {
       // The body is empty on success, and nothing in it is read.
       await post(
-        REVOKE_URL,
+        `${origin}${STRAVA_PATHS.revoke}`,
         { token: refreshToken, token_type_hint: "refresh_token" },
         { authorization: basicAuth(config) },
       );

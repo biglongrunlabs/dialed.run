@@ -32,7 +32,15 @@ test("home, opened again after a log-in in another tab, shows its logged-in face
   const seen = await watchSlowly(page);
   await openHydrated(page, "/");
   await page.getByRole("link", { name: "Privacy" }).first().click();
+  // Left where it clicked, the pointer rests on a link of the next page, which
+  // preloads that page again (#2500).
+  await page.mouse.move(0, 0);
   await expect(page).toHaveURL(/\/privacy$/u);
+  // The address moves before the page has loaded, and home stays drawn until
+  // it has. A request still to go out would carry the log-in below.
+  await expect(
+    page.getByRole("heading", { name: /^Every run has an outfit/u }),
+  ).toBeHidden();
   const loadedAgain = page.waitForEvent("load");
   const otherTab = await context.newPage();
   await openHydrated(otherTab, "/auth/login");

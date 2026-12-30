@@ -61,6 +61,7 @@ export function runSummary(overrides: Partial<RunSummary> = {}): RunSummary {
     deviceName: undefined,
     weatherStatus: "attached",
     canSetConditions: false,
+    isWeatherUnread: false,
     hasPlace: true,
     conditions: runConditions(),
     entryId: undefined,

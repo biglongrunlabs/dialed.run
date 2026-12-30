@@ -86,7 +86,7 @@ export function gatesFor(
      * `requireUserId`, and `EmailUnconfirmedError` for a runner whose
      * address is not confirmed (design 133, D-113): the gate for a write
      * other runners can see, or that trusts the address.
-     * `test/architecture/verification-class.test.ts` holds its callers.
+     * `test/architecture/verification-class.node.test.ts` holds its callers.
      */
     verifiedUserId: async (): Promise<string> =>
       await confirmedUserId(db(), await session(), terms),
@@ -101,7 +101,7 @@ export function gatesFor(
 
     /**
      * `requireUserId` without the terms rule, for what a runner behind on
-     * the terms must still reach (`test/architecture/terms-exempt.test.ts`
+     * the terms must still reach (`test/architecture/terms-exempt.node.test.ts`
      * names the callers).
      */
     requireUserIdBeforeTerms: beforeTerms,

@@ -179,7 +179,9 @@ function bundled(nodes: readonly InstalledNode[]): Bundled[] {
 }
 
 /**
-Every direct dependency no bundle holds, as installed at the top level.
+Every direct dependency no bundle holds, as installed at the top level,
+under the name package.json gives it: npm names an aliased package
+(`board-react`) by its own manifest, which would read as the app's React.
 */
 function tools(
   nodes: readonly InstalledNode[],
@@ -191,15 +193,12 @@ function tools(
     ...Object.keys(manifest.devDependencies),
   ]);
   return toolList(
-    nodes.flatMap(({ name, version, ...node }) =>
-      name !== undefined &&
-      version !== undefined &&
-      direct.has(name) &&
-      !shipped.has(name) &&
-      node.location === `node_modules/${name}`
+    nodes.flatMap(({ version, ...node }) => {
+      const name = node.location.replace(/^node_modules\//u, "");
+      return version !== undefined && direct.has(name) && !shipped.has(name)
         ? { ...node, name, version }
-        : [],
-    ),
+        : [];
+    }),
   );
 }
 

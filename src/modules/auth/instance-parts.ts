@@ -6,6 +6,7 @@
 import type { BetterAuthPlugin } from "better-auth";
 
 import { env, primaryCoreDb, waitUntil } from "../../env";
+import { standInOrigin } from "../../lib/stand-in-origin";
 import { accessGate } from "../account/access";
 import { authMail } from "../account/verification";
 import { emailDepsFromEnv } from "../email";
@@ -13,7 +14,7 @@ import { verifyTurnstileToken } from "../ops/edge";
 import { captureException } from "../ops/sentry";
 import { banGate } from "../safety/runners";
 import { stillWorkingTokensOnPrimary } from "./api-tokens";
-import { breachVerdict } from "./breached-password";
+import { breachVerdict, RANGE_ORIGIN } from "./breached-password";
 import type { AuthConfig } from "./create-auth";
 import { deletionGate } from "./leaving-gate";
 
@@ -29,7 +30,16 @@ export function sharedParts(): SharedParts {
   return {
     db: primaryCoreDb(),
     passwordScreen: {
-      verdict: (password) => breachVerdict(password),
+      verdict: (password) =>
+        breachVerdict(
+          password,
+          undefined,
+          standInOrigin(
+            env.PWNED_PASSWORDS_ORIGIN,
+            env.BETTER_AUTH_URL,
+            RANGE_ORIGIN,
+          ),
+        ),
       report: captureException,
     },
     // A reset email lists the read tokens that still work, which the reset does
