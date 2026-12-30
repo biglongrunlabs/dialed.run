@@ -9,6 +9,7 @@
     private enum Kind: String, CaseIterable {
       case fitted = "Fitted"
       case resizable = "Resizable"
+      case full = "Full"
       case typed = "Typed"
       case waiting = "Waiting"
       case ownButtons = "Own buttons"
@@ -36,11 +37,13 @@
       }
       .confirmSheet(isPresented: $isConfirming, confirmation, control, run: runOrFail)
       .brandSheet(
-        isPresented: isOpen, title, size: open == .resizable ? .resizable : .fitted,
+        isPresented: isOpen, title, size: size,
         leaving: leaving
       ) {
         if open == .receipt {
           receipt
+        } else if open == .full {
+          Growing()
         } else {
           Text(verbatim: "What the sheet holds.").typeStep(.body)
         }
@@ -85,12 +88,20 @@
       }
     }
 
+    private var size: SheetSize {
+      switch open {
+      case .resizable: .resizable
+      case .full: .full
+      default: .fitted
+      }
+    }
+
     private var leaving: SheetLeaving {
       switch open {
       case .typed: .asks(.action(.discardQuestion))
       case .waiting: .waits
       case .ownButtons: .ownButtons
-      case .fitted, .resizable, .receipt, nil: .free
+      case .fitted, .resizable, .full, .receipt, nil: .free
       }
     }
 
@@ -106,6 +117,20 @@
       } else {
         Button("Send") { isSent = true }
       }
+    }
+  }
+
+  /// What grows past the screen while its sheet opens, as a photo that is still
+  /// being read does.
+  private struct Growing: View {
+    @State private var height: CGFloat = 400
+
+    var body: some View {
+      Rectangle().fill(.role(.hairline)).frame(height: height)
+        .task {
+          try? await Task.sleep(for: .milliseconds(100))
+          height = 900
+        }
     }
   }
 #endif

@@ -4,9 +4,11 @@ import {
   PASSWORD_MAX_LENGTH,
   PASSWORD_MIN_LENGTH,
 } from "../../src/lib/contracts";
+import { env } from "../../src/env";
 import { runInD1Scope } from "../../src/lib/sql/d1-session";
 import { BREACHED_CODE } from "../../src/modules/auth/breached-password";
 import { auth } from "../../src/modules/auth/instance";
+import { sharedParts } from "../../src/modules/auth/instance-parts";
 import { inPlacement } from "../../src/modules/auth/placement";
 import { sessionFromRequest } from "../../src/modules/auth/session";
 
@@ -179,6 +181,28 @@ describe("the app auth instance", () => {
       statusCode: 400,
       body: { code: BREACHED_CODE },
     });
+  });
+
+  it("asks e2e's stand-in for the range, on an app on this machine (#2438)", async () => {
+    const ownAddress: unknown = env.BETTER_AUTH_URL;
+    const range = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(() => Promise.resolve(new Response("")));
+    Reflect.set(env, "PWNED_PASSWORDS_ORIGIN", "http://127.0.0.1:3900");
+    try {
+      // On a deployment's https address the setting does nothing.
+      await sharedParts().passwordScreen.verdict(PASSWORD);
+      Reflect.set(env, "BETTER_AUTH_URL", "http://localhost:3000");
+      await sharedParts().passwordScreen.verdict(PASSWORD);
+    } finally {
+      Reflect.set(env, "BETTER_AUTH_URL", ownAddress);
+      Reflect.deleteProperty(env, "PWNED_PASSWORDS_ORIGIN");
+    }
+    expect(range.mock.calls.map(([url]) => url)).toEqual([
+      expect.stringMatching(/^https:\/\/api\.pwnedpasswords\.com\/range\//u),
+      expect.stringMatching(/^http:\/\/127\.0\.0\.1:3900\/range\//u),
+    ]);
+    range.mockRestore();
   });
 
   it("carries the ban gate, so a banned runner cannot sign in (task 128)", () => {

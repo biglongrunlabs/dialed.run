@@ -120,7 +120,7 @@ const RULES: readonly OneOwnerRule[] = [
       "src/modules/onboarding/time-zone.ts":
         "a zone, not a page's conditions: with none, a day would be said in UTC",
       "src/modules/runs/service.ts":
-        "a run with no conditions offers to set them by hand, over a reading that is there",
+        "tells a run whose weather was not read from one that has none, which conditionsOrNone cannot; its two pages degrade",
       "src/modules/api/runs.ts":
         "answers 503 when the weather is down: a run is never sent as if it had none",
     },

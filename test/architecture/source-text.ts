@@ -7,10 +7,10 @@
  * are therefore checked against their source, inlined by Vite via `?raw`
  * because the workers pool sandboxes the real filesystem.
  *
- * Shared by `server-functions-are-glue` and `routes-stamp-hydration`, which
- * ask different questions of the same text. Extracted when the second one
- * arrived rather than copied — a second scanner that strips comments
- * slightly differently is two rival answers to "what counts as code".
+ * Shared by every test that reads text, rather than copied: a second
+ * scanner that strips comments slightly differently is two rival answers to
+ * "what counts as code". A rule about the code's shape is read from the
+ * parsed source instead (`source-tree.ts`, `server-functions.ts`).
  */
 
 const QUOTES = new Set(['"', "'", "`"]);
@@ -127,97 +127,4 @@ export function isInstrumented(source: string): boolean {
  */
 export function isLayoutRoute(source: string): boolean {
   return /<Outlet[\s/>]/u.test(codeOnly(source));
-}
-
-const DECLARATION = /^(?:export )?(?:const|async function|function) (\w+)/u;
-const DECLARATION_START =
-  /^(?=(?:export )?(?:const|async function|function) \w)/mu;
-
-/**
- * Each top-level declaration in a set of module sources, by name
- * (`account/handles/username.ts claimUsername`), with its own text: from
- * its declaration to the next top-level declaration, comments removed.
- * Skips a file stryker is instrumenting.
- */
-export function declarationsIn(
-  sources: Readonly<Record<string, string>>,
-): { name: string; body: string }[] {
-  return Object.entries(sources)
-    .filter(([, source]) => !isInstrumented(source))
-    .flatMap(([path, source]) => {
-      const file = repoPath(path).replace("src/modules/", "");
-      // One chunk per top-level declaration, each starting at it.
-      const chunks = withoutComments(source).split(DECLARATION_START);
-      return chunks.flatMap((body) => {
-        const name = DECLARATION.exec(body)?.[1];
-        return name === undefined ? [] : { name: `${file} ${name}`, body };
-      });
-    });
-}
-
-/**
- * Each server function in a set of `functions.ts` sources, by name
- * (`account/functions.ts claimUsernameFn`), with its own text. Shared by
- * `terms-exempt` and `verification-class`, which ask
- * different questions of the same functions.
- */
-export function serverFunctionsIn(
-  sources: Readonly<Record<string, string>>,
-): { name: string; body: string }[] {
-  return declarationsIn(sources).filter(({ body }) =>
-    body.includes("createServerFn("),
-  );
-}
-
-const SIGNED_IN_GATES =
-  /\b(?:requireUserId|requireUserIdBeforeTerms|requireSignedInSince|requireUserIdWhileLeaving|checkCurrentPassword)\b/u;
-
-/**
- * The verification class a body's text says it is (D-113; the classes
- * are `verification-class`'s). A route handler's session read
- * (`sessionFromRequest`) counts as signed-in unless it is only an optional
- * one (`optionalUserIdFrom`).
- */
-export function classOf(body: string): string {
-  const isVerified = /\bverifiedUserId\b/u.test(body);
-  if (/\brequireAdmin\(/u.test(body)) {
-    return isVerified ? "admin" : "admin-unconfirmed";
-  }
-  if (isVerified) return "verified";
-  if (/\boptionalVerifiedUserId\(/u.test(body)) return "verified-viewer";
-  const hasSessionRead =
-    /\bsessionFromRequest\(/u.test(body) &&
-    !/\boptionalUserIdFrom\(/u.test(body);
-  return hasSessionRead || SIGNED_IN_GATES.test(body)
-    ? "unconfirmed"
-    : "sessionless";
-}
-
-const HANDLER_START = /^(?=[ \t]+(?:GET|POST|PUT|PATCH|DELETE):)/mu;
-const HANDLER_METHOD = /^[ \t]+(GET|POST|PUT|PATCH|DELETE):/u;
-
-/**
- * Each `server.handlers` entry in a set of route sources, by file and
- * method (`routes/api/auth/$.ts POST`), with its own text up to the next
- * one.
- */
-export function routeHandlersIn(
-  sources: Readonly<Record<string, string>>,
-): { name: string; body: string }[] {
-  return Object.entries(sources)
-    .filter(
-      ([path, source]) =>
-        !isInstrumented(source) &&
-        !path.endsWith("routeTree.gen.ts") &&
-        source.includes("handlers:"),
-    )
-    .flatMap(([path, source]) => {
-      const file = repoPath(path).replace("src/", "");
-      const code = withoutComments(source);
-      const handlers = code.slice(code.indexOf("handlers:"));
-      return handlers.split(HANDLER_START).flatMap((body) => {
-        const method = HANDLER_METHOD.exec(body)?.[1];
-        return method === undefined ? [] : { name: `${file} ${method}`, body };
-      });
-    });
 }

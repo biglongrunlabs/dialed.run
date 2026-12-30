@@ -14,6 +14,16 @@ final class SheetSpecimenTests: XCTestCase {
   }
 
   @MainActor
+  func testAFullSheetIsInViewWhenWhatItHoldsGrows() {
+    let page = launchSheets()
+    page.open("Full")
+    XCTAssertGreaterThan(page.sheet.frame.height, page.window.frame.height * 0.8)
+    keepScreenshot(of: page.app, "sheets full")
+    page.button("Close").tap()
+    XCTAssertTrue(page.button("Close").waitForNonExistence(timeout: .change))
+  }
+
+  @MainActor
   func testAWaitingSheetStays() {
     let page = launchSheets()
     page.open("Waiting")

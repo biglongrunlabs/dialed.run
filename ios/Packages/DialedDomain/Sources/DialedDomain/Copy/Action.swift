@@ -9,6 +9,8 @@ public enum ActionCopy: String, CaseIterable, Sendable {
   case discard = "Discard"
   case discardQuestion = "Discard what you typed?"
   case keepEditing = "Keep editing"
+  case cancel = "Cancel"
+  case openSettings = "Open Settings"
   case logARun = "Log a run"
   case signOut = "Sign out"
   case signingOut = "Signing out"

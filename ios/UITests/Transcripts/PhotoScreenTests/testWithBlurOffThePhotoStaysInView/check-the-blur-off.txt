@@ -1,0 +1,12 @@
+text, Check the blur
+button, Close
+switch, Blur faces, value: :n
+text, Happens on your device, before upload.
+text, Faces won't be blurred. Anyone in this photo can be recognised.
+image, Outfit photo.
+button, Use this photo
+text, Use this photo
+text, [
+text, Use this photo
+text, ]
+button, Pick another

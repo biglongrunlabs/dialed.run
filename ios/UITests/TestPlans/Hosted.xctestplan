@@ -18,6 +18,7 @@
   },
   "testTargets": [
     {
+      "parallelizable": false,
       "target": {
         "containerPath": "container:Dialed.xcodeproj",
         "identifier": "B6416E2429A774EC24E8BC97",

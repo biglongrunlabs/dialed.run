@@ -19,10 +19,12 @@
   "testTargets": [
     {
       "skippedTests": [
+        "AddByLinkScreenTests",
         "CallScreenTests",
         "ClosetScreenTests",
         "ColorSpecimenTests",
         "ConditionsScreenTests",
+        "DrawnTextTests",
         "FeedPlaceScreenTests",
         "FeedScreenTests",
         "FinishFirstScreenTests",
@@ -32,6 +34,8 @@
         "IconSpecimenTests",
         "MotionSpecimenTests",
         "PhotoSpecimenTests",
+        "PhotoScreenTests",
+        "PieceScreenTests",
         "PlantedFailureScreenTests",
         "PrimitiveSpecimenTests",
         "ProbeTests",

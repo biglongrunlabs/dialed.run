@@ -1,0 +1,33 @@
+text, Filter
+button, Close
+group, Group
+text, Group
+button, All, :n
+text, All
+text, :n
+button, Tops, :n
+text, Tops
+text, :n
+button, Outer, :n
+text, Outer
+text, :n
+group, Works at
+text, Works at
+text, Any
+group, Lowest, value: :n degrees
+group, Highest, value: :n degrees
+group, Coverage
+text, Coverage
+button, All, :n
+text, All
+text, :n
+button, Covered, :n
+text, Covered
+text, :n
+button, Partial, :n
+text, Partial
+text, :n
+button, Untested, :n
+text, Untested
+text, :n
+switch, Show retired (:n), value: :n

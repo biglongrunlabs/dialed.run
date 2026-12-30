@@ -64,6 +64,10 @@ packages:
     path: Packages/DialedTestSupport
   DialedMedia:
     path: Packages/DialedMedia
+  Media:
+    path: Packages/Features/Media
+  MediaFeatureUI:
+    path: Packages/FeatureUI/MediaFeatureUI
   Auth:
     path: Packages/Features/Auth
   AuthFeatureUI:
@@ -106,6 +110,8 @@ targets:
       - package: DialedClosetStore
       - package: DialedMedia
       - package: DialedPlatform
+      - package: Media
+      - package: MediaFeatureUI
       - package: Auth
       - package: AuthFeatureUI
       - package: Gates

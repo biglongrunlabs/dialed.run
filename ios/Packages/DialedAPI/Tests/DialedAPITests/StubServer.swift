@@ -19,6 +19,7 @@ final class StubServer: ClientTransport {
     var answer: Answer?
     var failure: any Error = URLError(.notConnectedToInternet)
     var requests: [HTTPRequest] = []
+    var bodies: [Data] = []
     var during: (@Sendable () async -> Void)?
   }
 
@@ -44,10 +45,20 @@ final class StubServer: ClientTransport {
     state.withLock { $0.during = work }
   }
 
+  /// What was sent with each request that carried something.
+  var bodies: [Data] {
+    state.withLock(\.bodies)
+  }
+
   @concurrent func send(
-    _ request: HTTPRequest, body _: HTTPBody?, baseURL _: URL, operationID _: String
+    _ request: HTTPRequest, body: HTTPBody?, baseURL _: URL, operationID _: String
   ) async throws -> (HTTPResponse, HTTPBody?) {
-    let during = state.withLock { state in
+    var sent: Data?
+    if let body {
+      sent = try await Data(collecting: body, upTo: .max)
+    }
+    let during = state.withLock { [sent] state in
+      state.bodies += [sent].compactMap(\.self)
       state.requests.append(request)
       return state.during
     }

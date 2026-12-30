@@ -29,8 +29,7 @@ public struct Headline: View {
       case let .strong(tag): Stamp(tag, in: Role.hivizText).ground(.ink, in: Rectangle())
       case let .outlined(tag): Stamp(tag, in: .ink).boxed()
       }
-      Text(verbatim: words)
-        .textCase(.uppercase)
+      Text(verbatim: TypeStep.display.drawn(words))
         .lettered(TypeStep.display, .ink)
         .multilineTextAlignment(.leading)
     }

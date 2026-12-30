@@ -1,0 +1,75 @@
+group, id: screen.addByLink
+text, Add a piece
+button, Close
+text, No reads left, You can read this link at :when, or fill in the rest yourself.
+text, No reads left
+text, You can read this link at :when, or fill in the rest yourself.
+text field, Product link, optional, value: https://janji.com/rover
+button, Category, value: Top
+button
+text, Top
+group, Type
+text, Type
+button, Singlet
+button, Tee
+button, long-sleeve crew
+button, Half-zip
+button, Jacket
+button, Vest
+button, Sports bra
+text, What is it?
+text field, Brand
+text field, Model / name
+button, Gender, value: None
+button
+text, None
+button, Layer, value: Not set
+button
+text, Not set
+button, Weight, value: Not set
+button
+text, Not set
+button, Fabric, value: Not set
+button
+text, Not set
+switch, Wind resistant, value: :n
+text, Wind resistant
+switch, Water resistant, value: :n
+text, Water resistant
+group, Visibility
+text, Visibility
+button, Plain
+button, Reflective trim
+button, Hi-viz
+group, Color
+text, Color
+button, Black
+button, White
+button, Grey
+button, Navy
+button, Brown
+button, Beige
+button, Red
+button, Orange
+button, Yellow
+button, Green
+button, Blue
+button, Purple
+button, Pink
+text, Pick the nearest. A print is its main color.
+text field, Size
+text field, Colorway
+text, Photo, optional
+button, Add a photo
+button
+text, Add a photo
+text, Flat on the floor works best.
+button, Add to closet
+text, ADD TO CLOSET
+text, [
+text, ADDING
+text, ]
+text, Already in your closet, Tops
+text, Janji Rover Half-zip, :n runs, :n of :n runs dialed :n to :n degrees
+text, Janji Rover Half-zip
+text, :n runs, :n of :n runs dialed :n to :n degrees

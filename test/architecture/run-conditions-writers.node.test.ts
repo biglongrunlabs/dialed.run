@@ -170,13 +170,12 @@ describe("writes of an entry's audience or verdict", () => {
   ];
 
   it("are where the copy's writer is, and no further afield", () => {
-    // The scan reaches the files that write them, so an empty answer
-    // elsewhere is not an empty scan. A mutation run of one hides it.
-    // A new writer joins this list in the PR that adds it, beside its
+    // Every one is in the answer, so an empty scan fails. A new writer
+    // joins this list in the PR that adds it, beside its
     // `entryHalfStatement`.
-    const listed = writers
-      .filter(({ home }) => app.paths.includes(home))
-      .flatMap(({ home, names }) => names.map((name) => `${home} ${name}`));
+    const listed = writers.flatMap(({ home, names }) =>
+      names.map((name) => `${home} ${name}`),
+    );
     expect(new Set(copiedWritesIn(app).map(({ at }) => at))).toStrictEqual(
       new Set(listed),
     );

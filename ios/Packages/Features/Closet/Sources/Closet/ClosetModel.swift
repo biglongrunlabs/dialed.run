@@ -4,7 +4,6 @@ public import DialedMedia
 public import DialedPlatform
 public import Foundation
 public import Observation
-import DialedAPI
 
 /// The closet's grid (iOS-2 items 2 and 15). It shows the copy on the phone at
 /// once, then what the server says.
@@ -17,13 +16,37 @@ public final class ClosetModel {
     /// Nothing could be read, and there is no copy.
     case nothing
     case empty
-    case pieces([ClosetTile])
+    case pieces(ClosetShelf)
   }
 
   /// Why the server's answer is missing, and how old what is shown is.
   public struct Notice: Equatable, Sendable {
     public let cause: CopyKey
     public let age: String?
+  }
+
+  /// A piece that was opened, and the units it is read in.
+  public struct Opened: Hashable, Sendable {
+    public let piece: ClosetPiece
+    public let units: Units
+
+    public static func == (one: Self, other: Self) -> Bool {
+      one.piece.id == other.piece.id
+    }
+
+    public func hash(into hasher: inout Hasher) {
+      hasher.combine(piece.id)
+    }
+  }
+
+  /// The closet as it was when Add a piece was pressed.
+  public struct Adding: Equatable, Identifiable, Sendable {
+    public let pieces: [ClosetPiece]
+    public let units: Units
+
+    public var id: ScreenID {
+      .addByLink
+    }
   }
 
   public let screen = ScreenID.closet
@@ -34,8 +57,15 @@ public final class ClosetModel {
   /// Counts the reads that did not, so that photos are asked for again.
   public private(set) var reads = 0
   public private(set) var isLoading = false
-  /// The page of the website that is open over this screen.
-  public var page: WebPage?
+  /// What the list is narrowed to, and its order.
+  public var filter = ClosetFilter()
+  public var sort = ClosetSort.group
+  /// The page of the website that is open over the list.
+  public var page: PieceWebPage?
+  /// The piece whose page is open.
+  public var opened: Opened?
+  /// What a piece is being added beside, over this screen.
+  public var adding: Adding?
 
   private var copy: SavedCloset?
   /// Whether something may have changed since the read on its way left.
@@ -65,8 +95,7 @@ public final class ClosetModel {
     if copy.pieces.isEmpty {
       return .empty
     }
-    let worn = ClosetOrder.sorted(copy.pieces.filter { !$0.isRetired })
-    return .pieces(worn.map { ClosetTile($0, in: copy.units) })
+    return .pieces(ClosetShelf(copy.pieces, filter, sort, in: copy.units))
   }
 
   /// The count is the title, said with the screen's name.
@@ -74,8 +103,12 @@ public final class ClosetModel {
     let name = CopyKey.closet(.title).text
     switch content {
     case .loading, .nothing: return Forms(name)
-    case .empty: return named(CopyKey.closet(.empty).text, isBracketed: true)
-    case let .pieces(tiles): return named(CopyKey.pieces(tiles.count))
+    case .empty:
+      let words = CopyKey.closet(.empty).text
+      return Forms(shown: "[\(words)]", said: "\(name), \(words)")
+    case let .pieces(shelf): return Forms(
+        shown: shelf.title.shown, said: Forms(joining: [Forms(name), shelf.title]).said
+      )
     }
   }
 
@@ -114,24 +147,33 @@ public final class ClosetModel {
       if isOutdated {
         return
       }
-      notice = Notice(cause: cause(of: error), age: copy.map(age))
+      notice = Notice(cause: error.closetCause, age: copy.map(age))
       failures += 1
-      if isUnfinished(error) {
+      if error.isUnfinished {
         await askGate()
       }
     }
   }
 
-  public func addPiece() {
-    page = .addPiece
+  /// An end of Works at was moved, to whole degrees in the runner's unit.
+  public func ask(for degrees: ClosedRange<Int>) {
+    guard let copy, case let .pieces(shelf) = content, let span = shelf.span else { return }
+    filter.ask(for: degrees, of: span, in: copy.units.temperature)
+  }
+
+  /// Add a piece was pressed. It is offered only once the closet is known.
+  public func add() {
+    adding = copy.map { Adding(pieces: $0.pieces, units: $0.units) }
+  }
+
+  /// A tile was pressed.
+  public func open(_ id: String) {
+    guard let copy, let piece = copy.pieces.first(where: { $0.id == id }) else { return }
+    opened = Opened(piece: piece, units: copy.units)
   }
 
   public func photo(_ address: PhotoAddress) async throws -> Data {
     try await photos.photo(address)
-  }
-
-  private func named(_ words: String, isBracketed: Bool = false) -> Forms {
-    Forms(shown: isBracketed ? "[\(words)]" : words, said: "\(CopyKey.closet(.title).text), \(words)")
   }
 
   private func age(of copy: SavedCloset) -> String {
@@ -140,14 +182,5 @@ public final class ClosetModel {
 
   private func day(_ time: Date) -> RunDay {
     RunDay(startedAt: time, observedZone: nil, runnerZone: zone.identifier)
-  }
-
-  private func cause(of error: any Error) -> CopyKey {
-    error as? APIFailure == .unreachable ? .failure(.connectionDropped) : .closet(.ourEndFailed)
-  }
-
-  private func isUnfinished(_ error: any Error) -> Bool {
-    guard case let .refused(problem) = error as? APIFailure else { return false }
-    return problem.code == .termsNotAccepted || problem.code == .accountLeaving
   }
 }

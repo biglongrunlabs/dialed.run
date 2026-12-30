@@ -55,6 +55,9 @@ const DYNAMIC: Readonly<Record<string, number>> = {
   "src/modules/email/content.ts": 1,
   // Garmin's API on its own origin, not ours.
   "src/modules/runs/garmin/api.ts": 1,
+  // The breached-password range and Strava's two OAuth calls, on theirs.
+  "src/modules/auth/breached-password.ts": 1,
+  "src/modules/runs/strava/api.ts": 2,
   // The OG card's own request, and the card's URL: the open web.
   "src/modules/ops/public-web/og/render.ts": 1,
   "src/modules/feed/public-web/public-kit-shape.ts": 1,

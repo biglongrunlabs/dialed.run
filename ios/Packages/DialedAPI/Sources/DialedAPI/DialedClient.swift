@@ -38,7 +38,7 @@ public struct DialedClient: Sendable {
     api = Client(
       serverURL: server, configuration: Configuration(dateTranscoder: ServerDates()),
       transport: transport,
-      middlewares: [SessionMiddleware(sessions: sessions)]
+      middlewares: [SessionMiddleware(sessions: sessions), PhotoTypeMiddleware()]
     )
   }
 

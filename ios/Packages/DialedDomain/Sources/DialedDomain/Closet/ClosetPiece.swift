@@ -8,12 +8,17 @@ public struct ClosetPiece: Codable, Equatable, Identifiable, Sendable {
     /// The runs that have a verdict.
     public let judged: Int
     public let dialed: Int
+    /// The judged runs that were too warm, and those that were too cold.
+    public let warm: Int
+    public let cold: Int
     public let metres: Double
 
-    public init(runs: Int, judged: Int, dialed: Int, metres: Double) {
+    public init(runs: Int, judged: Int, dialed: Int, warm: Int, cold: Int, metres: Double) {
       self.runs = runs
       self.judged = judged
       self.dialed = dialed
+      self.warm = warm
+      self.cold = cold
       self.metres = metres
     }
   }

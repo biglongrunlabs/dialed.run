@@ -1,6 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { didLand, interleave, type Writer } from "./interleave";
+import {
+  didLand,
+  gapsIn,
+  interleave,
+  type Miss,
+  type Writer,
+} from "./interleave";
 
 /**
  * A table's registry (#1595, design 502): every writer of the table, tried
@@ -31,10 +37,14 @@ interface Registry<World, Start extends string> {
   */
   readonly apart?: readonly (readonly [string, string])[];
   /**
-   * Faults the app still has, by the test's name. Each is expected to
-   * miss, so fixing one fails its test, and its line here goes.
+   * Pairs that leave what neither order does, by the test's name, and just
+   * what each leaves: a fault the app still has, or a result that is right
+   * all the same, as the line above it says. Any other result fails its
+   * test, a fix among them, and its line here goes.
    */
-  readonly known?: readonly string[];
+  readonly known?: Readonly<
+    Record<string, readonly Pick<Miss, "gap" | "left">[]>
+  >;
 }
 
 const SOURCES: Record<string, string> = import.meta.glob(
@@ -49,14 +59,18 @@ const PURGE = "account/purge/purge.ts";
 
 /**
  * The functions that write `table`: by the builder's three verbs, the held
- * delete, or the account purge's lists, bare or paired with the owner's
- * column.
+ * delete, a claim (`didClaim`), or the account purge's lists, bare or paired
+ * with the owner's column. A file may give the table a shorter name first.
  */
 function sitesOf(table: string): Set<string> {
-  const write = String.raw`(?:\.(?:insert|update|delete)\(|heldDelete\(\w+,)\s*${table}\s*[,)]`;
-  const listed = String.raw`^ {4}\[?${table},`;
+  const listed = String.raw`^ {4}\[?${table},|= \[[^\]]*\b${table}\b[^\]]*\] as const`;
   const sites = Object.entries(SOURCES).flatMap(([path, source]) => {
     const file = path.replace("../../src/modules/", "");
+    const renamed = source.matchAll(
+      new RegExp(String.raw`\bconst (\w+) = ${table};`, "gu"),
+    );
+    const names = [table, ...Array.from(renamed, ([, name]) => name)].join("|");
+    const write = String.raw`(?:\.(?:insert|update|delete)\(|(?:heldDelete|didClaim)\(\s*\w+,)\s*(?:${names})\s*[,)]`;
     const written = file === PURGE ? `${write}|${listed}` : write;
     return Array.from(
       source.matchAll(new RegExp(written, "gmu")),
@@ -74,15 +88,16 @@ function sitesOf(table: string): Set<string> {
 /**
  * The tests of one table, named as the schema's constant names it. Two of
  * them keep the registry honest: a function that writes the table and has
- * no row fails, and so does a writer that never changes the table, which
- * would pass every pair by doing nothing.
+ * no row fails, and so does a writer that never changes the table, or
+ * changes it where the harness finds no gap. Either would pass every pair
+ * by trying nothing.
  */
 export function describeWriters<World, Start extends string>(
   table: string,
   registry: Registry<World, Start>,
 ): void {
   const { writers, starts, seed, stateOf, rows } = registry;
-  const { apart = [], known = [] } = registry;
+  const { apart = [], known = {} } = registry;
   const every = starts.flatMap((start) =>
     writers.flatMap((first) =>
       writers.map((second) => ({
@@ -100,7 +115,7 @@ export function describeWriters<World, Start extends string>(
         first === second,
     ),
   );
-  const faults = tried.filter(({ name }) => known.includes(name));
+  const faults = tried.filter(({ name }) => Object.hasOwn(known, name));
 
   async function missesOf({ start, first, second }: (typeof tried)[number]) {
     const bench = { reset: () => seed(start), stateOf };
@@ -124,25 +139,33 @@ export function describeWriters<World, Start extends string>(
       },
     );
 
-    it.each(faults)("still misses, $name", async (pair) => {
-      expect(await missesOf(pair)).not.toEqual([]);
+    it.each(faults)("leaves just what it names, $name", async (pair) => {
+      const misses = await missesOf(pair);
+      expect(misses.map(({ gap, left }) => ({ gap, left }))).toEqual(
+        known[pair.name],
+      );
     });
 
-    it("has a pair for each fault it names", () => {
-      expect(new Set(faults.map(({ name }) => name))).toEqual(new Set(known));
+    it("has a pair for each result it names", () => {
+      expect(new Set(faults.map(({ name }) => name))).toEqual(
+        new Set(Object.keys(known)),
+      );
     });
 
     it.each(writers)(
-      "$name changes the table from some start",
+      "$name changes the table from some start, through a gap",
       async (writer) => {
-        let didChange = false;
+        const gapsWhereChanged: number[] = [];
         for (const start of starts) {
           const press = await writer.prepare(await seed(start));
           const before = JSON.stringify(await rows());
-          await didLand(press);
-          didChange ||= before !== JSON.stringify(await rows());
+          const gaps = await gapsIn(() => didLand(press));
+          if (before !== JSON.stringify(await rows())) {
+            gapsWhereChanged.push(gaps);
+          }
         }
-        expect(didChange).toBe(true);
+        expect(gapsWhereChanged).not.toEqual([]);
+        expect(gapsWhereChanged).not.toContain(0);
       },
     );
 

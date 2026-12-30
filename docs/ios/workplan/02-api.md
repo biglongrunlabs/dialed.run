@@ -195,7 +195,7 @@ is for tests and the acceptance driver only.
 
 ### The parity gate (D-253)
 
-`test/architecture/api-parity.test.ts` holds every server function to one place
+`test/architecture/api-parity.node.test.ts` holds every server function to one place
 in `test/architecture/api-parity-lists.ts`: mirrored by an operation
 (`OPERATION_MIRRORS`), or one row in `PLACES`, which is `pending`, `desk`,
 `{ webOnly: reason }` or `{ replaced: reason }`. The pending rows only shrink,
@@ -414,7 +414,7 @@ terms?)`) and `src/modules/auth/require-user.ts`; the sessions branch adds the
   **Phase:** P1.
 - **Goal:** every server function has exactly one place against the API, and the
   pending list only shrinks (D-253).
-- **Paths:** `test/architecture/api-parity.test.ts`,
+- **Paths:** `test/architecture/api-parity.node.test.ts`,
   `test/architecture/api-parity-lists.ts`.
 - **Depends on:** API-05b.
 - **Built:** the classing, the fixture tests (an unplaced function, a row naming
@@ -425,7 +425,7 @@ terms?)`) and `src/modules/auth/require-user.ts`; the sessions branch adds the
   universal links (API-20) are decided.
 - **Left:**
   1. Route handlers join the gate. They have verification classes in
-     `test/architecture/verification-class.test.ts` already; the lists class
+     `test/architecture/verification-class.node.test.ts` already; the lists class
      functions only. The closet and feed photo GETs are pending app operations;
      `routes/api/vitals.ts` is replaced by `POST /v1/metrics`; the others are
      web-only or Desk.
@@ -590,7 +590,7 @@ terms?)`) and `src/modules/auth/require-user.ts`; the sessions branch adds the
   shared-body file (per question 1, new), `src/lib/contracts/api-v1/` (closet
   schemas, new), `src/modules/api/operations.ts`, `src/routes/closet/photo.$itemId.$size.ts`
   (whose module function the photo row calls), `test/api/`,
-  `test/architecture/ops-are-shared.test.ts` (new), `.github/workflows/`
+  `test/architecture/ops-are-shared.node.test.ts` (new), `.github/workflows/`
   (owner).
 - **Depends on:** API-05b, API-06a, API-07a–c, API-08a merged.
 - **Steps:**
@@ -604,7 +604,7 @@ terms?)`) and `src/modules/auth/require-user.ts`; the sessions branch adds the
      `private, immutable` caching. Output mappers write photo URLs as API paths;
      public photos on the public photo host are absolute and need no auth.
   5. Remove the mirrored functions from the pending list; regenerate the spec.
-  6. `test/architecture/ops-are-shared.test.ts`: a server function an operation
+  6. `test/architecture/ops-are-shared.node.test.ts`: a server function an operation
      mirrors has a handler body that is a gate call plus one shared call,
      nothing else.
   7. Write the Schemathesis CI job (A-08) for the owner: pinned image, fixed
@@ -832,7 +832,7 @@ terms?)`) and `src/modules/auth/require-user.ts`; the sessions branch adds the
 - **Depends on:** API-14a.
 - **Steps:** as API-11b. `startFileImport` is multipart. Whichever of API-11b to
   API-14b lands last sets `IS_PARITY_COMPLETE`.
-- **Done when:** `api-parity.test.ts` passes with no pending row.
+- **Done when:** `api-parity.node.test.ts` passes with no pending row.
 - **Stop and ask:** none expected.
 
 ### API-15a Health run intake

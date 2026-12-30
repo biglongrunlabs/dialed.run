@@ -143,6 +143,15 @@ async function setToBeDeleted(userId: string): Promise<void> {
     .values({ userId, requestedAt: 1, purgeAfter: 2 });
 }
 
+function disconnectNow(userId: string): Promise<void> {
+  return disconnectStrava(
+    primaryCoreDb(),
+    fakeRevokeQueue(),
+    userId,
+    captureExceptionSpy().captureException,
+  );
+}
+
 function exchanging(athleteId: string, refreshToken: string): StravaApi {
   return fakeApi({
     exchangeCode: () => Promise.resolve({ athleteId, refreshToken }),
@@ -914,6 +923,94 @@ describe("connectFromCallback (the callback, as one decision)", () => {
       expect(await owedFor(token)).toStrictEqual([]);
     },
   );
+
+  /**
+   * A runner connected on `athleteId` with the token `first-…`, whose next
+   * callback is handed `second-…` for `answered`, once the account is set to
+   * be deleted and `meanwhile` has run.
+   */
+  async function callbackOnceLeaving(
+    userId: string,
+    { athleteId, answered }: Readonly<{ athleteId: string; answered: string }>,
+    meanwhile: () => Promise<void> = () => Promise.resolve(),
+  ) {
+    const db = primaryCoreDb();
+    await completeStravaConnect(
+      db,
+      uncounted(),
+      exchanging(athleteId, `first-${userId}`),
+      userId,
+      "code",
+    );
+    return connectFromCallback(
+      db,
+      fakeApi({
+        exchangeCode: async () => {
+          await setToBeDeleted(userId);
+          await meanwhile();
+          return { athleteId: answered, refreshToken: `second-${userId}` };
+        },
+      }),
+      userId,
+      GOOD,
+      captureExceptionSpy().captureException,
+    );
+  }
+
+  it("takes the new token for the athlete an account set to be deleted has, and its disconnect revokes that one", async () => {
+    const db = primaryCoreDb();
+    const [userId, athleteId] = [newUlid(), newUlid()];
+
+    const result = await callbackOnceLeaving(userId, {
+      athleteId,
+      answered: athleteId,
+    });
+
+    expect(result).toStrictEqual({ ok: true });
+    expect(await getStravaConnection(db, userId)).toMatchObject({
+      athleteId,
+      refreshToken: `second-${userId}`,
+    });
+    expect(await owedFor(`second-${userId}`)).toStrictEqual([]);
+
+    await disconnectNow(userId);
+
+    expect(await getStravaConnection(db, userId)).toBeUndefined();
+    expect(await owedFor(`first-${userId}`)).toStrictEqual([]);
+    expect(await owedFor(`second-${userId}`)).toHaveLength(1);
+  });
+
+  it("connects nothing once an account set to be deleted has disconnected, and revokes both grants", async () => {
+    const [userId, athleteId] = [newUlid(), newUlid()];
+
+    const result = await callbackOnceLeaving(
+      userId,
+      { athleteId, answered: athleteId },
+      () => disconnectNow(userId),
+    );
+
+    expect(result).toMatchObject({ ok: false, full: false });
+    expect(await getStravaConnection(primaryCoreDb(), userId)).toBeUndefined();
+    expect(await owedFor(`first-${userId}`)).toHaveLength(1);
+    expect(await owedFor(`second-${userId}`)).toHaveLength(1);
+  });
+
+  it("does not move an account set to be deleted to another athlete, and revokes that grant", async () => {
+    const [userId, athleteId] = [newUlid(), newUlid()];
+
+    const result = await callbackOnceLeaving(userId, {
+      athleteId,
+      answered: newUlid(),
+    });
+
+    expect(result).toMatchObject({ ok: false, full: false });
+    expect(await getStravaConnection(primaryCoreDb(), userId)).toMatchObject({
+      athleteId,
+      refreshToken: `first-${userId}`,
+    });
+    expect(await owedFor(`first-${userId}`)).toStrictEqual([]);
+    expect(await owedFor(`second-${userId}`)).toHaveLength(1);
+  });
 
   it("connects while another runner's account is set to be deleted", async () => {
     await setToBeDeleted(newUlid());

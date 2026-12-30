@@ -26,6 +26,26 @@ final class HarnessScreenTests: XCTestCase {
     }
   }
 
+  /// What the two measured rules may not clear (round 73).
+  @MainActor
+  func testAMeasurementClearsNoPlantedDefect() throws {
+    let faint = try reading(of: "contrast")
+    XCTAssertEqual(faint.measured, [])
+    XCTAssertTrue(faint.issues.contains { $0.type == "contrast" }, "\(faint.issues)")
+
+    let page = AppPage(app: launched("patterned-ground", size: nil))
+    let words = try XCTUnwrap(page.scrollIntoTheOpen("Words on stripes")).insetBy(dx: -8, dy: -8)
+    let striped = try XCTUnwrap(DrawnText(page.app.screenshot().image, in: words))
+    XCTAssertNil(striped.contrast, "not a plain ground")
+
+    let large = AppPage(app: launched("fixed-font", size: "UICTContentSizeCategoryAccessibilityM"))
+    XCTAssertNotNil(large.scrollIntoTheOpen("Fixed words"))
+    let then = try XCTUnwrap(LargerText("Fixed words", in: large.app.settled(), large.app.screenshot().image))
+    let found = try reading(of: "fixed-font", larger: [then])
+    XCTAssertEqual(found.measured, [])
+    XCTAssertTrue(found.issues.contains { $0.type == "dynamicType" }, "\(found.issues)")
+  }
+
   @MainActor
   func testTheTargetWalkFindsASmallButton() throws {
     let found = try reading(of: "small-button")
@@ -60,10 +80,20 @@ final class HarnessScreenTests: XCTestCase {
   }
 
   @MainActor
-  private func reading(of defect: String) throws -> ScreenReading {
-    let app = RunOptions.current.app(scenario: "a11y-defects.\(defect)")
+  private func launched(_ defect: String, size: String?) -> XCUIApplication {
+    let app = XCUIApplication()
+    RunOptions.current.prepare(app, size: size)
+    app.launchEnvironment["DIALED_STUB_SCENARIO"] = "a11y-defects.\(defect)"
     launch(app, until: AppPage(app: app).screen("harness"), "harness")
-    let reading = try ScreenReading.of(app, screen: "harness", isLargest: RunOptions.current.isLargest)
+    return app
+  }
+
+  @MainActor
+  private func reading(of defect: String, larger: [LargerText] = []) throws -> ScreenReading {
+    let app = launched(defect, size: nil)
+    let reading = try ScreenReading.of(
+      app, screen: "harness", isLargest: RunOptions.current.isLargest, larger: larger
+    )
     app.terminate()
     return reading
   }

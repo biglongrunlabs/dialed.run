@@ -2,8 +2,13 @@
  * A stand-in for Garmin's Personal API, for the Garmin demo (plan 160,
  * step 9). Playwright starts it beside the app's server, and that
  * server's `GARMIN_API_ORIGIN` points the app's own client at it. It
- * answers Turnstile's siteverify as well (#1501,
- * `e2e/support/siteverify-stub.ts`), through `TURNSTILE_VERIFY_ORIGIN`.
+ * answers three more services the same way, each through a setting of its
+ * own (`stub-origin.ts`): Turnstile's siteverify (#1501,
+ * `e2e/support/siteverify-stub.ts`), Strava's revoke and the
+ * breached-password range (#2438, `e2e/support/outside-stubs.ts`).
+ *
+ * It listens on this machine's own address only, and logs nothing of what
+ * it is sent.
  *
  * Every answer is synthetic: the list in the shape the client's zod
  * schema reads, and each download a zip of a FIT file built by the unit
@@ -14,13 +19,20 @@
  * The runs are dated from when the server starts, so A1 always reads
  * them as recent.
  */
-import { createServer } from "node:http";
+import {
+  createServer,
+  type IncomingMessage,
+  type ServerResponse,
+} from "node:http";
 import process from "node:process";
 
+import { RANGE_PATH } from "../../src/modules/auth/breached-password";
 import { SITEVERIFY_PATH } from "../../src/modules/ops/edge/siteverify";
 import { GARMIN_PATHS } from "../../src/modules/runs/garmin/api";
+import { STRAVA_PATHS } from "../../src/modules/runs/strava/addresses";
 import { fitFile } from "../../test/runs/fit-file";
 import { zipOf } from "../../test/runs/zip-file";
+import { answerRange, answerStravaRevoke } from "../support/outside-stubs";
 import { answerSiteverify } from "../support/siteverify-stub";
 import { GARMIN_STUB_RUNS, stubSummaryOf } from "./stub-runs";
 
@@ -59,19 +71,40 @@ async function download(activityId: number): Promise<ArrayBuffer | undefined> {
   );
 }
 
+/**
+ * What is not Garmin's, so needs no Garmin token: the health check and the
+ * other stand-ins. `false` when the request is none of them.
+ */
+function didAnswerWithoutToken(
+  pathname: string,
+  request: IncomingMessage,
+  response: ServerResponse,
+): boolean {
+  if (pathname === "/health") {
+    response.end("ok");
+    return true;
+  }
+  // Turnstile's siteverify too (#1501).
+  if (pathname === SITEVERIFY_PATH && request.method === "POST") {
+    void answerSiteverify(request, response);
+    return true;
+  }
+  if (pathname === STRAVA_PATHS.revoke && request.method === "POST") {
+    void answerStravaRevoke(request, response);
+    return true;
+  }
+  if (pathname.startsWith(RANGE_PATH) && request.method === "GET") {
+    answerRange(pathname.slice(RANGE_PATH.length), response);
+    return true;
+  }
+  return false;
+}
+
 const server = createServer((request, response) => {
   // Only the path is read; the base is never fetched.
   const url = new URL(request.url ?? "/", "https://stub.invalid");
 
-  if (url.pathname === "/health") {
-    response.end("ok");
-    return;
-  }
-  // Turnstile's siteverify too (#1501), which needs no Garmin token.
-  if (url.pathname === SITEVERIFY_PATH && request.method === "POST") {
-    answerSiteverify(request, response);
-    return;
-  }
+  if (didAnswerWithoutToken(url.pathname, request, response)) return;
   const authorization = request.headers.authorization ?? "";
   if (url.pathname === GARMIN_PATHS.token && request.method === "POST") {
     if (!authorization.startsWith("ApiKey ")) {
@@ -105,7 +138,7 @@ const server = createServer((request, response) => {
   response.writeHead(404).end();
 });
 
-server.listen(port, () => {
+server.listen(port, "127.0.0.1", () => {
   console.log(`Garmin stub on ${String(port)}`);
 });
 

@@ -384,7 +384,7 @@ describe("the fetch registry", () => {
     const hostSource = read(row.hostsIn ?? file);
     const hosts = row.hosts === "any public host" ? [] : row.hosts;
     for (const host of hosts) expect(hostSource).toContain(`https://${host}`);
-    if (row.movedBy !== undefined) {
+    if ("movedBy" in row) {
       expect(read("src/env/env.d.ts")).toContain(`${row.movedBy}?: string`);
     }
     if (row.parsed !== "here") {

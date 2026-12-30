@@ -6,6 +6,7 @@ import DialedDesignCore
 /// from any tab (iOS-1 item 7a). The bar keeps its size when a page scrolls.
 /// Going from tab to tab is a cut, and taps are silent (item 7d).
 public struct AppShell<Page: View>: View {
+  @Environment(\.dynamicTypeSize) private var size
   @Binding private var tab: AppTab
   private let logRun: () -> Void
   private let page: (AppTab) -> Page
@@ -28,7 +29,7 @@ public struct AppShell<Page: View>: View {
       }
     }
     .tabBarMinimizeBehavior(.never)
-    .tabViewBottomAccessory { LogRunButton(action: logRun) }
+    .tabViewBottomAccessory { LogRunButton(size: size, action: logRun) }
   }
 }
 

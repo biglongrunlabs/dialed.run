@@ -1,16 +1,145 @@
+import DialedDomain
 import XCTest
 
 /// The closet's grid and its other states (iOS-2 items 2 and 15; design 415).
 final class ClosetScreenTests: XCTestCase {
   @MainActor
   func testAPieceIsOneStopThatSaysItsRecord() {
+    // The grid's two columns become one at a large size, so this tile moves.
+    let large = launchStubbed("closetFull", on: "closet", size: "UICTContentSizeCategoryAccessibilityM")
+    let larger = textAtALargeSize(large, "Patagonia Houdini Jacket")
     let page = launchStubbed("closetFull", on: "closet")
     expect(page.heading("Closet, 3 pieces"), "the count")
     let halfZip = page.piece("Janji Rover Half-zip")
     expect(halfZip, "the half-zip")
     XCTAssertTrue(halfZip.label.contains("8 of 9 runs dialed"), halfZip.label)
+    XCTAssertTrue(halfZip.label.contains("Most dialed"), halfZip.label)
     XCTAssertFalse(page.piece("Nike Pegasus 41").exists, "a retired piece")
     keepScreenshot(of: page.app, "closet")
+    checkScreen(page.app, .closet, state: "closet", larger: larger)
+  }
+
+  /// VoiceOver finds a tile where it is drawn: a column wide, round its own
+  /// name, and never over the tile beside it. At the default size in every run:
+  /// at the largest, the tiles are too high to be on the screen together.
+  @MainActor
+  func testATileIsHeardWhereItIsDrawn() {
+    let page = launchStubbed("closetFull", on: "closet", size: "UICTContentSizeCategoryL")
+    let names = ["Janji Rover Half-zip", "Tee", "Patagonia Houdini Jacket"]
+    expect(page.piece(names[0]), "the half-zip")
+    let frames = names.map { page.piece($0).frame }
+    let column = (page.app.frame.width - 2 * 20 - 12) / 2
+    for (name, frame) in zip(names, frames) {
+      XCTAssertEqual(frame.width, column, accuracy: 1, "\(name), as wide as its column")
+      let words = page.nameOfPiece(name).frame
+      XCTAssertTrue(frame.contains(words), "\(name), round its name")
+    }
+    for (index, frame) in frames.enumerated() {
+      for other in frames[(index + 1)...] {
+        XCTAssertFalse(frame.intersects(other), "\(names[index]), clear of the others")
+      }
+    }
+  }
+
+  @MainActor
+  func testTheFiltersNarrowTheClosetAndLetItGo() {
+    let page = launchStubbed("closetFull", on: "closet")
+    expect(page.button("Filter"), "Filter")
+    let behind = pageBehind(page.app, .closet)
+    page.button("Filter").tap()
+    expect(page.button("Tops, 2"), "Tops")
+    keepScreenshot(of: page.app, "closet filters")
+    checkScreen(page.app, .closet, state: "closet-filters", over: behind)
+    page.button("Tops, 2").tap()
+    page.button("Covered, 1").tap()
+    page.button("Close").tap()
+    expect(page.heading("Closet, 1, Tops"), "one of the tops")
+    keepScreenshot(of: page.app, "closet, filtered")
+    checkScreen(page.app, .closet, state: "closet-filtered")
+    page.button("Filter, 2").tap()
+    page.button("Partial, 1").tap()
+    page.button("Close").tap()
+    expect(page.text(containing: "Nothing in your closet matches these filters."), "no match")
+    keepScreenshot(of: page.app, "closet, no match")
+    checkScreen(page.app, .closet, state: "closet-no-match")
+    page.button("Clear filters").tap()
+    expect(page.heading("Closet, 3 pieces"), "all of them")
+  }
+
+  @MainActor
+  func testTheTemperatureBarLeavesOutWhatIsNotKnownToWorkThere() {
+    let page = launchStubbed("closetFull", on: "closet")
+    page.button("Filter").tap()
+    let lowest = page.control("Lowest")
+    expect(lowest, "the lower thumb")
+    let before = lowest.value as? String
+    let start = lowest.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+    let end = start.withOffset(CGVector(dx: page.app.frame.width * 0.4, dy: 0))
+    start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.1)
+    XCTAssertNotEqual(lowest.value as? String, before, "the drag moves the thumb")
+    keepScreenshot(of: page.app, "closet filters, a range")
+    page.button("Close").tap()
+    expect(page.heading("Closet, 1 piece"), "the one piece that says where it works")
+    expect(page.button("Filter, 1"), "one filter")
+  }
+
+  @MainActor
+  func testWithNoRangesTheTemperatureFilterSaysUntested() {
+    let page = launchStubbed("closetUntested", on: "closet")
+    let behind = pageBehind(page.app, .closet)
+    page.button("Filter").tap()
+    expect(page.heading("Works at"), "the filter's name")
+    XCTAssertTrue(page.heading("Untested").exists, "why there is no bar")
+    XCTAssertFalse(page.control("Lowest").exists)
+    keepScreenshot(of: page.app, "closet filters, no ranges")
+    checkScreen(page.app, .closet, state: "closet-filters-no-ranges", over: behind)
+  }
+
+  /// At the default size in every run, where both tiles are on the screen.
+  @MainActor
+  func testSortedByMostDialedAWornPieceComesBeforeAnUnwornOne() {
+    let page = launchStubbed("closetFull", on: "closet", size: "UICTContentSizeCategoryL")
+    let jacket = page.piece("Patagonia Houdini Jacket")
+    let tee = page.piece("Tee")
+    expect(jacket, "the jacket")
+    XCTAssertGreaterThan(jacket.frame.minY, tee.frame.minY, "by group, tops are first")
+    page.button("Sort").tap()
+    expect(page.button("Most dialed"), "the other order")
+    page.button("Most dialed").tap()
+    let isPicked = NSPredicate(format: "value == %@", "Most dialed")
+    wait(for: [expectation(for: isPicked, evaluatedWith: page.button("Sort"))], timeout: .change)
+    XCTAssertLessThan(jacket.frame.minY, tee.frame.minY, "the worn one is first")
+    keepScreenshot(of: page.app, "closet, most dialed first")
+  }
+
+  @MainActor
+  func testRetiredPiecesAreShownWhenAskedFor() {
+    let page = launchStubbed("closetFull", on: "closet")
+    page.button("Filter").tap()
+    let retired = page.control("Show retired (1)")
+    expect(retired, "the switch")
+    retired.tap()
+    page.button("Close").tap()
+    expect(page.heading("Closet, 4 pieces"), "the page with it")
+    let behind = pageBehind(page.app, .closet)
+    page.button("Filter").tap()
+    expect(retired, "the switch, still on")
+    keepScreenshot(of: page.app, "closet filters, retired")
+    checkScreen(page.app, .closet, state: "closet-filters-retired", over: behind)
+    page.button("Close").tap()
+    expect(page.heading("Closet, 4 pieces"), "the retired one too")
+    expect(page.button("Filter"), "it is not counted as a filter")
+  }
+
+  @MainActor
+  func testAPressAndHoldOffersThePiecesOwnActions() {
+    let page = launchStubbed("closetFull", on: "closet")
+    let tile = page.piece("Janji Rover Half-zip")
+    expect(tile, "the half-zip")
+    tile.press(forDuration: 1)
+    expect(page.button("Edit, opens the web"), "Edit")
+    XCTAssertTrue(page.button("Delete, opens the web").exists)
+    keepScreenshot(of: page.app, "closet, press and hold")
   }
 
   @MainActor
@@ -28,16 +157,18 @@ final class ClosetScreenTests: XCTestCase {
   func testAnEmptyClosetOffersTheFirstPiece() {
     let page = launchStubbed("closetEmpty", on: "closet")
     expect(page.heading("Closet, Nothing in here yet"), "the empty title")
-    expect(page.button("Add a piece, opens the web"), "Add a piece")
+    expect(page.button("Add a piece"), "Add a piece")
     keepScreenshot(of: page.app, "empty closet")
+    checkScreen(page.app, .closet, state: "empty-closet")
   }
 
   @MainActor
   func testWithNoConnectionAndNoCopyThereIsOnlyTheReason() {
     let page = launchStubbed("closetOffline", on: "closet")
     expect(page.text(containing: "Your connection dropped."), "the reason")
-    XCTAssertFalse(page.button("Add a piece, opens the web").exists)
+    XCTAssertFalse(page.button("Add a piece").exists)
     keepScreenshot(of: page.app, "closet, offline")
+    checkScreen(page.app, .closet, state: "closet-offline")
   }
 
   @MainActor
@@ -46,6 +177,7 @@ final class ClosetScreenTests: XCTestCase {
     expect(page.text(containing: "Your connection dropped."), "the reason")
     expect(page.piece("Janji Rover Half-zip"), "the piece from the copy")
     keepScreenshot(of: page.app, "closet, from the copy")
+    checkScreen(page.app, .closet, state: "closet-from-the-copy")
   }
 
   @MainActor
@@ -82,5 +214,6 @@ final class ClosetScreenTests: XCTestCase {
     let page = launchStubbed("closetLoading", on: "closet")
     expect(page.heading("Closet"), "the title")
     keepScreenshot(of: page.app, "closet, loading")
+    checkScreen(page.app, .closet, state: "closet-loading")
   }
 }

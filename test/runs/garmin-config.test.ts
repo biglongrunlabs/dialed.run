@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import type { GarminVars } from "../../src/modules/runs/garmin/config";
 import { garminConfigFor } from "../../src/modules/runs/garmin/config";
 
+const GARMIN = "https://personal.connectapi.garmin.com";
+
 /**
 The bindings as the Worker hands them: an unset secret is absent, not
 undefined.
@@ -19,8 +21,18 @@ function varsOf(
   };
 }
 
-function originFor(origin: string | undefined): string | undefined {
-  return garminConfigFor(varsOf("key", "owner", origin), "owner")?.origin;
+/**
+Where the import asks, on an app at `ownAddress`.
+*/
+function originFor(
+  origin: string | undefined,
+  ownAddress: string,
+): string | undefined {
+  const vars = {
+    ...varsOf("key", "owner", origin),
+    BETTER_AUTH_URL: ownAddress,
+  };
+  return garminConfigFor(vars, "owner")?.origin;
 }
 
 describe("garminConfigFor", () => {
@@ -28,7 +40,7 @@ describe("garminConfigFor", () => {
     expect(garminConfigFor(varsOf("key", "owner"), "owner")).toEqual({
       apiKey: "key",
       ownerUserId: "owner",
-      origin: undefined,
+      origin: GARMIN,
     });
   });
 
@@ -37,18 +49,19 @@ describe("garminConfigFor", () => {
   });
 
   it("points at a stub only when told to", () => {
-    expect(originFor("https://stub.test")).toBe("https://stub.test");
-    expect(originFor(" https://stub.test\n")).toBe("https://stub.test");
-    expect(originFor("")).toBeUndefined();
-    expect(originFor(" ")).toBeUndefined();
-    expect(originFor(undefined)).toBeUndefined();
+    const local = "http://localhost:3000";
+    const stub = "http://127.0.0.1:3900";
+    expect(originFor(stub, local)).toBe(stub);
+    expect(originFor("https://stub.test", local)).toBe(GARMIN);
+    expect(originFor(undefined, local)).toBe(GARMIN);
+    expect(originFor(stub, "https://app.dialed.run")).toBe(GARMIN);
   });
 
   it("trims what a secret put may carry", () => {
     expect(garminConfigFor(varsOf(" key\n", " owner "), "owner")).toEqual({
       apiKey: "key",
       ownerUserId: "owner",
-      origin: undefined,
+      origin: GARMIN,
     });
   });
 

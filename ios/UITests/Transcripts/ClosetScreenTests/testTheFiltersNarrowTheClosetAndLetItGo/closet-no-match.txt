@@ -1,0 +1,18 @@
+group, id: screen.closet
+text, Closet, :n, Tops
+text, Filtered: Partial
+button, Sort, value: Group
+button
+text, Sort:
+text, Group
+button, Add a piece
+button, Filter, :n
+text, Nothing in your closet matches these filters.
+button, Clear filters
+button, Log a run
+text, Log a run
+tab bar, Tab Bar
+button, Feed
+button, Closet
+button, Call
+button, You
