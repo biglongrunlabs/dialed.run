@@ -30,7 +30,7 @@ import {
   type SQL,
 } from "drizzle-orm";
 import type { drizzle } from "drizzle-orm/d1";
-import type { SQLiteTable } from "drizzle-orm/sqlite-core";
+import type { SQLiteColumn, SQLiteTable } from "drizzle-orm/sqlite-core";
 
 import { outbox } from "../../../db/schema-core";
 import { newUlid } from "../../../lib/ids";
@@ -212,6 +212,51 @@ export function outboxInsertWhere(
       sql`select ${row.id}, ${row.kind}, ${row.dedupeKey}, ${row.payload}, 0, ${row.nextAttemptAt}, ${row.createdAt}, null, null from ${from.table} where ${from.where}`,
     )
     .onConflictDoUpdate(takeOver(row));
+}
+
+/**
+ * `outboxInsert` for rows its writer has not read: a debt for each row
+ * `where` matches when the statement runs, named by that row's `id`. Put it
+ * ahead of the statement that deletes those rows.
+ *
+ * `messageFor` makes the message for one id. The statement is built from
+ * the message for an id nothing has, and each row's own takes its place, so
+ * the key and the payload are made as every other debt's are.
+ *
+ * `owedBy` reads what the insert returned: each row's id with its debt, for
+ * the fast path and for whatever else hangs on which rows there were.
+ */
+export function outboxInsertEach<M extends OwableMessage>(
+  db: Db,
+  messageFor: (id: string) => M,
+  from: Readonly<{ id: SQLiteColumn; where: SQL }>,
+  now = nowSeconds(),
+) {
+  const nothings = newUlid();
+  const row = outboxRow(oweOutbox(messageFor(nothings)), now);
+  const naming = (text: string) =>
+    sql`replace(${text}, ${nothings}, ${from.id})`;
+  const prefix = `${row.id}-`;
+  // batch-unguarded -- it owes one debt for each row found, and none when
+  // there is no row to owe for
+  const insert = db
+    .insert(outbox)
+    .select(
+      sql`select ${prefix} || ${from.id}, ${row.kind}, ${naming(row.dedupeKey)}, ${naming(row.payload)}, 0, ${row.nextAttemptAt}, ${row.createdAt}, null, null from ${from.id.table} where ${from.where}`,
+    )
+    .onConflictDoUpdate({
+      ...takeOver(row),
+      set: { ...takeOver(row).set, id: sql`excluded.id` },
+    })
+    .returning({ id: outbox.id });
+  return {
+    insert,
+    owedBy: (written: readonly Readonly<{ id: string }>[]) =>
+      written.map(({ id }) => {
+        const named = id.slice(prefix.length);
+        return { named, debt: { id, message: messageFor(named) } };
+      }),
+  };
 }
 
 /**

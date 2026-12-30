@@ -219,9 +219,4 @@ describeWriters("dataExports", {
       .replaceAll(/[0-9a-f]{32}/gu, "token");
   },
   rows: () => db.select().from(dataExports),
-  // A runner who is leaving can't ask for an export, so at the purge, a week
-  // on, theirs has long been built or given up on. Were a build to end
-  // after the purge emptied the bucket, the bucket's own rule deletes its ZIP
-  // within 8 days (D-85).
-  apart: [[BUILD, PURGE]],
 });

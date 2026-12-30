@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { user } from "../../src/db/schema-auth";
 import {
+  accountDeletions,
   dataExports,
   entryPhotos,
   imports,
@@ -684,6 +685,44 @@ describe("an export that stops being this build's mid-build", () => {
     expect(await owedFor(exported.id)).toStrictEqual([]);
     expect(settled).toStrictEqual([]);
     expect(await stagedKeys(userId, exported.id)).toStrictEqual([]);
+  });
+
+  it.each([
+    ["has begun leaves it no ZIP and no email", NOW, 0],
+    ["has not begun changes nothing", undefined, 1],
+  ])("an account deletion whose purge %s", async (_, purgeStartedAt, left) => {
+    const userId = await seedRunner();
+    const exported = await seedExport(userId, "pending");
+    const paused = pausedMedia();
+    const { deps, settled } = depsWith({ media: paused.media });
+
+    const build = buildExport(deps, exported.id);
+    await paused.reached;
+    await db
+      .insert(accountDeletions)
+      .values({ userId, requestedAt: NOW, purgeAfter: NOW, purgeStartedAt });
+    paused.release();
+    await build;
+
+    expect(await statusOf(exported.id)).toBe(left === 0 ? "building" : "ready");
+    expect(await owedFor(exported.id)).toHaveLength(left);
+    expect(settled).toHaveLength(left);
+    expect(await stagedKeys(userId, exported.id)).toHaveLength(left);
+  });
+
+  it("still readies an export while another account is purged", async () => {
+    const userId = await seedRunner();
+    const exported = await seedExport(userId, "pending");
+    await db.insert(accountDeletions).values({
+      userId: newUlid(),
+      requestedAt: NOW,
+      purgeAfter: NOW,
+      purgeStartedAt: NOW,
+    });
+
+    await buildExport(depsWith().deps, exported.id);
+
+    expect(await statusOf(exported.id)).toBe("ready");
   });
 
   it("owes no email and leaves no ZIP when the DLQ has failed it", async () => {
