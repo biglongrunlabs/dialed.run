@@ -38,7 +38,7 @@ jobs:
       - if: env.RUN == 'true'
         run: npm ci
       - if: env.RUN == 'true'
-        run: npx playwright install --with-deps chromium
+        run: scripts/install-browser.sh chromium
       - name: Write the vars
         if: env.RUN == 'true'
         run: |
@@ -81,7 +81,7 @@ describe("readE2eJob", () => {
     ).toEqual([
       "actions/checkout@v7.0.1",
       "npm ci",
-      "npx playwright install --with-deps chromium",
+      "scripts/install-browser.sh chromium",
       "{",
       "npm run build",
       "npx playwright test",
@@ -235,7 +235,7 @@ describe("planLeg", () => {
       { kind: "skip", label: "npm ci", reason: "this worktree's own install" },
       {
         kind: "skip",
-        label: "npx playwright install --with-deps chromium",
+        label: "scripts/install-browser.sh chromium",
         reason: "the browser is already installed",
       },
     ]);
