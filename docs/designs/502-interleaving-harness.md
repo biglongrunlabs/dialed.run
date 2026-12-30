@@ -29,11 +29,12 @@ No pair needs its own assertion. A table's file has the writers, the starts,
 and a reader of what the writers leave, and hands them to `registry.ts`. The
 runner, the gates and the purge they share are in `world.ts`. Three things keep it
 honest: every function that writes the table must have a row, every writer must
-change the table from some start, and the harness is tested on a lost update it
+change the table from some start, with a gap wherever it does (#2471), and the harness is tested on a lost update it
 has to find.
 
-**A fault the app still has is named in its table** (`known`), and expected to
-miss. Fixing it fails that test until the line goes.
+**A fault the app still has is named in its table** (`known`), with just what it
+leaves in each gap. Fixing it fails that test until the line goes, and so does a
+second fault in the same pair (#2471).
 
 ## The tables so far
 
@@ -134,6 +135,7 @@ run, while the writers' own tests kill those mutants.
 
 ## Issues
 
+- Closes: #2471.
 - Relates to: #1595, which stays open for the other tables, the gap before an
   outbound call and the replays its comments add.
 

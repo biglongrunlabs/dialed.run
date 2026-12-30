@@ -2,7 +2,7 @@ import { sql } from "drizzle-orm";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { env, primaryCoreDb } from "../../src/env";
-import { interleave, type Bench, type Writer } from "./interleave";
+import { gapsIn, interleave, type Bench, type Writer } from "./interleave";
 
 /**
  * The harness itself, on a table of its own: it must find a lost update,
@@ -79,6 +79,19 @@ it("tries every write of a writer that sends two", async () => {
     gaps: 2,
     misses: [{ gap: 2, left: "5", allowed: ["6", "4"] }],
   });
+});
+
+it("counts a gap for each write or writing batch, and none for a read", async () => {
+  await bench.reset();
+  const add = sql`update interleave_probe set n = n + 1`;
+  expect(await gapsIn(stored)).toBe(0);
+  expect(await gapsIn(() => db.run(add))).toBe(1);
+  expect(
+    await gapsIn(async () => {
+      await db.run(add);
+      await db.batch([db.run(add), db.run(add)]);
+    }),
+  ).toBe(2);
 });
 
 it("holds a refused writer to having written nothing", async () => {

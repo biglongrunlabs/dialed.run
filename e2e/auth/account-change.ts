@@ -22,7 +22,8 @@ Not a secret: every demo account's, from `support/runner.ts`.
 const PASSPHRASE = ["a", "long", "enough", "password"].join("-");
 
 /**
-How long each server answer is held, so a page drawn before it is seen.
+How long each request to the server is held, so a page drawn before its answer
+is seen.
 */
 const HELD_MS = 300;
 
@@ -54,9 +55,10 @@ const MARKS = {
 };
 
 /**
- * Holds every answer a page asks the server for from here on, and notes each
- * path it is at with the marks on it, once, across page loads. The answer
- * waits, not the request, as on a slow network.
+ * Holds every request a page makes of the server from here on, and notes each
+ * path it is at with the marks on it, once, across page loads. The browser
+ * then sends it itself: one answered by `route.fetch` and `route.fulfill`
+ * loses WebKit on a Mac its cookies (#2476).
  */
 export async function watchSlowly(page: Page): Promise<Set<string>> {
   const seen = new Set<string>();
@@ -82,12 +84,10 @@ export async function watchSlowly(page: Page): Promise<Set<string>> {
     look();
   }, MARKS);
   await page.route("**/_serverFn/**", async (route) => {
-    // A kept connection the server has just closed is asked again.
-    const response = await route.fetch({ maxRetries: 2 });
     await new Promise((resolve) => {
       setTimeout(resolve, HELD_MS);
     });
-    await route.fulfill({ response });
+    await route.continue();
   });
   return seen;
 }

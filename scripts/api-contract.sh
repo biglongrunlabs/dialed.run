@@ -27,6 +27,8 @@ trap 'rm -rf "$work"' EXIT
 npx --no-install tsx scripts/api-contract/seed.ts "$origin" "$work/credentials"
 . "$work/credentials"
 export API_CONTRACT_SESSION API_CONTRACT_TOKEN API_CONTRACT_PIECE
+# So loading hooks.py leaves no __pycache__ in the tree.
+export PYTHONDONTWRITEBYTECODE=1
 
 uvx --from "schemathesis==$SCHEMATHESIS" st \
   --config-file scripts/api-contract/schemathesis.toml \
