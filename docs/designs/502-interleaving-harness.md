@@ -53,6 +53,8 @@ does (#2471).
 | `imports`                  | 8       | 4      | 256          | 35 s                  |
 | `run_conditions`           | 7       | 3      | 147          | 27 s                  |
 | `review_queue`             | 7       | 4      | 196          | 36 s                  |
+| `held_take_downs`          | 4       | 2      | 28           | 20 s                  |
+| `copyright_holds`          | 7       | 3      | 141          | 28 s                  |
 
 Each after the first was chosen because #1595's fixes touched it and few
 functions write it. A writer here is a press or a job, so one function can be
@@ -61,6 +63,12 @@ two: a switch turned on and the same switch turned off.
 `photo_screenings` has more presses than rows. Every delete of a photo carries
 the one statement `screeningDeletes`. The runner's three deletes stand for it;
 deleting or replacing a garment's photo and the Desk's removals are not tried.
+
+The last two were named in #1595's comments. They share a kit, a hold and the
+daily sweep, in `held-material.ts`. A take-down of held material is hidden at
+once, and its delete is owed to the sweep, so `held_take_downs` is compared on
+what others see now and on what is left after the next day's sweep. A photo's
+own Remove is not tried: it is the same statement as the kit's.
 
 ## What it found
 
@@ -107,6 +115,9 @@ it is now:
 | `run_conditions`           | #1342: the hourly retry clears a copy only while its run is pending | 6                      |
 | `review_queue`             | a decision holds to the row its page showed                         | 2                      |
 | `review_queue`             | a decision acts only with its own settle                            | 3                      |
+| `held_take_downs`          | #1606: a second take-down of a kept subject records nothing         | 1                      |
+| `held_take_downs`          | #1605: a Remove takes down only what is still there                 | 2                      |
+| `copyright_holds`          | the sweep's restore claims only a hold still due                    | 2                      |
 
 **What it does not see.** With #1403 or #1408 undone it still passes. Those two
 hold a press to what its page showed, and a late press leaves just what one of
@@ -114,7 +125,9 @@ the two orders leaves. A stale press has a test of its own. So does #1331, a
 second copy of one reminder: undone, it passes here too. So
 `notification_preferences` has no old fix that shows it at work, only the fault
 above. Nor does `invite_codes`: each of its older fixes, undone, passes here.
-#1090, two imports of one activity, passes too.
+#1090, two imports of one activity, passes too. So do #1604 and the rule that a
+hold's end gives back nothing taken down since: undone, both orders change with
+the gap.
 
 ## The tables left
 
@@ -124,14 +137,16 @@ starts and the 0.11 s a combination that the first five after
 
 | table                 | functions | pairs | added test time, one worker |
 | --------------------- | --------- | ----- | --------------------------- |
-| `entry_photos`        | 8         | 64    | 21 s                        |
 | `moderation_actions`  | 9         | 81    | 27 s                        |
 | `email_verifications` | 9         | 81    | 27 s                        |
 | `outfit_entries`      | 10        | 100   | 33 s                        |
+| `entry_photos`        | 11        | 121   | 40 s                        |
 | `runs`                | 12        | 144   | 48 s                        |
 | `notifications`       | 15        | 225   | 74 s                        |
 | `user_profiles`       | 19        | 361   | 119 s                       |
 
+`entry_photos` was first counted as 8. Screening and Review write it through a
+table their caller names, which the registry's own search does not see.
 `moderation_actions` is written by four functions, but two are helpers with
 eight callers between them, so it is counted by caller. `user_profiles` is not worth
 it: most of its pairs are of columns that have nothing to do with each other.
@@ -145,7 +160,7 @@ run, while the writers' own tests kill those mutants.
 ## Test plan
 
 - `test/interleaving/interleave.test.ts` (worker): the harness.
-- The eleven other tests in `test/interleaving/` (worker): a table each.
+- The thirteen other tests in `test/interleaving/` (worker): a table each.
 
 ## Issues
 
