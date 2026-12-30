@@ -20,6 +20,7 @@ public struct FieldNotes: Sendable {
 
 /// A line of text in a form: its label, its box, and its hint or its message.
 public struct FormField<Field: FormFieldName>: View {
+  @Environment(\.dynamicTypeSize) private var size
   private let scope: FormScope<Field>
   private let field: Field
   private let hint: String?
@@ -39,13 +40,42 @@ public struct FormField<Field: FormFieldName>: View {
 
   public var body: some View {
     FieldFrame(field: field, scope: scope, hint: hint, notes: notes) {
-      Drafted(field: field, scope: scope, text: $text) { TextField(text: $0, prompt: prompt) { EmptyView() } }
-        .modifier(Typed(field: field, scope: scope, hint: hint, notes: notes))
+      Drafted(field: field, scope: scope, text: $text) {
+        TextField(text: $0, prompt: size.isAccessibilitySize ? nil : prompt) { EmptyView() }
+      }
+      .modifier(WrappedPrompt(words: size.isAccessibilitySize && text.isEmpty ? notes.prompt : nil))
+      .modifier(Typed(field: field, scope: scope, hint: hint, notes: notes))
     }
   }
 
   private var prompt: Text? {
     notes.prompt.map { Text(verbatim: $0.text).foregroundStyle(.role(.muted)) }
+  }
+}
+
+/// A field's prompt where the text is large. The system draws its own on one
+/// line and shrinks it to fit, so here it is drawn behind the field, wrapped,
+/// and the box is as tall as it. It is said as the empty field's value, which
+/// is how the system says its own.
+private struct WrappedPrompt: ViewModifier {
+  @State private var height = 0.0
+  let words: CopyKey?
+
+  func body(content: Content) -> some View {
+    content
+      .accessibilityValue(words?.text ?? "", isEnabled: words != nil)
+      .frame(minHeight: words == nil ? nil : height)
+      .background(alignment: .leading) {
+        if let words {
+          Text(verbatim: words.text)
+            .lettered(TypeStep.field, .muted)
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
+            .onGeometryChange(for: Double.self) { $0.size.height } action: { height = $0 }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        }
+      }
   }
 }
 

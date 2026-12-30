@@ -26,6 +26,51 @@ final class AddByLinkScreenTests: XCTestCase {
     checkScreen(page.app, .addByLink, state: "add-by-link-reading")
   }
 
+  /// The system's own prompt stays on one line, so the box is as high with
+  /// something typed as without.
+  @MainActor
+  func testTypingInAFieldThatWaitsKeepsItsHeight() {
+    let page = paste(in: "linkReading")
+    let field = page.field("Model / name")
+    XCTAssertEqual(field.placeholderValue, "Waiting for the page")
+    let waiting = field.frame.height
+    field.tapAtRest()
+    field.typeText("Rover")
+    XCTAssertEqual(field.value as? String, "Rover")
+    XCTAssertEqual(field.frame.height, waiting, accuracy: 1, "as high as while it waited")
+  }
+
+  /// Apple's check draws the page at every text size, and looks only at what is
+  /// in view as it starts and still is at the largest. So the field goes near
+  /// the top first.
+  @MainActor
+  func testAFieldThatWaitsFitsItsWordsAtEverySize() throws {
+    let page = paste(in: "linkReading")
+    let field = page.field("Model / name")
+    try bring(field, to: 140, on: page)
+    try page.app.audit(for: [.dynamicType, .textClipped])
+  }
+
+  /// At this size the prompt wraps, as a menu's words do, and is said once: by
+  /// the field, not as a text beside it.
+  @MainActor
+  func testAtTheLargestTextAFieldThatWaitsShowsAllItsWords() throws {
+    let page = paste(in: "linkReading", size: "UICTContentSizeCategoryAccessibilityXXXL")
+    let field = page.field("Model / name")
+    try bring(field, to: 240, on: page)
+    XCTAssertEqual(field.value as? String, "Waiting for the page")
+    let sameWords = page.app.staticTexts.matching(identifier: "Waiting for the page").allElementsBoundByIndex
+    XCTAssertFalse(sameWords.contains { $0.frame.intersects(field.frame) }, "a second text that says it")
+    XCTAssertEqual(
+      field.frame.height, page.button("Layer").frame.height, accuracy: 1, "as high as the menu under it"
+    )
+    keepScreenshot(of: page.app, "add by link, reading, at the largest text")
+    field.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 40, dy: -20)).tap()
+    XCTAssertTrue(page.takesKeyboard(field), "a press on its label: typing goes to it")
+    field.typeText("Rover")
+    XCTAssertEqual(field.value as? String, "Rover")
+  }
+
   @MainActor
   func testAPageThatCannotBeReadKeepsTheLink() {
     let page = paste(in: "linkMissed")
@@ -183,6 +228,31 @@ final class AddByLinkScreenTests: XCTestCase {
       in: "closetFull", .dark, size: "UICTContentSizeCategoryAccessibilityXXXL"
     )
     keepScreenshot(of: page.app, "add by link, largest text")
+  }
+
+  /// Drags the page until `element` starts near `height`. Slowly: at any more
+  /// than that the page glides on, past where it was dragged to.
+  @MainActor
+  private func bring(
+    _ element: XCUIElement, to height: Double, on page: AppPage, line: UInt = #line
+  ) throws {
+    let away = {
+      _ = try page.app.settled()
+      return element.frame.minY - height
+    }
+    for _ in 0 ..< 8 {
+      let way = try min(max(away(), -400), 400)
+      if abs(way) <= 40 {
+        return
+      }
+      let start = page.app.coordinate(withNormalizedOffset: .zero)
+        .withOffset(CGVector(dx: 8, dy: page.app.frame.midY + way / 2))
+      start.press(
+        forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -way)),
+        withVelocity: .slow, thenHoldForDuration: 0.3
+      )
+    }
+    XCTAssertLessThanOrEqual(try abs(away()), 40, "how far it is from where it was dragged to", line: line)
   }
 
   @MainActor
