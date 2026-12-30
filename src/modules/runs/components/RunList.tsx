@@ -319,7 +319,8 @@ function RunLink({
  * What the row's one mono line leads with, before the distance: the
  * reading in the dialed text colour when it came from the weather;
  * "Indoor"; what is missing when nothing can be set; nothing when a band
- * the runner set is the badge's, or the control asks for one.
+ * the runner set is the badge's, the control asks for one, or the weather
+ * could not be read.
  */
 function leadOf(run: RunSummary): MeasuredLine[number] | undefined {
   const { conditions } = run;
@@ -333,7 +334,7 @@ function leadOf(run: RunSummary): MeasuredLine[number] | undefined {
     ];
   }
   if (run.indoor) return [{ kind: "word", word: "Indoor" }];
-  if (run.canSetConditions) return undefined;
+  if (run.canSetConditions || run.isWeatherUnread) return undefined;
   return [{ kind: "word", word: "No weather for this time" }];
 }
 

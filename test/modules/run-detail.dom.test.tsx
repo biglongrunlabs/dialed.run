@@ -457,6 +457,30 @@ describe("R: the conditions row", () => {
   });
 });
 
+describe("R: the weather can't be read (#1582)", () => {
+  it.each([true, false])(
+    "says so, never that there is none, with nothing to set (a place: %s)",
+    async (hasPlace) => {
+      await renderWithRouter(
+        detail(
+          runSummary({
+            conditions: undefined,
+            isWeatherUnread: true,
+            hasPlace,
+          }),
+        ),
+      );
+
+      const row = region("conditions");
+      expect(row).toHaveAttribute("data-state", "unread");
+      expectKicker(row, "Conditions didn’t load", "text-muted");
+      expect(row).toHaveTextContent(/Reload the page to try again\.$/u);
+      expect(within(row).queryByRole("button")).toBeNull();
+      expect(within(row).queryByRole("link")).toBeNull();
+    },
+  );
+});
+
 describe("R: a run with no place (Round 62 · 354)", () => {
   const NO_PLACE = { ...UNAVAILABLE, hasPlace: false };
 
