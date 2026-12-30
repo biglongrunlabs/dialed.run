@@ -33,7 +33,7 @@ final class FeedJourneyTests: XCTestCase {
     XCTAssertTrue(latest.waitForExistence(timeout: .server), "the run, read again")
     XCTAssertFalse(page.button("Try again").exists, "a read that failed")
 
-    latest.tap()
+    latest.tapAtRest()
     XCTAssertTrue(page.heading("\(name)’s run").waitForExistence(timeout: .server), "the run's page")
     XCTAssertTrue(page.text(containing: "Trail tee").waitForExistence(timeout: .change), "what they wore")
     keepScreenshot(of: app, "one run, from the server")

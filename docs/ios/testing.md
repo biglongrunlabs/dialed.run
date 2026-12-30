@@ -58,6 +58,12 @@ minutes so, against about 30. Two such simulators on one of GitHub's Macs took
 
 ### Waits
 
+`waitForExistence`, `waitForNonExistence` and `wait(for:toEqual:timeout:)` are
+our own in these tests, under XCTest's names (design 519): they look at once,
+where XCTest's rest for a second first. For anything else to become true, use
+`becomesTrue`. Tap with `tapAtRest()`, which waits until its target has stopped
+moving.
+
 `UITests/Support/Waits.swift` has the limits, and a test names one:
 
 - `.change`, 15 s, for what should come or go. It ends as soon as that is so.

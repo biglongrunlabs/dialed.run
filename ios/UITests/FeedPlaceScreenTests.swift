@@ -138,7 +138,7 @@ final class FeedPlaceScreenTests: XCTestCase {
   func testTheNoticeIsThereAfterTheFeedIsScrolledInOneStep() {
     let page = openFeed("feedDrops")
     checkNothingMoves(over: page.piece("@mark_t"), on: page)
-    page.button("Following").tap()
+    page.button("Following").tapAtRest()
     expect(page.dropped, "the notice")
     XCTAssertTrue(page.dropped.isHittable, "in view")
   }
@@ -215,11 +215,11 @@ extension XCTestCase {
     expect(report, "the menu")
     keepScreenshot(of: page.app, "feed, a post's menu")
     let top = post.frame.minY
-    report.tap()
+    report.tapAtRest()
     let close = page.button("Close")
     XCTAssertTrue(close.waitForExistence(timeout: .change), "the website")
     let read = StubSignal.feedRead.expectation()
-    close.tap()
+    close.tapAtRest()
     XCTAssertTrue(close.waitForNonExistence(timeout: .change), "the feed again")
     wait(for: [read], timeout: .change)
     return top

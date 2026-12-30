@@ -82,14 +82,14 @@ final class FeedScreenTests: XCTestCase {
     let following = page.button("Following")
     expect(following, "Following")
     XCTAssertFalse(following.isSelected, "it opens on Your conditions")
-    following.tap()
+    following.tapAtRest()
     expect(page.heading("Nobody yet"), "Nobody yet")
     expect(page.text(containing: "Follow runners you already know"), "what to do")
     expect(page.button("Find a runner, opens the web"), "Find a runner")
     keepScreenshot(of: page.app, "feed, nobody")
     let meanwhile = page.button("Meanwhile: what people wore in your conditions")
     scroll(page, to: meanwhile)
-    meanwhile.tap()
+    meanwhile.tapAtRest()
     expect(page.heading("No weather yet"), "Your conditions again")
   }
 
@@ -158,7 +158,7 @@ final class FeedScreenTests: XCTestCase {
     }
     XCTAssertLessThanOrEqual(credit.frame.maxY, logRun.frame.minY, "the credit, in the clear")
     XCTAssertLessThan(credit.frame.width, post.frame.width * 2 / 3, "no wider than its words")
-    credit.tap()
+    credit.tapAtRest()
     XCTAssertTrue(post.wait(for: \.isHittable, toEqual: false, timeout: .change), "a page over the feed")
     XCTAssertFalse(page.screen("entry").exists, "the run")
   }
@@ -169,7 +169,7 @@ final class FeedScreenTests: XCTestCase {
     press("Show more", on: page)
     let own = page.piece("@stub")
     scroll(page, to: own)
-    own.tap()
+    own.tapAtRest()
     expect(page.heading("Your run"), "Your run")
     expect(page.text(containing: "Hidden while we check"), "the review")
     expect(page.button("Did it work?, opens the web"), "the verdict")
@@ -192,7 +192,7 @@ final class FeedScreenTests: XCTestCase {
   func testARunLoggedOnTheWebsiteShowsOnceItsPageIsPutAway() {
     let page = openFeed("feedGrows")
     expect(page.piece("@dana_k"), "the first post")
-    page.button("Log a run").tap()
+    page.button("Log a run").tapAtRest()
     page.closeTheWebsite()
     expect(page.piece("@new_2"), "the newest run")
   }
@@ -244,7 +244,7 @@ final class FeedScreenTests: XCTestCase {
   private func open(_ runner: String, on page: AppPage) {
     let post = page.piece(runner)
     expect(post, runner)
-    post.tap()
+    post.tapAtRest()
   }
 
   @MainActor
@@ -253,7 +253,7 @@ final class FeedScreenTests: XCTestCase {
     let button = page.button(name)
     scroll(page, to: button)
     expect(button, name)
-    button.tap()
+    button.tapAtRest()
   }
 
   @MainActor

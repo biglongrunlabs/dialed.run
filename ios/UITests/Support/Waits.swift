@@ -1,8 +1,9 @@
 import Foundation
 import XCTest
 
-/// How long a test waits. XCUITest looks about once a second, and a busy
-/// machine can take several to draw: a wait of two seconds gets two looks.
+/// How long a test waits. A limit is long because a busy machine can take
+/// seconds to draw, and costs nothing on a pass: a wait ends at the first look
+/// that finds what it waits for.
 extension TimeInterval {
   /// For what should come, or go. It ends as soon as that is so, and a pass
   /// takes no longer for it.
@@ -32,6 +33,77 @@ extension TimeInterval {
   /// For the first screen after a launch, and nothing else: a new simulator has
   /// taken 27 seconds. `launch(_:until:_:)` logs how long each one took.
   static let launch: TimeInterval = 60
+}
+
+/// How long a wait rests between two looks. Longer each time, because looking
+/// is work for the machine too: a look every tenth of a second is known to have
+/// crashed test runs elsewhere (https://eng.wealthfront.com/?p=3423).
+struct Pauses: Sequence, IteratorProtocol {
+  private var pause: TimeInterval = 0.2
+
+  mutating func next() -> TimeInterval? {
+    defer { pause = Swift.min(pause * 1.5, 1) }
+    return pause
+  }
+}
+
+/// Looks at once, then again after each pause, until `isTrue` or the limit is
+/// up. The last look is at the limit.
+@MainActor
+func becomesTrue(within limit: TimeInterval = .change, _ isTrue: () -> Bool) -> Bool {
+  let end = Date.now.addingTimeInterval(limit)
+  for pause in Pauses() {
+    if isTrue() {
+      return true
+    }
+    let left = end.timeIntervalSinceNow
+    guard left > 0 else { break }
+    RunLoop.current.run(until: .now.addingTimeInterval(min(pause, left)))
+  }
+  return false
+}
+
+/// Whether something is in the same place at two looks in a row. `place` is nil
+/// while it is not there.
+@MainActor
+func comesToRest(within limit: TimeInterval = .change, _ place: () -> CGRect?) -> Bool {
+  var last: CGRect?
+  return becomesTrue(within: limit) {
+    let now = place()
+    defer { last = now }
+    return now != nil && now == last
+  }
+}
+
+/// XCTest's own waits, by the same names: in these tests, these are the ones
+/// that run. XCTest's rest for a second before their first look, even at what is
+/// already there.
+@MainActor
+extension XCUIElement {
+  func waitForExistence(timeout: TimeInterval) -> Bool {
+    becomesTrue(within: timeout) { exists }
+  }
+
+  func waitForNonExistence(timeout: TimeInterval) -> Bool {
+    becomesTrue(within: timeout) { !exists }
+  }
+
+  /// What is not there can't be pressed, and has no other value to read.
+  func wait<Value: Equatable>(
+    for property: KeyPath<XCUIElement, Value>, toEqual value: Value, timeout: TimeInterval
+  ) -> Bool {
+    let isReadable = property == \XCUIElement.isHittable
+    return becomesTrue(within: timeout) { (isReadable || exists) && self[keyPath: property] == value }
+  }
+
+  /// Taps this once it has stopped moving. A tap on a sheet that is still
+  /// rising lands where the button was.
+  func tapAtRest(file: StaticString = #filePath, line: UInt = #line) {
+    // One look, where asking `exists` and then `frame` would be two.
+    let isAtRest = comesToRest { try? snapshot().frame }
+    XCTAssertTrue(isAtRest, "never at rest to be tapped: \(self)", file: file, line: line)
+    tap()
+  }
 }
 
 @MainActor

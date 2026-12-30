@@ -6,8 +6,8 @@ import XCTest
 final class FormSpecimenTests: XCTestCase {
   @MainActor
   private func submit(_ answer: String, on page: SpecimenPage) {
-    page.button(answer).tap()
-    page.button("Save").tap()
+    page.button(answer).tapAtRest()
+    page.button("Save").tapAtRest()
   }
 
   @MainActor
@@ -47,10 +47,10 @@ final class FormSpecimenTests: XCTestCase {
   @MainActor
   func testAMessageStaysUntilItsFieldChanges() {
     let page = launchSpecimen("form", .light)
-    page.button("One fix").tap()
-    page.field("Email").tap()
+    page.button("One fix").tapAtRest()
+    page.field("Email").tapAtRest()
     page.field("Email").typeText("ab")
-    page.button("Save").tap()
+    page.button("Save").tapAtRest()
     assertHeard("Nothing saved. One field needs a fix.", on: page)
     XCTAssertTrue(page.takesKeyboard(page.field("Email")))
     assertStays("Check the email.", under: "Email", on: page)
@@ -62,8 +62,8 @@ final class FormSpecimenTests: XCTestCase {
   @MainActor
   func testAMessageStaysAfterReturn() {
     let page = launchSpecimen("form", .light)
-    page.button("Last fix").tap()
-    page.field("Note").tap()
+    page.button("Last fix").tapAtRest()
+    page.field("Note").tapAtRest()
     page.field("Note").typeText("ab\n")
     assertHeard("Nothing saved. One field needs a fix.", on: page)
     assertStays("Check the note.", under: "Note", on: page)
@@ -77,7 +77,7 @@ final class FormSpecimenTests: XCTestCase {
     submit("Three fixes", on: page)
     assertHeard("Nothing saved. 3 fields need a fix.", on: page)
     keepScreenshot(of: page.app, "three fixes")
-    page.button("Note — Check the note.").tap()
+    page.button("Note — Check the note.").tapAtRest()
     XCTAssertTrue(page.takesKeyboard(page.field("Note")))
     page.field("Note").typeText("a")
     XCTAssertTrue(page.text("Check the note.").waitForNonExistence(timeout: .change))
@@ -88,14 +88,14 @@ final class FormSpecimenTests: XCTestCase {
   @MainActor
   func testAFailureMarksNoFieldAndKeepsWhatWasTyped() {
     let page = launchSpecimen("form", .light)
-    page.field("Email").tap()
+    page.field("Email").tapAtRest()
     page.field("Email").typeText("ab")
     submit("Dropped", on: page)
     let failed = "Nothing saved. Your connection dropped."
     assertHeard(failed, on: page)
     XCTAssertEqual(page.field("Email").value as? String, "ab")
     keepScreenshot(of: page.app, "failure band")
-    page.button("Try again").tap()
+    page.button("Try again").tapAtRest()
     assertHeard("\(failed) | \(failed)", on: page)
     XCTAssertTrue(page.text("Submits 2").exists)
   }
@@ -110,7 +110,7 @@ final class FormSpecimenTests: XCTestCase {
   @MainActor
   func testReturnGoesOnAndThenSubmits() {
     let page = launchSpecimen("form", .light)
-    page.field("Email").tap()
+    page.field("Email").tapAtRest()
     page.field("Email").typeText("a\n")
     XCTAssertTrue(page.takesKeyboard(page.secureField("Password")))
     page.secureField("Password").typeText("b\n")
@@ -122,7 +122,7 @@ final class FormSpecimenTests: XCTestCase {
   @MainActor
   func testWhileItIsSendingNothingChangesAndNothingIsDisabled() {
     let page = launchSpecimen("form", .light)
-    page.field("Email").tap()
+    page.field("Email").tapAtRest()
     page.field("Email").typeText("ab")
     let resting = page.button("Save").frame
     submit("Held", on: page)
@@ -130,9 +130,9 @@ final class FormSpecimenTests: XCTestCase {
     XCTAssertTrue(button.waitForExistence(timeout: .change))
     XCTAssertEqual(button.frame.size, resting.size)
     XCTAssertTrue(button.isEnabled)
-    button.tap()
+    button.tapAtRest()
     XCTAssertTrue(page.text("Submits 1").exists)
-    page.field("Email").tap()
+    page.field("Email").tapAtRest()
     page.field("Email").typeText("c")
     XCTAssertEqual(page.field("Email").value as? String, "ab")
     XCTAssertTrue(page.field("Email").isEnabled)
@@ -151,10 +151,10 @@ final class FormSpecimenTests: XCTestCase {
   @MainActor
   func testAPickIsSaidAsSelected() {
     let page = launchSpecimen("form", .light)
-    page.button("Navy").tap()
+    page.button("Navy").tapAtRest()
     XCTAssertTrue(page.button("Navy").wait(for: \.isSelected, toEqual: true, timeout: .change))
     XCTAssertFalse(page.button("Black").isSelected)
-    page.button("Kilometers").tap()
+    page.button("Kilometers").tapAtRest()
     XCTAssertTrue(page.button("Kilometers").wait(for: \.isSelected, toEqual: true, timeout: .change))
     XCTAssertFalse(page.button("Miles").isSelected)
   }
@@ -164,7 +164,7 @@ final class FormSpecimenTests: XCTestCase {
     let page = launchSpecimen("form", .light)
     let toggle = page.toggle("dialed.run")
     XCTAssertEqual(toggle.value as? String, "0")
-    toggle.tap()
+    toggle.tapAtRest()
     XCTAssertEqual(toggle.value as? String, "1")
   }
 
@@ -172,10 +172,10 @@ final class FormSpecimenTests: XCTestCase {
   func testAControlSaysWhatIsStillTrueEachTime() {
     let page = launchSpecimen("form", .light)
     let failed = "Nothing saved. Our end failed."
-    page.button("Hide").tap()
+    page.button("Hide").tapAtRest()
     page.app.swipeDown()
     assertHeard(failed, on: page)
-    page.button("Hide").tap()
+    page.button("Hide").tapAtRest()
     page.app.swipeDown()
     assertHeard("\(failed) | \(failed)", on: page)
   }

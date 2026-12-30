@@ -85,7 +85,7 @@ struct AppPage {
   }
 
   func closeTopSheet(file: StaticString = #filePath, line: UInt = #line) {
-    closeOfTheTopSheet(file: file, line: line)?.tap()
+    closeOfTheTopSheet(file: file, line: line)?.tapAtRest()
   }
 
   var pressableClose: XCUIElement? {
@@ -193,9 +193,9 @@ struct AppPage {
     waitForThePageToAnswer(website)
     // The password goes first: the bar over the keyboard covers its field
     // once Email has the keyboard, and never reaches Email's.
-    password.tap()
+    password.tapAtRest()
     password.typeText(account.password)
-    email.tap()
+    email.tapAtRest()
     email.typeText("\(account.email)\n")
     refuseTheOfferToSave()
     XCTAssertTrue(password.waitForNonExistence(timeout: .server), "still on Log in")
@@ -208,11 +208,11 @@ struct AppPage {
     let show = website.buttons.matching(named("Show")).firstMatch
     let hide = website.buttons.matching(named("Hide")).firstMatch
     for _ in 0 ..< 15 where !hide.exists {
-      show.tap()
+      show.tapAtRest()
       _ = hide.waitForExistence(timeout: .look)
     }
     XCTAssertTrue(hide.exists, "the website's Log in, answering")
-    hide.tap()
+    hide.tapAtRest()
     XCTAssertTrue(show.waitForExistence(timeout: .change), "the password, hidden again")
   }
 
@@ -240,7 +240,7 @@ struct AppPage {
       XCTFail("the website has no button that closes it")
       return
     }
-    close.tap()
+    close.tapAtRest()
     XCTAssertTrue((gone ?? close).waitForNonExistence(timeout: .change), "the website, put away")
   }
 
@@ -282,17 +282,6 @@ struct AppPage {
         return abs(Int(ground) - Int(drawn)) > 3
       }
     }
-  }
-
-  private func becomesTrue(within limit: TimeInterval = 10, _ isTrue: () -> Bool) -> Bool {
-    let end = Date.now.addingTimeInterval(limit)
-    repeat {
-      if isTrue() {
-        return true
-      }
-      RunLoop.current.run(until: .now.addingTimeInterval(0.25))
-    } while Date.now < end
-    return false
   }
 
   /// Whether a stub's photo is drawn in the middle of `element`, on a light
@@ -363,7 +352,7 @@ extension XCTestCase {
     if screen == "closet" {
       let closet = page.tab("Closet")
       launch(app, until: closet, "the Closet tab")
-      closet.tap()
+      closet.tapAtRest()
       expect(page.screen(screen), screen)
     } else {
       launch(app, until: page.screen(screen), screen)
