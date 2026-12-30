@@ -19,7 +19,7 @@ final class ClosetJourneyTests: XCTestCase {
     try app.launch(as: account)
     let page = AppPage(app: app)
     XCTAssertTrue(page.screen("feed").waitForExistence(timeout: .server), "the feed, where the app opens")
-    page.tab("Closet").tapAtRest()
+    page.tab("Closet").choose()
     XCTAssertTrue(page.piece("Cotton tee").waitForExistence(timeout: .server), "the closet")
     XCTAssertTrue(page.heading("Closet, 6 pieces").exists, "the retired one is left out")
     XCTAssertFalse(page.piece("Harrier Merino half-zip").exists, "not there yet")

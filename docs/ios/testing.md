@@ -62,7 +62,7 @@ minutes so, against about 30. Two such simulators on one of GitHub's Macs took
 our own in these tests, under XCTest's names (design 519): they look at once,
 where XCTest's rest for a second first. For anything else to become true, use
 `becomesTrue`. Tap with `tapAtRest()`, which waits until its target has stopped
-moving.
+moving. Go to a tab with `choose()`, which also sees that the bar kept the press.
 
 A screen that has come does not mean the one before it has gone: a sheet is
 still sliding away. So after a change, never ask `exists` once of what should

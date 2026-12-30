@@ -352,7 +352,7 @@ extension XCTestCase {
     if screen == "closet" {
       let closet = page.tab("Closet")
       launch(app, until: closet, "the Closet tab")
-      closet.tapAtRest()
+      closet.choose()
       expect(page.screen(screen), screen)
     } else {
       launch(app, until: page.screen(screen), screen)

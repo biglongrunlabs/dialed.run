@@ -12,7 +12,7 @@ final class CallJourneyTests: XCTestCase {
     try app.launch(as: account)
     let page = AppPage(app: app)
     XCTAssertTrue(page.tab("Call").waitForExistence(timeout: .server), "the tabs")
-    page.tab("Call").tapAtRest()
+    page.tab("Call").choose()
     XCTAssertTrue(page.screen("call").waitForExistence(timeout: .server), "the Call")
     return page
   }

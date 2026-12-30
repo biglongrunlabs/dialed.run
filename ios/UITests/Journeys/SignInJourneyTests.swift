@@ -28,18 +28,18 @@ final class SignInJourneyTests: XCTestCase {
     password.typeText("\(account.password)\n")
     XCTAssertTrue(page.screen("feed").waitForExistence(timeout: .server), "the feed")
     page.declineToSaveThePassword()
-    page.tab("Closet").tapAtRest()
+    page.tab("Closet").choose()
     XCTAssertTrue(page.piece("Journey shell").waitForExistence(timeout: .server), "the runner's piece")
     keepScreenshot(of: page.app, "the closet, from the server")
 
     page.app.terminate()
     page.app.launch()
     XCTAssertTrue(page.screen("feed").waitForExistence(timeout: .server), "still signed in")
-    page.tab("Closet").tapAtRest()
+    page.tab("Closet").choose()
     XCTAssertTrue(page.piece("Journey shell").waitForExistence(timeout: .server), "the piece again")
 
     for (tab, screen) in [("Feed", "feed"), ("Call", "call"), ("You", "you")] {
-      page.tab(tab).tapAtRest()
+      page.tab(tab).choose()
       XCTAssertTrue(page.screen(screen).waitForExistence(timeout: .change), screen)
       keepScreenshot(of: page.app, "tab, \(screen)")
     }

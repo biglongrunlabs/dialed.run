@@ -103,6 +103,15 @@ extension XCUIElement {
     tap()
   }
 
+  /// Goes to a tab, and sees that the bar kept the press. On CI one slid to its
+  /// tab and back again (2026-12-30). It is not pressed twice: a runner who loses
+  /// a press has found a fault, and so has the test.
+  func choose(file: StaticString = #filePath, line: UInt = #line) {
+    tapAtRest(file: file, line: line)
+    let isKept = wait(for: \.isSelected, toEqual: true, timeout: .change)
+    XCTAssertTrue(isKept, "the bar did not keep the press: \(self)", file: file, line: line)
+  }
+
   /// Where this is once it has stopped moving, to compare with later or to drag
   /// from.
   func frameAtRest(file: StaticString = #filePath, line: UInt = #line) -> CGRect {
@@ -120,9 +129,8 @@ extension XCUIElement {
 @MainActor
 extension XCUIElement {
   /// Whether this can be pressed for all of `duration`, the end included.
-  /// Not `wait(for: \.isHittable, toEqual: false, timeout:)`, which passes such
-  /// a test only by running out: XCTest then stops a look it is in the middle
-  /// of, and records that look as a failure.
+  /// It looks four times a second throughout, with no longer pauses, since it
+  /// may be out of reach for only a moment.
   func staysHittable(for duration: TimeInterval) -> Bool {
     let end = Date.now.addingTimeInterval(duration)
     var isLast = false

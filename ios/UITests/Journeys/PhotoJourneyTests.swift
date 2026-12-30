@@ -55,7 +55,7 @@ final class PhotoJourneyTests: XCTestCase {
     try app.launch(as: account)
     let page = AppPage(app: app)
     XCTAssertTrue(page.screen("feed").waitForExistence(timeout: .server), "the feed, where the app opens")
-    page.tab("Closet").tapAtRest()
+    page.tab("Closet").choose()
     XCTAssertTrue(page.piece("Cotton tee").waitForExistence(timeout: .server), "the closet")
     page.button("Add a piece").tapAtRest()
     page.field("Paste a product link").tapAtRest()

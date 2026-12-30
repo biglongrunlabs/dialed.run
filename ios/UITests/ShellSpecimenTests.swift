@@ -33,7 +33,7 @@ final class ShellSpecimenTests: XCTestCase {
   @MainActor
   func testLoggingARunLeavesTheTabWhereItWas() {
     let page = launchShell()
-    page.tab("Closet").tapAtRest()
+    page.tab("Closet").choose()
     page.button("Log a run").tapAtRest()
     XCTAssertTrue(page.barButton("Cancel").waitForExistence(timeout: .change))
     page.barButton("Cancel").tapAtRest()

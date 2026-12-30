@@ -7,7 +7,7 @@ final class CallScreenTests: XCTestCase {
     _ scenario: String, _ theme: XCUIDevice.Appearance? = nil, size: String? = nil
   ) -> AppPage {
     let page = launchStubbed(scenario, on: "closet", theme, size: size)
-    page.tab("Call").tapAtRest()
+    page.tab("Call").choose()
     expect(page.screen("call"), "the Call")
     return page
   }
@@ -73,7 +73,7 @@ final class CallScreenTests: XCTestCase {
   func testAVerdictGivenFromTheFeedIsCountedOnceItsPageIsPutAway() {
     let page = openCall("callFirst")
     expect(page.heading("1 more verdict"), "the count")
-    page.tab("Feed").tapAtRest()
+    page.tab("Feed").choose()
     expect(page.piece("@dana_k"), "the first post")
     let more = page.button("Show more")
     XCTAssertTrue(page.reach(more), "Show more, in reach")
@@ -87,7 +87,7 @@ final class CallScreenTests: XCTestCase {
     XCTAssertTrue(page.reach(verdict), "the verdict, in reach")
     verdict.tapAtRest()
     page.closeTheWebsite()
-    page.tab("Call").tapAtRest()
+    page.tab("Call").choose()
     expect(page.heading("Wear this"), "the first Call")
   }
 

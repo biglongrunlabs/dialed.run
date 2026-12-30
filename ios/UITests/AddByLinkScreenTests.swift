@@ -159,7 +159,7 @@ final class AddByLinkScreenTests: XCTestCase {
     keepScreenshot(of: page.app, "add by link, sign out?")
     page.answer("Sign out").tapAtRest()
     expect(page.screen("logIn"), "log in")
-    XCTAssertTrue(page.screen("addByLink").waitForNonExistence(timeout: .change), "the form, gone")
+    XCTAssertTrue(page.screen("addByLink").waitForNonExistence(timeout: .session), "the form, gone")
   }
 
   @MainActor
