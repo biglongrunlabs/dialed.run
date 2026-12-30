@@ -452,7 +452,7 @@ The package layout is `06-repo.md`'s: a feature owns `ios/Packages/Features/<Fea
 - **Status:** open. **Cut:** ios-v1. **Phase:** P8.
 - **Goal:** Native onboarding (O1, O3, P2.5, P3), settings and account pages, theme, export request and account deletion; web-only rows open the browser.
 - **Depends on:** FEAT-02b (gates), FEAT-03b (closet writes, bulk paste for P2.5); the onboarding and account operations in `02-api.md` (API-12b, API-11b); PLAT-04 (Health permission in P3), PLAT-15 (location in O1).
-- **Steps that carry decisions:** P3 offers the Health permission first, and the Strava row opens the web; How you run is O1 as a settings page; the export request is native, the download is the web's; delete account reauthenticates (password, or Apple or Google for those accounts) and leads to Leaving; legal, open source, How it works, takedown, Connections and API tokens rows open the browser.
+- **Steps that carry decisions:** the theme (SYSTEM / LIGHT / DARK) sets `preferredColorScheme` at the window root and follows the account (DES-07 step 3), so `/v1` first needs the setting; P3 offers the Health permission first, and the Strava row opens the web; How you run is O1 as a settings page; the export request is native, the download is the web's; delete account reauthenticates (password, or Apple or Google for those accounts) and leads to Leaving; legal, open source, How it works, takedown, Connections and API tokens rows open the browser.
 - **Done when:** onboarding clears only after P3; each web-only row opens the ledger's path; a delete-account journey passes.
 - **Stop and ask:** the P3 ruling; location and Health purpose strings.
 

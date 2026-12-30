@@ -27,8 +27,7 @@ import { TotalsSwitch } from "./TotalsSwitch";
 
 /*
  * Its own file: the index route renders `Settings.tsx` under its own
- * `Page title`, and `one-h1-per-route` follows imports file by file, so
- * this titled `Page` there would count as a second h1.
+ * `Page title`, and each sub-page's is this one.
  */
 
 /**

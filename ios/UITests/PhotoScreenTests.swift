@@ -12,9 +12,9 @@ final class PhotoScreenTests: XCTestCase {
     XCTAssertTrue(page.button("Blur middle").isSelected, "the face's cell")
     keepScreenshot(of: page.app, "check the blur, a face")
     checkScreen(page.app, .addByLink, state: "check-the-blur-a-face")
-    page.button("Blur middle").tap()
+    page.button("Blur middle").tapAtRest()
     expect(page.text(containing: "Nothing is covered now."), "nothing is left")
-    page.button("Blur top-left").tap()
+    page.button("Blur top-left").tapAtRest()
     expect(page.text(containing: "You covered 1 area. Tap one to undo."), "the cell")
     keepScreenshot(of: page.app, "check the blur, a cell")
     checkScreen(page.app, .addByLink, state: "check-the-blur-a-cell")
@@ -68,15 +68,15 @@ final class PhotoScreenTests: XCTestCase {
   func testCloseAsksOnceTheBlurIsChanged() {
     let page = check(faces: "none")
     let use = page.button("Use this photo")
-    page.button("Blur top").tap()
+    page.button("Blur top").tapAtRest()
     page.scrollBackToClose()
     page.closeTopSheet()
     expect(page.heading("Discard this photo?"), "the question")
     keepScreenshot(of: page.app, "check the blur, leaving")
-    page.button("Keep editing").tap()
+    page.button("Keep editing").tapAtRest()
     XCTAssertNotNil(page.closeOfTheTopSheet(), "it stays")
     page.closeTopSheet()
-    page.button("Discard").tap()
+    page.button("Discard").tapAtRest()
     XCTAssertTrue(use.waitForNonExistence(timeout: .change), "it closes")
     XCTAssertTrue(page.button("Add a photo").exists, "the photo is dropped too")
   }
@@ -98,46 +98,46 @@ final class PhotoScreenTests: XCTestCase {
     XCTAssertTrue(page.button("Choose from Library").exists)
     keepScreenshot(of: page.app, "camera access off")
     page.scrollTheAlert(to: "Cancel")
-    page.button("Cancel").tap()
+    page.button("Cancel").tapAtRest()
     XCTAssertTrue(page.heading("Camera access is off").waitForNonExistence(timeout: .change))
   }
 
   @MainActor
   func testAUsedPhotoShowsOnTheFormAndComesOff() {
     let page = check(faces: "none")
-    page.button("Use this photo").tap()
+    page.button("Use this photo").tapAtRest()
     expect(page.button("Replace"), "the photo's own buttons")
-    page.button("Remove").tap()
+    page.button("Remove").tapAtRest()
     expect(page.button("Add a photo"), "none again")
   }
 
   @MainActor
   func testAPhotoThatDidNotGoUpLeavesThePieceSaved() {
     let page = check(in: "photoOffline", faces: "none")
-    page.button("Use this photo").tap()
+    page.button("Use this photo").tapAtRest()
     expect(page.button("Replace"), "the photo on the form")
-    page.button("Add to closet").tap()
+    page.button("Add to closet").tapAtRest()
     expect(page.text(containing: "Garment saved, photo didn't."), "what happened")
     XCTAssertTrue(page.text(containing: "Your connection dropped.").exists, "why")
     XCTAssertTrue(page.button("Try again").exists)
-    XCTAssertFalse(page.button("Add to closet").exists, "it is not added twice")
+    XCTAssertTrue(page.button("Add to closet").waitForNonExistence(timeout: .change), "it is not added twice")
     keepScreenshot(of: page.app, "photo owed")
     checkScreen(page.app, .addByLink, state: "photo-owed")
-    page.button("Done").tap()
+    page.button("Done").tapAtRest()
     XCTAssertTrue(page.screen("addByLink").waitForNonExistence(timeout: .change), "it closes")
   }
 
   @MainActor
   func testASessionThatEndsAsThePhotoIsSentLosesNone() {
     let page = check(in: "photoSessionEnds", faces: "none")
-    page.button("Use this photo").tap()
+    page.button("Use this photo").tapAtRest()
     expect(page.button("Replace"), "the photo on the form")
-    page.button("Add to closet").tap()
+    page.button("Add to closet").tapAtRest()
     expect(page.screen("logInAgain"), "log in, over the form")
     keepScreenshot(of: page.app, "photo, signed out")
-    page.secureField("Password").tap()
+    page.secureField("Password").tapAtRest()
     page.app.typeText("password")
-    page.button("Log in").tap()
+    page.button("Log in").tapAtRest()
     page.refuseTheOfferToSave()
     XCTAssertTrue(page.screen("addByLink").waitForNonExistence(timeout: .change), "the photo went too")
     expect(page.screen("closet"), "the closet")
@@ -146,25 +146,25 @@ final class PhotoScreenTests: XCTestCase {
   @MainActor
   func testWhileThePhotoIsSentItStaysAndCloseAsksNothing() {
     let page = check(in: "photoSending", faces: "none")
-    page.button("Use this photo").tap()
+    page.button("Use this photo").tapAtRest()
     expect(page.button("Replace"), "the photo on the form")
-    page.button("Add to closet").tap()
+    page.button("Add to closet").tapAtRest()
     XCTAssertTrue(page.button("Replace").waitForNonExistence(timeout: .change), "it cannot be replaced")
-    XCTAssertFalse(page.button("Remove").exists, "or taken off")
+    XCTAssertTrue(page.button("Remove").waitForNonExistence(timeout: .change), "or taken off")
     XCTAssertFalse(page.button("Add a photo").exists)
     XCTAssertTrue(page.image("Photo 1 of 1").exists, "it is still shown")
     keepScreenshot(of: page.app, "photo being sent")
     checkScreen(page.app, .addByLink, state: "photo-being-sent")
-    page.button("Close").tap()
+    page.button("Close").tapAtRest()
     XCTAssertTrue(page.screen("addByLink").waitForNonExistence(timeout: .change), "the piece is saved")
   }
 
   @MainActor
   func testAtTheDaysLimitThereIsNothingToTryAgain() {
     let page = check(in: "photoDayLimit", faces: "none")
-    page.button("Use this photo").tap()
+    page.button("Use this photo").tapAtRest()
     expect(page.button("Replace"), "the photo on the form")
-    page.button("Add to closet").tap()
+    page.button("Add to closet").tapAtRest()
     expect(page.text(containing: "That's 50 photos today."), "why")
     XCTAssertFalse(page.button("Try again").exists)
     XCTAssertFalse(page.text(containing: "Try again?").exists, "nothing would come of it")
@@ -192,10 +192,10 @@ final class PhotoScreenTests: XCTestCase {
       scenario, on: "closet", theme, size: size,
       arguments: ["-FakeCamera", camera, "-FakeFaces", faces, "-dialed.blurFaces", blur]
     )
-    page.button("Add a piece").tap()
-    page.field("Paste a product link").tap()
+    page.button("Add a piece").tapAtRest()
+    page.field("Paste a product link").tapAtRest()
     page.app.typeText("janji.com/rover")
-    page.button("Continue").tap()
+    page.button("Continue").tapAtRest()
     expect(page.button("Add a photo"), "the form")
     return page
   }
@@ -216,8 +216,8 @@ final class PhotoScreenTests: XCTestCase {
 
   @MainActor
   private func takePhoto(_ page: AppPage) {
-    page.button("Add a photo").tap()
+    page.button("Add a photo").tapAtRest()
     expect(page.button("Take Photo"), "the menu")
-    page.button("Take Photo").tap()
+    page.button("Take Photo").tapAtRest()
   }
 }

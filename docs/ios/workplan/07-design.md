@@ -15,8 +15,8 @@ and `09-order.md` holds the order the packages run in.
 | DES-04  | Shared T1 parser (web side)                              | done    | –         | –     |
 | DES-05  | Design contract generator and drift tests                | done    | –         | –     |
 | DES-06  | Typography and fonts                                     | done    | –         | –     |
-| DES-07  | Colour roles, grounds and theme                          | open    | `friends` | P4    |
-| DES-08  | Icons: path parser, `Icon` view, template images         | open    | `friends` | P4    |
+| DES-07  | Colour roles, grounds and theme                          | done    | –         | –     |
+| DES-08  | Icons: path parser, `Icon` view, template images         | done    | –         | –     |
 | DES-09  | Motion and haptics                                       | done    | –         | –     |
 | DES-10  | iOS design lint pack                                     | open    | `friends` | P4    |
 | DES-11  | Core content primitives and the announcement measurement | open    | `friends` | P4    |
@@ -339,7 +339,8 @@ DialedDesignCoreTests` passes on macOS.
 
 ### DES-07 Colour roles, grounds and theme
 
-- **Status:** open. **Cut:** `friends`. **Phase:** P4.
+- **Status:** done, but for step 3, which is FEAT-09b's: `/v1` has no theme setting
+  yet, so the app follows the phone. **Cut:** `friends`. **Phase:** P4.
 - **Goal:** a `Role` resolver over `(colorScheme, Ground)`, the `.ground(_:)` modifier, theme
   preference plumbing, colour assets, and the contrast test in Swift.
 - **Paths (new):** `DialedDesignCore/Palette.swift`, `Ground.swift` (pure);
@@ -361,7 +362,7 @@ DialedDesignCoreTests` passes on macOS.
 
 ### DES-08 Icons: path parser, `Icon` view, template images
 
-- **Status:** open. **Cut:** `friends`. **Phase:** P4.
+- **Status:** done. The owner reviewed the tab bar on 2026-12-25; a new Call glyph is #2306.
 - **Goal:** every glyph in `design/icons.js` renders from its path data with stroke by size;
   system slots get template images.
 - **Paths (new):** `DialedDesignCore/Icons/PathParser.swift`; `DialedDesignSystem/Icon.swift`;

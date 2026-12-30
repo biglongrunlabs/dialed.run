@@ -33,10 +33,10 @@ final class ShellSpecimenTests: XCTestCase {
   @MainActor
   func testLoggingARunLeavesTheTabWhereItWas() {
     let page = launchShell()
-    page.tab("Closet").tap()
-    page.button("Log a run").tap()
+    page.tab("Closet").choose()
+    page.button("Log a run").tapAtRest()
     XCTAssertTrue(page.barButton("Cancel").waitForExistence(timeout: .change))
-    page.barButton("Cancel").tap()
+    page.barButton("Cancel").tapAtRest()
     XCTAssertTrue(page.tab("Closet").waitForExistence(timeout: .change))
     XCTAssertTrue(page.tab("Closet").isSelected)
   }
@@ -44,7 +44,7 @@ final class ShellSpecimenTests: XCTestCase {
   @MainActor
   func testAPushedScreenHasTheSystemsTitleAndBack() {
     let page = launchShell()
-    page.button("A pushed screen").tap()
+    page.button("A pushed screen").tapAtRest()
     XCTAssertTrue(page.barTitle("Run").waitForExistence(timeout: .change))
     XCTAssertTrue(page.tab("Feed").exists)
   }
@@ -55,12 +55,12 @@ final class ShellSpecimenTests: XCTestCase {
   func testNothingShowsBehindAPushedScreensTitle() {
     for theme in [XCUIDevice.Appearance.light, .dark] {
       let page = launchShell(theme)
-      page.button("A pushed screen").tap()
+      page.button("A pushed screen").tapAtRest()
       let block = page.text("Under the bar")
       XCTAssertTrue(block.waitForExistence(timeout: .change))
+      let start = block.frameAtRest().minY
       let title = page.barTitleText("Run")
       let atRest = title.screenshot().pngRepresentation
-      let start = block.frame.minY
       page.drag(block, by: -120)
       keepScreenshot(of: page.app, "pushed, scrolled \(theme == .dark ? "dark" : "light")")
       XCTAssertLessThan(block.frame.minY, start - 60)

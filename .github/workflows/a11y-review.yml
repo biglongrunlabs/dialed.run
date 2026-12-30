@@ -1,9 +1,10 @@
 name: Transcript review
 
 # Plan 161, step 5 (docs/designs/161-a11y-coverage.md §5). When a PR
-# changes what a screen reader says (e2e/transcripts/, step 4's snapshots),
-# Claude reads the diff against the accessibility contract and posts one
-# advisory comment. Two jobs, as in dependabot-pr.yml:
+# changes what a screen reader says (e2e/transcripts/, step 4's snapshots,
+# and the iOS app's, ios/UITests/Transcripts/), Claude reads the diff against
+# the accessibility contract and posts one advisory comment. Two jobs, as in
+# dependabot-pr.yml:
 #
 #   review  computes the diff (no model), then Claude reads it with
 #           read-only tools behind a fenced network and returns structured
@@ -28,6 +29,7 @@ on:
   pull_request:
     paths:
       - "e2e/transcripts/**"
+      - "ios/UITests/Transcripts/**"
 
 permissions: {}
 
@@ -95,7 +97,7 @@ jobs:
             echo "reviewed=false" >>"$GITHUB_OUTPUT"
             exit 0
           fi
-          git diff --unified=6 "$BASE"...HEAD -- e2e/transcripts >"$RUNNER_TEMP/transcripts.diff"
+          git diff --unified=6 "$BASE"...HEAD -- e2e/transcripts ios/UITests/Transcripts >"$RUNNER_TEMP/transcripts.diff"
           if [ ! -s "$RUNNER_TEMP/transcripts.diff" ]; then
             echo "reviewed=false" >>"$GITHUB_OUTPUT"
             exit 0
@@ -187,9 +189,10 @@ jobs:
             --json-schema '{"type":"object","additionalProperties":false,"required":["summary","findings"],"properties":{"summary":{"type":"string","maxLength":1500},"findings":{"type":"array","maxItems":30,"items":{"type":"object","additionalProperties":false,"required":["transcript","said","problem","suggestion"],"properties":{"transcript":{"type":"string","maxLength":300},"said":{"type":"string","maxLength":300},"problem":{"type":"string","maxLength":500},"suggestion":{"type":"string","maxLength":500}}}}}}'
           prompt: |
             This pull request changes what a screen reader announces in the
-            dialed.run web app. Read .claude/skills/a11y-judgment/SKILL.md
-            and follow its section "Review a PR's transcript diff". The
-            diff against the base branch is in ./transcripts.diff.
+            dialed.run web app or its iOS app. Read
+            .claude/skills/a11y-judgment/SKILL.md and follow its section
+            "Review a PR's transcript diff". The diff against the base
+            branch is in ./transcripts.diff.
 
             Return its findings in this run's output schema: `transcript`
             is the first screen's path, `said` the phrase as heard,

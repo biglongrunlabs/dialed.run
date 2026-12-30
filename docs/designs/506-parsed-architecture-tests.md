@@ -41,7 +41,7 @@ code around it would be the same. It would also be a new dependency.
 | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
 | **Parse: who names or imports what**          | `api-thrown`, `client-bundle`, `d1-access`, `one-link-rule`, `one-owner-rules`, `password-change-is-server-side`, `request-gates`, `runner-purges`, `seed-server-stays-out`, `static-bucket`, `system-account`; in Node already: `fetch-sinks`, `side-effect-imports`, `weather-rows`, `lint-tests-outside-stryker` | **done**, bar `d1-access`            |
 | **Parse: what a server function's body does** | `api-parity`, `ops-are-shared`, `post-functions-take-input`, `server-functions-are-glue`, `server-functions-declare-method`, `terms-exempt`, `verification-class`                                                                                                                                                   | **done**                             |
-| **Parse: routes and markup**                  | `bell-routes`, `failure-path-is-static`, `forms-use-primitives`, `no-disabled-attribute`, `one-h1-per-route`, `open-source-route`, `routes-stamp-hydration`, `signed-in-routes`, `targets-and-focus`                                                                                                                | on `jsx-tree.ts`                     |
+| **Parse: routes and markup**                  | `bell-routes`, `failure-path-is-static`, `forms-use-primitives`, `no-disabled-attribute`, `one-h1-per-route`, `open-source-route`, `routes-stamp-hydration`, `signed-in-routes`, `targets-and-focus`                                                                                                                | **done**                             |
 | **Parse: one statement's shape**              | `daily-upkeep`, `email-link-landings`, `hold-moves-one-way`, `server-fn-request-check`                                                                                                                                                                                                                              | last                                 |
 | **Stay: class names**                         | `accent-ink`, `measures`, `opacity-encodes-nothing`, `palette-only`                                                                                                                                                                                                                                                 | the rule is about a word in a string |
 | **Stay: words, comments, generated code**     | `annotations-are-not-copy`, `audience-only`, `contact-addresses`, `fallow-ignore-has-reason`, `route-tree-registration`, `server-fn-path-reader`, `sign-up-placement`                                                                                                                                               | the rule is about text               |
@@ -123,6 +123,45 @@ that asks it.
 
 **Not read, as before:** a route that only answers a request (`.ts`) is outside
 the glue rule. One of the twelve has an `if`: the closet photo's 401.
+
+## Group 3: routes and markup
+
+Nine tests. `routes.ts` reads each page route's options, and `drawing.ts` follows
+what a component draws, one state at a time. `drawing.ts` is
+`one-h1-per-component`'s own reader, moved out so three tests share it.
+
+| converted                | what the old test missed, and the new one catches                                               |
+| ------------------------ | ----------------------------------------------------------------------------------------------- |
+| `bell-routes`            | a bell built in the page while its loader's goes unused; a page handed the bell by another name |
+| `signed-in-routes`       | a check whose answer is caught or not waited for                                                |
+| `open-source-route`      | the page wired as something other than the route's `component`                                  |
+| `one-h1-per-route`       | a heading in one state and none in another; the same headed component twice                     |
+| `routes-stamp-hydration` | a state with no shell; a shell only an unused component wears                                   |
+| `forms-use-primitives`   | a bare form in a file that wires another, or that calls the hook and never uses it              |
+| `no-disabled-attribute`  | `["disabled"]`, `{disabled}`, `setAttribute("disabled", …)`                                     |
+| `failure-path-is-static` | anything written between `PendingLabel` and the next exported component                         |
+| `targets-and-focus`      | a target in one state of two, `event.target` read as the class, a label round what it is handed |
+
+**`outline-none` was never checked.** The old case asked whether an array held
+the exact text `"outline-none"`, which no source does. Read properly, `src/` has
+one: the API tokens list, which takes focus after a revoke. It hides nothing,
+because the ring's rule is unlayered and beats a utility, so the test names it
+as the one exception and refuses any other.
+
+**Two lists are gone.** A shell is any component that calls `useHydrated`, and
+`NoRunnerHere` needs no exception now that each state is read alone.
+
+**A gate is given the session itself.** `viewerContext` takes `getSession` and
+`requireSignedIn` takes `await getSession()`, with nothing round either;
+`requireSession` takes the location alone.
+
+**A variable counts where it is read.** Markup in a variable is drawn by the
+states that read it, and either side of `??` or `||` is one or the other. A
+heading or a shell in a `let`, a pattern or a pushed list throws, because the
+code doesn't say where it is drawn. `src/` has none.
+
+**No longer refused:** a screen with one `<h1>` in each of two states that never
+show together. The per-component test already allowed it (#1364).
 
 ## Leaving the Workers runtime
 

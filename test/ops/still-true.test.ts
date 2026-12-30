@@ -383,6 +383,23 @@ describe("the export-ready email (#1419)", () => {
     );
   });
 
+  it("is dropped once its account's purge has begun, and not before", async () => {
+    const { userId } = await seedUser();
+    await exportOf(userId, { status: "ready", expiresAt: NOW + 1 });
+    await db
+      .insert(accountDeletions)
+      .values({ userId, requestedAt: NOW, purgeAfter: NOW });
+    const email = owed({ to: { userId }, template: READY });
+    expect(await doesHoldNow(email)).toBe(true);
+
+    await db
+      .update(accountDeletions)
+      .set({ purgeStartedAt: NOW })
+      .where(eq(accountDeletions.userId, userId));
+
+    expect(await doesHoldNow(email)).toBe(false);
+  });
+
   it("is dropped from the second its export runs out", async () => {
     const { userId } = await seedUser();
     await exportOf(userId, { status: "ready", expiresAt: NOW });

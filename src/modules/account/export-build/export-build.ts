@@ -33,6 +33,7 @@ import {
 import { captureException } from "../../ops/sentry";
 import { settleOwedEmail } from "../../ops/owed-email";
 import { exportKeyFor, failExport, IN_FLIGHT } from "../data";
+import { purgeNotBegun } from "./purge-not-begun";
 import { exportData } from "./export";
 import {
   exportFiles,
@@ -310,7 +311,7 @@ export async function buildExport(
         readyAt: now,
         expiresAt: now + EXPORT_LINK_TTL_S,
       })
-      .where(mine("building"))
+      .where(sql`${mine("building")} and ${purgeNotBegun(userId)}`)
       .returning({ id: dataExports.id }),
     outboxInsertWhere(
       db,
@@ -320,9 +321,10 @@ export async function buildExport(
     ),
   ]);
   if (readied.length === 0) {
-    // The claim was taken over, or the row failed or went while this
-    // built: another build owns the export now, or nobody does. Nothing
-    // was owed; what this build wrote is its own to remove.
+    // The claim was taken over, the row failed or went while this built, or
+    // the account's purge began: another build owns the export now, or
+    // nobody does. Nothing was owed; what this build wrote is its own to
+    // remove.
     await deps.imports.delete(key);
     return;
   }
