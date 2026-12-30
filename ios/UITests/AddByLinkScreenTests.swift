@@ -59,7 +59,7 @@ final class AddByLinkScreenTests: XCTestCase {
     let field = page.field("Model / name")
     try bring(field, to: 240, on: page)
     XCTAssertEqual(field.value as? String, "Waiting for the page")
-    let sameWords = page.app.staticTexts.matching(identifier: "Waiting for the page").allElementsBoundByIndex
+    let sameWords = page.texts("Waiting for the page")
     XCTAssertFalse(sameWords.contains { $0.frame.intersects(field.frame) }, "a second text that says it")
     XCTAssertEqual(
       field.frame.height, page.button("Layer").frame.height, accuracy: 1, "as high as the menu under it"
