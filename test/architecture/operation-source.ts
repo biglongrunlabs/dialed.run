@@ -6,7 +6,7 @@
 import ts from "typescript";
 
 import { pickNodes } from "../../scripts/diagrams/syntax";
-import { textOf, valueOf } from "./server-functions";
+import { nameOfMember, textOf, valueOf } from "./server-functions";
 import {
   answersOf,
   declarationOf,
@@ -42,31 +42,62 @@ export function operationRowsIn(tree: SourceTree): ReadonlyMap<string, Found> {
   );
 }
 
+const UNREAD = "unread";
+
 /**
- * The gate a row's code names: its own `gate`, or that of a helper spread
- * into it (`...ownRead()`), followed to what the helper answers.
+The one gate a list of places gives: none, or `unread` when more than one
+does.
+*/
+function onlyOf(gates: readonly (string | undefined)[]): string | undefined {
+  const given = gates.filter((gate) => gate !== undefined);
+  return given.length > 1 ? UNREAD : given[0];
+}
+
+/**
+What a helper's answers all say; `unread` when they differ or there are none.
+*/
+function agreedOf(gates: readonly (string | undefined)[]): string | undefined {
+  return new Set(gates).size === 1 ? gates[0] : UNREAD;
+}
+
+/**
+ * The gate an object's code gives: its own `gate`, or that of a helper
+ * spread into it (`...ownRead()`), followed to what the helper answers.
+ * Undefined when it gives none.
+ *
+ * The last of two places wins when it runs, so a gate is read only where
+ * exactly one place gives it. Anything this can't follow could hold a gate,
+ * so it is `unread`, which is less than any gate a function asks.
  */
-function gateOf(tree: SourceTree, { file, node }: Found): string | undefined {
+function gateOf(
+  tree: SourceTree,
+  { file, node }: Found,
+  seen: ReadonlySet<ts.Node> = new Set(),
+): string | undefined {
+  if (seen.has(node)) return UNREAD;
+  const within = (part: ts.Node, home = file) =>
+    gateOf(tree, { file: home, node: part }, new Set([...seen, node]));
   const written = ts.isExpression(node) ? unwrapped(node) : node;
-  const parts = (nodes: readonly ts.Node[], home = file) =>
-    nodes
-      .map((part) => gateOf(tree, { file: home, node: part }))
-      .find((gate) => gate !== undefined);
-  if (ts.isFunctionLike(written)) return parts(answersOf(written));
+  if (ts.isFunctionLike(written)) {
+    return agreedOf(answersOf(written).map((answer) => within(answer)));
+  }
   if (ts.isObjectLiteralExpression(written)) {
-    const spread = written.properties.filter((member) =>
-      ts.isSpreadAssignment(member),
-    );
-    return (
-      textOf(valueOf(written, "gate")) ??
-      parts(spread.map(({ expression }) => expression))
+    return onlyOf(
+      written.properties.map((member) => {
+        if (ts.isSpreadAssignment(member)) return within(member.expression);
+        if (ts.isComputedPropertyName(member.name)) return UNREAD;
+        if (nameOfMember(member) !== "gate") return;
+        return ts.isPropertyAssignment(member)
+          ? (textOf(member.initializer) ?? UNREAD)
+          : UNREAD;
+      }),
     );
   }
   if (!ts.isCallExpression(written) || !ts.isIdentifier(written.expression)) {
-    return undefined;
+    return UNREAD;
   }
   const helper = declarationOf(tree, file, written.expression.text);
-  return helper === undefined ? undefined : parts([helper.node], helper.file);
+  return helper === undefined ? UNREAD : within(helper.node, helper.file);
 }
 
 /**
@@ -78,7 +109,7 @@ export function sessionGatesIn(tree: SourceTree): Record<string, string> {
       ts.isCallExpression(node) &&
       lastNameOf(node.expression) === "sessionOperation" &&
       node.arguments[0] !== undefined
-        ? [[id, gateOf(tree, { file, node: node.arguments[0] }) ?? "unread"]]
+        ? [[id, gateOf(tree, { file, node: node.arguments[0] }) ?? UNREAD]]
         : [],
     ),
   );

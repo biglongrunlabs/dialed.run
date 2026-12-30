@@ -594,13 +594,23 @@ function codeOf(source: string): Code {
 
 describe("an operation's row, read from its source", () => {
   const ROWS = `
-import { ownRead } from "./operations";
+import {
+  agreed, either, noInput, ownRead, round, sometimes, strong, weak,
+} from "./operations";
 export function operationRows() {
   return [
     openOperation({ id: "meta", run: metaRun }),
     sessionOperation({ id: "own", gate: "requireUserId", run: ownRun }),
     sessionOperation({ id: "read", ...ownRead(), run: readRun }),
     sessionOperation({ id: "leaving", ...leaving, run: leavingRun }),
+    sessionOperation({ id: "last", ...strong(), ...weak() }),
+    sessionOperation({ id: "either", ...either() }),
+    sessionOperation({ id: "held", ...strong(), gate: heldInAVariable }),
+    sessionOperation({ id: "short", ...strong(), gate }),
+    sessionOperation({ id: "sometimes", ...sometimes() }),
+    sessionOperation({ id: "beside", ...strong(), ...unknown }),
+    sessionOperation({ id: "round", ...round() }),
+    sessionOperation({ id: "agreed", ...agreed(), ...noInput() }),
     // sessionOperation({ id: "gone", gate: "requireUserId" }),
   ];
 }
@@ -610,6 +620,22 @@ export function signedInRead(params) {
   return { method: "GET", gate: "requireUserIdBeforeTerms", params } as const;
 }
 export function ownRead() { return signedInRead({}); }
+export function noInput() { return { params: {} }; }
+export function strong() { return { gate: "verifiedUserId" }; }
+export function weak() { return { gate: "requireUserIdWhileLeaving" }; }
+export function either(a) {
+  if (a) return { gate: "verifiedUserId" };
+  return { gate: "requireUserIdWhileLeaving" };
+}
+export function sometimes(a) {
+  if (a) return { gate: "verifiedUserId" };
+  return {};
+}
+export function agreed(a) {
+  if (a) return strong();
+  return { gate: "verifiedUserId" };
+}
+export function round() { return round(); }
 `;
   const rows = new SourceTree({
     "src/modules/api/operation-rows.ts": ROWS,
@@ -622,6 +648,14 @@ export function ownRead() { return signedInRead({}); }
       "own",
       "read",
       "leaving",
+      "last",
+      "either",
+      "held",
+      "short",
+      "sometimes",
+      "beside",
+      "round",
+      "agreed",
     ]);
   });
 
@@ -630,6 +664,15 @@ export function ownRead() { return signedInRead({}); }
       own: "requireUserId",
       read: "requireUserIdBeforeTerms",
       leaving: "unread",
+      // More than one place gives it, or a helper's answers differ.
+      last: "unread",
+      either: "unread",
+      held: "unread",
+      short: "unread",
+      sometimes: "unread",
+      beside: "unread",
+      round: "unread",
+      agreed: "verifiedUserId",
     });
   });
 });

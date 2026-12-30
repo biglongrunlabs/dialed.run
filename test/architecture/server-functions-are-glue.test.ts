@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 
 import strykerParsed from "../../stryker.conf.json";
-import strykerConfig from "../../stryker.conf.json?raw";
 import { isExcluded, isRoute, negations, ratchetGlob } from "./ratchet-glob";
 import { repoPath } from "./source-text";
 
@@ -104,6 +103,16 @@ function isInTheRatchet(path: string): boolean {
   return positives.some((glob) => ratchetGlob(glob).test(path));
 }
 
+/**
+Each of `paths` the ratchet covers and no exclusion takes out.
+*/
+function stillRatcheted(
+  paths: readonly string[],
+  isLeftOut: (path: string) => boolean,
+): string[] {
+  return paths.filter((path) => isInTheRatchet(path) && !isLeftOut(path));
+}
+
 describe("the mutate exclusions and the untestable files are the same set", () => {
   it("finds some", () => {
     // A detector that matches nothing passes every assertion below it.
@@ -167,24 +176,22 @@ describe("the mutate exclusions and the untestable files are the same set", () =
   });
 
   it("excludes every untestable file inside a ratcheted scope", () => {
-    // A scope entry names its module; anything untestable under a module
-    // that has been paid down has to be named in that entry, or the shard
-    // fails on mutants nothing can kill.
-    const ratchetedModules = Array.from(
-      strykerConfig.matchAll(/"(src\/modules\/([\w-]+))\/\*\*/g),
-      (match) => match[1] ?? "",
-    );
+    // Anything untestable that a scope entry covers has to be named by a
+    // negation, or the shard fails on mutants nothing can kill.
+    expect(stillRatcheted(untestable, isExcluded)).toStrictEqual([]);
+  });
 
-    for (const modulePath of ratchetedModules) {
-      const inScope = untestable.filter((path) =>
-        path.startsWith(`${modulePath}/`),
-      );
-      for (const path of inScope) {
-        expect(isExcluded(path), `${path} is untestable and not excluded`).toBe(
-          true,
-        );
-      }
-    }
+  it("asks that of every module, however its entry is written", () => {
+    // Some entries take a module whole; account's, ops' and runs' name its
+    // folders and files one by one.
+    const covered = [
+      "src/modules/feed/functions.ts",
+      "src/modules/account/ops/quiet.ts",
+      "src/modules/ops/outbox/quiet.ts",
+      "src/modules/runs/writes/quiet.ts",
+    ];
+    expect(stillRatcheted(covered, () => false)).toStrictEqual(covered);
+    expect(stillRatcheted(covered, () => true)).toStrictEqual([]);
   });
 
   it("names one route per route negation, so a glob there excludes no more than a path would", () => {
