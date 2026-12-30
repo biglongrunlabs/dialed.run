@@ -479,14 +479,11 @@ async function didDeleteEveryRun(
     if (last === undefined) return true;
     budget.left -= page.length;
     await deps.forgetBands(page.map((run) => run.id));
-    await deleteRunsThrough(
-      deps.core,
-      userId,
-      last.id,
-      deps.report,
-      purgeNothing,
-      heldBy(userId),
-    );
+    await deleteRunsThrough(deps.core, userId, last.id, {
+      report: deps.report,
+      purge: purgeNothing,
+      held: heldBy(userId),
+    });
   }
   return false;
 }

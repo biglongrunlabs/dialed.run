@@ -14,6 +14,7 @@ export {
   checkOutboxBacklog,
   drainOutbox,
   outboxInsert,
+  outboxInsertEach,
   outboxInsertWhere,
   oweFastPathed,
   oweOutbox,

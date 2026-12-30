@@ -60,7 +60,6 @@ import {
   claimedPurpose,
   emailLinkSpend,
   emailLinkWrite,
-  issueEmailLink,
   readEmailLink,
   type ConfirmPurpose,
   type ReadLink,
@@ -80,19 +79,29 @@ interface Account {
 
 /**
  * Send this runner a fresh link for the address they signed up with. The
- * previous link, if any, stops working.
+ * previous link, if any, stops working. A confirm link is written only for an
+ * account that still needs one, as the write runs: any other has no link
+ * written, and no email.
  */
 async function sendConfirmLink(
-  db: Db,
+  db: PrimaryCoreDb,
   account: Account,
   deps: EmailDeps,
   receipt: EmailReceipt<"verify_email">,
 ): Promise<void> {
-  const token = await issueEmailLink(db, {
+  const unconfirmed = and(
+    eq(user.id, account.id),
+    eq(user.email, account.email),
+    eq(user.emailVerified, false),
+  );
+  const { token, write } = await emailLinkWrite(db, {
     userId: account.id,
     purpose: "verify",
     email: account.email,
+    heldTo: sql`EXISTS (SELECT 1 FROM ${user} WHERE ${unconfirmed})`,
   });
+  const written = await runGuarded(db, guarded(db, write, "still-unconfirmed"));
+  if (!written.ok) return;
   await deliverEmail(
     receipt,
     db,
@@ -128,7 +137,7 @@ export interface Background {
 }
 
 async function sendConfirmationTo(
-  db: Db,
+  db: PrimaryCoreDb,
   email: string,
   deps: EmailDeps,
   receipt: EmailReceipt<"verify_email" | "existing_account">,
@@ -156,7 +165,7 @@ async function sendConfirmationTo(
  * reported here or nowhere.
  */
 async function sendReported(
-  db: Db,
+  db: PrimaryCoreDb,
   email: string,
   deps: EmailDeps,
   report: Report,
@@ -192,7 +201,7 @@ export interface ResendVisitor {
  * as one with no account, and counted against nothing but the visitor.
  */
 export async function resendConfirmation(
-  db: Db,
+  db: PrimaryCoreDb,
   input: Readonly<{ email: string; visitor: ResendVisitor }>,
   deps: EmailDeps,
   background: Background,
@@ -255,7 +264,7 @@ async function tokensOrNone(
 }
 
 export function authMail(
-  db: Db,
+  db: PrimaryCoreDb,
   deps: () => EmailDeps,
   report: Report,
   stillWorking: StillWorkingRead,
@@ -402,16 +411,32 @@ type Standing =
   | { readonly landing: Landing }
   | { readonly link: ReadLink<ConfirmPurpose>; readonly current: string };
 
+/**
+The landing of a link that ran out or was replaced, by what it says it is for.
+*/
+function ranOutLanding(token: unknown): Landing {
+  return claimedPurpose(token) === "change"
+    ? { state: "expired", purpose: "change" }
+    : EXPIRED;
+}
+
+/**
+ * Where a press lands whose spend missed: used, when another press of this
+ * link spent it, or run out, when a newer link replaced it or it was
+ * withdrawn, and this press confirmed nothing.
+ */
+async function missedLanding(db: Db, token: unknown): Promise<Landing> {
+  const link = await readEmailLink(db, token, CONFIRM_PURPOSES);
+  return link === undefined ? ranOutLanding(token) : USED;
+}
+
 async function linkStanding(
   db: Db,
   token: unknown,
   now: number,
 ): Promise<Standing> {
   const link = await readEmailLink(db, token, CONFIRM_PURPOSES);
-  const ranOut: Landing =
-    claimedPurpose(token) === "change"
-      ? { state: "expired", purpose: "change" }
-      : EXPIRED;
+  const ranOut = ranOutLanding(token);
   if (link === undefined) return { landing: ranOut };
   if (link.usedAt !== undefined) return { landing: USED };
   if (link.expiresAt <= now) return { landing: ranOut };
@@ -463,7 +488,8 @@ export async function readEmailLanding(
  * links.
  *
  * Of two tabs pressing one link, only the one whose spend lands acts; the
- * other hears it was used.
+ * other hears it was used. A press whose link was replaced or withdrawn on
+ * the way hears it ran out.
  */
 export async function confirmEmail(
   db: PrimaryCoreDb,
@@ -493,7 +519,7 @@ export async function confirmEmail(
         .where(eq(user.id, link.userId)),
       outboxInsert(db, productLink, now),
     ]);
-    return isSpent ? confirmed : USED;
+    return isSpent ? confirmed : missedLanding(db, token);
   }
 
   // Built for the batch that spends the link, which lands once.
@@ -534,7 +560,7 @@ export async function confirmEmail(
     db.delete(emailVerifications).where(openConfirm),
     outboxInsert(db, notice, now),
   ]);
-  if (!isSpent) return USED;
+  if (!isSpent) return missedLanding(db, token);
   await settleOwedEmail(db, notice, options.report);
   return confirmed;
 }
@@ -657,9 +683,8 @@ async function changeMail(
   }
   const link = await emailLinkWrite(
     db,
-    { userId, purpose: "change", email },
+    { userId, purpose: "change", email, heldTo },
     now,
-    heldTo,
   );
   return {
     write: link.write,
