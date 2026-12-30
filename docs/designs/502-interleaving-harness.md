@@ -55,6 +55,7 @@ does (#2471).
 | `review_queue`             | 7       | 4      | 196          | 36 s                  |
 | `held_take_downs`          | 4       | 2      | 28           | 20 s                  |
 | `copyright_holds`          | 7       | 3      | 141          | 28 s                  |
+| `moderation_actions`       | 7       | 2      | 98           | 23 s                  |
 
 Each after the first was chosen because #1595's fixes touched it and few
 functions write it. A writer here is a press or a job, so one function can be
@@ -64,11 +65,17 @@ two: a switch turned on and the same switch turned off.
 the one statement `screeningDeletes`. The runner's three deletes stand for it;
 deleting or replacing a garment's photo and the Desk's removals are not tried.
 
-The last two were named in #1595's comments. They share a kit, a hold and the
+`held_take_downs` and `copyright_holds` were named in #1595's comments. They share a kit, a hold and the
 daily sweep, in `held-material.ts`. A take-down of held material is hidden at
 once, and its delete is owed to the sweep, so `held_take_downs` is compared on
 what others see now and on what is left after the next day's sweep. A photo's
 own Remove is not tried: it is the same statement as the kit's.
+
+`moderation_actions` is written by four functions, but two are helpers that
+eight others call. A press stands for each kind of thing recorded: an account
+closed, reopened, kept or renamed, a kit removed, and one its runner took back.
+A garment's photo, removed or taken back, and the record of an outside report
+are not tried.
 
 ## What it found
 
@@ -116,6 +123,7 @@ it is now:
 | `held_take_downs`          | #1606: a second take-down of a kept subject records nothing         | 1                      |
 | `held_take_downs`          | #1605: a Remove takes down only what is still there                 | 2                      |
 | `copyright_holds`          | the sweep's restore claims only a hold still due                    | 2                      |
+| `moderation_actions`       | R-121: a rename that lost to another records nothing                | 2                      |
 
 **What it does not see.** With #1403 or #1408 undone it still passes. Those two
 hold a press to what its page showed, and a late press leaves just what one of
@@ -125,7 +133,8 @@ second copy of one reminder: undone, it passes here too. So
 above. Nor does `invite_codes`: each of its older fixes, undone, passes here.
 #1090, two imports of one activity, passes too. So do #1604 and the rule that a
 hold's end gives back nothing taken down since: undone, both orders change with
-the gap.
+the gap. The same goes for what holds a Keep, a Reopen or a closure to the
+account as its page showed it.
 
 ## The tables left
 
@@ -135,7 +144,6 @@ starts and the 0.11 s a combination that the first five after
 
 | table                 | functions | pairs | added test time, one worker |
 | --------------------- | --------- | ----- | --------------------------- |
-| `moderation_actions`  | 9         | 81    | 27 s                        |
 | `email_verifications` | 9         | 81    | 27 s                        |
 | `outfit_entries`      | 10        | 100   | 33 s                        |
 | `entry_photos`        | 11        | 121   | 40 s                        |
@@ -145,8 +153,7 @@ starts and the 0.11 s a combination that the first five after
 
 `entry_photos` was first counted as 8. Screening and Review write it through a
 table their caller names, which the registry's own search does not see.
-`moderation_actions` is written by four functions, but two are helpers with
-eight callers between them, so it is counted by caller. `user_profiles` is not worth
+`user_profiles` is not worth
 it: most of its pairs are of columns that have nothing to do with each other.
 
 ## Contract touches
@@ -158,7 +165,7 @@ run, while the writers' own tests kill those mutants.
 ## Test plan
 
 - `test/interleaving/interleave.test.ts` (worker): the harness.
-- The thirteen other tests in `test/interleaving/` (worker): a table each.
+- The fourteen other tests in `test/interleaving/` (worker): a table each.
 
 ## Issues
 
