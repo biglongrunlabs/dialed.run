@@ -7,6 +7,7 @@ import {
   lastNameOf,
   namesHolding,
   SourceTree,
+  treeOf,
   unwrapped,
 } from "./source-tree";
 import { chainFrom, type Link, methodOf, textWritesIn } from "./table-writes";
@@ -215,10 +216,11 @@ const TREE = appTree();
 
 describe("a takedown hold moves one way (D-246)", () => {
   it("reads the writes where the holds are kept", () => {
-    const home = writesIn(TREE).filter(
-      ({ file }) =>
-        file.fileName === "src/modules/safety/takedowns/copyright-holds.ts",
+    // Kept when a mutation run has rewritten it: its writes are still there.
+    const home = writesIn(
+      treeOf("src/modules/safety/takedowns/copyright-holds.ts", () => true),
     );
+    expect(TREE.naming(HOLDS).length).toBeGreaterThan(0);
     expect(home.filter(({ kind }) => kind === "update").length).toBeGreaterThan(
       5,
     );
@@ -262,6 +264,10 @@ describe("the one-way check", () => {
     [
       "a spread typed by a name, taken from what holds it",
       `interface Settle { readonly settledAt: number } interface Restore { readonly settle: Settle } function f(restore: Restore) { const { settle } = restore; return db.update(copyrightHolds).set({ status: "restored", ...settle }).where(due); }`,
+    ],
+    [
+      "a spread typed without a held column, under names in quotes",
+      `function f({ "settle": given }: { "settle": { "settledAt": number } }) { return db.update(copyrightHolds).set({ ...given }).where(due); }`,
     ],
     [
       "an insert that ignores a collision",
@@ -329,6 +335,16 @@ describe("the one-way check", () => {
     [
       "a spread typed with a held column",
       "function f(changes: { status: string }) { return db.update(copyrightHolds).set({ ...changes }).where(mine); }",
+      "...changes may carry a held column",
+    ],
+    [
+      "a spread typed with a held column in quotes",
+      `function f(changes: { "status": string }) { return db.update(copyrightHolds).set({ ...changes }).where(mine); }`,
+      "...changes may carry a held column",
+    ],
+    [
+      "a spread taken by a name in quotes, typed with a held column",
+      `function f({ "next": changes }: { "next": { status: string } }) { return db.update(copyrightHolds).set({ ...changes }).where(mine); }`,
       "...changes may carry a held column",
     ],
     [

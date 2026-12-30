@@ -7,6 +7,7 @@ import ts from "typescript";
 
 import { patternNames } from "../../scripts/build-on-call/bindings";
 import { pickNodes } from "../../scripts/diagrams/syntax";
+import { textOf } from "./source-tree";
 
 /**
 A type the file declares, or undefined.
@@ -29,7 +30,7 @@ function propTypes(props: ts.Node, name: string): ts.Node[] {
   const types: ts.Node[] = [];
   const visit = (node: ts.Node): void => {
     if (ts.isPropertySignature(node)) {
-      if (node.name.getText() === name) types.push(node.type ?? node);
+      if (textOf(node.name) === name) types.push(node.type ?? node);
       return;
     }
     const named = ts.isIdentifier(node) ? typeNamed(node) : undefined;
@@ -49,7 +50,9 @@ function propertyTaken(pattern: ts.BindingName, local: string): string {
   const element = ts.isObjectBindingPattern(pattern)
     ? pattern.elements.find(({ name }) => name.getText() === local)
     : undefined;
-  return element?.propertyName?.getText() ?? local;
+  return element?.propertyName === undefined
+    ? local
+    : textOf(element.propertyName);
 }
 
 /**
@@ -123,7 +126,7 @@ export function typesOf(name: ts.Identifier): ts.Node[] {
     ts.isIdentifier(initializer)
       ? typesOf(initializer)
       : [type].filter((one) => one !== undefined);
-  const property = declared.propertyName?.getText() ?? name.text;
+  const property = textOf(declared.propertyName ?? name);
   return types.flatMap((one) => propTypes(one, property));
 }
 
@@ -160,7 +163,7 @@ export function memberNamesOf(type: ts.Node): string[] | undefined {
   const names = written.members.map(({ name }) =>
     name === undefined || ts.isComputedPropertyName(name)
       ? undefined
-      : name.getText(),
+      : textOf(name),
   );
   return names.every((name) => name !== undefined) ? names : undefined;
 }

@@ -233,7 +233,10 @@ export interface MemberRead {
   readonly of: string | undefined;
 }
 
-function textOf(name: ts.PropertyName | ts.BindingName): string {
+/**
+A name as it reads, without the quotes it may be written in.
+*/
+export function textOf(name: ts.PropertyName | ts.BindingName): string {
   return ts.isIdentifier(name) || ts.isStringLiteralLike(name)
     ? name.text
     : name.getText();

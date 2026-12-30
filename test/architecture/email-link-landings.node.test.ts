@@ -20,7 +20,8 @@ import { lastNameOf, SourceTree, treeOf, unwrapped } from "./source-tree";
  * its query or its first `${…}`, so `/kit/${id}` is `/kit/`.
  *
  * An origin is anything whose name ends in one (`mail.origin`,
- * `PUBLIC_ORIGIN`, `origin()`), and a constant that holds one.
+ * `PUBLIC_ORIGIN`, `origin()`), whatever it holds, and a name that holds
+ * one.
  */
 
 /**
@@ -88,11 +89,62 @@ const ELSEWHERE: ReadonlySet<string> = new Set([
   "productionPhotosOrigin",
 ]);
 
-function isOrigin(written: ts.Expression): boolean {
-  const held = heldBy(written);
-  const read = ts.isCallExpression(held) ? held.expression : held;
+/**
+Whether a mutation run chose this branch for a mutant, not for the code.
+*/
+function isChoosingMutant(
+  node: ts.Node | undefined,
+): node is ts.ConditionalExpression {
+  return (
+    node !== undefined &&
+    ts.isConditionalExpression(node) &&
+    ts.isCallExpression(node.condition) &&
+    lastNameOf(node.condition.expression)?.startsWith("stryMutAct_") === true
+  );
+}
+
+function isJoinedBy(
+  node: ts.Node,
+  token: ts.SyntaxKind.CommaToken | ts.SyntaxKind.PlusToken,
+): node is ts.BinaryExpression {
+  return ts.isBinaryExpression(node) && node.operatorToken.kind === token;
+}
+
+/**
+The code as it was written, behind the mutants a mutation run puts first:
+`mutant() ? changed : (covered(), code)`.
+*/
+function asWritten(written: ts.Expression): ts.Expression {
+  let value = unwrapped(written);
+  for (;;) {
+    if (isChoosingMutant(value)) value = unwrapped(value.whenFalse);
+    else if (isJoinedBy(value, ts.SyntaxKind.CommaToken)) {
+      value = unwrapped(value.right);
+    } else return value;
+  }
+}
+
+/**
+Whether a node is in a mutant, a changed copy of code read beside it.
+*/
+function isInMutant(node: ts.Node): boolean {
+  return (
+    ts.findAncestor(
+      node,
+      (at) => isChoosingMutant(at.parent) && at.parent.whenTrue === at,
+    ) !== undefined
+  );
+}
+
+function isNamedOrigin(written: ts.Expression): boolean {
+  const read = ts.isCallExpression(written) ? written.expression : written;
   const name = lastNameOf(read) ?? "";
   return /origin$/iu.test(name) && !ELSEWHERE.has(name);
+}
+
+function isOrigin(expression: ts.Expression): boolean {
+  const written = asWritten(expression);
+  return isNamedOrigin(written) || isNamedOrigin(asWritten(heldBy(written)));
 }
 
 /**
@@ -104,7 +156,7 @@ type Piece = string | ts.Expression;
 The pieces a value is joined from, by a template or by `+`.
 */
 function piecesOf(written: ts.Expression): Piece[] {
-  const value = unwrapped(written);
+  const value = asWritten(written);
   if (ts.isStringLiteralLike(value)) return [value.text];
   if (ts.isTemplateExpression(value)) {
     return [
@@ -115,8 +167,7 @@ function piecesOf(written: ts.Expression): Piece[] {
       ]),
     ];
   }
-  return ts.isBinaryExpression(value) &&
-    value.operatorToken.kind === ts.SyntaxKind.PlusToken
+  return isJoinedBy(value, ts.SyntaxKind.PlusToken)
     ? [...piecesOf(value.left), ...piecesOf(value.right)]
     : [value];
 }
@@ -126,10 +177,11 @@ Whether a value is one part of a longer one, which is read whole.
 */
 function isPart(value: ts.Expression): boolean {
   const { parent } = value;
-  return ts.isParenthesizedExpression(parent)
-    ? isPart(parent)
-    : ts.isBinaryExpression(parent) &&
-        parent.operatorToken.kind === ts.SyntaxKind.PlusToken;
+  const isWhole =
+    ts.isParenthesizedExpression(parent) ||
+    isChoosingMutant(parent) ||
+    isJoinedBy(parent, ts.SyntaxKind.CommaToken);
+  return isWhole ? isPart(parent) : isJoinedBy(parent, ts.SyntaxKind.PlusToken);
 }
 
 /**
@@ -171,7 +223,9 @@ function builtIn(tree: SourceTree): Built[] {
   return [...files].flatMap((file) =>
     pickNodes(file, (node): (string | undefined)[] | undefined => {
       const isJoined =
-        ts.isTemplateExpression(node) || ts.isBinaryExpression(node);
+        ts.isTemplateExpression(node) ||
+        isJoinedBy(node, ts.SyntaxKind.PlusToken);
+      if (isInMutant(node)) return undefined;
       if (isJoined) return isPart(node) ? undefined : pathsOn(node);
       if (!ts.isNewExpression(node) || lastNameOf(node.expression) !== "URL") {
         return undefined;
@@ -238,6 +292,40 @@ function pathsBuiltBy(code: string): (string | undefined)[] {
   return builtIn(new SourceTree({ "src/a.ts": code })).map(({ path }) => path);
 }
 
+/**
+What a mutation run writes for `code`: a mutant of it, or the code itself.
+*/
+function mutated(code: string, mutant: string): string {
+  return `(stryMutAct_9fa48("0") ? ${mutant} : (stryCov_9fa48("0"), ${code}))`;
+}
+
+describe("a file a mutation run has rewritten", () => {
+  it.each([
+    [`new URL(${mutated("`/kit/${id}`", "``")}, origin).href`, ["/kit/"]],
+    [mutated("`${origin}/a`", "``"), ["/a"]],
+    [mutated('origin + "/a"', 'origin - "/a"'), ["/a"]],
+    [`origin + ${mutated('"/a"', '""')}`, ["/a"]],
+    [`${mutated('origin + "/a"', 'origin - "/a"')} + token`, ["/a"]],
+    ["`${" + mutated("mail?.origin", "mail.origin") + "}/a`", ["/a"]],
+    [
+      mutated("isOn && `${origin}${path}`", "isOn || `${origin}${path}`"),
+      [undefined],
+    ],
+    [
+      `stryMutAct_9fa48("1") ? false : ${mutated("isOn && `${origin}/a`", "true")}`,
+      ["/a"],
+    ],
+  ])("reads %s as it was written", (code, paths) => {
+    expect(pathsBuiltBy(code)).toStrictEqual(paths);
+  });
+
+  it("still says a path the code itself chooses is worked out", () => {
+    expect(pathsBuiltBy('new URL(isOn ? "/a" : "/b", origin)')).toStrictEqual([
+      undefined,
+    ]);
+  });
+});
+
 describe("the reader of paths on an origin", () => {
   it.each([
     ["`${origin}/a/b?token=${token}`", "/a/b"],
@@ -252,6 +340,10 @@ describe("the reader of paths on an origin", () => {
     ['new URL("/a?b", origin)', "/a"],
     ["new URL(`/kit/${id}`, page.origin).href", "/kit/"],
     ["function f() { const base = deps.origin; return `${base}/a`; }", "/a"],
+    ["const { origin } = deps; `${origin}/a`", "/a"],
+    ["const origin = appUrl(); `${origin}/a`", "/a"],
+    ["const origin = env.BASE_URL; `${origin}/a`", "/a"],
+    ["let origin = pick(); `${origin}/a`", "/a"],
   ])("reads %s", (code, path) => {
     expect(pathsBuiltBy(code)).toStrictEqual([path]);
   });
