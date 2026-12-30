@@ -43,6 +43,7 @@ import {
   listRunPage,
 } from "./service";
 import { env, primaryCoreDb, waitUntil } from "../../env";
+import { outboundFetch } from "../../lib/outbound";
 import { oweInCore } from "../ops/outbox";
 import { captureException } from "../ops/sentry";
 import { stravaApiFromEnv, stravaConfigFromEnv } from "./strava";
@@ -114,6 +115,7 @@ export const getGarminPickerFn = createServerFn({ method: "GET" }).handler(
         db: primaryCoreDb(),
         config: garminConfigFor(env, userId),
         report: captureException,
+        fetchImpl: outboundFetch(env, "garmin"),
       },
       userId,
     );
@@ -129,6 +131,7 @@ export const importGarminActivityFn = createServerFn({ method: "POST" })
         db: primaryCoreDb(),
         config: garminConfigFor(env, userId),
         report: captureException,
+        fetchImpl: outboundFetch(env, "garmin"),
         importBucket: env.IMPORTS,
         queue: env.IMPORTS_QUEUE,
       },

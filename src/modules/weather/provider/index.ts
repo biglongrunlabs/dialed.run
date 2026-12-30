@@ -8,6 +8,7 @@ import type {
   ClimatePlace,
   WeatherObservation,
 } from "../../../lib/contracts";
+import { outboundFetch } from "../../../lib/outbound";
 import { spendReceipt } from "../../ops/limits";
 import type { WeatherReceipt } from "../budget";
 import {
@@ -42,7 +43,10 @@ export interface CountedWeatherProvider {
 }
 
 export function weatherProvider(): CountedWeatherProvider {
-  const provider = createVisualCrossingProvider(env.VISUAL_CROSSING_API_KEY);
+  const provider = createVisualCrossingProvider(
+    env.VISUAL_CROSSING_API_KEY,
+    outboundFetch(env, "weather"),
+  );
   return {
     async observation(receipt, lat, lng, at) {
       spendReceipt(receipt, "weather-runner");

@@ -6,6 +6,7 @@
 import type { BetterAuthPlugin } from "better-auth";
 
 import { env, primaryCoreDb, waitUntil } from "../../env";
+import { outboundFetch } from "../../lib/outbound";
 import { standInOrigin } from "../../lib/stand-in-origin";
 import { accessGate } from "../account/access";
 import { authMail } from "../account/verification";
@@ -33,7 +34,7 @@ export function sharedParts(): SharedParts {
       verdict: (password) =>
         breachVerdict(
           password,
-          undefined,
+          outboundFetch(env, "breached-password"),
           standInOrigin(
             env.PWNED_PASSWORDS_ORIGIN,
             env.BETTER_AUTH_URL,

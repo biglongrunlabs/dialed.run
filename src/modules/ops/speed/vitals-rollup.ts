@@ -17,6 +17,7 @@ import { z } from "zod";
 import { perfDaily } from "../../../db/schema-ops";
 import { env, opsDb } from "../../../env";
 import { chunked } from "../../../lib/chunked";
+import { outboundFetch, type OutboundSettings } from "../../../lib/outbound";
 import { readCappedText } from "../../../lib/read-capped";
 import type { RouteKnown } from "./timing";
 import {
@@ -84,10 +85,11 @@ export function rollupDepsFromEnv(
   return { query: analyticsSqlQuery(bindings), db: opsDb(), known };
 }
 
-type SqlApiBindings = Readonly<{
-  CF_ACCOUNT_ID?: string | undefined;
-  ANALYTICS_SQL_TOKEN?: string | undefined;
-}>;
+type SqlApiBindings = OutboundSettings &
+  Readonly<{
+    CF_ACCOUNT_ID?: string | undefined;
+    ANALYTICS_SQL_TOKEN?: string | undefined;
+  }>;
 
 /**
  * One query against the account's Analytics Engine SQL API, returning its
@@ -100,10 +102,11 @@ export function analyticsSqlQuery(
 ): AnalyticsQuery | undefined {
   const account = bindings.CF_ACCOUNT_ID ?? "";
   const token = bindings.ANALYTICS_SQL_TOKEN ?? "";
+  const fetchImpl: typeof fetch = outboundFetch(bindings, "analytics");
   return account === "" || token === ""
     ? undefined
     : async (sql) => {
-        const response = await fetch(
+        const response = await fetchImpl(
           `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(account)}/analytics_engine/sql`,
           {
             method: "POST",

@@ -933,7 +933,6 @@ const NOT_YET_REQUIRED: readonly string[] = [
   "src/modules/onboarding/components/Settings.tsx#SharingForm().onStatus: every production site supplies it",
   "src/modules/onboarding/components/SettingsSubPage.tsx#SectionPageProps.onStale: every production site supplies it",
   "src/modules/onboarding/components/TotalsSwitch.tsx#TotalsSwitchProps.onStale: every production site supplies it",
-  "src/modules/ops/edge/turnstile.ts#verifyTurnstile(fetchImpl): every production site supplies it",
   "src/modules/runs/strava/components/StravaConnect.tsx#StravaConnectProps.onStale: every production site supplies it",
   "src/modules/safety/blur/components/PhotoBlur.tsx#PhotoBlur().onAnnounce: every production site supplies it",
   "src/modules/safety/reports/components/BlockedRunners.tsx#BlockedRunnersProps.onStale: every production site supplies it",

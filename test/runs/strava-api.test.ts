@@ -102,7 +102,7 @@ describe("exchangeCode", () => {
       60,
     );
     if (receipt === undefined) throw new Error("expected a receipt");
-    const api = createStravaApi(CONFIG);
+    const api = createStravaApi(CONFIG, fetch);
 
     await api.exchangeCode(receipt, "first");
     await expect(api.exchangeCode(receipt, "second")).rejects.toThrow(
@@ -116,7 +116,7 @@ describe("exchangeCode", () => {
       .spyOn(globalThis, "fetch")
       .mockResolvedValue(jsonResponse(EXCHANGE_BODY));
 
-    const tokens = await createStravaApi(CONFIG).exchangeCode(
+    const tokens = await createStravaApi(CONFIG, fetch).exchangeCode(
       uncounted(),
       "the-code",
     );
@@ -152,7 +152,7 @@ describe("exchangeCode", () => {
     );
 
     const error = await rejectionFrom(
-      createStravaApi(CONFIG).exchangeCode(uncounted(), "code"),
+      createStravaApi(CONFIG, fetch).exchangeCode(uncounted(), "code"),
     );
 
     expect(error).toBeInstanceOf(StravaApiError);
@@ -170,7 +170,7 @@ describe("exchangeCode", () => {
     );
 
     const error = await rejectionFrom(
-      createStravaApi(CONFIG).exchangeCode(uncounted(), "code"),
+      createStravaApi(CONFIG, fetch).exchangeCode(uncounted(), "code"),
     );
 
     expect(error).toMatchObject({ status: 502, refusal: undefined });
@@ -182,7 +182,7 @@ describe("exchangeCode", () => {
     );
 
     const error = await rejectionFrom(
-      createStravaApi(CONFIG).exchangeCode(uncounted(), "code"),
+      createStravaApi(CONFIG, fetch).exchangeCode(uncounted(), "code"),
     );
 
     expect(error).toMatchObject({ status: 400, refusal: undefined });
@@ -196,7 +196,7 @@ describe("exchangeCode", () => {
     );
 
     const error = await rejectionFrom(
-      createStravaApi(CONFIG).exchangeCode(uncounted(), "code"),
+      createStravaApi(CONFIG, fetch).exchangeCode(uncounted(), "code"),
     );
 
     expect(error).toBeInstanceOf(StravaApiError);
@@ -210,7 +210,7 @@ describe("exchangeCode", () => {
     );
 
     const error = await rejectionFrom(
-      createStravaApi(CONFIG).exchangeCode(uncounted(), "code"),
+      createStravaApi(CONFIG, fetch).exchangeCode(uncounted(), "code"),
     );
 
     expect(error).toBeInstanceOf(SyntaxError);
@@ -230,7 +230,7 @@ describe("exchangeCode", () => {
     for (const body of partials) {
       vi.spyOn(globalThis, "fetch").mockResolvedValue(jsonResponse(body));
       await expect(
-        createStravaApi(CONFIG).exchangeCode(uncounted(), "code"),
+        createStravaApi(CONFIG, fetch).exchangeCode(uncounted(), "code"),
       ).rejects.toBeInstanceOf(StravaApiError);
     }
   });
@@ -279,7 +279,7 @@ describe("how much of Strava's answer is read", () => {
       paddedJson(EXCHANGE_BODY, ANSWER_MAX_BYTES),
     );
     expect(
-      await createStravaApi(CONFIG).exchangeCode(uncounted(), "code"),
+      await createStravaApi(CONFIG, fetch).exchangeCode(uncounted(), "code"),
     ).toStrictEqual({
       athleteId: "12345",
       refreshToken: "refresh",
@@ -289,7 +289,7 @@ describe("how much of Strava's answer is read", () => {
       paddedJson(EXCHANGE_BODY, ANSWER_MAX_BYTES + 1),
     );
     const error = await rejectionFrom(
-      createStravaApi(CONFIG).exchangeCode(uncounted(), "code"),
+      createStravaApi(CONFIG, fetch).exchangeCode(uncounted(), "code"),
     );
     expect(error).toBeInstanceOf(StravaApiError);
     expect(error).toMatchObject({ status: undefined, refusal: undefined });
@@ -303,7 +303,7 @@ describe("how much of Strava's answer is read", () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue(response);
 
     const error = await rejectionFrom(
-      createStravaApi(CONFIG).exchangeCode(uncounted(), "code"),
+      createStravaApi(CONFIG, fetch).exchangeCode(uncounted(), "code"),
     );
 
     expect(error).toBeInstanceOf(StravaApiError);
@@ -317,7 +317,7 @@ describe("how much of Strava's answer is read", () => {
       paddedJson(full, ANSWER_MAX_BYTES, 403),
     );
     const refused = await rejectionFrom(
-      createStravaApi(CONFIG).exchangeCode(uncounted(), "code"),
+      createStravaApi(CONFIG, fetch).exchangeCode(uncounted(), "code"),
     );
     expect(refused).toMatchObject({ status: 403, refusal: full.message });
 
@@ -325,7 +325,7 @@ describe("how much of Strava's answer is read", () => {
       paddedJson(full, ANSWER_MAX_BYTES + 1, 403),
     );
     const error = await rejectionFrom(
-      createStravaApi(CONFIG).exchangeCode(uncounted(), "code"),
+      createStravaApi(CONFIG, fetch).exchangeCode(uncounted(), "code"),
     );
     // Still a refusal, with its status and no message of its own.
     expect(error).toBeInstanceOf(StravaApiError);
@@ -337,7 +337,9 @@ describe("how much of Strava's answer is read", () => {
     const { response, pulls } = endlessJson(503);
     vi.spyOn(globalThis, "fetch").mockResolvedValue(response);
 
-    const error = await rejectionFrom(createStravaApi(CONFIG).revoke("t"));
+    const error = await rejectionFrom(
+      createStravaApi(CONFIG, fetch).revoke("t"),
+    );
 
     expect(error).toMatchObject({ status: 503, refusal: undefined });
     expect(pulls.count).toBeGreaterThanOrEqual(CHUNKS_OVER);
@@ -355,7 +357,7 @@ describe("what Strava's answer may hold", () => {
       }),
     );
     expect(
-      await createStravaApi(CONFIG).exchangeCode(uncounted(), "code"),
+      await createStravaApi(CONFIG, fetch).exchangeCode(uncounted(), "code"),
     ).toStrictEqual({
       athleteId: String(PROVIDER_ID_MAX),
       refreshToken,
@@ -370,7 +372,7 @@ describe("what Strava's answer may hold", () => {
     for (const body of over) {
       vi.spyOn(globalThis, "fetch").mockResolvedValue(jsonResponse(body));
       const error = await rejectionFrom(
-        createStravaApi(CONFIG).exchangeCode(uncounted(), "code"),
+        createStravaApi(CONFIG, fetch).exchangeCode(uncounted(), "code"),
       );
       expect(messageOf(error)).toBe("Malformed token-exchange response.");
     }
@@ -382,7 +384,7 @@ describe("what Strava's answer may hold", () => {
       jsonResponse({ message: longest }, 403),
     );
     const kept = await rejectionFrom(
-      createStravaApi(CONFIG).exchangeCode(uncounted(), "code"),
+      createStravaApi(CONFIG, fetch).exchangeCode(uncounted(), "code"),
     );
     expect(kept).toMatchObject({ status: 403, refusal: longest });
 
@@ -390,7 +392,7 @@ describe("what Strava's answer may hold", () => {
       jsonResponse({ message: `${longest}m` }, 403),
     );
     const dropped = await rejectionFrom(
-      createStravaApi(CONFIG).exchangeCode(uncounted(), "code"),
+      createStravaApi(CONFIG, fetch).exchangeCode(uncounted(), "code"),
     );
     expect(dropped).toMatchObject({ status: 403, refusal: undefined });
   });
@@ -401,7 +403,7 @@ describe("the origin it is handed", () => {
     const fetchSpy = vi
       .spyOn(globalThis, "fetch")
       .mockImplementation(() => Promise.resolve(jsonResponse(EXCHANGE_BODY)));
-    const api = createStravaApi(CONFIG, STUB);
+    const api = createStravaApi(CONFIG, fetch, STUB);
 
     await api.exchangeCode(uncounted(), "code");
     await api.revoke("t");
@@ -419,7 +421,7 @@ describe("revoke (STR-5: POST /oauth/revoke)", () => {
       .spyOn(globalThis, "fetch")
       .mockResolvedValue(new Response(undefined, { status: 200 }));
 
-    await createStravaApi(CONFIG).revoke("tok en/+&");
+    await createStravaApi(CONFIG, fetch).revoke("tok en/+&");
 
     const [url, init] = fetchSpy.mock.calls[0] ?? [];
     expect(urlOf(url).href).toBe("https://www.strava.com/oauth/revoke");
@@ -447,7 +449,9 @@ describe("revoke (STR-5: POST /oauth/revoke)", () => {
       new Response(undefined, { status: 200 }),
     );
 
-    await expect(createStravaApi(CONFIG).revoke("t")).resolves.toBeUndefined();
+    await expect(
+      createStravaApi(CONFIG, fetch).revoke("t"),
+    ).resolves.toBeUndefined();
   });
 
   it("throws on a refusal, so the queue retries it", async () => {
@@ -459,7 +463,9 @@ describe("revoke (STR-5: POST /oauth/revoke)", () => {
         new Response(undefined, { status }),
       );
 
-      const error = await rejectionFrom(createStravaApi(CONFIG).revoke("t"));
+      const error = await rejectionFrom(
+        createStravaApi(CONFIG, fetch).revoke("t"),
+      );
       expect(error).toMatchObject({ status, refusal: undefined });
     }
   });

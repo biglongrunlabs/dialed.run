@@ -179,7 +179,11 @@ const EVERY_SHARD: readonly RegExp[] = [
 /**
 Vitest's setup files, as its config names them.
 */
-const SETUP = ["test/apply-migrations.ts", "test/dom-setup.ts"];
+const SETUP = [
+  "test/apply-migrations.ts",
+  "test/dom-setup.ts",
+  "test/node-setup.ts",
+];
 
 const TEST = /^test\/.*\.test\.tsx?$/u;
 

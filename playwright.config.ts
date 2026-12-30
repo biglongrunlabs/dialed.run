@@ -244,6 +244,10 @@ export default defineConfig({
   expect: { timeout: 15_000 },
   use: {
     baseURL: own.origin,
+    // No page reaches a real site (#2438): everything but this machine goes
+    // to a port nothing listens on, and `support/outside-requests.ts` fails
+    // the test that asked.
+    proxy: { server: "http://127.0.0.1:9", bypass: "localhost,127.0.0.1" },
     // The browser's zone reaches the server in its cookie (#1110), and a
     // time on a UTC clock is marked " UTC". Pinned, so a transcript reads
     // the same on a laptop as on CI's runners, which are UTC.

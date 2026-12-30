@@ -1,5 +1,7 @@
 import { afterEach } from "vitest";
 
+import { isLocalHttpOrigin } from "../../src/lib/local-hosts";
+
 /**
 What every refused call, and every test that made one, says.
 */
@@ -20,7 +22,8 @@ function originOf(input: RequestInfo | URL): string {
  * whatever the host, as a network that is not there would, and records
  * the origin, so the test fails even where the code under it caught the
  * refusal (a sink that degrades does). There is no host it lets through:
- * a test that means to call out stubs the call in its own file.
+ * a test that means to call out stubs the call in its own file. (The
+ * `node` project lets this machine through, `refuseRealSites` below.)
  */
 export function refusingFetch(input: RequestInfo | URL): Promise<Response> {
   const origin = originOf(input);
@@ -49,10 +52,28 @@ export function failIfReached(): void {
  * for as long as the stub stands.
  */
 export function refuseNetwork(): void {
+  replaceFetch(refusingFetch);
+}
+
+/**
+ * The same for the `node` project (#2438), whose tests start servers on
+ * this machine and ask them: those requests go out, and every other is
+ * refused.
+ */
+export function refuseRealSites(): void {
+  const realFetch = globalThis.fetch;
+  replaceFetch((input, init) =>
+    isLocalHttpOrigin(originOf(input))
+      ? realFetch(input, init)
+      : refusingFetch(input),
+  );
+}
+
+function replaceFetch(value: typeof fetch): void {
   Object.defineProperty(globalThis, "fetch", {
     configurable: true,
     writable: true,
-    value: refusingFetch,
+    value,
   });
   afterEach(failIfReached);
 }

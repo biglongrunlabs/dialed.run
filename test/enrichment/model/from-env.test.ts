@@ -16,18 +16,18 @@ import { Uncounted } from "../../../src/modules/ops/limits";
 
 describe("extractionModelFor", () => {
   it("builds a model when there is a key", () => {
-    expect(extractionModelFor("or-key")).toBeDefined();
+    expect(extractionModelFor("or-key", fetch)).toBeDefined();
   });
 
   it("builds nothing when there is no key", () => {
-    expect(extractionModelFor(undefined)).toBeUndefined();
+    expect(extractionModelFor(undefined, fetch)).toBeUndefined();
   });
 
   it("builds nothing for an empty key, which is how an unset secret arrives", () => {
     // The same trap `modules/ops/sentry/sentry.ts` records for the Sentry DSN: an
     // empty value is not a value, and treating it as one made the reporter
     // throw on construction.
-    expect(extractionModelFor("")).toBeUndefined();
+    expect(extractionModelFor("", fetch)).toBeUndefined();
   });
 });
 

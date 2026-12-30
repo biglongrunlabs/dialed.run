@@ -25,7 +25,11 @@ import { guarded, runGuarded } from "../../../lib/sql/batch-guard";
 import { Uncounted } from "../../ops/limits";
 import { captureException } from "../../ops/sentry";
 import { enqueueForReview } from "../../safety/review";
-import { screenHandle, type HandleScreenVerdict } from "./handle-screen";
+import {
+  handleScreenFetch,
+  screenHandle,
+  type HandleScreenVerdict,
+} from "./handle-screen";
 
 /**
 Safety's review write takes drizzle's plain database type, so this module does too.
@@ -225,6 +229,7 @@ export async function rescreenWithKey(
     (handle, userId) =>
       screenHandle(new Uncounted("cron"), handle, {
         apiKey,
+        fetchImpl: handleScreenFetch(),
         report: (error) => {
           failures.push({ error, userId });
         },

@@ -549,6 +549,7 @@ describe("every shard runs (design 478)", () => {
     ["the test Worker's bindings", "test/wrangler.test.jsonc"],
     ["the workers' setup file", "test/apply-migrations.ts"],
     ["the DOM's setup file", "test/dom-setup.ts"],
+    ["the node tests' setup file", "test/node-setup.ts"],
     ["a migration", "src/db/migrations/core/0001_x.sql"],
   ])("when the diff changes %s", (_, file) => {
     expect(select(changed("docs/a.md", file))).toStrictEqual({
@@ -827,7 +828,7 @@ describe("this repository's graph", () => {
         config.matchAll(/setupFiles: \["([^"]+)"\]/gu),
         ([, file = ""]) => file,
       );
-      expect(new Set(setup).size).toBe(2);
+      expect(new Set(setup).size).toBe(3);
       for (const file of [
         ...setup,
         "test/platform/refuse-network.ts",
