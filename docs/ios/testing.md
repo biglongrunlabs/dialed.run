@@ -74,6 +74,17 @@ record did not work, so nothing can be told from it.
 
 ### Waits
 
+`waitForExistence`, `waitForNonExistence` and `wait(for:toEqual:timeout:)` are
+our own in these tests, under XCTest's names (design 519): they look at once,
+where XCTest's rest for a second first. For anything else to become true, use
+`becomesTrue`. Tap with `tapAtRest()`, which waits until its target has stopped
+moving. Go to a tab with `choose()`, which also sees that the bar kept the press.
+
+A screen that has come does not mean the one before it has gone: a sheet is
+still sliding away. So after a change, never ask `exists` once of what should
+have left. Wait with `waitForNonExistence`. Read a place that is compared later,
+or dragged from, with `frameAtRest()`.
+
 `UITests/Support/Waits.swift` has the limits, and a test names one:
 
 - `.change`, 15 s, for what should come or go. It ends as soon as that is so.
@@ -206,7 +217,7 @@ It goes on by itself when one ends. Start a long run in the background.
 
 | `kind`       | other fields                                    |
 | ------------ | ----------------------------------------------- |
-| `audit`      | `type`, `description`, `label`, `id`, `shot`    |
+| `audit`      | `type`, `description`, `label`, `id`, `shot`, `places` |
 | `target`     | `type`, `id`, `label`, `width`, `height`        |
 | `transcript` | `diff`                                          |
 | `ax5`        | `id`, `maxX`, `width`                           |
@@ -217,14 +228,23 @@ them after every screen test and journey has run, and fails on a `ScreenID`
 with no visit unless `ios/UITests/a11y-coverage.json` lists it with a reason,
 and on a listed one that was visited, so the list only shrinks.
 
-An `audit` line also has `detail`, Apple's longer description. At the largest
-text size (`--size ax5`) the audit does not run; `ax5` lines and the
+An `audit` line also has `detail`, Apple's longer description. `places` says
+where the page was each time the issue was raised: which view, counted from 1,
+the text nearest the top edge with how far down the screen it starts, and each
+text that the clock, a bar or a button is over. The audit names no element for
+some issues, and then this is how to find them. At the largest text size
+(`--size ax5`) the audit does not run; `ax5` lines and the
 screenshots of every state are written instead, and the transcript is compared
 with the default size's.
 
 At that size the check first goes up to the top of the page, so a control the
 runner can scroll back to counts as reached. At the default size it starts where
 the test left the page, and does not look above that.
+
+A row that scrolls sideways is scrolled there too. A part of it past the
+screen's side is an `ax5` finding until it has been whole on the screen, and
+the run prints a `CLEARED` line for each that was. A row that is cut off and
+does not scroll, and a part wider than its row, stay findings.
 
 ## Checking a screen
 
@@ -253,6 +273,7 @@ label as an argument, and the design system's rules hold the traits.
 | text cut off by its frame           | the audit, `textClipped`               |
 | a font that ignores the text size   | the audit, `dynamicType`               |
 | a button under 44 points            | the target walk                        |
+| a row cut off at the screen's side  | the largest-size check, `ax5`          |
 | a symbol with only its own name     | nothing                                |
 | text that acts as a button          | nothing                                |
 | bold text that is not a heading     | nothing                                |

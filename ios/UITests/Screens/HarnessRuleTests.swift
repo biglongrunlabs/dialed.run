@@ -205,6 +205,24 @@ final class HarnessRuleTests: XCTestCase {
     XCTAssertEqual(reading.neverReached, [])
   }
 
+  func testOnlyTheCategoryPagesSearchFieldMayBe38Tall() {
+    let count = { (id: String, field: ScreenElement) in
+      let page = ScreenElement(
+        type: .scrollView, id: id, frame: CGRect(x: 0, y: 0, width: 400, height: 800), children: [field]
+      )
+      return self.smallest(page)
+    }
+    let field = { (label: String, width: Double, height: Double) in
+      ScreenElement(type: .searchField, label: label, frame: CGRect(x: 20, y: 100, width: width, height: height))
+    }
+    XCTAssertEqual(count("screen.kitCategory", field("Search", 336, 38)), 0)
+    XCTAssertEqual(count("screen.kitCategory", field("Search", 336, 36)), 1, "smaller than Apple draws it")
+    XCTAssertEqual(count("screen.kitCategory", field("Search", 38, 38)), 1, "too narrow")
+    XCTAssertEqual(count("screen.kitCategory", field("Name", 336, 38)), 1, "another field")
+    XCTAssertEqual(count("screen.kitCategory", element(.button, 336, 38)), 1, "a button")
+    XCTAssertEqual(count("screen.closet", field("Search", 336, 38)), 1, "another page")
+  }
+
   @MainActor
   func testADarkPageIsToldFromALightOne() {
     let page = { (ground: UIColor) in

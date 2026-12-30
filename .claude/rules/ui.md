@@ -100,13 +100,13 @@ never to zero.
 `ui/use-form-submit.ts` are the implementation. A form that hand-rolls any of
 `useFormSubmit`, `FormField`, `TextField`, `FormStatus`, `FormErrorSummary`,
 `FormFailureBand` or `SubmitButton` is a review failure.
-`test/architecture/forms-use-primitives.test.ts` checks that a `<form>` is
+`test/architecture/forms-use-primitives.node.test.ts` checks that a `<form>` is
 wired through `useFormSubmit`/`FormShell`; the field markup is still yours to
 get right.
 
 - **Never the `disabled` attribute** — it drops focus and stops announcing.
   `aria-disabled` + `aria-busy`, with the double-submit guard in the handler.
-  `test/architecture/no-disabled-attribute.test.ts` enforces it.
+  `test/architecture/no-disabled-attribute.node.test.ts` enforces it.
 - **Pink is action, never failure.** A field error is marked by border weight
   and a hi-viz band, never by hue alone, and nothing in the failure path
   animates.
