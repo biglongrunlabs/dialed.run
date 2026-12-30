@@ -2,7 +2,7 @@ import XCTest
 
 /// When a touch is made again, over lines the simulator wrote on CI: a tap it
 /// lost on 2026-12-29, a swipe it lost on 2026-12-30, and a healthy touch. Each
-/// is cut to the words that are read. The app is not launched.
+/// is cut to the words that are read. Only one test launches the app.
 @MainActor
 final class HarnessTouchTests: XCTestCase {
   private static let come = "digitizer attached (sender 1094260000001) transport:Recap"
@@ -40,9 +40,17 @@ final class HarnessTouchTests: XCTestCase {
     XCTAssertEqual(touches(writing: [Self.healthy]), 1)
   }
 
-  func testALossBeforeItIsNotItsOwn() throws {
-    try write(Self.lostTap)
+  func testALossBeforeItIsNotItsOwn() {
+    write(Self.lostTap)
     XCTAssertEqual(touches(writing: [Self.healthy]), 1)
+  }
+
+  func testALossBeforeItThatIsWrittenLateIsNotItsOwn() {
+    let began = Date.now
+    let late = lines(Self.lostTap, at: began - 1)
+    XCTAssertEqual(TouchRecord.fate(in: late, since: began), .unread)
+    XCTAssertEqual(TouchRecord.fate(in: late + lines(Self.healthy), since: began), .arrived)
+    XCTAssertEqual(TouchRecord.fate(in: late + lines(Self.lostSwipe), since: began), .lost(refused: 70))
   }
 
   func testOneLostTwiceFailsAndNamesBoth() {
@@ -63,6 +71,22 @@ final class HarnessTouchTests: XCTestCase {
     )
   }
 
+  func testALostDragWithTheKeyboardUpIsMadeOnceMore() {
+    let ours = TouchRecord.current
+    // The presses that open the keyboard are real ones, and not in our record.
+    TouchRecord.current = ofTheRun
+    let page = launchSpecimen("form", .light)
+    page.field("Email").tapAtRest()
+    XCTAssertTrue(page.takesKeyboard(page.field("Email")))
+    TouchRecord.current = ours
+    var made = 0
+    page.app.move("a pull down") {
+      made += 1
+      write(made == 1 ? Self.lostSwipe : Self.healthy)
+    }
+    XCTAssertEqual(made, 2)
+  }
+
   func testWithoutTheRecordNothingIsMadeAgain() throws {
     try FileManager.default.removeItem(at: file)
     defer { try? "".write(to: file, atomically: true, encoding: .utf8) }
@@ -72,15 +96,17 @@ final class HarnessTouchTests: XCTestCase {
   }
 
   func testHalfOfTheEvidenceIsNotALoss() {
-    XCTAssertEqual(TouchRecord.fate(in: lines([Self.come, Self.again, Self.gone])), .arrived)
-    XCTAssertEqual(TouchRecord.fate(in: lines([Self.come, Self.refused, Self.gone])), .arrived)
-    XCTAssertEqual(TouchRecord.fate(in: lines([Self.come, Self.again, Self.refused])), .unread, "not all there yet")
+    XCTAssertEqual(TouchRecord.fate(in: lines([Self.come, Self.again, Self.gone]), since: .now), .arrived)
+    XCTAssertEqual(TouchRecord.fate(in: lines([Self.come, Self.refused, Self.gone]), since: .now), .arrived)
+    XCTAssertEqual(
+      TouchRecord.fate(in: lines([Self.come, Self.again, Self.refused]), since: .now), .unread, "not all there yet"
+    )
   }
 
   func testTheOtherWordsForItAreALossToo() {
     let other = "digitizer event for display <main> from unsupported service"
     XCTAssertEqual(
-      TouchRecord.fate(in: lines([Self.come, other, Self.refused, Self.gone])), .lost(refused: 1)
+      TouchRecord.fate(in: lines([Self.come, other, Self.refused, Self.gone]), since: .now), .lost(refused: 1)
     )
   }
 
@@ -93,24 +119,26 @@ final class HarnessTouchTests: XCTestCase {
     let make: () -> Void = {
       defer { made += 1 }
       guard made < records.count else { return }
-      do {
-        try self.write(records[made])
-      } catch {
-        XCTFail("the record, not written: \(error)")
-      }
+      self.write(records[made])
     }
     XCTAssertEqual(failureOfTouch("a press", isAsBefore: { isAsBefore }, make), words, line: line)
     return made
   }
 
-  private func lines(_ messages: [String]) -> String {
-    messages.map { "{\"timestamp\":\"2026-12-30 05:16:50.979467+0000\",\"eventMessage\":\"\($0)\"}\n" }.joined()
+  /// As the simulator writes them, of a touch that has just begun.
+  private func lines(_ messages: [String], at time: Date = .now + 1) -> String {
+    let time = TouchRecord.clock.string(from: time)
+    return messages.map { "{\"timestamp\":\"\(time)\",\"eventMessage\":\"\($0)\"}\n" }.joined()
   }
 
-  private func write(_ messages: [String]) throws {
-    let handle = try FileHandle(forWritingTo: file)
-    defer { try? handle.close() }
-    try handle.seekToEnd()
-    try handle.write(contentsOf: Data(lines(messages).utf8))
+  private func write(_ messages: [String]) {
+    do {
+      let handle = try FileHandle(forWritingTo: file)
+      defer { try? handle.close() }
+      try handle.seekToEnd()
+      try handle.write(contentsOf: Data(lines(messages).utf8))
+    } catch {
+      XCTFail("the record, not written: \(error)")
+    }
   }
 }
