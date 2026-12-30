@@ -26,7 +26,7 @@ import { isInstrumented, repoPath, withoutComments } from "./source-text";
  */
 
 const sources: Record<string, string> = import.meta.glob(
-  ["../../src/ui/**/*.tsx", "../../src/modules/**/*.tsx", "../../src/routes/**/*.tsx"],
+  "../../src/**/*.{ts,tsx}",
   { query: "?raw", import: "default", eager: true },
 );
 
@@ -51,23 +51,36 @@ const files = Object.entries(sources)
   // rewrite, so a mutation run would scan its own instrumentation.
   .filter(([, source]) => !isInstrumented(source));
 
+function fadesIn(pattern: RegExp): string[] {
+  return files.flatMap(([path, source]) =>
+    Array.from(
+      withoutComments(source).matchAll(pattern),
+      ([fade]) => `${path}: ${fade}`,
+    ),
+  );
+}
+
 describe("02 · opacity never encodes meaning", () => {
   it("found the components, so nothing below is vacuous", () => {
     expect(files.length).toBeGreaterThan(40);
+    // A page, a component, and class lists kept outside both.
+    expect(files.map(([path]) => path)).toEqual(
+      expect.arrayContaining([
+        "src/routes/runs/index.tsx",
+        "src/ui/form.tsx",
+        "src/ui/verdict-hue.ts",
+        "src/named-not-found.tsx",
+      ]),
+    );
   });
 
-  it.each(files.map(([path]) => path))("%s fades nothing part-way", (path) => {
-    const source = withoutComments(sources[`../../${path}`] ?? "");
-    expect(source.match(PARTIAL_OPACITY)).toBeNull();
+  it("fades nothing part-way", () => {
+    expect(fadesIn(PARTIAL_OPACITY)).toEqual([]);
   });
 
-  it.each(files.map(([path]) => path))(
-    "%s changes no opacity on a state",
-    (path) => {
-      const source = withoutComments(sources[`../../${path}`] ?? "");
-      expect(source.match(STATEFUL_OPACITY)).toBeNull();
-    },
-  );
+  it("changes no opacity on a state", () => {
+    expect(fadesIn(STATEFUL_OPACITY)).toEqual([]);
+  });
 
   it("still allows a control to be invisible where its label is the mark", () => {
     // `opacity-0` on the chip inputs, which fill their label's box so a

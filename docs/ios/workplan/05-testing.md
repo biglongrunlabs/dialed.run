@@ -436,7 +436,7 @@ On main, the vitest `acceptance` project runs `acceptance/hosts/**/*.host.ts` in
 
 - **Status**: built, unmerged (first cut), on the OpenAPI branch (#1800, design 371 slices B3 and B4). **Cut**: friends. **Phase**: P1.
 - **Goal**: every API feature's shared specs also run over `/v1`, through the same transport shape a deployed API would use, so a spec that passes in process and fails over HTTP is a bug in the API.
-- **Paths**: `acceptance/drivers/http/` (`index.ts`, `closet.ts`, `token.ts`, `transport.ts`), `acceptance/hosts/http/closet.host.ts`, `notYetOnHttp` in `acceptance/behaviours.ts`, `test/acceptance/http-driver.test.ts`, `test/architecture/acceptance-catalog.test.ts`.
+- **Paths**: `acceptance/drivers/http/` (`index.ts`, `closet.ts`, `token.ts`, `transport.ts`), `acceptance/hosts/http/closet.host.ts`, `notYetOnHttp` in `acceptance/behaviours.ts`, `test/acceptance/http-driver.test.ts`, `test/architecture/acceptance-catalog.node.test.ts`.
 - **Depends on**: the OpenAPI branch merged; the read API's run reads (design 346, PR 5); the sessions branch merged (for B4).
 - **Steps**:
   1. First cut (built): a runner made as the API driver makes one, holding a read token made the way Settings makes one; the closet's specs read pieces over `/v1/pieces`, and what `/v1` cannot answer yet comes from the in-process port, listed in `notYetOnHttp`.

@@ -17,11 +17,7 @@ import { isInstrumented, repoPath, withoutComments } from "./source-text";
  * gaps; design 185's sweep found none.
  */
 const sources: Record<string, string> = import.meta.glob(
-  [
-    "../../src/ui/**/*.{ts,tsx}",
-    "../../src/modules/**/*.{ts,tsx}",
-    "../../src/routes/**/*.tsx",
-  ],
+  "../../src/**/*.{ts,tsx}",
   { query: "?raw", import: "default", eager: true },
 );
 

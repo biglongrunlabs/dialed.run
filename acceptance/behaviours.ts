@@ -4,7 +4,7 @@ import type { Runner } from "./dsl";
 /**
  * Behaviours whose specs no host runs yet, with what binds them. Their
  * specs still run against the sabotage drivers, which proves they can
- * fail. `test/architecture/acceptance-catalog.test.ts` checks that no
+ * fail. `test/architecture/acceptance-catalog.node.test.ts` checks that no
  * host runs one, and that every other spec has a host. A host runs a
  * feature's folder, so a spec that waits sits in a folder of its own.
  *

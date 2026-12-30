@@ -56,7 +56,7 @@ list is not expected: stop and ask the owner.
   (#2137). `init` no longer updates these two, so take the template's other
   changes by hand until it carries this wording. No test pins it.
 
-`test/architecture/init-drift.test.ts` pins the lines a forced overwrite
+`test/architecture/init-drift.node.test.ts` pins the lines a forced overwrite
 would remove, so it fails if one goes missing. It is the list; this section
 is the reasons.
 

@@ -48,7 +48,9 @@ describe("docs/deferred.md is frozen", () => {
   });
 
   it("points every row it marks open at the issue or Project item that carries it", () => {
-    const targets = rows.map((row) => row.target).filter((target) => target !== undefined);
+    const targets = rows
+      .map((row) => row.target)
+      .filter((target) => target !== undefined);
     expect(targets.length).toBeGreaterThan(0);
     for (const target of targets) {
       expect(target).toMatch(/^#\d+$|^the Project \(private until fixed\)$/);

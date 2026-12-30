@@ -200,7 +200,27 @@ import app code that needs Workers bindings and stay: `api-parity`,
 `server-functions-are-glue`. A parser can't load in Workers, so the four of
 those with a "parse" rule are split: the source half moves, the live half stays.
 
-Measured alone on a 4-core cloud machine, wall-clock:
+**Moved: 15 tests that read text**, by renaming: `accent-ink`,
+`acceptance-catalog`, `annotations-are-not-copy`, `audience-only`,
+`contact-addresses`, `deferred-frozen`, `dependabot-ignores`,
+`fallow-ignore-has-reason`, `init-drift`, `install-scripts`, `measures`,
+`opacity-encodes-nothing`, `route-tree-registration`, `server-fn-path-reader`,
+`voiceover-script-transcripts`.
+
+Two read only some of `src/`, and now read all of it: `opacity-encodes-nothing`
+and `accent-ink` skipped `src/router.tsx`, `src/named-not-found.tsx` and, in the
+first, every `.ts` file. Neither finds anything new. An empty scan fails in all eleven that use a
+glob; the other four import the files they read by name.
+
+**Stay:** `d1-access`, `palette-only`, `acceptance-sabotage` and
+`lockfile-shape` (named in configs only the owner changes), `mutation-config`
+(named in `stryker.conf.json`), `harness-timeouts` (named in
+`vitest.config.ts`) and `workflow-floor` (an open pull request edits it).
+
+The 15 alone, wall-clock on a 4-core cloud machine: 18.5 s in Workers, 9.5 s in
+Node. The whole folder: 104 s before, 94 s after.
+
+Before any of this, measured alone on a 4-core cloud machine, wall-clock:
 
 |                              | today                  | after all moves                       |
 | ---------------------------- | ---------------------- | ------------------------------------- |
@@ -227,4 +247,4 @@ must leave alone. Relates to #1663, which stays open.
    `acceptance-sabotage` and `lockfile-shape` are named in configs only the
    owner changes, so those need a grant. `mutation-config` is named in
    `stryker.conf.json`, where an edit makes every stored mutation report stale,
-   so it stays where it is.
+   so it stays where it is. **Done**, see above.

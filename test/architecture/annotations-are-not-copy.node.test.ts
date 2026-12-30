@@ -124,7 +124,8 @@ describe("design's annotations", () => {
       if (isInstrumented(source)) continue;
       const rendered = ` ${words(withoutComments(source))} `;
       for (const key of KEYS) {
-        if (rendered.includes(` ${key} `)) leaks.push(`${repoPath(path)}: "${key}…"`);
+        if (rendered.includes(` ${key} `))
+          leaks.push(`${repoPath(path)}: "${key}…"`);
       }
     }
     expect(leaks).toEqual([]);
