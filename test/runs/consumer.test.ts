@@ -2640,7 +2640,8 @@ async function owedDeleteOf(userId: string, key: string) {
 
 describe("a read file goes once its run is in the log (D-116)", () => {
   it("is deleted straight after the batch that marks the import done, with nothing left owed", async () => {
-    const deps = makeDeps();
+    const oweFileDelete = vi.fn(oweImportFileDeleteInCore);
+    const deps = makeDeps({ oweFileDelete });
     const userId = newUlid();
     const importId = await seedImport(deps.db, userId, validTcx, "tcx");
     const key = `imports/${userId}/${importId}.tcx`;
@@ -2660,6 +2661,7 @@ describe("a read file goes once its run is in the log (D-116)", () => {
     expect(await owedDeleteOf(userId, key)).toBeUndefined();
     expect(await expiryOf(userId, key)).toBeUndefined();
     expect(deps.exceptions).toStrictEqual([]);
+    expect(oweFileDelete.mock.calls).toStrictEqual([[{ userId, key }]]);
     const [run] = await deps.db
       .select({ id: runs.id })
       .from(runs)
@@ -2668,7 +2670,8 @@ describe("a read file goes once its run is in the log (D-116)", () => {
   });
 
   it("deletes a duplicate's file too, since its run is already in the log", async () => {
-    const deps = makeDeps();
+    const oweFileDelete = vi.fn(oweImportFileDeleteInCore);
+    const deps = makeDeps({ oweFileDelete });
     const userId = newUlid();
     const firstId = await seedImport(deps.db, userId, validTcx, "tcx");
     await handleImportsBatch(
@@ -2691,6 +2694,10 @@ describe("a read file goes once its run is in the log (D-116)", () => {
     expect(second?.status).toBe("duplicate");
     expect(await env.IMPORTS.head(key)).toBeNull();
     expect(await owedDeleteOf(userId, key)).toBeUndefined();
+    expect(oweFileDelete.mock.calls).toStrictEqual([
+      [{ userId, key: `imports/${userId}/${firstId}.tcx` }],
+      [{ userId, key }],
+    ]);
   });
 
   it("leaves the deletion owed for the drain when the delete fails, and the import done", async () => {
