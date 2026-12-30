@@ -1,13 +1,20 @@
+import { readFileSync } from "node:fs";
+
+import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
-import decisions from "../../docs/decisions.md?raw";
+import { pickNodes } from "../../scripts/diagrams/syntax";
+import { doesDeclare, schemaParsedBy } from "./parsed-input";
 import {
+  type Code,
   classOf,
-  declarationsIn,
+  type Door,
+  readCode,
   routeHandlersIn,
   serverFunctionsIn,
-  withoutComments,
-} from "./source-text";
+  textOf,
+} from "./server-functions";
+import { appTree, SourceTree, treeOf } from "./source-tree";
 
 /**
  * Which server functions and server routes wait for a confirmed address
@@ -22,7 +29,7 @@ import {
  * **Default-deny.** A server function or route handler with no row here
  * fails, so a new one is refused until someone decides its class. A row
  * with no function fails, and so does a row whose class the body does not
- * match. The classes, read from the body's text:
+ * match. The classes, read from the body's code:
  *
  * - `verified`: calls `verifiedUserId`.
  * - `admin`: `requireAdmin(await verifiedUserId())` — the Desk (Q5).
@@ -38,18 +45,13 @@ import {
  * An admin function on a gate that does not ask the address reads as
  * `admin-unconfirmed`, which is not a class anything may have.
  *
- * Read as text, as `terms-exempt` does: neither a `functions.ts` nor a
- * route can be imported by a test.
+ * Read from the parsed source (`server-functions.ts`): neither a
+ * `functions.ts` nor a route can be imported by a test. A gate counts
+ * under any name its file gives it, and only where it is called.
  */
-const functionSources: Record<string, string> = import.meta.glob(
-  "../../src/modules/*/functions.ts",
-  { query: "?raw", import: "default", eager: true },
-);
-
-const routeSources: Record<string, string> = import.meta.glob(
-  "../../src/routes/**/*.{ts,tsx}",
-  { query: "?raw", import: "default", eager: true },
-);
+const app = appTree();
+const functions = serverFunctionsIn(app);
+const handlers = routeHandlersIn(app);
 
 type VerificationClass =
   "verified" | "admin" | "verified-viewer" | "unconfirmed" | "sessionless";
@@ -367,14 +369,11 @@ function byName(left: string, right: string): number {
 }
 
 describe("every server function and route has a verification class (D-113)", () => {
-  const found = [
-    ...serverFunctionsIn(functionSources),
-    ...routeHandlersIn(routeSources),
-  ];
+  const found = [...functions, ...handlers];
 
   it("finds the functions and routes it checks", () => {
     expect(found.length).toBeGreaterThan(100);
-    expect(routeHandlersIn(routeSources).length).toBeGreaterThan(10);
+    expect(handlers.length).toBeGreaterThan(10);
   });
 
   it("refuses any function or route nobody has classified", () => {
@@ -393,7 +392,7 @@ describe("every server function and route has a verification class (D-113)", () 
   it("holds each one to its class", () => {
     const actual = Object.fromEntries(
       found
-        .map(({ name, body }) => [name, classOf(body)] as const)
+        .map((door) => [door.name, classOf(door)] as const)
         .toSorted(([left], [right]) => byName(left, right)),
     );
     const expected = Object.fromEntries(
@@ -405,7 +404,18 @@ describe("every server function and route has a verification class (D-113)", () 
   });
 });
 
-describe("the classes, read from the text", () => {
+/**
+A server function whose handler does `body`, beside `lines` of its file.
+*/
+function doorDoing(body: string, lines = ""): Code {
+  const at = "src/modules/feed/functions.ts";
+  const file = new SourceTree({ [at]: `${lines}\n${body}` }).file(at);
+  const code = file?.statements.at(-1);
+  if (file === undefined || code === undefined) throw new Error("no code");
+  return readCode(file, code);
+}
+
+describe("the classes, read from the code", () => {
   it.each([
     ["const id = await verifiedUserId();", "verified"],
     ["requireAdmin(await verifiedUserId());", "admin"],
@@ -420,8 +430,30 @@ describe("the classes, read from the text", () => {
     ["await optionalUserId();", "sessionless"],
     ["isOperator(await optionalVerifiedUserId());", "verified-viewer"],
     ["return auth.handler(request);", "sessionless"],
+    ["await auth.verifiedUserId();", "verified"],
+    ['await auth["verifiedUserId"]();', "verified"],
+    ["log`${await verifiedUserId()}`;", "verified"],
+    // Named and not asked: no class, so no row can hold it.
+    ["run(verifiedUserId);", "names verifiedUserId uncalled"],
+    ["void requireAdmin;", "names requireAdmin uncalled"],
+    // Handed to the body that asks it.
+    ["change(data, { check: checkCurrentPassword });", "unconfirmed"],
+    // Not code, or only said.
+    ["// await verifiedUserId();\nreturn read();", "sessionless"],
+    ['log("await verifiedUserId()");', "sessionless"],
   ])("reads %s as %s", (body, expected) => {
-    expect(classOf(body)).toBe(expected);
+    expect(classOf(doorDoing(`async () => { ${body}\n}`))).toBe(expected);
+  });
+
+  it("reads a gate the file calls something else", () => {
+    expect(
+      classOf(
+        doorDoing(
+          "async () => ask();",
+          'import { requireUserId as ask } from "../auth";',
+        ),
+      ),
+    ).toBe("unconfirmed");
   });
 });
 
@@ -435,7 +467,7 @@ describe("the classes, read from the text", () => {
  * a row with no POST. The classes:
  *
  * - `key`: the input schema named carries an `idempotencyKey` (law 8b),
- *   and the write is unique on it. Checked against the text: the body
+ *   and the write is unique on it. Checked against the code: the body
  *   parses that schema, and it, or a schema it is built from, declares
  *   the key.
  * - `seen`: the input carries the state the press saw, and the write is
@@ -453,7 +485,7 @@ describe("the classes, read from the text", () => {
  *   fixes it. Its fix moves the row.
  *
  * `claim`, `idempotent` and `open` are reviewed rows: what makes each one
- * true is in the service, not the text this can read.
+ * true is in the service, not the code this can read.
  *
  * **A Desk action that is not held to a row the page showed cites the
  * decision that says why**, a row of `docs/decisions.md`: `{ claim }`
@@ -477,33 +509,6 @@ type Replay =
     }
   | { readonly idempotent: string; readonly unseen?: Decision }
   | { readonly open: number };
-
-const inputSources: Record<string, string> = import.meta.glob(
-  [
-    "../../src/modules/*/inputs.ts",
-    // A sub-module's own (closet's drafts, design 319).
-    "../../src/modules/*/*/inputs.ts",
-    "../../src/lib/contracts/*.ts",
-  ],
-  { query: "?raw", import: "default", eager: true },
-);
-
-/**
- * The files that hold a named validator a server function passes whole,
- * `.validator(photoUploadFrom)`: one that reads a multipart body, which a
- * one-line `schema.parse` cannot. The text check follows such a name here
- * and counts it as a parse only when its own body parses the schema.
- */
-const validatorSources: Record<string, string> = import.meta.glob(
-  [
-    "../../src/modules/feed/entries/photos.ts",
-    // `garmentPhotoFrom`, the garment photo's multipart body (design 325).
-    "../../src/modules/closet/inputs.ts",
-    // `importUploadFrom`, a run file's multipart body (design 325).
-    "../../src/modules/runs/inputs.ts",
-  ],
-  { query: "?raw", import: "default", eager: true },
-);
 
 const OWN_SETTING =
   "the runner's own setting, set to the value sent; nobody else writes it";
@@ -990,130 +995,41 @@ const REPLAYS: Readonly<Record<string, Replay>> = {
   },
 };
 
-const POST_FUNCTION = /\bmethod:\s*"POST"/u;
+const READS = new Set(["GET", "HEAD", "OPTIONS"]);
 
 /**
-Every POST: each server function that says so, and each route's POST.
+Every write: each POST server function, and each route's handler that isn't
+a read's.
 */
-function posts(): { name: string; body: string }[] {
+function posts(): Door[] {
   return [
-    ...serverFunctionsIn(functionSources).filter(({ body }) =>
-      POST_FUNCTION.test(body),
-    ),
-    ...routeHandlersIn(routeSources).filter(({ name }) =>
-      name.endsWith(" POST"),
+    ...functions.filter(({ method }) => method === "POST"),
+    ...handlers.filter(
+      ({ method }) => method === undefined || !READS.has(method),
     ),
   ];
 }
 
 /**
-A re-export under another name, `export { schema as input } from "…"`.
-*/
-const RENAMED_EXPORT = /export\s*\{\s*(\w+)\s+as\s+(\w+)\s*\}\s*from/gu;
-
-/**
- * Each input declaration's text, by its bare name. A schema re-exported
- * under another name is declared as the name it re-exports, so the check
- * follows it as it follows a schema built from another.
- */
-function inputDeclarations(): Map<string, string[]> {
-  const declared = new Map<string, string[]>();
-  const add = (bare: string, body: string) => {
-    declared.set(bare, [...(declared.get(bare) ?? []), body]);
-  };
-  for (const { name, body } of declarationsIn(inputSources)) {
-    add(name.slice(name.lastIndexOf(" ") + 1), body);
-  }
-  for (const source of Object.values(inputSources)) {
-    for (const [, from, as] of source.matchAll(RENAMED_EXPORT)) {
-      if (from !== undefined && as !== undefined) add(as, from);
-    }
-  }
-  return declared;
-}
-
-const BUILT_FROM_DEPTH = 3;
-
-/**
- * Whether `schema` declares `field`, itself or through a schema it is
- * built from (`.extend`, a spread `.shape`), up to three deep.
- */
-function doesDeclare(
-  declared: ReadonlyMap<string, readonly string[]>,
-  schema: string,
-  field: string,
-  depth = 0,
-): boolean {
-  const own = new RegExp(String.raw`\b${field}\s*:`, "u");
-  const bodies = declared.get(schema) ?? [];
-  for (const body of bodies) {
-    if (own.test(body)) return true;
-    if (depth === BUILT_FROM_DEPTH) continue;
-    for (const other of declared.keys()) {
-      const isBuiltFrom =
-        other !== schema &&
-        new RegExp(String.raw`\b${other}\b`, "u").test(body);
-      if (isBuiltFrom && doesDeclare(declared, other, field, depth + 1)) {
-        return true;
-      }
-    }
-  }
-  return false;
-}
-
-/**
- * Each named validator's text, by its bare name.
- */
-function validatorDeclarations(): Map<string, string> {
-  return new Map(
-    declarationsIn(validatorSources).map(({ name, body }) => [
-      name.slice(name.lastIndexOf(" ") + 1),
-      body,
-    ]),
-  );
-}
-
-const VALIDATOR_PASSED = /\.validator\(\s*(\w+)\s*\)/u;
-
-/**
- * Whether `body` parses `schema`: itself, or through the named validator
- * it passes whole, whose own text parses it.
- */
-function doesParse(
-  validators: ReadonlyMap<string, string>,
-  body: string,
-  schema: string,
-): boolean {
-  // A schema is a const, or a builder called at the parse (design 363).
-  const parse = new RegExp(String.raw`\b${schema}(?:\(\))?\.parse\(`, "u");
-  if (parse.test(body)) return true;
-  const passed = VALIDATOR_PASSED.exec(body)?.[1];
-  const helper = passed === undefined ? undefined : validators.get(passed);
-  return helper !== undefined && parse.test(helper);
-}
-
-/**
- * What the text says of a `key` or `seen` row, or `undefined` when it
+ * What the code says of a `key` or `seen` row, or `undefined` when it
  * holds: the body parses the schema named, itself or through a named
- * validator that does, and the schema declares the field.
+ * validator that does, and the schema holds the field.
  */
-function textRefusal(
-  declared: ReadonlyMap<string, readonly string[]>,
-  validators: ReadonlyMap<string, string>,
-  body: string,
+function codeRefusal(
+  tree: SourceTree,
+  door: Door,
   replay: Replay,
 ): string | undefined {
   if (typeof replay === "string" || !("key" in replay || "seen" in replay)) {
     return undefined;
   }
-  const [schema, field] =
+  const [name, field] =
     "key" in replay ? [replay.key, "idempotencyKey"] : replay.seen;
-  if (!doesParse(validators, body, schema)) {
-    return `does not parse ${schema}`;
-  }
-  return doesDeclare(declared, schema, field)
+  const schema = schemaParsedBy(tree, door, name);
+  if (schema === undefined) return `does not parse ${name}`;
+  return doesDeclare(tree, schema, field)
     ? undefined
-    : `${schema} declares no ${field}`;
+    : `${name} declares no ${field}`;
 }
 
 describe("every POST says how a late duplicate is made harmless (#1376)", () => {
@@ -1136,112 +1052,166 @@ describe("every POST says how a late duplicate is made harmless (#1376)", () => 
     ).toStrictEqual([]);
   });
 
-  it("holds each key and seen-state row to the text", () => {
-    const declared = inputDeclarations();
-    const validators = validatorDeclarations();
+  it("holds each key and seen-state row to the code", () => {
     const refused = found
-      .map(({ name, body }) => {
-        const replay = REPLAYS[name];
+      .map((door) => {
+        const replay = REPLAYS[door.name];
         const said =
-          replay === undefined
-            ? undefined
-            : textRefusal(declared, validators, body, replay);
-        return said === undefined ? undefined : `${name}: ${said}`;
+          replay === undefined ? undefined : codeRefusal(app, door, replay);
+        return said === undefined ? undefined : `${door.name}: ${said}`;
       })
       .filter((line) => line !== undefined);
     expect(refused).toStrictEqual([]);
   });
 });
 
-describe("the replay text check", () => {
-  const declared = new Map([
-    ["base", ["const base = z.object({ idempotencyKey: z.string() });"]],
-    ["built", ["const built = other.extend(base.shape);"]],
-    ["seenInput", ["const seenInput = z.object({ seenAt: z.number() });"]],
-    ["bare", ["const bare = z.object({ id: z.string() });"]],
-  ]);
+function parsing(schema: string): string {
+  return `.validator((data: unknown) => ${schema}.parse(data))`;
+}
+
+describe("the replay check", () => {
+  const INPUTS = `
+    import { z } from "zod";
+    export { other as renamed, base as press } from "../../lib/contracts/other";
+    import { base } from "../../lib/contracts/other";
+    export const built = z.object({ id: z.string() }).extend(base.shape);
+    export const spread = z.object({ ...base.shape, id: z.string() });
+    export const short = z.object({ idempotencyKey });
+    export function builder() { return built.strict(); }
+    export const either = z.union([bare, base]);
+    export const each = z.discriminatedUnion("id", [built, base]);
+    export const seenInput = z.object({ seenAt: z.number() });
+    export const bare = z.object({ id: z.string() });
+    export const less = base.omit({ idempotencyKey: true });
+    export const picked = built.pick({ id: true });
+    export const kept = built.pick({ idempotencyKey: true });
+    export const said = bare.describe("idempotencyKey: in the header");
+    export const refined = bare.transform((d) => ({ ...d, idempotencyKey: 1 }));
+    export const typed = z.custom<{ idempotencyKey: string }>();
+    export const round = z.object({ ...circle.shape });
+    export const circle = z.object({ ...round.shape });
+    export function parsing(input: unknown) { return base.parse(read(input)); }
+    export function passing(input: unknown) { return read(input, base); }
+  `;
+  const OTHER = `
+    export const base = z.object({ idempotencyKey: z.string() });
+    export const other = z.object({ seenAt: z.number() });
+  `;
+
+  function refusalOf(chained: string, replay: Replay): string | undefined {
+    const names =
+      "built, spread, short, builder, either, each, seenInput, bare, less, picked, kept, said, refined, typed, round, press, renamed, parsing, passing, bare as plain";
+    const tree = new SourceTree({
+      "src/modules/feed/inputs.ts": INPUTS,
+      "src/lib/contracts/other.ts": OTHER,
+      "src/modules/feed/functions.ts": `
+        import { ${names} } from "./inputs";
+        import { base } from "../../lib/contracts/other";
+        export const goFn = createServerFn({ method: "POST" })${chained}
+          .handler(() => go());`,
+    });
+    const [door] = serverFunctionsIn(tree);
+    if (door === undefined) throw new Error("no server function");
+    return codeRefusal(tree, door, replay);
+  }
 
   it.each<[string, Replay, string | undefined]>([
-    ["built.parse(data)", { key: "built" }, undefined],
-    ["base.parse(data)", { key: "base" }, undefined],
-    ["bare.parse(data)", { key: "bare" }, "bare declares no idempotencyKey"],
-    ["bare.parse(data)", { key: "base" }, "does not parse base"],
-    ["seenInput.parse(i)", { seen: ["seenInput", "seenAt"] }, undefined],
+    ["base", { key: "base" }, undefined],
+    ["built", { key: "built" }, undefined],
+    ["spread", { key: "spread" }, undefined],
+    ["short", { key: "short" }, undefined],
+    ["builder()", { key: "builder" }, undefined],
+    ["each", { key: "each" }, undefined],
+    // One option lacks it, so a press can too.
+    ["either", { key: "either" }, "either declares no idempotencyKey"],
+    ["kept", { key: "kept" }, undefined],
+    ["press", { key: "press" }, undefined],
+    ["renamed", { seen: ["renamed", "seenAt"] }, undefined],
+    ["plain", { key: "bare" }, "bare declares no idempotencyKey"],
+    ["bare", { key: "bare" }, "bare declares no idempotencyKey"],
+    ["bare", { key: "base" }, "does not parse base"],
+    ["seenInput", { seen: ["seenInput", "seenAt"] }, undefined],
     [
-      "seenInput.parse(i)",
+      "seenInput",
       { seen: ["seenInput", "bannedAt"] },
       "seenInput declares no bannedAt",
     ],
-    ["anything", "claim", undefined],
-    ["anything", { claim: "D-1" }, undefined],
-    ["anything", { open: 1 }, undefined],
-    ["anything", { idempotent: "why" }, undefined],
-  ])("reads %s as %j: %s", (body, replay, expected) => {
-    expect(textRefusal(declared, new Map(), body, replay)).toBe(expected);
+    // The field is taken away, or only spoken of.
+    ["less", { key: "less" }, "less declares no idempotencyKey"],
+    ["picked", { key: "picked" }, "picked declares no idempotencyKey"],
+    ["said", { key: "said" }, "said declares no idempotencyKey"],
+    ["refined", { key: "refined" }, "refined declares no idempotencyKey"],
+    ["typed", { key: "typed" }, "typed declares no idempotencyKey"],
+    // Built from each other, without end.
+    ["round", { key: "round" }, "round declares no idempotencyKey"],
+    ["bare", "claim", undefined],
+    ["bare", { claim: "D-1" }, undefined],
+    ["bare", { open: 1 }, undefined],
+    ["bare", { idempotent: "why" }, undefined],
+  ])("reads %s as %j: %s", (schema, replay, expected) => {
+    expect(refusalOf(parsing(schema), replay)).toBe(expected);
   });
-
-  const validators = new Map([
-    ["parsing", "function parsing(i) { return base.parse(read(i)); }"],
-    ["passing", "function passing(i) { return read(i); }"],
-  ]);
 
   it.each<[string, Replay, string | undefined]>([
     [".validator(parsing)", { key: "base" }, undefined],
     [".validator(passing)", { key: "base" }, "does not parse base"],
     [".validator(parsing)", { key: "built" }, "does not parse built"],
     [".validator(unknown)", { key: "base" }, "does not parse base"],
-    ["parsing(input)", { key: "base" }, "does not parse base"],
-  ])("follows a named validator: %s as %j: %s", (body, replay, expected) => {
-    expect(textRefusal(declared, validators, body, replay)).toBe(expected);
-  });
-
-  it("reads the validators it follows", () => {
-    expect(validatorDeclarations().get("photoUploadFrom")).toMatch(
-      /\buploadPhotoFields\.parse\(/u,
-    );
-  });
-
-  it("follows a schema built from another, but not without end", () => {
-    const chain = new Map([
-      ["a", ["const a = b.extend({});"]],
-      ["b", ["const b = c.extend({});"]],
-      ["c", ["const c = d.extend({});"]],
-      ["d", ["const d = e.extend({});"]],
-      ["e", ["const e = z.object({ idempotencyKey: z.string() });"]],
-    ]);
-    expect(doesDeclare(chain, "b", "idempotencyKey")).toBe(true);
-    expect(doesDeclare(chain, "a", "idempotencyKey")).toBe(false);
+    ["", { key: "base" }, "does not parse base"],
+    [
+      ".validator((d) => /* base.parse(d) */ d)",
+      { key: "base" },
+      "does not parse base",
+    ],
+    [
+      '.validator((d) => named(d, "base.parse(d)"))',
+      { key: "base" },
+      "does not parse base",
+    ],
+  ])("follows a named validator: %s as %j: %s", (chained, replay, expected) => {
+    expect(refusalOf(chained, replay)).toBe(expected);
   });
 });
 
 /**
- * Every test file, as text, read only when a row names it: a `stale`
- * cell is held to a test that is there.
- */
-const testSources = import.meta.glob<string>("../**/*.test.{ts,tsx}", {
-  import: "default",
-  query: "?raw",
-});
+Whether a test stands in a group that is set aside: `describe.skip(`.
+*/
+function isSetAside(node: ts.Node): boolean {
+  if (ts.isSourceFile(node)) return false;
+  const isGroupSetAside =
+    ts.isCallExpression(node) &&
+    /^describe\.(?:skip|todo)\b/u.test(node.expression.getText());
+  return isGroupSetAside || isSetAside(node.parent);
+}
+
+/**
+The titles of the tests a file declares that run: `it(` or `test(` itself.
+*/
+function titlesIn(file: ts.SourceFile): string[] {
+  return pickNodes(file, (node) =>
+    ts.isCallExpression(node) &&
+    ts.isIdentifier(node.expression) &&
+    ["it", "test"].includes(node.expression.text) &&
+    !isSetAside(node)
+      ? textOf(node.arguments[0])
+      : undefined,
+  );
+}
 
 /**
  * What is wrong with a `stale` cell, or `undefined`: the file is a test
- * file, and it declares a test with that title that runs: `it(` or
- * `test(` itself, outside a comment, so a title that is only planned,
- * skipped or commented out is no test.
+ * file, and it declares a test with that title that runs, so a title that
+ * is only planned, skipped or commented out is no test.
  */
-async function staleRefusal(
-  sources: Readonly<Record<string, () => Promise<string>>>,
-  [file, title]: StaleTest,
-): Promise<string | undefined> {
-  const read = sources[file.replace(/^test\//u, "../")];
-  if (read === undefined) return `${file} is not a test file`;
-  const source = withoutComments(await read());
-  const quoted = JSON.stringify(title).replaceAll(
-    /[.*+?^${}()|[\]\\]/gu,
-    String.raw`\$&`,
-  );
-  const declared = new RegExp(String.raw`\b(?:it|test)\(\s*${quoted}`, "u");
-  return declared.test(source) ? undefined : `${file} has no test "${title}"`;
+function staleRefusal(
+  tree: SourceTree,
+  [at, title]: StaleTest,
+): string | undefined {
+  const file = tree.file(at);
+  if (file === undefined) return `${at} is not a test file`;
+  return titlesIn(file).includes(title)
+    ? undefined
+    : `${at} has no test "${title}"`;
 }
 
 /**
@@ -1254,11 +1224,11 @@ function staleTestsOf(replay: Replay): readonly StaleTest[] {
 }
 
 describe("every Desk action held to what the page showed names a test that refuses a stale press", () => {
-  const found = posts().flatMap(({ name, body }) => {
-    const replay = REPLAYS[name];
+  const found = posts().flatMap((door) => {
+    const replay = REPLAYS[door.name];
     return replay === undefined
       ? []
-      : { name, replay, isAdmin: classOf(body) === "admin" };
+      : { name: door.name, replay, isAdmin: classOf(door) === "admin" };
   });
 
   it("finds the Desk's seen-state rows", () => {
@@ -1282,34 +1252,33 @@ describe("every Desk action held to what the page showed names a test that refus
     expect(unnamed).toStrictEqual([]);
   });
 
-  it("finds each test a row names", async () => {
+  it("finds each test a row names", () => {
     const named = found.flatMap(({ name, replay }) =>
       staleTestsOf(replay).map((test) => ({ name, test })),
     );
-    const refused: string[] = [];
-    for (const { name, test } of named) {
-      const said = await staleRefusal(testSources, test);
-      if (said !== undefined) refused.push(`${name}: ${said}`);
-    }
+    const tests = treeOf("test/**/*.test.{ts,tsx}");
+    const refused = named.flatMap(({ name, test }) => {
+      const said = staleRefusal(tests, test);
+      return said === undefined ? [] : `${name}: ${said}`;
+    });
     expect(refused).toStrictEqual([]);
   });
 });
 
 describe("the stale-test check", () => {
-  const sources = {
-    "../area/thing.test.ts": () =>
-      Promise.resolve(
-        [
-          'it("refuses a late press", () => {});',
-          'test(\n  "refuses a late (stale) press?",\n  () => {});',
-          'it.todo("refuses a press nobody wrote");',
-          'it.skip("refuses a press nobody runs", () => {});',
-          'describe("refuses a press as a group", () => {});',
-          '// it("refuses a press only a comment names", () => {});',
-          '/* it("refuses a press a block comment names", () => {}); */',
-        ].join("\n"),
-      ),
-  };
+  const tests = new SourceTree({
+    "test/area/thing.test.ts": [
+      'it("refuses a late press", () => {});',
+      'test(\n  "refuses a late (stale) press?",\n  () => {});',
+      'it.todo("refuses a press nobody wrote");',
+      'it.skip("refuses a press nobody runs", () => {});',
+      'describe("refuses a press as a group", () => {});',
+      'describe.skip("aside", () => { it("refuses a press set aside", go); });',
+      'const said = `it("refuses a press in a text", go)`;',
+      '// it("refuses a press only a comment names", () => {});',
+      '/* it("refuses a press a block comment names", () => {}); */',
+    ].join("\n"),
+  });
 
   it.each<[StaleTest, string | undefined]>([
     [["test/area/thing.test.ts", "refuses a late press"], undefined],
@@ -1331,6 +1300,14 @@ describe("the stale-test check", () => {
       'test/area/thing.test.ts has no test "refuses a press as a group"',
     ],
     [
+      ["test/area/thing.test.ts", "refuses a press set aside"],
+      'test/area/thing.test.ts has no test "refuses a press set aside"',
+    ],
+    [
+      ["test/area/thing.test.ts", "refuses a press in a text"],
+      'test/area/thing.test.ts has no test "refuses a press in a text"',
+    ],
+    [
       ["test/area/thing.test.ts", "refuses a press only a comment names"],
       'test/area/thing.test.ts has no test "refuses a press only a comment names"',
     ],
@@ -1350,12 +1327,8 @@ describe("the stale-test check", () => {
       ["area/thing.test.ts", "refuses a late press"],
       "area/thing.test.ts is not a test file",
     ],
-  ])("reads %j: %s", async (test, expected) => {
-    expect(await staleRefusal(sources, test)).toBe(expected);
-  });
-
-  it("reads the test files a row can name", () => {
-    expect(Object.keys(testSources)).toContain("../safety/bans.test.ts");
+  ])("reads %j: %s", (test, expected) => {
+    expect(staleRefusal(tests, test)).toBe(expected);
   });
 
   it.each<[Replay, readonly StaleTest[]]>([
@@ -1399,12 +1372,14 @@ function isDecided(table: string, id: Decision): boolean {
 }
 
 describe("a Desk action not held to a shown row cites the decision that says why", () => {
-  const cited = posts().flatMap(({ name, body }) => {
+  const decisions = readFileSync("docs/decisions.md", "utf8");
+  const cited = posts().flatMap((door) => {
+    const { name } = door;
     const replay = REPLAYS[name];
     const decision = replay === undefined ? undefined : decisionOf(replay);
     return decision === undefined
       ? []
-      : { name, decision, isAdmin: classOf(body) === "admin" };
+      : { name, decision, isAdmin: classOf(door) === "admin" };
   });
 
   it("finds the rows that cite one", () => {
@@ -1421,11 +1396,11 @@ describe("a Desk action not held to a shown row cites the decision that says why
 
   it("refuses a Desk action held to no shown row that cites no decision", () => {
     const uncited = posts()
-      .filter(({ name, body }) => {
-        const replay = REPLAYS[name];
+      .filter((door) => {
+        const replay = REPLAYS[door.name];
         return (
           replay !== undefined &&
-          classOf(body) === "admin" &&
+          classOf(door) === "admin" &&
           !isAccountedFor(replay)
         );
       })

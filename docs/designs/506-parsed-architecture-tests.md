@@ -37,15 +37,15 @@ code around it would be the same. It would also be a new dependency.
 
 ## The other tests
 
-| group                                         | tests                                                                                                                                                                                                                                                                                                               | plan                                                 |
-| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| **Parse: who names or imports what**          | `api-thrown`, `client-bundle`, `d1-access`, `one-link-rule`, `one-owner-rules`, `password-change-is-server-side`, `request-gates`, `runner-purges`, `seed-server-stays-out`, `static-bucket`, `system-account`; in Node already: `fetch-sinks`, `side-effect-imports`, `weather-rows`, `lint-tests-outside-stryker` | **done**, bar the three below                        |
-| **Parse: what a server function's body does** | `api-parity`, `ops-are-shared`, `post-functions-take-input`, `server-functions-are-glue`, `server-functions-declare-method`, `terms-exempt`, `verification-class`                                                                                                                                                   | one PR: they share `serverFunctionsIn` and `classOf` |
-| **Parse: routes and markup**                  | `bell-routes`, `failure-path-is-static`, `forms-use-primitives`, `no-disabled-attribute`, `one-h1-per-route`, `open-source-route`, `routes-stamp-hydration`, `signed-in-routes`, `targets-and-focus`                                                                                                                | on `jsx-tree.ts`                                     |
-| **Parse: one statement's shape**              | `daily-upkeep`, `email-link-landings`, `hold-moves-one-way`, `server-fn-request-check`                                                                                                                                                                                                                              | last                                                 |
-| **Stay: class names**                         | `accent-ink`, `measures`, `opacity-encodes-nothing`, `palette-only`                                                                                                                                                                                                                                                 | the rule is about a word in a string                 |
-| **Stay: words, comments, generated code**     | `annotations-are-not-copy`, `audience-only`, `contact-addresses`, `fallow-ignore-has-reason`, `route-tree-registration`, `server-fn-path-reader`, `sign-up-placement`                                                                                                                                               | the rule is about text                               |
-| **Stay: not `src/`**                          | the tests of workflows, lockfile, docs, configs and acceptance specs, and every `ios-*`                                                                                                                                                                                                                             | YAML, JSON, Markdown, Swift                          |
+| group                                         | tests                                                                                                                                                                                                                                                                                                               | plan                                 |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
+| **Parse: who names or imports what**          | `api-thrown`, `client-bundle`, `d1-access`, `one-link-rule`, `one-owner-rules`, `password-change-is-server-side`, `request-gates`, `runner-purges`, `seed-server-stays-out`, `static-bucket`, `system-account`; in Node already: `fetch-sinks`, `side-effect-imports`, `weather-rows`, `lint-tests-outside-stryker` | **done**, bar `d1-access`            |
+| **Parse: what a server function's body does** | `api-parity`, `ops-are-shared`, `post-functions-take-input`, `server-functions-are-glue`, `server-functions-declare-method`, `terms-exempt`, `verification-class`                                                                                                                                                   | **done**                             |
+| **Parse: routes and markup**                  | `bell-routes`, `failure-path-is-static`, `forms-use-primitives`, `no-disabled-attribute`, `one-h1-per-route`, `open-source-route`, `routes-stamp-hydration`, `signed-in-routes`, `targets-and-focus`                                                                                                                | on `jsx-tree.ts`                     |
+| **Parse: one statement's shape**              | `daily-upkeep`, `email-link-landings`, `hold-moves-one-way`, `server-fn-request-check`                                                                                                                                                                                                                              | last                                 |
+| **Stay: class names**                         | `accent-ink`, `measures`, `opacity-encodes-nothing`, `palette-only`                                                                                                                                                                                                                                                 | the rule is about a word in a string |
+| **Stay: words, comments, generated code**     | `annotations-are-not-copy`, `audience-only`, `contact-addresses`, `fallow-ignore-has-reason`, `route-tree-registration`, `server-fn-path-reader`, `sign-up-placement`                                                                                                                                               | the rule is about text               |
+| **Stay: not `src/`**                          | the tests of workflows, lockfile, docs, configs and acceptance specs, and every `ios-*`                                                                                                                                                                                                                             | YAML, JSON, Markdown, Swift          |
 
 ## Group 1: who names or imports what
 
@@ -83,9 +83,46 @@ from a package the app no longer uses. The rule is now about any package.
 Two of the four `one-owner-rules` rows only look for a name, where text missed
 nothing; they moved with the file.
 
-Left: `d1-access` (named in an owner's config), `system-account`, which the
-iOS API branch changes, and `api-thrown`, which follows with it.
+Left: `d1-access` (named in an owner's config). `system-account` and
+`api-thrown` waited for the iOS API branch and went with group 2.
 `server-fn-path-reader` stays text: it looks for a word in a string.
+
+## Group 2: what a server function's body does
+
+Seven tests and the two that waited, 0 hits on main. They share
+`server-functions.ts`: every server function and route handler with the names
+it writes and the calls it makes, each by the name its own module gives it.
+`parsed-input.ts` follows a function's input schema, and `operation-source.ts`
+reads the API's rows.
+
+| converted                         | what the old test missed, and the new one catches                                                        |
+| --------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `verification-class`              | a gate named and never called, a key taken off by `.omit`, a stale-press test in a group that is skipped |
+| `terms-exempt`                    | an exempt gate under another name                                                                        |
+| `post-functions-take-input`       | a validator inside the handler, a builder under another name                                             |
+| `server-functions-declare-method` | a builder under another name or with a type argument                                                     |
+| `ops-are-shared`                  | a call in a template's hole, another module's function of the same name                                  |
+| `api-parity`                      | a function whose builder has another name                                                                |
+| `server-functions-are-glue`       | a ternary with its markup second, `["map"]`, code in a template's hole, zod under another name           |
+| `system-account`                  | a runner table taken with the whole schema, by `@/` or handed on; a floor that is only in a comment      |
+| `api-thrown`                      | a class that extends one of the app's own errors, or has a type parameter                                |
+
+`api-parity`, `api-thrown` and `server-functions-are-glue` import app code that
+needs Workers, so each is two files. The live half keeps the old name.
+
+- **`api-parity`**: the source half reads the operations' ids and gates from
+  their rows, and the live half holds the running table to the same list.
+- **`server-functions-are-glue`**: the live half holds the config's exclusions
+  to exactly the files that can't be imported; the source half reads those.
+
+A gate that is named and not called has no class, so no table row can pass it.
+`checkCurrentPassword` is the exception: three functions hand it to the code
+that asks it.
+
+`run-conditions-writers` passed on an empty scan. It no longer does.
+
+**Not read, as before:** a route that only answers a request (`.ts`) is outside
+the glue rule. One of the twelve has an `if`: the closet photo's 401.
 
 ## Leaving the Workers runtime
 

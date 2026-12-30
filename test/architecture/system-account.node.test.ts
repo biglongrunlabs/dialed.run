@@ -1,6 +1,16 @@
+import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
-import { isInstrumented, repoPath } from "./source-text";
+import { pickNodes } from "../../scripts/diagrams/syntax";
+import { doesAsk, readCode } from "./server-functions";
+import {
+  appTree,
+  membersReadAt,
+  namesHolding,
+  SourceTree,
+  takenBy,
+  wordsIn,
+} from "./source-tree";
 
 /**
  * **The smoke account is invisible to runners by construction** (design
@@ -17,21 +27,10 @@ import { isInstrumented, repoPath } from "./source-text";
  *    (docs/deployment.md §9).
  * 2. **Default-deny over the tables that can show one runner to another**
  *    (`userProfiles`, `outfitEntries`, `follows`, `reactions`): every
- *    production file that imports one has a row below saying why it can't
- *    show the account. A new file fails until someone decides, and a
- *    `floor` row must actually call a floor.
+ *    production file that takes one from the schema, by any import, has a
+ *    row below saying why it can't show the account. A new file fails until
+ *    someone decides, and a `floor` row must actually call a floor.
  */
-
-const production: Record<string, string> = import.meta.glob(
-  ["../../src/**/*.{ts,tsx}", "!../../src/db/migrations/**"],
-  { query: "?raw", import: "default", eager: true },
-);
-
-function sources(): [string, string][] {
-  return Object.entries(production)
-    .filter(([, source]) => !isInstrumented(source))
-    .map(([path, source]) => [repoPath(path), source]);
-}
 
 /**
  * Why a file that reads runner tables can't show the smoke account:
@@ -162,100 +161,141 @@ const RUNNER_TABLES = new Set([
   "reactions",
 ]);
 
-const SCHEMA_IMPORT =
-  /import\s*(?:type\s*)?\{([^}]*)\}\s*from\s*"[./]*\/db\/schema-core"/gu;
+const CORE_SCHEMA = "src/db/schema-core";
 
 /**
-The runner tables a file imports from the core schema.
-*/
-function runnerTablesIn(source: string): string[] {
-  const tables: string[] = [];
-  for (const match of source.matchAll(SCHEMA_IMPORT)) {
-    const names = (match[1] ?? "").split(",");
-    for (const name of names) {
-      const imported = name.trim().split(/\s/u, 1)[0] ?? "";
-      if (RUNNER_TABLES.has(imported)) tables.push(imported);
-    }
-  }
-  return tables;
+ * Each file outside `src/db` that takes a runner table from the core
+ * schema: by name, under another name, handed on, or with the whole schema
+ * (`import *`, `export *`, `import(…)`).
+ */
+function readersIn(tree: SourceTree): ts.SourceFile[] {
+  return tree
+    .naming("schema-core")
+    .filter(({ fileName }) => !fileName.startsWith("src/db/"))
+    .filter((file) =>
+      takenBy(file).some(
+        ({ from, name }) =>
+          from === CORE_SCHEMA && (name === "*" || RUNNER_TABLES.has(name)),
+      ),
+    );
 }
 
-const FLOOR_CALL =
-  /\b(?:runnerInStanding|runnerVisibleToViewer|runnersVisibleTo|publiclyVisibleEntry|worldVisibleEntry|entryVisibleTo)\(/u;
+const FLOORS = [
+  "runnerInStanding",
+  "runnerVisibleToViewer",
+  "runnersVisibleTo",
+  "publiclyVisibleEntry",
+  "worldVisibleEntry",
+  "entryVisibleTo",
+];
 
-const MARK = /\b(?:systemAccount|system_account)\b/gu;
+/**
+Whether a file calls a floor, or is where one is written.
+*/
+function doesReadThroughAFloor(file: ts.SourceFile): boolean {
+  const code = readCode(file, file);
+  const declared = new Set(
+    file.statements
+      .filter((statement) => ts.isFunctionDeclaration(statement))
+      .map(({ name }) => name?.text),
+  );
+  return FLOORS.some((floor) => doesAsk(code, floor) || declared.has(floor));
+}
 
-const COLUMN_READ = /\buserProfiles\.systemAccount\b/gu;
+const MARK = /\b(?:systemAccount|system_account)\b/u;
 
-function countOf(pattern: RegExp, source: string): number {
-  // Neither pattern captures, so the pieces between matches are one more
-  // than the matches.
-  return source.split(pattern).length - 1;
+/**
+Each word of a file's code that names the mark.
+*/
+function mentionsIn(file: ts.SourceFile): string[] {
+  return wordsIn(file).filter((word) => MARK.test(word));
+}
+
+/**
+Each place a file names the mark.
+*/
+function namingTheMark(tree: SourceTree): string[] {
+  const files = new Set([
+    ...tree.naming("systemAccount"),
+    ...tree.naming("system_account"),
+  ]);
+  return [...files]
+    .filter((file) => mentionsIn(file).length > 0)
+    .map(({ fileName }) => fileName)
+    .toSorted((a, b) => a.localeCompare(b));
+}
+
+/**
+Each read of the mark as a column: `userProfiles.systemAccount`.
+*/
+function columnReadsIn(file: ts.SourceFile): string[] {
+  const tables = namesHolding(file, "userProfiles");
+  return pickNodes(file, (node) =>
+    ts.isPropertyAccessExpression(node)
+      ? membersReadAt(node).find(
+          ({ name, of }) =>
+            name === "systemAccount" && of !== undefined && tables.has(of),
+        )?.name
+      : undefined,
+  );
 }
 
 /**
 Where the column is declared, the one reader allowed to write its name as a key.
 */
-const SCHEMA = "src/db/schema-core.ts";
+const SCHEMA = `${CORE_SCHEMA}.ts`;
 
 /**
 Where the mark may be named: its column, the two floors and the write gate.
 */
 const MARK_READERS = [
-  "src/db/schema-core.ts",
+  SCHEMA,
   "src/modules/auth/system-account.ts",
   "src/modules/safety/rules/runner-standing.ts",
   "src/modules/safety/rules/visibility.ts",
 ];
 
 describe("the system-account mark", () => {
+  const app = appTree();
+
   it("is named only by its column, the two floors and the write gate", () => {
-    const naming = sources()
-      .filter(([, source]) => countOf(MARK, source) > 0)
-      .map(([path]) => path)
-      .toSorted((a, b) => a.localeCompare(b));
-    expect(naming).toStrictEqual(MARK_READERS);
+    expect(namingTheMark(app)).toStrictEqual(MARK_READERS);
   });
 
   it("is read there as a column and never set", () => {
     // `systemAccount:` is how drizzle names a column in `.set({…})` and
     // `.values({…})`, so outside the schema every mention must be a read
     // of the column.
-    const gates = sources().filter(
-      ([path]) => MARK_READERS.includes(path) && path !== SCHEMA,
-    );
-    expect(gates).toHaveLength(MARK_READERS.length - 1);
-    for (const [path, source] of gates) {
-      expect({ path, reads: countOf(COLUMN_READ, source) }).toStrictEqual({
-        path,
-        reads: countOf(MARK, source),
-      });
+    const gates = MARK_READERS.filter((at) => at !== SCHEMA);
+    for (const at of gates) {
+      const file = app.file(at);
+      expect(file, `${at} is not there`).toBeDefined();
+      if (file === undefined) continue;
+      expect(columnReadsIn(file).length, at).toBeGreaterThan(0);
+      expect(mentionsIn(file), at).toStrictEqual(columnReadsIn(file));
     }
   });
 });
 
 describe("every reader of a runner table", () => {
-  const readers = sources().filter(
-    ([path, source]) =>
-      !path.startsWith("src/db/") && runnerTablesIn(source).length > 0,
-  );
+  const readers = readersIn(appTree());
 
   it("finds the readers it classifies", () => {
     // An empty scan would pass everything below.
-    expect(readers.map(([path]) => path)).toContain(
+    expect(readers.map(({ fileName }) => fileName)).toContain(
       "src/modules/feed/following/search.ts",
     );
   });
 
   it("says why it can't show a system account", () => {
     const unclassified = readers
-      .map(([path]) => path)
+      .map(({ fileName }) => fileName)
       .filter((path) => READERS[path] === undefined);
     expect(unclassified).toStrictEqual([]);
   });
 
   it("has no row for a file that no longer reads one", () => {
-    const reading = new Set(readers.map(([path]) => path));
+    const reading = new Set(readers.map(({ fileName }) => fileName));
     const stale = Object.keys(READERS).filter((path) => !reading.has(path));
     expect(stale).toStrictEqual([]);
   });
@@ -263,10 +303,78 @@ describe("every reader of a runner table", () => {
   it("reads through a floor wherever its row says it does", () => {
     const skipping = readers
       .filter(
-        ([path, source]) =>
-          READERS[path] === "floor" && !FLOOR_CALL.test(source),
+        (file) =>
+          READERS[file.fileName] === "floor" && !doesReadThroughAFloor(file),
       )
-      .map(([path]) => path);
+      .map(({ fileName }) => fileName);
     expect(skipping).toStrictEqual([]);
+  });
+});
+
+describe("the system-account check", () => {
+  const AT = "src/modules/feed/probe.ts";
+  const fileOf = (source: string): ts.SourceFile => {
+    const file = new SourceTree({ [AT]: source }).file(AT);
+    if (file === undefined) throw new Error("no file");
+    return file;
+  };
+
+  it.each([
+    ["by name", 'import { userProfiles } from "../../db/schema-core";'],
+    ["as a type", 'import type { follows } from "../../db/schema-core";'],
+    [
+      "under another name",
+      'import { runs, outfitEntries as kits } from "../../db/schema-core";',
+    ],
+    ["by the app's own path", 'import { follows } from "@/db/schema-core";'],
+    ["whole", 'import * as schema from "../../db/schema-core";'],
+    ["on demand", 'const load = () => import("../../db/schema-core");'],
+    ["to hand on", 'export { reactions } from "../../db/schema-core";'],
+    ["to hand on whole", 'export * from "../../db/schema-core";'],
+  ])("counts a file that takes a runner table %s", (_, source) => {
+    expect(readersIn(new SourceTree({ [AT]: source }))).toHaveLength(1);
+  });
+
+  it.each([
+    ["another table", 'import { runs } from "../../db/schema-core";'],
+    ["one in a comment", '// import { follows } from "../../db/schema-core";'],
+    ["another module's", 'import { follows } from "./schema-core";'],
+  ])("leaves out a file that takes %s", (_, source) => {
+    expect(readersIn(new SourceTree({ [AT]: source }))).toStrictEqual([]);
+  });
+
+  it.each([
+    ["called", "db.select().where(entryVisibleTo(viewer));", true],
+    [
+      "called under another name",
+      'import { entryVisibleTo as seen } from "../safety";\nseen(viewer);',
+      true,
+    ],
+    ["called in a query's text", "sql`where ${entryVisibleTo(viewer)}`;", true],
+    ["written there", "export function entryVisibleTo(v: Viewer) {}", true],
+    ["only imported", 'import { entryVisibleTo } from "../safety";', false],
+    ["only in a comment", "// see entryVisibleTo(viewer)", false],
+    ["only in a string", 'log("entryVisibleTo(viewer)");', false],
+  ])("reads a floor %s", (_, source, expected) => {
+    expect(doesReadThroughAFloor(fileOf(source))).toBe(expected);
+  });
+
+  it.each([
+    ["set by a key", "db.update(userProfiles).set({ systemAccount: true });"],
+    ["set by shorthand", "db.update(userProfiles).set({ systemAccount });"],
+    ["set by a string", 'set({ ["systemAccount"]: true });'],
+    ["set in SQL", "sql`update user_profiles set system_account = 1`;"],
+    ["read off another table", "eq(sessions.systemAccount, true);"],
+  ])("refuses the mark %s", (_, source) => {
+    const file = fileOf(source);
+    expect(mentionsIn(file)).not.toStrictEqual(columnReadsIn(file));
+  });
+
+  it("passes the mark read as a column, and one in a comment", () => {
+    const file = fileOf(
+      "// systemAccount is the owner's to set.\neq(userProfiles.systemAccount, false);",
+    );
+    expect(mentionsIn(file)).toStrictEqual(["systemAccount"]);
+    expect(columnReadsIn(file)).toStrictEqual(["systemAccount"]);
   });
 });
