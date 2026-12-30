@@ -2,6 +2,8 @@
 
 > Wave 35. #2297 and #2253, the same ask from two lanes. Amends design 360's
 > "every shard runs" list, which amends design 259.
+>
+> **Narrowed by design 478**: only imports are followed, and an unknown case adds no shard.
 
 ## Problem
 
