@@ -1,7 +1,7 @@
 import type { BrowserContext, Request } from "@playwright/test";
 import { z } from "zod";
 
-import { REFUSED_PATH } from "../../src/lib/outbound";
+import { refusedPath } from "../../src/lib/outbound";
 import { test as base } from "./csp-violations";
 import { serverBeside, workerIndex } from "./worker-server";
 
@@ -108,7 +108,7 @@ export function failOnOutside(lines: readonly string[]): void {
 async function refusedServerRequests(appURL: string): Promise<string[]> {
   const { stubPort } = serverBeside(appURL, workerIndex());
   const response = await fetch(
-    `http://127.0.0.1:${String(stubPort)}${REFUSED_PATH}`,
+    `http://127.0.0.1:${String(stubPort)}${refusedPath()}`,
   );
   return refusalLines(await response.json());
 }

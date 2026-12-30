@@ -29,7 +29,7 @@ import {
 } from "node:http";
 import process from "node:process";
 
-import { REFUSED_PATH } from "../../src/lib/outbound";
+import { refusedPath } from "../../src/lib/outbound";
 import { RANGE_PATH } from "../../src/modules/auth/breached-password";
 import { SITEVERIFY_PATH } from "../../src/modules/ops/edge/siteverify";
 import { GARMIN_PATHS } from "../../src/modules/runs/garmin/api";
@@ -91,7 +91,7 @@ function didAnswerWithoutToken(
     response.end("ok");
     return true;
   }
-  if (pathname === REFUSED_PATH) {
+  if (pathname === refusedPath()) {
     void answerRefused(request, response);
     return true;
   }

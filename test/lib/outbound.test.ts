@@ -1,12 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import {
-  NO_HOST,
-  openFetch,
-  OUTBOUND_REFUSED,
-  outboundFetch,
-  REFUSED_PATH,
-} from "../../src/lib/outbound";
+import { openFetch, outboundFetch } from "../../src/lib/outbound";
 
 /**
  * The one door to the network (#2438): production's `fetch`, and in e2e a
@@ -96,12 +90,12 @@ describe("the door refusing", () => {
 
       expect(error).toStrictEqual(
         new TypeError(
-          `${OUTBOUND_REFUSED}: product-page asked for shop.example:8443`,
+          "No test reaches a real site: product-page asked for shop.example:8443",
         ),
       );
       expect(global).toHaveBeenCalledTimes(1);
       const [to, init] = global.mock.calls[0] ?? [];
-      expect(to).toStrictEqual(new URL(`${STUB}${REFUSED_PATH}`));
+      expect(to).toStrictEqual(new URL(`${STUB}/refused`));
       expect(init?.signal).toBeInstanceOf(AbortSignal);
       expect(init).toMatchObject({
         method: "POST",
@@ -117,7 +111,9 @@ describe("the door refusing", () => {
     stubbedGlobal();
     const error = await refusalOf(outboundFetch(REFUSING, "weather"), address);
     expect(error).toStrictEqual(
-      new TypeError(`${OUTBOUND_REFUSED}: weather asked for ${NO_HOST}`),
+      new TypeError(
+        "No test reaches a real site: weather asked for an address with no host",
+      ),
     );
   });
 
@@ -165,7 +161,9 @@ describe("the door refusing", () => {
           "https://a.example",
         ),
       ).toStrictEqual(
-        new TypeError(`${OUTBOUND_REFUSED}: weather asked for a.example`),
+        new TypeError(
+          "No test reaches a real site: weather asked for a.example",
+        ),
       );
       expect(global).not.toHaveBeenCalled();
     },
@@ -176,7 +174,7 @@ describe("the door refusing", () => {
     expect(
       await refusalOf(outboundFetch(REFUSING, "weather"), "https://a.example"),
     ).toStrictEqual(
-      new TypeError(`${OUTBOUND_REFUSED}: weather asked for a.example`),
+      new TypeError("No test reaches a real site: weather asked for a.example"),
     );
   });
 });

@@ -28,18 +28,9 @@ export type OutboundSettings = Readonly<{
 /**
 Where a refusal is told of, on the server `OUTBOUND_STAND_IN` names.
 */
-export const REFUSED_PATH = "/refused";
-
-/**
-What every refusal says first.
-*/
-export const OUTBOUND_REFUSED = "No test reaches a real site";
-
-/**
-What a refusal calls an address that does not parse, or that names no host.
-The address itself is never printed: a runner may have pasted it.
-*/
-export const NO_HOST = "an address with no host";
+export function refusedPath(): string {
+  return "/refused";
+}
 
 /**
 How long the stand-in has to hear of a refusal (law 4).
@@ -51,7 +42,12 @@ const TELL_TIMEOUT_MS = 2000;
  * the global is the one called. For a script on a laptop; the app's own
  * code asks for `outboundFetch`.
  */
-export const openFetch: typeof fetch = (input, init) => fetch(input, init);
+export async function openFetch(
+  input: RequestInfo | URL,
+  init?: RequestInit,
+): Promise<Response> {
+  return fetch(input, init);
+}
 
 /**
  * The `fetch` that `caller` reaches the network by. The settings are read
@@ -70,9 +66,13 @@ export function outboundFetch(
     if (url !== null && isLocalHttpOrigin(url.origin)) {
       return openFetch(input, { ...init, redirect: "manual" });
     }
-    const host = url === null || url.host === "" ? NO_HOST : url.host;
+    // The address itself is never printed: a runner may have pasted it.
+    const host =
+      url === null || url.host === "" ? "an address with no host" : url.host;
     await tell(settings.OUTBOUND_STAND_IN, { host, caller });
-    throw new TypeError(`${OUTBOUND_REFUSED}: ${caller} asked for ${host}`);
+    throw new TypeError(
+      `No test reaches a real site: ${caller} asked for ${host}`,
+    );
   };
 }
 
@@ -92,7 +92,7 @@ async function tell(
 ): Promise<void> {
   if (typeof standIn !== "string" || !isLocalHttpOrigin(standIn)) return;
   try {
-    await openFetch(new URL(REFUSED_PATH, standIn), {
+    await openFetch(new URL(refusedPath(), standIn), {
       method: "POST",
       body: JSON.stringify(refusal),
       signal: AbortSignal.timeout(TELL_TIMEOUT_MS),
