@@ -354,10 +354,9 @@
   outline-color: var(--action);
 }
 
-/* 166.1: a 20 square, RADIUS.tight, 2px ink edge; on, an ink fill with a
-   --ground tick. The tick is two borders of a rotated box, so it is
-   drawn, not a glyph. */
-@utility control-check {
+/* The 20 box the checkbox and the radio share. Each adds its own radius
+   and the mark it draws inside. */
+@utility control-box {
   appearance: none;
   display: grid;
   flex: none;
@@ -366,9 +365,16 @@
   height: 20px;
   margin: 0;
   border: 2px solid var(--ink);
-  border-radius: var(--radius-tight);
   background: transparent;
   cursor: pointer;
+}
+
+/* 166.1: a 20 square, RADIUS.tight, 2px ink edge; on, an ink fill with a
+   --ground tick. The tick is two borders of a rotated box, so it is
+   drawn, not a glyph. */
+@utility control-check {
+  @apply control-box;
+  border-radius: var(--radius-tight);
 
   &::before {
     content: "";
@@ -392,17 +398,8 @@
 
 /* 166.2: a 20 ring with a 2px ink edge and a 10 ink dot. */
 @utility control-radio {
-  appearance: none;
-  display: grid;
-  flex: none;
-  place-content: center;
-  width: 20px;
-  height: 20px;
-  margin: 0;
-  border: 2px solid var(--ink);
+  @apply control-box;
   border-radius: var(--radius-pill);
-  background: transparent;
-  cursor: pointer;
 
   &::before {
     content: "";
