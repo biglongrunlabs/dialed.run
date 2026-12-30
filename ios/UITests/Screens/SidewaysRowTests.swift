@@ -58,6 +58,8 @@ final class SidewaysRowTests: XCTestCase {
     XCTAssertEqual(way(400, 500), 108, "up, for what is cut off below")
     XCTAssertEqual(way(-20, 500), -90, "down, for what is cut off above")
     XCTAssertNil(way(100, 730), "never, for what is taller than the open part")
+    let shows = { (top: Double) in open.shows(someOf: CGRect(x: 0, y: top, width: 400, height: 500)) }
+    XCTAssertEqual([-500, -400, 700, 1300].map(shows), [false, true, true, false])
   }
 
   private func element(_ type: XCUIElement.ElementType, children: [ScreenElement]) -> ScreenElement {

@@ -54,6 +54,12 @@ struct SidewaysRow {
     ([row.id, "\(row.frame.minX) \(row.frame.width)"] + parts(of: row).map(name)).joined(separator: "\n")
   }
 
+  /// The same row in another look at the page, when only one can be it.
+  static func find(_ row: ScreenElement, in root: ScreenElement) -> ScreenElement? {
+    let alike = split(root.top).rows.filter { key($0) == key(row) }
+    return alike.count == 1 ? alike.first : nil
+  }
+
   /// What tells one part from another. Not its `line`, where every number is the
   /// same: two pieces may differ by one.
   private static func name(_ element: ScreenElement) -> String {
@@ -163,36 +169,57 @@ extension XCUIApplication {
 
   /// Shows the row whole, for as long as `look` takes, and puts the page back.
   /// A tall row may be partly under a bar at every stop of `eachViewport`. One
-  /// that the next stop shows is left to it, and one that is taller than the
-  /// open part of the screen is never looked at.
+  /// that is out of view, or whole at the next stop, is left to a later stop,
+  /// and one that is taller than the open part of the screen is never looked at.
   func withInTheOpen(
     _ row: ScreenElement, of root: ScreenElement, screen: String,
     _ look: (_ row: ScreenElement, _ root: ScreenElement) throws -> Void
   ) throws {
-    guard var way = OpenPart(of: root).way(to: row.frame) else { return }
+    let open = OpenPart(of: root)
+    guard let way = open.way(to: row.frame), open.shows(someOf: row.frame) else { return }
     guard way != 0 else { return try look(row, root) }
     guard let scroller = scroller(of: screen) else { return }
-    let height = scroller.frame.height
     // A drag falls a few points short.
-    let next = [0, 20].map { row.frame.offsetBy(dx: 0, dy: $0 - height * Self.step) }
-    guard way < 0 || !next.allSatisfy({ OpenPart(of: root).way(to: $0) == 0 }) else { return }
-    var (now, view) = (row, root)
-    for _ in 0 ..< 4 where way != 0 {
-      scroller.drag(up: way, of: height)
-      view = try settled()
-      guard let same = SidewaysRow.split(view.top).rows.first(where: {
-        SidewaysRow.key($0) == SidewaysRow.key(row)
-      }), abs(same.frame.minY - now.frame.minY) >= 1 else { break }
-      now = same
-      way = OpenPart(of: view).way(to: now.frame) ?? 0
+    let next = [0, 20].map { row.frame.offsetBy(dx: 0, dy: $0 - scroller.frame.height * Self.step) }
+    guard way < 0 || !next.allSatisfy({ open.way(to: $0) == 0 }) else { return }
+    // Of two that are alike, no one can say which is which after a drag.
+    guard SidewaysRow.find(row, in: root) != nil else { return }
+    let there = try scroll(scroller, until: row) { now, root in OpenPart(of: root).way(to: now.frame) ?? 0 }
+    if OpenPart(of: there.root).way(to: there.row.frame) == 0 {
+      try look(there.row, there.root)
     }
-    if !OpenPart(of: view).hides(now.frame) {
-      try look(now, view)
+    // From anywhere else the next stop would skip a part of the page, and
+    // nothing would say so. A row may hold other tiles once it was scrolled.
+    let looked = try SidewaysRow.split(settled().top).rows.first {
+      abs($0.frame.minY - there.row.frame.minY) < 1 && abs($0.frame.minX - there.row.frame.minX) < 1
     }
-    let back = now.frame.minY - row.frame.minY
-    guard abs(back) >= 1 else { return }
-    scroller.drag(up: back, of: height)
-    _ = try settled()
+    guard let looked else { throw ScreenCheckError.pageStayed }
+    let back = try scroll(scroller, until: looked) { now, _ in
+      abs(now.frame.minY - row.frame.minY) < 12 ? 0 : now.frame.minY - row.frame.minY
+    }
+    guard abs(back.row.frame.minY - row.frame.minY) < 12 else { throw ScreenCheckError.pageStayed }
+  }
+
+  /// Scrolls the page until there is no way left for the row to go, or the page
+  /// goes no further, and says where the row is then. It throws when the row
+  /// can't be found again.
+  private func scroll(
+    _ scroller: XCUIElement, until row: ScreenElement,
+    _ way: (_ row: ScreenElement, _ root: ScreenElement) -> Double
+  ) throws -> (row: ScreenElement, root: ScreenElement) {
+    var before: Double?
+    var drags = 0
+    while true {
+      let root = try settled()
+      guard let now = SidewaysRow.find(row, in: root) else { throw ScreenCheckError.pageStayed }
+      let left = way(now, root)
+      if left == 0 || before == now.frame.minY || drags == 8 {
+        return (now, root)
+      }
+      before = now.frame.minY
+      drags += 1
+      scroller.drag(up: left, of: scroller.frame.height)
+    }
   }
 
   /// Whether the row went anywhere.

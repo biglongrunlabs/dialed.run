@@ -94,13 +94,24 @@
         row(height: 80)
       case .tallRow:
         // As tall as a tile with a name of three lines at the largest size, and
-        // with a page after it, so no end of the page brings it into view.
-        row(height: 480)
-        ForEach(13 ..< 25) { row in
-          Text(verbatim: "Row \(row)").font(.body).frame(minHeight: 60)
+        // far down a page that is not lazy: all of it is known from the start.
+        VStack(alignment: .leading, spacing: 24) {
+          buttons("Before", count: 16)
+          row(height: 480)
+          buttons("After", count: 8)
         }
       case .cutOffRow:
         row(height: 80).scrollDisabled(true)
+      }
+    }
+
+    /// Each with a name of its own, in letters: a number is left out of the
+    /// checker's reports.
+    private func buttons(_ name: String, count: Int) -> some View {
+      ForEach(0 ..< count, id: \.self) { place in
+        Button {} label: {
+          Text(verbatim: "\(name) \(String(repeating: "i", count: place + 1))").font(.body).frame(minHeight: 60)
+        }
       }
     }
 

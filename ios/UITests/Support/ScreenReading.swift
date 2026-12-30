@@ -314,6 +314,10 @@ struct OpenPart {
     return frame.minY < top ? frame.minY - top - spare : 0
   }
 
+  func shows(someOf frame: CGRect) -> Bool {
+    frame.maxY > top && frame.minY < bottom
+  }
+
   func hides(_ frame: CGRect?, label: String? = nil) -> Bool {
     guard let frame, !frame.isEmpty else { return false }
     if let logRun, label == logRun.label, logRun.frame.insetBy(dx: -1, dy: -1).contains(frame) {

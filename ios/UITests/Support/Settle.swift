@@ -131,6 +131,7 @@ enum ScreenCheckError: Error, CustomStringConvertible {
   case endless(String)
   case sheetStayed
   case rowStayed
+  case pageStayed
   case wrongAppearance(String)
 
   var description: String {
@@ -139,6 +140,7 @@ enum ScreenCheckError: Error, CustomStringConvertible {
     case let .wrongAppearance(asked): "the run asked for \(asked), and the screen was never drawn in it"
     case .sheetStayed: "the sheet did not go to the height it was dragged to"
     case .rowStayed: "a row that was scrolled sideways did not go back"
+    case .pageStayed: "the page did not go back after it was scrolled to a row, so part of it may not have been read"
     case let .endless(screen): "\(screen) still scrolls after 40 viewports; check it with less data"
     }
   }
