@@ -9,9 +9,8 @@
  */
 import ts from "typescript";
 
-import { unwrap } from "../../eslint/typed";
-
 import type { Change } from "./plan";
+import { unwrapToCast } from "./scope";
 import { queryOf, roleOf, type Use } from "./uses";
 
 export interface Edit {
@@ -33,13 +32,13 @@ function isScalarAssertion(
   return (
     ts.isAsExpression(expression) &&
     expression.type.getText() === "const" &&
-    !ts.isArrayLiteralExpression(unwrap(expression.expression)) &&
-    !ts.isObjectLiteralExpression(unwrap(expression.expression))
+    !ts.isArrayLiteralExpression(unwrapToCast(expression.expression)) &&
+    !ts.isObjectLiteralExpression(unwrapToCast(expression.expression))
   );
 }
 
 function literalType(expression: ts.Expression): string | undefined {
-  const at = unwrap(expression);
+  const at = unwrapToCast(expression);
   return ts.isStringLiteral(at) || ts.isNoSubstitutionTemplateLiteral(at)
     ? JSON.stringify(at.text)
     : undefined;
@@ -145,7 +144,7 @@ function functionEdits(change: Change): Edit[] {
   const fn =
     declaration.initializer === undefined
       ? undefined
-      : unwrap(declaration.initializer);
+      : unwrapToCast(declaration.initializer);
   if (
     fn === undefined ||
     !(ts.isArrowFunction(fn) || ts.isFunctionExpression(fn))
