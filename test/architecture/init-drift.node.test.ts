@@ -28,7 +28,8 @@ function preflightOf(config: unknown): unknown {
  * until CI fails for an unrelated reason, or a sanction with no grant is
  * pushed. `docs/guardrails/init-drift.md` gives the reasons (#556).
  *
- * The files are read as text, inlined by Vite via `?raw`.
+ * Read as text: it pins lines of a shell hook and of a workflow as they are
+ * written, and the hook's order. The config is parsed.
  */
 describe("what a forced guardrails init would remove", () => {
   it("runs sanctions-check in the pre-push hook, after the gate", () => {

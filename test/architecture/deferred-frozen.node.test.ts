@@ -7,6 +7,9 @@ import deferred from "../../docs/deferred.md?raw";
  * GitHub issue now, and the register is an archive whose R-ids code still
  * cites. These pin the freeze, so "add a deferred row" fails loudly instead
  * of quietly reviving a second tracker.
+ *
+ * Read as text: each row is one line, and a frozen page's layout does not
+ * change.
  */
 
 /**
