@@ -179,7 +179,7 @@ export const resendConfirmationFn = createServerFn({ method: "POST" })
   .validator((data: unknown) => resendInput.parse(data))
   .handler(async ({ data }) =>
     resendConfirmation(
-      db(),
+      primaryCoreDb(),
       {
         email: data.email,
         visitor: {

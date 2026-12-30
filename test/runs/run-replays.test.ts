@@ -234,7 +234,10 @@ describe("deleting runs keeps their keys, but never for the purge", () => {
       .delete(idempotencyKeys)
       .where(eq(idempotencyKeys.userId, userId));
 
-    await deleteRunsThrough(db(), userId, made.id, quiet, purgeNothing);
+    await deleteRunsThrough(db(), userId, made.id, {
+      report: quiet,
+      purge: purgeNothing,
+    });
 
     expect(await runsOf(userId)).toStrictEqual([]);
     expect(await keyRowsOf(userId)).toStrictEqual([]);

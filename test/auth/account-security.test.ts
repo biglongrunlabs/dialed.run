@@ -18,7 +18,7 @@ import {
   confirmEmail,
   requestEmailChange,
 } from "../../src/modules/account/verification/verification";
-import { issueEmailLink } from "../../src/modules/account/verification/email-links";
+import { issueEmailLink } from "../issue-email-link";
 import { changeOwnPassword } from "../../src/modules/auth/change-password";
 import {
   checkOwnPassword,
