@@ -735,6 +735,31 @@ describe("confirmEmail, when two open one link (law 2)", () => {
     });
   });
 
+  it.each([
+    { purpose: "verify", landing: { state: "expired" } },
+    { purpose: "change", landing: { state: "expired", purpose: "change" } },
+  ] as const)(
+    "says a $purpose link ran out when a newer one replaced it since it was read",
+    async ({ purpose, landing }) => {
+      const { userId, email } = await seedUser({
+        isVerified: purpose === "change",
+      });
+      const link = {
+        userId,
+        purpose,
+        email: purpose === "change" ? "newer@example.com" : email,
+      };
+      const token = await issueEmailLink(db, link, NOW);
+      const before = await emailOf(userId);
+      const between = beforeNextWriteBatch(() => issueEmailLink(db, link, NOW));
+
+      expect(await confirmEmail(db, token, {}, NOW + 1)).toStrictEqual(landing);
+
+      expect(between.fired()).toBe(true);
+      expect(await emailOf(userId)).toStrictEqual(before);
+    },
+  );
+
   it("does none of the work for a link spent since it was read", async () => {
     const { userId } = await seedUser();
     const token = await issueEmailLink(

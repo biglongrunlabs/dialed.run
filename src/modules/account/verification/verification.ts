@@ -411,16 +411,32 @@ type Standing =
   | { readonly landing: Landing }
   | { readonly link: ReadLink<ConfirmPurpose>; readonly current: string };
 
+/**
+The landing of a link that ran out or was replaced, by what it says it is for.
+*/
+function ranOutLanding(token: unknown): Landing {
+  return claimedPurpose(token) === "change"
+    ? { state: "expired", purpose: "change" }
+    : EXPIRED;
+}
+
+/**
+ * Where a press lands whose spend missed: used, when another press of this
+ * link spent it, or run out, when a newer link replaced it or it was
+ * withdrawn, and this press confirmed nothing.
+ */
+async function missedLanding(db: Db, token: unknown): Promise<Landing> {
+  const link = await readEmailLink(db, token, CONFIRM_PURPOSES);
+  return link === undefined ? ranOutLanding(token) : USED;
+}
+
 async function linkStanding(
   db: Db,
   token: unknown,
   now: number,
 ): Promise<Standing> {
   const link = await readEmailLink(db, token, CONFIRM_PURPOSES);
-  const ranOut: Landing =
-    claimedPurpose(token) === "change"
-      ? { state: "expired", purpose: "change" }
-      : EXPIRED;
+  const ranOut = ranOutLanding(token);
   if (link === undefined) return { landing: ranOut };
   if (link.usedAt !== undefined) return { landing: USED };
   if (link.expiresAt <= now) return { landing: ranOut };
@@ -472,7 +488,8 @@ export async function readEmailLanding(
  * links.
  *
  * Of two tabs pressing one link, only the one whose spend lands acts; the
- * other hears it was used.
+ * other hears it was used. A press whose link was replaced or withdrawn on
+ * the way hears it ran out.
  */
 export async function confirmEmail(
   db: PrimaryCoreDb,
@@ -502,7 +519,7 @@ export async function confirmEmail(
         .where(eq(user.id, link.userId)),
       outboxInsert(db, productLink, now),
     ]);
-    return isSpent ? confirmed : USED;
+    return isSpent ? confirmed : missedLanding(db, token);
   }
 
   // Built for the batch that spends the link, which lands once.
@@ -543,7 +560,7 @@ export async function confirmEmail(
     db.delete(emailVerifications).where(openConfirm),
     outboxInsert(db, notice, now),
   ]);
-  if (!isSpent) return USED;
+  if (!isSpent) return missedLanding(db, token);
   await settleOwedEmail(db, notice, options.report);
   return confirmed;
 }
