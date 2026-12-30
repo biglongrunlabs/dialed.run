@@ -19,7 +19,7 @@ final class FinishFirstScreenTests: XCTestCase {
   @MainActor
   func testASignOutThatFailsSaysSoAndCanBeTriedAgain() {
     let page = launchStubbed("signOutFails", on: "finishFirst")
-    page.button("Sign out").tap()
+    page.button("Sign out").tapAtRest()
     expect(page.text(containing: "Still signed in"), "still signed in", within: .session)
     expect(page.button("Try again"), "Try again")
     keepScreenshot(of: page.app, "sign-out fails")
@@ -44,7 +44,7 @@ final class FinishFirstScreenTests: XCTestCase {
   @MainActor
   func testSigningOutGoesBackToLogIn() {
     let page = launchStubbed("noUsername", on: "finishFirst")
-    page.button("Sign out").tap()
+    page.button("Sign out").tapAtRest()
     expect(page.screen("logIn"), "log in", within: .session)
   }
 }

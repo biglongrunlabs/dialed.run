@@ -65,20 +65,13 @@ extension XCTestCase {
     var found: [Finding] = []
 
     let baseline = try AuditBaseline.read(uiTests.appending(path: "a11y-audit-baseline.json"))
-    for issue in reading.cleared {
-      print("CLEARED \(screen)/\(state) contrast \"\(issue.label ?? "")\": hidden in part, passed in full view")
-    }
-    for issue in reading.clearedBehind {
-      print("CLEARED \(screen)/\(state) \(issue.type) \"\(issue.label ?? "no element")\": the page under the sheet")
-    }
-    for each in reading.measured {
-      print("CLEARED \(screen)/\(state) \(each.issue.type) \"\(each.issue.label ?? "")\": \(each.why)")
-    }
+    printCleared(in: reading, "\(screen)/\(state)", isLargest: isLargest)
     let issues = reading.issues.filter { !$0.isTheWordmarksName }
     found += (isLargest ? [] : baseline.unmatched(issues, screen: screen, state: state)).map { issue in
       Finding(
         kind: .audit, screen: screen, state: state, type: issue.type, description: issue.description,
-        detail: issue.detail, id: issue.id, label: issue.label, shot: shot.path
+        detail: issue.detail, id: issue.id, label: issue.label, shot: shot.path,
+        places: reading.places(of: issue)
       )
     }
     found += reading.tooSmall.map { element in
@@ -106,6 +99,22 @@ extension XCTestCase {
       try app.screenshot().pngRepresentation.write(to: shot)
     }
     return found
+  }
+
+  /// What a rule took off the list, and why.
+  private func printCleared(in reading: ScreenReading, _ place: String, isLargest: Bool) {
+    for issue in reading.cleared {
+      print("CLEARED \(place) contrast \"\(issue.label ?? "")\": hidden in part, passed in full view")
+    }
+    for issue in reading.clearedBehind {
+      print("CLEARED \(place) \(issue.type) \"\(issue.label ?? "no element")\": the page under the sheet")
+    }
+    for each in reading.measured {
+      print("CLEARED \(place) \(each.issue.type) \"\(each.issue.label ?? "")\": \(each.why)")
+    }
+    for element in isLargest ? reading.clearedSideways : [] {
+      print("CLEARED \(place) ax5 \"\(element.label)\": seen whole once its row was scrolled")
+    }
   }
 
   /// The path of what differs from the transcript in the repo, or nil. A run
