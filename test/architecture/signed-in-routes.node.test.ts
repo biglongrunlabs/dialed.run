@@ -5,7 +5,13 @@ import { isFn } from "./drawing";
 import { tagOf } from "./jsx-tree";
 import { elementsIn, namedAs, optionOf, type Route, routesIn } from "./routes";
 import { type Call, readCode } from "./server-functions";
-import { appTree, lastNameOf, SourceTree } from "./source-tree";
+import {
+  appTree,
+  isNameOf,
+  lastNameOf,
+  SourceTree,
+  takenBy,
+} from "./source-tree";
 
 /**
  * Every page a runner must be signed in for asks before it reads (#2267).
@@ -22,14 +28,57 @@ import { appTree, lastNameOf, SourceTree } from "./source-tree";
  * (`operatorOrNotFound`, on `/desk`).
  */
 
+interface Gate {
+  /**
+  Whether it answers later: one that does is waited for or handed back, or
+  the page is read before it has answered.
+  */
+  readonly isLater: boolean;
+  /**
+  Whether what it is given before the location is the session, unchanged.
+  */
+  readonly isGivenIt: (
+    given: readonly ts.Expression[],
+    file: ts.SourceFile,
+  ) => boolean;
+}
+
+function isGetSession(written: ts.Expression, file: ts.SourceFile): boolean {
+  return isNameOf(written, takenBy(file), {
+    from: "src/modules/auth/functions",
+    name: "getSession",
+  });
+}
+
 /**
- * The gates, and whether each answers later: one that does is waited for or
- * handed back, or the page is read before it has answered.
- */
-const GATES: ReadonlyMap<string, boolean> = new Map([
-  ["requireSession", true],
-  ["viewerContext", true],
-  ["requireSignedIn", false],
+Whether an expression is `await getSession()`, and nothing round it.
+*/
+function isSession(written: ts.Expression, file: ts.SourceFile): boolean {
+  if (!ts.isAwaitExpression(written)) return false;
+  const { expression: asked } = written;
+  return (
+    ts.isCallExpression(asked) &&
+    asked.arguments.length === 0 &&
+    isGetSession(asked.expression, file)
+  );
+}
+
+/**
+Whether a gate is given one thing before the location, and `reads` is true of it.
+*/
+function takingOnly(reads: typeof isSession): Gate["isGivenIt"] {
+  return ([one, ...rest], file) =>
+    one !== undefined && rest.length === 0 && reads(one, file);
+}
+
+const GATES: ReadonlyMap<string, Gate> = new Map([
+  // It asks for the session itself.
+  [
+    "requireSession",
+    { isLater: true, isGivenIt: ({ length }) => length === 0 },
+  ],
+  ["viewerContext", { isLater: true, isGivenIt: takingOnly(isGetSession) }],
+  ["requireSignedIn", { isLater: false, isGivenIt: takingOnly(isSession) }],
 ]);
 
 /**
@@ -86,8 +135,8 @@ function isWaitedFor({ node }: Call): boolean {
 }
 
 /**
- * Whether a route's `beforeLoad` asks for the session, with the page the
- * runner is on, before it does anything else. Nothing under it runs, and no
+ * Whether a route's `beforeLoad` asks for the session, and gives the gate
+ * that and the page the runner is on, before it does anything else. Nothing under it runs, and no
  * page is drawn, until that has answered.
  */
 function doesAskFirst(tree: SourceTree, route: Route): boolean {
@@ -95,15 +144,16 @@ function doesAskFirst(tree: SourceTree, route: Route): boolean {
   if (asked === undefined || !isFn(asked.node)) return false;
   const [first] = readCode(asked.file, asked.node).calls;
   if (first === undefined || !ts.isCallExpression(first.node)) return false;
-  const isLater = GATES.get(first.name);
+  const gate = GATES.get(first.name);
   const where = first.node.arguments.at(-1);
   return (
-    isLater !== undefined &&
+    gate !== undefined &&
     first.from?.startsWith("src/modules/") === true &&
     where !== undefined &&
     lastNameOf(where) === "location" &&
+    gate.isGivenIt(first.node.arguments.slice(0, -1), asked.file) &&
     isRunFirst(asked.node, first.node) &&
-    (!isLater || isWaitedFor(first))
+    (!gate.isLater || isWaitedFor(first))
   );
 }
 
@@ -180,6 +230,15 @@ describe("every signed-in route asks for the session before it reads", () => {
     "beforeLoad: ({ location }) => { const later = () => requireSession(location); }",
     'beforeLoad: () => requireSession("/")',
     "beforeLoad: () => { /* requireSession(location) */ }",
+    "beforeLoad: ({ location }) => requireSession(fake, location)",
+    "beforeLoad: ({ location }) => viewerContext(async () => fake, location)",
+    "beforeLoad: ({ location }) => viewerContext(() => getSession(), location)",
+    "beforeLoad: ({ location }) => viewerContext(nearbyFn, location)",
+    "beforeLoad: async ({ location }) => { requireSignedIn(getSession(), location); }",
+    "beforeLoad: async ({ location }) => { requireSignedIn(await nearbyFn(), location); }",
+    "beforeLoad: async ({ location }) => { requireSignedIn(await getSession(nearby), location); }",
+    "beforeLoad: async ({ location }) => { requireSignedIn(await getSession().catch(() => ({})), location); }",
+    "beforeLoad: async ({ location }) => { requireSignedIn((await Promise.all([getSession(), nearbyFn()]))[0], location); }",
   ])("refuses %s", (options) => {
     expect(isUnasked(options)).toBe(true);
   });

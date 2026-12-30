@@ -8,9 +8,8 @@
  */
 import ts from "typescript";
 
-import { patternNames } from "../../scripts/build-on-call/bindings";
 import { pickNodes } from "../../scripts/diagrams/syntax";
-import { type Component, isFn } from "./drawing";
+import { type Component, givenTo, isFn } from "./drawing";
 import { type Element, isElement, tagOf } from "./jsx-tree";
 import { nameOfMember, textOf } from "./server-functions";
 import {
@@ -152,35 +151,6 @@ export function screensDrawnIn(tree: SourceTree): Component[] {
 }
 
 /**
-What a block, or a file, gives `name` in its own statements.
-*/
-function givenIn(block: ts.Node, name: string): ts.Expression[] {
-  return ts.isBlock(block) || ts.isSourceFile(block)
-    ? block.statements
-        .filter((statement) => ts.isVariableStatement(statement))
-        .flatMap(({ declarationList }) => [...declarationList.declarations])
-        .filter((declaration) => patternNames(declaration.name).includes(name))
-        .flatMap(({ initializer }) => initializer ?? [])
-    : [];
-}
-
-/**
-What the nearest scope gives a name; undefined for a parameter.
-*/
-function givenTo(name: ts.Identifier): ts.Expression | undefined {
-  const { text } = name;
-  for (let at: ts.Node = name; !ts.isSourceFile(at); at = at.parent) {
-    const isParameter =
-      ts.isFunctionLike(at) &&
-      at.parameters.some((one) => patternNames(one.name).includes(text));
-    if (isParameter) return undefined;
-    const [given] = givenIn(at.parent, text);
-    if (given !== undefined) return given;
-  }
-  return undefined;
-}
-
-/**
  * What `written` is read from, followed through the names that hold it: the
  * expression behind `bell` in `const { bell } = loaded`, where `loaded` is
  * `Route.useLoaderData()`. A name is the nearest one in scope, and a
@@ -190,7 +160,7 @@ export function heldBy(written: ts.Expression): ts.Expression {
   let at = unwrapped(written);
   while (ts.isIdentifier(at)) {
     const given = givenTo(at);
-    if (given === undefined) return at;
+    if (given === undefined || !ts.isExpression(given)) return at;
     at = unwrapped(given);
   }
   return at;

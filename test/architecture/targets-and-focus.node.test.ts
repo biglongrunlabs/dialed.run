@@ -126,10 +126,16 @@ function isPadded(written: ts.Expression, isConstant = false): boolean {
   const isAlso = (part: ts.Expression): boolean => isPadded(part, isConstant);
   if (ts.isStringLiteralLike(value)) return hasTarget(value.text);
   if (ts.isTemplateExpression(value)) {
+    const { head, templateSpans: spans } = value;
+    const texts = [head.text, ...spans.map(({ literal }) => literal.text)];
+    // A word that touches a hole is only part of a class: `target${x}`.
     return (
-      [value.head, ...value.templateSpans.map(({ literal }) => literal)].some(
-        ({ text }) => hasTarget(text),
-      ) || value.templateSpans.some(({ expression }) => isAlso(expression))
+      hasTarget(texts.join("$")) ||
+      spans.some(({ expression }, at) => {
+        const before = `${at === 0 ? " " : ""}${texts[at] ?? ""}`;
+        const after = `${texts[at + 1] ?? ""}${at === spans.length - 1 ? " " : ""}`;
+        return /\s$/u.test(before) && /^\s/u.test(after) && isAlso(expression);
+      })
     );
   }
   if (ts.isConditionalExpression(value)) {
@@ -138,8 +144,11 @@ function isPadded(written: ts.Expression, isConstant = false): boolean {
   // A table of class lists, whichever row it is read at. A row may name a
   // constant: two rows can be one look.
   if (ts.isObjectLiteralExpression(value)) {
-    return value.properties.every(
-      (row) => ts.isPropertyAssignment(row) && isPadded(row.initializer),
+    return (
+      value.properties.length > 0 &&
+      value.properties.every(
+        (row) => ts.isPropertyAssignment(row) && isPadded(row.initializer),
+      )
     );
   }
   const named = ts.isElementAccessExpression(value) ? value.expression : value;
@@ -248,6 +257,15 @@ describe("03 · every tappable thing has a 44×44 hit area", () => {
       "<a>",
       'const ROW = { a: "target", b: "b" };',
     ],
+    [
+      "a table with no rows",
+      "<a className={ROW[x]} />",
+      "<a>",
+      "const ROW = {};",
+    ],
+    ["one glued to what changes", "<a className={`target${x}`} />", "<a>"],
+    ["one glued on after it", "<a className={`a ${x}target`} />", "<a>"],
+    ["one glued on in a hole", '<a className={`a-${"target"}`} />', "<a>"],
     ["a link by another name", "<Way />", "<Link>"],
     [
       "a constant without it",

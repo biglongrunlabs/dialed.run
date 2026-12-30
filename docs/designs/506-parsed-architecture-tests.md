@@ -151,6 +151,15 @@ as the one exception and refuses any other.
 **Two lists are gone.** A shell is any component that calls `useHydrated`, and
 `NoRunnerHere` needs no exception now that each state is read alone.
 
+**A gate is given the session itself.** `viewerContext` takes `getSession` and
+`requireSignedIn` takes `await getSession()`, with nothing round either;
+`requireSession` takes the location alone.
+
+**A variable counts where it is read.** Markup in a variable is drawn by the
+states that read it, and either side of `??` or `||` is one or the other. A
+heading or a shell in a `let`, a pattern or a pushed list throws, because the
+code doesn't say where it is drawn. `src/` has none.
+
 **No longer refused:** a screen with one `<h1>` in each of two states that never
 show together. The per-component test already allowed it (#1364).
 

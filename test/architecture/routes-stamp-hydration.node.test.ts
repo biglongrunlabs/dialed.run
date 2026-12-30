@@ -92,6 +92,12 @@ describe("every screen stamps the hydration signal", () => {
       "const Other = () => <Frame />; const Here = () => <div />;",
     ],
     ["one in a comment", "() => <div>{/* <Frame /> */}</div>"],
+    ["one only when nothing else is given", "() => given ?? <Frame />"],
+    [
+      "one held in a variable a state never draws",
+      "Here",
+      "function Here() { const main = <Frame />; if (x) return <div />; return main; }",
+    ],
   ])("refuses %s", (_name, component, rest = "") => {
     expect(isBare(component, rest)).toBe(true);
   });

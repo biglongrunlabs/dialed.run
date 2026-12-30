@@ -75,8 +75,28 @@ describe("04 · one h1 per screen", () => {
     ["another component's, through a barrel", "() => <Heading />"],
     ["a Page with no title round one", "() => <Page><Heading /></Page>"],
     ["one or the other", '() => (x ? <Heading /> : <Page title="b" />)'],
-  ])("passes %s", (_name, component) => {
-    expect(wrongFor(component)).toEqual([]);
+    [
+      "one, or another without it",
+      "() => given ?? <Heading />",
+      "const given = <h1>a</h1>;",
+    ],
+    [
+      "one held in a variable",
+      "Here",
+      "function Here() { const main = <Heading />; if (x) return <h1>a</h1>; return main; }",
+    ],
+    [
+      "one held twice over",
+      "Here",
+      "function Here() { const top = <Heading />; const all = { top }; return <main>{all.top}</main>; }",
+    ],
+    [
+      "a component of its own",
+      "Here",
+      "function Here() { const Top = () => <Heading />; return <main><Top /></main>; }",
+    ],
+  ])("passes %s", (_name, component, rest = "") => {
+    expect(wrongFor(component, rest)).toEqual([]);
   });
 
   it.each([
@@ -91,10 +111,50 @@ describe("04 · one h1 per screen", () => {
       "() => <main>{/* <h1>a</h1> */}</main>",
       "0 to 0",
     ],
-  ])("refuses %s", (_name, component, count) => {
-    expect(wrongFor(component)).toEqual([
+    [
+      "one held in a variable a state never draws",
+      "Here",
+      "0 to 1",
+      "function Here() { const main = <Heading />; if (x) return <div />; return main; }",
+    ],
+    [
+      "one held in a variable and drawn twice",
+      "Here",
+      "2 to 2",
+      "function Here() { const top = <Heading />; return <>{top}{top}</>; }",
+    ],
+    [
+      "one a function of its own draws twice",
+      "Here",
+      "0 to 2",
+      "function Here() { function top() { return <h1>a</h1>; } return <>{top()}{top()}</>; }",
+    ],
+    [
+      "one only when nothing else is given",
+      "() => given ?? <h1>a</h1>",
+      "0 to 1",
+    ],
+    [
+      "one only when nothing else is there",
+      "() => given || <h1>a</h1>",
+      "0 to 1",
+    ],
+  ])("refuses %s", (_name, component, count, rest = "") => {
+    expect(wrongFor(component, rest)).toEqual([
       `src/routes/a.tsx: ${count} headings`,
     ]);
+  });
+
+  it.each([
+    "let main = <h1>a</h1>; return main;",
+    "let main; main = <h1>a</h1>; return main;",
+    "const [main] = [<h1>a</h1>]; return main;",
+    "const rows = []; rows.push(<h1>a</h1>); return rows;",
+    "switch (x) { case 1: const main = <h1>a</h1>; return main; }",
+  ])("says it can't follow a heading through %s", (body) => {
+    expect(() => wrongFor("Here", `function Here() { ${body} }`)).toThrow(
+      /can't follow/u,
+    );
   });
 
   it("reads the component the route names, not the ones beside it", () => {
