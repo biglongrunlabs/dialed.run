@@ -145,6 +145,9 @@ behaviour, not tests that merely execute it.
   settings, and by hand with `gh workflow run mutation.yml`. PRs and local
   gates seed from its newest report, so a survivor no PR saw shows the next
   morning as the "Mutation is red on main" issue.
+- **A failed test job cancels the PR's Mutation run** (design 485). It stays
+  red; a new push starts another, and if the tests pass on a re-run, re-run
+  Mutation by hand: `gh run rerun <id> --failed`.
 - **Run it per entry, never bare.** An entry is one glob, so a bare
   `stryker run` reads `"a/**/*.ts,!a/functions.ts"` as one path with a comma
   in it and silently measures a fraction of the scope. `npm run mutate` loops
