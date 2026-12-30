@@ -1,0 +1,44 @@
+navigation bar, id: Piece
+button, Back, id: BackButton
+text, Piece
+group, id: screen.pieceDetail
+text, Top, Jacket, M
+text, Patagonia Houdini Jacket
+button, Shop page, shop.example, opens the web
+text, Shop page
+text, shop.example
+text, Reading the page, Usually under a minute
+text, navy, Midnight
+image, Photo :n of :n
+text, Being checked, Other runners can't see this photo until it's checked, usually within a day.
+text, Being checked
+text, Other runners can't see this photo until it's checked, usually within a day.
+button, Replace
+button
+text, Replace
+button, Remove
+text, :n miles logged, :n of :n run dialed
+text, Composition, from shop.example
+text, Body, :n% merino, :n% elastane
+text, Body
+text, :n% merino, :n% elastane
+text, Panels, :n% nylon
+text, Panels
+text, :n% nylon
+text, As labelled by Patagonia
+text, midweight, merino, from shop.example, wind resistant, from shop.example, reflective trim
+button, Wrong?, opens the web
+text, Wrong?
+button, Edit, opens the web
+text, Edit
+button, Retire, opens the web
+text, Retire
+button, Delete, opens the web
+text, Delete
+button, Log a run
+text, Log a run
+tab bar, Tab Bar
+button, Feed
+button, Closet
+button, Call
+button, You

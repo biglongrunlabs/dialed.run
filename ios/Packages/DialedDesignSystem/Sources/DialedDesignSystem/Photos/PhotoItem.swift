@@ -127,7 +127,8 @@ struct Hatched: View {
   var body: some View {
     Rectangle()
       .fill(.role(.photo))
-      .overlay { Hatch().stroke(.role(.hairline), lineWidth: Stripes.width) }
+      // Its lines run on past what is clipped, where they would take a tap.
+      .overlay { Hatch().stroke(.role(.hairline), lineWidth: Stripes.width).allowsHitTesting(false) }
   }
 }
 

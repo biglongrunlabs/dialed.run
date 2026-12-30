@@ -10,6 +10,10 @@ struct SpecimenPage {
     app.windows.firstMatch
   }
 
+  var sheet: XCUIElement {
+    app.descendants(matching: .any)["sheet"].firstMatch
+  }
+
   var texts: [XCUIElement] {
     app.staticTexts.allElementsBoundByIndex
   }

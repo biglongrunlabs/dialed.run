@@ -6,10 +6,17 @@ public import SwiftUI
 public struct Choice<Value: Hashable>: Identifiable {
   public let id: Value
   let words: Forms
+  let count: Int?
 
-  public init(_ value: Value, _ words: Forms) {
+  /// `count` is how many there are of it, for a filter.
+  public init(_ value: Value, _ words: Forms, count: Int? = nil) {
     id = value
     self.words = words
+    self.count = count
+  }
+
+  var said: String {
+    Forms(joining: [words, count.map { Forms("\($0)") }].compactMap(\.self)).said
   }
 }
 
@@ -20,22 +27,25 @@ public struct ChoiceChips<Field: FormFieldName, Value: Hashable>: View {
   private let scope: FormScope<Field>
   private let choices: [Choice<Value>]
   private let hint: String?
+  private let notes: FieldNotes
   @Binding private var picked: Value?
 
   public init(
     _ field: Field, in scope: FormScope<Field>, _ choices: [Choice<Value>],
-    picked: Binding<Value?>, hint: String? = nil
+    picked: Binding<Value?>, hint: String? = nil, notes: FieldNotes = FieldNotes()
   ) {
     self.field = field
     self.scope = scope
     self.choices = choices
     self.hint = hint
+    self.notes = notes
     _picked = picked
   }
 
   public var body: some View {
     VStack(alignment: .leading, spacing: Space.step2) {
-      FieldCaption(label: field.label)
+      FieldCaption(label: field.label, notes: notes)
+        .accessibilityElement(children: .combine)
         .accessibilityHint(scope.form.messages[field] ?? hint ?? "")
         .accessibilityFocused(scope.reading, equals: .field(field))
       WrappingRows(gap: Space.step2) {
@@ -49,6 +59,35 @@ public struct ChoiceChips<Field: FormFieldName, Value: Hashable>: View {
     }
     .accessibilityElement(children: .contain)
     .accessibilityLabel(field.label)
+  }
+}
+
+/// The answers of one filter, each with how many it leaves. It changes what is
+/// in view at once, so it is not a form's field.
+public struct FilterChips<Value: Hashable>: View {
+  private let label: CopyKey
+  private let choices: [Choice<Value>]
+  @Binding private var picked: Value
+
+  public init(_ label: CopyKey, _ choices: [Choice<Value>], picked: Binding<Value>) {
+    self.label = label
+    self.choices = choices
+    _picked = picked
+  }
+
+  public var body: some View {
+    VStack(alignment: .leading, spacing: Space.step2) {
+      MonoText(Forms(label.text), .small, in: Role.label).accessibilityAddTraits(.isHeader)
+      WrappingRows(gap: Space.step2) {
+        ForEach(choices) { choice in
+          ChoiceButton(choice: choice, isPicked: picked == choice.id, hasEdge: true) {
+            picked = choice.id
+          }
+        }
+      }
+    }
+    .accessibilityElement(children: .contain)
+    .accessibilityLabel(label.text)
   }
 }
 
@@ -120,13 +159,18 @@ private struct ChoiceButton<Value: Hashable>: View {
     }
     .buttonStyle(.plain)
     .flips(with: isPicked)
-    .accessibilityLabel(choice.words.said)
+    .accessibilityLabel(choice.said)
     .accessibilityAddTraits(isPicked ? .isSelected : [])
   }
 
   @ViewBuilder private var words: some View {
     if hasEdge {
-      Text(verbatim: choice.words.shown).lettered(TypeStep.body, isPicked ? .ground : .ink)
+      HStack(alignment: .firstTextBaseline, spacing: Space.step2) {
+        Text(verbatim: choice.words.shown).lettered(TypeStep.body, isPicked ? .ground : .ink)
+        if let count = choice.count {
+          MonoText(Forms("\(count)"), .extraSmall, in: isPicked ? .ground : Role.label)
+        }
+      }
     } else {
       MonoText(choice.words, .small, in: isPicked ? .ground : Role.quiet)
         // It never breaks in a word, so the track knows when it has no room.
@@ -136,10 +180,18 @@ private struct ChoiceButton<Value: Hashable>: View {
 }
 
 /// Items side by side on one baseline, on as many rows as they need.
-struct WrappingRows: Layout {
-  let gap: Double
+public struct WrappingRows: Layout {
+  private let gap: Double
+  private let rowGap: Double
 
-  func sizeThatFits(
+  /// `rowGap` is what is between the rows, where it is not what is between the
+  /// items.
+  public init(gap: Double, rowGap: Double? = nil) {
+    self.gap = gap
+    self.rowGap = rowGap ?? gap
+  }
+
+  public func sizeThatFits(
     proposal: ProposedViewSize, subviews: Subviews, cache _: inout Void
   ) -> CGSize {
     let rows = rows(of: subviews, in: proposal.width ?? .infinity)
@@ -149,11 +201,11 @@ struct WrappingRows: Layout {
     }
     return CGSize(
       width: widths.max() ?? 0,
-      height: heights.reduce(0, +) + gap * Double(max(rows.count - 1, 0))
+      height: heights.reduce(0, +) + rowGap * Double(max(rows.count - 1, 0))
     )
   }
 
-  func placeSubviews(
+  public func placeSubviews(
     in bounds: CGRect, proposal _: ProposedViewSize, subviews: Subviews, cache _: inout Void
   ) {
     var top = bounds.minY
@@ -166,7 +218,7 @@ struct WrappingRows: Layout {
         )
         leading += item.size.width + gap
       }
-      top += row.rise + row.drop + gap
+      top += row.rise + row.drop + rowGap
     }
   }
 

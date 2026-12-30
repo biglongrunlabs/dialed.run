@@ -15,6 +15,11 @@ struct ScreenElement: Equatable {
   var all: [ScreenElement] {
     [self] + children.flatMap(\.all)
   }
+
+  /// The brand's sheet where one is open, or this.
+  var top: ScreenElement {
+    all.last { $0.id == "sheet" } ?? self
+  }
 }
 
 extension ScreenElement {

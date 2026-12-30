@@ -140,7 +140,6 @@ const REACHED_FROM: Readonly<Record<string, string>> = {
   "/kit/$entryId": SHARED_LINK,
   "/closet/$itemId": "/closet/new",
   "/closet/edit/$itemId": "/closet/new",
-  "/closet/drafts": "/closet/new",
   "/closet/drafts/$draftId": "/closet/new",
   "/safety/blocked": "/onboarding/settings",
   "/notifications": "/runs",

@@ -15,6 +15,7 @@
     case fixedFont = "fixed-font"
     case tappableText = "tappable-text"
     case fakeHeading = "fake-heading"
+    case patternedGround = "patterned-ground"
 
     init?(scenario: String) {
       let prefix = "a11y-defects."
@@ -79,6 +80,13 @@
         Text(verbatim: "Tap these words").font(.body).frame(minHeight: 60).onTapGesture {}
       case .fakeHeading:
         Text(verbatim: "Looks like a heading").font(.title).bold()
+      case .patternedGround:
+        Text(verbatim: "Words on stripes").font(.body).padding(12).background {
+          HStack(spacing: 3) {
+            ForEach(0 ..< 40) { _ in Color(white: 0.7).frame(width: 3) }
+          }
+        }
+        .clipped()
       }
     }
   }

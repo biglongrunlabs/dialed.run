@@ -1,1 +1,46 @@
-[]
+[
+  {
+    "screen": "addByLink",
+    "state": "add-by-link-filled",
+    "type": "textClipped",
+    "description": "Text clipped",
+    "label": "Product link, optional",
+    "count": 1,
+    "component": "TextField",
+    "reason": "The field keeps a long address on one line, and gives VoiceOver all of it (owner, 2026-12-28)",
+    "issue": 2463
+  },
+  {
+    "screen": "addByLink",
+    "state": "add-by-link-missed",
+    "type": "textClipped",
+    "description": "Text clipped",
+    "label": "Product link, optional",
+    "count": 1,
+    "component": "TextField",
+    "reason": "The field keeps a long address on one line, and gives VoiceOver all of it (owner, 2026-12-28)",
+    "issue": 2463
+  },
+  {
+    "screen": "addByLink",
+    "state": "add-by-link-no-reads-left",
+    "type": "textClipped",
+    "description": "Text clipped",
+    "label": "Product link, optional",
+    "count": 1,
+    "component": "TextField",
+    "reason": "The field keeps a long address on one line, and gives VoiceOver all of it (owner, 2026-12-28)",
+    "issue": 2463
+  },
+  {
+    "screen": "addByLink",
+    "state": "add-by-link-reading",
+    "type": "textClipped",
+    "description": "Text clipped",
+    "label": "Product link, optional",
+    "count": 1,
+    "component": "TextField",
+    "reason": "The field keeps a long address on one line, and gives VoiceOver all of it (owner, 2026-12-28)",
+    "issue": 2463
+  }
+]

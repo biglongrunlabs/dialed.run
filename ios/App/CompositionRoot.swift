@@ -31,6 +31,7 @@ struct CompositionRoot {
   /// This build's own. Nothing where it is not one the server could name.
   let version = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String)
     .flatMap(AppVersion.init)
+  let camera: any Camera
   /// Where the last answer about what is unfinished is kept.
   let gateMemory: URL
 
@@ -44,6 +45,7 @@ struct CompositionRoot {
     sessions = SessionStore(keychain: debug.keychain() ?? SystemKeychain())
     services = debug.services(sessions)
       ?? LiveServices(client: DialedClient(server: api, sessions: sessions))
+    camera = debug.camera() ?? SystemCamera()
     let folder = debug.folder()
     let kept = folder ?? URL.applicationSupportDirectory.appending(path: "Runner")
     closet = PhoneClosetStore(source: services, file: kept.appending(path: "closet"), clock: clock)

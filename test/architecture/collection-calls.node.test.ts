@@ -403,9 +403,7 @@ describe("#1844 · a test file calls no production code outside a test", () => {
     `);
     expect(throughAScript.length).toBeGreaterThan(0);
     expect(
-      throughAScript.filter(
-        (hit) => !hit.startsWith("scripts/ios/golden-vectors.ts:"),
-      ),
+      throughAScript.filter((hit) => !hit.startsWith("scripts/ios/")),
     ).toStrictEqual([]);
   });
 

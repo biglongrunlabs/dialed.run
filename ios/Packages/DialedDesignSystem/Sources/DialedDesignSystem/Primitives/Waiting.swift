@@ -30,15 +30,20 @@ public struct Skeleton: View {
 /// it moves, and is said the same way throughout.
 ///
 /// One that `hangs` has its brackets in the margins, so that it still starts
-/// where the lines over and under it do.
+/// where the lines over and under it do. It draws the words as it is given them,
+/// so one in capitals is given `step`.
 public struct SlowLabel: View {
   @State private var isSlow = false
   private let label: Forms
   private let isLoading: Bool
   private let hangs: Bool
+  private let step: TypeStep
 
-  public init(_ label: Forms, isLoading: Bool, hangs: Bool = false) {
+  public init(
+    _ label: Forms, isLoading: Bool, hangs: Bool = false, in step: TypeStep = .body
+  ) {
     self.label = label
+    self.step = step
     self.isLoading = isLoading
     self.hangs = hangs
   }
@@ -56,7 +61,7 @@ public struct SlowLabel: View {
 
   @ViewBuilder private var bracketed: some View {
     if hangs {
-      Text(verbatim: label.shown)
+      words
         .overlay(alignment: .topLeading) {
           bracket("[").fixedSize().alignmentGuide(.leading) { $0[.trailing] }
         }
@@ -66,10 +71,14 @@ public struct SlowLabel: View {
     } else {
       HStack(alignment: .firstTextBaseline, spacing: 0) {
         bracket("[")
-        Text(verbatim: label.shown)
+        words
         bracket("]")
       }
     }
+  }
+
+  private var words: Text {
+    Text(verbatim: step.drawn(label.shown))
   }
 
   private func bracket(_ side: String) -> some View {

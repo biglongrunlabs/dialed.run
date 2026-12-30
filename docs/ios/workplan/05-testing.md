@@ -186,7 +186,7 @@ At most two lanes run simulator tests at once (S-29, R-2), through the two-slot 
 
 Jobs in `.github/workflows/ios.yml` (REPO-08): `packages` (logic tests and the coverage or mutation gate), `app` (build, hosted, all screens, largest size on changed screens, the Release `strings` check), `journeys` (Worker and seed server, `test-api`, all journeys, `results --coverage`). Rules:
 
-- Every test plan sets `-test-timeouts-enabled YES`, a default allowance of 120 s and a maximum of 300 s; every job sets `timeout-minutes`, uploads results on failure and collects diagnostics on failure. A `journeys` job past 30 minutes splits by feature.
+- Every test plan sets `-test-timeouts-enabled YES`, a default allowance of 120 s (240 s for the screen tests; owner, 2026-12-29) and a maximum of 300 s; every job sets `timeout-minutes`, uploads results on failure and collects diagnostics on failure. A `journeys` job past 30 minutes splits by feature.
 - Only journeys retry (`-retry-tests-on-failure -test-iterations 2`); a pass on retry is `FLAKY` and filed with `npm run track`.
 - Quarantine (S-30) names one test, an issue and an expiry within 14 days; a quarantined test still runs `checkScreen`.
 - Nightly: journeys at the largest size, in dark and with `-reduceMotion`; performance; the full mutation run.

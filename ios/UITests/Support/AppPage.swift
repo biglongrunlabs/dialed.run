@@ -35,12 +35,61 @@ struct AppPage {
     app.buttons[label].firstMatch
   }
 
+  /// An answer in the system's own action sheet. The button that asked may have
+  /// the same label.
+  func answer(_ label: String) -> XCUIElement {
+    app.sheets.buttons[label].firstMatch
+  }
+
   /// Scrolls down until `element` can be pressed, and says whether it can.
   func reach(_ element: XCUIElement) -> Bool {
     for _ in 0 ..< 6 where !element.isHittable {
       app.swipeUp()
     }
     return element.isHittable
+  }
+
+  /// Scrolls down until no bar is over a text, and answers where it then is.
+  @discardableResult
+  func scrollIntoTheOpen(_ label: String) -> CGRect? {
+    let text = app.staticTexts[label].firstMatch
+    for _ in 0 ..< 10 {
+      if text.exists, let root = try? app.settled(), !OpenPart(of: root).hides(text.frame) {
+        return text.frame
+      }
+      app.swipeUp(velocity: .slow)
+    }
+    return nil
+  }
+
+  func image(_ label: String) -> XCUIElement {
+    app.images[label].firstMatch
+  }
+
+  /// The first photo of the library, in Apple's picker.
+  var firstLibraryPhoto: XCUIElement {
+    app.images.matching(NSPredicate(format: "label BEGINSWITH 'Photo'")).firstMatch
+  }
+
+  /// The Close of the sheet on top, once it can be pressed. XCTest finds the
+  /// parts of a sheet that is not in view, so finding one says nothing. The
+  /// screen under the sheet may have a Close too, which can't be pressed.
+  func closeOfTheTopSheet(file: StaticString = #filePath, line: UInt = #line) -> XCUIElement? {
+    var close: XCUIElement?
+    let isOpen = becomesTrue {
+      close = pressableClose
+      return close != nil
+    }
+    XCTAssertTrue(isOpen, "no sheet is open with a Close that can be pressed", file: file, line: line)
+    return close
+  }
+
+  func closeTopSheet(file: StaticString = #filePath, line: UInt = #line) {
+    closeOfTheTopSheet(file: file, line: line)?.tap()
+  }
+
+  var pressableClose: XCUIElement? {
+    app.buttons.matching(identifier: "Close").allElementsBoundByIndex.last { $0.isHittable }
   }
 
   /// Scrolls down slowly until the middle of `element`, or of the square photo
@@ -58,6 +107,15 @@ struct AppPage {
       app.swipeUp(velocity: .slow)
     }
     return isInView()
+  }
+
+  /// Pulls the page down, as a runner does to see what the keyboard covers.
+  func putTheKeyboardAway() -> Bool {
+    let keyboard = app.keyboards.firstMatch
+    let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+    let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95))
+    start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.1)
+    return keyboard.waitForNonExistence(timeout: .change)
   }
 
   func tab(_ name: String) -> XCUIElement {
@@ -162,12 +220,28 @@ struct AppPage {
     NSPredicate(format: "label ==[c] %@", label)
   }
 
-  /// Puts the browser sheet away. Its button's name is iOS's own, and has
-  /// changed between versions.
-  func closeTheWebsite() {
-    let close = app.buttons.matching(NSPredicate(format: "label IN {'Done', 'Close'}")).firstMatch
-    XCTAssertTrue(close.waitForExistence(timeout: .change), "the sheet's own button")
+  /// Puts the browser sheet away, and waits for it to have gone: while it
+  /// slides down it still covers part of the page. Its button's name is iOS's
+  /// own, and has changed between versions. Over a screen with a Close of its
+  /// own, `gone` is something else that goes only once the sheet has.
+  func closeTheWebsite(until gone: XCUIElement? = nil) {
+    let name = NSPredicate(format: "label IN {'Done', 'Close'}")
+    // The screen under it may have a Close too, so the browser's own is looked
+    // for first, and only one that can be pressed will do.
+    let browser = app.descendants(matching: .any)
+      .matching(NSPredicate(format: "identifier BEGINSWITH 'BrowserView'"))
+    let choices = [browser.buttons.matching(name).firstMatch, app.buttons.matching(name).firstMatch]
+    var found: XCUIElement?
+    let isOpen = becomesTrue(within: .browser) {
+      found = choices.first { $0.exists && $0.isHittable }
+      return found != nil
+    }
+    guard isOpen, let close = found else {
+      XCTFail("the website has no button that closes it")
+      return
+    }
     close.tap()
+    XCTAssertTrue((gone ?? close).waitForNonExistence(timeout: .change), "the website, put away")
   }
 
   /// Waits for the page to be in the theme asked for: the first screens after
@@ -210,8 +284,8 @@ struct AppPage {
     }
   }
 
-  private func becomesTrue(_ isTrue: () -> Bool) -> Bool {
-    let end = Date.now.addingTimeInterval(10)
+  private func becomesTrue(within limit: TimeInterval = 10, _ isTrue: () -> Bool) -> Bool {
+    let end = Date.now.addingTimeInterval(limit)
     repeat {
       if isTrue() {
         return true
@@ -244,10 +318,20 @@ struct AppPage {
     return Array(bytes.prefix(4))
   }
 
+  /// A control that is not a button to the tests, such as a switch or a thumb.
+  func control(_ label: String) -> XCUIElement {
+    app.descendants(matching: .any)[label].firstMatch
+  }
+
   /// A closet piece, by what is said first: its name.
   func piece(_ name: String) -> XCUIElement {
     app.descendants(matching: .any)
       .matching(NSPredicate(format: "label BEGINSWITH %@", "\(name), ")).firstMatch
+  }
+
+  /// The name as the piece draws it.
+  func nameOfPiece(_ name: String) -> XCUIElement {
+    piece(name).staticTexts[name].firstMatch
   }
 
   /// The feed's posts that say `words` somewhere in them, in its own order. A
@@ -264,14 +348,17 @@ struct AppPage {
 extension XCTestCase {
   /// Launches the app in a state its debug hooks play, with no server, goes to
   /// `screen` where it is a tab of its own, and waits for it. The look and the
-  /// size are the run's, unless named.
+  /// size are the run's, unless named. A test that opens a page of the website
+  /// names one, or it would open the real one.
   func launchStubbed(
     _ scenario: String, on screen: String, _ theme: XCUIDevice.Appearance? = nil,
-    size: String? = nil
+    size: String? = nil, website: String? = nil, arguments: [String] = []
   ) -> AppPage {
     let app = XCUIApplication()
     let theme = RunOptions.current.prepare(app, theme, size: size)
+    app.launchArguments += arguments
     app.launchEnvironment["DIALED_STUB_SCENARIO"] = scenario
+    app.launchEnvironment["API_BASE_URL"] = website
     let page = AppPage(app: app)
     if screen == "closet" {
       let closet = page.tab("Closet")
@@ -288,5 +375,24 @@ extension XCTestCase {
   /// `limit` is `.session` where the app is signing in or out.
   func expect(_ element: XCUIElement, _ what: String, within limit: TimeInterval = .change) {
     XCTAssertTrue(element.waitForExistence(timeout: limit), what)
+  }
+}
+
+extension AppPage {
+  /// Whether typing goes to it, or does before long.
+  func takesKeyboard(_ element: XCUIElement) -> Bool {
+    becomesTrue { NSPredicate(format: "hasKeyboardFocus == true").evaluate(with: element) }
+  }
+
+  /// Scrolls the answers of Apple's own alert, which are in its lower half,
+  /// until one can be pressed. At the largest text they do not all fit.
+  func scrollTheAlert(to answer: String) {
+    let start = app.alerts.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8))
+    for _ in 0 ..< 4 where !app.alerts.buttons[answer].firstMatch.isHittable {
+      start.press(
+        forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -200)),
+        withVelocity: .slow, thenHoldForDuration: 0.1
+      )
+    }
   }
 }

@@ -41,4 +41,12 @@ struct PrimitiveTests {
     waiting.cancel()
     #expect(await waiting.value == false)
   }
+
+  @Test func `a shade is read from its digits, and nothing else is one`() {
+    #expect(HexColor(hex: "#1f2a44")?.rgb == 0x1F2A44)
+    #expect(HexColor(hex: "#1F2A44")?.rgb == 0x1F2A44)
+    for text in ["", "1f2a44", "01f2a44", "#1f2a4", "#1f2a444", "#1f2a4g"] {
+      #expect(HexColor(hex: text) == nil)
+    }
+  }
 }

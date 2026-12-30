@@ -50,7 +50,7 @@ struct ClosetTests {
       "name": "Rover", "brand": "Janji", "category": "cape", "type": "half_zip", "group": "capes",
       "generic": false, "retired": true, "reading": true, "range": ["lowC": 3.5, "highC": 8],
       "record": [
-        "runCount": 9, "verdictCount": 7, "dialedCount": 5, "warmCount": 1, "coldCount": 1,
+        "runCount": 9, "verdictCount": 7, "dialedCount": 5, "warmCount": 2, "coldCount": 0,
         "mileageM": 81000.5, "buckets": [], "pairsWith": []
       ],
       "photo": photo("/v1/closet/pieces/P1/photos/card?v=v2", checking: true)
@@ -58,7 +58,7 @@ struct ClosetTests {
     let expected = ClosetPiece(
       id: "P1", name: "Rover", brand: "Janji", category: "cape", type: "half_zip", group: "capes",
       isRetired: true, isGeneric: false, isReading: true, worksAt: WorksAt(lowC: 3.5, highC: 8),
-      record: .init(runs: 9, judged: 7, dialed: 5, metres: 81000.5),
+      record: .init(runs: 9, judged: 7, dialed: 5, warm: 2, cold: 0, metres: 81000.5),
       photo: .init(version: "v2", isChecking: true)
     )
     #expect(pieces == [expected])

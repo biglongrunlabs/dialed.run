@@ -43,7 +43,7 @@ public struct SubmitButton: View {
   }
 
   public var body: some View {
-    Button(action: action) { WorkingLabel(words: words, isWorking: isSending) }
+    Button(action: action) { WorkingLabel(words: words, isWorking: isSending, step: tone.step) }
       .buttonStyle(ToneStyle(tone: tone))
   }
 }
@@ -54,14 +54,16 @@ struct WorkingLabel: View {
   let isWorking: Bool
   /// Which edge the shorter label keeps to.
   var alignment = Alignment.center
+  /// The step it is drawn in, for its case.
+  var step = TypeStep.body
 
   var body: some View {
     ZStack(alignment: alignment) {
-      Text(verbatim: words.resting.text)
+      Text(verbatim: step.drawn(words.resting.text))
         .opacity(isWorking ? 0 : 1)
       HStack(spacing: Space.step1) {
         bracket("[")
-        Text(verbatim: words.working.text)
+        Text(verbatim: step.drawn(words.working.text))
         bracket("]")
       }
       .opacity(isWorking ? 1 : 0)
@@ -102,11 +104,13 @@ struct ToneStyle: ButtonStyle {
   }
 }
 
-private extension ButtonTone {
+extension ButtonTone {
   var step: TypeStep {
     self == .action ? TypeStep.body.inDisplayCapitals : TypeStep.body
   }
+}
 
+private extension ButtonTone {
   var weight: FontWeight {
     switch self {
     case .action: .regular

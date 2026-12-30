@@ -28,6 +28,8 @@
     case closetOnePiece
     /// Pieces of each kind, with every tag and record a tile can have.
     case closetFull
+    /// A piece that has not been worn, and says nothing of where it works.
+    case closetUntested
     case closetLoading
     case closetOffline
     /// No signal, over a copy from an earlier start.
@@ -76,6 +78,29 @@
     case callOffline
     /// A Call, and then no signal for the next ask.
     case callThenOffline
+    /// The closet can be read, but no piece in it can be opened.
+    case pieceLoading
+    case pieceOffline
+    /// What comes of a pasted link. In every other scenario it is read at once.
+    case linkReading
+    case linkMissed
+    case linkNoReads
+    case linkRefused
+    case linkOffline
+    /// The session is over when the piece is added, and Log in brings it back.
+    case linkSessionEnds
+    /// The terms changed before the piece is added. They are agreed to once the
+    /// website has been open.
+    case linkNewTerms
+    /// The piece is added, and its photo does not go up.
+    case photoOffline
+    case photoDayLimit
+    /// The piece is added, and its photo is still on its way.
+    case photoSending
+    /// The session is over when the photo is sent, and Log in brings it back.
+    case photoSessionEnds
+    /// The jacket's photo is another one by the time it is removed.
+    case photoReplaced
 
     var startsSignedIn: Bool {
       switch self {
@@ -87,8 +112,9 @@
 
     var pieces: [ClosetPiece] {
       switch self {
-      case .closetComesBack, .closetFull: Self.full
+      case .closetComesBack, .closetFull, .photoReplaced: Self.full
       case .closetEmpty: []
+      case .closetUntested: Self.full.filter(\.isGeneric)
       default: Array(Self.full.prefix(1))
       }
     }
@@ -103,23 +129,27 @@
 
     static let units = Units(temperature: .fahrenheit, distance: .miles)
 
+    static func jacket(photo: ClosetPiece.Photo?) -> ClosetPiece {
+      ClosetPiece(
+        id: "3", name: "Houdini Jacket", brand: "Patagonia", category: "top", type: "jacket",
+        group: "outer", isRetired: false, isGeneric: false, isReading: true, worksAt: nil,
+        record: .init(runs: 2, judged: 1, dialed: 1, warm: 0, cold: 0, metres: 12070),
+        photo: photo
+      )
+    }
+
     private static let full = [
       ClosetPiece(
         id: "1", name: "Rover Half-zip", brand: "Janji", category: "top", type: "halfZip",
         group: "tops", isRetired: false, isGeneric: false, isReading: false,
         worksAt: WorksAt(lowC: 3.3, highC: 7.8),
-        record: .init(runs: 9, judged: 9, dialed: 8, metres: 82076), photo: nil
+        record: .init(runs: 9, judged: 9, dialed: 8, warm: 0, cold: 0, metres: 82076), photo: nil
       ),
       ClosetPiece(
         id: "2", name: "Tee", brand: nil, category: "top", type: nil, group: "tops",
         isRetired: false, isGeneric: true, isReading: false, worksAt: nil, record: nil, photo: nil
       ),
-      ClosetPiece(
-        id: "3", name: "Houdini Jacket", brand: "Patagonia", category: "top", type: "jacket",
-        group: "outer", isRetired: false, isGeneric: false, isReading: true, worksAt: nil,
-        record: .init(runs: 1, judged: 0, dialed: 0, metres: 0),
-        photo: .init(version: "1", isChecking: true)
-      ),
+      jacket(photo: .init(version: "1", isChecking: true)),
       ClosetPiece(
         id: "4", name: "Pegasus 41", brand: "Nike", category: "shoes", type: "shoes",
         group: "shoes", isRetired: true, isGeneric: false, isReading: false, worksAt: nil,

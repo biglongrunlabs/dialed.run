@@ -25,6 +25,13 @@ public extension TypeStep {
       isUppercase: true, relativeTo: relativeTo, largest: largest
     )
   }
+
+  /// The words as the step draws them, in capitals where it says. Draw these and
+  /// say the words themselves: SwiftUI's `textCase` changes what is said too,
+  /// once the text size changes, and a voice may spell a short word in capitals.
+  func drawn(_ words: String) -> String {
+    isUppercase ? words.uppercased() : words
+  }
 }
 
 /// A weight text is set in, by its number in the contract.

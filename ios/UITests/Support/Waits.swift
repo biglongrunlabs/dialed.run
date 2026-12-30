@@ -15,6 +15,10 @@ extension TimeInterval {
   /// For the Home Screen to take over. That is up to iOS, not the app, and a
   /// busy machine has taken 16 seconds.
   static let homeScreen: TimeInterval = 60
+  /// For Apple's browser to draw its own Close. It is another program, which
+  /// starts with the first page a run opens: on CI it has taken 30 seconds,
+  /// with its sheet open and blank.
+  static let browser: TimeInterval = 60
   /// For the first screen after a launch, and nothing else: a new simulator has
   /// taken 27 seconds. `launch(_:until:_:)` logs how long each one took.
   static let launch: TimeInterval = 60

@@ -54,10 +54,32 @@ struct ClosetFile: Decodable {
   struct TypeWord: Decodable { let type: String, out: String }
   struct CategoryWord: Decodable { let category: String, out: String }
   struct Group: Decodable { let group: String }
+  struct Kind: Decodable { let category: String, type: String?, shown: String, said: String }
+  struct Said: Decodable { let shown: String, said: String }
+  struct Domain: Decodable { let link: String, out: String? }
+  struct Coverage: Decodable { let judged: Int, out: String }
+  struct Overlap: Decodable {
+    let lowC: Double?, highC: Double?, fromC: Double?, toC: Double?, out: Bool
+  }
+
+  /// One of the pieces that are in view together, and its badge.
+  struct Badge: Decodable {
+    let view: String, id: String, retired: Bool, judged: Int, dialed: Int, warm: Int, cold: Int
+    let out: String?
+  }
+
+  struct Dialed: Decodable { let id: String, retired: Bool, judged: Int, dialed: Int }
 
   let typeWords: [TypeWord]
   let categoryWords: [CategoryWord]
   let groups: [Group]
+  let kinds: [Kind]
+  let saidWords: [Said]
+  let linkDomains: [Domain]
+  let coverage: [Coverage]
+  let overlaps: [Overlap]
+  let mostDialed: [Dialed]
+  let badges: [Badge]
 }
 
 struct FeedFile: Decodable {
@@ -117,12 +139,30 @@ struct TemperatureFile: Decodable {
   let thermalOffsetSaid: [Offset]
 }
 
+struct GarmentsFile: Decodable {
+  struct Category: Decodable {
+    let category: String, types: [String], attributes: [String], group: String, outerGroup: String
+  }
+
+  struct Estimate: Decodable {
+    let category: String, layer: String?, weight: String?, windResistant: Bool
+    let lowC: Double?, highC: Double?
+  }
+
+  struct Gender: Decodable { let name: String, out: String? }
+
+  let categories: [Category]
+  let estimates: [Estimate]
+  let genders: [Gender]
+}
+
 struct DaysFile: Decodable {
   struct Label: Decodable { let epochSeconds: Double, timeZone: String, out: String }
   struct Zone: Decodable { let observed: String?, runner: String?, out: String? }
   struct Day: Decodable { let epochSeconds: Double, observed: String?, runner: String?, out: String }
 
   let dayLabel: [Label]
+  let monthDayLabel: [Label]
   let proseDayLabel: [Label]
   let clockLabel: [Label]
   let runZoneOf: [Zone]
@@ -140,3 +180,61 @@ struct VerdictsFile: Decodable {
 
   let verdictScale: [Row]
 }
+
+struct PhotoFile: Decodable {
+  struct Size: Decodable {
+    let width: Int, height: Int
+    var size: PhotoSize {
+      PhotoSize(width: width, height: height)
+    }
+  }
+
+  struct Region: Decodable {
+    let region: PhotoRegion
+
+    init(from decoder: any Decoder) throws {
+      let sides = try [String: Double](from: decoder)
+      region = try PhotoRegion(
+        left: #require(sides["x"]), top: #require(sides["y"]),
+        width: #require(sides["width"]), height: #require(sides["height"])
+      )
+    }
+  }
+
+  /// Where a tap was.
+  struct Point: Decodable {
+    let left: Double, top: Double
+  }
+
+  struct Mark: Decodable {
+    let region: Region, source: BlurMark.Source
+    var mark: BlurMark {
+      BlurMark(region.region, source)
+    }
+  }
+
+  struct Fit: Decodable { let photo: Size, out: Size }
+  struct Pad: Decodable { let box: Region, out: Region }
+  struct Clamp: Decodable { let photo: Size, box: Region, out: Region? }
+  struct TapRegion: Decodable { let photo: Size, point: Point, out: Region }
+  struct Tap: Decodable { let photo: Size, before: [Mark], point: Point, out: [Mark] }
+  struct Cell: Decodable { let photo: Size, index: Int, region: Region }
+  struct Press: Decodable {
+    let photo: Size, before: [Mark], index: Int, isCovered: Bool, out: [Mark]
+  }
+
+  struct Blocks: Decodable {
+    let photo: Size, box: Region, source: String, out: Region?, columns: Int?, rows: Int?
+  }
+
+  let fitWithin: [Fit]
+  let padded: [Pad]
+  let clamped: [Clamp]
+  let tapRegion: [TapRegion]
+  let afterTap: [Tap]
+  let cells: [Cell]
+  let afterCell: [Press]
+  let coveredBlocks: [Blocks]
+}
+
+extension BlurMark.Source: Decodable {}
