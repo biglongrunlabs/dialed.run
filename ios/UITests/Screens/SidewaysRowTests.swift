@@ -50,6 +50,26 @@ final class SidewaysRowTests: XCTestCase {
     XCTAssertEqual(reading.pastTheEdge.map(\.element.label), ["Wide"])
   }
 
+  func testAPageThatGlidedOnIsAFailure() throws {
+    let page = { (offset: Double) in
+      let texts = (0 ..< 4).map { place in
+        ScreenElement(
+          type: .staticText, label: "Text \(place)",
+          frame: CGRect(x: 0, y: Double(place) * 300 - offset, width: 400, height: 40)
+        )
+      }
+      let bar = ScreenElement(type: .button, label: "Feed", frame: CGRect(x: 0, y: 750, width: 80, height: 50))
+      return self.element(.scrollView, children: texts + [bar])
+    }
+    try page(480).isNoFurther(than: 480, from: page(0))
+    XCTAssertThrowsError(try page(620).isNoFurther(than: 480, from: page(0))) {
+      XCTAssertEqual(
+        "\($0)", "the page was dragged 480 points and went 620, so part of it may not have been read"
+      )
+    }
+    XCTAssertThrowsError(try element(.scrollView, children: []).isNoFurther(than: 480, from: page(0)))
+  }
+
   func testHowFarThePageGoesToShowARowWhole() {
     // The clock ends at 62, and the screen at 800.
     let open = OpenPart(of: element(.application, children: []))

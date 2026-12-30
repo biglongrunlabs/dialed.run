@@ -34,6 +34,10 @@ extension XCUIApplication {
 
   /// How far apart the stops of `eachViewport` are, in heights of what scrolls.
   static let step = 0.6
+  /// How long a finger stays still before it lifts, in seconds. After 0.1 a
+  /// real screen took some drags for a flick and glided on, by 140 points
+  /// after a stop's drag and by 220 after a short one (2026-12-30).
+  static let still = 0.3
 
   /// Visits a settled screen one viewport at a time, from where it is to its
   /// end, and puts it back. Lazy rows exist only while they are on screen. With
@@ -63,6 +67,7 @@ extension XCUIApplication {
       if next == view {
         break
       }
+      try next.top.isNoFurther(than: scroller.frame.height * Self.step, from: view.top)
       drags += 1
       view = next
       try visit(view)
@@ -85,9 +90,20 @@ extension XCUIApplication {
     let top = sheet.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: 12))
     top.press(
       forDuration: 0.05, thenDragTo: top.withOffset(CGVector(dx: 0, dy: isUp ? -400 : 360)),
-      withVelocity: .default, thenHoldForDuration: 0.1
+      withVelocity: .default, thenHoldForDuration: Self.still
     )
     guard try isThere(settled()) else { throw ScreenCheckError.sheetStayed }
+  }
+}
+
+extension ScreenElement {
+  /// Throws when the page went further than the finger did since `before`, or
+  /// shows nothing of what it showed: what was between was never read.
+  func isNoFurther(than asked: Double, from before: ScreenElement) throws {
+    let moved = SidewaysRow.shift(from: before, to: self, along: \.minY)
+    guard let moved, abs(moved) <= asked + 24 else {
+      throw ScreenCheckError.glided(asked: asked, moved: moved)
+    }
   }
 }
 
@@ -104,7 +120,10 @@ extension XCUIElement {
   func drag(from start: Double, to end: Double) {
     // Near the edge, where a drag starts on no control.
     let point = { (height: Double) in self.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: height)) }
-    point(start).press(forDuration: 0.05, thenDragTo: point(end), withVelocity: .default, thenHoldForDuration: 0.1)
+    point(start).press(
+      forDuration: 0.05, thenDragTo: point(end),
+      withVelocity: .default, thenHoldForDuration: XCUIApplication.still
+    )
   }
 }
 
@@ -132,6 +151,7 @@ enum ScreenCheckError: Error, CustomStringConvertible {
   case sheetStayed
   case rowStayed
   case pageStayed
+  case glided(asked: Double, moved: Double?)
   case wrongAppearance(String)
 
   var description: String {
@@ -141,6 +161,9 @@ enum ScreenCheckError: Error, CustomStringConvertible {
     case .sheetStayed: "the sheet did not go to the height it was dragged to"
     case .rowStayed: "a row that was scrolled sideways did not go back"
     case .pageStayed: "the page did not go back after it was scrolled to a row, so part of it may not have been read"
+    case let .glided(asked, moved):
+      "the page was dragged \(Int(asked)) points and went \(moved.map { "\(Int($0))" } ?? "too far to tell"), "
+        + "so part of it may not have been read"
     case let .endless(screen): "\(screen) still scrolls after 40 viewports; check it with less data"
     }
   }

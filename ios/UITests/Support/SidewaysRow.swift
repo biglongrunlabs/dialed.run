@@ -106,14 +106,19 @@ struct SidewaysRow {
     return true
   }
 
-  /// From the parts that both looks have once.
-  static func shift(from before: ScreenElement, to now: ScreenElement) -> Double? {
+  /// How far it moved, from the parts that both looks have once. What stands
+  /// still, as a bar does over a page, counts only when nothing moved.
+  static func shift(
+    from before: ScreenElement, to now: ScreenElement, along edge: KeyPath<CGRect, CGFloat> = \.minX
+  ) -> Double? {
     let places = { (row: ScreenElement) in
       Dictionary(grouping: parts(of: row).filter { $0.type != .other }, by: name)
-        .compactMapValues { $0.count == 1 ? $0.first.map { Double($0.frame.minX) } : nil }
+        .compactMapValues { $0.count == 1 ? $0.first.map { Double($0.frame[keyPath: edge]) } : nil }
     }
     let old = places(before)
-    let shifts = places(now).compactMap { name, left in old[name].map { $0 - left } }.sorted()
+    let all = places(now).compactMap { name, place in old[name].map { $0 - place } }.sorted()
+    let moved = all.filter { abs($0) >= 1 }
+    let shifts = moved.isEmpty ? all : moved
     return shifts.isEmpty ? nil : shifts[shifts.count / 2]
   }
 
@@ -232,7 +237,7 @@ extension XCUIApplication {
     }
     point(frame.midX + travel / 2).press(
       forDuration: 0.05, thenDragTo: point(frame.midX - travel / 2),
-      withVelocity: .default, thenHoldForDuration: 0.1
+      withVelocity: .default, thenHoldForDuration: Self.still
     )
     let root = try settled()
     let now = SidewaysRow.split(root.top).rows.first { other in
