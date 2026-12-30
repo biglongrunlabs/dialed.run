@@ -10,6 +10,9 @@
  * `ios/scripts/check-release` reads the built app for the same things.
  *
  * In the `node` project because it reads the files from disk.
+ *
+ * Read as text: no Swift parser is installed here, and no property list parser
+ * either.
  */
 import { readFileSync } from "node:fs";
 

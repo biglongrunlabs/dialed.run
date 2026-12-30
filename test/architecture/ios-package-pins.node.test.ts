@@ -8,6 +8,9 @@
  * XcodeGen copies into the project it writes.
  *
  * In the `node` project because it reads the files from disk.
+ *
+ * Read as text: a manifest is Swift, and no Swift parser is installed here.
+ * The pins and the allowlist are parsed.
  */
 import { execFileSync } from "node:child_process";
 import {

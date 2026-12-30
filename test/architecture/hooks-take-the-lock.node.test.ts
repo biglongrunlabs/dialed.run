@@ -15,6 +15,9 @@
  * whatever is added next.
  *
  * In the `node` project because it reads the tree from disk.
+ *
+ * Read as text: a hook is shell, with no shell parser a direct dependency
+ * here; `shell-commands.ts` splits it into words.
  */
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";

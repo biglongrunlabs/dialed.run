@@ -23,6 +23,8 @@
  *
  * Each rule reports every transcript and line at once, not the first.
  * In the `node` project because it reads the transcripts from disk.
+ *
+ * Read as text: a transcript is plain text, one phrase a line.
  */
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
