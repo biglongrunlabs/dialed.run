@@ -51,7 +51,7 @@ final class PrimitiveSpecimenTests: XCTestCase {
     let page = launchSpecimen("primitives", .light)
     let label = page.button("2 hours ago")
     // Before it is measured, since a tap scrolls to what is off screen.
-    page.app.swipeUp()
+    page.app.move("a swipe up") { page.app.swipeUp() }
     XCTAssertTrue(label.isHittable)
     let resting = label.frameAtRest()
     label.tapAtRest()

@@ -51,23 +51,47 @@ final class SidewaysRowTests: XCTestCase {
   }
 
   func testAPageThatGlidedOnIsAFailure() throws {
-    let page = { (offset: Double) in
-      let texts = (0 ..< 4).map { place in
-        ScreenElement(
-          type: .staticText, label: "Text \(place)",
-          frame: CGRect(x: 0, y: Double(place) * 300 - offset, width: 400, height: 40)
+    try longList(at: 480).isNoFurther(than: 480, from: longList(at: 0), on: "list")
+    for (place, words) in [(620.0, "620"), (2000, "too far to tell")] {
+      XCTAssertThrowsError(try longList(at: place).isNoFurther(than: 480, from: longList(at: 0), on: "list")) {
+        XCTAssertEqual(
+          "\($0)", "the page was dragged 480 points and went \(words), so part of it may not have been read"
         )
       }
-      let bar = ScreenElement(type: .button, label: "Feed", frame: CGRect(x: 0, y: 750, width: 80, height: 50))
-      return self.element(.scrollView, children: texts + [bar])
     }
-    try page(480).isNoFurther(than: 480, from: page(0))
-    XCTAssertThrowsError(try page(620).isNoFurther(than: 480, from: page(0))) {
-      XCTAssertEqual(
-        "\($0)", "the page was dragged 480 points and went 620, so part of it may not have been read"
-      )
+  }
+
+  func testAPageAtItsEndHasNotGlided() throws {
+    // A row that was put back a point off, and nothing went up or down.
+    try longList(at: 480, across: 1).isNoFurther(than: 480, from: longList(at: 480), on: "list")
+  }
+
+  func testWhatScrollsIsTheSheetWhileOneIsOpen() {
+    let list = element(.collectionView, children: [])
+    var sheet = element(.other, children: [element(.scrollView, children: [])])
+    sheet.id = "sheet"
+    var page = element(.other, children: [element(.scrollView, children: []), list])
+    page.id = "screen.list"
+    XCTAssertEqual(element(.application, children: [page]).scroller(of: "list"), list)
+    XCTAssertEqual(element(.application, children: [page, sheet]).scroller(of: "list")?.type, .scrollView)
+    XCTAssertNil(element(.application, children: [page]).scroller(of: "feed"))
+    var whole = list
+    whole.id = "screen.list"
+    XCTAssertEqual(element(.application, children: [whole]).scroller(of: "list"), whole)
+  }
+
+  /// A list that has only the rows on screen, under a title that shrinks as it
+  /// goes, with a tab bar over its end.
+  private func longList(at offset: Double, across: Double = 0) -> ScreenElement {
+    let text = { (label: String, across: Double, top: Double) in
+      ScreenElement(type: .staticText, label: label, frame: CGRect(x: across, y: top, width: 300, height: 40))
     }
-    XCTAssertThrowsError(try element(.scrollView, children: []).isNoFurther(than: 480, from: page(0)))
+    let rows = (0 ..< 40).map { text("Row \($0)", across, Double($0) * 100 - offset) }
+    let list = element(.collectionView, children: rows.filter { (0 ..< 800).contains($0.frame.minY) })
+    var page = element(.other, children: [text("Closet", 0, offset > 0 ? 50 : 100), list])
+    page.id = "screen.list"
+    let bar = ScreenElement(type: .button, label: "Feed", frame: CGRect(x: 0, y: 750, width: 80, height: 50))
+    return element(.application, children: [page, bar])
   }
 
   func testHowFarThePageGoesToShowARowWhole() {

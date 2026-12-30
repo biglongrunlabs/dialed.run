@@ -25,11 +25,10 @@ extension XCUIApplication {
   func scroller(of screen: String) -> XCUIElement? {
     let sheet = descendants(matching: .any)["sheet"].firstMatch
     let root = sheet.exists ? sheet : descendants(matching: .any)["screen.\(screen)"].firstMatch
-    let types: [XCUIElement.ElementType] = [.collectionView, .table, .scrollView]
-    if types.contains(root.elementType) {
+    if ScreenElement.scrollers.contains(root.elementType) {
       return root
     }
-    return types.map { root.descendants(matching: $0).firstMatch }.first { $0.exists }
+    return ScreenElement.scrollers.map { root.descendants(matching: $0).firstMatch }.first { $0.exists }
   }
 
   /// How far apart the stops of `eachViewport` are, in heights of what scrolls.
@@ -53,7 +52,7 @@ extension XCUIApplication {
     var above = 0
     // Only while something is above. A sheet pulled down at its top would close.
     while fromTheTop, let scroller, above < 40, view.top.hasSomethingAbove {
-      scroller.drag(from: 0.2, to: 0.8)
+      move("a drag down", from: view) { scroller.drag(from: 0.2, to: 0.8) }
       let next = try settled()
       guard next != view else { break }
       above += 1
@@ -63,19 +62,19 @@ extension XCUIApplication {
     guard let scroller else { return }
     var drags = 0
     while drags < 40 {
-      scroller.drag(from: 0.8, to: 0.2)
+      move("a drag up", from: view) { scroller.drag(from: 0.8, to: 0.2) }
       let next = try settled()
       if next == view {
         break
       }
-      try next.top.isNoFurther(than: scroller.frame.height * Self.step, from: view.top)
+      try next.isNoFurther(than: scroller.frame.height * Self.step, from: view, on: screen)
       drags += 1
       view = next
       try visit(view)
     }
     guard drags < 40 else { throw ScreenCheckError.endless(screen) }
     for _ in 0 ..< max(0, drags - above) {
-      scroller.drag(from: 0.2, to: 0.8)
+      move("a drag back down") { scroller.drag(from: 0.2, to: 0.8) }
     }
     _ = try settled()
   }
@@ -85,23 +84,38 @@ extension XCUIApplication {
     let isThere = { (root: ScreenElement) in
       root.top.id == "sheet" && TargetWalk.isAtHalfHeight(root.top, in: root) != isUp
     }
-    guard try !isThere(settled()) else { return }
+    let view = try settled()
+    guard !isThere(view) else { return }
     let sheet = descendants(matching: .any)["sheet"].firstMatch
     // Between the grabber and what the sheet holds.
     let top = sheet.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: 12))
-    top.press(
-      forDuration: 0.05, thenDragTo: top.withOffset(CGVector(dx: 0, dy: isUp ? -400 : 360)),
-      withVelocity: Self.dragSpeed, thenHoldForDuration: 0.1
-    )
+    move("a drag of the sheet", from: view) {
+      top.press(
+        forDuration: 0.05, thenDragTo: top.withOffset(CGVector(dx: 0, dy: isUp ? -400 : 360)),
+        withVelocity: Self.dragSpeed, thenHoldForDuration: 0.1
+      )
+    }
     guard try isThere(settled()) else { throw ScreenCheckError.sheetStayed }
   }
 }
 
 extension ScreenElement {
-  /// Throws when the page went further than the finger did since `before`, or
-  /// shows nothing of what it showed: what was between was never read.
-  func isNoFurther(than asked: Double, from before: ScreenElement) throws {
-    let moved = SidewaysRow.shift(from: before, to: self, along: \.minY)
+  /// Where `XCUIApplication.scroller(of:)` looks for what scrolls, in its order.
+  static let scrollers: [XCUIElement.ElementType] = [.collectionView, .table, .scrollView]
+
+  /// The same as `XCUIApplication.scroller(of:)`, in a look at the screen.
+  func scroller(of screen: String) -> ScreenElement? {
+    let root = all.first { $0.id == "sheet" } ?? all.first { $0.id == "screen.\(screen)" }
+    guard let root, !Self.scrollers.contains(root.type) else { return root }
+    return Self.scrollers.lazy.compactMap { type in root.all.first { $0.type == type } }.first
+  }
+
+  /// Throws when what scrolls went further than the finger did since `before`,
+  /// or shows nothing of what it showed: what was between was never read. A tab
+  /// bar or a title is in both looks however far it went, so neither counts.
+  func isNoFurther(than asked: Double, from before: ScreenElement, on screen: String) throws {
+    let looks = (before.scroller(of: screen), scroller(of: screen))
+    let moved = looks.0.flatMap { old in looks.1.flatMap { SidewaysRow.shift(from: old, to: $0, along: \.minY) } }
     guard let moved, abs(moved) <= asked + 24 else {
       throw ScreenCheckError.glided(asked: asked, moved: moved)
     }

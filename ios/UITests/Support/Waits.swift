@@ -103,12 +103,13 @@ extension XCUIElement {
   /// rising lands where the button was.
   func tapAtRest(file: StaticString = #filePath, line: UInt = #line) {
     _ = frameAtRest(file: file, line: line)
-    tap()
+    touch("a press on \(self)", file: file, line: line) { tap() }
   }
 
   /// Goes to a tab, and sees that the bar kept the press. On CI one slid to its
-  /// tab and back again (2026-12-30). It is not pressed twice: a runner who loses
-  /// a press has found a fault, and so has the test.
+  /// tab and back again (2026-12-30): the simulator had lost the press, which is
+  /// the only thing that has it pressed twice. A runner who loses one has found a
+  /// fault, and so has the test.
   func choose(file: StaticString = #filePath, line: UInt = #line) {
     tapAtRest(file: file, line: line)
     let isKept = wait(for: \.isSelected, toEqual: true, timeout: .change)

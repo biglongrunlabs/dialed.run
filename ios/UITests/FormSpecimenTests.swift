@@ -144,7 +144,9 @@ final class FormSpecimenTests: XCTestCase {
     let page = launchSpecimen("form", .light)
     let field = page.field("Email")
     XCTAssertGreaterThan(field.frame.height, 43.99)
-    field.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.05)).tap()
+    touch("a tap in the corner of its box") {
+      field.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.05)).tap()
+    }
     XCTAssertTrue(page.takesKeyboard(field))
   }
 
@@ -173,10 +175,10 @@ final class FormSpecimenTests: XCTestCase {
     let page = launchSpecimen("form", .light)
     let failed = "Nothing saved. Our end failed."
     page.button("Hide").tapAtRest()
-    page.app.swipeDown()
+    page.app.move("a swipe down") { page.app.swipeDown() }
     assertHeard(failed, on: page)
     page.button("Hide").tapAtRest()
-    page.app.swipeDown()
+    page.app.move("a swipe down") { page.app.swipeDown() }
     assertHeard("\(failed) | \(failed)", on: page)
   }
 

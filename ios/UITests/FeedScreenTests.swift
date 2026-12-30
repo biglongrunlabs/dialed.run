@@ -206,10 +206,12 @@ final class FeedScreenTests: XCTestCase {
     XCTAssertFalse(page.isPhotoDrawn(in: post), "a photo that failed")
     keepScreenshot(of: page.app, "feed, a photo that failed")
     let start = post.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.05))
-    start.press(
-      forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: 400)),
-      withVelocity: .slow, thenHoldForDuration: 0.1
-    )
+    page.app.move("a pull down") {
+      start.press(
+        forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: 400)),
+        withVelocity: .slow, thenHoldForDuration: 0.1
+      )
+    }
     expect(page.piece("@new_2"), "the feed, read again")
     scroll(page, to: post)
     XCTAssertTrue(page.isPhotoDrawn(in: post), "the photo")

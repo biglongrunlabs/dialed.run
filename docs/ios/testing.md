@@ -72,6 +72,12 @@ The first says a touch was lost in that test, not that it is why it failed:
 check that the time is the step that went wrong. "The log has none" means the
 record did not work, so nothing can be told from it.
 
+The tests read the same record while they run, and make a lost touch once more.
+`tapAtRest()`, `choose()` and the page's own drags do it. For a tap or a swipe of
+your own, wrap it: `touch("what it is") { … }`, or `app.move("what it is") { … }`
+for one that moves the page. Leave a long press out: the finger did land, so it
+may have worked. A run from Xcode has no record and repeats nothing.
+
 ### Waits
 
 `waitForExistence`, `waitForNonExistence` and `wait(for:toEqual:timeout:)` are

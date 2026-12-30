@@ -235,10 +235,12 @@ extension XCUIApplication {
     let point = { (across: Double) in
       self.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: across, dy: frame.maxY - 3))
     }
-    point(frame.midX + travel / 2).press(
-      forDuration: 0.05, thenDragTo: point(frame.midX - travel / 2),
-      withVelocity: Self.dragSpeed, thenHoldForDuration: 0.1
-    )
+    move("a drag along a row") {
+      point(frame.midX + travel / 2).press(
+        forDuration: 0.05, thenDragTo: point(frame.midX - travel / 2),
+        withVelocity: Self.dragSpeed, thenHoldForDuration: 0.1
+      )
+    }
     let root = try settled()
     let now = SidewaysRow.split(root.top).rows.first { other in
       abs(other.frame.minY - frame.minY) < 1 && abs(other.frame.minX - frame.minX) < 1

@@ -114,7 +114,9 @@ struct AppPage {
     let keyboard = app.keyboards.firstMatch
     let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
     let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95))
-    start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.1)
+    app.move("a pull down") {
+      start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.1)
+    }
     return keyboard.waitForNonExistence(timeout: .change)
   }
 

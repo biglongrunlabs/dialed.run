@@ -65,7 +65,9 @@ final class AddByLinkScreenTests: XCTestCase {
       field.frame.height, page.button("Layer").frame.height, accuracy: 1, "as high as the menu under it"
     )
     keepScreenshot(of: page.app, "add by link, reading, at the largest text")
-    field.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 40, dy: -20)).tap()
+    touch("a press on its label") {
+      field.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 40, dy: -20)).tap()
+    }
     XCTAssertTrue(page.takesKeyboard(field), "a press on its label: typing goes to it")
     field.typeText("Rover")
     XCTAssertEqual(field.value as? String, "Rover")
