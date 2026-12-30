@@ -36,6 +36,7 @@ build() {
 
 # The built generator is one file. It is kept under what it was made from, so
 # a run with the same pins and the same Xcode downloads and builds nothing.
+# CI keeps the folder between runs (ios.yml).
 made_from=$(cat "$tool/Package.swift" "$tool/Package.resolved" "$IOS_DIR/toolchain.env" 2>/dev/null | shasum -a 256)
 kept="$IOS_DIR/.derived/generator-kept/${made_from%% *}"
 if [ ! -x "$kept/swift-openapi-generator" ]; then

@@ -1,0 +1,51 @@
+#!/bin/sh
+# shellcheck source-path=SCRIPTDIR
+# Says when the simulator, and not the app, lost a touch (design 522):
+#   touch-log keep <udid> <file>        writes the simulator's own lines about
+#                                       its touches until it is stopped
+#   touch-log name <file> <xcresult>... prints each failed test a touch was
+#                                       lost in, and how many were lost in all
+# `name` changes no result. Exit 3 when it cannot read what it is given.
+set -eu
+# shellcheck source=lib/toolchain.sh
+. "$(dirname -- "$0")/lib/toolchain.sh"
+
+usage() {
+  echo "usage: touch-log keep <udid> <file> | touch-log name <file> <xcresult>..." >&2
+  exit 3
+}
+
+[ "$#" -ge 3 ] || usage
+command=$1
+shift
+case "$command" in
+keep)
+  [ "$#" -eq 2 ] || usage
+  # `exec`, so that stopping this stops the stream.
+  exec xcrun simctl spawn "$1" log stream --style ndjson --level debug --predicate \
+    'process == "backboardd" AND category == "TouchEvents" AND (eventMessage BEGINSWITH "digitizer attached" OR eventMessage BEGINSWITH "digitizer detached" OR eventMessage CONTAINS "unknown digitizer" OR eventMessage CONTAINS "from unsupported service" OR eventMessage ENDSWITH "skipping event")' \
+    >"$2"
+  ;;
+name) ;;
+*) usage ;;
+esac
+
+log=$1
+shift
+[ -f "$log" ] || { echo "touch-log: no log at $log" >&2 && exit 3; }
+scratch=$(mktemp -d)
+trap 'rm -rf "$scratch"' EXIT
+
+for bundle in "$@"; do
+  xcrun xcresulttool get test-results tests --path "$bundle" --compact >"$scratch/tests.json" ||
+    { echo "touch-log: xcresulttool could not read $bundle" >&2 && exit 3; }
+  jq -r '.. | objects | select(.nodeType == "Test Case" and .result == "Failed") | .nodeIdentifier // empty' \
+    "$scratch/tests.json" >"$scratch/failed"
+  while IFS= read -r test; do
+    xcrun xcresulttool get test-results test-details --path "$bundle" --test-id "$test" --compact </dev/null 2>/dev/null |
+      jq -c --arg name "$test" 'select(.startTime) | {name: $name, start: .startTime, seconds: (.durationInSeconds // 0)}'
+  done <"$scratch/failed" >>"$scratch/failures"
+done
+
+jq -R -s -r -L "$IOS_DIR/scripts/lib" --slurpfile tests "$scratch/failures" \
+  'include "touches"; touches | lines($tests)' "$log"

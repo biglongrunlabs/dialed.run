@@ -130,11 +130,21 @@ run_plan() {
   mkdir -p "$RUN_DIR/checks"
   # Where checkScreen writes what it found, one JSON object per line.
   export TEST_RUNNER_DIALED_CHECKS_DIR="$RUN_DIR/checks"
+  # The simulator's own lines about its touches, which it can lose (design 522).
+  : >"$RUN_DIR/touches.ndjson"
+  "$IOS_DIR/scripts/touch-log" keep "$SIM_UDID" "$RUN_DIR/touches.ndjson" 2>/dev/null 9>&- &
+  touches=$!
+  # It outlives this script otherwise, when the run is stopped.
+  trap '{ kill "$touches" && wait "$touches"; } 2>/dev/null' EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
   xcodebuild test-without-building -project "$PROJECT" -scheme Dialed \
     -destination "id=$SIM_UDID" -derivedDataPath "$DERIVED" \
     -disableAutomaticPackageResolution \
     -resultBundlePath "$RUN_DIR/$plan.xcresult" "$@" >"$RUN_DIR/xcodebuild.log" 2>&1
   code=$?
+  { kill "$touches" && wait "$touches"; } 2>/dev/null
+  trap - EXIT INT TERM
   # Back to what it was, whether the tests passed or not.
   if [ "$command" = test-hosted ]; then
     case "$reading" in
@@ -158,6 +168,8 @@ run_plan() {
     grep 'error:' "$RUN_DIR/xcodebuild.log" | tail -n 3
     run_fail "xcodebuild: it exited $code with no failing test; log: $RUN_DIR/xcodebuild.log"
   fi
+  [ "$read_code" -eq 0 ] ||
+    "$IOS_DIR/scripts/touch-log" name "$RUN_DIR/touches.ndjson" "$RUN_DIR/$plan.xcresult"
   cat "$RUN_DIR/summary.txt"
   exit "$read_code"
 }
