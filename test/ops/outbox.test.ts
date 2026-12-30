@@ -1,4 +1,4 @@
-import { eq, sql } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 import {
   afterEach,
   beforeEach,
@@ -40,6 +40,7 @@ import {
   OUTBOX_FAST_PATH_GRACE_S,
   OUTBOX_TERMINAL_ATTEMPTS,
   outboxInsert,
+  outboxInsertEach,
   oweFastPathed,
   oweOutbox,
   settleOutbox,
@@ -238,6 +239,101 @@ describe("outboxInsert", () => {
       nextAttemptAt: NOW + 10 + OUTBOX_FAST_PATH_GRACE_S,
       createdAt: NOW,
     });
+  });
+});
+
+async function garment(userId: string): Promise<string> {
+  const { id } = await createItem(db(), userId, {
+    category: "top",
+    name: "Owed for",
+  });
+  return id;
+}
+
+/**
+A debt for each of `ids` that names a garment there.
+*/
+function owedFor(ids: readonly string[], now: number) {
+  return outboxInsertEach(
+    db(),
+    (itemId) => photoDelete("u1", itemId),
+    { id: wardrobeItems.id, where: inArray(wardrobeItems.id, [...ids]) },
+    now,
+  );
+}
+
+/**
+Each debt's row as `outboxInsert` would have written it.
+*/
+async function writtenFor(itemId: string) {
+  const [row] = await db()
+    .select()
+    .from(outbox)
+    .where(eq(outbox.dedupeKey, `u1:${itemId}`));
+  return row;
+}
+
+describe("outboxInsertEach", () => {
+  it("owes one debt for each row found, and names them back", async () => {
+    const userId = newUlid();
+    const first = await garment(userId);
+    const second = await garment(userId);
+    const owed = owedFor([first, second, newUlid()], NOW);
+
+    const back = owed.owedBy(await owed.insert);
+
+    expect(new Set(back.map(({ named }) => named))).toStrictEqual(
+      new Set([first, second]),
+    );
+    for (const { named, debt } of back) {
+      expect(debt.message).toStrictEqual(photoDelete("u1", named));
+      expect(await writtenFor(named)).toMatchObject({
+        id: debt.id,
+        kind: "photo_delete",
+        payload: JSON.stringify({ userId: "u1", itemId: named }),
+        attempts: 0,
+        nextAttemptAt: NOW + OUTBOX_FAST_PATH_GRACE_S,
+        createdAt: NOW,
+      });
+    }
+    expect(await db().select().from(outbox)).toHaveLength(2);
+  });
+
+  it("owes nothing when no row is found", async () => {
+    const owed = owedFor([newUlid()], NOW);
+
+    expect(owed.owedBy(await owed.insert)).toStrictEqual([]);
+    expect(await db().select().from(outbox)).toStrictEqual([]);
+  });
+
+  it("takes over a debt already owed for the same row", async () => {
+    const item = await garment(newUlid());
+    const older = oweOutbox(photoDelete("u1", item));
+    await outboxInsert(db(), older, NOW);
+    const owed = owedFor([item], NOW + 10);
+
+    const [back] = owed.owedBy(await owed.insert);
+
+    expect(back?.debt.id).not.toBe(older.id);
+    expect(await db().select().from(outbox)).toHaveLength(1);
+    expect(await writtenFor(item)).toMatchObject({
+      id: back?.debt.id,
+      nextAttemptAt: NOW + 10 + OUTBOX_FAST_PATH_GRACE_S,
+      createdAt: NOW,
+    });
+  });
+
+  it("gives each writer's debt for the same row an id of its own", async () => {
+    const item = await garment(newUlid());
+    const first = owedFor([item], NOW);
+    const [older] = first.owedBy(await first.insert);
+    const second = owedFor([item], NOW + 10);
+
+    const [newer] = second.owedBy(await second.insert);
+
+    expect(newer?.named).toBe(older?.named);
+    expect(newer?.debt.id).not.toBe(older?.debt.id);
+    expect(await writtenFor(item)).toMatchObject({ id: newer?.debt.id });
   });
 });
 

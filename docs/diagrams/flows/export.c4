@@ -112,9 +112,9 @@ views '6. The runner\'s account and data' {
     // source: src/modules/account/export-build/export-build.ts buildExport (mine, db.batch, readied, imports.delete), exportKeyFor; src/lib/sql/queue-batch.ts consumeEach (message.retry); src/modules/account/data/data-exports.ts failExport; src/modules/account/export-build/export-sweep.ts forgetFailures, FINISHED_UNBUILT; src/modules/ops/outbox/outbox.ts outboxInsertWhere; src/lib/contracts/data-export.ts EXPORT_LINK_TTL_S, EXPORT_LINK_DAYS (7)
     cf.app.account.exportBuild.consumer -> cf.coreDb 'marks it ready for 7 days, and owes the email, in one batch' {
       notes '''
-        **Guard: the claim, on both writes.** The row turns ready only under this build\'s claim, and the email is owed only if it did, so one export owes one email.
+        **Guard: the claim, on both writes.** The row turns ready only under this build\'s claim, while the account\'s purge has not started, and the email is owed only if it did, so one export owes one email.
 
-        **If the claim was taken over,** or the row failed or went while this built: nothing is owed, and the build deletes the ZIP it wrote. That delete is outside the build\'s error handling, so if it fails the job is retried, and a retry that finds the export still building takes the claim from the build that holds it. The ZIP it could not delete stays under a claim no row names, for the `exports/` bucket rule.
+        **If the claim was taken over,** the row failed or went while this built, or the purge started: nothing is owed, and the build deletes the ZIP it wrote. That delete is outside the build\'s error handling, so if it fails the job is retried, and a retry that finds the export still building takes the claim from the build that holds it. The ZIP it could not delete stays under a claim no row names, for the `exports/` bucket rule.
 
         **If the batch fails:** the queue retries and the next build claims afresh. If a later build claims the export, only the `exports/` bucket rule (or an account purge) removes this build\'s ZIP. If this was the last try, the row is marked failed with this build\'s claim still on it, and the hourly sweep deletes the ZIP with the failed row once 7 days have passed since the request.
       '''
@@ -223,7 +223,7 @@ views '6. The runner\'s account and data / When a step is lost' {
       // source: src/modules/account/export-build/export-sweep.ts resendStalled, EXPORT_LEASE_S, EXPORT_STALL_S; src/modules/account/export-build/export-build.ts buildExport (claimId, IN_FLIGHT)
       cf.app.cronHourly00 -[recovery]-> cf.exportsQueue 'sends account_export again, once the row counts as stalled' {
         notes '''
-          The row is still in flight, so the hourly sweep re-sends it and the export starts over: a `building` row once its one-hour lease has lapsed, or a `pending` one, which no delivery could claim, once 15 minutes have passed since the request.
+          The row is still in flight, so the hourly sweep re-sends it and the export starts over: a `building` row once its one-hour lease has lapsed, or a `pending` one, which no delivery could claim, once 15 minutes have passed since the request. One whose account\'s purge has started is left to the purge.
         '''
       }
     }
@@ -243,7 +243,7 @@ views '6. The runner\'s account and data / When a step is lost' {
         notes '''
           At quarter past, half past and on the hour, once 15 minutes have passed since the build began: the debt is dated with the clock the build read when it started, so a long build leaves less than 15 minutes before a drain may take the row. The outbox\'s own view walks the drain.
 
-          **Guard: still true.** At the send it reads that the export is still ready and inside its week; one the sweep has taken settles unsent, so no email points at a dead link.
+          **Guard: still true.** At the send it reads that the export is still ready and inside its week, and that its account\'s purge has not started; one the sweep has taken settles unsent, so no email points at a dead link.
         '''
       }
     }

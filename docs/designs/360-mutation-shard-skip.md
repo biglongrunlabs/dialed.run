@@ -1,5 +1,8 @@
 # Design: 360 a PR runs only the Mutation shards its own diff can change (`shard-skip`)
 
+> **Amended by design 478**: no string literal is read, and the list of what runs
+> every shard is shorter.
+
 ## Problem
 
 Mutation is most of a PR's runner time (#1665). The shard selector

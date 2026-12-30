@@ -243,10 +243,16 @@ const garmin: typeof fetch = async (input) =>
       : await zipOf(fitFile()),
   );
 
-type Start = "waiting" | "failed" | "failed, and leaving" | "done";
+type Start =
+  | "waiting"
+  | "waiting, and leaving"
+  | "failed"
+  | "failed, and leaving"
+  | "done";
 
 const STARTS: readonly Start[] = [
   "waiting",
+  "waiting, and leaving",
   "failed",
   "failed, and leaving",
   "done",
@@ -254,6 +260,7 @@ const STARTS: readonly Start[] = [
 
 const STATUS = {
   waiting: "pending",
+  "waiting, and leaving": "pending",
   failed: "failed",
   "failed, and leaving": "failed",
   done: "done",
@@ -291,7 +298,7 @@ async function seed(start: Start): Promise<World> {
     garminActivityId: ACTIVITY,
     status: STATUS[start],
     failureReason: hasFailed ? "It didn't work." : undefined,
-    claimedBy: start === "waiting" ? undefined : newUlid(),
+    claimedBy: start.startsWith("waiting") ? undefined : newUlid(),
     runId: isDone ? runId : undefined,
     createdAt: EARLIER,
   });
@@ -301,7 +308,7 @@ async function seed(start: Start): Promise<World> {
       NOW + 86_400,
     );
   }
-  if (start === "failed, and leaving") await request(sessionId);
+  if (start.endsWith("and leaving")) await request(sessionId);
   vi.setSystemTime(NOW * 1000);
   return {
     sessionId,
