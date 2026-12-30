@@ -75,6 +75,8 @@ public struct PickTile: View {
 
 /// A piece in a category's full list, with its tick.
 public struct PickRow: View {
+  /// The box grows with the words, as the check in it does (iOS-1 item 10l).
+  @ScaledMetric(relativeTo: .subheadline) private var side = 24.0
   private let name: String
   private let isPicked: Bool
   private let toggle: () -> Void
@@ -113,7 +115,7 @@ public struct PickRow: View {
           Icon(.check, size: 16).foregroundStyle(.role(.ground))
         }
       }
-      .frame(width: Space.step6, height: Space.step6)
+      .frame(width: side, height: side)
       .flips(with: isPicked)
   }
 }
