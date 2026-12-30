@@ -15,12 +15,7 @@ import { and, count, eq, inArray, sql } from "drizzle-orm";
 import type { drizzle } from "drizzle-orm/d1";
 import { makeZip, predictLength } from "client-zip";
 
-import {
-  accountDeletions,
-  dataExports,
-  runs,
-  wardrobeItems,
-} from "../../../db/schema-core";
+import { dataExports, runs, wardrobeItems } from "../../../db/schema-core";
 import { coreDb, env, type PrimaryCoreDb, primaryCoreDb } from "../../../env";
 import { EXPORT_LINK_TTL_S } from "../../../lib/contracts/data-export";
 import { entryPhotoPrefix } from "../../../lib/entry-photo-key";
@@ -38,6 +33,7 @@ import {
 import { captureException } from "../../ops/sentry";
 import { settleOwedEmail } from "../../ops/owed-email";
 import { exportKeyFor, failExport, IN_FLIGHT } from "../data";
+import { purgeNotBegun } from "./purge-not-begun";
 import { exportData } from "./export";
 import {
   exportFiles,
@@ -304,9 +300,6 @@ export async function buildExport(
       { dedupeKey: `export_ready:${exportId}` },
     ),
   );
-  // An account whose purge has started is readied nothing, so this build
-  // removes its own ZIP below.
-  const purging = sql`select 1 from ${accountDeletions} where ${accountDeletions.userId} = ${userId} and ${accountDeletions.purgeStartedAt} is not null`;
   const [readied] = await db.batch([
     // batch-unguarded -- a build whose claim was taken over readies nothing:
     // the email after it is held to this claim's own row (`mine("ready")`), and
@@ -318,7 +311,7 @@ export async function buildExport(
         readyAt: now,
         expiresAt: now + EXPORT_LINK_TTL_S,
       })
-      .where(sql`${mine("building")} and not exists (${purging})`)
+      .where(sql`${mine("building")} and ${purgeNotBegun(userId)}`)
       .returning({ id: dataExports.id }),
     outboxInsertWhere(
       db,

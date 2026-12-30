@@ -394,6 +394,30 @@ async function processImportJob(
 }
 
 /**
+ * The import, while it is still this message's to end: `processing` under
+ * its claim, on an account whose purge has not begun. Unsent, for the
+ * writes that end it to be held to, and for the read after one missed.
+ */
+function stillOursOf(
+  db: PrimaryCoreDb,
+  importRow: typeof imports.$inferSelect,
+  job: ImportJob,
+) {
+  const purging = sql`select 1 from ${accountDeletions} where ${accountDeletions.userId} = ${importRow.userId} and ${accountDeletions.purgeStartedAt} is not null`;
+  return db
+    .select({ one: sql`1` })
+    .from(imports)
+    .where(
+      and(
+        eq(imports.id, importRow.id),
+        eq(imports.status, "processing"),
+        heldBy(job),
+        sql`not exists (${purging})`,
+      ),
+    );
+}
+
+/**
  * One try at the parsed run: saved (and its conditions attempted), or the
  * import ended as a duplicate of a run in the log, either of which settles
  * it; or not settled, when another import of the same activity saved its
@@ -407,30 +431,34 @@ async function didSettle(
   draft: RunDraft,
   job: ImportJob,
 ): Promise<boolean> {
+  const stillOurs = stillOursOf(deps.db, importRow, job);
+  const sameActivity = duplicateRunWhere(importRow.userId, draft);
   const duplicate = await findDuplicateRun(deps.db, importRow.userId, draft);
   if (duplicate !== undefined) {
     // The run is already in the log, so this copy of its file is not
     // needed either.
     const goes = fileGoes(deps, importRow);
-    // Held to that run still being there as the batch runs: its runner can
-    // delete it after the read, and this file is then the activity's only
-    // copy. A miss writes nothing and throws, so the redelivery decides
-    // again (law 3).
+    // Held to that run still being there, and still this activity, as the
+    // batch runs: its runner can delete or retime it after the read, and
+    // this file is then the activity's only copy. A miss writes nothing and
+    // throws, so the redelivery decides again (law 3).
     const stillThere = deps.db
       .select({ one: sql`1` })
       .from(runs)
-      .where(eq(runs.id, duplicate.id));
+      .where(and(eq(runs.id, duplicate.id), sameActivity));
     const itsImport = eq(imports.id, importRow.id);
     const endIt = deps.db
       .update(imports)
       .set({ status: "duplicate", runId: duplicate.id })
-      .where(and(itsImport, exists(stillThere)));
+      .where(and(itsImport, exists(stillOurs), exists(stillThere)));
     const ended = await runGuarded(deps.db, [
       ...guarded(deps.db, endIt, "import-duplicate"),
       goes.write,
     ]);
     if (!ended.ok) {
-      throw new Error("import: the run it duplicates was deleted meanwhile");
+      const [ours] = await stillOurs;
+      if (ours === undefined) return true;
+      throw new Error("import: the run it duplicates changed meanwhile");
     }
     await goes.settle();
     return true;
@@ -483,22 +511,9 @@ async function didSettle(
   const inWindow = deps.db
     .select({ one: sql`1` })
     .from(runs)
-    .where(duplicateRunWhere(importRow.userId, draft));
-  // And to the import still being this message's, on an account whose purge
-  // has not started: the run lands with its import's conclusion or not at
-  // all.
-  const purging = sql`select 1 from ${accountDeletions} where ${accountDeletions.userId} = ${importRow.userId} and ${accountDeletions.purgeStartedAt} is not null`;
-  const stillOurs = deps.db
-    .select({ one: sql`1` })
-    .from(imports)
-    .where(
-      and(
-        eq(imports.id, importRow.id),
-        eq(imports.status, "processing"),
-        heldBy(job),
-        sql`not exists (${purging})`,
-      ),
-    );
+    .where(sameActivity);
+  // And to the import still being this message's: the run lands with its
+  // import's conclusion or not at all.
   const unique = rowWhere(
     runs,
     row,

@@ -1,4 +1,4 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, ne, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import {
@@ -522,50 +522,105 @@ describe("handleImportsBatch (102 §4, §8)", () => {
     expect(importRow).toStrictEqual({ status: "duplicate", runId: health.id });
   });
 
-  it("keeps the file when the run it duplicates is deleted before its batch, and saves it when redelivered", async () => {
+  it.each([
+    [
+      "deleted",
+      (id: string) => primaryCoreDb().delete(runs).where(eq(runs.id, id)),
+    ],
+    [
+      "retimed",
+      (id: string) =>
+        primaryCoreDb()
+          .update(runs)
+          .set({ startedAt: Date.parse("2026-08-15T18:00:00Z") / 1000 })
+          .where(eq(runs.id, id)),
+    ],
+  ])(
+    "keeps the file when the run it duplicates is %s before its batch, and saves it when redelivered",
+    async (_, change) => {
+      onTestFinished(() => {
+        vi.restoreAllMocks();
+      });
+      const deps = makeDeps();
+      const userId = newUlid();
+      const logged = await createManualRun(deps.db, userId, {
+        startedAt: Date.parse("2026-08-15T12:00:00Z") / 1000,
+        durationS: 1800,
+        distanceM: 5000,
+        indoor: false,
+        title: "Typed",
+      });
+      const importId = await seedImport(deps.db, userId, validTcx, "tcx");
+      const key = `imports/${userId}/${importId}.tcx`;
+      const raced = beforeNextWriteBatch(() => change(logged.id));
+      const job = [{ body: { type: "import", importId } }];
+      const first = fakeBatch(job);
+
+      await handleImportsBatch(first.batch, deps);
+
+      expect(raced.fired()).toBe(true);
+      expect(first.wrapped[0]?.wasRetried).toBe(true);
+      expect(deps.exceptions.map(({ error }) => error)).toStrictEqual([
+        new Error("import: the run it duplicates changed meanwhile"),
+      ]);
+      const state = () =>
+        deps.db
+          .select({ status: imports.status, runId: imports.runId })
+          .from(imports)
+          .where(eq(imports.id, importId));
+      expect(await state()).toMatchObject([{ status: "pending" }]);
+      expect(await env.IMPORTS.head(key)).not.toBeNull();
+      expect(await owedDeleteOf(userId, key)).toBeUndefined();
+
+      await handleImportsBatch(fakeBatch(job).batch, deps);
+
+      const [saved] = await deps.db
+        .select({ id: runs.id })
+        .from(runs)
+        .where(and(eq(runs.userId, userId), ne(runs.id, logged.id)));
+      expect(saved).toBeDefined();
+      expect(await state()).toStrictEqual([
+        { status: "done", runId: saved?.id },
+      ]);
+    },
+  );
+
+  it("leaves an import its other delivery finished to that conclusion", async () => {
     onTestFinished(() => {
       vi.restoreAllMocks();
     });
     const deps = makeDeps();
     const userId = newUlid();
-    const logged = await createManualRun(deps.db, userId, {
+    const { id: runId } = await createManualRun(deps.db, userId, {
       startedAt: Date.parse("2026-08-15T12:00:00Z") / 1000,
       durationS: 1800,
       distanceM: 5000,
       indoor: false,
-      title: "Typed",
+      title: "Saved by the other delivery",
     });
     const importId = await seedImport(deps.db, userId, validTcx, "tcx");
-    const key = `imports/${userId}/${importId}.tcx`;
     const raced = beforeNextWriteBatch(() =>
-      deps.db.delete(runs).where(eq(runs.id, logged.id)),
+      deps.db
+        .update(imports)
+        .set({ status: "done", runId })
+        .where(eq(imports.id, importId)),
     );
-    const job = [{ body: { type: "import", importId } }];
-    const first = fakeBatch(job);
+    const { batch, wrapped } = fakeBatch([
+      { body: { type: "import", importId } },
+    ]);
 
-    await handleImportsBatch(first.batch, deps);
+    await handleImportsBatch(batch, deps);
 
     expect(raced.fired()).toBe(true);
-    expect(first.wrapped[0]?.wasRetried).toBe(true);
-    expect(deps.exceptions.map(({ error }) => error)).toStrictEqual([
-      new Error("import: the run it duplicates was deleted meanwhile"),
-    ]);
-    const state = () =>
-      deps.db
-        .select({ status: imports.status, runId: imports.runId })
-        .from(imports)
-        .where(eq(imports.id, importId));
-    expect(await state()).toMatchObject([{ status: "pending" }]);
-    expect(await env.IMPORTS.head(key)).not.toBeNull();
+    expect(wrapped[0]?.wasAcked).toBe(true);
+    expect(deps.exceptions).toStrictEqual([]);
+    const [row] = await deps.db
+      .select({ status: imports.status, runId: imports.runId })
+      .from(imports)
+      .where(eq(imports.id, importId));
+    expect(row).toStrictEqual({ status: "done", runId });
+    const key = `imports/${userId}/${importId}.tcx`;
     expect(await owedDeleteOf(userId, key)).toBeUndefined();
-
-    await handleImportsBatch(fakeBatch(job).batch, deps);
-
-    const [saved] = await deps.db
-      .select({ id: runs.id })
-      .from(runs)
-      .where(eq(runs.userId, userId));
-    expect(await state()).toStrictEqual([{ status: "done", runId: saved?.id }]);
   });
 
   it("ends as the duplicate of a run another import saved just before its batch (#1090)", async () => {

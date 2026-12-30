@@ -223,7 +223,7 @@ views '6. The runner\'s account and data / When a step is lost' {
       // source: src/modules/account/export-build/export-sweep.ts resendStalled, EXPORT_LEASE_S, EXPORT_STALL_S; src/modules/account/export-build/export-build.ts buildExport (claimId, IN_FLIGHT)
       cf.app.cronHourly00 -[recovery]-> cf.exportsQueue 'sends account_export again, once the row counts as stalled' {
         notes '''
-          The row is still in flight, so the hourly sweep re-sends it and the export starts over: a `building` row once its one-hour lease has lapsed, or a `pending` one, which no delivery could claim, once 15 minutes have passed since the request.
+          The row is still in flight, so the hourly sweep re-sends it and the export starts over: a `building` row once its one-hour lease has lapsed, or a `pending` one, which no delivery could claim, once 15 minutes have passed since the request. One whose account\'s purge has started is left to the purge.
         '''
       }
     }
@@ -243,7 +243,7 @@ views '6. The runner\'s account and data / When a step is lost' {
         notes '''
           At quarter past, half past and on the hour, once 15 minutes have passed since the build began: the debt is dated with the clock the build read when it started, so a long build leaves less than 15 minutes before a drain may take the row. The outbox\'s own view walks the drain.
 
-          **Guard: still true.** At the send it reads that the export is still ready and inside its week; one the sweep has taken settles unsent, so no email points at a dead link.
+          **Guard: still true.** At the send it reads that the export is still ready and inside its week, and that its account\'s purge has not started; one the sweep has taken settles unsent, so no email points at a dead link.
         '''
       }
     }
