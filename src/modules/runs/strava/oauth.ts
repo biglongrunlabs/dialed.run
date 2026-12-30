@@ -286,8 +286,10 @@ answering (#1834). That call takes the new grant with it, so nothing is
 written, and the runner can try again once it
 has landed.
 
-Nor does it connect an account set to be deleted. The grant Strava made is
-then owed a revoke, unless a connection holds its athlete.
+Nor does it connect an account set to be deleted, except to replace the
+token of the connection it has for the same athlete, which the account's
+disconnect then revokes. The grant Strava made is otherwise owed a revoke,
+unless a connection holds its athlete.
 */
 export async function completeStravaConnect(
   db: PrimaryCoreDb,
@@ -321,6 +323,7 @@ export async function completeStravaConnect(
   const notRevokedSince = wasOwed ? sql`exists (${itsRevoke})` : sql`1`;
   const noRevokeOnItsWay = sql`not exists (${itsRevoke} and ${stravaRevocations.claimedAt} > ${leaseStart}) and ${notRevokedSince}`;
   const notLeaving = sql`not exists (select 1 from ${accountDeletions} where ${accountDeletions.userId} = ${userId})`;
+  const itsOwnAthlete = sql`exists (select 1 from ${stravaConnections} where ${stravaConnections.userId} = ${userId} and ${stravaConnections.athleteId} = ${tokens.athleteId})`;
   const row = { userId, ...connection };
   const connect = db
     .insert(stravaConnections)
@@ -328,7 +331,7 @@ export async function completeStravaConnect(
       rowWhere(
         stravaConnections,
         row,
-        sql`${noRevokeOnItsWay} and ${notLeaving}`,
+        sql`${noRevokeOnItsWay} and (${notLeaving} or ${itsOwnAthlete})`,
       ),
     )
     .onConflictDoUpdate({
