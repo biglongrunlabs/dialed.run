@@ -37,9 +37,10 @@ interface Registry<World, Start extends string> {
   */
   readonly apart?: readonly (readonly [string, string])[];
   /**
-   * Faults the app still has, by the test's name, and just what each
-   * leaves. Fixing one fails its test, and its line here goes. So does a
-   * second fault in the same pair.
+   * Pairs that leave what neither order does, by the test's name, and just
+   * what each leaves: a fault the app still has, or a result that is right
+   * all the same, as the line above it says. Any other result fails its
+   * test, a fix among them, and its line here goes.
    */
   readonly known?: Readonly<
     Record<string, readonly Pick<Miss, "gap" | "left">[]>
@@ -58,14 +59,18 @@ const PURGE = "account/purge/purge.ts";
 
 /**
  * The functions that write `table`: by the builder's three verbs, the held
- * delete, or the account purge's lists, bare or paired with the owner's
- * column.
+ * delete, a claim (`didClaim`), or the account purge's lists, bare or paired
+ * with the owner's column. A file may give the table a shorter name first.
  */
 function sitesOf(table: string): Set<string> {
-  const write = String.raw`(?:\.(?:insert|update|delete)\(|heldDelete\(\w+,)\s*${table}\s*[,)]`;
-  const listed = String.raw`^ {4}\[?${table},`;
+  const listed = String.raw`^ {4}\[?${table},|= \[[^\]]*\b${table}\b[^\]]*\] as const`;
   const sites = Object.entries(SOURCES).flatMap(([path, source]) => {
     const file = path.replace("../../src/modules/", "");
+    const renamed = source.matchAll(
+      new RegExp(String.raw`\bconst (\w+) = ${table};`, "gu"),
+    );
+    const names = [table, ...Array.from(renamed, ([, name]) => name)].join("|");
+    const write = String.raw`(?:\.(?:insert|update|delete)\(|(?:heldDelete|didClaim)\(\s*\w+,)\s*(?:${names})\s*[,)]`;
     const written = file === PURGE ? `${write}|${listed}` : write;
     return Array.from(
       source.matchAll(new RegExp(written, "gmu")),
@@ -134,14 +139,14 @@ export function describeWriters<World, Start extends string>(
       },
     );
 
-    it.each(faults)("still misses, $name", async (pair) => {
+    it.each(faults)("leaves just what it names, $name", async (pair) => {
       const misses = await missesOf(pair);
       expect(misses.map(({ gap, left }) => ({ gap, left }))).toEqual(
         known[pair.name],
       );
     });
 
-    it("has a pair for each fault it names", () => {
+    it("has a pair for each result it names", () => {
       expect(new Set(faults.map(({ name }) => name))).toEqual(
         new Set(Object.keys(known)),
       );

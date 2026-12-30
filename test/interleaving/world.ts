@@ -239,13 +239,13 @@ export async function onlyRunner(
 }
 
 /**
-A minted id, as `newUlid` makes them.
+A minted id, as `newUlid` makes them, or an invite code.
 */
-const MINTED = /\b[0-9A-HJKMNP-TV-Z]{26}\b/gu;
+const MINTED = /\b(?:[0-9A-HJKMNP-TV-Z]{26}|DIAL-[0-9A-Z]{4}-[0-9A-Z]{4})\b/gu;
 
 /**
  * `text` with `names` in place of the ids a start made, and one word for
- * each id minted since, which no two runs share.
+ * each id or code minted since, which no two runs share.
  */
 export function named(
   text: string,
