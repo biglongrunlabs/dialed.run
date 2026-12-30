@@ -322,6 +322,19 @@ describe("outboxInsertEach", () => {
       createdAt: NOW,
     });
   });
+
+  it("gives each writer's debt for the same row an id of its own", async () => {
+    const item = await garment(newUlid());
+    const first = owedFor([item], NOW);
+    const [older] = first.owedBy(await first.insert);
+    const second = owedFor([item], NOW + 10);
+
+    const [newer] = second.owedBy(await second.insert);
+
+    expect(newer?.named).toBe(older?.named);
+    expect(newer?.debt.id).not.toBe(older?.debt.id);
+    expect(await writtenFor(item)).toMatchObject({ id: newer?.debt.id });
+  });
 });
 
 describe("settleOutbox (the fast path)", () => {

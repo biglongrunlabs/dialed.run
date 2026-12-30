@@ -2,7 +2,7 @@
  * Every function that writes `imports`, run in every gap of every other
  * (#1595, design 502).
  */
-import { vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { user } from "../../src/db/schema-auth";
 import {
@@ -317,6 +317,31 @@ async function seed(start: Start): Promise<World> {
     names: { RUNNER: userId, RUN: runId, IMPORT: importId },
   };
 }
+
+describe("a delivery that settles its import", () => {
+  it.each([
+    ["saved as a run", "done", false],
+    ["ended as a duplicate of a logged run", "duplicate", true],
+  ])(
+    "owes the file's deletion once when the import is %s",
+    async (_, status, isLogged) => {
+      onTestFinished(() => {
+        vi.useRealTimers();
+      });
+      const { importId, names } = await seed("waiting");
+      if (isLogged) {
+        const startedAt = Date.UTC(2026, 7, 15, 12) / 1000;
+        await makeRun({ userId: names.RUNNER ?? "", startedAt });
+      }
+      const oweFileDelete = vi.fn(oweImportFileDeleteInCore);
+
+      await delivered(importJob(importId), { ...deps, oweFileDelete });
+
+      expect(await db.select().from(imports)).toMatchObject([{ status }]);
+      expect(oweFileDelete).toHaveBeenCalledTimes(1);
+    },
+  );
+});
 
 describeWriters("imports", {
   writers: WRITERS,
