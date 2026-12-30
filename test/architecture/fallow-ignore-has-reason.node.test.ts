@@ -36,6 +36,10 @@ const files = Object.entries(sources).map(
 
 describe("fallow-ignore carries a reason", () => {
   it("found suppressions to check, so nothing below is vacuous", () => {
+    // Both folders: Vite names a file in `test/` from here (`../ui/x.ts`).
+    for (const start of ["src/", "../"]) {
+      expect(files.some(([path]) => path.startsWith(start))).toBe(true);
+    }
     expect(
       files.flatMap(([, source]) =>
         Array.from(source.matchAll(DIRECTIVE), (match) => match[0]),

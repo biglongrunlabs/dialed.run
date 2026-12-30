@@ -176,8 +176,8 @@ describe("DS4 · nothing pins a width that is not in MEASURE", () => {
     expect(pinned("mx-auto max-w-column")).toStrictEqual([]);
     // Heights and positions are not widths, and the panel reads its offset
     // from the bar's own height rather than measuring the board.
-    expect(pinned("wide:top-[var(--bar-height)] h-[var(--bar-height)]")).toStrictEqual(
-      [],
-    );
+    expect(
+      pinned("wide:top-[var(--bar-height)] h-[var(--bar-height)]"),
+    ).toStrictEqual([]);
   });
 });

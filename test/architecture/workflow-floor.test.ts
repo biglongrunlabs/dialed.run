@@ -1064,7 +1064,7 @@ describe("the deploy (SA-L10)", () => {
     expect(runsOf(smoke)).toStrictEqual([
       "npm ci --ignore-scripts",
       "sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list",
-      "npx playwright install --with-deps chromium",
+      "scripts/install-browser.sh chromium",
       "sleep 10 && npx playwright test --config playwright.smoke.config.ts",
     ]);
     expect(secretsOf(smoke)).toStrictEqual(["SMOKE_EMAIL", "SMOKE_PASSWORD"]);

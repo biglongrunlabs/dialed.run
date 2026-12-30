@@ -1,0 +1,50 @@
+document
+banner
+link, dialed.run
+dialed.run
+end of link, dialed.run
+navigation, Main
+list
+listitem, level 1, position 1, set size 4
+link, Feed, current item
+end of listitem, level 1, position 1, set size 4
+listitem, level 1, position 2, set size 4
+link, Closet
+end of listitem, level 1, position 2, set size 4
+listitem, level 1, position 3, set size 4
+link, Call
+end of listitem, level 1, position 3, set size 4
+listitem, level 1, position 4, set size 4
+link, You
+end of listitem, level 1, position 4, set size 4
+end of list
+end of navigation, Main
+link, Find a runner
+link, Notifications
+Notifications
+end of link, Notifications
+button, Log a run
+Log a run
+end of button, Log a run
+end of banner
+main
+status
+link, Back to feed
+heading, @trail_#, level 1
+@trail_#
+end of heading, @trail_#, level 1
+button, Following, @trail_#, pressed
+Following
+end of button, Following, @trail_#, pressed
+list
+listitem, level 1, position 1, set size 1
+link, :day, :month #
+Verdict:
+Dialed
+#.# miles
+end of listitem, level 1, position 1, set size 1
+end of list
+button, Report or block @trail_#
+end of main
+status
+end of document

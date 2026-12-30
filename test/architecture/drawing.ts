@@ -16,7 +16,15 @@
 import ts from "typescript";
 
 import { patternNames } from "../../scripts/build-on-call/bindings";
-import { answersOf, declarationOf, type SourceTree } from "./source-tree";
+import {
+  answersOf,
+  declarationOf,
+  type Found,
+  lastNameOf,
+  type SourceTree,
+  unwrapped,
+} from "./source-tree";
+import { typesHanded, typesOf } from "./type-members";
 
 /**
 A component's function.
@@ -67,6 +75,17 @@ export function isFn(node: ts.Node | undefined): node is Fn {
 }
 
 /**
+The name a declaration gives, or undefined for a default export with none.
+*/
+function declaredNameOf(node: ts.Node): string | undefined {
+  return ts.isVariableDeclaration(node) ||
+    ts.isFunctionDeclaration(node) ||
+    ts.isClassDeclaration(node)
+    ? node.name?.getText()
+    : undefined;
+}
+
+/**
 The component `name` is in `file`, declared there or brought by an import.
 */
 export function componentNamed(
@@ -78,13 +97,9 @@ export function componentNamed(
   if (found === undefined) return undefined;
   const { node } = found;
   const fn = ts.isVariableDeclaration(node) ? node.initializer : node;
-  if (!isFn(fn)) return undefined;
-  const declared = ts.isVariableDeclaration(node) ? node.name : fn.name;
-  return {
-    file: found.file,
-    name: declared?.getText() ?? "default",
-    fn,
-  };
+  return isFn(fn)
+    ? { file: found.file, name: declaredNameOf(node) ?? "default", fn }
+    : undefined;
 }
 
 /**
@@ -151,22 +166,141 @@ function isFollowed({ name, parent }: ts.VariableDeclaration): boolean {
   );
 }
 
-/**
- * Whether a file's own constant is what a call built: `Route`, which holds
- * a route's screens and draws none of them where `Route.useParams()` reads.
- */
-function isBuiltByTheModule(given: ts.Node): boolean {
-  return (
-    ts.isCallExpression(given) &&
-    ts.isVariableDeclaration(given.parent) &&
-    ts.isSourceFile(given.parent.parent.parent.parent)
-  );
-}
-
 const EITHER: ReadonlySet<ts.SyntaxKind> = new Set([
   ts.SyntaxKind.QuestionQuestionToken,
   ts.SyntaxKind.BarBarToken,
 ]);
+
+const ROUTES: ReadonlySet<string | undefined> = new Set([
+  "createFileRoute",
+  "createRootRoute",
+]);
+
+/**
+ * Whether a call builds the file's `Route`, which holds a route's screens
+ * and draws none of them where `Route.useParams()` reads.
+ */
+function isRoute(given: ts.Node): boolean {
+  if (!ts.isCallExpression(given)) return false;
+  const { expression } = given;
+  return (
+    ROUTES.has(lastNameOf(expression)) ||
+    (ts.isCallExpression(expression) &&
+      ROUTES.has(lastNameOf(expression.expression)))
+  );
+}
+
+/**
+What gives every value of an object at once.
+*/
+const EACH_VALUE = /^Object\.(?:values|entries|assign)$/u;
+
+/**
+Whether a type says a component, whoever hands it.
+*/
+function isComponentType(type: ts.Node): boolean {
+  return (
+    ts.isFunctionTypeNode(type) ||
+    ts.isTypeQueryNode(type) ||
+    (ts.isTypeReferenceNode(type) &&
+      ["ComponentType", "FC", "FunctionComponent"].includes(
+        type.typeName.getText().replace(/^React\./u, ""),
+      ))
+  );
+}
+
+/**
+The tags a type allows (`"h2" | "h3"`); undefined when it says otherwise.
+*/
+function tagsOf(type: ts.Node): string[] | undefined {
+  if (ts.isUnionTypeNode(type)) {
+    const each = type.types.map((one) => tagsOf(one));
+    return each.every((tags) => tags !== undefined) ? each.flat() : undefined;
+  }
+  return ts.isLiteralTypeNode(type) && ts.isStringLiteral(type.literal)
+    ? [type.literal.text]
+    : undefined;
+}
+
+/**
+ * One thing a tag can be: a component, or a tag by name. A package's
+ * component, a context and one a prop hands in are names: a component that
+ * is handed on counts where it is handed.
+ */
+type TagWay = Component | string;
+
+/**
+Every thing the tag `written` can be; undefined when the code doesn't say.
+*/
+function tagWays(
+  tree: SourceTree,
+  file: ts.SourceFile,
+  written: ts.Node,
+  name: string,
+): TagWay[] | undefined {
+  const node = ts.isExpression(written) ? unwrapped(written) : written;
+  const eachOf = (parts: readonly ts.Node[]): TagWay[] | undefined => {
+    const ways = parts.map((part) => tagWays(tree, file, part, name));
+    return ways.every((way) => way !== undefined) ? ways.flat() : undefined;
+  };
+  if (isFn(node)) return [{ file, name, fn: node }];
+  if (ts.isStringLiteralLike(node)) return [node.text];
+  if (ts.isIdentifier(node)) return waysNamed(tree, file, node);
+  if (ts.isClassDeclaration(node)) {
+    return eachOf(
+      node.members.filter(
+        (member) =>
+          ts.isMethodDeclaration(member) && member.name.getText() === "render",
+      ),
+    );
+  }
+  if (ts.isConditionalExpression(node)) {
+    return eachOf([node.whenTrue, node.whenFalse]);
+  }
+  if (ts.isBinaryExpression(node) && EITHER.has(node.operatorToken.kind)) {
+    return eachOf([node.left, node.right]);
+  }
+  if (ts.isPropertyAccessExpression(node)) {
+    return node.name.text === "Provider" ? [name] : undefined;
+  }
+  if (!ts.isCallExpression(node)) return undefined;
+  const called = lastNameOf(node.expression) ?? "";
+  if (called === "createContext") return [name];
+  return ["memo", "forwardRef"].includes(called)
+    ? eachOf(node.arguments.slice(0, 1))
+    : undefined;
+}
+
+/**
+Every thing a name can be as a tag: what a prop's type says, or its value.
+*/
+function waysNamed(
+  tree: SourceTree,
+  file: ts.SourceFile,
+  name: ts.Identifier,
+): TagWay[] | undefined {
+  const own = givenTo(name);
+  const isItsOwn =
+    own !== undefined &&
+    (!ts.isVariableDeclaration(own.parent) || ts.isIdentifier(own.parent.name));
+  if (isItsOwn) return tagWays(tree, file, own, name.text);
+  if (own !== undefined || typesHanded(name) !== undefined) {
+    const each = typesOf(name).map((type) =>
+      isComponentType(type) ? [name.text] : tagsOf(type),
+    );
+    return each.length > 0 && each.every((ways) => ways !== undefined)
+      ? each.flat()
+      : undefined;
+  }
+  const found = declarationOf(tree, file, name.text);
+  if (found === undefined) return [name.text];
+  const { node } = found;
+  const value = ts.isVariableDeclaration(node) ? node.initializer : node;
+  const called = declaredNameOf(node) ?? name.text;
+  return value === undefined
+    ? undefined
+    : tagWays(tree, found.file, value, called);
+}
 
 interface Branching {
   readonly branches: readonly ts.Node[];
@@ -216,14 +350,13 @@ function isNothing(answer: ts.Expression): boolean {
 }
 
 /**
-The component a tag names, when the code round it declares it.
+The error for code this can't follow, by its line.
 */
-function ownComponent(
-  tag: ts.JsxTagNameExpression,
-  { file }: Component,
-): Component | undefined {
-  const fn = ts.isIdentifier(tag) ? givenTo(tag) : undefined;
-  return isFn(fn) ? { file, name: tag.getText(), fn } : undefined;
+function lost(node: ts.Node, { file }: Component, what: string): Error {
+  const { line } = file.getLineAndCharacterOfPosition(node.getStart());
+  return new Error(
+    `${file.fileName}:${String(line + 1)}: can't follow ${what}`,
+  );
 }
 
 /**
@@ -254,16 +387,26 @@ export class Drawing {
   }
 
   private byTag(node: ts.JsxOpeningLikeElement, by: Component): string[] {
-    const name = node.tagName.getText();
-    const component = /^[a-z]/u.test(name)
-      ? undefined
-      : (ownComponent(node.tagName, by) ??
-        componentNamed(this.tree, by.file, name));
+    const { attributes, tagName } = node;
+    const name = tagName.getText();
+    const ways =
+      /^[a-z]/u.test(name) || !ts.isExpression(tagName)
+        ? [name]
+        : tagWays(this.tree, by.file, tagName, name);
+    if (ways === undefined) throw lost(node, by, `what <${name}> is`);
     const at = `${by.file.fileName} ${by.name}`;
-    const { attributes } = node;
-    return (
-      this.search.read({ name, attributes, component, at }) ??
-      (component === undefined ? [] : this.by(component))
+    return this.pick(
+      ways.map((way) =>
+        typeof way === "string"
+          ? (this.search.read({
+              name: way,
+              attributes,
+              component: undefined,
+              at,
+            }) ?? [])
+          : (this.search.read({ name, attributes, component: way, at }) ??
+            this.by(way)),
+      ),
     );
   }
 
@@ -279,22 +422,58 @@ export class Drawing {
         ? []
         : this.byParts(node, by);
     if (held.length === 0) return [];
-    const { line } = by.file.getLineAndCharacterOfPosition(node.getStart());
-    throw new Error(
-      `${by.file.fileName}:${String(line + 1)}: can't follow what this holds to where it is drawn`,
-    );
+    throw lost(node, by, "what this holds to where it is drawn");
   }
 
   /**
-  What a name draws where it is read: what its variable or function holds.
-  */
+   * What a name draws where it is read: what its variable or function
+   * holds, here or in the file it is imported from.
+   */
   private byName(name: ts.Identifier, by: Component): string[] {
-    const given = isRead(name) ? givenTo(name) : undefined;
-    if (given === undefined || isBuiltByTheModule(given)) return [];
-    if (isFn(given)) {
-      return this.search.way === "least" ? [] : this.by({ ...by, fn: given });
+    const found = isRead(name) ? this.heldAt(name, by) : undefined;
+    if (found === undefined || isRoute(found.node)) return [];
+    const { file, node } = found;
+    if (isFn(node)) {
+      // Handed on, it may never run.
+      return this.search.way === "least"
+        ? []
+        : this.by({ file, name: name.text, fn: node });
     }
-    return this.once(given, () => this.byCode(given, by));
+    return this.once(node, () => this.byCode(node, { ...by, file }));
+  }
+
+  private heldAt(name: ts.Identifier, { file }: Component): Found | undefined {
+    const own = givenTo(name);
+    if (own !== undefined) return { file, node: own };
+    if (typesHanded(name) !== undefined) return undefined;
+    const found = declarationOf(this.tree, file, name.text);
+    if (found === undefined) return undefined;
+    const { node } = found;
+    const value = ts.isVariableDeclaration(node) ? node.initializer : node;
+    return value === undefined ? undefined : { ...found, node: value };
+  }
+
+  /**
+  What a call draws: its function's, when a name says which, and its parts'.
+  */
+  private byCall(node: ts.CallExpression, by: Component): string[] {
+    const callee = unwrapped(node.expression);
+    const given = node.arguments.flatMap((part) => this.byCode(part, by));
+    if (EACH_VALUE.test(callee.getText()) && given.length > 0) {
+      throw lost(node, by, "which of an object's values this draws");
+    }
+    const called = ts.isIdentifier(callee)
+      ? this.heldAt(callee, by)
+      : undefined;
+    const drawn =
+      called !== undefined && isFn(called.node)
+        ? this.by({
+            file: called.file,
+            name: callee.getText(),
+            fn: called.node,
+          })
+        : this.byCode(callee, by);
+    return [...drawn, ...given];
   }
 
   private byCode(node: ts.Node, by: Component): string[] {
@@ -304,6 +483,7 @@ export class Drawing {
     if (ts.isVariableDeclaration(node) || ts.isExpressionStatement(node)) {
       return this.bySide(node, by);
     }
+    if (ts.isCallExpression(node)) return this.byCall(node, by);
     if (isFn(node)) {
       const drawn = this.byFunction({ ...by, fn: node });
       // Handed on, it may never run: `rows.map(…)` of no rows.

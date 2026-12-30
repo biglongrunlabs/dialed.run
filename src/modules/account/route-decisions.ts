@@ -25,7 +25,7 @@ import type { ViewerZone } from "../../lib/dates";
  * links. Neither the handle gate nor the terms gate may stand in front of
  * one: each redirects, and drops the link's token on the way.
  *
- * `test/architecture/email-link-landings.test.ts` holds every link the
+ * `test/architecture/email-link-landings.node.test.ts` holds every link the
  * app builds on its origin to this list or to an exempt one with a
  * reason, so a new emailed link cannot land behind a gate unseen.
  */

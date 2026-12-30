@@ -6,7 +6,8 @@ import {
 import { useEffect, type JSX } from "react";
 
 import { Mono } from "./Mono";
-import { TabItem, TabLabel } from "./TabItem";
+import { SlowLabel } from "./SlowLabel";
+import { TabItem } from "./TabItem";
 import { TABS, bar, tabToLight, useSlowRoute } from "./tabs";
 
 /**
@@ -136,9 +137,9 @@ export function TabBar({
               {/* The grid already holds each seat's width; the brackets
                   only say the tab is waiting (X3). */}
               <Mono step="sm">
-                <TabLabel
+                <SlowLabel
                   label={tab.label}
-                  waiting={index === active && isSlow}
+                  isWaiting={index === active && isSlow}
                 />
               </Mono>
             </TabItem>

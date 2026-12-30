@@ -211,15 +211,16 @@ jobs:
       # static mutant and a changed test imports one of its files, when a
       # changed test its report does not know imports one, or when a
       # changed file outside every scope is imported by a file in its scope.
-      # A changed file a string literal names counts as a change to the
-      # file naming it (design 360). The reports are the ones a shard's
+      # Only imports count: a test that opens a file by name is not seen
+      # (design 478). The reports are the ones a shard's
       # seed reads, found by scripts/main-mutation-reports.sh in one
       # download; a shard with no report to read runs. The changed files
       # are the PR's own, read with `-z` so git hands over every name as it
       # is. What main changed after its reports is not counted: main's next
-      # run measures it. It keeps every shard when the diff touches the
-      # toolchain or the test harness, or when the import graph cannot
-      # answer. An empty list skips `mutate`, and the `Mutation` job
+      # run measures it. It keeps every shard when the diff touches what
+      # every shard runs on: Stryker's, vitest's or this file's settings,
+      # the tsconfig, the migrations or the test setup. An empty list
+      # skips `mutate`, and the `Mutation` job
       # passes as it does for a docs-only PR. This used to be a `paths:`
       # filter on the trigger, which cannot work once the job is required: a
       # workflow that does not run reports no context, and a required
@@ -263,8 +264,8 @@ jobs:
             git fetch --quiet --no-tags origin +refs/heads/main:refs/remotes/origin/main
             changes="$RUNNER_TEMP/changes.txt"
             git diff -z --name-status --no-renames "origin/$BASE...HEAD" >"$changes"
-            # A PR whose own diff is only docs that nothing imports or
-            # names runs no shard (design 360), not even one with no report
+            # A PR whose own diff is only docs that nothing imports
+            # runs no shard (design 360), not even one with no report
             # to read. Anything but `true`, a failure included, chooses as
             # below.
             if docs=$(npx tsx scripts/mutation-shards.ts --docs-only "$changes") &&
@@ -367,7 +368,8 @@ jobs:
       # and a condition naming a scope here would be the hand-kept copy
       # that file exists to avoid.
       - name: Install the browser the vitest browser project drives
-        run: npx playwright install --with-deps chromium
+        timeout-minutes: 10
+        run: scripts/install-browser.sh chromium
 
       # MediaPipe's WASM is gitignored and staged out of node_modules, and
       # the `browser` vitest project fetches it over HTTP. `npm test` stages

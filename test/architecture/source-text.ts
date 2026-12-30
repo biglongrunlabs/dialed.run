@@ -4,8 +4,8 @@
  *
  * Route files and `modules/*\/functions.ts` pull TanStack Start's virtual
  * entries, so a test that imports one fails outright. The rules about them
- * are therefore checked against their source, inlined by Vite via `?raw`
- * because the workers pool sandboxes the real filesystem.
+ * are therefore checked against their source, inlined by Vite via `?raw`,
+ * which works in the workers pool too: it sandboxes the real filesystem.
  *
  * Shared by every test that reads text, rather than copied: a second
  * scanner that strips comments slightly differently is two rival answers to

@@ -17,6 +17,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { CHUNKED_HOME } from "../../eslint/in-list-bounded";
 import { MIN_REASON } from "../../eslint/opt-out";
 import { IN_LIST_CHUNK } from "../../src/lib/chunked";
+import { WRAPPINGS } from "./wrappings";
 
 const eslint = new ESLint({
   ruleFilter: ({ ruleId }) => ruleId === "dialed/in-list-bounded",
@@ -392,6 +393,25 @@ export async function probe() {
     );
   });
 
+  it.each(WRAPPINGS)(
+    "fails two chunks in one tree, each list and the tree written %s (#2440)",
+    async (_how, wrap) => {
+      const list = (column: string) =>
+        wrap(`inArray(${column}, chunk)`, "ReturnType<typeof inArray>");
+      const tree = wrap(
+        `or(${list("runs.id")}, ${list("runs.userId")})`,
+        "ReturnType<typeof or>",
+      );
+      const body = `
+export async function probe(ids: readonly string[]) {
+  await readInChunks(ids, (chunk) => read().where(${tree}));
+}`;
+      expect(await hitsIn(body)).toStrictEqual([
+        { id: "sharedWhere", line: 3 },
+      ]);
+    },
+  );
+
   it("fails two parameters' lists in one tree, which no call can sum", async () => {
     const body = `
 function kits(ask: { entryIds: readonly string[]; runIds: readonly string[] }) {
@@ -499,6 +519,23 @@ export async function probe(codes: readonly Code[]) {
     ]);
     expect(refusals[0]?.message).toContain("room for 19 rows");
   });
+
+  it.each(WRAPPINGS)(
+    "counts what an upsert's SQL binds, written %s (#2440)",
+    async (_how, wrap) => {
+      const set = wrap(`sql\`\${"p"}\``, "ReturnType<typeof sql>");
+      const refusals = await refusalsIn(`
+export async function probe(codes: readonly Code[]) {
+  for (const chunk of chunked(codes, 20))
+    await db.insert(productCodes).values(chunk.map((code) => row(code))).onConflictDoUpdate({
+      target: theirs.target,
+      set: { productId: ${set} },
+    });
+}`);
+      expect(refusals).toMatchObject([{ id: "unboundedRows", line: 4 }]);
+      expect(refusals[0]?.message).toContain("room for 19 rows");
+    },
+  );
 
   it("binds nothing for a column given as SQL", async () => {
     const refusals = await refusalsIn(`

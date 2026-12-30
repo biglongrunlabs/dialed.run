@@ -49,7 +49,7 @@ A different list is not expected: stop and ask the owner.
   the file give each reason. (The Chromium install and MediaPipe staging
   left with Stryker's move off the ci rung, #2057.)
 
-`test/architecture/init-drift.test.ts` pins the lines a forced overwrite
+`test/architecture/init-drift.node.test.ts` pins the lines a forced overwrite
 would remove, so it fails if one goes missing. It is the list; this section
 is the reasons.
 
