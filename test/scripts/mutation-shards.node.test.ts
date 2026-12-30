@@ -17,7 +17,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 import type { IDependency } from "dependency-cruiser";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 
 import {
@@ -803,10 +803,16 @@ describe("a file's imports as the resolver gives them", () => {
 });
 
 describe("this repository's graph", () => {
+  // Reading it takes 7 s on a quiet machine and 36 s on a busy one, so these
+  // tests share one read. Each mode of the script then reads its own, once.
+  let graph: Graph;
+  beforeAll(async () => {
+    graph = await readGraph();
+  }, CRUISE_MS);
+
   it(
     "resolves aliases, leaves packages out, and holds the files the picker asks of",
-    async () => {
-      const graph = await readGraph();
+    () => {
       expect(graph.get("src/lib/contracts.ts")).toEqual(
         expect.arrayContaining(["src/lib/contracts/garments.ts"]),
       );
@@ -880,35 +886,37 @@ describe("this repository's graph", () => {
     CLI_MS + CRUISE_MS,
   );
 
+  it("calls a design doc docs-only, and not the terms, which code imports", () => {
+    expect(
+      isDocsOnly(changed("docs/designs/360-mutation-shard-skip.md"), graph),
+    ).toBe(true);
+    expect(isDocsOnly(changed("docs/legal/terms.md"), graph)).toBe(false);
+  });
+
   it(
-    "answers --docs-only for this repository: a design doc skips, the terms do not",
+    "answers --docs-only, through the CLI, from this repository's imports",
     () => {
       const directory = mkdtempSync(path.join(tmpdir(), "mutation-shards-"));
-      const designDoc = "docs/designs/360-mutation-shard-skip.md";
-      const terms = "docs/legal/terms.md";
       try {
-        const answers = [designDoc, terms].map((file) => {
-          const changes = path.join(directory, "changes.txt");
-          writeFileSync(changes, `M\0${file}\0`);
-          const run = spawnSync(
-            path.resolve("node_modules/.bin/tsx"),
-            ["scripts/mutation-shards.ts", "--docs-only", changes],
-            {
-              encoding: "utf8",
-              env: withoutGitEnv(process.env),
-              timeout: CLI_MS,
-              killSignal: "SIGKILL",
-            },
-          );
-          expect(run.status).toBe(0);
-          return run.stdout.trim();
-        });
-        expect(answers).toStrictEqual(["true", "false"]);
+        const changes = path.join(directory, "changes.txt");
+        writeFileSync(changes, "M\0docs/legal/terms.md\0");
+        const run = spawnSync(
+          path.resolve("node_modules/.bin/tsx"),
+          ["scripts/mutation-shards.ts", "--docs-only", changes],
+          {
+            encoding: "utf8",
+            env: withoutGitEnv(process.env),
+            timeout: CLI_MS,
+            killSignal: "SIGKILL",
+          },
+        );
+        expect(run.status).toBe(0);
+        expect(run.stdout.trim()).toBe("false");
       } finally {
         rmSync(directory, { recursive: true, force: true });
       }
     },
-    2 * CLI_MS + CRUISE_MS,
+    CLI_MS + CRUISE_MS,
   );
 
   it("prints every shard when given no changes, as a push to main is", () => {
