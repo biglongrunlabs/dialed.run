@@ -14,7 +14,6 @@ import {
   cpSync,
   existsSync,
   mkdirSync,
-  mkdtempSync,
   readFileSync,
   realpathSync,
   rmSync,
@@ -321,17 +320,75 @@ function fillRepo(repo: string): void {
 }
 
 /**
+ * The bases a machine's ports are counted from: its lanes' Workers take the
+ * nine ports after its base, and their seed servers the same nine 100 higher.
+ * No two bases share a port. All are below the ports the system hands out, on
+ * macOS and on Linux.
+ */
+const PORT_BASES = Array.from(
+  { length: 1100 },
+  (_, index) => 10_000 + Math.floor(index / 10) * 200 + (index % 10) * 10,
+);
+
+/**
+Whether a program on this computer already answers on one of a base's ports.
+*/
+function isTaken(portBase: number): boolean {
+  const tries = `for port in $(seq ${String(portBase + 1)} ${String(portBase + 9)}); do
+    for host in 127.0.0.1 ::1; do
+      for at in $port $((port + 100)); do
+        { true 3<>"/dev/tcp/$host/$at"; } 2>/dev/null && exit 0
+      done
+    done
+  done
+  exit 1`;
+  const child = spawnSync("/bin/bash", ["-c", tries], {
+    timeout: 60_000,
+    killSignal: "SIGKILL",
+  });
+  return child.status !== 1;
+}
+
+/**
+ * The first of these bases that no other machine holds and no program answers
+ * on. The machine's folder is named after its base, so making the folder holds
+ * the ports against every test running beside this one, and deleting it gives
+ * them back.
+ */
+export function holdPorts(portBases: readonly number[]): {
+  directory: string;
+  portBase: number;
+} {
+  for (const portBase of portBases) {
+    const directory = path.join(
+      realpathSync(tmpdir()),
+      `ios-machine-${String(portBase)}`,
+    );
+    if (existsSync(directory) || isTaken(portBase)) continue;
+    try {
+      mkdirSync(directory, { mode: 0o700 });
+    } catch (error) {
+      if (existsSync(directory)) continue;
+      throw error;
+    }
+    return { directory, portBase };
+  }
+  throw new Error("every port a machine could use is taken");
+}
+
+/**
 A machine for the running test. When it ends, its Workers are stopped and it is deleted.
 */
 export function newMachine(): Machine {
-  const prefix = path.join(tmpdir(), "ios-machine-");
-  const directory = realpathSync(mkdtempSync(prefix));
+  const first = randomInt(PORT_BASES.length);
+  const { directory, portBase } = holdPorts([
+    ...PORT_BASES.slice(first),
+    ...PORT_BASES.slice(0, first),
+  ]);
   const repo = path.join(directory, "repo");
   const bin = path.join(directory, "bin");
   const state = path.join(directory, "devices.json");
   const callLog = path.join(directory, "calls");
-  // Below the ports the system hands out, on macOS and on Linux.
-  const portBase = randomInt(1000, 3200) * 10;
   mkdirSync(bin);
   mkdirSync(path.join(directory, "home"));
   executable(path.join(bin, "xcrun"), XCRUN);
