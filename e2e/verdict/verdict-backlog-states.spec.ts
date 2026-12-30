@@ -123,7 +123,15 @@ test("DS2 · Try again saves the last row, and focus goes to what the page says 
   afterwards,
 }) => {
   await retryFirstRow(page, afterwards, [2]);
-  await expect(page.getByText(/^Every run has a verdict\./u)).toBeFocused();
+  const line = page.getByText(/^Every run has a verdict\./u);
+  await expect(line).toBeFocused();
+  // Clearing the queue reads the page again, and the bell's count goes once
+  // it has: focus stays on the line through that, and the page is at rest
+  // for its transcript.
+  await expect(
+    page.getByRole("link", { name: "Notifications", exact: true }),
+  ).toBeVisible();
+  await expect(line).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(
     page.getByRole("link", { name: "Go to your runs" }),
