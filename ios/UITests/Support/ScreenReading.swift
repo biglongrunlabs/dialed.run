@@ -29,6 +29,8 @@ struct ScreenReading {
   private var places: [AuditIssue: [String]] = [:]
   /// The rows that scroll sideways, which hold what is in them.
   private var rows: [String: SidewaysRow] = [:]
+  /// What was ever wholly in the open. What is in a row is left to the row.
+  private(set) var whole = SeenWhole()
 
   init(over page: PageBehind? = nil, larger: [LargerText] = []) {
     isPageClean = page?.isClean == true
@@ -156,6 +158,7 @@ struct ScreenReading {
     for row in sideways {
       rows[SidewaysRow.key(row), default: SidewaysRow(row)].look(row, in: root)
     }
+    whole.look(Array(rest.dropFirst()), in: open)
     for element in rest.dropFirst() where !element.frame.isEmpty {
       let isControl = ScreenElement.interactive[element.type] != nil
       if isControl {
@@ -312,6 +315,16 @@ struct OpenPart {
       return frame.maxY - bottom + spare
     }
     return frame.minY < top ? frame.minY - top - spare : 0
+  }
+
+  /// A bar, what is in one, or Close: nothing is over it.
+  func isOver(_ element: ScreenElement) -> Bool {
+    over.contains(element)
+  }
+
+  /// How many points of its height are in the open.
+  func height(of frame: CGRect) -> Double {
+    max(0, min(frame.maxY, bottom) - max(frame.minY, top))
   }
 
   func shows(someOf frame: CGRect) -> Bool {

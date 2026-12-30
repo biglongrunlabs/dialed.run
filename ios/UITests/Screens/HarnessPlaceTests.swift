@@ -48,6 +48,25 @@ final class HarnessPlaceTests: XCTestCase {
     )
   }
 
+  func testWhatNoStopShowedAllOfIsNamed() {
+    // The open part is from 62, where the clock ends, to 720, where the bar starts.
+    let stop = { (offset: Double) in
+      let tile = { (label: String, top: Double, height: Double) in
+        ScreenElement(type: .button, label: label, frame: CGRect(x: 0, y: top - offset, width: 180, height: height))
+      }
+      let tab = ScreenElement(type: .button, label: "Feed", frame: CGRect(x: 0, y: 720, width: 100, height: 80))
+      let bar = ScreenElement(type: .tabBar, frame: CGRect(x: 0, y: 720, width: 400, height: 80), children: [tab])
+      return self.page([tile("Whole", 100, 200), tile("Tee", 520, 240), tile("Tall", 420, 700), bar])
+    }
+    var reading = ScreenReading()
+    reading.add(stop(0), issues: [])
+    reading.add(stop(500), issues: [])
+    XCTAssertEqual(reading.whole.never.map(\.element.label), ["Tall", "Tee"])
+    XCTAssertEqual(reading.whole.never.map(\.seen), [558, 200])
+    reading.add(stop(400), issues: [])
+    XCTAssertEqual(reading.whole.never.map(\.element.label), ["Tall"], "taller than the open part")
+  }
+
   private func page(_ children: [ScreenElement]) -> ScreenElement {
     ScreenElement(
       type: .application, label: "dialed.run", frame: CGRect(x: 0, y: 0, width: 400, height: 800), children: children

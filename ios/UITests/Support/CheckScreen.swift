@@ -66,6 +66,13 @@ extension XCTestCase {
 
     let baseline = try AuditBaseline.read(uiTests.appending(path: "a11y-audit-baseline.json"))
     printCleared(in: reading, "\(screen)/\(state)", isLargest: isLargest)
+    for part in reading.whole.never {
+      // No failure: it was read, in pieces.
+      print("""
+      NEVER WHOLE \(screen)/\(state) \(part.element.typeName) "\(part.element.label)": \
+      \(Int(part.seen)) of \(Int(part.element.frame.height)) points at most
+      """)
+    }
     let issues = reading.issues.filter { !$0.isTheWordmarksName }
     found += (isLargest ? [] : baseline.unmatched(issues, screen: screen, state: state)).map { issue in
       Finding(

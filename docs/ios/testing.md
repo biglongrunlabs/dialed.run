@@ -339,6 +339,10 @@ with its reason. A finding that a rule can't settle still fails.
 `DrawnTextTests`, `HarnessRuleTests` and `HarnessScreenTests` plant what these
 rules must not clear.
 
+**`NEVER WHOLE` is not a failure.** It names a text or a control that a bar or an
+edge cut at every stop, and the most of its height that was in the open. It was
+read in pieces, so what the audit says of it may be about one half.
+
 The audit's "Label not human-readable" is ignored for the label "dialed.run",
 the wordmark's name, and for nothing else (owner, 2026-12-23).
 `a11y-audit-baseline.json` is a protected path: a change to it needs the
