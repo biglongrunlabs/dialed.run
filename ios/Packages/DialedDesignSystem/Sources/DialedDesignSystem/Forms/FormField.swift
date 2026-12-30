@@ -64,7 +64,8 @@ private struct WrappedPrompt: ViewModifier {
   func body(content: Content) -> some View {
     content
       .accessibilityValue(words?.text ?? "", isEnabled: words != nil)
-      .frame(minHeight: words == nil ? nil : height)
+      // At the top, so the cursor stands on the first of the lines.
+      .frame(minHeight: words == nil ? nil : height, alignment: .top)
       .background(alignment: .leading) {
         if let words {
           Text(verbatim: words.text)
