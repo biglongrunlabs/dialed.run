@@ -11,6 +11,7 @@
 import ts from "typescript";
 
 import { isInstrumented } from "./source-text";
+import { answersOf } from "./source-tree";
 
 const CONFIG = ts.getParsedCommandLineOfConfigFile(
   "tsconfig.json",
@@ -87,23 +88,6 @@ export function eachNode(node: ts.Node, act: (child: ts.Node) => void): void {
     act(child);
     eachNode(child, act);
   });
-}
-
-/**
-What `fn` returns, less what a function inside it returns.
-*/
-function returnedBy(fn: FunctionNode): ts.Expression[] {
-  if (!ts.isBlock(fn.body)) return ts.isExpression(fn.body) ? [fn.body] : [];
-  const found: ts.Expression[] = [];
-  const visit = (node: ts.Node): void => {
-    if (ts.isFunctionLike(node)) return;
-    if (ts.isReturnStatement(node) && node.expression !== undefined) {
-      found.push(node.expression);
-    }
-    ts.forEachChild(node, visit);
-  };
-  ts.forEachChild(fn.body, visit);
-  return found;
 }
 
 /**
@@ -320,7 +304,7 @@ export class JsxTree {
     if (ts.isConditionalExpression(node))
       return [node.whenTrue, node.whenFalse];
     if (ts.isBinaryExpression(node) || ts.isJsxAttributes(node)) return [];
-    if (isFunctionWithBody(node)) return returnedBy(node);
+    if (isFunctionWithBody(node)) return answersOf(node);
     if (ts.isIdentifier(node)) {
       const declaration = this.declarationOf(node);
       return declaration !== undefined &&
@@ -370,7 +354,7 @@ export class JsxTree {
       const called = this.functionOf(value.expression);
       return called === undefined
         ? [value.expression, ...value.arguments]
-        : [...returnedBy(called), ...value.arguments];
+        : [...answersOf(called), ...value.arguments];
     }
     const parts: ts.Node[] = [];
     ts.forEachChild(value, (part) => {
@@ -474,7 +458,7 @@ export class JsxTree {
       if (isElement(node)) roots.push(...this.rootsOf(node, seen));
       else if (!ts.isFunctionLike(node)) ts.forEachChild(node, visit);
     };
-    for (const value of returnedBy(component)) visit(value);
+    for (const value of answersOf(component)) visit(value);
     return roots;
   }
 

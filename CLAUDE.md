@@ -77,7 +77,7 @@ examples: `lib/contracts/garment-fields.ts` reads `garmentSchema.options`, and
 **One gate per concern.** `requireUserId` and `requireSession` in
 `modules/auth` are the only auth gates; a write others can see takes
 `verifiedUserId()` and needs a row in
-`test/architecture/verification-class.test.ts` (`.claude/rules/server.md`).
+`test/architecture/verification-class.node.test.ts` (`.claude/rules/server.md`).
 
 ## Product rules that are also code rules
 

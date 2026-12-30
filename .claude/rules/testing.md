@@ -130,8 +130,8 @@ behaviour, not tests that merely execute it.
   things only: a file that **cannot be imported by a test** (it pulls
   `@tanstack/react-start`, directly or through a barrel), and **every file
   under `src/routes/`**. `test/architecture/server-functions-are-glue.test.ts`
-  checks the config's negations against that set in both directions and
-  requires each such file to be glue. Route negations ride on the first
+  checks the config's negations against that set in both directions, and its
+  `.node.test.ts` half requires each such file to be glue. Route negations ride on the first
   `src/modules/<module>/**/*.tsx` entry (`modules/safety (tsx)`) because a
   negation-only entry makes stryker exit non-zero. A negation may use only
   `*` and `**` as glob syntax: guardrails-core treats a negation with any
@@ -202,7 +202,7 @@ is why the whole-scope `Mutation` CI job is also a required check.
   `src/modules/*/functions.ts` among them) is **not** mutated at push:
   guardrails-core appends the array's `!` negations to its own `--mutate`.
   Read the array for the list rather than restating it here. Those files are
-  kept honest by `test/architecture/server-functions-are-glue.test.ts`, not by
+  kept honest by `test/architecture/server-functions-are-glue.node.test.ts`, not by
   Stryker.
 
 ## Equivalent mutants

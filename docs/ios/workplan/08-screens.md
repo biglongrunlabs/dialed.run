@@ -247,7 +247,7 @@ The package layout is `06-repo.md`'s: a feature owns `ios/Packages/Features/<Fea
 - **Depends on:** REPO-01 (`ios/` exists and web tools ignore it).
 - **Steps:**
   1. Write the ledger: one row per screen with `id`, `screen`, `file` (under `src/routes/`, or none), `path` (the web URL, with the `$section` value where there is one), `class` (`native`, `web` with a reason, or `excluded` with a reason), `package`, `cut` (`friends`, `ios-v1` or `web`), `status` (`open` or `shipped`) and, once shipped, `swiftType`. Parse it with a zod schema in the test; the build reads the same file.
-  2. Route check, both ways: every file under `src/routes/` is a row's `file` or an excluded row; every `file` a row names exists. Read the tree as `api-parity.test.ts` reads source, by `import.meta.glob`.
+  2. Route check, both ways: every file under `src/routes/` is a row's `file` or an excluded row; every `file` a row names exists. Read the tree as `api-parity.node.test.ts` reads source, from disk.
   3. Ownership check: every native row names a package from the Module ownership table; a `web` or `excluded` row names none.
   4. Cut check: a `friends` row's package is one whose cut in Status is `friends`; the set of `friends` rows is pinned, so changing it is an edit to the pin.
   5. Shipped check: a `shipped` row names a Swift type that exists under `ios/`, found by ast-grep.

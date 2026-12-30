@@ -175,7 +175,7 @@ describe("setCountInTotals", () => {
 
   it("saves for a runner whose address is not confirmed yet (owner, 2026-10-11)", async () => {
     // Opting out never waits on the confirm sheet: the server function
-    // takes `requireUserId` (pinned in verification-class.test.ts), and the
+    // takes `requireUserId` (pinned in verification-class.node.test.ts), and the
     // writer itself asks nothing of the address.
     const userId = await makeUser();
     await addAccount(userId, false);
