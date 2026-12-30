@@ -1,8 +1,13 @@
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
-import { hasModifier } from "../../scripts/diagrams/syntax";
-import { appTree, lastNameOf, SourceTree, takenBy } from "./source-tree";
+import {
+  appTree,
+  declaredBy,
+  lastNameOf,
+  SourceTree,
+  takenBy,
+} from "./source-tree";
 
 /**
  * Every runner's write purges their public pages with the purge counted
@@ -62,46 +67,6 @@ interface Declared {
   readonly uses: readonly string[];
   readonly isServerFunction: boolean;
   readonly isTheDesks: boolean;
-}
-
-function boundNames(name: ts.BindingName): string[] {
-  return ts.isIdentifier(name)
-    ? [name.text]
-    : name.elements.flatMap((element) =>
-        ts.isOmittedExpression(element) ? [] : boundNames(element.name),
-      );
-}
-
-/**
-The names a top-level statement declares, each with the code behind it.
-*/
-function declaredBy(statement: ts.Statement): [string, ts.Node][] {
-  if (ts.isVariableStatement(statement)) {
-    return statement.declarationList.declarations.flatMap((declaration) =>
-      boundNames(declaration.name).map((name): [string, ts.Node] => [
-        name,
-        declaration,
-      ]),
-    );
-  }
-  if (ts.isExportDeclaration(statement)) {
-    return statement.exportClause !== undefined &&
-      ts.isNamedExports(statement.exportClause)
-      ? statement.exportClause.elements.map((element) => [
-          element.name.text,
-          element,
-        ])
-      : [];
-  }
-  if (ts.isImportDeclaration(statement)) return [];
-  const isNamed =
-    (ts.isFunctionDeclaration(statement) || ts.isClassDeclaration(statement)) &&
-    statement.name !== undefined;
-  if (isNamed) return [[statement.name.text, statement]];
-  const isDefault =
-    ts.isExportAssignment(statement) ||
-    hasModifier(statement, ts.SyntaxKind.DefaultKeyword);
-  return [[isDefault ? "default" : "(on load)", statement]];
 }
 
 /**

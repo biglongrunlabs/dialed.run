@@ -11,13 +11,13 @@ final class FeedJourneyTests: XCTestCase {
     let app = XCUIApplication()
     try app.launch(as: account)
     let page = AppPage(app: app)
-    XCTAssertTrue(page.screen("feed").waitForExistence(timeout: 30), "the feed")
+    XCTAssertTrue(page.screen("feed").waitForExistence(timeout: .server), "the feed")
 
     // Every seeded run was dialed. The one shared last comes first, whenever it
     // was run.
     let posts = page.posts(saying: "Verdict: Dialed")
     let latest = posts.firstMatch
-    XCTAssertTrue(latest.waitForExistence(timeout: 30), "the run shared last")
+    XCTAssertTrue(latest.waitForExistence(timeout: .server), "the run shared last")
     XCTAssertTrue(latest.label.hasPrefix("@"), latest.label)
     let name = latest.label.prefix { $0 != "," }
     keepScreenshot(of: app, "the feed, from the server")
@@ -30,11 +30,13 @@ final class FeedJourneyTests: XCTestCase {
 
     app.swipeDown(velocity: .fast)
     app.swipeDown()
-    XCTAssertTrue(latest.waitForExistence(timeout: 20), "the run, read again")
-    XCTAssertFalse(page.button("Try again").exists, "a read that failed")
+    XCTAssertTrue(latest.waitForExistence(timeout: .server), "the run, read again")
+    // The run is still there from the first read, so its being there says
+    // nothing of the second. One that fails says so a moment later.
+    XCTAssertFalse(page.button("Try again").waitForExistence(timeout: .hold), "a read that failed")
 
-    latest.tap()
-    XCTAssertTrue(page.heading("\(name)’s run").waitForExistence(timeout: 20), "the run's page")
+    latest.tapAtRest()
+    XCTAssertTrue(page.heading("\(name)’s run").waitForExistence(timeout: .server), "the run's page")
     XCTAssertTrue(page.text(containing: "Trail tee").waitForExistence(timeout: .change), "what they wore")
     keepScreenshot(of: app, "one run, from the server")
   }
@@ -49,9 +51,9 @@ final class FeedJourneyTests: XCTestCase {
     let app = XCUIApplication()
     try app.launch(as: account)
     let page = AppPage(app: app)
-    XCTAssertTrue(page.screen("feed").waitForExistence(timeout: 30), "the feed")
+    XCTAssertTrue(page.screen("feed").waitForExistence(timeout: .server), "the feed")
     let matched = page.text(containing: "runners logged this")
-    XCTAssertTrue(matched.waitForExistence(timeout: 30), "the match")
+    XCTAssertTrue(matched.waitForExistence(timeout: .server), "the match")
     XCTAssertTrue(page.text(containing: "Weather for ").exists, "the place")
     XCTAssertTrue(page.group(saying: "Tops, ").exists, "what they wore")
     keepScreenshot(of: app, "your conditions, from the server")
@@ -67,9 +69,9 @@ final class FeedJourneyTests: XCTestCase {
     let app = XCUIApplication()
     try app.launch(as: account)
     let page = AppPage(app: app)
-    XCTAssertTrue(page.screen("feed").waitForExistence(timeout: 30), "the feed")
+    XCTAssertTrue(page.screen("feed").waitForExistence(timeout: .server), "the feed")
     let posts = page.posts(saying: "Verdict: Dialed")
-    XCTAssertTrue(posts.firstMatch.waitForExistence(timeout: 30), "a run")
+    XCTAssertTrue(posts.firstMatch.waitForExistence(timeout: .server), "a run")
 
     // A post is said as one stop that ends above its last row, whose credit is
     // said on the first post alone. So the row is measured there.

@@ -17,6 +17,7 @@ struct Finding: Encodable, Equatable {
   var id: String?
   var label: String?
   var shot: String?
+  var places: [String]?
   var width: Double?
   var height: Double?
   var maxX: Double?

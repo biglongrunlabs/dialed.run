@@ -1,6 +1,6 @@
 /**
  * The parity gate's table (design 370, #1797): where each server function
- * stands against the app's API. `./api-parity.test.ts` holds it to the
+ * stands against the app's API. `./api-parity.node.test.ts` holds it to the
  * source tree both ways. A server function is mirrored by an operation
  * (`OPERATION_MIRRORS`) or it has one row in `PLACES`, never both.
  *

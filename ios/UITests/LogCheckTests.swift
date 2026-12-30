@@ -79,9 +79,9 @@ final class LogCheckTests: XCTestCase {
     let page = launchStubbed("logSavesOffline", on: "attachKit")
     expect(page.button("Change"), "the suggestion")
     XCTAssertTrue(page.reach(page.button("Change")))
-    page.button("Change").tap()
+    page.button("Change").tapAtRest()
     XCTAssertTrue(page.reach(page.button("Next — did it work?")))
-    page.button("Next — did it work?").tap()
+    page.button("Next — did it work?").tapAtRest()
     expect(page.text(containing: "It may have saved"), "what is not known")
     checkScreen(page.app, .attachKit, state: "kit-not-sent")
   }
@@ -90,7 +90,7 @@ final class LogCheckTests: XCTestCase {
   func testACategory() {
     let page = launchStubbed("logKitNoSuggestion", on: "attachKit")
     XCTAssertTrue(page.reach(page.button("All Tops")))
-    page.button("All Tops").tap()
+    page.button("All Tops").tapAtRest()
     expect(page.screen("kitCategory"), "the whole group")
     checkScreen(page.app, .kitCategory, state: "category")
   }
@@ -99,7 +99,7 @@ final class LogCheckTests: XCTestCase {
   func testTheSpecifics() {
     let page = launchStubbed("logVerdict", on: "verdict")
     XCTAssertTrue(page.reach(page.button("Anything specific?")))
-    page.button("Anything specific?").tap()
+    page.button("Anything specific?").tapAtRest()
     expect(page.screen("specifics"), "the page")
     checkScreen(page.app, .specifics, state: "specifics")
   }
@@ -108,9 +108,9 @@ final class LogCheckTests: XCTestCase {
   func testAVerdictThatIsNoted() {
     let page = launchStubbed("logVerdict", on: "verdict")
     XCTAssertTrue(page.reach(page.button("A bit cold")))
-    page.button("A bit cold").tap()
+    page.button("A bit cold").tapAtRest()
     XCTAssertTrue(page.reach(page.button("Log it")))
-    page.button("Log it").tap()
+    page.button("Log it").tapAtRest()
     expect(page.text(containing: "is now on 9 of 10 runs"), "Noted")
     checkScreen(page.app, .verdict, state: "verdict-noted")
   }

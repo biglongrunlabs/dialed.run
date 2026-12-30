@@ -89,6 +89,15 @@
     }
 
     func feed(after cursor: String?) async throws -> FeedPage {
+      defer {
+        if cursor == nil {
+          TestSignal.feedWasRead()
+        }
+      }
+      return try await page(after: cursor)
+    }
+
+    private func page(after cursor: String?) async throws -> FeedPage {
       switch scenario {
       case .feedLoading: try await Task.sleep(for: .seconds(600))
       case .feedOffline: throw APIFailure.unreachable

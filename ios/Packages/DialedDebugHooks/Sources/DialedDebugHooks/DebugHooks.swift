@@ -128,8 +128,16 @@
     /// The browser sheet's data, when a scenario plays it.
     public func websiteData() -> (any WebsiteData)? {
       switch stubScenario {
-      case .websiteOpensLate: SlowlyCleared(time: .seconds(12))
+      case .websiteOpensLate: ClearedOnceTold()
       case .websiteStaysShut: SlowlyCleared(time: .seconds(3600))
+      default: nil
+      }
+    }
+
+    /// How long a page waits before it says so: until the test has seen it wait.
+    public func websitePatience() -> (@MainActor (Duration) async throws -> Void)? {
+      switch stubScenario {
+      case .websiteOpensLate, .websiteStaysShut: { _ in try await TestOrder.websiteIsLate.wait() }
       default: nil
       }
     }
@@ -146,6 +154,13 @@
 
     func clear() async {
       try? await Task.sleep(for: time)
+    }
+  }
+
+  /// A clearing that ends when the test says so.
+  private struct ClearedOnceTold: WebsiteData {
+    func clear() async {
+      try? await TestOrder.websiteIsClear.wait()
     }
   }
 
@@ -214,6 +229,10 @@
     }
 
     public func websiteData() -> (any WebsiteData)? {
+      nil
+    }
+
+    public func websitePatience() -> (@MainActor (Duration) async throws -> Void)? {
       nil
     }
 

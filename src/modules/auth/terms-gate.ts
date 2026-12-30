@@ -13,7 +13,7 @@
  * **The exempt are named, by calling a different gate**
  * (`requireUserIdBeforeTerms`, `requireSignedInSince`,
  * `checkCurrentPassword`, `requireUserIdWhileLeaving`).
- * `test/architecture/terms-exempt.test.ts` holds which functions may, both
+ * `test/architecture/terms-exempt.node.test.ts` holds which functions may, both
  * ways. Sign-out is Better Auth's own endpoint and never passes here.
  *
  * **One round trip.** Each gate's seeks go in one `db.batch()`.

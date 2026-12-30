@@ -140,7 +140,12 @@ What of a run the conditions row reads.
 */
 type RowRun = Pick<
   RunSummary,
-  "conditions" | "weatherStatus" | "indoor" | "canSetConditions" | "hasPlace"
+  | "conditions"
+  | "weatherStatus"
+  | "indoor"
+  | "canSetConditions"
+  | "hasPlace"
+  | "isWeatherUnread"
 >;
 
 /**
@@ -290,10 +295,30 @@ function NoPlaceRow({
 }
 
 /**
+ * The weather database could not be read (owner, 2026-12-28): the row says
+ * so, never that the run has none, and offers nothing to set.
+ */
+function UnreadRow(): JSX.Element {
+  return (
+    <div
+      data-slot="conditions"
+      data-state="unread"
+      className="flex flex-col gap-1 rounded-card border border-hairline px-4 py-3"
+    >
+      <Kicker className="text-muted">Conditions didn&rsquo;t load</Kicker>
+      <span className="text-small text-label">
+        Reload the page to try again.
+      </span>
+    </div>
+  );
+}
+
+/**
  * A run's conditions, in the states its weather can be in: arrived (the
  * ink block), still being asked for (the outlined slot), indoor (a fact),
  * never came ("No conditions", with "Set ›" into R2b where the run can take
- * a band), or never asked, for a run with no place (Round 62 · 354).
+ * a band), never asked, for a run with no place (Round 62 · 354), or not
+ * known, while the weather database can't be read.
  */
 export function ConditionsRow({
   run,
@@ -317,6 +342,7 @@ export function ConditionsRow({
   const shown = weatherShown(run);
   if (shown === "fetching") return <WaitingForWeather note={note} />;
   if (shown === "indoor") return <IndoorBlock />;
+  if (run.isWeatherUnread) return <UnreadRow />;
   const canSet = onSet !== undefined && run.canSetConditions;
   if (!run.hasPlace) return <NoPlaceRow onSet={canSet ? onSet : undefined} />;
   return (

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { serverFunctionsIn } from "./source-text";
+import { serverFunctionsIn } from "./server-functions";
+import { appTree, SourceTree } from "./source-tree";
 
 /**
  * Which server functions a runner behind on the terms may still reach
@@ -17,11 +18,10 @@ import { serverFunctionsIn } from "./source-text";
  * Sign-out is not here: it is Better Auth's own endpoint and never passes
  * through a server function (`test/auth/terms-gate.test.ts` signs a runner
  * who is behind out).
+ *
+ * A function that names a gate counts, whether it calls it or hands it on,
+ * and under any name its file gives it.
  */
-const sources: Record<string, string> = import.meta.glob(
-  "../../src/modules/*/functions.ts",
-  { query: "?raw", import: "default", eager: true },
-);
 
 /**
  * Each exempt gate, and every server function that may call it.
@@ -59,21 +59,26 @@ function byName(left: string, right: string): number {
   return left.localeCompare(right);
 }
 
+/**
+Each server function that names `gate`, in name order.
+*/
+function naming(tree: SourceTree, gate: string): string[] {
+  return serverFunctionsIn(tree)
+    .filter(({ names }) => names.includes(gate))
+    .map(({ name }) => name)
+    .toSorted(byName);
+}
+
 describe("the terms gate's exemptions", () => {
-  const functions = serverFunctionsIn(sources);
+  const app = appTree();
 
   it("finds the server functions it checks", () => {
-    expect(functions.length).toBeGreaterThan(100);
+    expect(serverFunctionsIn(app).length).toBeGreaterThan(100);
   });
 
   for (const [gate, named] of Object.entries(EXEMPT)) {
     it(`lets exactly the named functions call ${gate}`, () => {
-      const calls = new RegExp(String.raw`\b${gate}\b`, "u");
-      const callers = functions
-        .filter(({ body }) => calls.test(body))
-        .map(({ name }) => name)
-        .toSorted(byName);
-      expect(callers).toStrictEqual(named.toSorted(byName));
+      expect(naming(app, gate)).toStrictEqual(named.toSorted(byName));
     });
   }
 
@@ -83,11 +88,33 @@ describe("the terms gate's exemptions", () => {
         .flat()
         .filter((name) => !name.endsWith("requestEmailChangeFn")),
     );
-    const gated = functions
-      .filter(
-        ({ name, body }) => exempt.has(name) && /\brequireUserId\b/u.test(body),
-      )
-      .map(({ name }) => name);
+    const gated = naming(app, "requireUserId").filter((name) =>
+      exempt.has(name),
+    );
     expect(gated).toStrictEqual([]);
+  });
+
+  it.each([
+    ["called", "await requireUserIdBeforeTerms();"],
+    ["handed on", "return read(requireUserIdBeforeTerms);"],
+    ["under another name", "await early();"],
+    ["off the whole module", "await auth.requireUserIdBeforeTerms();"],
+    ["by a string", 'await auth["requireUserIdBeforeTerms"]();'],
+    ["in a template's hole", "log(`${await requireUserIdBeforeTerms()}`);"],
+  ])("sees a gate %s", (_, body) => {
+    const source = `
+      import { requireUserIdBeforeTerms as early } from "../auth";
+      import * as auth from "../auth";
+      export const goFn = createServerFn({ method: "GET" }).handler(async () => { ${body} });
+      export const besideFn = createServerFn({ method: "GET" }).handler(async () => {
+        // requireUserIdBeforeTerms lets a runner behind on the terms in.
+        log("requireUserIdBeforeTerms");
+      });`;
+    expect(
+      naming(
+        new SourceTree({ "src/modules/feed/functions.ts": source }),
+        "requireUserIdBeforeTerms",
+      ),
+    ).toStrictEqual(["feed/functions.ts goFn"]);
   });
 });

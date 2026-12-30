@@ -15,38 +15,39 @@ final class SignInJourneyTests: XCTestCase {
     _ = try await seed.seed("closet-piece", for: account, ["name": .text("Journey shell")])
 
     let page = try openLogIn()
-    page.field("Email").tap()
+    page.field("Email").tapAtRest()
     page.field("Email").typeText("\(account.email)\n")
     let password = page.secureField("Password")
+    XCTAssertTrue(page.takesKeyboard(password), "Return goes on to Password")
     password.typeText("\(account.password)x\n")
     let refusal = page.text(containing: "That password doesn't match this email.")
-    XCTAssertTrue(refusal.waitForExistence(timeout: 20), "the refusal")
+    XCTAssertTrue(refusal.waitForExistence(timeout: .server), "the refusal")
 
-    password.tap()
+    password.tapAtRest()
     password.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 40))
     password.typeText("\(account.password)\n")
-    XCTAssertTrue(page.screen("feed").waitForExistence(timeout: 30), "the feed")
+    XCTAssertTrue(page.screen("feed").waitForExistence(timeout: .server), "the feed")
     page.declineToSaveThePassword()
-    page.tab("Closet").tap()
-    XCTAssertTrue(page.piece("Journey shell").waitForExistence(timeout: 20), "the runner's piece")
+    page.tab("Closet").choose()
+    XCTAssertTrue(page.piece("Journey shell").waitForExistence(timeout: .server), "the runner's piece")
     keepScreenshot(of: page.app, "the closet, from the server")
 
     page.app.terminate()
     page.app.launch()
-    XCTAssertTrue(page.screen("feed").waitForExistence(timeout: 20), "still signed in")
-    page.tab("Closet").tap()
-    XCTAssertTrue(page.piece("Journey shell").waitForExistence(timeout: 20), "the piece again")
+    XCTAssertTrue(page.screen("feed").waitForExistence(timeout: .server), "still signed in")
+    page.tab("Closet").choose()
+    XCTAssertTrue(page.piece("Journey shell").waitForExistence(timeout: .server), "the piece again")
 
     for (tab, screen) in [("Feed", "feed"), ("Call", "call"), ("You", "you")] {
-      page.tab(tab).tap()
-      XCTAssertTrue(page.screen(screen).waitForExistence(timeout: 5), screen)
+      page.tab(tab).choose()
+      XCTAssertTrue(page.screen(screen).waitForExistence(timeout: .change), screen)
       keepScreenshot(of: page.app, "tab, \(screen)")
     }
-    page.button("Sign out, On this iPhone").tap()
-    XCTAssertTrue(page.screen("logIn").waitForExistence(timeout: 30), "signed out")
+    page.button("Sign out, On this iPhone").tapAtRest()
+    XCTAssertTrue(page.screen("logIn").waitForExistence(timeout: .server), "signed out")
     page.app.terminate()
     page.app.launch()
-    XCTAssertTrue(page.screen("logIn").waitForExistence(timeout: 20), "still signed out")
+    XCTAssertTrue(page.screen("logIn").waitForExistence(timeout: .server), "still signed out")
   }
 
   @MainActor
@@ -55,7 +56,7 @@ final class SignInJourneyTests: XCTestCase {
     try app.launchOnTheLanesWorker()
     let page = AppPage(app: app)
     XCTAssertTrue(
-      page.screen("logIn").waitForExistence(timeout: 20),
+      page.screen("logIn").waitForExistence(timeout: .server),
       "not on Log in: erase the simulator if an earlier run left it signed in"
     )
     return page

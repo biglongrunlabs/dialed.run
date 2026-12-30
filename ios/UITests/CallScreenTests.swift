@@ -7,7 +7,7 @@ final class CallScreenTests: XCTestCase {
     _ scenario: String, _ theme: XCUIDevice.Appearance? = nil, size: String? = nil
   ) -> AppPage {
     let page = launchStubbed(scenario, on: "closet", theme, size: size)
-    page.tab("Call").tap()
+    page.tab("Call").choose()
     expect(page.screen("call"), "the Call")
     return page
   }
@@ -64,7 +64,7 @@ final class CallScreenTests: XCTestCase {
   func testARunLoggedOnTheWebsiteIsCountedOnceItsPageIsPutAway() {
     let page = openCall("callFirst")
     expect(page.heading("1 more verdict"), "the count")
-    page.button("Log a run").tap()
+    page.button("Log a run").tapAtRest()
     page.closeTheWebsite()
     expect(page.heading("Wear this"), "the first Call")
   }
@@ -73,21 +73,21 @@ final class CallScreenTests: XCTestCase {
   func testAVerdictGivenFromTheFeedIsCountedOnceItsPageIsPutAway() {
     let page = openCall("callFirst")
     expect(page.heading("1 more verdict"), "the count")
-    page.tab("Feed").tap()
+    page.tab("Feed").choose()
     expect(page.piece("@dana_k"), "the first post")
     let more = page.button("Show more")
     XCTAssertTrue(page.reach(more), "Show more, in reach")
-    more.tap()
+    more.tapAtRest()
     let own = page.piece("@stub")
     expect(own, "the runner's own run")
     XCTAssertTrue(page.reach(own), "their run, in reach")
-    own.tap()
+    own.tapAtRest()
     let verdict = page.button("Did it work?, opens the web")
     expect(verdict, "the verdict")
     XCTAssertTrue(page.reach(verdict), "the verdict, in reach")
-    verdict.tap()
+    verdict.tapAtRest()
     page.closeTheWebsite()
-    page.tab("Call").tap()
+    page.tab("Call").choose()
     expect(page.heading("Wear this"), "the first Call")
   }
 
@@ -110,7 +110,7 @@ final class CallScreenTests: XCTestCase {
   func testAPickThatFailsGoesBack() {
     let page = openCall("callThenOffline")
     expect(page.heading("Wear this"), "the verb")
-    page.button("Race").tap()
+    page.button("Race").tapAtRest()
     expect(page.text(containing: "Your connection dropped."), "the reason")
     XCTAssertTrue(page.button("Easy").isSelected)
     XCTAssertTrue(page.heading("Wear this").exists, "the Call it had")
@@ -130,11 +130,11 @@ final class CallScreenTests: XCTestCase {
   @MainActor
   func testAnotherHourIsAskedForOnce() {
     let page = openCall("callConfident")
-    page.button("Tomorrow, 6:15 AM").tap()
+    page.button("Tomorrow, 6:15 AM").tapAtRest()
     expect(page.heading("When"), "the sheet")
     let now = page.button(beginning: "Now")
     XCTAssertFalse(now.isEnabled, "Now, tomorrow")
-    let last = page.button("Other time").frame
+    let last = page.button("Other time").frameAtRest()
     XCTAssertEqual(page.timePicker.frame.midY, last.midY, accuracy: 2, "the time is on its own row")
     keepScreenshot(of: page.app, "the hour's sheet")
     // A row wider than the sheet widens the whole sheet, past both its edges.
@@ -144,10 +144,10 @@ final class CallScreenTests: XCTestCase {
       XCTAssertGreaterThanOrEqual(frame.minX, inside.minX, "\(name) starts inside the sheet")
       XCTAssertLessThanOrEqual(frame.maxX, inside.maxX, "\(name) ends inside the sheet")
     }
-    page.button("Today").tap()
-    now.tap()
+    page.button("Today").tapAtRest()
+    now.tapAtRest()
     XCTAssertTrue(page.button("Tomorrow, 6:15 AM").exists, "nothing asked yet")
-    page.button("Show this hour").tap()
+    page.button("Show this hour").tapAtRest()
     expect(page.button("Today, 9:30 AM"), "the new hour")
   }
 
@@ -156,14 +156,14 @@ final class CallScreenTests: XCTestCase {
     let page = openCall("callConfident")
     let first = page.button("Why not the Houdini Jacket?")
     page.bringToTheMiddle(first)
-    first.tap()
+    first.tapAtRest()
     expect(page.text(containing: "You marked the Houdini Jacket too much twice"), "the answer")
     let more = page.button("2 more why-nots")
     page.bringToTheMiddle(more)
     XCTAssertFalse(page.button("Why not the Trail Cap?").exists)
-    more.tap()
+    more.tapAtRest()
     expect(page.button("Why not the Trail Cap?"), "the last one")
-    XCTAssertFalse(more.exists)
+    XCTAssertTrue(more.waitForNonExistence(timeout: .change), "no more to show")
     keepScreenshot(of: page.app, "why-nots")
   }
 }

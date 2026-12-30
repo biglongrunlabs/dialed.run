@@ -18,20 +18,20 @@ final class LogJourneyTests: XCTestCase {
     let page = AppPage(app: XCUIApplication())
     page.app.launchEnvironment["DIALED_LOG_RUN"] = ids["runId"]
     try await page.app.launch(as: account, on: lost.open())
-    XCTAssertTrue(page.button("That's it").waitForExistence(timeout: 60), "the earlier run's kit")
+    XCTAssertTrue(page.button("That's it").waitForExistence(timeout: .serverWork), "the earlier run's kit")
     keepScreenshot(of: page.app, "the kit, from the server")
-    page.button("That's it").tap()
-    XCTAssertTrue(page.text(containing: "Your connection dropped.").waitForExistence(timeout: 30), "the reason")
+    page.button("That's it").tapAtRest()
+    XCTAssertTrue(page.text(containing: "Your connection dropped.").waitForExistence(timeout: .server), "the reason")
     XCTAssertTrue(lost.isLost, "no answer was lost")
-    page.button("Try again").tap()
+    page.button("Try again").tapAtRest()
 
-    XCTAssertTrue(page.screen("verdict").waitForExistence(timeout: 30), "the verdict")
-    page.button("Dialed").tap()
-    page.button("Log it").tap()
-    XCTAssertTrue(page.button("Done").waitForExistence(timeout: 30), "Noted")
+    XCTAssertTrue(page.screen("verdict").waitForExistence(timeout: .server), "the verdict")
+    page.button("Dialed").tapAtRest()
+    page.button("Log it").tapAtRest()
+    XCTAssertTrue(page.button("Done").waitForExistence(timeout: .server), "Noted")
     keepScreenshot(of: page.app, "noted, from the server")
-    page.button("Done").tap()
-    XCTAssertTrue(page.screen("feed").waitForExistence(timeout: 20), "the tab under it")
+    page.button("Done").tapAtRest()
+    XCTAssertTrue(page.screen("feed").waitForExistence(timeout: .server), "the tab under it")
   }
 
   /// The kit landed, and the runner has changed who sees it since. That is
@@ -47,14 +47,14 @@ final class LogJourneyTests: XCTestCase {
     let page = AppPage(app: XCUIApplication())
     page.app.launchEnvironment["DIALED_LOG_RUN"] = ids["runId"]
     try await page.app.launch(as: account, on: lost.open())
-    XCTAssertTrue(page.button("That's it").waitForExistence(timeout: 60), "the earlier run's kit")
-    page.button("That's it").tap()
-    XCTAssertTrue(page.text(containing: "Your connection dropped.").waitForExistence(timeout: 30), "the reason")
+    XCTAssertTrue(page.button("That's it").waitForExistence(timeout: .serverWork), "the earlier run's kit")
+    page.button("That's it").tapAtRest()
+    XCTAssertTrue(page.text(containing: "Your connection dropped.").waitForExistence(timeout: .server), "the reason")
     XCTAssertTrue(lost.isLost, "no answer was lost")
-    page.button("Private").tap()
-    page.button("Try again").tap()
+    page.button("Private").tapAtRest()
+    page.button("Try again").tapAtRest()
 
-    XCTAssertTrue(page.screen("verdict").waitForExistence(timeout: 30), "the verdict")
-    XCTAssertTrue(page.text(containing: "Only you.").waitForExistence(timeout: 10), "who sees it, from the server")
+    XCTAssertTrue(page.screen("verdict").waitForExistence(timeout: .server), "the verdict")
+    XCTAssertTrue(page.text(containing: "Only you.").waitForExistence(timeout: .server), "who sees it, from the server")
   }
 }

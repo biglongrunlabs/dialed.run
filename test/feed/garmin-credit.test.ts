@@ -7,6 +7,7 @@ import { getEntryDetail } from "../../src/modules/feed/entries/entries";
 import { followingFeed } from "../../src/modules/feed/following/feed";
 import { listRunSummaries } from "../../src/modules/runs/service";
 import { NOW, makeEntry, makeRun, makeUser, resetTables } from "./helpers";
+import { failsTheTest } from "../weather-unread";
 
 /**
  * Who each read says to credit (design G1): a Garmin run carries its
@@ -37,7 +38,7 @@ async function garminAndFileRuns(): Promise<{
 describe("the device a run credits", () => {
   it("is on the runs list's summaries", async () => {
     const { userId, garmin, file } = await garminAndFileRuns();
-    const summaries = await listRunSummaries(coreDb(), userId);
+    const summaries = await listRunSummaries(coreDb(), userId, failsTheTest);
     const byId = new Map(summaries.map((run) => [run.id, run.deviceName]));
     expect(byId.get(garmin)).toBe("Garmin");
     expect(byId.has(file)).toBe(true);

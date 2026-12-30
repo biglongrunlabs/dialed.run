@@ -17,6 +17,7 @@ import path from "node:path";
 
 import ts from "typescript";
 
+import { patternNames } from "../../scripts/build-on-call/bindings";
 import { hasModifier, parse, pickNodes } from "../../scripts/diagrams/syntax";
 import { isInstrumented } from "./source-text";
 
@@ -127,11 +128,20 @@ function namesAt(
   return undefined;
 }
 
+const takings = new WeakMap<ts.SourceFile, Taken[]>();
+
 /**
  * Everything a file takes from another module, however it is written: an
- * import, a re-export, `import(…)`, or a type's `import("…")`.
+ * import, a re-export, `import(…)`, or a type's `import("…")`. Each file is
+ * walked once: a test asks this of a file for every function in it.
  */
-export function takenBy(file: ts.SourceFile): Taken[] {
+export function takenBy(file: ts.SourceFile): readonly Taken[] {
+  const taken = takings.get(file) ?? readTakings(file);
+  takings.set(file, taken);
+  return taken;
+}
+
+function readTakings(file: ts.SourceFile): Taken[] {
   return pickNodes(file, (node) => {
     const at = namesAt(node);
     if (at?.module === undefined || !ts.isStringLiteralLike(at.module)) {
@@ -170,15 +180,20 @@ export function isNameOf(
  * a namespace is no way round it: the name is still written once.
  */
 export function wordsIn(file: ts.SourceFile): string[] {
-  return pickNodes(file, (node) =>
-    ts.isIdentifier(node) ||
+  return pickNodes(file, wordAt);
+}
+
+/**
+The name or text a node is, for `wordsIn`; undefined for any other node.
+*/
+export function wordAt(node: ts.Node): string | undefined {
+  return ts.isIdentifier(node) ||
     ts.isStringLiteralLike(node) ||
     ts.isTemplateHead(node) ||
     ts.isTemplateMiddleOrTemplateTail(node) ||
     ts.isRegularExpressionLiteral(node)
-      ? node.text
-      : undefined,
-  );
+    ? node.text
+    : undefined;
 }
 
 /**
@@ -309,6 +324,55 @@ export function namesHolding(file: ts.SourceFile, name: string): Set<string> {
 }
 
 /**
+The names a top-level statement declares, each with the code behind it.
+*/
+export function declaredBy(statement: ts.Statement): [string, ts.Node][] {
+  if (ts.isVariableStatement(statement)) {
+    return statement.declarationList.declarations.flatMap((declaration) =>
+      patternNames(declaration.name).map((name): [string, ts.Node] => [
+        name,
+        declaration,
+      ]),
+    );
+  }
+  if (ts.isExportDeclaration(statement)) {
+    return statement.exportClause !== undefined &&
+      ts.isNamedExports(statement.exportClause)
+      ? statement.exportClause.elements.map((element) => [
+          element.name.text,
+          element,
+        ])
+      : [];
+  }
+  if (ts.isImportDeclaration(statement)) return [];
+  const isNamed =
+    (ts.isFunctionDeclaration(statement) || ts.isClassDeclaration(statement)) &&
+    statement.name !== undefined;
+  if (isNamed) return [[statement.name.text, statement]];
+  const isDefault =
+    ts.isExportAssignment(statement) ||
+    hasModifier(statement, ts.SyntaxKind.DefaultKeyword);
+  return [[isDefault ? "default" : "(on load)", statement]];
+}
+
+/**
+What a function answers with, less what a function inside it does.
+*/
+export function answersOf(node: ts.SignatureDeclaration): ts.Expression[] {
+  if (ts.isArrowFunction(node) && !ts.isBlock(node.body)) return [node.body];
+  const answers: ts.Expression[] = [];
+  const visit = (child: ts.Node): void => {
+    if (ts.isFunctionLike(child)) return;
+    if (ts.isReturnStatement(child) && child.expression !== undefined) {
+      answers.push(child.expression);
+    }
+    ts.forEachChild(child, visit);
+  };
+  ts.forEachChild(node, visit);
+  return answers;
+}
+
+/**
 Whether a function is called where it is written: `(() => …)()`.
 */
 function isCalledInPlace(node: ts.Node): boolean {
@@ -394,4 +458,53 @@ What the app ships.
 */
 export function appTree(): SourceTree {
   return treeOf("src/**/*.{ts,tsx}");
+}
+
+/**
+A top-level declaration, and the file that holds it.
+*/
+export interface Found {
+  readonly file: ts.SourceFile;
+  readonly node: ts.Node;
+}
+
+function exportedFrom(
+  tree: SourceTree,
+  from: string,
+  name: string,
+  seen: ReadonlySet<string>,
+): Found | undefined {
+  const file = tree.module(from);
+  return file === undefined || seen.has(`${from} ${name}`)
+    ? undefined
+    : declarationOf(tree, file, name, new Set([...seen, `${from} ${name}`]));
+}
+
+/**
+ * The declaration behind `name` in `file`, followed through the imports
+ * and re-exports that bring it, under whatever name each gives it.
+ * Undefined when it is not the app's own, or not at a file's top level.
+ */
+export function declarationOf(
+  tree: SourceTree,
+  file: ts.SourceFile,
+  name: string,
+  seen: ReadonlySet<string> = new Set(),
+): Found | undefined {
+  const own = file.statements
+    .flatMap((statement) => declaredBy(statement))
+    .find(
+      ([declared, node]) => declared === name && !ts.isExportSpecifier(node),
+    );
+  if (own !== undefined) return { file, node: own[1] };
+  const taken = takenBy(file);
+  const named = taken.find(
+    ({ local, exported }) => local === name || exported === name,
+  );
+  return named === undefined
+    ? taken
+        .filter(({ exported }) => exported === "*")
+        .map(({ from }) => exportedFrom(tree, from, name, seen))
+        .find((found) => found !== undefined)
+    : exportedFrom(tree, named.from, named.name, seen);
 }

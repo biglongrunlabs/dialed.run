@@ -29,18 +29,29 @@ import {
 const FIRST_PORT = 4100;
 const PORTS_TO_TRY = 800;
 
-function isFree(port: number): Promise<boolean> {
+/**
+Whether a server could listen on `port` at `host`, or at every address.
+*/
+function canListen(port: number, host?: string): Promise<boolean> {
   return new Promise((resolve) => {
     const server = createServer();
     server.once("error", () => {
       resolve(false);
     });
-    server.listen(port, () => {
+    server.listen(port, host, () => {
       server.close(() => {
         resolve(true);
       });
     });
   });
+}
+
+/**
+ * Asked both ways: on a Mac, listening at every address succeeds while
+ * another server holds the port on 127.0.0.1 alone, as the stub does.
+ */
+async function isFree(port: number): Promise<boolean> {
+  return (await canListen(port)) && (await canListen(port, "127.0.0.1"));
 }
 
 /**

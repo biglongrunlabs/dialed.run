@@ -38,6 +38,15 @@ describe("breachVerdict", () => {
     expect(init?.signal).toBeInstanceOf(AbortSignal);
   });
 
+  it("asks at the origin it is handed", async () => {
+    const fetchImpl = answering(`${OTHER}:3\n`);
+    await breachVerdict(PASSWORD, fetchImpl, "http://127.0.0.1:3900");
+
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe(
+      `http://127.0.0.1:3900/range/${PREFIX}`,
+    );
+  });
+
   it("finds a password whose suffix is listed with a count", async () => {
     expect(
       await breachVerdict(

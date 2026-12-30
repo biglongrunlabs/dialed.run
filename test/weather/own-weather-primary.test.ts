@@ -15,6 +15,7 @@ import {
   NOW,
   resetTables,
 } from "../feed/helpers";
+import { failsTheTest } from "../weather-unread";
 
 /**
  * A runner's own request writes weather: the band they set, and the reading
@@ -49,7 +50,9 @@ describe("a runner's own runs read the weather primary", () => {
   it("in the runs list and run detail", async () => {
     const { userId } = await runnerWithRun();
     expect(
-      await weatherOpenedAs(() => listRunSummaries(primaryCoreDb(), userId)),
+      await weatherOpenedAs(() =>
+        listRunSummaries(primaryCoreDb(), userId, failsTheTest),
+      ),
     ).toStrictEqual(["first-primary"]);
   });
 

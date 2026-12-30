@@ -9,14 +9,14 @@ final class RunsScreenTests: XCTestCase {
     expect(page.button("Set it up"), "Health's offer")
     expect(page.button("Enter a run by hand, opens the web"), "entering by hand")
     keepScreenshot(of: page.app, "log a run, before Health")
-    page.button("Set it up").tap()
+    page.button("Set it up").tapAtRest()
     expect(page.text(containing: "Your runs, from Apple Health"), "the page before Health's sheet")
     XCTAssertFalse(page.button("Close").exists, "a page before a question has only Continue")
     keepScreenshot(of: page.app, "before Apple Health's sheet")
-    page.button("Continue").tap()
+    page.button("Continue").tapAtRest()
     expect(page.text(containing: "Know when a run is ready"), "the page before notifications")
     keepScreenshot(of: page.app, "before the notification question")
-    page.button("Continue").tap()
+    page.button("Continue").tapAtRest()
     expect(page.button(containing: "6.2 miles"), "the list")
   }
 
@@ -25,28 +25,28 @@ final class RunsScreenTests: XCTestCase {
     let page = openedLogARun("runsReady")
     expect(page.button(containing: "Indoor"), "the indoor run")
     keepScreenshot(of: page.app, "ready to log")
-    page.button(containing: "6.2 miles").tap()
+    page.button(containing: "6.2 miles").tapAtRest()
     expect(page.screen("attachKit"), "the kit")
     expect(page.button("That's it"), "the suggestion")
-    page.back.tap()
+    page.back.tapAtRest()
     expect(page.screen("logRun"), "the list again")
   }
 
   @MainActor
   func testARunWithNoDistanceIsLoggedAndLeavesTheList() {
     let page = openedLogARun("runsReady")
-    page.button(containing: "48 minutes 12 seconds").tap()
+    page.button(containing: "48 minutes 12 seconds").tapAtRest()
     expect(page.screen("runDistance"), "how far")
-    page.field("Distance (mi)").tap()
+    page.field("Distance (mi)").tapAtRest()
     page.field("Distance (mi)").typeText("5")
-    page.button("Next").tap()
+    page.button("Next").tapAtRest()
     expect(page.button("That's it"), "the suggestion")
-    page.button("That's it").tap()
-    page.button("A bit cold").tap()
-    page.button("Log it").tap()
-    page.button("Done").tap()
+    page.button("That's it").tapAtRest()
+    page.button("A bit cold").tapAtRest()
+    page.button("Log it").tapAtRest()
+    page.button("Done").tapAtRest()
     expect(page.screen("closet"), "the tab it came from")
-    page.button("Log a run").tap()
+    page.button("Log a run").tapAtRest()
     expect(page.button(containing: "6.2 miles"), "the list")
     XCTAssertFalse(page.button(containing: "48 minutes 12 seconds").exists, "the logged run")
   }
@@ -57,7 +57,7 @@ final class RunsScreenTests: XCTestCase {
     expect(page.text(containing: "No runs to log yet"), "why it is empty")
     expect(page.button("Open Settings"), "the way to check")
     keepScreenshot(of: page.app, "no runs yet, dark")
-    page.button("Close").tap()
+    page.button("Close").tapAtRest()
     expect(page.screen("closet"), "the tab it came from")
   }
 
@@ -78,10 +78,10 @@ final class RunsScreenTests: XCTestCase {
   @MainActor
   func testTheSystemsAuditPassesOnThePagesBeforeAppleAsks() throws {
     let page = openedLogARun("runsNotSetUp")
-    page.button("Set it up").tap()
+    page.button("Set it up").tapAtRest()
     expect(page.text(containing: "Your runs, from Apple Health"), "the page before Health's sheet")
     try page.app.audit(for: .screen)
-    page.button("Continue").tap()
+    page.button("Continue").tapAtRest()
     expect(page.text(containing: "Know when a run is ready"), "the page before notifications")
     try page.app.audit(for: .screen)
   }
@@ -95,7 +95,7 @@ final class RunsScreenTests: XCTestCase {
     for _ in 0 ..< 6 where !page.button("Set it up").isHittable {
       page.app.swipeUp()
     }
-    page.button("Set it up").tap()
+    page.button("Set it up").tapAtRest()
     expect(page.text(containing: "Your runs, from Apple Health"), "the page before Health's sheet")
     XCTAssertTrue(page.button("Continue").isHittable, "Continue")
     keepScreenshot(of: page.app, "before Apple Health's sheet, largest text")
@@ -110,7 +110,7 @@ private extension XCTestCase {
     size: String = "UICTContentSizeCategoryL"
   ) -> AppPage {
     let page = launchStubbed(scenario, on: "closet", theme, size: size)
-    page.button("Log a run").tap()
+    page.button("Log a run").tapAtRest()
     expect(page.screen("logRun"), "Log a run")
     return page
   }

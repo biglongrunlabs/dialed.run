@@ -195,7 +195,7 @@ construct a garment object outside it.
   an eslint rule rejects new ones. A write other runners can see, or one that
   trusts the address, takes `verifiedUserId()` instead (D-113): follow,
   Useful, report, email change, the Desk. Every server function and route
-  handler is classified in `test/architecture/verification-class.test.ts`, so
+  handler is classified in `test/architecture/verification-class.node.test.ts`, so
   a new one needs a row there — and choosing the class is a product call. When
   it is not obvious from "visible to others", ask.
 - **A component never imports a server function** — `functions.ts` pulls

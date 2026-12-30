@@ -27,7 +27,6 @@ The commands an agent works with (design 392). Each is a script in
 | `shot --set`                                 | three: light, dark, and light at the largest text size                                         |
 | `probe <steps.json>`                         | does a few steps in the app and takes a picture at each `check`                                |
 | `video start\|stop`, `video -- <command>…`   | a recording of it; seeded data only. Fails on one under a second long                          |
-| `share-waits [--check]`                      | gives the screen tests' short waits their shared limit, and lists the ones it leaves           |
 | `lane-env [show\|start\|stop]`               | the lane's values; starts and stops its local Worker and seed server                           |
 
 `test-hosted`, `test-screens` and `journeys` take:
@@ -59,20 +58,47 @@ minutes so, against about 30. Two such simulators on one of GitHub's Macs took
 
 ### Waits
 
-`UITests/Support/Waits.swift` has the five limits, and a test names one:
+`waitForExistence`, `waitForNonExistence` and `wait(for:toEqual:timeout:)` are
+our own in these tests, under XCTest's names (design 519): they look at once,
+where XCTest's rest for a second first. For anything else to become true, use
+`becomesTrue`. Tap with `tapAtRest()`, which waits until its target has stopped
+moving. Go to a tab with `choose()`, which also sees that the bar kept the press.
+
+A screen that has come does not mean the one before it has gone: a sheet is
+still sliding away. So after a change, never ask `exists` once of what should
+have left. Wait with `waitForNonExistence`. Read a place that is compared later,
+or dragged from, with `frameAtRest()`.
+
+`UITests/Support/Waits.swift` has the limits, and a test names one:
 
 - `.change`, 15 s, for what should come or go. It ends as soon as that is so.
 - `.hold`, 2 s, for what should stay. Use `expectToStay`, which first waits for
   it to be there.
 - `.session`, 5 s, for signing in and out, so that a slow one still fails.
 - `.homeScreen`, 60 s, for the Home Screen to take over, which is up to iOS.
+- `.browser`, 60 s, for Apple's browser to draw its own Close.
+- `.server`, 30 s, and `.serverWork`, 60 s, for what the local server answers in
+  a journey: the second is for the Call and for a photo it checks.
+- `.offer`, 5 s, for what iOS may offer and often does not. `.look`, 2 s, for
+  one look at something that is asked about again.
 - `.launch`, 60 s, for the first screen after a launch, and nothing else. Launch
   with `launchStubbed`, `launchSpecimen` or `launch(_:until:_:)`, which use it.
   The test log says how long each launch took. A first screen that takes over
   15 s is a warning there, which CI shows even when the test passes.
 
-After a merge that brings screen tests in, run `ios/scripts/share-waits` and
-read what it lists.
+A number in place of a name is a lint error (`ui-test-states-its-time`), and so
+is a drag that names no speed. Pinch with `pinch(to:lasting:)`: a machine that is
+slow does not take one of two frames for a pinch.
+
+### When the screen shows nothing
+
+A stubbed app and its test can tell each other, so that neither guesses
+(design 518). Both sides are in `UITests/Support/StubSignals.swift`:
+
+- `StubSignal.feedRead.expectation()`: the feed was read from its top. Make it
+  before what sets the read off, and wait for it after.
+- `StubOrder.websiteIsLate.give()` and `.websiteIsClear`: the test says when a
+  page's wait is over, once it has seen the page wait.
 
 ## Against the real Worker
 
@@ -175,7 +201,7 @@ It goes on by itself when one ends. Start a long run in the background.
 
 | `kind`       | other fields                                    |
 | ------------ | ----------------------------------------------- |
-| `audit`      | `type`, `description`, `label`, `id`, `shot`    |
+| `audit`      | `type`, `description`, `label`, `id`, `shot`, `places` |
 | `target`     | `type`, `id`, `label`, `width`, `height`        |
 | `transcript` | `diff`                                          |
 | `ax5`        | `id`, `maxX`, `width`                           |
@@ -186,14 +212,23 @@ them after every screen test and journey has run, and fails on a `ScreenID`
 with no visit unless `ios/UITests/a11y-coverage.json` lists it with a reason,
 and on a listed one that was visited, so the list only shrinks.
 
-An `audit` line also has `detail`, Apple's longer description. At the largest
-text size (`--size ax5`) the audit does not run; `ax5` lines and the
+An `audit` line also has `detail`, Apple's longer description. `places` says
+where the page was each time the issue was raised: which view, counted from 1,
+the text nearest the top edge with how far down the screen it starts, and each
+text that the clock, a bar or a button is over. The audit names no element for
+some issues, and then this is how to find them. At the largest text size
+(`--size ax5`) the audit does not run; `ax5` lines and the
 screenshots of every state are written instead, and the transcript is compared
 with the default size's.
 
 At that size the check first goes up to the top of the page, so a control the
 runner can scroll back to counts as reached. At the default size it starts where
 the test left the page, and does not look above that.
+
+A row that scrolls sideways is scrolled there too. A part of it past the
+screen's side is an `ax5` finding until it has been whole on the screen, and
+the run prints a `CLEARED` line for each that was. A row that is cut off and
+does not scroll, and a part wider than its row, stay findings.
 
 ## Checking a screen
 
@@ -222,6 +257,7 @@ label as an argument, and the design system's rules hold the traits.
 | text cut off by its frame           | the audit, `textClipped`               |
 | a font that ignores the text size   | the audit, `dynamicType`               |
 | a button under 44 points            | the target walk                        |
+| a row cut off at the screen's side  | the largest-size check, `ax5`          |
 | a symbol with only its own name     | nothing                                |
 | text that acts as a button          | nothing                                |
 | bold text that is not a heading     | nothing                                |

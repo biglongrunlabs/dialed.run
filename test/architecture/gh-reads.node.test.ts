@@ -31,6 +31,12 @@ const LOCAL = "a person runs it, and sees the error";
 const MERGE_ANSWER = "the job answers whether a PR may merge";
 
 const READS: Readonly<Record<string, OnFailure>> = {
+  "ci.yml: api repos/$REPO/actions/workflows/mutation.yml/runs": {
+    stops: "without the list it cannot tell which Mutation run to cancel",
+  },
+  "ci.yml: api repos/$REPO/actions/runs/$run": {
+    stops: "a run it could not cancel must not pass for one that finished",
+  },
   "dependabot-pr.yml: api repos/$REPO/compare/$CLASSIFIED_SHA...$1": {
     stops: "an unread comparison must not arm auto-merge",
   },

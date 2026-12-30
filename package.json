@@ -142,6 +142,9 @@
     "@vitest/browser": "^4.1.12",
     "@vitest/browser-playwright": "^4.1.12",
     "axe-core": "^4.14.1",
+    "board-babel": "npm:@babel/standalone@7.29.0",
+    "board-react": "npm:react@18.3.1",
+    "board-react-dom": "npm:react-dom@18.3.1",
     "canvas": "^3.2.4",
     "dependency-cruiser": "^18.9.0",
     "drizzle-kit": "^0.31.11",
@@ -188,6 +191,9 @@
     "npm": ">=11.19.0"
   },
   "overrides": {
+    "board-react-dom": {
+      "react": "$react"
+    },
     "@stryker-mutator/core": {
       "minimatch": "11.0.12"
     },

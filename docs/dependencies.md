@@ -167,6 +167,10 @@ dependency lists, so it needs the `owner-approved` label.
   vite-plus, whose `@vitest/browser-playwright` peer conflicts with ours;
   this points it at our own copy. Neither oxlint nor vite-plus is
   installed.
+- `board-react-dom` › `react`: the design boards' ReactDOM 18, a test-only
+  package (design 517), peers on React 18 and the app is on 19. This points
+  the peer at the app's copy, which nothing loads through it: a board loads
+  the package's one built file.
 
 ## Setup (owner, once)
 
