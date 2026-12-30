@@ -3,15 +3,10 @@ import XCTest
 /// What is drawn on the screen, read from a picture of it.
 extension AppPage {
   /// Waits for the page to be in the theme asked for: the first screens after
-  /// a switch are still in the old one. It looks at the edge of the page, where
-  /// there is only its ground.
+  /// a switch are still in the old one.
   func isDrawn(in theme: XCUIDevice.Appearance) -> Bool {
     becomesTrue {
-      let image = app.screenshot().image
-      // The second byte is a color's in every order a pixel is kept in, and a
-      // ground is near enough to gray for one color to say how light it is.
-      let light = pixel(of: image, at: CGPoint(x: 4, y: image.size.height / 2))?[1]
-      return light.map { ($0 < 128) == (theme == .dark) } ?? false
+      RunOptions.appearance(of: app.screenshot().image) == (theme == .dark ? "dark" : "light")
     }
   }
 

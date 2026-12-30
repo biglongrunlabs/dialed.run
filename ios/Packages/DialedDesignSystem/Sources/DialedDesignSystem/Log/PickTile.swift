@@ -36,14 +36,15 @@ public struct PickTile: View {
         Text(verbatim: name)
           .lettered(TypeStep.small, .ink)
           .multilineTextAlignment(.leading)
-          .lineLimit(2) // a11y: the whole name is its label
           .frame(width: side, alignment: .leading)
       }
       .contentShape(.rect)
     }
     .buttonStyle(.plain)
     .flips(with: isPicked)
-    // The name is cut to two lines only as it is drawn.
+    // The hatch's lines run on past what is clipped, and VoiceOver would count
+    // them as part of the tile, over the one beside it.
+    .contentShape(.accessibility, .rect)
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(name)
     .accessibilityAddTraits(isPicked ? [.isButton, .isToggle, .isSelected] : [.isButton, .isToggle])
