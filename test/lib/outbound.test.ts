@@ -164,7 +164,9 @@ describe("the door refusing", () => {
           outboundFetch(settings, "weather"),
           "https://a.example",
         ),
-      ).toBeInstanceOf(TypeError);
+      ).toStrictEqual(
+        new TypeError(`${OUTBOUND_REFUSED}: weather asked for a.example`),
+      );
       expect(global).not.toHaveBeenCalled();
     },
   );
