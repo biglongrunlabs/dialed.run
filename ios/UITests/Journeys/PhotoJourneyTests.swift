@@ -20,7 +20,7 @@ final class PhotoJourneyTests: XCTestCase {
     let page = try await form()
     page.button("Choose from Library").tap()
     let photo = page.firstLibraryPhoto
-    XCTAssertTrue(photo.waitForExistence(timeout: 30), "the library")
+    XCTAssertTrue(photo.waitForExistence(timeout: .server), "the library")
     // Apple draws the picker in another process, where XCTest finds a photo but
     // never calls it hittable. So the tap goes to where the photo is.
     photo.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
@@ -36,7 +36,7 @@ final class PhotoJourneyTests: XCTestCase {
     useThePhoto(page)
     page.button("Add to closet").tap()
     XCTAssertTrue(
-      page.text(containing: "Garment saved, photo didn't.").waitForExistence(timeout: 60),
+      page.text(containing: "Garment saved, photo didn't.").waitForExistence(timeout: .serverWork),
       "the piece is saved"
     )
     page.button("Try again").tap()
@@ -54,17 +54,17 @@ final class PhotoJourneyTests: XCTestCase {
     app.launchArguments += ["-FakeCamera", "photo", "-dialed.blurFaces", "on"] + arguments
     try app.launch(as: account)
     let page = AppPage(app: app)
-    XCTAssertTrue(page.screen("feed").waitForExistence(timeout: 30), "the feed, where the app opens")
+    XCTAssertTrue(page.screen("feed").waitForExistence(timeout: .server), "the feed, where the app opens")
     page.tab("Closet").tap()
-    XCTAssertTrue(page.piece("Cotton tee").waitForExistence(timeout: 30), "the closet")
+    XCTAssertTrue(page.piece("Cotton tee").waitForExistence(timeout: .server), "the closet")
     page.button("Add a piece").tap()
     page.field("Paste a product link").tap()
     app.typeText(link)
     page.button("Continue").tap()
     let name = page.field("Model / name, From link")
-    XCTAssertTrue(name.waitForExistence(timeout: 20), "the form")
+    XCTAssertTrue(name.waitForExistence(timeout: .server), "the form")
     let filled = expectation(for: NSPredicate(format: "value == %@", "Merino half-zip"), evaluatedWith: name)
-    await fulfillment(of: [filled], timeout: 30)
+    await fulfillment(of: [filled], timeout: .server)
     page.button("Add a photo").tap()
     XCTAssertTrue(page.button("Take Photo").waitForExistence(timeout: .change), "the menu")
     return page
@@ -80,9 +80,9 @@ final class PhotoJourneyTests: XCTestCase {
   @MainActor
   private func useThePhoto(_ page: AppPage) {
     let use = page.button("Use this photo")
-    XCTAssertTrue(use.waitForExistence(timeout: 30), "check the blur")
+    XCTAssertTrue(use.waitForExistence(timeout: .server), "check the blur")
     XCTAssertTrue(
-      page.text(containing: "Tap the photo or a cell").waitForExistence(timeout: 30),
+      page.text(containing: "Tap the photo or a cell").waitForExistence(timeout: .server),
       "the look for faces"
     )
     use.tap()
@@ -92,11 +92,11 @@ final class PhotoJourneyTests: XCTestCase {
   @MainActor
   private func openThePiece(_ page: AppPage) {
     let piece = page.piece("Harrier Merino half-zip")
-    XCTAssertTrue(piece.waitForExistence(timeout: 60), "the piece in the closet")
+    XCTAssertTrue(piece.waitForExistence(timeout: .serverWork), "the piece in the closet")
     piece.tap()
     XCTAssertTrue(page.screen("pieceDetail").waitForExistence(timeout: .change), "its page")
     XCTAssertTrue(
-      page.image("Photo 1 of 1").waitForExistence(timeout: 30), "its photo, from the server"
+      page.image("Photo 1 of 1").waitForExistence(timeout: .server), "its photo, from the server"
     )
     keepScreenshot(of: page.app, "a piece with its photo")
   }

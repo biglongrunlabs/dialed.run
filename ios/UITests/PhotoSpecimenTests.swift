@@ -46,13 +46,11 @@ final class PhotoSpecimenTests: XCTestCase {
     // starts there is no part of the pinch.
     let photo = page.shownPhoto("Photo 1 of 3")
     XCTAssertTrue(photo.waitForExistence(timeout: .change), "the photo, loaded")
-    photo.pinch(withScale: 3, velocity: 3)
+    photo.pinch(to: 3, lasting: 1)
     page.window.swipeDown()
     expectToStay(page.button("Close"), "the zoomed photo's Close")
     keepScreenshot(of: page.app, "a zoomed photo, pulled down")
-    // A pinch lasts its scale over its velocity, so a second, as above. At -3 it
-    // was two frames, which a slow Mac did not take for a pinch.
-    photo.pinch(withScale: 0.1, velocity: -0.1)
+    photo.pinch(to: 0.1, lasting: 1)
     page.window.swipeDown()
     XCTAssertTrue(page.button("Close").waitForNonExistence(timeout: .change))
   }

@@ -1228,6 +1228,88 @@
       "reason": "Owner, 2026-12-21 (#1918, design 375): the Swift import rules, approved as drafted. The auditor flags every line of a new rules file; these lines add boundaries and loosen none."
     },
     {
+      "key": "ios/ast-grep/rules/ui-test-states-its-time.yml|tool-config-escape|id: ui-test-states-its-time",
+      "reason": "Owner, 2026-12-29 (#2434): the rule that a screen test says how long a pinch lasts, how fast a drag goes and which named limit a wait uses. A new rule, which loosens nothing."
+    },
+    {
+      "key": "ios/ast-grep/rules/ui-test-states-its-time.yml|tool-config-escape|language: swift",
+      "reason": "Owner, 2026-12-29 (#2434): the rule that a screen test says how long a pinch lasts, how fast a drag goes and which named limit a wait uses. A new rule, which loosens nothing."
+    },
+    {
+      "key": "ios/ast-grep/rules/ui-test-states-its-time.yml|tool-config-escape|severity: error",
+      "reason": "Owner, 2026-12-29 (#2434): the rule that a screen test says how long a pinch lasts, how fast a drag goes and which named limit a wait uses. A new rule, which loosens nothing."
+    },
+    {
+      "key": "ios/ast-grep/rules/ui-test-states-its-time.yml|tool-config-escape|message: Use pinch(to:lasting:), give a drag withVelocity, and wait for a limit named in Waits.swift.",
+      "reason": "Owner, 2026-12-29 (#2434): the rule that a screen test says how long a pinch lasts, how fast a drag goes and which named limit a wait uses. A new rule, which loosens nothing."
+    },
+    {
+      "key": "ios/ast-grep/rules/ui-test-states-its-time.yml|tool-config-escape|files:",
+      "reason": "Owner, 2026-12-29 (#2434): the rule that a screen test says how long a pinch lasts, how fast a drag goes and which named limit a wait uses. A new rule, which loosens nothing."
+    },
+    {
+      "key": "ios/ast-grep/rules/ui-test-states-its-time.yml|tool-config-escape|- UITests/**/*.swift",
+      "reason": "Owner, 2026-12-29 (#2434): the rule that a screen test says how long a pinch lasts, how fast a drag goes and which named limit a wait uses. A new rule, which loosens nothing."
+    },
+    {
+      "key": "ios/ast-grep/rules/ui-test-states-its-time.yml|tool-config-escape|ignores:",
+      "reason": "Owner, 2026-12-29 (#2434): the rule that a screen test says how long a pinch lasts, how fast a drag goes and which named limit a wait uses. A new rule, which loosens nothing."
+    },
+    {
+      "key": "ios/ast-grep/rules/ui-test-states-its-time.yml|tool-config-escape|- UITests/Support/Pinch.swift",
+      "reason": "Owner, 2026-12-29 (#2434): the rule that a screen test says how long a pinch lasts, how fast a drag goes and which named limit a wait uses. A new rule, which loosens nothing."
+    },
+    {
+      "key": "ios/ast-grep/rules/ui-test-states-its-time.yml|tool-config-escape|rule:",
+      "reason": "Owner, 2026-12-29 (#2434): the rule that a screen test says how long a pinch lasts, how fast a drag goes and which named limit a wait uses. A new rule, which loosens nothing."
+    },
+    {
+      "key": "ios/ast-grep/rules/ui-test-states-its-time.yml|tool-config-escape|any:",
+      "count": 2,
+      "reason": "Owner, 2026-12-29 (#2434): the rule that a screen test says how long a pinch lasts, how fast a drag goes and which named limit a wait uses. A new rule, which loosens nothing."
+    },
+    {
+      "key": "ios/ast-grep/rules/ui-test-states-its-time.yml|tool-config-escape|- pattern: '$VIEW.pinch(withScale: $SCALE, velocity: $SPEED)'",
+      "reason": "Owner, 2026-12-29 (#2434): the rule that a screen test says how long a pinch lasts, how fast a drag goes and which named limit a wait uses. A new rule, which loosens nothing."
+    },
+    {
+      "key": "ios/ast-grep/rules/ui-test-states-its-time.yml|tool-config-escape|- pattern: '$VIEW.press(forDuration: $TIME, thenDragTo: $PLACE)'",
+      "reason": "Owner, 2026-12-29 (#2434): the rule that a screen test says how long a pinch lasts, how fast a drag goes and which named limit a wait uses. A new rule, which loosens nothing."
+    },
+    {
+      "key": "ios/ast-grep/rules/ui-test-states-its-time.yml|tool-config-escape|- kind: value_argument",
+      "reason": "Owner, 2026-12-29 (#2434): the rule that a screen test says how long a pinch lasts, how fast a drag goes and which named limit a wait uses. A new rule, which loosens nothing."
+    },
+    {
+      "key": "ios/ast-grep/rules/ui-test-states-its-time.yml|tool-config-escape|all:",
+      "reason": "Owner, 2026-12-29 (#2434): the rule that a screen test says how long a pinch lasts, how fast a drag goes and which named limit a wait uses. A new rule, which loosens nothing."
+    },
+    {
+      "key": "ios/ast-grep/rules/ui-test-states-its-time.yml|tool-config-escape|- has:",
+      "count": 2,
+      "reason": "Owner, 2026-12-29 (#2434): the rule that a screen test says how long a pinch lasts, how fast a drag goes and which named limit a wait uses. A new rule, which loosens nothing."
+    },
+    {
+      "key": "ios/ast-grep/rules/ui-test-states-its-time.yml|tool-config-escape|field: name",
+      "reason": "Owner, 2026-12-29 (#2434): the rule that a screen test says how long a pinch lasts, how fast a drag goes and which named limit a wait uses. A new rule, which loosens nothing."
+    },
+    {
+      "key": "ios/ast-grep/rules/ui-test-states-its-time.yml|tool-config-escape|regex: ^timeout$",
+      "reason": "Owner, 2026-12-29 (#2434): the rule that a screen test says how long a pinch lasts, how fast a drag goes and which named limit a wait uses. A new rule, which loosens nothing."
+    },
+    {
+      "key": "ios/ast-grep/rules/ui-test-states-its-time.yml|tool-config-escape|field: value",
+      "reason": "Owner, 2026-12-29 (#2434): the rule that a screen test says how long a pinch lasts, how fast a drag goes and which named limit a wait uses. A new rule, which loosens nothing."
+    },
+    {
+      "key": "ios/ast-grep/rules/ui-test-states-its-time.yml|tool-config-escape|- kind: integer_literal",
+      "reason": "Owner, 2026-12-29 (#2434): the rule that a screen test says how long a pinch lasts, how fast a drag goes and which named limit a wait uses. A new rule, which loosens nothing."
+    },
+    {
+      "key": "ios/ast-grep/rules/ui-test-states-its-time.yml|tool-config-escape|- kind: real_literal",
+      "reason": "Owner, 2026-12-29 (#2434): the rule that a screen test says how long a pinch lasts, how fast a drag goes and which named limit a wait uses. A new rule, which loosens nothing."
+    },
+    {
       "key": "ios/sgconfig.yml|tool-config-escape|ruleDirs:",
       "reason": "Owner, 2026-12-21 (#1918, design 375): points ast-grep at the repo's own Swift rules. A new file, which loosens nothing."
     },
