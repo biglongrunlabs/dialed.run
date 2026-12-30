@@ -16,6 +16,9 @@ import { codeOnly, isInstrumented, repoPath } from "./source-text";
  * The one exception is the health check, whose job is to prove each
  * primary answers: a replica answering would hide exactly the outage it
  * exists to report.
+ *
+ * Read as text: it runs in the Workers project, which can't load the
+ * compiler. A binding taken out of `env` by a pattern is not seen.
  */
 const ALLOWED = new Set([
   "src/env/d1.ts",

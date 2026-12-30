@@ -10,6 +10,8 @@ import { repoPath } from "./source-text";
  * rhyme from a clone someone would rather not fix. The convention is
  * `// fallow-ignore-next-line <kind> -- <reason>`; `fallow suppressions`
  * lists them all, and this keeps every entry in that list reviewable.
+ *
+ * Read as text: the directive is a comment.
  */
 
 const sources: Record<string, string> = import.meta.glob(
