@@ -23,6 +23,10 @@ struct ScreenReading {
   private var overflows: [String: (element: ScreenElement, window: CGRect)] = [:]
   /// Each control, and whether its middle was ever on screen.
   private var reached: [String: Bool] = [:]
+  /// How many views were read, and where the page was each time an issue was
+  /// raised: the audit names no element for some, and then this is all there is.
+  private var views = 0
+  private var places: [AuditIssue: [String]] = [:]
   /// The rows that scroll sideways, which hold what is in them.
   private var rows: [String: SidewaysRow] = [:]
 
@@ -123,6 +127,11 @@ struct ScreenReading {
     self.hidden.formUnion(hidden)
     self.measured += measured.filter { !self.measured.contains($0) }
     let open = OpenPart(of: root)
+    views += 1
+    let place = "view \(views), \(open.place(of: view))"
+    for issue in now + hidden + behind {
+      places[issue, default: []].append(place)
+    }
     let low = Set((now + hidden).filter { $0.type == "contrast" }.map { Self.key($0.label, $0.id) })
     for element in view.all where !element.label.isEmpty && !open.hides(element.frame, label: element.label) {
       let key = Self.key(element.label, element.id)
@@ -170,6 +179,12 @@ struct ScreenReading {
   var issues: [AuditIssue] {
     raised + (clearedBehind.isEmpty ? behind : [])
       + hidden.subtracting(cleared).sorted { ($0.label ?? "") < ($1.label ?? "") }
+  }
+
+  /// Where the page was each time the issue was raised, or nil for one that no
+  /// view raised.
+  func places(of issue: AuditIssue) -> [String]? {
+    places[issue]
   }
 
   /// The low contrast that does not count. `checkScreen` prints each.
@@ -236,14 +251,18 @@ struct OpenPart {
   private let bottom: Double
   /// Log a run where it is a bar: it is over the page, and nothing is over it.
   private let logRun: ScreenElement?
+  /// The bars, with what is in them, and Close: none of them is under anything.
+  private let over: [ScreenElement]
 
   /// With a sheet open there is nothing over what it holds.
   init(of root: ScreenElement) {
     let window = root.frame
+    let close = root.top.all.filter { $0.type == .button && $0.label == "Close" }.flatMap(\.all)
     guard root.top.id != "sheet" else {
       top = root.top.frame.minY
       bottom = root.top.frame.maxY
       logRun = nil
+      over = close
       return
     }
     let bars = root.all.filter { [.navigationBar, .tabBar].contains($0.type) && !$0.frame.isEmpty }
@@ -256,7 +275,28 @@ struct OpenPart {
       low.contains { abs(button.frame.maxY - $0.frame.minY) < 24 }
     }
     logRun = onTheBar.first
+    over = bars.flatMap(\.all) + onTheBar + close
     bottom = (low + onTheBar).map { Double($0.frame.minY) }.min() ?? window.maxY
+  }
+
+  /// How far the page is scrolled, by the text nearest the top edge and how far
+  /// down the screen it starts, and each text that an edge, a bar, the clock or
+  /// a button is partly or wholly over.
+  func place(of view: ScreenElement) -> String {
+    let texts = view.all.dropFirst().filter { !$0.label.isEmpty && !$0.frame.isEmpty && !over.contains($0) }
+    guard let first = texts.filter({ $0.frame.maxY > top }).min(by: { $0.frame.maxY < $1.frame.maxY }) else {
+      return "no text"
+    }
+    let buttons = view.all.filter { $0.type == .button && !$0.frame.isEmpty }.map { (frame: $0.frame, parts: $0.all) }
+    let covered = texts.filter { text in
+      text.frame.intersects(view.frame) && (hides(text.frame) || buttons.contains { button in
+        // What holds the button, or is in it, is not under it.
+        button.frame.insetBy(dx: 1, dy: 1).intersects(text.frame)
+          && !button.parts.contains(text) && !text.frame.contains(button.frame)
+      })
+    }
+    let names = covered.map { "\"\($0.label)\"" }.joined(separator: ", ")
+    return "\"\(first.label)\" at \(Int(first.frame.minY.rounded()))" + (names.isEmpty ? "" : ", covered: \(names)")
   }
 
   func hides(_ frame: CGRect?, label: String? = nil) -> Bool {

@@ -169,7 +169,7 @@ It goes on by itself when one ends. Start a long run in the background.
 
 | `kind`       | other fields                                    |
 | ------------ | ----------------------------------------------- |
-| `audit`      | `type`, `description`, `label`, `id`, `shot`    |
+| `audit`      | `type`, `description`, `label`, `id`, `shot`, `places` |
 | `target`     | `type`, `id`, `label`, `width`, `height`        |
 | `transcript` | `diff`                                          |
 | `ax5`        | `id`, `maxX`, `width`                           |
@@ -180,8 +180,12 @@ them after every screen test and journey has run, and fails on a `ScreenID`
 with no visit unless `ios/UITests/a11y-coverage.json` lists it with a reason,
 and on a listed one that was visited, so the list only shrinks.
 
-An `audit` line also has `detail`, Apple's longer description. At the largest
-text size (`--size ax5`) the audit does not run; `ax5` lines and the
+An `audit` line also has `detail`, Apple's longer description. `places` says
+where the page was each time the issue was raised: which view, counted from 1,
+the text nearest the top edge with how far down the screen it starts, and each
+text that the clock, a bar or a button is over. The audit names no element for
+some issues, and then this is how to find them. At the largest text size
+(`--size ax5`) the audit does not run; `ax5` lines and the
 screenshots of every state are written instead, and the transcript is compared
 with the default size's.
 

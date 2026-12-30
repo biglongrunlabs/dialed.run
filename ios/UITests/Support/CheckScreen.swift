@@ -70,7 +70,8 @@ extension XCTestCase {
     found += (isLargest ? [] : baseline.unmatched(issues, screen: screen, state: state)).map { issue in
       Finding(
         kind: .audit, screen: screen, state: state, type: issue.type, description: issue.description,
-        detail: issue.detail, id: issue.id, label: issue.label, shot: shot.path
+        detail: issue.detail, id: issue.id, label: issue.label, shot: shot.path,
+        places: reading.places(of: issue)
       )
     }
     found += reading.tooSmall.map { element in
