@@ -31,9 +31,11 @@ final class FeedJourneyTests: XCTestCase {
     app.swipeDown(velocity: .fast)
     app.swipeDown()
     XCTAssertTrue(latest.waitForExistence(timeout: .server), "the run, read again")
-    XCTAssertFalse(page.button("Try again").exists, "a read that failed")
+    // The run is still there from the first read, so its being there says
+    // nothing of the second. One that fails says so a moment later.
+    XCTAssertFalse(page.button("Try again").waitForExistence(timeout: .hold), "a read that failed")
 
-    latest.tap()
+    latest.tapAtRest()
     XCTAssertTrue(page.heading("\(name)’s run").waitForExistence(timeout: .server), "the run's page")
     XCTAssertTrue(page.text(containing: "Trail tee").waitForExistence(timeout: .change), "what they wore")
     keepScreenshot(of: app, "one run, from the server")

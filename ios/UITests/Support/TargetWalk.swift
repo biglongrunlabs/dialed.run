@@ -8,6 +8,9 @@ enum TargetWalk {
   /// In a sheet at half height, which iOS draws smaller than it is laid out
   /// (docs/design-deltas/round-73.md, the owner's answers of 2026-12-28).
   static let smallestAtHalfHeight = 42.0
+  /// The one named exception: Apple's own search field on the kit picker's
+  /// category page, which iOS draws this tall (owner, 2026-12-29).
+  static let applesSearchField = 38.0
   /// A frame of 43.67 is 44 drawn on a 3x screen.
   private static let slack = 0.5
 
@@ -20,7 +23,14 @@ enum TargetWalk {
   static func tooSmall(in root: ScreenElement) -> [ScreenElement] {
     let page = root.top
     let least = isAtHalfHeight(page, in: root) ? smallestAtHalfHeight : smallest
+    let isCategory = page.all.contains { $0.id == "screen.kitCategory" }
     return walk(page, inside: [], window: page.frame, least: least)
+      .filter { !(isCategory && isApplesSearchField($0)) }
+  }
+
+  private static func isApplesSearchField(_ element: ScreenElement) -> Bool {
+    element.type == .searchField && element.label == "Search"
+      && element.frame.width >= smallest && element.frame.height >= applesSearchField - slack
   }
 
   /// Only a sheet that can be resized has the handle, and only below full

@@ -180,15 +180,20 @@ export function isNameOf(
  * a namespace is no way round it: the name is still written once.
  */
 export function wordsIn(file: ts.SourceFile): string[] {
-  return pickNodes(file, (node) =>
-    ts.isIdentifier(node) ||
+  return pickNodes(file, wordAt);
+}
+
+/**
+The name or text a node is, for `wordsIn`; undefined for any other node.
+*/
+export function wordAt(node: ts.Node): string | undefined {
+  return ts.isIdentifier(node) ||
     ts.isStringLiteralLike(node) ||
     ts.isTemplateHead(node) ||
     ts.isTemplateMiddleOrTemplateTail(node) ||
     ts.isRegularExpressionLiteral(node)
-      ? node.text
-      : undefined,
-  );
+    ? node.text
+    : undefined;
 }
 
 /**

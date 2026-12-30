@@ -55,13 +55,13 @@ final class PieceScreenTests: XCTestCase {
   func testRemoveAsksFirst() {
     let page = open("Patagonia Houdini Jacket", in: "closetFull")
     expect(page.button("Replace"), "Replace")
-    page.button("Remove").tap()
+    page.button("Remove").tapAtRest()
     expect(page.text(containing: "It comes off this piece. This can't be undone."), "the cost")
     keepScreenshot(of: page.app, "remove this photo")
-    page.button("Keep it").tap()
+    page.button("Keep it").tapAtRest()
     expect(page.button("Remove"), "the page")
-    page.button("Remove").tap()
-    page.button("Remove photo").tap()
+    page.button("Remove").tapAtRest()
+    page.button("Remove photo").tapAtRest()
     XCTAssertTrue(page.button("Keep it").waitForNonExistence(timeout: .change), "the sheet closed")
   }
 
@@ -69,17 +69,17 @@ final class PieceScreenTests: XCTestCase {
   func testAPhotoPutOnSinceIsShownAndNotRemoved() {
     let page = open("Patagonia Houdini Jacket", in: "photoReplaced")
     expect(page.text(containing: "Being checked"), "the photo that was there")
-    page.button("Remove").tap()
-    page.button("Remove photo").tap()
+    page.button("Remove").tapAtRest()
+    page.button("Remove photo").tapAtRest()
     XCTAssertTrue(page.button("Keep it").waitForNonExistence(timeout: .change), "the sheet closed")
     XCTAssertTrue(
       page.text(containing: "Being checked").waitForNonExistence(timeout: .change), "the newer photo"
     )
     keepScreenshot(of: page.app, "the newer photo")
-    page.button("Remove").tap()
+    page.button("Remove").tapAtRest()
     expect(page.button("Keep it"), "it asks again")
     XCTAssertFalse(page.text(containing: "Our end failed.").exists)
-    page.button("Remove photo").tap()
+    page.button("Remove photo").tapAtRest()
     expect(page.button("Add a photo"), "the newer photo is off")
   }
 
@@ -99,7 +99,7 @@ final class PieceScreenTests: XCTestCase {
     let tile = page.piece(piece)
     // At the largest text size the later tiles are not there until scrolled to.
     XCTAssertTrue(page.reach(tile), piece)
-    tile.tap()
+    tile.tapAtRest()
     expect(page.screen("pieceDetail"), "the piece's page")
     return page
   }

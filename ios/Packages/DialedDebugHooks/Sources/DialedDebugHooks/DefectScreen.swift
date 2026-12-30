@@ -16,6 +16,8 @@
     case tappableText = "tappable-text"
     case fakeHeading = "fake-heading"
     case patternedGround = "patterned-ground"
+    case sidewaysRow = "sideways-row"
+    case cutOffRow = "cut-off-row"
 
     init?(scenario: String) {
       let prefix = "a11y-defects."
@@ -87,7 +89,25 @@
           }
         }
         .clipped()
+      case .sidewaysRow:
+        row
+      case .cutOffRow:
+        row.scrollDisabled(true)
       }
+    }
+
+    /// Six tiles, of which about two fit.
+    private var row: some View {
+      ScrollView(.horizontal) {
+        HStack(spacing: 16) {
+          ForEach(1 ..< 7) { tile in
+            Button {} label: {
+              Text(verbatim: "Tile \(tile)").font(.body).frame(width: 150, height: 80)
+            }
+          }
+        }
+      }
+      .scrollIndicators(.hidden)
     }
   }
 #endif

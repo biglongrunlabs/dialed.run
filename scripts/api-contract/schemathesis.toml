@@ -6,6 +6,12 @@
 # Every upload is sent under a key of its own (`hooks.py` says why).
 hooks = "scripts/api-contract/hooks.py"
 
+# An operation that answers 429 to nine requests in ten was not tested, so
+# the run fails rather than pass without it (#2319). The app here
+# limits neither credential (`src/modules/api/rate-limit.ts`).
+[warnings]
+fail-on = ["rate_limited"]
+
 [auth.openapi.apiToken]
 bearer = "${API_CONTRACT_TOKEN}"
 
