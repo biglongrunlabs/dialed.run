@@ -10,6 +10,8 @@
 import { ESLint } from "eslint";
 import { beforeAll, describe, expect, it } from "vitest";
 
+import { WRAPPINGS } from "./wrappings";
+
 import { MIN_REASON } from "../../eslint/opt-out";
 
 const eslint = new ESLint({
@@ -211,6 +213,20 @@ await Promise.allSettled(["e", "f"].map((id) => db.delete(notifications).where(e
   ])("passes a write %s", async (_what, body) => {
     expect(await idsIn(body)).toStrictEqual([]);
   });
+
+  it.each(WRAPPINGS)(
+    "passes a write by its key, its WHERE or its column written %s (#2440)",
+    async (_how, wrap) => {
+      const where = wrap(`eq(outfitEntries.id, "e")`, "SQL");
+      const column = wrap("outfitEntries.id", "typeof outfitEntries.id");
+      const body = `
+import type { SQL } from "drizzle-orm";
+const byKey = db.update(outfitEntries).set({ caption: "x" }).where(${where});
+await db.batch([byKey, notice]);
+await db.batch([db.delete(outfitEntries).where(eq(${column}, "e")), notice]);`;
+      expect(await idsIn(body)).toStrictEqual([]);
+    },
+  );
 
   it("does not take a partial unique index for a key", async () => {
     // `product_corrections_waiting` is unique on (user, product, field)

@@ -11,6 +11,7 @@ import { ESLint } from "eslint";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { DATES } from "../../eslint/run-zone";
+import { WRAPPINGS } from "./wrappings";
 
 const eslint = new ESLint({
   ruleFilter: ({ ruleId }) => ruleId === "dialed/run-zone",
@@ -145,6 +146,20 @@ export const copied: Pick<Conditions, "timeZone"> = {
     expect(await hitsIn(body)).toStrictEqual([]);
   });
 
+  it.each(WRAPPINGS)(
+    "reads it written %s as it reads it bare: at the door, copied, and in a label (#2440)",
+    async (_how, wrap) => {
+      const zone = wrap("reading.timeZone", "string | undefined");
+      const body = `
+export const z = runZoneOf(${zone}, homeZone);
+export const copy: Pick<Conditions, "timeZone"> = { timeZone: ${zone} };
+export const day = dayLabel(at, ${zone});`;
+      expect(await hitsIn(body)).toStrictEqual([
+        { id: "observedRead", line: 4 },
+      ]);
+    },
+  );
+
   it("fails a copy into a zone that is not the observed one", async () => {
     const body = `
 export const home: { timeZone: string | undefined } = {
@@ -232,6 +247,18 @@ export const b = runZoneOf(conditions?.timeZone, null);`;
       { id: "noRunner", line: 3 },
     ]);
   });
+
+  it.each(WRAPPINGS)(
+    "fails undefined for the runner written %s (#2440)",
+    async (_how, wrap) => {
+      const nothing = wrap("undefined", "undefined");
+      expect(
+        await hitsIn(
+          `export const z = runZoneOf(conditions?.timeZone, ${nothing});`,
+        ),
+      ).toStrictEqual([{ id: "noRunner", line: 1 }]);
+    },
+  );
 
   it("passes nothing for the observed zone, where there is none to read", async () => {
     expect(

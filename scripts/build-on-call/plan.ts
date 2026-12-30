@@ -12,10 +12,10 @@
  */
 import ts from "typescript";
 
-import { unwrap, unwrapUp } from "../../eslint/typed";
+import { unwrapUp } from "../../eslint/typed";
 
 import { isBoundAt } from "./bindings";
-import { moduleScopeSites } from "./scope";
+import { moduleScopeSites, unwrapToCast } from "./scope";
 import {
   isModuleConst,
   roleOf,
@@ -101,7 +101,7 @@ function isReserved(name: string): boolean {
 }
 
 function isFunctionValue(expression: ts.Expression): boolean {
-  const at = unwrap(expression);
+  const at = unwrapToCast(expression);
   return ts.isArrowFunction(at) || ts.isFunctionExpression(at);
 }
 
@@ -276,7 +276,7 @@ function isPrimitive(type: ts.Type): boolean {
  * anything, so they count as `g`.
  */
 function regexFlags(initializer: ts.Expression): string | undefined {
-  const at = unwrap(initializer);
+  const at = unwrapToCast(initializer);
   if (ts.isRegularExpressionLiteral(at)) {
     return at.text.slice(at.text.lastIndexOf("/") + 1);
   }
