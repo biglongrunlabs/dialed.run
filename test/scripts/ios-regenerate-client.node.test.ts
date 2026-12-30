@@ -34,6 +34,22 @@ function commitClient(machine: Machine, files: Record<string, string>): void {
     machine.write(`repo/${GENERATED}/${name}`, text);
 }
 
+function machineWithClient(): Machine {
+  const machine = machineWithContract();
+  commitClient(machine, { "Client.swift": "old" });
+  return machine;
+}
+
+function builds(machine: Machine): number {
+  return machine.calls().filter((call) => call.startsWith("swift build"))
+    .length;
+}
+
+function readIfThere(machine: Machine, file: string): string {
+  const full = path.join(machine.directory, file);
+  return existsSync(full) ? readFileSync(full, "utf8") : "";
+}
+
 function regenerate(machine: Machine, ...args: string[]) {
   const run = machine.script(machine.repo, "regenerate-client", ...args);
   // The RESULT line ends with the time taken and the run's folder.
@@ -150,6 +166,56 @@ describe("regenerate-client", () => {
     expect(run.lines.join("\n")).toContain(message);
     const kept = path.join(machine.repo, GENERATED, "Client.swift");
     expect(readFileSync(kept, "utf8")).toBe("old");
+  });
+
+  it("says why a download failed, after its warnings about the shared cache (#2508)", () => {
+    const machine = machineWithContract();
+    const warnings = ["a", "b", "c", "d", "e"].map(
+      (name) =>
+        `warning: '${name}': skipping cache due to an error: Failed to clone repository`,
+    );
+    machine.write(
+      "generator.log",
+      [...warnings, "error: Could not resolve host: github.com\n"].join("\n"),
+    );
+    machine.write("generator.exit", "1");
+    expect(regenerate(machine).lines).toContain(
+      "error: Could not resolve host: github.com",
+    );
+  });
+
+  describe("the generator it built", () => {
+    const TOOL = "repo/ios/Tools/OpenAPIGenerator";
+
+    it("is kept, so the next run downloads and builds nothing", () => {
+      const machine = machineWithClient();
+      regenerate(machine);
+      // A build would fail now, as it does with no network.
+      machine.write("generator.exit", "1");
+      expect(regenerate(machine).status).toBe(0);
+      expect(builds(machine)).toBe(1);
+    });
+
+    it.each([
+      `${TOOL}/Package.resolved`,
+      `${TOOL}/Package.swift`,
+      "repo/ios/toolchain.env",
+    ])("is built again when %s changes", (file) => {
+      const machine = machineWithClient();
+      regenerate(machine);
+      machine.write(file, `${readIfThere(machine, file)}# raised\n`);
+      expect(regenerate(machine).status).toBe(0);
+      expect(builds(machine)).toBe(2);
+    });
+
+    it("is not kept when the build fails", () => {
+      const machine = machineWithClient();
+      machine.write("generator.exit", "1");
+      regenerate(machine);
+      machine.write("generator.exit", "0");
+      expect(regenerate(machine).status).toBe(0);
+      expect(builds(machine)).toBe(2);
+    });
   });
 
   it("does not empty the client when the generator wrote nothing", () => {
