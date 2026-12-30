@@ -56,7 +56,7 @@
         "ios/Packages/Dependencies/**",
         "ios/Packages/**/Generated/**"
       ],
-      "importCounts": { "rules": 6, "names": 32 },
+      "importCounts": { "rules": 7, "names": 36 },
       "debugTargets": ["DialedDebugHooks"]
     }
   ],
@@ -996,8 +996,8 @@
       "reason": "Owner, 2026-12-22 (#1940, design 396): the ten third-party Swift packages the API client and its generator need, at exact versions (D-259). The auditor flags every new line of a stacks block."
     },
     {
-      "key": "guardrails.config.json|tool-config-escape|\"importCounts\": { \"rules\": 6, \"names\": 32 },",
-      "reason": "Owner, 2026-12-21 (#1918, design 375): the Swift stack beside the TypeScript one, approved as drafted. The auditor flags every new line of a stacks block; the web stack's scope loses only ios/, and the packages outside the mutation bar are the ones 04-swift-gates.md exempts."
+      "key": "guardrails.config.json|tool-config-escape|\"importCounts\": { \"rules\": 7, \"names\": 36 },",
+      "reason": "Owner, 2026-12-23 (#1962, design 424): the counts of the Swift import rules with the one rule added for HealthKit in DialedDebugHooks."
     },
     {
       "key": "guardrails.config.json|tool-config-escape|\"debugTargets\": [\"DialedDebugHooks\"]",
@@ -1091,7 +1091,7 @@
     {
       "key": "ios/guardrails-imports.json|tool-config-escape|{",
       "reason": "Owner, 2026-12-21 (#1918, design 375): the Swift import rules, approved as drafted. The auditor flags every line of a new rules file; these lines add boundaries and loosen none.",
-      "count": 3
+      "count": 4
     },
     {
       "key": "ios/guardrails-imports.json|tool-config-escape|\"layers\": {",
@@ -1146,13 +1146,29 @@
       "reason": "Owner, 2026-12-21 (#1918, design 375): the Swift import rules, approved as drafted. The auditor flags every line of a new rules file; these lines add boundaries and loosen none."
     },
     {
-      "key": "ios/guardrails-imports.json|tool-config-escape|\"debug\": [\"DialedDebugHooks*\"]",
-      "reason": "Owner, 2026-12-21 (#1918, design 375): the Swift import rules, approved as drafted. The auditor flags every line of a new rules file; these lines add boundaries and loosen none."
+      "key": "ios/guardrails-imports.json|tool-config-escape|\"debug\": [\"DialedDebugHooks*\"],",
+      "reason": "Owner, 2026-12-23 (#1962, design 424): HealthKit alone may also be imported by DialedDebugHooks, the debug-only package, which saves made-up runs on a simulator. The other Apple frameworks stay in DialedAdapters."
+    },
+    {
+      "key": "ios/guardrails-imports.json|tool-config-escape|\"health\": [\"DialedAdapters*\", \"DialedDebugHooks*\"]",
+      "reason": "Owner, 2026-12-23 (#1962, design 424): HealthKit alone may also be imported by DialedDebugHooks, the debug-only package, which saves made-up runs on a simulator. The other Apple frameworks stay in DialedAdapters."
+    },
+    {
+      "key": "ios/guardrails-imports.json|tool-config-escape|\"name\": \"healthkit-only-in-adapters-and-debug\",",
+      "reason": "Owner, 2026-12-23 (#1962, design 424): HealthKit alone may also be imported by DialedDebugHooks, the debug-only package, which saves made-up runs on a simulator. The other Apple frameworks stay in DialedAdapters."
+    },
+    {
+      "key": "ios/guardrails-imports.json|tool-config-escape|\"from\": \"!health\",",
+      "reason": "Owner, 2026-12-23 (#1962, design 424): HealthKit alone may also be imported by DialedDebugHooks, the debug-only package, which saves made-up runs on a simulator. The other Apple frameworks stay in DialedAdapters."
+    },
+    {
+      "key": "ios/guardrails-imports.json|tool-config-escape|\"modules\": [\"HealthKit\"]",
+      "reason": "Owner, 2026-12-23 (#1962, design 424): HealthKit alone may also be imported by DialedDebugHooks, the debug-only package, which saves made-up runs on a simulator. The other Apple frameworks stay in DialedAdapters."
     },
     {
       "key": "ios/guardrails-imports.json|tool-config-escape|},",
       "reason": "Owner, 2026-12-21 (#1918, design 375): the Swift import rules, approved as drafted. The auditor flags every line of a new rules file; these lines add boundaries and loosen none.",
-      "count": 3
+      "count": 4
     },
     {
       "key": "ios/guardrails-imports.json|tool-config-escape|\"forbidden\": [",
@@ -1184,10 +1200,6 @@
     },
     {
       "key": "ios/guardrails-imports.json|tool-config-escape|\"modules\": [",
-      "reason": "Owner, 2026-12-21 (#1918, design 375): the Swift import rules, approved as drafted. The auditor flags every line of a new rules file; these lines add boundaries and loosen none."
-    },
-    {
-      "key": "ios/guardrails-imports.json|tool-config-escape|\"HealthKit\",",
       "reason": "Owner, 2026-12-21 (#1918, design 375): the Swift import rules, approved as drafted. The auditor flags every line of a new rules file; these lines add boundaries and loosen none."
     },
     {

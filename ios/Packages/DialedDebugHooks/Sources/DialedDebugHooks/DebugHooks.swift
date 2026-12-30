@@ -31,7 +31,9 @@
         apiBaseURL: environment["API_BASE_URL"].flatMap { URL(string: $0) },
         stubScenario: environment["DIALED_STUB_SCENARIO"].flatMap(StubScenario.init),
         defect: environment["DIALED_STUB_SCENARIO"].flatMap(A11yDefect.init(scenario:)),
+        harness: environment["DIALED_STUB_SCENARIO"].flatMap(SystemHarness.init(scenario:)),
         specimen: environment["DIALED_SPECIMEN"].flatMap(Specimen.init),
+        healthSeed: environment["DIALED_SEED_HEALTH"].flatMap(HealthSeed.init),
         isMotionReduced: arguments.contains("-reduceMotion"),
         testSession: environment["DIALED_TEST_SESSION"],
         cameraFixture: value(after: "-FakeCamera", in: arguments).flatMap { StubCamera.Fixture($0) },
@@ -51,8 +53,12 @@
     public let stubScenario: StubScenario?
     /// The harness's own screen to show in place of the app, and its defect.
     public let defect: A11yDefect?
+    /// The screen that asks iOS itself, to show in place of the app.
+    let harness: SystemHarness?
     /// The specimen to show in place of the app.
     public let specimen: Specimen?
+    /// The workouts to save to Apple Health once the app is on screen.
+    public let healthSeed: HealthSeed?
     /// Whether the app moves as if Reduce Motion is on.
     public let isMotionReduced: Bool
     /// A bearer token a journey starts signed in with. It is held in memory

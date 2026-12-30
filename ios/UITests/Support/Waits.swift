@@ -20,6 +20,9 @@ extension TimeInterval {
   /// starts with the first page a run opens: on CI it has taken 30 seconds,
   /// with its sheet open and blank.
   static let browser: TimeInterval = 60
+  /// For a sheet or an alert of iOS's own, such as Apple Health's. Another
+  /// program draws it.
+  static let system: TimeInterval = 60
   /// For an answer from the local server that a journey runs against, and what
   /// it changes on screen.
   static let server: TimeInterval = 30

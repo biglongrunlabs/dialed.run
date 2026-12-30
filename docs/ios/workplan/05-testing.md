@@ -99,7 +99,7 @@ The rule: **test-only code is never compiled into a Release app and never bundle
 | `DIALED_STUB_SCENARIO`         | env  | the stub API client with a named `StubScenario`              |
 | `-reduceMotion`                | arg  | motion as if Reduce Motion is on (`simctl ui` cannot set it) |
 | `-forceAppearance light\|dark` | arg  | colour-scheme override                                       |
-| `-seedHealth <scenario>`       | arg  | writes the named workouts after authorisation                |
+| `DIALED_SEED_HEALTH`           | env  | saves the named made-up run to Apple Health (design 424)     |
 | `-fakeCamera <fixture>`        | arg  | a fixture photo in place of the camera, or `denied`          |
 | `-disableAnimations`           | arg  | no transaction animations, to shorten settle                 |
 
