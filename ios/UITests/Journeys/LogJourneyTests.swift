@@ -31,7 +31,7 @@ final class LogJourneyTests: XCTestCase {
     XCTAssertTrue(page.button("Done").waitForExistence(timeout: 30), "Noted")
     keepScreenshot(of: page.app, "noted, from the server")
     page.button("Done").tap()
-    XCTAssertTrue(page.screen("closet").waitForExistence(timeout: 20), "where it came from")
+    XCTAssertTrue(page.screen("feed").waitForExistence(timeout: 20), "the tab under it")
   }
 
   /// The kit landed, and the runner has changed who sees it since. That is

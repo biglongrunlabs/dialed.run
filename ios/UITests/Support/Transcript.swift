@@ -10,17 +10,30 @@ struct Transcript: Equatable {
     lines = Self.merged(lines, Self.lines(of: viewport))
   }
 
-  /// One line an element. The app itself, scroll bars, and a container that
-  /// says nothing are left out.
+  /// One line an element. The app itself, scroll bars, a container that says
+  /// nothing, and two parts iOS puts in by itself are left out.
   static func lines(of root: ScreenElement) -> [String] {
     root.all.dropFirst().filter { element in
       if element.type == .scrollBar || element.label.contains("scroll bar") {
+        return false
+      }
+      if isApplesOwn(element) {
         return false
       }
       return ScreenElement.interactive[element.type] != nil
         || !(element.label + element.value + element.placeholder + element.id).isEmpty
     }
     .map(\.line)
+  }
+
+  /// The dimming behind a cover, and a toolbar nobody named. They move, or come
+  /// and go, from run to run. One of ours has another name, and stays.
+  private static func isApplesOwn(_ element: ScreenElement) -> Bool {
+    switch element.type {
+    case .image: element.id == "AdditionalDimmingOverlay" && element.label.isEmpty
+    case .toolbar: element.id == "Toolbar" && element.label == "Toolbar"
+    default: false
+    }
   }
 
   /// The shortest list that holds both in their own order.

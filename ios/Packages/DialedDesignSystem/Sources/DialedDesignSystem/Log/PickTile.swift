@@ -61,13 +61,13 @@ public struct PickTile: View {
       Hatched().overlay {
         // Muted is under 4.5 to 1 here, and the word has plain ground behind
         // it: on the hatching, Apple's audit misreads its contrast.
-        Text(verbatim: kind)
-          .textCase(.uppercase)
+        Text(verbatim: kind.uppercased())
           .lettered(TypeStep.small, .ink)
+          .accessibilityLabel(kind)
           .multilineTextAlignment(.center)
           .minimumScaleFactor(0.6)
-          .background(.role(.photo))
           .padding(Space.step1)
+          .background(.role(.photo))
       }
     }
   }

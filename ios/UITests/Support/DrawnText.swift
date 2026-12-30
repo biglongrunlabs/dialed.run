@@ -21,6 +21,19 @@ struct DrawnText {
     func isLike(_ other: Pixel) -> Bool {
       zip([red, green, blue], [other.red, other.green, other.blue]).allSatisfy { abs(Int($0) - Int($1)) <= 6 }
     }
+
+    /// Whether this is `ground` with some of `ink` over it, as the soft edge of
+    /// a stroke is.
+    func isBlend(of ground: Pixel, and ink: Pixel) -> Bool {
+      let parts = { (pixel: Pixel) in [pixel.red, pixel.green, pixel.blue].map(Double.init) }
+      let step = zip(parts(ink), parts(ground)).map { $0 - $1 }
+      let away = zip(parts(self), parts(ground)).map { $0 - $1 }
+      let length = step.reduce(0) { $0 + $1 * $1 }
+      guard length > 0 else { return false }
+      let share = zip(away, step).reduce(0) { $0 + $1.0 * $1.1 } / length
+      return (-0.03 ... 1.03).contains(share)
+        && zip(away, step).allSatisfy { abs($0 - share * $1) <= 6 }
+    }
   }
 
   /// Under this it is the ground: glass lets what is behind it through at up to
@@ -33,6 +46,7 @@ struct DrawnText {
   private let scale: Double
   /// Each pixel's contrast with the colour most of the place is drawn in.
   private let contrasts: [Double]
+  private let groundColor: Pixel
 
   /// `frame` is in points, on a picture `scale` pixels to the point. Nil where
   /// the frame is not wholly in the picture.
@@ -50,7 +64,9 @@ struct DrawnText {
     self.scale = scale
     pixels = read
     let counts = Dictionary(read.map { ($0, 1) }, uniquingKeysWith: +)
-    guard let most = counts.max(by: { $0.value < $1.value })?.key.luminance else { return nil }
+    guard let color = counts.max(by: { $0.value < $1.value })?.key else { return nil }
+    groundColor = color
+    let most = color.luminance
     let known = counts.keys.reduce(into: [Pixel: Double]()) { list, pixel in
       let other = pixel.luminance
       list[pixel] = (max(most, other) + 0.05) / (min(most, other) + 0.05)
@@ -160,20 +176,40 @@ struct DrawnText {
       let top = rows.min(), let bottom = rows.max(), let left = columns.min(), let right = columns.max()
     else { return false }
     let strokes = Set(text)
-    let reach = Int(scale)
+    let inked = inked(like: text)
     var stray = 0
     for row in max(top - margin, 0) ... min(bottom + margin, height - 1) {
       for column in max(left - margin, 0) ... min(right + margin, width - 1) {
         let place = row * width + column
         guard contrasts[place] >= Self.ground, !strokes.contains(place) else { continue }
         guard !outside.contains(place) else { return false }
-        let isAnEdge = (max(row - reach, 0) ... min(row + reach, height - 1)).contains { near in
-          (max(column - reach, 0) ... min(column + reach, width - 1)).contains { strokes.contains(near * width + $0) }
-        }
-        stray += isAnEdge ? 0 : 1
+        stray += isNear(place, strokes) || isThin(place, inked) ? 0 : 1
       }
     }
     return Double(stray) < Double(text.count) * 0.05
+  }
+
+  /// Within a point of one of them.
+  private func isNear(_ place: Int, _ others: Set<Int>) -> Bool {
+    let reach = Int(scale)
+    let (row, column) = (place / width, place % width)
+    return (max(row - reach, 0) ... min(row + reach, height - 1)).contains { near in
+      (max(column - reach, 0) ... min(column + reach, width - 1)).contains { others.contains(near * width + $0) }
+    }
+  }
+
+  /// Part of a stroke too thin to have a solid middle, as the bars of a small
+  /// "TEE" are: the text's own colour, or its soft edge beside it.
+  private func isThin(_ place: Int, _ inked: Set<Int>) -> Bool {
+    guard let ink = inked.first.map({ pixels[$0] }) else { return false }
+    return pixels[place].isBlend(of: groundColor, and: ink) && isNear(place, inked)
+  }
+
+  /// Every pixel in the text's colour. None where the text has more than one,
+  /// so a pale word is never taken for the edge of a dark one.
+  private func inked(like text: [Int]) -> Set<Int> {
+    guard let ink = text.first.map({ pixels[$0] }), text.allSatisfy({ pixels[$0].isLike(ink) }) else { return [] }
+    return Set(pixels.indices.filter { pixels[$0].isLike(ink) })
   }
 
   /// Where a mark no wider than 20 points starts, past a gap of 12 or more at

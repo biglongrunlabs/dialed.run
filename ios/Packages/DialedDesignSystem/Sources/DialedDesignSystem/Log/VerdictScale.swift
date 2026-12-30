@@ -40,8 +40,8 @@ private struct VerdictCell: View {
     Button(action: choose) {
       HStack(spacing: Space.step1 / 2) {
         bracket("[")
-        Text(verbatim: verdict.label)
-          .textCase(.uppercase)
+        Text(verbatim: verdict.label.uppercased())
+          .accessibilityLabel(verdict.label)
           .frame(maxWidth: .infinity)
         bracket("]")
       }
@@ -68,8 +68,14 @@ private struct VerdictCell: View {
     RoundedRectangle(cornerRadius: Radius.card)
   }
 
+  /// It keeps its place while it is hidden, so the word doesn't move.
+  @ViewBuilder
   private func bracket(_ side: String) -> some View {
-    Text(verbatim: side).opacity(isPicked ? 1 : 0)
+    if isPicked {
+      Text(verbatim: side)
+    } else {
+      Text(verbatim: side).hidden()
+    }
   }
 
   /// A test holds every verdict's hue to a role, so ink is never drawn.

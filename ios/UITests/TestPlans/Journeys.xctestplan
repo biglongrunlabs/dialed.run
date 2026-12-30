@@ -47,6 +47,8 @@
         "RunsScreenTests",
         "SignInScreenTests",
         "TabsScreenTests",
+        "ThinTextTests",
+        "TranscriptRuleTests",
         "TypeSpecimenTests"
       ],
       "target": {
