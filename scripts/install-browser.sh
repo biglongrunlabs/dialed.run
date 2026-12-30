@@ -14,7 +14,8 @@
 set -eu
 browser=${1:?usage: scripts/install-browser.sh chromium|webkit}
 mirrors=${APT_MIRRORS:-/etc/apt/apt-mirrors.txt}
-# Seconds. A good mirror takes under 40 for the largest set, WebKit's 199 MB.
+# Seconds. The largest set, WebKit's 199 MB, usually takes under 15 and has
+# taken 59. The rest of a step's 10 minutes is for the install, under 30.
 first_limit=${FIRST_LIMIT:-90}
 second_limit=300
 
@@ -60,7 +61,7 @@ drop_first_mirror() {
 if ! attempt 1 "$first_limit"; then
   drop_first_mirror
   attempt 2 "$second_limit" || {
-    echo "::error::$browser's Ubuntu packages did not download in two attempts, so no test ran. The Ubuntu mirrors are slow or down: re-run the job."
+    echo "::error::$browser's Ubuntu packages did not download in two attempts, so no test ran. Slow mirrors run out of time: re-run the job. Any other failure is apt's own, above."
     exit 1
   }
 fi
