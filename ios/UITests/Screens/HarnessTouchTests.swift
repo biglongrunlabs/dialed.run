@@ -71,7 +71,7 @@ final class HarnessTouchTests: XCTestCase {
     )
   }
 
-  func testALostDragWithTheKeyboardUpIsMadeOnceMore() {
+  func testALostDragWithTheKeyboardUpIsMadeOnceMore() throws {
     let ours = TouchRecord.current
     // The presses that open the keyboard are real ones, and not in our record.
     TouchRecord.current = ofTheRun
@@ -80,7 +80,7 @@ final class HarnessTouchTests: XCTestCase {
     XCTAssertTrue(page.takesKeyboard(page.field("Email")))
     TouchRecord.current = ours
     var made = 0
-    page.app.move("a pull down") {
+    try page.app.move("a pull down", from: page.app.settled(withKeyboard: true)) {
       made += 1
       write(made == 1 ? Self.lostSwipe : Self.healthy)
     }

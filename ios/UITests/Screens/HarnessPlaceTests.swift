@@ -58,9 +58,13 @@ final class HarnessPlaceTests: XCTestCase {
       let bar = ScreenElement(type: .tabBar, frame: CGRect(x: 0, y: 720, width: 400, height: 80), children: [tab])
       return self.page([tile("Whole", 100, 200), tile("Tee", 520, 240), tile("Tall", 420, 700), bar])
     }
+    var below = ScreenReading()
+    below.add(stop(500), issues: [])
+    XCTAssertEqual(below.whole.unseen, 1, "Whole, which ends above the screen")
     var reading = ScreenReading()
     reading.add(stop(0), issues: [])
     reading.add(stop(500), issues: [])
+    XCTAssertEqual(reading.whole.unseen, 0)
     XCTAssertEqual(reading.whole.never.map(\.element.label), ["Tall", "Tee"])
     XCTAssertEqual(reading.whole.never.map(\.seen), [558, 200])
     reading.add(stop(400), issues: [])

@@ -282,7 +282,7 @@ struct OpenPart {
       low.contains { abs(button.frame.maxY - $0.frame.minY) < 24 }
     }
     logRun = onTheBar.first
-    over = bars.flatMap(\.all) + onTheBar + close
+    over = (bars + onTheBar).flatMap(\.all) + close
     bottom = (low + onTheBar).map { Double($0.frame.minY) }.min() ?? window.maxY
   }
 

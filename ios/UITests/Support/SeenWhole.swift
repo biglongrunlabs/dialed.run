@@ -26,8 +26,14 @@ struct SeenWhole {
     }
   }
 
-  /// What no stop showed all of, by name.
+  /// What was only ever in the open in part, by name.
   var never: [Part] {
-    parts.filter { !$0.value.isWhole }.sorted { $0.key < $1.key }.map(\.value)
+    parts.filter { $0.value.seen > 0 && !$0.value.isWhole }.sorted { $0.key < $1.key }.map(\.value)
+  }
+
+  /// How many were not in the open at all. At the usual text size a page is read
+  /// from where the test left it, so what is above that is not looked at.
+  var unseen: Int {
+    parts.count { $0.value.seen <= 0 }
   }
 }

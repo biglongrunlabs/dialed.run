@@ -66,6 +66,9 @@ extension XCTestCase {
 
     let baseline = try AuditBaseline.read(uiTests.appending(path: "a11y-audit-baseline.json"))
     printCleared(in: reading, "\(screen)/\(state)", isLargest: isLargest)
+    if reading.whole.unseen > 0 {
+      print("NEVER SEEN \(screen)/\(state): \(reading.whole.unseen) parts, as when it is read from further down")
+    }
     for part in reading.whole.never {
       // No failure: it was read, in pieces.
       print("""
