@@ -34,9 +34,30 @@ CI prints this in the job's summary. A local run prints it when a test failed.
 
 ## Repeating it
 
-A second change: the tests read the same file while they run, through
-`TEST_RUNNER_DIALED_TOUCH_LOG`, and repeat a lost tap or swipe once. The rules
-are in its own section when it is built.
+The tests read the same file while they run (`TEST_RUNNER_DIALED_TOUCH_LOG`),
+and `touch(_:)` in `UITests/Support/LostTouch.swift` makes a lost touch once
+more. Measured, a line is in the file within 4 ms, so a healthy touch waits for
+nothing.
+
+| the record says          | then                                                      |
+| ------------------------ | --------------------------------------------------------- |
+| it arrived               | on with the test                                          |
+| it was lost              | a warning in the log, and the touch is made once more     |
+| that one was lost too    | the test fails and names both                             |
+| nothing that can be read | a warning, once, and no touch is repeated in that process |
+
+- **It is this very touch.** Only what was written since just before it counts,
+  and only once its touchscreen has gone.
+- **A swipe or a drag** needs the page to be as it was. What was refused is its
+  movement, but the finger did land and stayed as long as the swipe took, which
+  can open something. If anything on screen differs, the test fails and says why.
+- **A long press is never repeated**, for the same reason: it may have worked.
+- **A scroll that goes on until something is in view** is left alone. A lost one
+  costs it a turn.
+
+The two to care about most fail in silence today. A page is looked at until a
+drag moves nothing, so a lost drag ends the look early. And a test that swipes
+and then sees that nothing changed passes when the swipe was lost.
 
 ## Rejected
 

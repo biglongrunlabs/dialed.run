@@ -132,6 +132,7 @@ run_plan() {
   export TEST_RUNNER_DIALED_CHECKS_DIR="$RUN_DIR/checks"
   # The simulator's own lines about its touches, which it can lose (design 522).
   : >"$RUN_DIR/touches.ndjson"
+  export TEST_RUNNER_DIALED_TOUCH_LOG="$RUN_DIR/touches.ndjson"
   "$IOS_DIR/scripts/touch-log" keep "$SIM_UDID" "$RUN_DIR/touches.ndjson" 2>/dev/null 9>&- &
   touches=$!
   # It outlives this script otherwise, when the run is stopped.

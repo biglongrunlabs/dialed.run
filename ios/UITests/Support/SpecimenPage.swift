@@ -94,10 +94,12 @@ struct SpecimenPage {
   /// Drags the page by an element on it, and stops there: no flick.
   func drag(_ element: XCUIElement, by height: CGFloat) {
     let start = element.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-    start.press(
-      forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: height)),
-      withVelocity: .slow, thenHoldForDuration: 0.3
-    )
+    app.move("a drag of the page") {
+      start.press(
+        forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: height)),
+        withVelocity: .slow, thenHoldForDuration: 0.3
+      )
+    }
   }
 
   /// Drags a sheet down by its heading, as a hand would to close it: slowly,
@@ -106,9 +108,11 @@ struct SpecimenPage {
     let top = app.staticTexts[heading].firstMatch.coordinate(
       withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)
     )
-    top.press(
-      forDuration: 0.05, thenDragTo: top.withOffset(CGVector(dx: 0, dy: 500)),
-      withVelocity: speed, thenHoldForDuration: 0
-    )
+    app.move("a drag of the sheet") {
+      top.press(
+        forDuration: 0.05, thenDragTo: top.withOffset(CGVector(dx: 0, dy: 500)),
+        withVelocity: speed, thenHoldForDuration: 0
+      )
+    }
   }
 }

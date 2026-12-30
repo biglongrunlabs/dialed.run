@@ -63,6 +63,13 @@ final class HarnessScreenTests: XCTestCase {
     let cleared = Set(scrolls.clearedSideways.map(\.label))
     XCTAssertTrue(cleared.isSuperset(of: names.dropFirst(2)), "\(cleared)")
 
+    // Too tall to be whole at any of the page's own stops.
+    let tall = try reading(of: "tall-row", isLargest: true)
+    XCTAssertEqual(tall.pastTheEdge.map(\.element.label), [])
+    XCTAssertTrue(Set(tall.clearedSideways.map(\.label)).isSuperset(of: names.dropFirst(2)))
+    XCTAssertEqual(tall.neverReached, [], "each button before the row and after it was on screen")
+    XCTAssertEqual(tall.transcript.lines.last, "button, After iiiiiiii", "the page is read to its end")
+
     let cutOff = try reading(of: "cut-off-row", isLargest: true)
     let past = Set(cutOff.pastTheEdge.map(\.element.label))
     XCTAssertTrue(past.isSuperset(of: names.dropFirst(2)), "\(past)")

@@ -32,6 +32,7 @@
         "HarnessPlaceTests",
         "HarnessRuleTests",
         "HarnessScreenTests",
+        "HarnessTouchTests",
         "HarnessWaitTests",
         "IconSpecimenTests",
         "MotionSpecimenTests",

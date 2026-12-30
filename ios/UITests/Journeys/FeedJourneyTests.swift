@@ -22,14 +22,14 @@ final class FeedJourneyTests: XCTestCase {
     let name = latest.label.prefix { $0 != "," }
     keepScreenshot(of: app, "the feed, from the server")
 
-    app.swipeUp()
+    app.move("a swipe up") { app.swipeUp() }
     let earlier = posts.matching(NSPredicate(format: "NOT label BEGINSWITH %@", String(name)))
       .firstMatch
     XCTAssertTrue(earlier.waitForExistence(timeout: .change), "the run shared first")
     keepScreenshot(of: app, "the feed, further down")
 
-    app.swipeDown(velocity: .fast)
-    app.swipeDown()
+    app.move("a flick down") { app.swipeDown(velocity: .fast) }
+    app.move("a pull down") { app.swipeDown() }
     XCTAssertTrue(latest.waitForExistence(timeout: .server), "the run, read again")
     // The run is still there from the first read, so its being there says
     // nothing of the second. One that fails says so a moment later.
