@@ -368,6 +368,11 @@ extension XCTestCase {
 }
 
 extension AppPage {
+  /// Every text that says just this, in view or not.
+  func texts(_ words: String) -> [XCUIElement] {
+    app.staticTexts.matching(identifier: words).allElementsBoundByIndex
+  }
+
   /// Whether typing goes to it, or does before long.
   func takesKeyboard(_ element: XCUIElement) -> Bool {
     becomesTrue { NSPredicate(format: "hasKeyboardFocus == true").evaluate(with: element) }
