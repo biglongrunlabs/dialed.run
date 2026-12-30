@@ -83,8 +83,11 @@ A test that asks for a real site fails at once with the site's name.
   listens on (`playwright.config.ts`), and the same fixture fails the test
   whose page asked. Not `context.route`, which slows every page load.
 - **The first full run found one more**: each design board asks Google Fonts
-  for a stylesheet. It is answered empty, since a board is drawn in the
-  app's own faces.
+  for a stylesheet. The app's faces were added to the board after it, under
+  the same names, but Google's are declared a weight at a time and the
+  browser drew most text in those. It is answered empty now, so board and
+  app are drawn in the same files. What the specs compare did not move:
+  the text, its order and rows, and the weight, size and colour declared.
 - **The `ui` and `node` projects** refuse as the `worker` project does. A
   `node` test may still ask a server it started on this machine.
 - **Links a runner pastes** keep their own check, which runs before the
