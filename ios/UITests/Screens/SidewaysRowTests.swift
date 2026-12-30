@@ -50,6 +50,16 @@ final class SidewaysRowTests: XCTestCase {
     XCTAssertEqual(reading.pastTheEdge.map(\.element.label), ["Wide"])
   }
 
+  func testHowFarThePageGoesToShowARowWhole() {
+    // The clock ends at 62, and the screen at 800.
+    let open = OpenPart(of: element(.application, children: []))
+    let way = { (top: Double, height: Double) in open.way(to: CGRect(x: 0, y: top, width: 400, height: height)) }
+    XCTAssertEqual(way(200, 500), 0)
+    XCTAssertEqual(way(400, 500), 108, "up, for what is cut off below")
+    XCTAssertEqual(way(-20, 500), -90, "down, for what is cut off above")
+    XCTAssertNil(way(100, 730), "never, for what is taller than the open part")
+  }
+
   private func element(_ type: XCUIElement.ElementType, children: [ScreenElement]) -> ScreenElement {
     ScreenElement(type: type, frame: CGRect(x: 0, y: 0, width: 400, height: 800), children: children)
   }

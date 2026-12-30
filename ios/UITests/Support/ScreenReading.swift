@@ -57,7 +57,7 @@ struct ScreenReading {
     try app.eachViewport(of: screen, fromTheTop: isLargest) { view in
       guard !isLargest else {
         add(view, issues: [])
-        return try lookAlongTheRows(of: view, in: app)
+        return try lookAlongTheRows(of: view, in: app, screen: screen)
       }
       // Before the audit, which moves the page.
       let picture = app.screenshot().image
@@ -81,12 +81,16 @@ struct ScreenReading {
   /// Scrolls each row that has something past the side, once, where no bar is
   /// over it.
   @MainActor
-  private mutating func lookAlongTheRows(of root: ScreenElement, in app: XCUIApplication) throws {
-    let open = OpenPart(of: root)
-    for row in SidewaysRow.split(root.top).rows where !open.hides(row.frame) {
+  private mutating func lookAlongTheRows(
+    of root: ScreenElement, in app: XCUIApplication, screen: String
+  ) throws {
+    for row in SidewaysRow.split(root.top).rows {
       let key = SidewaysRow.key(row)
       guard var found = rows[key], !found.isLookedAlong, !found.pastTheEdge.isEmpty else { continue }
-      try app.lookAlong(&found)
+      try app.withInTheOpen(row, of: root, screen: screen) { row, root in
+        found.look(row, in: root)
+        try app.lookAlong(&found)
+      }
       rows[key] = found
     }
   }
@@ -297,6 +301,17 @@ struct OpenPart {
     }
     let names = covered.map { "\"\($0.label)\"" }.joined(separator: ", ")
     return "\"\(first.label)\" at \(Int(first.frame.minY.rounded()))" + (names.isEmpty ? "" : ", covered: \(names)")
+  }
+
+  /// How far up the page has to go for all of this to be in the open: less than
+  /// nothing is down, and nil is never, for what is taller than the open part.
+  func way(to frame: CGRect) -> Double? {
+    let spare = 8.0
+    guard frame.height + 2 * spare <= bottom - top else { return nil }
+    if frame.maxY > bottom {
+      return frame.maxY - bottom + spare
+    }
+    return frame.minY < top ? frame.minY - top - spare : 0
   }
 
   func hides(_ frame: CGRect?, label: String? = nil) -> Bool {

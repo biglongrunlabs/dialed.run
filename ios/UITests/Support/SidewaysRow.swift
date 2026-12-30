@@ -161,6 +161,40 @@ extension XCUIApplication {
     guard abs(row.offset) < 24 else { throw ScreenCheckError.rowStayed }
   }
 
+  /// Shows the row whole, for as long as `look` takes, and puts the page back.
+  /// A tall row may be partly under a bar at every stop of `eachViewport`. One
+  /// that the next stop shows is left to it, and one that is taller than the
+  /// open part of the screen is never looked at.
+  func withInTheOpen(
+    _ row: ScreenElement, of root: ScreenElement, screen: String,
+    _ look: (_ row: ScreenElement, _ root: ScreenElement) throws -> Void
+  ) throws {
+    guard var way = OpenPart(of: root).way(to: row.frame) else { return }
+    guard way != 0 else { return try look(row, root) }
+    guard let scroller = scroller(of: screen) else { return }
+    let height = scroller.frame.height
+    // A drag falls a few points short.
+    let next = [0, 20].map { row.frame.offsetBy(dx: 0, dy: $0 - height * Self.step) }
+    guard way < 0 || !next.allSatisfy({ OpenPart(of: root).way(to: $0) == 0 }) else { return }
+    var (now, view) = (row, root)
+    for _ in 0 ..< 4 where way != 0 {
+      scroller.drag(up: way, of: height)
+      view = try settled()
+      guard let same = SidewaysRow.split(view.top).rows.first(where: {
+        SidewaysRow.key($0) == SidewaysRow.key(row)
+      }), abs(same.frame.minY - now.frame.minY) >= 1 else { break }
+      now = same
+      way = OpenPart(of: view).way(to: now.frame) ?? 0
+    }
+    if !OpenPart(of: view).hides(now.frame) {
+      try look(now, view)
+    }
+    let back = now.frame.minY - row.frame.minY
+    guard abs(back) >= 1 else { return }
+    scroller.drag(up: back, of: height)
+    _ = try settled()
+  }
+
   /// Whether the row went anywhere.
   private func drag(_ row: inout SidewaysRow, by way: Double) throws -> Bool {
     let frame = row.frame
@@ -178,5 +212,16 @@ extension XCUIApplication {
       abs(other.frame.minY - frame.minY) < 1 && abs(other.frame.minX - frame.minX) < 1
     }
     return now.map { row.hasMoved(to: $0, in: root) } ?? false
+  }
+}
+
+@MainActor
+private extension XCUIElement {
+  /// Moves what it scrolls up by so many points, or down for less than nothing.
+  func drag(up way: Double, of height: Double) {
+    // The first points of a drag only tell it from a tap.
+    let travel = way < 0 ? min(way - 10, -20) : max(way + 10, 20)
+    let part = min(max(travel / height, -XCUIApplication.step), XCUIApplication.step)
+    drag(from: 0.5 + part / 2, to: 0.5 - part / 2)
   }
 }

@@ -32,6 +32,9 @@ extension XCUIApplication {
     return types.map { root.descendants(matching: $0).firstMatch }.first { $0.exists }
   }
 
+  /// How far apart the stops of `eachViewport` are, in heights of what scrolls.
+  static let step = 0.6
+
   /// Visits a settled screen one viewport at a time, from where it is to its
   /// end, and puts it back. Lazy rows exist only while they are on screen. With
   /// a sheet open it is the sheet that is scrolled: the page under it is out of
@@ -96,7 +99,7 @@ private extension ScreenElement {
 }
 
 @MainActor
-private extension XCUIElement {
+extension XCUIElement {
   /// A slow drag that ends still, so nothing glides on after it.
   func drag(from start: Double, to end: Double) {
     // Near the edge, where a drag starts on no control.

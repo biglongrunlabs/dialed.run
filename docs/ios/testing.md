@@ -228,7 +228,8 @@ the test left the page, and does not look above that.
 A row that scrolls sideways is scrolled there too. A part of it past the
 screen's side is an `ax5` finding until it has been whole on the screen, and
 the run prints a `CLEARED` line for each that was. A row that is cut off and
-does not scroll, and a part wider than its row, stay findings.
+does not scroll, and a part wider than its row, stay findings. So does a row
+that is taller than the part of the screen no bar is over: it is never whole.
 
 ## Checking a screen
 
