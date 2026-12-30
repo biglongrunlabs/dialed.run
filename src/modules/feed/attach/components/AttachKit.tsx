@@ -139,7 +139,8 @@ interface AttachKitProps {
   */
   context: AttachContext;
   /**
-   * For the rail's This run card, and the Garmin credit (D2-12).
+   * For the rail's This run card, the Garmin credit (D2-12), and what to
+   * say of a run with no conditions here.
    */
   run: {
     startedAt: number;
@@ -150,6 +151,10 @@ interface AttachKitProps {
      * runner's home zone, as the run summary resolves it.
      */
     clockZone: string | undefined;
+    /**
+    The weather could not be read, so "no weather" may not be true (#2498).
+    */
+    isWeatherUnread: boolean;
   };
   /**
    * The category A2b has pushed to at the desk (Round 54 · 164.3), from
@@ -542,7 +547,12 @@ function AttachKitScreen(props: Readonly<AttachKitProps>): JSX.Element {
   useSuggestionSaid(
     suggestion,
     (found) =>
-      suggestionSaid(found, { conditions: context.conditions, units, names }),
+      suggestionSaid(found, {
+        conditions: context.conditions,
+        isWeatherUnread: run.isWeatherUnread,
+        units,
+        names,
+      }),
     setSaid,
   );
   /**
@@ -631,6 +641,7 @@ function AttachKitScreen(props: Readonly<AttachKitProps>): JSX.Element {
               suggestion={suggestion}
               status={status}
               isWeatherPending={context.isWeatherPending}
+              isWeatherUnread={run.isWeatherUnread}
               isOpen={isCardOpen}
               conditions={conditions}
               units={units}
@@ -882,7 +893,7 @@ function MostLikely(props: Readonly<MostLikelyProps>): JSX.Element | undefined {
 
   if (suggestion === undefined) return <WaitingCard temp={temp} />;
   if (suggestion === "none") {
-    const line = noUsualKitLine(temp);
+    const line = noUsualKitLine(temp, props.isWeatherUnread);
     return (
       <NoUsualKit
         line={line}
@@ -893,6 +904,7 @@ function MostLikely(props: Readonly<MostLikelyProps>): JSX.Element | undefined {
   }
   const said = suggestionSaid(suggestion, {
     conditions,
+    isWeatherUnread: props.isWeatherUnread,
     units,
     names: props.names,
   });
@@ -932,8 +944,13 @@ interface MeasureForms {
  * The none state's line, drawn and said: the screen's status region says
  * it too when it comes (#1634 A7).
  */
-function noUsualKitLine(temp: MeasureForms | undefined): MeasureForms {
-  const noWeather = "No weather on this run, so no suggestion.";
+function noUsualKitLine(
+  temp: MeasureForms | undefined,
+  isWeatherUnread: boolean,
+): MeasureForms {
+  const noWeather = isWeatherUnread
+    ? "Conditions didn't load, so no suggestion."
+    : "No weather on this run, so no suggestion.";
   return temp === undefined
     ? { shown: noWeather, said: noWeather }
     : {
@@ -974,16 +991,18 @@ function suggestionSaid(
   suggestion: Exclude<Suggestion, undefined>,
   {
     conditions,
+    isWeatherUnread,
     units,
     names,
   }: Readonly<{
     conditions: AttachContext["conditions"];
+    isWeatherUnread: boolean;
     units: Units;
     names: ReadonlyMap<string, string>;
   }>,
 ): string {
   if (suggestion === "none") {
-    return noUsualKitLine(feelsOf(conditions, units)).said;
+    return noUsualKitLine(feelsOf(conditions, units), isWeatherUnread).said;
   }
   const pieces = piecesShown(suggestion, names).map((itemId) =>
     String(names.get(itemId)),
@@ -1014,6 +1033,7 @@ type MostLikelyProps = Readonly<{
   */
   status: string;
   isWeatherPending: boolean;
+  isWeatherUnread: boolean;
   isOpen: boolean;
   conditions: AttachContext["conditions"];
   units: Units;
