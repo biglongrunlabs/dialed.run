@@ -99,6 +99,8 @@ views '3. A runner\'s core flows' {
         All of it lands or none does, so a redelivery never finds half of it.
 
         **Guard: the insert holds to the window.** The run is inserted only while there is still no such run, and the batch is guarded on it. Another import of the same activity that saved its run first makes this batch write nothing, and the import is decided again, as that run\'s duplicate.
+
+        **Guard: the insert holds to the import.** The run is inserted only while the import is still `processing` under this message\'s claim, and its account\'s purge has not started. Otherwise nothing is written and the message ends.
       '''
     }
     // source: src/modules/runs/consumer.ts didSettle, fileGoes; src/modules/ops/outbox/owe-in-core.ts oweImportFileDeleteInCore; src/modules/ops/outbox/storage-handlers.ts importFileDeleteHandler; src/modules/dispatch/scheduled.ts runDailyDigest

@@ -2,6 +2,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import {
+  accountDeletions,
   gaveUp,
   imports,
   notifications,
@@ -212,6 +213,53 @@ async function seedImport(
     createdAt: nowSeconds(),
   });
   return importId;
+}
+
+const itsOwn = (importId: string) => eq(imports.id, importId);
+
+/**
+An account's deletion, due now; its purge begun, or not yet.
+*/
+function leaving(userId: string, purgeStartedAt?: number) {
+  const now = nowSeconds();
+  return primaryCoreDb()
+    .insert(accountDeletions)
+    .values({ userId, requestedAt: now, purgeAfter: now, purgeStartedAt });
+}
+
+/**
+ * One import worked while `meanwhile` lands just before its batch: what
+ * it left of the runner's.
+ */
+async function workedWhile(
+  meanwhile: (importId: string, userId: string) => Promise<unknown>,
+) {
+  onTestFinished(() => {
+    vi.restoreAllMocks();
+  });
+  const deps = makeDeps();
+  const userId = newUlid();
+  const importId = await seedImport(deps.db, userId, validTcx, "tcx");
+  const raced = beforeNextWriteBatch(() => meanwhile(importId, userId));
+  const { batch, wrapped } = fakeBatch([
+    { body: { type: "import", importId, claimId: newUlid() } },
+  ]);
+
+  await handleImportsBatch(batch, deps);
+
+  expect(raced.fired()).toBe(true);
+  expect(wrapped[0]?.wasAcked).toBe(true);
+  expect(deps.exceptions).toStrictEqual([]);
+  const saved = await deps.db
+    .select({ id: runs.id })
+    .from(runs)
+    .where(eq(runs.userId, userId));
+  const key = `imports/${userId}/${importId}.tcx`;
+  return {
+    runs: saved.length,
+    notices: await unreadNotificationCount(deps.db, userId),
+    isFileKept: (await env.IMPORTS.head(key)) !== null,
+  };
 }
 
 describe("handleImportsBatch (102 §4, §8)", () => {
@@ -561,6 +609,56 @@ describe("handleImportsBatch (102 §4, §8)", () => {
       .where(eq(runs.userId, userId));
     expect(theirs).toStrictEqual([{ id: other }]);
     expect(await unreadNotificationCount(deps.db, userId)).toBe(0);
+  });
+
+  describe("a run is saved only while its import is this message's (law 2)", () => {
+    it.each([
+      [
+        "its account's purge began",
+        (_: string, userId: string) => leaving(userId, nowSeconds()),
+      ],
+      [
+        "its row was deleted",
+        (importId: string) =>
+          primaryCoreDb().delete(imports).where(itsOwn(importId)),
+      ],
+      [
+        "its row ended",
+        (importId: string) =>
+          primaryCoreDb()
+            .update(imports)
+            .set({ status: "failed" })
+            .where(itsOwn(importId)),
+      ],
+      [
+        "another message took it over",
+        (importId: string) =>
+          primaryCoreDb()
+            .update(imports)
+            .set({ claimedBy: newUlid() })
+            .where(itsOwn(importId)),
+      ],
+    ])("writes nothing, and stops, when %s", async (_, meanwhile) => {
+      expect(await workedWhile(meanwhile)).toStrictEqual({
+        runs: 0,
+        notices: 0,
+        isFileKept: true,
+      });
+    });
+
+    it.each([
+      [
+        "its account is leaving, its purge not begun",
+        (_: string, userId: string) => leaving(userId),
+      ],
+      ["another account's purge began", () => leaving(newUlid(), nowSeconds())],
+    ])("still saves it when %s", async (_, meanwhile) => {
+      expect(await workedWhile(meanwhile)).toStrictEqual({
+        runs: 1,
+        notices: 1,
+        isFileKept: false,
+      });
+    });
   });
 
   it("degrades when attachObservation throws — the run still saves as pending", async () => {

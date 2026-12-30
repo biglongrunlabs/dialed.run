@@ -15,7 +15,12 @@ import { and, count, eq, inArray, sql } from "drizzle-orm";
 import type { drizzle } from "drizzle-orm/d1";
 import { makeZip, predictLength } from "client-zip";
 
-import { dataExports, runs, wardrobeItems } from "../../../db/schema-core";
+import {
+  accountDeletions,
+  dataExports,
+  runs,
+  wardrobeItems,
+} from "../../../db/schema-core";
 import { coreDb, env, type PrimaryCoreDb, primaryCoreDb } from "../../../env";
 import { EXPORT_LINK_TTL_S } from "../../../lib/contracts/data-export";
 import { entryPhotoPrefix } from "../../../lib/entry-photo-key";
@@ -299,6 +304,9 @@ export async function buildExport(
       { dedupeKey: `export_ready:${exportId}` },
     ),
   );
+  // An account whose purge has started is readied nothing, so this build
+  // removes its own ZIP below.
+  const purging = sql`select 1 from ${accountDeletions} where ${accountDeletions.userId} = ${userId} and ${accountDeletions.purgeStartedAt} is not null`;
   const [readied] = await db.batch([
     // batch-unguarded -- a build whose claim was taken over readies nothing:
     // the email after it is held to this claim's own row (`mine("ready")`), and
@@ -310,7 +318,7 @@ export async function buildExport(
         readyAt: now,
         expiresAt: now + EXPORT_LINK_TTL_S,
       })
-      .where(mine("building"))
+      .where(sql`${mine("building")} and not exists (${purging})`)
       .returning({ id: dataExports.id }),
     outboxInsertWhere(
       db,
@@ -320,9 +328,10 @@ export async function buildExport(
     ),
   ]);
   if (readied.length === 0) {
-    // The claim was taken over, or the row failed or went while this
-    // built: another build owns the export now, or nobody does. Nothing
-    // was owed; what this build wrote is its own to remove.
+    // The claim was taken over, the row failed or went while this built, or
+    // the account's purge began: another build owns the export now, or
+    // nobody does. Nothing was owed; what this build wrote is its own to
+    // remove.
     await deps.imports.delete(key);
     return;
   }

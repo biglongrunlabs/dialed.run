@@ -76,9 +76,7 @@ wrapper and the settings replaced.
 **One hit was not real.** The hourly screening sweep, inside the purge, leaves
 a review of a photo whose owner is gone. The purge starts at 12:00 and the
 sweep at a quarter past, and a firing ends within fifteen minutes, so they do
-not meet. That pair is left out (`apart`), with the reason beside it. So is a
-data export being built while its owner is purged, a week after they could last
-ask for one.
+not meet. That pair is left out (`apart`), with the reason beside it.
 
 **One result is right all the same.** A second runner reports a kit while the
 Desk removes it. In the last gap the kit goes and both runners are told. In

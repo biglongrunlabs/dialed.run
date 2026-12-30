@@ -25,6 +25,7 @@ import type { BatchItem } from "drizzle-orm/batch";
 
 import { dlqBatchHandler } from "../ops/gave-up";
 import {
+  accountDeletions,
   imports,
   processedWebhookEvents,
   runs,
@@ -396,12 +397,15 @@ async function processImportJob(
  * One try at the parsed run: saved (and its conditions attempted), or the
  * import ended as a duplicate of a run in the log, either of which settles
  * it; or not settled, when another import of the same activity saved its
- * run between the read and the batch, and the caller tries again.
+ * run between the read and the batch, and the caller tries again. An import
+ * that is no longer this message's to end is settled too, with nothing
+ * written.
  */
 async function didSettle(
   deps: ConsumerDeps,
   importRow: typeof imports.$inferSelect,
   draft: RunDraft,
+  job: ImportJob,
 ): Promise<boolean> {
   const duplicate = await findDuplicateRun(deps.db, importRow.userId, draft);
   if (duplicate !== undefined) {
@@ -480,7 +484,26 @@ async function didSettle(
     .select({ one: sql`1` })
     .from(runs)
     .where(duplicateRunWhere(importRow.userId, draft));
-  const unique = rowWhere(runs, row, notExists(inWindow));
+  // And to the import still being this message's, on an account whose purge
+  // has not started: the run lands with its import's conclusion or not at
+  // all.
+  const purging = sql`select 1 from ${accountDeletions} where ${accountDeletions.userId} = ${importRow.userId} and ${accountDeletions.purgeStartedAt} is not null`;
+  const stillOurs = deps.db
+    .select({ one: sql`1` })
+    .from(imports)
+    .where(
+      and(
+        eq(imports.id, importRow.id),
+        eq(imports.status, "processing"),
+        heldBy(job),
+        sql`not exists (${purging})`,
+      ),
+    );
+  const unique = rowWhere(
+    runs,
+    row,
+    sql`${notExists(inWindow)} and ${exists(stillOurs)}`,
+  );
   const goes = fileGoes(deps, importRow);
   // Read before the batch, which cannot branch: the zone the reminder
   // names the run's day in.
@@ -501,7 +524,12 @@ async function didSettle(
       body: kitReminderBody(draft.startedAt, zone),
     }),
   ]);
-  if (!saved.ok) return false;
+  // Decided again only while it is still ours: otherwise there is nothing
+  // left for this message to do.
+  if (!saved.ok) {
+    const [ours] = await stillOurs;
+    return ours === undefined;
+  }
   await goes.settle();
   await attachIfPending(deps, runId, draft);
   return true;
@@ -569,8 +597,8 @@ async function parseAndSave(
     return;
   }
 
-  let isSettled = await didSettle(deps, importRow, draft);
-  while (!isSettled) isSettled = await didSettle(deps, importRow, draft);
+  let isSettled = await didSettle(deps, importRow, draft, job);
+  while (!isSettled) isSettled = await didSettle(deps, importRow, draft, job);
 }
 
 /**
