@@ -59,6 +59,7 @@ case "$1 $2" in
 "simctl spawn")
   [ "$(state_of "$3")" = Booted ] || exit 1
   case "$4 $5 $6 $7 $8" in
+  "log stream "*) cat "$MACHINE/touches" 2>/dev/null; exec sleep 300 ;;
   "defaults read com.apple.Accessibility ApplicationAccessibilityEnabled ") cat "$MACHINE/reading" ;;
   "defaults delete com.apple.Accessibility ApplicationAccessibilityEnabled ") rm "$MACHINE/reading" ;;
   "defaults write com.apple.Accessibility ApplicationAccessibilityEnabled -bool")

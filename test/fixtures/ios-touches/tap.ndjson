@@ -1,0 +1,10 @@
+Filtering the log data using "process == \"backboardd\""
+{"timestamp":"2026-12-30 05:16:50.979467+0000","eventMessage":"digitizer attached (sender 1094260000001) service:<BKIOHIDService: 0x10b17f700; serviceStatus: matched; IOHIDService: IOHIDService name: id:0x1094260000001 primaryUsagePage:0xd primaryUsage:0x4 transport:Recap locationID:recap-bus-0 reportInterval:0 batchInterval:0 events:1 mask:0x800 sensorcontrols:7; senderID: 0x1094260000001; displayUUID: 0x0; eventSource: builtin; primaryUsagePage: 0xD; primaryUsage: 0x4; authenticated: YES; builtIn: YES>"}
+{"timestamp":"2026-12-30 05:16:50.981040+0000","eventMessage":"*** unknown digitizer <BKIOHIDService: 0x10b17f800; serviceStatus: <unknown>; IOHIDService: IOHIDService name: id:0x1094260000001 primaryUsagePage:0xd primaryUsage:0x4 transport:Recap locationID:recap-bus-0 reportInterval:0 batchInterval:0 events:1 mask:0x800 sensorcontrols:7; senderID: 0x1094260000001; displayUUID: 0x0; eventSource: builtin; primaryUsagePage: 0xD; primaryUsage: 0x4; authenticated: YES; builtIn: YES> -- initializing now"}
+{"timestamp":"2026-12-30 05:16:50.983013+0000","eventMessage":"didn't see a previous touch down or range-in event for pathIndex:2; skipping event"}
+{"timestamp":"2026-12-30 05:16:50.983035+0000","eventMessage":"didn't see a previous touch down or range-in event for pathIndex:2; skipping event"}
+{"timestamp":"2026-12-30 05:16:51.001651+0000","eventMessage":"didn't see a previous touch down or range-in event for pathIndex:2; skipping event"}
+{"timestamp":"2026-12-30 05:16:51.015808+0000","eventMessage":"didn't see a previous touch down or range-in event for pathIndex:2; skipping event"}
+{"timestamp":"2026-12-30 05:16:51.033791+0000","eventMessage":"didn't see a previous touch down or range-in event for pathIndex:2; skipping event"}
+{"timestamp":"2026-12-30 05:16:51.049946+0000","eventMessage":"didn't see a previous touch down or range-in event for pathIndex:2; skipping event"}
+{"timestamp":"2026-12-30 05:16:51.050120+0000","eventMessage":"didn't see a previous touch down or range-in event for pathIndex:2; skipping event"}

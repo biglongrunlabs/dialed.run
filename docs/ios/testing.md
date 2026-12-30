@@ -56,6 +56,22 @@ and the wallpaper. Measured on 2026-12-29, a part's tests took about 25
 minutes so, against about 30. Two such simulators on one of GitHub's Macs took
 45 and failed, so each part keeps a Mac of its own.
 
+### A touch the simulator lost
+
+The simulator sometimes loses a touch: XCTest reports it done, and the app gets
+a finger that lands and is cancelled (design 522). Before you look for a fault
+in the app or the test, read the `touches:` lines, in the job's summary on CI
+and above the failures here:
+
+```
+touches: Tabs/testOne() failed, and the simulator lost 1 of its touches (12:24:13, 70 events refused)
+touches: the simulator lost 1 of 175
+```
+
+The first says a touch was lost in that test, not that it is why it failed:
+check that the time is the step that went wrong. "The log has none" means the
+record did not work, so nothing can be told from it.
+
 ### Waits
 
 `UITests/Support/Waits.swift` has the limits, and a test names one:

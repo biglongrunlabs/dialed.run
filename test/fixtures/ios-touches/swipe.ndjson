@@ -1,0 +1,77 @@
+Filtering the log data using "process == \"backboardd\""
+{"timestamp":"2026-12-30 12:24:05.433640+0000","eventMessage":"digitizer attached (sender 10B80A400008F) service:<BKIOHIDService: 0x10db33580; serviceStatus: matched; IOHIDService: IOHIDService name: id:0x10b80a400008f primaryUsagePage:0xd primaryUsage:0x4 transport:Recap locationID:recap-bus-0 reportInterval:0 batchInterval:0 events:0 mask:0x0 sensorcontrols:7; senderID: 0x10B80A400008F; displayUUID: 0x0; eventSource: builtin; primaryUsagePage: 0xD; primaryUsage: 0x4; authenticated: YES; builtIn: YES>"}
+{"timestamp":"2026-12-30 12:24:07.757609+0000","eventMessage":"digitizer attached (sender 10B80A4000090) service:<BKIOHIDService: 0x10db33b00; serviceStatus: matched; IOHIDService: IOHIDService name: id:0x10b80a4000090 primaryUsagePage:0xd primaryUsage:0x4 transport:Recap locationID:recap-bus-0 reportInterval:0 batchInterval:0 events:0 mask:0x0 sensorcontrols:7; senderID: 0x10B80A4000090; displayUUID: 0x0; eventSource: builtin; primaryUsagePage: 0xD; primaryUsage: 0x4; authenticated: YES; builtIn: YES>"}
+{"timestamp":"2026-12-30 12:24:09.572037+0000","eventMessage":"digitizer attached (sender 10B80A4000091) service:<BKIOHIDService: 0x10db33c80; serviceStatus: matched; IOHIDService: IOHIDService name: id:0x10b80a4000091 primaryUsagePage:0xd primaryUsage:0x4 transport:Recap locationID:recap-bus-0 reportInterval:0 batchInterval:0 events:0 mask:0x0 sensorcontrols:7; senderID: 0x10B80A4000091; displayUUID: 0x0; eventSource: builtin; primaryUsagePage: 0xD; primaryUsage: 0x4; authenticated: YES; builtIn: YES>"}
+{"timestamp":"2026-12-30 12:24:11.452221+0000","eventMessage":"digitizer attached (sender 10B80A4000092) service:<BKIOHIDService: 0x10db33d80; serviceStatus: matched; IOHIDService: IOHIDService name: id:0x10b80a4000092 primaryUsagePage:0xd primaryUsage:0x4 transport:Recap locationID:recap-bus-0 reportInterval:0 batchInterval:0 events:0 mask:0x0 sensorcontrols:7; senderID: 0x10B80A4000092; displayUUID: 0x0; eventSource: builtin; primaryUsagePage: 0xD; primaryUsage: 0x4; authenticated: YES; builtIn: YES>"}
+{"timestamp":"2026-12-30 12:24:13.732422+0000","eventMessage":"digitizer attached (sender 10B80A4000093) service:<BKIOHIDService: 0x10db32e00; serviceStatus: matched; IOHIDService: IOHIDService name: id:0x10b80a4000093 primaryUsagePage:0xd primaryUsage:0x4 transport:Recap locationID:recap-bus-0 reportInterval:0 batchInterval:0 events:1 mask:0x800 sensorcontrols:7; senderID: 0x10B80A4000093; displayUUID: 0x0; eventSource: builtin; primaryUsagePage: 0xD; primaryUsage: 0x4; authenticated: YES; builtIn: YES>"}
+{"timestamp":"2026-12-30 12:24:13.734075+0000","eventMessage":"*** unknown digitizer <BKIOHIDService: 0x10db33a00; serviceStatus: <unknown>; IOHIDService: IOHIDService name: id:0x10b80a4000093 primaryUsagePage:0xd primaryUsage:0x4 transport:Recap locationID:recap-bus-0 reportInterval:0 batchInterval:0 events:1 mask:0x800 sensorcontrols:7; senderID: 0x10B80A4000093; displayUUID: 0x0; eventSource: builtin; primaryUsagePage: 0xD; primaryUsage: 0x4; authenticated: YES; builtIn: YES> -- initializing now"}
+{"timestamp":"2026-12-30 12:24:13.734760+0000","eventMessage":"didn't see a previous touch down or range-in event for pathIndex:2; skipping event"}
+{"timestamp":"2026-12-30 12:24:13.734797+0000","eventMessage":"didn't see a previous touch down or range-in event for pathIndex:2; skipping event"}
+{"timestamp":"2026-12-30 12:24:13.749856+0000","eventMessage":"didn't see a previous touch down or range-in event for pathIndex:2; skipping event"}
+{"timestamp":"2026-12-30 12:24:13.767339+0000","eventMessage":"didn't see a previous touch down or range-in event for pathIndex:2; skipping event"}
+{"timestamp":"2026-12-30 12:24:13.782638+0000","eventMessage":"didn't see a previous touch down or range-in event for pathIndex:2; skipping event"}
+{"timestamp":"2026-12-30 12:24:13.798247+0000","eventMessage":"didn't see a previous touch down or range-in event for pathIndex:2; skipping event"}
+{"timestamp":"2026-12-30 12:24:13.798317+0000","eventMessage":"didn't see a previous touch down or range-in event for pathIndex:2; skipping event"}
+{"timestamp":"2026-12-30 12:24:13.798344+0000","eventMessage":"didn't see a previous touch down or range-in event for pathIndex:2; skipping event"}
+{"timestamp":"2026-12-30 12:24:13.817130+0000","eventMessage":"didn't see a previous touch down or range-in event for pathIndex:2; skipping event"}
+{"timestamp":"2026-12-30 12:24:13.832212+0000","eventMessage":"didn't see a previous touch down or range-in event for pathIndex:2; skipping event"}
+{"timestamp":"2026-12-30 12:24:13.854855+0000","eventMessage":"didn't see a previous touch down or range-in event for pathIndex:2; skipping event"}
+{"timestamp":"2026-12-30 12:24:13.864179+0000","eventMessage":"didn't see a previous touch down or range-in event for pathIndex:2; skipping event"}
+{"timestamp":"2026-12-30 12:24:13.881657+0000","eventMessage":"didn't see a previous touch down or range-in event for pathIndex:2; skipping event"}
+{"timestamp":"2026-12-30 12:24:13.901532+0000","eventMessage":"didn't see a previous touch down or range-in event for pathIndex:2; skipping event"}
+{"timestamp":"2026-12-30 12:24:13.920342+0000","eventMessage":"didn't see a previous touch down or range-in event for pathIndex:2; skipping event"}
+{"timestamp":"2026-12-30 12:24:13.933866+0000","eventMessage":"didn't see a previous touch down or range-in event for pathIndex:2; skipping event"}
+{"timestamp":"2026-12-30 12:24:13.953966+0000","eventMessage":"didn't see a previous touch down or range-in event for pathIndex:2; skipping event"}
+{"timestamp":"2026-12-30 12:24:13.964589+0000","eventMessage":"didn't see a previous touch down or range-in event for pathIndex:2; skipping event"}
+{"timestamp":"2026-12-30 12:24:13.984404+0000","eventMessage":"didn't see a previous touch down or range-in event for pathIndex:2; skipping event"}
+{"timestamp":"2026-12-30 12:24:13.999608+0000","eventMessage":"didn't see a previous touch down or range-in event for pathIndex:2; skipping event"}
+{"timestamp":"2026-12-30 12:24:14.017561+0000","eventMessage":"didn't see a previous touch down or range-in event for pathIndex:2; skipping event"}
+{"timestamp":"2026-12-30 12:24:14.035057+0000","eventMessage":"didn't see a previous touch down or range-in event for pathIndex:2; skipping event"}
+{"timestamp":"2026-12-30 12:24:14.050500+0000","eventMessage":"didn't see a previous touch down or range-in event for pathIndex:2; skipping event"}
+{"timestamp":"2026-12-30 12:24:14.065686+0000","eventMessage":"didn't see a previous touch down or range-in event for pathIndex:2; skipping event"}
+{"timestamp":"2026-12-30 12:24:14.086752+0000","eventMessage":"didn't see a previous touch down or range-in event for pathIndex:2; skipping event"}
+{"timestamp":"2026-12-30 12:24:14.100384+0000","eventMessage":"didn't see a previous touch down or range-in event for pathIndex:2; skipping event"}
+{"timestamp":"2026-12-30 12:24:14.117845+0000","eventMessage":"didn't see a previous touch down or range-in event for pathIndex:2; skipping event"}
+{"timestamp":"2026-12-30 12:24:14.131542+0000","eventMessage":"didn't see a previous touch down or range-in event for pathIndex:2; skipping event"}
+{"timestamp":"2026-12-30 12:24:14.147564+0000","eventMessage":"didn't see a previous touch down or range-in event for pathIndex:2; skipping event"}
+{"timestamp":"2026-12-30 12:24:14.165946+0000","eventMessage":"didn't see a previous touch down or range-in event for pathIndex:2; skipping event"}
+{"timestamp":"2026-12-30 12:24:14.184324+0000","eventMessage":"didn't see a previous touch down or range-in event for pathIndex:2; skipping event"}
+{"timestamp":"2026-12-30 12:24:14.202989+0000","eventMessage":"didn't see a previous touch down or range-in event for pathIndex:2; skipping event"}
+{"timestamp":"2026-12-30 12:24:14.216485+0000","eventMessage":"didn't see a previous touch down or range-in event for pathIndex:2; skipping event"}
+{"timestamp":"2026-12-30 12:24:14.235055+0000","eventMessage":"didn't see a previous touch down or range-in event for pathIndex:2; skipping event"}
+{"timestamp":"2026-12-30 12:24:14.248384+0000","eventMessage":"didn't see a previous touch down or range-in event for pathIndex:2; skipping event"}
+{"timestamp":"2026-12-30 12:24:14.269743+0000","eventMessage":"didn't see a previous touch down or range-in event for pathIndex:2; skipping event"}
+{"timestamp":"2026-12-30 12:24:14.286724+0000","eventMessage":"didn't see a previous touch down or range-in event for pathIndex:2; skipping event"}
+{"timestamp":"2026-12-30 12:24:14.301351+0000","eventMessage":"didn't see a previous touch down or range-in event for pathIndex:2; skipping event"}
+{"timestamp":"2026-12-30 12:24:14.314424+0000","eventMessage":"didn't see a previous touch down or range-in event for pathIndex:2; skipping event"}
+{"timestamp":"2026-12-30 12:24:14.330747+0000","eventMessage":"didn't see a previous touch down or range-in event for pathIndex:2; skipping event"}
+{"timestamp":"2026-12-30 12:24:14.353256+0000","eventMessage":"didn't see a previous touch down or range-in event for pathIndex:2; skipping event"}
+{"timestamp":"2026-12-30 12:24:14.367088+0000","eventMessage":"didn't see a previous touch down or range-in event for pathIndex:2; skipping event"}
+{"timestamp":"2026-12-30 12:24:14.383165+0000","eventMessage":"didn't see a previous touch down or range-in event for pathIndex:2; skipping event"}
+{"timestamp":"2026-12-30 12:24:14.398429+0000","eventMessage":"didn't see a previous touch down or range-in event for pathIndex:2; skipping event"}
+{"timestamp":"2026-12-30 12:24:14.421726+0000","eventMessage":"didn't see a previous touch down or range-in event for pathIndex:2; skipping event"}
+{"timestamp":"2026-12-30 12:24:14.433537+0000","eventMessage":"didn't see a previous touch down or range-in event for pathIndex:2; skipping event"}
+{"timestamp":"2026-12-30 12:24:14.454226+0000","eventMessage":"didn't see a previous touch down or range-in event for pathIndex:2; skipping event"}
+{"timestamp":"2026-12-30 12:24:14.464415+0000","eventMessage":"didn't see a previous touch down or range-in event for pathIndex:2; skipping event"}
+{"timestamp":"2026-12-30 12:24:14.483081+0000","eventMessage":"didn't see a previous touch down or range-in event for pathIndex:2; skipping event"}
+{"timestamp":"2026-12-30 12:24:14.503213+0000","eventMessage":"didn't see a previous touch down or range-in event for pathIndex:2; skipping event"}
+{"timestamp":"2026-12-30 12:24:14.519565+0000","eventMessage":"didn't see a previous touch down or range-in event for pathIndex:2; skipping event"}
+{"timestamp":"2026-12-30 12:24:14.535085+0000","eventMessage":"didn't see a previous touch down or range-in event for pathIndex:2; skipping event"}
+{"timestamp":"2026-12-30 12:24:14.547549+0000","eventMessage":"didn't see a previous touch down or range-in event for pathIndex:2; skipping event"}
+{"timestamp":"2026-12-30 12:24:14.568851+0000","eventMessage":"didn't see a previous touch down or range-in event for pathIndex:2; skipping event"}
+{"timestamp":"2026-12-30 12:24:14.581645+0000","eventMessage":"didn't see a previous touch down or range-in event for pathIndex:2; skipping event"}
+{"timestamp":"2026-12-30 12:24:14.597939+0000","eventMessage":"didn't see a previous touch down or range-in event for pathIndex:2; skipping event"}
+{"timestamp":"2026-12-30 12:24:14.621962+0000","eventMessage":"didn't see a previous touch down or range-in event for pathIndex:2; skipping event"}
+{"timestamp":"2026-12-30 12:24:14.631200+0000","eventMessage":"didn't see a previous touch down or range-in event for pathIndex:2; skipping event"}
+{"timestamp":"2026-12-30 12:24:14.655352+0000","eventMessage":"didn't see a previous touch down or range-in event for pathIndex:2; skipping event"}
+{"timestamp":"2026-12-30 12:24:14.666289+0000","eventMessage":"didn't see a previous touch down or range-in event for pathIndex:2; skipping event"}
+{"timestamp":"2026-12-30 12:24:14.686002+0000","eventMessage":"didn't see a previous touch down or range-in event for pathIndex:2; skipping event"}
+{"timestamp":"2026-12-30 12:24:14.702755+0000","eventMessage":"didn't see a previous touch down or range-in event for pathIndex:2; skipping event"}
+{"timestamp":"2026-12-30 12:24:14.719580+0000","eventMessage":"didn't see a previous touch down or range-in event for pathIndex:2; skipping event"}
+{"timestamp":"2026-12-30 12:24:14.733848+0000","eventMessage":"didn't see a previous touch down or range-in event for pathIndex:2; skipping event"}
+{"timestamp":"2026-12-30 12:24:14.750272+0000","eventMessage":"didn't see a previous touch down or range-in event for pathIndex:2; skipping event"}
+{"timestamp":"2026-12-30 12:24:14.766924+0000","eventMessage":"didn't see a previous touch down or range-in event for pathIndex:2; skipping event"}
+{"timestamp":"2026-12-30 12:24:14.787195+0000","eventMessage":"didn't see a previous touch down or range-in event for pathIndex:2; skipping event"}
+{"timestamp":"2026-12-30 12:24:14.799868+0000","eventMessage":"didn't see a previous touch down or range-in event for pathIndex:2; skipping event"}
+{"timestamp":"2026-12-30 12:24:14.821355+0000","eventMessage":"didn't see a previous touch down or range-in event for pathIndex:2; skipping event"}
+{"timestamp":"2026-12-30 12:24:14.821435+0000","eventMessage":"didn't see a previous touch down or range-in event for pathIndex:2; skipping event"}
