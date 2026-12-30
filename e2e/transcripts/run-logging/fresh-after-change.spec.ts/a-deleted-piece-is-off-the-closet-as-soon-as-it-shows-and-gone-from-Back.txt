@@ -1,0 +1,35 @@
+document
+banner
+link, dialed.run
+dialed.run
+end of link, dialed.run
+navigation, Main
+list
+listitem, level 1, position 1, set size 4
+link, Feed
+end of listitem, level 1, position 1, set size 4
+listitem, level 1, position 2, set size 4
+link, Closet, current item
+end of listitem, level 1, position 2, set size 4
+listitem, level 1, position 3, set size 4
+link, Call
+end of listitem, level 1, position 3, set size 4
+listitem, level 1, position 4, set size 4
+link, You
+end of listitem, level 1, position 4, set size 4
+end of list
+end of navigation, Main
+link, Find a runner
+button, Log a run
+Log a run
+end of button, Log a run
+end of banner
+main
+heading, Didn't load, level 1
+We had a problem on our end. Your closet is fine.
+button, Try again, We had a problem on our end. Your closet is fine.
+end of main
+status
+Didn't load.
+end of status
+end of document

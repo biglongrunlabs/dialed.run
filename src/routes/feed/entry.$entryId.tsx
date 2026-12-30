@@ -29,6 +29,7 @@ import {
 } from "../../modules/feed/functions";
 import { BelledLayout } from "../../modules/notifications/components/BelledLayout";
 import { bellStateFn } from "../../modules/notifications/functions";
+import { useLeaveChanged } from "../../lib/browser/use-leave-changed";
 import { runZoneOf } from "../../lib/dates";
 
 export const Route = createFileRoute("/feed/entry/$entryId")({
@@ -65,6 +66,7 @@ function EntryDetailPage() {
   const { entry, shouldPromptVerdict, units, viewerId, bell, removals } =
     Route.useLoaderData();
   const navigate = useNavigate();
+  const leaveChanged = useLeaveChanged();
   const { saved, report } = Route.useSearch();
 
   return (
@@ -114,7 +116,7 @@ function EntryDetailPage() {
         retract={retractEntryAction}
         onRetracted={async () => {
           // The feed says "Kit deleted." (#1633 A3).
-          await navigate({ to: "/feed", search: { deleted: true } });
+          await leaveChanged({ to: "/feed", search: { deleted: true } });
         }}
       />
     </BelledLayout>

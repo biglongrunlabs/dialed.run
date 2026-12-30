@@ -1,5 +1,6 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 
+import { useLeaveChanged } from "../../lib/browser/use-leave-changed";
 import { requireSession } from "../../modules/auth/functions";
 import { viewerUnitsQuery } from "../../modules/feed/functions";
 import { BelledLayout } from "../../modules/notifications/components/BelledLayout";
@@ -40,7 +41,7 @@ export const Route = createFileRoute("/runs/$runId")({
 
 function RunDetailPage() {
   const { run, units, bell, removals } = Route.useLoaderData();
-  const navigate = useNavigate();
+  const leaveChanged = useLeaveChanged();
 
   return (
     <BelledLayout {...bell}>
@@ -60,7 +61,7 @@ function RunDetailPage() {
           runId={run.id}
           deleteRun={deleteRunFn}
           onDeleted={async () => {
-            await navigate({ to: "/runs" });
+            await leaveChanged({ to: "/runs" });
           }}
         />
       </Page>
