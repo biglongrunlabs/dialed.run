@@ -29,6 +29,7 @@ import type { CoreDb } from "../core-db";
 import { importJob, type ImportJob } from "../queue-messages";
 import { summaryOfRun } from "../service";
 import type { RunSummary } from "../service";
+import type { ImportOutcomeInput } from "../inputs";
 import { nowSeconds } from "../../../lib/now";
 
 /**
@@ -293,7 +294,7 @@ export async function startFileUpload(
 /**
  * Where an import has got to, and the run at the end of it: together, so A1
  * has one poll. A duplicate's run is the one already logged. A run whose
- * weather cannot be read still comes, marked unread and reported (#2519):
+ * weather cannot be read still comes, marked unread and reported once (#2519):
  * failing the poll had A1 say that a saved run was not.
  */
 export interface ImportOutcome {
@@ -305,7 +306,7 @@ export interface ImportOutcome {
 export async function getImportOutcome(
   db: CoreDb,
   userId: string,
-  importId: string,
+  { importId, isUnreadTold }: ImportOutcomeInput,
   report: ReportException,
 ): Promise<ImportOutcome | undefined> {
   // The run comes with the import, in one read: joined on the runner too,
@@ -325,6 +326,7 @@ export async function getImportOutcome(
       row.run === null
         ? undefined
         : await summaryOfRun(db, userId, row.run, (error) => {
+            if (isUnreadTold === true) return;
             report(error, { importId, surface: "upload-card-conditions" });
           }),
   };

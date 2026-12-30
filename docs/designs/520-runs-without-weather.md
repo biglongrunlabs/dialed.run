@@ -43,8 +43,9 @@ which failed with the weather: the screen stayed on "Reading", then said
 
 The card keeps asking within the two minutes it already had, so weather that can
 be read again appears by itself, said as "Weather found." It sits in the slot the
-fetching state uses, so nothing under it moves when that happens. Each ask that
-fails is a report, at most 60 for one upload, all in one Sentry issue.
+fetching state uses, so nothing under it moves when that happens. Each
+ask says whether the last one already met unread weather, so one upload is one
+report, not one every two seconds.
 
 `runs` keeps its own catch rather than `conditionsOrNone`: that one answers "none"
 for a failed read, and `runs` may not import `feed`.

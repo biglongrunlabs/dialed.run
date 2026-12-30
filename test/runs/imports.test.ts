@@ -151,9 +151,9 @@ describe("startImport (102 §2)", () => {
     );
 
     expect(
-      await getImportOutcome(db, otherUserId, importId, noReport),
+      await getImportOutcome(db, otherUserId, { importId }, noReport),
     ).toBeUndefined();
-    const outcome = await getImportOutcome(db, userId, importId, noReport);
+    const outcome = await getImportOutcome(db, userId, { importId }, noReport);
     expect(outcome?.status).toBe("pending");
     expect(outcome?.failureReason).toBeNull();
     expect(outcome).toHaveProperty("run", undefined);
@@ -208,7 +208,7 @@ describe("getImportOutcome: what A1 draws in place", () => {
   it("carries the run a parse made, as the list and run detail see it", async () => {
     const { db, userId, runId, importId } = await landed("done");
 
-    const outcome = await getImportOutcome(db, userId, importId, noReport);
+    const outcome = await getImportOutcome(db, userId, { importId }, noReport);
 
     expect(outcome?.status).toBe("done");
     expect(outcome?.run).toMatchObject({
@@ -235,7 +235,7 @@ describe("getImportOutcome: what A1 draws in place", () => {
         });
 
       const report = vi.fn();
-      const outcome = await getImportOutcome(db, userId, importId, report);
+      const outcome = await getImportOutcome(db, userId, { importId }, report);
       weather.mockRestore();
 
       expect(outcome?.status).toBe(status);
@@ -251,12 +251,40 @@ describe("getImportOutcome: what A1 draws in place", () => {
     },
   );
 
+  it("reports weather it can't read once for an upload, not on every ask (#2519)", async () => {
+    const { db, userId, importId } = await landed("done");
+    const weather = vi
+      .spyOn(env.DIALED_WEATHER, "prepare")
+      .mockImplementation(() => {
+        throw new Error("weather down");
+      });
+    const report = vi.fn();
+
+    await getImportOutcome(
+      db,
+      userId,
+      { importId, isUnreadTold: false },
+      report,
+    );
+    expect(report).toHaveBeenCalledOnce();
+    const again = await getImportOutcome(
+      db,
+      userId,
+      { importId, isUnreadTold: true },
+      report,
+    );
+    weather.mockRestore();
+
+    expect(again?.run?.isWeatherUnread).toBe(true);
+    expect(report).toHaveBeenCalledOnce();
+  });
+
   it("carries the run already logged, with its entry, for a duplicate", async () => {
     const { db, userId, runId, importId } = await landed("duplicate", {
       withEntry: true,
     });
 
-    const outcome = await getImportOutcome(db, userId, importId, noReport);
+    const outcome = await getImportOutcome(db, userId, { importId }, noReport);
 
     expect(outcome?.status).toBe("duplicate");
     expect(outcome?.run?.id).toBe(runId);
@@ -278,7 +306,7 @@ describe("getImportOutcome: what A1 draws in place", () => {
     });
 
     expect(
-      await getImportOutcome(db, userId, importId, noReport),
+      await getImportOutcome(db, userId, { importId }, noReport),
     ).toStrictEqual({
       status: "failed",
       failureReason:
@@ -291,7 +319,7 @@ describe("getImportOutcome: what A1 draws in place", () => {
     const { db, userId, runId, importId } = await landed("done");
     await db.delete(runs).where(eq(runs.id, runId));
 
-    const outcome = await getImportOutcome(db, userId, importId, noReport);
+    const outcome = await getImportOutcome(db, userId, { importId }, noReport);
 
     expect(outcome?.status).toBe("done");
     expect(outcome?.run).toBeUndefined();

@@ -161,9 +161,7 @@ function told(): HTMLElement {
 }
 
 type Upload = (input: { data: FormData }) => Promise<FileUpload>;
-type GetOutcome = (input: {
-  data: { importId: string };
-}) => Promise<ImportOutcome | undefined>;
+type GetOutcome = Parameters<typeof UploadForm>[0]["getOutcome"];
 
 /**
  * Waits until the form is watching the import: its first poll has gone
@@ -1231,6 +1229,10 @@ describe("A1: the parsed card", () => {
       "Loaded MORNING_RUN.GPX. Conditions didn’t load.",
       "Weather found.",
     ]);
+    // The second ask says the first was told, so one upload is one report.
+    expect(
+      getOutcome.mock.calls.map(([{ data }]) => data.isUnreadTold),
+    ).toEqual([undefined, true]);
   });
 
   it("goes back to the drop zone on REPLACE — the only way back", async () => {
