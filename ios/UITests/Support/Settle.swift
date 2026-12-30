@@ -34,10 +34,11 @@ extension XCUIApplication {
 
   /// How far apart the stops of `eachViewport` are, in heights of what scrolls.
   static let step = 0.6
-  /// How long a finger stays still before it lifts, in seconds. After 0.1 a
-  /// real screen took some drags for a flick and glided on, by 140 points
-  /// after a stop's drag and by 220 after a short one (2026-12-30).
-  static let still = 0.3
+  /// How fast a drag goes, in points a second. At XCTest's own 500 a page
+  /// glides on after the finger has gone, by 136 points after a stop's drag and
+  /// by 220 after a short one, however long the finger was still before it
+  /// lifted. At 250 it stops where it was dragged (2026-12-30).
+  static let dragSpeed = XCUIGestureVelocity(rawValue: 250)
 
   /// Visits a settled screen one viewport at a time, from where it is to its
   /// end, and puts it back. Lazy rows exist only while they are on screen. With
@@ -90,7 +91,7 @@ extension XCUIApplication {
     let top = sheet.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: 12))
     top.press(
       forDuration: 0.05, thenDragTo: top.withOffset(CGVector(dx: 0, dy: isUp ? -400 : 360)),
-      withVelocity: .default, thenHoldForDuration: Self.still
+      withVelocity: Self.dragSpeed, thenHoldForDuration: 0.1
     )
     guard try isThere(settled()) else { throw ScreenCheckError.sheetStayed }
   }
@@ -116,13 +117,13 @@ private extension ScreenElement {
 
 @MainActor
 extension XCUIElement {
-  /// A slow drag that ends still, so nothing glides on after it.
+  /// A drag slow enough that nothing glides on after it.
   func drag(from start: Double, to end: Double) {
     // Near the edge, where a drag starts on no control.
     let point = { (height: Double) in self.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: height)) }
     point(start).press(
       forDuration: 0.05, thenDragTo: point(end),
-      withVelocity: .default, thenHoldForDuration: XCUIApplication.still
+      withVelocity: XCUIApplication.dragSpeed, thenHoldForDuration: 0.1
     )
   }
 }

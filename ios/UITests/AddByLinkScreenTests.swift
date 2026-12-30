@@ -26,11 +26,11 @@ final class AddByLinkScreenTests: XCTestCase {
     checkScreen(page.app, .addByLink, state: "add-by-link-reading")
   }
 
-  /// The system's own prompt stays on one line, so the box is as high with
-  /// something typed as without.
+  /// At ordinary sizes the system's own prompt stays on one line, so the box is
+  /// as high with something typed as without.
   @MainActor
   func testTypingInAFieldThatWaitsKeepsItsHeight() {
-    let page = paste(in: "linkReading")
+    let page = paste(in: "linkReading", size: "UICTContentSizeCategoryL")
     let field = page.field("Model / name")
     XCTAssertEqual(field.placeholderValue, "Waiting for the page")
     let waiting = field.frame.height

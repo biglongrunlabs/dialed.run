@@ -237,7 +237,7 @@ extension XCUIApplication {
     }
     point(frame.midX + travel / 2).press(
       forDuration: 0.05, thenDragTo: point(frame.midX - travel / 2),
-      withVelocity: .default, thenHoldForDuration: Self.still
+      withVelocity: Self.dragSpeed, thenHoldForDuration: 0.1
     )
     let root = try settled()
     let now = SidewaysRow.split(root.top).rows.first { other in
