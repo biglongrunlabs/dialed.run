@@ -63,7 +63,7 @@ const LINK_TOKEN_MAX = 128;
 
 /**
  * A token as it arrives in a link's search: untrusted, so parsed. Exactly
- * three dot-separated parts — see `issueEmailLink`.
+ * three dot-separated parts — see `emailLinkWrite`.
  */
 const linkTokenSchema = textUpTo(LINK_TOKEN_MAX)
   .transform((token) => token.split("."))
@@ -91,43 +91,33 @@ async function sha256(text: string): Promise<string> {
 }
 
 /**
- * A fresh link's token, written over whatever link this runner had for
- * this purpose — which is what makes the old one stop working.
+ * A fresh link's token and its write, unsent, over whatever link this runner
+ * had for this purpose, which is what makes the old one stop working. Written
+ * only while `heldTo` holds as the batch runs, over an earlier link as much as
+ * where there is none; the caller guards it.
  *
  * The token is `purpose.userId.secret`: the row is found by the first two
  * and proved by the third. 32 random bytes, so it cannot be guessed.
  */
-export async function issueEmailLink(
-  db: Db,
-  link: Readonly<{ userId: string; purpose: LinkPurpose; email: string }>,
-  now = nowSeconds(),
-): Promise<string> {
-  const { token, write } = await emailLinkWrite(db, link, now);
-  await write;
-  return token;
-}
-
-/**
- * `issueEmailLink`'s token and its write, unsent — for a caller whose
- * `db.batch()` the link must land in. Written only while `heldTo` holds as
- * the batch runs, over an earlier link as much as where there is none; the
- * caller guards it.
- */
 export async function emailLinkWrite(
   db: Db,
-  link: Readonly<{ userId: string; purpose: LinkPurpose; email: string }>,
+  link: Readonly<{
+    userId: string;
+    purpose: LinkPurpose;
+    email: string;
+    heldTo: SQL;
+  }>,
   now = nowSeconds(),
-  heldTo: SQL = sql`1`,
 ) {
   const { token, values } = await freshLink(link, now);
   const row = { userId: link.userId, purpose: link.purpose, ...values };
   return {
     token,
-    // batch-unguarded -- it misses only where the caller handed in `heldTo`,
-    // and that caller wraps this in `guarded()`
+    // batch-unguarded -- it misses only where the caller's `heldTo` does not
+    // hold, and that caller wraps this in `guarded()`
     write: db
       .insert(emailVerifications)
-      .select(rowWhere(emailVerifications, row, heldTo))
+      .select(rowWhere(emailVerifications, row, link.heldTo))
       .onConflictDoUpdate({
         target: [emailVerifications.userId, emailVerifications.purpose],
         // A fresh link is an unspent one, whatever the last one was.

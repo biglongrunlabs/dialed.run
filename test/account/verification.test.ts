@@ -18,6 +18,7 @@ import { newUlid } from "../../src/lib/ids";
 import { nowSeconds } from "../../src/lib/now";
 import { RESENDS_PER_VISITOR_PER_HOUR } from "../../src/modules/ops/limits/rate-limit";
 import {
+  accountDeletions,
   rateLimits,
   emailVerifications,
   idempotencyKeys,
@@ -29,7 +30,6 @@ import { DELETION_LINK_TTL_S } from "../../src/lib/contracts";
 import {
   CONFIRM_PURPOSES,
   EMAIL_LINK_TTL_S,
-  issueEmailLink,
   readEmailLink,
 } from "../../src/modules/account/verification/email-links";
 import {
@@ -52,6 +52,8 @@ import {
 import { Uncounted } from "../../src/modules/ops/limits";
 import { limitsOff, limitsOn } from "../limits-posture";
 import { emailSpy } from "../email-spy";
+import { purge } from "../interleaving/world";
+import { issueEmailLink } from "../issue-email-link";
 
 /**
  * Confirming and changing an address (ACC-3, ACC-8; round 26 #11) on real
@@ -946,6 +948,88 @@ describe("resendConfirmation", () => {
     );
   });
 
+  it("replaces a live link and sends one email for an account set to be deleted", async () => {
+    const mail = fakeMail();
+    const later = inBackground();
+    const { userId, email } = await seedUser({ isVerified: false });
+    await deletionAskedFor(userId);
+    const old = await issueEmailLink(db, { userId, purpose: "verify", email });
+
+    await resendConfirmation(
+      db,
+      { email, visitor: unlimited() },
+      mail,
+      later.background,
+      NOW,
+    );
+    await later.settled();
+
+    expect(mail.sent.map((message) => message.to)).toStrictEqual([email]);
+    expect(await readEmailLink(db, old, CONFIRM_PURPOSES)).toBeUndefined();
+    expect(
+      await readEmailLink(db, tokenIn(mail.sent[0]), CONFIRM_PURPOSES),
+    ).toMatchObject({ userId, usedAt: undefined });
+  });
+
+  it("writes no link for an address confirmed since it was asked for", async () => {
+    const mail = fakeMail();
+    const later = inBackground();
+    const { userId, email } = await seedUser({ isVerified: false });
+    const first = await issueEmailLink(
+      db,
+      { userId, purpose: "verify", email },
+      NOW,
+    );
+    const between = beforeNextWriteBatch(() =>
+      confirmEmail(db, first, {}, NOW + 1),
+    );
+
+    await resendConfirmation(
+      db,
+      { email, visitor: unlimited() },
+      mail,
+      later.background,
+      NOW,
+    );
+    await later.settled();
+
+    expect(between.fired()).toBe(true);
+    expect(mail.sent).toStrictEqual([]);
+    expect(later.reports).toStrictEqual([]);
+    expect(await emailOf(userId)).toMatchObject({ isVerified: true });
+    expect(await readEmailLink(db, first, CONFIRM_PURPOSES)).toMatchObject({
+      usedAt: NOW + 1,
+    });
+    expect(await readEmailLanding(db, first, NOW + 2)).toStrictEqual({
+      state: "used",
+    });
+  });
+
+  it("writes a link only for an account that still needs one", async () => {
+    const mail = fakeMail();
+    const later = inBackground();
+    const { userId, email } = await seedUser({ isVerified: false });
+    await deletionAskedFor(userId);
+    const between = beforeNextWriteBatch(purge);
+
+    await resendConfirmation(
+      db,
+      { email, visitor: unlimited() },
+      mail,
+      later.background,
+      NOW,
+    );
+    await later.settled();
+
+    expect(between.fired()).toBe(true);
+    expect(
+      await db.select().from(user).where(eq(user.id, userId)),
+    ).toStrictEqual([]);
+    expect(mail.sent).toStrictEqual([]);
+    expect(later.reports).toStrictEqual([]);
+    expect(await db.select().from(emailVerifications)).toStrictEqual([]);
+  });
+
   it("answers the same for a confirmed account and for no account, sending the one and nothing to the other", async () => {
     const mail = fakeMail();
     const later = inBackground();
@@ -1373,7 +1457,7 @@ describe("authMail", () => {
       },
       NO_TOKENS,
     );
-    const { userId, email } = await seedUser();
+    const { userId, email } = await seedUser({ isVerified: false });
     await expect(
       hooks.newAccount({ id: userId, email }),
     ).resolves.toBeUndefined();
@@ -1899,6 +1983,12 @@ async function seedAsker(): Promise<{ userId: string; email: string }> {
   const seeded = await seedUser();
   await sessionFor(seeded.userId, askingSession(seeded.userId));
   return seeded;
+}
+
+async function deletionAskedFor(userId: string): Promise<void> {
+  await db
+    .insert(accountDeletions)
+    .values({ userId, requestedAt: NOW, purgeAfter: NOW + 1 });
 }
 
 /**

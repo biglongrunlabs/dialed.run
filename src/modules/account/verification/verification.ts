@@ -60,7 +60,6 @@ import {
   claimedPurpose,
   emailLinkSpend,
   emailLinkWrite,
-  issueEmailLink,
   readEmailLink,
   type ConfirmPurpose,
   type ReadLink,
@@ -80,19 +79,29 @@ interface Account {
 
 /**
  * Send this runner a fresh link for the address they signed up with. The
- * previous link, if any, stops working.
+ * previous link, if any, stops working. A confirm link is written only for an
+ * account that still needs one, as the write runs: any other has no link
+ * written, and no email.
  */
 async function sendConfirmLink(
-  db: Db,
+  db: PrimaryCoreDb,
   account: Account,
   deps: EmailDeps,
   receipt: EmailReceipt<"verify_email">,
 ): Promise<void> {
-  const token = await issueEmailLink(db, {
+  const unconfirmed = and(
+    eq(user.id, account.id),
+    eq(user.email, account.email),
+    eq(user.emailVerified, false),
+  );
+  const { token, write } = await emailLinkWrite(db, {
     userId: account.id,
     purpose: "verify",
     email: account.email,
+    heldTo: sql`EXISTS (SELECT 1 FROM ${user} WHERE ${unconfirmed})`,
   });
+  const written = await runGuarded(db, guarded(db, write, "still-unconfirmed"));
+  if (!written.ok) return;
   await deliverEmail(
     receipt,
     db,
@@ -128,7 +137,7 @@ export interface Background {
 }
 
 async function sendConfirmationTo(
-  db: Db,
+  db: PrimaryCoreDb,
   email: string,
   deps: EmailDeps,
   receipt: EmailReceipt<"verify_email" | "existing_account">,
@@ -156,7 +165,7 @@ async function sendConfirmationTo(
  * reported here or nowhere.
  */
 async function sendReported(
-  db: Db,
+  db: PrimaryCoreDb,
   email: string,
   deps: EmailDeps,
   report: Report,
@@ -192,7 +201,7 @@ export interface ResendVisitor {
  * as one with no account, and counted against nothing but the visitor.
  */
 export async function resendConfirmation(
-  db: Db,
+  db: PrimaryCoreDb,
   input: Readonly<{ email: string; visitor: ResendVisitor }>,
   deps: EmailDeps,
   background: Background,
@@ -255,7 +264,7 @@ async function tokensOrNone(
 }
 
 export function authMail(
-  db: Db,
+  db: PrimaryCoreDb,
   deps: () => EmailDeps,
   report: Report,
   stillWorking: StillWorkingRead,
@@ -657,9 +666,8 @@ async function changeMail(
   }
   const link = await emailLinkWrite(
     db,
-    { userId, purpose: "change", email },
+    { userId, purpose: "change", email, heldTo },
     now,
-    heldTo,
   );
   return {
     write: link.write,
