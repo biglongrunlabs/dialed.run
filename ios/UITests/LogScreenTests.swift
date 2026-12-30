@@ -172,4 +172,18 @@ final class LogScreenTests: XCTestCase {
     XCTAssertGreaterThan(cold.frame.width, page.app.frame.width * 0.75)
     keepScreenshot(of: page.app, "verdict, rows")
   }
+
+  /// Five boxes at the normal size, and rows as soon as one would break a word.
+  @MainActor
+  func testTheVerdictsAreRowsWhereAWordWouldNotFit() {
+    for (size, areRows) in [("L", false), ("XXXL", true)] {
+      let page = launchStubbed("logVerdict", on: "verdict", size: "UICTContentSizeCategory\(size)")
+      let cold = page.button("Way cold")
+      let warm = page.button("Way warm")
+      expect(cold, "the first verdict")
+      expect(warm, "the last verdict")
+      XCTAssertEqual(warm.frame.minY > cold.frame.maxY, areRows, size)
+      XCTAssertEqual(warm.frame.minX == cold.frame.minX, areRows, size)
+    }
+  }
 }

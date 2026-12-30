@@ -3,7 +3,8 @@ public import SwiftUI
 import DialedDesignCore
 
 /// The five verdicts in one row, coldest first. At an accessibility text size
-/// they are five full-width rows (round 72, item 7).
+/// (round 72, item 3), and where a word would not fit its box, they are five
+/// full-width rows.
 public struct VerdictScale: View {
   @Environment(\.dynamicTypeSize) private var size
   private let picked: Verdict?
@@ -15,19 +16,71 @@ public struct VerdictScale: View {
   }
 
   public var body: some View {
-    layout {
+    VerdictBoxes(areRows: size.isAccessibilitySize) {
       ForEach(Verdict.allCases, id: \.self) { verdict in
         VerdictCell(verdict: verdict, isPicked: picked == verdict) { choose(verdict) }
       }
+      ForEach(Verdict.allCases, id: \.self) { verdict in
+        VerdictFace(words: verdict.inTwoLines, said: verdict.label, isPicked: true)
+          .lettered(TypeStep.micro, .ink, .semibold)
+          .hidden()
+          .accessibilityHidden(true)
+          .layoutValue(key: IsRuler.self, value: true)
+      }
     }
-    .fixedSize(horizontal: false, vertical: true)
     .haptic(.verdictChoice, with: picked)
   }
+}
 
-  private var layout: AnyLayout {
-    size.isAccessibilitySize
-      ? AnyLayout(VStackLayout(spacing: Space.step2))
-      : AnyLayout(HStackLayout(spacing: Space.step1))
+/// Marks what is there to be measured, and is never seen.
+private nonisolated struct IsRuler: LayoutValueKey {
+  static let defaultValue = false
+}
+
+/// Boxes of one width side by side, or full-width rows where a box would have
+/// to break a word. One layout does both, so a box is the same box in either.
+private struct VerdictBoxes: Layout {
+  let areRows: Bool
+
+  func sizeThatFits(
+    proposal: ProposedViewSize, subviews: Subviews, cache _: inout Void
+  ) -> CGSize {
+    let frames = frames(of: subviews, in: proposal.width ?? 0)
+    return CGSize(width: frames.last?.maxX ?? 0, height: frames.last?.maxY ?? 0)
+  }
+
+  func placeSubviews(
+    in bounds: CGRect, proposal _: ProposedViewSize, subviews: Subviews, cache _: inout Void
+  ) {
+    for (view, frame) in zip(boxes(in: subviews), frames(of: subviews, in: bounds.width)) {
+      view.place(
+        at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY),
+        proposal: ProposedViewSize(frame.size)
+      )
+    }
+  }
+
+  private func boxes(in subviews: Subviews) -> [LayoutSubview] {
+    subviews.filter { !$0[IsRuler.self] }
+  }
+
+  private func frames(of subviews: Subviews, in width: CGFloat) -> [CGRect] {
+    let boxes = boxes(in: subviews)
+    let count = Double(boxes.count)
+    let column = (width - Space.step1 * (count - 1)) / count
+    let widest = subviews.filter { $0[IsRuler.self] }.map { $0.sizeThatFits(.unspecified).width }.max() ?? 0
+    guard areRows || widest > column else {
+      let heights = boxes.map { $0.sizeThatFits(ProposedViewSize(width: column, height: nil)).height }
+      return boxes.indices.map { index in
+        CGRect(x: Double(index) * (column + Space.step1), y: 0, width: column, height: heights.max() ?? 0)
+      }
+    }
+    var top = 0.0
+    return boxes.map { box in
+      let height = box.sizeThatFits(ProposedViewSize(width: width, height: nil)).height
+      defer { top += height + Space.step2 }
+      return CGRect(x: 0, y: top, width: width, height: height)
+    }
   }
 }
 
@@ -38,25 +91,16 @@ private struct VerdictCell: View {
 
   var body: some View {
     Button(action: choose) {
-      HStack(spacing: Space.step1 / 2) {
-        bracket("[")
-        Text(verbatim: verdict.label.uppercased())
-          .accessibilityLabel(verdict.label)
-          .frame(maxWidth: .infinity)
-        bracket("]")
-      }
-      .lettered(TypeStep.micro, isPicked ? role(verdict.hue.onFill) : .ink, .semibold)
-      .multilineTextAlignment(.center)
-      .padding(.vertical, Space.step3)
-      .padding(.horizontal, Space.step1)
-      .frame(maxWidth: .infinity, minHeight: Height.control, maxHeight: .infinity)
-      .background { shape.fill(.role(role(verdict.hue.fill))).opacity(isPicked ? 1 : 0) }
-      .overlay {
-        if !isPicked {
-          ControlEdge(shape: shape)
+      VerdictFace(words: verdict.label.uppercased(), said: verdict.label, isPicked: isPicked)
+        .lettered(TypeStep.micro, isPicked ? role(verdict.hue.onFill) : .ink, .semibold)
+        .frame(maxWidth: .infinity, minHeight: Height.control, maxHeight: .infinity)
+        .background { shape.fill(.role(role(verdict.hue.fill))).opacity(isPicked ? 1 : 0) }
+        .overlay {
+          if !isPicked {
+            ControlEdge(shape: shape)
+          }
         }
-      }
-      .contentShape(shape)
+        .contentShape(shape)
     }
     .buttonStyle(.plain)
     .flips(with: isPicked)
@@ -68,6 +112,31 @@ private struct VerdictCell: View {
     RoundedRectangle(cornerRadius: Radius.card)
   }
 
+  /// A test holds every verdict's hue to a role, so ink is never drawn.
+  private func role(_ name: String) -> Role {
+    Role.named(name) ?? .ink
+  }
+}
+
+/// A verdict's words between their brackets.
+private struct VerdictFace: View {
+  let words: String
+  let said: String
+  let isPicked: Bool
+
+  var body: some View {
+    HStack(spacing: Space.step1 / 2) {
+      bracket("[")
+      Text(verbatim: words)
+        .accessibilityLabel(said)
+        .frame(maxWidth: .infinity)
+      bracket("]")
+    }
+    .multilineTextAlignment(.center)
+    .padding(.vertical, Space.step3)
+    .padding(.horizontal, Space.step1)
+  }
+
   /// It keeps its place while it is hidden, so the word doesn't move.
   @ViewBuilder
   private func bracket(_ side: String) -> some View {
@@ -77,9 +146,13 @@ private struct VerdictCell: View {
       Text(verbatim: side).hidden()
     }
   }
+}
 
-  /// A test holds every verdict's hue to a role, so ink is never drawn.
-  private func role(_ name: String) -> Role {
-    Role.named(name) ?? .ink
+private extension Verdict {
+  /// Broken before the last word, so its width is what its longest line needs.
+  var inTwoLines: String {
+    let words = label.uppercased()
+    guard let space = words.lastIndex(of: " ") else { return words }
+    return words[..<space] + "\n" + words[words.index(after: space)...]
   }
 }
