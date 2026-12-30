@@ -141,7 +141,7 @@ export const getImportOutcomeFn = createServerFn({ method: "GET" })
   .validator(importIdInput)
   .handler(async ({ data }) => {
     const userId = await requireUserId();
-    return getImportOutcome(coreDb(), userId, data.importId);
+    return getImportOutcome(coreDb(), userId, data.importId, captureException);
   });
 
 export const getRunSummaryFn = createServerFn({ method: "GET" })

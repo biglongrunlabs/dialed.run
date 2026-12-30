@@ -129,6 +129,13 @@ function parsed(overrides: Parameters<typeof runSummary>[0] = {}) {
     Promise.resolve(outcome({ status: "done", run: runSummary(overrides) }));
 }
 
+/**
+A run whose reading is saved but could not be read just now.
+*/
+function unread() {
+  return runSummary({ conditions: undefined, isWeatherUnread: true });
+}
+
 function parsedCard(): HTMLElement {
   const found = document.querySelector<HTMLElement>(
     "[data-slot='parsed-card']",
@@ -1189,6 +1196,43 @@ describe("A1: the parsed card", () => {
     expect(screen.queryByRole("button", { name: /^Set/u })).toBeNull();
   });
 
+  it("says the conditions didn't load, that the run is saved, and shows them when they do (#2519)", async () => {
+    const user = setupUser();
+    const getOutcome = vi
+      .fn<GetOutcome>()
+      .mockResolvedValueOnce(outcome({ status: "done", run: unread() }))
+      .mockResolvedValue(outcome({ status: "done", run: runSummary() }));
+    await renderWithRouter(form({ getOutcome }));
+    const heard = hearing();
+
+    await user.upload(dropInput(), gpx("MORNING_RUN.GPX"));
+    const kicker = await screen.findByRole("heading", {
+      name: "Conditions didn’t load",
+    });
+    const slot = kicker.closest("[data-slot='conditions']");
+    expect(slot).toHaveAttribute("data-state", "unread");
+    expect(slot).toHaveTextContent(
+      /^Conditions didn’t loadYour run is saved\. You can go on without them\./u,
+    );
+    // The block's room, note and all, so nothing under it moves (R2-RUNS-08).
+    expect(slot?.querySelector("[data-part='note-room']")).toHaveTextContent(
+      /^Never typed by hand\./u,
+    );
+    expect(
+      screen.getByRole("link", { name: "What did you wear?" }),
+    ).toBeVisible();
+
+    await elapse(pollMs());
+    await screen.findByText("Conditions · auto-attached");
+    heard.stop();
+
+    expect(heard.said).toStrictEqual([
+      "Reading MORNING_RUN.GPX.",
+      "Loaded MORNING_RUN.GPX. Conditions didn’t load.",
+      "Weather found.",
+    ]);
+  });
+
   it("goes back to the drop zone on REPLACE — the only way back", async () => {
     const user = setupUser();
     await renderWithRouter(form({ getOutcome: parsed() }));
@@ -1757,6 +1801,26 @@ describe("A1: the parsed card", () => {
     pending.resolve("moved");
   });
 
+  it("leaves the weather out of the Was line when it couldn't be read (#2519)", async () => {
+    const user = setupUser();
+    const pending = Promise.withResolvers<"moved">();
+    await renderWithRouter(
+      form({
+        getOutcome: () =>
+          Promise.resolve(outcome({ status: "done", run: unread() })),
+        retime: () => pending.promise,
+      }),
+    );
+    await user.upload(dropInput(), gpx());
+    await user.click(await screen.findByRole("button", { name: /Change$/u }));
+    await user.click(screen.getByRole("button", { name: "Get weather" }));
+
+    const was = await screen.findByText(/^Was /u);
+    // With no reading there is no zone but the runner's, and here not that.
+    expect(was).toHaveTextContent(/^Was at 11:04 AM UTC$/u);
+    pending.resolve("moved");
+  });
+
   it("announces only the answer, never a sentence of its own first", async () => {
     const user = setupUser();
     await renderWithRouter(form({ getOutcome: parsed() }));
@@ -1955,6 +2019,24 @@ describe("A1: a run already logged", () => {
     ).toHaveClass("target", ...SECONDARY_PILL_INLINE.split(" "));
     // No conditions block: they are already the run's.
     expect(document.querySelector("[data-slot='conditions']")).toBeNull();
+  });
+
+  it("leaves the conditions out when they couldn't be read, and says nothing of them (#2519)", async () => {
+    const user = setupUser();
+    await renderWithRouter(
+      form({
+        getOutcome: () =>
+          Promise.resolve(outcome({ status: "duplicate", run: unread() })),
+      }),
+    );
+
+    await user.upload(dropInput(), gpx());
+    await screen.findByText("Already logged");
+
+    expect(within(parsedCard()).getByText("6.2 mi · 51:38")).toBeVisible();
+    expect(parsedCard()).not.toHaveTextContent(/condition|weather/iu);
+    expect(document.querySelector("[data-slot='conditions']")).toBeNull();
+    expect(told()).toHaveTextContent(/^Already logged\.$/u);
   });
 
   it("opens A2 for a run with no kit, in ink rather than the log verb's pink", async () => {
