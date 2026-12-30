@@ -1,7 +1,6 @@
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
-import { patternNames } from "../../scripts/build-on-call/bindings";
 import { attributeOf, type Element, tagOf } from "./jsx-tree";
 import { elementsIn, heldBy } from "./routes";
 import {
@@ -11,6 +10,7 @@ import {
   SourceTree,
   takenBy,
 } from "./source-tree";
+import { typesHanded } from "./type-members";
 
 /**
  * **A `<form>` is wired to the form primitives.**
@@ -50,20 +50,6 @@ function isHook(file: ts.SourceFile, called: ts.Expression): boolean {
 }
 
 /**
-A type the file declares, or undefined.
-*/
-function typeNamed(name: ts.Identifier): ts.Node | undefined {
-  return name
-    .getSourceFile()
-    .statements.find(
-      (statement) =>
-        (ts.isInterfaceDeclaration(statement) ||
-          ts.isTypeAliasDeclaration(statement)) &&
-        statement.name.text === name.text,
-    );
-}
-
-/**
  * Whether a type says `FormShell`, or what the hook returns, however much
  * of it is picked or added to.
  */
@@ -74,44 +60,11 @@ function isShellType(type: ts.Node): boolean {
 }
 
 /**
-The types some props give `name`, written there or in a type of the file's.
-*/
-function propTypes(props: ts.Node, name: string): ts.Node[] {
-  const types: ts.Node[] = [];
-  const visit = (node: ts.Node): void => {
-    if (ts.isPropertySignature(node)) {
-      if (node.name.getText() === name) types.push(node.type ?? node);
-      return;
-    }
-    const named = ts.isIdentifier(node) ? typeNamed(node) : undefined;
-    if (named !== undefined && named !== node.parent) {
-      types.push(...propTypes(named, name));
-    }
-    ts.forEachChild(node, visit);
-  };
-  visit(props);
-  return types;
-}
-
-/**
 Whether a name is a parameter, or one of its props, typed as a form's shell.
 */
 function isHandedShell(name: ts.Identifier): boolean {
-  let at: ts.Node = name;
-  while (!ts.isSourceFile(at)) {
-    const given = ts.isFunctionLike(at)
-      ? at.parameters.find((one) => patternNames(one.name).includes(name.text))
-      : undefined;
-    if (given !== undefined) {
-      if (given.type === undefined) return false;
-      const types = ts.isIdentifier(given.name)
-        ? [given.type]
-        : propTypes(given.type, name.text);
-      return types.length > 0 && types.every((type) => isShellType(type));
-    }
-    at = at.parent;
-  }
-  return false;
+  const types = typesHanded(name) ?? [];
+  return types.length > 0 && types.every((type) => isShellType(type));
 }
 
 /**

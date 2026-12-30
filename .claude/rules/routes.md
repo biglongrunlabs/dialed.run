@@ -95,6 +95,6 @@ import is used.
 `npm run generate-routes` (`tsr generate`) omits the trailing
 `declare module '@tanstack/react-start'` block that the vite plugin writes
 during `npm run build`. Run `npm run build` after regenerating;
-`test/architecture/route-tree-registration.test.ts` fails if the block is
+`test/architecture/route-tree-registration.node.test.ts` fails if the block is
 missing. The file's generator `as any` casts are granted whole in
 `guardrails.config.json` — nothing to do.

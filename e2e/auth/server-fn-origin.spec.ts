@@ -21,7 +21,7 @@ import { isServerFnCall } from "../support/server-fn";
  *
  * A Playwright spec because only the running Worker shows it: the check is
  * TanStack Start's own middleware, listed in `src/start.ts`, which no test
- * can import. `test/architecture/server-fn-request-check.test.ts` pins the
+ * can import. `test/architecture/server-fn-request-check.node.test.ts` pins the
  * wiring; this pins what a request meets.
  *
  * The first half sets `Sec-Fetch-Site` by hand, through Playwright's own
