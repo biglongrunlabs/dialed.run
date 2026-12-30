@@ -8,14 +8,14 @@
  */
 import { z } from "zod";
 
-import { BLOCKED_REASON } from "../../../lib/contracts/takedown";
+import { blockedReason } from "../../../lib/contracts/takedown";
 import { keysOf, nonEmpty } from "../../../lib/narrow";
 import { textUpTo } from "../../../lib/sized";
 
 import {
   profileReportReasons,
   reportReasons,
-  STORED_REPORT_REASONS,
+  storedReportReasons,
   type EntryReportReason,
   type ProfileReportReason,
   type ReportReason,
@@ -40,18 +40,14 @@ import {
 export {
   profileReportReasons,
   reportReasons,
-  STORED_REPORT_REASONS,
+  storedReportReasons,
   type EntryReportReason,
   type ProfileReportReason,
   type ReportReason,
 } from "../../../lib/contracts/report-reasons";
 
-// The sentence a runner reads when they submit without choosing. zod's
-// default here is "Invalid option: expected one of \"explicit\"|…",
-// which leaks the stored values into a sheet whose whole point is that
-// its words are the runner's, not the system's. Error copy lives in the
-// schema (CLAUDE.md forms contract), so it lives here rather than in the
-// component.
+// zod's default message lists the stored values, which would put the system's
+// words in a sheet meant to use the runner's.
 const PICK_ONE = { message: "Pick what's wrong with it." };
 
 /**
@@ -63,7 +59,7 @@ const REASON_LABEL_MAX = 200;
  * Anything `reports.reason` may hold: what the Desk reads back. Derived
  * from the two tables, as the column is.
  */
-export const reportReasonSchema = z.enum(STORED_REPORT_REASONS, PICK_ONE);
+export const reportReasonSchema = z.enum(storedReportReasons(), PICK_ONE);
 
 /**
  * What W1 may file against an entry, a photo or a product: the reasons
@@ -101,9 +97,6 @@ export const reportReasonLabels: Readonly<Record<ReportReason, string>> = z
     ),
   );
 
-/**
- * A profile sheet's labels, in R55·214's words.
- */
 export const profileReportReasonLabels: Readonly<
   Record<ProfileReportReason, string>
 > = z
@@ -161,11 +154,11 @@ export const reportSubjectsThatHide: readonly ReportSubjectType[] =
   reportSubjectTypes.filter((type) => hiddenByReport[type] !== undefined);
 
 /**
- * The reasons on the TAKE IT DOWN Act's 48-hour clock (design 136,
- * D-117): a report of one starts the clock, alerts the operators, and
- * sets a review row's due time. A statute's line, not a tunable count, so
- * it lives here rather than with the thresholds (`./thresholds`), which
- * say how many reporters any reason needs before a subject is hidden.
+ * The reasons on the TAKE IT DOWN Act's 48-hour clock (design 136, D-117): a
+ * report of one starts the clock, alerts the operators, and sets a review
+ * row's due time. A statute's line, not a tunable count, so it lives here
+ * rather than with the thresholds (`../screening/thresholds`), which say how
+ * many reporters any reason needs before a subject is hidden.
  */
 export const reasonsOnTheClock: readonly ReportReason[] = ["intimate"];
 
@@ -200,7 +193,7 @@ export function declineReasonField() {
     .min(1, "Say why, for the person who asked.")
     .max(500, "Keep it under 500 characters.")
     .refine(
-      (reason) => reason !== BLOCKED_REASON,
+      (reason) => reason !== blockedReason(),
       "That is Block's reason. Say why in other words.",
     );
 }
@@ -235,19 +228,14 @@ function hoursLeft(dueAt: number, now: number): number | undefined {
 }
 
 /**
- * Why a moderator removed something, and the words the runner reads for
- * it — the statement of reasons the EU DSA asks for (task 128 · SAF-8,
- * decision D-40), after "A moderator removed this photo:" (round 27 #20,
- * whose one drawn example is `home`). A fixed list rather than free text,
- * so the runner is told a rule and not an operator's mood. Every reason
- * names one of the terms' rules (`removalRule`): the Desk's catch-all
- * `rules` was retired (owner, 2026-10-24) because a statement of reasons
- * must name the ground it rests on (DSA Art. 17(3)(e)).
+ * Why a moderator removed something, in the words the runner reads after "A
+ * moderator removed a photo from your run:" (D-40). A fixed list, not free text, and
+ * every reason names one of the terms' rules (`removalRule`), because a
+ * statement of reasons must name its ground (DSA Art. 17(3)(e)).
  */
 export const removalStatements = {
   home: "it shows where someone lives",
   explicit: "it's sexual or explicit",
-  // Design 136; confirmed by round 35 #58c.
   intimate: "it's an intimate image shared without consent",
   harassment: "it harasses someone",
   // A courtesy removal (D-161; owner, 2026-11-06): a photo of someone who
@@ -358,9 +346,9 @@ export const removalReasonSchema = z.enum(removalReasons, {
 });
 
 /**
- * What the author is told (round 27 #20): the same sentence in the bell
- * row, the band where the thing was, and — once 126's outbox lands — the
- * email.
+ * What the author is told a moderator removed (round 27 #20): the same
+ * sentence in the bell row and in the band where the thing was. The email
+ * opens with its own words.
  */
 export function removalSentence(
   subjectType: "entry" | "photo",
@@ -433,9 +421,6 @@ function moderatorRemovedThing(subjectType: "entry" | "photo"): string {
     : "your run from the feed";
 }
 
-/**
-The thing a removal sentence names, as its author knows it.
-*/
 function removedThing(subjectType: "entry" | "photo"): string {
   return subjectType === "photo" ? "this photo" : "this kit from the feed";
 }
@@ -459,8 +444,8 @@ export const renameReasonSchema = z.enum(renameReasons, {
 });
 
 /**
- * Reports one runner may file in a day (design 232, SA-M10). GUESS
- * pending the owner's answer: 20.
+ * Reports one runner may file in a day (design 232, SA-M10). The owner's
+ * number (2026-11-16).
  */
 export const REPORTS_PER_DAY = 20;
 
@@ -475,7 +460,6 @@ export const AT_ONCE_HIDES_PER_DAY = 3;
 /**
  * What the report sheet says when nothing was filed (design 232), by the
  * answer's status: a status with no line here (`filed`) says nothing.
- * GUESS pending the owner's answer.
  */
 export const REPORT_REFUSED: ReadonlyMap<string | undefined, string> = new Map([
   ["not_found", "We couldn't find that to report. It may have been deleted."],

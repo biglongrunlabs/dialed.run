@@ -1,39 +1,19 @@
 /**
- * "Your conditions" (E2-lite, D-10/D-16): consensus block only, no stranger
- * cards. The entries in the viewer's conditions in the window, found by
- * the copy of each run's judged conditions in core (`run_conditions`,
- * D-175, design 189) and its band index, so the read tracks the runs that
- * match rather than every shared run in the window. `source='manual'`
- * conditions are excluded from the aggregate.
+ * "Your conditions" (E2-lite, D-10/D-16): the consensus block only, no
+ * stranger cards. Entries are found by the copy of each run's judged
+ * conditions in core (`run_conditions`, D-175). `source='manual'` conditions
+ * are excluded.
  *
- * **No LIMIT, deliberately.** A `LIMIT 200` once answered "the matches
- * among the newest 200", hiding every runner in the viewer's conditions
- * behind a busy afternoon somewhere else (PR #102 review). The read is
- * bounded by the band and the window instead.
- *
- * Round 22 set the rules this module now keeps:
- *
- * - **Five runners or no aggregate.** A privacy floor, confirmed by the
- *   owner: at four, a block of "what they wore" is too easy to read one
- *   person out of. It counts **runners**, not entries — five posts by one
- *   runner are one runner.
- * - **Three days, widened once to fourteen**, and the screen says so.
- *   Still under five is "not enough runs yet".
- * - **The temperature band never widens.** Only the window does; a wider
- *   band would answer a different question ("what do people wear
- *   somewhere near this temperature").
- * - **A row under two runners is dropped**, for the floor's own reason.
- *
- * The viewer's own entries are left out: "what other runners wore" is the
- * question, and counting the viewer as one of the five would leave four
- * strangers behind a floor meant to be five.
- *
- * **A runner who turned off "Count my runs in anonymous totals" is left
- * out too** (owner, 2026-10-12: U2's conditions pool folded into
- * `count_in_totals`). One switch covers the published totals and this
- * block, so their shared runs stop counting here at once. Their own view
- * is untouched: the block still works for them, since the viewer is never
- * counted anyway.
+ * - **No LIMIT, deliberately.** One would answer "the matches among the
+ *   newest N" and hide real matches. The band and the window bound the read.
+ * - **Five runners or no aggregate**: a privacy floor. It counts runners,
+ *   not entries.
+ * - **Three days, widened once to fourteen.** The temperature band never
+ *   widens, which would answer a different question.
+ * - **A group or type under two runners is dropped**, for the floor's reason.
+ * - **The viewer's own entries are left out**, so the five are all others.
+ * - **So is a runner who turned off "Count my runs in anonymous totals"**
+ *   (`count_in_totals`). The block still works for them.
  */
 import { and, eq, gte, inArray, lte, ne, notExists, sql } from "drizzle-orm";
 import type { DrizzleD1Database } from "drizzle-orm/d1";
@@ -84,27 +64,20 @@ The band either side of the viewer's feels-like. It never widens.
 */
 export const BAND_HALF_WIDTH_C = 3;
 
-/**
-A garment group worn by fewer runners than this is not shown.
-*/
 export const MIN_GROUP_RUNNERS = 2;
 
-// Rhyme with profiles.ts's function of the same name, not a copy: this one
-// is every runner's unbounded window for the aggregate above — deliberately
-// unordered and un-LIMITed (a LIMIT here hid real matches behind a busy
-// afternoon elsewhere, PR #102 review — see the module doc at the top of
-// this file). profiles.ts's is a single runner's ordered, LIMITed recent
-// page. Merging the two callers would recouple exactly what that PR pulled
-// apart — but the `select`/`from` skeleton under both is shared once, via
-// `outfitEntriesSelect` (entries-query.ts), rather than retyped here.
+// Every countable entry in the window, whatever its conditions. The
+// consensus itself reads `matchingEntriesStatement`; the two share
+// `countableEntry`. Rhymes with the function of the same name in
+// following/profiles.ts, which is one runner's ordered, LIMITed page.
 export function recentPublicEntriesStatement(
   database: DrizzleD1Database,
   sinceEpochSeconds: number,
   viewerId?: string,
 ) {
-  // Only the five columns the tally reads: the window is unbounded by
-  // count, so every column left out is paid for on every row of it.
-  // `createdAt` is the sentence's tie-break, "dialed most recently".
+  // Few columns: the window is unbounded by count, so each one is paid for
+  // on every row of it. `createdAt` is the sentence's tie-break, "dialed
+  // most recently".
   return outfitEntriesSelect(
     database,
     TALLY_COLUMNS,
@@ -112,9 +85,6 @@ export function recentPublicEntriesStatement(
   );
 }
 
-/**
-The five columns of an entry the tally reads.
-*/
 const TALLY_COLUMNS = {
   id: outfitEntries.id,
   runId: outfitEntries.runId,
@@ -135,9 +105,8 @@ function countableEntry(
   viewerId?: string,
 ) {
   // publiclyVisibleEntry(), not a bare audience test: a removed or
-  // pending-review entry must not count toward the numbers everyone
-  // reads (packet: "hidden content must not count"). A missed clause
-  // here hides nothing visibly — it just quietly skews the aggregate.
+  // pending-review entry must not count, and a missed clause here would skew
+  // the aggregate with nothing visible.
   return and(
     publiclyVisibleEntry(),
     gte(outfitEntries.createdAt, sinceEpochSeconds),
@@ -162,16 +131,11 @@ export function bandBuckets(feelsLikeC: number): number[] {
 }
 
 /**
- * The entries in the viewer's conditions in the window, found by the copy
- * of their runs' conditions in core (\`run_conditions\`, D-175) rather
- * than by reading every shared entry in the window and then its weather.
- *
- * Driven from the copy's band index, so what it reads tracks the matches:
- * \`CROSS JOIN\` keeps SQLite from starting at the entries' window index
- * instead. The partial index's own terms are spelled as it spells them
- * (literals, not bound values), or SQLite cannot prove the index covers
- * the query. The entry and its runner are still read live
- * (\`countableEntry\`); the copy only says which runs are in the band.
+ * The entries in the viewer's conditions in the window, driven from the
+ * copy's band index: `CROSS JOIN` keeps SQLite from starting at the entries
+ * instead. The partial index's terms are literals, not bound values, or
+ * SQLite cannot prove the index covers the query. The entry and its runner
+ * are still read live (`countableEntry`).
  */
 export function matchingEntriesStatement(
   database: DrizzleD1Database,
@@ -203,11 +167,11 @@ export function matchingEntriesStatement(
 }
 
 /**
- * The entry's runner has not turned totals off — a correlated lookup by
- * the profile's primary key, once per entry in the window. NOT EXISTS
- * rather than a join on `count_in_totals = 1`, because nothing creates a
- * profile row at signup: a runner without one is counted, as the column's
- * default says (`docs/contracts.md`).
+ * The entry's runner has not turned totals off: a correlated lookup by the
+ * profile's primary key. NOT EXISTS rather than a join on
+ * `count_in_totals = 1`, because nothing creates a profile row at signup: a
+ * runner without one is counted, as the column's default says
+ * (`docs/contracts.md`).
  */
 function countsInTotals(database: DrizzleD1Database) {
   const thisRunnerOptedOut = and(
@@ -240,10 +204,8 @@ export interface ConsensusGroup {
 }
 
 /**
- * The block, or why there is none.
- *
- * `windowDays` is always there, because the eyebrow's window slot always
- * is: *"it read LAST 3 DAYS unwidened — the slot is always there"*.
+ * The block, or why there is none. `windowDays` is in both, as the window
+ * that was looked at.
  */
 export type ConsensusResult =
   | {
@@ -251,9 +213,8 @@ export type ConsensusResult =
       runners: number;
       groups: readonly ConsensusGroup[];
       /**
-      The dialed runners among them and the garment types they wore, two
-      or more to a type: what the summary sentence says (round 47 #114,
-      round 49 R49·137).
+      The dialed runners among them and the types two or more of them wore,
+      for the summary sentence.
       */
       dialed: { runners: number; types: readonly DialedType[] };
       windowDays: WindowDays;
@@ -266,7 +227,8 @@ export type ConsensusResult =
     };
 
 /**
- * Who matched in a window, and which groups each of them wore.
+ * How many runners matched in a window, and how many of them wore each
+ * group.
  *
  * Runners, not entries: one runner's several matching posts are one voice.
  * A runner counts once in a group if any of their matching entries has a
@@ -276,12 +238,9 @@ export interface MatchTally {
   runners: number;
   groups: Partial<Record<UiGroup, number>>;
   /**
-   * The matched runners who called it dialed, for the summary sentence
-   * (round 47 #114): "Most got it right in …" is about the runners who got
-   * it right. A runner is dialed if any of their matching entries is, and
-   * the types here are those entries' alone. Types, not groups (R49·137a′):
-   * matching still compares kits by group, only the sentence's words
-   * change, and a piece with no type is not counted.
+   * The matched runners who called it dialed, for the summary sentence. A
+   * runner is dialed if any of their matching entries is; the types are
+   * those entries' alone, and a piece with no type is not counted.
    */
   dialed: { runners: number; types: readonly DialedType[] };
 }
@@ -292,9 +251,8 @@ export async function matchTally(
   viewerId?: string,
 ): Promise<MatchTally> {
   const database = coreDb();
-  // The band, the precipitation, the manual exclusion and the judging
-  // hour are all decided in SQL now, against the copy in core: no walk to
-  // the weather database, and no row read for a run outside the band.
+  // The band, precipitation, manual exclusion and judging hour are all
+  // decided in SQL, against the copy in core.
   const matching = await matchingEntriesStatement(
     database,
     viewer,
@@ -309,10 +267,6 @@ export async function matchTally(
   return tallyOf(matching, dialed, worn);
 }
 
-/**
-The tally over the matched entries, the dialed ones among them, and what was
-worn on the matched ones.
-*/
 function tallyOf(
   matching: readonly { id: string; userId: string }[],
   dialed: readonly { id: string; userId: string; createdAt: number }[],
@@ -329,9 +283,6 @@ function tallyOf(
   };
 }
 
-/**
-Nobody matched: no runners, no groups, and nobody dialed.
-*/
 function runnersIn(entries: readonly { userId: string }[]): number {
   return new Set(entries.map((entry) => entry.userId)).size;
 }
@@ -343,9 +294,6 @@ interface WornRow {
   type: GarmentType | undefined;
 }
 
-/**
-Each garment worn on these entries, as its entry, its runner and its group.
-*/
 async function wornByRunner(
   database: DrizzleD1Database,
   entryIds: readonly string[],
@@ -385,10 +333,6 @@ async function wornByRunner(
   return worn;
 }
 
-/**
-What a garment row says about its kind: the columns the rail group and the
-type are read from.
-*/
 const kindColumns = {
   id: wardrobeItems.id,
   category: wardrobeItems.category,
@@ -437,12 +381,9 @@ function groupCounts(
 }
 
 /**
- * How many dialed runners wore each garment type, two or more to a type
- * (#114's fewer-than-2 rule, per type under R49·137b′), over the worn rows
- * of the dialed entries alone — `dialedAt` holds each one's time. A piece
- * with no type is not counted. Each type carries the earliest rail group
- * it was worn in, for the sentence's order, and the latest entry it was
- * dialed on, for its tie-break.
+ * How many dialed runners wore each garment type, two or more to a type.
+ * `dialedAt` holds each dialed entry's time, so a worn row outside it is
+ * skipped, as is a piece with no type.
  */
 function typeCounts(
   worn: readonly WornRow[],
@@ -480,9 +421,6 @@ function typeCounts(
     .toSorted(byRailThenCount);
 }
 
-/**
-C's rail group order.
-*/
 function byRail(
   a: Readonly<{ group: UiGroup }>,
   b: Readonly<{ group: UiGroup }>,
@@ -545,16 +483,9 @@ export async function yourConditionsConsensus(
 
 /**
  * The consensus for a place, or nothing when its conditions cannot be
- * resolved.
- *
- * Law 5: a viewer whose conditions are unknown — no reading for now, a
- * spent budget, a provider down — gets no block rather than an error or an
- * empty one. An empty block claims nobody ran in these conditions, which
- * is a different statement from "we do not know what they are".
- *
- * The reading for now is the viewer's to pay for (design 306): one
- * provider call a cell an hour, counted against their budget. `now` is a
- * parameter so a test can hand in the reading.
+ * resolved (law 5): an empty block would claim nobody ran in them, which
+ * is not "we do not know". The reading can cost one provider call, counted
+ * against the viewer's budget. `now` is a parameter for tests.
  */
 export async function consensusAt(
   lat: number,

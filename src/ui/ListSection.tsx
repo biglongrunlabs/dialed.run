@@ -5,31 +5,11 @@ import { Mono } from "./Mono";
 import { Spoken } from "./Spoken";
 
 /**
- * A titled list that is absent rather than empty.
+ * A titled list that is absent rather than empty: in a `gap` column an empty
+ * `<ul>` would leave a blank band, so with nothing to show it returns
+ * `undefined`. Pass `whenEmpty` where the empty state is the point.
  *
- * `OwnProfile` wrote this three times — temperature coverage, most worn,
- * recent entries — and `EntryDetail` a fourth, for the kit. Every one was
- * the same `length === 0 ? undefined :` guard around the same heading and
- * the same `<ul>`, differing only in the title and what a row looks like.
- * `semantic` mode reports three of the four pairings.
- *
- * **Absent, not empty, and that is the behaviour worth keeping.** These sit
- * in a `flex flex-col gap-*` column, so a section that rendered an empty
- * `<ul>` would still take a gap with it — a blank band under a heading for
- * a profile that has nothing to show yet. Returning `undefined` is what
- * makes a new account's profile close up rather than gap out.
- *
- * The row is a render prop rather than a `rows` array because each caller's
- * `<li>` carries its own key and its own shape; handing them a `key` to
- * apply would be one more thing four call sites could get wrong.
- *
- * **`whenEmpty` is the other half, and the reason this lives in `ui/`.**
- * On a profile, nothing-to-show should close up. On W2's blocked list and
- * the review queue the empty state IS the screen — "Nobody. That's
- * normal." is the artboard's own point — so those pass a node and get it
- * rendered instead of the list. Two behaviours, one primitive: the
- * alternative was a second component in `modules/safety` that a clone
- * detector would rightly call a copy of this one.
+ * The row is a render prop so each caller's `<li>` carries its own key.
  */
 export function ListSection<TItem>({
   title,
@@ -50,10 +30,8 @@ export function ListSection<TItem>({
   said?: string | undefined;
   items: readonly TItem[];
   /**
-   * Shows `[N title]` above the list in bracket notation — the measured-
-   * value tell (docs/product.md §Brand). Both surfaces whose empty state
-   * is the point also want the count, and writing it at each call site is
-   * what made them read as copies of one another.
+   * Shows `[N title]` above the list in bracket notation, for a count that is
+   * a measured value.
    */
   count?: boolean;
   /**
@@ -71,9 +49,6 @@ export function ListSection<TItem>({
    * its own below, touching (R55·210's run rows), rather than 4 apart.
    */
   isRuled?: boolean;
-  /**
-  Renders one row, `<li key=…>` and all.
-  */
   children: (item: TItem) => ReactNode;
 }>): JSX.Element | undefined {
   const heading =
@@ -111,10 +86,6 @@ export function ListSection<TItem>({
   );
 }
 
-/**
- * How far apart a section's rows sit: cards 12 apart, ruled rows touching
- * under one hairline, plain lines 4 apart.
- */
 function listGap(hasCards: boolean, isRuled: boolean): string {
   if (hasCards) return "gap-3";
   if (isRuled) return "border-t border-hairline";
@@ -122,9 +93,7 @@ function listGap(hasCards: boolean, isRuled: boolean): string {
 }
 
 /**
- * The plain heading: the title in muted mono, as every section kicker is
- * (in the ground's own ink it read brighter than the field labels beneath
- * it, #627 G-13), drawn one way and said another when `said` is given.
+ * The plain heading, drawn one way and said another when `said` is given.
  */
 function Kicker({
   title,

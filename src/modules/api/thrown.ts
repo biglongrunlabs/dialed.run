@@ -2,7 +2,7 @@
  * The refusals a module throws, as the catalog's codes (design 378). An
  * error with no line here is a reported 500, so a new class says nothing
  * to a caller until someone decides what it says:
- * `test/architecture/api-thrown.test.ts` fails on a class it does not list.
+ * `test/architecture/api-thrown.node.test.ts` fails on a class it does not list.
  */
 import { ControlRefusal } from "../../lib/control-refusal";
 import { PhotoRefusedError } from "../../lib/photo-refusal";

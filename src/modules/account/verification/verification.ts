@@ -57,6 +57,7 @@ import {
 import { settleOwedEmail } from "../../ops/owed-email";
 import {
   CONFIRM_PURPOSES,
+  claimedPurpose,
   emailLinkSpend,
   emailLinkWrite,
   issueEmailLink,
@@ -68,9 +69,6 @@ import {
 type Db = ReturnType<typeof drizzle>;
 type Report = (error: unknown, context: Record<string, string>) => void;
 
-/**
-The page a confirm link opens (Au4's "Email verify" button).
-*/
 export function confirmLinkUrl(origin: string, token: string): string {
   return `${origin}/account/verify?${new URLSearchParams({ token }).toString()}`;
 }
@@ -110,17 +108,11 @@ async function sendConfirmLink(
 }
 
 /**
- * Au4's Resend, and "Log in to resend": the same answer whoever asks and
- * whatever the address — a new link to an unconfirmed account, the
- * "You already have an account" email to a confirmed one, nothing at all
- * to an address with no account — so the page reveals nothing (round 26
- * #11, "Au3's exception is retired"). Only the limit differs, and it is
- * counted per address whether or not the address has an account.
- *
- * **The same answer in the same time**, too: everything after the limit
- * — the lookup, the link, the send — runs in the background, so an
- * address with an account is not the one that answers slower. A send that
- * fails there is reported; the runner's next Resend is the retry.
+ * Resend's answer: the same whoever asks and whatever the address, so the
+ * page never says whether it has an account. The limit is counted per
+ * address either way, and the lookup, the link and the send run in the
+ * background, so the timing does not say it either. A send that fails is
+ * reported; the runner's next Resend is the retry.
  */
 export type ResendResult =
   | { readonly status: "sent" }
@@ -186,8 +178,8 @@ export type ResendAnswer =
   ResendResult | { readonly status: "visitor-limited"; readonly until: number };
 
 /**
- * Who pressed Resend: the visitor's IP (`undefined` with no request) and
- * whether this deployment limits (`deploymentPosture`'s `limits`).
+ * Who pressed Resend: the visitor's IP (`undefined` when the request names
+ * none) and whether this deployment limits (`deploymentPosture`'s `limits`).
  */
 export interface ResendVisitor {
   readonly ip: string | undefined;
@@ -229,8 +221,8 @@ export async function resendConfirmation(
  * address that already has one, or a reset is asked for (`createAuth`'s
  * `mail`). None of them may fail the request that caused it: sign-up
  * answers Au4 either way, and a reset request answers "check your inbox"
- * either way (law 5). A failure is reported; the runner's Resend is the
- * retry.
+ * either way (law 5). A failure is reported; the retry is the runner's, by
+ * Resend or by asking for another reset.
  */
 export interface AuthMail {
   readonly newAccount: (account: Account) => Promise<void>;
@@ -239,9 +231,9 @@ export interface AuthMail {
 }
 
 /**
- * The runner's read tokens that still work, for the reset email's list
- * (design 346): auth's read, handed in by the auth instance, so
- * `account` imports nothing of auth's.
+ * The runner's read tokens that still work, for the reset email's list.
+ * Handed in by the auth instance: `auth` imports this folder, so importing
+ * the read from there would be a cycle.
  */
 export type StillWorkingRead = (userId: string) => Promise<StillWorkingToken[]>;
 
@@ -283,8 +275,8 @@ export function authMail(
     newAccount: (account) =>
       quietly("verify-email", account.id, async () => {
         // Counted, so a Resend after it sees this send in the address's
-        // hour, but not waited on: the account was just made, and its
-        // row's insert is what lets this link go once.
+        // hour, but never refused by the count: the account was just made,
+        // and its row's insert is what lets this link go once.
         await claimEmailSend(db, "verify", account.email);
         await sendConfirmLink(db, account, deps(), new Uncounted("claimed"));
       }),
@@ -306,9 +298,8 @@ export function authMail(
       }),
     resetPassword: (account, token) =>
       quietly("reset-password-email", account.id, async () => {
-        // An unconfirmed runner may reset too (owner, 2026-09-27): the
-        // link goes to the address they signed up with, and spending it
-        // confirms that address (`createAuth`'s `onPasswordReset`).
+        // An unconfirmed runner may reset too: spending the link confirms
+        // the address it went to (`createAuth`'s `onPasswordReset`).
         const claim = await claimEmailSend(db, "reset", account.email);
         if (!claim.isAllowed) return;
         const mail = deps();
@@ -353,7 +344,15 @@ export type Landing =
       readonly email: string;
     }
   | { readonly state: "used" }
-  | { readonly state: "expired" };
+  | {
+      readonly state: "expired";
+      /**
+       * A change link that ran out or was replaced: the next one is asked for on the
+       * account's email page, not Au4, which writes to the address the
+       * account still has (#2287).
+       */
+      readonly purpose?: "change";
+    };
 
 const EXPIRED: Landing = { state: "expired" };
 const USED: Landing = { state: "used" };
@@ -369,11 +368,9 @@ function otherSessionsOf(userId: string, keep: string | undefined) {
 }
 
 /**
- * The link's spend and its work, in one batch (law 2, as #1271 did for the
- * deletion link): the spend is guarded, so a link another press spent
- * first writes nothing and reads used, and a batch that fails spends
- * nothing, so the runner's next tap tries again rather than reading
- * "already used" for a change that never landed.
+ * The link's spend and its work, in one batch (law 2). The spend is guarded:
+ * a link another press spent first writes nothing and reads used, and a
+ * batch that fails spends nothing, so the next tap tries again.
  */
 async function didSpendWith(
   db: Db,
@@ -411,9 +408,13 @@ async function linkStanding(
   now: number,
 ): Promise<Standing> {
   const link = await readEmailLink(db, token, CONFIRM_PURPOSES);
-  if (link === undefined) return { landing: EXPIRED };
+  const ranOut: Landing =
+    claimedPurpose(token) === "change"
+      ? { state: "expired", purpose: "change" }
+      : EXPIRED;
+  if (link === undefined) return { landing: ranOut };
   if (link.usedAt !== undefined) return { landing: USED };
-  if (link.expiresAt <= now) return { landing: EXPIRED };
+  if (link.expiresAt <= now) return { landing: ranOut };
   const current = await firstColumnWhere(
     db,
     user,
@@ -428,7 +429,7 @@ async function linkStanding(
     link.purpose === "verify"
       ? current !== link.email
       : await hasRowWhere(db, user, user.email, eq(user.email, link.email));
-  return isStale ? { landing: EXPIRED } : { link, current };
+  return isStale ? { landing: ranOut } : { link, current };
 }
 
 /**
@@ -453,19 +454,16 @@ export async function readEmailLanding(
 }
 
 /**
- * Spend a link. For `verify`, the account's address is confirmed, and the
- * link of its garments to the shared products is owed in the same batch
- * (design 133, D-113 Q1: an unconfirmed runner's garments saved with
- * none) — an outbox row the hourly drain works, so a failure there never
- * fails the confirmation (law 5); for `change`, the account moves to the
- * new address, which the link has just
- * confirmed, the old address is told (outbox, law 8c), every other
- * session is signed out — whoever else holds one was signed in to the old
- * address — and every reset or confirm link still open is withdrawn.
+ * Spend a link. `verify` confirms the account's address and, in the same
+ * batch, owes the link of its garments to the shared products (D-113 Q1);
+ * the hourly drain works it, so a failure there never fails the
+ * confirmation (law 5). `change` moves the account, owes the old address a
+ * notice (law 8c), signs out every other session, since whoever holds one
+ * was signed in to the old address, and withdraws open reset and confirm
+ * links.
  *
- * Claim and work in one batch (law 2, `didSpendWith`): two tabs pressing one
- * link's button both read it unspent, and only the one whose spend lands
- * acts on it. The other hears it was used.
+ * Of two tabs pressing one link, only the one whose spend lands acts; the
+ * other hears it was used.
  */
 export async function confirmEmail(
   db: PrimaryCoreDb,
@@ -543,18 +541,14 @@ export async function confirmEmail(
 
 /**
  * ACC-8: move the account to a new address, once the runner proves they
- * hold it. Waits for a confirmed address (round 26 #11) — the server
- * function's gate, `verifiedUserId`, refuses before this runs (design 133,
- * D-113), and the client opens "Confirm your email first" — and for the
- * account's current password: a session left open on a shared machine must not be enough to
- * take the account's address, and with it every reset link after. Tries
- * at the password are limited per runner (`password-limited`).
+ * hold it. It asks for the current password, so a session left open on a
+ * shared machine is not enough to take the address, and with it every reset
+ * link after. The server function's gate, `verifiedUserId`, also requires a
+ * confirmed address (D-113).
  *
- * An address that already has an account runs the same flow (round 27
- * #11): its owner is sent round 26's existing-account email instead of a
- * link. Both are sent after the answer (the link directly, the other
- * through the outbox), so neither the answer nor its timing says which
- * happened.
+ * A taken address answers the same: its owner is sent the existing-account
+ * email instead of a link, both after the answer, so neither the answer nor
+ * its timing says which happened.
  */
 export type ChangeResult =
   | ResendResult
@@ -567,10 +561,9 @@ export type ChangeResult =
   | { readonly status: "runner-limited"; readonly until: number };
 
 /**
- * The answer to a password check, limited per runner. Declared here, by its
- * consumers (an email change and account deletion), so `account` imports
- * nothing from `auth` (design 240, knot 4); `auth/password-check.ts`
- * produces it.
+ * The answer to a password check, limited per runner. Declared here though
+ * `auth/password-check.ts` produces it: `auth` imports this folder, so
+ * importing the type from there would be a cycle.
  */
 export type PasswordCheck =
   | { readonly status: "own" }
@@ -593,7 +586,7 @@ export interface EmailChangeRequest {
   readonly newEmail: string;
   readonly currentPassword: string;
   /**
-  The press's key (law 8b), minted when the form mounts.
+  The press's key (law 8b): a retry of the press resends it.
   */
   readonly idempotencyKey: string;
   /**

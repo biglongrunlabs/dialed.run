@@ -489,17 +489,17 @@ describe("the list of denied domains", () => {
     expect(within(first).getByText("spam.example")).toBeVisible();
     expect(within(first).getByText("counterfeit")).toBeVisible();
     const firstFoot = within(first).getByText(
-      `Denied ${monthDayLabel(DAY)} · @ops`,
+      `Denied ${monthDayLabel(DAY, "UTC")} · @ops`,
     );
     expect(firstFoot).toBeVisible();
     // The dot is drawn, the comma said (#1639 A10).
     expect(firstFoot).toHaveAttribute("aria-hidden", "true");
     expect(saidText(firstFoot.parentElement)).toBe(
-      `Denied ${monthDayLabel(DAY)}, @ops`,
+      `Denied ${monthDayLabel(DAY, "UTC")}, @ops`,
     );
     expect(within(second).getByText("bit.ly")).toBeVisible();
     expect(
-      within(second).getByText(`Denied ${monthDayLabel(DAY - 86_400)}`),
+      within(second).getByText(`Denied ${monthDayLabel(DAY - 86_400, "UTC")}`),
     ).toBeVisible();
     // No reason, no line for one: the domain and its button, then its foot.
     expect(second.children).toHaveLength(2);
@@ -508,10 +508,10 @@ describe("the list of denied domains", () => {
 
   it("reads DENIED {date} · @operator, and just the day with no operator (Design 379)", () => {
     expect(addedLine(SPAM)).toStrictEqual({
-      shown: `Denied ${monthDayLabel(DAY)} · @ops`,
-      said: `Denied ${monthDayLabel(DAY)}, @ops`,
+      shown: `Denied ${monthDayLabel(DAY, "UTC")} · @ops`,
+      said: `Denied ${monthDayLabel(DAY, "UTC")}, @ops`,
     });
-    const day = `Denied ${monthDayLabel(DAY - 86_400)}`;
+    const day = `Denied ${monthDayLabel(DAY - 86_400, "UTC")}`;
     expect(addedLine(SHORTENER)).toStrictEqual({ shown: day, said: day });
   });
 
@@ -527,6 +527,12 @@ describe("the list of denied domains", () => {
     const undeny = vi.fn(() => sent.promise);
     const { user } = await renderDomains({ undeny });
     const row = rowAt(1);
+    // Its 44 target adds no height to the domain's line (#1587).
+    expect(within(row).getByRole("button", { name: "Undeny" })).toHaveClass(
+      "target",
+      "-my-3",
+      "py-3",
+    );
     await user.click(within(row).getByRole("button", { name: "Undeny" }));
     expect(
       within(row).getByRole("button", { name: "Undenying" }),

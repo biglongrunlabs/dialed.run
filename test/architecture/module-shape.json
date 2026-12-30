@@ -3,7 +3,9 @@
     "account": 8,
     "feed": 9
   },
-  "doorWidth": {},
+  "doorWidth": {
+    "safety/rules": 47
+  },
   "pastDoor": {},
   "files": {},
   "parentDoor": {
@@ -20,6 +22,9 @@
   },
   "direction": {},
   "reasons": {
+    "doorWidth": {
+      "safety/rules": "A ceiling, not a debt (owner, 2026-12-28; design 499): every rule for who may see what is asked of this door. Two of its names say when a photo shows, in place of nine copies of the comparison."
+    },
     "fanOut": {
       "account": "A ceiling, not a debt (design 261 ruling 10): the runner's whole account is here, so deleting, exporting and forgetting it reach every area that keeps the runner's rows. It fell by one with B1, and falls further when each module owns its forget step (D1).",
       "feed": "A ceiling, not a debt (design 261 ruling 10): a shared kit joins a closet's garments, a run, its weather and the Desk's rules, and notifies, emails and reports through notifications, email and ops. B2 (design 276) took it from 10 to 9 by cutting the onboarding import."

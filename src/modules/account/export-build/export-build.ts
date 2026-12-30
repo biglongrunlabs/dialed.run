@@ -1,17 +1,15 @@
 /**
- * The export's queued build (task 126, ACC-10; D-79): the runner's rows
- * and files, streamed into one ZIP in `IMPORTS`, then the email.
+ * The export's queued build: the runner's rows and files, streamed into one
+ * ZIP in `IMPORTS`, then the email.
  *
- * **Server-only, and reached only from `src/server.ts`**: it imports the
- * zip library, which must never reach the client bundle, so it is not in
- * this module's barrel and no route imports it.
+ * **Server-only**: it imports the zip library, which must never reach the
+ * client bundle, so no route may import it. The dispatch runs it.
  *
- * **Streaming, one file in memory at a time.** `client-zip`'s `makeZip`
- * pulls the next file from `entries()` only once the last is written, and
- * `entries()` fetches each photo or run file from R2 only when asked. R2
- * takes a stream only of known length, so the length is computed first
- * (`predictLength`) from sizes the bucket listings report, and the ZIP is
- * piped through a `FixedLengthStream` of exactly that length.
+ * **Streaming, one file in memory at a time.** `makeZip` pulls the next
+ * file from `entries()` only once the last is written, and each is fetched
+ * from R2 only when asked. R2 takes a stream only of known length, so the
+ * length is computed first (`predictLength`) from the sizes the bucket
+ * listings report, and piped through a `FixedLengthStream` of that length.
  */
 import { and, count, eq, inArray, sql } from "drizzle-orm";
 import type { drizzle } from "drizzle-orm/d1";
@@ -84,8 +82,8 @@ export const EXPORT_CAPS: ExportCaps = {
 };
 
 /**
- * Every object under these prefixes, by key, with its size. R2, not D1:
- * which rows name which of these is decided in code (`exportFiles`).
+ * R2, not D1: which rows name which of these objects is decided in code
+ * (`exportFiles`).
  */
 async function sizesUnder(
   bucket: Pick<R2Bucket, "list">,
@@ -102,9 +100,6 @@ async function sizesUnder(
 
 type StoredSizes = Record<"media" | "imports", Map<string, number>>;
 
-/**
-The runner's photos and run files, by bucket, with their listed sizes.
-*/
 async function storedSizesOf(
   deps: BuildDeps,
   userId: string,
@@ -118,17 +113,10 @@ async function storedSizesOf(
   };
 }
 
-/**
-The sum of a count's rows: one row, from `count()`.
-*/
 function totalOf(rows: readonly { readonly n: number }[]): number {
   return rows.reduce((total, row) => total + row.n, 0);
 }
 
-/**
- * Whether the runner's export is past any of `caps`: their runs and
- * garments counted in one batch, and the files' listed bytes summed.
- */
 async function isPastCaps(
   db: Db,
   userId: string,
@@ -153,9 +141,6 @@ async function isPastCaps(
   );
 }
 
-/**
- * The most bytes one zero-filled stand-in hands the zip at a time.
- */
 const ZERO_CHUNK = 64 * 1024;
 
 /**
@@ -239,24 +224,20 @@ async function writeZip(
 
 /**
  * The `account_export` job: claim the row, build and stage the ZIP, then
- * mark it ready and owe the email in one batch (a write and the message
- * that records it). A job whose row is finished, failed or gone claims
- * nothing and stops.
+ * mark it ready and owe the email in one batch. A finished, failed or
+ * missing row claims nothing.
  *
- * **Every claim is its own** (`claim_id`, fresh each time). `building` is
- * claimable again, so a redelivery after a crash rebuilds rather than
- * stranding the row — which also means a sweep re-send or a duplicate
- * delivery can take the claim while another build is still running. Each
- * writes its own ZIP (the key carries the claim), and only the build still
- * holding the claim can finish: the ready update is guarded on it, and the
- * email is an `INSERT … SELECT` that owes a row only if that update made
- * the export ready under this claim. A build that finishes nothing deletes
- * the ZIP it wrote. So one export sends one email and leaves one ZIP,
- * whoever wins, and a row purged or failed mid-build gets neither.
+ * **Every claim is its own** (`claim_id`). `building` is claimable again, so
+ * a redelivery after a crash rebuilds rather than stranding the row; it also
+ * means a duplicate can take the claim while another build still runs. So
+ * each build writes its own ZIP (the key carries the claim), the ready
+ * update and the email are both held to the claim, and a build that finds
+ * its claim taken deletes its ZIP: one export sends one email. A build that
+ * dies after its `put` can leave a ZIP no row names, which the bucket's
+ * lifecycle rule on `exports/` removes (D-85).
  *
- * **Measured before it reads.** The files are listed and the rows counted
- * first; an export past `EXPORT_CAPS` is marked `too-large` under the
- * same claim guard and the job ends without a retry or a report.
+ * An export past `EXPORT_CAPS` is marked `too-large` before its rows are
+ * read, with no retry and no report.
  */
 export async function buildExport(
   deps: BuildDeps,
@@ -264,6 +245,9 @@ export async function buildExport(
 ): Promise<void> {
   const { db, now } = deps;
   const claimId = newUlid();
+  // separate-writes -- a stop between leaves the row `building` under this
+  // claim: a redelivery or the sweep, past the lease, claims it afresh and
+  // builds again
   const [row] = await db
     .update(dataExports)
     .set({ status: "building", claimedAt: now, claimId })
@@ -277,7 +261,6 @@ export async function buildExport(
   if (row === undefined) return;
   const { userId } = row;
   const key = exportKeyFor({ userId, id: exportId, claimId });
-  // This export, under this build's claim, in `status`.
   const mine = (status: "building" | "ready") =>
     sql.join(
       [
@@ -357,10 +340,6 @@ function liveBuildDeps(): BuildDeps {
   };
 }
 
-/**
- * `dialed-exports`' consumer and dead-letter consumer, on the live
- * bindings. The dispatch's `handleQueueBatch` runs them.
- */
 export function exportConsumersFromEnv(): ExportConsumers {
   return exportConsumers(
     {

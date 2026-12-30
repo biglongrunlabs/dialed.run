@@ -1,6 +1,7 @@
-views {
+views '4. The closet and its products' {
   dynamic view linkOutStory {
-    title 'A product link opens through /out, and the open is counted'
+    title 'A product link opens, and the open is counted'
+    order 5
 
     include
       runner with {

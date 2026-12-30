@@ -1,14 +1,12 @@
 /**
- * A request to remove an intimate image shared without consent (design
- * 136, decision D-117): the TAKE IT DOWN Act's path for someone who may
- * have no account. The form, the words and the reading of a pasted link,
- * shared by `/takedown` and the server, so neither restates the other.
+ * A request to remove an intimate image shared without consent (D-117): the
+ * TAKE IT DOWN Act's path for someone who may have no account. Shared by
+ * `/takedown` and the server, so neither restates the other.
  *
  * The Act's valid request has four parts, and the form asks for each: a
  * signature (the typed full name), where the image is (`location`), a
  * statement of good faith that it was shared without consent (`isAttested`),
- * and a way to reach the person asking (`email`). Placeholder words
- * throughout (design deltas item 58).
+ * and a way to reach the person asking (`email`).
  */
 import { z } from "zod";
 
@@ -24,44 +22,47 @@ export const DESCRIPTION_MAX = 1000;
 /**
 The words, one sentence each, naming the fix (§Forms & failure).
 */
-export const TAKEDOWN_COPY = {
-  email: "Enter an email address we can reach you at.",
-  emailShape: "Enter an email address, like name@example.com.",
-  signature: "Type your full name as your signature.",
-  signatureLong: `Keep your name under ${String(SIGNATURE_MAX)} characters.`,
-  location: "Paste the link to the image, or say where it is.",
-  locationLong: `Keep this under ${String(LOCATION_MAX)} characters.`,
-  descriptionLong: `Keep this under ${String(DESCRIPTION_MAX)} characters.`,
-  attest: "Confirm the statement to send the request.",
-} as const;
+export function takedownCopy() {
+  return {
+    email: "Enter an email address we can reach you at.",
+    emailShape: "Enter an email address, like name@example.com.",
+    signature: "Type your full name as your signature.",
+    signatureLong: `Keep your name under ${String(SIGNATURE_MAX)} characters.`,
+    location: "Paste the link to the image, or say where it is.",
+    locationLong: `Keep this under ${String(LOCATION_MAX)} characters.`,
+    descriptionLong: `Keep this under ${String(DESCRIPTION_MAX)} characters.`,
+    attest: "Confirm the statement to send the request.",
+  } as const;
+}
 
 export function takedownRequestSchema() {
+  const copy = takedownCopy();
   return z.object({
     email: z
       .string()
-      .min(1, TAKEDOWN_COPY.email)
+      .min(1, copy.email)
       // The longest address a mail path carries; past it the pattern never
       // runs, since a pipe stops at an issue on its left.
-      .max(EMAIL_MAX_LENGTH, TAKEDOWN_COPY.emailShape)
-      .pipe(z.email(TAKEDOWN_COPY.emailShape).max(EMAIL_MAX_LENGTH)),
+      .max(EMAIL_MAX_LENGTH, copy.emailShape)
+      .pipe(z.email(copy.emailShape).max(EMAIL_MAX_LENGTH)),
     signature: z
       .string()
       .overwrite(withoutHiddenControls)
       .trim()
-      .min(1, TAKEDOWN_COPY.signature)
-      .max(SIGNATURE_MAX, TAKEDOWN_COPY.signatureLong),
+      .min(1, copy.signature)
+      .max(SIGNATURE_MAX, copy.signatureLong),
     location: z
       .string()
       .trim()
-      .min(1, TAKEDOWN_COPY.location)
-      .max(LOCATION_MAX, TAKEDOWN_COPY.locationLong),
-    description: z.string().max(DESCRIPTION_MAX, TAKEDOWN_COPY.descriptionLong),
+      .min(1, copy.location)
+      .max(LOCATION_MAX, copy.locationLong),
+    description: z.string().max(DESCRIPTION_MAX, copy.descriptionLong),
     // Round 37 #59g: who posted it, when the requester knows. A handle's
     // shape, with its "@" and case forgiven; one nobody holds is kept as
     // written, since the requester may have it slightly wrong. Absent when
     // the field is left empty; the form sends nothing then.
     posterUsername: usernameSchema().optional(),
-    isAttested: z.literal(true, TAKEDOWN_COPY.attest),
+    isAttested: z.literal(true, copy.attest),
     idempotencyKey: ulidSchema,
   });
 }
@@ -69,7 +70,9 @@ export function takedownRequestSchema() {
 /**
 The reason a block-and-decline records; no email carries it, and no decline typed by a person may say it.
 */
-export const BLOCKED_REASON = "Blocked as abuse";
+export function blockedReason() {
+  return "Blocked as abuse";
+}
 
 /**
  * The notice a removal request's Take it down records on its audit row
@@ -118,8 +121,12 @@ export function takedownSubjectNamed(
     : { subjectType: filed.subjectType, subjectId: filed.subjectId };
 }
 
-const ENTRY_PATH = /^\/(?:feed\/entry|kit)\/([^/]+)\/?$/u;
-const PHOTO_PATH = /^\/feed\/photo\/entries\/[^/]+\/([^/]+)\/([^/]+)$/u;
+function entryPath() {
+  return /^\/(?:feed\/entry|kit)\/([^/]+)\/?$/u;
+}
+function photoPath() {
+  return /^\/feed\/photo\/entries\/[^/]+\/([^/]+)\/([^/]+)$/u;
+}
 
 /**
  * A path's match, read as the ids it must hold: the whole match, then each
@@ -128,8 +135,12 @@ const PHOTO_PATH = /^\/feed\/photo\/entries\/[^/]+\/([^/]+)\/([^/]+)$/u;
  * So does a path longer than any of ours, whatever its ids.
  */
 const OWN_PATH_MAX = 256;
-const entryMatch = z.tuple([textUpTo(OWN_PATH_MAX), ulidSchema]);
-const photoMatch = z.tuple([textUpTo(OWN_PATH_MAX), ulidSchema, ulidSchema]);
+function entryMatch() {
+  return z.tuple([textUpTo(OWN_PATH_MAX), ulidSchema]);
+}
+function photoMatch() {
+  return z.tuple([textUpTo(OWN_PATH_MAX), ulidSchema, ulidSchema]);
+}
 
 export function takedownSubjectOf(
   location: string,
@@ -140,12 +151,12 @@ export function takedownSubjectOf(
 }
 
 function subjectAt(path: string): TakedownSubject | undefined {
-  const entry = entryMatch.safeParse(ENTRY_PATH.exec(path));
+  const entry = entryMatch().safeParse(entryPath().exec(path));
   if (entry.success) {
     const [, entryId] = entry.data;
     return { subjectType: "entry", subjectId: entryId, entryId };
   }
-  const photo = photoMatch.safeParse(PHOTO_PATH.exec(path));
+  const photo = photoMatch().safeParse(photoPath().exec(path));
   if (!photo.success) return undefined;
   const [, entryId, photoId] = photo.data;
   return { subjectType: "photo", subjectId: photoId, entryId };
@@ -157,6 +168,8 @@ function subjectAt(path: string): TakedownSubject | undefined {
  * be a link, or not a string, is dropped rather than an error — the form
  * is then simply empty.
  */
-export const takedownSearchSchema = z.object({
-  location: z.string().max(LOCATION_MAX).optional().catch(undefined),
-});
+export function takedownSearchSchema() {
+  return z.object({
+    location: z.string().max(LOCATION_MAX).optional().catch(undefined),
+  });
+}

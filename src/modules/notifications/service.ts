@@ -1,7 +1,6 @@
 /**
- * Minimal notifications (owned by lane 102 at MVP). Dedupe is structural:
- * UNIQUE(user_id, kind, subject_id) + INSERT OR IGNORE, so every creator
- * is safely re-runnable (resilience law 1).
+ * Dedupe is structural: UNIQUE(user_id, kind, subject_id) and an ON CONFLICT
+ * clause, so a creator can re-run (law 1).
  */
 import {
   and,
@@ -23,6 +22,7 @@ import {
   userProfiles,
 } from "../../db/schema-core";
 import { newUlid } from "../../lib/ids";
+import { qualified } from "../../lib/sql/qualified";
 import { orSqlNull } from "../../lib/sql/sql-null";
 import { BELL_NUMBER_CAP } from "./bell-cap";
 import type { BellState } from "./bell-state";
@@ -45,9 +45,8 @@ export type NotificationKind =
   | "followed";
 
 /**
- * What this notification is *about* — the thing it links to, and the key
- * that makes redelivery idempotent (the row is UNIQUE on
- * user + kind + subject).
+ * What this notification is *about*: the key that makes redelivery
+ * idempotent (the row is UNIQUE on user + kind + subject).
  *
  * | kind            | subject                                          |
  * | --------------- | ------------------------------------------------ |
@@ -55,7 +54,7 @@ export type NotificationKind =
  * | import_failed   | the import id                                    |
  * | strava_reminder | the Strava activity id (`event.object_id`)       |
  * | strava_broken   | the deauthorization event's time                 |
- * | content_removed | the removed entry or photo's id (128 · SAF-8)    |
+ * | content_removed | the removed entry, photo or garment's id (SAF-8) |
  * | content_hidden  | the entry or photo a report or automatic         |
  * |                 | screening hid (C8, D-145, D-162)                 |
  * | content_kept    | the reported or held entry or photo a person     |
@@ -64,14 +63,14 @@ export type NotificationKind =
  * | report_kept     | what the reporter reported, once left up (C8)    |
  * | photo_missing   | the kit photo or garment the Desk cleared because |
  * |                 | its file never reached storage (D-157)           |
- * | correction_     | the runner's correction, once the Desk applied    |
+ * | correction_     | the runner's correction, once the Desk applied   |
  * | applied/declined| or declined it (D-163); links to their garment   |
- * | followed        | the bell row's own group id: follows join it      |
- * |                 | while it is unread (R48·131b); links to the       |
- * |                 | follower, or to nobody once it is a group         |
+ * | followed        | the bell row's own group id: follows join it     |
+ * |                 | while it is unread (R48·131b); links to the      |
+ * |                 | follower, or to nobody once it is a group        |
  *
  * A kind with no subject would pass `null`, and SQLite treats NULLs as
- * distinct in a UNIQUE index, so this key would not dedupe it — its guard
+ * distinct in a UNIQUE index, so this key would not dedupe it: its guard
  * would have to live at the call site.
  */
 export interface NotificationDraft {
@@ -96,16 +95,9 @@ export interface NotificationDraft {
 }
 
 /**
-Idempotent: a duplicate (user, kind, subject) is a silent no-op.
-*/
-/**
- * The insert as a *statement*, not an awaited call, so a caller can put it
- * in the same `db.batch()` as the write it belongs with.
- *
- * D1 has no interactive transactions; `batch()` is the only atomicity
- * primitive (CLAUDE.md §D1 query discipline). A notification that records
- * something the database now says happened has to land with it, or a
- * failure in between leaves a state change nobody was told about.
+ * A *statement*, not an awaited call, so a caller can put it in the same
+ * `db.batch()` as the write it tells of. Apart, a failure in between leaves
+ * a state change nobody was told about.
  */
 export function notificationInsert(
   db: NotificationsDb,
@@ -117,9 +109,15 @@ export function notificationInsert(
 }
 
 /**
-The row a draft lands as: new, unread, timed now unless it says otherwise.
-*/
-function rowOf(draft: NotificationDraft) {
+ * A draft to a runner named by id, or by a subquery that finds them as the
+ * statement runs.
+ */
+type ToldTo<Found extends string | SQL<string>> = Omit<
+  NotificationDraft,
+  "userId" | "subjectId"
+> & { readonly userId: Found; readonly subjectId?: Found | string };
+
+function rowOf<Found extends string | SQL<string>>(draft: ToldTo<Found>) {
   return {
     id: newUlid(),
     userId: draft.userId,
@@ -179,19 +177,29 @@ export function notificationInsertWhere(
 }
 
 /**
-`notificationRaise`, landing only if `onlyIf` is true when it runs.
-*/
+ * `notificationRaise`, landing only if `onlyIf` is true when it runs.
+ *
+ * Given `each`, one notice to every row it finds as the statement runs, so
+ * a batch tells people without reading them first. The draft and `onlyIf`
+ * may name those rows' columns. SQL can't mint an id, so each notice takes
+ * this moment's time and the random part of its row's own ULID.
+ */
 export function notificationRaiseWhere(
   db: NotificationsDb,
-  draft: NotificationDraft,
+  draft: ToldTo<string | SQL<string>>,
   onlyIf: SQL,
+  each?: { readonly from: SQL; readonly rowId: SQL },
 ) {
   const row = rowOf(draft);
+  const id =
+    each === undefined
+      ? sql`${row.id}`
+      : sql`${row.id.slice(0, ULID_TIME)} || substr(${each.rowId}, ${ULID_TIME + 1})`;
   // batch-unguarded -- it writes nothing only when `onlyIf` says the
   // change it tells of did not happen, and then there is nothing to tell
   return db
     .insert(notifications)
-    .select(selectedRow(row, onlyIf))
+    .select(selectedRow({ ...row, id }, onlyIf, each?.from))
     .onConflictDoUpdate({
       target: [
         notifications.userId,
@@ -206,14 +214,25 @@ export function notificationRaiseWhere(
  * A row as a one-row `SELECT`, in the table's column order, which is the
  * order drizzle names them in: a column added to the table fails this
  * loudly, as a count mismatch, on the first test that sends a notice.
- * No `FROM`: the condition is the whole of the `WHERE`.
+ * No `FROM` unless given one: the condition is the whole of the `WHERE`.
  */
-function selectedRow(row: ReturnType<typeof rowOf>, onlyIf: SQL): SQL {
-  return sql`select ${row.id}, ${row.userId}, ${row.kind}, ${orSqlNull(row.subjectId)}, ${row.body}, ${orSqlNull(row.linkId)}, 0, ${row.createdAt} where ${onlyIf}`;
+function selectedRow(
+  row: Omit<ReturnType<typeof rowOf<string | SQL<string>>>, "id"> & {
+    readonly id: string | SQL;
+  },
+  onlyIf: SQL,
+  from: SQL = sql``,
+): SQL {
+  return sql`select ${row.id}, ${row.userId}, ${row.kind}, ${orSqlNull(row.subjectId)}, ${row.body}, ${orSqlNull(row.linkId)}, 0, ${row.createdAt} ${from} where ${onlyIf}`;
 }
 
 /**
-Standalone form, for the callers with nothing to be atomic with.
+How many of a ULID's characters are its time.
+*/
+const ULID_TIME = 10;
+
+/**
+Standalone form. Only tests call it.
 */
 export async function createNotification(
   db: NotificationsDb,
@@ -223,12 +242,9 @@ export async function createNotification(
 }
 
 /**
- * The runner's notifications, newest first, each saying whether Mark all
- * read would clear it: unread, and not a verdict still owed. The screen
- * offers the button only when some row is `markable`, so a runner whose
- * one unread row is an owed reminder is not handed a button that does
- * nothing (PR #102 review). The predicate is mark-all's own, in SQL, so
- * the two cannot disagree.
+ * The runner's notifications, newest first. `markable` is whether Mark all
+ * read would clear the row: it uses mark-all's own predicate, in SQL, so the
+ * button and the write cannot disagree.
  */
 export async function listNotifications(
   db: NotificationsDb,
@@ -267,6 +283,11 @@ export async function listNotifications(
       // The follower's handle as it is now, for a follow row's link
       // (R48·131c): a handle changes, and the row's body keeps the old one.
       linkHandle: userProfiles.username,
+      // The run a kit reminder names, while the runner has it (#2303). A
+      // primary-key probe, on those rows alone.
+      runId: sql<
+        string | null
+      >`(case when ${notifications.kind} = 'kit_reminder' then (select ${qualified(runs, runs.id)} from ${runs} where ${qualified(runs, runs.id)} = ${notifications.subjectId} and ${qualified(runs, runs.userId)} = ${userId}) end)`,
     })
     .from(notifications)
     .leftJoin(userProfiles, followerProfile)
@@ -286,9 +307,6 @@ export async function unreadNotificationCount(
   return onlyCount(rows);
 }
 
-/**
- * The one row a `count()` answers with.
- */
 function onlyCount(rows: readonly { n: number }[]): number {
   // Unreachable fallback: `count()` always answers with exactly one row.
   // It is here because `noUncheckedIndexedAccess` types `rows[0]` as
@@ -299,19 +317,12 @@ function onlyCount(rows: readonly { n: number }[]): number {
 }
 
 /**
- * The runs this runner still owes a verdict, as a subquery for Mark all
- * read: no outfit entry, or one whose verdict is empty, **at any age**.
+ * The runs this runner still owes a verdict, **at any age**: no outfit entry
+ * (the LEFT JOIN gives NULLs), or one whose verdict is empty.
  *
- * This is `runsAwaitingVerdict`'s set (modules/runs owns the definition,
- * round 22 item 18) written as SQL a `notInArray` can hold, because that
- * function answers rows and a statement cannot be built from a Promise.
- * It cannot import it either: runs imports this module, so the reverse is
- * a cycle. `test/notifications.test.ts` pins the two to the same set.
- *
- * One LEFT JOIN answers both halves — a run with no entry joins to NULLs,
- * so `verdict IS NULL` is true of it and of an entry nobody judged.
- * Index-backed on both sides: `runs_user_started` leads with the user, and
- * the UNIQUE `entries_run` is the probe.
+ * This is `runsAwaitingVerdict`'s set, in SQL a `notInArray` can hold. Runs
+ * owns the definition, but it imports this module, so importing it back
+ * would be a cycle. `test/notifications.test.ts` pins the two to one set.
  */
 function owedRuns(db: NotificationsDb, userId: string) {
   return db
@@ -322,7 +333,7 @@ function owedRuns(db: NotificationsDb, userId: string) {
 }
 
 /**
-This runner's unread rows — what the dot counts and what mark-all clears.
+This runner's unread rows: what the dot counts, and what mark-all picks from.
 */
 function unreadOf(userId: string) {
   return and(eq(notifications.userId, userId), eq(notifications.read, false));
@@ -358,11 +369,9 @@ export async function bellState(
 }
 
 /**
- * Marks everything the list showed read **except a verdict still owed.**
- * Round 22: *"Verdict rows stay unread until the verdict is logged —
- * marking can't clear a to-do."* A `kit_reminder`'s subject is its run, so the reminders left
- * unread are exactly those whose run is still in the waiting set; once the
- * verdict lands, the next mark-all takes them with the rest.
+ * Marks everything the list showed read **except a verdict still owed**:
+ * marking can't clear a to-do. Once the verdict lands, the next mark-all
+ * takes its reminder with the rest.
  */
 export async function markAllNotificationsRead(
   db: NotificationsDb,

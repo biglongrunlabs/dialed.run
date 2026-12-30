@@ -38,7 +38,6 @@ import {
   WEIGHT_LABELS,
   YES_NO_LABELS,
 } from "../../../lib/garment-words";
-import { useRunnerZone } from "./use-runner-zone";
 
 /**
  * What the sheet is correcting: the shared product, and the runner's own
@@ -61,6 +60,10 @@ export interface CorrectionContextRow {
   productName: string;
   current: Partial<Record<CorrectionField, string>>;
   waiting: readonly WaitingCorrectionRow[];
+  /**
+  The runner's home zone, which a waiting correction's day is dated in.
+  */
+  homeZone: string | undefined;
 }
 
 export interface WaitingCorrectionRow {
@@ -85,10 +88,6 @@ export const CORRECTION_FIELD_LABELS: Readonly<
   link: "Link",
 };
 
-/**
- * The value input's label, which quotes what the product says now
- * (R48·129a: "IT SAYS MID. IT SHOULD SAY").
- */
 export function valueLabel(
   field: CorrectionField,
   current: string | undefined,
@@ -158,10 +157,12 @@ export function CorrectionSheet(
  * What the sheet goes on before it has read the product, or when the read
  * fails: no quote, no waiting line, and no kicker.
  */
-const NO_FACTS: Pick<CorrectionContextRow, "current" | "waiting"> = {
-  current: {},
-  waiting: [],
-};
+const NO_FACTS: Pick<CorrectionContextRow, "current" | "waiting" | "homeZone"> =
+  {
+    current: {},
+    waiting: [],
+    homeZone: undefined,
+  };
 
 function useCorrectionContext(
   isOpen: boolean,
@@ -205,7 +206,7 @@ function CorrectionForm({
   const facts = context ?? NO_FACTS;
   const form = useFormSubmit({
     carry: "page",
-    schema: fileCorrectionSchema,
+    schema: fileCorrectionSchema(),
     action: (values) => fileCorrection({ data: values }),
     onSuccess: onSent,
     successMessage: "Correction sent.",
@@ -284,7 +285,6 @@ function CorrectionForm({
       )}
       <TextField
         name="note"
-        // The dot is drawn, the comma said (#1639 A9).
         label={<Dotted parts={["How do you know?", "optional"]} />}
         value={note}
         onChange={setNote}
@@ -293,7 +293,9 @@ function CorrectionForm({
         hint={<NoteCounter length={note.length} />}
         autoComplete="off"
       />
-      {sent === undefined ? undefined : <SentLine id={sentId} row={sent} />}
+      {sent === undefined ? undefined : (
+        <SentLine id={sentId} row={sent} homeZone={facts.homeZone} />
+      )}
       <FormFailureBand
         failure={form.failure}
         onRetry={form.retry}
@@ -308,9 +310,6 @@ function CorrectionForm({
   );
 }
 
-/**
- * `JANJI · AFO MIDDLE LAYER` (R48·129a), once the sheet has read it.
- */
 function ProductKicker({
   context,
 }: Readonly<{
@@ -350,9 +349,9 @@ function ValueInput({
       <ChoiceField
         {...shared}
         label={label}
-        options={productGenderSchema.options}
+        options={productGenderSchema().options}
         optionLabels={GENDER_LABELS}
-        value={productGenderSchema.safeParse(value).data ?? NO_CHOICE}
+        value={productGenderSchema().safeParse(value).data ?? NO_CHOICE}
         onChange={onChange}
       />
     );
@@ -386,9 +385,9 @@ function ValueInput({
       <ChoiceList
         {...shared}
         legend={label}
-        options={yesNoSchema.options}
+        options={yesNoSchema().options}
         optionLabels={YES_NO_LABELS}
-        value={yesNoSchema.safeParse(value).data}
+        value={yesNoSchema().safeParse(value).data}
         onChange={onChange}
       />
     );
@@ -412,12 +411,16 @@ function ValueInput({
 function SentLine({
   id,
   row,
-}: Readonly<{ id: string; row: WaitingCorrectionRow }>): JSX.Element {
+  homeZone,
+}: Readonly<{
+  id: string;
+  row: WaitingCorrectionRow;
+  homeZone: string | undefined;
+}>): JSX.Element {
   const words = valueWords(row.field, row.value);
   const field = CORRECTION_FIELD_LABELS[row.field].toLowerCase();
   // The runner's day, not UTC's (#2292): sent at 8 PM in Chicago, it was
   // dated the day after.
-  const zone = useRunnerZone();
   return (
     <p
       id={id}
@@ -425,14 +428,11 @@ function SentLine({
       className="m-0 text-small text-quiet"
     >
       You sent &ldquo;{words}&rdquo; for {field} on{" "}
-      {monthDayLabel(row.createdAt, zone)}. Sending again replaces it.
+      {monthDayLabel(row.createdAt, homeZone)}. Sending again replaces it.
     </p>
   );
 }
 
-/**
- * The count from 240 of 280 (R48·129c); nothing before that.
- */
 export function NoteCounter({
   length,
 }: Readonly<{ length: number }>): JSX.Element | undefined {
@@ -444,10 +444,6 @@ export function NoteCounter({
   );
 }
 
-/**
- * R48·129d's receipt, swapped in place; its heading takes focus so the
- * swap is read out.
- */
 function CorrectionReceipt({
   onDone,
 }: Readonly<{ onDone: () => void }>): JSX.Element {

@@ -23,11 +23,11 @@ import { ulid } from "ulidx";
 import { reviewQueue, runs } from "../../src/db/schema-core";
 import type {
   manualConditions,
-  weatherObservations,
+  weatherForecasts,
 } from "../../src/db/schema-weather";
 import {
-  SHARED_AUDIENCE,
-  WORLD_AUDIENCE,
+  sharedAudience,
+  worldAudienceName,
   garmentSchema,
   isStrangerAudience,
   pointSpan,
@@ -43,6 +43,7 @@ import {
   photoSizes,
 } from "../../src/lib/garment-photo-key";
 import { fitWithin } from "../../src/lib/photo-pipeline";
+import { GARMIN_DEVICE_NAME } from "../../src/modules/runs/garmin/config";
 import {
   MAYA,
   MAYA_ID,
@@ -68,6 +69,7 @@ import {
   type Slot,
 } from "./dense-data";
 import type { RowsOf, coreTables } from "./tables";
+import type { SeededObservation } from "../../test/weather-rows";
 
 export {
   MAYA,
@@ -100,14 +102,22 @@ export interface R2Object {
 export type CoreRows = RowsOf<typeof coreTables>;
 
 export interface WeatherRows {
-  observations: (typeof weatherObservations.$inferInsert)[];
+  observations: SeededObservation[];
   manual: (typeof manualConditions.$inferInsert)[];
+  /**
+  The readings Your conditions matches on: Maya's place, now and on.
+  */
+  forecasts: (typeof weatherForecasts.$inferInsert)[];
 }
 
 export interface DenseSeed {
   core: CoreRows;
   weather: WeatherRows;
   objects: R2Object[];
+  /**
+  The copies the public pages show, by their key on the photos' own domain.
+  */
+  publicObjects: R2Object[];
   summary: AuditSeed;
   /**
   Review-queue rows carry minted ids, so cleaning up needs the list.
@@ -283,6 +293,7 @@ interface World {
   core: CoreRows;
   weather: WeatherRows;
   objects: R2Object[];
+  publicObjects: R2Object[];
   products: Map<string, string>;
   // The same ids in the order they were made, for `productAt` refs.
   productOrder: string[];
@@ -307,6 +318,7 @@ function emptyCore(): CoreRows {
     outfitEntryItems: [],
     entryTags: [],
     entryPhotos: [],
+    publicPhotos: [],
     runConditions: [],
     follows: [],
     reactions: [],
@@ -515,10 +527,34 @@ function observe(
       precipMm: weather.precipMm,
       condition: weather.condition,
       timeZone: undefined,
-      source: "visualcrossing",
-      fetchedAt: world.now,
     });
   }
+}
+
+/**
+ * The readings a place has for now and the hours after, where the app looks
+ * for them (design 306). Each is fetched as its own hour starts, so it is
+ * under an hour old whenever a capture that runs for hours reads it.
+ */
+export function readingsFrom(
+  now: number,
+  hours: number,
+  at: { lat: number; lng: number },
+  weather: Weather,
+): WeatherRows["forecasts"] {
+  const first = Math.floor(now / HOUR);
+  return Array.from({ length: hours }, (_, hour) => ({
+    latR: at.lat,
+    lngR: at.lng,
+    hourBucket: first + hour,
+    tempC: weather.feelsC + 1,
+    feelsLikeC: weather.feelsC,
+    humidity: 60,
+    windKph: 10,
+    precipMm: weather.precipMm,
+    condition: weather.condition,
+    fetchedAt: (first + hour) * HOUR,
+  }));
 }
 
 interface EntryPlan {
@@ -565,7 +601,8 @@ function runRow(
     effort: pick(runsData.efforts, index),
     rpe: isWatch ? 3 + (index % 6) : undefined,
     effortSource: isWatch ? "watch" : undefined,
-    deviceName: pick(runsData.devices, index),
+    // As the app writes it: only an import from Garmin names a device.
+    deviceName: plan.source === "garmin" ? GARMIN_DEVICE_NAME : undefined,
     title: plan.title,
     weatherStatus: weatherStatusOf(plan.mode),
   });
@@ -615,13 +652,43 @@ function halfOf(
   });
 }
 
+/**
+A public copy's key, in `newPublicPhotoKey`'s shape: 32 hex digits.
+*/
+function publicKey(world: World): string {
+  return Array.from({ length: 32 }, () =>
+    Math.floor(world.rnd() * 16).toString(16),
+  ).join("");
+}
+
+/**
+The copy a screened photo on a PUBLIC kit has: its row, and its object.
+*/
+function publish(
+  world: World,
+  userId: string,
+  entryId: string,
+  photo: { id: string; object: R2Object },
+): void {
+  const key = publicKey(world);
+  world.publicObjects.push({ ...photo.object, key });
+  world.core.publicPhotos.push({
+    key,
+    photoId: photo.id,
+    entryId,
+    userId,
+    createdAt: world.now,
+    publishedAt: world.now,
+  });
+}
+
 function entryPhoto(
   world: World,
   userId: string,
   entryId: string,
   position: number,
   screenStatus: "pass" | "hidden_pending_review",
-): string {
+): { id: string; object: R2Object } {
   const id = mint(world, world.now);
   const key = entryPhotoKeyFor(userId, entryId, id);
   world.entryPhotoCount += 1;
@@ -629,13 +696,14 @@ function entryPhoto(
     ...pick(photoPlan.entries, world.entryPhotoCount),
     kind: "entry" as const,
   };
-  world.objects.push({
+  const object: R2Object = {
     key,
     contentType: "image/jpeg",
     art,
     width: art.width,
     height: art.height,
-  });
+  };
+  world.objects.push(object);
   world.core.entryPhotos.push({
     id,
     entryId,
@@ -643,7 +711,7 @@ function entryPhoto(
     position,
     screenStatus,
   });
-  return id;
+  return { id, object };
 }
 
 function entryRows(
@@ -682,7 +750,10 @@ function entryRows(
     world.core.entryTags.push({ entryId: id, tag });
   }
   for (let position = 0; position < entry.photos; position += 1) {
-    entryPhoto(world, plan.userId, id, position, "pass");
+    const photo = entryPhoto(world, plan.userId, id, position, "pass");
+    if (entry.audience === worldAudienceName()) {
+      publish(world, plan.userId, id, photo);
+    }
   }
   return id;
 }
@@ -733,7 +804,7 @@ function logRun(
 
 export function mayaAudience(index: number): Audience {
   if (index % 6 === 5) return "private";
-  return index % 4 === 1 ? WORLD_AUDIENCE : SHARED_AUDIENCE;
+  return index % 4 === 1 ? worldAudienceName() : sharedAudience();
 }
 
 function mayaRuns(world: World): void {
@@ -841,7 +912,7 @@ function runnerEntry(
       verdict: isRecent
         ? pick(runsData.recentVerdicts, r)
         : pick(runsData.verdictCycle, spin),
-      audience: index % 5 === 4 ? WORLD_AUDIENCE : SHARED_AUDIENCE,
+      audience: index % 5 === 4 ? worldAudienceName() : sharedAudience(),
       photos: runnerPhotos(spin),
     },
   }).entryId;
@@ -868,7 +939,8 @@ function otherRunner(world: World, runner: Runner, r: number): void {
     tempUnit: isMetric ? "c" : "f",
     distanceUnit: isMetric ? "km" : "mi",
     onboardingComplete: true,
-    publicProfile: r % 2 === 0,
+    // The long handle too, so a public page has one to fit.
+    publicProfile: r % 2 === 0 || runner.long,
     usernameScreen: "clear",
   });
   stock(
@@ -1021,14 +1093,14 @@ function deskRows(world: World): void {
   // Photos held by the screener: extra photo rows on real entries.
   for (const row of desk.heldPhotos) {
     const entryId = resolve(world, row.entry);
-    const photoId = entryPhoto(
+    const photo = entryPhoto(
       world,
       row.entry.runner,
       entryId,
       3,
       "hidden_pending_review",
     );
-    queue(world, { ...row, subjectType: "photo", subjectId: photoId });
+    queue(world, { ...row, subjectType: "photo", subjectId: photo.id });
   }
   // Flagged: an intimate-image removal with no account decision after it.
   for (const row of desk.flagged) {
@@ -1091,28 +1163,41 @@ function accountStates(world: World): void {
 }
 
 /**
+The product of that brand and name: the closets' own, or a new one.
+*/
+function nearMissFor(
+  world: World,
+  brandId: string,
+  brand: string,
+  name: string,
+): string {
+  const existing = world.products.get(`${brand}|${name}`);
+  if (existing !== undefined) return existing;
+  const createdAt = world.now - 20 * DAY;
+  const id = mint(world, createdAt);
+  world.core.products.push({
+    id,
+    brandId,
+    name,
+    normalizedName: name.toLowerCase(),
+    createdBy: "audit-dupes",
+    createdAt,
+  });
+  return id;
+}
+
+/**
 Duplicates: near-miss spellings under one brand, each in some closets.
 */
 function duplicates(world: World): void {
   const { now } = world;
   let piece = 0;
   for (const row of desk.dupes) {
-    const brandId = mint(world, now - 20 * DAY);
-    world.core.brands.push({
-      id: brandId,
-      name: row.brand,
-      normalized: `${row.brand.toLowerCase()} dupes audit`,
-    });
+    // The brand's one row, and the right spelling's one product: a name is
+    // what normalizes, so two rows can never share one.
+    const brandId = brandFor(world, row.brand, now - 20 * DAY);
     for (const variant of row.variants) {
-      const productId = mint(world, now - 20 * DAY);
-      world.core.products.push({
-        id: productId,
-        brandId,
-        name: variant.name,
-        normalizedName: variant.name.toLowerCase(),
-        createdBy: "audit-dupes",
-        createdAt: now - 20 * DAY,
-      });
+      const productId = nearMissFor(world, brandId, row.brand, variant.name);
       for (let copy = 0; copy < variant.pieces; copy += 1) {
         piece += 1;
         world.core.wardrobeItems.push({
@@ -1262,8 +1347,13 @@ export function buildDenseSeed(now: number): DenseSeed {
     now,
     rnd: prng(SEED),
     core: emptyCore(),
-    weather: { observations: [], manual: [] },
+    weather: {
+      observations: [],
+      manual: [],
+      forecasts: readingsFrom(now, 12, MAYA, runsData.rightNow),
+    },
     objects: [],
+    publicObjects: [],
     products: new Map(),
     productOrder: [],
     brands: new Map(),
@@ -1282,8 +1372,6 @@ export function buildDenseSeed(now: number): DenseSeed {
   }
   crossFollows(world);
   usefulRows(world);
-  // Your conditions: the reading at Maya's place, now.
-  observe(world, MAYA, now - HOUR, 3 * HOUR, runsData.rightNow);
   notificationRows(world);
   deskRows(world);
   accountStates(world);
@@ -1295,7 +1383,31 @@ export function buildDenseSeed(now: number): DenseSeed {
     core: world.core,
     weather: world.weather,
     objects: world.objects,
+    publicObjects: world.publicObjects,
     summary: summaryOf(world),
     queueIds: world.queueIds,
+  };
+}
+
+/**
+ * The rows with each brand the database already has (the app's own list)
+ * used in place of the seed's: two brands never share a name in the app,
+ * and the suggestion chips are keyed by it.
+ */
+export function adoptBrands(
+  core: CoreRows,
+  held: readonly { id: string; name: string }[],
+): CoreRows {
+  const heldIds = new Map(held.map((brand) => [brand.name, brand.id]));
+  const adopted = new Map(
+    core.brands.map((brand) => [brand.id, heldIds.get(brand.name) ?? brand.id]),
+  );
+  return {
+    ...core,
+    brands: core.brands.filter((brand) => !heldIds.has(brand.name)),
+    products: core.products.map((product) => ({
+      ...product,
+      brandId: lookup(adopted, product.brandId),
+    })),
   };
 }

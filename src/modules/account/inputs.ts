@@ -78,7 +78,7 @@ export const newInviteInput = newInviteSchema.extend(idempotentPress.shape);
  */
 export function requestAccessInput() {
   return requestAccessSchema().extend({
-    turnstileToken: turnstileTokenSchema,
+    turnstileToken: turnstileTokenSchema(),
     ...idempotentPress.shape,
   });
 }
@@ -101,9 +101,6 @@ export function accountDeletionPress() {
   return accountDeletionInput().extend(idempotentPress.shape);
 }
 
-/**
-One request or one code, by id — D7's row actions.
-*/
 export const deskRowInput = z.object({ id: rowIdSchema });
 
 /**
@@ -146,10 +143,7 @@ export const acceptTermsInput = z.object({
  */
 export const exportRequestInput = idempotentPress;
 
-/**
-U1 › Display › Theme's save (R48·133).
-*/
-export const themeInput = z.object({ theme: themeChoiceSchema });
+export const themeInput = z.object({ theme: themeChoiceSchema() });
 
 /**
  * A handle claim as O0 and Settings › Username send it (#1408): the

@@ -77,6 +77,9 @@ the web's constant: `maxLength` from `maxPhotoBytes`, the part's `encoding` from
 - Schema, bindings, queues, crons: **none**. A row's method may now be `DELETE`.
 - `scripts/api-contract/schemathesis.toml`: random bytes are not a photo, so the
   two uploads are left out of the check that well-formed input is accepted.
+- `scripts/api-contract/hooks.py`: each of the two uploads goes under a key of its
+  own. A repeated key answers with the first photo even once that is deleted, which
+  Schemathesis read as a created photo gone missing. The unit tests hold repeats.
 - Diagram: `screening.c4`, the two uploads' notes name the app's rows.
 
 ## Test plan

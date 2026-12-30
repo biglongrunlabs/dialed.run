@@ -52,8 +52,8 @@ describe("an invite code, as typed", () => {
   const code = "DIAL-7KQ2-M9XP";
 
   it("is read through 64 characters of spacing, and refused past it", () => {
-    expect(inviteCodeField.parse(code.padEnd(64, " "))).toBe(code);
-    expect(refusals(inviteCodeField, code.padEnd(65, " "))).toStrictEqual([
+    expect(inviteCodeField().parse(code.padEnd(64, " "))).toBe(code);
+    expect(refusals(inviteCodeField(), code.padEnd(65, " "))).toStrictEqual([
       INVITE_COPY.invalid,
     ]);
   });
@@ -114,11 +114,11 @@ describe("a tap-list selection", () => {
 
   it("takes a thousand keys in one press, and no more", () => {
     const keys = Array.from({ length: 1000 }, (_, at) => `key-${String(at)}`);
-    expect(doesTake(tapListSelectionSchema, { keys, idempotencyKey })).toBe(
+    expect(doesTake(tapListSelectionSchema(), { keys, idempotencyKey })).toBe(
       true,
     );
     expect(
-      doesTake(tapListSelectionSchema, {
+      doesTake(tapListSelectionSchema(), {
         keys: [...keys, "one-more"],
         idempotencyKey,
       }),
@@ -127,13 +127,13 @@ describe("a tap-list selection", () => {
 
   it("takes a key of 64 characters, and none longer", () => {
     expect(
-      doesTake(tapListSelectionSchema, {
+      doesTake(tapListSelectionSchema(), {
         keys: ["k".repeat(64)],
         idempotencyKey,
       }),
     ).toBe(true);
     expect(
-      doesTake(tapListSelectionSchema, {
+      doesTake(tapListSelectionSchema(), {
         keys: ["k".repeat(65)],
         idempotencyKey,
       }),
@@ -194,7 +194,7 @@ describe("an hour's weather", () => {
 
   it("takes each reading at its largest", () => {
     expect(
-      doesTake(weatherObservationSchema, {
+      doesTake(weatherObservationSchema(), {
         tempC: 150,
         feelsLikeC: -150,
         humidity: 100,
@@ -217,7 +217,7 @@ describe("an hour's weather", () => {
     ["timeZone", `Etc/${"U".repeat(61)}`],
   ])("refuses %s past its bound", (field, value) => {
     expect(
-      doesTake(weatherObservationSchema, { ...hour, [field]: value }),
+      doesTake(weatherObservationSchema(), { ...hour, [field]: value }),
     ).toBe(false);
   });
 });
@@ -227,7 +227,7 @@ describe("a speed metric", () => {
     for (const name of VITAL_METRIC_NAMES) {
       const { max, parts } = VITAL_METRICS[name];
       expect(
-        doesTake(vitalMetricSchema, {
+        doesTake(vitalMetricSchema(), {
           name,
           value: max,
           parts: parts.map(() => max),
@@ -237,11 +237,11 @@ describe("a speed metric", () => {
   });
 
   it("refuses a value or a list of parts past any metric's", () => {
-    expect(doesTake(vitalMetricSchema, { name: "LCP", value: 120_000.5 })).toBe(
-      false,
-    );
     expect(
-      doesTake(vitalMetricSchema, {
+      doesTake(vitalMetricSchema(), { name: "LCP", value: 120_000.5 }),
+    ).toBe(false);
+    expect(
+      doesTake(vitalMetricSchema(), {
         name: "LCP",
         value: 1,
         parts: [1, 1, 1, 1, 1],
@@ -254,7 +254,7 @@ describe("a speed metric", () => {
     expect(INP_MAX).toBeLessThan(VITAL_METRICS.LCP.max);
     const parts = [1, 1, INP_MAX + 1];
     expect(
-      refusals(vitalMetricSchema, { name: "INP", value: 1, parts }),
+      refusals(vitalMetricSchema(), { name: "INP", value: 1, parts }),
     ).toStrictEqual(["parts do not match the metric"]);
   });
 });

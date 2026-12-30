@@ -23,6 +23,7 @@ import {
   ResetLinkExpired,
 } from "../../src/modules/auth/credentials";
 import { carriedSince } from "../ui/carry-spy";
+import { drawnText } from "../modules/spoken-text";
 
 /**
  * ACC-4 and ACC-7 as a runner meets them: forgot, reset, change, and
@@ -273,13 +274,13 @@ describe("ResetPassword", () => {
     // A reset revokes no read token: the page says so, and links to API
     // tokens through log-in (design 346; a placeholder, #1655).
     const tokens = within(screen.getByRole("main")).getByRole("link", {
-      name: "Settings › Account › API tokens",
+      name: /^Settings ?, then Account ?, then API tokens$/u,
     });
     expect(tokens).toHaveAttribute(
       "href",
       `/auth/login?redirect=${encodeURIComponent("/account/tokens")}`,
     );
-    expect(tokens.closest("p")).toHaveTextContent(
+    expect(drawnText(tokens.closest("p"))).toBe(
       "Any read tokens you created still work. Revoke any you don’t recognize in Settings › Account › API tokens.",
     );
   });

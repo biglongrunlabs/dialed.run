@@ -8,7 +8,7 @@ import {
   takedownRequests,
 } from "../../src/db/schema-core";
 import { env } from "../../src/env";
-import { STORED_REPORT_REASONS } from "../../src/lib/contracts/report-reasons";
+import { storedReportReasons } from "../../src/lib/contracts/report-reasons";
 import { newUlid } from "../../src/lib/ids";
 import { pendingReviewQueue } from "../../src/modules/safety/review/review";
 import {
@@ -71,7 +71,12 @@ async function kit(): Promise<{ entryId: string; photoId: string }> {
   return { entryId, photoId };
 }
 
-const [REASON] = STORED_REPORT_REASONS;
+/**
+A reason a report may be stored with: the first.
+*/
+function aReason() {
+  return storedReportReasons()[0];
+}
 
 /**
  * What Review is waiting on: a kit two runners reported, a photo the
@@ -87,7 +92,7 @@ async function waitingOnReview(): Promise<void> {
         reporterId: await makeVerifiedUser(),
         subjectType: "entry",
         subjectId: reported.entryId,
-        reason: REASON,
+        reason: aReason(),
         createdAt: NOW,
       });
   }
@@ -153,7 +158,7 @@ async function decidedHistory(count: number): Promise<void> {
       reporterId: userIds[(index + 1) % count] ?? "",
       subjectType: "entry" as const,
       subjectId: entryId,
-      reason: REASON,
+      reason: aReason(),
       createdAt: NOW,
     })),
   );

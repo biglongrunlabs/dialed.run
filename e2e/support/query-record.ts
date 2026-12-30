@@ -2,7 +2,7 @@ import { appendFileSync, mkdirSync } from "node:fs";
 
 import type { Response } from "@playwright/test";
 
-import { parseQueryHeader, QUERY_HEADER } from "../../src/lib/query-report";
+import { parseQueryHeader, queryHeader } from "../../src/lib/query-report";
 import { test as base } from "./turnstile-stub";
 
 /**
@@ -18,7 +18,7 @@ const QUERY_DIR = "test-results/queries";
 export const QUERY_LINES_PATH = `${QUERY_DIR}/requests.jsonl`;
 
 function recordResponse(response: Response): void {
-  const line = parseQueryHeader(response.headers()[QUERY_HEADER]);
+  const line = parseQueryHeader(response.headers()[queryHeader()]);
   if (line === undefined) return;
   appendFileSync(QUERY_LINES_PATH, `${JSON.stringify(line)}\n`);
 }

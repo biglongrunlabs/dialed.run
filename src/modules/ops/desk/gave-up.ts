@@ -1,11 +1,10 @@
 /**
- * The Desk's Gave up (Operator Screens D6, a section of Today since round
- * 30; register R-119): the jobs the system stopped retrying, what each was
- * doing, and the retry that fits it.
+ * The Desk's Gave up (Operator Screens D6, a section of Today): the jobs the
+ * system stopped retrying, what each was doing, and the retry that fits it.
  *
  * Every row comes from `gave_up`, which the writers fill in the batch that
- * marks their own status (`db/gave-up.ts`). This file reads it and
- * acts on it; it never writes a failure.
+ * marks their own status (`ops/gave-up`). This file reads it and acts on
+ * it; it records no failure of its own.
  */
 import { and, desc, eq, getTableColumns, inArray, lte } from "drizzle-orm";
 import type { DrizzleD1Database } from "drizzle-orm/d1";
@@ -24,7 +23,7 @@ import {
 import { coreDb, env, type PrimaryCoreDb, primaryCoreDb } from "../../../env";
 import { chunked, IN_LIST_CHUNK } from "../../../lib/chunked";
 import type { GaveUpKind } from "../../../lib/contracts/gave-up";
-import { clockLabel, monthDayLabel } from "../../../lib/dates";
+import { clockLabel, monthDayLabel, utc } from "../../../lib/dates";
 import { changedSinceLoaded } from "../../../lib/seen-revision";
 import { heldDelete, didTakeAsShown } from "../../../lib/sql/held-delete";
 import { firstColumnWhere, firstRowWhere } from "../../../lib/sql/keyed-read";
@@ -43,9 +42,9 @@ import { captureException } from "../sentry";
 type Db = DrizzleD1Database & { $client: D1Database };
 
 /**
- * How many rows Today loads. Today shows two and expands in place (round
- * 29 B·2), and its count is the whole table's, so a desk with more than
- * this many reads the true number with the newest this many listed.
+ * How many rows of each kind Today loads. Today shows two and expands in
+ * place, and its count is the whole table's, so a desk with more of a kind
+ * than this reads the true number with only the newest listed.
  */
 export const GAVE_UP_LIST_LIMIT = 50;
 
@@ -100,7 +99,7 @@ interface SubjectFacts {
  * What each row was doing, in the board's grammar ("Read the product page
  * for …", "Fetch weather for @sam's run, Sep 14 · 6:10 AM"). A subject that
  * has since gone still gets a sentence, so a row never renders blank. The
- * run's time is UTC, the Desk's clock: a run carries no zone of its own.
+ * run's time is UTC, the Desk's clock, not the zone it was run in.
  */
 export function doingOf(
   row: { kind: GaveUpKind; subjectId: string },
@@ -116,7 +115,7 @@ export function doingOf(
     case "weather": {
       const run = facts.runs.get(row.subjectId);
       if (run === undefined) return "Fetch weather for a run that is gone";
-      const at = `${monthDayLabel(run.startedAt)} · ${clockLabel(run.startedAt)}`;
+      const at = `${monthDayLabel(run.startedAt, utc())} · ${clockLabel(run.startedAt, utc())}`;
       return `Fetch weather for ${who(run.handle)}'s run, ${at}`;
     }
     case "import": {
@@ -160,12 +159,11 @@ async function subjectFacts(
 }
 
 /**
- * The facts one chunk of rows needs, in one round trip: every lookup is
- * by primary key or an index (`product_snapshots_product_fetched`,
- * `strava_connections_athlete`), over the chunk's ids only. Each lookup
- * is handed every subject in the chunk, whatever its kind: the ids are
- * ULIDs, so a run's id finds no product, and one list is fewer things to
- * get wrong than four filtered ones.
+ * The facts one chunk of rows needs, in one round trip: every lookup is by
+ * primary key or an index, over the chunk's ids only. The product, snapshot,
+ * run and import lookups are handed every subject whatever its kind: the ids
+ * are ULIDs, so a run's id finds no product. Only the athletes, whose ids are
+ * inside a reminder's subject, get a list of their own.
  */
 async function chunkFacts(
   db: Db,
@@ -227,10 +225,9 @@ async function chunkFacts(
 }
 
 /**
- * Today's Gave up rows: the newest `GAVE_UP_LIST_LIMIT` of each kind, so
- * one kind's rows never push another's off the list, newest failure
- * first. One statement: each row is numbered within its kind, newest
- * first, and the first `GAVE_UP_LIST_LIMIT` of each are read.
+ * Today's Gave up rows, newest failure first: the newest
+ * `GAVE_UP_LIST_LIMIT` of each kind, so one kind's rows never push
+ * another's off the list.
  */
 export async function gaveUpJobs(
   db: Db = coreDb(),
@@ -298,8 +295,9 @@ function liveRetryDeps(): RetryDeps {
  * What a retry did: sent the job back (`retried`), found nothing left to
  * retry (`gone` — the row already went, to a second press or another
  * operator, or the job's subject did: its product, run or import, or the
- * run file an import would read), or found no stored page to re-extract
- * (`no-page`, the row stays). A `gone` row is cleared, never re-sent.
+ * run file an import would read), or found no stored page this product
+ * can use (`no-page`, the row stays and the Desk says so). A `gone` row is
+ * cleared, never re-sent.
  */
 export type RetryOutcome = "retried" | "gone" | "no-page";
 
@@ -364,14 +362,10 @@ async function workingClaim<T>(
 }
 
 /**
- * Enrichment's two retries (D6: "re-fetch starts over; re-run extraction
- * reuses the stored page"). Each claims the row before its work: the
- * model's run is paid, and a send is a fetch, so two presses do either
- * once. Re-run extraction writes no row of its own when it fails, so a
- * throw or no stored page puts the row back. Re-fetch is
- * `retryFailedEnrichment`, which claims the product from `failed` and
- * sends `enrich`; a product no longer `failed` claims nothing, and the
- * row goes either way, because there is nothing left to retry.
+ * Enrichment's two retries (D6). Each claims the row before its work, which
+ * is paid or a fetch, so two presses do it once. Re-extraction records no
+ * failure of its own, so a throw or no stored page puts the row back. A
+ * re-fetch of a product no longer `failed` sends nothing, and the row goes.
  */
 async function retryEnrichment(
   row: Row,
@@ -430,13 +424,10 @@ function retryImport(row: Row, deps: RetryDeps): Promise<RetryOutcome> {
 }
 
 /**
- * A reminder is sent again as the job it was — the row is the only record
- * of it, so the send comes first and the row goes only once it is on the
- * queue, as read: a failure recorded since keeps its row. A send that
- * fails throws and the row stays, for the operator to press again.
+ * The row is the only record of a reminder, so the send comes first and the
+ * row goes once it is queued: a send that fails throws and the row stays.
  * Sending twice is harmless: the consumer's claim and the notification's
- * UNIQUE key make a second delivery write nothing. The queue's send takes
- * no idempotency key.
+ * UNIQUE key make a second delivery write nothing.
  */
 async function retryReminder(row: Row, deps: RetryDeps): Promise<RetryOutcome> {
   const job = reminderFromSubject(row.subjectId);
@@ -446,13 +437,10 @@ async function retryReminder(row: Row, deps: RetryDeps): Promise<RetryOutcome> {
 }
 
 /**
- * The operator's Retry (D6: "A retry leaves the row at once and goes back
- * to the queue; if it fails again it returns here with the new reason").
- * Safe to press twice: the second finds no row.
+ * The operator's Retry (D6). Safe to press twice: the second finds no row.
  *
- * Held to the failure the Desk showed: a job that gave up again since
- * the page loaded is the same row with more tries and a new reason, so
- * a press that read fewer is refused, and the page reads the row again.
+ * Held to the failure the Desk showed: a job that gave up again since is the
+ * same row with more tries, so a press that read fewer is refused.
  */
 export async function retryGaveUp(
   input: GaveUpRetry,
@@ -478,13 +466,9 @@ export async function retryGaveUp(
 }
 
 /**
- * The operator's Drop (D6: "Drop is quiet on purpose: it removes the row
- * and the job, nothing else"). The row is all that is left of the job, so
- * removing it is removing both; the subject keeps its `failed`.
- *
- * Held to the failure the Desk showed, as the retry is: the row goes
- * only at the tries the page read. A row already gone is done; one that
- * gave up again since is refused.
+ * The operator's Drop (D6). The row is all that is left of the job; the
+ * subject keeps its `failed`. Held to the tries the Desk showed, as the retry
+ * is: a row already gone is done, one that gave up again since is refused.
  */
 export async function dropGaveUp(
   shown: GaveUpDrop,

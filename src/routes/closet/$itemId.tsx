@@ -26,13 +26,12 @@ import { bellStateFn } from "../../modules/notifications/functions";
 import { PieceNotFoundPage } from "../../named-not-found";
 
 export const Route = createFileRoute("/closet/$itemId")({
+  beforeLoad: ({ location }) => requireSession(location),
   loader: garmentLoader(
-    requireSession,
     (itemId) => getItemFn({ data: { itemId } }),
     viewerUnitsQuery,
     bellStateFn,
   ),
-  // Round 55 · 185: the missing thing named, in its own column.
   notFoundComponent: PieceNotFoundPage,
   component: GarmentDetailPage,
 });

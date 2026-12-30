@@ -1,10 +1,11 @@
 /**
- * The door of `feed/attach` (design 240, 249): the names the rest of
- * `feed` and `src/server.ts` import from it.
+ * The door of `feed/attach` (design 240, 249): the names the rest of `feed`
+ * imports from it.
  */
 export {
   attachContext,
   attachRunInput,
+  kitAudience,
   prefillForRun,
   type AttachContext,
 } from "./attach-context";

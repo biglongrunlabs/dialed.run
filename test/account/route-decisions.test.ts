@@ -373,30 +373,45 @@ describe("leavingSearch and homeIfNothingToSay", () => {
     }
   });
 
-  it("sends a visitor with nothing to see home, and lets a page with something through", () => {
+  it("sends a visitor with nothing to see home, once the root's loader is done (#1704)", async () => {
+    const root = Promise.withResolvers<undefined>();
     let thrown: unknown;
-    try {
-      homeIfNothingToSay({ state: "none" });
-    } catch (error: unknown) {
-      thrown = error;
-    }
+    const leaving = (async () => {
+      try {
+        await homeIfNothingToSay({ state: "none" }, root.promise);
+      } catch (error: unknown) {
+        thrown = error;
+      }
+    })();
+    // A turn of the event loop: a redirect that did not wait is out by now.
+    await new Promise((resolve) => {
+      setTimeout(resolve, 0);
+    });
+    expect(thrown).toBeUndefined();
+    root.resolve(undefined);
+    await leaving;
     expect(isRedirect(thrown)).toBe(true);
     expect(thrown).toMatchObject({ options: { to: "/" } });
-    expect(() => {
-      homeIfNothingToSay({ state: "ask", day: "Sat, Oct 4", purgeAfter: 0 });
-    }).not.toThrow();
-    expect(() => {
-      homeIfNothingToSay({ state: "scheduled", day: "Sat, Oct 4" });
-    }).not.toThrow();
+  });
+
+  it("lets a page with something to say through, without waiting for the root", async () => {
+    const { promise: never } = Promise.withResolvers<undefined>();
+    await expect(
+      homeIfNothingToSay(
+        { state: "ask", day: "Sat, Oct 4", purgeAfter: 0 },
+        never,
+      ),
+    ).resolves.toBeUndefined();
+    await expect(
+      homeIfNothingToSay({ state: "scheduled", day: "Sat, Oct 4" }, never),
+    ).resolves.toBeUndefined();
     // The terms prompt's view (ACC-6) reads the same way.
-    expect(() => {
-      homeIfNothingToSay({
-        state: "ask",
-        version: 2,
-        isFirst: true,
-        changed: [],
-      });
-    }).not.toThrow();
+    await expect(
+      homeIfNothingToSay(
+        { state: "ask", version: 2, isFirst: true, changed: [] },
+        never,
+      ),
+    ).resolves.toBeUndefined();
   });
 });
 

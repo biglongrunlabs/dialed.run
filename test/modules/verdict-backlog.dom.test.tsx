@@ -92,7 +92,7 @@ async function renderTable(
     <VerdictBacklog
       rows={rows}
       runnerZone={runnerZone}
-      units={defaultUnits}
+      units={defaultUnits()}
       saveRow={saveRow}
       judgeKit={judgeKit}
     />
@@ -119,7 +119,7 @@ async function renderTableWatching(
     <VerdictBacklog
       rows={rows}
       runnerZone={undefined}
-      units={defaultUnits}
+      units={defaultUnits()}
       saveRow={saveRow}
       judgeKit={vi.fn()}
     />
@@ -284,31 +284,24 @@ describe("VerdictBacklog: what a row offers", () => {
       /^Same as [A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}\?$/u,
     );
     expect(screen.getByRole("button", { name: "Use" })).toBeInTheDocument();
-    // Both are described by the row's visible day cell, as its verdict
-    // buttons are (D-187): a list of fifty "Use"s says nothing about which
-    // run each is for, and the name stays the visible word.
-    const day = screen.getByRole("cell", {
-      name: /^[A-Z][a-z]{2} [A-Z][a-z]{2} \d{1,2}$/u,
-    }).firstElementChild;
-    expect(day?.id).not.toBe("");
+    // Both are described by the row's run, as its verdict buttons are
+    // (D-187): a list of fifty "Use"s says nothing about which run each is
+    // for, and the name stays the visible word.
     const use = screen.getByRole("button", { name: "Use" });
     expect(use).toHaveTextContent(/^Use$/u);
-    // Round 71 · 417: Use is described by the run's day, then its "Same as
-    // …?" line, the kit it takes, with no new words. Day first: after the
+    // Round 71 · 417: Use is described by the run, then its "Same as …?"
+    // line, the kit it takes, with no new words. Day first: after the
     // question, a bare day read as a second date with nothing between.
     const same = screen.getByText(/^Same as$/u);
-    expect(use).toHaveAttribute(
-      "aria-describedby",
-      `${String(day?.id)} ${same.id}`,
-    );
     expect(use).toHaveAccessibleDescription(
-      `${String(day?.textContent)} ${same.textContent}`,
+      `Wed Sep 2, 40 minutes, 5.0 miles ${same.textContent}`,
     );
     // …and Pick is heard "Pick a kit", still drawn "Pick".
     const pick = screen.getByRole("link", { name: "Pick a kit" });
     expect(drawnText(pick)).toBe("Pick");
-    expect(pick).toHaveAttribute("aria-describedby", day?.id);
-    expect(slot(/^Way cold$/u)).toHaveAttribute("aria-describedby", day?.id);
+    expect(pick).toHaveAccessibleDescription(
+      "Wed Sep 2, 40 minutes, 5.0 miles",
+    );
     // Pick is A2 at its own route, which at width is the centred panel.
     // No picker is rebuilt here, which is the whole of "not a new form".
     expect(screen.getByRole("link", { name: "Pick a kit" })).toHaveAttribute(
@@ -597,7 +590,7 @@ function ReadAgain({
       </button>
       <VerdictBacklog
         rows={rows}
-        units={defaultUnits}
+        units={defaultUnits()}
         runnerZone={undefined}
         saveRow={saveRow}
         judgeKit={vi.fn()}
@@ -817,7 +810,7 @@ describe("VerdictBacklog: the keyboard", () => {
     const dialed = screen.getByRole("button", { name: "Dialed" });
     expect(dialed).not.toHaveAttribute("aria-label");
     expect(dialed).toHaveAccessibleDescription(
-      /^[A-Z][a-z]{2} [A-Z][a-z]{2} \d{1,2}$/u,
+      "Wed Sep 2, 40 minutes, 5.0 miles",
     );
     expect(dialed).toHaveAttribute("aria-pressed", "false");
 
@@ -1016,6 +1009,146 @@ describe("VerdictBacklog: focus goes where the keys go (#2242)", () => {
       });
     expect(dialedIn(2)).toHaveAttribute("aria-pressed", "true");
     expect(dialedIn(1)).toHaveAttribute("aria-pressed", "false");
+  });
+});
+
+/**
+ * A table whose first save fails and whose next one answers when the test
+ * says, with the first row's Try again on the page.
+ */
+async function failedRow(rows: readonly BacklogRow[]) {
+  const answer = deferred();
+  const saveRow = vi
+    .fn()
+    .mockRejectedValueOnce(new Error("offline"))
+    .mockReturnValueOnce(answer.promise);
+  await renderTable(rows, saveRow);
+  fireEvent.click(useIn(0));
+  here().focus();
+  const user = userEvent.setup();
+  await user.keyboard("3{Enter}");
+  const again = await screen.findByRole("button", { name: "Try again" });
+  return {
+    user,
+    again,
+    land: () => {
+      answer.resolve({ entryId: "01NEW", revision: 0 });
+    },
+    refuse: () => {
+      answer.reject(new Error("offline"));
+    },
+  };
+}
+
+const firstIsSaved = () =>
+  waitFor(() => {
+    expect(rowsOf()[0]).toHaveAttribute("data-saved", "true");
+  });
+
+const allLoggedLine = () => screen.findByText(/^Every run has a verdict\./u);
+
+describe("VerdictBacklog: focus after Try again (#2460)", () => {
+  const third = row({ runId: "01RUN3", suggestion: undefined });
+
+  it("waits on the row while it saves, then goes to the next with the selection", async () => {
+    const { user, again, land } = await failedRow([row(), bare, third]);
+    again.focus();
+    await user.keyboard("{Enter}");
+    expect(again).not.toBeInTheDocument();
+    expect(rowsOf()[0]).toHaveFocus();
+
+    land();
+    await waitFor(() => {
+      expect(rowsOf()[1]).toHaveFocus();
+    });
+    expect(rowsOf()[1]).toHaveAttribute("aria-current", "true");
+  });
+
+  it("goes on from its own row when the selection was on another", async () => {
+    const { user, again, land } = await failedRow([row(), bare, third]);
+    await user.keyboard("{ArrowDown}{ArrowDown}");
+    again.focus();
+    await user.keyboard("{Enter}");
+    land();
+    await waitFor(() => {
+      expect(rowsOf()[1]).toHaveFocus();
+    });
+  });
+
+  it("stays where the runner went while it saved", async () => {
+    const { user, again, land } = await failedRow([row(), bare, third]);
+    again.focus();
+    await user.keyboard("{Enter}{ArrowDown}{ArrowDown}");
+    land();
+    await firstIsSaved();
+    expect(rowsOf()[2]).toHaveFocus();
+    expect(rowsOf()[2]).toHaveAttribute("aria-current", "true");
+  });
+
+  it("stays on the row when the save fails again", async () => {
+    const { user, again, refuse } = await failedRow([row(), bare]);
+    again.focus();
+    await user.keyboard("{Enter}");
+    refuse();
+    await screen.findByRole("button", { name: "Try again" });
+    expect(rowsOf()[0]).toHaveFocus();
+  });
+
+  it("stays on the table's last row while one above it is still to do", async () => {
+    const saveRow = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValue({ entryId: "01NEW", revision: 0 });
+    await renderTable([bare, row()], saveRow);
+    fireEvent.click(useIn(1));
+    rowsOf()[1]?.focus();
+    const user = userEvent.setup();
+    await user.keyboard("3{Enter}");
+    const again = await screen.findByRole("button", { name: "Try again" });
+    again.focus();
+    await user.keyboard("{Enter}");
+    await waitFor(() => {
+      expect(rowsOf()[1]).toHaveAttribute("data-saved", "true");
+    });
+    expect(rowsOf()[1]).toHaveFocus();
+  });
+
+  it("takes no focus for a press that had none", async () => {
+    const { again, land } = await failedRow([row(), bare, third]);
+    here().blur();
+    fireEvent.click(again);
+    expect(document.body).toHaveFocus();
+    land();
+    await firstIsSaved();
+    expect(document.body).toHaveFocus();
+  });
+
+  it("goes to what the page says once the last row is saved", async () => {
+    const { user, again, land } = await failedRow([row()]);
+    again.focus();
+    await user.keyboard("{Enter}");
+    land();
+    const line = await allLoggedLine();
+    expect(line).toHaveFocus();
+    // From script alone: it is no stop for Tab.
+    expect(line).toHaveAttribute("tabindex", "-1");
+  });
+
+  it("leaves focus the runner took off the table before the last row was saved", async () => {
+    const { again, land } = await failedRow([row()]);
+    const elsewhere = document.createElement("button");
+    document.body.insertAdjacentElement("beforeend", elsewhere);
+    fireEvent.click(again);
+    elsewhere.focus();
+    land();
+    await allLoggedLine();
+    expect(elsewhere).toHaveFocus();
+    elsewhere.remove();
+  });
+
+  it("takes no focus on a page that opens with nothing waiting", async () => {
+    await renderTable([]);
+    expect(await allLoggedLine()).not.toHaveFocus();
   });
 });
 
@@ -1325,6 +1458,32 @@ describe("VerdictBacklog: what each state is drawn as", () => {
     );
   });
 
+  it("tells two runs on one day apart by their time and distance (#1585)", async () => {
+    await renderTable([
+      row(),
+      row({
+        runId: "01HZZZZZZZZZZZZZZZZZZZZZZB",
+        durationS: 1500,
+        distanceM: 5000,
+      }),
+    ]);
+    const abouts = [
+      "Wed Sep 2, 40 minutes, 5.0 miles",
+      "Wed Sep 2, 25 minutes, 3.1 miles",
+    ];
+    const verdicts = screen.getAllByRole("button", { name: "Dialed" });
+    for (const button of verdicts) {
+      fireEvent.click(button);
+    }
+    for (const name of ["Dialed", "Log it"]) {
+      const buttons = screen.getAllByRole("button", { name });
+      expect(buttons).toHaveLength(abouts.length);
+      for (const [index, button] of buttons.entries()) {
+        expect(button).toHaveAccessibleDescription(abouts[index]);
+      }
+    }
+  });
+
   it("dates a row where its run happened, not where UTC had reached", async () => {
     // R-96. 03:30 UTC on Thursday 3 September is still Wednesday evening
     // in Chicago. The row, the rail and the table cell all say Wednesday,
@@ -1346,7 +1505,9 @@ describe("VerdictBacklog: what each state is drawn as", () => {
     expect(screen.getByRole("cell", { name: "Wed Sep 2" })).toBeVisible();
     expect(screen.queryByText("Thu Sep 3")).toBeNull();
     expect(slot(/^Dialed/)).toHaveAccessibleName("Dialed");
-    expect(slot(/^Dialed/)).toHaveAccessibleDescription("Wed Sep 2");
+    expect(slot(/^Dialed/)).toHaveAccessibleDescription(
+      "Wed Sep 2, 40 minutes, 5.0 miles",
+    );
   });
 
   it("dates a row with no zone of its own in its runner's saved zone (#1578)", async () => {
@@ -1363,7 +1524,9 @@ describe("VerdictBacklog: what each state is drawn as", () => {
 
     expect(screen.getByText("Wed Sep 2")).toBeVisible();
     expect(screen.queryByText("Thu Sep 3")).toBeNull();
-    expect(slot(/^Dialed/)).toHaveAccessibleDescription("Wed Sep 2");
+    expect(slot(/^Dialed/)).toHaveAccessibleDescription(
+      "Wed Sep 2, 40 minutes, 5.0 miles",
+    );
   });
 
   it.each([

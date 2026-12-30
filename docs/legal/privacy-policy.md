@@ -346,13 +346,14 @@ coordinates. The people who run [dialed.run] can see them only for the
 reasons under
 [Our access to your content](#our-access-to-your-content).
 
-**Sharing is on by default.** You choose shared, private or public for
-each kit when you give the verdict, and you can make private your default
-in settings. Public can be your default only while your public profile is
-on; turning the profile off makes shared your default again. Until you
-confirm your email address, the kits you log are saved private, and none
-can be made public; your public profile is not shown until then
-either.
+**Sharing is on by default.** You choose shared, private or public for each
+kit: in the app when you pick what you wore or change its pieces, and in the
+app or on the website when you give the verdict. Until you choose, your
+default applies, and you can make private your default in settings. Public
+can be your default only while your public profile is on; turning the
+profile off makes shared your default again. Until you confirm your email
+address, the kits you log are saved private, and none can be made public;
+your public profile is not shown until then either.
 Private kits never appear in feeds or in anyone's conditions numbers. They
 do count, without your name, in anonymous totals unless you turn that off
 (see [Anonymous totals](#anonymous-totals)).
@@ -501,14 +502,13 @@ it.
 ## Moderation
 
 - Signed-in runners with a confirmed email can report a kit, a photo, a
-  profile or a product name. A kit you report leaves your feed straight
-  away, and a runner you report leaves your search. When three different
-  people report the same kit or photo, it is hidden from everyone but its
-  owner and a person reviews it, and we tell its owner in the app that it
-  is hidden. A profile or product name reported three times goes to a
-  person for review. If an unusual number of reports have already hidden
-  things in the past hour, a kit or photo reported three times is not
-  hidden; it goes to a person for review instead.
+  profile or a product name. A person reviews what runners report, from the
+  first report. A kit you report leaves your feed straight away, and a runner
+  you report leaves your search. When three different people report the same
+  kit or photo, it is hidden from everyone but its owner until a person
+  reviews it, and we tell its owner in the app that it is hidden. If an
+  unusual number of reports have already hidden things in the past hour, it is
+  not hidden, and waits for a person's review.
 - **When a person decides on a report,** we tell each runner who filed it,
   in the app, whether we removed what they reported or left it up. If
   reports hid a kit or photo and we leave it up, we tell its owner. The

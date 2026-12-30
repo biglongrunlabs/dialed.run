@@ -63,6 +63,12 @@ struct FontTests {
     #expect(FontFamily.mono.fontName(.bold, isBoldText: true) == "IBMPlexMono-Medm")
   }
 
+  @Test func `only a step in capitals changes the words it draws`() {
+    #expect(TypeStep.monoXs.drawn("Most dialed · 51 mi") == "MOST DIALED · 51 MI")
+    #expect(TypeStep.body.inDisplayCapitals.drawn("Add to closet") == "ADD TO CLOSET")
+    #expect(TypeStep.body.drawn("Add to closet") == "Add to closet")
+  }
+
   @Test func `every weight's name is the contract's`() {
     #expect(FontWeight.contract.mapValues(\.value) == contract.weight.resting)
   }

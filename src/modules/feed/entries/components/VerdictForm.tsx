@@ -50,66 +50,32 @@ import {
 import type { FieldProps } from "../../../../ui";
 
 /**
- * `relative` and a horizontal gutter, because the brackets frame the cell.
+ * `relative` and `px-3`, because the brackets are pinned to the cell's edges
+ * and sit in that gutter, outside the text flow. The gutter is on every cell:
+ * adding it only to the chosen one would re-flow its label the instant it was
+ * picked.
  *
- * Design round 18: *"the brackets frame the cell, not the words — they
- * start at the cell's outer edges, vertically centred … the pair never
- * enters the text."* So they are positioned against these edges rather
- * than sitting in the text flow, and `px-3` is the gutter they occupy.
- *
- * The gutter is on every cell, chosen or not. Adding it only to the chosen
- * one would re-flow that cell's label the instant it was picked — a layout
- * shift on the single most important input in the product, and on the one
- * frame the runner is actually watching.
- *
- * `justify-center`: every label sits in the vertical middle of its cell,
- * as round 19's board draws all five (measured: text centre to cell centre,
- * 0px in each). A one-word label — "Dialed" — therefore sits between the
- * two lines of its neighbours rather than on their first line.
- *
- * It was `justify-start` for one round, and that was a misreading of a
- * board that has since changed. Round 18 drew the Dialed cell with *two*
- * lines ("DIALED" and "7 IN BAND"), so centring put its first line level
- * with its neighbours'; the build centred a one-line "Dialed" instead, a
- * layout-signature diff showed it floating off their first line, and
- * `justify-start` "fixed" that. Round 19 moved the count out of the cell,
- * leaving Dialed one line — and the board still centres. The owner saw
- * the top-aligned Dialed on film. The conformance spec now compares each
- * cell's alignment against the board's rather than asserting a rule
- * derived from one round's content.
+ * `justify-center`, so a one-word label sits between the two lines of its
+ * neighbours, as the board draws it; the conformance spec compares each cell's
+ * alignment with the board's.
  */
 const VERDICT_BASE =
   "relative flex flex-col items-center justify-center gap-0 rounded-card px-3 py-3 text-center text-micro font-semibold uppercase";
 
 /**
- * A bracket, pinned to one edge of the cell and vertically centred.
- *
- * Out of the flow, which is the whole point of round 18's ruling: an
- * absolutely positioned child is not a flex item, so the cell's `flex-col`
- * cannot stack it as a row of its own, and a label wrapping to two lines
- * cannot split the pair. `inset-y-0` plus `items-center` is the "vertically
- * centred" half — against the cell's full height, so it stays centred
- * whether the label took one line or two.
+ * A bracket, pinned to one edge of the cell and vertically centred. Out of the
+ * flow, so the cell's `flex-col` cannot stack it as a row and a label wrapping
+ * to two lines cannot split the pair.
  */
 const BRACKET_BASE = "pointer-events-none absolute inset-y-0 flex items-center";
 
 /**
- * The chosen cell: its verdict's T2 hue, landing in the brackets' beat.
+ * The chosen cell: its verdict's hue, not a colour for "chosen". `verdictHue`
+ * is the table `VerdictChip` reads too.
  *
- * **The hue is the verdict's, not "chosen"** (design round 19): *"the
- * chosen cell fills with its T2 hue — cold pink, dialed teal, warm quiet
- * grey — exactly as DS2's row does; --action is never a verdict fill."*
- * It was `bg-ink` here and `--action` pink on the board, so A3 and the
- * backlog that mirrors it read three different ways. `verdictHue` is the
- * one table both surfaces read, so they cannot drift again.
- *
- * `border` on both states, so choosing a cell swaps the border's colour
- * rather than adding one — no one-pixel shift on the frame the runner is
- * watching.
- *
- * `verdict-lock` is only on the chosen cell: the fill lands on the same
- * duration and curve as the brackets, one beat (round 19, `motion.js`).
- * Removed with the class, an un-chosen cell reverts at once.
+ * `border` on both states, so choosing a cell adds no one-pixel shift.
+ * `verdict-lock` lands the fill on the brackets' duration and curve, and only
+ * on the chosen cell, so an un-chosen one reverts at once.
  */
 function verdictChosen(value: VerdictValue): string {
   return `verdict-lock ${VERDICT_BASE} border ${verdictHue(value)}`;
@@ -156,21 +122,12 @@ import { toggledIn } from "../../../../lib/toggled-in";
 type Entry = NonNullable<Awaited<ReturnType<typeof entryDetailForViewer>>>;
 
 /**
-Field name -> human label, for the summary rows the contract requires once
-two or more fields fail at once.
-*/
-/**
- * The id tying the share toggle to the sentence beneath it. One verdict
- * form per page, so a constant is enough and `useId` would be a hook for
- * nothing.
+ * Ties the audience group to the sentence beneath it. A constant will do: one
+ * verdict form per page.
  */
 const SHARE_HINT_ID = "verdict-share-hint";
 
 const LABELS = {
-  // "Did it work?", not "How it felt": design's A3 board carries this
-  // wording and DS2's backlog header already shipped it in round 16, so
-  // the two mirrored everywhere except here. Copy is the artboard's
-  // domain; owner confirmed 2026-09-21.
   verdict: "Did it work?",
   tags: "Tags",
   itemFlags: "Per-item notes",
@@ -185,29 +142,15 @@ const LABELS = {
 const QUESTION_ID = "verdict-question";
 
 /**
- * A3's ink header: the run, where and when it happened, and the question.
+ * A3's header: the run, where and when it happened, and the question.
  *
- * *"SAT AUG 29 · 6:04 AM / 6.2 AT 41° / Did it work?"* — the date and time
- * are the run's own zone (R-96, from the observation), the distance is the
- * runner's unit, and the temperature is the one the run started in. With
- * no conditions the line names the unit instead ("6.2 MI", the
- * nothing-moved frame), since there is no "at" to say.
+ * `data-ground="ink-until-wide"` inverts the tokens inside it on the phone
+ * only; from `wide` it sits on the page's own ground.
  *
- * `data-ground="ink-until-wide"` is the product's inverted block (the top
- * bar is the first), so the tokens inside it flip rather than each class
- * naming a dark-on-light pair — **on the phone only.** From `wide` the
- * header is the title line on the page's own ground (Desktop Contract DS0
- * bend 4; round 25's A3 desk: *"The ink header becomes the title line"*):
- * the question as the TYPE.title heading, and one mono sub-line carrying
- * the run — *"SAT AUG 29 · 6:04 AM · 6.2 AT 41°"* — in `--dialed-text`,
- * which is what the ink block's teal already resolves to on paper.
- *
- * **The two widths read in different orders, so each has its own line.**
  * The phone reads run, then question; the desk reads question, then run.
- * Reordering one set of elements with `order-*` would show one sequence
- * and announce the other (WCAG 1.3.2), so the mono line is written twice
- * — once before the heading for the phone, once after it for the desk —
- * and `display: none` keeps the one not shown out of the reading order.
+ * Reordering one set with `order-*` would show one sequence and announce the
+ * other (WCAG 1.3.2), so the run's line is written twice and `display: none`
+ * keeps the hidden one out of the reading order.
  */
 function RunHeader({
   entry,
@@ -261,8 +204,8 @@ function RunHeader({
           said={`${when.said}, ${headline.said}`}
         />
       </span>
-      {/* The headline is the provider's reading at every width, and below
-          the desk the rail that also credits it is not drawn (D-144). */}
+      {/* The headline is the provider's reading at every width, and this is the
+          screen's one credit for it: the rail draws none (D-144). */}
       {isProvidersReading(entry.conditions) ? (
         <WeatherAttribution />
       ) : undefined}
@@ -271,15 +214,11 @@ function RunHeader({
 }
 
 /**
- * The header's two lines, each drawn and said (round 52 #158): when the
- * run started, on the run's clock (`clockOf`) as the runs list reads it,
- * marked UTC only when neither the run nor the runner has a zone
- * (P2a-02); and how far, at what.
+ * The header's two lines, each drawn and said: when the run started, on the
+ * run's clock (`clockOf`), and how far, at what.
  *
- * The date's "·" is drawn and not said (#1126): a reader hears "Sat Aug
- * 29, 6:04 AM". With conditions the board drops the unit to fit the
- * temperature (`6.2 AT 41°`); a reader still needs it, and in words
- * (#1124): "6.2 miles at 41 degrees", never "6.2 m i".
+ * With conditions the board drops the unit to fit the temperature (`6.2 AT
+ * 41°`); a reader still needs it, and in words: "6.2 miles at 41 degrees".
  */
 function headerLines(
   entry: Entry,
@@ -344,30 +283,25 @@ export function VerdictForm({
   privateLine,
   isVerified,
   homeZone,
-  // The flow's own move rather than the screen's: A3b's push.
   ...step
 }: Readonly<{
   entry: Entry;
   /**
-   * The runner's own zone, the clock for a run whose conditions carry none
-   * (an indoor run, one with no weather, a band they set), as the runs
-   * list reads it (P2a-02).
+   * The runner's own zone, the clock for a run whose conditions carry none, as
+   * in the runs list.
    */
   homeZone: string | undefined;
   bandFloor: number | undefined;
-  /**
-   * The runner's own units, for the header's distance and temperature, the
-   * band in the history line, and Noted's sentence ("…8 of 9 in 38–46°").
-   */
   units: Units;
   /**
-   * This runner's history in the run's band, both halves read over the
-   * same in-band entries: `counts`, their verdicts keyed −2..+2, for the
-   * line beneath the row (R-97); `signals`, each kit garment's record and
-   * the tag use, for the generated chips (round 20) and the rail's kit
-   * record; `runs`, the rail's band history (round 25). Absent when the
-   * run has no conditions, and therefore no band — then the line is not
-   * drawn, the chips suggest no garment and the rail shows the run alone.
+   * This runner's history in the run's band, all read over the same in-band
+   * entries: `counts`, verdicts keyed −2..+2, for the line beneath the row
+   * (R-97); `signals`, each kit garment's record and the tag use, for the chips
+   * and the rail's kit record; `runs`, the rail's band history.
+   *
+   * Absent when the run has no conditions, and so no band: then there is no
+   * line, the chips suggest no garment, and the rail shows the run and the kit
+   * without records.
    */
   history:
     | {
@@ -381,23 +315,18 @@ export function VerdictForm({
     data: { itemId: string; bandFloorC: number };
   }) => Promise<{ worn: number; total: number }>;
   /**
-   * The share switch's sub-line in the PRIVATE state (D-108 E, round 32
-   * frame 2a), given the id the switch is described by: onboarding's
-   * `PrivateRunLine`, which reads the runner's totals setting and whether
-   * their address is confirmed. The route's to wire, since a module
-   * reaches another only through its barrel.
+   * The line under the audience group for PRIVATE, given the id the radio is
+   * described by. The route passes in onboarding's `PrivateRunLine`.
    */
   privateLine: (hintId: string) => ReactNode;
   /**
-   * Whether the runner's address is confirmed. An unconfirmed runner's run
-   * saves private (D-50), so the audience is held at PRIVATE for them
-   * (R47·123).
+   * Whether the runner's address is confirmed. If not, the audience is held at
+   * PRIVATE (D-50).
    */
   isVerified: boolean;
   /**
-   * A3b at the desk (Round 54 · 164.3): whether it is pushed, from A3's
-   * URL, and the route's two moves, since it owns the URL — to the page,
-   * and back to A3 with the answer still on it.
+   * A3b at the desk: whether it is pushed, read from A3's URL, and the two
+   * moves, which the route makes because it owns the URL.
    */
   push: { isPushed: boolean; onPush: () => void; onDone: () => void };
 }>) {
@@ -411,9 +340,6 @@ export function VerdictForm({
     sentence: NotedSentence | undefined;
   }>();
   const effort = useEffortPick(entry.effort);
-  // The payload reads `entry.id`, not an `entryId` prop beside it — the
-  // same duplication EntryDetail carried: two sources for one fact, one
-  // from the URL params and one from the loader.
 
   // Equivalent mutant on the fallback: every item is seeded above, so the
   // lookup always finds one. The `??` is `noUncheckedIndexedAccess`'s, not
@@ -459,15 +385,11 @@ export function VerdictForm({
   }
 
   /**
-   * The whole A3 submission, validated by the same schema the server
-   * function validates with — `submitVerdictInput`, not a copy of its
-   * rules. The form's state is already the payload's shape, so unlike the
-   * closet's there is no transform in between.
+   * Validated by the schema the server function validates with, not a copy of
+   * its rules.
    *
-   * **No `disabled` on the submit button any more.** The screen used to
-   * enforce "pick a verdict" by disabling it, which §5 bans: a disabled
-   * button drops focus, stops announcing, and tells nobody why nothing
-   * happened. The schema refuses the submission with a reason instead.
+   * The submit button is never `disabled` (§5): that drops focus and tells
+   * nobody why nothing happened. The schema refuses with a reason instead.
    */
   const form = useFormSubmit({
     carry: "run",
@@ -506,12 +428,24 @@ export function VerdictForm({
     chosenTags: tags,
   });
 
+  /**
+   * The answer stands still while Log it is saving it, so what the receipt
+   * shows is what was sent (#2275).
+   */
+  function whileAnswering(change: () => void): void {
+    if (!form.pending) change();
+  }
+
   function setFlag(itemId: string, flag: ItemFlagChoice): void {
-    setFlags((prev) => ({ ...prev, [itemId]: flag }));
+    whileAnswering(() => {
+      setFlags((prev) => ({ ...prev, [itemId]: flag }));
+    });
   }
 
   function toggleTag(tag: EntryTag): void {
-    setTags((prev) => toggledIn(prev, tag));
+    whileAnswering(() => {
+      setTags((prev) => toggledIn(prev, tag));
+    });
   }
 
   // A3b's answer, the sheet's and the page's: A3's own, not a copy.
@@ -549,10 +483,8 @@ export function VerdictForm({
           method="post"
           ref={form.formRef}
           noValidate
-          // `pb-8`, as A2's column has: at the desk the shell has no tab bar
-          // to clear, and Log it sat flush on the page's bottom (D2-01).
-          // `wide:px-0`, as A2's: from 720 the column is 620 of content
-          // (R57·263), so it starts at x=168 at 1280 (R58·307).
+          // `pb-8`: at the desk the shell has no tab bar to clear, and Log it
+          // would sit flush on the page's bottom.
           className="mx-auto flex w-full max-w-panel flex-col gap-6 px-5 pt-6 pb-8 wide:max-w-column wide:px-0"
           onSubmit={(event) => {
             event.preventDefault();
@@ -570,26 +502,12 @@ export function VerdictForm({
               onFocusField={form.focusField}
               summaryRef={form.summaryRef}
             />
-            {/* **One row at every width — in the 390 panel too; never a
-            stack, never wider than the panel** (design round 17). It was
-            `flex flex-col`, which put five full-width buttons in a tall
-            column and, at desk, a tall column beside a screen of empty
-            space. `grid-cols-5` cannot wrap, which is the rule stated as
-            a layout rather than remembered: the labels break inside their
-            own cell instead of the row breaking.
-
-            A bare `fieldset`, not `FormField`, for the same round-17
-            ruling — "neither the row nor the chips sit inside a field box"
-            — and because the box was suppressing each button's focus
-            ring. Labelled by the header's question rather than by a legend
-            of its own: the board asks "Did it work?" once, in the ink
-            header, and a second copy on the paper beneath would be the
-            question twice. */}
-            {/* **Five radios in a `radiogroup`** (Accessibility Contract
-            rule 05, R-84 c): arrow keys move between them and choose as
-            they go, space chooses the one focused, and Tab enters on the
-            chosen one, or the first while there is none. They are native
-            radios, so the browser does all three. */}
+            {/* One row at every width, never a stack: `grid-cols-5` cannot
+                wrap, so a label breaks inside its own cell. A bare `fieldset`,
+                not `FormField`: the row does not sit in a field box, and the
+                header already asks the question. */}
+            {/* Native radios in a `radiogroup` (Accessibility Contract rule
+                05), so the browser handles arrows, space and Tab. */}
             <fieldset
               role="radiogroup"
               aria-labelledby={QUESTION_ID}
@@ -598,7 +516,11 @@ export function VerdictForm({
               <VerdictRow
                 verdict={verdict}
                 isLocked={isLocked}
-                onChoose={setVerdict}
+                onChoose={(value) => {
+                  whileAnswering(() => {
+                    setVerdict(value);
+                  });
+                }}
               />
               <FieldMessage name="verdict" error={form.fieldErrors.verdict} />
             </fieldset>
@@ -611,10 +533,6 @@ export function VerdictForm({
               run={{ conditions: entry.conditions, verdict }}
             />
 
-            {/* **Chips, never a `<select>`** (design round 16), and since
-            round 20 generated rather than listed: five, chosen from this
-            runner's history in the band, with everything else one tap away
-            in A3b. */}
             <VerdictChips
               chips={chips}
               chosenFlags={chosenFlags}
@@ -629,7 +547,11 @@ export function VerdictForm({
               effort={effort.effort}
               watchRpe={effort.watchRpe}
               readOnly={isLocked}
-              onPick={effort.pick}
+              onPick={(next) => {
+                whileAnswering(() => {
+                  effort.pick(next);
+                });
+              }}
             />
 
             {isLocked ? (
@@ -639,7 +561,11 @@ export function VerdictForm({
                 <AudiencePicker
                   audience={audience}
                   isVerified={isVerified}
-                  onChange={setAudience}
+                  onChange={(next) => {
+                    whileAnswering(() => {
+                      setAudience(next);
+                    });
+                  }}
                   field={form.field}
                   privateLine={privateLine}
                 />
@@ -775,12 +701,9 @@ function chipHistory(
 }
 
 /**
- * The answer being given, seeded from the entry rather than from nothing:
- * the verdict, the tags, and each piece's flag.
- *
- * `entry.items[].flag` is what was saved last time, and starting empty
- * meant re-opening a verdict showed every piece as unflagged — so saving
- * again silently cleared flags the runner had set.
+ * The answer being given, seeded from the entry: starting empty would show
+ * every piece as unflagged, and saving again would silently clear flags the
+ * runner had set.
  */
 function useAnswer(entry: Entry) {
   const [verdict, setVerdict] = useState<number | undefined>(entry.verdict);
@@ -802,9 +725,8 @@ function useAnswer(entry: Entry) {
 }
 
 /**
- * Who sees the run, held at PRIVATE for an unconfirmed runner (R47·123):
- * what the group shows is what the save sends, so neither says a run will
- * be shared when D-50 keeps it private.
+ * Who sees the run, held at PRIVATE for an unconfirmed runner, so the group
+ * never shows an audience D-50 will not save.
  */
 function useHeldAudience(
   saved: Entry["audience"],
@@ -832,12 +754,8 @@ function VerdictRow({
 }>): JSX.Element {
   return (
     <div
-      // The name design's board gives this region
-      // (`data-part="verdict-row"`), so a conformance run can diff
-      // the two against each other rather than the whole screen —
-      // and so a failure reports as "A3 verdict row". `data-slot` is
-      // this repo's existing spelling of the same idea; `top-bar`
-      // and `tab-bar` already match design's names for free.
+      // The board's name for this region (`data-part="verdict-row"`), so the
+      // conformance run can diff the two directly.
       data-slot="verdict-row"
       className="grid grid-cols-5 gap-1"
     >
@@ -846,20 +764,17 @@ function VerdictRow({
         return (
           <label
             key={choice.value}
-            // `target` at the site rather than inside
-            // `VERDICT_BASE`: the 44px hit area is this cell's,
-            // and `targets-and-focus` resolves a double-quoted
-            // constant but not a template literal — which both of
-            // these now are, since they share a base.
+            // `target` at the site, not in `VERDICT_BASE`: the
+            // `targets-and-focus` test follows constants one level only and
+            // would not find it there.
             className={`target ${VERDICT_FOCUS} ${isChosen ? verdictChosen(choice.value) : VERDICT_RESTING}`}
           >
             <input
               type="radio"
               name="verdict"
               value={choice.value}
-              // Announced as checked: the ink inversion and the
-              // brackets are drawn, and the brackets are
-              // `aria-hidden` (rule 01).
+              // Announced as checked: the fill and the brackets are only drawn,
+              // and the brackets are `aria-hidden` (rule 01).
               checked={isChosen}
               // Read-only once logged, and still focusable: rule
               // 07 bans `disabled`, and a receipt is for reading.
@@ -894,26 +809,17 @@ function VerdictRow({
 }
 
 /**
- * Who sees this run (round 41 #86a): A3's share switch became a three-row
- * radiogroup, PRIVATE / SHARED / PUBLIC, each with what it means under its
- * label. Under the group, the line for the audience picked: the route's
- * `privateLine` for PRIVATE, and for PUBLIC what a link preview keeps.
- * SHARED's own sub-line says all it needs.
+ * Who sees this run: PRIVATE / SHARED / PUBLIC. Under the group, the line for
+ * PRIVATE or PUBLIC when picked; SHARED's own sub-line says all it needs.
  *
  * The line is outside the labels, so a radio's name stays its label and
- * meaning, and it is read straight after the group. It describes the
- * picked radio alone (`optionDescribedBy`): the line is about that
- * choice, and on the unpicked two it would say what they do not do. The
- * runner's default is what the entry started with, and PUBLIC is never
- * picked for them.
+ * meaning. It describes the picked radio alone (`optionDescribedBy`): on the
+ * others it would say what they do not do.
  *
- * **An unconfirmed runner** (R47·123): the group is held at PRIVATE, every
- * option at full strength and none disabled. SHARED or PUBLIC opens #17's
- * confirm-email sheet without moving the selection, and the sheet hands
- * focus back to the option pressed (a modal dialog returns focus where it
- * was). Round 27's line, "Confirm your email to share. This run saves
- * private.", sits under the group and describes every option, since it is
- * why none but PRIVATE takes; D-108 E puts it before the totals line.
+ * For an unconfirmed runner the group is held at PRIVATE with nothing disabled:
+ * SHARED or PUBLIC opens the confirm-email sheet without moving the selection,
+ * and the line then describes every option, since it is why none but PRIVATE
+ * takes.
  */
 function AudiencePicker({
   audience,
@@ -929,7 +835,6 @@ function AudiencePicker({
   privateLine: (hintId: string) => ReactNode;
 }>): JSX.Element {
   const askToConfirm = useUnconfirmedRefusal();
-  // SHARED's own sub-line says all it needs; the other two have a line.
   const hasLine = audience === "private" || audience === "world";
   return (
     <div className="flex flex-col gap-2">
@@ -1040,10 +945,8 @@ interface RailBand {
 }
 
 /**
- * A piece's record in the band, as A3's rail draws it: "8/9 DIALED ·
- * 38–46°", said "8 of 9 runs dialed in 38 to 46 degrees" (round 53 ·
- * 162.3). A piece not worn in the
- * band before has no record to show, so the line is absent.
+ * A piece's record in the band. A piece not worn in the band before has none,
+ * so the line is absent.
  */
 function KitRecord({
   record,
@@ -1068,10 +971,9 @@ function KitRecord({
 }
 
 /**
- * A3b's two surfaces, of which one is drawn (Round 54 · 164.3): the page
- * pushed into the column at the desk, or the sheet below it. Never both —
- * they hold the same radios, and one form cannot hold two groups of one
- * name. MORE pushes or opens by the width when it is pressed.
+ * A3b as a page pushed into the column at the desk, or a sheet below it. Never
+ * both: they hold the same radios, and one form cannot hold two groups of one
+ * name.
  */
 function useSpecifics(
   push: { isPushed: boolean; onPush: () => void; onDone: () => void },

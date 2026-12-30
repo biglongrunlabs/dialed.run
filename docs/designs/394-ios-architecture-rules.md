@@ -40,7 +40,8 @@ Choices the workplan leaves open, or that differ from it:
   permission prompts in Info.plist as well.
 
 The four test plans gained the time allowance section 9 asks for (120 s, at
-most 300 s).
+most 300 s). The screen tests' became 240 s later (owner, 2026-12-29): on a
+new simulator in CI an app launch alone has taken over a minute.
 
 ## Limits
 

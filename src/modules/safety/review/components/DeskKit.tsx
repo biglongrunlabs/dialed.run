@@ -7,7 +7,7 @@ import {
   verdictLabel,
 } from "../../../../lib/contracts";
 import { measuredLine } from "../../../../lib/contracts/measures";
-import { PRECIP_WORD } from "../../../../lib/contracts/temperature";
+import { precipWord } from "../../../../lib/contracts/temperature";
 import { clockLabel, monthDayLabel } from "../../../../lib/dates";
 import {
   Bracketed,
@@ -16,6 +16,8 @@ import {
   Mono,
   MONO_CASED_CLASS,
   Spoken,
+  Dot,
+  Dotted,
 } from "../../../../ui";
 import type { DeskKit as Kit, DeskKitPhoto } from "../desk-kit";
 import { kitBackLink, type KitOriginSearch } from "./kit-origin";
@@ -32,21 +34,13 @@ const STATE_WORD = {
 } as const satisfies Record<Kit["moderationStatus"], string>;
 
 /**
- * A kit as an operator opens it from Review or a removal request (R-154,
- * #388), whatever its audience or state: `/feed/entry/$entryId` sends an
- * operator away from a private or hidden kit, as it does any runner.
+ * A kit as an operator opens it from Review or a removal request, whatever
+ * its audience or state: `/feed/entry/$entryId` sends an operator away from
+ * a private or hidden kit, as it does any runner.
  *
- * **Round 51 · 153 (#527).** In the board's order: the back link, the
- * state band, the run line, the photos (unblurred, as Review shows them),
- * the verdict, the garments and the notes. Read-only: the actions stay on
- * the row the operator came from, which the back link names and returns
- * to. A removed kit keeps its band and run line, and says "Removed.
- * Photos deleted." where the photos were.
- *
- * **Round 52 #155:** the h1 is for screen readers only and reads "Kit by
- * @handle"; the id, which the takedown form takes, comes last in MONO.xs
- * `--muted`, selectable; a removed kit still shows its verdict, garments
- * and notes.
+ * Read-only: the actions stay on the row the operator came from, which the
+ * back link returns to. The id is selectable because the takedown form
+ * takes it.
  */
 export function DeskKit({
   kit,
@@ -91,10 +85,8 @@ function BackLink({
 function KitBody({ kit }: Readonly<{ kit: Kit }>): JSX.Element {
   return (
     <>
-      {/* R51·153: one bordered strip, `@hillsplits · PRIVATE · HIDDEN,
-          PENDING REVIEW`, the handle in its own case and the run line
-          close under it, muted (G-18). Padded above and below, so a line
-          that wraps on a phone has room too (R2-DESK-13). */}
+      {/* One bordered strip, the run line close under it. Padded above and
+          below, so a line that wraps on a phone has room too. */}
       <div className="flex flex-col gap-2">
         <span
           data-part="kit-band"
@@ -102,7 +94,13 @@ function KitBody({ kit }: Readonly<{ kit: Kit }>): JSX.Element {
         >
           <Runner handle={kit.handle} runnerId={kit.runnerId} />
           <span className="uppercase">
-            {` · ${audienceWord[kit.audience]} · ${STATE_WORD[kit.moderationStatus]}`}
+            <Dot />
+            <Dotted
+              parts={[
+                audienceWord[kit.audience],
+                STATE_WORD[kit.moderationStatus],
+              ]}
+            />
           </span>
         </span>
         <RunLine kit={kit} />
@@ -131,9 +129,11 @@ function KitBody({ kit }: Readonly<{ kit: Kit }>): JSX.Element {
           className="m-0 flex list-none flex-col gap-1 p-0"
           items={kit.garments.map((garment) => (
             <li key={garment.id} className="text-body">
-              {[garment.name, garment.brand, garment.category]
-                .filter((part) => part !== undefined)
-                .join(" · ")}
+              <Dotted
+                parts={[garment.name, garment.brand, garment.category].filter(
+                  (part) => part !== undefined,
+                )}
+              />
             </li>
           ))}
         />
@@ -150,9 +150,6 @@ function KitBody({ kit }: Readonly<{ kit: Kit }>): JSX.Element {
   );
 }
 
-/**
- * A section's rows, or the words saying there are none.
- */
 function KitList({
   empty,
   className,
@@ -198,9 +195,6 @@ function Runner({
   );
 }
 
-/**
- * The page's name: whose kit, as the band names them (round 52 #155.3).
- */
 function kitTitle(kit: Kit | undefined): string {
   if (kit === undefined) return "Kit";
   const whose = kit.handle === undefined ? kit.runnerId : `@${kit.handle}`;
@@ -208,12 +202,9 @@ function kitTitle(kit: Kit | undefined): string {
 }
 
 /**
- * The run line (Round 51 · 153, round 52 #155): when, and in what. The
- * day and start time in the run's zone, the judged feels-like in the
- * operator's unit and the moisture, as `NOV 4 · 7:12 AM · 41° · DAMP`; a
- * part the kit has no value for is left out. No city: no run stores a
- * place (#155.1). A line of measures, said in words (#158). Nothing for a
- * run since deleted.
+ * When, and in what: `NOV 4 · 7:12 AM · 41° · DAMP`, the time in the run's
+ * zone and the feels-like in the operator's unit. No city: no run stores a
+ * place. Nothing for a run since deleted.
  */
 function RunLine({ kit }: Readonly<{ kit: Kit }>): JSX.Element | undefined {
   const { run } = kit;
@@ -227,11 +218,11 @@ function RunLine({ kit }: Readonly<{ kit: Kit }>): JSX.Element | undefined {
         : [[{ kind: "temp", tempC: run.feelsLikeC } as const]]),
       ...(run.moisture === undefined
         ? []
-        : [[{ kind: "word", word: PRECIP_WORD[run.moisture] } as const]]),
+        : [[{ kind: "word", word: precipWord()[run.moisture] } as const]]),
     ],
     // The line has no distance; the operator's temperature unit is all
     // it reads.
-    { temp: kit.tempUnit, distance: defaultUnits.distance },
+    { temp: kit.tempUnit, distance: defaultUnits().distance },
   );
   return (
     <span data-part="kit-run" className="text-muted uppercase">

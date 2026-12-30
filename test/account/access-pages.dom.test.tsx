@@ -20,7 +20,7 @@ import { z } from "zod";
 import {
   ACCESS_CONFIRM_HOURS,
   regionCopy,
-  TURNSTILE_REFUSED,
+  turnstileRefusedLine,
 } from "../../src/lib/contracts/access";
 import type {
   AccessConfirmResult,
@@ -54,6 +54,7 @@ import type { TurnstileApi } from "../../src/ui/Turnstile";
 import { bracketed } from "../ui/bracketed";
 import { carriedSince } from "../ui/carry-spy";
 import { atWidth } from "../ui/desk-width";
+import { saidText } from "../modules/spoken-text";
 
 /**
  * Au5 · Request access and Desk D7 · Access (task 126, ACC-5; round 26
@@ -128,7 +129,10 @@ describe("Au5 · Request access", () => {
       ),
     ).toBeVisible();
     expect(screen.getByLabelText("Email")).toHaveAttribute("type", "email");
-    expect(screen.getByLabelText("Note · optional")).toBeVisible();
+    // The dot is drawn, a comma said (#1843).
+    expect(
+      screen.getByRole("textbox", { name: "Note, optional" }),
+    ).toBeVisible();
     expect(
       screen.getByText("Where you run, or who sent you. One line."),
     ).toBeVisible();
@@ -150,7 +154,7 @@ describe("Au5 · Request access", () => {
     await renderWithRouter(
       <RequestAccess siteKey={undefined} request={vi.fn<RequestFn>()} />,
     );
-    const note = screen.getByLabelText("Note · optional");
+    const note = screen.getByLabelText(/Note, optional$/u);
     fireEvent.change(note, { target: { value: "n".repeat(119) } });
     expect(screen.queryByText(/\/ 140$/u)).toBeNull();
     // Only the field's hint, which is heard with it (M6).
@@ -189,7 +193,7 @@ describe("Au5 · Request access", () => {
     await renderWithRouter(
       <RequestAccess siteKey={undefined} request={vi.fn<RequestFn>()} />,
     );
-    const note = screen.getByLabelText("Note · optional");
+    const note = screen.getByLabelText(/Note, optional$/u);
     const status = screen.getByRole("status");
     fireEvent.change(note, { target: { value: "n".repeat(119) } });
     expect(status).toHaveTextContent(/^$/u);
@@ -206,7 +210,7 @@ describe("Au5 · Request access", () => {
     await renderWithRouter(
       <RequestAccess siteKey={undefined} request={vi.fn<RequestFn>()} />,
     );
-    const note = screen.getByLabelText("Note · optional");
+    const note = screen.getByLabelText(/Note, optional$/u);
     fireEvent.change(note, { target: { value: "n".repeat(141) } });
     // R54·167.1: this surface's primary is the ink pill, never pink caps.
     expect(screen.getByRole("button", { name: "Send request" })).toHaveClass(
@@ -270,7 +274,7 @@ describe("Au5 · Request access", () => {
     await renderWithRouter(<RequestAccess siteKey="site" request={request} />);
     const user = userEvent.setup();
     await user.type(screen.getByLabelText("Email"), "sam@example.com");
-    await user.type(screen.getByLabelText("Note · optional"), "Duluth.");
+    await user.type(screen.getByLabelText(/Note, optional$/u), "Duluth.");
     await user.click(screen.getByRole("button", { name: "Send request" }));
     const sent = await waitFor(() => {
       const found = part("check-email");
@@ -309,13 +313,13 @@ describe("Au5 · Request access", () => {
     );
     const user = userEvent.setup();
     await user.type(screen.getByLabelText("Email"), "nope");
-    fireEvent.change(screen.getByLabelText("Note · optional"), {
+    fireEvent.change(screen.getByLabelText(/Note, optional$/u), {
       target: { value: "n".repeat(141) },
     });
     await user.click(screen.getByRole("button", { name: "Send request" }));
     expect(await screen.findByRole("button", { name: /^Email/ })).toBeVisible();
     expect(
-      screen.getByRole("button", { name: /Note · optional/ }),
+      screen.getByRole("button", { name: /^Note, optional/u }),
     ).toBeVisible();
     expect(request).not.toHaveBeenCalled();
   });
@@ -359,7 +363,7 @@ describe("Au5 · Request access", () => {
       return found;
     });
     expect(band).toHaveTextContent("Not sent");
-    expect(band).toHaveTextContent(TURNSTILE_REFUSED);
+    expect(band).toHaveTextContent(turnstileRefusedLine());
     expect(request).toHaveBeenLastCalledWith({
       data: {
         email: "sam@example.com",
@@ -430,7 +434,9 @@ describe("Au5 · Request access", () => {
       onTestFinished(() => {
         spy.mockRestore();
       });
-      expect(refusalMessage({ status: "refused" })).toBe(TURNSTILE_REFUSED);
+      expect(refusalMessage({ status: "refused" })).toBe(
+        turnstileRefusedLine(),
+      );
       // 2027-01-15T08:00:00Z.
       expect(refusalMessage({ status: "limited", until: 1_800_000_000 })).toBe(
         `Too many requests from here. You can send another at ${clock}.`,
@@ -562,6 +568,7 @@ describe("Au5 · the confirm link's landing", () => {
 
 function code(overrides: Partial<DeskCode> = {}): DeskCode {
   return {
+    uses: (overrides.usedBy ?? ["@dee_k", "@paulo"]).length,
     id: "c1",
     code: "DIAL-TR8K",
     label: "Tuesday track group",
@@ -805,12 +812,24 @@ describe("D7 · Access", () => {
     expect(j.getByText("2d")).toBeVisible();
   });
 
+  it("describes Send invite and Decline by the address they act on (#1585)", async () => {
+    await desk();
+    for (const email of ["sam@example.com", "j@example.com"]) {
+      const row = within(rowOf(email));
+      for (const name of ["Send invite", "Decline"]) {
+        expect(row.getByRole("button", { name })).toHaveAccessibleDescription(
+          email,
+        );
+      }
+    }
+  });
+
   it("counts every request waiting, not the ones on the page", async () => {
     await desk({ desk: { ...DESK, waiting: 1204 } });
     expect(
       screen.getByRole("heading", {
         level: 2,
-        name: "Requests · 1204 waiting · oldest first",
+        name: "Requests, 1204 waiting, oldest first",
       }),
     ).toBeVisible();
   });
@@ -867,7 +886,7 @@ describe("D7 · Access", () => {
     // count, as Review's sections.
     const requests = access.getByRole("heading", {
       level: 2,
-      name: "Requests · 2 waiting · oldest first",
+      name: "Requests, 2 waiting, oldest first",
     });
     expect(requests).toHaveClass("m-0");
     expect(requests).not.toHaveClass("font-display");
@@ -890,7 +909,7 @@ describe("D7 · Access", () => {
     expect(codes.getAllByRole("heading", { level: 1 })).toHaveLength(1);
   });
 
-  it("keeps the new-code form to the column and wraps a long address (168.3, N3-09)", async () => {
+  it("keeps the new-code form to the column and wraps a long address or note (168.3, N3-09)", async () => {
     await desk();
     // Only the code table takes the width; its form keeps the column.
     expect(
@@ -902,6 +921,8 @@ describe("D7 · Access", () => {
     expect(within(rowOf("sam@example.com")).getByText("3d")).toHaveClass(
       "shrink-0",
     );
+    // A note can be one long link, which would push a phone sideways (#535).
+    expect(screen.getByText("Winter runner.")).toHaveClass("wrap-anywhere");
   });
 
   it("tags a request from a blocked state, and has no Send invite for it, only why", async () => {
@@ -1058,6 +1079,7 @@ describe("D7 · Access", () => {
   it("lists codes with their label, who used them and their uses, and counts them", async () => {
     await desk();
     expect(screen.getByText("1 active · 3 used")).toBeVisible();
+    expect(screen.getByText("1 active, 3 used")).toHaveClass("sr-only");
     const open = within(rowOf("DIAL-TR8K"));
     expect(open.getByText("Tuesday track group")).toBeVisible();
     // R55·200: the count, then each runner a link to them on Runners.
@@ -1205,6 +1227,9 @@ describe("D7 · Access", () => {
     expect(paneName.firstElementChild).toHaveClass("font-mono", "text-mono-lg");
     expect(within(pane).getByText("e2e harness")).toBeVisible();
     expect(within(pane).getByText("29 used · 29 / 1,000,000")).toBeVisible();
+    expect(within(pane).getByText("29 used, 29 / 1,000,000")).toHaveClass(
+      "sr-only",
+    );
     expect(
       within(pane)
         .getAllByRole("link")
@@ -1439,6 +1464,22 @@ describe("D7 · Access", () => {
       expect(screen.queryByRole("textbox", { name: "Invite link" })).toBeNull();
     });
     expect(statusOf("codes")).toHaveTextContent("Link copied.");
+  });
+
+  it("describes Copy link, Revoke and Undo by their code (#1585)", async () => {
+    const { user } = await desk({ desk: TWO_LIVE });
+    for (const code of ["DIAL-TR8K", "DIAL-ROAD"]) {
+      const row = within(rowOf(code));
+      expect(
+        row.getByRole("button", { name: "Copy link" }),
+      ).toHaveAccessibleDescription(code);
+      const revoke = row.getByRole("button", { name: "Revoke" });
+      expect(revoke).toHaveAccessibleDescription(code);
+      await user.click(revoke);
+      expect(
+        await row.findByRole("button", { name: "Undo" }),
+      ).toHaveAccessibleDescription(code);
+    }
   });
 
   it("revokes at once, the row staying put with REVOKED and Undo, which puts the code back (round 28 #9)", async () => {
@@ -1685,6 +1726,48 @@ describe("D7 · Access", () => {
     expect(props.restore).toHaveBeenCalledTimes(1);
   });
 
+  it("starts the ten seconds once the revoke is back, however long it took", async () => {
+    vi.useFakeTimers();
+    const pending = Promise.withResolvers<undefined>();
+    await desk({ revoke: vi.fn(() => pending.promise) });
+    await act(async () => {
+      within(rowOf("DIAL-TR8K"))
+        .getByRole("button", { name: "Revoke" })
+        .click();
+      await vi.advanceTimersByTimeAsync(UNDO_WINDOW_MS + 4000);
+    });
+    expect(undo()).toHaveAttribute("aria-busy", "true");
+    await act(async () => {
+      pending.resolve(undefined);
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(undo()).not.toHaveAttribute("aria-busy", "true");
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(UNDO_WINDOW_MS - 1);
+    });
+    expect(undo()).not.toBeNull();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1);
+    });
+    expect(undo()).toBeNull();
+  });
+
+  it("counts a use whose account was deleted since as spent, on the row and in the header", async () => {
+    await desk({
+      desk: {
+        ...DESK,
+        codes: [
+          code({ id: "g", code: "DIAL-GONE", maxUses: 1, uses: 1, usedBy: [] }),
+        ],
+      },
+    });
+    expect(screen.getByText("0 active · 1 used")).toBeVisible();
+    const row = within(rowOf("DIAL-GONE"));
+    expect(row.getByText(/^1 used/u)).toBeVisible();
+    expect(row.queryByRole("button", { name: "Revoke" })).toBeNull();
+    expect(row.queryByText("Not used yet")).toBeNull();
+  });
+
   it("drops the Undo after ten seconds, and not before", async () => {
     vi.useFakeTimers();
     await desk();
@@ -1828,7 +1911,10 @@ describe("D7 · Access", () => {
     const createCode = vi.fn(() => Promise.resolve({ code: "DIAL-NEW2" }));
     const { props, user } = await desk({ createCode });
     expect(screen.getByLabelText("Uses")).toHaveValue("1");
-    await user.type(screen.getByLabelText("Label · for you only"), "Sister");
+    await user.type(
+      screen.getByRole("textbox", { name: "Label, for you only" }),
+      "Sister",
+    );
     await user.clear(screen.getByLabelText("Uses"));
     await user.type(screen.getByLabelText("Uses"), "3");
     await user.click(screen.getByRole("button", { name: "Create code" }));
@@ -1838,6 +1924,7 @@ describe("D7 · Access", () => {
         "DIAL-NEW2 made · link copied",
       );
     });
+    expect(saidText(part("status-line"))).toBe("DIAL-NEW2 made, link copied");
     expect(part("status-line")).toHaveAttribute("role", "status");
     expect(props.copy).toHaveBeenCalledWith(joinLink("DIAL-NEW2"));
     // The form's own status region, distinct from the desk-wide one above.
@@ -1848,7 +1935,7 @@ describe("D7 · Access", () => {
       data: { label: "Sister", maxUses: 3, idempotencyKey: ANY_STRING },
     });
     expect(props.onChanged).toHaveBeenCalled();
-    expect(screen.getByLabelText("Label · for you only")).toHaveValue("");
+    expect(screen.getByLabelText(/Label, for you only$/u)).toHaveValue("");
     expect(screen.getByLabelText("Uses")).toHaveValue("1");
     await user.click(screen.getByRole("button", { name: "Create code" }));
     await waitFor(() => {
@@ -1893,14 +1980,14 @@ describe("D7 · Access", () => {
   it("names both fields by their labels in the summary when both are wrong", async () => {
     const { user } = await desk();
     await user.type(
-      screen.getByLabelText("Label · for you only"),
+      screen.getByLabelText(/Label, for you only$/u),
       "x".repeat(61),
     );
     await user.clear(screen.getByLabelText("Uses"));
     await user.type(screen.getByLabelText("Uses"), "0");
     await user.click(screen.getByRole("button", { name: "Create code" }));
     expect(
-      await screen.findByRole("button", { name: /Label · for you only/ }),
+      await screen.findByRole("button", { name: /^Label, for you only/u }),
     ).toBeVisible();
     expect(screen.getByRole("button", { name: /^Uses/ })).toBeVisible();
   });
@@ -1956,8 +2043,11 @@ describe("D7's labels", () => {
   });
 
   it("says a made code, and whether its link was copied", () => {
-    expect(madeLine("DIAL-7QX2", true)).toBe("DIAL-7QX2 made · link copied");
-    expect(madeLine("DIAL-7QX2", false)).toBe("DIAL-7QX2 made");
+    expect(madeLine("DIAL-7QX2", true)).toStrictEqual([
+      "DIAL-7QX2 made",
+      "link copied",
+    ]);
+    expect(madeLine("DIAL-7QX2", false)).toStrictEqual(["DIAL-7QX2 made"]);
   });
 
   it("counts a code active while it has a use left and is not revoked", () => {
@@ -1967,7 +2057,7 @@ describe("D7's labels", () => {
         code({ maxUses: 1, usedBy: ["@b"] }),
         code({ revokedAt: 50, usedBy: [] }),
       ]),
-    ).toBe("1 active · 2 used");
+    ).toStrictEqual(["1 active", "2 used"]);
   });
 });
 

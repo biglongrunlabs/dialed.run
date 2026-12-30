@@ -18,14 +18,13 @@ in four PRs, so there is something to use after the first.
 **1. The tabs.** Home becomes `AppShell`. A tab's page comes from one table in
 `App/`, which each feature adds its screen to.
 
-- Closet is 415's screen. The app opens on it until the Feed has a screen (#1975).
+- Feed is 429's screen, and the app opens on it. Closet is 415's, and Call is
+  430's.
 - You is item 11's list: five rows that open the website, then Sign out, for
   this iPhone or every device. Signing out every device needs
   `/v1/auth/sign-out-everywhere`, and "Signed in as" needs the username; both
   are on 33a's branch. Until they merge, the list has the first Sign out only.
-- **Feed, Call and Log a run, until their screens are built,** open the
-  website: the tab shows its title and one row with its own name and the
-  arrow. That is scaffolding, in words the app already has.
+- **Log a run, until its screen is built,** opens the website.
 
 **2. Whose runs, and a build too old.** The root tells `RunOwnership` (416)
 what happened, as the table in #1970 says. It is an argument of its own, apart
@@ -44,19 +43,40 @@ from the step that removes the photos and the closet's copy.
 - No answer from the server holds up a sign-in, a sign-out or a session that
   ends: `run()` acts on each change at once, and asks beside its loop.
 
-**3. A session that ends in a form (S-12).** The root knows whether a form holds
-something typed, through a value forms set.
+**3. A session that ends in a form (S-12).** `Drafts`, in the design core, knows
+whether a form on screen holds something typed. `RootModel.drafts` is the app's.
 
-- With something typed, the page stays and item 12's sheet lies over it. The
-  email is the account's and can't be changed. After sign-in the form's own
-  action runs again with the same key.
-- With nothing typed, "What you typed is still here" would be untrue, so it is
+- A form adds two things. `.holdsDraft(hasWork)` goes on its sheet, and
+  `drafts.sending { … }` goes round each call that sends what it holds.
+- With something typed, the page stays and item 12's sheet lies over it. After
+  sign-in `sending` runs the same call again, so its key is the same. Signing
+  out throws a `CancellationError`, and nothing is sent.
+- The form draws the sheet, because iOS shows one only from what is in front.
+- The email is filled in, and the runner can change it (owner, 2026-12-24, which
+  changes round 73, item 12): it may have changed on the website since. What
+  keeps one runner's draft out of another's account is the account's id, compared
+  before anything is sent. With a different account nothing is sent, and the form
+  and what it held are gone.
+- The Keychain keeps the account beside the token, and after the server ends the
+  session, until someone signs out or the app starts again.
+- The runs on the phone are not hidden while the sheet is up. If a different
+  account logs in there, they are hidden before anything is shown. Where they
+  cannot be, that account is signed out again.
+- The sheet's words are the owner's of 2026-12-24, in place of round 73's: "Log in
+  to continue. Your changes are still here." and, on signing out, "Your changes
+  will be lost." They are true of a kit, a verdict or a photo too.
+- With nothing typed, "Your changes are still here" would be untrue, so it is
   the ordinary Log in.
-- The API's refusals each go to one place: `ProblemRoute`, a pure function.
+- Sign out will ask "Sign out?" with "Runs you haven't logged will be lost."
+  (owner, 2026-12-24), only when runs wait to be logged. It comes with the real
+  run store (#1972): until then there are none.
+- A gate, or a version too old, lies over a form that holds something too. It
+  took the form's place before, and what was typed went with it.
+- Each refusal goes to one place: `APIFailure.route`, a pure function.
 
-**4. The website, from the ledger.** `WebPage` is checked against
-`ios/parity/screens.json`: every screen that opens the web has its page. This is
-#1969's step 6.
+**4. The website, from the ledger.** `ios-screens.node.test.ts` reads `WebPage`
+against `ios/parity/screens.json`: each page the app opens is a screen's, and
+each `ios-v1` page is one of them or is linked to by one. This is #1969's step 6.
 
 ## The page's edges
 
@@ -105,7 +125,7 @@ label's lowest contrast with the pixels beside it. WCAG asks for 4.5.
 
 ## Issues
 
-- Closes: #1970, with the fourth PR; and #1969's last step.
+- Closes: #1970, with the second iPhone PR; and #1969's last step.
 
 ## Open questions
 

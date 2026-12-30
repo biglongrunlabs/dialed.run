@@ -5,8 +5,8 @@
  * its receipt), D7 (the request, Send invite), `/join` (the invite link
  * fills the code), Au2 (create account), Au4 (check your email, Resend),
  * the confirm link's landing (signed out, its Log in filled — Design 381),
- * O0 (pick a handle, a taken one first), log-in signed in (on to the
- * feed, #1386), Au3
+ * O0 (pick a handle, a taken one first), log-in signed in (on to
+ * unfinished onboarding, #2452, then to the feed, #1386), Au3
  * (wrong password), Au6 (Google didn't answer, under its button), ACC-4
  * (forgot it, the reset link, a new password), Au1
  * (log in, landing on the deep link that sent the runner there), sign out
@@ -24,7 +24,7 @@ import { eq } from "drizzle-orm";
 import { user } from "../../src/db/schema-auth";
 import { termsAcceptances } from "../../src/db/schema-core";
 import { INVITE_COPY } from "../../src/lib/contracts/access";
-import { AGE_CODES, AGE_COPY } from "../../src/lib/contracts/age";
+import { AGE_CODES, ageCopy } from "../../src/lib/contracts/age";
 import { signInAsOperator } from "../desk/operator";
 import { expect, scene, test } from "../support/demo";
 import {
@@ -47,13 +47,6 @@ async function hydrated(page: import("@playwright/test").Page): Promise<void> {
 Not a secret: a throwaway account on the local dev database.
 */
 const PASSPHRASE = ["a", "long", "enough", "passphrase"].join("-");
-
-/**
- * How often the journey asks for `/account/terms` (#1664). Even, because
- * the gate's p50 is the nearest rank, the lower of the middle two: with
- * four visits, three must come in high to move it.
- */
-const QUERY_GATE_VISITS = 4;
 
 test("request access -> an invite from the Desk -> create an account -> sign out -> a guarded page -> a wrong password -> a deep link -> log in and back to it", async ({
   page,
@@ -107,14 +100,14 @@ test("request access -> an invite from the Desk -> create an account -> sign out
   await page.route("**/api/auth/sign-up/email", (route) =>
     route.fulfill({
       status: 403,
-      json: { code: AGE_CODES.refused, message: AGE_COPY.refused },
+      json: { code: AGE_CODES.refused, message: ageCopy().refused },
     }),
   );
   await turnstileAnswered(page);
   await page.getByRole("button", { name: "Create account" }).click();
   const ageBand = page.locator("[data-part='failure-band']");
   await expect(ageBand).toContainText("Not created", { timeout: 15_000 });
-  await expect(ageBand).toContainText(AGE_COPY.refused);
+  await expect(ageBand).toContainText(ageCopy().refused);
   // Round 35 #56c: a retry is refused for a day, so nothing to press.
   await expect(ageBand.getByRole("button", { name: "Try again" })).toHaveCount(
     0,
@@ -170,7 +163,7 @@ test("request access -> an invite from the Desk -> create an account -> sign out
   ).toBeVisible();
   await page.getByLabel("Email").fill(email);
   await page
-    .getByLabel("Note · optional")
+    .getByLabel("Note, optional")
     .fill("Winter runner. Maya said to ask.");
   await turnstileAnswered(page);
   await page.getByRole("button", { name: "Send request" }).click();
@@ -324,6 +317,11 @@ test("request access -> an invite from the Desk -> create an account -> sign out
   // O1 next (R-52); the close screen's own link is the way a runner first
   // leaves onboarding.
   await expect(page).toHaveURL(/\/onboarding\/calibrate/u, { timeout: 15_000 });
+
+  // #2452: until onboarding is finished, log-in goes on to it, for a runner
+  // already logged in and for Google's return alike.
+  await page.goto("/auth/login");
+  await expect(page).toHaveURL(/\/onboarding\/calibrate/u, { timeout: 15_000 });
   await page.goto("/onboarding/done");
   await page.getByRole("link", { name: "Done for now" }).click();
 
@@ -451,15 +449,8 @@ test("request access -> an invite from the Desk -> create an account -> sign out
   await page.goto("/closet");
   await expect(page).toHaveURL(/\/closet$/u, { timeout: 15_000 });
   // The prompt itself has nothing to ask, and sends the runner home.
-  // Asked QUERY_GATE_VISITS times, because this is the D1 query gate's
-  // only sample of the route (#1664): its redirect is answered as soon as
-  // its own loader throws, while the root loader's theme read may or may
-  // not have landed, so one visit counts 6 statements or, now and then, 7.
-  // Several visits give the gate a real median.
-  for (let visit = 0; visit < QUERY_GATE_VISITS; visit += 1) {
-    await page.goto("/account/terms");
-    await expect(page).not.toHaveURL(/\/account\/terms/u, { timeout: 15_000 });
-  }
+  await page.goto("/account/terms");
+  await expect(page).not.toHaveURL(/\/account\/terms/u, { timeout: 15_000 });
 
   // Au7 (D-155): the session lapses while a run is typed in. The save goes
   // to log-in carrying the form's noun and the way back, the notice says

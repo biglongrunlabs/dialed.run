@@ -28,9 +28,8 @@ export function RunnerAtHandle({
   follow: FollowAction;
   unfollow: UnfollowAction;
   /**
-   * W1's report control for the runner shown, composed by the route for
-   * the reason `OtherProfile` gives — this module may not reach
-   * `modules/safety`. A function, because only a found runner has one.
+   * W1's report control for the runner shown, composed by the route (see
+   * `OtherProfile`). A function, because only a found runner has one.
    */
   reportAffordanceFor: (profile: OtherProfileData) => ReactNode;
 }>) {

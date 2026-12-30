@@ -1,0 +1,110 @@
+// The app's main journey (docs/product.md, "The v1 logging loop"), told at the
+// level of the modules. Each step links to the flow that does it.
+views '2. A runner logs a run' {
+  dynamic view logRunStory {
+    title 'A runner logs a run'
+    order 1
+    description '''
+      What a runner does, and what happens behind each step. A step with a link opens the flow that does it, and the back arrow at the top returns here. The whole system is [[view:index]].
+    '''
+
+    include runner
+    include
+      cf.app.runs with {
+        description 'Reads run files and keeps the runs'
+      }
+    include
+      cf.app.feed.entries with {
+        description 'Keeps each run\'s kit, its photos and its verdict'
+      }
+    include
+      cf.app.safety.screening with {
+        description 'Checks a photo before anyone else sees it'
+      }
+    include
+      cf.app.feed.following with {
+        description 'The feed of the runners someone follows'
+      }
+    include
+      cf.app.feed.consensus with {
+        description 'What runners wore in the same conditions'
+      }
+    include
+      cf.app.ops.publicWeb with {
+        description 'What the open web can see'
+      }
+    include
+      cf.coreDb with {
+        description 'The run, its kit, the verdict and who may see it'
+      }
+
+    // source: src/modules/runs/functions.ts startFileImport, submitManualRun; src/modules/runs/consumer.ts processImportJob
+    runner -> cf.app.runs 'adds a run' {
+      notes '''
+        The runner drops a run file. It is stored and read off a queue, seconds later, and becomes a run.
+
+        A run typed in by hand is saved in the request, and has no flow of its own yet.
+      '''
+      navigateTo importStory
+    }
+    // source: src/modules/runs/consumer.ts attachIfPending; src/modules/runs/service.ts askForWeather
+    cf.app.runs -> cf.app.weather 'gets the run its conditions' {
+      notes '''
+        The weather at the run\'s place and hours is looked up, so the runner never types it. The run is saved whether or not the weather comes.
+      '''
+      navigateTo weatherStory
+    }
+    // source: src/modules/feed/functions.ts attachKitAction, prefillForRunQuery; src/modules/feed/entries/entries.ts attachKit; src/modules/feed/attach/prefill.ts nearestPriorEntry
+    runner -> cf.app.feed.entries 'says what they wore' {
+      notes '''
+        The kit is picked from the closet. It starts from the one the runner wore in the conditions nearest to these.
+
+        This step has no flow of its own yet.
+      '''
+    }
+    // source: src/modules/feed/functions.ts uploadPhotoAction; src/modules/feed/entries/photos.ts uploadPhoto
+    cf.app.feed.entries -> cf.app.safety.screening 'checks any photo they add' {
+      notes '''
+        Photos are optional. Each is screened before anyone but the runner can see it.
+      '''
+      navigateTo screeningStory
+    }
+    // source: src/modules/feed/functions.ts submitVerdictAction; src/modules/feed/entries/entries.ts submitVerdict
+    runner -> cf.app.feed.entries 'gives a verdict, and chooses who sees it' {
+      notes '''
+        One tap on a five-point scale for the whole run, with optional tags and a flag on any piece. The same press says whether the kit is PRIVATE, SHARED or PUBLIC.
+
+        This step has no flow of its own yet.
+      '''
+    }
+    // source: src/modules/feed/entries/entries.ts submitVerdict, runGuarded, audienceAsChosen
+    cf.app.feed.entries -> cf.coreDb 'saves the verdict and the audience together' {
+      notes '''
+        **Guard: one batch.** Both are saved or neither is. A runner who has not confirmed their email keeps the kit private, whatever they chose.
+
+        This step has no flow of its own yet.
+      '''
+    }
+    // source: src/modules/feed/following/feed.ts followingFeed
+    cf.app.feed.following -> cf.coreDb 'shows a SHARED or PUBLIC kit to the runners who follow them' {
+      notes '''
+        Nothing is sent when a kit is shared. Each follower\'s feed reads it when they open the app.
+      '''
+      navigateTo followingStory
+    }
+    // source: src/modules/feed/consensus/consensus.ts yourConditionsConsensus, recentPublicEntriesStatement
+    cf.app.feed.consensus -> cf.coreDb 'counts it in what runners wore in these conditions' {
+      notes '''
+        Only a SHARED or PUBLIC kit counts here, and a runner can turn off having their runs counted.
+      '''
+      navigateTo consensusStory
+    }
+    // source: src/modules/feed/entries/entries.ts submitVerdict, purge, worldAudienceName; src/modules/ops/public-web/public-photos.ts syncPublicPhotos
+    cf.app.feed.entries -> cf.app.ops.publicWeb 'puts a PUBLIC kit\'s photos on the open web' {
+      notes '''
+        Only for a PUBLIC kit, which anyone can open without an account. Its screened photos are copied after the save has answered.
+      '''
+      navigateTo publicPhotosStory
+    }
+  }
+}

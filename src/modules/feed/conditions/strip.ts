@@ -3,14 +3,9 @@ import { measuredLine } from "../../../lib/contracts/measures";
 import type { Conditions } from "../../../lib/contracts";
 
 /**
- * The second cell of a post's run strip — `TEMP · CONDITION` — or what
- * stands in for it (round 22, E1): *"No conditions: 'INDOOR' if the run
- * says so, otherwise the second cell is absent — never '—' or 'N/A'."*
- *
- * Conditions win over the indoor flag: a run with a real observation
- * attached has conditions to show whatever it was marked. The temperature
- * is the range the run actually covered (R-5), in the viewer's own unit.
- * A line of measures (round 52 #158): drawn, and said in words.
+ * The second cell of a post's run strip, `TEMP · CONDITION`. With no
+ * conditions it is INDOOR if the run says so, otherwise absent, never "—".
+ * Conditions win over the indoor flag.
  */
 export type StripConditions =
   | { kind: "conditions"; shown: string; said: string }

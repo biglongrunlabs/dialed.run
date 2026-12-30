@@ -1,17 +1,8 @@
 /**
- * Which attributes each garment category admits — derived from
- * `garmentSchema`, never hand-written.
- *
- * Before this existed the same category-to-attributes fact was written out
- * by hand in three places: the discriminated union in ./contracts, the
- * `fieldsForCategory` switch in the closet's GarmentForm, and the switch in
- * the closet's form-mapping. Adding an attribute to a category meant
- * editing three files and silently dropping the attribute if you edited
- * only one — the form would render an input whose value the mapper threw
- * away, with no type error anywhere.
- *
- * zod 4 keeps the per-option shape on a discriminated union, so the union
- * can answer the question itself. There is exactly one place to edit now.
+ * Which attributes each garment category admits, read from
+ * `garmentSchema`'s options and never hand-written: a second copy lets the
+ * form render an input whose value the mapper throws away, with no type
+ * error.
  */
 import { garmentSchema, garmentTypesByCategory } from "./garments";
 
@@ -55,7 +46,7 @@ export const garmentFieldSpec: ReadonlyMap<
 );
 
 /**
-Categories in schema order — replaces a hand-kept CATEGORY_ORDER array.
+Categories in schema order.
 */
 export const garmentCategoriesInOrder: readonly GarmentCategory[] =
   garmentSchema.options.map((option) => option.shape.category.value);
@@ -73,11 +64,9 @@ export function hasGarmentAttribute(
 }
 
 /**
- * The types a category admits, in declaration order. A thin re-export of
- * `garmentTypesByCategory`, here so a caller that already has the field spec
- * does not have to know two module names — and typed as
- * `readonly GarmentType[]` so the per-category literal tuples widen to one
- * comparable type at the call site.
+ * The types a category admits, in declaration order. Typed as
+ * `readonly GarmentType[]` so the per-category tuples widen to one
+ * comparable type.
  */
 export type GarmentType =
   (typeof garmentTypesByCategory)[GarmentCategory][number];
@@ -89,31 +78,17 @@ export function garmentTypesFor(
 }
 
 /**
- * Every garment type, in category order.
- *
- * Not deduplicated, because it cannot need to be: no type belongs to two
- * categories, and `test/garment-fields.test.ts` pins that. The first
- * version wrapped this in a `new Set` on the belief that `gloves` and
- * `socks` appear twice — they name a category *and* its only type, but
- * only ever appear in one list. Mutation testing caught the dead
- * deduplication: replacing the array changed nothing.
+ * Every garment type, in category order. Not deduplicated: no type belongs
+ * to two categories, and `test/garment-fields.test.ts` pins that.
  */
 export const allGarmentTypes: readonly GarmentType[] =
   garmentCategoriesInOrder.flatMap((category) => garmentTypesFor(category));
 
 /**
- * Each type as E2-lite's summary sentence says it, in lower case (round
- * 49, R49·137a′: "the tap-list words in lowercase ("long sleeve",
- * "shorts", "beanie")").
- *
- * Derived from the contract's own name for the type, split at its
- * capitals, so a new type has a word the day it is added: `longSleeve`
- * reads "long sleeve", `neckGaiter` "neck gaiter". `halfZip` is the one
- * the split cannot spell; the closet writes it "Half-zip".
- *
- * **A marked guess** (design 184, design ask #495): no list in the build
- * words every type that way, and F's TYPE chips say "L/S crew" where the
- * board says "long sleeve".
+ * Each type as a sentence says it, in lower case: the contract's own name
+ * split at its capitals, so a new type has a word the day it is added.
+ * `halfZip` is the one the split cannot spell. A guess until design words
+ * every type: F's TYPE chip for `longSleeve` says "L/S crew".
  */
 export function garmentTypeWord(type: GarmentType): string {
   return type === "halfZip"

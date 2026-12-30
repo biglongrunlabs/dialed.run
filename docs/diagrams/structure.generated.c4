@@ -257,6 +257,7 @@ model {
   cf.app.api -[imports]-> cf.app.notifications.ops
   cf.app.api -[imports]-> cf.app.onboarding.ops
   cf.app.api -[imports]-> cf.app.ops.edge
+  cf.app.api -[imports]-> cf.app.ops.limits
   cf.app.api -[imports]-> cf.app.ops.sentry
   cf.app.api -[imports]-> cf.app.runs.garmin
   cf.app.api -[imports]-> cf.app.runs.ops
@@ -273,6 +274,7 @@ model {
   cf.app.auth -[wiring]-> cf.app.ops.owedEmail
   cf.app.auth -[imports]-> cf.app.ops.sentry
   cf.app.auth -[imports]-> cf.app.safety.runners
+  cf.app.auth.apiSessions -[imports]-> cf.app.account.verification
   cf.app.auth.apiTokens -[imports]-> cf.app.account.data
   cf.app.auth.apiTokens -[imports]-> cf.app.account.verification
   cf.app.auth.apiTokens -[imports]-> cf.app.email
@@ -295,7 +297,6 @@ model {
   cf.app.call.request -[imports]-> cf.app.feed.conditions
   cf.app.call.scorer -[imports]-> cf.app.call.contract
   cf.app.call.screen -[imports]-> cf.app.call.ask
-  cf.app.call.screen -[imports]-> cf.app.call.contract
   cf.app.call.screen -[imports]-> cf.app.call.evidence
   cf.app.call.screen -[imports]-> cf.app.call.scorer
   cf.app.call.screen -[imports]-> cf.app.feed.consensus
@@ -327,6 +328,7 @@ model {
   cf.app.closet.drafts -[imports]-> cf.app.enrichment.linkReads
   cf.app.closet.drafts -[imports]-> cf.app.ops.createKeys
   cf.app.closet.drafts -[imports]-> cf.app.safety.rules
+  cf.app.closet.ops -[imports]-> cf.app.notifications
   cf.app.closet.out -[imports]-> cf.app.ops.sentry
   cf.app.closet.out -[imports]-> cf.app.products.links
   cf.app.closet.out -[imports]-> cf.app.safety.rules
@@ -385,6 +387,7 @@ model {
   cf.app.feed.attach -[imports]-> cf.app.feed.conditions
   cf.app.feed.attach -[imports]-> cf.app.feed.entries
   cf.app.feed.attach -[imports]-> cf.app.notifications
+  cf.app.feed.attach -[imports]-> cf.app.ops.sentry
   cf.app.feed.attach -[imports]-> cf.app.runs.awaiting
   cf.app.feed.conditions -[imports]-> cf.app.ops.sentry
   cf.app.feed.conditions -[imports]-> cf.app.safety.rules
@@ -450,6 +453,7 @@ model {
   cf.app.feed.publicWeb -[imports]-> cf.app.feed.conditions
   cf.app.feed.publicWeb -[wiring]-> cf.app.feed.entries
   cf.app.feed.publicWeb -[imports]-> cf.app.ops.publicWeb
+  cf.app.feed.publicWeb -[imports]-> cf.app.ops.sentry
   cf.app.feed.publicWeb -[imports]-> cf.app.safety.rules
   cf.app.notifications -[wiring]-> cf.app.auth
   cf.app.notifications -[wiring]-> cf.app.runs.awaiting
@@ -472,6 +476,7 @@ model {
   cf.app.ops.daily -[imports]-> cf.app.safety.rules
   cf.app.ops.desk -[imports]-> cf.app.email
   cf.app.ops.desk -[imports]-> cf.app.enrichment
+  cf.app.ops.desk -[imports]-> cf.app.ops.limits
   cf.app.ops.desk -[imports]-> cf.app.ops.outbox
   cf.app.ops.desk -[imports]-> cf.app.ops.sentry
   cf.app.ops.desk -[imports]-> cf.app.products
@@ -513,7 +518,7 @@ model {
   cf.app.runs -[imports]-> cf.app.ops.limits
   cf.app.runs -[wiring]-> cf.app.ops.outbox
   cf.app.runs -[wiring]-> cf.app.ops.publicWeb
-  cf.app.runs -[wiring]-> cf.app.ops.sentry
+  cf.app.runs -[imports]-> cf.app.ops.sentry
   cf.app.runs -[imports]-> cf.app.weather
   cf.app.runs.garmin -[imports]-> cf.app.notifications
   cf.app.runs.garmin -[imports]-> cf.app.ops.createKeys
@@ -545,6 +550,7 @@ model {
   cf.app.safety.reports -[imports]-> cf.app.ops.createKeys
   cf.app.safety.reports -[imports]-> cf.app.ops.limits
   cf.app.safety.reports -[imports]-> cf.app.ops.outbox
+  cf.app.safety.reports -[imports]-> cf.app.ops.sentry
   cf.app.safety.reports -[imports]-> cf.app.safety.limits
   cf.app.safety.reports -[imports]-> cf.app.safety.notices
   cf.app.safety.reports -[imports]-> cf.app.safety.review

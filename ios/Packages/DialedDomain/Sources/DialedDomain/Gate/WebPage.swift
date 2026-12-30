@@ -11,14 +11,17 @@ public enum WebPage: String, CaseIterable, Identifiable, Sendable {
   case setUp = "/"
   case leaving = "/account/leaving"
   case addPiece = "/closet/new"
+  /// Several links at once, which are added there as drafts.
+  case addSeveral = "/closet/drafts"
   case logRun = "/runs/new"
-  case feed = "/feed"
-  case call = "/call"
   case runs = "/runs"
   case profile = "/feed/me"
   case settings = "/onboarding/settings"
+  /// How you run, where the city is set.
+  case howYouRun = "/onboarding/settings/calibration"
   /// The terms to read. `terms` is where changed ones are accepted.
   case rules = "/terms"
+  case findARunner = "/feed/search"
 
   public var id: String {
     rawValue
@@ -31,10 +34,9 @@ public enum WebPage: String, CaseIterable, Identifiable, Sendable {
   public func address(on website: URL) -> URL {
     switch self {
     case .leaving, .logRun, .runs, .setUp, .terms:
-      website.appending(path: "/auth/login")
-        .appending(queryItems: [URLQueryItem(name: "redirect", value: rawValue)])
-    case .addPiece, .call, .feed, .forgotPassword, .privacy, .profile, .rules, .settings, .signUp,
-         .username:
+      website.throughLogIn(to: rawValue)
+    case .addPiece, .addSeveral, .findARunner, .forgotPassword, .howYouRun, .privacy, .profile,
+         .rules, .settings, .signUp, .username:
       website.appending(path: rawValue)
     }
   }

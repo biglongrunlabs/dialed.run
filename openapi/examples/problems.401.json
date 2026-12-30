@@ -1,0 +1,20 @@
+[
+  {
+    "type": "https://api.dialed.run/problems/invalid-token",
+    "title": "No token, or one we don’t know.",
+    "status": 401,
+    "code": "INVALID_TOKEN"
+  },
+  {
+    "type": "https://api.dialed.run/problems/token-revoked",
+    "title": "This token was revoked.",
+    "status": 401,
+    "code": "TOKEN_REVOKED"
+  },
+  {
+    "type": "https://api.dialed.run/problems/token-expired",
+    "title": "This token expired.",
+    "status": 401,
+    "code": "TOKEN_EXPIRED"
+  }
+]

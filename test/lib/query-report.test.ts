@@ -8,13 +8,13 @@ import {
   parseQueryHeader,
   parseQueryBaseline,
   parseQueryLines,
-  QUERY_HEADER,
+  queryHeader,
   QUERY_NOISE,
   queriesText,
   queryGateProblems,
   readableRoute,
   renderQueryReport,
-  SERVER_FN_ROUTE,
+  serverFnRoute,
   summarize,
 } from "../../src/lib/query-report";
 
@@ -31,7 +31,7 @@ const line = (
 
 describe("the header", () => {
   it("is named x-d1-queries", () => {
-    expect(QUERY_HEADER).toBe("x-d1-queries");
+    expect(queryHeader()).toBe("x-d1-queries");
   });
 
   it("formats as route;statements;roundTrips;rowsRead", () => {
@@ -110,7 +110,7 @@ const serverFn = (file: string, exported: string): string =>
 
 describe("readableRoute", () => {
   it("marks a server function with serverFn:", () => {
-    expect(SERVER_FN_ROUTE).toBe("serverFn:");
+    expect(serverFnRoute()).toBe("serverFn:");
   });
 
   it("names a module's server function by module and export", () => {

@@ -34,7 +34,7 @@ import {
   entryPhotoKeyFor,
   quarantineKeyFor,
 } from "../../src/lib/entry-photo-key";
-import { newUlid, type Ulid } from "../../src/lib/ids";
+import { newUlid, ulidSchema, type Ulid } from "../../src/lib/ids";
 import { nowSeconds } from "../../src/lib/now";
 import {
   decideReview,
@@ -45,6 +45,7 @@ import {
   type Report,
 } from "../../src/modules/feed/entries/retract";
 import { runDayOf } from "../../src/modules/feed/moderation/run-day";
+import { inDeviceZone } from "../../src/modules/notifications";
 import {
   photoResponse,
   reviewerPhotoResponse,
@@ -463,6 +464,47 @@ describe("moderateContent: Remove deletes (SAF-5)", () => {
     ]);
   });
 
+  it("rings the author's bell again when what was put back is taken down again (#2289)", async () => {
+    const { author, photoId } = await postedPhoto();
+    const [photo] = await core()
+      .select()
+      .from(entryPhotos)
+      .where(eq(entryPhotos.id, photoId));
+    if (photo === undefined) throw new Error("fixture");
+    const moderator = await makeUser();
+    const remove = (reason: "home" | "spam") =>
+      moderateContent(
+        core(),
+        {
+          actorId: moderator,
+          action: "remove",
+          subjectType: "photo",
+          subjectId: photoId,
+          reason,
+        },
+        quiet,
+      );
+    await remove("home");
+    await core()
+      .update(notifications)
+      .set({ read: true, createdAt: 1 })
+      .where(eq(notifications.userId, author));
+    await core().insert(entryPhotos).values(photo);
+
+    expect(await remove("spam")).toBe("removed");
+
+    const rows = await core()
+      .select()
+      .from(notifications)
+      .where(eq(notifications.userId, author));
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      read: false,
+      body: removalNotice("photo", "remove", "spam"),
+    });
+    expect(rows[0]?.createdAt).toBeGreaterThan(1);
+  });
+
   it("deletes a whole entry with its photos, and settles its open review as the moderator", async () => {
     const { author, entryId, key } = await postedPhoto();
     const moderator = await makeUser();
@@ -674,6 +716,12 @@ describe("the removal email names the run's day (round 40 C3)", () => {
     );
   });
 
+  it("never dates it in the zone of the device the moderator removed it from", async () => {
+    expect(
+      await inDeviceZone("dialed_tz=Asia/Tokyo", () => owedDay(quiet)),
+    ).toBe("Thu, Sep 4");
+  });
+
   it("reports a weather read that fails and still removes, dated in the runner's zone (law 5)", async () => {
     vi.spyOn(env.DIALED_WEATHER, "prepare").mockImplementation(() => {
       throw new Error("weather down");
@@ -694,13 +742,20 @@ describe("the removal email names the run's day (round 40 C3)", () => {
 /**
 Someone's report of this photo; the reporter's id.
 */
-async function reportedPhoto(photoId: string): Promise<string> {
+function reportedPhoto(photoId: string): Promise<string> {
+  return reportOf("photo", photoId);
+}
+
+async function reportOf(
+  subjectType: "entry" | "photo",
+  subjectId: string,
+): Promise<string> {
   const reporterId = await makeUser();
   await core().insert(reports).values({
     id: newUlid(),
     reporterId,
-    subjectType: "photo",
-    subjectId: photoId,
+    subjectType,
+    subjectId,
     reason: "intimate",
     createdAt: NOW,
   });
@@ -737,6 +792,46 @@ describe("a kit's removal tells its photos' reporters (R-162 b)", () => {
         body: "We removed what you reported.",
       },
     ]);
+  });
+
+  it("tells everyone whose report is there when the removal lands", async () => {
+    const { entryId, photoId } = await postedPhoto();
+    const early = await reportOf("entry", entryId);
+    let late: string[] = [];
+    beforeNextWriteBatch(async () => {
+      late = [await reportOf("entry", entryId), await reportedPhoto(photoId)];
+    });
+
+    await moderateContent(
+      core(),
+      {
+        actorId: "desk",
+        action: "remove",
+        subjectType: "entry",
+        subjectId: entryId,
+        reason: "home",
+      },
+      quiet,
+    );
+
+    const body = "We removed what you reported.";
+    const kind = "report_removed";
+    const [lateOnKit = "", lateOnPhoto = ""] = late;
+    expect(await noticesFor(early)).toStrictEqual([
+      { kind, subjectId: entryId, body },
+    ]);
+    expect(await noticesFor(lateOnKit)).toStrictEqual([
+      { kind, subjectId: entryId, body },
+    ]);
+    expect(await noticesFor(lateOnPhoto)).toStrictEqual([
+      { kind, subjectId: photoId, body },
+    ]);
+    const rows = await core()
+      .select({ id: notifications.id })
+      .from(notifications);
+    expect(
+      rows.filter(({ id }) => !ulidSchema.safeParse(id).success),
+    ).toStrictEqual([]);
   });
 
   it("tells a photo's reporter nothing when only another photo on the kit goes", async () => {

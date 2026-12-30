@@ -5,7 +5,7 @@ import Testing
 private func piece(
   _ id: String = "1", brand: String? = "Janji", category: String = "top", type: String? = nil,
   group: String = "tops", isRetired: Bool = false, isGeneric: Bool = false,
-  record: ClosetPiece.Record? = .init(runs: 3, judged: 2, dialed: 1, metres: 9)
+  record: ClosetPiece.Record? = .init(runs: 3, judged: 2, dialed: 1, warm: 0, cold: 0, metres: 9)
 ) -> ClosetPiece {
   ClosetPiece(
     id: id, name: "Rover Half-zip", brand: brand, category: category, type: type, group: group,
@@ -67,7 +67,7 @@ struct ClosetPieceTests {
   @Test func `the words of its record count what was judged`() {
     #expect(piece().dialed == Forms(shown: "1/2 dialed", said: "1 of 2 runs dialed"))
     #expect(piece(record: nil).dialed == Forms("No runs yet"))
-    let unjudged = ClosetPiece.Record(runs: 1, judged: 0, dialed: 0, metres: 9)
+    let unjudged = ClosetPiece.Record(runs: 1, judged: 0, dialed: 0, warm: 0, cold: 0, metres: 9)
     #expect(piece(record: unjudged).dialed == Forms("No verdict yet"))
   }
 
@@ -97,9 +97,10 @@ struct ClosetPieceTests {
     #expect(addresses == [
       "/auth/signup", "/account/forgot", "/privacy", "/onboarding/handle",
       "/auth/login?redirect=/account/terms", "/auth/login?redirect=/",
-      "/auth/login?redirect=/account/leaving", "/closet/new",
-      "/auth/login?redirect=/runs/new", "/feed", "/call", "/auth/login?redirect=/runs",
-      "/feed/me", "/onboarding/settings", "/terms"
+      "/auth/login?redirect=/account/leaving", "/closet/new", "/closet/drafts",
+      "/auth/login?redirect=/runs/new", "/auth/login?redirect=/runs",
+      "/feed/me", "/onboarding/settings", "/onboarding/settings/calibration", "/terms",
+      "/feed/search"
     ].map { "https://app.dialed.run\($0)" })
   }
 }

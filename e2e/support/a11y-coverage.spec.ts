@@ -10,6 +10,7 @@ import {
   flushCoverage,
   FIGURE_NOISE,
   judge,
+  missedBranches,
   ownEntries,
   patternOf,
   routesOf,
@@ -57,7 +58,7 @@ async function figureFor(
   page: Page,
   outputDir: string,
   visits: readonly number[],
-): Promise<number> {
+): Promise<{ pct: number; missed: Record<string, string[]> }> {
   await serveProbe(page);
   // As the fixture does: flushed before each load, and once at the end.
   const measure = await startMeasuring(page, PROBE, outputDir);
@@ -72,7 +73,10 @@ async function figureFor(
     reports: [],
   }).generate();
   const pct = results?.summary.branches.pct;
-  return typeof pct === "number" ? pct : -1;
+  return {
+    pct: typeof pct === "number" ? pct : -1,
+    missed: missedBranches(results?.files ?? []),
+  };
 }
 
 test("two loads in one test both count, and a visit taken away drops the figure", async ({
@@ -88,9 +92,14 @@ test("two loads in one test both count, and a visit taken away drops the figure"
   };
   const both = await figure("both", [1, -1]);
   const one = await figure("one", [1]);
-  expect(both).toBe(100);
-  expect(one).toBeGreaterThan(0);
-  expect(one).toBeLessThan(both);
+  expect(both.pct).toBe(100);
+  expect(both.missed).toEqual({});
+  expect(one.pct).toBeGreaterThan(0);
+  expect(one.pct).toBeLessThan(both.pct);
+  // The side the second visit was for, named by the `if` it skips (#1779).
+  expect(Object.values(one.missed)).toEqual([
+    ['2:3 no else: if (n > 0) { return "up"; }'],
+  ]);
 });
 
 test("a component no test loaded counts, at 0%", async ({
@@ -193,7 +202,7 @@ test("the judgement names each gap", () => {
       },
     ),
   ).toEqual([
-    "branch coverage fell to 49.5%, more than 0.4 below the baseline's 50%",
+    "branch coverage fell to 49.5%, more than 0.4 below the baseline's 50%: test-results/a11y/missed-branches.json lists every branch missed",
     "/closet: no spec visits it, and it is not listed",
     '/api/health: listed as unvisited ("an endpoint, not a page"), but a spec visits it',
     "/feed/entry/$entryId: no spec visits it, and it is not listed",

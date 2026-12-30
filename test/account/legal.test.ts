@@ -1,8 +1,10 @@
 import { drizzle } from "drizzle-orm/d1";
 import { describe, expect, it } from "vitest";
 
+import privacyPolicy from "../../docs/legal/privacy-policy.md?raw";
 import { notifications, runs } from "../../src/db/schema-core";
 import { env } from "../../src/env";
+import { guidesRebuiltWithin } from "../../src/lib/contracts/profile";
 import { newUlid } from "../../src/lib/ids";
 import { nowSeconds } from "../../src/lib/now";
 import { legalDoc, legalPage } from "../../src/modules/account/terms/legal";
@@ -105,5 +107,14 @@ describe("legalPage", () => {
       doc: undefined,
       bellState: { unreadCount: 2, verdictsWaiting: 1 },
     });
+  });
+});
+
+describe("GUIDES_REBUILT_WITHIN", () => {
+  it("is how soon the privacy policy says runs leave the guides (#1591)", () => {
+    // The product's copy and the policy make one promise.
+    expect(privacyPolicy.replaceAll(/\s+/gu, " ")).toContain(
+      `Turn it off and your runs leave the guides the next time we rebuild them, ${guidesRebuiltWithin()},`,
+    );
   });
 });

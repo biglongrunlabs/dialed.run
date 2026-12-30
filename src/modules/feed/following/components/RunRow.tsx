@@ -68,9 +68,8 @@ export function RunRow({
 }
 
 /**
- * The line under the date. Each "·" is bound to what follows it
- * (R55·204's rule), so a wrapped line never ends on one, and is drawn
- * rather than said: a reader hears "Dialed, 8.2 miles", not a lone dot.
+ * A "·" bound to what follows it (R55·204), so a wrapped line never ends on
+ * one. Drawn, not said: a reader hears "Dialed, 8.2 miles".
  */
 export function Separator(): JSX.Element {
   return <span aria-hidden="true">{BOUND_SEPARATOR}</span>;

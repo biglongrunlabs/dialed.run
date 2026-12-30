@@ -18,10 +18,10 @@ public struct YouView: View {
       ListSection(Forms(CopyKey.you(.onTheWebsite).text), WebsiteRow.allCases, style: .ruled) { row in
         WebRow(row.name, row.what) { model.open(row) }
       }
-      ListSection(Forms(CopyKey.you(.signOut).text), [ThisPhone()], style: .ruled) { _ in
-        ControlAction(model.signingOut, ifItFails: .you(.stillSignedIn), run: signOut) {
+      ListSection(Forms(CopyKey.action(.signOut).text), [ThisPhone()], style: .ruled) { _ in
+        ControlAction(model.signingOut, ifItFails: .action(.stillSignedIn), run: signOut) {
           ActionRow(
-            .you(.thisPhone), ButtonWords(.you(.signOut), working: .you(.signingOut)),
+            .you(.thisPhone), ButtonWords(.action(.signOut), working: .action(.signingOut)),
             isWorking: model.signingOut.isSending, action: signOut
           )
         }

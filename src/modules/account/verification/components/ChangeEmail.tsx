@@ -17,14 +17,12 @@ import {
   TextField,
   useFormSubmit,
   useIdempotencyKey,
+  Spoken,
 } from "../../../../ui";
 import { PasswordField } from "../../../../ui/PasswordField";
 import type { ChangeResult } from "../verification";
 import { limitedMessage } from "./ResendLink";
 
-/**
- * Each field's label, which the summary names its row by.
- */
 const LABELS = {
   email: "New email",
   currentPassword: "Current password",
@@ -32,8 +30,7 @@ const LABELS = {
 
 /**
  * The runner's own hourly count of change requests is used up, whatever
- * addresses they named (owner, 2026-11-15). The same window and number
- * as a link's limit, on the same clock.
+ * addresses they named.
  */
 export function changesLimitedMessage(
   until: number,
@@ -56,14 +53,11 @@ class PasswordRefused extends Error {
 }
 
 /**
- * ACC-8: Settings › Account › Email (undrawn: design deltas). The account
- * moves only when the new address's link is opened, so the page says where
- * the link went and that nothing has changed yet. Waits for a confirmed
- * address (round 26 #11; D-113): the button draws at full strength, and
- * the server's refusal opens the root's "Confirm your email first" with
- * the email change's own lead. Asks for the current password, as
- * Change password does: an open session alone must not be able to move
- * the account's address.
+ * Settings › Account › Email (ACC-8). The account moves only when the new
+ * address's link is opened. An unconfirmed runner is refused by the server,
+ * which opens "Confirm your email first" (D-113). Asks for the current
+ * password: an open session alone must not be able to move the account's
+ * address.
  */
 export function ChangeEmail({
   current,
@@ -105,8 +99,6 @@ export function ChangeEmail({
       rotate();
       setOutcome(result);
     },
-    // Refused for an unconfirmed address, the sheet leads with "Confirm
-    // this address before you change it." (round 29 #11).
     confirmTrigger: "email-change",
     // Nothing was sent, so nothing is announced as sent: the hour's limit
     // draws its own band (#139's refusal path).
@@ -116,8 +108,6 @@ export function ChangeEmail({
     },
   });
 
-  // The Form Contract's frame, as Change password's (P1-01): the status
-  // region, the summary on two or more field errors, one spacing.
   return (
     <FormElement
       form={form}
@@ -157,8 +147,11 @@ export function ChangeEmail({
       />
       {outcome?.status === "sent" ? (
         <p data-state="sent" className="m-0 text-body">
-          <span className="font-semibold">Sent ✓</span> Open the link we sent to
-          the new address. Your email stays {current} until you do.
+          <span className="font-semibold">
+            <Spoken shown="Sent ✓" said="Sent." />
+          </span>{" "}
+          Open the link we sent to the new address. Your email stays {current}{" "}
+          until you do.
         </p>
       ) : undefined}
       {outcome?.status === "limited" || outcome?.status === "runner-limited" ? (

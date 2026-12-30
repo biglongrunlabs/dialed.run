@@ -1,17 +1,34 @@
 public import Closet
+public import DialedDesignSystem
+public import DialedDomain
 public import SwiftUI
 import DialedDesignCore
-import DialedDesignSystem
-import DialedDomain
+
+/// The photo of a piece that a list names, if it has one.
+public typealias ListedPhoto = @MainActor (AlreadyThere.Row) -> PhotoItem?
 
 /// The closet's grid (iOS-2 items 2 and 15).
-public struct ClosetView: View {
+public struct ClosetView<PhotoEdit: View, Adding: View>: View {
   @Environment(\.scenePhase) private var phase
   @State private var model: ClosetModel
+  @State private var isFiltering = false
+  private let piece: @MainActor (ClosetPiece, Units) -> PieceModel
+  private let photoEdit: (PieceModel, PiecePage) -> PhotoEdit
+  private let addPiece: @MainActor (ClosetModel.Adding, @escaping ListedPhoto) -> Adding
 
   /// It keeps the first model it is given for as long as it is on screen.
-  public init(model: ClosetModel) {
+  /// `piece` makes the model of the page it opens, `photoEdit` what changes the
+  /// photo on it, and `adding` the screen that adds a piece, which is handed the
+  /// photos of the pieces it lists.
+  public init(
+    model: ClosetModel, piece: @escaping @MainActor (ClosetPiece, Units) -> PieceModel,
+    @ViewBuilder photoEdit: @escaping (PieceModel, PiecePage) -> PhotoEdit,
+    @ViewBuilder adding: @escaping @MainActor (ClosetModel.Adding, @escaping ListedPhoto) -> Adding
+  ) {
     _model = State(initialValue: model)
+    self.piece = piece
+    self.photoEdit = photoEdit
+    addPiece = adding
   }
 
   public var body: some View {
@@ -28,13 +45,26 @@ public struct ClosetView: View {
         EmptyView()
       case .empty:
         Words(.closet(.emptyWhy), in: .quiet)
-        WebButton(.closet(.addPiece), .action, action: model.addPiece)
-      case let .pieces(tiles):
-        WebLink(.closet(.addPiece), action: model.addPiece)
-          .frame(maxWidth: .infinity, alignment: .trailing)
+        ActionButton(.closet(.addPiece), .action, action: model.add)
+      case let .pieces(shelf):
+        ShelfControls(model: model, shelf: shelf) { isFiltering = true }
         TileGrid {
-          ForEach(tiles) { tile in PieceTile(tile, from: model) }
+          ForEach(shelf.tiles) { tile in
+            PieceTileButton(
+              PieceTile(tile, from: model),
+              menu: tile.actions.map { item in
+                WebAction(item.words, isDestructive: item.isDestructive) { model.page = item.page }
+              }
+            ) { model.open(tile.id) }
+          }
         }
+      }
+    }
+    .brandSheet(
+      isPresented: $isFiltering, SheetTitle(CopyKey.closet(.filter).text), size: .resizable
+    ) {
+      if case let .pieces(shelf) = model.content {
+        ClosetFilters(model: model, shelf: shelf)
       }
     }
     .task { await model.load() }
@@ -44,6 +74,14 @@ public struct ClosetView: View {
       }
     }
     .webPage($model.page, closed: refresh)
+    .navigationDestination(item: $model.opened) { opened in
+      // What was changed there shows here once it is left.
+      PieceView(model: piece(opened.piece, opened.units), photoEdit: photoEdit)
+        .onDisappear(perform: refresh)
+    }
+    .fullScreenCover(item: $model.adding, onDismiss: refresh) { adding in
+      addPiece(adding, model.photo(of:))
+    }
   }
 
   private func load() {
@@ -55,6 +93,14 @@ public struct ClosetView: View {
   }
 }
 
+private extension ClosetModel {
+  func photo(of row: AlreadyThere.Row) -> PhotoItem? {
+    row.photo.map { address in
+      PhotoItem(id: "\(address)", read: reads) { try await self.photo(address) }
+    }
+  }
+}
+
 private extension PieceTile {
   init(_ tile: ClosetTile, from model: ClosetModel) {
     self.init(
@@ -62,7 +108,7 @@ private extension PieceTile {
       photo: tile.photo.map { address in
         PhotoItem(id: "\(address)", read: model.reads) { try await model.photo(address) }
       },
-      tags: tile.tags, record: tile.record, range: tile.range
+      badge: tile.badge, tags: tile.tags, record: tile.record, range: tile.range
     )
   }
 }

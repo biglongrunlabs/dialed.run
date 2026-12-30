@@ -1,12 +1,10 @@
 /**
  * Closet C's rail (R-94, design 174): GROUP, WORKS AT and COVERAGE, and
- * TYPE under a group (R-33, design 342), as
- * pure functions over rows the loader already read.
+ * TYPE under a group (R-33), as pure functions over rows already read.
  *
- * **No server imports, and none from `./service`.** The grid filters in
- * the browser, so this file is what a component may reach; `service.ts`
- * imports the overlap rule back from here rather than keeping its own
- * copy. Rows are read structurally (`RailView`) for the same reason.
+ * **No server imports, and none from `./service`**: the grid filters in
+ * the browser. Rows are read structurally (`RailView`) for the same reason,
+ * and `ops/reads.ts` takes the overlap rule from here.
  */
 import {
   coverageOfVerdicts,
@@ -64,15 +62,8 @@ export function shouldIncludeByTempFilter(
     return true;
   }
   if (!tempRange) return false;
-  // Open ends as infinities rather than as `!== undefined` guards.
-  //
-  // "An open end always satisfies its side of the overlap" was written as a
-  // comment above three `!== undefined` checks, and mutation testing showed
-  // why that is not the same as saying it: `x < undefined` is already
-  // false, so every one of those guards could be deleted without changing
-  // an answer. They were load-bearing for the compiler and decorative at
-  // runtime. Said this way it is one overlap test, and every part of it is
-  // reachable.
+  // Open ends as infinities, not `!== undefined` guards: `x < undefined` is
+  // already false, so such a guard changes no answer and no test can kill it.
   const askedFrom = filters.minTempC ?? -Infinity;
   const askedTo = filters.maxTempC ?? Infinity;
   const goodFrom = tempRange.lowC ?? -Infinity;
@@ -80,9 +71,6 @@ export function shouldIncludeByTempFilter(
   return goodTo >= askedFrom && goodFrom <= askedTo;
 }
 
-/**
-The rows the rail's filters leave, in the order they came.
-*/
 export function filterViews<View extends RailView>(
   views: readonly View[],
   filters: RailFilters,

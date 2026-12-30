@@ -1,8 +1,6 @@
 /**
- * Conditions read API for lane 104 (docs/tasks/104-feed-social.md: entry
- * detail + the consensus block). `modules/weather` is the only module that
- * touches `dialed-weather` (docs/architecture.md), so any other module
- * needs a read path through here.
+ * Conditions reads for other modules: only `modules/weather` may touch
+ * `dialed-weather` (docs/architecture.md).
  */
 import { and, eq, inArray, or } from "drizzle-orm";
 
@@ -21,8 +19,9 @@ import {
 } from "./store";
 import type { CacheKey, ObservationRow } from "./store";
 
-/** A resolved observation plus whether it came from a real fetch or a
- * user-typed fallback — 104 shows manual readings differently. */
+/**
+An observation plus whether it was fetched or is a runner's own band.
+*/
 export type WeatherReading = WeatherObservation & {
   source: "visualcrossing" | "manual";
   /**
@@ -69,17 +68,12 @@ export async function manualReadingsForRuns(
 export const CELLS_PER_READ = 30;
 
 /**
- * Consensus batch read (104's "your conditions" block): real observations
- * only — a band is never in the cache (contracts.md). Bounded
- * by the caller's own scan window (104's packet requires the EXPLAIN +
- * row-scan cap on its side); this only matches the exact cache cells the
- * given runs land in.
+ * Each run's starting-hour observation, by run id. Real observations only: a
+ * band is never in the cache (contracts.md). A run with no location, or
+ * whose hour was never fetched, is absent.
  *
- * **Any number of runs.** Both reads are chunked under D1's
- * hundred-parameter cap here (R-117), so a caller hands over its whole
- * list rather than having to know that a run costs three parameters on
- * the weather side. No runs, or no located runs, send no query at all:
- * there is nothing to chunk.
+ * **Any number of runs**: both reads are chunked under D1's
+ * hundred-parameter cap here.
  */
 export async function observationsForRuns(
   runIds: readonly Ulid[],
@@ -154,31 +148,29 @@ export async function observationsForRuns(
  * Cells per read in `observationsAtCells`: three bound parameters each,
  * under D1's hundred, with room to spare.
  */
-export const CELLS_PER_ROW_READ = 20;
+const CELLS_PER_ROW_READ = 20;
 
 /**
- * The cached real observations at exactly these cells, as stored rows.
- *
- * For `modules/feed`, which assembles a run's conditions across every hour
- * it touched and needs the row's own key and zone to do it. It used to
- * read this table itself; only this module may (docs/architecture.md).
- * Rows come back in no particular order, and a cell nothing was fetched
- * for is simply absent — the caller matches by key.
+ * The cached real observations at exactly these cells, as stored rows, for
+ * `conditionsForRuns`, which needs each row's own key and zone. In no
+ * particular order, and a cell nothing was fetched for is absent: the caller
+ * matches by key. Runs that share a cell and hour ask for it once.
  */
 export async function observationsAtCells(
   keys: readonly CacheKey[],
 ): Promise<ObservationRow[]> {
   const db = weatherDb();
   const found: ObservationRow[] = [];
-  // The chunking keeps the `or(...)` bounded, and it is about what D1
-  // *scans* — which is what it bills — not about what comes back.
-  for (const chunk of chunked(keys, CELLS_PER_ROW_READ)) {
-    const cells = chunk.map((key) => matchesKey(key));
+  const byCell = new Map(
+    keys.map((key) => [keyString(key.latR, key.lngR, key.hourBucket), key]),
+  );
+  const cells = Array.from(byCell.values(), (key) => matchesKey(key));
+  for (const chunk of chunked(cells, CELLS_PER_ROW_READ)) {
     found.push(
       ...(await db
         .select()
         .from(weatherObservations)
-        .where(or(...cells))),
+        .where(or(...chunk))),
     );
   }
   return found;

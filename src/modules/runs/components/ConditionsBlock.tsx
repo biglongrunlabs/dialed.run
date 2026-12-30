@@ -3,7 +3,7 @@ import type { JSX, ReactNode } from "react";
 
 import type { Units } from "../../../lib/contracts";
 import { measuredLine } from "../../../lib/contracts/measures";
-import { PRECIP_WORD, precipClassOf } from "../../../lib/contracts/temperature";
+import { precipWord, precipClassOf } from "../../../lib/contracts/temperature";
 import { Dotted, Mono, Spoken, WeatherAttribution } from "../../../ui";
 import { setBandForms, SKY_WORDS } from "../run-conditions";
 import type { RunConditions, RunSummary } from "../service";
@@ -45,7 +45,7 @@ export function ConditionsBlock({
   const band = setBandForms(conditions.tempC, units.temp);
   // The provider's class in the app's one set of sky words, where "wet"
   // reads "rain" (the owner, 2026-12-01).
-  const provided = PRECIP_WORD[precipClassOf(conditions.precipMm)];
+  const provided = precipWord()[precipClassOf(conditions.precipMm)];
   const precip = conditions.isSetByYou ? sky && SKY_WORDS[sky] : provided;
   const temp = conditions.isSetByYou
     ? band.shown
@@ -72,8 +72,7 @@ export function ConditionsBlock({
         <span aria-hidden="true" className="font-display text-display">
           {temp}
         </span>
-        {/* The text role, which resolves per ground: the surface teal on
-            the dark theme's chalk block was 1.5:1 (D1-03). */}
+        {/* The text role, not the surface teal: it resolves per ground. */}
         <Mono step="sm" className="text-dialed-text">
           <span aria-hidden="true">{precip}</span>
         </Mono>
@@ -141,7 +140,12 @@ What of a run the conditions row reads.
 */
 type RowRun = Pick<
   RunSummary,
-  "conditions" | "weatherStatus" | "indoor" | "canSetConditions" | "hasPlace"
+  | "conditions"
+  | "weatherStatus"
+  | "indoor"
+  | "canSetConditions"
+  | "hasPlace"
+  | "isWeatherUnread"
 >;
 
 /**
@@ -157,9 +161,9 @@ function weatherShown(run: RowRun): WeatherShown {
 
 /**
  * What a screen reader is told as the weather changes under A1's card: the
- * breath ("Fetching weather") and the block arriving are both silent on
- * screen, and the runner's focus is elsewhere. In the row's own words where
- * it has them. A treadmill run has no weather to wait for, so nothing.
+ * waiting slot ("Fetching weather") and the block arriving are both silent
+ * on screen, and the runner's focus is elsewhere. In the row's own words
+ * where it has them. A treadmill run has no weather to wait for, so nothing.
  */
 const WEATHER_SAID: Readonly<Record<WeatherShown, string | undefined>> = {
   attached: "Weather found.",
@@ -291,11 +295,30 @@ function NoPlaceRow({
 }
 
 /**
+ * The weather database could not be read (owner, 2026-12-28): the row says
+ * so, never that the run has none, and offers nothing to set.
+ */
+function UnreadRow(): JSX.Element {
+  return (
+    <div
+      data-slot="conditions"
+      data-state="unread"
+      className="flex flex-col gap-1 rounded-card border border-hairline px-4 py-3"
+    >
+      <Kicker className="text-muted">Conditions didn&rsquo;t load</Kicker>
+      <span className="text-small text-label">
+        Reload the page to try again.
+      </span>
+    </div>
+  );
+}
+
+/**
  * A run's conditions, in the states its weather can be in: arrived (the
- * ink block), still being asked for (the breath), indoor (a fact), never
- * came — "No conditions", with "Set ›" into R2b where the run can take a
- * band (round 22, "R Run before kit") — or never asked, for a run with no
- * place (Round 62 · 354).
+ * ink block), still being asked for (the outlined slot), indoor (a fact),
+ * never came ("No conditions", with "Set ›" into R2b where the run can take
+ * a band), never asked, for a run with no place (Round 62 · 354), or not
+ * known, while the weather database can't be read.
  */
 export function ConditionsRow({
   run,
@@ -319,6 +342,7 @@ export function ConditionsRow({
   const shown = weatherShown(run);
   if (shown === "fetching") return <WaitingForWeather note={note} />;
   if (shown === "indoor") return <IndoorBlock />;
+  if (run.isWeatherUnread) return <UnreadRow />;
   const canSet = onSet !== undefined && run.canSetConditions;
   if (!run.hasPlace) return <NoPlaceRow onSet={canSet ? onSet : undefined} />;
   return (

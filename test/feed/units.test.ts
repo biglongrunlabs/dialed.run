@@ -46,15 +46,15 @@ describe("unitsFor", () => {
     // common case, not an edge one.
     const userId = await makeUser();
 
-    expect(await unitsFor(coreDb(), userId)).toStrictEqual(defaultUnits);
+    expect(await unitsFor(coreDb(), userId)).toStrictEqual(defaultUnits());
   });
 
   it("falls back for a viewer who is not signed in", async () => {
-    expect(await unitsFor(coreDb(), undefined)).toStrictEqual(defaultUnits);
+    expect(await unitsFor(coreDb(), undefined)).toStrictEqual(defaultUnits());
   });
 
   it("falls back when there is no profile row at all", async () => {
-    expect(await unitsFor(coreDb(), newUlid())).toStrictEqual(defaultUnits);
+    expect(await unitsFor(coreDb(), newUlid())).toStrictEqual(defaultUnits());
   });
 
   it("falls back on a stored value the vocabulary no longer admits", async () => {
@@ -70,7 +70,7 @@ describe("unitsFor", () => {
       .run();
 
     expect(await unitsFor(coreDb(), userId)).toStrictEqual({
-      temp: defaultUnits.temp,
+      temp: defaultUnits().temp,
       distance: "km",
     });
   });

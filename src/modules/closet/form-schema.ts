@@ -1,25 +1,15 @@
 /**
  * The closet form's schema: its own shape, the contract's rules.
  *
- * `docs/product.md` §Forms & failure allows a client pre-check only because
- * there is **one schema run twice** — so this cannot be a second statement
- * of what a garment is. It is not: the form contributes the shapes a set of
- * `<input>`s actually produce (everything a string, `""` for an unanswered
- * select) and `garmentSchema` contributes every rule, reached through a
- * `.pipe()`. Nothing here restates a constraint or a sentence.
+ * `docs/product.md` §Forms & failure wants one schema run twice, so nothing
+ * here restates a constraint. The form gives the shapes its inputs produce
+ * (strings, `""` for an unanswered select) and `garmentSchema` gives every
+ * rule, through a `.pipe()`.
  *
- * The reshape in the middle is the same one `garmentFromFormValues` did
- * before this existed. What changed is where the parse happens: it used to
- * end in `garmentSchema.parse(...)`, called from a route inside a `void`-ed
- * async handler, so an invalid garment threw into an unhandled rejection
- * and the button silently did nothing. Now `useFormSubmit` runs the schema
- * and the throw is a field message.
- *
- * **Issue paths survive the pipe**, which is the property the whole
- * arrangement rests on — `useFormSubmit` maps `issue.path[0]` to a field
- * name, and a `garmentSchema` issue is raised against the transformed
- * object. They line up because a garment is flat in both shapes; the tests
- * in `test/closet/form-schema.test.ts` pin that rather than trusting it.
+ * **Issue paths must survive the pipe**: `useFormSubmit` maps
+ * `issue.path[0]` to a field name, and a `garmentSchema` issue is raised on
+ * the transformed object. They line up because a garment is flat in both
+ * shapes; `test/closet/form-schema.test.ts` pins it.
  */
 import { z } from "zod";
 
@@ -37,7 +27,7 @@ import {
   GARMENT_NAME_TOO_LONG,
   GARMENT_SIZE_TOO_LONG,
   HEX_ASK,
-  PRODUCT_LINK_TOO_LONG,
+  productLinkTooLong,
 } from "../../lib/contracts";
 import { hasGarmentAttribute } from "../../lib/contracts/garment-fields";
 import {
@@ -71,7 +61,7 @@ const formValues = z.object({
   colorName: z.union([colorNameSchema, unanswered]),
   colorHex: textUpTo(TYPED_MAX, HEX_ASK),
   visibilityLevel: z.union([garmentVisibilitySchema, unanswered]),
-  productUrl: textUpTo(TYPED_MAX, PRODUCT_LINK_TOO_LONG),
+  productUrl: textUpTo(TYPED_MAX, productLinkTooLong()),
   // The product's cut (design 369 §4): `""` is none.
   gender: z.union([z.enum(PRODUCT_GENDERS), unanswered]),
   layer: z.union([layerSchema, unanswered]),
@@ -122,14 +112,9 @@ export function chosenGender(
 }
 
 /**
- * Form state -> the object `garmentSchema` expects.
- *
- * Only the attributes this category declares: the union is a
- * `strictObject`, so carrying an extra one is a parse error rather than a
- * field that gets quietly dropped. Which attributes those are is read from
- * `garmentSchema` via `lib/contracts/garment-fields` — this was once a switch over
- * all eight categories, the third hand-written copy of a fact the schema
- * already states.
+ * Form state -> the object `garmentSchema` expects. Only the attributes
+ * this category declares, read from the schema: the union is a
+ * `strictObject`, so an extra one is a parse error, not a field dropped.
  */
 function toGarmentInput(values: z.output<typeof formValues>): unknown {
   const { category } = values;
@@ -187,10 +172,6 @@ export const garmentFormSchema = formValues
   .transform(toGarmentInput)
   .pipe(garmentSchema);
 
-/**
-The form's own shape, derived from the schema rather than written beside
-it — a hand-kept copy is a rival truth (CLAUDE.md, "Derive, don't mirror").
-*/
 export type GarmentFormValues = z.input<typeof garmentFormSchema>;
 
 /**
@@ -200,7 +181,7 @@ export type GarmentFormValues = z.input<typeof garmentFormSchema>;
  * asks for a link; "Add by hand" is the way on without one.
  */
 export const pasteLinkSchema = z.object({
-  productUrl: textUpTo(TYPED_MAX, PRODUCT_LINK_TOO_LONG)
+  productUrl: textUpTo(TYPED_MAX, productLinkTooLong())
     .transform((value) => withScheme(value) ?? value)
-    .pipe(productLinkSchema),
+    .pipe(productLinkSchema()),
 });

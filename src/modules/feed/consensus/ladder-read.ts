@@ -29,19 +29,9 @@ export function countedVerdictsOf(
 }
 
 /**
- * The coverage ladder for one runner, gaps included.
- *
- * It counts the runs the Call counts: those whose copy in core holds a
- * verdict and settled weather (`countedVerdictsOf`, owner 2026-12-06,
- * #1164). So at the fifteenth verdict the tab and the Call agree, and a
- * new run joins the ladder once its weather settles (D-156), a few hours
- * after it ends. The copy is core's own, so nothing here crosses to the
- * weather database.
- *
- * Its own read rather than a call to `ownProfile`, which also fetches
- * most-worn items and recent entries the Call tab has no use for. The
- * *counting* is shared (`tallyJudged`), which is the part that could
- * drift.
+ * The coverage ladder for one runner, gaps included. It counts the runs the
+ * Call counts (`countedVerdictsOf`), so the two agree, and a new run joins
+ * once its weather settles (D-156), a few hours after it ends.
  */
 export async function coverageLadder(
   userId: string,

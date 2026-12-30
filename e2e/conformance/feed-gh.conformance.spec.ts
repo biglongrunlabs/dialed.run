@@ -67,6 +67,7 @@ test("G on day one shows its counts at zero and one next step, as drawn", async 
 test("H with nothing public keeps its header and Follow, and says so plainly", async ({
   page,
   baseURL,
+  afterwards,
 }) => {
   if (baseURL === undefined) throw new Error("no baseURL");
 
@@ -79,66 +80,67 @@ test("H with nothing public keeps its header and Follow, and says so plainly", a
   expect(drawn, "the board has no empty H").not.toHaveLength(0);
 
   const rows = seeded();
+  afterwards(() => removeSeeded(rows));
+
   const runner = await seedRunner(rows, "ravi_k");
-  try {
-    await page.setViewportSize(PHONE);
-    await page.goto(`/feed/u/${runner}`);
-    await hydrated(page);
+  await page.setViewportSize(PHONE);
+  await page.goto(`/feed/u/${runner}`);
+  await hydrated(page);
 
-    await expect(page.getByRole("heading", { name: "ravi_k" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Follow" })).toBeVisible();
-    // **No counts on H**, as drawn.
-    await expect(page.locator('[data-part="counts"]')).toHaveCount(drawnCounts);
+  await expect(page.getByRole("heading", { name: "ravi_k" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Follow" })).toBeVisible();
+  // **No counts on H**, as drawn.
+  await expect(page.locator('[data-part="counts"]')).toHaveCount(drawnCounts);
 
-    const built = await cellsOf(
-      page,
-      '[data-part="entries"][data-state="empty"]',
-    );
-    // The lead is round 41 #86a's, which replaced the board's "No public
-    // entries yet." now that PUBLIC means the open web; the second line
-    // names the runner, which is data (the board's Ravi uses a first name
-    // v1 does not store).
-    expect(drawn[0]).toBe("NO PUBLIC ENTRIES YET.");
-    expect(built[0]).toBe("NO SHARED RUNS YET.");
-    expect(built[1]).toMatch(
-      /^FOLLOW .+ AND THEIR SHARED RUNS WILL SHOW IN YOUR FEED\.$/u,
-    );
-    expect(drawn[1]).toMatch(
-      /^FOLLOW .+ AND THEIR SHARED RUNS WILL SHOW IN YOUR FEED\.$/u,
-    );
-    // Report is the foot of the same block. Its words are the W1
-    // trigger's, which lane 124 owns; its place is this screen's.
-    expect(built).toHaveLength(drawn.length);
-    await expect(
-      page.locator('[data-part="entries"] > [data-part="report"]'),
-    ).toHaveCount(1);
-  } finally {
-    await removeSeeded(rows);
-  }
+  const built = await cellsOf(
+    page,
+    '[data-part="entries"][data-state="empty"]',
+  );
+  // The lead is round 41 #86a's, which replaced the board's "No public
+  // entries yet." now that PUBLIC means the open web; the second line
+  // names the runner, which is data (the board's Ravi uses a first name
+  // v1 does not store).
+  expect(drawn[0]).toBe("NO PUBLIC ENTRIES YET.");
+  expect(built[0]).toBe("NO SHARED RUNS YET.");
+  expect(built[1]).toMatch(
+    /^FOLLOW .+ AND THEIR SHARED RUNS WILL SHOW IN YOUR FEED\.$/u,
+  );
+  expect(drawn[1]).toMatch(
+    /^FOLLOW .+ AND THEIR SHARED RUNS WILL SHOW IN YOUR FEED\.$/u,
+  );
+  // Report is the foot of the same block. Its words are the W1
+  // trigger's, which lane 124 owns; its place is this screen's.
+  expect(built).toHaveLength(drawn.length);
+  await expect(
+    page.locator('[data-part="entries"] > [data-part="report"]'),
+  ).toHaveCount(1);
 });
 
 // Not drawn: H once the runner is followed. It ends here so what the
 // button and the line under it say afterwards is checked in (#582, #590).
-test("H after Follow: the button says Following", async ({ page }) => {
+test("H after Follow: the button says Following", async ({
+  page,
+  afterwards,
+}) => {
   const rows = seeded();
-  const runner = await seedRunner(rows, "ravi_k");
-  try {
-    await page.setViewportSize(PHONE);
-    await page.goto(`/feed/u/${runner}`);
-    await hydrated(page);
-
-    const line = page.locator('[data-part="entries"] > p').nth(1);
-    await expect(line).toHaveText(
-      "Follow @ravi_k and their shared runs will show in your feed.",
-    );
-    await page.getByRole("button", { name: "Follow" }).click();
-    await expect(page.getByRole("button", { name: "Following" })).toBeVisible({
-      timeout: 15_000,
-    });
-    // #590: once followed, the line stops asking for the follow.
-    await expect(line).toHaveText("Their shared runs will show in your feed.");
-  } finally {
+  afterwards(async () => {
     await unfollowEveryone(await feedUserId());
     await removeSeeded(rows);
-  }
+  });
+
+  const runner = await seedRunner(rows, "ravi_k");
+  await page.setViewportSize(PHONE);
+  await page.goto(`/feed/u/${runner}`);
+  await hydrated(page);
+
+  const line = page.locator('[data-part="entries"] > p').nth(1);
+  await expect(line).toHaveText(
+    "Follow @ravi_k and their shared runs will show in your feed.",
+  );
+  await page.getByRole("button", { name: "Follow" }).click();
+  await expect(page.getByRole("button", { name: "Following" })).toBeVisible({
+    timeout: 15_000,
+  });
+  // #590: once followed, the line stops asking for the follow.
+  await expect(line).toHaveText("Their shared runs will show in your feed.");
 });

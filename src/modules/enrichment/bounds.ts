@@ -3,35 +3,39 @@ import { readCappedText } from "../../lib/read-capped";
 import { withoutBoundValues } from "../../lib/statement-error";
 
 /**
- * The bounds every fetched page is held to, whichever path fetched it.
- *
- * Split out of `fetch-page.ts` when the proxy path arrived: both paths must
- * read a body under the same cap and fail with the same error, and the
- * proxy module cannot import them from the module that imports it.
+ * The bounds every fetched page is held to, whichever path fetched it. Apart
+ * from `fetch-page.ts`, which imports the proxy module that needs them too.
  */
 
 /**
- * **Measured, not guessed — and 2 MB was too small.** The eight sampled
- * product pages run 619 kB to 2,450 kB, and two of them are over 2 MB, so
- * the original cap silently dropped a quarter of the sample. A modern
- * Shopify theme is heavy in a way that has nothing to do with the product:
- * the whole product JSON is rendered into a `data-product` attribute, once
- * per related product.
- *
- * 6 MB clears the largest seen with room over it, and stays far under a
- * Worker's 128 MB: this is a guard against a stream that never ends, not a
- * budget. The reason it has to be a cap at all is in `readCapped` below.
+ * Measured: the eight sampled product pages run 619 kB to 2,450 kB, since a
+ * Shopify theme renders the whole product JSON once per related product. This
+ * clears them with room and stays far under a Worker's 128 MB: it guards
+ * against a stream that never ends, and is not a budget.
  */
 export const MAX_BYTES = 6 * 1024 * 1024;
 
 /**
- * Any bounded-fetch failure. Always caught by the consumer and recorded as
- * `extraction_status='failed'` — never surfaced to the person who pasted the
- * link, because their save already succeeded (law 5).
+ * Any bounded-fetch failure. The consumer records it as a failed try, on the
+ * product or on the link's read, and acks the message, so the queue does not
+ * retry it. It cannot fail the save that named the link (law 5).
  */
 export class PageFetchError extends UpstreamError {
   constructor(message: string, options?: { cause?: unknown }) {
     super("PageFetchError", message, options);
+  }
+}
+
+/**
+ * The proxy had no room for the call: too many calls at once or in the
+ * minute (429), or no credits left (402). It says nothing about the page
+ * (#1431), so the product or the link's read is given its proxy call for
+ * the day back, and the hourly sweep tries it again.
+ */
+export class ProxyBusyError extends PageFetchError {
+  constructor(status: number) {
+    super(`Proxy returned ${String(status)}`);
+    this.name = "ProxyBusyError";
   }
 }
 
@@ -73,15 +77,12 @@ export async function readCapped(
 }
 
 /**
- * A fetch failure in the words the Desk's Gave up puts on its row
- * (Operator Screens D6: "the last failure translated, one sentence"). The
- * page's own status is the one fact an operator can act on — a 403 is a
- * shop refusing us, which no retry changes — so it is named; everything
- * else is the error itself, which the row keeps as its raw detail.
+ * A fetch failure in one sentence for the Desk's Gave up. The page's own
+ * status is named, since it is what an operator can act on; anything else is
+ * kept as the row's raw detail.
  *
- * Takes the message rather than the error, because a failure inside the
- * sweep's day of retries is listed only when the product is abandoned
- * (R-119), from the message the product kept.
+ * Takes the message, not the error: an abandoned product is listed from the
+ * message it kept (R-119).
  */
 export function pageFailureReason(message: string): string {
   // The proxy path says the same thing with a suffix ("Page returned 403
@@ -98,13 +99,15 @@ export function pageFailureReason(message: string): string {
 }
 
 /**
- * `work`, with whatever it throws made a `PageFetchError`: a try that
- * fails before the page is stored is a failed try, so each costs one
- * counted fetch. A count the database failed (`CountFailedError`) is thrown
- * as itself, for the queue to retry. The new error's message and cause are the thrown one
- * without bound values (`withoutBoundValues`): a failed D1 statement is
- * named by its first words and the database's reason, and anything else
- * as it was thrown.
+ * `work`, with whatever it throws made a `PageFetchError`, so the try is a
+ * failed one and costs one counted fetch. The product job wraps the fetch
+ * and the page's storage; a link's read wraps the fetch alone, and its
+ * storage errors are the queue's to retry (#1458). A count the database
+ * failed (`CountFailedError`) is thrown as itself, for the queue to retry.
+ * The new error's message and cause are the thrown one without bound
+ * values (`withoutBoundValues`): a failed D1 statement is named by its
+ * first words and the database's reason, and anything else as it was
+ * thrown.
  */
 export async function beforeStored<T>(work: () => Promise<T>): Promise<T> {
   try {

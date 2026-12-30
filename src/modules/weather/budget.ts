@@ -1,13 +1,13 @@
 /**
- * Each runner's daily budget of weather-provider calls (SA-M13, SA-M27):
- * a city lookup, a climate-normals read, a run's hour, a zone lookup, each
- * counted when it would reach the provider, whoever asks (the runner or
- * the hourly retry for their run). Kept in `rate_limits` as kind
+ * Each runner's daily budget of weather-provider calls (SA-M13, SA-M27): a
+ * climate-normals read's requests, a run's hour, a zone lookup, a forecast,
+ * each counted before it reaches the provider, whoever asks (the runner, or
+ * the hourly cron for them). Kept in `rate_limits` as kind
  * `weather-runner`, keyed by the runner's id.
  *
  * Past the budget the call is not made, and the caller degrades as it does
- * when the provider is down (law 5): Find answers NOT FOUND YET, the
- * starter list orders by latitude, a run stays pending for the retry.
+ * when the provider is down (law 5): the starter list falls back to
+ * latitude, a run stays pending for the retry.
  */
 import { coreDb } from "../../env";
 import { countWithin, Uncounted, type Receipt } from "../ops/limits";

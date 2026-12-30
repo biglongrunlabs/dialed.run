@@ -10,9 +10,8 @@ import { Sheet } from "./Sheet";
 export const DESK_MEDIA_QUERY = "(min-width: 1040px)";
 
 /**
- * The desk query, where there is one to ask. `typeof`, not `?.`, as
- * `shouldReduceMotion` explains: the DOM types call `matchMedia` always
- * present, and the server disagrees.
+ * `typeof`, not `?.`: the DOM types call `matchMedia` always present, but the
+ * server has none.
  */
 function deskQuery(): MediaQueryList | undefined {
   return typeof globalThis.matchMedia === "function"
@@ -46,9 +45,8 @@ function useIsDesk(): boolean {
 }
 
 /**
- * What the operator picked: its detail, and the pane's accessible name for
- * it (whose or what it is). `isCode` when the name is a code, so the
- * drawer's title draws it in mono (R57·251); a runner's name is words.
+ * What the operator picked. `name` is the pane's accessible name; `isCode`
+ * draws it in mono as the drawer's title.
  */
 type PickedThing = Readonly<{
   name: string;
@@ -57,19 +55,12 @@ type PickedThing = Readonly<{
 }>;
 
 /**
- * A Desk table and its detail pane (Round 54 · 168.3, R55·203): from
- * `desk`, the table and a sticky pane beside it on a 2fr/1fr track (the
- * ruling's 1280 and 320, collapsed to the scale), the pane holding what
- * the operator picked, or `idle` while nothing is. `items-start` keeps a
- * tall pane from stretching the table's rows (P3-08).
+ * A Desk table and its detail. From `desk` a sticky pane sits beside the
+ * table, holding what was picked or `idle`. Below it the picked thing opens in
+ * a non-modal `Sheet`, so the table stays live; its ✕ and Escape unpick.
  *
- * Below `desk` (R55·202) the picked thing opens as the desk drawer
- * (164.1) over the table instead: a non-modal `Sheet`, so the table
- * stays live and its picked row stays marked. Its ✕ and Escape unpick.
- * R56·243: for Runners and Codes; Review opens its rows in place.
- *
- * In `ui/` because the Desk's tables live in two modules (safety's
- * Runners, account's Codes) and neither may reach into the other.
+ * In `ui/` because the tables are in two modules (safety's Runners, account's
+ * Codes) and neither may import the other.
  */
 export function DeskDetail({
   picked,
@@ -77,10 +68,6 @@ export function DeskDetail({
   onUnpick,
   children,
 }: Readonly<{
-  /**
-   * What the operator picked: its detail, and the pane's accessible name
-   * for it (whose or what it is). Undefined while nothing is.
-   */
   picked: PickedThing | undefined;
   /**
   The pane's line while nothing is picked.
@@ -113,9 +100,8 @@ function Picked({
   isDesk: boolean;
   onUnpick: () => void;
 }>): JSX.Element {
-  // The idle line only from desk, where a pane stands beside the table;
-  // below it nothing opens there, so the line would only say "pick" from
-  // the foot of a long list (R58·276).
+  // Only from `desk`: below it nothing stands beside the table, so the line
+  // would sit at the foot of a long list.
   if (picked === undefined) {
     return idle === undefined ? (
       <></>
@@ -161,10 +147,8 @@ Whether the detail is in the drawer, whose title already names it.
 const InDrawer = createContext(false);
 
 /**
- * The detail's own name line (#663): in the desk pane, the only place the
- * picked name shows, since the pane is named by `aria-label`; in the drawer,
- * nothing, since the Sheet's title already says it. Design 251 (#667):
- * so a code reads in the Sheet's display type there, not its mono.
+ * The detail's own name line. Drawn in the desk pane, which is named only by
+ * `aria-label`; not in the drawer, whose title already says it.
  */
 export function DeskPaneName({
   children,
@@ -173,23 +157,13 @@ export function DeskPaneName({
 }
 
 /**
- * The frame's tracks. One `minmax(0,1fr)` track at every width, so the
- * table is as wide as the screen and never as wide as its longest line
- * (R2-DESK-01: an implicit `auto` track took a code label's min-content,
- * and the shell stops sideways scroll). From `desk`, the pane's 1fr
- * beside it, but only when there is a pane to hold: with nothing picked
- * and no idle line, the table takes the whole width (R2-DESK-03; R55·200
- * draws Codes' table full width).
+ * `minmax(0,1fr)`, not an implicit `auto` track, which would grow to the
+ * longest line's min-content and overflow the screen. The second track only
+ * when there is a pane to hold.
  */
 const WHOLE_CLASS = "grid grid-cols-[minmax(0,1fr)] items-start gap-6";
 const SPLIT_CLASS = `${WHOLE_CLASS} desk:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]`;
 
-/**
-The detail's blocks, 16 apart, in the pane and the drawer alike.
-*/
 const DETAIL_GAP = "flex flex-col gap-4";
 
-/**
-The pane's frame: a --panel card, sticky beside the table from `desk`.
-*/
 const PANE_CLASS = `${DETAIL_GAP} rounded-card border border-hairline bg-panel p-5 desk:sticky desk:top-6`;

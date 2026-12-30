@@ -29,7 +29,7 @@
     "src/modules/auth/create-auth.ts": 126,
     "src/modules/auth/sign-in-limit.ts": 22,
     "src/modules/call/replay/case.ts": 26,
-    "src/modules/call/replay/synthetic.ts": 88,
+    "src/modules/call/replay/synthetic.ts": 85,
     "src/modules/closet/components/ClosetFilters.tsx": 24,
     "src/modules/closet/components/GarmentForm.tsx": 55,
     "src/modules/email/content.ts": 36,

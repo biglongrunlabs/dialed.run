@@ -5,7 +5,7 @@ import { useId, useRef, useState } from "react";
 import type { Units } from "../../../../lib/contracts";
 import { measuredLine } from "../../../../lib/contracts/measures";
 import {
-  PRECIP_WORD,
+  precipWord,
   precipClassOf,
 } from "../../../../lib/contracts/temperature";
 import {
@@ -30,21 +30,15 @@ import type { PickerGroup } from "../picker";
 import { PushDone, PushPage, PushTitle } from "./PushPage";
 
 /**
- * The groups A2 draws as a row of tiles; the rest are "+ CATEGORY" chips.
- *
- * Product Screens A2 draws TOP and BOTTOM as rows and HANDS, HEAD, SHOES
- * and EXTRAS as chips — the pieces a kit is built around, and the pieces
- * added to it. Outer layers are part of the first answer, so they get a
- * row of their own where the closet has any.
+ * The groups A2 draws as a row of tiles, the pieces a kit is built around; the
+ * rest are "+ CATEGORY" chips.
  */
 const ROW_GROUPS: ReadonlySet<UiGroup> = new Set(["tops", "outer", "bottoms"]);
 
 type PickerItem = PickerGroup["items"][number];
 
 /**
- * What a group shows, given the filter: a function the component builds
- * once from its own state, rather than a flag passed to a helper — the
- * choice is the component's, and the helper would only be asked it.
+ * What a group shows, given the filter.
  */
 type Shown = (group: PickerGroup) => readonly PickerItem[];
 
@@ -57,14 +51,10 @@ function everything(group: PickerGroup): readonly PickerItem[] {
 }
 
 /**
- * What A2 shows with the filter on: the matches, and **every piece in the
- * kit**, whether or not it matches (#1257; the owner, 2026-11-28: a piece
- * picked under ALL › gave no sign on A2, "That seems confusing"). A piece
- * pressed on A2 stays too after it leaves the kit, until the page is left,
- * so a tile never vanishes under the finger that unpicked it.
- *
- * A row draws the ones the filter would hide in a row of their own, after
- * the matches, under one label (Round 65 · 376, #1305): `PieceRow`.
+ * What A2 shows with the filter on: the matches, and every piece in the kit,
+ * so a piece picked in A2b always shows here. A piece pressed on A2 stays after
+ * it leaves the kit, until the page is left, so a tile never vanishes under the
+ * finger that unpicked it.
  */
 function useMatchingOrKept(selected: ReadonlySet<string>): {
   matchingOrKept: Shown;
@@ -86,10 +76,8 @@ function useMatchingOrKept(selected: ReadonlySet<string>): {
 }
 
 /**
- * "Tops · 4 of 14 match" with the filter on; "Tops · 14" with it off or
- * with nothing to match against — the count is the sentence, and it says
- * how much the filter is hiding. The dot is drawn and said as a comma,
- * "Tops, 4 of 14 match" (#1639 A9).
+ * "Tops · 4 of 14 match" with the filter on, "Tops · 14" with it off. Drawn
+ * with a dot, said with a comma.
  */
 interface CountLine {
   readonly shown: string;
@@ -108,12 +96,9 @@ function totalLine(group: PickerGroup): CountLine {
 }
 
 /**
- * The conditions as the filter chip names them — "feels 37° damp".
- * Feels-like, because it is the number the filter matches on (#1256; the
- * owner's words, 2026-11-29), in `measuredLine`'s own feels-like form, as
- * the This run card draws it. Drawn and said, as the header's reading is,
- * so one measure is not heard two ways on one screen (#1634 A45): "feels
- * like 37 degrees, damp", set inside a sentence (`midSentence`).
+ * The conditions as the filter chip names them, "feels 37° damp", said "feels
+ * like 37 degrees, damp". Feels-like, because it is the number the filter
+ * matches on (D-212).
  */
 export function conditionsWords(
   conditions: Conditions,
@@ -126,7 +111,7 @@ export function conditionsWords(
           { kind: "temp", tempC: conditions.feelsLikeC, feels: "feels" },
           {
             kind: "word",
-            word: PRECIP_WORD[precipClassOf(conditions.precipMm)],
+            word: precipWord()[precipClassOf(conditions.precipMm)],
           },
         ],
       ],
@@ -151,25 +136,22 @@ export function midSentence(line: Readonly<{ shown: string; said: string }>): {
 }
 
 /**
- * "Showing 4 of 14": how many pieces a list shows, A2's chip's words, and
- * what A2b's own region says when its filter or search changes (#1634 A44).
+ * "Showing 4 of 14": how many pieces a list shows. Drawn beside A2's filter
+ * chip and said when it toggles, and said by A2b's own region when its filter
+ * or search changes.
  */
 function showingWords(count: number, total: number): string {
   return `Showing ${String(count)} of ${String(total)}`;
 }
 
 /**
- * The conditions filter chip, A2's ("41° damp") and A2b's ("Matches
- * conditions"), in one class string per state, keyed off `aria-pressed`
- * (D2-04, N1-17). On, it takes the board's teal fill and the `close`
- * glyph — the filter is applied, and this is what removes it; off, it is
- * the outline every other chip wears.
+ * The conditions filter chip, A2's ("feels 41° damp") and A2b's ("Matches
+ * conditions"). On, it takes the `close` glyph: the filter is applied, and this
+ * is what removes it.
  *
- * **Drawn at 32, hit at 44**, as A3's chips are (round 21, ask 4): `h-8`
- * is the pill, sized to its words, and `target-seam` the target, six
- * pixels proud above and below. `target` grew the box itself to 44 next to
- * 10px mono, which read as a large empty button. Both rows it sits in
- * leave at least SPACE[3] above and below it, so the seam never overlaps a
+ * Drawn at 32, hit at 44: `target-seam` reaches six pixels proud above and
+ * below `h-8`, where `target` would grow the box itself. Both places it sits
+ * leave at least SPACE[3] above and below, so the seam never overlaps a
  * neighbour's target.
  */
 const FILTER_ON_CLASS =
@@ -201,14 +183,10 @@ function FilterChip({
 }
 
 /**
- * The tile's well (Round 55 · 239): a 72 square holding the piece's photo,
- * cropped to fill it as the closet's tile crops it, or — with no photo —
- * the hatch that means "no photo" with the piece's type word in it.
- * Pressed is a 2px pink ring outside a 2px `--ground` gap, never an ink
- * fill. Decorative: the name under it is the button's name. The word is
- * centred and inset by SPACE[2], so a type word longer than the board's
- * samples ("L/S crew", "sports bra") neither touches the edges nor wraps
- * flush left (#1135 RUNS-06).
+ * The tile's well: the piece's photo, or the "no photo" hatch with its type
+ * word. Decorative: the name under it is the button's name. The word is centred
+ * and inset so a long one ("sports bra") neither touches the edges nor wraps
+ * flush left.
  */
 const TILE_WELL_CLASS = {
   hatch: {
@@ -227,10 +205,8 @@ const TILE_WELL_CLASS = {
 const TILE_PHOTO_CLASS = "absolute inset-0 size-full object-cover";
 
 /**
- * One piece, as a tile: pressed when it is in the kit. The full name —
- * brand and name, as A2b's rows read it — sits under the well in
- * TYPE.small, clamped to two lines, so a long name is never cut inside
- * the tile (Round 55 · 239).
+ * One piece, as a tile: pressed when it is in the kit. The full name sits
+ * under the well, not in it, clamped to two lines.
  */
 function PieceTile({
   item,
@@ -284,12 +260,9 @@ export function fullName(item: PickerItem): string {
 }
 
 /**
- * A2's closet picker: live from the first frame (round 22, "A2 Waiting":
- * *"Picker is live and unfiltered while waiting"*), a row of tiles for the
- * pieces a kit is built around, and a chip for each of the rest. Every
- * "ALL ›" and "+ CATEGORY" opens A2b for that group: a sheet below the
- * desk, as round 20 drew it, and a push into the column at the desk
- * (Round 54 · 164.3, which supersedes round 20's *"never a route"* there).
+ * A2's closet picker, live from the first frame. Every "ALL ›" and
+ * "+ CATEGORY" opens A2b for that group: a sheet below the desk, a push into
+ * the column at it, because a list that can grow pushes.
  */
 // fallow-ignore-next-line code-duplication -- a ten-prop signature that matches closet/components/GarmentForm.tsx only by destructuring one prop per line; one picks a kit, the other edits a garment, and they share nothing to extract
 export function KitList({
@@ -311,9 +284,8 @@ export function KitList({
   isFiltered: boolean;
   onFilter: (isOn: boolean) => void;
   /**
-   * "Or pick from the closet" beside a suggestion; "From the closet" when
-   * there is none — *"'OR PICK' loses its OR"* (round 22, A2 No
-   * suggestion).
+   * "Or pick from the closet" beside a suggestion; "From the closet" without
+   * one.
    */
   isOr: boolean;
   selected: ReadonlySet<string>;
@@ -347,10 +319,8 @@ export function KitList({
       aria-labelledby="closet-picker-heading"
       className="flex flex-col gap-3"
     >
-      {/* The heading has its row, and the chip and its count the row
-          under it (D2-05): side by side, the longer "Or pick" heading
-          wrapped the chip to the left while the shorter one left it at
-          the right, so one control sat in two places. */}
+      {/* The chip has its own row: beside the heading, the longer "Or pick"
+          wrapped it to the left and the shorter one did not. */}
       <h2 id="closet-picker-heading" className="m-0 text-muted">
         <Mono step="xs">
           {isOr ? "Or pick from the closet" : "From the closet"}
@@ -421,12 +391,9 @@ export function KitList({
 }
 
 /**
- * The label over a row's pieces the filter would hide (Round 65 · 376):
- * "Picked · outside feels 36°", in the feels-like the filter matches on
- * (D-212). Nothing to say with the filter off, or without conditions to
- * filter by, where nothing is hidden. Said "Picked, outside feels like 36
- * degrees": the dot as a comma (#1639 A9), the reading in words (#1634
- * A45).
+ * The label over a row's pieces the filter would hide: "Picked · outside feels
+ * 36°", said "Picked, outside feels like 36 degrees". None with the filter off
+ * or no conditions, where nothing is hidden.
  */
 function outsideWords(
   conditions: Conditions | undefined,
@@ -446,12 +413,9 @@ function outsideWords(
 }
 
 /**
- * One row of tiles (TOPS, OUTER, BOTTOMS): its count and ALL ›, then its
- * pieces. With the filter on, a piece it would hide — in the kit, or
- * pressed on this page — sits in its own row after the matches, under
- * `outside`'s one MONO.xs label in ink-2 (`--quiet`). The tile itself is a
- * normal pressed tile, with no mark (Round 65 · 376, #1305). Unpicked, it
- * stays until the runner leaves, and the row and its label go with it.
+ * One row of tiles: its count and ALL ›, then its pieces. With the filter on, a
+ * piece it would hide, in the kit or pressed on this page, sits in its own row
+ * after the matches, under the `outside` label.
  */
 interface PieceRowProps {
   group: PickerGroup;
@@ -475,7 +439,6 @@ interface PieceRowProps {
 function PieceRow(props: Readonly<PieceRowProps>): JSX.Element {
   const { group, tiles, outside } = props;
   const { selected, onToggle } = props.picks;
-  // The pieces the filter would hide, under their label, while it is on.
   const apart =
     outside === undefined
       ? undefined
@@ -501,9 +464,8 @@ function PieceRow(props: Readonly<PieceRowProps>): JSX.Element {
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-center gap-2">
-        {/* A heading under "From the closet", so a reader moves from one
-            category to the next by heading rather than through every
-            tile (#1127, the owner's call: no visual change). */}
+        {/* A heading, so a reader moves between categories by heading rather
+            than through every tile. */}
         <h3 className="m-0 font-normal">
           <Mono step="xs" className="text-muted">
             <Spoken {...props.countLine} />
@@ -549,12 +511,9 @@ export const CATEGORY_CHIP_CLASS = {
 } as const;
 
 /**
- * A "+ CATEGORY" chip: a group A2 draws no tiles for, which opens A2b.
- * Holding picks, the count alone could not say so, so the chip is pressed
- * and its count becomes the picks — "+ Gloves · 1 picked" — and its name
- * says both, "Gloves, 3 pieces, 1 picked" (Round 65 · 377, #1306). It
- * names no picked piece, and it is not a toggle, so it has no
- * `aria-pressed`: opening it is unchanged.
+ * A "+ CATEGORY" chip: a group A2 draws no tiles for, which opens A2b. Holding
+ * picks, its count becomes the picks and its name says both. Not a toggle, so
+ * no `aria-pressed`: a press always opens it.
  */
 function CategoryChip({
   group,
@@ -597,10 +556,8 @@ function CategoryChip({
 }
 
 /**
- * Round 20's rule for a kit, on the picker: there has to be a piece. `send`
- * gets the kit once it parses; otherwise the schema's own sentence is the
- * picker's `error` until the next pick (`clear`) or the next send. A2's
- * Next and Change pieces' Save are both this.
+ * A kit has to have a piece. `send` gets the kit once it parses; otherwise the
+ * schema's sentence is the picker's `error` until the next pick or send.
  */
 export function useKitChoice(send: (itemIds: string[]) => void): {
   error: string | undefined;
@@ -616,10 +573,8 @@ export function useKitChoice(send: (itemIds: string[]) => void): {
     send: (itemIds) => {
       const parsed = kitChoice.safeParse(itemIds);
       if (!parsed.success) {
-        // The schema's own sentence. An empty kit breaks one rule, so
-        // there is one issue; the list is written out whole rather than
-        // indexed, so no guard stands in for an issue a failed parse
-        // always has.
+        // An empty kit breaks one rule, so there is one issue. Joined rather
+        // than indexed, so there is no guard for a missing one.
         setError(String(parsed.error.issues.map((issue) => issue.message)));
         return;
       }
@@ -630,8 +585,8 @@ export function useKitChoice(send: (itemIds: string[]) => void): {
 }
 
 /**
- * The picker and the sheet a group opens into, with the filter and the
- * open group they share. What is picked is the screen's, so it comes in.
+ * The picker and the sheet a group opens into. The sheet has a filter of its
+ * own; what is picked is the screen's, so it comes in.
  */
 export function KitChooser({
   context,
@@ -671,8 +626,6 @@ export function KitChooser({
         isOr={isOr}
         selected={picks.selected}
         onToggle={picks.onToggle}
-        // A list that can grow pushes at the desk (Round 54 · 164.3);
-        // below it the sheet stays as it is.
         onOpen={(group) => {
           if (isAtDesk()) onPush(group);
           else setSheetGroup(group);
@@ -695,16 +648,10 @@ export function KitChooser({
 }
 
 /**
- * A2b — one category, as a sheet (round 20): *"Filters, search, and
- * multi-select live here — never in the main flow. A 200-piece closet uses
- * the same screen."*
+ * A2b, one category as a sheet. It edits the same kit the main screen does.
  *
- * It edits the same kit the main screen does, as A3b edits A3's answer:
- * a piece ticked here is a pressed tile there when the sheet closes.
- *
- * **The filter starts on, unless it would hide everything** — *"a
- * category with zero matches opens with the filter off"* — and never
- * without conditions to filter by.
+ * The filter starts on, unless it would hide everything or there are no
+ * conditions to filter by.
  */
 export function KitSheet({
   group,
@@ -746,11 +693,8 @@ export function KitSheet({
 }
 
 /**
- * A2b at the desk (Round 54 · 164.3): not a sheet but a push into the 620
- * column — *"A list that can grow pushes."* The back link to A2, the title,
- * the meta, search, one card of checkboxes, then Done as the flow's pink
- * caps button at content width. Both ways out keep the picks: they are
- * A2's, and A2 is still there behind this page.
+ * A2b at the desk: a push into the column, not a sheet. Both ways out keep the
+ * picks: they are A2's, and A2 is still there behind this page.
  */
 export function KitPage({
   group,
@@ -791,9 +735,8 @@ const PICK_LIST_CLASS: Readonly<Record<PickLayout, string>> = {
 };
 
 /**
- * The sheet and the push are one body; what differs is the frame. In the
- * push the title is the page's heading, the checkboxes sit in one card,
- * and Done is the flow's forward action (Round 54 · 167).
+ * The sheet and the push are one body in two frames. In the push the title is
+ * the page's heading and the checkboxes sit in one card.
  */
 type PickLayout = "sheet" | "push";
 
@@ -821,14 +764,12 @@ function foundIn(
 const SEARCH_SAID_AFTER_MS = 600;
 
 /**
- * What A2b's own status region says: "Showing 4 of 14" when the filter
- * toggles, and once the typing stops, when the search changes (#1634 A44).
+ * What A2b's own status region says when its filter or search changes.
  *
- * **A second region, by the owner's exception to design 112 rule 7**
- * (2026-12-08): the screen's region is inert behind the modal sheet, and
- * at the desk it is hidden with the screen the push covers, so A2b says
- * its own count. A toggle says it at once and drops a search's pending
- * count, which was counted under the filter it replaces.
+ * A second region, the owner's exception to design 112 rule 7: the screen's is
+ * inert behind the modal sheet, and hidden under the push. A toggle speaks at
+ * once and drops a search's pending count, which was counted under the filter
+ * it replaces.
  */
 function useShowingSaid(group: PickerGroup): {
   said: string;
@@ -948,7 +889,6 @@ function PickBody({
           />
         </Mono>
       ) : undefined}
-      {/* The hairline pill in the sheet and on the pushed page alike. */}
       <PushDone onDone={onDone} />
     </div>
   );
@@ -978,12 +918,9 @@ function MatchCount({
 }
 
 /**
- * One of A2b's pieces, as a checkbox. R54·166.3: A2b's picks are
- * checkboxes, drawn from the shared set; the label is a choice, so 400.
- *
- * Its [UNTESTED] mark is drawn, and said as the checkbox's description,
- * "no runs yet", which is what it means: heard inside the name, it was
- * part of the piece's (#1634 A46, the owner, 2026-12-08).
+ * One of A2b's pieces, as a checkbox. Its [UNTESTED] mark is said as the
+ * checkbox's description, "no runs yet", so it is not heard as part of the
+ * piece's name.
  */
 function PickRow({
   item,

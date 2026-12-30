@@ -1,7 +1,9 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useLocation } from "@tanstack/react-router";
 import type { JSX, ReactNode } from "react";
 
+import { returnPathOf } from "../../../lib/return-path";
 import {
+  BAND_PILL,
   ControlFailureBand,
   FailureBand,
   FormStatus,
@@ -12,25 +14,18 @@ import {
   SECONDARY_PILL,
   useControlAction,
 } from "../../../ui";
-import type { ControlAction, ControlFailure } from "../../../ui";
+import type { ControlAction } from "../../../ui";
 
 /**
- * "Keep your account?" (ACC-9) and "Accept the terms" (ACC-6) are the same
- * kind of page: one action that changes something, Log out beside it as the
- * way out that changes nothing. `Leaving.tsx` and `TermsPrompt.tsx` differ
- * only in what the primary action is and what it asks the runner to read
- * first — everything else here is shared rather than carried twice. So are
- * the two pill styles, the ink pill and the hairline pill: "Delete pending"
- * draws them as links (`LogInOrOpen` below), and one class list each serves
- * every control that wears it.
+ * One class list for each pill, shared by the buttons (`ActionPill`) and the links
+ * (`LogInOrOpen`).
  */
 const PRIMARY_CLASS = `target ${INK_PILL} no-underline`;
 const SECONDARY_CLASS = `target ${SECONDARY_PILL} no-underline`;
 
 /**
- * Log out's `ControlAction`, the same on every page that offers it beside a
- * primary action: the kicker is "Still logged in" because that is the one
- * thing a failed log out leaves true, whatever the primary action is.
+ * Log out's `ControlAction`. "Still logged in" is the one thing a failed log out
+ * leaves true, whatever the page's primary action is.
  */
 export function useLogOutAction(
   logOut: () => Promise<unknown>,
@@ -38,26 +33,32 @@ export function useLogOutAction(
   return useControlAction<[]>({ action: logOut, kicker: "Still logged in" });
 }
 
+/**
+ * The primary action answered for good. `wayOn` is the band's own link,
+ * where the answer has one.
+ */
+export type Refusal = Readonly<{
+  kicker: string;
+  message: string;
+  wayOn?: ReactNode;
+}>;
+
 type ActionCardProps = Readonly<{
   primary: ControlAction<[]>;
   primaryLabel: string;
   primaryPendingLabel: string;
   logOut: ControlAction<[]>;
-  refusal?: ControlFailure | undefined;
+  refusal?: Refusal | undefined;
   children: ReactNode;
 }>;
 
 /**
- * The ask-state card: one status region for both actions, the page's own
- * lead copy as `children`, a failure band for each action, then the primary
- * button and Log out. `primary` and `logOut` are each a `ControlAction`, so
- * neither page hand-rolls the pending label, the failure band or the
- * re-entry guard twice.
+ * "Keep your account?"'s card (`Leaving`): one status region for both actions, and
+ * a failure band for each.
  *
- * `refusal` is the primary action answered for good: the §4a band in its
- * place with no Try again, because pressing it again can only say the
- * same, and the button leaves (round 40 C1, Keep after the purge began).
- * Log out stays.
+ * `refusal` is the primary action answered for good: its band has no Try again and
+ * its button leaves, because pressing it again can only say the same. Log out
+ * stays.
  */
 export function ActionCard({
   primary,
@@ -78,7 +79,9 @@ export function ActionCard({
           kicker={refusal.kicker}
           message={refusal.message}
           state="refused"
-        />
+        >
+          {refusal.wayOn}
+        </FailureBand>
       )}
       <ControlFailureBand
         failure={primary.failure}
@@ -110,12 +113,9 @@ export function ActionCard({
 }
 
 /**
- * The page's one filled button, an ink pill: Keep on "Keep your account?",
- * and Accept on the terms prompt, which round 30 #4 set on its own row —
- * or, `isSecondary`, Log out's outline pill beside Keep. Shared as a
- * button rather than as its class list, so the pages cannot drift and the
- * class list stays readable where it is used (the 44px target scan reads
- * one file at a time).
+ * An action's ink pill or, `isSecondary`, its outline pill. Shared as a button, not
+ * as a class list, so the class list stays in the file that uses it, where the
+ * 44px target scan can read it.
  */
 export function ActionPill({
   action,
@@ -146,11 +146,6 @@ export function ActionPill({
   );
 }
 
-/**
- * "Delete pending"'s two ways on (ACC-9; round 27 #14), in ActionCard's
- * pill styles as links: Log in, to keep the account inside the week, and
- * Open dialed.run.
- */
 export function LogInOrOpen(): JSX.Element {
   return (
     <div className="flex flex-wrap items-center gap-4">
@@ -161,6 +156,23 @@ export function LogInOrOpen(): JSX.Element {
         Open dialed.run
       </Link>
     </div>
+  );
+}
+
+/**
+ * A band's Log in, which comes back to the page it is on: a press there
+ * found nobody signed in.
+ */
+export function LogInAndReturn(): JSX.Element {
+  const here = useLocation();
+  return (
+    <Link
+      to="/auth/login"
+      search={{ redirect: returnPathOf(here) }}
+      className={`target ${BAND_PILL} no-underline`}
+    >
+      Log in
+    </Link>
   );
 }
 

@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {
   RouterProvider,
@@ -261,6 +261,15 @@ describe("StravaConnect: connected", () => {
     expect(disconnect).toHaveBeenCalledExactlyOnceWith({
       data: { connectedAt: CONNECTED.connectedAt },
     });
+    // The page is leaving: the button works until it has gone (#1254).
+    await act(async () => {
+      await new Promise((resolve) => {
+        setTimeout(resolve, 0);
+      });
+    });
+    expect(
+      within(confirmBox()).getByRole("button", { name: /Disconnect/u }),
+    ).toHaveAttribute("aria-busy", "true");
   });
 
   it("says the page changed when Strava was reconnected since, and reads it again (#1408)", async () => {

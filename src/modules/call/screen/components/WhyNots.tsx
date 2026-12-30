@@ -2,8 +2,8 @@ import { useId, useState } from "react";
 import type { JSX } from "react";
 
 import { Mono, Spoken } from "../../../../ui";
-import type { WhyNotRow } from "../facts";
-import { moreWords, SCREEN_WORDS } from "../words";
+import { words, type WhyNotRow } from "../../evidence";
+import { moreWords } from "../words";
 import { ListCaption } from "./ListCaption";
 
 /**
@@ -29,16 +29,12 @@ function Answer({
 }
 
 /**
- * One why-not: a real disclosure. The question is a button that says
- * whether it is open (`aria-expanded`) and names its answer
- * (`aria-controls`). The row is 44 high (`target`). The board's mark, +
- * closed and − open, is drawn in mono and not said: the state is the
- * button's.
+ * One why-not, a disclosure. The + and − are not said: the button's
+ * `aria-expanded` gives the state.
  *
- * `onOpen` is told which row is open now: this one, or none when the open
- * row is pressed again. A row told it `takesFocus` (the first one "N more"
- * revealed) takes the focus as it is drawn, then says so through
- * `onFocused`, so it is given the focus once and never again.
+ * `onOpen` is told which row is open now, or none. A row told it `takesFocus`
+ * takes the focus as it is drawn, then calls `onFocused`, so it is given the
+ * focus once and never again.
  */
 function WhyNotItem({
   row,
@@ -86,13 +82,9 @@ function WhyNotItem({
 }
 
 /**
- * "N more": the why-nots past the third, behind one ruled, underlined text
- * button with no mark (Round 63, 370): TYPE.small at 600, the row's full
- * width, 44 high (`target`). The words are said with their subject, "2
- * more why-nots", since "2 more" alone names no thing (the owner,
- * 2026-11-27; R63·N3).
- * Nothing when nothing is folded, since a control over an empty set lies.
- * The press hands on the first row it reveals.
+ * "N more": the why-nots past the third. Said with its subject, "2 more
+ * why-nots", since "2 more" alone names no thing. Nothing when nothing is
+ * folded. The press hands on the first row it reveals.
  */
 function MoreRows({
   folded,
@@ -116,20 +108,12 @@ function MoreRows({
 }
 
 /**
- * B2's "Why not the X?" (Round 62, 365): the reasoning for what the Call
- * left out, kept available without turning the answer into a menu. Under
- * the MONO.xs caption, up to three disclosure rows in the order the rows
- * arrive (the closet's group order), one open at a time, and the rest
- * behind "N more".
+ * B2's "Why not the X?": the reasoning for what the Call left out, one answer
+ * open at a time.
  *
- * The caption heads a group, so it is a heading (Accessibility Contract
- * 04). With no row there is no caption either.
- *
- * "N more" reveals the rest and goes: the reveal is one way (Round 63,
- * 369), with no "Show fewer". Focus moves to the first row
- * it revealed, so a keyboard is not left on a button that is gone. The
- * press names that row, and only that press moves focus: a row that comes
- * in later, at any place, takes none.
+ * "N more" reveals the rest and goes; the reveal is one way. Focus moves to the
+ * first row it revealed, so a keyboard is not left on a button that is gone.
+ * Only that press moves focus: a row that comes in later takes none.
  */
 export function WhyNots({
   rows,
@@ -140,11 +124,9 @@ export function WhyNots({
   const shown = isUnfolded ? rows : rows.slice(0, SHOWN_FIRST);
   return rows.length === 0 ? undefined : (
     <section data-part="why-nots" className="flex flex-col">
-      <ListCaption>{SCREEN_WORDS.whyNot}</ListCaption>
-      {/* `gap-2` between the rows and `mt-2` over "N more": the
-          Accessibility Contract's rule 03 puts 8px between adjacent hit
-          areas, as the feed's tabs do. Round 62's board draws the rows
-          flush (the owner, 2026-11-27). */}
+      <ListCaption>{words.whyNot.text}</ListCaption>
+      {/* The gaps keep 8px between adjacent hit areas (Accessibility
+          Contract, rule 03), though the board draws the rows flush. */}
       <ul role="list" className="m-0 flex list-none flex-col gap-2 p-0">
         {shown.map((row) => (
           <WhyNotItem

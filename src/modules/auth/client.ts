@@ -22,5 +22,5 @@ export {
   onToSignUp,
   parseSignInSearch,
 } from "./sign-in-search";
-export { onIfSignedIn } from "./signed-in-landing";
+export { goOnSignedIn, onIfSignedIn } from "./signed-in-landing";
 export { signedInOnly } from "./signed-in-only";

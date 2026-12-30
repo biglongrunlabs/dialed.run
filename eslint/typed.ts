@@ -164,6 +164,22 @@ export function builtAs(
     : expression;
 }
 
+/**
+The expression a node sits in, climbing through what changes nothing.
+*/
+export function unwrapUp(node: ts.Node): ts.Node {
+  let current = node;
+  while (
+    ts.isParenthesizedExpression(current.parent) ||
+    ts.isNonNullExpression(current.parent) ||
+    ts.isAsExpression(current.parent) ||
+    ts.isSatisfiesExpression(current.parent)
+  ) {
+    current = current.parent;
+  }
+  return current;
+}
+
 export function isFunctionLike(node: ts.Node): node is FunctionLike {
   return ts.isFunctionLike(node);
 }
@@ -189,6 +205,21 @@ export function isNamedHelper(fn: FunctionLike): boolean {
   if (ts.isFunctionDeclaration(fn) || ts.isMethodDeclaration(fn)) return true;
   const isExpression = ts.isArrowFunction(fn) || ts.isFunctionExpression(fn);
   return isExpression && ts.isVariableDeclaration(fn.parent);
+}
+
+/**
+ * The code that runs before a write: its function, and, while that is a
+ * callback written in place, the function the callback is written in.
+ */
+export function scopeOf(write: ts.Node): ts.Node {
+  let fn = enclosingFunction(write);
+  for (;;) {
+    if (fn === undefined) return write.getSourceFile();
+    if (isNamedHelper(fn)) return fn;
+    const outer = enclosingFunction(fn);
+    if (outer === undefined) return fn;
+    fn = outer;
+  }
 }
 
 /**

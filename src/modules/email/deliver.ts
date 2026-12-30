@@ -1,7 +1,7 @@
 /**
- * The only sender (seam 2 of docs/tasks/125-129): every email the app
- * sends goes through `deliverEmail`, and only this module holds the
- * `EMAIL` binding.
+ * The only sender: every email the app sends goes through `deliverEmail`,
+ * or `deliverOwedEmail` for one the outbox owes, and only this module
+ * uses the `EMAIL` binding.
  */
 import { eq } from "drizzle-orm";
 import type { drizzle } from "drizzle-orm/d1";
@@ -138,9 +138,8 @@ async function optionalMail(
   payload: EmailPayload,
   deps: EmailDeps,
 ): Promise<"skip" | { readonly unsubscribe?: string }> {
-  // `{}` rather than `{ unsubscribe: undefined }`: the caller only ever
-  // destructures the key, and the two are indistinguishable at every read —
-  // an explicit `undefined` value here was a mutant no input could kill.
+  // `{}`, not `{ unsubscribe: undefined }`: no caller can tell them apart,
+  // so an explicit `undefined` is a mutant no test can kill.
   const preference = preferenceFor(payload.template.kind);
   if (preference === undefined) return {};
   if (
@@ -254,9 +253,11 @@ async function send(
 }
 
 /**
- * Render and send one email. `"skipped"` when there was nothing to send —
- * the runner is gone, or they do not want this kind — and a throw when the
- * send failed, so a caller sending now can say so.
+ * Render and send one email. `"skipped"` when it must not go: the runner is
+ * gone, their address is not confirmed and this kind needs it to be, they
+ * switched this kind off, or an optional email has no secret to sign its
+ * unsubscribe link. Throws when the send failed, so a caller sending now
+ * can say so.
  *
  * An optional email carries `List-Unsubscribe` with one-click (RFC 8058):
  * a mail client's own unsubscribe button POSTs the same signed link.

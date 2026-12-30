@@ -1,15 +1,22 @@
 #if DEBUG
   public import Auth
+  public import Call
+  public import Closet
   public import DialedClosetStore
   public import DialedMedia
+  public import DialedOutbox
   public import DialedPlatform
+  public import Feed
   public import Foundation
   public import Gates
+  import DialedDomain
   import DialedTestSupport
 
   /// Everything the app's screens ask of the server. The API client is it, and
   /// a screen test's stub.
-  public typealias AppServices = ClosetSource & GateService & PhotoSource & SignInService
+  public typealias AppServices = AddPieceService & CallSource & ClosetSource & ConditionsSource
+    & EntrySource & FeedSource & GateService & PhotoRemoval & PhotoSource & PhotoUploads & PieceSource
+    & SignInService
 
   /// What a test run asked of a Debug build through its launch environment
   /// and arguments (docs/ios/workplan/05-testing.md, section 4).
@@ -26,8 +33,16 @@
         defect: environment["DIALED_STUB_SCENARIO"].flatMap(A11yDefect.init(scenario:)),
         specimen: environment["DIALED_SPECIMEN"].flatMap(Specimen.init),
         isMotionReduced: arguments.contains("-reduceMotion"),
-        testSession: environment["DIALED_TEST_SESSION"]
+        testSession: environment["DIALED_TEST_SESSION"],
+        cameraFixture: value(after: "-FakeCamera", in: arguments).flatMap { StubCamera.Fixture($0) },
+        facesFound: value(after: "-FakeFaces", in: arguments).flatMap { StubFaces(rawValue: $0) },
+        losesPhotoAnswer: arguments.contains("-LosePhotoAnswer")
       )
+    }
+
+    private static func value(after name: String, in arguments: [String]) -> String? {
+      arguments.firstIndex(of: name).map { $0 + 1 }
+        .flatMap { arguments.indices.contains($0) ? arguments[$0] : nil }
     }
   }
 
@@ -43,6 +58,28 @@
     /// A bearer token a journey starts signed in with. It is held in memory
     /// and never reaches the Keychain.
     public let testSession: String?
+    let cameraFixture: StubCamera.Fixture?
+    let facesFound: StubFaces?
+    let losesPhotoAnswer: Bool
+
+    /// What stands in for the camera, which a simulator does not have.
+    public func camera() -> (any Camera)? {
+      cameraFixture.map(StubCamera.init)
+    }
+
+    /// Where photos are sent: `uploads`, unless a test asked to lose an answer.
+    public func photoUploads(_ uploads: any PhotoUploads) -> any PhotoUploads {
+      losesPhotoAnswer ? LostAnswer(uploads: uploads) : uploads
+    }
+
+    /// What stands in for the look for faces, on a photo with nobody in it.
+    public func faceDetector() -> (any FaceDetector)? {
+      facesFound
+    }
+
+    private static let runner = Account(
+      id: "stub", email: "dana@example.com", isEmailConfirmed: false
+    )
 
     /// A Keychain that ends with the app, for a run that must leave nothing on
     /// the phone. None in an ordinary run.
@@ -51,6 +88,10 @@
       let keychain = MemoryKeychain()
       if let session = testSession ?? (stubScenario?.startsSignedIn == true ? "stub" : nil) {
         try? keychain.write(Data(session.utf8), to: .session)
+      }
+      // A journey's comes from the server.
+      if stubScenario?.startsSignedIn == true, let runner = try? JSONEncoder().encode(Self.runner) {
+        try? keychain.write(runner, to: .account)
       }
       return keychain
     }
@@ -63,6 +104,8 @@
       if let saved = stubScenario?.saved {
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try? JSONEncoder().encode(saved).write(to: folder.appending(path: "closet"))
+        // Whose it is, or the app removes it.
+        try? Data(Self.runner.id.utf8).write(to: folder.appending(path: "gate.owner"))
       }
       return folder
     }
@@ -70,8 +113,16 @@
     /// The browser sheet's data, when a scenario plays it.
     public func websiteData() -> (any WebsiteData)? {
       switch stubScenario {
-      case .websiteOpensLate: SlowlyCleared(time: .seconds(12))
+      case .websiteOpensLate: ClearedOnceTold()
       case .websiteStaysShut: SlowlyCleared(time: .seconds(3600))
+      default: nil
+      }
+    }
+
+    /// How long a page waits before it says so: until the test has seen it wait.
+    public func websitePatience() -> (@MainActor (Duration) async throws -> Void)? {
+      switch stubScenario {
+      case .websiteOpensLate, .websiteStaysShut: { _ in try await TestOrder.websiteIsLate.wait() }
       default: nil
       }
     }
@@ -91,6 +142,13 @@
     }
   }
 
+  /// A clearing that ends when the test says so.
+  private struct ClearedOnceTold: WebsiteData {
+    func clear() async {
+      try? await TestOrder.websiteIsClear.wait()
+    }
+  }
+
   /// A screen that shows every value of one design contract.
   public enum Specimen: String, Sendable {
     case color
@@ -105,15 +163,21 @@
   }
 #else
   public import Auth
+  public import Call
+  public import Closet
   public import DialedClosetStore
   public import DialedMedia
+  public import DialedOutbox
   public import DialedPlatform
+  public import Feed
   public import Foundation
   public import Gates
 
   /// Everything the app's screens ask of the server. The API client is it, and
   /// a screen test's stub.
-  public typealias AppServices = ClosetSource & GateService & PhotoSource & SignInService
+  public typealias AppServices = AddPieceService & CallSource & ClosetSource & ConditionsSource
+    & EntrySource & FeedSource & GateService & PhotoRemoval & PhotoSource & PhotoUploads & PieceSource
+    & SignInService
 
   public enum DialedDebugHooks {
     public static func configure(_: [String: String]) -> DebugSettings {
@@ -136,8 +200,24 @@
       nil
     }
 
+    public func websitePatience() -> (@MainActor (Duration) async throws -> Void)? {
+      nil
+    }
+
     public func services(_: SessionStore) -> (any AppServices)? {
       nil
+    }
+
+    public func camera() -> (any Camera)? {
+      nil
+    }
+
+    public func faceDetector() -> (any FaceDetector)? {
+      nil
+    }
+
+    public func photoUploads(_ uploads: any PhotoUploads) -> any PhotoUploads {
+      uploads
     }
   }
 #endif

@@ -18,7 +18,7 @@ final class PhotoSpecimenTests: XCTestCase {
     keepScreenshot(of: page.app, "whole photo")
     page.window.swipeLeft()
     XCTAssertTrue(page.text("Photo 2 of 3").waitForExistence(timeout: .change))
-    page.button("Close").tap()
+    page.button("Close").tapAtRest()
     XCTAssertTrue(page.button("Close").waitForNonExistence(timeout: .change))
   }
 
@@ -46,11 +46,11 @@ final class PhotoSpecimenTests: XCTestCase {
     // starts there is no part of the pinch.
     let photo = page.shownPhoto("Photo 1 of 3")
     XCTAssertTrue(photo.waitForExistence(timeout: .change), "the photo, loaded")
-    photo.pinch(withScale: 3, velocity: 3)
+    photo.pinch(to: 3, lasting: 1)
     page.window.swipeDown()
     expectToStay(page.button("Close"), "the zoomed photo's Close")
     keepScreenshot(of: page.app, "a zoomed photo, pulled down")
-    photo.pinch(withScale: 0.1, velocity: -3)
+    photo.pinch(to: 0.1, lasting: 1)
     page.window.swipeDown()
     XCTAssertTrue(page.button("Close").waitForNonExistence(timeout: .change))
   }
@@ -59,7 +59,7 @@ final class PhotoSpecimenTests: XCTestCase {
   private func open(_ page: SpecimenPage) {
     let first = page.button("Photo 1 of 3")
     XCTAssertTrue(first.waitForExistence(timeout: .change))
-    first.tap()
+    first.tapAtRest()
     XCTAssertTrue(page.button("Close").waitForExistence(timeout: .change))
   }
 }

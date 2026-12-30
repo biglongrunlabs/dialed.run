@@ -6,7 +6,7 @@ import { manualSkies } from "../../../lib/contracts";
 import {
   bandForms,
   tempUnitMark,
-  UNIT_NAMES,
+  unitNames,
 } from "../../../lib/contracts/measures";
 import {
   ChoiceList,
@@ -68,17 +68,12 @@ interface SetConditionsSheetProps {
 }
 
 /**
- * R2b — "No weather saved" (Remaining Screens R2b), opened from run
- * detail's "No conditions · Set ›" and the list's "SET CONDITIONS ›"
- * (round 22). *"A whole-form failure, so it's outlined, not yellow — the
- * fix isn't in the form."*
+ * R2b, "No weather saved", opened from run detail and the runs list.
+ * Outlined, not yellow, because the fix isn't in the form.
  *
- * **Set conditions picks, never types** (round 22: *"the runner picks from
- * what R2b offers and never types a number"*): the band and the sky, the
- * two picks round 26 draws. The band is stored as its middle with
- * `source='manual'`, the sky beside it. **Try again** asks the provider
- * once more, and fails as a control does, with the band saying what is
- * still true.
+ * **Set conditions picks, never types**: a band, stored as its middle with
+ * `source='manual'`, and a sky. **Try again** asks the provider once more,
+ * and fails as a control does, with the band saying what is still true.
  */
 export function SetConditionsSheet(
   props: SetConditionsSheetProps,
@@ -107,9 +102,6 @@ export function SetConditionsSheet(
       ) : (
         <div className="flex flex-col gap-3">
           <FormStatus>{retry.status}</FormStatus>
-          {/* P2a-04: "No history for that time" was the board frame's
-              caption, not the sheet's; drawn, it was a second kicker over
-              the box's own. */}
           <div
             data-slot="weather-unavailable"
             className="flex flex-col items-start gap-3 border border-ink p-4"
@@ -120,9 +112,8 @@ export function SetConditionsSheet(
               We couldn&apos;t get the weather for that hour. Set the conditions
               yourself, or try again.
             </p>
-            {/* A sheet's pair (R54·167.1, D-186): the ink pill and the
-                hairline pill, each the sheet's width and stacked
-                (167.2). They were field-radius rectangles (D1-16). */}
+            {/* A sheet's pair (D-186): an ink pill and a hairline
+                pill, each the sheet's width, stacked. */}
             <div className="flex w-full flex-col gap-3">
               <button
                 type="button"
@@ -244,7 +235,7 @@ function SetConditionsForm({
         legend={
           <Spoken
             shown={dotted("How warm", tempUnitMark(units.temp)).shown}
-            said={dotted("How warm", UNIT_NAMES.temp[units.temp]).said}
+            said={dotted("How warm", unitNames().temp[units.temp]).said}
           />
         }
         layout="chip-grid"

@@ -4,10 +4,10 @@ import type { ReactNode } from "react";
 const DeskSignOutContext = createContext<ReactNode>(undefined);
 
 /**
- * The Desk's top bar's Sign out (R55·194), seated by the `/desk` layout
- * route once for every Desk page, as the runner app's bell is seated by
- * its route (`BellProvider`): a component may not import the sign-out,
- * and seven routes repeating one prop is seven places to forget it.
+ * The Desk's top bar's Sign out, seated by the `/desk` layout route once for
+ * every Desk page, as the runner app's bell is seated by its route
+ * (`BellProvider`): a component here may not import another module's
+ * sign-out button.
  */
 export const DeskSignOutProvider = DeskSignOutContext;
 

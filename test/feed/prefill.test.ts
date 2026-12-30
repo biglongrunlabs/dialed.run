@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { userProfiles } from "../../src/db/schema-core";
+import { userProfiles, wardrobeItems } from "../../src/db/schema-core";
 import { coreDb } from "../../src/env";
 import { nearestPriorEntry } from "../../src/modules/feed/attach/prefill";
 import type { Conditions } from "../../src/modules/feed/conditions/conditions";
@@ -48,6 +48,9 @@ async function priorEntry(params: {
   feelsLikeC: number;
   precipMm?: number;
   createdAt?: number;
+  /**
+  What was worn; one piece of its own unless a test says.
+  */
   itemIds?: string[];
 }): Promise<string> {
   const startedAt = params.createdAt ?? NOW;
@@ -69,7 +72,7 @@ async function priorEntry(params: {
     userId: params.userId,
     runId,
     createdAt: startedAt,
-    itemIds: params.itemIds ?? [],
+    itemIds: params.itemIds ?? [await makeItem({ userId: params.userId })],
   });
 }
 
@@ -109,6 +112,7 @@ async function twoHourEntry(params: {
     runId,
     createdAt: NOW,
     verdict: params.verdict,
+    itemIds: [await makeItem({ userId: params.userId })],
   });
 }
 
@@ -171,7 +175,12 @@ describe("nearestPriorEntry", () => {
       tempC: 6,
       feelsLikeC: 4,
     });
-    await makeEntry({ userId, runId, createdAt: NOW, itemIds: [] });
+    await makeEntry({
+      userId,
+      runId,
+      createdAt: NOW,
+      itemIds: [await makeItem({ userId })],
+    });
 
     const suggestion = await nearestPriorEntry(userId, conditions());
 
@@ -244,6 +253,35 @@ describe("nearestPriorEntry", () => {
       new Set([shirt, shorts]),
     );
     expect(suggestion?.conditions.feelsLikeC).toBe(4);
+  });
+
+  it("passes over a kit with nothing left to wear, and suggests only what is (#2275)", async () => {
+    const userId = await makeUser();
+    const retired = await makeItem({ userId, name: "Retired shell" });
+    await coreDb()
+      .update(wardrobeItems)
+      .set({ retired: true })
+      .where(eq(wardrobeItems.id, retired));
+    const kept = await makeItem({ userId, name: "Kept shell" });
+    // Nearer than the kit suggested: all retired or deleted, and empty.
+    await priorEntry({
+      userId,
+      lat: 31.11,
+      feelsLikeC: 3,
+      itemIds: [retired, "01JGONEITEM00000000000000"],
+    });
+    await priorEntry({ userId, lat: 32.22, feelsLikeC: 3, itemIds: [] });
+    const near = await priorEntry({
+      userId,
+      lat: 33.33,
+      feelsLikeC: 5,
+      itemIds: [retired, kept],
+    });
+
+    const suggestion = await nearestPriorEntry(userId, conditions());
+
+    expect(suggestion?.entryId).toBe(near);
+    expect(suggestion?.itemIds).toStrictEqual([kept]);
   });
 
   it("never suggests another runner's entry", async () => {

@@ -85,8 +85,11 @@ is in `src/modules/ops/desk/deployment-config.ts`** (design 237), with its kind
 and its "required" level, and a test holds the two together: a row added
 here without an entry there fails, and so does the reverse. `/api/health` shows an operator every name as set or missing,
 never a value, and the daily digest names each missing one that is
-required or needed by a stage. Write each name in full, one per backtick
-pair, so the test can read it.
+required or needed by a stage. **Production needs the value before the
+change that lists it as `yes`, `before friends` or `before public`
+merges**: without it `/api/health` fails and the release is refused
+(`docs/deployment.md` §9, "A refused release"). Write each name in full,
+one per backtick pair, so the test can read it.
 
 | name                                                                        | kind   | required       | read by / written by                        | without it                                                                                                                                                                                                                                                                                                                                                                                                   |
 | --------------------------------------------------------------------------- | ------ | -------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -237,6 +240,7 @@ then. Its data protection agreement is the one the privacy policy's
 | OpenRouter      | A credit limit on the key enrichment uses.                                                                                                                                                                                                                                                                                                          | design 239                            |
 | Anthropic       | Monthly spend limit on the workspace whose key reviews dependency majors (`docs/dependencies.md` §Setup). About $1–3 a review.                                                                                                                                                                                                                      | design 156                            |
 | Cloudflare      | The read API's limiter, `READ_API_LIMITER` (namespace `1001`, design 346 PR 4). Before PR 4 deploys, check in the dashboard whether the account is billed for rate-limiting bindings; if it is, add the cost to this row and to the usage notifications. A namespace id is unique across the account: check that no other Worker on it uses `1001`. | design 346, design 130 §Cost controls |
+| Cloudflare      | The app's limiter, `API_LIMITER` (namespace `1002`, design 420): 600 requests a minute a session. Before it deploys, check that no other Worker on the account uses `1002`, and that the row above's answer on billing still holds.                                                                                                                 | design 420                            |
 
 ### Cloudflare Workers spending limit
 
@@ -456,7 +460,7 @@ From the first deploy on, every merged security fix is deployed at once
   operator, so the first code is a deployment step, not a migration (a
   code in the repo would be a public way in). A code is `DIAL-` and two
   groups of four (design 225), so pick eight characters from
-  `INVITE_ALPHABET` (`src/lib/contracts/access.ts`), upper case, and
+  `inviteAlphabet` (`src/lib/contracts/access.ts`), upper case, and
   store them with both hyphens, as `normalizeInviteCode` writes a code:
   sign-up refuses any other shape. Run, once:
   `npx wrangler d1 execute dialed-core --remote --command "INSERT INTO invite_codes (id, code, label, max_uses, created_at) VALUES ('owner-seed', 'DIAL-XXXX-XXXX', 'owner', 1, unixepoch())"`.

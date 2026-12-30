@@ -1,31 +1,18 @@
 import { useRef } from "react";
 
 /**
- * Focus that goes back to the control a step was opened from, once the
- * step has closed (Accessibility Contract: a closed surface returns focus
- * to its trigger, never to `<body>`).
+ * Focus that goes back to the control a step was opened from, once the step
+ * closes (Accessibility Contract: never to `<body>`). `ref` goes on the
+ * trigger; whatever closes the step calls `restore()`. A trigger that is not
+ * on screen then takes focus when it mounts.
  *
- * `ref` goes on the trigger; `restore()` is called by whatever closes the
- * step. If the trigger is on screen, it takes focus there and then; if it
- * is not — the CSAM question's Cancel brings back a decision bar drawn
- * afresh — it takes focus the moment it mounts.
+ * **Focus follows the trigger across a remount.** A photo well's input is a
+ * new element once it fills, and again while it uploads. If the old one held
+ * focus as it left, its replacement takes it; if the runner had moved on,
+ * nothing is stolen back.
  *
- * **Focus follows the trigger across a remount.** The control that opened
- * a step is often not one node for long: a photo well's input is a
- * different element once the well turns from empty to filled, and again
- * while its photo uploads — each a commit or an upload after the step
- * closed. An element that leaves the page while it holds focus drops it on
- * `<body>`; here, its replacement takes it instead. One that had lost
- * focus by then — the runner has moved on — takes nothing, so nothing is
- * ever stolen back.
- *
- * Nothing on first paint: arriving on a screen moves nothing.
- *
- * A plain callback, re-made every render, rather than a memoised one: React
- * then hands it the element on every commit, detaching first, so "did the
- * element hold focus as it went?" is asked at the one moment it can be —
- * while the element is still in the page — and asking it again of an
- * element that stayed is harmless.
+ * Deliberately not memoised: React then calls `ref` on every commit, detaching
+ * first, while the old element is still in the page and can be asked.
  */
 export function useReturnFocus(): {
   ref: (node: HTMLElement | null) => void;

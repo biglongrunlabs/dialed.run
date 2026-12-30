@@ -12,7 +12,7 @@ import {
 } from "../../db/schema-core";
 import { coreDb, primaryCoreDb } from "../../env";
 import {
-  CORRECTION_FIELD_NOT_ON_PIECE,
+  correctionFieldNotOnPiece,
   correctionFieldsFor,
   type CorrectionField,
 } from "../../lib/contracts/product-corrections";
@@ -27,6 +27,7 @@ import { newUlid } from "../../lib/ids";
 import { nowSeconds } from "../../lib/now";
 import { orSqlNull } from "../../lib/sql/sql-null";
 import { guarded, runGuarded } from "../../lib/sql/batch-guard";
+import { viewerZone } from "../notifications";
 import { keyRow, keyedTarget } from "../ops/create-keys";
 import { isWithinRateLimit } from "../ops/limits";
 import { deniedLinksOf } from "../safety/rules";
@@ -36,9 +37,6 @@ import {
   productFactColumns,
 } from "./correction-values";
 
-/**
- * What the runner says is wrong, and the note they add.
- */
 interface CorrectionSaid {
   field: CorrectionField;
   value: string;
@@ -61,8 +59,8 @@ export class FieldNotOnPieceError extends Error {
   readonly issues: FieldRefusalOnTheWire["issues"];
 
   constructor() {
-    super(CORRECTION_FIELD_NOT_ON_PIECE);
-    this.issues = [{ path: ["field"], message: CORRECTION_FIELD_NOT_ON_PIECE }];
+    super(correctionFieldNotOnPiece());
+    this.issues = [{ path: ["field"], message: correctionFieldNotOnPiece() }];
   }
 }
 
@@ -200,6 +198,11 @@ export interface CorrectionContext {
   productName: string;
   current: Partial<Record<CorrectionField, string>>;
   waiting: WaitingCorrection[];
+  /**
+   * The runner's home zone, which the day they sent a correction is dated
+   * in (R-96 (3), #1618). Read only when one is waiting.
+   */
+  homeZone: string | undefined;
 }
 
 export async function correctionContext(
@@ -233,19 +236,24 @@ export async function correctionContext(
   const [row] = product;
   if (row === undefined) throw new NotFoundError("Product not found.");
   const { link: pasted, ...facts } = currentValues(row);
+  const [link, viewer] = await Promise.all([
+    linkAsShown(db, pasted),
+    waiting.length === 0 ? undefined : viewerZone(db, userId),
+  ]);
   return {
     brandName: row.brandName,
     productName: row.name,
-    current: { ...facts, ...(await linkAsShown(db, pasted)) },
+    current: { ...facts, ...link },
     waiting,
+    homeZone: viewer?.homeZone,
   };
 }
 
 /**
  * SA-L02: the sheet quotes a shared product's link as the garment page
  * shows it, by its domain, and not at all when the denylist denies it.
- * The link is the first one any runner pasted, so its path and query are
- * theirs. The Desk's queue reads `currentValues` whole.
+ * The link is one some runner pasted, so its path and query are theirs.
+ * The Desk's queue reads `currentValues` whole.
  */
 async function linkAsShown(
   db: ReturnType<typeof coreDb>,

@@ -30,7 +30,11 @@ import type { PrimaryCoreDb } from "../../../env";
 import { eq, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
-import { stravaConnections, stravaRevocations } from "../../../db/schema-core";
+import {
+  accountDeletions,
+  stravaConnections,
+  stravaRevocations,
+} from "../../../db/schema-core";
 import type { CoreDb } from "../core-db";
 import { newUlid } from "../../../lib/ids";
 import { stravaOriginSchema } from "../../../lib/strava-origin";
@@ -104,9 +108,6 @@ export function readStateCookie(value: string | undefined): {
  */
 const STATE_COOKIE_MAX_AGE_S = 600;
 
-/**
-T1, Strava's settings: where the Connect button is.
-*/
 const STRAVA_SETTINGS_PAGE = "/runs/strava";
 
 /**
@@ -168,17 +169,12 @@ export function stravaAuthorizeUrl(
 }
 
 /**
- * The official Connect with Strava button's destination (STR-7, round 26
- * #21): *"The button is the link."* A link cannot mint a nonce, so it
- * points here, and this answers with the nonce in a cookie and a 302 to
- * Strava's `/oauth/authorize`.
+ * Where the Connect with Strava button points (STR-7). A link cannot mint a
+ * nonce, so this answers with one in a cookie and a 302 to Strava.
  *
- * Signed out, the runner goes to log in; with no credentials configured,
- * back to T1, which draws no connect button in that case — so neither is
- * a dead end, and neither mints a nonce for a flow that cannot finish.
- *
- * `from` is the link's `?from=`, unparsed: an origin rides the cookie
- * beside the nonce (`readStateCookie`), and anything else is dropped.
+ * Signed out goes to log in, and no credentials goes back to T1; neither
+ * mints a nonce for a flow that cannot finish. `from` is the link's
+ * unparsed `?from=`: anything but a known origin is dropped.
  */
 export function stravaConnectRedirect(request: {
   userId: string | undefined;
@@ -232,11 +228,6 @@ export async function getStravaConnection(
   );
 }
 
-/**
- * Whether this runner is connected, and nothing else — the read-only
- * account page's Strava row (round 30 #4a), which has no use for the
- * token. One primary-key seek.
- */
 export async function isStravaConnected(
   // `hasRowWhere`'s wider handle, so the account module's spelling fits.
   db: Parameters<typeof hasRowWhere>[0],
@@ -250,11 +241,6 @@ export async function isStravaConnected(
   );
 }
 
-/**
- * What T1 and T3a draw: whether this runner is connected. Round 55 · 238
- * draws no "last run seen" (owner, 2026-11-13): its only trace was the
- * newest reminder's time, which says nothing the bell does not.
- */
 export async function stravaStatusOf(
   db: CoreDb,
   userId: string,
@@ -265,10 +251,6 @@ export async function stravaStatusOf(
     : { connected: true, connectedAt: row.connectedAt };
 }
 
-/**
- * T1 or T3: whether this runner is connected, and if so the connection
- * as T3 shows it, for its Disconnect to hold to.
- */
 export type StravaStatus =
   | { readonly connected: false }
   | ({ readonly connected: true } & ConnectionShown);
@@ -303,6 +285,11 @@ the token this exchange was handed, nor once one did while Strava was
 answering (#1834). That call takes the new grant with it, so nothing is
 written, and the runner can try again once it
 has landed.
+
+Nor does it connect an account set to be deleted, except to replace the
+token of the connection it has for the same athlete, which the account's
+disconnect then revokes. The grant Strava made is otherwise owed a revoke,
+unless a connection holds its athlete.
 */
 export async function completeStravaConnect(
   db: PrimaryCoreDb,
@@ -335,17 +322,28 @@ export async function completeStravaConnect(
   const itsRevoke = sql`select 1 from ${stravaRevocations} where ${stravaRevocations.refreshToken} = ${tokens.refreshToken}`;
   const notRevokedSince = wasOwed ? sql`exists (${itsRevoke})` : sql`1`;
   const noRevokeOnItsWay = sql`not exists (${itsRevoke} and ${stravaRevocations.claimedAt} > ${leaseStart}) and ${notRevokedSince}`;
+  const notLeaving = sql`not exists (select 1 from ${accountDeletions} where ${accountDeletions.userId} = ${userId})`;
+  const itsOwnAthlete = sql`exists (select 1 from ${stravaConnections} where ${stravaConnections.userId} = ${userId} and ${stravaConnections.athleteId} = ${tokens.athleteId})`;
   const row = { userId, ...connection };
   const connect = db
     .insert(stravaConnections)
-    .select(rowWhere(stravaConnections, row, noRevokeOnItsWay))
+    .select(
+      rowWhere(
+        stravaConnections,
+        row,
+        sql`${noRevokeOnItsWay} and (${notLeaving} or ${itsOwnAthlete})`,
+      ),
+    )
     .onConflictDoUpdate({
       target: stravaConnections.userId,
       set: connection,
     });
+  // separate-writes -- the write after this runs only when this one wrote
+  // nothing. A stop between them leaves the new grant unrecorded, as a stop
+  // right after the exchange does
   const made = await runGuarded(db, [
     revocationOf(db, newUlid(), connection.connectedAt, anotherAthletes),
-    ...guarded(db, connect, "revoke-on-its-way"),
+    ...guarded(db, connect, "connect"),
     // A reconnect cancels a revocation still owed for the same grant, in
     // the same batch: Strava may hand back the refresh token it issued
     // before, and a stale `strava_revocations` row would then revoke the
@@ -356,17 +354,34 @@ export async function completeStravaConnect(
       .delete(stravaRevocations)
       .where(eq(stravaRevocations.refreshToken, tokens.refreshToken)),
   ]);
+  if (!wasOwed && !made.ok) {
+    // The exchange made a grant this batch did not keep. It is owed a revoke
+    // here, and the daily digest dispatches it, unless one is owed already
+    // or a connection holds the athlete: a revoke would end that one too. A
+    // token that was owed one before the exchange has it still, or is dead.
+    const itsAthletes = sql`select 1 from ${stravaConnections} where ${stravaConnections.athleteId} = ${tokens.athleteId}`;
+    const owed = {
+      id: newUlid(),
+      createdAt: connection.connectedAt,
+      refreshToken: tokens.refreshToken,
+    };
+    await db
+      .insert(stravaRevocations)
+      .select(
+        rowWhere(
+          stravaRevocations,
+          owed,
+          sql`not exists (${itsRevoke}) and not exists (${itsAthletes})`,
+        ),
+      );
+  }
   return { ok: made.ok };
 }
 
 /**
- * Strava's refusal when the app is at its athlete capacity (STR-6): the
- * friends stage runs at the self-serve cap of ten, and the eleventh
- * friend's token exchange is refused with **403** and the message "Limit
- * of connected athletes exceeded".
- *
- * Both halves are keyed on, so a 403 for any other reason stays a generic
- * failure rather than telling a runner the app is full when it is not.
+ * Strava's refusal when the app is at its athlete cap (STR-6): **403** with
+ * "Limit of connected athletes exceeded". Both are checked, so a 403 for any
+ * other reason never tells a runner the app is full.
  */
 export function isCapacityRefusal(error: unknown): boolean {
   return (
@@ -452,10 +467,6 @@ const NOT_CONNECTED = {
   full: false,
 } as const;
 
-/**
- * Counts one exchange for the runner, before it is made, and hands back
- * its receipt while it is within `STRAVA_EXCHANGES_PER_HOUR`.
- */
 function countExchange(
   db: CoreDb,
   userId: string,
@@ -470,23 +481,13 @@ function countExchange(
 }
 
 /**
- * Disconnect locally, then hand the upstream revoke to the queue.
+ * Disconnect locally, then hand the upstream revoke to the queue: a failing
+ * Strava must never block the runner's own action (law 5). The revoke is
+ * owed as a `strava_revocations` row in the delete's batch (law 8c), with
+ * the refresh token; the queue message is only a fast path to it.
  *
- * The local delete is what the user asked for and it happens immediately —
- * law 5, a failing upstream must never block the user's own action. The
- * revoke is owed to another system, so its intent is a row
- * (`strava_revocations`) written in the same batch as the delete (law 8c),
- * and the queue message is only a fast path to it.
- *
- * **The row carries the refresh token** (STR-2). It used to copy the
- * access token, which Strava kills six hours after issue — so a
- * revocation drained any later than that was refused, retried and
- * re-dispatched every day, forever, while the grant stayed live.
- *
- * **Silent: no email.** This is the account deletion's disconnect (the
- * request and the purge), and a runner leaving gets the deletion's own
- * mail, not a Strava one. The runner's own disconnect is
- * `disconnectStravaAndTell`.
+ * **Silent: no email.** This is the account deletion's disconnect, which
+ * sends its own mail. The runner's own is `disconnectStravaAndTell`.
  */
 export async function disconnectStrava(
   db: PrimaryCoreDb,
@@ -498,18 +499,14 @@ export async function disconnectStrava(
 }
 
 /**
- * The runner's own disconnect, from T1 (legal-readiness C3): everything
- * `disconnectStrava` does, and the same "Strava disconnected" email a
- * disconnect from Strava's side sends, owed in the same batch as the
- * delete (a write plus the mail recording it), keyed by this moment.
+ * The runner's own disconnect, from T3: `disconnectStrava`, held to the
+ * connection the page showed, plus the "Strava disconnected" email, owed in
+ * the delete's batch.
  *
- * **Exactly one email, from either side.** Our revoke makes Strava send
- * a deauthorization event for this grant, and `deauthorizeAthlete` finds
- * its grant by the connection row — which this batch has deleted — so it
- * stops before owing anything. A second press finds no row either.
- *
- * `owe` is the queue entry's outbox seam, as the consumer's is: `ops`
- * imports this module, so this module cannot import `ops`.
+ * **Exactly one email, from either side.** Our revoke makes Strava send a
+ * deauthorization event for this grant, but `deauthorizeAthlete` finds its
+ * grant by the connection row, which this batch has deleted, so it stops
+ * before owing anything. A second press finds no row either.
  */
 export async function disconnectStravaAndTell(
   db: PrimaryCoreDb,
@@ -575,10 +572,9 @@ async function disconnect(
 }
 
 /**
- * The revoke's fast path, after the batch that wrote its row. If it fails
- * the row stays, and the daily digest re-dispatches it
- * (`redispatchStrandedRevocations`), so this is an optimisation, not the
- * guarantee. No queue is a configuration, not a failure.
+ * The revoke's fast path, after the batch that wrote its row. If the send
+ * fails the row stays, and the daily digest re-dispatches it
+ * (`redispatchStrandedRevocations`).
  */
 async function dispatchRevocation(
   queue: RevokeQueueProducer | undefined,
@@ -597,13 +593,10 @@ async function dispatchRevocation(
 }
 
 /**
- * Disconnecting a runner's Strava as part of another write (#1497): an
- * age closure revokes the grant in its own batch. `writes`, on the
- * primary this read was on, go in that batch, unheld, so a connection gone since this read revokes nothing
- * and refuses nothing; `afterwards` is the revoke's fast path, for once
- * the batch has landed. A runner with no connection at the read gets
- * the revocation and the delete, for a connection made since, and no
- * `afterwards`.
+ * Disconnecting a runner's Strava inside another write's batch, an age
+ * closure's (#1497). `writes` go in that batch, unheld, so a connection gone
+ * since the read refuses nothing. `afterwards` is the revoke's fast path,
+ * for once the batch has landed; absent when the read found no connection.
  */
 export interface StravaDisconnection {
   readonly writes: () => BatchItem<"sqlite">[];

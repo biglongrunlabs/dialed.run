@@ -20,9 +20,11 @@ extension XCUIApplication {
     throw ScreenCheckError.neverSettled
   }
 
-  /// What a screen scrolls: the first list or scroll view under its root.
+  /// What a screen scrolls: the first list or scroll view under its root, or
+  /// under the brand's sheet while one is open over it.
   func scroller(of screen: String) -> XCUIElement? {
-    let root = descendants(matching: .any)["screen.\(screen)"].firstMatch
+    let sheet = descendants(matching: .any)["sheet"].firstMatch
+    let root = sheet.exists ? sheet : descendants(matching: .any)["screen.\(screen)"].firstMatch
     let types: [XCUIElement.ElementType] = [.collectionView, .table, .scrollView]
     if types.contains(root.elementType) {
       return root
@@ -31,11 +33,26 @@ extension XCUIApplication {
   }
 
   /// Visits a settled screen one viewport at a time, from where it is to its
-  /// end, and puts it back. Lazy rows exist only while they are on screen.
-  func eachViewport(of screen: String, _ visit: (ScreenElement) throws -> Void) throws {
+  /// end, and puts it back. Lazy rows exist only while they are on screen. With
+  /// a sheet open it is the sheet that is scrolled: the page under it is out of
+  /// reach, and has states of its own. `fromTheTop` first goes up to what is
+  /// above, for a page that a test has scrolled.
+  func eachViewport(
+    of screen: String, fromTheTop: Bool = false, _ visit: (ScreenElement) throws -> Void
+  ) throws {
     var view = try settled()
+    let scroller = scroller(of: screen)
+    var above = 0
+    // Only while something is above. A sheet pulled down at its top would close.
+    while fromTheTop, let scroller, above < 40, view.top.hasSomethingAbove {
+      scroller.drag(from: 0.2, to: 0.8)
+      let next = try settled()
+      guard next != view else { break }
+      above += 1
+      view = next
+    }
     try visit(view)
-    guard let scroller = scroller(of: screen) else { return }
+    guard let scroller else { return }
     var drags = 0
     while drags < 40 {
       scroller.drag(from: 0.8, to: 0.2)
@@ -48,10 +65,33 @@ extension XCUIApplication {
       try visit(view)
     }
     guard drags < 40 else { throw ScreenCheckError.endless(screen) }
-    for _ in 0 ..< drags {
+    for _ in 0 ..< max(0, drags - above) {
       scroller.drag(from: 0.2, to: 0.8)
     }
     _ = try settled()
+  }
+
+  /// Drags the sheet that is open to full height, or back to half.
+  func dragTheSheet(toFull isUp: Bool) throws {
+    let isThere = { (root: ScreenElement) in
+      root.top.id == "sheet" && TargetWalk.isAtHalfHeight(root.top, in: root) != isUp
+    }
+    guard try !isThere(settled()) else { return }
+    let sheet = descendants(matching: .any)["sheet"].firstMatch
+    // Between the grabber and what the sheet holds.
+    let top = sheet.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: 12))
+    top.press(
+      forDuration: 0.05, thenDragTo: top.withOffset(CGVector(dx: 0, dy: isUp ? -400 : 360)),
+      withVelocity: .default, thenHoldForDuration: 0.1
+    )
+    guard try isThere(settled()) else { throw ScreenCheckError.sheetStayed }
+  }
+}
+
+private extension ScreenElement {
+  /// Whether the middle of a control or a text is over this one's top edge.
+  var hasSomethingAbove: Bool {
+    all.dropFirst().contains { !$0.frame.isEmpty && !$0.label.isEmpty && $0.frame.midY < frame.minY }
   }
 }
 
@@ -65,15 +105,37 @@ private extension XCUIElement {
   }
 }
 
+@MainActor
+extension AppPage {
+  /// Scrolls the sheet up to its Close, as a runner does who has scrolled past
+  /// it. Not once it is in view: a sheet pulled down at its top would close.
+  func scrollBackToClose() {
+    let sheet = app.descendants(matching: .any)["sheet"].firstMatch
+    for _ in 0 ..< 6 where pressableClose == nil {
+      sheet.drag(from: 0.4, to: 0.8)
+    }
+  }
+
+  /// Scrolls by a thumb's width, as a runner may before a press. What is
+  /// pressed next has moved since the page last changed for any other reason.
+  func scrollALittle() {
+    app.drag(from: 0.56, to: 0.5)
+  }
+}
+
 enum ScreenCheckError: Error, CustomStringConvertible {
   case neverSettled
   case endless(String)
+  case sheetStayed
+  case rowStayed
   case wrongAppearance(String)
 
   var description: String {
     switch self {
     case .neverSettled: "the screen never settled: a keyboard, an activity indicator or something moving is still there"
     case let .wrongAppearance(asked): "the run asked for \(asked), and the screen was never drawn in it"
+    case .sheetStayed: "the sheet did not go to the height it was dragged to"
+    case .rowStayed: "a row that was scrolled sideways did not go back"
     case let .endless(screen): "\(screen) still scrolls after 40 viewports; check it with less data"
     }
   }

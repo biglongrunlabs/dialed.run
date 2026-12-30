@@ -3,15 +3,13 @@ import { z } from "zod";
 import { EMAIL_MAX_LENGTH, textUpTo } from "../sized";
 
 /**
- * Au7's prefilled email, carried beside the URL rather than in it.
+ * Log-in's prefilled email, carried beside the URL rather than in it: a
+ * query string would put the address in the request log and the browser's
+ * history. Session storage is per tab, gone when the tab closes, and never
+ * sent anywhere.
  *
- * The board's *"email prefilled"* was built as `?email=` first, which put
- * the address in the Workers request log and the browser's history. Session
- * storage is per tab, gone when the tab closes, and never sent anywhere —
- * which is exactly the lifetime of "you were signed out a moment ago".
- *
- * Both halves live here, so the key is written once: the session-expiry
- * carry (`ui/session-lapse`) writes it, and log-in's field
+ * A lapsed session (`ui/session-lapse`) and a confirm link's landing
+ * (`account/verification`) write it; log-in's field
  * (`modules/auth/carried-email`) reads it.
  */
 export const CARRIED_EMAIL_KEY = "dialed.carried-email";
@@ -19,11 +17,9 @@ export const CARRIED_EMAIL_KEY = "dialed.carried-email";
 const emailSchema = textUpTo(EMAIL_MAX_LENGTH).check(z.email());
 
 /**
- * Keep the address for log-in, or keep nothing — never a throw. Storage can
- * be absent or refuse access (a private window, blocked site data), and the
- * carry goes on without it: the runner types the address instead. Without
- * an address to keep, an older one is cleared rather than left to prefill a
- * different runner's log-in.
+ * Never throws: storage can be absent or refused, and the runner then types
+ * the address. With no address, an older one is cleared, so it cannot
+ * prefill a different runner's log-in.
  */
 export function writeCarriedEmail(email: string | undefined): void {
   try {
@@ -37,10 +33,6 @@ export function writeCarriedEmail(email: string | undefined): void {
   }
 }
 
-/**
- * The carried email, or nothing — never a throw. What is in storage is
- * `unknown` until parsed like any other input.
- */
 export function readCarriedEmail(): string | undefined {
   let stored: unknown;
   try {

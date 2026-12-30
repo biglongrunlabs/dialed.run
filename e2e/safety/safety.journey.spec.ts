@@ -21,20 +21,24 @@
  * its runner signing in again sees the drawn notice over the form, not a
  * failure band.
  */
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 
 import { user } from "../../src/db/schema-auth";
 import { newUlid } from "../../src/lib/ids";
 import { outfitEntries, runs, userProfiles } from "../../src/db/schema-core";
 import { accountEmail, storageStateFor } from "../support/accounts";
+import { clearRunner } from "../support/clear-runner";
 import { expect, hydrated, scene, test } from "../support/demo";
 import { withLocalDb } from "../support/local-db";
+import { userIdOf } from "../conformance/logging-fixtures";
+import { removeRunnerRows } from "./moderation-support";
 import { nowSeconds } from "../../src/lib/now";
 
 test.use({ storageState: storageStateFor("safety") });
 
 test("report a runner, block them, and take the block back", async ({
   page,
+  afterwards,
 }, testInfo) => {
   // Paced for recording, the journey and its closing sign-in run past the
   // default 30s.
@@ -47,6 +51,22 @@ test("report a runner, block them, and take the block back", async ({
   const reportedRunId = newUlid();
   const reportedEntryId = newUlid();
   const startedAt = nowSeconds() - 3 * 3600;
+  const reporterId = await userIdOf("safety");
+  afterwards(async () => {
+    // What was reported waits on Review for a person (design 238), so it
+    // goes with the stranger who posted it.
+    await clearRunner(strangerId);
+    await removeRunnerRows([strangerId]);
+    await clearRunner(reporterId);
+    // Reopened: the walk closes this account (SAF-4), which hides its kits
+    // and its pieces from the Desk of every spec after it.
+    await withLocalDb(({ core }) =>
+      core
+        .update(userProfiles)
+        .set({ bannedAt: sql`NULL`, banReason: sql`NULL` })
+        .where(eq(userProfiles.userId, reporterId)),
+    );
+  });
 
   // One stranger with one public entry. Scoped to ids generated here —
   // never a bare delete of these tables.
@@ -261,14 +281,10 @@ test("report a runner, block them, and take the block back", async ({
   // leaves it (the moderation demo drives that screen), then sign in again.
   const email = accountEmail("safety");
   await withLocalDb(async ({ core }) => {
-    const [me] = await core
-      .select({ id: user.id })
-      .from(user)
-      .where(eq(user.email, email));
     await core
       .update(userProfiles)
       .set({ bannedAt: nowSeconds(), banReason: "Spam accounts" })
-      .where(eq(userProfiles.userId, me?.id ?? ""));
+      .where(eq(userProfiles.userId, reporterId));
   });
   await page.context().clearCookies();
   await page.goto("/auth/login");

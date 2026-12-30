@@ -60,6 +60,7 @@ function notification(
     linkId?: string;
     linkHandle?: string;
     isGroup?: boolean;
+    runId?: string;
   } = {},
 ) {
   const isRead = overrides.read ?? false;
@@ -70,6 +71,7 @@ function notification(
     linkId: overrides.linkId ?? NOTHING,
     linkHandle: overrides.linkHandle ?? NOTHING,
     isGroup: overrides.isGroup ?? false,
+    runId: overrides.runId ?? NOTHING,
     read: isRead,
     createdAt: 1_755_000_000,
     markable: overrides.markable ?? !isRead,
@@ -548,6 +550,24 @@ describe("NotificationList · where a row goes (R48·129f, R48·131c)", () => {
     expect(
       screen.getByText("We fixed the weight on AFO Middle Layer. Thanks."),
     ).toHaveClass("text-body", "font-normal");
+  });
+
+  it("opens the run a kit reminder names, and is plain once it is deleted (#2303)", async () => {
+    await renderWithRouter(
+      <NotificationList
+        viewer={OWED}
+        notifications={[
+          notification({ id: "01A", body: "Still here.", runId: "01RUN" }),
+          notification({ id: "01B", body: "Deleted." }),
+        ]}
+        markAllRead={nothing}
+      />,
+    );
+
+    const link = screen.getByRole("link", { name: /Still here\./u });
+    expect(link).toHaveAttribute("href", "/runs/01RUN");
+    expect(link).toHaveClass("target");
+    expect(screen.queryByRole("link", { name: /Deleted\./u })).toBeNull();
   });
 
   it("opens the upload for a run that landed on Strava", async () => {

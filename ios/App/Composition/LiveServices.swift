@@ -2,6 +2,8 @@ import DialedAPI
 import DialedDebugHooks
 import DialedDomain
 import DialedMedia
+import DialedOutbox
+import DialedPlatform
 import Foundation
 
 /// The server's part, over the real API: what each screen asks for, as one
@@ -37,18 +39,68 @@ struct LiveServices: AppServices {
     try await client.closet()
   }
 
+  func feed(after cursor: String?) async throws -> FeedPage {
+    try await client.feed(after: cursor)
+  }
+
+  func entry(_ id: String) async throws -> Entry {
+    try await client.entry(id)
+  }
+
+  func feedPlace() async throws -> FeedPlace {
+    try await client.feedPlace()
+  }
+
+  func wornNow(at spot: Spot) async throws -> WornNow? {
+    try await client.wornNow(at: spot)
+  }
+
+  func savedWornNow() async throws -> WornNow? {
+    try await client.savedWornNow()
+  }
+
   func units() async throws -> Units {
     try await client.units()
+  }
+
+  func piece(_ id: String) async throws -> PieceDetail {
+    try await client.piece(id)
+  }
+
+  func startLinkRead(_ link: String) async throws -> LinkRead {
+    try await client.startLinkRead(link)
+  }
+
+  func linkRead(_ id: String) async throws -> LinkRead {
+    try await client.linkRead(id)
+  }
+
+  func addPiece(_ piece: NewPiece, key: String) async throws -> String {
+    try await client.addPiece(piece, key: key)
+  }
+
+  func call(_ ask: CallAsk) async throws -> CallAnswer {
+    try await client.call(ask)
+  }
+
+  func send(_ photo: BlurredPhoto, to target: PhotoTarget, key: String) async throws {
+    switch target {
+    case let .piece(id): try await client.addPhoto(photo, toPiece: id, key: key)
+    case let .kit(id): try await client.addPhoto(photo, toKit: id, key: key)
+    }
+  }
+
+  func removePhoto(ofPiece id: String, version: String) async throws {
+    try await client.removePhoto(ofPiece: id, version: version)
   }
 
   func bytes(of address: PhotoAddress) async throws -> Data {
     switch address {
     case let .piece(id, size, version):
       try await client.closetPhoto(
-        of: id, PhotoSize(rawValue: size.rawValue) ?? .card, version: version
+        of: id, DialedAPI.PhotoSize(rawValue: size.rawValue) ?? .card, version: version
       )
-    // No screen shows a kit's photo yet, and the client cannot ask for one.
-    case .kit: throw APIFailure.unreadable(status: 404)
+    case let .kit(id, photo): try await client.kitPhoto(photo, of: id)
     }
   }
 }

@@ -15,9 +15,6 @@ import { textUpTo } from "../../../lib/sized";
 export const CALL_DAYS = ["today", "tomorrow"] as const;
 export type CallDay = (typeof CALL_DAYS)[number];
 
-/**
-The length of a clock time, "06:15".
-*/
 const CLOCK_LENGTH = 5;
 
 /**
@@ -34,6 +31,6 @@ export type CallTime = z.infer<typeof callTimeSchema>;
 export const callAskSchema = z.object({
   day: z.enum(CALL_DAYS).optional().catch(undefined),
   at: callTimeSchema.optional().catch(undefined),
-  effort: effortSchema.optional().catch(undefined),
+  effort: effortSchema().optional().catch(undefined),
 });
 export type CallTabAsk = z.infer<typeof callAskSchema>;

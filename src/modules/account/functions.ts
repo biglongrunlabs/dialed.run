@@ -78,13 +78,12 @@ import {
   leavingSearch,
 } from "./route-decisions";
 import { acceptTerms, termsPromptView } from "./terms/terms-acceptance";
-import { handleGate, ownAddressView } from "./ops";
+import { handleGate, ownAddressView, usernameOf } from "./ops";
 import { ownTheme, setOwnTheme } from "./theme";
 import {
   claimUsername,
   keepPlaceholder,
   renameNoticeOf,
-  usernameOf,
 } from "./handles/username";
 import {
   confirmEmail,
@@ -97,10 +96,6 @@ function db() {
   return coreDb();
 }
 
-/**
- * O0 and Settings › Username: claim a handle, or hear it is taken and what
- * is free instead.
- */
 export const claimUsernameFn = createServerFn({ method: "POST" })
   .validator((data: unknown) => claimUsernamePress().parse(data))
   .handler(async ({ data }) => {
@@ -115,17 +110,12 @@ export const claimUsernameFn = createServerFn({ method: "POST" })
     );
   });
 
-/**
- * The signed-in runner's handle, or nothing before O0 — for the settings
- * row and Settings › Username.
- */
 export const usernameQuery = createServerFn({ method: "GET" }).handler(
   async () => ({ username: await usernameOf(db(), await requireUserId()) }),
 );
 
 /**
- * O0's "USERNAME CHANGED BY A MODERATOR" (ACC-12; round 27 #16): what
- * was taken, what stands in for it, and why — or nothing, which is O0.
+ * O0's re-pick after a moderator's rename. No notice is O0's first pick.
  */
 export const renameNoticeQuery = createServerFn({ method: "GET" }).handler(
   async () => {
@@ -150,17 +140,16 @@ export const keepPlaceholderFn = createServerFn({ method: "POST" })
   });
 
 /**
- * Whether the root route should send this visitor to O0 before anything
- * else — see `handleGate` for the three answers.
+ * Where the root route must send this visitor before any page: see
+ * `HandleGate` for the answers.
  */
 export const handleGateQuery = createServerFn({ method: "GET" }).handler(
   async () => handleGate(db(), await optionalUserId()),
 );
 
 /**
- * The account's settings pages (ACC-7, ACC-8, ACC-11): the account, the
- * handle and the email switches. Before the terms: Settings › Account is
- * where a runner who will not accept them deletes their account.
+ * Before the terms: Settings › Account is where a runner who will not
+ * accept them deletes their account.
  */
 export const accountPageQuery = createServerFn({ method: "GET" }).handler(
   async () => accountPage(db(), await requireUserIdBeforeTerms()),
@@ -175,10 +164,8 @@ export const optionalAccountQuery = createServerFn({ method: "GET" }).handler(
 );
 
 /**
- * The signed-in runner's address and whether it is confirmed, for the
- * screens that wait on it (seam 7): the nag band on Feed and You, and the
- * address the confirm sheet names on Feed, D and H. One read of the
- * `user` row — none of them asks whether there is a password.
+ * The signed-in runner's address and whether it is confirmed, without the
+ * read of whether there is a password.
  */
 export const ownAccountQuery = createServerFn({ method: "GET" }).handler(
   async () => ownAddressView(db(), await requireUserId()),
@@ -206,9 +193,8 @@ export const resendConfirmationFn = createServerFn({ method: "POST" })
   );
 
 /**
- * The confirm link's landing, as it opens: what the link would do, or why
- * it can't. GET, and it claims nothing (D-64: opening a link changes
- * nothing); the landing's loader calls it.
+ * The confirm link's landing, as it opens. GET, and it claims nothing
+ * (D-64: opening a link changes nothing).
  */
 export const readEmailLinkFn = createServerFn({ method: "GET" })
   .validator((data: unknown) => confirmInput.parse(data))
@@ -225,9 +211,8 @@ export const readDeletionLinkFn = createServerFn({ method: "GET" })
   .handler(async ({ data }) => readDeletionLanding(db(), data.token));
 
 /**
- * "Delete my account" on that page: spend the link and schedule the
- * purge a week on. POST because it changes state; on the primary, whose
- * reads authorise the write. No session, as above.
+ * "Delete my account" on that page. On the primary, whose reads authorise
+ * the write. No session, as above.
  */
 export const confirmDeletionLinkFn = createServerFn({ method: "POST" })
   .validator((data: unknown) => confirmInput.parse(data))
@@ -235,10 +220,6 @@ export const confirmDeletionLinkFn = createServerFn({ method: "POST" })
     confirmDeletionLink(primaryCoreDb(), data.token, deletionEffectsFromEnv()),
   );
 
-/**
- * The landing's one button: spend the link, and say which landing to
- * show. POST because it changes state.
- */
 export const confirmEmailFn = createServerFn({ method: "POST" })
   .validator((data: unknown) => confirmInput.parse(data))
   .handler(async ({ data }) =>
@@ -276,17 +257,16 @@ export const requestEmailChangeFn = createServerFn({ method: "POST" })
   );
 
 /**
- * Turnstile's public site key for Au2 and Au5's widget, or nothing when
- * the deployment has none (the widget then renders nothing).
+ * Turnstile's public site key, or nothing when the deployment has none (the
+ * widget then renders nothing).
  */
 export const turnstileSiteKeyQuery = createServerFn({ method: "GET" }).handler(
   () => ({ siteKey: turnstileSiteKey() }),
 );
 
 /**
- * Whether Au2's request is placed in a state sign-up is closed in (round
- * 39 #69): read on load through the one gate, so the page says so before
- * the form. The server's refusal still decides at submit.
+ * Read on load, so Au2 says sign-up is closed in this place before the form
+ * is filled. The server's refusal still decides at submit.
  */
 export const signUpPlaceQuery = createServerFn({ method: "GET" }).handler(
   () => ({ isFromBlockedRegion: isFromBlockedRegion(getRequest()) }),
@@ -336,9 +316,6 @@ export const confirmAccessFn = createServerFn({ method: "POST" })
     }),
   );
 
-/**
-Desk D7 · Access: requests and codes, for an operator only.
-*/
 export const accessDeskQuery = createServerFn({ method: "GET" })
   .validator((data: unknown) => deskAccessSearch.parse(data ?? {}))
   .handler(async ({ data }) => {
@@ -346,9 +323,6 @@ export const accessDeskQuery = createServerFn({ method: "GET" })
     return accessDesk(db(), data.after);
   });
 
-/**
-D7's New code.
-*/
 export const createInviteCodeFn = createServerFn({ method: "POST" })
   .validator((data: unknown) => newInviteInput.parse(data))
   .handler(async ({ data }) =>
@@ -360,9 +334,6 @@ export const createInviteCodeFn = createServerFn({ method: "POST" })
     }),
   );
 
-/**
-D7's Send invite, on a request.
-*/
 export const inviteFromRequestFn = createServerFn({ method: "POST" })
   .validator((data: unknown) => shownRequestInput.parse(data))
   .handler(async ({ data }) =>
@@ -381,9 +352,6 @@ export const inviteFromRequestFn = createServerFn({ method: "POST" })
     ),
   );
 
-/**
-D7's Decline, on a request.
-*/
 export const declineRequestFn = createServerFn({ method: "POST" })
   .validator((data: unknown) => shownRequestInput.parse(data))
   .handler(async ({ data }) => {
@@ -392,8 +360,8 @@ export const declineRequestFn = createServerFn({ method: "POST" })
   });
 
 /**
-D7's Revoke, on a code: the revision it wrote, which Undo carries (#1380).
-*/
+ * Answers the revision it wrote, which Undo carries.
+ */
 export const revokeInviteCodeFn = createServerFn({ method: "POST" })
   .validator((data: unknown) => codeRevisionInput.parse(data))
   .handler(async ({ data }) => {
@@ -412,17 +380,13 @@ const legalPageQuery = createServerFn({ method: "GET" })
   );
 
 /**
- * `/open-source` (plan C9): the licence groups, the third-party notices,
- * and the bell for a signed-in reader. No session needed, as for the
- * legal texts.
+ * No session needed, as for the legal texts; a signed-in reader gets the
+ * bell.
  */
 const openSourcePageQuery = createServerFn({ method: "GET" }).handler(
   async () => openSourcePage(db(), await optionalUserId()),
 );
 
-/**
-Revoke's undo.
-*/
 export const restoreInviteCodeFn = createServerFn({ method: "POST" })
   .validator((data: unknown) => codeRevisionInput.parse(data))
   .handler(async ({ data }) => {
@@ -470,8 +434,8 @@ export const requestDeletionFn = createServerFn({ method: "POST" })
   );
 
 /**
- * "Keep your account?" · Keep my account (ACC-9): the one server function
- * a runner inside their deletion's week may call.
+ * "Keep my account". `requireUserId` refuses a runner inside their
+ * deletion's week, so this asks `requireUserIdWhileLeaving`.
  */
 export const keepAccountFn = createServerFn({ method: "POST" })
   .validator((data: unknown) => keepMyAccountInput.parse(data))
@@ -483,25 +447,17 @@ export const keepAccountFn = createServerFn({ method: "POST" })
     ),
   );
 
-/**
- * What `/account/leaving` shows this visitor: a signed-in runner's
- * pending deletion, or the date a request just answered.
- */
 export const leavingQuery = createServerFn({ method: "GET" })
   .validator((data: unknown) => leavingSearch.parse(data))
   .handler(async ({ data }) => leavingView(db(), await optionalUserId(), data));
 
-/**
- * What `/account/terms` shows this visitor (ACC-6): the prompt, for a
- * signed-in runner behind on the terms.
- */
 const termsPromptQuery = createServerFn({ method: "GET" }).handler(async () =>
   termsPromptView(db(), await optionalUserId()),
 );
 
 /**
- * The terms prompt's Accept (ACC-6): the one write a runner behind on the
- * terms may make, so it is gated by everything but the terms.
+ * The terms prompt's Accept, gated by everything but the terms, which this
+ * runner is behind on.
  */
 export const acceptTermsFn = createServerFn({ method: "POST" })
   .validator((data: unknown) => acceptTermsInput.parse(data))
@@ -510,8 +466,8 @@ export const acceptTermsFn = createServerFn({ method: "POST" })
   );
 
 /**
- * `/how-it-works` (#523): a page of fixed words, so all it reads is the
- * bell for a signed-in reader. No session needed, as for the legal texts.
+ * `/how-it-works`: fixed words, so all it reads is a signed-in reader's
+ * bell.
  */
 const howItWorksPageQuery = createServerFn({ method: "GET" }).handler(
   async () => ({
@@ -519,16 +475,10 @@ const howItWorksPageQuery = createServerFn({ method: "GET" }).handler(
   }),
 );
 
-/**
-`/how-it-works`' loader.
-*/
 export async function howItWorksPageLoader() {
   return howItWorksPageQuery();
 }
 
-/**
-`/open-source`'s loader.
-*/
 export async function openSourcePageLoader() {
   return openSourcePageQuery();
 }
@@ -546,17 +496,20 @@ export async function legalPageLoader(slug: LegalSlug) {
  * `/account/terms`' loader (ACC-6): the prompt's view, or home for anyone
  * with nothing to accept.
  */
-export async function termsPromptLoader() {
+export async function termsPromptLoader({
+  parentMatchPromise,
+}: {
+  parentMatchPromise: Promise<unknown>;
+}) {
   const view = await termsPromptQuery();
-  homeIfNothingToSay(view);
+  await homeIfNothingToSay(view, parentMatchPromise);
   return view;
 }
 
 /**
- * The theme for the root's answer (design 185): the runner's, or the
- * system for nobody (R48·133, "signed out: always system"). Not gated on
- * the terms or on leaving, because the root asks it for every page such a
- * runner can still reach, and how the page looks refuses nobody.
+ * The theme for the root's answer; the system for nobody. Not gated on the
+ * terms or on leaving: the root asks it for every page such a runner can
+ * still reach.
  */
 export const ownThemeQuery = createServerFn({ method: "GET" }).handler(
   async () => ownTheme(db(), await optionalUserId()),

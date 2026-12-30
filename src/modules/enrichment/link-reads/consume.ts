@@ -6,7 +6,7 @@ import { validExtracted } from "../../../lib/contracts";
 import { nowSeconds } from "../../../lib/now";
 import { firstRowWhere } from "../../../lib/sql/keyed-read";
 import type { ReceiptFor } from "../../ops/limits";
-import { beforeStored } from "../bounds";
+import { beforeStored, ProxyBusyError } from "../bounds";
 import type { EnrichmentDeps } from "../deps";
 import { fetchProductPage } from "../fetch-page";
 import { isHomeLanding } from "../home-landing";
@@ -16,7 +16,12 @@ import type { ReadLinkJob } from "../queue-messages";
 import { requestFirstRead } from "../request";
 import { putPage, readSnapshot, readSnapshotKey } from "../snapshot";
 import type { ModelTurn } from "../model/counted";
-import { claimModelTurn, claimPageFetch, claimProxyFor } from "../spend-limit";
+import {
+  claimModelTurn,
+  claimPageFetch,
+  claimProxyFor,
+  forgetProductProxyCall,
+} from "../spend-limit";
 import { matchPage } from "../../products/matching";
 import { applyIfOwed, decisionIdOf, matchedProductOf } from "./attach";
 import { isWithinDeadline } from "./state";
@@ -61,9 +66,14 @@ interface Page {
  * **A read that ends with nothing for the product a save named hands it
  * on** (`ownReadOwed`, #2278): one that failed, or landed late.
  *
- * Errors are the product job's: a page that refuses or a model with no
- * readable answer fails the read (`failed`, one try); anything else is
- * thrown for the queue's retries (law 3).
+ * A page that refuses, a fetch that throws or a model with no readable
+ * answer fails the read (`failed`, one try). Anything else is thrown for
+ * the queue's retries (law 3), a page that could not be stored included.
+ *
+ * **A proxy with no room is put off, not failed** (`ProxyBusyError`,
+ * #1431): nothing re-drives a failed read, so it stays `pending`, with its
+ * proxy call given back, for the hourly sweep. A product a save named
+ * waits with it, rather than asking the busy proxy again at once.
  */
 export async function processReadJob(
   deps: EnrichmentDeps,
@@ -101,6 +111,10 @@ export async function processReadJob(
   } catch (error) {
     if (!isTerminalFailure(error)) throw error;
     deps.captureException(error, { surface: "link-read", readId: row.id });
+    if (error instanceof ProxyBusyError) {
+      await forgetProductProxyCall(deps.db, row.id);
+      return;
+    }
     await markReadFailed(deps, row.id);
   }
 }
@@ -127,21 +141,30 @@ async function pageFor(
     }
   }
   const receipt = await claimPageFetch(deps.db);
-  return receipt === undefined
-    ? "deferred"
-    : beforeStored(() => fetchAndStore(deps, receipt, row));
+  return receipt === undefined ? "deferred" : fetchAndStore(deps, receipt, row);
 }
 
+/**
+ * The fetch, then the landing's check and the page's storage. **Only the
+ * fetch is the page's failure** (`beforeStored`): it fails the read. What
+ * follows it is ours, so a database or a bucket that fails there is thrown
+ * as itself and the queue retries the job (law 3, #1458). The product job
+ * fails the try there, because its sweep re-drives a failed product;
+ * nothing re-drives a failed read. The cost is a fetch a retry, each
+ * counted against the hour's.
+ */
 async function fetchAndStore(
   deps: EnrichmentDeps,
   receipt: ReceiptFor<"page-fetch">,
   row: ReadRow,
 ): Promise<Page | "miss"> {
-  const page = await fetchProductPage(row.url, receipt, {
-    fetchImpl: deps.fetchImpl,
-    proxyApiKey: deps.proxyApiKey,
-    claimProxy: () => claimProxyFor(deps.db, row.id),
-  });
+  const page = await beforeStored(() =>
+    fetchProductPage(row.url, receipt, {
+      fetchImpl: deps.fetchImpl,
+      proxyApiKey: deps.proxyApiKey,
+      claimProxy: () => claimProxyFor(deps.db, row.id),
+    }),
+  );
   // Denied first, so a denied landing is recorded wherever it lands.
   if (
     (await deps.isLandingDenied(row.url, page.finalUrl)) ||
@@ -151,8 +174,6 @@ async function fetchAndStore(
   const key = await putPage(readSnapshotKey(row.id, Date.now()), page.html);
   await deps.db
     .update(linkReads)
-    // Where it landed, with the page, so a try that reads it back knows
-    // whether it was the brand's (design 364 §4).
     .set({ snapshotR2Key: key, landedUrl: page.finalUrl })
     .where(and(eq(linkReads.id, row.id), eq(linkReads.status, "pending")));
   return {
@@ -194,6 +215,8 @@ async function finishRead(
         })
       : undefined;
   const finished = markDone(deps.db, row.id, page, { ...result, rung });
+  // separate-writes -- a stop between leaves the read `done`: the redelivery
+  // finds it so and applies it, or hands the product on
   const [rows] =
     matched === undefined
       ? [await finished]
@@ -267,7 +290,6 @@ function markDone(
       status: "done",
       extracted: JSON.stringify(validExtracted(extracted)),
       snapshotR2Key: page.key,
-      // With its own page's landing, as the page's key is.
       landedUrl: page.landed,
       rung,
       tries: sql`NULL`,
@@ -313,6 +335,8 @@ export async function markReadFailed(
   deps: Pick<EnrichmentDeps, "db" | "captureException">,
   readId: string,
 ): Promise<void> {
+  // separate-writes -- a stop between leaves the read `failed` with its product
+  // named: the redelivery finds it so and hands the product on
   const [failed] = await deps.db
     .update(linkReads)
     .set({

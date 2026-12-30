@@ -22,20 +22,21 @@
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 
-import { runs } from "../../../db/schema-core";
+import { outfitEntries, runs } from "../../../db/schema-core";
 import { coreDb } from "../../../env";
+import type { Audience } from "../../../lib/contracts";
 import { ulidSchema } from "../../../lib/ids";
 import { pinPrimary } from "../../../lib/sql/d1-session";
+import { selectOwnedRow } from "../../../lib/sql/owned";
 import { runsWithEntry } from "../../runs/awaiting";
-import { type Conditions, observationsForRuns } from "../conditions";
+import { captureException } from "../../ops/sentry";
+import { type Conditions, conditionsOrNone } from "../conditions";
+import { defaultAudienceFor } from "../entries";
 import { pickerGroups } from "./picker";
 import type { PickerGroup } from "./picker";
 import { nearestPriorEntry } from "./prefill";
 import type { PrefillCandidate } from "./prefill";
 
-/**
-Both reads take the run and nothing else.
-*/
 export const attachRunInput = z.object({ runId: ulidSchema });
 
 export interface AttachContext {
@@ -82,20 +83,25 @@ async function ownRun(userId: string, runId: string) {
  */
 async function conditionsOf(
   run: NonNullable<Awaited<ReturnType<typeof ownRun>>>,
+  report: typeof captureException,
 ): Promise<Conditions | undefined> {
   pinPrimary("weather");
-  const observations = await observationsForRuns([run]);
+  const observations = await conditionsOrNone(
+    [run],
+    { runId: run.id, surface: "attach-conditions" },
+    report,
+  );
   return observations.get(run.id);
 }
 
 /**
- * Both reads start here: the runner's own run, if it is theirs, and its
- * conditions. Nothing for a run that is not this runner's, or not there at
- * all — the two are indistinguishable on purpose (see `ownRun`).
+ * The runner's own run and its conditions, or nothing when the run is not
+ * theirs or not there (see `ownRun`).
  */
 export async function ownRunConditions(
   userId: string,
   runId: string,
+  report: typeof captureException = captureException,
 ): Promise<
   | {
       run: NonNullable<Awaited<ReturnType<typeof ownRun>>>;
@@ -106,7 +112,7 @@ export async function ownRunConditions(
   const run = await ownRun(userId, runId);
   return run === undefined
     ? undefined
-    : { run, conditions: await conditionsOf(run) };
+    : { run, conditions: await conditionsOf(run, report) };
 }
 
 export async function attachContext(
@@ -123,6 +129,23 @@ export async function attachContext(
     isWeatherPending:
       found.conditions === undefined && found.run.weatherStatus === "pending",
   };
+}
+
+/**
+ * Who sees the kit on a run: the audience of the entry it has, or what a
+ * new one would start at, which is the runner's default. Apart from
+ * `attachContext`, since only the app's picker asks it.
+ */
+export async function kitAudience(
+  userId: string,
+  { entryId }: Pick<AttachContext, "entryId">,
+): Promise<Audience> {
+  const database = coreDb();
+  const entry =
+    entryId === undefined
+      ? undefined
+      : await selectOwnedRow(database, outfitEntries, { id: entryId, userId });
+  return entry?.audience ?? defaultAudienceFor(database, userId);
 }
 
 /**

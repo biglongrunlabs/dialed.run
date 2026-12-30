@@ -4,12 +4,9 @@ import type { RunRemoval } from "../run-removals";
 import { ContentRemoved } from "../../notices/components/NoticeBand";
 
 /**
- * Where the Desk took something off a runner's run (round 27 #20, R-140):
- * one band per removal, newest first — "PHOTO REMOVED" where a photo was,
- * "REMOVED FROM THE FEED" in place of the entry — each saying why, or that
- * it answered a copyright notice. Only the run's author is handed any.
- *
- * Nothing renders for a run nothing was taken off.
+ * Where the Desk took something off a runner's run (R-140): one band per
+ * removal, newest first, each saying why. Only the run's author is handed
+ * any.
  */
 export function RunRemovals({
   removals,

@@ -72,6 +72,7 @@ const NOTHING = z.null().parse(JSON.parse("null"));
 it into a fixture object from tripping no-unsafe-assignment.
 */
 const ANY_STRING: unknown = expect.any(String);
+const ANY_NUMBER: unknown = expect.any(Number);
 
 beforeEach(async () => {
   await db.batch([
@@ -128,7 +129,7 @@ function byId(a: string, b: string) {
 /**
  * Forces `mintInviteCode`'s next code, by controlling the bytes its default
  * `crypto.getRandomValues` source hands back — every byte becomes `byte`,
- * so the code is `INVITE_ALPHABET[byte % 32]` four times over.
+ * so the code is `inviteAlphabet()[byte % 32]` four times over.
  */
 function forceCode(byte: number) {
   return vi
@@ -449,6 +450,7 @@ describe("Desk D7", () => {
         createdAt: 200,
         revokedAt: 250,
         revision: 3,
+        uses: 0,
         usedBy: [],
       },
       {
@@ -459,11 +461,31 @@ describe("Desk D7", () => {
         createdAt: 100,
         revokedAt: undefined,
         revision: 0,
+        uses: ANY_NUMBER,
         // The handle once picked, the email before O0, and nothing for a
         // claim whose account never came.
         usedBy: ["@maya_runs", "b@x.test"],
       },
     ]);
+  });
+
+  it("still counts a use whose account was deleted since, and names nobody for it", async () => {
+    const id = await seedCode("DIAL-GONE", { createdAt: 300 });
+    await db.insert(inviteRedemptions).values({
+      codeId: id,
+      userId: newUlid(),
+      email: "deleted:someone",
+      redeemedAt: 1,
+      heldUntil: 1,
+      confirmedAt: 2,
+    });
+
+    const { codes } = await accessDesk(db);
+
+    expect(codes.find((code) => code.id === id)).toMatchObject({
+      uses: 1,
+      usedBy: [],
+    });
   });
 
   it("lists at most the limit, keeping the newest codes and the oldest requests", () => {

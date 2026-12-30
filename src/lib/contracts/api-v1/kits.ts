@@ -87,7 +87,7 @@ function conditionsSchema() {
     windKph,
     condition,
     source: z.enum(CONDITIONS_SOURCES),
-    sky: manualSkySchema.optional(),
+    sky: manualSkySchema().optional(),
     span: z.strictObject({
       minTempC: celsius(),
       maxTempC: celsius(),
@@ -123,8 +123,9 @@ function optionSchema() {
 
 /**
  * What the runner can put on a run. `kitId` is the kit the run already
- * has, which an attach never replaces; `weatherPending`, that its weather
- * is on its way and the suggestion with it.
+ * has, which an attach never replaces; `visibility`, who sees that kit, or
+ * who would see one attached now; `weatherPending`, that its weather is on
+ * its way and the suggestion with it.
  */
 function kitOptionsSchema(conditions: ConditionsSchema) {
   const group = z.strictObject({
@@ -138,6 +139,7 @@ function kitOptionsSchema(conditions: ConditionsSchema) {
     conditions: conditions.optional(),
     weatherPending: z.boolean(),
     kitId: apiIdSchema().optional(),
+    visibility: z.enum(kitVisibilities),
     groups: listUpTo(group, uiGroups.length),
   });
 }
@@ -188,7 +190,7 @@ function kitCardShape(conditions: ConditionsSchema) {
     device: textUpTo(LABEL_MAX).optional(),
     conditions: conditions.optional(),
     verdict: verdictSchema().optional(),
-    tags: listUpTo(entryTagSchema, entryTagSchema.options.length),
+    tags: listUpTo(entryTagSchema(), entryTagSchema().options.length),
     photos: listUpTo(photo, LISTED_MAX),
     usefulCount: countSchema(),
     markedUseful: z.boolean(),
@@ -199,7 +201,8 @@ function kitCardShape(conditions: ConditionsSchema) {
 /**
  * A kit as this runner may see it. `effort`, `revision` and each piece's
  * `flag` are its own runner's alone, and left out for anyone else.
- * `revision` is what a verdict sends back as the state it saw.
+ * `revision` is what a verdict or a change of pieces sends back as the
+ * state it saw.
  */
 function kitSchema(conditions: ConditionsSchema) {
   const piece = z.strictObject({
@@ -208,12 +211,12 @@ function kitSchema(conditions: ConditionsSchema) {
     category: z.enum(garmentCategories),
     layer: z.enum(garmentLayers).optional(),
     kind: textUpTo(LABEL_MAX).optional(),
-    flag: itemFlagSchema.optional(),
+    flag: itemFlagSchema().optional(),
     url: textUpTo(LINK_MAX).optional(),
   });
   const effort = z.strictObject({
-    chosen: effortSchema.optional(),
-    watchRpe: rpeSchema.optional(),
+    chosen: effortSchema().optional(),
+    watchRpe: rpeSchema().optional(),
   });
   return z.strictObject({
     ...kitCardShape(conditions),
@@ -225,9 +228,8 @@ function kitSchema(conditions: ConditionsSchema) {
 }
 
 /**
- * A page of the Following feed, newest first: `next` is the following
- * page's cursor, absent on the last. `following` is how many runners the
- * viewer follows, which tells an empty feed from one with nobody in it.
+ * A page of the Following feed, newest first; no `next` on the last.
+ * `following` tells an empty feed from one with nobody in it.
  */
 function feedSchema(conditions: ConditionsSchema) {
   const card = z.strictObject({
@@ -260,9 +262,6 @@ export function dataOf<Data extends z.ZodType>(data: Data) {
   return z.strictObject({ data });
 }
 
-/**
-The answers that hold a run's conditions, over one schema of them.
-*/
 export function kitSchemas(names: ApiSchemaNames = apiSchemaNames()) {
   const conditions = named(names, "RunConditions", conditionsSchema());
   // No `kit` when no kit of the runner's is near.
@@ -300,18 +299,29 @@ export function runRemovalsQueryShape() {
 }
 
 /**
-`POST /v1/kits`' body: the run, and what was worn on it.
+A kit's audience is the runner's default when `visibility` is left out.
 */
 export function newKitBodySchema() {
   return z.strictObject({
     runId: apiIdSchema(),
     pieceIds: listUpTo(apiIdSchema(), KIT_MAX),
+    visibility: z.enum(kitVisibilities).optional(),
   });
 }
 
 /**
-The kit an attach made or a verdict was saved on.
-*/
+ * The kit as it is to be, whole: a piece left out comes off, and
+ * `visibility` stays as it is when left out. `revision` is the kit's as the
+ * app read it.
+ */
+export function kitPiecesBodySchema() {
+  return z.strictObject({
+    pieceIds: listUpTo(apiIdSchema(), KIT_MAX).min(1),
+    visibility: z.enum(kitVisibilities).optional(),
+    revision: seenRevisionSchema,
+  });
+}
+
 export function kitIdSchema() {
   return dataOf(z.strictObject({ id: apiIdSchema() }));
 }
@@ -325,14 +335,14 @@ export function kitIdSchema() {
 export function verdictBodySchema() {
   const flag = z.strictObject({
     pieceId: apiIdSchema(),
-    flag: itemFlagSchema.optional(),
+    flag: itemFlagSchema().optional(),
   });
   return z.strictObject({
     verdict: verdictSchema(),
     visibility: z.enum(kitVisibilities),
-    tags: listUpTo(entryTagSchema, entryTagSchema.options.length),
+    tags: listUpTo(entryTagSchema(), entryTagSchema().options.length),
     flags: listUpTo(flag, KIT_MAX),
-    effort: effortSchema.optional(),
+    effort: effortSchema().optional(),
     revision: seenRevisionSchema,
   });
 }
@@ -344,9 +354,6 @@ export function bandQueryShape() {
   return { bandFloorC: celsiusQuery() };
 }
 
-/**
-A band, and a kit to leave out of its own history.
-*/
 export function bandHistoryQueryShape() {
   return { ...bandQueryShape(), excludeKitId: apiIdSchema().optional() };
 }
@@ -365,10 +372,10 @@ export function kitSignalsSchema() {
     colder: count,
     warmer: count,
   });
-  const used = z.strictObject({ tag: entryTagSchema, uses: count });
+  const used = z.strictObject({ tag: entryTagSchema(), uses: count });
   const signals = z.strictObject({
     pieces: listUpTo(piece, KIT_MAX),
-    tags: listUpTo(used, entryTagSchema.options.length),
+    tags: listUpTo(used, entryTagSchema().options.length),
   });
   return dataOf(signals);
 }

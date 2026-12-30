@@ -26,7 +26,7 @@ type CoreDb = DrizzleD1Database<Record<string, unknown>>;
  * twice is writing it once (law 1).
  *
  * Every write of `outfit_entries.audience` or `verdict` puts this in its
- * batch (`test/architecture/run-conditions-writers.test.ts`): a stale
+ * batch (`test/architecture/run-conditions-writers.node.test.ts`): a stale
  * `entry_shared` of 0 would leave a shared kit out of the consensus with
  * nothing to tell.
  */

@@ -27,14 +27,9 @@ import {
 import { searchBrandsFn } from "../../modules/products/functions";
 import { photoBlurStep } from "../../modules/safety/blur/components/PhotoBlur";
 
-/**
- * One draft, opened (Design 390.4): F filled from its link; "Add to
- * closet" adds it and takes it off the list, and "Remove draft" under it
- * takes it off with nothing added (392).
- */
 export const Route = createFileRoute("/closet/drafts/$draftId")({
-  loader: async ({ location, params }) => {
-    await requireSession(location);
+  beforeLoad: ({ location }) => requireSession(location),
+  loader: async ({ params }) => {
     const [draft, nearby, units, bell, zone] = await Promise.all([
       getDraftFn({ data: { draftId: params.draftId } }),
       closetNearbyFn(),

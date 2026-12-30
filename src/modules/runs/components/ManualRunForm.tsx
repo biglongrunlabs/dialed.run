@@ -4,7 +4,7 @@ import type { z } from "zod";
 
 import type { DistanceUnit, effortSchema } from "../../../lib/contracts";
 import { effortWords } from "../../../lib/contracts/runs";
-import { metresPer, UNIT_NAMES } from "../../../lib/contracts/measures";
+import { metresPer, unitNames } from "../../../lib/contracts/measures";
 import { isOneOf } from "../../../lib/narrow";
 import {
   FlowStep,
@@ -23,7 +23,7 @@ import {
 } from "../../../ui";
 import { manualRunInput } from "../inputs";
 
-type Effort = z.infer<typeof effortSchema>;
+type Effort = z.infer<ReturnType<typeof effortSchema>>;
 
 const EFFORTS: readonly Effort[] = ["easy", "steady", "workout", "race"];
 
@@ -42,23 +42,14 @@ function toEpochSeconds(localDateTime: string): number {
 }
 
 /**
- * Keyed by *schema field*, labelled in *input units*, and the two differ on
- * purpose.
+ * The labels are keyed by *schema field* and worded in *input units*. The
+ * schema holds seconds and metres; the inputs take minutes and the runner's
+ * own distance unit, and `toSeconds`/`toMetres` convert on submit.
  *
- * The contract stores SI — `durationS` is seconds, `distanceM` is metres —
- * because that is what makes pace arithmetic and the future unit
- * preference (R-6) a display concern rather than a storage one. Nobody
- * types seconds into a form, so the inputs take minutes and the runner's
- * own distance unit (R2-RUNS-06: miles for a runner who reads miles
- * everywhere else), and `toSeconds`/`toMetres` convert on submit.
- *
- * The keys cannot be renamed to match the labels: `useFormSubmit` looks a
- * field up by `name` to focus it and reads `fieldErrors[name]`, so the DOM
- * name has to be the schema key or a server-side error lands on nothing.
- *
- * The consequence to watch is that **the schema's error messages are
- * phrased in the input's units** — `durationS` says "How many minutes did
- * it take?" — because the schema's message is what the user reads.
+ * Don't rename the keys to match the labels: `useFormSubmit` finds a field
+ * and its error by `name`, so the DOM name has to be the schema's key. The
+ * schema's error messages are what the user reads, so they are worded in
+ * the input's units ("How many minutes did it take?").
  */
 const DISTANCE_LABELS: Readonly<Record<DistanceUnit, string>> = {
   km: "Distance (km)",
@@ -78,7 +69,7 @@ function labelsFor(unit: DistanceUnit) {
     durationS: "Minutes",
     distanceM: {
       shown: DISTANCE_LABELS[unit],
-      said: `Distance in ${UNIT_NAMES.distance[unit]}`,
+      said: `Distance in ${unitNames().distance[unit]}`,
     },
   };
 }
@@ -92,13 +83,10 @@ function toMetres(distance: string, unit: DistanceUnit): number {
 }
 
 /**
- * The server functions, handed in rather than imported.
- *
- * `../functions` pulls TanStack Start's virtual server entry, and a file
- * that reaches it cannot be imported by any test — in either vitest
- * project, because the constraint is the import graph and not the runtime.
- * So the route wires them and this renders. Each prop's shape is the
- * server function's own, so the route passes them with no wrapper.
+ * The server functions, handed in rather than imported: `../functions`
+ * pulls TanStack Start's virtual server entry, so no test can import a file
+ * that reaches it. Each prop's shape is the server function's own, so the
+ * route passes them with no wrapper.
  */
 export interface ManualRunFormProps {
   submitRun: (input: {
@@ -143,11 +131,9 @@ export function ManualRunForm({
     carry: "run",
     schema: manualRunInput(),
     action: async (values) => submitRun({ data: values }),
-    // Equivalent mutant on the sentence, and a finding rather than a gap:
-    // `onSuccess` navigates to the new run, which unmounts the live region
-    // in the same commit that fills it. Nothing can observe the
-    // announcement, and a screen reader very likely cannot either.
-    // Recorded as R-44.
+    // `useFormSubmit` fills the live region, waits a beat, then runs
+    // `onSuccess`, which navigates away and unmounts it. A test that reads
+    // the status inside that beat could kill this mutant.
     // Stryker disable next-line StringLiteral
     successMessage: "Run logged.",
     labels,
@@ -284,10 +270,7 @@ export function ManualRunForm({
             id="effort"
             value={effort}
             onChange={(event) => {
-              // `isEffort` alone: "" is not an effort, so it falls to the
-              // same "" the explicit check used to produce — and the
-              // fallback becomes the reachable path for "Not set" rather
-              // than a branch nothing can take.
+              // "" ("Not set") is not an effort, so it falls to the same "".
               const { value } = event.target;
               setEffort(isEffort(value) ? value : "");
             }}
@@ -295,7 +278,7 @@ export function ManualRunForm({
             <option value="">Not set</option>
             {EFFORTS.map((value) => (
               <option key={value} value={value}>
-                {effortWords[value]}
+                {effortWords()[value]}
               </option>
             ))}
           </Select>

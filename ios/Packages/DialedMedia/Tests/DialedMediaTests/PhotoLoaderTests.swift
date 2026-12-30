@@ -125,8 +125,8 @@ final class PhotoLoaderTests {
     #expect(try await loader().photo(address) == Data("first".utf8))
   }
 
-  @Test(arguments: [(403, PhotoFailure.unavailable), (404, .missing), (410, .missing)])
-  func `a refusal drops the copy at once`(status: Int, shown: PhotoFailure) async throws {
+  @Test(arguments: [(403, DialedMedia.PhotoFailure.unavailable), (404, .missing), (410, .missing)])
+  func `a refusal drops the copy at once`(status: Int, shown: DialedMedia.PhotoFailure) async throws {
     let loader = loader()
     for failure in try [refusal(status), .unreadable(status: status)] {
       source.answer(.success(Data("first".utf8)))
@@ -145,7 +145,7 @@ final class PhotoLoaderTests {
     source.answer(.failure(failure))
     #expect(try await loader.photo(Self.kit, again: true) == Data("first".utf8))
     clock.move(by: 3600)
-    await #expect(throws: PhotoFailure.unavailable) { try await loader.photo(Self.kit) }
+    await #expect(throws: DialedMedia.PhotoFailure.unavailable) { try await loader.photo(Self.kit) }
   }
 
   @Test func `a cancelled load says so`() async {

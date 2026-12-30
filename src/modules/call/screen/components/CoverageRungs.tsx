@@ -3,20 +3,15 @@ import type { JSX } from "react";
 import { counted } from "../../../../lib/counted";
 import { Bracketed, Mono, Spoken, WeatherAttribution } from "../../../../ui";
 import type { CoverageRung } from "../view";
+import { words } from "../../evidence";
 import { ListCaption } from "./ListCaption";
-import { SCREEN_WORDS } from "../words";
 
 /**
- * YOUR COVERAGE on the Call tab (Round 69, 363.5): K's ladder, rungs
- * only. One rung per band in the runner's range, gaps included, coldest
- * first: the band, then its verdicts, bracketed ("[3 VERDICTS]"), or
- * NONE YET in the muted ink. No meter, strip, legend or count in all:
- * C0b's card carries the count toward the Call.
+ * YOUR COVERAGE on the Call tab: one rung per band in the runner's range, gaps
+ * included, coldest first.
  *
- * Under C0b's card below the threshold, and under the Call above it
- * (C0a). The bands are read from the provider's observations, so the
- * credit sits directly under the last rung, at TYPE.small (D-144; Design
- * 429). With no band, nothing.
+ * The bands are read from the provider's observations, so the credit sits
+ * directly under the last rung (D-144).
  */
 export function CoverageRungs({
   rungs,
@@ -24,7 +19,7 @@ export function CoverageRungs({
   if (rungs.length === 0) return undefined;
   return (
     <section data-part="coverage" className="flex flex-col">
-      <ListCaption>{SCREEN_WORDS.coverage}</ListCaption>
+      <ListCaption>{words.coverage.text}</ListCaption>
       <ul role="list" className="m-0 flex list-none flex-col p-0">
         {rungs.map((rung) => (
           <Rung key={rung.bandFloorC} rung={rung} />
@@ -45,7 +40,7 @@ function Rung({ rung }: Readonly<{ rung: CoverageRung }>): JSX.Element {
       </span>
       {rung.verdicts === 0 ? (
         <Mono step="xs" className="text-muted">
-          {SCREEN_WORDS.noneYet}
+          {words.noneYet.text}
         </Mono>
       ) : (
         <Bracketed step="xs">

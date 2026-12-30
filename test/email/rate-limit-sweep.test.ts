@@ -7,7 +7,7 @@ import { rateLimits } from "../../src/db/schema-core";
 import { env } from "../../src/env";
 import { newUlid } from "../../src/lib/ids";
 import { nowSeconds } from "../../src/lib/now";
-import { SIGN_IN_WINDOW_S } from "../../src/lib/contracts/access";
+import { signInWindowS } from "../../src/lib/contracts/access";
 import type { RateLimitKind } from "../../src/lib/contracts/rate-limits";
 import {
   claimEmailSend,
@@ -184,7 +184,7 @@ describe("the sweep works a large table down in batches", () => {
     // Two passes delete these, and a third finds none.
     await Promise.all([1, 2].map(() => aCount(NOW - 3 * DAY)));
     await Promise.all(
-      [1, 2, 3].map(() => aCountOf("sign-in", NOW - 3 * SIGN_IN_WINDOW_S)),
+      [1, 2, 3].map(() => aCountOf("sign-in", NOW - 3 * signInWindowS())),
     );
 
     const tally = await queriesDuring(() => sweepRateLimits(db, NOW, 1, 4));
@@ -204,7 +204,7 @@ describe("the sweep works a large table down in batches", () => {
 
 describe("sign-in's and Resend's counts go soon after their window", () => {
   it("deletes a sign-in count once its window and the margin are past", async () => {
-    const cutoff = NOW - SIGN_IN_WINDOW_S - SHORT_KEPT_S;
+    const cutoff = NOW - signInWindowS() - SHORT_KEPT_S;
     const past = await aCountOf("sign-in", cutoff - 1);
     const edge = await aCountOf("sign-in", cutoff);
 
@@ -248,7 +248,7 @@ describe("sign-in's and Resend's counts go soon after their window", () => {
           "sign-in",
           address,
           99,
-          NOW - SIGN_IN_WINDOW_S - SHORT_KEPT_S - 1,
+          NOW - signInWindowS() - SHORT_KEPT_S - 1,
         ),
       );
 

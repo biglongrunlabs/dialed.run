@@ -1,6 +1,6 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { outfitEntries, reports, reviewQueue } from "../../src/db/schema-core";
 import { env } from "../../src/env";
@@ -36,7 +36,7 @@ import {
   resetSafetyTables,
 } from "./helpers";
 import { REPORT_HIDES_FLOOR } from "../../src/modules/safety/limits/breakers";
-import { oweInCore } from "../queue-fakes";
+import { oweInCore, oweInCoreWhere } from "../queue-fakes";
 
 function core() {
   return drizzle(env.DIALED_CORE);
@@ -93,7 +93,7 @@ describe("reconciling reports that crossed the threshold and were never hidden",
     // The state a crash leaves: enough reporters, still public.
     expect(await statusOf(entryId)).toBe("ok");
 
-    const outcome = await reconcileUnhiddenReports(oweInCore, noPurge);
+    const outcome = await reconcileUnhiddenReports(oweInCoreWhere, noPurge);
 
     expect(outcome).toStrictEqual({ found: 1, hidden: 1 });
     expect(await statusOf(entryId)).toBe("hidden_pending_review");
@@ -105,7 +105,9 @@ describe("reconciling reports that crossed the threshold and were never hidden",
     await opened("reports", REPORT_HIDES_FLOOR, nowSeconds());
     const entryId = await reportedButNotHidden();
 
-    expect(await reconcileUnhiddenReports(oweInCore, noPurge)).toStrictEqual({
+    expect(
+      await reconcileUnhiddenReports(oweInCoreWhere, noPurge),
+    ).toStrictEqual({
       found: 1,
       hidden: 0,
     });
@@ -114,10 +116,49 @@ describe("reconciling reports that crossed the threshold and were never hidden",
     expect(queued.map((row) => row.subjectId)).toContain(entryId);
 
     // Its queue row is the marker: the next sweep finds nothing to do.
-    expect(await reconcileUnhiddenReports(oweInCore, noPurge)).toStrictEqual({
+    expect(
+      await reconcileUnhiddenReports(oweInCoreWhere, noPurge),
+    ).toStrictEqual({
       found: 0,
       hidden: 0,
     });
+  });
+
+  it("hides the subjects after one whose hide throws, and reports that one (#1337)", async () => {
+    const kits = [await reportedButNotHidden(), await reportedButNotHidden()];
+    // The one the sweep reaches first is refused: nothing is queued yet.
+    await core().run(
+      sql`CREATE TRIGGER refuse_first_review BEFORE INSERT ON review_queue WHEN NEW.subject_id = (SELECT min(subject_id) FROM reports) BEGIN SELECT RAISE(ABORT, 'review refused'); END`,
+    );
+    onTestFinished(async () => {
+      await core().run(sql`DROP TRIGGER IF EXISTS refuse_first_review`);
+    });
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {
+      // Sentry is disabled in tests and logs instead; read it here.
+    });
+    onTestFinished(() => {
+      logged.mockRestore();
+    });
+    const [refused = "", behind = ""] = kits.toSorted((a, b) =>
+      a.localeCompare(b),
+    );
+
+    const outcome = await reconcileUnhiddenReports(oweInCoreWhere, noPurge);
+
+    expect(outcome).toStrictEqual({ found: 2, hidden: 1 });
+    expect(await statusOf(refused)).toBe("ok");
+    expect(await statusOf(behind)).toBe("hidden_pending_review");
+    expect(logged.mock.calls).toStrictEqual([
+      [
+        "[sentry-disabled]",
+        {
+          surface: "report-reconcile",
+          subjectType: "entry",
+          subjectId: refused,
+        },
+        expect.any(Error),
+      ],
+    ]);
   });
 
   it("leaves a subject one report short alone", async () => {
@@ -141,7 +182,9 @@ describe("reconciling reports that crossed the threshold and were never hidden",
         });
     }
 
-    expect(await reconcileUnhiddenReports(oweInCore, noPurge)).toStrictEqual({
+    expect(
+      await reconcileUnhiddenReports(oweInCoreWhere, noPurge),
+    ).toStrictEqual({
       found: 0,
       hidden: 0,
     });
@@ -182,7 +225,7 @@ describe("reconciling reports that crossed the threshold and were never hidden",
       });
     }
 
-    const outcome = await reconcileUnhiddenReports(oweInCore, noPurge);
+    const outcome = await reconcileUnhiddenReports(oweInCoreWhere, noPurge);
     expect(outcome.hidden).toBe(0);
     expect(await statusOf(entryId)).toBe("ok");
   });
@@ -192,7 +235,7 @@ describe("reconciling reports that crossed the threshold and were never hidden",
     // subject keeps its row, so reconciliation passes over it — otherwise
     // the sweep would undo a person's decision every hour, forever.
     const entryId = await reportedButNotHidden();
-    await reconcileUnhiddenReports(oweInCore, noPurge);
+    await reconcileUnhiddenReports(oweInCoreWhere, noPurge);
     const [queued] = await pendingReviewQueue();
     if (!queued) throw new Error("nothing queued");
     await core()
@@ -204,7 +247,9 @@ describe("reconciling reports that crossed the threshold and were never hidden",
       .set({ moderationStatus: "ok" })
       .where(eq(outfitEntries.id, entryId));
 
-    expect(await reconcileUnhiddenReports(oweInCore, noPurge)).toStrictEqual({
+    expect(
+      await reconcileUnhiddenReports(oweInCoreWhere, noPurge),
+    ).toStrictEqual({
       found: 0,
       hidden: 0,
     });
@@ -215,9 +260,11 @@ describe("reconciling reports that crossed the threshold and were never hidden",
     // Law 1: crons re-fire. The second run must find nothing left to do
     // rather than queue the same subject again.
     await reportedButNotHidden();
-    const first = await reconcileUnhiddenReports(oweInCore, noPurge);
+    const first = await reconcileUnhiddenReports(oweInCoreWhere, noPurge);
     expect(first.hidden).toBe(1);
-    expect(await reconcileUnhiddenReports(oweInCore, noPurge)).toStrictEqual({
+    expect(
+      await reconcileUnhiddenReports(oweInCoreWhere, noPurge),
+    ).toStrictEqual({
       found: 0,
       hidden: 0,
     });
@@ -358,7 +405,7 @@ describe("review claims expire", () => {
 
   it("does not touch rows nobody has claimed", async () => {
     const entryId = await reportedButNotHidden();
-    await reconcileUnhiddenReports(oweInCore, noPurge);
+    await reconcileUnhiddenReports(oweInCoreWhere, noPurge);
     expect(
       await releaseStaleClaims(nowSeconds() + claimLeaseSeconds + 1),
     ).toStrictEqual({ released: 0 });

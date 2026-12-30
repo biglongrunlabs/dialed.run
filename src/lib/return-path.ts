@@ -1,8 +1,8 @@
 /**
  * A way back, carried in a URL: a path on this site, and never the auth
- * pages themselves. Log-in's `redirect` (`modules/auth/sign-in-search`)
- * and the terms prompt's `from` (`modules/account/route-decisions`, ACC-6)
- * both read one, so the rule lives here rather than in either module.
+ * pages themselves. Both `modules/auth` (log-in's `redirect`) and
+ * `modules/account` (`from` on the terms and leaving pages) read one, so the
+ * rule lives here rather than in either module.
  */
 import { z } from "zod";
 
@@ -19,18 +19,25 @@ import { textUpTo } from "./sized";
  * a parser would quietly rewrite is refused outright: control characters,
  * and slashes or backslashes spelled as escapes.
  */
-const ORIGIN = "https://dialed.invalid";
+function origin() {
+  return "https://dialed.invalid";
+}
 
 /**
  * Tab, newline and every other control character (Unicode's `Cc`: C0, DEL
  * and C1), all of which a URL parser strips, rejects or percent-encodes.
  */
-const CONTROL = /\p{Cc}/u;
+function control() {
+  return /\p{Cc}/u;
+}
 
 /**
-`%2F` and `%5C`: a slash or backslash the parser would decode into one.
-*/
-const ENCODED_SEPARATOR = /%(?:2f|5c)/iu;
+ * `%2F` and `%5C`: the URL parser leaves them encoded, and a later decode (a
+ * router's) would turn them into a slash or backslash.
+ */
+function encodedSeparator() {
+  return /%(?:2f|5c)/iu;
+}
 
 /**
  * An escape that could spell part of `auth`. A router decodes
@@ -38,12 +45,14 @@ const ENCODED_SEPARATOR = /%(?:2f|5c)/iu;
  * leaves it encoded, so the loop rule decodes before it looks. Every
  * letter of `auth`, in either case, is a two-decimal-digit escape
  * (`%41`–`%75`), so decimal digits are exactly what this needs; a slash
- * spelled `%2F` never gets here, refused as `ENCODED_SEPARATOR`.
+ * spelled `%2F` never gets here, refused as `encodedSeparator()`.
  */
-const ENCODED_BYTE = /%\d\d/gu;
+function encodedByte() {
+  return /%\d\d/gu;
+}
 
 function decodeLetters(pathname: string): string {
-  return pathname.replaceAll(ENCODED_BYTE, (escape) =>
+  return pathname.replaceAll(encodedByte(), (escape) =>
     String.fromCodePoint(Number.parseInt(escape.slice(1), 16)),
   );
 }
@@ -73,9 +82,9 @@ function isAuthPage(pathname: string): boolean {
  * (`//` with no host) is refused too, rather than thrown.
  */
 function resolveOnSite(path: string): string | undefined {
-  if (!URL.canParse(path, ORIGIN)) return undefined;
-  const url = new URL(path, ORIGIN);
-  return url.origin === ORIGIN &&
+  if (!URL.canParse(path, origin())) return undefined;
+  const url = new URL(path, origin());
+  return url.origin === origin() &&
     !url.pathname.startsWith("//") &&
     !isAuthPage(url.pathname)
     ? `${url.pathname}${url.search}`
@@ -97,49 +106,40 @@ export const MAX_RETURN_PATH = 2048;
  */
 const RESOLVED_PATH_MAX = 18_432;
 
-export const returnPathSchema = z
-  .string()
-  .max(MAX_RETURN_PATH)
-  .startsWith("/")
-  .refine((path) => !CONTROL.test(path) && !ENCODED_SEPARATOR.test(path))
-  // A refused path resolves to `undefined`, which the pipe turns away.
-  .transform(resolveOnSite)
-  .pipe(textUpTo(RESOLVED_PATH_MAX));
+export function returnPathSchema() {
+  return (
+    z
+      .string()
+      .max(MAX_RETURN_PATH)
+      .startsWith("/")
+      .refine((path) => !control().test(path) && !encodedSeparator().test(path))
+      // A refused path resolves to `undefined`, which the pipe turns away.
+      .transform(resolveOnSite)
+      .pipe(textUpTo(RESOLVED_PATH_MAX))
+  );
+}
 
 /**
- * Where a sign-in lands when no way back was carried, or the one carried
- * was refused: home, which sends a signed-in runner on to their feed.
- */
-export const DEFAULT_LANDING = "/";
-
-/**
- * The page a gate is turning someone away from, as log-in's way back:
- * path and search — never the origin, and never the hash, which no server
- * ever sees. `undefined` when that is not somewhere log-in may return to
- * (an auth page, say), so no gate ever writes one into a URL.
- *
- * Every redirect to log-in takes its `redirect` from here — the loader
- * gates (`modules/auth`'s `requireSession`, `modules/feed`'s
- * `requireSignedIn`) and the router's lapsed-session screen — so the rule
- * for "what counts as the current page" is written once.
+ * The page a gate is turning someone away from, as log-in's way back: path and
+ * search, never the origin or the hash. `undefined` when log-in may not return
+ * there (an auth page, say). Every redirect to log-in takes its `redirect`
+ * from here, so the rule is written once.
  */
 export function returnPathOf(
   location: Readonly<{ pathname: string; searchStr: string }>,
 ): string | undefined {
-  const parsed = returnPathSchema.safeParse(
+  const parsed = returnPathSchema().safeParse(
     `${location.pathname}${location.searchStr}`,
   );
   return parsed.success ? parsed.data : undefined;
 }
 
 /**
- * Where a sign-in goes, decided at the point of use: the carried way back
- * if it is still a path on this site outside the auth pages, and
- * otherwise `DEFAULT_LANDING`. Every way in calls it — password, Google —
- * however the value reached them, so a hostile `redirect` falls back to
- * home rather than leaving the site.
+ * The way back a sign-in carried, or `undefined` when it carried none or one
+ * it may not follow. Parsed again at the point of use, however the value got
+ * here, so a hostile `redirect` never leaves the site.
  */
-export function landingAfterSignIn(redirect: unknown): string {
-  const parsed = returnPathSchema.safeParse(redirect);
-  return parsed.success ? parsed.data : DEFAULT_LANDING;
+export function carriedWayBack(redirect: unknown): string | undefined {
+  const parsed = returnPathSchema().safeParse(redirect);
+  return parsed.success ? parsed.data : undefined;
 }

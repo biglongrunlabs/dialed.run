@@ -1,7 +1,6 @@
 /**
- * `account/data`: a runner's export requests and account deletion
- * (design 240). The export build and the purge reach it here, and the
- * Desk's server functions reach a closed account's deletion (design 289).
+ * `account/data`'s door: a runner's export requests, account deletion,
+ * account views, and the proof an account change asks for.
  */
 export {
   exportKeyFor,

@@ -1,17 +1,21 @@
 import Auth
 import Closet
 @testable import Dialed
+import DialedAdapters
 import DialedDebugHooks
 import DialedDesignCore
 import DialedDomain
 import DialedPlatform
+import Feed
 import Foundation
 import Gates
 import Shell
 import Testing
 
 /// The hosted tier's smoke test: the app's composition root builds each
-/// screen's model from a launch environment.
+/// screen's model from a launch environment. One test at a time: they share the
+/// app's defaults, where a start with nobody signed in turns the blur back on.
+@Suite(.serialized)
 struct CompositionRootTests {
   @Test func `a clean launch is the real app on the real website`() {
     let root = CompositionRoot(environment: [:])
@@ -25,6 +29,16 @@ struct CompositionRootTests {
 
   @Test func `a run can ask for Reduce Motion`() {
     #expect(DialedDebugHooks.configure([:], arguments: ["Dialed", "-reduceMotion"]).isMotionReduced)
+  }
+
+  @Test func `a run can play the camera and the look for faces`() {
+    let plain = DialedDebugHooks.configure([:], arguments: ["Dialed"])
+    #expect(plain.camera() == nil && plain.faceDetector() == nil)
+    let played = DialedDebugHooks.configure(
+      [:], arguments: ["Dialed", "-FakeCamera", "photo", "-FakeFaces", "one"]
+    )
+    #expect(played.camera()?.isPresent == true)
+    #expect(played.faceDetector() != nil)
   }
 
   @Test func `a journey starts signed in, on its own Worker`() async throws {
@@ -42,8 +56,24 @@ struct CompositionRootTests {
     let model = root.rootModel()
     #expect(model.screen == .starting)
     #expect(root.signInModel().screen == .logIn)
+    let account = Account(id: "stub", email: "dana@example.com", isEmailConfirmed: false)
+    #expect(root.logInAgainModel(account, root: model).screen == .logInAgain)
     #expect(root.closetModel(root: model).screen == .closet)
-    #expect(root.homeModel(root: model).tab == .closet)
+    #expect(root.feedModel(root: model) {}.screen == .feed)
+    #expect(root.homeModel(root: model).tab == .feed)
+  }
+
+  @MainActor
+  @Test func `a piece is added in the units of the closet`() async throws {
+    let root = CompositionRoot(environment: ["DIALED_STUB_SCENARIO": "closetEmpty"])
+    let model = root.rootModel()
+    let closet = root.closetModel(root: model)
+    await closet.load()
+    closet.add()
+    let opened = try #require(closet.adding)
+    let adding = root.addingPiece(opened, root: model)
+    #expect(adding.form.units == opened.units)
+    #expect(!adding.form.hasWork)
   }
 
   @MainActor
@@ -74,6 +104,19 @@ struct CompositionRootTests {
     await model.askAgain()
     #expect(model.screen == .logIn)
     #expect(root.websiteDoor.state == .waiting)
+  }
+
+  /// The scenario is one with something kept from an earlier start, and so with
+  /// whose it is: a start that does not know that turns the blur back on.
+  @MainActor
+  @Test func `blur turned off stays off until nobody is signed in`() async {
+    let preference = SystemBlurPreference()
+    preference.remember(isBlurOn: false)
+    defer { preference.remember(isBlurOn: true) }
+    await CompositionRoot(environment: ["DIALED_STUB_SCENARIO": "closetOffTheShelf"]).rootModel().askAgain()
+    #expect(!preference.isBlurOn())
+    await CompositionRoot(environment: ["DIALED_STUB_SCENARIO": "signedOut"]).rootModel().askAgain()
+    #expect(preference.isBlurOn())
   }
 
   @MainActor

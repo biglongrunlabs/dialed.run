@@ -64,6 +64,10 @@ packages:
     path: Packages/DialedTestSupport
   DialedMedia:
     path: Packages/DialedMedia
+  Media:
+    path: Packages/Features/Media
+  MediaFeatureUI:
+    path: Packages/FeatureUI/MediaFeatureUI
   Auth:
     path: Packages/Features/Auth
   AuthFeatureUI:
@@ -76,6 +80,14 @@ packages:
     path: Packages/Features/Closet
   ClosetFeatureUI:
     path: Packages/FeatureUI/ClosetFeatureUI
+  Call:
+    path: Packages/Features/Call
+  CallFeatureUI:
+    path: Packages/FeatureUI/CallFeatureUI
+  Feed:
+    path: Packages/Features/Feed
+  FeedFeatureUI:
+    path: Packages/FeatureUI/FeedFeatureUI
 targets:
   Dialed:
     type: application
@@ -98,12 +110,18 @@ targets:
       - package: DialedClosetStore
       - package: DialedMedia
       - package: DialedPlatform
+      - package: Media
+      - package: MediaFeatureUI
       - package: Auth
       - package: AuthFeatureUI
       - package: Gates
       - package: GatesFeatureUI
       - package: Closet
       - package: ClosetFeatureUI
+      - package: Call
+      - package: CallFeatureUI
+      - package: Feed
+      - package: FeedFeatureUI
     info:
       path: App/Info.plist
       properties:

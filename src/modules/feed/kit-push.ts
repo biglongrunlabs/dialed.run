@@ -70,8 +70,7 @@ function subscribeToDesk(onChange: () => void): () => void {
 }
 
 /**
- * Below the desk, as far as the server can tell: it has no window, and
- * the sheet is the press's answer at every width but one.
+ * The server has no window, so it draws below the desk.
  */
 function isAtDeskOnTheServer(): boolean {
   return false;

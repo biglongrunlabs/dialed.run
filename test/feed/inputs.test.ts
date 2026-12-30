@@ -221,7 +221,7 @@ describe("submitVerdictInput", () => {
   it("caps the tags at the number of tags there are", () => {
     // Derived from the enum rather than a number written here: a request
     // naming more tags than exist is a repeat or a bug either way.
-    const every = [...entryTagSchema.options];
+    const every = [...entryTagSchema().options];
     expect(
       submitVerdictInput.safeParse({ ...submission(), tags: every }).success,
     ).toBe(true);

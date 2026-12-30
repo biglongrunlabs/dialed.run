@@ -12,6 +12,7 @@ import {
   inFlight,
   useControlAction,
   useFormSubmit,
+  PathWords,
 } from "../../../ui";
 import { SignedOutPanel } from "../../../ui/SignedOutPanel";
 import { whileFresh } from "../../../lib/seen-revision";
@@ -34,7 +35,7 @@ function SettingsFoot(): JSX.Element {
         params={{ section: "notifications" }}
         className={LINK_CLASS}
       >
-        Settings › Notifications
+        <PathWords text="Settings › Notifications" />
       </Link>
       .
     </p>
@@ -50,16 +51,12 @@ function keepAsIs(): void {
 }
 
 /**
- * The unsubscribe landing, as round 27 #8 draws it ("Unsubscribe landing",
- * "Unsubscribe done"; signed-out shell, no log-in). Opening the link
- * changes nothing (D-64: scanners fetch every link); the landing asks,
- * naming the address masked, with one ink Unsubscribe button that POSTs.
- * A failure is the §4a band `STILL SUBSCRIBED`. Done, on the same URL —
- * and on any later visit — it says the emails are off, and "Turn them
- * back on" (a POST too) returns to the question.
+ * The unsubscribe landing (round 27 #8). Opening the link changes nothing
+ * (D-64: scanners fetch every link), so it asks, and its one button POSTs.
+ * Once off, this and any later visit say so, and "Turn them back on"
+ * returns to the question.
  *
- * The board's push sentences are dropped: there is no push (decision
- * D-44). Listed as a design delta.
+ * The board's push sentences are dropped: there is no push (D-44).
  */
 export function UnsubscribeLanding({
   landing,
@@ -119,7 +116,7 @@ export function UnsubscribeLanding({
             params={{ section: "notifications" }}
             className={LINK_CLASS}
           >
-            Settings › Notifications
+            <PathWords text="Settings › Notifications" />
           </Link>
           .
         </p>

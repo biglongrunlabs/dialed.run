@@ -119,7 +119,7 @@ export const RATE_LIMIT_KINDS_BY_SUBJECT = {
     "takedown-valve",
   ],
   /**
-   * `GLOBAL_SUBJECT`, a count kept across everyone:
+   * `globalSubject()`, a count kept across everyone:
    *
    * - `page-fetch` — enrichment's page fetches;
    * - `proxy-call` — enrichment's proxy calls;
@@ -134,6 +134,13 @@ export const RATE_LIMIT_KINDS_BY_SUBJECT = {
    * - `proxy-product` — enrichment's proxy calls for one product.
    */
   product: ["proxy-product"],
+  /**
+   * A Worker version, with the settings it lacks by name:
+   *
+   * - `health-missing` — the reports `/api/health` sends of one version's
+   *   missing settings in an hour (#2441).
+   */
+  deployment: ["health-missing"],
 } as const;
 
 /**
@@ -151,6 +158,7 @@ export const RATE_LIMIT_KINDS = [
   ...RATE_LIMIT_KINDS_BY_SUBJECT.runner,
   ...RATE_LIMIT_KINDS_BY_SUBJECT.global,
   ...RATE_LIMIT_KINDS_BY_SUBJECT.product,
+  ...RATE_LIMIT_KINDS_BY_SUBJECT.deployment,
 ] as const;
 
 /**
@@ -167,4 +175,6 @@ export type RateLimitKind = (typeof RATE_LIMIT_KINDS)[number];
 /**
 The subject of a count kept across everyone rather than per address or runner.
 */
-export const GLOBAL_SUBJECT = "global";
+export function globalSubject() {
+  return "global";
+}

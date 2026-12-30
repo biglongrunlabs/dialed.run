@@ -1,13 +1,11 @@
 /**
- * Builds the live Strava adapter from configured secrets, or undefined
- * when Strava is not set up.
- *
- * Exists so `modules/ops` can hand one to the queue consumer without
- * deep-importing ./api — cross-module imports go through a module's
- * index.ts (CLAUDE.md architecture rules), and Strava configuration is
- * this module's business, not ops'.
+ * The live Strava adapter from configured secrets, or undefined when Strava
+ * is not set up. Behind the module's index, so `modules/dispatch` can hand
+ * one to the queue consumer without importing `./api`.
  */
 import { env } from "../../../env";
+import { standInOrigin } from "../../../lib/stand-in-origin";
+import { STRAVA_ORIGIN } from "./addresses";
 import {
   createStravaApi,
   stravaConfigFrom,
@@ -15,10 +13,6 @@ import {
   type StravaConfig,
 } from "./api";
 
-/**
-The configured Strava credentials, or undefined when a human has not set
-them yet. The decision is `stravaConfigFrom`'s; this reads the bindings.
-*/
 // Stryker disable next-line BlockStatement
 export function stravaConfigFromEnv(): StravaConfig | undefined {
   return stravaConfigFrom(env.STRAVA_CLIENT_ID, env.STRAVA_CLIENT_SECRET);
@@ -36,5 +30,14 @@ export function stravaApiFromEnv(): StravaApi | undefined {
   // reached. `test/runs/strava-api.test.ts` covers both arms of the
   // decision where it actually lives.
   // Stryker disable next-line ConditionalExpression
-  return config === undefined ? undefined : createStravaApi(config);
+  return config === undefined
+    ? undefined
+    : createStravaApi(
+        config,
+        standInOrigin(
+          env.STRAVA_API_ORIGIN,
+          env.BETTER_AUTH_URL,
+          STRAVA_ORIGIN,
+        ),
+      );
 }

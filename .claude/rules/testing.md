@@ -25,6 +25,10 @@ place in `acceptance/`:
   real filesystem: read source as text with `import.meta.glob(…, { query:
 "?raw" })` — but **a `.css` file comes back as an empty string**, so a test
   that reads CSS uses `node:fs`, in `ui` or `node` as the next two say.
+  **A file fails at its end when the app sent a statement that reads a whole
+  table** (`test/platform/query-plans.ts`, #1338). Fix the read; the reads
+  that mean to, and those waiting for an index, are in `known-scans.ts`
+  beside it.
 - **`ui`** (`*.dom.test.tsx`) — happy-dom + `@testing-library/react`, for
   component _behaviour_. **It has a real canvas and a real `<dialog>` — read
   `test/dom-setup.ts` before stubbing either.** That file installs a
@@ -53,7 +57,7 @@ place in `acceptance/`:
   one for an outcome a runner sees across modules: one module's rule is a
   unit test, and what only a screen shows is a journey. A spec lives in
   `acceptance/specs/<feature>/`, speaks only `acceptance/dsl`, and cites
-  `acceptance/behaviours.ts` ids in its `Covers:` line.
+  `acceptance/behaviours-data.ts` ids in its `Covers:` line.
 
 `vitest run ""` runs the whole suite including Chromium — use `--project`
 and real paths.
@@ -62,8 +66,16 @@ and real paths.
 
 Decide this in the design doc's test plan, before writing any test. Vitest
 is the default; a Playwright spec has to name what only a real browser and
-server can show. The e2e suite runs on one worker in CI (11 minutes at 125
-tests, 2026-11-06), so every spec costs every PR.
+server can show. The e2e suite is minutes of every PR, on two workers, so
+every spec costs every PR.
+
+**A spec leaves its server as it found it.** Each worker has its own server
+(design 516), and which files share one, and in what order, changes from run to
+run. The demo accounts and the Desk belong to every spec on that server, so a
+spec clears what it added in `afterwards(…)`; a walk that adds through the
+screens uses `clearRunner` (`e2e/support/clear-runner.ts`). To look for a spec
+that leans on another, run `npx playwright test --shuffle <seed>` with a few
+seeds; to look at a fault alone, set `E2E_WORKERS=1`.
 
 | kind                          | file                                               | write or update it when                                                                                                                                                                                                                                       | not for                                                                 |
 | ----------------------------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
@@ -118,8 +130,8 @@ behaviour, not tests that merely execute it.
   things only: a file that **cannot be imported by a test** (it pulls
   `@tanstack/react-start`, directly or through a barrel), and **every file
   under `src/routes/`**. `test/architecture/server-functions-are-glue.test.ts`
-  checks the config's negations against that set in both directions and
-  requires each such file to be glue. Route negations ride on the first
+  checks the config's negations against that set in both directions, and its
+  `.node.test.ts` half requires each such file to be glue. Route negations ride on the first
   `src/modules/<module>/**/*.tsx` entry (`modules/safety (tsx)`) because a
   negation-only entry makes stryker exit non-zero. A negation may use only
   `*` and `**` as glob syntax: guardrails-core treats a negation with any
@@ -128,6 +140,14 @@ behaviour, not tests that merely execute it.
 - **CI runs one shard per entry** (`.github/workflows/mutation.yml` reads the
   array — never restate it there). A module joins the array in the PR that
   finishes it.
+- **Main's own run is nightly** (#2370, design 473), not on every merge: also
+  on a merge that changes the lockfile, the test setup or the mutation
+  settings, and by hand with `gh workflow run mutation.yml`. PRs and local
+  gates seed from its newest report, so a survivor no PR saw shows the next
+  morning as the "Mutation is red on main" issue.
+- **A failed test job cancels the PR's Mutation run** (design 485). It stays
+  red; a new push starts another, and if the tests pass on a re-run, re-run
+  Mutation by hand: `gh run rerun <id> --failed`.
 - **Run it per entry, never bare.** An entry is one glob, so a bare
   `stryker run` reads `"a/**/*.ts,!a/functions.ts"` as one path with a comma
   in it and silently measures a fraction of the scope. `npm run mutate` loops
@@ -182,7 +202,7 @@ is why the whole-scope `Mutation` CI job is also a required check.
   `src/modules/*/functions.ts` among them) is **not** mutated at push:
   guardrails-core appends the array's `!` negations to its own `--mutate`.
   Read the array for the list rather than restating it here. Those files are
-  kept honest by `test/architecture/server-functions-are-glue.test.ts`, not by
+  kept honest by `test/architecture/server-functions-are-glue.node.test.ts`, not by
   Stryker.
 
 ## Equivalent mutants

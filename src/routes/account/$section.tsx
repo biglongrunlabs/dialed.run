@@ -32,6 +32,7 @@ import {
 import { ApiTokens } from "../../modules/auth/api-tokens/components/ApiTokens";
 import { liveTokenCount } from "../../modules/auth/api-tokens/components/token-words";
 import { TokensStillWorking } from "../../modules/auth/api-tokens/components/TokensStillWorking";
+import { openAfresh } from "../../lib/browser/open-afresh";
 import { signOutEverywhere } from "../../modules/auth/client";
 import { ChangePassword } from "../../modules/auth/components/ChangePassword";
 import { SignOutButton } from "../../modules/auth/components/SignOutButton";
@@ -59,20 +60,18 @@ import { PickedSubPage } from "../../modules/onboarding/components/SettingsSubPa
 import { nowSeconds } from "../../lib/now";
 
 /**
- * The account's settings pages, one route as Settings' own sections are
- * (ACC-7, ACC-8, ACC-11): U1 Account at `sign-in`, its Email, Password and
- * API tokens (design 346), and Notifications — where every email footer's "Email settings" lands.
- * An unknown section is X1. Behind on the terms, U1 is read only, with
- * Sign out everywhere, Get a copy and Delete account live (round 30 #4a;
- * D-95); the root's gate keeps the other sections closed.
+ * The account's settings pages, one route for all of them; an unknown
+ * section is X1. Behind on the terms, U1 is read only, with Sign out
+ * everywhere, Get a copy and Delete account live (D-95); the root's gate
+ * keeps the other sections closed.
  */
 export const Route = createFileRoute("/account/$section")({
   validateSearch: accountSectionSearch,
   loaderDeps: ({ search }) => ({ link: search.link }),
-  loader: async ({ params, location, deps }) => {
-    // Signed in first: a signed-out visitor to a bad section is sent to
-    // log in, not told the page does not exist.
-    await requireSession(location);
+  // Signed in first: a signed-out visitor to a bad section is sent to
+  // log in, not told the page does not exist.
+  beforeLoad: ({ location }) => requireSession(location),
+  loader: async ({ params, deps }) => {
     const section = accountSectionOrNotFound(params.section);
     const link = tokenLinkOn(section, deps.link);
     return {
@@ -129,8 +128,7 @@ function AccountSectionRoute() {
         isEverywhere
         signOut={async () => {
           await signOutEverywhere();
-          await router.invalidate();
-          await navigate({ to: "/" });
+          await openAfresh("/");
         }}
       />
       {stillWorking("h3")}
@@ -153,13 +151,14 @@ function AccountSectionRoute() {
       isReturningFromGoogle={search.deleting === true}
       viewer={page.account.viewer}
       onScheduled={async (purgeAfter) => {
-        await router.invalidate();
-        await navigate({
-          to: "/account/leaving",
-          // The home zone rides along: the runner is signed out by the
-          // time that page names the day (R-96 (3)).
-          search: { on: purgeAfter, zone: page.account.viewer.homeZone },
-        });
+        await openAfresh(
+          router.buildLocation({
+            to: "/account/leaving",
+            // The home zone rides along: the runner is signed out by the
+            // time that page names the day (R-96 (3)).
+            search: { on: purgeAfter, zone: page.account.viewer.homeZone },
+          }).href,
+        );
       }}
     />
   );

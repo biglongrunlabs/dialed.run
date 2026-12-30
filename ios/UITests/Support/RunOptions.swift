@@ -22,17 +22,30 @@ struct RunOptions {
   /// launched.
   @MainActor
   func app(scenario: String? = nil) -> XCUIApplication {
-    XCUIDevice.shared.appearance = appearance == "dark" ? .dark : .light
     let app = XCUIApplication()
+    prepare(app)
+    app.launchEnvironment["DIALED_STUB_SCENARIO"] = scenario
+    return app
+  }
+
+  /// Sets an app that is about to launch up as the run asked. Call it once an
+  /// app: a second call would add the launch arguments again. A test that has
+  /// to see one look or one size whatever the run asked for names it. The
+  /// answer is the look the app will be drawn in.
+  @MainActor @discardableResult
+  func prepare(
+    _ app: XCUIApplication, _ named: XCUIDevice.Appearance? = nil, size: String? = nil
+  ) -> XCUIDevice.Appearance {
+    let theme = named ?? (appearance == "dark" ? .dark : .light)
+    XCUIDevice.shared.appearance = theme
     app.launchArguments += [
       "-UIPreferredContentSizeCategoryName",
-      isLargest ? "UICTContentSizeCategoryAccessibilityXXXL" : "UICTContentSizeCategoryL"
+      size ?? (isLargest ? "UICTContentSizeCategoryAccessibilityXXXL" : "UICTContentSizeCategoryL")
     ]
     if isMotionReduced {
       app.launchArguments.append("-reduceMotion")
     }
-    app.launchEnvironment["DIALED_STUB_SCENARIO"] = scenario
-    return app
+    return theme
   }
 
   /// Waits until the screen is drawn in the appearance the run asked for. The

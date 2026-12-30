@@ -18,7 +18,7 @@ import {
   blockedRegionOf,
   turnstileTokenSchema,
 } from "../../../lib/contracts/access";
-import { MARKETING_HOST, MARKETING_INVITE_URL } from "../../../lib/marketing";
+import { marketingHost, marketingInviteUrl } from "../../../lib/marketing";
 import type { EmailDeps } from "../../email";
 import type { TurnstileAttempt, TurnstileVerdict } from "../../ops/edge";
 import { turnstileAttempt } from "../../ops/edge";
@@ -36,14 +36,12 @@ function formSchema() {
     note: requestAccessSchema().shape.note.default(""),
     // Longer than any token, or not text: no token, which the challenge
     // refuses.
-    "cf-turnstile-response": turnstileTokenSchema.catch(undefined),
+    "cf-turnstile-response": turnstileTokenSchema().catch(undefined),
   });
 }
 
 /**
- * The error codes the marketing site's `/invite` draws: round 31's three,
- * and Round 51 · 154.2's `note_too_long`, with which `/invite` keeps both
- * fields and says "Keep it under {cap} characters." under the note.
+ * The error codes the marketing site's `/invite` draws.
  */
 type InviteError =
   "turnstile" | "invalid_email" | "note_too_long" | "rate_limited";
@@ -66,7 +64,7 @@ function seeOther(location: string): Response {
 }
 
 function inviteError(code: InviteError): Response {
-  return seeOther(`${MARKETING_INVITE_URL}?error=${code}`);
+  return seeOther(`${marketingInviteUrl()}?error=${code}`);
 }
 
 /**
@@ -118,7 +116,7 @@ export async function receiveAccessRequest(
         // The marketing form lives in another repo, and its action is not
         // named here: no action is expected (SA-L07).
         ...turnstileAttempt(form["cf-turnstile-response"], request, undefined),
-        hostname: MARKETING_HOST,
+        hostname: marketingHost(),
       },
       posture: deps.posture,
       blockedRegion: blockedRegionOf(request),
@@ -129,12 +127,10 @@ export async function receiveAccessRequest(
     deps.mail,
   );
   switch (result.status) {
-    // Round 51 · 154.1 (#528): a request from a blocked state is taken
-    // and gets the same answer, so the answer doesn't reveal the gate.
-    // The ask waits on the link it sent; the sent page is the marketing
-    // site's to show.
+    // A request from a blocked state gets the same answer, so the answer
+    // doesn't reveal the gate.
     case "sent": {
-      return seeOther(`${MARKETING_INVITE_URL}/sent`);
+      return seeOther(`${marketingInviteUrl()}/sent`);
     }
     case "refused": {
       return inviteError("turnstile");

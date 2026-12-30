@@ -1,51 +1,35 @@
 /**
- * `requireUserId`'s whole decision (task 126, ACC-6 and ACC-9; round 28
- * PR A), with the session handed in — so it can be imported by a test,
- * which `./require-user` cannot (it reads TanStack's request).
+ * `requireUserId`'s whole decision (ACC-6, ACC-9), with the session handed
+ * in so a test can import it, which `./require-user` cannot be.
  *
- * **Gated by function, never by request method** (review of PR #140).
- * The gate used to let a `GET` through as a read and treat anything else
- * as a write. Neither half holds: TanStack's default method is `GET`, not
- * `POST`, and during a server render the request is the *page's* `GET`, so
- * a `POST` function a loader calls (`onboarding/done` →
- * `completeOnboardingFn`, the Strava callback → `completeStravaConnectFn`)
- * walked straight past it. So the method is never read. Every server
- * function that calls `requireUserId` needs the current terms, reads and
- * writes alike — the leaving gate's rule, one rule rather than a list of
- * which functions write. A runner behind on the terms reaches nothing
- * through it, which costs them nothing: the root's gate already shows them
- * the prompt in front of every page, and a stale tab's refused call opens
- * it too (decision D-96).
+ * **Gated by function, never by request method.** TanStack's default
+ * method is `GET`, and during a server render the request is the *page's*
+ * `GET`, so a `POST` function a loader calls would walk past a gate that
+ * read the method. Every server function that calls `requireUserId` needs
+ * the current terms, reads and writes alike; the root's gate already shows
+ * a runner who is behind the prompt, and a stale tab's refused call opens
+ * it too (D-96).
  *
- * **The exempt are named, by calling something else**:
- * `requireUserIdBeforeTerms` for Accept itself, Get a copy (D-95: data
- * portability never waits on new terms), and the two reads Settings ›
- * Account loads, where Delete account is; `requireSignedInSince` and
- * `checkCurrentPassword` for Delete account; `requireUserIdWhileLeaving`
- * for Keep. Sign-out is Better Auth's own endpoint and never passes
- * through here. `test/architecture/terms-exempt.test.ts` holds that list
- * against the code, both ways.
+ * **The exempt are named, by calling a different gate**
+ * (`requireUserIdBeforeTerms`, `requireSignedInSince`,
+ * `checkCurrentPassword`, `requireUserIdWhileLeaving`).
+ * `test/architecture/terms-exempt.node.test.ts` holds which functions may, both
+ * ways. Sign-out is Better Auth's own endpoint and never passes here.
  *
- * **One round trip.** The leaving claim and the latest acceptance are two
- * seeks, read in one `db.batch()` rather than one after the other behind
- * the session's own read.
+ * **One round trip.** Each gate's seeks go in one `db.batch()`.
  *
- * **The verification gate is this one plus the address** (design 133,
- * decision D-113): `confirmedUserId`, behind `verifiedUserId`, reads the
- * confirmation as a third seek in the same batch, so it costs no round
- * trip. Refusal order: no session, leaving, behind on the terms,
- * unconfirmed — a runner behind on the terms sees the terms prompt first,
- * because confirming would not let them through anyway.
+ * **The verification gate is this one plus the address** (D-113):
+ * `confirmedUserId`, behind `verifiedUserId`. Refusal order: no session,
+ * leaving, behind on the terms, unconfirmed, system account. The terms come
+ * before the address because confirming would not let a runner who is behind
+ * through anyway.
  *
- * **Read once per request** (#565, design 334). The rows a gate read are
- * held for the rest of the request, by runner, until it writes to core
- * (`requestCache`), so the root's gate, a loader's and each server
- * function's read the database once between them. A stronger gate's rows
- * serve a weaker gate: they are the same seeks on the same primary, read
- * after the request's last write (D-123). A weaker gate's rows never serve
- * a stronger one, which reads its whole batch, still one round trip. The
- * decision is made afresh each time, from the rows and the terms version
- * of the moment; `pinPrimary` and the bookmark offer run each time too.
+ * **Read once per request** (#565, design 334). A gate's rows are held by
+ * runner until the request writes to core (`requestCache`). A stronger
+ * gate's rows serve a weaker gate: the same seeks on the same primary, read
+ * after the request's last write (D-123). A weaker gate's rows never serve a
+ * stronger one. The decision is made afresh each time, and `pinPrimary` and
+ * the bookmark offer run each time too.
  */
 import type { drizzle } from "drizzle-orm/d1";
 
@@ -77,18 +61,12 @@ import {
 
 type Db = ReturnType<typeof drizzle>;
 
-/**
-What the terms gate reads: the deletion claim, the latest acceptance and the stored bookmark.
-*/
 interface AgreedRows {
   readonly claim: Parameters<typeof standingFrom>[0];
   readonly latest: number | undefined;
   readonly stored: string | null | undefined;
 }
 
-/**
-And what the verification gate reads besides: the address's confirmation and the system flag.
-*/
 interface ConfirmedRows extends AgreedRows {
   readonly isConfirmed: boolean | undefined;
   readonly isSystem: boolean;
@@ -221,9 +199,9 @@ function addressRefusal(isConfirmed: boolean | undefined): Error | undefined {
 }
 
 /**
- * `agreedUserId`, and then `EmailUnconfirmedError` for a runner whose
- * address is not confirmed, or who has no account row.
- * `verifiedUserId`'s whole decision.
+ * `verifiedUserId`'s whole decision: `agreedUserId`'s refusals, then
+ * `EmailUnconfirmedError` for an address not confirmed or no account row,
+ * then `SystemAccountError` for an account the service runs.
  */
 export async function confirmedUserId(
   db: Db,
@@ -242,11 +220,9 @@ export async function confirmedUserId(
 
 /**
  * The viewer `confirmedUserId` would let through, or `undefined` for
- * anyone it would refuse, signed out included — for a door that answers
- * "no" as not-found rather than as an error: the Desk's, and a reviewer's
- * photo (D-113 Q5). Asked this way, a viewer the Desk's functions would
- * refuse is never shown the Desk. `optionalVerifiedUserId`'s whole
- * decision.
+ * anyone it would refuse, signed out included: for a door that answers
+ * "no" as not-found (D-113 Q5), such as the Desk's.
+ * `optionalVerifiedUserId`'s whole decision.
  */
 export async function confirmedViewerId(
   db: Db,

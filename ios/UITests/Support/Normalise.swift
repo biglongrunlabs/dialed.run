@@ -13,7 +13,7 @@ func normalised(_ line: String) -> String {
     ("\\b(?:Today|Yesterday)\\b", ":when"),
     ("\\b(?:(?:\(day)),? )?(?:\(month) [0-9]{1,2}|[0-9]{1,2} \(month))(?:,? [0-9]{4})?\\b", ":when"),
     ("\\b(?:\(day))\\b", ":when"),
-    ("\\b[0-9]{1,2}:[0-9]{2}\\s?(?:AM|PM)\\b", ":when"),
+    ("\\b[0-9]{1,2}:[0-9]{2}\\s?(?:AM|PM)(?: tomorrow)?\\b", ":when"),
     ("[0-9]+", ":n")
   ]
   return rules.reduce(line) { text, rule in

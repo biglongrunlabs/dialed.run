@@ -153,11 +153,10 @@ const workerPurge: PurgeDeps = {
 };
 
 /**
- * The purge every writer uses: `purgeTags` on the Worker's own cache, and
- * the public photo reconcile for the kits and runners the tags name
- * (design 163 step 8), so whatever takes a page back takes its photos'
- * copies back too — and a kit made PUBLIC gets its copies. Both in the
- * background; neither can fail the write.
+ * An uncounted purge: `purgeTags`, and the public photo reconcile for the
+ * kits and runners the tags name, so whatever takes a page back takes its
+ * photos' copies back too, and a kit made PUBLIC gets its copies. Both in
+ * the background; neither can fail the write.
  */
 export function purgeAndSync(
   deps: PurgeDeps,

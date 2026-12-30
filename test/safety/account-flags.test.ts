@@ -30,6 +30,7 @@ import {
   runnersAmong,
   type RunnersFilter,
 } from "../../src/modules/safety/runners/runners";
+import { queriesDuring } from "../d1-spy";
 import { noPurge } from "../purge-spy";
 import { makeEntry, makeRun, makeUser, resetSafetyTables } from "./helpers";
 
@@ -458,16 +459,27 @@ describe("the flag's reads (D-161 1)", () => {
     const plan = await env.DIALED_CORE.prepare(`EXPLAIN QUERY PLAN ${sql}`)
       .bind(...params)
       .all<{ detail: string }>();
-    // Today's count is a scan (the doc comment says so); each removal's
-    // decision is a probe of the profile's audit rows. Since R55·196 it
-    // also reads `created_at` for the oldest, which the owner index does
-    // not cover, so the scan is of the table and the distinct count takes
-    // a temp tree: a read made once a day and when the Desk opens.
+    // Today's count reads the removals alone, by their own index (#1338);
+    // each removal's decision is a probe of the profile's audit rows. The
+    // distinct count takes a temp tree: a read made once a day and when
+    // the Desk opens.
     expect(plan.results.map((row) => row.detail)).toStrictEqual([
       "USE TEMP B-TREE FOR count(DISTINCT)",
-      "SCAN moderation_actions",
+      "SEARCH moderation_actions USING INDEX moderation_actions_action (action=?)",
       "CORRELATED SCALAR SUBQUERY 1",
       "SEARCH account_decision USING INDEX moderation_actions_subject (subject_type=? AND subject_id=?)",
     ]);
+  });
+
+  it("looks named accounts' removals up through moderation_actions_owner", async () => {
+    const { prepared } = await queriesDuring(async () => {
+      await flaggedAtOf(core(), [newUlid()]);
+    });
+    const [read = ""] = prepared;
+    const plan = await env.DIALED_CORE.prepare(`EXPLAIN QUERY PLAN ${read}`)
+      .bind(...Array.from(read.matchAll(/\?/g), () => 0))
+      .all<{ detail: string }>();
+
+    expect(plan.results[0]?.detail).toContain("moderation_actions_owner");
   });
 });

@@ -1,0 +1,97 @@
+{
+  "data": [
+    {
+      "id": "01KDXMPRN10000000000000000",
+      "startedAt": "2026-03-08T07:10:00-04:00",
+      "timeZone": "America/New_York",
+      "distance": {
+        "mi": 6.21,
+        "km": 10
+      },
+      "durationS": 3120,
+      "movingS": 3045,
+      "elevation": {
+        "m": 48,
+        "ft": 157
+      },
+      "indoor": false,
+      "band": {
+        "id": "0-5c",
+        "source": "observed"
+      },
+      "verdict": "dialed",
+      "kit": [
+        {
+          "id": "01KDXMPPC10000000000000000",
+          "name": "Example half-zip"
+        },
+        {
+          "id": "01KDXMPPC20000000000000000",
+          "name": "Example tights"
+        }
+      ],
+      "visibility": "public",
+      "entryUrl": "https://app.dialed.run/kit/01KDXMPKT10000000000000000",
+      "source": "garmin",
+      "device": "Garmin Forerunner 265"
+    },
+    {
+      "id": "01KDXMPRN20000000000000000",
+      "startedAt": "2026-03-05T06:42:00-05:00",
+      "timeZone": "America/New_York",
+      "distance": {
+        "mi": 4.97,
+        "km": 8
+      },
+      "durationS": 2580,
+      "movingS": null,
+      "elevation": null,
+      "indoor": false,
+      "band": {
+        "id": "0-5c",
+        "source": "observed"
+      },
+      "verdict": "a_bit_warm",
+      "kit": [
+        {
+          "id": "01KDXMPPC10000000000000000",
+          "name": "Example half-zip"
+        },
+        {
+          "id": "01KDXMPPC20000000000000000",
+          "name": "Example tights"
+        }
+      ],
+      "visibility": "shared",
+      "source": "file",
+      "device": null
+    },
+    {
+      "id": "01KDXMPRN30000000000000000",
+      "startedAt": "2026-03-03T18:05:00-05:00",
+      "timeZone": "America/New_York",
+      "distance": {
+        "mi": 3.11,
+        "km": 5
+      },
+      "durationS": 1710,
+      "movingS": null,
+      "elevation": null,
+      "indoor": false,
+      "band": null,
+      "verdict": null,
+      "kit": [
+        {
+          "id": "01KDXMPPC30000000000000000",
+          "name": "Example singlet"
+        }
+      ],
+      "visibility": "public",
+      "entryUrl": "https://app.dialed.run/kit/01KDXMPKT30000000000000000",
+      "source": "manual",
+      "device": null
+    }
+  ],
+  "next": "MTc3MjM3MDAwMC4wMUtEWE1QUk41MDAwMDAwMDAwMDAwMDAwMA",
+  "scope": "shared_and_public"
+}

@@ -8,11 +8,6 @@ import { garmentTypeLabels } from "../type-labels";
 import type { DraftList, DraftRow } from "./service";
 
 /**
- * What the drafts list says (Design 390.4 4b): pure, so every word and
- * count is tested without a page, and the component only lays them out.
- */
-
-/**
  * A row's tag: its state, or NO READS LEFT for a draft pasted past the
  * runner's reads (395.7), which counts as NEEDS YOU.
  */
@@ -32,9 +27,6 @@ export function tagOf(row: DraftRow): DraftTag {
   return row.readsBackAt === undefined ? row.state : "no-reads";
 }
 
-/**
-"5 drafts", the list's heading.
-*/
 export function draftsHeading(count: number): string {
   return count === 1 ? "1 draft" : `${String(count)} drafts`;
 }
@@ -69,9 +61,6 @@ export function countLine(rows: readonly DraftRow[]): readonly string[] {
     .filter((part) => part !== "");
 }
 
-/**
-A row's name: what the read named it, or its link until then.
-*/
 export function rowName(row: DraftRow): string {
   return row.values.name ?? row.url;
 }
@@ -93,10 +82,6 @@ export function subLine(row: DraftRow): string | undefined {
   return parts.length === 0 ? "Couldn't read the page" : parts.join(" · ");
 }
 
-/**
- * "Read 5 links": a read button's words for the links it will read
- * (390.4, 390.5), and "Read links" for none yet.
- */
 export function readLinksLabel(count: number): string {
   if (count === 0) return "Read links";
   return count === 1 ? "Read 1 link" : `Read ${String(count)} links`;
@@ -118,9 +103,6 @@ export function waitingDrafts(
     : { count: times.length, until: Math.max(...times) };
 }
 
-/**
-"Add 2 filled pieces", for the FILLED drafts there are.
-*/
 export function addFilledLabel(count: number): string {
   return count === 1
     ? "Add 1 filled piece"
@@ -128,18 +110,22 @@ export function addFilledLabel(count: number): string {
 }
 
 /**
- * How often the list asks again: while a draft is READING, every few
- * seconds, and not at all once none is. A read ends by its deadline
- * (`READ_DEADLINE_S`), so the asking ends with it.
+ * How often the list asks again: every few seconds while a read is inside
+ * its deadline (`READ_DEADLINE_S`), and not at all once no draft is
+ * READING. A read past its deadline may wait an hour for the sweep, so
+ * once only those are left the list asks every half minute (design 480).
  */
 export const DRAFTS_POLL_MS = 3000;
+export const LATE_DRAFTS_POLL_MS = 30_000;
 
 export function draftsPollMs(list: DraftList | undefined): number | false {
   // The query holds no list only before its first answer, which the
   // loader's drafts always are.
-  return list?.drafts.some((row) => row.state === "reading") === true
+  const reading = list?.drafts.filter((row) => row.state === "reading") ?? [];
+  const everyMs = reading.some((row) => row.read?.state === "pending")
     ? DRAFTS_POLL_MS
-    : false;
+    : LATE_DRAFTS_POLL_MS;
+  return reading.length > 0 && everyMs;
 }
 
 /**
@@ -159,9 +145,6 @@ export async function addEveryFilled(
   }
 }
 
-/**
-One draft of the runner's list, for its own page, if it is there.
-*/
 export function draftOf(
   drafts: readonly DraftRow[],
   draftId: string,
@@ -171,9 +154,7 @@ export function draftOf(
 
 /**
  * A draft that is not there (added from another tab, say) is not an
- * error: the runner goes back to the list it left. An assertion, so the
- * route that calls it holds a draft after it with no branch of its own,
- * and nothing here is unreachable.
+ * error: the runner goes back to the list.
  */
 export function assertDrafted(
   draft: DraftRow | undefined,

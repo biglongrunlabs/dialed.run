@@ -16,8 +16,8 @@ import { SettingsSubPage } from "../../modules/onboarding/components/SettingsSub
  * name rather than pointing anywhere.
  */
 export const Route = createFileRoute("/account/username")({
-  loader: async ({ location }) => {
-    await requireSession(location);
+  beforeLoad: ({ location }) => requireSession(location),
+  loader: async () => {
     const [account, bell] = await Promise.all([usernameQuery(), bellStateFn()]);
     return { username: account.username, bell };
   },

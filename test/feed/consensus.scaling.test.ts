@@ -22,11 +22,11 @@ import {
   makeUser,
   NOW,
   resetTables,
+  SETTLED_AGO,
   syncRunConditions,
 } from "./helpers";
 import {
   DAY,
-  HOUR,
   FEELS_LIKE_C,
   PLACE,
   seedEntry,
@@ -108,7 +108,7 @@ describe("matchTally: the same queries for 1 runner or 25 (design 182)", () => {
   it("asks core a fixed count, and weather only its chunks", async () => {
     const { one, twentyFive } = await oneThenTwentyFive(
       () => matchTally(VIEWER, NOW - 3 * DAY),
-      HOUR,
+      SETTLED_AGO,
     );
     expect(one.result?.runners).toBe(1);
     expect(twentyFive.result?.runners).toBe(25);
@@ -241,12 +241,13 @@ async function unrelatedEntry(params: {
 }
 
 /**
-The observation at `ELSEWHERE`, an hour back.
+The observation at `ELSEWHERE`, `SETTLED_AGO` back.
 */
 async function observedElsewhere(): Promise<void> {
   await makeObservation({
+    now: NOW,
     ...ELSEWHERE,
-    startedAt: NOW - HOUR,
+    startedAt: NOW - SETTLED_AGO,
     tempC: 20,
     feelsLikeC: FEELS_LIKE_C + 13,
   });
@@ -256,10 +257,14 @@ async function observedElsewhere(): Promise<void> {
 The three kinds of row the consensus must not return.
 */
 async function sharedElsewhere(): Promise<void> {
-  await unrelatedEntry({ place: ELSEWHERE, ago: HOUR, audience: "runners" });
+  await unrelatedEntry({
+    place: ELSEWHERE,
+    ago: SETTLED_AGO,
+    audience: "runners",
+  });
 }
 async function privateInBand(): Promise<void> {
-  await unrelatedEntry({ place: PLACE, ago: HOUR, audience: "private" });
+  await unrelatedEntry({ place: PLACE, ago: SETTLED_AGO, audience: "private" });
 }
 async function sharedLongAgo(): Promise<void> {
   await unrelatedEntry({ place: PLACE, ago: TWENTY_DAYS, audience: "runners" });
@@ -277,7 +282,7 @@ async function tallyBeside(
 ) {
   await resetTables();
   await setup?.();
-  await seedRunners(1, HOUR);
+  await seedRunners(1, SETTLED_AGO);
   for (let index = 0; index < unrelated; index += 1) await noise();
   await syncRunConditions();
   let runners: number | undefined;

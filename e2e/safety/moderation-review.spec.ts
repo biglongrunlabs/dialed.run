@@ -48,12 +48,23 @@ async function removeQueueRows(subjectIds: readonly string[]): Promise<void> {
 
 test("Review · suspected CSAM asks again, in the row, Cancel focused", async ({
   page,
+  afterwards,
 }) => {
   const runnerId = newUlid();
   const handle = handleOf("rude");
   const runId = newUlid();
   const entryId = newUlid();
   const photoId = newUlid();
+  afterwards(async () => {
+    await removeQueueRows([photoId]);
+    await withLocalDb(async ({ core }) => {
+      await core.delete(entryPhotos).where(eq(entryPhotos.id, photoId));
+      await core.delete(outfitEntries).where(eq(outfitEntries.id, entryId));
+      await core.delete(runs).where(eq(runs.id, runId));
+    });
+    await removeRunnerRows([runnerId]);
+  });
+
   const photoKey = `entries/${runnerId}/${entryId}/${photoId}`;
   const now = nowSeconds();
   await seedRunnerRow(runnerId, handle);
@@ -94,55 +105,58 @@ test("Review · suspected CSAM asks again, in the row, Cancel focused", async ({
     });
   });
   await putSamplePhotos([photoKey]);
-  try {
-    await signInAsOperator(page);
-    await page.goto("/desk/review");
-    await hydrated(page);
-    const row = queueRowFor(page, photoId);
-    await openRow(row);
-    await row
-      .getByRole("combobox", { name: /Why it comes down/ })
-      .selectOption("it's sexual or explicit");
-    await row.getByRole("button", { name: "Remove as suspected CSAM" }).click();
-    await expect(
-      row.getByText(
-        "Remove this photo everywhere and keep the evidence for the report?",
-      ),
-    ).toBeVisible();
-    // Round 29 #3: the quiet line, so nobody assumes the account closed.
-    await expect(
-      row.getByText(
-        `@${handle}'s account stays open. Closing it is a separate action on their Runners page.`,
-      ),
-    ).toBeVisible();
-    await expect(row.getByRole("button", { name: "Cancel" })).toBeFocused();
-    await row.getByRole("button", { name: "Cancel" }).click();
-    await expect(
-      row.getByRole("button", { name: "Remove and report" }),
-    ).toHaveCount(0);
-    // Cancel puts focus back on the press that asked.
-    await expect(
-      row.getByRole("button", { name: "Remove as suspected CSAM" }),
-    ).toBeFocused();
-  } finally {
-    await removeQueueRows([photoId]);
-    await withLocalDb(async ({ core }) => {
-      await core.delete(entryPhotos).where(eq(entryPhotos.id, photoId));
-      await core.delete(outfitEntries).where(eq(outfitEntries.id, entryId));
-      await core.delete(runs).where(eq(runs.id, runId));
-    });
-    await removeRunnerRows([runnerId]);
-  }
+  await signInAsOperator(page);
+  await page.goto("/desk/review");
+  await hydrated(page);
+  const row = queueRowFor(page, photoId);
+  await openRow(row);
+  await row
+    .getByRole("combobox", { name: /Why it comes down/ })
+    .selectOption("it's sexual or explicit");
+  await row.getByRole("button", { name: "Remove as suspected CSAM" }).click();
+  await expect(
+    row.getByText(
+      "Remove this photo everywhere and keep the evidence for the report?",
+    ),
+  ).toBeVisible();
+  // Round 29 #3: the quiet line, so nobody assumes the account closed.
+  await expect(
+    row.getByText(
+      `@${handle}'s account stays open. Closing it is a separate action on their Runners page.`,
+    ),
+  ).toBeVisible();
+  await expect(row.getByRole("button", { name: "Cancel" })).toBeFocused();
+  await row.getByRole("button", { name: "Cancel" }).click();
+  await expect(
+    row.getByRole("button", { name: "Remove and report" }),
+  ).toHaveCount(0);
+  // Cancel puts focus back on the press that asked.
+  await expect(
+    row.getByRole("button", { name: "Remove as suspected CSAM" }),
+  ).toBeFocused();
 });
 
 test("Review · a photo unscreened a day on, its file missing: Clear photo, and its owner is told", async ({
   page,
+  afterwards,
 }) => {
   // A garment photo of the safety account's, still pending a day after
   // upload, whose file is not in storage (D-157, design 167): what the
   // screening sweep sends.
   const ownerId = await userIdOf("safety");
   const stuckGarmentId = newUlid();
+  afterwards(async () => {
+    await removeQueueRows([stuckGarmentId]);
+    await withLocalDb(async ({ core }) => {
+      await core
+        .delete(notifications)
+        .where(eq(notifications.subjectId, stuckGarmentId));
+      await core
+        .delete(wardrobeItems)
+        .where(eq(wardrobeItems.id, stuckGarmentId));
+    });
+  });
+
   const now = nowSeconds();
   await withLocalDb(async ({ core }) => {
     await core.insert(wardrobeItems).values({
@@ -165,62 +179,61 @@ test("Review · a photo unscreened a day on, its file missing: Clear photo, and 
       createdAt: now - 1000,
     });
   });
-  try {
-    await signInAsOperator(page);
-    await page.goto("/desk/review");
-    await hydrated(page);
-    // Review says which failure it is; a missing file draws no photo.
-    const stuckRow = queueRowFor(page, stuckGarmentId);
-    await expect(stuckRow.getByText("[file missing]")).toBeVisible();
+  await signInAsOperator(page);
+  await page.goto("/desk/review");
+  await hydrated(page);
+  // Review says which failure it is; a missing file draws no photo.
+  const stuckRow = queueRowFor(page, stuckGarmentId);
+  await expect(stuckRow.getByText("[file missing]")).toBeVisible();
+  await expect(
+    stuckRow.getByText(
+      "Uploaded over a day ago, and its file is not in storage, so it cannot be screened or shown. Nobody but its owner sees it while it waits.",
+    ),
+  ).toBeVisible();
+  await expect(stuckRow.getByRole("img")).toHaveCount(0);
+  // Round 45 #100: with no file there is nothing to judge and no evidence
+  // to keep, so Clear photo is the row's only decision, and it asks no
+  // reason; it takes the photo off, citing no rule.
+  await openRow(stuckRow);
+  for (const gone of ["Approve", "Remove", "Remove as suspected CSAM"]) {
     await expect(
-      stuckRow.getByText(
-        "Uploaded over a day ago, and its file is not in storage, so it cannot be screened or shown. Nobody but its owner sees it while it waits.",
-      ),
-    ).toBeVisible();
-    await expect(stuckRow.getByRole("img")).toHaveCount(0);
-    // Round 45 #100: with no file there is nothing to judge and no evidence
-    // to keep, so Clear photo is the row's only decision, and it asks no
-    // reason; it takes the photo off, citing no rule.
-    await openRow(stuckRow);
-    for (const gone of ["Approve", "Remove", "Remove as suspected CSAM"]) {
-      await expect(
-        stuckRow.getByRole("button", { name: gone, exact: true }),
-      ).toHaveCount(0);
-    }
-    await expect(stuckRow.getByLabel(/Why it comes down/u)).toHaveCount(0);
-    await stuckRow.getByRole("button", { name: "Clear photo" }).click();
-    await expect(queueRowFor(page, stuckGarmentId)).toHaveCount(0);
-
-    // D-157: the cleared photo's owner is asked to add it again.
-    await signInAsAccount(page, "safety");
-    await page.goto("/notifications");
-    await hydrated(page);
-    const rows = page.locator("[data-part='notification-row']");
-    await expect(
-      rows
-        .filter({ hasText: "We couldn't find the file for the photo" })
-        .locator("[data-part='notification-body']"),
-    ).toHaveText(
-      "We couldn't find the file for the photo of one of your pieces, so we took it off. Add it again from your Closet if you'd like it there.",
-    );
-  } finally {
-    await removeQueueRows([stuckGarmentId]);
-    await withLocalDb(async ({ core }) => {
-      await core
-        .delete(notifications)
-        .where(eq(notifications.subjectId, stuckGarmentId));
-      await core
-        .delete(wardrobeItems)
-        .where(eq(wardrobeItems.id, stuckGarmentId));
-    });
+      stuckRow.getByRole("button", { name: gone, exact: true }),
+    ).toHaveCount(0);
   }
+  await expect(stuckRow.getByLabel(/Why it comes down/u)).toHaveCount(0);
+  await stuckRow.getByRole("button", { name: "Clear photo" }).click();
+  await expect(queueRowFor(page, stuckGarmentId)).toHaveCount(0);
+
+  // D-157: the cleared photo's owner is asked to add it again.
+  await signInAsAccount(page, "safety");
+  await page.goto("/notifications");
+  await hydrated(page);
+  const rows = page.locator("[data-part='notification-row']");
+  await expect(
+    rows
+      .filter({ hasText: "We couldn't find the file for the photo" })
+      .locator("[data-part='notification-body']"),
+  ).toHaveText(
+    "We couldn't find the file for the photo of one of your pieces, so we took it off. Add it again from your Closet if you'd like it there.",
+  );
 });
 
 test("Review · a handle the hourly re-check flagged, and its Keep", async ({
   page,
+  afterwards,
 }) => {
   // A handle the hourly re-check flagged after it was claimed (D-97).
   const flaggedId = newUlid();
+  afterwards(async () => {
+    await removeQueueRows([flaggedId]);
+    await withLocalDb(({ core }) =>
+      core
+        .delete(moderationActions)
+        .where(eq(moderationActions.subjectId, flaggedId)),
+    );
+    await removeRunnerRows([flaggedId]);
+  });
+
   const flaggedHandle = handleOf("edgy");
   const now = nowSeconds();
   await seedRunnerRow(flaggedId, flaggedHandle, {
@@ -237,51 +250,48 @@ test("Review · a handle the hourly re-check flagged, and its Keep", async ({
       createdAt: now - 300,
     }),
   );
-  try {
-    await signInAsOperator(page);
-    await page.goto("/desk/review");
-    await hydrated(page);
-    // Round 35 #45: a flagged handle's row says why it is there, and
-    // offers Keep and Rename rather than Approve and Remove.
-    const handleRow = page
-      .getByRole("listitem")
-      .filter({ hasText: flaggedHandle });
-    await expect(handleRow.locator("[data-part='row-head']")).toHaveText(
-      `handle · re-check · @${flaggedHandle} [classifier]`,
-    );
-    await openRow(handleRow);
-    await expect(
-      handleRow.getByText(
-        "The hourly re-check flagged a handle this runner already has. Nothing is hidden while it waits.",
-      ),
-    ).toBeVisible();
-    await expect(handleRow.getByText("[classifier]")).toBeVisible();
-    await expect(
-      handleRow.getByRole("button", { name: "Approve" }),
-    ).toHaveCount(0);
-    // The row leaves when Keep's answer arrives, not when the list is read
-    // again, so wait for the answer itself (#859): on a slow server the
-    // five seconds `toHaveCount` allows ran out before it came, and the
-    // failure read as a row that stayed. Keep is the page's only POST; the
-    // list's refresh after it is a GET.
-    const kept = page.waitForResponse(
-      (response) =>
-        response.url().includes("/_serverFn/") &&
-        response.request().method() === "POST",
-    );
-    await handleRow.getByRole("button", { name: "Keep" }).click();
-    const answer = await kept;
-    expect(answer.ok()).toBe(true);
-    await expect(
-      page.getByRole("listitem").filter({ hasText: flaggedHandle }),
-    ).toHaveCount(0);
-  } finally {
-    await removeQueueRows([flaggedId]);
-    await withLocalDb(({ core }) =>
-      core
-        .delete(moderationActions)
-        .where(eq(moderationActions.subjectId, flaggedId)),
-    );
-    await removeRunnerRows([flaggedId]);
-  }
+  await signInAsOperator(page);
+  await page.goto("/desk/review");
+  await hydrated(page);
+  // Round 35 #45: a flagged handle's row says why it is there, and
+  // offers Keep and Rename rather than Approve and Remove.
+  const handleRow = page
+    .getByRole("listitem")
+    .filter({ hasText: flaggedHandle });
+  await expect(handleRow.locator("[data-part='row-head']")).toHaveText(
+    `handle · re-check · @${flaggedHandle} [classifier]`,
+  );
+  await openRow(handleRow);
+  await expect(
+    handleRow.getByText(
+      "The hourly re-check flagged a handle this runner already has. Nothing is hidden while it waits.",
+    ),
+  ).toBeVisible();
+  await expect(handleRow.getByText("[classifier]")).toBeVisible();
+  await expect(handleRow.getByRole("button", { name: "Approve" })).toHaveCount(
+    0,
+  );
+  // The row leaves when Keep's answer arrives, not when the list is read
+  // again, so wait for the answer itself (#859): on a slow server the
+  // five seconds `toHaveCount` allows ran out before it came, and the
+  // failure read as a row that stayed. Keep is the page's only POST; the
+  // list's refresh after it is a GET.
+  const kept = page.waitForResponse(
+    (response) =>
+      response.url().includes("/_serverFn/") &&
+      response.request().method() === "POST",
+  );
+  await handleRow.getByRole("button", { name: "Keep" }).click();
+  const answer = await kept;
+  expect(answer.ok()).toBe(true);
+  await expect(
+    page.getByRole("listitem").filter({ hasText: flaggedHandle }),
+  ).toHaveCount(0);
+  // The menu's count is read again after the row has gone: wait for it to
+  // go too, or the test ends on a queue of none and a menu that says one.
+  await expect(
+    page
+      .getByRole("navigation", { name: "Desk" })
+      .getByRole("link", { name: "Review", exact: true }),
+  ).toBeVisible();
 });

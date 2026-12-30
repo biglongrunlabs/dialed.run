@@ -4,9 +4,13 @@ public enum ScreenID: String, CaseIterable, Sendable {
   case placeholder
   case update
   case logIn
+  case logInAgain
   case finishFirst
   case closet
   case feed
+  case entry
   case call
   case you
+  case pieceDetail
+  case addByLink
 }

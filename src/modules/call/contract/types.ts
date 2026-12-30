@@ -1,13 +1,8 @@
 /**
- * The Call's shared contract (design 194): what the scorer reads and what
- * it answers. Types, and two runtime values: `CONFIDENCES`, the list
- * `Confidence` is derived from, and `hasKit`, the one place that says
- * which of them comes with a kit.
- *
- * The scorer, the evidence lines and the replay harness are all built
- * against it, so a change here is a change to all three. A part that
- * needs one asks for it in its design doc and keeps any new type in its
- * own sub-module until the owner approves it.
+ * The Call's shared contract (design 194): what the scorer reads and what it
+ * answers. The scorer, the evidence lines and the replay harness are all built
+ * against it, so a change here is a change to all three, and needs the owner's
+ * approval.
  */
 import type { z } from "zod";
 
@@ -21,7 +16,7 @@ import type {
 import type { PrecipClass } from "../../../lib/contracts/temperature";
 import type { TempRange } from "../../../lib/contracts/thermal";
 
-export type ItemFlag = z.infer<typeof itemFlagSchema>;
+export type ItemFlag = z.infer<ReturnType<typeof itemFlagSchema>>;
 
 /**
  * A piece worn on a past run, with the runner's optional flag on it.
@@ -280,8 +275,8 @@ export interface CallResult {
   precip?: PrecipClass | undefined;
   confidence: Confidence;
   /**
-   * Every verdict the runner has given: the count `CALL_VERDICT_THRESHOLD`
-   * is held against.
+   * The runner's runs that count, in any band: each has a verdict and settled
+   * weather. The count `CALL_VERDICT_THRESHOLD` is held against.
    */
   verdictsSoFar: number;
   /**
@@ -303,7 +298,8 @@ export interface CallResult {
    */
   kit: readonly ScoredPiece[];
   /**
-   * Every candidate, best first. The call log keeps it.
+   * Every candidate, best first, the kit's own pieces included. The evidence
+   * reads the pieces left out from it.
    */
   ranking: readonly ScoredPiece[];
 }

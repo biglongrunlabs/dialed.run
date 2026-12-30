@@ -25,6 +25,7 @@ import {
   seedRunner,
 } from "../conformance/feed-support";
 import { withLocalDb } from "../support/local-db";
+import { insertObservation } from "../../test/weather-rows";
 
 /**
  * The Call journey's rows (design 361): a runner over the verdict
@@ -252,14 +253,12 @@ async function seedRun(
       entryShared: isStrangerAudience("private"),
     }),
   ]);
-  await weather.insert(weatherObservations).values({
+  await insertObservation(weather, {
     id: observationId,
     latR: HOME.lat,
     lngR: HOME.lng,
     hourBucket: Math.floor(run.startedAt / HOUR_S),
     ...READING,
-    source: "visualcrossing",
-    fetchedAt: run.startedAt + HOUR_S,
   });
 }
 
@@ -339,7 +338,7 @@ export async function seedOthersInTheHour(
     await seedEntry(rows, {
       userId,
       place: { lat: (3101 + index) / 100, lng: 72.31 },
-      startedAt: now - (2 + index) * HOUR_S,
+      startedAt: now - (3 + index) * HOUR_S,
       feelsLikeC: CALL_FEELS_C,
       verdict: index < OTHERS_DIALED ? 0 : -1,
     });

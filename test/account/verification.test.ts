@@ -429,6 +429,7 @@ describe("confirmEmail", () => {
     );
     expect(await confirmEmail(db, token, undefined, NOW)).toStrictEqual({
       state: "expired",
+      purpose: "change",
     });
     const after = await emailOf(userId);
     expect(after.email).toBe(email);
@@ -552,6 +553,40 @@ describe("readEmailLanding (opening a link changes nothing)", () => {
     });
   });
 
+  it("says which link ran out when it was a change's, whose next one is asked for elsewhere (#2287)", async () => {
+    const { userId } = await seedUser();
+    const token = await issueEmailLink(
+      db,
+      { userId, purpose: "change", email: "next@example.com" },
+      NOW,
+    );
+    expect(
+      await readEmailLanding(db, token, NOW + EMAIL_LINK_TTL_S),
+    ).toStrictEqual({ state: "expired", purpose: "change" });
+  });
+
+  it("says a replaced link was a change's, which its row no longer can (#2287)", async () => {
+    const { userId, email } = await seedUser();
+    const replaced = await issueEmailLink(
+      db,
+      { userId, purpose: "change", email: "first@example.com" },
+      NOW,
+    );
+    await issueEmailLink(
+      db,
+      { userId, purpose: "change", email: "second@example.com" },
+      NOW + 1,
+    );
+    const landing = { state: "expired", purpose: "change" };
+    expect(await readEmailLanding(db, replaced, NOW + 2)).toStrictEqual(
+      landing,
+    );
+    expect(await confirmEmail(db, replaced, undefined, NOW + 2)).toStrictEqual(
+      landing,
+    );
+    expect(await emailOf(userId)).toMatchObject({ email });
+  });
+
   it("says a link has run out once its address is left or taken, or its account is gone", async () => {
     const moved = await seedUser({ isVerified: false });
     const left = await issueEmailLink(
@@ -578,6 +613,7 @@ describe("readEmailLanding (opening a link changes nothing)", () => {
     );
     expect(await readEmailLanding(db, taken, NOW)).toStrictEqual({
       state: "expired",
+      purpose: "change",
     });
 
     const ghost = await issueEmailLink(

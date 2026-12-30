@@ -15,8 +15,10 @@
  * - **`shared_and_public`** is what another signed-in runner sees of a
  *   shared kit in the app (D-197; owner, 2026-12-18 and 2026-12-19). So
  *   `title`, `effort` and each piece's `flag` are answered under
- *   `everything` alone, `movingS` and `elevation` are `null`, and the
- *   reading is the observation's: a band the runner set is not read.
+ *   `everything` alone, and the reading is the observation's: a band the
+ *   runner set is not read. `movingS` and `elevation` are answered for a
+ *   `public` run, whose page on the open web shows both, and are `null`
+ *   on any other (owner, 2026-12-21).
  */
 import { verdictScale, type WeatherObservation } from "../../lib/contracts";
 import type { ApiTokenScope } from "../../lib/contracts/api-tokens";
@@ -144,11 +146,19 @@ function verdictOf(stored: number | null): ApiRun["verdict"] {
   return found === undefined ? apiNull() : verdictWords()[found.value];
 }
 
+/**
+ * A run's moving time and climb, each `null` when its file had none. The
+ * open web's kit page shows both.
+ */
+function movingAndClimbOf(run: RunRow): Pick<ApiRun, "movingS" | "elevation"> {
+  return { movingS: run.movingS, elevation: elevationOf(run.elevationGainM) };
+}
+
 function elevationOf(gainM: number | null): ApiRun["elevation"] {
   if (gainM === null) return gainM;
   return {
-    m: Number(gainNumber(gainM, distanceUnitSchema.enum.km).value),
-    ft: Number(gainNumber(gainM, distanceUnitSchema.enum.mi).value),
+    m: Number(gainNumber(gainM, distanceUnitSchema().enum.km).value),
+    ft: Number(gainNumber(gainM, distanceUnitSchema().enum.mi).value),
   };
 }
 
@@ -168,9 +178,9 @@ function membersOf(
     timeZone: timeZone ?? apiNull(),
     distance: {
       // measures-door -- the API's two numeric fields, not a measure on a page
-      mi: toHundredths(run.distanceM / metresPer(distanceUnitSchema.enum.mi)),
+      mi: toHundredths(run.distanceM / metresPer(distanceUnitSchema().enum.mi)),
       // measures-door -- the API's two numeric fields, not a measure on a page
-      km: toHundredths(run.distanceM / metresPer(distanceUnitSchema.enum.km)),
+      km: toHundredths(run.distanceM / metresPer(distanceUnitSchema().enum.km)),
     },
     durationS: run.durationS,
     indoor: run.indoor,
@@ -193,8 +203,9 @@ export function runOf(
   if (scope !== "everything") {
     return {
       ...membersOf(run, facts, facts.observations.get(run.id)),
-      movingS: apiNull(),
-      elevation: apiNull(),
+      ...(run.visibility === "public"
+        ? movingAndClimbOf(run)
+        : { movingS: apiNull(), elevation: apiNull() }),
       band: observedBandOf(run, facts),
       kit: pieces.map(({ id, name }) => ({ id, name })),
     };
@@ -202,8 +213,7 @@ export function runOf(
   return {
     ...membersOf(run, facts, ownReadingOf(run, facts)),
     title: run.title,
-    movingS: run.movingS,
-    elevation: elevationOf(run.elevationGainM),
+    ...movingAndClimbOf(run),
     effort: run.effort,
     band: bandOf(run, facts),
     kit: pieces.map(({ id, name, flag }) => ({ id, name, flag })),

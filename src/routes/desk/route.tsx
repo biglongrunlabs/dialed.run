@@ -1,23 +1,18 @@
-import {
-  Outlet,
-  createFileRoute,
-  useNavigate,
-  useRouter,
-} from "@tanstack/react-router";
+import { Outlet, createFileRoute } from "@tanstack/react-router";
 
 import { SignOutButton } from "../../modules/auth/components/SignOutButton";
+import { openAfresh } from "../../lib/browser/open-afresh";
 import { signOut } from "../../modules/auth/client";
 import { operatorOrNotFound } from "../../modules/ops/client";
 import { DeskSignOutProvider } from "../../modules/ops/desk/components/DeskSignOut";
 import { deskAccessQuery, deskTodayQuery } from "../../modules/ops/functions";
 
 /**
- * The Desk (decision D-35; Operator Screens D0): the door and the data
- * every page under it shares. `beforeLoad` runs before any child's
- * loader, so every page 125, 126 and 128 put under `/desk` is behind the
- * same not-found for anyone who is not an operator. Each page renders
- * `DeskPage` itself, naming which rail entry it is; this layout wires the
- * top bar's Sign out once for all of them (R55·194).
+ * The Desk (D-35): the door and the data every page under it shares.
+ * `beforeLoad` runs before any child's loader, so every page under
+ * `/desk` is behind the same not-found for anyone who is not an operator.
+ * Each page draws its own shell, naming its rail entry; this layout wires
+ * the top bar's Sign out for all of them.
  */
 export const Route = createFileRoute("/desk")({
   beforeLoad: async () => {
@@ -29,8 +24,6 @@ export const Route = createFileRoute("/desk")({
 });
 
 function DeskLayout() {
-  const router = useRouter();
-  const navigate = useNavigate();
   return (
     <DeskSignOutProvider
       value={
@@ -38,9 +31,7 @@ function DeskLayout() {
           isDeskBar
           signOut={async () => {
             await signOut();
-            // The shell reads "signed in" once, at the root; tell it.
-            await router.invalidate();
-            await navigate({ to: "/" });
+            await openAfresh("/");
           }}
         />
       }

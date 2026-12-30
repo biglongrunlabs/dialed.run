@@ -1,13 +1,10 @@
 /**
- * The unsubscribe link. **Opening it changes nothing** (owner, 2026-09-27,
- * D-64 — overriding round 26 #19's "opening it is the unsubscribe"):
- * security scanners and corporate mail gateways fetch every link in a
- * message, so a GET that unsubscribes unsubscribes runners who never
- * clicked. The landing asks, and its one button POSTs. A mail client's own
- * one-click (RFC 8058) is a POST already, and stays one click. No session:
- * the signature is the permission. Round 27 #8 draws it: the address
- * masked, a second visit showing the done state, and "Turn them back on"
- * returning to the question.
+ * The unsubscribe link. **Opening it changes nothing** (D-64): security
+ * scanners and corporate mail gateways fetch every link in a message, so a
+ * GET that unsubscribes would unsubscribe runners who never clicked. The
+ * landing asks, and its button POSTs. A mail client's own one-click
+ * (RFC 8058) is a POST already. No session: the signature is the
+ * permission.
  */
 import { eq } from "drizzle-orm";
 import type { drizzle } from "drizzle-orm/d1";
@@ -77,9 +74,6 @@ async function signedFor(
     : { ...signed, email: maskedAddress(email) };
 }
 
-/**
- * What the landing shows for a kind that is on (the question) or off.
- */
 function landingOf(
   signed: Readonly<{ kind: EmailPreferenceKind; email: string }>,
   stored: EmailSwitch,
@@ -93,9 +87,8 @@ function landingOf(
 }
 
 /**
- * Opening the link (GET): read, never write — the landing asks whether to
- * unsubscribe, or, when the kind is already off, says so (a second visit
- * shows the done state). A scanner that fetches it changes nothing.
+ * Opening the link (GET): read, never write (D-64). It asks, or says the
+ * kind is already off.
  */
 export async function readByLink(
   db: Db,

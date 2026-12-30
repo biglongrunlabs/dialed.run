@@ -1,8 +1,9 @@
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 
 import type { ConsoleMessage, Page, Route } from "@playwright/test";
 
 import { parseT1 } from "../../scripts/design/t1";
+import { boardFile } from "./board-packages";
 
 /**
  * Composition conformance: does the built screen match the board?
@@ -370,86 +371,38 @@ export async function fillsOf(
 const BOARD_CDN = "https://unpkg.com/**";
 
 /**
- * Where the first fetch of each of those files is kept, for every later
- * board in this run and the next. A Playwright context starts with an
- * empty HTTP cache, so without this every conformance test fetched React
- * from unpkg again, and a slow or refused answer on a CI runner left the
- * board without React and the test waiting out its 30 s (#1769). The
- * browser still checks each file against the board's SRI hash, so a
- * kept file that is not the pinned one fails the load, not the reading.
- */
-const BOARD_CDN_CACHE = "node_modules/.cache/board-cdn";
-
-/**
- * The longest one fetch from the CDN may take before the board is given
- * up on. Locally it answers in ~150 ms.
- */
-const BOARD_CDN_FETCH_MS = 10_000;
-
-/**
  * The longest a board may take to draw its first frame once loaded. A
- * board boots in ~250 ms locally with React already kept (`goto` to first
- * frame), and Chromium on a loaded runner is several times slower, not a
+ * board boots in ~250 ms locally (`goto` to first frame), and Chromium on a loaded runner is several times slower, not a
  * hundred: well past that is a board that will never boot, and failing it
  * at 15 s leaves the test the rest of its 30 to report why.
  */
 const BOARD_BOOT_MS = 15_000;
 
 /**
- * Answers a board's CDN request from the kept copy, fetching and keeping
- * it on the first ask. Only a 200 is kept; anything else passes through
- * as it came, and the board's own load fails on it.
+ * Answers a board's CDN request from the package installed for it, so no
+ * board waits on unpkg (#1769, #2438). The browser still checks the file
+ * against the board's SRI hash, so a package that is not the pinned one
+ * fails the load, not the reading. An address no package answers is
+ * refused, and named in `unanswered`.
  */
-async function serveBoardCdn(route: Route): Promise<void> {
+async function serveBoardCdn(
+  route: Route,
+  unanswered: string[],
+): Promise<void> {
   const url = route.request().url();
-  const kept = `${BOARD_CDN_CACHE}/${encodeURIComponent(url)}`;
-  const body = keptCopy(kept);
-  if (body !== undefined) {
-    await route.fulfill({
-      status: 200,
-      contentType: "application/javascript",
-      // The board loads each file `crossorigin` with an SRI hash, which
-      // needs CORS, as unpkg itself answers.
-      headers: { "access-control-allow-origin": "*" },
-      body,
-    });
+  const file = boardFile(url);
+  if (file === undefined) {
+    unanswered.push(url);
+    await route.abort();
     return;
   }
-  const response = await route.fetch({
-    timeout: BOARD_CDN_FETCH_MS,
-    maxRetries: 2,
+  await route.fulfill({
+    path: file,
+    contentType: "application/javascript",
+    // The board loads each file `crossorigin` with an SRI hash, which
+    // needs CORS, as unpkg itself answers.
+    headers: { "access-control-allow-origin": "*" },
   });
-  if (response.status() === 200) {
-    keep(kept, await response.body());
-  }
-  await route.fulfill({ response });
-}
-
-/**
- * The kept copy, or `undefined` when there is none yet. One read, not a
- * check and then a read: another worker may be keeping the same file.
- */
-function keptCopy(kept: string): Buffer | undefined {
-  try {
-    return readFileSync(kept);
-  } catch (error) {
-    if (error instanceof Error && "code" in error && error.code === "ENOENT") {
-      return undefined;
-    }
-    throw error;
-  }
-}
-
-/**
- * Keeps a file whole or not at all: written beside its name and renamed
- * into place, so a worker reading it while another writes never gets
- * half of React, which the board's SRI check would refuse.
- */
-function keep(kept: string, body: Buffer): void {
-  mkdirSync(BOARD_CDN_CACHE, { recursive: true });
-  const partial = `${kept}.${String(process.pid)}.partial`;
-  writeFileSync(partial, body);
-  renameSync(partial, kept);
 }
 
 /**
@@ -478,9 +431,9 @@ function keep(kept: string, body: Buffer): void {
  * The fonts are checked only after that: before the frames exist there
  * is no text asking for a face, so the status reads `loaded` at once.
  *
- * **React comes from the run's own copy** (#1769): the CDN files a board
- * boots on are fetched once and kept (`serveBoardCdn`), and the frames get
- * `BOARD_BOOT_MS`, with the board's own error if it gave one.
+ * **React comes from an installed package** (#2438, `serveBoardCdn`), and
+ * the frames get `BOARD_BOOT_MS`, with the board's own error if it gave
+ * one. A board that asked the CDN for anything else fails, drawn or not.
  */
 export async function openBoard(
   page: Page,
@@ -488,8 +441,11 @@ export async function openBoard(
   appOrigin: string,
 ): Promise<void> {
   await page.setViewportSize({ width: 1600, height: 1200 });
-  await page.route(BOARD_CDN, serveBoardCdn);
   const failures: string[] = [];
+  const unanswered: string[] = [];
+  const serve = async (route: Route): Promise<void> =>
+    serveBoardCdn(route, unanswered);
+  await page.route(BOARD_CDN, serve);
   const onConsole = (message: ConsoleMessage): void => {
     if (message.type() === "error" && message.text().startsWith("[dc]")) {
       failures.push(message.text());
@@ -502,12 +458,12 @@ export async function openBoard(
     // "Product Screens.dc.html" a second time and asks for `%2520`.
     await page.goto(new URL(board, BOARDS).href);
     await addAppFaces(page, appOrigin);
-    await framesDrawn(page, board, failures);
+    await framesDrawn(page, board, failures, unanswered);
   } finally {
     page.off("console", onConsole);
     // The app this page goes on to load is not the board's, and a route
     // makes Playwright intercept every request the page sends.
-    await page.unroute(BOARD_CDN, serveBoardCdn);
+    await page.unroute(BOARD_CDN, serve);
   }
   // Not `page.evaluate(() => document.fonts.ready)`:
   // `unicorn/isolated-functions` rejects a callback that reaches
@@ -547,6 +503,7 @@ async function framesDrawn(
   page: Page,
   board: string,
   failures: readonly string[],
+  unanswered: readonly string[],
 ): Promise<void> {
   try {
     await page
@@ -554,6 +511,7 @@ async function framesDrawn(
       .first()
       .waitFor({ state: "attached", timeout: BOARD_BOOT_MS });
   } catch (error) {
+    refuseUnanswered(board, unanswered, error);
     const why =
       failures.length === 0 ? "" : ` The board said: ${failures.join(" | ")}`;
     throw new Error(
@@ -561,6 +519,23 @@ async function framesDrawn(
       { cause: error },
     );
   }
+  refuseUnanswered(board, unanswered);
+}
+
+/**
+ * Fails a board that asked unpkg for a file no installed package holds,
+ * whether or not its frames were drawn.
+ */
+function refuseUnanswered(
+  board: string,
+  unanswered: readonly string[],
+  cause?: unknown,
+): void {
+  if (unanswered.length === 0) return;
+  throw new Error(
+    `${board} asked for ${unanswered.join(", ")}, which no installed package answers (#2438)`,
+    { cause },
+  );
 }
 
 /**
@@ -588,12 +563,4 @@ export async function fillOf(page: Page, selector: string): Promise<string> {
   return colorRole(computed);
 }
 
-/**
- * Waits for React to attach. A spec that drives controlled inputs needs
- * it: a fill that lands before hydration is silently reset.
- */
-export async function hydrated(page: Page): Promise<void> {
-  await page
-    .locator('html[data-hydrated="true"]')
-    .waitFor({ state: "attached" });
-}
+export { hydrated } from "./hydrated";

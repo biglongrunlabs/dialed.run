@@ -1,23 +1,18 @@
 /**
- * Photos that match a reported one by fingerprint, from any runner,
- * private included (D-142, design 146): the hashed half of the TAKE IT
- * DOWN Act's reasonable effort on copies, beside the same runner's other
- * photos (`other-photos.ts`), which a person looks through.
+ * Photos that match a subject's by fingerprint, from any runner, private
+ * included (D-142, design 146): the hashed half of the TAKE IT DOWN Act's
+ * reasonable effort on copies, beside the same runner's other photos
+ * (`other-photos.ts`), which a person looks through.
  *
- * **Filtered in SQL, scanning by necessity.** A match is a Hamming
- * distance of at most `FINGERPRINT_MATCH_DISTANCE` bits, and no index can
- * seek on a distance. SQLite has no popcount either, so the distance is
- * spelt out: for each of the 16 hex digits, a 16-character string
- * (`digitDistances`) says how many bits every possible stored digit
- * differs from the subject's by, and `substr` picks the stored digit's
- * entry. The sum is the distance, and the `WHERE` and the `LIMIT` both
- * apply to it — the first N matches, never the matches among the first N
- * rows.
+ * **Filtered in SQL, scanning by necessity.** A match is a Hamming distance of
+ * at most `FINGERPRINT_MATCH_DISTANCE` bits, and no index can seek on a
+ * distance. The `WHERE` and the limit both apply to the distance: the first N
+ * matches, never the matches among the first N rows.
  *
- * **The cost is bounded by who asks.** Each subject reads every kit photo
- * and every garment once, and only when an operator opens Review with a
- * row an intimate-image report or a removal request started. Nothing a
- * runner opens reaches it.
+ * **The cost is bounded by who asks.** A page reads every kit photo and every
+ * garment once, and only when an operator opens Review with a row an
+ * intimate-image report, a fingerprint match or a removal request started.
+ * Nothing a runner opens reaches it.
  */
 import {
   and,
@@ -154,9 +149,6 @@ async function searchesFor(
       : NOTHING_TO_SEARCH_BY;
 }
 
-/**
-A subject's matches among a search's rows, each answered under its key.
-*/
 function matchesUnder<T>(
   rows: readonly Readonly<{ key: string; match: T }>[],
   key: string,
@@ -164,10 +156,6 @@ function matchesUnder<T>(
   return rows.filter((row) => row.key === key).map((row) => row.match);
 }
 
-/**
- * The answer for a subject with no fingerprint — gone already, or
- * uploaded before fingerprints: "no matches" would say something false.
- */
 const NOTHING_TO_SEARCH_BY: PhotoMatches = {
   fingerprinted: false,
   matches: [],
@@ -182,7 +170,6 @@ function matchesFrom(
   kitsRead: readonly KitRow[],
   garmentsRead: readonly GarmentRow[],
 ): PhotoMatches {
-  // One past the limit was read, to know whether there were more.
   const isCutOff = [kitsRead, garmentsRead].some(
     (rows) => rows.length > PHOTO_MATCHES_LIMIT,
   );
@@ -228,8 +215,8 @@ interface Probe {
 
 /**
  * Every subject's fingerprints, in one read: a photo's own, or every
- * photo's on a kit. Served by the primary key and the
- * `entry_photos_idempotency` prefix.
+ * photo's on a kit. Served by the primary key and an index led by
+ * `entry_id`.
  */
 async function probesOf(
   db: Db,
@@ -312,14 +299,10 @@ function ownerColumns<Owner extends SQLiteColumn>(
 }
 
 /**
- * The search both kinds share: the nearest of each subject's fingerprints
- * to each photo within the distance, then each subject's nearest
- * `PHOTO_MATCHES_LIMIT + 1`. The photo table is the outer loop (`CROSS
- * JOIN` keeps SQLite from turning it), so each stored photo is read once
- * for the whole page, as one subject's search read it before.
- *
- * What it answers is a `WITH` to select from, `ranked` to select and join
- * by, and the filter and order every search ends on.
+ * The search both kinds share: each photo's distance to the nearest of each
+ * subject's fingerprints, then each subject's nearest `PHOTO_MATCHES_LIMIT + 1`.
+ * The photo table is the outer loop (`CROSS JOIN` keeps SQLite from turning
+ * it), so each stored photo is read once for the whole page.
  */
 function nearestPerSubject(
   db: Db,
@@ -395,7 +378,7 @@ function kitMatches(db: Db, probes: readonly Probe[]) {
         photoKey: entryPhotos.photoKey,
         entryId: entryPhotos.entryId,
         isPrivate: sql<boolean>`${notInArray(outfitEntries.audience, [
-          ...strangerAudiences,
+          ...strangerAudiences(),
         ])}`.mapWith(Boolean),
         ...ownerColumns(ranked, owner),
       },

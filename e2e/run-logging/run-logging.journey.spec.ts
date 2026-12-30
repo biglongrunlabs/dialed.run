@@ -31,8 +31,6 @@
  * Deliberately excluded: Strava OAuth (no credentials, and the connect flow
  * redirects off-app so it can't be recorded).
  */
-import { eq } from "drizzle-orm";
-
 import { notifications } from "../../src/db/schema-core";
 import { clockLabel, timeOfDay } from "../../src/lib/dates";
 import { newUlid } from "../../src/lib/ids";
@@ -49,6 +47,7 @@ import {
 import type { Seeded } from "../conformance/logging-fixtures";
 import { storageStateFor } from "../support/accounts";
 import { DESK, PHONE, bar, launcher } from "../support/bars";
+import { clearRunner } from "../support/clear-runner";
 import { expect, scene, test } from "../support/demo";
 import { withLocalDb } from "../support/local-db";
 
@@ -103,6 +102,7 @@ function hhmmOf(epochSeconds: number): string {
 
 test("log a run: read a file in place, pick the kit, note it, enter one by hand", async ({
   page,
+  afterwards,
 }, testInfo) => {
   // Generous, because recording pace is not a latency budget. `scene()`
   // holds a beat at each boundary and slowMo paces the actions between
@@ -149,6 +149,14 @@ test("log a run: read a file in place, pick the kit, note it, enter one by hand"
   // half an hour after the run ended. Seeded as the consumer writes it;
   // the webhook itself needs a Strava subscription no local stack has.
   const reminderId = newUlid();
+  afterwards(async () => {
+    await unseed(seeded);
+    await unseedObservations(observations);
+    // The run entered by hand and the kit logged on the screens, whose ids
+    // no fixture knows, and the reminder.
+    await clearRunner(seeded.userId);
+  });
+
   await withLocalDb(async ({ core }) => {
     await core.insert(notifications).values({
       id: reminderId,
@@ -159,268 +167,250 @@ test("log a run: read a file in place, pick the kit, note it, enter one by hand"
       createdAt: fileStart + 5 * 60 + 1800,
     });
   });
-  try {
-    await page.goto("/closet");
-    await hydrated(page);
+  await page.goto("/closet");
+  await hydrated(page);
 
-    // **Phone width for this beat, deliberately.** Everything below is the
-    // five-tab footer's own behaviour — the held tab, the launcher that
-    // takes a seat without owning a path — and from BREAKPOINT.wide up
-    // there is no footer at all (Desktop Contract DS1).
-    await page.setViewportSize(PHONE);
-    await scene(
-      page,
-      "Phone width, on purpose — the five-tab bar exists only below 720",
-    );
-    await scene(page, "Logging a run is laid over wherever you were");
-    await launcher(page).click();
-    await hydrated(page);
-    await expect(
-      page.locator('[data-slot="tab-indicator"] span'),
-    ).toBeVisible();
-    await expect(
-      bar(page).getByRole("link", { name: "Closet" }),
-    ).toHaveAttribute("aria-current", "true");
-    // Round 52 #161: a button that navigates, promising no dialog.
-    await expect(launcher(page)).not.toHaveAttribute("aria-haspopup");
-    await expect(bar(page).locator('[aria-current="page"]')).toHaveCount(0);
+  // **Phone width for this beat, deliberately.** Everything below is the
+  // five-tab footer's own behaviour — the held tab, the launcher that
+  // takes a seat without owning a path — and from BREAKPOINT.wide up
+  // there is no footer at all (Desktop Contract DS1).
+  await page.setViewportSize(PHONE);
+  await scene(
+    page,
+    "Phone width, on purpose — the five-tab bar exists only below 720",
+  );
+  await scene(page, "Logging a run is laid over wherever you were");
+  await launcher(page).click();
+  await hydrated(page);
+  await expect(page.locator('[data-slot="tab-indicator"] span')).toBeVisible();
+  await expect(bar(page).getByRole("link", { name: "Closet" })).toHaveAttribute(
+    "aria-current",
+    "true",
+  );
+  // Round 52 #161: a button that navigates, promising no dialog.
+  await expect(launcher(page)).not.toHaveAttribute("aria-haspopup");
+  await expect(bar(page).locator('[aria-current="page"]')).toHaveCount(0);
 
-    // ---- A1 · the file reads in place --------------------------------
-    await scene(page, "A1 · drop a file — it reads here, nothing navigates");
-    const well = page.locator('[data-part="drop-zone"]');
-    await page.setInputFiles('[data-part="drop-zone"] input[type="file"]', {
-      name: "morning_run.gpx",
-      mimeType: "application/gpx+xml",
-      // Hours ago, so it never reads as a run already logged.
-      buffer: gpx(fileStart, 6),
-    });
-    await expect(well).toHaveAttribute("data-state", "uploading");
-    await expect(page).toHaveURL(/\/runs\/new$/u);
+  // ---- A1 · the file reads in place --------------------------------
+  await scene(page, "A1 · drop a file — it reads here, nothing navigates");
+  const well = page.locator('[data-part="drop-zone"]');
+  await page.setInputFiles('[data-part="drop-zone"] input[type="file"]', {
+    name: "morning_run.gpx",
+    mimeType: "application/gpx+xml",
+    // Hours ago, so it never reads as a run already logged.
+    buffer: gpx(fileStart, 6),
+  });
+  await expect(well).toHaveAttribute("data-state", "uploading");
+  await expect(page).toHaveURL(/\/runs\/new$/u);
 
-    await scene(page, "The parsed card lands where the drop zone was");
-    await expect(
-      page.getByText("Loaded · morning_run.gpx", { exact: true }),
-    ).toBeVisible({
-      timeout: 20_000,
-    });
-    await expect(page).toHaveURL(/\/runs\/new$/u);
+  await scene(page, "The parsed card lands where the drop zone was");
+  await expect(
+    page.getByText("Loaded · morning_run.gpx", { exact: true }),
+  ).toBeVisible({
+    timeout: 20_000,
+  });
+  await expect(page).toHaveURL(/\/runs\/new$/u);
 
-    // ---- A1 at the desk · one column, and the start-time correction ---
-    await page.setViewportSize(DESK);
-    await scene(
-      page,
-      "A1 at the desk · one column, the weather under the card",
-    );
-    // R55·233: no rail. The conditions sit under the card, in its column.
-    const card = page.locator('[data-slot="parsed-card"]');
-    const conditions = page.locator('[data-slot="conditions"]');
-    await expect(page.locator('[data-part="rail"]')).toHaveCount(0);
-    const cardBox = await card.boundingBox();
-    const conditionsBox = await conditions.boundingBox();
-    expect(conditionsBox?.x).toBe(cardBox?.x);
-    expect(conditionsBox?.y ?? 0).toBeGreaterThanOrEqual(
-      (cardBox?.y ?? 0) + (cardBox?.height ?? 0),
-    );
-    await scene(page, "Its conditions land with it, not an hour later");
-    await expect(conditions).toContainText("36°F", { timeout: 20_000 });
+  // ---- A1 at the desk · one column, and the start-time correction ---
+  await page.setViewportSize(DESK);
+  await scene(page, "A1 at the desk · one column, the weather under the card");
+  // R55·233: no rail. The conditions sit under the card, in its column.
+  const card = page.locator('[data-slot="parsed-card"]');
+  const conditions = page.locator('[data-slot="conditions"]');
+  await expect(page.locator('[data-part="rail"]')).toHaveCount(0);
+  const cardBox = await card.boundingBox();
+  const conditionsBox = await conditions.boundingBox();
+  expect(conditionsBox?.x).toBe(cardBox?.x);
+  expect(conditionsBox?.y ?? 0).toBeGreaterThanOrEqual(
+    (cardBox?.y ?? 0) + (cardBox?.height ?? 0),
+  );
+  await scene(page, "Its conditions land with it, not an hour later");
+  await expect(conditions).toContainText("36°F", { timeout: 20_000 });
 
-    await scene(
-      page,
-      "Wrong start time? Change it, and get the weather for it",
-    );
-    await page
-      .getByRole("button", { name: `${clockOf(fileStart)} Change` })
-      .click();
-    const startField = page.getByLabel("Start time");
-    await expect(startField).toBeFocused();
-    await startField.fill(hhmmOf(noWeatherStart));
-    await page.getByRole("button", { name: "Get weather" }).click();
-    await scene(
-      page,
-      "No weather for that hour — the time and conditions go back",
-    );
-    // The band holds Try again, under the block.
-    const still = page.locator('[data-part="failure-band"]');
-    await expect(still).toContainText(`Still ${clockOf(fileStart)}`, {
-      timeout: 20_000,
-    });
-    await expect(still).toContainText(
-      `Couldn't get weather for ${clockOf(noWeatherStart)}. Try again?`,
-    );
-    await expect(conditions).toContainText("36°F");
+  await scene(page, "Wrong start time? Change it, and get the weather for it");
+  await page
+    .getByRole("button", { name: `${clockOf(fileStart)} Change` })
+    .click();
+  const startField = page.getByLabel("Start time");
+  await expect(startField).toBeFocused();
+  await startField.fill(hhmmOf(noWeatherStart));
+  await page.getByRole("button", { name: "Get weather" }).click();
+  await scene(
+    page,
+    "No weather for that hour — the time and conditions go back",
+  );
+  // The band holds Try again, under the block.
+  const still = page.locator('[data-part="failure-band"]');
+  await expect(still).toContainText(`Still ${clockOf(fileStart)}`, {
+    timeout: 20_000,
+  });
+  await expect(still).toContainText(
+    `Couldn't get weather for ${clockOf(noWeatherStart)}. Try again?`,
+  );
+  await expect(conditions).toContainText("36°F");
 
-    await startField.fill(hhmmOf(movedStart));
-    await page.getByRole("button", { name: "Get weather" }).click();
-    await scene(page, "A time with weather: the row closes and says CHANGED");
-    await expect(
-      page.getByRole("button", {
-        name: `${clockOf(movedStart)} Changed`,
-      }),
-    ).toContainText("Changed", { timeout: 20_000 });
-    await expect(conditions).toContainText("46°F", { timeout: 20_000 });
-    await page.getByRole("link", { name: "What did you wear?" }).click();
-    await hydrated(page);
+  await startField.fill(hhmmOf(movedStart));
+  await page.getByRole("button", { name: "Get weather" }).click();
+  await scene(page, "A time with weather: the row closes and says CHANGED");
+  await expect(
+    page.getByRole("button", {
+      name: `${clockOf(movedStart)} Changed`,
+    }),
+  ).toContainText("Changed", { timeout: 20_000 });
+  await expect(conditions).toContainText("46°F", { timeout: 20_000 });
+  await page.getByRole("link", { name: "What did you wear?" }).click();
+  await hydrated(page);
 
-    // ---- A2 · the kit, required, and the photo -----------------------
-    await scene(page, "A2 · the picker is here from the first frame");
-    // DS1b: the bell is on every screen, A2 included (R-102).
-    await expect(
-      page.getByRole("link", { name: /^Notifications\b/u }).first(),
-    ).toBeVisible();
-    // The drawn line; its said twin is visually hidden (round 52 #158).
-    await expect(page.getByText(/· 0 pieces/u)).toBeVisible();
-    // Round 25's A2 rail at the desk: the run, then the band history behind
-    // MOST LIKELY, fetched once the screen is drawn. This runner has none
-    // in the band yet, so the heading names the band over DS2's words
-    // (round 47 #118).
-    await scene(page, "A2 at the desk · your runs in these temps, in the rail");
-    const kitRail = page.locator('[data-part="rail"]');
-    await expect(
-      kitRail.getByRole("heading", {
-        name: /^In (minus )?\d+ to (minus )?\d+ degrees$/u,
-      }),
-    ).toBeVisible({ timeout: 15_000 });
-    await expect(kitRail).toContainText("No runs in these temps yet.");
-    await scene(page, "A kit is required — the button never relabels");
-    await page.getByRole("button", { name: "Next — did it work?" }).click();
-    await expect(page.getByText("Pick at least one piece.")).toBeVisible();
+  // ---- A2 · the kit, required, and the photo -----------------------
+  await scene(page, "A2 · the picker is here from the first frame");
+  // DS1b: the bell is on every screen, A2 included (R-102).
+  await expect(
+    page.getByRole("link", { name: /^Notifications\b/u }).first(),
+  ).toBeVisible();
+  // The drawn line; its said twin is visually hidden (round 52 #158).
+  await expect(page.getByText(/· 0 pieces/u)).toBeVisible();
+  // Round 25's A2 rail at the desk: the run, then the band history behind
+  // MOST LIKELY, fetched once the screen is drawn. This runner has none
+  // in the band yet, so the heading names the band over DS2's words
+  // (round 47 #118).
+  await scene(page, "A2 at the desk · your runs in these temps, in the rail");
+  const kitRail = page.locator('[data-part="rail"]');
+  await expect(
+    kitRail.getByRole("heading", {
+      name: /^In (minus )?\d+ to (minus )?\d+ degrees$/u,
+    }),
+  ).toBeVisible({ timeout: 15_000 });
+  await expect(kitRail).toContainText("No runs in these temps yet.");
+  await scene(page, "A kit is required — the button never relabels");
+  await page.getByRole("button", { name: "Next — did it work?" }).click();
+  await expect(page.getByText("Pick at least one piece.")).toBeVisible();
 
-    // At the desk a category is a push into the column, not a sheet
-    // (Round 54 · 164.3): the URL changes, and Done comes back to A2 with
-    // the pick made there.
-    await scene(page, "A2b at the desk · a push, with the picks kept");
-    await page.getByRole("button", { name: "All Tops" }).click();
-    await page.waitForURL(/[?&]pick=tops\b/u);
-    await expect(
-      page.getByRole("heading", { name: "Tops", level: 1 }),
-    ).toBeVisible();
-    await expect(page.getByRole("dialog")).toHaveCount(0);
-    await page.getByRole("checkbox", { name: "Demo half-zip" }).check();
-    await page.getByRole("button", { name: "Done" }).click();
-    await expect(page).not.toHaveURL(/[?&]pick=/u);
-    await expect(
-      page.getByRole("button", { name: "Demo half-zip" }),
-    ).toHaveAttribute("aria-pressed", "true");
-    await expect(page.getByText(/· 1 piece$/u)).toBeVisible();
-    await expect(page.getByText("Pick at least one piece.")).toHaveCount(0);
+  // At the desk a category is a push into the column, not a sheet
+  // (Round 54 · 164.3): the URL changes, and Done comes back to A2 with
+  // the pick made there.
+  await scene(page, "A2b at the desk · a push, with the picks kept");
+  await page.getByRole("button", { name: "All Tops" }).click();
+  await page.waitForURL(/[?&]pick=tops\b/u);
+  await expect(
+    page.getByRole("heading", { name: "Tops", level: 1 }),
+  ).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.getByRole("checkbox", { name: "Demo half-zip" }).check();
+  await page.getByRole("button", { name: "Done" }).click();
+  await expect(page).not.toHaveURL(/[?&]pick=/u);
+  await expect(
+    page.getByRole("button", { name: "Demo half-zip" }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText(/· 1 piece$/u)).toBeVisible();
+  await expect(page.getByText("Pick at least one piece.")).toHaveCount(0);
 
-    await scene(page, "The kit photo lives here now, through the blur");
-    await page.setInputFiles('[data-part="add-photo"] input[type="file"]', {
-      name: "kit.png",
-      mimeType: "image/png",
-      buffer: PNG_1X1,
-    });
-    // W3 waits for the runner (round 28 #5): nothing is attached until
-    // Use this photo, which waits behind aria-disabled while it blurs. It
-    // is a sheet over A2, named for its head, as the closet's is.
-    const blurSheet = page.getByRole("dialog", { name: "Check the blur" });
-    await expect(blurSheet).toBeVisible({ timeout: 20_000 });
-    await blurSheet
-      .getByRole("button", { name: "Use this photo" })
-      .click({ timeout: 20_000 });
-    await expect(blurSheet).toBeHidden();
-    // Kept, it is a thumbnail beside the add box (Round 56 · 249.2, .4).
-    const thumbnail = page.getByRole("button", { name: "Photo 1 of 1" });
-    await expect(thumbnail).toBeVisible({ timeout: 20_000 });
+  await scene(page, "The kit photo lives here now, through the blur");
+  await page.setInputFiles('[data-part="add-photo"] input[type="file"]', {
+    name: "kit.png",
+    mimeType: "image/png",
+    buffer: PNG_1X1,
+  });
+  // W3 waits for the runner (round 28 #5): nothing is attached until
+  // Use this photo, which waits behind aria-disabled while it blurs. It
+  // is a sheet over A2, named for its head, as the closet's is.
+  const blurSheet = page.getByRole("dialog", { name: "Check the blur" });
+  await expect(blurSheet).toBeVisible({ timeout: 20_000 });
+  await blurSheet
+    .getByRole("button", { name: "Use this photo" })
+    .click({ timeout: 20_000 });
+  await expect(blurSheet).toBeHidden();
+  // Kept, it is a thumbnail beside the add box (Round 56 · 249.2, .4).
+  const thumbnail = page.getByRole("button", { name: "Photo 1 of 1" });
+  await expect(thumbnail).toBeVisible({ timeout: 20_000 });
 
-    // Pressing it opens the full photo (249.1), a modal in the top layer;
-    // Esc closes it and focus goes back to the thumbnail.
-    await thumbnail.click();
-    const viewer = page.getByRole("dialog", { name: "Photo 1 of 1" });
-    await expect(viewer).toBeVisible();
-    await expect(
-      viewer.getByRole("button", { name: "Remove photo" }),
-    ).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(viewer).toBeHidden();
-    await expect(thumbnail).toBeFocused();
+  // Pressing it opens the full photo (249.1), a modal in the top layer;
+  // Esc closes it and focus goes back to the thumbnail.
+  await thumbnail.click();
+  const viewer = page.getByRole("dialog", { name: "Photo 1 of 1" });
+  await expect(viewer).toBeVisible();
+  await expect(
+    viewer.getByRole("button", { name: "Remove photo" }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(viewer).toBeHidden();
+  await expect(thumbnail).toBeFocused();
 
-    await page.getByRole("button", { name: "Next — did it work?" }).click();
-    await page.waitForURL("**/feed/verdict/**");
-    await hydrated(page);
+  await page.getByRole("button", { name: "Next — did it work?" }).click();
+  await page.waitForURL("**/feed/verdict/**");
+  await hydrated(page);
 
-    // ---- A3 · the receipt, even when nothing moved -------------------
-    await scene(
-      page,
-      "A3 · log it — the receipt counts the piece in these temps",
-    );
-    // And on A3 (R-102).
-    await expect(
-      page.getByRole("link", { name: /^Notifications\b/u }).first(),
-    ).toBeVisible();
-    // Round 25's A3 rail: the kit being judged, with no record line for a
-    // piece never worn in the band before (round 47 #119), over the same
-    // band history as A2.
-    const verdictRail = page.locator('[data-part="rail"]');
-    await expect(
-      verdictRail.getByRole("heading", {
-        name: /^Before, in (minus )?\d+ to (minus )?\d+ degrees$/u,
-      }),
-    ).toBeVisible();
-    await expect(verdictRail).toContainText("No runs in these temps yet.");
-    await expect(verdictRail).not.toContainText("dialed ·");
-    await page.getByRole("radio", { name: "Dialed", exact: true }).click();
-    await page.getByRole("button", { name: "Log it" }).click();
-    const noted = page.locator('[data-slot="noted"]');
-    await expect(noted).toBeVisible({ timeout: 15_000 });
-    await expect(noted).toContainText("Demo half-zip is now 1 of 1");
-    await expect(page).toHaveURL(/\/feed\/verdict\//u);
+  // ---- A3 · the receipt, even when nothing moved -------------------
+  await scene(
+    page,
+    "A3 · log it — the receipt counts the piece in these temps",
+  );
+  // And on A3 (R-102).
+  await expect(
+    page.getByRole("link", { name: /^Notifications\b/u }).first(),
+  ).toBeVisible();
+  // Round 25's A3 rail: the kit being judged, with no record line for a
+  // piece never worn in the band before (round 47 #119), over the same
+  // band history as A2.
+  const verdictRail = page.locator('[data-part="rail"]');
+  await expect(
+    verdictRail.getByRole("heading", {
+      name: /^Before, in (minus )?\d+ to (minus )?\d+ degrees$/u,
+    }),
+  ).toBeVisible();
+  await expect(verdictRail).toContainText("No runs in these temps yet.");
+  await expect(verdictRail).not.toContainText("dialed ·");
+  await page.getByRole("radio", { name: "Dialed", exact: true }).click();
+  await page.getByRole("button", { name: "Log it" }).click();
+  const noted = page.locator('[data-slot="noted"]');
+  await expect(noted).toBeVisible({ timeout: 15_000 });
+  await expect(noted).toContainText("Demo half-zip is now 1 of 1");
+  await expect(page).toHaveURL(/\/feed\/verdict\//u);
 
-    // ---- S1 · the upload answered Strava's reminder -------------------
-    await scene(
-      page,
-      "The Strava reminder for this run cleared when its file came in",
-    );
-    await page.goto("/notifications");
-    await hydrated(page);
-    const reminder = page
-      .getByRole("listitem")
-      .filter({ hasText: "New run on Strava. Upload its file" });
-    await expect(reminder).toHaveCount(1);
-    // Read: quiet text and no dot (R55·183), where unread is ink.
-    await expect(reminder).toHaveAttribute("data-state", "read");
-    await expect(reminder.locator("> *")).toHaveClass(/text-quiet/u);
+  // ---- S1 · the upload answered Strava's reminder -------------------
+  await scene(
+    page,
+    "The Strava reminder for this run cleared when its file came in",
+  );
+  await page.goto("/notifications");
+  await hydrated(page);
+  const reminder = page
+    .getByRole("listitem")
+    .filter({ hasText: "New run on Strava. Upload its file" });
+  await expect(reminder).toHaveCount(1);
+  // Read: quiet text and no dot (R55·183), where unread is ink.
+  await expect(reminder).toHaveAttribute("data-state", "read");
+  await expect(reminder.locator("> *")).toHaveClass(/text-quiet/u);
 
-    // ---- R1 · by hand, straight on to the outfit ---------------------
-    await page.setViewportSize(DESK);
-    await scene(page, "By hand: the run, then straight on to what you wore");
-    await page.goto("/runs/manual");
-    await hydrated(page);
-    await page.getByLabel("Title").fill("Demo tempo run");
-    await page.getByLabel("Started").fill("2026-09-06T07:15");
-    await page.getByLabel("Minutes").fill("32");
-    await page
-      .getByRole("spinbutton", { name: /^Distance in (kilometres|miles)$/u })
-      .fill("6.5");
-    await page.getByRole("button", { name: "Next, pick your kit" }).click();
-    await page.waitForURL("**/feed/attach/**");
-    await hydrated(page);
-    await expect(
-      page.getByRole("heading", { name: "What did you wear?" }),
-    ).toBeVisible();
+  // ---- R1 · by hand, straight on to the outfit ---------------------
+  await page.setViewportSize(DESK);
+  await scene(page, "By hand: the run, then straight on to what you wore");
+  await page.goto("/runs/manual");
+  await hydrated(page);
+  await page.getByLabel("Title").fill("Demo tempo run");
+  await page.getByLabel("Started").fill("2026-09-06T07:15");
+  await page.getByLabel("Minutes").fill("32");
+  await page
+    .getByRole("spinbutton", { name: /^Distance in (kilometres|miles)$/u })
+    .fill("6.5");
+  await page.getByRole("button", { name: "Next, pick your kit" }).click();
+  await page.waitForURL("**/feed/attach/**");
+  await hydrated(page);
+  await expect(
+    page.getByRole("heading", { name: "What did you wear?" }),
+  ).toBeVisible();
 
-    // ---- R · the list ------------------------------------------------
-    await scene(
-      page,
-      "Runs · month breaks, one line a row, marks at the right",
-    );
-    await page.goto("/runs");
-    await hydrated(page);
-    await expect(page.locator('[data-slot="run-row"]').first()).toBeVisible();
-    // FEED-3: the runs pages' bell counts the runs still owed a verdict,
-    // where it used to show only a dot.
-    await expect(
-      page
-        .getByRole("link", {
-          name: /^Notifications, (1 run needs|(\d+|more than 9) runs need) a verdict$/u,
-        })
-        .first(),
-    ).toHaveAttribute("data-state", "number");
-  } finally {
-    await unseed(seeded);
-    await unseedObservations(observations);
-    await withLocalDb(async ({ core }) => {
-      await core.delete(notifications).where(eq(notifications.id, reminderId));
-    });
-  }
+  // ---- R · the list ------------------------------------------------
+  await scene(page, "Runs · month breaks, one line a row, marks at the right");
+  await page.goto("/runs");
+  await hydrated(page);
+  await expect(page.locator('[data-slot="run-row"]').first()).toBeVisible();
+  // FEED-3: the runs pages' bell counts the runs still owed a verdict,
+  // where it used to show only a dot.
+  await expect(
+    page
+      .getByRole("link", {
+        name: /^Notifications, (1 run needs|(\d+|more than 9) runs need) a verdict$/u,
+      })
+      .first(),
+  ).toHaveAttribute("data-state", "number");
 });

@@ -168,6 +168,8 @@ async function createHealthRun(
     .from(runs)
     .where(or(eq(runs.id, runId), overlappingRunWhere(userId, draft)));
   const unlessTaken = rowWhere(runs, row, notExists(taken));
+  // separate-writes -- what writes after this runs only when a guard missed and
+  // rolled this back, so there is nothing for a stop to leave half done
   const made = await runGuarded(db, [
     ...guarded(
       db,

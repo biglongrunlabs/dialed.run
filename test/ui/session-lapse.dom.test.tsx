@@ -72,7 +72,9 @@ function NameForm({
       }}
     >
       <FormStatus>{form.status}</FormStatus>
-      <button type="submit">Submit</button>
+      <button type="submit" aria-busy={form.pending}>
+        Submit
+      </button>
       <p data-testid="band">{form.failure?.message ?? ""}</p>
     </form>
   );
@@ -103,7 +105,12 @@ async function app(
   {
     isAnswered = true,
     rootData = { signedIn: true, email: "dana.k@hey.com" },
-  }: Readonly<{ isAnswered?: boolean; rootData?: unknown }> = {},
+    loginLoads = Promise.resolve("loaded"),
+  }: Readonly<{
+    isAnswered?: boolean;
+    rootData?: unknown;
+    loginLoads?: Promise<string>;
+  }> = {},
 ) {
   const rootRoute = createRootRoute({
     // "unloaded" stands for a root whose loader handed nothing down.
@@ -131,6 +138,7 @@ async function app(
   const login = createRoute({
     getParentRoute: () => rootRoute,
     path: "/auth/login",
+    loader: () => loginLoads,
     component: () => <h1>Log in</h1>,
   });
   const router = createRouter({
@@ -174,6 +182,27 @@ describe("a carrying form's lapsed session (Au7)", () => {
     expect(readCarriedEmail()).toBe("dana.k@hey.com");
     expect(screen.getByRole("status")).toHaveTextContent("");
     expect(screen.getByTestId("band")).toHaveTextContent("");
+  });
+
+  it("keeps the button working until log-in has opened (#1254)", async () => {
+    const { promise: loginLoads, resolve: loginLoaded } =
+      Promise.withResolvers<string>();
+    const { router } = await app(() => <NameForm carry="run" />, {
+      loginLoads,
+    });
+
+    await press("Submit");
+
+    await vi.waitFor(() => {
+      expect(router.state.location.pathname).toBe("/auth/login");
+    });
+    const button = screen.getByRole("button", { name: "Submit" });
+    expect(button).toHaveAttribute("aria-busy", "true");
+    loginLoaded("loaded");
+    await screen.findByRole("heading", { name: "Log in" });
+    await vi.waitFor(() => {
+      expect(button).toHaveAttribute("aria-busy", "false");
+    });
   });
 
   it.each([

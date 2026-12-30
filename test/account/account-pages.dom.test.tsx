@@ -47,6 +47,7 @@ import { SECONDARY_PILL } from "../../src/ui";
 import { CARRIED_EMAIL_KEY } from "../../src/lib/browser/carried-email";
 import { UnconfirmedRefusalAnswer } from "../../src/ui/unconfirmed-refusal";
 import { carriedSince } from "../ui/carry-spy";
+import { drawnText, saidText } from "../modules/spoken-text";
 
 /**
  * Round 26 #11's pages, as a runner meets them: Au4, the link landings,
@@ -164,7 +165,9 @@ describe("ResendLink", () => {
       "A new link is on its way. The old one no longer works.",
     );
     expect(sent.closest("[data-state]")).toHaveAttribute("data-state", "sent");
-    expect(sent.closest("p")).toHaveTextContent(/^Sent ✓ A new link/u);
+    expect(drawnText(sent.closest("p"))).toMatch(/^Sent ✓ A new link/u);
+    // The tick is drawn; the word is said as the status region says it.
+    expect(saidText(sent.closest("p"))).toMatch(/^Sent\. A new link/u);
     // The limit's band only after the limit's answer.
     expect(screen.queryByText("Not sent")).toBeNull();
     expect(status()).toHaveTextContent(
@@ -495,6 +498,17 @@ describe("LinkLanding", () => {
       "Links expire after 24 hours, and a newer one replaces the old. Log in to ask for another.",
       "Log in to resend",
       "/auth/login?redirect=%2Faccount%2Fcheck-email",
+    ],
+    // A change is asked for again on the email page: Au4 writes to the
+    // address the account still has (#2287).
+    [
+      { state: "expired", purpose: "change" },
+      "Link expired",
+      "text-cold-text",
+      "That link has expired",
+      "Links expire after 24 hours, and a newer one replaces the old. Log in to ask for another.",
+      "Log in to resend",
+      "/auth/login?redirect=%2Faccount%2Femail",
     ],
   ] as const)(
     "lands %o on its kicker, heading, sentence and way on",
@@ -1151,8 +1165,11 @@ describe("ChangeEmail (ACC-8)", () => {
     // With the press's key, minted when the form mounted (law 8b).
     expect(keysSent(request)[0]).toMatch(/^[0-9A-HJKMNP-TV-Z]{26}$/u);
     const sent = await screen.findByText(/^Sent ✓/u);
-    expect(sent.closest("p")).toHaveTextContent(
+    expect(drawnText(sent.closest("p"))).toBe(
       "Sent ✓ Open the link we sent to the new address. Your email stays old@example.com until you do.",
+    );
+    expect(saidText(sent.closest("p"))).toMatch(
+      /^Sent\. Open the link we sent/u,
     );
     expect(screen.getByRole("status")).toHaveTextContent("Link sent.");
     // A "sent" answer opens no confirm-first sheet.
