@@ -1,0 +1,37 @@
+navigation bar, id: _TtGC:nSwiftUI:nNavigationStackHosting
+group, Close
+button, Close
+scroll view, id: screen.verdict
+text, :when, :when
+text, :n.:n miles at :n degrees
+text, Did it work?
+button, Weather data provided by Visual Crossing, opens the web
+group, Did it work?
+button, Way cold
+button, A bit cold
+text, [
+text, A bit cold
+text, ]
+button, Dialed
+button, A bit warm
+button, Way warm
+text, Your history in this band:, :n to :n degrees, :n cold, :n dialed, :n warm
+text, Your history in this band:
+text, :n to :n degrees, :n cold, :n dialed, :n warm
+text, Anything specific?, optional
+switch, Power Gloves not enough, value: :n
+switch, Rover Half-zip not enough, value: :n
+switch, hands cold, value: :n
+switch, cold first mile, value: :n
+switch, cold throughout, value: :n
+text, Effort, optional
+group, Effort
+button, Easy
+button, Steady
+button, Workout
+button, Race
+text, You run warmer the harder you go. Next time, the Call allows for it.
+text, Noted, Rover Half-zip is now on :n of :n runs in :n to :n degrees.
+text, Noted
+text, Rover Half-zip is now on :n of :n runs in :n to :n degrees.
+button, Done
