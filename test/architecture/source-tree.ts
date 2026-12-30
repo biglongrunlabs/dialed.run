@@ -441,15 +441,19 @@ export class SourceTree {
 
 /**
  * The files a glob finds, less any file Stryker is rewriting
- * (`isInstrumented` says why).
+ * (`isInstrumented` says why). A rule that reads the same in a rewritten
+ * file says so, and keeps them.
  */
-export function treeOf(pattern: string): SourceTree {
+export function treeOf(
+  pattern: string,
+  isKept: (text: string) => boolean = (text) => !isInstrumented(text),
+): SourceTree {
   const texts = globSync(pattern, { withFileTypes: true })
     // A folder can be named like a file: a spec's screenshots are.
     .filter((entry) => entry.isFile())
     .map((entry) => path.join(entry.parentPath, entry.name))
     .map((at) => [at, readFileSync(at, "utf8")] as const)
-    .filter(([, text]) => !isInstrumented(text));
+    .filter(([, text]) => isKept(text));
   return new SourceTree(Object.fromEntries(texts));
 }
 

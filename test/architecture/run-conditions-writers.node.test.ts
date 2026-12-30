@@ -27,42 +27,12 @@ import { describe, expect, it } from "vitest";
 
 import { pickNodes } from "../../scripts/diagrams/syntax";
 import { appTree, isNameOf, SourceTree, takenBy } from "./source-tree";
+import { chainFrom, methodOf, textWritesIn } from "./table-writes";
 
 const ENTRIES = { from: "src/db/schema-core", name: "outfitEntries" };
 const COPIED = new Set(["audience", "verdict"]);
+const IN_SQL = { table: ENTRIES.name, inSql: "outfit_entries" };
 const HALF = "entryHalfStatement";
-
-/**
-`\u{60}` is a backtick. A bare one in a regex makes TypeScript's quick import
-scan read the rest of this file as template text, and the gate's import
-tracing then gives up on it (guardrails #481).
-*/
-const SQL_WRITE =
-  /\b(?:update|into)\s+(?:\$\{\s*(?:\w+\.)?outfitEntries\s*\}|[\u{60}"\\]*outfit_entries\b)/iu;
-
-/**
-The method a call calls (`update` in `db.update(t)`), or undefined.
-*/
-function methodOf(call: ts.CallExpression): string | undefined {
-  return ts.isPropertyAccessExpression(call.expression)
-    ? call.expression.name.text
-    : undefined;
-}
-
-/**
-What `.set(…)` is given in the chain an update starts.
-*/
-function rowSetBy(update: ts.CallExpression): ts.Expression | undefined {
-  let at: ts.CallExpression = update;
-  while (
-    ts.isPropertyAccessExpression(at.parent) &&
-    ts.isCallExpression(at.parent.parent)
-  ) {
-    at = at.parent.parent;
-    if (methodOf(at) === "set") return at.arguments[0];
-  }
-  return undefined;
-}
 
 /**
 Whether a member of a row sets a copied column, or can't be read.
@@ -77,7 +47,7 @@ function isCopiedMember({ name }: ts.ObjectLiteralElementLike): boolean {
 
 function doesMoveTheCopy(write: ts.CallExpression): boolean {
   if (methodOf(write) === "insert") return true;
-  const row = rowSetBy(write);
+  const row = chainFrom(write).find(({ name }) => name === "set")?.given[0];
   return (
     row === undefined ||
     !ts.isObjectLiteralExpression(row) ||
@@ -140,24 +110,6 @@ function copiedWritesIn(tree: SourceTree): Written[] {
   });
 }
 
-/**
-Each string or template that writes the table in SQL text, by its file.
-*/
-function textWritesIn(tree: SourceTree): string[] {
-  const files = new Set([
-    ...tree.naming(ENTRIES.name),
-    ...tree.naming("outfit_entries"),
-  ]);
-  return [...files].flatMap((file) =>
-    pickNodes(file, (node) =>
-      (ts.isStringLiteralLike(node) || ts.isTemplateExpression(node)) &&
-      SQL_WRITE.test(node.getText())
-        ? file.fileName
-        : undefined,
-    ),
-  );
-}
-
 describe("writes of an entry's audience or verdict", () => {
   const app = appTree();
   const writers = [
@@ -189,7 +141,7 @@ describe("writes of an entry's audience or verdict", () => {
   });
 
   it("are never written in SQL text", () => {
-    expect(textWritesIn(app)).toStrictEqual([]);
+    expect(textWritesIn(app, IN_SQL)).toStrictEqual([]);
   });
 });
 
@@ -268,11 +220,11 @@ describe("the check for the copy's half", () => {
     'db.run("INSERT INTO outfit_entries (id) VALUES (1)")',
     'db.run("UPDATE `outfit_entries` SET verdict = 1")',
   ])("refuses SQL text: %s", (body) => {
-    expect(textWritesIn(feedFile(body))).toHaveLength(1);
+    expect(textWritesIn(feedFile(body), IN_SQL)).toHaveLength(1);
   });
 
   it("reads past SQL text that only selects", () => {
     const tree = feedFile("db.run(sql`select 1 from ${outfitEntries}`)");
-    expect(textWritesIn(tree)).toStrictEqual([]);
+    expect(textWritesIn(tree, IN_SQL)).toStrictEqual([]);
   });
 });

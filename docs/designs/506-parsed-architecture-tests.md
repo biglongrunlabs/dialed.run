@@ -42,7 +42,7 @@ code around it would be the same. It would also be a new dependency.
 | **Parse: who names or imports what**          | `api-thrown`, `client-bundle`, `d1-access`, `one-link-rule`, `one-owner-rules`, `password-change-is-server-side`, `request-gates`, `runner-purges`, `seed-server-stays-out`, `static-bucket`, `system-account`; in Node already: `fetch-sinks`, `side-effect-imports`, `weather-rows`, `lint-tests-outside-stryker` | **done**, bar `d1-access`            |
 | **Parse: what a server function's body does** | `api-parity`, `ops-are-shared`, `post-functions-take-input`, `server-functions-are-glue`, `server-functions-declare-method`, `terms-exempt`, `verification-class`                                                                                                                                                   | **done**                             |
 | **Parse: routes and markup**                  | `bell-routes`, `failure-path-is-static`, `forms-use-primitives`, `no-disabled-attribute`, `one-h1-per-route`, `open-source-route`, `routes-stamp-hydration`, `signed-in-routes`, `targets-and-focus`                                                                                                                | **done**                             |
-| **Parse: one statement's shape**              | `daily-upkeep`, `email-link-landings`, `hold-moves-one-way`, `server-fn-request-check`                                                                                                                                                                                                                              | last                                 |
+| **Parse: one statement's shape**              | `daily-upkeep`, `email-link-landings`, `hold-moves-one-way`, `server-fn-request-check`                                                                                                                                                                                                                              | **done**                             |
 | **Stay: class names**                         | `accent-ink`, `measures`, `opacity-encodes-nothing`, `palette-only`                                                                                                                                                                                                                                                 | the rule is about a word in a string |
 | **Stay: words, comments, generated code**     | `annotations-are-not-copy`, `audience-only`, `contact-addresses`, `fallow-ignore-has-reason`, `route-tree-registration`, `server-fn-path-reader`, `sign-up-placement`                                                                                                                                               | the rule is about text               |
 | **Stay: not `src/`**                          | the tests of workflows, lockfile, docs, configs and acceptance specs, and every `ios-*`                                                                                                                                                                                                                             | YAML, JSON, Markdown, Swift          |
@@ -162,6 +162,35 @@ code doesn't say where it is drawn. `src/` has none.
 
 **No longer refused:** a screen with one `<h1>` in each of two states that never
 show together. The per-component test already allowed it (#1364).
+
+## Group 4: one statement's shape
+
+Four tests. Nothing on main breaks a rule.
+
+| converted                 | what the old test missed, and the new one catches                                                     |
+| ------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `daily-upkeep`            | the two export queues' consumers swapped; a job whose name comes from the wrong export                |
+| `email-link-landings`     | `origin + "/a"`, `new URL("/a", origin)`, `PUBLIC_ORIGIN`, `origin()`, an origin held in a constant   |
+| `hold-moves-one-way`      | a stamp held to unset _or_ something else; a spread of part of a value; a type another function gives |
+| `server-fn-request-check` | options given in one case of two, or written and never given                                          |
+
+- **`as-written.ts`** says whether wiring is written as the test spells it,
+  whatever its spacing and its imports' names. It is for the two files no test
+  can import.
+- **`email-link-landings`** reads five places the old one didn't, none of them a
+  link we email. Each is listed with why. It still imports `route-decisions`,
+  so Stryker runs it, and it reads rewritten files too.
+- **`hold-moves-one-way`** had passed `...settle` on the first `settle: {` in the
+  file, which was a value at another call. It now reads the type.
+
+**Four more shapes of a heading.** `drawing.ts` now reads a constant or a
+component any call built, bar the file's `Route`; a tag whose name is a
+variable; a component called as a function, from this file or another; and it
+throws on `Object.values` of screens, since it can't say which are drawn. A
+component handed on as a prop counts where it is handed.
+
+Not followed: a table one file re-exports under a new name, or a constant that
+holds an origin under a name that doesn't say so in another file.
 
 ## Leaving the Workers runtime
 
