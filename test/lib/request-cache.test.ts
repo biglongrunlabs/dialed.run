@@ -121,6 +121,28 @@ describe("requestCache", () => {
     });
   });
 
+  it("drops what it holds after a write to core that starts with WITH", async () => {
+    const cache = requestCache<{ n: number }>();
+    await runInD1Scope(undefined, async () => {
+      cache.set("k", A);
+      await scopedDb(env.DIALED_CORE, "core").run(
+        sql`with c as (select 4 as x) insert into request_cache_probe select x from c`,
+      );
+      expect(cache.get("k")).toBeUndefined();
+    });
+  });
+
+  it("keeps what it holds over a read that starts with WITH", async () => {
+    const cache = requestCache<{ n: number }>();
+    await runInD1Scope(undefined, async () => {
+      cache.set("k", A);
+      await scopedDb(env.DIALED_CORE, "core").all(
+        sql`with c as (select x from request_cache_probe) select x from c`,
+      );
+      expect(cache.get("k")).toBe(A);
+    });
+  });
+
   it("keeps what it holds over a read, and over a write to weather", async () => {
     const cache = requestCache<{ n: number }>();
     await runInD1Scope(undefined, async () => {
