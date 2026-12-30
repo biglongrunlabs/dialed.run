@@ -26,10 +26,48 @@ final class HarnessScreenTests: XCTestCase {
     }
   }
 
+  /// What the two measured rules may not clear (round 73).
+  @MainActor
+  func testAMeasurementClearsNoPlantedDefect() throws {
+    let faint = try reading(of: "contrast")
+    XCTAssertEqual(faint.measured, [])
+    XCTAssertTrue(faint.issues.contains { $0.type == "contrast" }, "\(faint.issues)")
+
+    let page = AppPage(app: launched("patterned-ground", size: nil))
+    let words = try XCTUnwrap(page.scrollIntoTheOpen("Words on stripes")).insetBy(dx: -8, dy: -8)
+    let striped = try XCTUnwrap(DrawnText(page.app.screenshot().image, in: words))
+    XCTAssertNil(striped.contrast, "not a plain ground")
+
+    let large = AppPage(app: launched("fixed-font", size: "UICTContentSizeCategoryAccessibilityM"))
+    XCTAssertNotNil(large.scrollIntoTheOpen("Fixed words"))
+    let then = try XCTUnwrap(LargerText("Fixed words", in: large.app.settled(), large.app.screenshot().image))
+    let found = try reading(of: "fixed-font", larger: [then])
+    XCTAssertEqual(found.measured, [])
+    XCTAssertTrue(found.issues.contains { $0.type == "dynamicType" }, "\(found.issues)")
+  }
+
   @MainActor
   func testTheTargetWalkFindsASmallButton() throws {
     let found = try reading(of: "small-button")
     XCTAssertEqual(found.tooSmall.map(\.line), ["button, x"])
+  }
+
+  /// A row that scrolls is looked along, and passes. The same row cut off
+  /// still fails.
+  @MainActor
+  func testARowIsClearedOnlyByScrollingIt() throws {
+    let names = (1 ... 6).map { "Tile \($0)" }
+    let scrolls = try reading(of: "sideways-row", isLargest: true)
+    XCTAssertEqual(scrolls.pastTheEdge.map(\.element.label), [])
+    XCTAssertEqual(scrolls.neverReached, [])
+    let cleared = Set(scrolls.clearedSideways.map(\.label))
+    XCTAssertTrue(cleared.isSuperset(of: names.dropFirst(2)), "\(cleared)")
+
+    let cutOff = try reading(of: "cut-off-row", isLargest: true)
+    let past = Set(cutOff.pastTheEdge.map(\.element.label))
+    XCTAssertTrue(past.isSuperset(of: names.dropFirst(2)), "\(past)")
+    XCTAssertEqual(cutOff.clearedSideways, [])
+    XCTAssertFalse(cutOff.neverReached.isEmpty)
   }
 
   /// Held elsewhere: the label by the icon button's own argument, the traits by
@@ -60,10 +98,22 @@ final class HarnessScreenTests: XCTestCase {
   }
 
   @MainActor
-  private func reading(of defect: String) throws -> ScreenReading {
-    let app = RunOptions.current.app(scenario: "a11y-defects.\(defect)")
+  private func launched(_ defect: String, size: String?) -> XCUIApplication {
+    let app = XCUIApplication()
+    RunOptions.current.prepare(app, size: size)
+    app.launchEnvironment["DIALED_STUB_SCENARIO"] = "a11y-defects.\(defect)"
     launch(app, until: AppPage(app: app).screen("harness"), "harness")
-    let reading = try ScreenReading.of(app, screen: "harness", isLargest: RunOptions.current.isLargest)
+    return app
+  }
+
+  @MainActor
+  private func reading(
+    of defect: String, isLargest: Bool = RunOptions.current.isLargest, larger: [LargerText] = []
+  ) throws -> ScreenReading {
+    let app = launched(defect, size: nil)
+    let reading = try ScreenReading.of(
+      app, screen: "harness", isLargest: isLargest, larger: larger
+    )
     app.terminate()
     return reading
   }

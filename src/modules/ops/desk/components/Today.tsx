@@ -10,6 +10,7 @@ import {
   spanLabel,
   spanSaid,
   timeOfDay,
+  utc,
 } from "../../../../lib/dates";
 import { ControlRefusal } from "../../../../lib/control-refusal";
 import { whileFresh } from "../../../../lib/seen-revision";
@@ -145,9 +146,9 @@ export function flaggedNote(
 }
 
 export function lastTryOf(at: number, asOf: number): string {
-  const time = timeOfDay(at);
-  const isToday = monthDayLabel(at) === monthDayLabel(asOf);
-  return isToday ? time : `${monthDayLabel(at)} ${time}`;
+  const time = timeOfDay(at, utc());
+  const isToday = monthDayLabel(at, utc()) === monthDayLabel(asOf, utc());
+  return isToday ? time : `${monthDayLabel(at, utc())} ${time}`;
 }
 
 /**
@@ -580,7 +581,7 @@ export function Today({
               is only a date says nothing of what the page is (R-179).
               `normal-case`, so the capitals do not spell the word out. */}
           <span className="sr-only normal-case">Today, </span>
-          {longDayLabel(asOf)}
+          {longDayLabel(asOf, utc())}
         </h1>
         <ul
           role="list"

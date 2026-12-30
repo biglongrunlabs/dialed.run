@@ -30,6 +30,7 @@ import {
 } from "../../modules/auth/client";
 import { signedInQuery } from "../../modules/auth/functions";
 import { useGoogleSignIn } from "../../modules/auth/components/google-button";
+import { requiresOnboardingQuery } from "../../modules/onboarding/functions";
 import { AccountClosed } from "../../modules/safety/runners/components/AccountClosed";
 import { Turnstile, useTurnstileToken } from "../../ui";
 
@@ -42,7 +43,15 @@ export const Route = createFileRoute("/auth/signup")({
   // (Au6). `code`: an invite link's, via `/join`.
   validateSearch: parseSignInSearch,
   // A runner already signed in has no account to make (#1386).
-  beforeLoad: (context) => onIfSignedIn(signedInQuery, context),
+  beforeLoad: (context): Promise<void> =>
+    onIfSignedIn(
+      {
+        signedIn: signedInQuery,
+        requiresOnboarding: requiresOnboardingQuery,
+      },
+      context,
+      typeof document !== "undefined",
+    ),
   loader: async () => {
     const [{ siteKey }, { isFromBlockedRegion }] = await Promise.all([
       turnstileSiteKeyQuery(),

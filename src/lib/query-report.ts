@@ -169,6 +169,7 @@ function routeSummarySchema() {
 }
 
 type Spread = z.infer<ReturnType<typeof spreadSchema>>;
+type RouteSummary = z.infer<ReturnType<typeof routeSummarySchema>>;
 
 /**
  * `e2e/query-baseline.json`: each route's summary from a recorded run
@@ -204,10 +205,7 @@ function spreadOf(values: readonly number[]): Spread {
 
 export function summarize(lines: readonly QueryLine[]): QueryBaseline {
   const byRoute = Map.groupBy(lines, (line) => readableRoute(line.route));
-  const routes: Record<
-    string,
-    z.infer<ReturnType<typeof routeSummarySchema>>
-  > = {};
+  const routes: Record<string, RouteSummary> = {};
   const groups = [...byRoute].toSorted(([a], [b]) => a.localeCompare(b));
   for (const [route, group] of groups) {
     routes[route] = {
@@ -223,9 +221,19 @@ export function summarize(lines: readonly QueryLine[]): QueryBaseline {
 /**
  * How far a route's max may rise before the gate fails the run: a max is one
  * request, and moves between runs of the same code. The p50 is steady, so it
- * may not rise at all.
+ * may not rise at all, but for a route with few requests (`FEW_REQUESTS`).
  */
 export const QUERY_NOISE = 2;
+
+/**
+ * The most requests a route's baseline may hold for one more visit, or one
+ * fewer, to move its p50 (#2525). The p50 of `0, 4` is 0 and of `0, 4, 4`
+ * is 4, and no visit got dearer. How often a page is asked for varies
+ * between runs of the same code: a link loads its page early once the
+ * mouse rests on it. So when such a route's request count differs from its
+ * baseline's, its p50 may rise as far as the baseline's max.
+ */
+export const FEW_REQUESTS = 4;
 
 /**
  * What the gate holds against the baseline. Rows read is reported, never
@@ -240,6 +248,10 @@ interface Rise {
   readonly measure: Gated;
   readonly was: Spread;
   readonly now: Spread;
+  /**
+  How many requests each spread is of.
+  */
+  readonly requests: { readonly was: number; readonly now: number };
   /**
   Past the noise: a whole-suite run fails on it.
   */
@@ -267,12 +279,18 @@ function routesMissingFrom(
 function riseOf(
   route: string,
   measure: Gated,
-  was: Spread,
-  now: Spread,
+  baseline: RouteSummary,
+  run: RouteSummary,
 ): Rise | undefined {
+  const was = baseline[measure];
+  const now = run[measure];
   if (now.p50 <= was.p50 && now.max <= was.max) return undefined;
-  const isPastNoise = now.p50 > was.p50 || now.max > was.max + QUERY_NOISE;
-  return { route, measure, was, now, isPastNoise };
+  const requests = { was: baseline.count, now: run.count };
+  const isFewAndMoved =
+    requests.was <= FEW_REQUESTS && requests.now !== requests.was;
+  const p50Limit = isFewAndMoved ? was.max : was.p50;
+  const isPastNoise = now.p50 > p50Limit || now.max > was.max + QUERY_NOISE;
+  return { route, measure, was, now, requests, isPastNoise };
 }
 
 export function compareWithBaseline(
@@ -284,7 +302,7 @@ export function compareWithBaseline(
     const was = baseline.routes[route];
     if (was === undefined) continue;
     for (const measure of GATED) {
-      const rise = riseOf(route, measure, was[measure], summary[measure]);
+      const rise = riseOf(route, measure, was, summary);
       if (rise !== undefined) rose.push(rise);
     }
   }
@@ -327,6 +345,14 @@ function riseText(rise: Rise): string {
 }
 
 /**
+ * Whether a rise passed only because its route's request count differs: its
+ * p50 rose, and the gate let it (`FEW_REQUESTS`).
+ */
+function isLetThrough(rise: Rise): boolean {
+  return !rise.isPastNoise && rise.now.p50 > rise.was.p50;
+}
+
+/**
  * What fails a whole-suite run: each rise past the noise, one line each.
  * None, and the run passes. The fix is fewer queries, or a baseline
  * re-recorded on purpose (`QUERY_RECORD=1`).
@@ -361,7 +387,9 @@ export function queriesText(queries: {
 
 /**
  * The step summary's section: the table, then what moved against the
- * baseline.
+ * baseline. A p50 the gate let rise has a list of its own, with both request
+ * counts, so a route whose count has changed for good is seen, and its
+ * baseline re-recorded.
  */
 export function renderQueryReport(
   run: QueryBaseline,
@@ -379,6 +407,8 @@ export function renderQueryReport(
           "| --- | --- | --- | --- | --- |",
           ...rows,
         ];
+  const letThrough = diff.rose.filter((rise) => isLetThrough(rise));
+  const rose = diff.rose.filter((rise) => !isLetThrough(rise));
   return [
     "### D1 queries per request",
     "",
@@ -387,9 +417,16 @@ export function renderQueryReport(
     `Not counted here: the rate limiter adds ${queriesText(AUTH_RATE_LIMIT_QUERIES.allowed)} to every \`/api/auth/*\` request in production, and ${queriesText(AUTH_RATE_LIMIT_QUERIES.refused)} to one it refuses.`,
     ...listed(
       "Rose against e2e/query-baseline.json",
-      diff.rose.map(
+      rose.map(
         (rise) =>
           `- ${riseText(rise)}${rise.isPastNoise ? " (past the noise)" : ""}`,
+      ),
+    ),
+    ...listed(
+      "p50 rose, let through because the request count differs",
+      letThrough.map(
+        (rise) =>
+          `- ${riseText(rise)}, requests ${String(rise.requests.was)} → ${String(rise.requests.now)}`,
       ),
     ),
     ...listed(

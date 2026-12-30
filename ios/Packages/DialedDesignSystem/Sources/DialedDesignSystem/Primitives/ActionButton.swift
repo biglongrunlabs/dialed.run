@@ -1,5 +1,6 @@
 public import DialedDomain
 public import SwiftUI
+import DialedDesignCore
 
 /// A button that does something at once, in one of a form's tones.
 public struct ActionButton: View {
@@ -14,7 +15,8 @@ public struct ActionButton: View {
   }
 
   public var body: some View {
-    Button(action: action) { Text(verbatim: words.text) }
+    Button(action: action) { Text(verbatim: tone.step.drawn(words.text)) }
       .buttonStyle(ToneStyle(tone: tone))
+      .accessibilityLabel(words.text)
   }
 }

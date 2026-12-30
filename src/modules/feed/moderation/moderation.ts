@@ -695,9 +695,10 @@ async function landTakeDown(
         ...(input.heldTo === undefined ? [] : [input.heldTo.statement]),
         // Before the delete in `takenDown`, which they read.
         ...fingerprintWrites(db, input, target, actionId),
+        ...(told === undefined ? [] : told.photoReporters),
         ...plan.statements(actionId),
         ...(kept === undefined ? [] : [kept.record]),
-        ...(told === undefined ? [] : [told.statement, ...told.reporters]),
+        ...(told === undefined ? [] : [told.statement, told.reporters]),
       ],
       [
         // A hold keeps the bytes, and with them the photo's fingerprint
@@ -747,17 +748,16 @@ async function noticesOf(
   if (action === "quarantine") return;
   return {
     ...(await authorNotice(db, input, action, target, report)),
-    reporters: [
-      ...(await reporterNotices(
-        db,
-        input.subjectType,
-        input.subjectId,
-        "removed",
-      )),
-      ...(input.subjectType === "entry"
-        ? await photoReporterNotices(db, target.entryId)
-        : []),
-    ],
+    reporters: reporterNotices(
+      db,
+      input.subjectType,
+      input.subjectId,
+      "removed",
+    ),
+    photoReporters:
+      input.subjectType === "entry"
+        ? [photoReporterNotices(db, target.entryId)]
+        : [],
   };
 }
 

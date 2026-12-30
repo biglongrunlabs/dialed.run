@@ -105,10 +105,10 @@ and every package is built again when `DialedDomain` changes.
 
 `DialedDebugHooks` is the only place `#if DEBUG` appears, and it wraps every
 file in it. `CompositionRoot` calls `DialedDebugHooks.configure(_:)` once,
-unconditionally: in a Debug build it reads `API_BASE_URL` and
-`DIALED_STUB_SCENARIO` from the launch environment, and in Release it reads
-nothing. `NSAllowsLocalNetworking` comes from `Config/Debug-Info.plist`,
-merged into Debug builds only.
+unconditionally: in a Debug build it reads its keys from the launch
+environment, and in Release it reads nothing. Local networking and the reason
+for saving runs to Apple Health come from `Config/Debug-Info.plist`, merged
+into Debug builds only.
 
 ## Test plans
 

@@ -148,6 +148,9 @@ dependency lists, so it needs the `owner-approved` label.
 - `@tailwindcss/typography` › `postcss-selector-parser`: the typography
   plugin pins 6.0.10 exactly at its latest release; this moves it to the
   current 6.1 patch (design 337). The built CSS is byte-identical.
+- `domutils`: `html-to-text` and `@hedgedoc/html-to-react` bring
+  `htmlparser2` versions that ask for 3.x; one 4.1.2 copy for every
+  dependent. It can be removed once those two accept 4.x.
 - `miniflare` › `sharp`: the alpha miniflare that
   `@cloudflare/vitest-pool-workers` holds pins an exact sharp; this takes
   it to the version the current miniflare already uses (design 337).
@@ -164,6 +167,10 @@ dependency lists, so it needs the `owner-approved` label.
   vite-plus, whose `@vitest/browser-playwright` peer conflicts with ours;
   this points it at our own copy. Neither oxlint nor vite-plus is
   installed.
+- `board-react-dom` › `react`: the design boards' ReactDOM 18, a test-only
+  package (design 517), peers on React 18 and the app is on 19. This points
+  the peer at the app's copy, which nothing loads through it: a board loads
+  the package's one built file.
 
 ## Setup (owner, once)
 
@@ -331,7 +338,7 @@ settings are npm 11.19's; `engine-strict=true` and the `engines` floor
 (npm 11.19, Node 24.20) stop an older npm, which would ignore them, and
 every `setup-node` sets `check-latest`, or names the Node floor itself
 as its version (`mutation.yml`), so CI's Node meets the floor.
-`test/architecture/install-scripts.test.ts` pins all of it. The allowlist
+`test/architecture/install-scripts.node.test.ts` pins all of it. The allowlist
 does nothing about code the build loads.
 
 ## The CI floor

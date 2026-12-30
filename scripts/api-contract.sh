@@ -7,8 +7,8 @@
 #
 # scripts/api-contract/seed.ts signs a runner up with one closet piece and
 # makes both credentials, into a file outside the tree that is deleted on
-# exit. Sign-out is left out: it would end the session the other rows
-# read with (test/api/auth.test.ts and the account journey hold it).
+# exit. Both sign-outs are left out: each would end the session the other
+# rows read with (test/api/auth.test.ts and the account journey hold them).
 #
 # POSIX sh because a TypeScript file under this repo's eslint config may
 # not spawn a command (as scripts/e2e-ci.sh).
@@ -27,10 +27,13 @@ trap 'rm -rf "$work"' EXIT
 npx --no-install tsx scripts/api-contract/seed.ts "$origin" "$work/credentials"
 . "$work/credentials"
 export API_CONTRACT_SESSION API_CONTRACT_TOKEN API_CONTRACT_PIECE
+# So loading hooks.py leaves no __pycache__ in the tree.
+export PYTHONDONTWRITEBYTECODE=1
 
 uvx --from "schemathesis==$SCHEMATHESIS" st \
   --config-file scripts/api-contract/schemathesis.toml \
   run openapi/v1.json \
   --url "$origin" \
   --exclude-operation-id sign-out \
+  --exclude-operation-id signOutEverywhere \
   --report junit --report-dir "${API_CONTRACT_REPORTS:-$work/reports}"

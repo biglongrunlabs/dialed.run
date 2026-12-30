@@ -86,7 +86,7 @@ interface Documented {
   /**
   `GET` when left out.
   */
-  readonly method?: "GET" | "POST" | "DELETE";
+  readonly method?: "GET" | "POST" | "PUT" | "DELETE";
   readonly path: string;
   readonly params: z.ZodType;
   readonly query: z.ZodType;
@@ -122,6 +122,7 @@ export type DocumentedRow =
   | (Documented & {
       readonly scheme: "session";
       readonly gate: SessionGateName;
+      readonly isLimited: boolean;
       readonly response: z.ZodType;
     });
 
@@ -321,6 +322,7 @@ function frameProblems(row: DocumentedRow): readonly ApiProblemCode[] {
       return [
         "INVALID_REQUEST",
         ...sessionGateRefusals()[row.gate],
+        ...(row.isLimited ? (["RATE_LIMITED"] as const) : []),
         "INTERNAL",
       ];
     }

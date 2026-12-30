@@ -1,7 +1,8 @@
 # Design: 506 architecture tests that parse the code (`source-tree`)
 
 > #1663, first step: this plan, and the three tests where matching text is
-> most likely to miss something. The rest waits for the owner's answer.
+> most likely to miss something. The owner then said yes to both questions
+> below; group 1 follows.
 
 ## Problem
 
@@ -36,18 +37,160 @@ code around it would be the same. It would also be a new dependency.
 
 ## The other tests
 
-| group                                         | tests                                                                                                                                                                                                                                                                                                                     | plan                                                 |
-| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| **Parse: who names or imports what**          | `api-thrown`, `client-bundle`, `d1-access`, `one-link-rule`, `password-change-is-server-side`, `request-gates`, `runner-purges`, `seed-server-stays-out`, `server-fn-path-reader`, `static-bucket`, `system-account`; in Node already: `fetch-sinks`, `side-effect-imports`, `weather-rows`, `lint-tests-outside-stryker` | next: `takenBy` answers most of them                 |
-| **Parse: what a server function's body does** | `api-parity`, `ops-are-shared`, `post-functions-take-input`, `server-functions-are-glue`, `server-functions-declare-method`, `terms-exempt`, `verification-class`                                                                                                                                                         | one PR: they share `serverFunctionsIn` and `classOf` |
-| **Parse: routes and markup**                  | `bell-routes`, `failure-path-is-static`, `forms-use-primitives`, `no-disabled-attribute`, `one-h1-per-route`, `open-source-route`, `routes-stamp-hydration`, `signed-in-routes`, `targets-and-focus`                                                                                                                      | on `jsx-tree.ts`                                     |
-| **Parse: one statement's shape**              | `daily-upkeep`, `email-link-landings`, `hold-moves-one-way`, `server-fn-request-check`                                                                                                                                                                                                                                    | last                                                 |
-| **Stay: class names**                         | `accent-ink`, `measures`, `opacity-encodes-nothing`, `palette-only`                                                                                                                                                                                                                                                       | the rule is about a word in a string                 |
-| **Stay: words, comments, generated code**     | `annotations-are-not-copy`, `audience-only`, `contact-addresses`, `fallow-ignore-has-reason`, `route-tree-registration`, `sign-up-placement`                                                                                                                                                                              | the rule is about text                               |
-| **Stay: not `src/`**                          | the tests of workflows, lockfile, docs, configs and acceptance specs, and every `ios-*`                                                                                                                                                                                                                                   | YAML, JSON, Markdown, Swift                          |
+| group                                         | tests                                                                                                                                                                                                                                                                                                               | plan                                 |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
+| **Parse: who names or imports what**          | `api-thrown`, `client-bundle`, `d1-access`, `one-link-rule`, `one-owner-rules`, `password-change-is-server-side`, `request-gates`, `runner-purges`, `seed-server-stays-out`, `static-bucket`, `system-account`; in Node already: `fetch-sinks`, `side-effect-imports`, `weather-rows`, `lint-tests-outside-stryker` | **done**, bar `d1-access`            |
+| **Parse: what a server function's body does** | `api-parity`, `ops-are-shared`, `post-functions-take-input`, `server-functions-are-glue`, `server-functions-declare-method`, `terms-exempt`, `verification-class`                                                                                                                                                   | **done**                             |
+| **Parse: routes and markup**                  | `bell-routes`, `failure-path-is-static`, `forms-use-primitives`, `no-disabled-attribute`, `one-h1-per-route`, `open-source-route`, `routes-stamp-hydration`, `signed-in-routes`, `targets-and-focus`                                                                                                                | **done**                             |
+| **Parse: one statement's shape**              | `daily-upkeep`, `email-link-landings`, `hold-moves-one-way`, `server-fn-request-check`                                                                                                                                                                                                                              | **done**                             |
+| **Stay: class names**                         | `accent-ink`, `measures`, `opacity-encodes-nothing`, `palette-only`                                                                                                                                                                                                                                                 | the rule is about a word in a string |
+| **Stay: words, comments, generated code**     | `annotations-are-not-copy`, `audience-only`, `contact-addresses`, `fallow-ignore-has-reason`, `route-tree-registration`, `server-fn-path-reader`, `sign-up-placement`                                                                                                                                               | the rule is about text               |
+| **Stay: not `src/`**                          | the tests of workflows, lockfile, docs, configs and acceptance specs, and every `ios-*`                                                                                                                                                                                                                             | YAML, JSON, Markdown, Swift          |
 
-#2424 adds `one-owner-rules`, which reads names as text; it joins the first
-group once merged. No test in the other open PRs was a better pick than these.
+## Group 1: who names or imports what
+
+Twelve tests, 0 hits on main. `source-tree.ts` gained the shared answers: every
+name and text in a file's code (`wordsIn`), the names a thing goes by
+(`namesHolding`), and whether code runs at load (`isRunAtLoad`).
+
+| converted                        | what the old test missed, and the new one catches                                                       |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `one-link-rule`                  | a query's text, and a table in a template's hole                                                        |
+| `password-change-is-server-side` | the client under any other name; the app loads it on demand, so that is how a call would look           |
+| `client-bundle`                  | a table exported by default or typed, a table outside `src/db`, any package started at load by a parser |
+| `request-gates`                  | the builder held in a variable and called with something else                                           |
+| `runner-purges`                  | a purge imported under another name, or named in a template's hole                                      |
+| `seed-server-stays-out`          | a path in backticks, `import.meta.glob`                                                                 |
+| `static-bucket`                  | `env["STATIC"]`                                                                                         |
+| `one-owner-rules`                | a typed constant, a comparison written the other way round, a renamed or aliased table                  |
+| `side-effect-imports`            | `import {} from`, and an import that doesn't start its line                                             |
+| `weather-rows`                   | the table or its writer under another name, SQL with the table in a hole                                |
+| `lint-tests-outside-stryker`     | `eslint["lintText"]`, and a test that lints through a helper                                            |
+| `fetch-sinks`                    | `globalThis?.fetch`, and a receipt that is not a plain variable                                         |
+
+**What every converted test holds to**, here and in the later groups: an empty
+scan fails (tried: all twelve fail), and each form the old text rule caught is
+still caught, kept as a planted case where it was nearly lost.
+
+Mutation testing never runs these tests. Stryker asks Vitest for the tests
+related to the file it rewrites, by import, and a test that reads `src/` from
+disk imports none of it. Asked for the tests related to every file in `src/`,
+Vitest answers with 634 files and none of these. So no check here allows for a
+rewritten file.
+
+Half of `client-bundle` had nothing left to find: it looked for `XMLParser`,
+from a package the app no longer uses. The rule is now about any package.
+Two of the four `one-owner-rules` rows only look for a name, where text missed
+nothing; they moved with the file.
+
+Left: `d1-access` (named in an owner's config). `system-account` and
+`api-thrown` waited for the iOS API branch and went with group 2.
+`server-fn-path-reader` stays text: it looks for a word in a string.
+
+## Group 2: what a server function's body does
+
+Seven tests and the two that waited, 0 hits on main. They share
+`server-functions.ts`: every server function and route handler with the names
+it writes and the calls it makes, each by the name its own module gives it.
+`parsed-input.ts` follows a function's input schema, and `operation-source.ts`
+reads the API's rows.
+
+| converted                         | what the old test missed, and the new one catches                                                        |
+| --------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `verification-class`              | a gate named and never called, a key taken off by `.omit`, a stale-press test in a group that is skipped |
+| `terms-exempt`                    | an exempt gate under another name                                                                        |
+| `post-functions-take-input`       | a validator inside the handler, a builder under another name                                             |
+| `server-functions-declare-method` | a builder under another name or with a type argument                                                     |
+| `ops-are-shared`                  | a call in a template's hole, another module's function of the same name                                  |
+| `api-parity`                      | a function whose builder has another name                                                                |
+| `server-functions-are-glue`       | a ternary with its markup second, `["map"]`, code in a template's hole, zod under another name           |
+| `system-account`                  | a runner table taken with the whole schema, by `@/` or handed on; a floor that is only in a comment      |
+| `api-thrown`                      | a class that extends one of the app's own errors, or has a type parameter                                |
+
+`api-parity`, `api-thrown` and `server-functions-are-glue` import app code that
+needs Workers, so each is two files. The live half keeps the old name.
+
+- **`api-parity`**: the source half reads the operations' ids and gates from
+  their rows, and the live half holds the running table to the same list.
+- **`server-functions-are-glue`**: the live half holds the config's exclusions
+  to exactly the files that can't be imported; the source half reads those.
+
+A gate that is named and not called has no class, so no table row can pass it.
+`checkCurrentPassword` is the exception: three functions hand it to the code
+that asks it.
+
+`run-conditions-writers` passed on an empty scan. It no longer does.
+
+**Not read, as before:** a route that only answers a request (`.ts`) is outside
+the glue rule. One of the twelve has an `if`: the closet photo's 401.
+
+## Group 3: routes and markup
+
+Nine tests. `routes.ts` reads each page route's options, and `drawing.ts` follows
+what a component draws, one state at a time. `drawing.ts` is
+`one-h1-per-component`'s own reader, moved out so three tests share it.
+
+| converted                | what the old test missed, and the new one catches                                               |
+| ------------------------ | ----------------------------------------------------------------------------------------------- |
+| `bell-routes`            | a bell built in the page while its loader's goes unused; a page handed the bell by another name |
+| `signed-in-routes`       | a check whose answer is caught or not waited for                                                |
+| `open-source-route`      | the page wired as something other than the route's `component`                                  |
+| `one-h1-per-route`       | a heading in one state and none in another; the same headed component twice                     |
+| `routes-stamp-hydration` | a state with no shell; a shell only an unused component wears                                   |
+| `forms-use-primitives`   | a bare form in a file that wires another, or that calls the hook and never uses it              |
+| `no-disabled-attribute`  | `["disabled"]`, `{disabled}`, `setAttribute("disabled", …)`                                     |
+| `failure-path-is-static` | anything written between `PendingLabel` and the next exported component                         |
+| `targets-and-focus`      | a target in one state of two, `event.target` read as the class, a label round what it is handed |
+
+**`outline-none` was never checked.** The old case asked whether an array held
+the exact text `"outline-none"`, which no source does. Read properly, `src/` has
+one: the API tokens list, which takes focus after a revoke. It hides nothing,
+because the ring's rule is unlayered and beats a utility, so the test names it
+as the one exception and refuses any other.
+
+**Two lists are gone.** A shell is any component that calls `useHydrated`, and
+`NoRunnerHere` needs no exception now that each state is read alone.
+
+**A gate is given the session itself.** `viewerContext` takes `getSession` and
+`requireSignedIn` takes `await getSession()`, with nothing round either;
+`requireSession` takes the location alone.
+
+**A variable counts where it is read.** Markup in a variable is drawn by the
+states that read it, and either side of `??` or `||` is one or the other. A
+heading or a shell in a `let`, a pattern or a pushed list throws, because the
+code doesn't say where it is drawn. `src/` has none.
+
+**No longer refused:** a screen with one `<h1>` in each of two states that never
+show together. The per-component test already allowed it (#1364).
+
+## Group 4: one statement's shape
+
+Four tests. Nothing on main breaks a rule.
+
+| converted                 | what the old test missed, and the new one catches                                                     |
+| ------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `daily-upkeep`            | the two export queues' consumers swapped; a job whose name comes from the wrong export                |
+| `email-link-landings`     | `origin + "/a"`, `new URL("/a", origin)`, `PUBLIC_ORIGIN`, `origin()`, an origin held in a constant   |
+| `hold-moves-one-way`      | a stamp held to unset _or_ something else; a spread of part of a value; a type another function gives |
+| `server-fn-request-check` | options given in one case of two, or written and never given                                          |
+
+- **`as-written.ts`** says whether wiring is written as the test spells it,
+  whatever its spacing and its imports' names. It is for the two files no test
+  can import.
+- **`email-link-landings`** reads five places the old one didn't, none of them a
+  link we email. Each is listed with why. It still imports `route-decisions`,
+  so Stryker runs it, and it reads rewritten files too.
+- **`hold-moves-one-way`** had passed `...settle` on the first `settle: {` in the
+  file, which was a value at another call. It now reads the type.
+
+**Four more shapes of a heading.** `drawing.ts` now reads a constant or a
+component any call built, bar the file's `Route`; a tag whose name is a
+variable; a component called as a function, from this file or another; and it
+throws on `Object.values` of screens, since it can't say which are drawn. A
+component handed on as a prop counts where it is handed.
+
+Not followed: a table one file re-exports under a new name, or a constant that
+holds an origin under a name that doesn't say so in another file.
 
 ## Leaving the Workers runtime
 
@@ -57,7 +200,27 @@ import app code that needs Workers bindings and stay: `api-parity`,
 `server-functions-are-glue`. A parser can't load in Workers, so the four of
 those with a "parse" rule are split: the source half moves, the live half stays.
 
-Measured alone on a 4-core cloud machine, wall-clock:
+**Moved: 15 tests that read text**, by renaming: `accent-ink`,
+`acceptance-catalog`, `annotations-are-not-copy`, `audience-only`,
+`contact-addresses`, `deferred-frozen`, `dependabot-ignores`,
+`fallow-ignore-has-reason`, `init-drift`, `install-scripts`, `measures`,
+`opacity-encodes-nothing`, `route-tree-registration`, `server-fn-path-reader`,
+`voiceover-script-transcripts`.
+
+Two read only some of `src/`, and now read all of it: `opacity-encodes-nothing`
+and `accent-ink` skipped `src/router.tsx`, `src/named-not-found.tsx` and, in the
+first, every `.ts` file. Neither finds anything new. An empty scan fails in all eleven that use a
+glob; the other four import the files they read by name.
+
+**Stay:** `d1-access`, `palette-only`, `acceptance-sabotage` and
+`lockfile-shape` (named in configs only the owner changes), `mutation-config`
+(named in `stryker.conf.json`), `harness-timeouts` (named in
+`vitest.config.ts`) and `workflow-floor` (an open pull request edits it).
+
+The 15 alone, wall-clock on a 4-core cloud machine: 18.5 s in Workers, 9.5 s in
+Node. The whole folder: 104 s before, 94 s after.
+
+Before any of this, measured alone on a 4-core cloud machine, wall-clock:
 
 |                              | today                  | after all moves                       |
 | ---------------------------- | ---------------------- | ------------------------------------- |
@@ -84,4 +247,4 @@ must leave alone. Relates to #1663, which stays open.
    `acceptance-sabotage` and `lockfile-shape` are named in configs only the
    owner changes, so those need a grant. `mutation-config` is named in
    `stryker.conf.json`, where an edit makes every stored mutation report stale,
-   so it stays where it is.
+   so it stays where it is. **Done**, see above.

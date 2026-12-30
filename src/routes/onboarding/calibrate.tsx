@@ -17,10 +17,8 @@ import { OnboardingProgress, OnboardingShell, Page } from "../../ui";
  * wordmark.
  */
 export const Route = createFileRoute("/onboarding/calibrate")({
-  loader: async ({ location }) => {
-    await requireSession(location);
-    return { defaults: await localeUnitsQuery() };
-  },
+  beforeLoad: ({ location }) => requireSession(location),
+  loader: async () => ({ defaults: await localeUnitsQuery() }),
   component: CalibratePage,
 });
 

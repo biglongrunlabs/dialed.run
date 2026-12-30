@@ -56,7 +56,7 @@
         "ios/Packages/Dependencies/**",
         "ios/Packages/**/Generated/**"
       ],
-      "importCounts": { "rules": 6, "names": 32 },
+      "importCounts": { "rules": 7, "names": 36 },
       "debugTargets": ["DialedDebugHooks"]
     }
   ],
@@ -407,6 +407,11 @@
       "count": 1
     },
     {
+      "key": "src/routes/runs/manual.tsx|analyzer-ignore|// fallow-ignore-next-line code-duplication -- two routes of the same kind are the same shape by mandate: createFileRoute + loader + useLoaderData + shell is exactly what server-functions-are-glue requires, and the branching that would make them differ is what it forbids",
+      "reason": "Semantic clone detection reports skeletons, so it matches two shapes whether or not they are the same idea. Owner-approved 2026-09-10: per-group markers rather than a blanket src/routes ignore. This one: two routes of the same kind are the same shape by mandate: createFileRoute + loader + useLoaderData + shell is exactly what server-functions-are-glue requires, and the branching that would make them differ is what it forbids.",
+      "count": 1
+    },
+    {
       "key": "src/modules/enrichment/sweep.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- the third caller of redispatchEach, beside imports and revocations: the loop is extracted, and what rhymes is the call, which names a different table, queue and sentence",
       "reason": "The enrichment sweep is the third stalled-marker reconciliation beside imports and Strava revocations, and the third caller of redispatchEach. The loop body and the stalled-row query (stalledPending) are both extracted; what remains at each site is the 13-line call naming a queue, a message shape, a Sentry context and a sentence, which fallow's identifier matching reads as a clone of the imports call. This is the well-factored-pair case CLAUDE.md records: extraction leaves call sites that are skeletally identical, and the price of the flip is a suppression per caller. Three other shapes were tried (a query helper alone, sweeps as data run by one function, a call-site helper) and each moved the clone rather than removed it. Owner's call, 2026-09-13.",
       "count": 1
@@ -706,8 +711,8 @@
       "reason": "Owner, 2026-12-22 (#1940, design 396): the ten third-party Swift packages the API client and its generator need, at exact versions (D-259). The auditor flags every new line of a stacks block."
     },
     {
-      "key": "guardrails.config.json|tool-config-escape|\"importCounts\": { \"rules\": 6, \"names\": 32 },",
-      "reason": "Owner, 2026-12-21 (#1918, design 375): the Swift stack beside the TypeScript one, approved as drafted. The auditor flags every new line of a stacks block; the web stack's scope loses only ios/, and the packages outside the mutation bar are the ones 04-swift-gates.md exempts."
+      "key": "guardrails.config.json|tool-config-escape|\"importCounts\": { \"rules\": 7, \"names\": 36 },",
+      "reason": "Owner, 2026-12-23 (#1962, design 424): the counts of the Swift import rules with the one rule added for HealthKit in DialedDebugHooks."
     },
     {
       "key": "guardrails.config.json|tool-config-escape|\"debugTargets\": [\"DialedDebugHooks\"]",
@@ -801,7 +806,7 @@
     {
       "key": "ios/guardrails-imports.json|tool-config-escape|{",
       "reason": "Owner, 2026-12-21 (#1918, design 375): the Swift import rules, approved as drafted. The auditor flags every line of a new rules file; these lines add boundaries and loosen none.",
-      "count": 3
+      "count": 4
     },
     {
       "key": "ios/guardrails-imports.json|tool-config-escape|\"layers\": {",
@@ -856,13 +861,29 @@
       "reason": "Owner, 2026-12-21 (#1918, design 375): the Swift import rules, approved as drafted. The auditor flags every line of a new rules file; these lines add boundaries and loosen none."
     },
     {
-      "key": "ios/guardrails-imports.json|tool-config-escape|\"debug\": [\"DialedDebugHooks*\"]",
-      "reason": "Owner, 2026-12-21 (#1918, design 375): the Swift import rules, approved as drafted. The auditor flags every line of a new rules file; these lines add boundaries and loosen none."
+      "key": "ios/guardrails-imports.json|tool-config-escape|\"debug\": [\"DialedDebugHooks*\"],",
+      "reason": "Owner, 2026-12-23 (#1962, design 424): HealthKit alone may also be imported by DialedDebugHooks, the debug-only package, which saves made-up runs on a simulator. The other Apple frameworks stay in DialedAdapters."
+    },
+    {
+      "key": "ios/guardrails-imports.json|tool-config-escape|\"health\": [\"DialedAdapters*\", \"DialedDebugHooks*\"]",
+      "reason": "Owner, 2026-12-23 (#1962, design 424): HealthKit alone may also be imported by DialedDebugHooks, the debug-only package, which saves made-up runs on a simulator. The other Apple frameworks stay in DialedAdapters."
+    },
+    {
+      "key": "ios/guardrails-imports.json|tool-config-escape|\"name\": \"healthkit-only-in-adapters-and-debug\",",
+      "reason": "Owner, 2026-12-23 (#1962, design 424): HealthKit alone may also be imported by DialedDebugHooks, the debug-only package, which saves made-up runs on a simulator. The other Apple frameworks stay in DialedAdapters."
+    },
+    {
+      "key": "ios/guardrails-imports.json|tool-config-escape|\"from\": \"!health\",",
+      "reason": "Owner, 2026-12-23 (#1962, design 424): HealthKit alone may also be imported by DialedDebugHooks, the debug-only package, which saves made-up runs on a simulator. The other Apple frameworks stay in DialedAdapters."
+    },
+    {
+      "key": "ios/guardrails-imports.json|tool-config-escape|\"modules\": [\"HealthKit\"]",
+      "reason": "Owner, 2026-12-23 (#1962, design 424): HealthKit alone may also be imported by DialedDebugHooks, the debug-only package, which saves made-up runs on a simulator. The other Apple frameworks stay in DialedAdapters."
     },
     {
       "key": "ios/guardrails-imports.json|tool-config-escape|},",
       "reason": "Owner, 2026-12-21 (#1918, design 375): the Swift import rules, approved as drafted. The auditor flags every line of a new rules file; these lines add boundaries and loosen none.",
-      "count": 3
+      "count": 4
     },
     {
       "key": "ios/guardrails-imports.json|tool-config-escape|\"forbidden\": [",
@@ -894,10 +915,6 @@
     },
     {
       "key": "ios/guardrails-imports.json|tool-config-escape|\"modules\": [",
-      "reason": "Owner, 2026-12-21 (#1918, design 375): the Swift import rules, approved as drafted. The auditor flags every line of a new rules file; these lines add boundaries and loosen none."
-    },
-    {
-      "key": "ios/guardrails-imports.json|tool-config-escape|\"HealthKit\",",
       "reason": "Owner, 2026-12-21 (#1918, design 375): the Swift import rules, approved as drafted. The auditor flags every line of a new rules file; these lines add boundaries and loosen none."
     },
     {
@@ -936,6 +953,88 @@
     {
       "key": "ios/guardrails-imports.json|tool-config-escape|}",
       "reason": "Owner, 2026-12-21 (#1918, design 375): the Swift import rules, approved as drafted. The auditor flags every line of a new rules file; these lines add boundaries and loosen none."
+    },
+    {
+      "key": "ios/ast-grep/rules/ui-test-states-its-time.yml|tool-config-escape|id: ui-test-states-its-time",
+      "reason": "Owner, 2026-12-29 (#2434): the rule that a screen test says how long a pinch lasts, how fast a drag goes and which named limit a wait uses. A new rule, which loosens nothing."
+    },
+    {
+      "key": "ios/ast-grep/rules/ui-test-states-its-time.yml|tool-config-escape|language: swift",
+      "reason": "Owner, 2026-12-29 (#2434): the rule that a screen test says how long a pinch lasts, how fast a drag goes and which named limit a wait uses. A new rule, which loosens nothing."
+    },
+    {
+      "key": "ios/ast-grep/rules/ui-test-states-its-time.yml|tool-config-escape|severity: error",
+      "reason": "Owner, 2026-12-29 (#2434): the rule that a screen test says how long a pinch lasts, how fast a drag goes and which named limit a wait uses. A new rule, which loosens nothing."
+    },
+    {
+      "key": "ios/ast-grep/rules/ui-test-states-its-time.yml|tool-config-escape|message: Use pinch(to:lasting:), give a drag withVelocity, and wait for a limit named in Waits.swift.",
+      "reason": "Owner, 2026-12-29 (#2434): the rule that a screen test says how long a pinch lasts, how fast a drag goes and which named limit a wait uses. A new rule, which loosens nothing."
+    },
+    {
+      "key": "ios/ast-grep/rules/ui-test-states-its-time.yml|tool-config-escape|files:",
+      "reason": "Owner, 2026-12-29 (#2434): the rule that a screen test says how long a pinch lasts, how fast a drag goes and which named limit a wait uses. A new rule, which loosens nothing."
+    },
+    {
+      "key": "ios/ast-grep/rules/ui-test-states-its-time.yml|tool-config-escape|- UITests/**/*.swift",
+      "reason": "Owner, 2026-12-29 (#2434): the rule that a screen test says how long a pinch lasts, how fast a drag goes and which named limit a wait uses. A new rule, which loosens nothing."
+    },
+    {
+      "key": "ios/ast-grep/rules/ui-test-states-its-time.yml|tool-config-escape|ignores:",
+      "reason": "Owner, 2026-12-29 (#2434): the rule that a screen test says how long a pinch lasts, how fast a drag goes and which named limit a wait uses. A new rule, which loosens nothing."
+    },
+    {
+      "key": "ios/ast-grep/rules/ui-test-states-its-time.yml|tool-config-escape|- UITests/Support/Pinch.swift",
+      "reason": "Owner, 2026-12-29 (#2434): the rule that a screen test says how long a pinch lasts, how fast a drag goes and which named limit a wait uses. A new rule, which loosens nothing."
+    },
+    {
+      "key": "ios/ast-grep/rules/ui-test-states-its-time.yml|tool-config-escape|rule:",
+      "reason": "Owner, 2026-12-29 (#2434): the rule that a screen test says how long a pinch lasts, how fast a drag goes and which named limit a wait uses. A new rule, which loosens nothing."
+    },
+    {
+      "key": "ios/ast-grep/rules/ui-test-states-its-time.yml|tool-config-escape|any:",
+      "count": 2,
+      "reason": "Owner, 2026-12-29 (#2434): the rule that a screen test says how long a pinch lasts, how fast a drag goes and which named limit a wait uses. A new rule, which loosens nothing."
+    },
+    {
+      "key": "ios/ast-grep/rules/ui-test-states-its-time.yml|tool-config-escape|- pattern: '$VIEW.pinch(withScale: $SCALE, velocity: $SPEED)'",
+      "reason": "Owner, 2026-12-29 (#2434): the rule that a screen test says how long a pinch lasts, how fast a drag goes and which named limit a wait uses. A new rule, which loosens nothing."
+    },
+    {
+      "key": "ios/ast-grep/rules/ui-test-states-its-time.yml|tool-config-escape|- pattern: '$VIEW.press(forDuration: $TIME, thenDragTo: $PLACE)'",
+      "reason": "Owner, 2026-12-29 (#2434): the rule that a screen test says how long a pinch lasts, how fast a drag goes and which named limit a wait uses. A new rule, which loosens nothing."
+    },
+    {
+      "key": "ios/ast-grep/rules/ui-test-states-its-time.yml|tool-config-escape|- kind: value_argument",
+      "reason": "Owner, 2026-12-29 (#2434): the rule that a screen test says how long a pinch lasts, how fast a drag goes and which named limit a wait uses. A new rule, which loosens nothing."
+    },
+    {
+      "key": "ios/ast-grep/rules/ui-test-states-its-time.yml|tool-config-escape|all:",
+      "reason": "Owner, 2026-12-29 (#2434): the rule that a screen test says how long a pinch lasts, how fast a drag goes and which named limit a wait uses. A new rule, which loosens nothing."
+    },
+    {
+      "key": "ios/ast-grep/rules/ui-test-states-its-time.yml|tool-config-escape|- has:",
+      "count": 2,
+      "reason": "Owner, 2026-12-29 (#2434): the rule that a screen test says how long a pinch lasts, how fast a drag goes and which named limit a wait uses. A new rule, which loosens nothing."
+    },
+    {
+      "key": "ios/ast-grep/rules/ui-test-states-its-time.yml|tool-config-escape|field: name",
+      "reason": "Owner, 2026-12-29 (#2434): the rule that a screen test says how long a pinch lasts, how fast a drag goes and which named limit a wait uses. A new rule, which loosens nothing."
+    },
+    {
+      "key": "ios/ast-grep/rules/ui-test-states-its-time.yml|tool-config-escape|regex: ^timeout$",
+      "reason": "Owner, 2026-12-29 (#2434): the rule that a screen test says how long a pinch lasts, how fast a drag goes and which named limit a wait uses. A new rule, which loosens nothing."
+    },
+    {
+      "key": "ios/ast-grep/rules/ui-test-states-its-time.yml|tool-config-escape|field: value",
+      "reason": "Owner, 2026-12-29 (#2434): the rule that a screen test says how long a pinch lasts, how fast a drag goes and which named limit a wait uses. A new rule, which loosens nothing."
+    },
+    {
+      "key": "ios/ast-grep/rules/ui-test-states-its-time.yml|tool-config-escape|- kind: integer_literal",
+      "reason": "Owner, 2026-12-29 (#2434): the rule that a screen test says how long a pinch lasts, how fast a drag goes and which named limit a wait uses. A new rule, which loosens nothing."
+    },
+    {
+      "key": "ios/ast-grep/rules/ui-test-states-its-time.yml|tool-config-escape|- kind: real_literal",
+      "reason": "Owner, 2026-12-29 (#2434): the rule that a screen test says how long a pinch lasts, how fast a drag goes and which named limit a wait uses. A new rule, which loosens nothing."
     },
     {
       "key": "ios/sgconfig.yml|tool-config-escape|ruleDirs:",

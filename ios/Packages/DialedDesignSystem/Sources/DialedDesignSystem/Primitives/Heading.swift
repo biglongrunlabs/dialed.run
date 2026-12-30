@@ -31,9 +31,8 @@ public struct Heading: View {
   }
 
   public var body: some View {
-    Text(verbatim: words.shown)
+    Text(verbatim: level.isUppercase ? words.shown.uppercased() : words.shown)
       .lettered(level.type, role)
-      .textCase(level.isUppercase ? .uppercase : nil)
       .accessibilityLabel(words.said)
       .accessibilityAddTraits(.isHeader)
       .accessibilityHeading(level.rank)

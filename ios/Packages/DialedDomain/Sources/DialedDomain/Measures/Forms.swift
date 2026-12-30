@@ -21,6 +21,16 @@ public struct Forms: Equatable, Sendable {
       said: parts.map(\.said).joined(separator: ", ")
     )
   }
+
+  /// A kind of piece or a starter's name, whose marks a voice would read out:
+  /// "L/S crew" is said "long-sleeve crew", and `5" shorts` "5-inch shorts".
+  public init(garment words: String) {
+    self.init(
+      shown: words,
+      said: words.replacing("L/S", with: "long-sleeve")
+        .replacing(/(\d)"/) { "\($0.1)-inch" }
+    )
+  }
 }
 
 /// The words and signs every measure shares.

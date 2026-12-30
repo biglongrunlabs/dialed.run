@@ -41,11 +41,11 @@ import {
 } from "../../../lib/cache-tags";
 import { guarded, runGuarded } from "../../../lib/sql/batch-guard";
 import { gaveUpClear } from "../../ops/gave-up";
-import { columnWhere } from "../../../lib/sql/keyed-read";
 import { photoKeyKept, runKeysKept } from "../../ops/create-keys";
 import {
   type OutboxDebtOf,
   outboxInsert,
+  outboxInsertEach,
   oweOutbox,
   settleOutbox,
   storageHandlers,
@@ -163,6 +163,34 @@ export function entryStatements(
   ];
 }
 
+/**
+ * `entryStatements` for a runner's own delete: a photo under review keeps
+ * its fingerprint and its record (design 232).
+ */
+function ownEntryStatements(
+  db: Db,
+  userId: string,
+  entries: ReturnType<typeof owned>,
+): Statements {
+  const photos = inArray(entryPhotos.entryId, entries);
+  return keeping(
+    entryStatements(db, userId, entries),
+    withdrawnUnderReview(db, userId, photos),
+  );
+}
+
+/**
+The runner's entries on these runs, found as the statement that asks runs.
+*/
+function entriesOn(
+  db: Db,
+  userId: string,
+  ownedRuns: ReturnType<typeof owned>,
+) {
+  const onThem = inArray(outfitEntries.runId, ownedRuns);
+  return owned(db, outfitEntries, userId, "all", onThem);
+}
+
 function deleteNotificationsAbout(
   db: Db,
   userId: string,
@@ -189,9 +217,14 @@ function deleteNotificationsAbout(
 export function mediaDebts(userId: string, scope: Scope): Debt[] {
   return scope === "all"
     ? [oweOutbox({ kind: "entry_media_delete", payload: { userId } })]
-    : scope.map((entryId) =>
-        oweOutbox({ kind: "entry_media_delete", payload: { userId, entryId } }),
-      );
+    : scope.map((entryId) => oweOutbox(kitMedia(userId, entryId)));
+}
+
+function kitMedia(userId: string, entryId: string) {
+  return {
+    kind: "entry_media_delete",
+    payload: { userId, entryId },
+  } as const;
 }
 
 type Committed =
@@ -220,8 +253,16 @@ export async function commit(
   } else {
     await batchUnlessHeld(db, held, [...statements, ...owed]);
   }
-  for (const debt of debts) await settleOutbox(db, debt, settledHere, report);
+  await settleEach(db, debts, report);
   return { ok: true };
+}
+
+async function settleEach(
+  db: PrimaryCoreDb,
+  debts: readonly Debt[],
+  report: Report,
+): Promise<void> {
+  for (const debt of debts) await settleOutbox(db, debt, settledHere, report);
 }
 
 /**
@@ -239,33 +280,13 @@ export function deletionCacheTags(
     : [...new Set(entries.flatMap((id) => kitCacheTags(userId, id)))];
 }
 
+/**
+What a delete hands its failures and its purge to, and the hold it answers to.
+*/
 interface Effects {
   readonly report: Report;
   readonly purge: PurgeTags;
   readonly held?: HeldCheck | undefined;
-}
-
-/**
- * The frame every scope-taking delete shares: resolve `scope` to the runner's
- * own rows, let `build` read what it needs and say what to write (a batch
- * cannot branch on its own results), commit, then purge the tags it names.
- */
-async function retractScoped(
-  db: PrimaryCoreDb,
-  table: typeof outfitEntries | typeof runs,
-  userId: string,
-  scope: Scope,
-  effects: Effects,
-  build: (rows: ReturnType<typeof owned>) => Promise<{
-    statements: Statements;
-    debts: readonly Debt[];
-    tags: readonly string[];
-  }>,
-): Promise<void> {
-  const rows = owned(db, table, userId, scope);
-  const { statements, debts, tags } = await build(rows);
-  await commit(db, statements, debts, effects.report, effects.held);
-  effects.purge(tags);
 }
 
 export async function retractEntries(
@@ -276,24 +297,14 @@ export async function retractEntries(
   purge: PurgeTags,
   held?: HeldCheck,
 ): Promise<void> {
-  await retractScoped(
+  await commit(
     db,
-    outfitEntries,
-    userId,
-    scope,
-    { report, purge, held },
-    (entries) => {
-      // A photo under review keeps its fingerprint and its record
-      // (design 232).
-      const photos = inArray(entryPhotos.entryId, entries);
-      const kept = withdrawnUnderReview(db, userId, photos);
-      return Promise.resolve({
-        statements: keeping(entryStatements(db, userId, entries), kept),
-        debts: mediaDebts(userId, scope),
-        tags: deletionCacheTags(userId, scope),
-      });
-    },
+    ownEntryStatements(db, userId, owned(db, outfitEntries, userId, scope)),
+    mediaDebts(userId, scope),
+    report,
+    held,
   );
+  purge(deletionCacheTags(userId, scope));
 }
 
 /**
@@ -334,16 +345,22 @@ export interface HeldCheck {
 
 /**
  * `statements` in one batch that a live hold on `check`'s kits refuses,
- * as the batch runs rather than from a read before it.
+ * as the batch runs rather than from a read before it. Answers with what
+ * the first of them returned.
  */
-async function batchUnlessHeld(
+async function batchUnlessHeld<First extends BatchItem<"sqlite">>(
   db: Db,
   check: HeldCheck,
-  statements: Statements,
-): Promise<void> {
+  [first, ...rest]: readonly [First, ...BatchItem<"sqlite">[]],
+): Promise<First["_"]["result"]> {
   const live = and(inArray(copyrightHolds.status, LIVE_HOLD), check.entries);
   try {
-    await db.batch([failsWhileHeld(db, live), ...statements]);
+    const [, answer] = await db.batch([
+      failsWhileHeld(db, live),
+      first,
+      ...rest,
+    ]);
+    return answer;
   } catch (error: unknown) {
     if (!isHeldRefusal(error)) throw error;
     throw new ControlRefusal(
@@ -358,7 +375,7 @@ async function batchUnlessHeld(
  * Every delete here takes its purge from the caller, with no default: a
  * runner's own delete hands in the purge counted against them
  * (`purgePublicPagesFor`), and only a system path, such as the account
- * purge, hands in the uncounted one (`test/architecture/runner-purges.test.ts`).
+ * purge, hands in the uncounted one (`test/architecture/runner-purges.node.test.ts`).
  */
 type ScopedDelete = (
   db: PrimaryCoreDb,
@@ -509,14 +526,7 @@ function runStatements(
   kept: readonly BatchItem<"sqlite">[],
 ): Statements {
   return [
-    ...keeping(
-      entryStatements(db, userId, theirEntries),
-      withdrawnUnderReview(
-        db,
-        userId,
-        inArray(entryPhotos.entryId, theirEntries),
-      ),
-    ),
+    ...ownEntryStatements(db, userId, theirEntries),
     deleteNotificationsAbout(db, userId, ownedRuns),
     // Before the upload rows and the runs they read go.
     ...kept,
@@ -551,10 +561,6 @@ function runStatements(
  *
  * "All" owes neither a band nor a run file: only account deletion asks for it,
  * and it clears both itself.
- *
- * Reads go first, because a batch cannot branch on its own results. The bands
- * owed are read from the runner's own runs: a band is found by run id alone, so
- * someone else's id must never be owed one.
  */
 export async function deleteRuns(
   db: PrimaryCoreDb,
@@ -565,56 +571,77 @@ export async function deleteRuns(
   held?: HeldCheck,
 ): Promise<void> {
   const effects = { report, purge, held };
-  await retractScoped(db, runs, userId, scope, effects, async (ownedRuns) => {
-    const uploads =
-      scope === "all"
-        ? []
-        : await db
-            .select({ key: imports.r2Key })
-            .from(imports)
-            .where(uploadsOf(userId, ownedRuns));
-    // Every entry hangs on a run of the same runner's, so "all runs" is
-    // "all entries" — and saying so keeps the statement to one parameter,
-    // where a list of every id would pass D1's hundred-parameter cap for
-    // anyone who has logged a hundred runs.
-    const entryScope: Scope =
-      scope === "all"
-        ? "all"
-        : await columnWhere(
-            db,
-            outfitEntries,
-            outfitEntries.id,
-            and(
-              eq(outfitEntries.userId, userId),
-              inArray(outfitEntries.runId, ownedRuns),
-            ),
-          );
-    const bandRuns = scope === "all" ? [] : await ownedRuns;
-    const theirEntries = owned(db, outfitEntries, userId, entryScope);
-    // The runs' keys, and their uploads', outlive the runs named (design
-    // 325). "All" is the account purge's, which forgets the runner: no key
-    // naming them may survive it, so it keeps none.
-    const kept = scope === "all" ? [] : runKeysKept(db, userId, ownedRuns);
-    return {
-      statements: runStatements(db, userId, ownedRuns, theirEntries, kept),
-      debts: [
-        ...mediaDebts(userId, entryScope),
-        ...uploads.map((upload) =>
-          oweOutbox({
-            kind: "import_file_delete",
-            payload: { userId, key: upload.key },
-          }),
-        ),
-        ...bandRuns.map((run) =>
-          oweOutbox({
-            kind: "manual_conditions_delete",
-            payload: { userId, runId: run.id },
-          }),
-        ),
-      ],
-      tags: deletionCacheTags(userId, entryScope),
-    };
+  const ownedRuns = owned(db, runs, userId, scope);
+  if (scope !== "all") return deleteRunsNamed(db, userId, ownedRuns, effects);
+  // Every entry hangs on a run of the same runner's, so "all runs" is "all
+  // entries". It is the account purge's, which forgets the runner, so it
+  // keeps no key of theirs (design 325).
+  const statements = runStatements(
+    db,
+    userId,
+    ownedRuns,
+    owned(db, outfitEntries, userId, "all"),
+    [],
+  );
+  await commit(db, statements, mediaDebts(userId, "all"), report, held);
+  purge(deletionCacheTags(userId, "all"));
+}
+
+/**
+ * The run files and the bands owed are read first, from the runner's own
+ * runs: a band is found by run id alone, so someone else's id must never be
+ * owed one. The kits are found as the batch runs, by the run they are on, and
+ * so are the media owed and the pages to purge: a kit logged after those reads
+ * goes with its run, photos and page too.
+ */
+async function deleteRunsNamed(
+  db: PrimaryCoreDb,
+  userId: string,
+  ownedRuns: ReturnType<typeof owned>,
+  { report, purge, held }: Effects,
+): Promise<void> {
+  const uploads = await db
+    .select({ key: imports.r2Key })
+    .from(imports)
+    .where(uploadsOf(userId, ownedRuns));
+  const bandRuns = await ownedRuns;
+  const debts: Debt[] = [
+    ...uploads.map((upload) =>
+      oweOutbox({
+        kind: "import_file_delete",
+        payload: { userId, key: upload.key },
+      }),
+    ),
+    ...bandRuns.map((run) =>
+      oweOutbox({
+        kind: "manual_conditions_delete",
+        payload: { userId, runId: run.id },
+      }),
+    ),
+  ];
+  const theirEntries = entriesOn(db, userId, ownedRuns);
+  const media = outboxInsertEach(db, (entryId) => kitMedia(userId, entryId), {
+    id: outfitEntries.id,
+    where: inArray(outfitEntries.id, theirEntries),
   });
+  // The runs' keys, and their uploads', outlive the runs (design 325).
+  const kept = runKeysKept(db, userId, ownedRuns);
+  const rest = [
+    ...runStatements(db, userId, ownedRuns, theirEntries, kept),
+    ...debts.map((debt) => outboxInsert(db, debt)),
+  ];
+  const [written] =
+    held === undefined
+      ? await db.batch([media.insert, ...rest])
+      : [await batchUnlessHeld(db, held, [media.insert, ...rest])];
+  const kits = media.owedBy(written);
+  await settleEach(db, [...kits.map((kit) => kit.debt), ...debts], report);
+  purge(
+    deletionCacheTags(
+      userId,
+      kits.map((kit) => kit.named),
+    ),
+  );
 }
 
 /**
@@ -627,18 +654,10 @@ export async function deleteRunsThrough(
   db: PrimaryCoreDb,
   userId: string,
   lastRunId: string,
-  report: Report,
-  purge: PurgeTags,
-  held?: HeldCheck,
+  { report, purge, held }: Effects,
 ): Promise<void> {
   const ownedRuns = owned(db, runs, userId, "all", lte(runs.id, lastRunId));
-  const theirEntries = owned(
-    db,
-    outfitEntries,
-    userId,
-    "all",
-    inArray(outfitEntries.runId, ownedRuns),
-  );
+  const theirEntries = entriesOn(db, userId, ownedRuns);
   // The purge's: it forgets the runner, so it keeps no key of theirs.
   const statements = runStatements(db, userId, ownedRuns, theirEntries, []);
   await commit(db, statements, [], report, held);

@@ -1,5 +1,8 @@
+import { Drawing, type Tag } from "./drawing";
+import type { SourceTree } from "./source-tree";
+
 /**
- * What the two h1 checks share: `one-h1-per-route.test.ts` (each screen
+ * What the two h1 checks share: `one-h1-per-route.node.test.ts` (each screen
  * has exactly one heading) and `one-h1-per-component.node.test.ts` (no
  * component's tree has two).
  *
@@ -30,22 +33,58 @@ export const HEADED_BY_ITS_SHEET: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * A screen drawn instead of another, never beside it: H's "This runner
- * isn't here." is the page's h1 when no runner is shown, and the profile's
- * own h1 when one is (#1633 A33). The scans read source, so they would
- * count both alternatives. What is exposed is counted in
- * test/modules/handle.dom.test.tsx (`expectOneH1`).
+ * Two headings that never render together, for a reason the source does
+ * not say where this scan can read it: a component given two slots (its
+ * children and a prop) that draws one or the other. Each names why, and each must
+ * still be two, so a stale entry fails rather than lingering.
  */
-const AN_ALTERNATIVE_SCREEN: ReadonlySet<string> = new Set([
-  "src/modules/feed/following/components/NoRunnerHere.tsx",
+export const EXCLUSIVE: ReadonlyMap<string, string> = new Map([
+  [
+    "src/routes/account/$section.tsx#AccountSectionRoute",
+    "AccountUnlessBehindOnTerms draws its `behind` page for a runner behind on the terms, and its children otherwise, so one of the two PickedSubPages",
+  ],
+  [
+    "src/routes/auth/signup.tsx#SignupPage",
+    "SignUpClosedHere draws its own panel when the region is closed, and its children (the form's panel) only when it is open",
+  ],
 ]);
+
 /**
  * Whether neither scan follows into `path`.
  */
-export function isNotFollowed(path: string): boolean {
-  return (
-    STANDS_IN_FOR_THE_SCREEN.has(path) ||
-    HEADED_BY_ITS_SHEET.has(path) ||
-    AN_ALTERNATIVE_SCREEN.has(path)
-  );
+function isNotFollowed(path: string): boolean {
+  return STANDS_IN_FOR_THE_SCREEN.has(path) || HEADED_BY_ITS_SHEET.has(path);
+}
+
+/**
+ * The headings a tag draws. `<Page>` is counted where it is used and never
+ * followed: it writes its h1 only when given a title, and run detail wears
+ * one with none and writes its own.
+ */
+export function headingsAt({
+  name,
+  attributes,
+  component,
+  at,
+}: Tag): string[] | undefined {
+  if (name === "h1") return [`${at} <h1>`];
+  const file = component?.file.fileName;
+  const isPage =
+    file === undefined
+      ? name === "Page"
+      : component?.name === "Page" && file.startsWith("src/ui/");
+  if (isPage) {
+    const isTitled = attributes.properties.some(
+      (one) => one.name?.getText() === "title",
+    );
+    return isTitled ? [`${at} <Page title>`] : [];
+  }
+  return file !== undefined && isNotFollowed(file) ? [] : undefined;
+}
+
+/**
+Every component's headings, the most it can draw at once.
+*/
+export function headingsOf(tree: SourceTree): Drawing {
+  return new Drawing(tree, { read: headingsAt, way: "most" });
 }

@@ -1,0 +1,51 @@
+document
+banner
+link, dialed.run
+dialed.run
+end of link, dialed.run
+navigation, Main
+list
+listitem, level 1, position 1, set size 4
+link, Feed
+end of listitem, level 1, position 1, set size 4
+listitem, level 1, position 2, set size 4
+link, Closet, current item
+end of listitem, level 1, position 2, set size 4
+listitem, level 1, position 3, set size 4
+link, Call
+end of listitem, level 1, position 3, set size 4
+listitem, level 1, position 4, set size 4
+link, You
+end of listitem, level 1, position 4, set size 4
+end of list
+end of navigation, Main
+link, Find a runner
+link, Notifications
+Notifications
+end of link, Notifications
+button, Log a run
+Log a run
+end of button, Log a run
+end of banner
+main
+status
+link, Closet
+paragraph
+Top, Tee
+,
+Generic
+end of paragraph
+heading, Lake tee, level 1
+image, Lake tee
+Replace
+Replace, Lake tee
+button, Remove, Lake tee
+# miles logged
+,
+# of # runs dialed
+link, Edit, Lake tee
+button, Retire, Lake tee
+button, Delete, Lake tee
+end of main
+status
+end of document

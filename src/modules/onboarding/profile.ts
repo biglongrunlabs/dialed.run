@@ -50,6 +50,8 @@ export async function saveCalibration(
     await calibration;
     return;
   }
+  // separate-writes -- a stop between leaves the place with no zone, as a
+  // failed lookup does: the hourly fill finds it
   await db.batch([calibration, placeWrite(db, userId, placeColumns(input))]);
   fillZoneInBackground(db, userId, input, zones);
 }
@@ -68,6 +70,8 @@ export async function savePlace<TPlace extends StoredPlace>(
   place: TPlace,
   zones: SaveZoneDeps,
 ): Promise<TPlace> {
+  // separate-writes -- a stop between leaves the place with no zone, as a
+  // failed lookup does: the hourly fill finds it
   await placeWrite(db, userId, placeColumns(place));
   fillZoneInBackground(db, userId, place, zones);
   return place;

@@ -208,6 +208,16 @@ struct DraftsTests {
     #expect(sent.count == 1)
   }
 
+  @Test func `what is sent in parts goes on after logging in again, not after signing out`() throws {
+    let typist = drafts.typist
+    try drafts.check(typist)
+    drafts.loggedInAgain()
+    try drafts.check(typist)
+    drafts.abandon()
+    #expect(throws: CancellationError.self) { try drafts.check(typist) }
+    try drafts.check(drafts.typist)
+  }
+
   @Test func `abandoning forgets every form`() {
     let hold = DraftHold()
     drafts.hold(hold, hasWork: true)

@@ -142,6 +142,9 @@
     "@vitest/browser": "^4.1.12",
     "@vitest/browser-playwright": "^4.1.12",
     "axe-core": "^4.14.1",
+    "board-babel": "npm:@babel/standalone@7.29.0",
+    "board-react": "npm:react@18.3.1",
+    "board-react-dom": "npm:react-dom@18.3.1",
     "canvas": "^3.2.4",
     "dependency-cruiser": "^18.9.0",
     "drizzle-kit": "^0.31.11",
@@ -152,7 +155,7 @@
     "eslint-plugin-sonarjs": "^4.2.3",
     "eslint-plugin-unicorn": "^80.0.0",
     "fallow": "^3.54.0",
-    "guardrails-core": "https://github.com/ddteeter/agentic-guardrails-scaffolding/releases/download/v0.29.0/guardrails-core-0.29.0.tgz",
+    "guardrails-core": "https://github.com/ddteeter/agentic-guardrails-scaffolding/releases/download/v0.31.0/guardrails-core-0.31.0.tgz",
     "happy-dom": "^21.0.4",
     "knip": "^6.53.0",
     "likec4": "1.61.1",
@@ -188,12 +191,16 @@
     "npm": ">=11.19.0"
   },
   "overrides": {
+    "board-react-dom": {
+      "react": "$react"
+    },
     "@stryker-mutator/core": {
       "minimatch": "11.0.12"
     },
     "@tailwindcss/typography": {
       "postcss-selector-parser": "6.1.6"
     },
+    "domutils": "4.1.2",
     "miniflare": {
       "sharp": "0.35.6",
       "undici": "7.30.5"

@@ -59,7 +59,9 @@ rate limiter, and fails nothing.
    `query-report.ts`, and the report adds one line with it.
 5. **The baseline is a gate.** The teardown throws, which fails the run,
    when a route's p50 statements or round trips rise at all, or its max
-   rises by more than `QUERY_NOISE` (2). Evidence: three main CI runs on
+   rises by more than `QUERY_NOISE` (2). (#2525: a route with few
+   requests, asked for a different number of times, may have its p50 rise
+   as far as the baseline's max: `FEW_REQUESTS`.) Evidence: three main CI runs on
    2026-12-05 agree on the p50 of 211 of 212 routes; the one that
    differs changed code. The gate applies in CI (`CI`) and under
    `e2e:ci` (`E2E_CI_LOCK_HELD`), where the whole suite runs. A partial

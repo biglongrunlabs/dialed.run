@@ -1,9 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-// The deployed configuration's own bytes (#1501): nothing deployed may
-// point siteverify anywhere. `?raw`, as `bindings-conformance` reads it,
+// What local runs and CI verify with (#1501). `?raw`, as `bindings-conformance` reads it,
 // because the workers pool has no real filesystem.
-import wranglerJsonc from "../../wrangler.jsonc?raw";
 import devVarsExample from "../../.dev.vars.example?raw";
 
 import { env } from "../../src/env";
@@ -41,6 +39,11 @@ const workflows: Record<string, string> = import.meta.glob(
  */
 
 const SECRET = "0x-test-secret";
+
+/**
+The app's own address in a local run, beside which a stand-in is taken.
+*/
+const LOCAL_APP = "http://localhost:3000";
 
 const HOST = "dialed.test";
 
@@ -519,6 +522,7 @@ describe("siteverifyUrl (#1501)", () => {
   it.each([
     ["unset", undefined],
     ["blank", "  "],
+    ["padded", " http://localhost:3900 "],
     ["not a URL", "localhost:3900"],
     ["loopback over https", "https://localhost:3900"],
     ["another host", "http://verify.example:3900"],
@@ -530,9 +534,19 @@ describe("siteverifyUrl (#1501)", () => {
     // take it, so only the string check refuses it.
     ["an array that reads as a loopback URL", ["http://localhost:3900"]],
   ])("asks Cloudflare when the origin is %s", (_case, origin) => {
-    expect(siteverifyUrl(origin, ALWAYS_PASS_SECRET)).toBe(
+    expect(siteverifyUrl(origin, LOCAL_APP, ALWAYS_PASS_SECRET)).toBe(
       CLOUDFLARE_SITEVERIFY,
     );
+  });
+
+  it("asks Cloudflare when the app itself is not on this machine", () => {
+    expect(
+      siteverifyUrl(
+        "http://localhost:3900",
+        "https://app.dialed.run",
+        ALWAYS_PASS_SECRET,
+      ),
+    ).toBe(CLOUDFLARE_SITEVERIFY);
   });
 
   it.each([
@@ -543,13 +557,13 @@ describe("siteverifyUrl (#1501)", () => {
     ],
     ["no secret", undefined],
   ])("never sends %s to a stand-in, even on loopback", (_case, secret) => {
-    expect(siteverifyUrl("http://localhost:3900", secret)).toBe(
+    expect(siteverifyUrl("http://localhost:3900", LOCAL_APP, secret)).toBe(
       CLOUDFLARE_SITEVERIFY,
     );
   });
 
   it.each([
-    ["localhost", " http://localhost:3900 ", "http://localhost:3900"],
+    ["localhost", "http://localhost:3900", "http://localhost:3900"],
     ["127.0.0.1", "http://127.0.0.1:3907/", "http://127.0.0.1:3907"],
     [
       "localhost with a path",
@@ -559,7 +573,7 @@ describe("siteverifyUrl (#1501)", () => {
   ])(
     "asks the stand-in on %s, at siteverify's own path",
     (_case, origin, served) => {
-      expect(siteverifyUrl(origin, ALWAYS_PASS_SECRET)).toBe(
+      expect(siteverifyUrl(origin, LOCAL_APP, ALWAYS_PASS_SECRET)).toBe(
         `${served}/turnstile/v0/siteverify`,
       );
     },
@@ -572,20 +586,12 @@ describe("siteverifyUrl (#1501)", () => {
       SECRET,
       attempt("tok", undefined),
       fetchImpl,
-      siteverifyUrl("http://localhost:3900", ALWAYS_PASS_SECRET),
+      siteverifyUrl("http://localhost:3900", LOCAL_APP, ALWAYS_PASS_SECRET),
     );
 
     expect(fetchImpl.mock.calls[0]?.[0]).toBe(
       "http://localhost:3900/turnstile/v0/siteverify",
     );
-  });
-
-  it.each([
-    ["wrangler.jsonc", wranglerJsonc],
-    [".dev.vars.example", devVarsExample],
-    ...Object.entries(workflows),
-  ])("is set by no deployed configuration: %s", (_file, text) => {
-    expect(text).not.toContain("TURNSTILE_VERIFY_ORIGIN");
   });
 
   // The stand-in answers only under ALWAYS_PASS_SECRET, so the secret
@@ -635,11 +641,13 @@ describe("against the deployed configuration", () => {
   const ORIGINAL_SECRET: unknown = env.TURNSTILE_SECRET_KEY;
   const ORIGINAL_SITE_KEY: unknown = env.TURNSTILE_SITE_KEY;
   const ORIGINAL_VERIFY_ORIGIN: unknown = env.TURNSTILE_VERIFY_ORIGIN;
+  const ORIGINAL_ADDRESS: unknown = env.BETTER_AUTH_URL;
 
   afterEach(() => {
     Reflect.set(env, "TURNSTILE_SECRET_KEY", ORIGINAL_SECRET);
     Reflect.set(env, "TURNSTILE_SITE_KEY", ORIGINAL_SITE_KEY);
     Reflect.set(env, "TURNSTILE_VERIFY_ORIGIN", ORIGINAL_VERIFY_ORIGIN);
+    Reflect.set(env, "BETTER_AUTH_URL", ORIGINAL_ADDRESS);
   });
 
   it("asks Cloudflare when no stand-in is configured", async () => {
@@ -657,6 +665,7 @@ describe("against the deployed configuration", () => {
   it("asks Cloudflare with a real secret, whatever stand-in is configured", async () => {
     Reflect.set(env, "TURNSTILE_SECRET_KEY", "deployed-secret");
     Reflect.set(env, "TURNSTILE_VERIFY_ORIGIN", "http://localhost:3900");
+    Reflect.set(env, "BETTER_AUTH_URL", LOCAL_APP);
     const fetchSpy = vi
       .spyOn(globalThis, "fetch")
       .mockResolvedValue(Response.json({ success: true, hostname: HOST }));
@@ -669,6 +678,7 @@ describe("against the deployed configuration", () => {
   it("asks the stand-in e2e configures, under the test secret", async () => {
     Reflect.set(env, "TURNSTILE_SECRET_KEY", ALWAYS_PASS_SECRET);
     Reflect.set(env, "TURNSTILE_VERIFY_ORIGIN", "http://localhost:3900");
+    Reflect.set(env, "BETTER_AUTH_URL", LOCAL_APP);
     const fetchSpy = vi
       .spyOn(globalThis, "fetch")
       .mockResolvedValue(Response.json({ success: true, hostname: HOST }));

@@ -21,7 +21,9 @@ private extension ClosetPiece {
       record: piece.record.map(Record.init(sent:)), photo: piece.photo.map(Photo.init(sent:))
     )
   }
+}
 
+extension ClosetPiece {
   /// A word the contract leaves open. Any string is one, so it is always
   /// there, though its generated type cannot say so.
   static func word(_ sent: String?) -> String {
@@ -33,12 +35,12 @@ private extension ClosetPiece.Record {
   init(sent record: Components.Schemas.ClosetPieceSummary.RecordPayload) {
     self.init(
       runs: record.runCount, judged: record.verdictCount, dialed: record.dialedCount,
-      metres: record.mileageM
+      warm: record.warmCount, cold: record.coldCount, metres: record.mileageM
     )
   }
 }
 
-private extension ClosetPiece.Photo {
+extension ClosetPiece.Photo {
   /// The version is in the photo's address, and nowhere else.
   init(sent photo: Components.Schemas.ClosetPhoto) {
     let query = URLComponents(string: photo.card)?.queryItems

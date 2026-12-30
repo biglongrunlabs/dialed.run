@@ -20,6 +20,7 @@ import {
   entryPhotoKeyFor,
   entryPhotoPrefix,
 } from "../../src/lib/entry-photo-key";
+import { kitCacheTags, runnerCacheTag } from "../../src/lib/cache-tags";
 import { newUlid } from "../../src/lib/ids";
 import { deleteRun, deleteRuns } from "../../src/modules/feed";
 // A deep import on purpose: `photoIdInput` is a trust-boundary schema, and
@@ -36,6 +37,7 @@ import { reconcileUnhiddenReports } from "../../src/modules/safety/reports";
 import { fileReport } from "../../src/modules/safety/reports/reports";
 
 import { seedGaveUp } from "../gave-up-rows";
+import { beforeNextWriteBatch } from "../before-write-batch";
 import { noPurge } from "../purge-spy";
 import { storedByAPress } from "../stored-by-a-press";
 import {
@@ -513,6 +515,19 @@ async function importedRun(userId: string) {
   return { ...made, key };
 }
 
+/**
+A PUBLIC kit with a photo, logged on `runId` just before the next batch
+that writes: after the delete's own reads.
+*/
+function kitLoggedMeanwhile(userId: string, runId: string) {
+  const kit = { entryId: "" };
+  const { fired } = beforeNextWriteBatch(async () => {
+    kit.entryId = await makeEntry({ userId, runId, audience: "world" });
+    await photoOn(userId, kit.entryId);
+  });
+  return { kit, fired };
+}
+
 describe("deleting a run", () => {
   it("takes its entry, its photos, its upload and its reminders with it", async () => {
     const userId = await makeUser();
@@ -566,6 +581,75 @@ describe("deleting a run", () => {
     );
 
     expect(await left()).toStrictEqual(every.slice(2));
+  });
+
+  it("purges the page of the kit on it, and the runner's for all of them", async () => {
+    const userId = await makeUser();
+    const { runId, entryId } = await importedRun(userId);
+    await importedRun(userId);
+    const purge = vi.fn();
+
+    await deleteRuns(core(), userId, [runId], captureException, purge);
+    expect(purge.mock.calls).toStrictEqual([[kitCacheTags(userId, entryId)]]);
+
+    purge.mockClear();
+    await deleteRuns(core(), userId, "all", captureException, purge);
+    expect(purge.mock.calls).toStrictEqual([[[runnerCacheTag(userId)]]]);
+  });
+
+  it("takes the photos and the page of a kit logged before the delete lands", async () => {
+    const userId = await makeUser();
+    const runId = await makeRun({ userId });
+    const sibling = await fullEntry(userId);
+    const { kit, fired } = kitLoggedMeanwhile(userId, runId);
+    const purge = vi.fn();
+
+    await deleteRun(core(), userId, runId, captureException, purge);
+
+    expect(fired()).toBe(true);
+    expect(await rowsFor(kit.entryId)).toStrictEqual(NOTHING);
+    expect(await stored(entryPhotoPrefix(userId, kit.entryId))).toStrictEqual(
+      [],
+    );
+    expect(
+      await stored(entryPhotoPrefix(userId, sibling.entryId)),
+    ).toHaveLength(2);
+    expect(purge.mock.calls).toStrictEqual([
+      [kitCacheTags(userId, kit.entryId)],
+    ]);
+    expect(await core().select().from(outbox)).toStrictEqual([]);
+  });
+
+  it("owes that kit's photos when R2 fails, and the drain deletes them", async () => {
+    const userId = await makeUser();
+    const runId = await makeRun({ userId });
+    const { kit } = kitLoggedMeanwhile(userId, runId);
+    const report = vi.fn(quiet);
+    vi.spyOn(env.MEDIA, "delete").mockRejectedValueOnce(new Error("R2 down"));
+
+    await deleteRun(core(), userId, runId, report, purgePublicPages);
+
+    const { entryId } = kit;
+    expect(report).toHaveBeenCalledWith(
+      expect.any(Error),
+      expect.objectContaining({ kind: "entry_media_delete", entryId, userId }),
+    );
+    expect(await stored(entryPhotoPrefix(userId, entryId))).toHaveLength(1);
+    expect(
+      await core()
+        .select({ kind: outbox.kind, dedupeKey: outbox.dedupeKey })
+        .from(outbox),
+    ).toStrictEqual([
+      { kind: "entry_media_delete", dedupeKey: `${userId}:${entryId}` },
+    ]);
+
+    await drainOutbox(core(), [], {
+      handlers: outboxHandlers(),
+      now: NOW * 10,
+    });
+
+    expect(await stored(entryPhotoPrefix(userId, entryId))).toStrictEqual([]);
+    expect(await core().select().from(outbox)).toStrictEqual([]);
   });
 
   it("deletes a run with no entry", async () => {

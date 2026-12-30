@@ -257,6 +257,7 @@ model {
   cf.app.api -[imports]-> cf.app.notifications.ops
   cf.app.api -[imports]-> cf.app.onboarding.ops
   cf.app.api -[imports]-> cf.app.ops.edge
+  cf.app.api -[imports]-> cf.app.ops.limits
   cf.app.api -[imports]-> cf.app.ops.sentry
   cf.app.api -[imports]-> cf.app.runs.garmin
   cf.app.api -[imports]-> cf.app.runs.ops
@@ -273,6 +274,7 @@ model {
   cf.app.auth -[wiring]-> cf.app.ops.owedEmail
   cf.app.auth -[imports]-> cf.app.ops.sentry
   cf.app.auth -[imports]-> cf.app.safety.runners
+  cf.app.auth.apiSessions -[imports]-> cf.app.account.verification
   cf.app.auth.apiTokens -[imports]-> cf.app.account.data
   cf.app.auth.apiTokens -[imports]-> cf.app.account.verification
   cf.app.auth.apiTokens -[imports]-> cf.app.email
@@ -474,6 +476,7 @@ model {
   cf.app.ops.daily -[imports]-> cf.app.safety.rules
   cf.app.ops.desk -[imports]-> cf.app.email
   cf.app.ops.desk -[imports]-> cf.app.enrichment
+  cf.app.ops.desk -[imports]-> cf.app.ops.limits
   cf.app.ops.desk -[imports]-> cf.app.ops.outbox
   cf.app.ops.desk -[imports]-> cf.app.ops.sentry
   cf.app.ops.desk -[imports]-> cf.app.products
@@ -515,7 +518,7 @@ model {
   cf.app.runs -[imports]-> cf.app.ops.limits
   cf.app.runs -[wiring]-> cf.app.ops.outbox
   cf.app.runs -[wiring]-> cf.app.ops.publicWeb
-  cf.app.runs -[wiring]-> cf.app.ops.sentry
+  cf.app.runs -[imports]-> cf.app.ops.sentry
   cf.app.runs -[imports]-> cf.app.weather
   cf.app.runs.garmin -[imports]-> cf.app.notifications
   cf.app.runs.garmin -[imports]-> cf.app.ops.createKeys

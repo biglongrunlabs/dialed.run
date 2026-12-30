@@ -23,6 +23,7 @@ let package = Package(
   dependencies: [
     .package(path: "../../DialedAPI"),
     .package(path: "../../DialedClosetStore"),
+    .package(path: "../../DialedDesignCore"),
     .package(path: "../../DialedDomain"),
     .package(path: "../../DialedMedia"),
     .package(path: "../../DialedPlatform"),
@@ -34,6 +35,7 @@ let package = Package(
       dependencies: [
         .product(name: "DialedAPI", package: "DialedAPI"),
         .product(name: "DialedClosetStore", package: "DialedClosetStore"),
+        .product(name: "DialedDesignCore", package: "DialedDesignCore"),
         .product(name: "DialedDomain", package: "DialedDomain"),
         .product(name: "DialedMedia", package: "DialedMedia"),
         .product(name: "DialedPlatform", package: "DialedPlatform")
@@ -46,6 +48,7 @@ let package = Package(
         "Closet",
         .product(name: "DialedAPI", package: "DialedAPI"),
         .product(name: "DialedClosetStore", package: "DialedClosetStore"),
+        .product(name: "DialedDesignCore", package: "DialedDesignCore"),
         .product(name: "DialedDomain", package: "DialedDomain"),
         .product(name: "DialedMedia", package: "DialedMedia"),
         .product(name: "DialedTestSupport", package: "DialedTestSupport")

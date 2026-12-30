@@ -7,6 +7,7 @@ final class HarnessRuleTests: XCTestCase {
     XCTAssertEqual(normalised("text, Dec 22, 6:04 AM"), "text, :when, :when")
     XCTAssertEqual(normalised("cell, 15 minutes ago, id: run.01KCZ3YQ8N4T6V7W9X0ABCDEFG"), "cell, :when, id: run.:id")
     XCTAssertEqual(normalised("text, 8 miles on Tuesday"), "text, :n miles on :when")
+    XCTAssertEqual(normalised("text, at 12:10 AM tomorrow, or now"), "text, at :when, or now")
     XCTAssertEqual(normalised("button, Save, id: closet.add"), "button, Save, id: closet.add")
   }
 
@@ -96,6 +97,101 @@ final class HarnessRuleTests: XCTestCase {
     XCTAssertEqual(reading.issues, [issue, issue])
   }
 
+  func testLowContrastUnderABarCountsUntilTheControlPassesInFullView() {
+    let bar = ScreenElement(type: .tabBar, frame: CGRect(x: 0, y: 720, width: 400, height: 80))
+    let page = { (top: Double) in
+      let edit = ScreenElement(type: .button, label: "Edit", frame: CGRect(x: 0, y: top, width: 400, height: 48))
+      return self.element(.application, children: [edit, bar])
+    }
+    let issue = AuditIssue(type: "contrast", description: "Contrast failed", label: "Edit", id: "")
+    XCTAssertTrue(OpenPart(of: page(700)).hides(CGRect(x: 0, y: 700, width: 400, height: 48)))
+    XCTAssertTrue(OpenPart(of: page(40)).hides(CGRect(x: 0, y: 40, width: 400, height: 48)))
+    XCTAssertFalse(OpenPart(of: page(300)).hides(CGRect(x: 0, y: 300, width: 400, height: 48)))
+    var reading = ScreenReading()
+    reading.add(page(700), issues: [], hidden: [issue])
+    XCTAssertEqual(reading.issues, [issue])
+    XCTAssertEqual(reading.cleared, [])
+    reading.add(page(300), issues: [])
+    XCTAssertEqual(reading.issues, [])
+    XCTAssertEqual(reading.cleared, [issue])
+    var failing = ScreenReading()
+    failing.add(page(700), issues: [], hidden: [issue])
+    failing.add(page(300), issues: [issue])
+    XCTAssertEqual(failing.issues, [issue, issue])
+  }
+
+  /// It covers the page, and nothing covers it: it is measured like any text.
+  func testLogARunIsNotUnderItself() {
+    let bar = ScreenElement(type: .tabBar, frame: CGRect(x: 0, y: 790, width: 400, height: 80))
+    let place = CGRect(x: 20, y: 735, width: 360, height: 48)
+    let words = CGRect(x: 180, y: 750, width: 74, height: 20)
+    let logRun = ScreenElement(type: .button, label: "Log a run", frame: place)
+    let onTheBar = OpenPart(of: element(.application, children: [logRun, bar]))
+    XCTAssertFalse(onTheBar.hides(place, label: "Log a run"))
+    XCTAssertFalse(onTheBar.hides(words, label: "Log a run"))
+    XCTAssertTrue(onTheBar.hides(words, label: "Edit"), "the page's own text, under it")
+    XCTAssertTrue(onTheBar.hides(CGRect(x: 20, y: 700, width: 360, height: 48), label: "Log a run"), "one in the page")
+  }
+
+  func testTextUnderASheetAtHalfHeightCountsUntilTheSheetAndThePagePassWithoutIt() {
+    let handle = ScreenElement(
+      type: .button, label: "Sheet Grabber", frame: CGRect(x: 160, y: 400, width: 76, height: 25)
+    )
+    let sheet = { (inset: Double) in
+      ScreenElement(type: .other, id: "sheet", frame: CGRect(x: inset, y: 400, width: 400 - inset * 2, height: 400))
+    }
+    let half = element(.application, children: [handle, sheet(8)])
+    let full = element(.application, children: [sheet(0)])
+    let issue = AuditIssue(type: "elementDetection", description: "Potentially inaccessible text")
+    let raised = { (top: Double?, isNamed: Bool) in
+      Raised(issue: issue, frame: top.map { CGRect(x: 20, y: $0, width: 100, height: 20) }, isNamed: isNamed)
+    }
+    let isBehind = { (each: Raised, root: ScreenElement) in ScreenReading.behind([each], in: root) == [each] }
+    XCTAssertTrue(isBehind(raised(nil, false), half))
+    XCTAssertTrue(isBehind(raised(100, true), half))
+    XCTAssertFalse(isBehind(raised(500, true), half), "in the sheet")
+    XCTAssertFalse(isBehind(raised(390, true), half), "partly in the sheet")
+    XCTAssertFalse(isBehind(raised(nil, true), half), "named, and gone")
+    XCTAssertFalse(isBehind(raised(nil, false), full), "at full height")
+    XCTAssertFalse(isBehind(raised(nil, false), element(.application, children: [sheet(8)])), "one height only")
+    let low = AuditIssue(type: "contrast", description: "Contrast failed")
+    XCTAssertFalse(isBehind(Raised(issue: low, frame: nil, isNamed: false), half), "not text")
+
+    let left = { (page: PageBehind?, atFull: [[AuditIssue]]) in
+      var reading = ScreenReading(over: page)
+      reading.add(half, issues: [], behind: [issue, issue])
+      atFull.forEach { reading.add(full, issues: $0) }
+      XCTAssertEqual(reading.clearedBehind.count, reading.issues.isEmpty ? 2 : 0)
+      return reading.issues.count
+    }
+    let clean = PageBehind(isClean: true)
+    XCTAssertEqual(left(clean, [[]]), 0)
+    XCTAssertEqual(left(clean, []), 2, "never at full height")
+    XCTAssertEqual(left(PageBehind(isClean: false), [[]]), 2, "the page's own fault")
+    XCTAssertEqual(left(nil, [[]]), 2, "the page was not read")
+    XCTAssertEqual(left(clean, [[issue], []]), 3, "the sheet's own fault")
+  }
+
+  func testAControlMayBeSmallerOnlyInASheetAtHalfHeight() {
+    let small = ScreenElement(type: .button, label: "Close", frame: CGRect(x: 20, y: 500, width: 42, height: 42))
+    let handle = ScreenElement(
+      type: .button, label: "Sheet Grabber", frame: CGRect(x: 160, y: 400, width: 76, height: 25)
+    )
+    let sheet = { (inset: Double) in
+      ScreenElement(
+        type: .other, id: "sheet", frame: CGRect(x: inset, y: 400, width: 400 - inset * 2, height: 400),
+        children: [small]
+      )
+    }
+    let count = { (children: [ScreenElement]) in
+      TargetWalk.tooSmall(in: self.element(.application, children: children)).count
+    }
+    XCTAssertEqual(count([handle, sheet(8)]), 0)
+    XCTAssertEqual(count([handle, sheet(0)]), 1, "at full height")
+    XCTAssertEqual(count([sheet(8)]), 1, "a sheet that can't be resized")
+    XCTAssertEqual(count([small]), 1)
+  }
+
   func testWhatCrossesTheSideOrIsNeverReachedIsNamed() {
     var reading = ScreenReading()
     let wide = ScreenElement(type: .staticText, label: "Wide", frame: CGRect(x: 0, y: 0, width: 500, height: 40))
@@ -107,6 +203,24 @@ final class HarnessRuleTests: XCTestCase {
     seen.frame.origin.y = 700
     reading.add(element(.application, 400, 800, children: [seen]), issues: [])
     XCTAssertEqual(reading.neverReached, [])
+  }
+
+  func testOnlyTheCategoryPagesSearchFieldMayBe38Tall() {
+    let count = { (id: String, field: ScreenElement) in
+      let page = ScreenElement(
+        type: .scrollView, id: id, frame: CGRect(x: 0, y: 0, width: 400, height: 800), children: [field]
+      )
+      return self.smallest(page)
+    }
+    let field = { (label: String, width: Double, height: Double) in
+      ScreenElement(type: .searchField, label: label, frame: CGRect(x: 20, y: 100, width: width, height: height))
+    }
+    XCTAssertEqual(count("screen.kitCategory", field("Search", 336, 38)), 0)
+    XCTAssertEqual(count("screen.kitCategory", field("Search", 336, 36)), 1, "smaller than Apple draws it")
+    XCTAssertEqual(count("screen.kitCategory", field("Search", 38, 38)), 1, "too narrow")
+    XCTAssertEqual(count("screen.kitCategory", field("Name", 336, 38)), 1, "another field")
+    XCTAssertEqual(count("screen.kitCategory", element(.button, 336, 38)), 1, "a button")
+    XCTAssertEqual(count("screen.closet", field("Search", 336, 38)), 1, "another page")
   }
 
   @MainActor

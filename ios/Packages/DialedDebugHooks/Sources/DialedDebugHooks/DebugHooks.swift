@@ -1,8 +1,10 @@
 #if DEBUG
   public import Auth
   public import Call
+  public import Closet
   public import DialedClosetStore
   public import DialedMedia
+  public import DialedOutbox
   public import DialedPlatform
   public import Feed
   public import Foundation
@@ -12,8 +14,9 @@
 
   /// Everything the app's screens ask of the server. The API client is it, and
   /// a screen test's stub.
-  public typealias AppServices = CallSource & ClosetSource & ConditionsSource & EntrySource & FeedSource
-    & GateService & PhotoSource & SignInService
+  public typealias AppServices = AddPieceService & CallSource & ClosetSource & ConditionsSource
+    & EntrySource & FeedSource & GateService & PhotoRemoval & PhotoSource & PhotoUploads & PieceSource
+    & SignInService
 
   /// What a test run asked of a Debug build through its launch environment
   /// and arguments (docs/ios/workplan/05-testing.md, section 4).
@@ -28,10 +31,20 @@
         apiBaseURL: environment["API_BASE_URL"].flatMap { URL(string: $0) },
         stubScenario: environment["DIALED_STUB_SCENARIO"].flatMap(StubScenario.init),
         defect: environment["DIALED_STUB_SCENARIO"].flatMap(A11yDefect.init(scenario:)),
+        harness: environment["DIALED_STUB_SCENARIO"].flatMap(SystemHarness.init(scenario:)),
         specimen: environment["DIALED_SPECIMEN"].flatMap(Specimen.init),
+        healthSeed: environment["DIALED_SEED_HEALTH"].flatMap(HealthSeed.init),
         isMotionReduced: arguments.contains("-reduceMotion"),
-        testSession: environment["DIALED_TEST_SESSION"]
+        testSession: environment["DIALED_TEST_SESSION"],
+        cameraFixture: value(after: "-FakeCamera", in: arguments).flatMap { StubCamera.Fixture($0) },
+        facesFound: value(after: "-FakeFaces", in: arguments).flatMap { StubFaces(rawValue: $0) },
+        losesPhotoAnswer: arguments.contains("-LosePhotoAnswer")
       )
+    }
+
+    private static func value(after name: String, in arguments: [String]) -> String? {
+      arguments.firstIndex(of: name).map { $0 + 1 }
+        .flatMap { arguments.indices.contains($0) ? arguments[$0] : nil }
     }
   }
 
@@ -40,13 +53,35 @@
     public let stubScenario: StubScenario?
     /// The harness's own screen to show in place of the app, and its defect.
     public let defect: A11yDefect?
+    /// The screen that asks iOS itself, to show in place of the app.
+    let harness: SystemHarness?
     /// The specimen to show in place of the app.
     public let specimen: Specimen?
+    /// The workouts to save to Apple Health once the app is on screen.
+    public let healthSeed: HealthSeed?
     /// Whether the app moves as if Reduce Motion is on.
     public let isMotionReduced: Bool
     /// A bearer token a journey starts signed in with. It is held in memory
     /// and never reaches the Keychain.
     public let testSession: String?
+    let cameraFixture: StubCamera.Fixture?
+    let facesFound: StubFaces?
+    let losesPhotoAnswer: Bool
+
+    /// What stands in for the camera, which a simulator does not have.
+    public func camera() -> (any Camera)? {
+      cameraFixture.map(StubCamera.init)
+    }
+
+    /// Where photos are sent: `uploads`, unless a test asked to lose an answer.
+    public func photoUploads(_ uploads: any PhotoUploads) -> any PhotoUploads {
+      losesPhotoAnswer ? LostAnswer(uploads: uploads) : uploads
+    }
+
+    /// What stands in for the look for faces, on a photo with nobody in it.
+    public func faceDetector() -> (any FaceDetector)? {
+      facesFound
+    }
 
     private static let runner = Account(
       id: "stub", email: "dana@example.com", isEmailConfirmed: false
@@ -84,8 +119,16 @@
     /// The browser sheet's data, when a scenario plays it.
     public func websiteData() -> (any WebsiteData)? {
       switch stubScenario {
-      case .websiteOpensLate: SlowlyCleared(time: .seconds(12))
+      case .websiteOpensLate: ClearedOnceTold()
       case .websiteStaysShut: SlowlyCleared(time: .seconds(3600))
+      default: nil
+      }
+    }
+
+    /// How long a page waits before it says so: until the test has seen it wait.
+    public func websitePatience() -> (@MainActor (Duration) async throws -> Void)? {
+      switch stubScenario {
+      case .websiteOpensLate, .websiteStaysShut: { _ in try await TestOrder.websiteIsLate.wait() }
       default: nil
       }
     }
@@ -105,6 +148,13 @@
     }
   }
 
+  /// A clearing that ends when the test says so.
+  private struct ClearedOnceTold: WebsiteData {
+    func clear() async {
+      try? await TestOrder.websiteIsClear.wait()
+    }
+  }
+
   /// A screen that shows every value of one design contract.
   public enum Specimen: String, Sendable {
     case color
@@ -120,8 +170,10 @@
 #else
   public import Auth
   public import Call
+  public import Closet
   public import DialedClosetStore
   public import DialedMedia
+  public import DialedOutbox
   public import DialedPlatform
   public import Feed
   public import Foundation
@@ -129,8 +181,9 @@
 
   /// Everything the app's screens ask of the server. The API client is it, and
   /// a screen test's stub.
-  public typealias AppServices = CallSource & ClosetSource & ConditionsSource & EntrySource & FeedSource
-    & GateService & PhotoSource & SignInService
+  public typealias AppServices = AddPieceService & CallSource & ClosetSource & ConditionsSource
+    & EntrySource & FeedSource & GateService & PhotoRemoval & PhotoSource & PhotoUploads & PieceSource
+    & SignInService
 
   public enum DialedDebugHooks {
     public static func configure(_: [String: String]) -> DebugSettings {
@@ -153,8 +206,24 @@
       nil
     }
 
+    public func websitePatience() -> (@MainActor (Duration) async throws -> Void)? {
+      nil
+    }
+
     public func services(_: SessionStore) -> (any AppServices)? {
       nil
+    }
+
+    public func camera() -> (any Camera)? {
+      nil
+    }
+
+    public func faceDetector() -> (any FaceDetector)? {
+      nil
+    }
+
+    public func photoUploads(_ uploads: any PhotoUploads) -> any PhotoUploads {
+      uploads
     }
   }
 #endif

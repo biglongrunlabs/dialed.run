@@ -268,6 +268,9 @@ async function copy(deps: PublicPhotoDeps, photo: Owed): Promise<void> {
       cacheControl: publicPhotoCacheControl(),
     },
   });
+  // separate-writes -- the copy is withdrawn only when this marked nothing; a
+  // stop before that leaves a copy the rule no longer admits, which the sweep
+  // withdraws
   const landed = await deps.db
     .update(publicPhotos)
     .set({ publishedAt: nowSeconds() })

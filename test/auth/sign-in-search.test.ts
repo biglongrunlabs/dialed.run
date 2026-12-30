@@ -191,26 +191,26 @@ describe("googleReturn", () => {
 
   it("brings Au2's code back with a refused attempt", () => {
     expect(googleReturn("/auth/signup", { code: "DIAL-7K3P-2QXM" })).toEqual({
-      callbackURL: "/",
+      callbackURL: "/auth/login",
       errorCallbackURL: "/auth/signup?code=DIAL-7K3P-2QXM",
     });
   });
 
-  it("sends success home and failure back to the page, when nothing was carried", () => {
+  it("sends success to log-in, which sends the runner on, and failure back to the page, when nothing was carried (#2452)", () => {
     expect(googleReturn("/auth/signup", {})).toEqual({
-      callbackURL: "/",
+      callbackURL: "/auth/login",
       errorCallbackURL: "/auth/signup",
     });
   });
 
-  it("sends a hostile way back home, however it reached the page", () => {
+  it("drops a hostile way back, however it reached the page", () => {
     // Validated where it is used, not only where the URL was parsed.
     expect(
       googleReturn("/auth/login", { redirect: "//evil.example/" }).callbackURL,
-    ).toBe("/");
+    ).toBe("/auth/login");
     expect(
       googleReturn("/auth/login", { redirect: "/auth/login" }).callbackURL,
-    ).toBe("/");
+    ).toBe("/auth/login");
   });
 
   it("carries Au7's way back and its notice through the round trip", () => {
@@ -221,7 +221,7 @@ describe("googleReturn", () => {
       errorCallbackURL: "/auth/login?redirect=%2Fruns%2Fnew&carried=run",
     });
     expect(googleReturn("/auth/login", { carried: "garment" })).toEqual({
-      callbackURL: "/",
+      callbackURL: "/auth/login",
       errorCallbackURL: "/auth/login?carried=garment",
     });
   });

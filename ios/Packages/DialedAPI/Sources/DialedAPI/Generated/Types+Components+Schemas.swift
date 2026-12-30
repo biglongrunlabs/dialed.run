@@ -1149,6 +1149,33 @@ extension Components {
             internal var distance: Components.Schemas.RunRecordSharedAndPublic.DistancePayload
             /// - Remark: Generated from `#/components/schemas/RunRecordSharedAndPublic/durationS`.
             internal var durationS: Swift.Int
+            /// - Remark: Generated from `#/components/schemas/RunRecordSharedAndPublic/movingS`.
+            internal var movingS: Swift.Int?
+            /// - Remark: Generated from `#/components/schemas/RunRecordSharedAndPublic/elevation`.
+            internal struct ElevationPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/RunRecordSharedAndPublic/elevation/m`.
+                internal var m: Swift.Int
+                /// - Remark: Generated from `#/components/schemas/RunRecordSharedAndPublic/elevation/ft`.
+                internal var ft: Swift.Int
+                /// Creates a new `ElevationPayload`.
+                ///
+                /// - Parameters:
+                ///   - m:
+                ///   - ft:
+                internal init(
+                    m: Swift.Int,
+                    ft: Swift.Int
+                ) {
+                    self.m = m
+                    self.ft = ft
+                }
+                internal enum CodingKeys: String, CodingKey {
+                    case m
+                    case ft
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/RunRecordSharedAndPublic/elevation`.
+            internal var elevation: Components.Schemas.RunRecordSharedAndPublic.ElevationPayload?
             /// - Remark: Generated from `#/components/schemas/RunRecordSharedAndPublic/indoor`.
             internal var indoor: Swift.Bool
             /// - Remark: Generated from `#/components/schemas/RunRecordSharedAndPublic/band`.
@@ -1387,6 +1414,8 @@ extension Components {
             ///   - timeZone:
             ///   - distance:
             ///   - durationS:
+            ///   - movingS:
+            ///   - elevation:
             ///   - indoor:
             ///   - band:
             ///   - verdict:
@@ -1401,6 +1430,8 @@ extension Components {
                 timeZone: Swift.String? = nil,
                 distance: Components.Schemas.RunRecordSharedAndPublic.DistancePayload,
                 durationS: Swift.Int,
+                movingS: Swift.Int? = nil,
+                elevation: Components.Schemas.RunRecordSharedAndPublic.ElevationPayload? = nil,
                 indoor: Swift.Bool,
                 band: Components.Schemas.RunRecordSharedAndPublic.BandPayload? = nil,
                 verdict: Components.Schemas.RunRecordSharedAndPublic.VerdictPayload? = nil,
@@ -1415,6 +1446,8 @@ extension Components {
                 self.timeZone = timeZone
                 self.distance = distance
                 self.durationS = durationS
+                self.movingS = movingS
+                self.elevation = elevation
                 self.indoor = indoor
                 self.band = band
                 self.verdict = verdict
@@ -1430,6 +1463,8 @@ extension Components {
                 case timeZone
                 case distance
                 case durationS
+                case movingS
+                case elevation
                 case indoor
                 case band
                 case verdict
@@ -1795,6 +1830,21 @@ extension Components {
                 case signedOut
             }
         }
+        /// - Remark: Generated from `#/components/schemas/SignOutEverywhere`.
+        internal struct SignOutEverywhere: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/SignOutEverywhere/signedOut`.
+            internal var signedOut: Swift.Bool
+            /// Creates a new `SignOutEverywhere`.
+            ///
+            /// - Parameters:
+            ///   - signedOut:
+            internal init(signedOut: Swift.Bool) {
+                self.signedOut = signedOut
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case signedOut
+            }
+        }
         /// - Remark: Generated from `#/components/schemas/Session`.
         internal struct Session: Codable, Hashable, Sendable {
             /// - Remark: Generated from `#/components/schemas/Session/user`.
@@ -1851,21 +1901,27 @@ extension Components {
             internal var email: Swift.String
             /// - Remark: Generated from `#/components/schemas/Account/emailConfirmed`.
             internal var emailConfirmed: Swift.Bool
+            /// - Remark: Generated from `#/components/schemas/Account/handle`.
+            internal var handle: Swift.String?
             /// Creates a new `Account`.
             ///
             /// - Parameters:
             ///   - email:
             ///   - emailConfirmed:
+            ///   - handle:
             internal init(
                 email: Swift.String,
-                emailConfirmed: Swift.Bool
+                emailConfirmed: Swift.Bool,
+                handle: Swift.String? = nil
             ) {
                 self.email = email
                 self.emailConfirmed = emailConfirmed
+                self.handle = handle
             }
             internal enum CodingKeys: String, CodingKey {
                 case email
                 case emailConfirmed
+                case handle
             }
         }
         /// - Remark: Generated from `#/components/schemas/AccountGate`.
@@ -6672,6 +6728,61 @@ extension Components {
                 internal var weatherPending: Swift.Bool
                 /// - Remark: Generated from `#/components/schemas/KitOptions/data/kitId`.
                 internal var kitId: Swift.String?
+                /// - Remark: Generated from `#/components/schemas/KitOptions/data/visibility`.
+                internal struct VisibilityPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/schemas/KitOptions/data/visibility/value1`.
+                    internal enum Value1Payload: String, Codable, Hashable, Sendable, CaseIterable {
+                        case _private = "private"
+                        case shared = "shared"
+                        case _public = "public"
+                    }
+                    /// - Remark: Generated from `#/components/schemas/KitOptions/data/visibility/value1`.
+                    internal var value1: Components.Schemas.KitOptions.DataPayload.VisibilityPayload.Value1Payload?
+                    /// - Remark: Generated from `#/components/schemas/KitOptions/data/visibility/value2`.
+                    internal var value2: Swift.String?
+                    /// Creates a new `VisibilityPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - value1:
+                    ///   - value2:
+                    internal init(
+                        value1: Components.Schemas.KitOptions.DataPayload.VisibilityPayload.Value1Payload? = nil,
+                        value2: Swift.String? = nil
+                    ) {
+                        self.value1 = value1
+                        self.value2 = value2
+                    }
+                    internal init(from decoder: any Swift.Decoder) throws {
+                        var errors: [any Swift.Error] = []
+                        do {
+                            self.value1 = try decoder.decodeFromSingleValueContainer()
+                        } catch {
+                            errors.append(error)
+                        }
+                        do {
+                            self.value2 = try decoder.decodeFromSingleValueContainer()
+                        } catch {
+                            errors.append(error)
+                        }
+                        try Swift.DecodingError.verifyAtLeastOneSchemaIsNotNil(
+                            [
+                                self.value1,
+                                self.value2
+                            ],
+                            type: Self.self,
+                            codingPath: decoder.codingPath,
+                            errors: errors
+                        )
+                    }
+                    internal func encode(to encoder: any Swift.Encoder) throws {
+                        try encoder.encodeFirstNonNilValueToSingleValueContainer([
+                            self.value1,
+                            self.value2
+                        ])
+                    }
+                }
+                /// - Remark: Generated from `#/components/schemas/KitOptions/data/visibility`.
+                internal var visibility: Components.Schemas.KitOptions.DataPayload.VisibilityPayload
                 /// - Remark: Generated from `#/components/schemas/KitOptions/data/GroupsPayload`.
                 internal struct GroupsPayloadPayload: Codable, Hashable, Sendable {
                     /// - Remark: Generated from `#/components/schemas/KitOptions/data/GroupsPayload/group`.
@@ -6981,18 +7092,21 @@ extension Components {
                 ///   - conditions:
                 ///   - weatherPending:
                 ///   - kitId:
+                ///   - visibility:
                 ///   - groups:
                 internal init(
                     distanceM: Swift.Double,
                     conditions: Components.Schemas.RunConditions? = nil,
                     weatherPending: Swift.Bool,
                     kitId: Swift.String? = nil,
+                    visibility: Components.Schemas.KitOptions.DataPayload.VisibilityPayload,
                     groups: Components.Schemas.KitOptions.DataPayload.GroupsPayload
                 ) {
                     self.distanceM = distanceM
                     self.conditions = conditions
                     self.weatherPending = weatherPending
                     self.kitId = kitId
+                    self.visibility = visibility
                     self.groups = groups
                 }
                 internal enum CodingKeys: String, CodingKey {
@@ -7000,6 +7114,7 @@ extension Components {
                     case conditions
                     case weatherPending
                     case kitId
+                    case visibility
                     case groups
                 }
             }
@@ -7866,6 +7981,36 @@ extension Components {
             /// - Parameters:
             ///   - data:
             internal init(data: Components.Schemas.Kit.DataPayload) {
+                self.data = data
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case data
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/ChangeKitPieces`.
+        internal struct ChangeKitPieces: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/ChangeKitPieces/data`.
+            internal struct DataPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/ChangeKitPieces/data/id`.
+                internal var id: Swift.String
+                /// Creates a new `DataPayload`.
+                ///
+                /// - Parameters:
+                ///   - id:
+                internal init(id: Swift.String) {
+                    self.id = id
+                }
+                internal enum CodingKeys: String, CodingKey {
+                    case id
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/ChangeKitPieces/data`.
+            internal var data: Components.Schemas.ChangeKitPieces.DataPayload
+            /// Creates a new `ChangeKitPieces`.
+            ///
+            /// - Parameters:
+            ///   - data:
+            internal init(data: Components.Schemas.ChangeKitPieces.DataPayload) {
                 self.data = data
             }
             internal enum CodingKeys: String, CodingKey {

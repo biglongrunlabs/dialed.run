@@ -78,7 +78,7 @@ async function runsOfEntries(
  * and verdicts all loaded. The failure goes to Sentry with `context`, and
  * the page draws those runs as it draws one with no observation.
  *
- * The one way a page reads conditions: `one-owner-rules.test.ts` lists who
+ * The one way a page reads conditions: `one-owner-rules.node.test.ts` lists who
  * may call `observationsForRuns` itself, and why.
  */
 export async function conditionsOrNone(

@@ -12,7 +12,8 @@
     ],
     "adapters": ["DialedAdapters*"],
     "featureUI": ["*FeatureUI"],
-    "debug": ["DialedDebugHooks*"]
+    "debug": ["DialedDebugHooks*"],
+    "health": ["DialedAdapters*", "DialedDebugHooks*"]
   },
   "forbidden": [
     { "name": "no-undeclared-import", "rule": "undeclared" },
@@ -25,12 +26,16 @@
       "name": "frameworks-only-in-adapters",
       "from": "!adapters",
       "modules": [
-        "HealthKit",
         "UserNotifications",
         "AuthenticationServices",
         "Vision",
         "CoreImage"
       ]
+    },
+    {
+      "name": "healthkit-only-in-adapters-and-debug",
+      "from": "!health",
+      "modules": ["HealthKit"]
     },
     { "name": "no-feature-to-feature", "from": "featureUI", "to": "featureUI" },
     { "name": "only-debug-imports-debug", "from": "!debug", "to": "debug" },

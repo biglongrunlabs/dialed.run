@@ -1,43 +1,87 @@
 import { redirect } from "@tanstack/react-router";
 
-import { returnPathSchema } from "../../lib/return-path";
+import { openAfresh } from "../../lib/browser/open-afresh";
+import { carriedWayBack } from "../../lib/return-path";
+import { openAfreshUnlessSame } from "../../lib/browser/page-account";
+import type { Who } from "../../lib/browser/page-account";
 
 /**
- * Where log-in and sign-up send a runner who is already signed in and has
- * no way back to go to (#1386): straight to the feed, the app itself.
- * Not home, where a fresh sign-in lands (`landingAfterSignIn`): home's
- * signed-in face is one more press to the feed.
+ * Where a signed-in runner goes from log-in and sign-up, the one rule for
+ * every way in (#2452): the way back they carried, or else onboarding when
+ * it is unfinished, or else the feed. Never home, whose signed-in face is
+ * one more press to the feed.
+ *
+ * `requiresOnboarding` is asked only when nothing was carried. When it
+ * fails the runner goes to the feed: they are signed in, and home asks
+ * again.
  */
-const SIGNED_IN_LANDING = "/feed";
+async function signedInLanding(
+  carried: unknown,
+  requiresOnboarding: () => Promise<boolean>,
+): Promise<string> {
+  const wayBack = carriedWayBack(carried);
+  if (wayBack !== undefined) return wayBack;
+  try {
+    return (await requiresOnboarding()) ? "/onboarding/calibrate" : "/feed";
+  } catch {
+    return "/feed";
+  }
+}
 
 /**
  * Log-in's and sign-up's first decision (#1386): a runner already signed
- * in goes on to the `redirect` they carried, or the feed.
+ * in goes on (`signedInLanding`). Google's return with nothing carried
+ * arrives here too (`googleReturn`).
  *
- * The carried path is parsed again here, at the point of use, because
- * this is where the runner is sent: a hostile one falls back to the feed.
+ * Every session that ended brings its runner here, so this is also where a
+ * page loaded for somebody else is loaded afresh (`openAfreshUnlessSame`).
  *
- * **On arrival only**: the log-in form's success invalidates the router,
- * which runs this again on the same page (`stay`), now signed in, and
- * where a fresh sign-in lands is the form's to decide (`googleReturn`'s
- * `callbackURL`).
+ * **On arrival only**: a change of the page's own search asks nothing.
  */
 export async function onIfSignedIn(
-  ask: () => Promise<Readonly<{ signedIn: boolean }>>,
+  ask: Readonly<{
+    signedIn: () => Promise<Who & Readonly<{ signedIn: boolean }>>;
+    requiresOnboarding: () => Promise<boolean>;
+  }>,
   {
     cause,
     search,
+    location,
+    matches,
   }: Readonly<{
     cause: "enter" | "preload" | "stay";
     search: Readonly<{ redirect?: string | undefined }>;
+    location: Readonly<{ href: string }>;
+    /**
+    The root's match first.
+    */
+    matches: readonly unknown[];
   }>,
+  isInBrowser: boolean,
 ): Promise<void> {
   if (cause === "stay") return;
-  const { signedIn } = await ask();
-  if (!signedIn) return;
-  const parsed = returnPathSchema().safeParse(search.redirect);
+  const who = await ask.signedIn();
+  await openAfreshUnlessSame(who, {
+    rootMatch: matches[0],
+    href: location.href,
+    cause,
+    isInBrowser,
+  });
+  if (!who.signedIn) return;
   redirect({
-    href: parsed.success ? parsed.data : SIGNED_IN_LANDING,
+    href: await signedInLanding(search.redirect, ask.requiresOnboarding),
     throw: true,
   });
+}
+
+/**
+ * The log-in form's success: on to where the runner goes
+ * (`signedInLanding`), as a page load of its own (`openAfresh`) in log-in's
+ * place, since Back to log-in would only send them on again.
+ */
+export async function goOnSignedIn(
+  carried: unknown,
+  requiresOnboarding: () => Promise<boolean>,
+): Promise<never> {
+  return openAfresh(await signedInLanding(carried, requiresOnboarding));
 }

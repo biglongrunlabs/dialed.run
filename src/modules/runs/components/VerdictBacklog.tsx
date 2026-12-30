@@ -113,7 +113,7 @@ function ConditionsCell({
 }: Readonly<{ conditions: Conditions; units: Units }>): JSX.Element {
   if (conditions.source === "manual") {
     return (
-      <Mono step="sm" className="text-label">
+      <Mono step="sm" className="text-label desk:text-quiet">
         <Spoken
           {...setConditionsForms(conditions.tempC, conditions.sky, units.temp)}
         />
@@ -527,24 +527,28 @@ export function VerdictBacklog({
   }
 
   /**
-  Selects the row `by` steps on, and takes focus there with it (#2242).
+  Selects the row `by` steps on from `from`, the selected one unless told, and takes focus there with it (#2242).
   */
-  function moveFocus(by: number): void {
-    const next = rowAfterMove(here, by, rows.length);
-    if (next === here) return;
+  function moveFocus(by: number, from = here): void {
+    const next = rowAfterMove(from, by, rows.length);
+    if (next === from) return;
     select(next);
     setKeyMove({});
   }
 
   /**
-   * `pressedOn` is the row Enter was pressed on: when focus is still there
-   * as the save lands, it goes on to the next row with the selection. When
-   * the runner has gone elsewhere meanwhile, both stay where they went:
-   * the keys answer for the selected row, so it is never moved off the one
-   * with focus. Try again has no such row, and moves the selection on
-   * from its own.
+   * `pressedOn` is the row that had focus as the save began: the one Enter
+   * was pressed on, or the one Try again handed its focus to (#2460). When
+   * focus is still there as the save lands, it goes on to the next row with
+   * the selection. When the runner has gone elsewhere meanwhile, both stay
+   * where they went: the keys answer for the selected row, so it is never
+   * moved off the one with focus. A press that held no such focus moves
+   * the selection on from its own row.
    */
-  async function save(row: BacklogRow, pressedOn?: Element): Promise<void> {
+  async function save(
+    row: BacklogRow,
+    pressedOn?: Element | null,
+  ): Promise<void> {
     const verdict = marks.verdicts.get(row.runId);
     const kit = kitOf(row);
     // Both halves, and the message names the missing one: a row is A3's
@@ -575,8 +579,8 @@ export function VerdictBacklog({
       // so the table stays on it, and what was said of the pick stands.
       if (!isSaved(now, row)) return;
       setSaid(`Saved ${dayOf(row)}.`);
-      if (pressedOn === undefined) moveOnFrom(row);
-      else if (pressedOn.matches(":focus")) moveFocus(1);
+      if (!pressedOn) moveOnFrom(row);
+      else if (pressedOn.matches(":focus")) moveFocus(1, rows.indexOf(row));
       // The last row cleared: the queue is empty, so the bar's count goes
       // (round 22, item 18) — asked of the server, which is the only thing
       // that knows the count.
@@ -663,7 +667,9 @@ export function VerdictBacklog({
       </div>
 
       {current === undefined ? (
-        <AllLogged />
+        // Rows, and every one saved: this visit cleared them, and the table
+        // went with whatever in it had focus (#2460).
+        <AllLogged isJustCleared={rows.length > 0} />
       ) : (
         <>
           <BacklogTable
@@ -690,8 +696,8 @@ export function VerdictBacklog({
             rowActions={{
               onUse: use,
               onChoose: choose,
-              onSave: (row) => {
-                void save(row);
+              onSave: (row, pressedOn) => {
+                void save(row, pressedOn);
               },
             }}
           />
@@ -773,7 +779,10 @@ function RowRefusal({
 interface BacklogRowActions {
   onUse: (row: BacklogRow, kit: BacklogSuggestion) => void;
   onChoose: (row: BacklogRow, value: VerdictValue) => void;
-  onSave: (row: BacklogRow) => void;
+  /**
+  `pressedOn` as `save` takes it: the row, when it has focus.
+  */
+  onSave: (row: BacklogRow, pressedOn?: Element | null) => void;
 }
 
 /**
@@ -921,10 +930,12 @@ function BacklogTable({
                 units,
               );
               const dayId = `${dayIdPrefix}-day-${row.runId}`;
+              const rowId = `${dayIdPrefix}-row-${row.runId}`;
               const verdict = verdicts.get(row.runId);
               return (
                 <Fragment key={row.runId}>
                   <tr
+                    id={rowId}
                     // Roving focus: one row is in the tab order and the
                     // arrows move which. A table of fifty rows that put every
                     // row in the sequence would be fifty tab stops.
@@ -1039,23 +1050,13 @@ function BacklogTable({
                     </td>
                   </tr>
                   {failure === undefined ? undefined : (
-                    // The band spans the row it is about, directly under it.
-                    <tr
-                      data-slot="row-failure"
-                      className="block desk:table-row"
-                    >
-                      <td
-                        colSpan={5}
-                        className="block desk:table-cell desk:px-2 desk:pb-3"
-                      >
-                        <ControlFailureBand
-                          failure={failure}
-                          onRetry={() => {
-                            onSave(row);
-                          }}
-                        />
-                      </td>
-                    </tr>
+                    <RowFailure
+                      failure={failure}
+                      rowId={rowId}
+                      onRetry={(pressedOn) => {
+                        onSave(row, pressedOn);
+                      }}
+                    />
                   )}
                 </Fragment>
               );
@@ -1089,6 +1090,45 @@ function BacklogTable({
         </Mono>
       </div>
     </>
+  );
+}
+
+/**
+ * A failed row's band, which spans the row it is about, directly under it.
+ *
+ * Try again leaves with the band as the retry starts, so a press that had
+ * focus hands it to the row first, and `onRetry` is told which that is
+ * (#2460). The save then takes it on, as it does after Enter.
+ */
+function RowFailure({
+  failure,
+  rowId,
+  onRetry,
+}: Readonly<{
+  failure: ControlFailure;
+  rowId: string;
+  onRetry: (pressedOn: Element | null | undefined) => void;
+}>): JSX.Element {
+  const retry = useRef<HTMLButtonElement>(null);
+  return (
+    <tr data-slot="row-failure" className="block desk:table-row">
+      <td colSpan={5} className="block desk:table-cell desk:px-2 desk:pb-3">
+        <ControlFailureBand
+          failure={failure}
+          retryRef={retry}
+          onRetry={() => {
+            const row =
+              document.activeElement === retry.current
+                ? document.querySelector<HTMLElement>(
+                    `[id="${CSS.escape(rowId)}"]`,
+                  )
+                : undefined;
+            row?.focus();
+            onRetry(row);
+          }}
+        />
+      </td>
+    </tr>
   );
 }
 
@@ -1217,14 +1257,34 @@ const LEGEND: readonly {
 ];
 
 /**
+ * The last save takes the table away, and with it what had focus: the
+ * sentence in its place takes it (#2460), as the feed's end does for Show
+ * more. Focus a runner moved elsewhere meanwhile stays where they put it.
+ */
+function keepDroppedFocus(line: HTMLElement | null): void {
+  if (document.activeElement === document.body) line?.focus();
+}
+
+/**
  * Round 55 · 237: nothing waits. The count line is `[ALL LOGGED]` in the
  * dialed text colour, then what happens next and the way on.
  */
-function AllLogged(): JSX.Element {
+function AllLogged({
+  isJustCleared,
+}: Readonly<{
+  /**
+  Whether this visit cleared the queue, rather than opening on none.
+  */
+  isJustCleared: boolean;
+}>): JSX.Element {
   return (
     <div data-slot="all-logged" className="flex flex-col gap-3">
       <Bracketed className="text-dialed-text">All logged</Bracketed>
-      <p className="m-0 text-lead">
+      <p
+        ref={isJustCleared ? keepDroppedFocus : undefined}
+        tabIndex={-1}
+        className="m-0 text-lead"
+      >
         Every run has a verdict. Your next one shows up here once it&rsquo;s
         logged.
       </p>

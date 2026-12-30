@@ -1,0 +1,7 @@
+text, Check the blur
+button, Close
+switch, Blur faces, value: :n
+text, Happens on your device, before upload.
+text, Photo not added
+text, This photo couldn't be prepared. Pick another photo.
+button, Pick another

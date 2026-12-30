@@ -283,10 +283,6 @@ export function didAnswerRefusal(
   answers: Readonly<{
     terms: AnswerTermsRefusal | undefined;
     unconfirmed: ((trigger: ConfirmTrigger | undefined) => void) | undefined;
-    /**
-    A carrying form's lapsed session (Au7); a control never carries.
-    */
-    session?: (() => void) | undefined;
   }>,
   trigger: ConfirmTrigger | undefined,
   isSave: boolean,
@@ -299,26 +295,25 @@ export function didAnswerRefusal(
     answers.unconfirmed(trigger);
     return true;
   }
-  if (kind === "session" && answers.session !== undefined) {
-    answers.session();
-    return true;
-  }
   return false;
 }
 
 /**
- * A form's answer to its lapsed session: the root's, under the form's own
- * noun — or none, when the form carries nothing or no root answers, and
- * the lapse is the band.
+ * Answers a carrying form's lapsed session (Au7; a control never carries):
+ * the root's answer, under the form's own noun. `true` once log-in has
+ * opened, so the button keeps working until its page has gone (#1254).
+ * `false` at once, when the form carries nothing or no root answers, and the
+ * lapse is the band.
  */
-function carryAway(
+async function wasCarriedAway(
+  kind: FormFailure["kind"],
   answer: AnswerSessionLapse | undefined,
   carry: CarriedForm | undefined,
-): (() => void) | undefined {
-  if (answer === undefined || carry === undefined) return undefined;
-  return () => {
-    answer(carry);
-  };
+): Promise<boolean> {
+  if (kind !== "session" || answer === undefined || carry === undefined)
+    return false;
+  await answer(carry);
+  return true;
 }
 
 /**
@@ -640,10 +635,10 @@ export function useFormSubmit<TSchema extends z.ZodType, TResult>({
           const answers = {
             terms: answerTermsRefusal,
             unconfirmed: answerUnconfirmed,
-            session: carryAway(answerLapse, carry),
           };
           if (
-            didAnswerRefusal(classified.kind, answers, confirmTrigger, true)
+            didAnswerRefusal(classified.kind, answers, confirmTrigger, true) ||
+            (await wasCarriedAway(classified.kind, answerLapse, carry))
           ) {
             return;
           }

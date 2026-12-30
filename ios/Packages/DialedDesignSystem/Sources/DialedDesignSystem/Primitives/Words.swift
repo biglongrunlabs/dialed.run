@@ -27,3 +27,47 @@ public struct Words: View {
       .accessibilityLabel(words.said)
   }
 }
+
+/// Short words that run on in one sentence, some of them quieter than the
+/// rest. A dot is drawn between two, and a comma said.
+public struct WordLine: View {
+  public struct Part: Sendable {
+    let words: Forms
+    let role: Role
+
+    public init(_ words: Forms, in role: Role = .ink) {
+      self.words = words
+      self.role = role
+    }
+  }
+
+  @Environment(\.surface) private var surface
+  private let parts: [Part]
+
+  public init(_ parts: [Part]) {
+    self.parts = parts
+  }
+
+  public var body: some View {
+    Text(drawn)
+      .lettered(.body, .ink)
+      .multilineTextAlignment(.leading)
+      .accessibilityLabel(Forms(joining: parts.map(\.words)).said)
+  }
+
+  private var drawn: AttributedString {
+    let dot = coloured(" · ", in: .ink)
+    return parts.enumerated().reduce(into: AttributedString()) { line, part in
+      if part.offset > 0 {
+        line += dot
+      }
+      line += coloured(part.element.words.shown, in: part.element.role)
+    }
+  }
+
+  private func coloured(_ words: String, in role: Role) -> AttributedString {
+    var words = AttributedString(words)
+    words.foregroundColor = Color(surface.color(role).resolved)
+    return words
+  }
+}

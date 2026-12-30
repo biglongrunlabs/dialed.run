@@ -215,6 +215,8 @@ async function finishRead(
         })
       : undefined;
   const finished = markDone(deps.db, row.id, page, { ...result, rung });
+  // separate-writes -- a stop between leaves the read `done`: the redelivery
+  // finds it so and applies it, or hands the product on
   const [rows] =
     matched === undefined
       ? [await finished]
@@ -333,6 +335,8 @@ export async function markReadFailed(
   deps: Pick<EnrichmentDeps, "db" | "captureException">,
   readId: string,
 ): Promise<void> {
+  // separate-writes -- a stop between leaves the read `failed` with its product
+  // named: the redelivery finds it so and hands the product on
   const [failed] = await deps.db
     .update(linkReads)
     .set({

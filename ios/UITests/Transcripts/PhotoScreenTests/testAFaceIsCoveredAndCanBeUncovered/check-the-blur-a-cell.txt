@@ -1,0 +1,24 @@
+text, Check the blur
+button, Close
+switch, Blur faces, value: :n
+text, Happens on your device, before upload.
+text, You covered :n area. Tap one to undo.
+image, Outfit photo. Tap a spot to blur it.
+text, Tap to blur
+group, Blur by area
+button, Blur top-left
+button, Blur top
+button, Blur top-right
+button, Blur left
+button, Blur middle
+button, Blur right
+button, Blur bottom-left
+button, Blur bottom
+button, Blur bottom-right
+text, Blur by area. Ink = blurred.
+button, Use this photo
+text, Use this photo
+text, [
+text, Use this photo
+text, ]
+button, Pick another

@@ -13,6 +13,7 @@ import { nowSeconds } from "../../../lib/now";
 import { deleteKeys } from "../../../lib/sql/r2-delete";
 import { captureException } from "../../ops/sentry";
 import { exportKeyFor, type ExportQueue } from "../data";
+import { purgeNotBegun } from "./purge-not-begun";
 
 type Report = (error: unknown, context: Record<string, string>) => void;
 
@@ -149,6 +150,8 @@ async function expireExports(
     .where(expirable)
     .orderBy(asc(dataExports.requestedAt))
     .limit(EXPORT_SWEEP_CAP);
+  // separate-writes -- a stop between leaves rows `expiring`: the next firing
+  // past the lease claims them again, and deletes the ZIP and the row then
   const claimed = await db
     .update(dataExports)
     .set({ status: "expiring", claimedAt: now })
@@ -187,6 +190,8 @@ async function expireExports(
  * Re-send what a lost send or a lost message stranded: `pending` past the
  * stall window, `building` past the lease (law 8c). A duplicate is safe: only
  * the build holding the row's claim can finish, so it sends no second email.
+ * One whose account's purge has begun is left to the purge: no build of it
+ * can finish.
  */
 async function resendStalled(
   anomalies: string[],
@@ -204,7 +209,7 @@ async function resendStalled(
   const stalled = await db
     .select({ id: dataExports.id, userId: dataExports.userId })
     .from(dataExports)
-    .where(or(neverClaimed, claimDied))
+    .where(and(or(neverClaimed, claimDied), purgeNotBegun(dataExports.userId)))
     .orderBy(asc(dataExports.requestedAt))
     .limit(EXPORT_SWEEP_CAP);
   if (stalled.length === 0) return;

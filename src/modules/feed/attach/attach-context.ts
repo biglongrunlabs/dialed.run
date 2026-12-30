@@ -22,13 +22,16 @@
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 
-import { runs } from "../../../db/schema-core";
+import { outfitEntries, runs } from "../../../db/schema-core";
 import { coreDb } from "../../../env";
+import type { Audience } from "../../../lib/contracts";
 import { ulidSchema } from "../../../lib/ids";
 import { pinPrimary } from "../../../lib/sql/d1-session";
+import { selectOwnedRow } from "../../../lib/sql/owned";
 import { runsWithEntry } from "../../runs/awaiting";
 import { captureException } from "../../ops/sentry";
 import { type Conditions, conditionsOrNone } from "../conditions";
+import { defaultAudienceFor } from "../entries";
 import { pickerGroups } from "./picker";
 import type { PickerGroup } from "./picker";
 import { nearestPriorEntry } from "./prefill";
@@ -126,6 +129,23 @@ export async function attachContext(
     isWeatherPending:
       found.conditions === undefined && found.run.weatherStatus === "pending",
   };
+}
+
+/**
+ * Who sees the kit on a run: the audience of the entry it has, or what a
+ * new one would start at, which is the runner's default. Apart from
+ * `attachContext`, since only the app's picker asks it.
+ */
+export async function kitAudience(
+  userId: string,
+  { entryId }: Pick<AttachContext, "entryId">,
+): Promise<Audience> {
+  const database = coreDb();
+  const entry =
+    entryId === undefined
+      ? undefined
+      : await selectOwnedRow(database, outfitEntries, { id: entryId, userId });
+  return entry?.audience ?? defaultAudienceFor(database, userId);
 }
 
 /**

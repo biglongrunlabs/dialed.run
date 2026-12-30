@@ -59,7 +59,7 @@ const AREAS = [
     key: "02b-authz-account",
     title: "Authorisation: account, auth, email",
     scope: `Every server function in src/modules/account/functions.ts, src/modules/auth/functions.ts and src/modules/email/functions.ts (and what they call): does each check that the caller may read or change that row, and does a write others can see require a verified account? Settings, handle and profile changes, export requests, deletion requests, email preferences and unsubscribe.`,
-    start: `src/modules/account/, src/modules/auth/, src/modules/email/, src/routes/account/, test/architecture/verification-class.test.ts. List every createServerFn in the three functions.ts files and account for each one by name in the coverage note.`,
+    start: `src/modules/account/, src/modules/auth/, src/modules/email/, src/routes/account/, test/architecture/verification-class.node.test.ts. List every createServerFn in the three functions.ts files and account for each one by name in the coverage note.`,
   },
   {
     key: "02c-authz-runs-closet",

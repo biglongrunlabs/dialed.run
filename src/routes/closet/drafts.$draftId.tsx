@@ -28,8 +28,8 @@ import { searchBrandsFn } from "../../modules/products/functions";
 import { photoBlurStep } from "../../modules/safety/blur/components/PhotoBlur";
 
 export const Route = createFileRoute("/closet/drafts/$draftId")({
-  loader: async ({ location, params }) => {
-    await requireSession(location);
+  beforeLoad: ({ location }) => requireSession(location),
+  loader: async ({ params }) => {
     const [draft, nearby, units, bell, zone] = await Promise.all([
       getDraftFn({ data: { draftId: params.draftId } }),
       closetNearbyFn(),

@@ -479,14 +479,11 @@ async function didDeleteEveryRun(
     if (last === undefined) return true;
     budget.left -= page.length;
     await deps.forgetBands(page.map((run) => run.id));
-    await deleteRunsThrough(
-      deps.core,
-      userId,
-      last.id,
-      deps.report,
-      purgeNothing,
-      heldBy(userId),
-    );
+    await deleteRunsThrough(deps.core, userId, last.id, {
+      report: deps.report,
+      purge: purgeNothing,
+      held: heldBy(userId),
+    });
   }
   return false;
 }
@@ -784,7 +781,6 @@ async function deleteAccountRows(
     userId,
   );
   // Tables whose rows are found by a plain `user_id` column, in any order.
-  // `reactions_pk` leads with the entry, so that delete scans once.
   const byUserId = [
     reactions,
     notifications,
@@ -883,6 +879,8 @@ async function deleteAccountRows(
     forgetRedeemedLabel(db, userId),
     // The invite's use stays spent (2b-1): the row stays, the address
     // does not. Distinct per account, as uses are counted by address.
+    // batch-unguarded -- the address goes whatever the row holds by then: it
+    // was read only for the hash that `keptIfClosed` keeps
     db
       .update(inviteRedemptions)
       .set({ email: `deleted:${userId}` })

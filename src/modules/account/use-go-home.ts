@@ -1,14 +1,6 @@
 import { useNavigate, useRouter } from "@tanstack/react-router";
 
-/**
- * Home, once the runner has logged out of the terms prompt. As `useGoTo`, it
- * invalidates first, so the next page reads the fresh gate rather than the one
- * that sent them here.
- */
-export function useGoHome(): () => Promise<void> {
-  const goTo = useGoTo();
-  return () => goTo(undefined);
-}
+import { openAfresh } from "../../lib/browser/open-afresh";
 
 /**
  * Keep pressed on "Keep your account?" (ACC-9): back to the page the gate
@@ -20,8 +12,9 @@ export function useGoBackTo(from: string | undefined): () => Promise<void> {
 }
 
 /**
- * `useGoHome`, to a path on this site when there is one: invalidated
- * first, for the same reason.
+ * To a path on this site when there is one, or home. It invalidates first,
+ * so the next page reads the fresh gate rather than the one that sent the
+ * runner here.
  */
 function useGoTo(): (href: string | undefined) => Promise<void> {
   const router = useRouter();
@@ -46,12 +39,11 @@ export function useTermsPromptWiring(
   onStale: () => Promise<void>;
 } {
   const router = useRouter();
-  const goHome = useGoHome();
   const goTo = useGoTo();
   return {
     logOut: async () => {
       await signOut();
-      await goHome();
+      await openAfresh("/");
     },
     onAccepted: () => goTo(from),
     onStale: () => router.invalidate(),

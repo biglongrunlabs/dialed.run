@@ -584,12 +584,14 @@ describe("the simulator tiers", () => {
     const run = command(machine, "test-screens");
     expect(run.status).toBe(1);
     const lines = linesOf(run);
-    expect(lines).toHaveLength(3);
-    for (const line of lines.slice(0, 2))
+    expect(lines).toHaveLength(4);
+    // What the simulator says of its touches; ios-touch-log has the cases.
+    expect(lines[0]).toMatch(/^touches: /u);
+    for (const line of lines.slice(1, 3))
       expect(line).toMatch(
         /^FAIL TypeSpecimenTests\/testTheAuditFindsOnlyTheRuledCaps\(\) TypeSpecimenTests\.swift:20 XCTAssertEqual failed/u,
       );
-    expect(lines[2]).toContain(
+    expect(lines[3]).toContain(
       "RESULT test-screens failed tests=3 passed=2 failed=1",
     );
     expect(run.out).not.toContain("simctl");
@@ -597,6 +599,18 @@ describe("the simulator tiers", () => {
     expect(artifacts.map((file) => path.basename(file))).toEqual(
       expect.arrayContaining(["attachments", "Screens.xcresult"]),
     );
+  });
+
+  it("leaves no record of touches running when it is stopped", () => {
+    const machine = machineWithLane();
+    command(machine, "build");
+    machine.flag("stops-run", true);
+    expect(command(machine, "test-screens").status).toBe(143);
+    const recorder = readFileSync(
+      path.join(machine.directory, "recorder"),
+      "utf8",
+    ).trim();
+    expect(machine.run("ps", ["-p", recorder]).status).toBe(1);
   });
 
   it("is an environment failure when xcodebuild fails and no test did", () => {

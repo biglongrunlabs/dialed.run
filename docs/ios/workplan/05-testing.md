@@ -99,7 +99,7 @@ The rule: **test-only code is never compiled into a Release app and never bundle
 | `DIALED_STUB_SCENARIO`         | env  | the stub API client with a named `StubScenario`              |
 | `-reduceMotion`                | arg  | motion as if Reduce Motion is on (`simctl ui` cannot set it) |
 | `-forceAppearance light\|dark` | arg  | colour-scheme override                                       |
-| `-seedHealth <scenario>`       | arg  | writes the named workouts after authorisation                |
+| `DIALED_SEED_HEALTH`           | env  | saves the named made-up run to Apple Health (design 424)     |
 | `-fakeCamera <fixture>`        | arg  | a fixture photo in place of the camera, or `denied`          |
 | `-disableAnimations`           | arg  | no transaction animations, to shorten settle                 |
 
@@ -186,7 +186,7 @@ At most two lanes run simulator tests at once (S-29, R-2), through the two-slot 
 
 Jobs in `.github/workflows/ios.yml` (REPO-08): `packages` (logic tests and the coverage or mutation gate), `app` (build, hosted, all screens, largest size on changed screens, the Release `strings` check), `journeys` (Worker and seed server, `test-api`, all journeys, `results --coverage`). Rules:
 
-- Every test plan sets `-test-timeouts-enabled YES`, a default allowance of 120 s and a maximum of 300 s; every job sets `timeout-minutes`, uploads results on failure and collects diagnostics on failure. A `journeys` job past 30 minutes splits by feature.
+- Every test plan sets `-test-timeouts-enabled YES`, a default allowance of 120 s (240 s for the screen tests; owner, 2026-12-29) and a maximum of 300 s; every job sets `timeout-minutes`, uploads results on failure and collects diagnostics on failure. A `journeys` job past 30 minutes splits by feature.
 - Only journeys retry (`-retry-tests-on-failure -test-iterations 2`); a pass on retry is `FLAKY` and filed with `npm run track`.
 - Quarantine (S-30) names one test, an issue and an expiry within 14 days; a quarantined test still runs `checkScreen`.
 - Nightly: journeys at the largest size, in dark and with `-reduceMotion`; performance; the full mutation run.
@@ -436,7 +436,7 @@ On main, the vitest `acceptance` project runs `acceptance/hosts/**/*.host.ts` in
 
 - **Status**: built, unmerged (first cut), on the OpenAPI branch (#1800, design 371 slices B3 and B4). **Cut**: friends. **Phase**: P1.
 - **Goal**: every API feature's shared specs also run over `/v1`, through the same transport shape a deployed API would use, so a spec that passes in process and fails over HTTP is a bug in the API.
-- **Paths**: `acceptance/drivers/http/` (`index.ts`, `closet.ts`, `token.ts`, `transport.ts`), `acceptance/hosts/http/closet.host.ts`, `notYetOnHttp` in `acceptance/behaviours.ts`, `test/acceptance/http-driver.test.ts`, `test/architecture/acceptance-catalog.test.ts`.
+- **Paths**: `acceptance/drivers/http/` (`index.ts`, `closet.ts`, `token.ts`, `transport.ts`), `acceptance/hosts/http/closet.host.ts`, `notYetOnHttp` in `acceptance/behaviours.ts`, `test/acceptance/http-driver.test.ts`, `test/architecture/acceptance-catalog.node.test.ts`.
 - **Depends on**: the OpenAPI branch merged; the read API's run reads (design 346, PR 5); the sessions branch merged (for B4).
 - **Steps**:
   1. First cut (built): a runner made as the API driver makes one, holding a read token made the way Settings makes one; the closet's specs read pieces over `/v1/pieces`, and what `/v1` cannot answer yet comes from the in-process port, listed in `notYetOnHttp`.

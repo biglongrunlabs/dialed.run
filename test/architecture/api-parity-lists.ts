@@ -1,6 +1,6 @@
 /**
  * The parity gate's table (design 370, #1797): where each server function
- * stands against the app's API. `./api-parity.test.ts` holds it to the
+ * stands against the app's API. `./api-parity.node.test.ts` holds it to the
  * source tree both ways. A server function is mirrored by an operation
  * (`OPERATION_MIRRORS`) or it has one row in `PLACES`, never both.
  *
@@ -85,7 +85,6 @@ export const PLACES: Readonly<Record<string, Place>> = {
   "account/functions.ts signUpPlaceQuery": "pending",
   "account/functions.ts termsPromptQuery": "pending",
   "account/functions.ts turnstileSiteKeyQuery": { replaced: APP_ATTEST },
-  "account/functions.ts usernameQuery": "pending",
   // ---- auth
   "auth/functions.ts apiTokensQuery": { webOnly: TOKENS },
   "auth/functions.ts changeCredentialFn": "pending",
@@ -118,7 +117,6 @@ export const PLACES: Readonly<Record<string, Place>> = {
   // ---- enrichment
   // ---- feed
   "feed/functions.ts caseOverDeleteAction": "desk",
-  "feed/functions.ts changePiecesAction": "pending",
   "feed/functions.ts decideGarmentMatchAction": "desk",
   "feed/functions.ts decideRemovalRequestAction": "desk",
   "feed/functions.ts decideReviewAction": "desk",
@@ -285,8 +283,14 @@ export const OPERATION_MIRRORS: Readonly<Record<string, Mirror>> = {
   bands: { mirrorsNone: TOKEN_READ },
   "sign-in": { mirrorsNone: BETTER_AUTH_DIRECT },
   "sign-out": { mirrorsNone: BETTER_AUTH_DIRECT },
+  signOutEverywhere: { mirrorsNone: BETTER_AUTH_DIRECT },
   // What the app asks at launch (design 378).
-  account: { mirrors: ["account/functions.ts ownAccountQuery"] },
+  account: {
+    mirrors: [
+      "account/functions.ts ownAccountQuery",
+      "account/functions.ts usernameQuery",
+    ],
+  },
   accountGate: { mirrors: ["account/functions.ts handleGateQuery"] },
   accountOnboarding: {
     mirrors: ["onboarding/functions.ts requiresOnboardingQuery"],
@@ -313,6 +317,8 @@ export const OPERATION_MIRRORS: Readonly<Record<string, Mirror>> = {
   runRemovals: { mirrors: ["safety/functions.ts runRemovalsQuery"] },
   attachKit: { mirrors: ["feed/functions.ts attachKitAction"] },
   kit: { mirrors: ["feed/functions.ts entryDetailQuery"] },
+  // Design 434.
+  changeKitPieces: { mirrors: ["feed/functions.ts changePiecesAction"] },
   submitVerdict: { mirrors: ["feed/functions.ts submitVerdictAction"] },
   kitSignals: { mirrors: ["feed/functions.ts bandSignalsQuery"] },
   bandRuns: { mirrors: ["feed/functions.ts bandRunsQuery"] },

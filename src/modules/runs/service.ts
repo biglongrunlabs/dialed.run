@@ -19,6 +19,7 @@ import { bandMiddleC } from "../../lib/contracts/temperature";
 import { pinPrimary } from "../../lib/sql/d1-session";
 import { selectOwnedRow } from "../../lib/sql/owned";
 import { isWithinRateLimit } from "../ops/limits";
+import { captureException } from "../ops/sentry";
 import { answeredRow, keyRow, keyedRow, keyedTarget } from "../ops/create-keys";
 import { guarded, runGuarded } from "../../lib/sql/batch-guard";
 import { manualReadingsForRuns, observationsForRuns } from "../weather";
@@ -365,6 +366,11 @@ export interface RunSummary {
    */
   hasPlace: boolean;
   conditions: RunConditions | undefined;
+  /**
+   * The weather database could not be read, so `conditions` says nothing
+   * of the run: no screen says it has none, or offers to set them.
+   */
+  isWeatherUnread: boolean;
   entryId: string | undefined;
   hasVerdict: boolean;
   /**
@@ -387,9 +393,12 @@ export interface RunSummary {
 function summaryOf(
   run: RunRow,
   entry: { id: string; verdict: number | null } | undefined,
-  conditions: RunConditions | undefined,
+  // None where the weather database could not be read.
+  observed: ObservedConditions | undefined,
   homeZone: string | undefined,
 ): RunSummary {
+  const isWeatherUnread = observed === undefined;
+  const conditions = observed?.get(run.id);
   return {
     id: run.id,
     source: run.source,
@@ -399,9 +408,10 @@ function summaryOf(
     indoor: run.indoor,
     weatherStatus: run.weatherStatus,
     deviceName: run.deviceName ?? undefined,
-    canSetConditions: canSetConditions(run),
+    canSetConditions: !isWeatherUnread && canSetConditions(run),
     hasPlace: run.lat !== null && run.lng !== null,
     conditions,
+    isWeatherUnread,
     entryId: entry?.id,
     hasVerdict: entry?.verdict != undefined,
     verdict: entry?.verdict ?? undefined,
@@ -455,7 +465,7 @@ async function entriesByRun(
  */
 async function conditionsFor(
   list: readonly RunRow[],
-): Promise<Map<string, RunConditions | undefined>> {
+): Promise<ObservedConditions> {
   pinPrimary("weather");
   const ids = list.map((run) => ulidSchema.parse(run.id));
   // Any length: the weather read chunks itself under D1's parameter cap.
@@ -463,7 +473,7 @@ async function conditionsFor(
     observationsForRuns(ids),
     manualReadingsForRuns(ids),
   ]);
-  const conditions = new Map<string, RunConditions | undefined>();
+  const conditions = new Map<string, RunConditions>();
   for (const [runId, observation] of observations) {
     conditions.set(runId, asRunConditions(observation, false));
   }
@@ -473,22 +483,52 @@ async function conditionsFor(
   return conditions;
 }
 
+/**
+Each run's conditions, by run id. A run with none is not in it.
+*/
+type ObservedConditions = ReadonlyMap<string, RunConditions>;
+
+/**
+ * Told that a page's weather could not be read. A reader that is handed
+ * none fails with the read instead.
+ */
+type OnUnread = (error: unknown) => void;
+
+/**
+ * `conditionsFor` for a page (law 5): the weather is a second database, and
+ * a read of it that fails is told to `onUnread` and answers nothing, so the
+ * runs themselves still show.
+ */
+async function conditionsOrUnread(
+  list: readonly RunRow[],
+  onUnread: OnUnread | undefined,
+): Promise<ObservedConditions | undefined> {
+  try {
+    return await conditionsFor(list);
+  } catch (error) {
+    if (onUnread === undefined) throw error;
+    onUnread(error);
+    return undefined;
+  }
+}
+
 async function summariesOf(
   db: CoreDb,
   userId: string,
   list: readonly RunRow[],
+  onUnread?: OnUnread,
 ): Promise<RunSummary[]> {
-  const [entries, conditions, home] = await Promise.all([
+  const [entries, observed, home] = await Promise.all([
     entriesByRun(
       db,
       userId,
       list.map((run) => run.id),
     ),
-    conditionsFor(list),
+    conditionsOrUnread(list, onUnread),
     viewerZone(db, userId),
   ]);
   return list.map((run) =>
-    summaryOf(run, entries.get(run.id), conditions.get(run.id), home.homeZone),
+    summaryOf(run, entries.get(run.id), observed, home.homeZone),
   );
 }
 
@@ -500,8 +540,9 @@ export async function summaryOfRun(
   db: CoreDb,
   userId: string,
   run: RunRow,
+  onUnread?: OnUnread,
 ): Promise<RunSummary | undefined> {
-  const [summary] = await summariesOf(db, userId, [run]);
+  const [summary] = await summariesOf(db, userId, [run], onUnread);
   return summary;
 }
 
@@ -512,6 +553,7 @@ export async function summaryOfRun(
 export async function listRunSummaries(
   db: CoreDb,
   userId: string,
+  onUnread: OnUnread,
   shown: number = RUNS_LISTED,
 ): Promise<RunSummary[]> {
   const list = await db
@@ -520,7 +562,7 @@ export async function listRunSummaries(
     .where(eq(runs.userId, userId))
     .orderBy(desc(runs.startedAt))
     .limit(shown);
-  return summariesOf(db, userId, list);
+  return summariesOf(db, userId, list, onUnread);
 }
 
 /**
@@ -537,15 +579,19 @@ export async function listRunPage(
   db: CoreDb,
   userId: string,
   shown: number,
+  report: typeof captureException = captureException,
 ): Promise<RunListPage> {
+  const onUnread = (error: unknown): void => {
+    report(error, { userId, surface: "runs-list-conditions" });
+  };
   const [listed, total] = await Promise.all([
-    listRunSummaries(db, userId, shown),
+    listRunSummaries(db, userId, onUnread, shown),
     countRuns(db, userId),
   ]);
   return {
     runs: listed,
     total,
-    cutMonth: await cutMonthOf(db, userId, listed, total),
+    cutMonth: await cutMonthOf(db, userId, { listed, total }, onUnread),
   };
 }
 
@@ -563,8 +609,8 @@ const MONTH_REACH_S = 32 * 86_400;
 async function cutMonthOf(
   db: CoreDb,
   userId: string,
-  listed: readonly RunSummary[],
-  total: number,
+  { listed, total }: Readonly<{ listed: readonly RunSummary[]; total: number }>,
+  onUnread: OnUnread,
 ): Promise<CutMonth | undefined> {
   const oldest = listed.at(-1);
   if (oldest === undefined || listed.length >= total) return undefined;
@@ -587,8 +633,8 @@ async function cutMonthOf(
   // DIALED_WEATHER, which D1 cannot join. The id filter drops the few runs in
   // the window that are already listed.
   const before = window.filter((run) => !ids.has(run.id));
-  const [conditions, home] = await Promise.all([
-    conditionsFor(before),
+  const [observed, home] = await Promise.all([
+    conditionsOrUnread(before, onUnread),
     viewerZone(db, userId),
   ]);
   const isInMonth = (run: {
@@ -600,19 +646,29 @@ async function cutMonthOf(
     before.filter((run) =>
       isInMonth({
         startedAt: run.startedAt,
-        clockZone: runZoneOf(conditions.get(run.id)?.timeZone, home.homeZone),
+        clockZone: runZoneOf(observed?.get(run.id)?.timeZone, home.homeZone),
       }),
     ).length;
   return { month, count };
 }
 
+/**
+ * One run by its id, for its own page and for `/v1`. The page still shows
+ * a run whose weather cannot be read; `/v1` hands in a `report` that
+ * throws, so an app is never sent a run as if it had none.
+ */
 export async function getRunSummary(
   db: CoreDb,
   userId: string,
   runId: string,
+  report: typeof captureException = captureException,
 ): Promise<RunSummary | undefined> {
   const run = await getRun(db, userId, runId);
-  return run === undefined ? undefined : summaryOfRun(db, userId, run);
+  return run === undefined
+    ? undefined
+    : summaryOfRun(db, userId, run, (error) => {
+        report(error, { runId, surface: "run-page-conditions" });
+      });
 }
 
 /**
@@ -796,6 +852,9 @@ export async function retimeRun(
     return "moved";
   }
   // One write: the new start and the marker that says its weather is owed.
+  // separate-writes -- the weather is fetched between the two, which no batch
+  // can hold: a stop leaves the run moved and `pending`, which the weather
+  // backlog attaches
   const asked = await db
     .update(runs)
     .set({ startedAt, weatherStatus: "pending" })

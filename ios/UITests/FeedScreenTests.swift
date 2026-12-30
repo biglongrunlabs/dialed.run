@@ -44,9 +44,9 @@ final class FeedScreenTests: XCTestCase {
     press("Show more", on: page)
     expect(page.text(containing: "Couldn't load more"), "what failed")
     let following = goToTheTop(of: page)
-    let before = following.frame.minY
+    let before = following.frameAtRest().minY
     closeTheReport(of: "@dana_k", on: page)
-    XCTAssertFalse(following.wait(for: \.isHittable, toEqual: false, timeout: 4), "still at the top")
+    XCTAssertTrue(following.staysHittable(for: 4), "still at the top")
     XCTAssertEqual(following.frame.minY, before, accuracy: 2, "where it was")
   }
 
@@ -56,7 +56,7 @@ final class FeedScreenTests: XCTestCase {
     let page = openFeed("feedNoMoreLate")
     press("Show more", on: page)
     let following = goToTheTop(of: page)
-    XCTAssertFalse(following.wait(for: \.isHittable, toEqual: false, timeout: 10), "still at the top")
+    XCTAssertTrue(following.staysHittable(for: 10), "still at the top")
     let reason = page.text(containing: "Couldn't load more")
     XCTAssertFalse(reason.exists && reason.isHittable, "the reason, at the other end")
     for _ in 0 ..< 12 where !reason.exists || !reason.isHittable {
@@ -82,14 +82,14 @@ final class FeedScreenTests: XCTestCase {
     let following = page.button("Following")
     expect(following, "Following")
     XCTAssertFalse(following.isSelected, "it opens on Your conditions")
-    following.tap()
+    following.tapAtRest()
     expect(page.heading("Nobody yet"), "Nobody yet")
     expect(page.text(containing: "Follow runners you already know"), "what to do")
     expect(page.button("Find a runner, opens the web"), "Find a runner")
     keepScreenshot(of: page.app, "feed, nobody")
     let meanwhile = page.button("Meanwhile: what people wore in your conditions")
     scroll(page, to: meanwhile)
-    meanwhile.tap()
+    meanwhile.tapAtRest()
     expect(page.heading("No weather yet"), "Your conditions again")
   }
 
@@ -158,7 +158,7 @@ final class FeedScreenTests: XCTestCase {
     }
     XCTAssertLessThanOrEqual(credit.frame.maxY, logRun.frame.minY, "the credit, in the clear")
     XCTAssertLessThan(credit.frame.width, post.frame.width * 2 / 3, "no wider than its words")
-    credit.tap()
+    credit.tapAtRest()
     XCTAssertTrue(post.wait(for: \.isHittable, toEqual: false, timeout: .change), "a page over the feed")
     XCTAssertFalse(page.screen("entry").exists, "the run")
   }
@@ -169,7 +169,7 @@ final class FeedScreenTests: XCTestCase {
     press("Show more", on: page)
     let own = page.piece("@stub")
     scroll(page, to: own)
-    own.tap()
+    own.tapAtRest()
     expect(page.heading("Your run"), "Your run")
     expect(page.text(containing: "Hidden while we check"), "the review")
     expect(page.button("Did it work?, opens the web"), "the verdict")
@@ -192,7 +192,7 @@ final class FeedScreenTests: XCTestCase {
   func testARunLoggedOnTheWebsiteShowsOnceItsPageIsPutAway() {
     let page = openFeed("feedGrows")
     expect(page.piece("@dana_k"), "the first post")
-    page.button("Log a run").tap()
+    page.button("Log a run").tapAtRest()
     page.closeTheWebsite()
     expect(page.piece("@new_2"), "the newest run")
   }
@@ -206,7 +206,10 @@ final class FeedScreenTests: XCTestCase {
     XCTAssertFalse(page.isPhotoDrawn(in: post), "a photo that failed")
     keepScreenshot(of: page.app, "feed, a photo that failed")
     let start = post.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.05))
-    start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: 400)))
+    start.press(
+      forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: 400)),
+      withVelocity: .slow, thenHoldForDuration: 0.1
+    )
     expect(page.piece("@new_2"), "the feed, read again")
     scroll(page, to: post)
     XCTAssertTrue(page.isPhotoDrawn(in: post), "the photo")
@@ -241,7 +244,7 @@ final class FeedScreenTests: XCTestCase {
   private func open(_ runner: String, on page: AppPage) {
     let post = page.piece(runner)
     expect(post, runner)
-    post.tap()
+    post.tapAtRest()
   }
 
   @MainActor
@@ -250,7 +253,7 @@ final class FeedScreenTests: XCTestCase {
     let button = page.button(name)
     scroll(page, to: button)
     expect(button, name)
-    button.tap()
+    button.tapAtRest()
   }
 
   @MainActor

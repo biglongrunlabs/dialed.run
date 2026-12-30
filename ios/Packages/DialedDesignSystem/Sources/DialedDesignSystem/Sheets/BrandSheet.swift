@@ -4,10 +4,23 @@ import DialedDomain
 
 /// How tall a sheet opens (iOS-1 item 7f).
 public enum SheetSize: CaseIterable, Sendable {
-  /// As tall as what it holds, with no grabber.
+  /// As tall as what it holds, with no grabber. What it holds has its height
+  /// from the start: "Check the blur", whose height changed as it opened, was
+  /// left at the size it began with.
   case fitted
   /// Half the screen, and dragged to full: a picker or a long form.
   case resizable
+  /// The whole screen, with no grabber: a task taller than the screen, or one
+  /// whose height is not known until something is read.
+  case full
+
+  func detents(holding height: CGFloat) -> Set<PresentationDetent> {
+    switch self {
+    case .fitted: [.height(height)]
+    case .resizable: [.medium, .large]
+    case .full: [.large]
+    }
+  }
 }
 
 /// The words at the top of a sheet. A receipt swaps them for its own, and the
@@ -55,9 +68,12 @@ private struct SheetFrame<Content: View>: View {
     }
     .scrollBounceBehavior(.basedOnSize)
     .ground(.sheet)
+    // How a test finds the sheet, and what it scrolls.
+    .accessibilityElement(children: .contain)
+    .accessibilityIdentifier("sheet")
     .presentationBackground(.role(Role.panel))
-    .presentationDetents(size == .fitted ? [.height(height)] : [.medium, .large])
-    .presentationDragIndicator(size == .fitted ? .hidden : .visible)
+    .presentationDetents(size.detents(holding: height))
+    .presentationDragIndicator(size == .resizable ? .visible : .hidden)
     .interactiveDismissDisabled(leaving != .free)
     .onRefusedSwipe { isAsking = leaving.question != nil }
   }

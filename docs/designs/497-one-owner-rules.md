@@ -63,7 +63,6 @@ core read that fails still fails the page.
   outside `safety`, 9 of them the rule written out again; all agree today. Two
   predicates in `safety/rules` would replace them, but that door already exports
   45 names, its whole budget. Raising it is the owner's call.
-- The runs list and a run's page still fail whole when the weather can't be
-  read. A run with no conditions there offers to set them by hand, over a reading
-  that exists, so drawing it as "none" is wrong too. It needs a state of its own,
-  which is the owner's call. The row carries it as a reason.
+- The runs list and a run's page still failed whole when the weather couldn't be
+  read, and "none" there says that no weather came back, which is untrue of a run
+  whose reading is saved. Design 520 gives them a state of their own.

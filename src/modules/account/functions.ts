@@ -78,13 +78,12 @@ import {
   leavingSearch,
 } from "./route-decisions";
 import { acceptTerms, termsPromptView } from "./terms/terms-acceptance";
-import { handleGate, ownAddressView } from "./ops";
+import { handleGate, ownAddressView, usernameOf } from "./ops";
 import { ownTheme, setOwnTheme } from "./theme";
 import {
   claimUsername,
   keepPlaceholder,
   renameNoticeOf,
-  usernameOf,
 } from "./handles/username";
 import {
   confirmEmail,
@@ -180,7 +179,7 @@ export const resendConfirmationFn = createServerFn({ method: "POST" })
   .validator((data: unknown) => resendInput.parse(data))
   .handler(async ({ data }) =>
     resendConfirmation(
-      db(),
+      primaryCoreDb(),
       {
         email: data.email,
         visitor: {

@@ -21,6 +21,7 @@ import type {
   bandVerdictsSchema,
   closetPieceWearSchema,
   kitIdSchema,
+  kitPiecesBodySchema,
   kitSchemas,
   kitSignalsSchema,
   kitVisibilities,
@@ -44,10 +45,12 @@ import {
   bandSignalsForEntry,
   entryDetailForViewer,
   itemBandWearStat,
+  kitAudience,
   kitPhotoKey,
   photoResponse,
   prefillForRun,
   recentRunsInBand,
+  savePieces,
   saveVerdict,
   UnusablePieceError,
   verdictBandCounts,
@@ -208,6 +211,7 @@ export async function kitOptions({
       conditions: context.conditions && conditionsOf(context.conditions),
       weatherPending: context.isWeatherPending,
       kitId: context.entryId,
+      visibility: visibilityOf(await kitAudience(session.userId, context)),
       groups: context.groups.map((group) => ({
         group: group.group,
         matchCount: group.matchCount,
@@ -285,6 +289,7 @@ export async function addKit({
       userId: session.userId,
       runId: body.runId,
       itemIds: body.pieceIds,
+      audience: body.visibility && audienceOf(body.visibility),
       idempotencyKey,
     }),
   );
@@ -370,23 +375,58 @@ export async function kitPhoto({
   return new Served(response);
 }
 
+type WireSaved = z.input<ReturnType<typeof kitIdSchema>>;
+
+/**
+A save the app sends for one kit.
+*/
+type SentFor<Body> = InSession & OfKit & { readonly body: Body };
+
+/**
+ * The kit after `save`, which is given whose kit and which: its id, or
+ * nothing when it is not this runner's.
+ */
+function savedOn<Body>(
+  { session, params, body }: SentFor<Body>,
+  save: (
+    kit: { readonly userId: string; readonly entryId: string },
+    body: Body,
+  ) => Promise<void>,
+): Promise<WireSaved | undefined> {
+  return unlessNotTheirs(async () => {
+    await save({ userId: session.userId, entryId: params.kitId }, body);
+    return { data: { id: params.kitId } };
+  });
+}
+
+/**
+ * `PUT /v1/kits/{kitId}/pieces`: the kit made to hold the pieces sent,
+ * held to the revision the app read. A repeat of one that landed is
+ * answered as saved, while the kit still holds those pieces.
+ */
+export function changeKitPieces(
+  sent: SentFor<z.output<ReturnType<typeof kitPiecesBodySchema>>>,
+): Promise<WireSaved | undefined> {
+  return savedOn(sent, (kit, body) =>
+    savePieces({
+      ...kit,
+      itemIds: body.pieceIds,
+      audience: body.visibility && audienceOf(body.visibility),
+      seenRevision: body.revision,
+    }),
+  );
+}
+
 /**
  * `POST /v1/kits/{kitId}/verdict`: how the kit felt, held to the revision
  * the app read. A repeat of one that landed is answered as saved.
  */
-export async function submitVerdict({
-  session,
-  params,
-  body,
-}: InSession &
-  OfKit & {
-    readonly body: z.output<ReturnType<typeof verdictBodySchema>>;
-  }): Promise<z.input<ReturnType<typeof kitIdSchema>> | undefined> {
-  const { kitId } = params;
-  return unlessNotTheirs(async () => {
-    await saveVerdict({
-      userId: session.userId,
-      entryId: kitId,
+export function submitVerdict(
+  sent: SentFor<z.output<ReturnType<typeof verdictBodySchema>>>,
+): Promise<WireSaved | undefined> {
+  return savedOn(sent, (kit, body) =>
+    saveVerdict({
+      ...kit,
       verdict: verdictValues()[body.verdict],
       audience: audienceOf(body.visibility),
       tags: body.tags,
@@ -396,9 +436,8 @@ export async function submitVerdict({
       })),
       effort: body.effort,
       seenRevision: body.revision,
-    });
-    return { data: { id: kitId } };
-  });
+    }),
+  );
 }
 
 /**

@@ -172,6 +172,7 @@ export function PhotoBlur({
   What was wrong with the last file Pick another was given, if anything.
   */
   const [pickProblem, setPickProblem] = useState<string>();
+  const { said, announce } = useSaid(onAnnounce);
 
   return (
     <div
@@ -198,9 +199,11 @@ export function PhotoBlur({
         key={another?.key}
         file={another?.file ?? file}
         onPrepared={setPrepared}
-        failure={failure}
+        // Heard once (#1123): from the region while it says this, and from
+        // the band after.
+        failure={failure && { ...failure, isHeard: said === failure.message }}
         onFailure={setFailure}
-        onAnnounce={onAnnounce}
+        onAnnounce={announce}
         pipeline={pipeline}
         storage={storage}
       />
@@ -238,7 +241,7 @@ export function PhotoBlur({
             const problem = photoProblem(next);
             setPickProblem(problem);
             if (problem !== undefined) {
-              onAnnounce?.(problem);
+              announce(problem);
               return;
             }
             // The last photo's bytes and band go in the new body's first
@@ -280,6 +283,10 @@ function useBlurredPhoto({
     "checking",
   );
   const [regions, setRegions] = useState<readonly BlurRegion[]>([]);
+  /**
+  How many faces the detector found, which uncovering one does not change.
+  */
+  const [found, setFound] = useState(0);
   const [loaded, setLoaded] = useState<LoadedImage>();
   /**
    * What "Try again" on the failure band changes: the effect depends on it, so
@@ -405,7 +412,9 @@ function useBlurredPhoto({
       }
       if (isStale()) return;
       setPhase(outcome.status);
-      setRegions(detectedRegions(outcome));
+      const faces = detectedRegions(outcome);
+      setFound(faces.length);
+      setRegions(faces);
     }
     void run();
     return () => {
@@ -428,15 +437,19 @@ function useBlurredPhoto({
 
   return {
     phase,
+    found,
     regions,
     setRegions,
     ready,
     setCanvas,
     /**
-    "Try again" on the failure band: see `attempt`.
-    */
+     * "Try again" on the failure band: see `attempt`. Once the detector has
+     * answered, only the paint is tried again, over the same blurs: a second
+     * look would bring back a face the runner has uncovered.
+     */
     retry: () => {
-      setAttempt({});
+      if (hasAnswer) setRegions((current) => [...current]);
+      else setAttempt({});
     },
   };
 }
@@ -449,6 +462,7 @@ function blurSentence(
   isOn: boolean,
   phase: "checking" | "ran" | "unavailable",
   regions: readonly BlurRegion[],
+  found: number,
 ): { summary: string | undefined; shown: string | undefined } {
   const detected = regions.filter((r) => r.source === "detected").length;
   const tapped = regions.length - detected;
@@ -456,7 +470,7 @@ function blurSentence(
   const outcome =
     phase === "checking"
       ? CHECKING
-      : blurSummary({ detector: phase, detected, tapped });
+      : blurSummary({ detector: phase, detected, tapped, found });
 
   /**
    * `undefined` with blur off: nothing was looked at, so there is no outcome
@@ -474,23 +488,43 @@ function blurSentence(
 }
 
 /**
+ * What the step last put in the screen's status region, and the way to put
+ * it there. With no region, nothing is ever said.
+ */
+function useSaid(onAnnounce: ((sentence: string) => void) | undefined): {
+  said: string | undefined;
+  announce: (sentence: string) => void;
+} {
+  const [said, setSaid] = useState<string>();
+  const announce = useCallback(
+    (sentence: string) => {
+      if (onAnnounce === undefined) return;
+      setSaid(sentence);
+      onAnnounce(sentence);
+    },
+    [onAnnounce],
+  );
+  return { said, announce };
+}
+
+/**
 The summary and the failure, each into the screen's one status region.
 */
 function useAnnounced(
   summary: string | undefined,
-  failure: ControlFailure | undefined,
-  onAnnounce: ((sentence: string) => void) | undefined,
+  failure: string | undefined,
+  onAnnounce: (sentence: string) => void,
 ): void {
   // From an effect, because a render may not set another component's state.
   // The sentence is the dependency, so each change is announced once.
   useEffect(() => {
-    if (summary !== undefined) onAnnounce?.(summary);
+    if (summary !== undefined) onAnnounce(summary);
   }, [summary, onAnnounce]);
 
   // A failure has no summary of its own, so it is announced on its own —
   // into the same one region.
   useEffect(() => {
-    if (failure !== undefined) onAnnounce?.(failure.message);
+    if (failure !== undefined) onAnnounce(failure);
   }, [failure, onAnnounce]);
 }
 
@@ -518,15 +552,15 @@ function BlurBody({
   onPrepared: (ready: File | undefined) => void;
   failure: ControlFailure | undefined;
   onFailure: (failure: ControlFailure | undefined) => void;
-  onAnnounce: ((sentence: string) => void) | undefined;
+  onAnnounce: (sentence: string) => void;
   pipeline: BlurPipeline;
   storage: Storage | undefined;
 }>): JSX.Element {
   const [isOn, setIsOn] = useState(() => shouldBlurFaces(storage));
-  const { phase, regions, setRegions, ready, setCanvas, retry } =
+  const { phase, found, regions, setRegions, ready, setCanvas, retry } =
     useBlurredPhoto({ file, isOn, pipeline, onPrepared, onFailure });
-  const { summary, shown } = blurSentence(isOn, phase, regions);
-  useAnnounced(summary, failure, onAnnounce);
+  const { summary, shown } = blurSentence(isOn, phase, regions, found);
+  useAnnounced(summary, failure?.message, onAnnounce);
 
   return (
     <div className="flex flex-col gap-3">

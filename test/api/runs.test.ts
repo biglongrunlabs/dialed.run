@@ -258,9 +258,9 @@ describe("/v1/runs", () => {
     });
   });
 
-  it("answers a public run's moving time and climb under everything alone", async () => {
+  it("answers a public run's moving time and climb under both scopes, and none on one the open web cannot see", async () => {
     const userId = await makeVerifiedUser();
-    const { runId } = await runWithKit(userId, "world", DAY);
+    const { runId, entryId } = await runWithKit(userId, "world", DAY);
     await db
       .update(runs)
       .set({ movingS: 3045, elevationGainM: 48 })
@@ -279,8 +279,19 @@ describe("/v1/runs", () => {
       runReads(false),
     );
     expect(capped.data).toMatchObject([
-      { visibility: "public", movingS: NULL, elevation: NULL },
+      { visibility: "public", movingS: 3045, elevation: { m: 48, ft: 157 } },
     ]);
+    // The same kit once the open web cannot see it.
+    await db
+      .update(outfitEntries)
+      .set({ moderationStatus: "removed" })
+      .where(eq(outfitEntries.id, entryId));
+    const taken = await runsPage(
+      holderOf(userId, "shared_and_public"),
+      {},
+      runReads(false),
+    );
+    expect(taken.data).toStrictEqual([]);
   });
 
   it("finds one shared run under 250 private ones: the scope is asked before the limit", async () => {

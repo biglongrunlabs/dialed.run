@@ -15,7 +15,7 @@
  * The checks read the tables themselves: `account` imports this module's
  * fast path, so this module cannot import `account`.
  */
-import { and, eq, gt, isNotNull, isNull, or } from "drizzle-orm";
+import { and, eq, gt, isNotNull, isNull, or, sql } from "drizzle-orm";
 import type { drizzle } from "drizzle-orm/d1";
 
 import {
@@ -201,11 +201,14 @@ const isReminderOwed: StillTrue<"run_reminder"> = async (db, { reminder }) =>
  * by the link's own token, still `ready` and not past its seven days. A
  * send held up past them would otherwise say "ready" over the dead-link
  * page, once the sweep removed the ZIP. Read as the download reads it
- * (`account`'s `exportFileResponse`), on `data_exports_link`.
+ * (`account`'s `exportFileResponse`), on `data_exports_link`. And its
+ * account's purge has not begun: that ends every session, and the download
+ * asks for one.
  */
 const isExportLive: StillTrue<"export_ready"> = (db, { email }, now) =>
-  isTrueOfRunner(email.to, (userId) =>
-    hasRowWhere(
+  isTrueOfRunner(email.to, (userId) => {
+    const purging = sql`select 1 from ${accountDeletions} where ${accountDeletions.userId} = ${userId} and ${accountDeletions.purgeStartedAt} is not null`;
+    return hasRowWhere(
       db,
       dataExports,
       dataExports.id,
@@ -214,9 +217,10 @@ const isExportLive: StillTrue<"export_ready"> = (db, { email }, now) =>
         eq(dataExports.userId, userId),
         eq(dataExports.status, "ready"),
         gt(dataExports.expiresAt, now),
+        sql`not exists (${purging})`,
       ),
-    ),
-  );
+    );
+  });
 
 /**
  * The removal a 40-hour reminder or a request's alert is about is still

@@ -235,7 +235,7 @@ delete primitives, and both `feed` and `ops` import `account`'s barrel, so
 a barrel export, or an import from `ops`, would be a cycle. The dispatch
 (`modules/dispatch/`, design 253) is the one module nothing imports but the
 Worker entry, so it imports the purge's door and runs it on the daily
-firing (`liveUpkeep`; `test/architecture/daily-upkeep.test.ts` reads that
+firing (`liveUpkeep`; `test/architecture/daily-upkeep.node.test.ts` reads that
 wiring). The imports consumer still takes an injected `owe` for the Strava
 deauthorization's email. Its reason, `ops`' outbox importing `runs`, is
 gone since design 256 (#886): `ops/outbox` imports no feature module, and
@@ -318,7 +318,7 @@ there is no session:
 | call                          | for                                 | on no session                  |
 | ----------------------------- | ----------------------------------- | ------------------------------ |
 | `requireUserId()`             | server functions                    | throws `AuthRequiredError`     |
-| `requireSession()`            | route loaders                       | redirects to `/auth/login`     |
+| `requireSession()`            | a route's `beforeLoad`              | redirects to `/auth/login`     |
 | `sessionFromRequest(request)` | raw `server.handlers` routes        | returns `null`, caller decides |
 | `getSession()`                | anything rendering signed-out state | returns `null`                 |
 

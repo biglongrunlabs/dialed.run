@@ -18,13 +18,12 @@
  * entry seeded for the followed runner must never surface in the follower's
  * feed or on the runner's own public profile.
  */
-import { eq } from "drizzle-orm";
-
 import { runs } from "../../src/db/schema-core";
 import { newUlid } from "../../src/lib/ids";
 import { nowSeconds } from "../../src/lib/now";
 import { storageStateFor } from "../support/accounts";
 import { bar } from "../support/bars";
+import { clearRunner } from "../support/clear-runner";
 import { expect, hydrated, scene, test } from "../support/demo";
 import { withLocalDb } from "../support/local-db";
 import {
@@ -89,9 +88,7 @@ test("follow a runner, browse their feed, open a verdict, and mark it useful", a
   afterwards(async () => {
     await forgetPlace(viewerId);
     await removeSeeded(consensus);
-    await withLocalDb(({ core }) =>
-      core.delete(runs).where(eq(runs.id, oldRunId)),
-    );
+    await clearRunner(viewerId);
     await removeFollowedRunner(runner);
   });
 

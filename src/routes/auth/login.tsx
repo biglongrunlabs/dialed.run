@@ -1,8 +1,4 @@
-import {
-  createFileRoute,
-  useNavigate,
-  useRouter,
-} from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 
 import { signInSchema } from "../../lib/contracts";
@@ -16,6 +12,7 @@ import {
 } from "../../modules/auth/components/auth-page";
 import {
   AUTH_KICKER,
+  goOnSignedIn,
   googleReturn,
   onIfSignedIn,
   parseSignInSearch,
@@ -24,6 +21,7 @@ import {
 } from "../../modules/auth/client";
 import { signedInQuery } from "../../modules/auth/functions";
 import { useGoogleSignIn } from "../../modules/auth/components/google-button";
+import { requiresOnboardingQuery } from "../../modules/onboarding/functions";
 import { AccountClosed } from "../../modules/safety/runners/components/AccountClosed";
 
 /**
@@ -34,20 +32,25 @@ import { AccountClosed } from "../../modules/safety/runners/components/AccountCl
  */
 export const Route = createFileRoute("/auth/login")({
   validateSearch: parseSignInSearch,
-  beforeLoad: (context) => onIfSignedIn(signedInQuery, context),
+  beforeLoad: (context): Promise<void> =>
+    onIfSignedIn(
+      {
+        signedIn: signedInQuery,
+        requiresOnboarding: requiresOnboardingQuery,
+      },
+      context,
+      typeof document !== "undefined",
+    ),
   component: LoginPage,
 });
 
 function LoginPage() {
   const search = Route.useSearch();
-  const navigate = useNavigate();
-  const router = useRouter();
   const [email, setEmail] = useCarriedEmail(search);
   const [password, setPassword] = useState("");
-  const returns = googleReturn("/auth/login", search);
 
   const google = useGoogleSignIn({
-    ...returns,
+    ...googleReturn("/auth/login", search),
     returnedError: search.error,
     leave: (url) => {
       globalThis.location.assign(url);
@@ -58,11 +61,7 @@ function LoginPage() {
     action: signIn,
     successMessage: "Logged in.",
     labels: CREDENTIAL_LABELS,
-    onSuccess: async () => {
-      // The shell reads "signed in" once, at the root; tell it.
-      await router.invalidate();
-      await navigate({ href: returns.callbackURL });
-    },
+    onSuccess: () => goOnSignedIn(search.redirect, requiresOnboardingQuery),
   });
 
   return (

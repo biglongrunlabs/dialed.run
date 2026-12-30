@@ -25,6 +25,7 @@ import type { BatchItem } from "drizzle-orm/batch";
 
 import { dlqBatchHandler } from "../ops/gave-up";
 import {
+  accountDeletions,
   imports,
   processedWebhookEvents,
   runs,
@@ -393,40 +394,71 @@ async function processImportJob(
 }
 
 /**
+ * The import, while it is still this message's to end: `processing` under
+ * its claim, on an account whose purge has not begun. Unsent, for the
+ * writes that end it to be held to, and for the read after one missed.
+ */
+function stillOursOf(
+  db: PrimaryCoreDb,
+  importRow: typeof imports.$inferSelect,
+  job: ImportJob,
+) {
+  const purging = sql`select 1 from ${accountDeletions} where ${accountDeletions.userId} = ${importRow.userId} and ${accountDeletions.purgeStartedAt} is not null`;
+  return db
+    .select({ one: sql`1` })
+    .from(imports)
+    .where(
+      and(
+        eq(imports.id, importRow.id),
+        eq(imports.status, "processing"),
+        heldBy(job),
+        sql`not exists (${purging})`,
+      ),
+    );
+}
+
+/**
  * One try at the parsed run: saved (and its conditions attempted), or the
  * import ended as a duplicate of a run in the log, either of which settles
  * it; or not settled, when another import of the same activity saved its
- * run between the read and the batch, and the caller tries again.
+ * run between the read and the batch, and the caller tries again. An import
+ * that is no longer this message's to end is settled too, with nothing
+ * written.
  */
 async function didSettle(
   deps: ConsumerDeps,
   importRow: typeof imports.$inferSelect,
   draft: RunDraft,
+  job: ImportJob,
 ): Promise<boolean> {
+  const stillOurs = stillOursOf(deps.db, importRow, job);
+  const sameActivity = duplicateRunWhere(importRow.userId, draft);
   const duplicate = await findDuplicateRun(deps.db, importRow.userId, draft);
   if (duplicate !== undefined) {
     // The run is already in the log, so this copy of its file is not
     // needed either.
     const goes = fileGoes(deps, importRow);
-    // Held to that run still being there as the batch runs: its runner can
-    // delete it after the read, and this file is then the activity's only
-    // copy. A miss writes nothing and throws, so the redelivery decides
-    // again (law 3).
+    // Held to that run still being there, and still this activity, as the
+    // batch runs: its runner can delete or retime it after the read, and
+    // this file is then the activity's only copy. A miss writes nothing and
+    // throws, so the redelivery decides again (law 3).
     const stillThere = deps.db
       .select({ one: sql`1` })
       .from(runs)
-      .where(eq(runs.id, duplicate.id));
+      .where(and(eq(runs.id, duplicate.id), sameActivity));
     const itsImport = eq(imports.id, importRow.id);
     const endIt = deps.db
       .update(imports)
       .set({ status: "duplicate", runId: duplicate.id })
-      .where(and(itsImport, exists(stillThere)));
+      .where(and(itsImport, exists(stillOurs), exists(stillThere)));
     const ended = await runGuarded(deps.db, [
       ...guarded(deps.db, endIt, "import-duplicate"),
       goes.write,
     ]);
     if (!ended.ok) {
-      throw new Error("import: the run it duplicates was deleted meanwhile");
+      const [ours] = await stillOurs;
+      if (ours === undefined) return true;
+      throw new Error("import: the run it duplicates changed meanwhile");
     }
     await goes.settle();
     return true;
@@ -479,8 +511,14 @@ async function didSettle(
   const inWindow = deps.db
     .select({ one: sql`1` })
     .from(runs)
-    .where(duplicateRunWhere(importRow.userId, draft));
-  const unique = rowWhere(runs, row, notExists(inWindow));
+    .where(sameActivity);
+  // And to the import still being this message's: the run lands with its
+  // import's conclusion or not at all.
+  const unique = rowWhere(
+    runs,
+    row,
+    sql`${notExists(inWindow)} and ${exists(stillOurs)}`,
+  );
   const goes = fileGoes(deps, importRow);
   // Read before the batch, which cannot branch: the zone the reminder
   // names the run's day in.
@@ -501,7 +539,12 @@ async function didSettle(
       body: kitReminderBody(draft.startedAt, zone),
     }),
   ]);
-  if (!saved.ok) return false;
+  // Decided again only while it is still ours: otherwise there is nothing
+  // left for this message to do.
+  if (!saved.ok) {
+    const [ours] = await stillOurs;
+    return ours === undefined;
+  }
   await goes.settle();
   await attachIfPending(deps, runId, draft);
   return true;
@@ -569,8 +612,8 @@ async function parseAndSave(
     return;
   }
 
-  let isSettled = await didSettle(deps, importRow, draft);
-  while (!isSettled) isSettled = await didSettle(deps, importRow, draft);
+  let isSettled = await didSettle(deps, importRow, draft, job);
+  while (!isSettled) isSettled = await didSettle(deps, importRow, draft, job);
 }
 
 /**
@@ -662,6 +705,8 @@ async function processReminderJob(
   // decided again from what is there now: another upload, or its reminder.
   if (uploaded !== undefined) {
     const pairedAt = nowSeconds();
+    // separate-writes -- the job decided again after this stops at its first
+    // read when this landed, and writes only when this wrote nothing
     await runGuarded(deps.db, [
       ...guarded(
         deps.db,
@@ -718,6 +763,8 @@ async function processReminderJob(
   // (#1372). Either way the claim writes nothing, nor do the bell row and
   // the email that hang on it, and the job is decided again from what is
   // there now: a claim stops it at its first read, an import pairs.
+  // separate-writes -- the job decided again after this stops at its first read
+  // when this landed, and writes only when this wrote nothing
   await runGuarded(deps.db, [
     ...guarded(
       deps.db,
@@ -858,6 +905,8 @@ async function processRevokeJob(
   // its way, in the statement that reads it, so a reconnect handed the same
   // token either took the row first or sees the mark (#1834). It stops no
   // other delivery: revoking twice is the same as once.
+  // separate-writes -- Strava is asked between the two, which no batch can
+  // hold: a stop leaves the row, and the redelivery or the digest revokes again
   const [pending] = await deps.db
     .update(stravaRevocations)
     .set({ claimedAt: nowSeconds() })

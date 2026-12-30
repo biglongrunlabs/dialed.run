@@ -81,6 +81,17 @@ describe("GET /v1/account", () => {
       body: { email, emailConfirmed: true },
     });
   });
+
+  it("names the runner by their handle, once they have one", async () => {
+    const { userId, bearer } = await signedIn();
+    await withProfile(userId, { timeZone: "Europe/Oslo" });
+    expect(await bodyOf("/v1/account", bearer)).not.toHaveProperty("handle");
+    const username = `r_${userId.slice(-8).toLowerCase()}`;
+    await withProfile(userId, { username });
+    expect(await bodyOf("/v1/account", bearer)).toMatchObject({
+      handle: username,
+    });
+  });
 });
 
 describe("GET /v1/account/preferences", () => {

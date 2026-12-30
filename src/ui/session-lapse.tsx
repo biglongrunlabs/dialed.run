@@ -17,8 +17,11 @@ import { EMAIL_MAX_LENGTH, textUpTo } from "../lib/sized";
  *
  * A context, as `ui/terms-refusal` is, because forms render under tests with
  * no router. With no provider above it, a form shows the lapse as its band.
+ *
+ * Settles once log-in has opened, so the form's button keeps working until
+ * its page has gone (#1254).
  */
-export type AnswerSessionLapse = (carried: CarriedForm) => void;
+export type AnswerSessionLapse = (carried: CarriedForm) => Promise<void>;
 
 const SessionLapse = createContext<AnswerSessionLapse | undefined>(undefined);
 
@@ -44,9 +47,9 @@ export function SessionLapseAnswer({
   const navigate = useNavigate();
   // Not memoised, as `TermsRefusalAnswer`'s is not: nothing under it keeps
   // the answer's identity.
-  const answer: AnswerSessionLapse = (carried) => {
+  const answer: AnswerSessionLapse = async (carried) => {
     writeCarriedEmail(rootEmail(router.state.matches));
-    void navigate({
+    await navigate({
       to: "/auth/login",
       search: { redirect: returnPathOf(router.state.location), carried },
     });

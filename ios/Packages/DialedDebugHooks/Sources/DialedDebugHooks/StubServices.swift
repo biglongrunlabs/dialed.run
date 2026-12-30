@@ -1,5 +1,6 @@
 #if DEBUG
   import Auth
+  import Closet
   import DialedAPI
   import DialedClosetStore
   import DialedDomain
@@ -9,19 +10,24 @@
   import Foundation
   import Gates
   import Synchronization
-  import UIKit
 
   /// The server's part, played for one scenario.
   struct StubServices: AppServices {
     let scenario: StubScenario
     let sessions: SessionStore
-    private let reads: Reads
-    private let feedReads = Reads()
+    private let reads = Asks()
+    private let feedReads = Asks()
+    /// The tries to add a piece, and the times the gate was asked after one.
+    let adds = Asks()
+    /// The tries to send a photo.
+    let sends = Asks()
+    /// The tries to remove one.
+    let removals = Asks()
+    private let gates = Asks()
 
     init(scenario: StubScenario, sessions: SessionStore) {
       self.scenario = scenario
       self.sessions = sessions
-      reads = Reads()
     }
 
     func signIn(email: String, password: String) async throws -> Account {
@@ -54,6 +60,7 @@
       case .noUsername, .signOutFails: .needsHandle
       case .newTerms: .needsTerms
       case .leaving: .leaving
+      case .linkNewTerms: adds.count > 0 && gates.add() == 1 ? .needsTerms : .open
       default: .open
       }
     }
@@ -82,6 +89,15 @@
     }
 
     func feed(after cursor: String?) async throws -> FeedPage {
+      defer {
+        if cursor == nil {
+          TestSignal.feedWasRead()
+        }
+      }
+      return try await page(after: cursor)
+    }
+
+    private func page(after cursor: String?) async throws -> FeedPage {
       switch scenario {
       case .feedLoading: try await Task.sleep(for: .seconds(600))
       case .feedOffline: throw APIFailure.unreachable
@@ -130,6 +146,14 @@
       StubScenario.units
     }
 
+    func piece(_ id: String) async throws -> PieceDetail {
+      let pieces = [changedPiece].compactMap(\.self) + scenario.pieces
+      guard let piece = pieces.first(where: { $0.id == id }) else {
+        throw refusal("NOT_FOUND")
+      }
+      return try await scenario.detail(of: piece)
+    }
+
     func bytes(of _: PhotoAddress) async throws -> Data {
       let isDown = switch scenario {
       case .closetComesBack: reads.count < 2
@@ -139,26 +163,25 @@
       if isDown {
         throw APIFailure.unreachable
       }
-      let square = CGRect(x: 0, y: 0, width: 200, height: 200)
-      return UIGraphicsImageRenderer(size: square.size).pngData { context in
-        UIColor.systemTeal.setFill()
-        context.fill(square)
-      }
+      return StubPicture.file(width: 200, height: 200)
     }
 
-    private func refusal(_ code: String, blank fields: [String] = []) -> APIFailure {
+    func refusal(
+      _ code: String, blank fields: [String] = [], retryAfter: String? = nil
+    ) -> APIFailure {
       let issues = fields.map { #"{"path":["\#($0)"],"code":"too_small"}"# }
       let body = #"""
       {"code":"\#(code)","status":400,"title":"No","issues":[\#(issues.joined(separator: ","))]}
       """#
       return APIFailure(
-        status: 400, contentType: "application/problem+json", body: Data(body.utf8)
+        status: 400, contentType: "application/problem+json", retryAfter: retryAfter,
+        body: Data(body.utf8)
       )
     }
   }
 
-  /// Counts the times the closet, or the feed, was asked for.
-  private final class Reads: Sendable {
+  /// Counts the times something was asked for.
+  final class Asks: Sendable {
     private let value = Mutex(0)
 
     var count: Int {

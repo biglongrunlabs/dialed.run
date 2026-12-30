@@ -90,9 +90,28 @@ export function tapRegion(
 }
 
 /**
- * The regions after a tap at `(x, y)`: the runner's latest spot under the
- * finger is undone, and anywhere else gains a new one. A detected face is not
- * undone this way: the Blur faces toggle is how a runner declines it.
+ * What a region covers on the photo: a detected face grown to the head, a
+ * runner's own spot as they put it, and only the part that is on the photo.
+ */
+export function coveredRegion(
+  region: BlurRegion,
+  imageWidth: number,
+  imageHeight: number,
+): Region | undefined {
+  return clamped(
+    region.source === "detected" ? padded(region) : region,
+    imageWidth,
+    imageHeight,
+  );
+}
+
+/**
+ * The regions after a tap at `(x, y)`: a blur under the finger goes, and
+ * anywhere else gains a new one.
+ *
+ * Any blur, the detector's too (owner, 2026-12-23): what counts is what the
+ * runner sees covered, so a face is hit on its grown box. One tap takes one
+ * blur, the smallest under the finger, and the newest of two the same size.
  */
 export function afterTap(
   regions: readonly BlurRegion[],
@@ -101,19 +120,30 @@ export function afterTap(
   imageWidth: number,
   imageHeight: number,
 ): BlurRegion[] {
-  const hit = regions.findLastIndex(
-    (region) =>
-      region.source === "tapped" &&
-      x >= region.x &&
-      x <= region.x + region.width &&
-      y >= region.y &&
-      y <= region.y + region.height,
-  );
-  if (hit !== -1) return regions.filter((_region, index) => index !== hit);
+  let hit: { index: number; area: number } | undefined;
+  for (const [index, region] of regions.entries()) {
+    const shape = coveredRegion(region, imageWidth, imageHeight);
+    if (shape === undefined || !isInside(shape, x, y)) continue;
+    const area = shape.width * shape.height;
+    if (hit === undefined || area <= hit.area) hit = { index, area };
+  }
+  if (hit !== undefined) {
+    const { index: gone } = hit;
+    return regions.filter((_region, index) => index !== gone);
+  }
   return [
     ...regions,
     { ...tapRegion(x, y, imageWidth, imageHeight), source: "tapped" },
   ];
+}
+
+function isInside(shape: Region, x: number, y: number): boolean {
+  return (
+    x >= shape.x &&
+    x <= shape.x + shape.width &&
+    y >= shape.y &&
+    y <= shape.y + shape.height
+  );
 }
 
 /**
@@ -151,6 +181,10 @@ export function blurSummary(params: {
   detector: "ran" | "unavailable";
   detected: number;
   tapped: number;
+  /**
+  How many the detector found, whatever the runner has uncovered since.
+  */
+  found: number;
 }): string {
   // Only a detector that ran can have found anything, so the count alone
   // says whether there is a claim to make.
@@ -169,6 +203,11 @@ export function blurSummary(params: {
   }
   if (params.detector === "unavailable") {
     return "Auto-blur couldn't check this photo. Tap anything you want covered.";
+  }
+  // It did find something, and the runner uncovered it all (owner,
+  // 2026-12-24).
+  if (params.found > 0 && params.detected === 0) {
+    return "Nothing is covered now. Tap the photo or a cell to blur an area.";
   }
   // The detector ran and the runner has not tapped yet, so the line says what
   // they can do here.
@@ -226,27 +265,34 @@ export function cellRegion(
 }
 
 /**
-The index of the runner's own region that is exactly this cell, or -1.
-*/
-function cellIndexIn(
-  regions: readonly BlurRegion[],
+ * Whether a region is this cell's to clear: the runner's own blur of exactly
+ * the cell, or a face whose covered part has its middle in it. By its middle,
+ * so each face belongs to one cell and the keyboard reaches every one.
+ */
+function isOfCell(
+  region: BlurRegion,
   index: number,
   imageWidth: number,
   imageHeight: number,
-): number {
+): boolean {
+  if (region.source === "detected") {
+    const shape = coveredRegion(region, imageWidth, imageHeight);
+    if (shape === undefined) return false;
+    const column = Math.floor(((shape.x + shape.width / 2) * 3) / imageWidth);
+    const row = Math.floor(((shape.y + shape.height / 2) * 3) / imageHeight);
+    return row * 3 + column === index;
+  }
   const cell = cellRegion(index, imageWidth, imageHeight);
-  return regions.findIndex(
-    (region) =>
-      region.source === "tapped" &&
-      region.x === cell.x &&
-      region.y === cell.y &&
-      region.width === cell.width &&
-      region.height === cell.height,
+  return (
+    region.x === cell.x &&
+    region.y === cell.y &&
+    region.width === cell.width &&
+    region.height === cell.height
   );
 }
 
 /**
-Whether the runner has blurred this cell from the keyboard.
+Whether this cell holds a blur that pressing it would clear.
 */
 export function isCellBlurred(
   regions: readonly BlurRegion[],
@@ -254,13 +300,16 @@ export function isCellBlurred(
   imageWidth: number,
   imageHeight: number,
 ): boolean {
-  return cellIndexIn(regions, index, imageWidth, imageHeight) !== -1;
+  return regions.some((region) =>
+    isOfCell(region, index, imageWidth, imageHeight),
+  );
 }
 
 /**
- * The keyboard's tap: blur the whole cell, or — pressed again — undo it.
- * The runner's region, so the summary credits them ("You covered 1
- * area."), exactly as a tap does.
+ * The keyboard's tap: clear what the cell holds, faces included (owner,
+ * 2026-12-23), or blur the whole cell when it holds nothing. The new region
+ * is the runner's, so the summary credits them ("You covered 1 area."),
+ * exactly as a tap does.
  */
 export function afterCell(
   regions: readonly BlurRegion[],
@@ -268,8 +317,10 @@ export function afterCell(
   imageWidth: number,
   imageHeight: number,
 ): BlurRegion[] {
-  const hit = cellIndexIn(regions, index, imageWidth, imageHeight);
-  if (hit !== -1) return regions.filter((_region, at) => at !== hit);
+  const others = regions.filter(
+    (region) => !isOfCell(region, index, imageWidth, imageHeight),
+  );
+  if (others.length < regions.length) return others;
   return [
     ...regions,
     { ...cellRegion(index, imageWidth, imageHeight), source: "tapped" },

@@ -221,6 +221,9 @@ export async function useReadOnSave(
   if (read.status === "done" && read.extracted === null) return "none";
   // The read's first product stays: it is the shared row a later paste of
   // the link fills from.
+  // separate-writes -- a stop between leaves a read that names the product and
+  // is not applied: the save sent again under its key, or the next save of the
+  // link, applies it
   const [named] = await db
     .update(linkReads)
     .set({ productId })

@@ -6,7 +6,7 @@ import { z } from "zod";
  *
  * A POST function's validator refuses a call that carries no input at
  * all, so a write is only ever made by a call that says it is one.
- * `test/architecture/post-functions-take-input.test.ts` holds every POST
+ * `test/architecture/post-functions-take-input.node.test.ts` holds every POST
  * function to having a validator.
  */
 export function noInput() {

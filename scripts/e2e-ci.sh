@@ -9,9 +9,9 @@
 # setup-node, `npm ci`, the Playwright install), and the app runs on a free
 # port, with CI's `localhost:3000` in `.dev.vars` moved to it. Each leg
 # starts from a fresh local D1, as each CI job does. This worktree's own
-# `.wrangler/state`, `.dev.vars` and `.dev.vars.e2e` are set aside and put
-# back afterwards. Recorded demo videos in test-results/ are copied out
-# first, because any Playwright run deletes that folder.
+# `.wrangler/state` and `.dev.vars` are set aside and put back afterwards.
+# Recorded demo videos in test-results/ are copied out first, because any
+# Playwright run deletes that folder.
 #
 # `npm run e2e:ci -- --update-snapshots` is the same run, re-recording each
 # transcript that changed on both legs (#1563). A green one has passed CI's
@@ -89,17 +89,15 @@ put_back() {
   if [ -e "$keep/$2" ] || [ -L "$keep/$2" ]; then mv "$keep/$2" "$1"; fi
 }
 fresh() {
-  rm -rf .wrangler/state .dev.vars .dev.vars.e2e
+  rm -rf .wrangler/state .dev.vars
 }
 restore() {
   put_back .wrangler/state state
   put_back .dev.vars dev.vars
-  put_back .dev.vars.e2e dev.vars.e2e
   rmdir "$keep" 2>/dev/null || echo "e2e:ci: $keep still holds files; check it before deleting it." >&2
 }
 set_aside .wrangler/state state
 set_aside .dev.vars dev.vars
-set_aside .dev.vars.e2e dev.vars.e2e
 trap restore EXIT
 trap 'exit 130' INT TERM
 

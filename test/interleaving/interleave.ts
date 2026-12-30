@@ -40,7 +40,7 @@ export interface Bench<World> {
   readonly stateOf: (world: World) => Promise<string>;
 }
 
-interface Miss {
+export interface Miss {
   /**
   Which write of the first writer's the second ran before, from 1.
   */
@@ -64,11 +64,21 @@ interface Outcome {
 /**
  * A refusal is an answer, not a failure: "This changed since the page
  * loaded." is what a guard says when it works, and a sign-in gate turns
- * away a runner who is signed out, leaving or gone. Any other error is the
- * test's to report.
+ * away a runner who is signed out, leaving or gone. So is a press on a run,
+ * a kit or a garment that has gone. Any other error is the test's to report.
  */
-const REFUSED =
-  /changed since the page loaded\.$|^signed in to an account that is gone$|^Sign in required\.$|^This account is set to be deleted\.$/u;
+const REFUSED = new RegExp(
+  [
+    String.raw`changed since the page loaded\.$`,
+    "^signed in to an account that is gone$",
+    String.raw`^Sign in required\.$`,
+    String.raw`^This account is set to be deleted\.$`,
+    "^(?:run|entry) not found$",
+    "^picker may only use the user's own items$",
+    "^a kit may take only the runner's own pieces still in the closet$",
+  ].join("|"),
+  "u",
+);
 
 export async function didLand(act: () => Promise<unknown>): Promise<boolean> {
   try {
@@ -97,15 +107,15 @@ async function aSecondLater<T>(act: () => Promise<T>): Promise<T> {
 
 /**
  * Runs `act` just before the `nth` write from now, single or batched,
- * reaches D1. `act`'s own statements are let through uncounted. Answers
- * whether there was an `nth` write, and puts the binding back.
+ * reaches D1. `act`'s own statements are let through uncounted. Answers how
+ * many writes were sent, and puts the binding back.
  */
-async function hasGap(
+async function writesSent(
   nth: number,
   act: () => Promise<unknown>,
   during: () => Promise<unknown>,
-  binding: D1Database = env.DIALED_CORE,
-): Promise<boolean> {
+): Promise<number> {
+  const binding = env.DIALED_CORE;
   const prepare = binding.prepare.bind(binding);
   const batch = binding.batch.bind(binding);
   let sent = 0;
@@ -144,7 +154,14 @@ async function hasGap(
     prepared.mockRestore();
     batched.mockRestore();
   }
-  return sent >= nth;
+  return sent;
+}
+
+/**
+How many gaps `during` has: none, and no pair it goes first in is tried.
+*/
+export async function gapsIn(during: () => Promise<unknown>): Promise<number> {
+  return writesSent(0, () => Promise.resolve(), during);
 }
 
 /**
@@ -189,7 +206,7 @@ export async function interleave<World>(
     const refused = new Set<Writer<World>>();
     const reached = new Set<number>();
     const left = await run(async (one, other) => {
-      const isReached = await hasGap(
+      const sent = await writesSent(
         gap,
         async () => {
           if (!(await other())) refused.add(second);
@@ -198,7 +215,7 @@ export async function interleave<World>(
           if (!(await one())) refused.add(first);
         },
       );
-      if (isReached) reached.add(gap);
+      if (sent >= gap) reached.add(gap);
     });
     if (!reached.has(gap)) return { gaps: gap - 1, misses };
     const allowed = [...serial];

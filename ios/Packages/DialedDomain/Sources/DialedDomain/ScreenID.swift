@@ -11,4 +11,6 @@ public enum ScreenID: String, CaseIterable, Sendable {
   case entry
   case call
   case you
+  case pieceDetail
+  case addByLink
 }

@@ -10,6 +10,10 @@ struct SpecimenPage {
     app.windows.firstMatch
   }
 
+  var sheet: XCUIElement {
+    app.descendants(matching: .any)["sheet"].firstMatch
+  }
+
   var texts: [XCUIElement] {
     app.staticTexts.allElementsBoundByIndex
   }
@@ -47,10 +51,7 @@ struct SpecimenPage {
 
   /// Whether typing goes to it, or does before long.
   func takesKeyboard(_ element: XCUIElement) -> Bool {
-    let focused = XCTNSPredicateExpectation(
-      predicate: NSPredicate(format: "hasKeyboardFocus == true"), object: element
-    )
-    return XCTWaiter().wait(for: [focused], timeout: .change) == .completed
+    becomesTrue { NSPredicate(format: "hasKeyboardFocus == true").evaluate(with: element) }
   }
 
   func toggle(_ label: String) -> XCUIElement {
@@ -86,7 +87,7 @@ struct SpecimenPage {
 
   /// Opens one of the sheet specimen's sheets, and waits for its content.
   func open(_ sheet: String) {
-    button(sheet).tap()
+    button(sheet).tapAtRest()
     XCTAssertTrue(app.staticTexts[sheet].waitForExistence(timeout: .change), sheet)
   }
 

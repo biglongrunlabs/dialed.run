@@ -41,10 +41,14 @@ import {
 import {
   garmentCategories,
   garmentCategoryLabels,
+  layerSchema,
+  uiGroupFor,
   uiGroupLabels,
   uiGroups,
+  weightSchema,
 } from "../../src/lib/contracts/garments";
 import {
+  coverageOfVerdicts,
   distanceUnitSchema,
   tempUnitSchema,
 } from "../../src/lib/contracts/profile";
@@ -60,14 +64,23 @@ import {
   thermalOffsetLabel,
   unitToC,
 } from "../../src/lib/contracts/temperature";
+import {
+  garmentFieldSpec,
+  garmentTypesFor,
+} from "../../src/lib/contracts/garment-fields";
+import { genderOfName } from "../../src/lib/contracts/product-genders";
+import { estimateTempRange } from "../../src/lib/contracts/thermal";
 import { verdictScale } from "../../src/lib/contracts/verdicts";
 import {
   clockLabel,
   dayLabel,
+  monthDayLabel,
   proseDayLabel,
   runDayOf,
   runZoneOf,
 } from "../../src/lib/dates";
+import { linkDomainOf } from "../../src/lib/domain";
+import { saidGarmentWords } from "../../src/lib/garment-words";
 import { chipPlaceName, regionsAbbreviatedAs } from "../../src/lib/place-name";
 import { CALL_DAYS } from "../../src/modules/call/ask";
 import type { WordKey } from "../../src/modules/call/evidence/words";
@@ -82,7 +95,18 @@ import {
   runnersWords,
   whenWords,
 } from "../../src/modules/call/screen/words";
-import { garmentTypeLabels } from "../../src/modules/closet/type-labels";
+import {
+  compareMostDialed,
+  tileBadges,
+  type TileBadge,
+} from "../../src/modules/closet/badges";
+import { coverageWords } from "../../src/modules/closet/components/ClosetFilters";
+import { shouldIncludeByTempFilter } from "../../src/modules/closet/filters";
+import type { PerformanceSummary } from "../../src/modules/closet/service";
+import {
+  garmentTypeLabels,
+  kindLabel,
+} from "../../src/modules/closet/type-labels";
 import { SHARE_WORDS } from "../../src/modules/feed/consensus/bar-share";
 import {
   feelsConditions,
@@ -90,16 +114,27 @@ import {
   sameConditionsSaid,
 } from "../../src/modules/feed/consensus/conditions-words";
 import { postedLabel } from "../../src/modules/feed/posted";
+import { photoVectors } from "./photo-vectors";
 import { verdictHue, verdictTextHue } from "../../src/ui/verdict-hue";
+import {
+  type PhraseVectors,
+  WORD_SOURCES,
+  type WordSource,
+} from "./call-word-sources";
 
 type Value = string | number | boolean;
+
+/**
+ * What a vector's field may hold: a value, or a shape made of them.
+ */
+type Field = Value | readonly Field[] | { readonly [name: string]: Field };
 
 /**
  * One call: its inputs by name, and `out`, the answer. An input or an answer
  * that is "nothing" is `undefined` here and left out of the file, which
  * Swift reads as `nil`.
  */
-type Vector = Readonly<Record<string, Value | undefined>>;
+type Vector = Readonly<Record<string, Field | undefined>>;
 
 const TEMP_UNITS = tempUnitSchema().options;
 const DISTANCE_UNITS = distanceUnitSchema().options;
@@ -348,6 +383,7 @@ function days(): Readonly<Record<string, readonly Vector[]>> {
     );
   return {
     dayLabel: inZones(dayLabel),
+    monthDayLabel: inZones(monthDayLabel),
     proseDayLabel: inZones(proseDayLabel),
     clockLabel: inZones(clockLabel),
     runZoneOf: RUN_ZONES.map(({ observed, runner }) => ({
@@ -391,6 +427,208 @@ function verdicts(): Readonly<Record<string, readonly Vector[]>> {
 }
 
 /**
+ * A garment's drawn words, and as they are said where that differs.
+ */
+function wordForms(shown: string): Forms {
+  return { shown, said: saidGarmentWords(shown) ?? shown };
+}
+
+/**
+ * Links a piece may hold: the ones that name a site, in each way a host is
+ * written, and the ones that name none.
+ */
+const LINKS = [
+  "https://janji.com/rover",
+  "https://www.Janji.com/rover?size=m#top",
+  "https://shop.example.com.",
+  "HTTPS://www.example.com",
+  "https://www.dialed.run/k/1",
+  "https://dialed.run",
+  "https://notdialed.run/rover",
+  ...["http", "ftp"].map((scheme) => `${scheme}://janji.com/rover`),
+  "janji.com/rover",
+  "",
+];
+
+/**
+ * Names that say a cut and names that only seem to, with the marks and
+ * spaces a page's title has.
+ */
+const NAMES = [
+  "Men's Rover Tee",
+  "Women\u{2019}s Day Tee",
+  "mens rover",
+  "LADIES Rover",
+  "Kids' Tee",
+  "Youth - Rover",
+  "Men's | Rover Tee",
+  "Rover Tee | Men's",
+  "Rover Tee - Women's",
+  "Rover Tee \u{2013} Unisex",
+  "Rover Tee \u{2014} Junior",
+  "Rover Tee Men's",
+  "Rover for Women",
+  "Mensa Tee",
+  "Rover-Men's",
+  "Men's",
+  "Men's | ",
+  "| Men's",
+  "Men's !",
+  "Men's | Women's",
+  "Women's Rover | Men's",
+  "  W's   Rover ",
+  "Rover Tee",
+  "",
+];
+
+/**
+ * Each category's types, attributes and groups, and the range every
+ * answer the form can hold is estimated to work at.
+ */
+function garments(): Readonly<Record<string, readonly Vector[]>> {
+  const layers = [undefined, ...layerSchema.options];
+  return {
+    categories: garmentCategories.map((category) => ({
+      category,
+      types: garmentTypesFor(category),
+      attributes: [...(garmentFieldSpec.get(category) ?? [])],
+      group: uiGroupFor(category, undefined),
+      outerGroup: uiGroupFor(category, "outer"),
+    })),
+    estimates: garmentCategories.flatMap((category) =>
+      layers.flatMap((layer) =>
+        [undefined, ...weightSchema.options].flatMap((weight) =>
+          [false, true].map((windResistant) => ({
+            category,
+            layer,
+            weight,
+            windResistant,
+            ...estimateTempRange({ category, layer, weight, windResistant }),
+          })),
+        ),
+      ),
+    ),
+    genders: NAMES.map((name) => ({ name, out: genderOfName(name).gender })),
+  };
+}
+
+/**
+ * What a runner may ask for against each range: both ends, one, none, and one
+ * that only touches it.
+ */
+const ASKED = [
+  { fromC: undefined, toC: undefined },
+  { fromC: 7.8, toC: undefined },
+  { fromC: 7.9, toC: undefined },
+  { fromC: undefined, toC: 3.3 },
+  { fromC: undefined, toC: 3.2 },
+  { fromC: 0, toC: 5 },
+  { fromC: 15, toC: 20 },
+];
+
+/**
+ * Pieces in the order they were added, on both sides of the five runs a share
+ * is read from, with a tie, one never judged and two retired.
+ */
+const JUDGED = [
+  { id: "1", retired: true, judged: 9, dialed: 9 },
+  { id: "2", retired: false, judged: 0, dialed: 0 },
+  { id: "3", retired: false, judged: 1, dialed: 1 },
+  { id: "4", retired: false, judged: 10, dialed: 9 },
+  { id: "5", retired: false, judged: 5, dialed: 1 },
+  { id: "6", retired: false, judged: 4, dialed: 4 },
+  { id: "7", retired: false, judged: 20, dialed: 18 },
+  { id: "8", retired: false, judged: 10, dialed: 9 },
+  { id: "9", retired: true, judged: 0, dialed: 0 },
+];
+
+type Judged = Readonly<{
+  id: string;
+  retired: boolean;
+  judged: number;
+  dialed: number;
+  warm?: number;
+  cold?: number;
+}>;
+
+function summaryOf(row: Judged): PerformanceSummary {
+  return {
+    runCount: row.judged,
+    verdictCount: row.judged,
+    dialedCount: row.dialed,
+    warmCount: row.warm ?? 0,
+    coldCount: row.cold ?? 0,
+    lastWornAt: undefined,
+    mileageM: 0,
+  };
+}
+
+function mostDialed(): readonly Vector[] {
+  return JUDGED.toSorted(
+    (a, b) =>
+      Number(a.retired) - Number(b.retired) ||
+      compareMostDialed(summaryOf(a), summaryOf(b)),
+  );
+}
+
+/**
+ * Pieces in view together, on both sides of each of the badges' limits.
+ */
+const IN_VIEW: Readonly<Record<string, readonly Judged[]>> = {
+  "one leads": [
+    { id: "1", retired: false, judged: 5, dialed: 4 },
+    { id: "2", retired: false, judged: 4, dialed: 4 },
+    { id: "3", retired: true, judged: 9, dialed: 9 },
+    { id: "4", retired: false, judged: 9, dialed: 6 },
+  ],
+  "a tie": [
+    { id: "1", retired: false, judged: 5, dialed: 4 },
+    { id: "2", retired: false, judged: 10, dialed: 8 },
+    { id: "3", retired: false, judged: 9, dialed: 6 },
+  ],
+  "off one way": [
+    { id: "1", retired: false, judged: 8, dialed: 2, warm: 3, cold: 3 },
+    { id: "2", retired: false, judged: 5, dialed: 1, warm: 2, cold: 2 },
+    { id: "3", retired: false, judged: 5, dialed: 0, warm: 0, cold: 5 },
+    { id: "4", retired: false, judged: 7, dialed: 2, warm: 5, cold: 0 },
+    { id: "5", retired: false, judged: 4, dialed: 0, warm: 4, cold: 0 },
+    { id: "6", retired: true, judged: 9, dialed: 0, warm: 9, cold: 0 },
+  ],
+  "the best asks to be retired": [
+    { id: "1", retired: false, judged: 8, dialed: 2, warm: 6, cold: 0 },
+    { id: "2", retired: false, judged: 5, dialed: 0, warm: 1, cold: 1 },
+  ],
+  "never dialed": [{ id: "1", retired: false, judged: 5, dialed: 0 }],
+};
+
+const BADGE_WORDS = {
+  mostDialed: "Most dialed",
+  retire: "Retire?",
+} as const satisfies Record<TileBadge, string>;
+
+function badges(): readonly Vector[] {
+  return Object.entries(IN_VIEW).flatMap(([view, pieces]) => {
+    const worn = tileBadges(
+      pieces.map((row) => ({
+        id: row.id,
+        retired: row.retired,
+        summary: summaryOf(row),
+      })),
+    );
+    return pieces.map((row) => {
+      const badge = worn.get(row.id);
+      return {
+        view,
+        ...row,
+        warm: row.warm ?? 0,
+        cold: row.cold ?? 0,
+        out: badge === undefined ? undefined : BADGE_WORDS[badge],
+      };
+    });
+  });
+}
+
+/**
  * The closet's words and its order.
  */
 function closet(): Readonly<Record<string, readonly Vector[]>> {
@@ -404,41 +642,62 @@ function closet(): Readonly<Record<string, readonly Vector[]>> {
       out: garmentCategoryLabels[category],
     })),
     groups: uiGroups.map((group) => ({ group })),
+    kinds: garmentCategories.flatMap((category) =>
+      [undefined, ...garmentTypesFor(category)].map((type) => ({
+        category,
+        type,
+        ...wordForms(kindLabel(category, type)),
+      })),
+    ),
+    saidWords: ['5" shorts', '10" L/S', "Rain jacket"].map((shown) => ({
+      ...wordForms(shown),
+    })),
+    linkDomains: LINKS.map((link) => ({ link, out: linkDomainOf(link) })),
+    coverage: [0, 1, 2, 3, 4, 17].map((judged) => ({
+      judged,
+      out: coverageWords[coverageOfVerdicts(judged)],
+    })),
+    overlaps: WORKS_AT.flatMap((range) =>
+      ASKED.map((asked) => ({
+        ...range,
+        ...asked,
+        out: shouldIncludeByTempFilter(
+          range.lowC === undefined && range.highC === undefined
+            ? undefined
+            : range,
+          { minTempC: asked.fromC, maxTempC: asked.toC },
+        ),
+      })),
+    ),
+    mostDialed: mostDialed(),
+    badges: badges(),
   };
 }
 
+function isWordKey(key: string): key is WordKey {
+  return Object.hasOwn(words, key);
+}
+
 /**
- * The Call's words the app holds itself, by their key in the evidence table.
- * The rest of a Call is sentences the API sends. `logRun` is the shell's word,
- * and `pick` has no use where the time picker is the system's. `noPlaceBody`
- * needs to know the runner has no place, which `GET /v1/call` does not say.
+ * The words the app holds whole.
  */
-const CALL_WORDS = [
-  "noForecast",
-  "noForecastBody",
-  "whyNot",
-  "noneCounted",
-  "whyNotOne",
-  "whyNotMany",
-  "coverage",
-  "noneYet",
-  "runnersTitle",
-  "title",
-  "effort",
-  "sheetTitle",
-  "day",
-  "time",
-  "now",
-  "usual",
-  "otherTime",
-  "todayOnly",
-  "showHour",
-] as const satisfies readonly WordKey[];
+const CALL_WORDS = Object.entries<WordSource>(WORD_SOURCES)
+  .filter(([, source]) => source.from === "app" && source.heldIn === "words")
+  .map(([key]) => key)
+  .filter((key) => isWordKey(key));
+
+type CallVectors =
+  | PhraseVectors
+  | "clockWords"
+  | "effortWords"
+  | "pillWords"
+  | "whenWords"
+  | "words";
 
 /**
  * What the Call's screen words for itself.
  */
-function call(): Readonly<Record<string, readonly Vector[]>> {
+function call(): Readonly<Record<CallVectors, readonly Vector[]>> {
   const times = ["00:00", "04:00", "06:15", "11:45", "12:00", "13:05", "22:00"];
   const inUtc = [false, true];
   return {
@@ -624,7 +883,9 @@ export function goldenFiles(): ReadonlyMap<string, string> {
     conditions,
     days,
     feed,
+    garments,
     measures,
+    photo: photoVectors,
     temperature,
     verdicts,
   };

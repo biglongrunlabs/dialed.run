@@ -1,7 +1,8 @@
 import { writeFileSync } from "node:fs";
 
-import { test as base, wrapActions } from "./a11y";
+import { wrapActions } from "./a11y";
 import type { A11y } from "./a11y";
+import { test as base } from "./slow-network";
 
 import { forSpeech, paceOf, recordAt as recordAtWhen } from "./caption";
 import type { Cue, Frame, Pace } from "./caption";
@@ -117,16 +118,7 @@ export async function typeSlowly(field: Locator, text: string): Promise<void> {
   await field.pressSequentially(text, { delay: 70 });
 }
 
-/**
- * Layout stamps `html[data-hydrated]` once React attaches; driving
- * controlled inputs before that races hydration's state reset. Shared by
- * every journey spec — one wait, not one copy per journey.
- */
-export async function hydrated(page: Page): Promise<void> {
-  await page
-    .locator('html[data-hydrated="true"]')
-    .waitFor({ state: "attached" });
-}
+export { hydrated } from "./hydrated";
 
 const paced = base.extend({
   page: async ({ page }, use, testInfo) => {

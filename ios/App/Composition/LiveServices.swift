@@ -2,6 +2,8 @@ import DialedAPI
 import DialedDebugHooks
 import DialedDomain
 import DialedMedia
+import DialedOutbox
+import DialedPlatform
 import Foundation
 
 /// The server's part, over the real API: what each screen asks for, as one
@@ -61,15 +63,42 @@ struct LiveServices: AppServices {
     try await client.units()
   }
 
+  func piece(_ id: String) async throws -> PieceDetail {
+    try await client.piece(id)
+  }
+
+  func startLinkRead(_ link: String) async throws -> LinkRead {
+    try await client.startLinkRead(link)
+  }
+
+  func linkRead(_ id: String) async throws -> LinkRead {
+    try await client.linkRead(id)
+  }
+
+  func addPiece(_ piece: NewPiece, key: String) async throws -> String {
+    try await client.addPiece(piece, key: key)
+  }
+
   func call(_ ask: CallAsk) async throws -> CallAnswer {
     try await client.call(ask)
+  }
+
+  func send(_ photo: BlurredPhoto, to target: PhotoTarget, key: String) async throws {
+    switch target {
+    case let .piece(id): try await client.addPhoto(photo, toPiece: id, key: key)
+    case let .kit(id): try await client.addPhoto(photo, toKit: id, key: key)
+    }
+  }
+
+  func removePhoto(ofPiece id: String, version: String) async throws {
+    try await client.removePhoto(ofPiece: id, version: version)
   }
 
   func bytes(of address: PhotoAddress) async throws -> Data {
     switch address {
     case let .piece(id, size, version):
       try await client.closetPhoto(
-        of: id, PhotoSize(rawValue: size.rawValue) ?? .card, version: version
+        of: id, DialedAPI.PhotoSize(rawValue: size.rawValue) ?? .card, version: version
       )
     case let .kit(id, photo): try await client.kitPhoto(photo, of: id)
     }

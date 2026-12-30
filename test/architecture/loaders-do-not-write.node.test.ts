@@ -10,7 +10,7 @@
  *
  * A loader is followed: into a function the route names instead of writing
  * one, into the module that function comes from, and into whatever it is
- * handed (`garmentLoader(requireSession, …, bellStateFn)`). It stops at a
+ * handed (`garmentLoader(…, bellStateFn)`). It stops at a
  * server function, whose method is the answer. It does not follow a
  * parameter, or a name taken by `import(…)`.
  *
