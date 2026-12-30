@@ -32,6 +32,13 @@ it had no weather. The upload's own card (A1) is unchanged.
 `runs` keeps its own catch rather than `conditionsOrNone`: that one answers "none"
 for a failed read, and `runs` may not import `feed`.
 
+**"What did you wear?" (#2498).** The page takes the run summary, so it loads
+too. Its suggestion line and the status region say "Conditions didn't load, so
+no suggestion." while `isWeatherUnread` is set and the page has no conditions of
+its own (wording: the owner, 2026-12-29). The page reads the conditions apart
+from the summary, so when that read worked, they are used. A run with no weather
+keeps "No weather on this run, so no suggestion."
+
 ## Contract touches
 
 - Schema changes needed: **none**
@@ -45,7 +52,9 @@ for a failed read, and `runs` may not import `feed`.
   statement throwing, and the cut month's count.
 - worker, `test/api/run.test.ts`: `/v1` still fails.
 - ui: the page's new row, with and without a place, and the list's row.
+- ui, `attach-kit.dom.test.tsx`: the line and the status region, for a run whose
+  weather wasn't read, one that has none, and one whose own read worked.
 
 ## Issues
 
-- Closes: #1582, with design 499.
+- Closes: #1582, with design 499, and #2498.
