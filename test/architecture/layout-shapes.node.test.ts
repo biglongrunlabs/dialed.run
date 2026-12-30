@@ -8,7 +8,7 @@
  * 1. **A target in a line of text.** `target` is 44 tall, so a control with
  *    no box of its own makes its line that tall. It gives the height back:
  *    `-my-3 py-3` (R55·180). A link in a sentence can take
- *    `data-target="inline"` instead (`targets-and-focus.test.ts`). A line
+ *    `data-target="inline"` instead (`targets-and-focus.node.test.ts`). A line
  *    is an element with words of its own beside the control, or a row set
  *    on a baseline. Opt-out: `line-target`.
  * 2. **A state nothing draws.** What `aria-current`, `aria-selected` or
