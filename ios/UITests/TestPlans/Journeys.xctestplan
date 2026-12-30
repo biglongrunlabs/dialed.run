@@ -29,8 +29,10 @@
         "FeedScreenTests",
         "FinishFirstScreenTests",
         "FormSpecimenTests",
+        "HarnessPlaceTests",
         "HarnessRuleTests",
         "HarnessScreenTests",
+        "HarnessWaitTests",
         "IconSpecimenTests",
         "MotionSpecimenTests",
         "PhotoSpecimenTests",
@@ -41,6 +43,7 @@
         "ProbeTests",
         "SheetSpecimenTests",
         "ShellSpecimenTests",
+        "SidewaysRowTests",
         "SignInScreenTests",
         "TabsScreenTests",
         "TypeSpecimenTests"

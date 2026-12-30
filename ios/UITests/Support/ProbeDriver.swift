@@ -53,10 +53,10 @@ struct ProbeDriver {
         throw NotFound(what: "screen \(screen)")
       }
     case let .tap(id):
-      try control(id).tap()
+      try control(id).tapAtRest()
     case let .type(id, text):
       let field = try control(id)
-      field.tap()
+      field.tapAtRest()
       field.typeText(text)
     case let .scroll(direction):
       try scroll(direction)

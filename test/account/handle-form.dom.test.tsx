@@ -396,7 +396,12 @@ describe("the press (#1408)", () => {
   it("sends a new key once the handle is edited after a failure", async () => {
     const { claim, user } = renderSettings();
     await save(user, "bravo");
-    await screen.findByRole("button", { name: "Try again" });
+    const again = await screen.findByRole("button", { name: "Try again" });
+    // The form moves focus here a moment after the button shows: typing
+    // begun before then ends on the button (#2320).
+    await waitFor(() => {
+      expect(again).toHaveFocus();
+    });
     await save(user, "brava");
     await waitFor(() => {
       expect(claim).toHaveBeenCalledTimes(2);

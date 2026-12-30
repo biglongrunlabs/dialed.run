@@ -52,6 +52,24 @@ final class HarnessScreenTests: XCTestCase {
     XCTAssertEqual(found.tooSmall.map(\.line), ["button, x"])
   }
 
+  /// A row that scrolls is looked along, and passes. The same row cut off
+  /// still fails.
+  @MainActor
+  func testARowIsClearedOnlyByScrollingIt() throws {
+    let names = (1 ... 6).map { "Tile \($0)" }
+    let scrolls = try reading(of: "sideways-row", isLargest: true)
+    XCTAssertEqual(scrolls.pastTheEdge.map(\.element.label), [])
+    XCTAssertEqual(scrolls.neverReached, [])
+    let cleared = Set(scrolls.clearedSideways.map(\.label))
+    XCTAssertTrue(cleared.isSuperset(of: names.dropFirst(2)), "\(cleared)")
+
+    let cutOff = try reading(of: "cut-off-row", isLargest: true)
+    let past = Set(cutOff.pastTheEdge.map(\.element.label))
+    XCTAssertTrue(past.isSuperset(of: names.dropFirst(2)), "\(past)")
+    XCTAssertEqual(cutOff.clearedSideways, [])
+    XCTAssertFalse(cutOff.neverReached.isEmpty)
+  }
+
   /// Held elsewhere: the label by the icon button's own argument, the traits by
   /// the design system's rules (TEST-04, TEST-06). A finding here means the
   /// harness now sees one, and the table should say so.
@@ -89,10 +107,12 @@ final class HarnessScreenTests: XCTestCase {
   }
 
   @MainActor
-  private func reading(of defect: String, larger: [LargerText] = []) throws -> ScreenReading {
+  private func reading(
+    of defect: String, isLargest: Bool = RunOptions.current.isLargest, larger: [LargerText] = []
+  ) throws -> ScreenReading {
     let app = launched(defect, size: nil)
     let reading = try ScreenReading.of(
-      app, screen: "harness", isLargest: RunOptions.current.isLargest, larger: larger
+      app, screen: "harness", isLargest: isLargest, larger: larger
     )
     app.terminate()
     return reading

@@ -5,8 +5,7 @@ import type { RenameNotice } from "../username";
 
 /*
  * Apart from `HandleForm.tsx` because Settings › Username renders the form
- * under its own h1, and `one-h1-per-route` counts headings file by file
- * along the imports. So O0's two heads are one heading whose words change.
+ * under its own h1. O0's two heads are one heading whose words change.
  */
 
 /**

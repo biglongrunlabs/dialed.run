@@ -13,7 +13,7 @@ final class AddByLinkScreenTests: XCTestCase {
     expect(page.heading("Already in your closet, Tops"), "the pieces like it")
     keepScreenshot(of: page.app, "add by link, filled")
     checkScreen(page.app, .addByLink, state: "add-by-link-filled")
-    page.button("Add to closet").tap()
+    page.button("Add to closet").tapAtRest()
     XCTAssertTrue(page.screen("addByLink").waitForNonExistence(timeout: .change), "it closes")
   }
 
@@ -35,7 +35,7 @@ final class AddByLinkScreenTests: XCTestCase {
     )
     keepScreenshot(of: page.app, "add by link, missed")
     checkScreen(page.app, .addByLink, state: "add-by-link-missed")
-    page.button("Add to closet").tap()
+    page.button("Add to closet").tapAtRest()
     expect(page.text(containing: "Give it a name."), "the field to fix")
   }
 
@@ -74,14 +74,14 @@ final class AddByLinkScreenTests: XCTestCase {
     ] {
       page.bringToTheMiddle(page.button(label))
       page.scrollALittle()
-      page.button(label).tap()
+      page.button(label).tapAtRest()
       expect(page.button(picked), "\(label): its menu, open")
-      page.button(picked).tap()
+      page.button(picked).tapAtRest()
     }
     for label in ["Model / name, From link", "Brand, From link", "Product link, optional"] {
       page.bringToTheMiddle(page.field(label))
       page.scrollALittle()
-      page.field(label).tap()
+      page.field(label).tapAtRest()
       XCTAssertTrue(page.takesKeyboard(page.field(label)), "\(label): typing goes to it")
       XCTAssertTrue(page.putTheKeyboardAway(), "\(label): the keyboard, put away")
     }
@@ -119,30 +119,30 @@ final class AddByLinkScreenTests: XCTestCase {
   @MainActor
   func testCloseAsksOnceSomethingIsTyped() {
     let page = open(in: "closetFull")
-    page.button("Close").tap()
+    page.button("Close").tapAtRest()
     XCTAssertTrue(page.screen("addByLink").waitForNonExistence(timeout: .change), "nothing to lose")
-    page.button("Add a piece").tap()
-    page.field("Paste a product link").tap()
+    page.button("Add a piece").tapAtRest()
+    page.field("Paste a product link").tapAtRest()
     page.app.typeText("janji.com")
-    page.button("Close").tap()
-    page.button("Keep editing").tap()
+    page.button("Close").tapAtRest()
+    page.button("Keep editing").tapAtRest()
     XCTAssertEqual(page.field("Paste a product link").value as? String, "janji.com")
-    page.button("Close").tap()
-    page.button("Discard").tap()
+    page.button("Close").tapAtRest()
+    page.button("Discard").tapAtRest()
     XCTAssertTrue(page.screen("addByLink").waitForNonExistence(timeout: .change), "it closes")
   }
 
   @MainActor
   func testASessionThatEndsAsksForLogInOverTheFormAndAddsThePiece() {
     let page = paste(in: "linkSessionEnds")
-    page.button("Add to closet").tap()
+    page.button("Add to closet").tapAtRest()
     expect(page.screen("logInAgain"), "log in, over the form")
     expect(page.text(containing: "Your changes are still here."), "nothing is lost")
     XCTAssertEqual(page.field("Email").value as? String, "dana@example.com")
     keepScreenshot(of: page.app, "add by link, signed out")
-    page.secureField("Password").tap()
+    page.secureField("Password").tapAtRest()
     page.app.typeText("password")
-    page.button("Log in").tap()
+    page.button("Log in").tapAtRest()
     page.refuseTheOfferToSave()
     XCTAssertTrue(page.screen("addByLink").waitForNonExistence(timeout: .change), "it is added")
     expect(page.screen("closet"), "the closet")
@@ -151,29 +151,29 @@ final class AddByLinkScreenTests: XCTestCase {
   @MainActor
   func testSigningOutInsteadLeavesTheForm() {
     let page = paste(in: "linkSessionEnds")
-    page.button("Add to closet").tap()
+    page.button("Add to closet").tapAtRest()
     expect(page.screen("logInAgain"), "log in, over the form")
     XCTAssertTrue(page.reach(page.button("Sign out")), "the way out")
-    page.button("Sign out").tap()
+    page.button("Sign out").tapAtRest()
     expect(page.text(containing: "Your changes will be lost."), "what it costs")
     keepScreenshot(of: page.app, "add by link, sign out?")
-    page.answer("Sign out").tap()
+    page.answer("Sign out").tapAtRest()
     expect(page.screen("logIn"), "log in")
-    XCTAssertFalse(page.screen("addByLink").exists)
+    XCTAssertTrue(page.screen("addByLink").waitForNonExistence(timeout: .session), "the form, gone")
   }
 
   @MainActor
   func testNewTermsCoverTheFormAndGiveItBack() {
     // Nothing answers there.
     let page = paste(in: "linkNewTerms", website: "http://localhost:9")
-    page.button("Add to closet").tap()
+    page.button("Add to closet").tapAtRest()
     expect(page.heading("Our terms changed"), "the terms, over the form")
     keepScreenshot(of: page.app, "add by link, new terms")
-    page.button("Read the terms, opens the web").tap()
+    page.button("Read the terms, opens the web").tapAtRest()
     page.closeTheWebsite(until: page.heading("Our terms changed"))
     expect(page.button("Add to closet"), "the form is back")
     XCTAssertEqual(page.field("Model / name, From link").value as? String, "Rover Half-zip")
-    page.button("Add to closet").tap()
+    page.button("Add to closet").tapAtRest()
     XCTAssertTrue(page.screen("addByLink").waitForNonExistence(timeout: .change), "it is added")
   }
 
@@ -191,7 +191,7 @@ final class AddByLinkScreenTests: XCTestCase {
     size: String? = nil, website: String? = nil
   ) -> AppPage {
     let page = launchStubbed(scenario, on: "closet", theme, size: size, website: website)
-    page.button("Add a piece").tap()
+    page.button("Add a piece").tapAtRest()
     expect(page.screen("addByLink"), "add by link")
     return page
   }
@@ -202,9 +202,9 @@ final class AddByLinkScreenTests: XCTestCase {
     size: String? = nil, opensTheForm: Bool = true, website: String? = nil
   ) -> AppPage {
     let page = open(in: scenario, theme, size: size, website: website)
-    page.field("Paste a product link").tap()
+    page.field("Paste a product link").tapAtRest()
     page.app.typeText(link)
-    page.button("Continue").tap()
+    page.button("Continue").tapAtRest()
     if opensTheForm {
       expect(page.button("Add to closet"), "the form")
     }

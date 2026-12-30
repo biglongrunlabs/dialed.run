@@ -480,6 +480,20 @@ describe.each(["a11y-review.yml", "dependabot-pr.yml"])(
   },
 );
 
+describe("the transcript review (#1931)", () => {
+  const source = workflowNamed("a11y-review.yml");
+
+  it("reads every folder that starts it, the iOS app's too, so no run passes by saying nothing", () => {
+    const watched = Array.from(
+      source.matchAll(/^ {6}- "([^"]+)\/\*\*"$/gmu),
+      ([, folder]) => folder,
+    );
+    const read = /git diff .*"\$BASE"\.\.\.HEAD -- (.+?) >/u.exec(source)?.[1];
+    expect(watched).toEqual(["e2e/transcripts", "ios/UITests/Transcripts"]);
+    expect(read?.split(" ")).toEqual(watched);
+  });
+});
+
 describe("the Mutation matrix", () => {
   const scopes = codeOf(jobIn(workflowNamed("mutation.yml"), "scopes"));
   const mutate = codeOf(jobIn(workflowNamed("mutation.yml"), "mutate"));

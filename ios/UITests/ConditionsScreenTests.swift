@@ -34,7 +34,7 @@ final class ConditionsScreenTests: XCTestCase {
     keepScreenshot(of: page.app, "conditions, too few")
     let call = page.button("Open the Call")
     scroll(page, to: call)
-    call.tap()
+    call.tapAtRest()
     expect(page.screen("call"), "the Call")
   }
 
@@ -45,7 +45,7 @@ final class ConditionsScreenTests: XCTestCase {
     let set = page.button("Set your city, opens the web")
     expect(set, "Set your city")
     keepScreenshot(of: page.app, "conditions, no city")
-    set.tap()
+    set.tapAtRest()
     XCTAssertTrue(set.wait(for: \.isHittable, toEqual: false, timeout: .change), "a page over the feed")
   }
 
