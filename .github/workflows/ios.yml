@@ -119,10 +119,24 @@ jobs:
       - name: The logic packages' tests, on main
         if: github.event_name == 'push'
         run: ios/scripts/test-logic
+      # The built generator, about 5 MB, so the next step downloads and builds
+      # nothing (#2508). Only main saves it, and every pull request can read it.
+      - name: The client generator main built
+        id: generator
+        uses: actions/cache/restore@v6.1.0
+        with:
+          path: ios/.derived/generator-kept
+          key: ios-client-generator-${{ hashFiles('ios/Tools/OpenAPIGenerator/Package.swift', 'ios/Tools/OpenAPIGenerator/Package.resolved', 'ios/toolchain.env') }}
       # REPO-09: the committed client is what the generator makes of
-      # openapi/v1.json. It builds the generator first.
+      # openapi/v1.json. It builds the generator first when none was kept.
       - name: The API client matches its contract
         run: ios/scripts/regenerate-client --check
+      - name: Keep the client generator
+        if: github.event_name == 'push' && steps.generator.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6.1.0
+        with:
+          path: ios/.derived/generator-kept
+          key: ${{ steps.generator.outputs.cache-primary-key }}
       - name: The entitlement check's own test
         run: ios/scripts/test-check-entitlements
 
