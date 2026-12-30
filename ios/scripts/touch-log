@@ -23,7 +23,7 @@ keep)
   [ "$#" -eq 2 ] || usage
   # `exec`, so that stopping this stops the stream.
   exec xcrun simctl spawn "$1" log stream --style ndjson --level debug --predicate \
-    'process == "backboardd" AND category == "TouchEvents" AND (eventMessage BEGINSWITH "digitizer attached" OR eventMessage CONTAINS "unknown digitizer" OR eventMessage CONTAINS "from unsupported service" OR eventMessage ENDSWITH "skipping event")' \
+    'process == "backboardd" AND category == "TouchEvents" AND (eventMessage BEGINSWITH "digitizer attached" OR eventMessage BEGINSWITH "digitizer detached" OR eventMessage CONTAINS "unknown digitizer" OR eventMessage CONTAINS "from unsupported service" OR eventMessage ENDSWITH "skipping event")' \
     >"$2"
   ;;
 name) ;;

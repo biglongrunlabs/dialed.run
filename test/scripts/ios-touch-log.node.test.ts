@@ -12,6 +12,7 @@ import { describe, expect, it } from "vitest";
 
 import { newMachine } from "./ios-machine";
 
+const WORKFLOW = ".github/workflows/ios.yml";
 /**
 When the tap and the swipe were lost, in seconds since 1970.
 */
@@ -142,5 +143,20 @@ describe("naming the touches the simulator lost", () => {
     writeFileSync(file, "");
     expect(name(file, machine.directory).status).toBe(3);
     expect(name(file).status).toBe(3);
+  });
+});
+
+describe("the iOS workflow", () => {
+  it("keeps the log from before the first test, and reads it before the simulator goes", () => {
+    const workflow = readFileSync(WORKFLOW, "utf8");
+    const places = [
+      "simctl bootstatus",
+      "touch-log keep",
+      "xcodebuild test-without-building",
+      "touch-log name",
+      "simctl delete",
+    ].map((call) => workflow.indexOf(call));
+    expect(places).not.toContain(-1);
+    expect(places).toStrictEqual(places.toSorted((a, b) => a - b));
   });
 });

@@ -202,6 +202,13 @@ jobs:
           sleep 2
           xcrun simctl ui "$udid" appearance light
           sleep 2
+          # The simulator sometimes loses a touch, and the app never gets it
+          # (design 522). Its own log says so, and the tests can read it.
+          touches="$PWD/ios/.derived/results/touches.ndjson"
+          mkdir -p "$(dirname "$touches")"
+          ios/scripts/touch-log keep "$udid" "$touches" &
+          keeper=$!
+          export TEST_RUNNER_DIALED_TOUCH_LOG="$touches"
           status=0
           plans=(Screens)
           [ "$PART" != 1 ] || plans=(Hosted Screens)
@@ -219,6 +226,10 @@ jobs:
               -resultBundlePath "ios/.derived/results/$plan.xcresult" "${only[@]}" \
               | xcbeautify --quiet || status=1
           done
+          kill "$keeper" || echo "::warning::The record of the simulator's touches stopped early."
+          ios/scripts/touch-log name "$touches" ios/.derived/results/*.xcresult >"$RUNNER_TEMP/touches.txt" \
+            || echo "::warning::The simulator's lost touches could not be counted."
+          tee -a "$GITHUB_STEP_SUMMARY" <"$RUNNER_TEMP/touches.txt"
           xcrun simctl delete "$udid"
           exit "$status"
       # macOS writes a report when the app under test dies, or when it runs out
