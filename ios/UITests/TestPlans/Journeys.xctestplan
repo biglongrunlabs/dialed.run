@@ -29,6 +29,7 @@
         "FeedScreenTests",
         "FinishFirstScreenTests",
         "FormSpecimenTests",
+        "HarnessPlaceTests",
         "HarnessRuleTests",
         "HarnessScreenTests",
         "IconSpecimenTests",
