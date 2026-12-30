@@ -1,5 +1,7 @@
 # Design: 259 affected mutation shards
 
+> **Amended by design 478**, which has the rule as it is now.
+
 ## Problem
 
 On a PR, the Mutation workflow is about 95% of CI runner time. Every PR that

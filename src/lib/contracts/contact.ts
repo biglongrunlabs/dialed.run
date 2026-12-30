@@ -3,7 +3,7 @@
  *
  * Isomorphic so the email module (server) and a component that shows an
  * address (client) both read it here, rather than each holding a copy
- * that drifts. `test/architecture/contact-addresses.test.ts` fails on a
+ * that drifts. `test/architecture/contact-addresses.node.test.ts` fails on a
  * literal anywhere else in `src/`.
  *
  * Both are delivered to one mailbox a person reads (D-210).

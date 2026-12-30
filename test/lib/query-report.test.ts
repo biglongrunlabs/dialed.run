@@ -4,6 +4,7 @@ import { COUNT_MAX } from "../../src/lib/sized";
 import type { QueryBaseline, QueryLine } from "../../src/lib/query-report";
 import {
   compareWithBaseline,
+  FEW_REQUESTS,
   formatQueryHeader,
   parseQueryHeader,
   parseQueryBaseline,
@@ -350,6 +351,7 @@ describe("compareWithBaseline", () => {
           measure: "statements",
           was: spread(2, 3),
           now: spread(3, 3),
+          requests: { was: 1, now: 1 },
           isPastNoise: true,
         },
         {
@@ -357,6 +359,7 @@ describe("compareWithBaseline", () => {
           measure: "statements",
           was: spread(2, 3),
           now: spread(2, 4),
+          requests: { was: 1, now: 1 },
           isPastNoise: false,
         },
         {
@@ -364,6 +367,7 @@ describe("compareWithBaseline", () => {
           measure: "roundTrips",
           was: spread(1, 1),
           now: spread(2, 1),
+          requests: { was: 1, now: 1 },
           isPastNoise: true,
         },
       ],
@@ -393,6 +397,81 @@ describe("compareWithBaseline", () => {
       added: ["/a"],
       gone: [],
     });
+  });
+});
+
+/**
+A run that asked for `/a` once for each count of statements given.
+*/
+const visits = (...statements: number[]) =>
+  summarize(statements.map((count) => line("/a", count, 0, 1)));
+
+/**
+The same, for each count of round trips given.
+*/
+const trips = (...counts: number[]) =>
+  summarize(counts.map((count) => line("/a", 1, 0, count)));
+
+const problems = (was: QueryBaseline, now: QueryBaseline) =>
+  queryGateProblems(compareWithBaseline(now, was));
+
+/**
+#2525: one more visit is not a dearer visit.
+*/
+describe("a route with few requests, asked for once more or once less", () => {
+  it("passes one more visit of the dearer kind", () => {
+    const diff = compareWithBaseline(visits(0, 4, 4), visits(0, 4));
+    expect(diff.rose).toEqual([
+      {
+        route: "/a",
+        measure: "statements",
+        was: spread(0, 4),
+        now: spread(4, 4),
+        requests: { was: 2, now: 3 },
+        isPastNoise: false,
+      },
+    ]);
+    expect(queryGateProblems(diff)).toEqual([]);
+  });
+
+  it("passes one fewer visit of the cheaper kind", () => {
+    expect(problems(visits(0, 0, 4, 4), visits(0, 4, 4))).toEqual([]);
+  });
+
+  it("gives round trips the same slack", () => {
+    expect(problems(trips(0, 4), trips(0, 4, 4))).toEqual([]);
+    expect(problems(trips(0, 4), trips(4, 4))).toEqual([
+      "`/a` round trips: 0 / 4 → 4 / 4",
+    ]);
+  });
+
+  it("fails a p50 that rose with the same request count", () => {
+    expect(problems(visits(0, 4), visits(4, 4))).toEqual([
+      "`/a` statements: 0 / 4 → 4 / 4",
+    ]);
+  });
+
+  it("gives the slack to a baseline of four requests, not five", () => {
+    expect(FEW_REQUESTS).toBe(4);
+    expect(problems(visits(0, 0, 4, 4), visits(0, 0, 4, 4, 4))).toEqual([]);
+    expect(problems(visits(0, 0, 0, 4, 4), visits(0, 0, 4, 4, 4, 4))).toEqual([
+      "`/a` statements: 0 / 4 → 4 / 4",
+    ]);
+  });
+
+  it("fails a p50 one past the old max, inside the max's own noise", () => {
+    expect(problems(visits(0, 4), visits(0, 5, 5))).toEqual([
+      "`/a` statements: 0 / 4 → 5 / 5",
+    ]);
+  });
+
+  it("fails a max past the noise, whatever the count", () => {
+    expect(problems(visits(0, 4), visits(0, 0, 7))).toEqual([
+      "`/a` statements: 0 / 4 → 0 / 7",
+    ]);
+    expect(problems(visits(0, 4), visits(0, 7))).toEqual([
+      "`/a` statements: 0 / 4 → 0 / 7",
+    ]);
   });
 });
 
@@ -450,13 +529,23 @@ describe("renderQueryReport", () => {
           measure: "statements",
           was: spread(1, 2),
           now: spread(3, 4),
+          requests: { was: 1, now: 2 },
           isPastNoise: true,
+        },
+        {
+          route: "/u",
+          measure: "statements",
+          was: spread(0, 4),
+          now: spread(4, 4),
+          requests: { was: 2, now: 3 },
+          isPastNoise: false,
         },
         {
           route: "/t",
           measure: "roundTrips",
           was: spread(1, 2),
           now: spread(1, 3),
+          requests: { was: 1, now: 2 },
           isPastNoise: false,
         },
       ],
@@ -476,6 +565,9 @@ describe("renderQueryReport", () => {
         "Rose against e2e/query-baseline.json:",
         "- `/r` statements: 1 / 2 → 3 / 4 (past the noise)",
         "- `/t` round trips: 1 / 2 → 1 / 3",
+        "",
+        "p50 rose, let through because the request count differs:",
+        "- `/u` statements: 0 / 4 → 4 / 4, requests 2 → 3",
         "",
         "New since the baseline:",
         "- `/n`",

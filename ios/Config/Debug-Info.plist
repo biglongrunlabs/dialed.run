@@ -7,5 +7,7 @@
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
+	<key>NSHealthUpdateUsageDescription</key>
+	<string>A debug build saves made-up runs for its tests.</string>
 </dict>
 </plist>

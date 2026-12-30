@@ -56,6 +56,28 @@ and the wallpaper. Measured on 2026-12-29, a part's tests took about 25
 minutes so, against about 30. Two such simulators on one of GitHub's Macs took
 45 and failed, so each part keeps a Mac of its own.
 
+### A touch the simulator lost
+
+The simulator sometimes loses a touch: XCTest reports it done, and the app gets
+a finger that lands and is cancelled (design 522). Before you look for a fault
+in the app or the test, read the `touches:` lines, in the job's summary on CI
+and above the failures here:
+
+```
+touches: Tabs/testOne() failed, and the simulator lost 1 of its touches (12:24:13, 70 events refused)
+touches: the simulator lost 1 of 175
+```
+
+The first says a touch was lost in that test, not that it is why it failed:
+check that the time is the step that went wrong. "The log has none" means the
+record did not work, so nothing can be told from it.
+
+The tests read the same record while they run, and make a lost touch once more.
+`tapAtRest()`, `choose()` and the page's own drags do it. For a tap or a swipe of
+your own, wrap it: `touch("what it is") { … }`, or `app.move("what it is") { … }`
+for one that moves the page. Leave a long press out: the finger did land, so it
+may have worked. A run from Xcode has no record and repeats nothing.
+
 ### Waits
 
 `waitForExistence`, `waitForNonExistence` and `wait(for:toEqual:timeout:)` are
@@ -77,6 +99,7 @@ or dragged from, with `frameAtRest()`.
 - `.session`, 5 s, for signing in and out, so that a slow one still fails.
 - `.homeScreen`, 60 s, for the Home Screen to take over, which is up to iOS.
 - `.browser`, 60 s, for Apple's browser to draw its own Close.
+- `.system`, 60 s, for a sheet or an alert of iOS's own, such as Apple Health's.
 - `.server`, 30 s, and `.serverWork`, 60 s, for what the local server answers in
   a journey: the second is for the Call and for a photo it checks.
 - `.offer`, 5 s, for what iOS may offer and often does not. `.look`, 2 s, for
@@ -188,7 +211,7 @@ and, after a failure, the exported attachments.
 | 0    | passed                                                           |
 | 1    | a test or check failed                                           |
 | 2    | it did not build                                                 |
-| 3    | the environment failed: no lane, no simulator, a wrong toolchain |
+| 3    | the environment failed: no lane, no simulator, a wrong toolchain, a Debug app that lost its Debug-only keys |
 
 `SLOT waiting …` means `SIM_SLOTS` other lanes are running simulator tests.
 It goes on by itself when one ends. Start a long run in the background.
@@ -228,7 +251,8 @@ the test left the page, and does not look above that.
 A row that scrolls sideways is scrolled there too. A part of it past the
 screen's side is an `ax5` finding until it has been whole on the screen, and
 the run prints a `CLEARED` line for each that was. A row that is cut off and
-does not scroll, and a part wider than its row, stay findings.
+does not scroll, and a part wider than its row, stay findings. So does a row
+that is taller than the part of the screen no bar is over: it is never whole.
 
 ## Checking a screen
 
@@ -243,6 +267,22 @@ on arrival and after each action that changes what is shown:
 - A new test class outside `UITests/Journeys/` goes in `Journeys.xctestplan`'s
   `skippedTests`.
 - A view's root is `Screen(.<screen>) { … }`, once per screen.
+
+## Apple Health and system alerts
+
+For a journey that needs a finished run or a permission (design 424):
+
+- `HealthSeeder.prepare(app, seed: "recent-run")` before the launch forgets
+  the Health answer and has the app save that made-up run when it opens. The
+  runs are `HealthSeed`'s cases, in `DialedDebugHooks`.
+- `allowAll()` answers Apple's Health sheet. There is one sheet to save and
+  one to read. Answer each before causing the next: a sheet asked for while
+  another is closing never appears.
+- `Springboard().allow()` answers an alert that iOS shows over the app. iOS
+  asks about notifications once and keeps the answer, so a journey that must
+  see that alert needs `journeys --fresh`.
+- The app reads only runs saved after it first looked. Let it look once, then
+  launch it again with the seed.
 
 ## What the checks can see
 

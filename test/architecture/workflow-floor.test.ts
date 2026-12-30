@@ -14,6 +14,10 @@ import issueTracker from "../../docs/agents/issue-tracker.md?raw";
  *
  * The files are read as text, inlined by Vite via `?raw`, because the
  * workers pool sandboxes the real filesystem.
+ *
+ * Read as text, not parsed: every workflow and form is written in one layout,
+ * zizmor's ignores are comments, and no YAML parser is a direct dependency
+ * here.
  */
 
 const workflows: Record<string, string> = import.meta.glob(
@@ -1064,7 +1068,7 @@ describe("the deploy (SA-L10)", () => {
     expect(runsOf(smoke)).toStrictEqual([
       "npm ci --ignore-scripts",
       "sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list",
-      "npx playwright install --with-deps chromium",
+      "scripts/install-browser.sh chromium",
       "sleep 10 && npx playwright test --config playwright.smoke.config.ts",
     ]);
     expect(secretsOf(smoke)).toStrictEqual(["SMOKE_EMAIL", "SMOKE_PASSWORD"]);

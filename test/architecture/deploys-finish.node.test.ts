@@ -12,6 +12,9 @@
  * added.
  *
  * In the `node` project because it reads the tree from disk.
+ *
+ * Read as text: every workflow is written in one layout, and no YAML parser is
+ * a direct dependency here.
  */
 import { describe, expect, it } from "vitest";
 

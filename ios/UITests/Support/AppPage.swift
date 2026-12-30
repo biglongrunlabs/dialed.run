@@ -129,7 +129,9 @@ struct AppPage {
     let keyboard = app.keyboards.firstMatch
     let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
     let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95))
-    start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.1)
+    app.move("a pull down") {
+      start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.1)
+    }
     return keyboard.waitForNonExistence(timeout: .change)
   }
 
@@ -320,6 +322,11 @@ extension XCTestCase {
 }
 
 extension AppPage {
+  /// Every text that says just this, in view or not.
+  func texts(_ words: String) -> [XCUIElement] {
+    app.staticTexts.matching(identifier: words).allElementsBoundByIndex
+  }
+
   /// Whether typing goes to it, or does before long.
   func takesKeyboard(_ element: XCUIElement) -> Bool {
     becomesTrue { NSPredicate(format: "hasKeyboardFocus == true").evaluate(with: element) }

@@ -18,6 +18,9 @@
  * - the plan's tables say what the ledger says.
  *
  * In the `node` project because it reads the files from disk.
+ *
+ * Read as text: no Swift parser is installed here, and each row of the plan's
+ * tables is one line. The ledger is parsed.
  */
 import { readFileSync } from "node:fs";
 import path from "node:path";

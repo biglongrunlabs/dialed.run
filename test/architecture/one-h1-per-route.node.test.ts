@@ -91,6 +91,21 @@ describe("04 · one h1 per screen", () => {
       "function Here() { const top = <Heading />; const all = { top }; return <main>{all.top}</main>; }",
     ],
     [
+      "a tag its type says is no h1",
+      "Here",
+      'function Here() { return <><h1>a</h1><Part level="h2" /></>; } function Part({ level }: { level: "h2" | "h3" }) { const Tag = level; return <Tag>b</Tag>; }',
+    ],
+    [
+      "a tag of two that are no h1",
+      "Here",
+      'function Here() { const Tag = x ? "h2" : "h3"; return <><h1>a</h1><Tag>b</Tag></>; }',
+    ],
+    [
+      "a component a prop hands in",
+      "Here",
+      "function Here() { return <><h1>a</h1><Part bell={Bell} /></>; } function Part({ bell }: { bell: ComponentType }) { const Top = bell; return <Top />; } function Bell() { return <b />; }",
+    ],
+    [
       "a component of its own",
       "Here",
       "function Here() { const Top = () => <Heading />; return <main><Top /></main>; }",
@@ -126,8 +141,50 @@ describe("04 · one h1 per screen", () => {
     [
       "one a function of its own draws twice",
       "Here",
-      "0 to 2",
+      "2 to 2",
       "function Here() { function top() { return <h1>a</h1>; } return <>{top()}{top()}</>; }",
+    ],
+    [
+      "a second in a constant a call built",
+      "Here",
+      "2 to 2",
+      "const TOP = wrap(<h1>b</h1>); function Here() { return <>{TOP}<h1>a</h1></>; }",
+    ],
+    [
+      "a second in a component a call built",
+      "Here",
+      "2 to 2",
+      "const Top = memo(() => <h1>b</h1>); function Here() { return <><Top /><h1>a</h1></>; }",
+    ],
+    [
+      "a second by another name",
+      "Here",
+      "2 to 2",
+      "const Top = Heading; function Here() { return <><Top /><h1>a</h1></>; }",
+    ],
+    [
+      "a second in one tag of two",
+      "Here",
+      "1 to 2",
+      "function Here() { const Top = x ? Heading : Other; return <><Top /><h1>a</h1></>; } function Other() { return <p />; }",
+    ],
+    [
+      "a second by its tag's name",
+      "Here",
+      "2 to 2",
+      'function Here() { const Tag = "h1"; return <><Tag>b</Tag><h1>a</h1></>; }',
+    ],
+    [
+      "a second its tag's type allows",
+      "Here",
+      "1 to 2",
+      'function Here() { return <><h1>a</h1><Part level="h1" /></>; } function Part({ level }: { level: "h1" | "h2" }) { const Tag = level; return <Tag>b</Tag>; }',
+    ],
+    ["a second it calls", "() => <>{Heading()}<h1>a</h1></>", "2 to 2"],
+    [
+      "a second it hands on",
+      "() => <><Slot of={Heading} /><h1>a</h1></>",
+      "1 to 2",
     ],
     [
       "one only when nothing else is given",
@@ -150,6 +207,10 @@ describe("04 · one h1 per screen", () => {
     "let main; main = <h1>a</h1>; return main;",
     "const [main] = [<h1>a</h1>]; return main;",
     "const rows = []; rows.push(<h1>a</h1>); return rows;",
+    "const all = { a: <h1>a</h1>, b: <h1>b</h1> }; return Object.values(all);",
+    "const { a, b } = { a: <h1>a</h1>, b: <h1>b</h1> }; return <>{a}{b}</>;",
+    "const Top = pick(Heading); return <Top />;",
+    "const Top = tops[x]; return <Top />;",
     "switch (x) { case 1: const main = <h1>a</h1>; return main; }",
   ])("says it can't follow a heading through %s", (body) => {
     expect(() => wrongFor("Here", `function Here() { ${body} }`)).toThrow(

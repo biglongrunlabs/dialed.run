@@ -20,11 +20,7 @@ import path from "node:path";
 
 import { afterAll, describe, expect, it } from "vitest";
 
-import {
-  readGraph,
-  readPathLiterals,
-} from "../../scripts/mutation-shards/graph";
-import { namedPaths } from "../../scripts/mutation-shards/literals";
+import { readGraph } from "../../scripts/mutation-shards/graph";
 import { selectShards, shardsOf } from "../../scripts/mutation-shards/select";
 import strykerConfig from "../../stryker.conf.json";
 import { withoutGitEnv } from "./git-env";
@@ -329,7 +325,6 @@ describe("the paths a merge starts main's run for", () => {
     async () => {
       const shards = shardsOf(strykerConfig.mutate);
       const graph = await readGraph();
-      const named = namedPaths(readPathLiterals(graph));
       const coverage = new Map(
         shards.map(({ name }) => [
           name,
@@ -347,7 +342,6 @@ describe("the paths a merge starts main's run for", () => {
             [{ path: file, deleted: false }],
             graph,
             coverage,
-            named,
           ).kind !== "all",
       );
       expect(partial).toStrictEqual([LOCKFILE]);

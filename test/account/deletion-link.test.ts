@@ -28,7 +28,7 @@ import {
   sendDeletionLink,
   type DeletionLinkEffects,
 } from "../../src/modules/account/data/deletion-link";
-import { issueEmailLink } from "../../src/modules/account/verification/email-links";
+import { issueEmailLink } from "../issue-email-link";
 import { env } from "../../src/env";
 import { inDeviceZone } from "../../src/modules/notifications";
 import { beforeNextWrite } from "../before-write-batch";

@@ -110,6 +110,10 @@ need a second journey.
 per request (design 182; #565 made it a gate). On a whole-suite run (CI,
 `npm run e2e:ci`) the e2e teardown fails when a route's p50 rises at
 all, or its max rises past `QUERY_NOISE` (`src/lib/query-report.ts`).
+A route with at most `FEW_REQUESTS` in its baseline, asked for a
+different number of times, may have its p50 rise as far as the
+baseline's max; the report lists each one it let through. When one is
+listed run after run, its count has changed for good: re-record.
 A partial local run only reports. When the rise is meant, re-record on
 a whole-suite run with `QUERY_RECORD=1 npm run e2e:ci` and commit the
 file. It is generated, so whoever pushes after a rebase re-records it.
@@ -140,6 +144,11 @@ behaviour, not tests that merely execute it.
 - **CI runs one shard per entry** (`.github/workflows/mutation.yml` reads the
   array — never restate it there). A module joins the array in the PR that
   finishes it.
+- **A PR runs only the shards it is known to affect** (design 478): by the
+  import graph and main's reports. A change neither says anything about adds
+  no shard, such as a file a test opens by name or a script it starts; main's
+  nightly run catches what that misses. The settings that run every shard are
+  `EVERY_SHARD` in `scripts/mutation-shards/select.ts`.
 - **Main's own run is nightly** (#2370, design 473), not on every merge: also
   on a merge that changes the lockfile, the test setup or the mutation
   settings, and by hand with `gh workflow run mutation.yml`. PRs and local

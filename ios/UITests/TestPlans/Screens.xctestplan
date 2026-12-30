@@ -27,6 +27,7 @@
         "PhotoJourneyTests",
         "ProbeTests",
         "SignInJourneyTests",
+        "SystemHarnessTests",
         "WebsiteJourneyTests"
       ],
       "target": {

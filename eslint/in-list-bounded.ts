@@ -57,6 +57,7 @@ import {
   typeAtPath,
   valueDeclarationOf,
   unwrap,
+  unwrapUp,
   type FunctionLike,
   type Report,
 } from "./typed.ts";
@@ -153,19 +154,6 @@ function refusalOf(verdict: Verdict, room: Room): string | undefined {
 }
 
 type Covers = OptOuts["covers"];
-
-function strip(expression: ts.Expression): ts.Expression {
-  let current = expression;
-  while (
-    ts.isParenthesizedExpression(current) ||
-    ts.isNonNullExpression(current) ||
-    ts.isSatisfiesExpression(current) ||
-    ts.isAsExpression(current)
-  ) {
-    current = current.expression;
-  }
-  return current;
-}
 
 function nameOf(fn: FunctionLike): string {
   const named = fn.name ?? (isVariableArrow(fn) ? fn.parent.name : undefined);
@@ -629,7 +617,7 @@ function createClassifier(reader: Reader, covers: Covers) {
   The size of the chunks a `chunked(x, n)` call, or a const holding one, makes.
   */
   function chunkedSize(expression: ts.Expression): Verdict | undefined {
-    const value = strip(expression);
+    const value = unwrap(expression);
     if (ts.isIdentifier(value)) {
       const declaration = valueDeclarationOf(checker, value);
       return declaration !== undefined &&
@@ -799,7 +787,7 @@ function createClassifier(reader: Reader, covers: Covers) {
   Rows read under drizzle's `.limit(K)`: at most K.
   */
   function fromAwait(awaited: ts.AwaitExpression): Verdict {
-    let current = strip(awaited.expression);
+    let current = unwrap(awaited.expression);
     while (
       ts.isCallExpression(current) &&
       ts.isPropertyAccessExpression(current.expression)
@@ -811,7 +799,7 @@ function createClassifier(reader: Reader, covers: Covers) {
           ? unbounded("rows read under a `.limit()` no literal type gives")
           : runtime(value, []);
       }
-      current = strip(current.expression.expression);
+      current = unwrap(current.expression.expression);
     }
     return unbounded(`rows read with no \`.limit()\` (${shortText(awaited)})`);
   }
@@ -906,7 +894,7 @@ function createClassifier(reader: Reader, covers: Covers) {
     depth: number,
   ): Verdict {
     if (depth > MAX_DEPTH) return unbounded("too many steps to follow");
-    const value = strip(expression);
+    const value = unwrap(expression);
     const type = typeAtPath(checker, value, path);
     const byType = type && typeVerdict(checker, type);
     return byType ?? fromSyntax(value, path, depth);
@@ -1019,9 +1007,9 @@ The outermost `and()`/`or()`/`not()` an IN list sits in, or its `.where()`.
 function whereRoot(reader: Reader, call: ts.CallExpression): ts.Node {
   let node: ts.Node = call;
   for (;;) {
-    let parent = node.parent;
-    while (ts.isParenthesizedExpression(parent)) parent = parent.parent;
-    if (!ts.isCallExpression(parent) || parent.expression === node) {
+    const outer = unwrapUp(node);
+    const { parent } = outer;
+    if (!ts.isCallExpression(parent) || parent.expression === outer) {
       return node;
     }
     if (reader.isDrizzle(parent, WHERES)) return parent;

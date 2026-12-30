@@ -15,7 +15,7 @@ import { DELETION_GRACE_S } from "../../src/lib/contracts";
 import { proseDayLabel } from "../../src/lib/dates";
 import { newUlid } from "../../src/lib/ids";
 import type { PasswordCheck } from "../../src/modules/account/verification";
-import { issueEmailLink } from "../../src/modules/account/verification/email-links";
+import { issueEmailLink } from "../issue-email-link";
 import {
   deletionEffectsFromEnv,
   keepAccount,

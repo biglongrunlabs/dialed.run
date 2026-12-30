@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { dataExports } from "../../src/db/schema-core";
+import { accountDeletions, dataExports } from "../../src/db/schema-core";
 import { env } from "../../src/env";
 import { EXPORT_LINK_TTL_S } from "../../src/lib/contracts/data-export";
 import { newUlid } from "../../src/lib/ids";
@@ -417,6 +417,31 @@ describe("sweepExports", () => {
     ]);
     // Untouched: the consumer claims them when the message lands.
     expect(await statusOf(stalled.id)).toMatchObject({ status: "pending" });
+  });
+
+  it("leaves an export to its account's purge once that has begun", async () => {
+    const ofPurged = await seedExport("building", {
+      claimedAt: NOW - EXPORT_LEASE_S - 1,
+    });
+    const ofLeaving = await seedExport("building", {
+      claimedAt: NOW - EXPORT_LEASE_S - 1,
+    });
+    const due = { requestedAt: NOW, purgeAfter: NOW };
+    await db.insert(accountDeletions).values([
+      { ...due, userId: ofPurged.userId, purgeStartedAt: NOW },
+      { ...due, userId: ofLeaving.userId },
+    ]);
+    const { deps: sweep, sent } = deps();
+    const anomalies: string[] = [];
+
+    await sweepExports(anomalies, sweep);
+
+    expect(sent).toStrictEqual([
+      { type: "account_export", exportId: ofLeaving.id },
+    ]);
+    expect(anomalies).toStrictEqual([
+      "1 data export(s) stalled and were re-sent",
+    ]);
   });
 
   it("reports a re-send that fails and goes on to the next", async () => {

@@ -97,10 +97,11 @@ never reads a replica.
    type-checks with no cast and runs `batch`.
 2. **What counts as a write.** Only whether the runner's bookmark is
    stored rides on it. A statement starting with `SELECT` is a read, by
-   SQLite's grammar; everything else counts as a write, so a miss costs
-   one idempotent UPDATE rather than a lost store. D1's `meta.changed_db`
-   cannot replace it: drizzle reads `.returning()` through `raw()`, which
-   has no meta.
+   SQLite's grammar, and so is one starting with `WITH` that nowhere says
+   insert, update, delete or replace; everything else counts as a write, so
+   a miss costs one idempotent UPDATE rather than a lost store. D1's
+   `meta.changed_db` cannot replace it: drizzle reads `.returning()` through
+   `raw()`, which has no meta.
 3. **Audit.** Primary for: the closet's link denylist (`safety/denylist`),
    the takedown and request-access abuse limits, and the weather-cache
    reads in attach and manual bands (`pinPrimary("weather")`). Already

@@ -4,12 +4,15 @@
  *
  * - a `DEBUG` condition appears only in `DialedDebugHooks`, and every file
  *   there is wrapped in one;
- * - the app's Info.plist has no `NSAppTransportSecurity`, whose local
- *   networking exception is in `Config/Debug-Info.plist` alone.
+ * - the app's Info.plist has no key of `Config/Debug-Info.plist`: the local
+ *   networking exception, and why a Debug build writes to Apple Health.
  *
  * `ios/scripts/check-release` reads the built app for the same things.
  *
  * In the `node` project because it reads the files from disk.
+ *
+ * Read as text: no Swift parser is installed here, and no property list parser
+ * either.
  */
 import { readFileSync } from "node:fs";
 
@@ -33,8 +36,14 @@ function debugProblems(file: SourceFile): readonly string[] {
     : [];
 }
 
-function hasTransportException(plist: string): boolean {
-  return plist.includes("<key>NSAppTransportSecurity</key>");
+/**
+The keys at the top of a property list, which are one tab in.
+*/
+function topKeys(plist: string): readonly string[] {
+  return Array.from(
+    plist.matchAll(/^\t<key>([^<]+)<\/key>/gmu),
+    (match) => match[1] ?? "",
+  );
 }
 
 describe("the rules themselves", () => {
@@ -79,10 +88,14 @@ describe("ios/", () => {
     expect(files.flatMap((file) => debugProblems(file))).toStrictEqual([]);
   });
 
-  it("excepts local networking in the Debug plist only", () => {
-    expect(hasTransportException(readFileSync(RELEASE_PLIST, "utf8"))).toBe(
-      false,
-    );
-    expect(hasTransportException(readFileSync(DEBUG_PLIST, "utf8"))).toBe(true);
+  it("keeps the Debug plist's keys out of the app's own", () => {
+    expect(topKeys(readFileSync(DEBUG_PLIST, "utf8"))).toStrictEqual([
+      "NSAppTransportSecurity",
+      "NSHealthUpdateUsageDescription",
+    ]);
+    const shipped = topKeys(readFileSync(RELEASE_PLIST, "utf8"));
+    expect(shipped).toContain("NSHealthShareUsageDescription");
+    expect(shipped).not.toContain("NSAppTransportSecurity");
+    expect(shipped).not.toContain("NSHealthUpdateUsageDescription");
   });
 });

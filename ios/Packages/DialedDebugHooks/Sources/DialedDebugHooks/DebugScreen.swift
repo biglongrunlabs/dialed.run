@@ -22,7 +22,11 @@
       if let defect = settings.defect {
         DefectScreen(defect: defect)
       } else {
-        specimen
+        switch settings.harness {
+        case .health: HealthHarness(seed: settings.healthSeed)
+        case .notifications: NotificationsHarness()
+        case nil: specimen
+        }
       }
     }
 
@@ -37,7 +41,7 @@
       case .sheets: SheetSpecimen()
       case .shell: ShellSpecimen()
       case .type: TypeSpecimen()
-      case nil: content
+      case nil: content.savesToHealth(settings.healthSeed)
       }
     }
   }

@@ -11,10 +11,13 @@
  * takes no lock of its own. A command is heavy when it runs the test suite,
  * the browser suite, Stryker or the build, itself or through a package
  * script. The gate is not: it holds the lock around its own Stryker run.
- * `init-drift.test.ts` pins the preflight as it is today; this holds
+ * `init-drift.node.test.ts` pins the preflight as it is today; this holds
  * whatever is added next.
  *
  * In the `node` project because it reads the tree from disk.
+ *
+ * Read as text: a hook is shell, with no shell parser a direct dependency
+ * here; `shell-commands.ts` splits it into words.
  */
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
