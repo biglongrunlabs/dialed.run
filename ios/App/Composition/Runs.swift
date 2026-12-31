@@ -10,7 +10,7 @@ extension CompositionRoot {
     LogRunModel(
       health: edges.health, notifications: edges.notifications, store: edges.store,
       unit: { [closet] in await closet.saved()?.units.distance ?? .miles },
-      clock: clock, zone: .current, lookForRuns: {}
+      clock: clock, zone: .current, lookForRuns: { await lookForRuns() }
     )
   }
 

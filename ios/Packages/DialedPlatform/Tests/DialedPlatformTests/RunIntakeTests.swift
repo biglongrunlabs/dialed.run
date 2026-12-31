@@ -72,6 +72,29 @@ struct RunIntakeTests {
     #expect(await phone.events == [.read(.startingNow), .saved])
   }
 
+  /// As Garmin Connect writes one: hours late, with no route, effort or
+  /// setting.
+  @Test(arguments: [(11.0, true), (13.0, false)])
+  func `a run that reaches Health late is asked about within 12 hours of its end`(
+    hours: Double, isAsked: Bool
+  ) async throws {
+    let late = run(endedAgo: hours * 3600)
+    await phone.set { $0.batches = [WorkoutBatch(records: [late], next: place(1))] }
+    #expect(await intake.check() == .done)
+    #expect(await phone.events.contains(.posted(.finishedRun(late.id))) == isAsked)
+    #expect(try await intake.ready().map(\.candidate.id) == (isAsked ? [late.id] : []))
+  }
+
+  @Test func `the recent runs are asked for only when there is a new one`() async {
+    await phone.set {
+      $0.batches = [WorkoutBatch(records: [], next: place(1)), WorkoutBatch(records: [run()], next: place(2))]
+    }
+    #expect(await intake.check() == .done)
+    #expect(await phone.timesAskedForRecent == 0)
+    #expect(await intake.check() == .done)
+    #expect(await phone.timesAskedForRecent == 1)
+  }
+
   @Test func `looks asked for at once take turns, so none saves over another`() async throws {
     let first = run(endedAgo: 10000), second = run()
     await phone.set {

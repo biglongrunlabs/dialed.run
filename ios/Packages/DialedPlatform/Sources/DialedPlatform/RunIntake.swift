@@ -82,7 +82,7 @@ public actor RunIntake {
       guard try await access.setup() == .asked else { return .notSetUp }
       var intake = try await store.load()
       let batch = try await source.workouts(after: intake.anchor)
-      let recent = await known.recent()
+      let recent = batch.records.isEmpty ? [] : await known.recent()
       let now = clock.now()
       var generator = SystemRandomNumberGenerator()
       let found = intake.take(batch, now: now, known: recent) {

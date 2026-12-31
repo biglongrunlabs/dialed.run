@@ -16,13 +16,15 @@ public struct Problem: Error, Equatable, Sendable {
   public let title: String
   public let detail: String?
   public let issues: [Issue]
+  /// How many a day the server allows, on `dailyLimit`.
+  public internal(set) var limit: Int?
   /// How long to wait before asking again, where the server says.
   public internal(set) var retryAfter: Duration?
 }
 
 extension Problem: Decodable {
   private enum Key: String, CodingKey {
-    case code, status, title, detail, issues
+    case code, status, title, detail, issues, limit
   }
 
   public init(from decoder: any Decoder) throws {
@@ -32,6 +34,7 @@ extension Problem: Decodable {
     title = try body.decode(String.self, forKey: .title)
     detail = try body.decodeIfPresent(String.self, forKey: .detail)
     issues = try body.decodeIfPresent([Issue].self, forKey: .issues) ?? []
+    limit = try body.decodeIfPresent(Int.self, forKey: .limit)
   }
 }
 

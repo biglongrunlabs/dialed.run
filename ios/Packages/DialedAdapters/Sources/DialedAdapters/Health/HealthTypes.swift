@@ -4,6 +4,8 @@ import HealthKit
 /// Distance is asked for by itself: Apple does not say that a workout's total
 /// can be read without it (owner, 2026-12-22).
 enum HealthTypes {
+  /// Apple says to keep one for as long as the app runs.
+  static let store = HKHealthStore()
   static let effort = HKQuantityType(.workoutEffortScore)
   static let distance = HKQuantityType(.distanceWalkingRunning)
   static let read: Set<HKObjectType> = [
