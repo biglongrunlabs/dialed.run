@@ -60,7 +60,7 @@ Don't dispatch a feature lane until the Swift Stop and commit gates run on `ios/
 
 Dependabot and CodeQL alerts open on main with no PR behind them (design 317, `docs/dependencies.md` §Alerts). Every alert-derived item is a private draft in the Project until its alert is fixed, and the owner approves every dismissal (owner, 2026-11-30).
 
-1. Run `npm run alerts -- draft`. It prints each open alert in both repos with why it is still open, and drafts the untriaged ones, one draft per package held by the same pins. Its output names open alerts: keep it out of briefs' public parts, issues, PRs and commits.
+1. Run `npm run alerts -- draft`. It prints each open alert in the repos it reads with why it is still open, and drafts the untriaged ones, one draft per package held by the same pins. Its output names open alerts: keep it out of briefs' public parts, issues, PRs and commits.
 2. Write a disposition into each new draft, and into each draft marked `past-window`:
    - **runtime dependency or code under `src/`**: a lane on the D-204 route (`.claude/rules/publishing.md`, "Security fixes"), its design doc in the private home;
    - **dev dependency, tooling, test or archive**: one hygiene lane for the wave, or the lane that already owns the file. An override past a pin is a `package.json` edit, so it needs the `owner-approved` label;

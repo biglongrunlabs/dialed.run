@@ -84,8 +84,7 @@ close its PR with a comment, or add an `ignore` for that major in
 
 ## Alerts
 
-Design 317. Two kinds of alert reach this repo and the site with no PR
-behind them:
+Design 317. Three kinds of alert reach a repo with no PR behind them:
 
 - **Dependabot alerts** open when an advisory is published for a version
   in the lockfile. A security update fixes a transitive dependency only
@@ -95,6 +94,8 @@ behind them:
   the query suite changes, against code no PR touched. One that a PR adds
   is the PR's to fix: main's ruleset blocks the merge until it is (a
   false positive is an owner question, never a dismissal by the lane).
+- **Secret-scanning alerts** open when a secret is found in the repo's
+  history. The secret is revoked first, the same day.
 
 **The record is GitHub's alert state and private drafts** (owner,
 2026-11-30). An open alert with no draft in the dialed.run Project is
@@ -104,21 +105,42 @@ alert is fixed, dependency alerts included: a PR, an issue, a commit or
 a lane message names the draft, never the alert's package and file side
 by side.
 
-`npm run alerts` prints every open alert in both repos with why it is
-still open: for Dependabot, the dependents whose ranges refuse the fix,
+`npm run alerts` reads this repo, the site and the guardrails repo, and
+any named in the `ALERTS_EXTRA_REPOS` variable (`owner/name`, with a space
+or a comma between). It prints every open alert with why it is still open: for Dependabot, the dependents whose ranges refuse the fix,
 read from the lockfile (`pinned`), or `awaiting-update` when a refresh
 or the weekly PR will fix it; for CodeQL, the zone (`shipped`, `test`,
-`archive`, `tooling`). `npm run alerts -- draft` drafts every untriaged
+`archive`, `tooling`); for a leaked secret, its type and nothing that
+shows it. A feature that
+is turned off is listed as "off for this repo", and a list that could not be
+read as "COULD NOT BE CHECKED"; neither reads as clean. `npm run alerts -- draft` drafts every untriaged
 alert, one draft per package held by the same pins; the coordinator runs
-it at the start of each wave. `npm run alerts -- sla` is the weekly run
-on the owner's machine: it drafts alerts a week old that no wave has
-reached and marks a draft once an alert passes its window. Both take
+it at the start of each wave. `npm run alerts -- sla` runs daily
+on the owner's machine: it drafts a "fix now" alert, or one with the
+14-day window, the first time it sees it, and any other alert that is a
+week old and that no wave has reached. It marks a draft once when an alert
+becomes "fix now", and once when one passes its window. Both take
 `--dry-run`. Its output names open alerts, so it goes nowhere but the
 terminal and the private Project.
 
-**Windows**: a draft within 7 days; then resolved within 14 days for a
-runtime dependency or code under `src/` rated high or critical, 30 for
-anything else. Resolved is one of:
+**Fix now** is the top class, for any severity and any scope, development
+included. An alert is in it when:
+
+- its CVE is in CISA's Known Exploited Vulnerabilities list (KEV); or
+- its EPSS probability is 0.20 or higher (`FIX_NOW_EPSS`):
+  the chance that the CVE is exploited in the next 30 days, not the
+  percentile; or
+- it is a leaked secret.
+
+EPSS comes with GitHub's alert. KEV is downloaded whole and matched on the
+machine, so no CVE of ours is sent anywhere. When the download fails, the
+report says "KEV not checked" and the run goes on. An alert with no CVE or
+no score says "unknown", never zero.
+
+**Windows**: a draft within 7 days, or at once for "fix now" and the 14-day
+class; then resolved within 1 day of becoming "fix now", 14 for a runtime
+dependency or code under `src/` rated high or critical, 30 for anything
+else. Resolved is one of:
 
 - **fixed in a lane.** A runtime dependency or shipped code takes the
   D-204 route (`.claude/rules/publishing.md`, "Security fixes");

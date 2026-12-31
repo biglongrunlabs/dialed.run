@@ -1,17 +1,25 @@
 /**
  * `npm run alerts -- [list|draft|sla] [--dry-run]` (design 317,
- * docs/dependencies.md §Alerts): the open Dependabot and code-scanning
- * alerts of the app and the site, classified, against the private drafts
- * in the dialed.run Project.
+ * docs/dependencies.md §Alerts): the open Dependabot, code-scanning and
+ * secret-scanning alerts of the repositories below, classified, against
+ * the private drafts in the dialed.run Project.
  *
  *   list    print the table (the default); writes nothing
  *   draft   also draft every untriaged alert (the coordinator, at wave start)
- *   sla     draft untriaged alerts a week old and mark drafts past their
- *           window, exiting 1 when it wrote anything (the weekly run)
+ *   sla     draft urgent untriaged alerts, and any a week old, and mark
+ *           drafts past their window, exiting 1 when it wrote anything
+ *           (the daily run)
+ *
+ * "Fix now" is a leaked secret, a CVE in CISA's Known Exploited
+ * Vulnerabilities list, or one with an EPSS of FIX_NOW_EPSS or more.
+ *
+ * ALERTS_EXTRA_REPOS names more repositories, as `owner/name` with a space
+ * or a comma between.
  *
  * It uses the caller's own `gh` login (scopes `repo` and `project`) and
- * holds no secrets. Its output names open alerts: stdout and the private
- * Project only, never a file in the repo, an issue or a PR.
+ * holds no secrets; a leaked secret's value is never asked for, and a link
+ * to its page is never printed. Its output names open alerts: stdout and
+ * the private Project only, never a file in the repo, an issue or a PR.
  */
 import { execFile } from "node:child_process";
 import process from "node:process";
@@ -21,14 +29,30 @@ import {
   DRAFTS_QUERY,
   MODES,
   formatReport,
+  listName,
+  listPath,
   parseCodeScanningAlerts,
   parseDependabotAlerts,
   parseDraftsPage,
+  parseKev,
+  parseSecretAlerts,
   planRun,
+  repoPath,
+  reposToRead,
   triageCodeScanning,
   triageDependabot,
+  triageSecret,
+  whyMissing,
 } from "./alerts/core";
-import type { Draft, Mode, Triage } from "./alerts/core";
+import type {
+  Draft,
+  Kev,
+  Missing,
+  Mode,
+  Repo,
+  Tool,
+  Triage,
+} from "./alerts/core";
 import { parseLockfile } from "./alerts/lockfile";
 import {
   PROJECT_NUMBER,
@@ -40,20 +64,15 @@ import {
 const run = promisify(execFile);
 
 /**
-The repositories whose alerts this reads, both under this checkout's owner.
-*/
-const REPOS = ["dialed.run", "dialed.run-site"] as const;
-
-/**
 `gh api` fills this in from this checkout.
 */
 const CHECKOUT_OWNER = "{owner}";
 
-function repoPath(repo: string, rest: string): string {
-  return `repos/${CHECKOUT_OWNER}/${repo}/${rest}`;
-}
-
-const NO_ANALYSIS = "no analysis found";
+const REPOS: readonly Repo[] = [
+  { owner: CHECKOUT_OWNER, name: "dialed.run" },
+  { owner: CHECKOUT_OWNER, name: "dialed.run-site" },
+  { owner: "ddteeter", name: "agentic-guardrails-scaffolding" },
+];
 
 async function gh(args: readonly string[]): Promise<string> {
   const { stdout } = await run("gh", [...args], {
@@ -68,49 +87,88 @@ async function ghJson(args: readonly string[]): Promise<unknown> {
   return parsed;
 }
 
-function listPath(repo: string, kind: string): string {
-  return repoPath(repo, `${kind}/alerts?state=open&per_page=100`);
+function readList(repo: Repo, tool: Tool): Promise<unknown> {
+  return ghJson(["api", "--paginate", "--slurp", listPath(repo, tool)]);
 }
 
+const KEV_URL =
+  "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json";
+
+const KEV_MISSING: Missing = {
+  kind: "unchecked",
+  text: "KEV not checked: CISA's list did not load",
+};
+
 /**
-A repository without a code-scanning analysis has no alerts, not an error.
-*/
-async function codeScanningPages(repo: string): Promise<unknown> {
+ * CISA's whole list, matched here so that no CVE of ours is sent anywhere.
+ * `undefined` when it cannot be read: the run goes on and says so.
+ */
+async function readKev(): Promise<Kev | undefined> {
   try {
-    return await ghJson([
-      "api",
-      "--paginate",
-      "--slurp",
-      listPath(repo, "code-scanning"),
-    ]);
+    const response = await fetch(KEV_URL, {
+      signal: AbortSignal.timeout(30_000),
+    });
+    return parseKev(await response.json());
   } catch (error) {
-    const stderr =
-      error instanceof Error && "stderr" in error ? String(error.stderr) : "";
-    if (stderr.includes(NO_ANALYSIS)) return [];
-    throw error;
+    console.error("the KEV list could not be read:", error);
+    return undefined;
   }
 }
 
-async function triagesOf(repo: string): Promise<Triage[]> {
-  const [dependabot, codeScanning, lock] = await Promise.all([
-    ghJson(["api", "--paginate", "--slurp", listPath(repo, "dependabot")]),
-    codeScanningPages(repo),
-    ghJson([
-      "api",
-      "-H",
-      "Accept: application/vnd.github.raw+json",
-      repoPath(repo, "contents/package-lock.json"),
-    ]),
+/**
+One list of a repository's alerts: read, or missing with the reason.
+*/
+type Answer =
+  | { readonly name: string; readonly triages: readonly Triage[] }
+  | { readonly missing: Missing };
+
+/**
+A list the repository does not have is said to be missing. Any other failure stops the run.
+*/
+async function answerOf(
+  repo: Repo,
+  tool: Tool,
+  read: () => Promise<Triage[]>,
+): Promise<Answer> {
+  try {
+    return { name: listName(repo.name, tool), triages: await read() };
+  } catch (error) {
+    const stderr =
+      error instanceof Error && "stderr" in error ? String(error.stderr) : "";
+    const missing = whyMissing(repo.name, tool, stderr);
+    if (missing === undefined) throw error;
+    return { missing };
+  }
+}
+
+function answersOf(repo: Repo, kev: Kev | undefined): Promise<Answer[]> {
+  return Promise.all([
+    answerOf(repo, "dependabot", async () => {
+      const [alerts, lock] = await Promise.all([
+        readList(repo, "dependabot"),
+        ghJson([
+          "api",
+          "-H",
+          "Accept: application/vnd.github.raw+json",
+          repoPath(repo, "contents/package-lock.json"),
+        ]),
+      ]);
+      const lockfile = parseLockfile(lock);
+      return parseDependabotAlerts(alerts).map((alert) =>
+        triageDependabot(repo.name, alert, lockfile, kev),
+      );
+    }),
+    answerOf(repo, "codeql", async () =>
+      parseCodeScanningAlerts(await readList(repo, "codeql")).map((alert) =>
+        triageCodeScanning(repo.name, alert),
+      ),
+    ),
+    answerOf(repo, "secret", async () =>
+      parseSecretAlerts(await readList(repo, "secret")).map((alert) =>
+        triageSecret(repo.name, alert),
+      ),
+    ),
   ]);
-  const lockfile = parseLockfile(lock);
-  return [
-    ...parseDependabotAlerts(dependabot).map((alert) =>
-      triageDependabot(repo, alert, lockfile),
-    ),
-    ...parseCodeScanningAlerts(codeScanning).map((alert) =>
-      triageCodeScanning(repo, alert),
-    ),
-  ];
 }
 
 async function readDrafts(): Promise<Draft[]> {
@@ -158,12 +216,28 @@ function parseArgs(argv: readonly string[]): { mode: Mode; dryRun: boolean } {
 
 async function main(): Promise<void> {
   const { mode, dryRun } = parseArgs(process.argv.slice(2));
+  const repos = reposToRead(REPOS, process.env.ALERTS_EXTRA_REPOS);
+  const kev = await readKev();
   const [drafts, ...perRepo] = await Promise.all([
     readDrafts(),
-    ...REPOS.map((repo) => triagesOf(repo)),
+    ...repos.map((repo) => answersOf(repo, kev)),
   ]);
-  const plan = planRun(perRepo.flat(), drafts, new Date(), mode);
-  console.log(formatReport(plan));
+  const answers = perRepo.flat();
+  const read = answers.filter((answer) => "name" in answer);
+  const missing = answers.filter((answer) => "missing" in answer);
+  const plan = planRun(
+    read.flatMap((answer) => answer.triages),
+    drafts,
+    new Date(),
+    mode,
+    new Set(read.map((answer) => answer.name)),
+  );
+  console.log(
+    formatReport(plan, [
+      ...(kev === undefined ? [KEV_MISSING] : []),
+      ...missing.map((answer) => answer.missing),
+    ]),
+  );
   const verb = dryRun ? "would" : "did";
   for (const draft of plan.create) {
     console.log(`${verb} draft: ${draft.title}`);
@@ -181,7 +255,7 @@ async function main(): Promise<void> {
     ]);
   }
   for (const draft of plan.mark) {
-    console.log(`${verb} mark past its window: ${draft.title}`);
+    console.log(`${verb} mark: ${draft.title}`);
     if (dryRun) continue;
     await gh([
       "project",
