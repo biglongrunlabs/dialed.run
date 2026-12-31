@@ -8,6 +8,9 @@
  * tests are never committed, so no plan names them.
  *
  * In the `node` project because it reads the files from disk.
+ *
+ * Read as text: a suite is found by its class line, because no Swift parser is
+ * installed here. The plans are parsed.
  */
 import { readFileSync } from "node:fs";
 

@@ -27,6 +27,9 @@
  *   `openapi/`, and no other rule's glob matches a file under `ios/`.
  *
  * In the `node` project because it reads the files from disk.
+ *
+ * Read as text: scripts, pins and rule headers, each written one item to a
+ * line, with no shell or YAML parser a direct dependency here.
  */
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";

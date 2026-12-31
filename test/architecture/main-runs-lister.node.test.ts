@@ -16,6 +16,9 @@
  * different question and is not counted.
  *
  * In the `node` project because it reads the tree from disk.
+ *
+ * Read as text: a command is shell, in a step or a script, with no shell
+ * parser a direct dependency here; `shell-commands.ts` splits it into words.
  */
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";

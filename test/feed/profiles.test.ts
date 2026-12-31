@@ -196,7 +196,32 @@ describe("ownProfile: coverage bands", () => {
   });
 });
 
+/**
+How many times G asks which pieces a runner's kits hold.
+*/
+async function wornReads(userId: string): Promise<number> {
+  const prepare = vi.spyOn(env.DIALED_CORE, "prepare");
+  await ownProfile(userId);
+  const statements = prepare.mock.calls.map(([sql]) => sql);
+  prepare.mockRestore();
+  return statements.filter((sql) => sql.includes('"outfit_entry_items"'))
+    .length;
+}
+
 describe("ownProfile: most worn", () => {
+  it("asks what was worn only of a runner with kits (#2436)", async () => {
+    const noKits = await makeVerifiedUser();
+    await makeRun({ userId: noKits });
+    const oneKit = await makeVerifiedUser();
+    await makeEntry({
+      userId: oneKit,
+      runId: await makeRun({ userId: oneKit }),
+    });
+
+    expect(await wornReads(noKits)).toBe(0);
+    expect(await wornReads(oneKit)).toBe(1);
+  });
+
   it("counts wear across a history longer than D1 binds in one statement", async () => {
     // D1 refuses more than 100 bound parameters in one statement, and the
     // history is up to 200 entries: read as one list, a runner with more

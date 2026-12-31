@@ -56,6 +56,7 @@ does (#2471).
 | `held_take_downs`          | 4       | 2      | 28           | 20 s                  |
 | `copyright_holds`          | 7       | 3      | 141          | 28 s                  |
 | `moderation_actions`       | 7       | 2      | 98           | 23 s                  |
+| `email_verifications`      | 8       | 4      | 256          | 43 s                  |
 
 Each after the first was chosen because #1595's fixes touched it and few
 functions write it. A writer here is a press or a job, so one function can be
@@ -76,6 +77,12 @@ eight others call. A press stands for each kind of thing recorded: an account
 closed, reopened, kept or renamed, a kit removed, and one its runner took back.
 A garment's photo, removed or taken back, and the record of an outside report
 are not tried.
+
+`email_verifications` is compared on what is stored, and on whether any link
+that was sent still works. By design, a resend overtaken by a confirmation
+sends no email, where each order sends one that has nothing left to confirm.
+The link for a read token is not tried: it is claimed as the Desk's deletion
+link is.
 
 ## What it found
 
@@ -142,14 +149,13 @@ Functions that write each table, the purge included. The time assumes three
 starts and the 0.11 s a combination that the first five after
 `account_deletions` took. The next five took 0.11 to 0.18 s.
 
-| table                 | functions | pairs | added test time, one worker |
-| --------------------- | --------- | ----- | --------------------------- |
-| `email_verifications` | 9         | 81    | 27 s                        |
-| `outfit_entries`      | 10        | 100   | 33 s                        |
-| `entry_photos`        | 11        | 121   | 40 s                        |
-| `runs`                | 12        | 144   | 48 s                        |
-| `notifications`       | 15        | 225   | 74 s                        |
-| `user_profiles`       | 19        | 361   | 119 s                       |
+| table            | functions | pairs | added test time, one worker |
+| ---------------- | --------- | ----- | --------------------------- |
+| `outfit_entries` | 10        | 100   | 33 s                        |
+| `entry_photos`   | 11        | 121   | 40 s                        |
+| `runs`           | 12        | 144   | 48 s                        |
+| `notifications`  | 15        | 225   | 74 s                        |
+| `user_profiles`  | 19        | 361   | 119 s                       |
 
 `entry_photos` was first counted as 8. Screening and Review write it through a
 table their caller names, which the registry's own search does not see.
@@ -165,7 +171,7 @@ run, while the writers' own tests kill those mutants.
 ## Test plan
 
 - `test/interleaving/interleave.test.ts` (worker): the harness.
-- The fourteen other tests in `test/interleaving/` (worker): a table each.
+- The fifteen other tests in `test/interleaving/` (worker): a table each.
 
 ## Issues
 

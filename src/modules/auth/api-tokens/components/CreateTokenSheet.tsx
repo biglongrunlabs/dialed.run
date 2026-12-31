@@ -160,7 +160,6 @@ function useCreateForm(
  * emailed link the page was opened with. The key is minted as the sheet
  * opens, so a retry or a second press makes one token.
  */
-// fallow-ignore-next-line code-duplication -- a component's five props and a hook's five options; they rhyme only in the shape of a destructured Readonly object
 export function CreateTokenSheet({
   create,
   viewer,

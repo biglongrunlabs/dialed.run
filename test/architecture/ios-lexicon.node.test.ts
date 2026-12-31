@@ -13,6 +13,9 @@
  * and labels too.
  *
  * In the `node` project because it reads the files from disk.
+ *
+ * Read as text: no Swift parser is installed here, and the words are string
+ * literals.
  */
 import { readFileSync } from "node:fs";
 import path from "node:path";

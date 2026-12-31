@@ -26,11 +26,11 @@ final class AddByLinkScreenTests: XCTestCase {
     checkScreen(page.app, .addByLink, state: "add-by-link-reading")
   }
 
-  /// The system's own prompt stays on one line, so the box is as high with
-  /// something typed as without.
+  /// At ordinary sizes the system's own prompt stays on one line, so the box is
+  /// as high with something typed as without.
   @MainActor
   func testTypingInAFieldThatWaitsKeepsItsHeight() {
-    let page = paste(in: "linkReading")
+    let page = paste(in: "linkReading", size: "UICTContentSizeCategoryL")
     let field = page.field("Model / name")
     XCTAssertEqual(field.placeholderValue, "Waiting for the page")
     let waiting = field.frame.height
@@ -65,7 +65,9 @@ final class AddByLinkScreenTests: XCTestCase {
       field.frame.height, page.button("Layer").frame.height, accuracy: 1, "as high as the menu under it"
     )
     keepScreenshot(of: page.app, "add by link, reading, at the largest text")
-    field.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 40, dy: -20)).tap()
+    touch("a press on its label") {
+      field.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 40, dy: -20)).tap()
+    }
     XCTAssertTrue(page.takesKeyboard(field), "a press on its label: typing goes to it")
     field.typeText("Rover")
     XCTAssertEqual(field.value as? String, "Rover")

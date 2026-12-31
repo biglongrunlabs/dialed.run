@@ -13,6 +13,9 @@
  * one shard.
  *
  * In the `node` project because it reads the tree from disk.
+ *
+ * Read as text: a command is shell, with no shell parser a direct dependency
+ * here; `shell-commands.ts` splits it. The array is read from its JSON.
  */
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";

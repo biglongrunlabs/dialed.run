@@ -11,6 +11,9 @@
  * hook can be missing from a checkout, and CI is what a merge waits for.
  *
  * In the `node` project because it reads the tree from disk.
+ *
+ * Read as text: the subject is shell inside YAML, and no YAML parser is a
+ * direct dependency here; `shell-commands.ts` splits it into words.
  */
 import { describe, expect, it } from "vitest";
 

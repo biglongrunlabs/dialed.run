@@ -14,6 +14,8 @@
  * - every state a test records has its transcript file.
  *
  * In the `node` project because it reads the files from disk.
+ *
+ * Read as text: no Swift parser is installed here. The test plans are parsed.
  */
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";

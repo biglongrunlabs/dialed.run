@@ -114,7 +114,6 @@ export async function addAccount(
 }
 
 export async function makeRun(params: {
-  // fallow-ignore-next-line code-duplication -- the shape of a test factory, twice: params -> newUlid -> insert -> return id. The tables, columns and defaults differ, and merging them would mean one factory generic over its own row
   userId: string;
   lat?: number;
   lng?: number;

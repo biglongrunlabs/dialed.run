@@ -14,6 +14,9 @@ import manifestSource from "../../package.json?raw";
  * Entries are bare names, so any version of a named package may run its
  * script: pinning a version would fail CI on every esbuild or workerd
  * bump until someone re-approved it.
+ *
+ * Read as text: `.npmrc` is one setting a line, and no YAML parser is a direct
+ * dependency here to read the workflows. The JSON files are parsed.
  */
 
 const workflows: Record<string, string> = import.meta.glob(

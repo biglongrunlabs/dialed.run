@@ -23,6 +23,8 @@ import { isInstrumented, repoPath, withoutComments } from "./source-text";
  * something by it. `opacity-0` is not a fade — it is a control that is
  * there and invisible, which the two chip inputs need and which the label
  * around them draws instead.
+ *
+ * Read as text: a class list is a string, wherever the code keeps it.
  */
 
 const sources: Record<string, string> = import.meta.glob(

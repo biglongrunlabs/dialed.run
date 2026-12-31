@@ -312,6 +312,7 @@ export async function listDrafts(
   const drafts = await db
     .select({
       id: closetDrafts.id,
+      // fallow-ignore-next-line code-duplication -- a runner's drafts, oldest first; it rhymes with the export's api_tokens read only in query shape, over another table
       url: closetDrafts.url,
       readId: closetDrafts.readId,
       readsBackAt: closetDrafts.readsBackAt,

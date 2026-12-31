@@ -107,7 +107,7 @@ final class SignInScreenTests: XCTestCase {
     let page = launchStubbed(
       "signedOut", on: "logIn", size: "UICTContentSizeCategoryAccessibilityXXXL"
     )
-    page.app.swipeUp()
+    page.app.move("a swipe up") { page.app.swipeUp() }
     expect(page.button("Log in"), "the button")
     keepScreenshot(of: page.app, "log in, largest text")
   }

@@ -376,6 +376,7 @@ function printModelArm(rows: readonly Row[], arm: ModelArm): void {
   const wrongs = recordsWhere(
     rows,
     all,
+    // fallow-ignore-next-line code-duplication -- two lines of one report, each a different question of the same records; recordsWhere and described are the shared part
     (row, record) => record.choice !== undefined && isWrong(row, record.choice),
   );
   console.log(

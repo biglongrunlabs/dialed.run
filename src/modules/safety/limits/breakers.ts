@@ -164,6 +164,7 @@ export const TRIP_LOOKBACK_S = 2 * HOUR_S;
  * - classifier: a flag it held back is the breaker refusing, so the
  *   reading is the one it took then, and otherwise the one now.
  */
+// fallow-ignore-next-line code-duplication -- tripsSince and overCeilings each ask every hold cause one question and keep the ones over; the questions differ, and the causes are one shared list
 export async function tripsSince(
   db: Db,
   from: number,
