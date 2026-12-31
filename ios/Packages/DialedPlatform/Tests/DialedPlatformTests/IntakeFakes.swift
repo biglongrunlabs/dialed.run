@@ -25,6 +25,7 @@ actor FakePhone {
   var batches: [WorkoutBatch] = []
   var records: [WorkoutRecord] = []
   var recentRuns: [RunInterval] = []
+  private(set) var timesAskedForRecent = 0
   private(set) var kept = HealthIntake()
   private(set) var events: [Event] = []
 
@@ -84,7 +85,8 @@ extension FakePhone: HealthAccess, WorkoutSource, RunIntakeStore, NotificationSc
   }
 
   func recent() async -> [RunInterval] {
-    recentRuns
+    timesAskedForRecent += 1
+    return recentRuns
   }
 }
 

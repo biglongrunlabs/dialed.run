@@ -14,6 +14,7 @@ private actor Permissions: HealthAccess, NotificationAccess {
   private var isBroken = false
   private var isUnreadable = false
   private var during: (@Sendable () async -> Void)?
+  private var whileAnswering: (@Sendable () async -> Void)?
 
   init(_ health: HealthSetup, _ notifications: NotificationPermission) {
     self.health = health
@@ -29,11 +30,24 @@ private actor Permissions: HealthAccess, NotificationAccess {
     isUnreadable = true
   }
 
+  func becomeReadable() {
+    isUnreadable = false
+  }
+
   func during(_ work: @escaping @Sendable () async -> Void) {
     during = work
   }
 
+  /// Runs once, while the next answer is on its way.
+  func duringSetup(_ work: @escaping @Sendable () async -> Void) {
+    whileAnswering = work
+  }
+
   func setup() async throws -> HealthSetup {
+    let isUnreadable = isUnreadable
+    let work = whileAnswering
+    whileAnswering = nil
+    await work?()
     if isUnreadable {
       throw Failed()
     }
@@ -91,6 +105,16 @@ private struct Notices: NotificationAccess {
 
   func ask() async throws {
     try await permissions.askNotifications()
+  }
+}
+
+private extension LogRunModel {
+  func isReady(with runs: [UUID]) -> Bool {
+    if case let .ready(rows) = content {
+      rows.map(\.id) == runs
+    } else {
+      false
+    }
   }
 }
 
@@ -199,6 +223,35 @@ struct LogRunModelTests {
     await model.setUp()
     #expect(model.content == .loading)
     #expect(model.question == nil)
+  }
+
+  @Test func `what the phone could not say is asked again after a look`() async throws {
+    let permissions = Permissions(.asked, .allowed)
+    let run = waiting()
+    let model = try model(permissions, store(run))
+    await permissions.becomeUnreadable()
+    await model.load()
+    await model.looked()
+    #expect(model.content == .loading)
+    await permissions.becomeReadable()
+    await model.looked()
+    #expect(model.isReady(with: [run.id]))
+    // Loading looks too, so an answered screen is not loaded by a look.
+    await model.looked()
+    #expect(await permissions.log == ["looked"])
+  }
+
+  @Test func `a look that ends while the phone is still asked is not missed`() async throws {
+    let permissions = Permissions(.asked, .allowed)
+    let run = waiting()
+    let model = try model(permissions, store(run))
+    await permissions.becomeUnreadable()
+    await permissions.duringSetup {
+      await permissions.becomeReadable()
+      await model.looked()
+    }
+    await model.load()
+    #expect(model.isReady(with: [run.id]))
   }
 
   @Test func `a run is its distance, its start and its time`() async throws {

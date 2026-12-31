@@ -9,8 +9,13 @@ struct HealthSeeder {
   /// Forgets what the app was allowed, and has its next launch save these
   /// workouts. Call it before the launch.
   static func prepare(_ app: XCUIApplication, seed: String) -> HealthSeeder {
-    app.resetAuthorizationStatus(for: .health)
     app.launchEnvironment["DIALED_SEED_HEALTH"] = seed
+    return reset(app)
+  }
+
+  /// Only forgets what the app was allowed.
+  static func reset(_ app: XCUIApplication) -> HealthSeeder {
+    app.resetAuthorizationStatus(for: .health)
     return HealthSeeder(app: app)
   }
 

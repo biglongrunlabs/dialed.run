@@ -9,7 +9,9 @@ extension CompositionRoot {
   func rootModel() -> RootModel {
     RootModel(
       sessions: sessions, service: services, memory: gateMemory, runs: runs, version: version
-    ) { [closet, photos, websiteDoor] in
+    ) { [closet, photos, websiteDoor, inbox] in
+      // A notification tapped by the runner who left is not the next one's.
+      _ = await inbox.take()
       await websiteDoor.forget()
       // Whoever signs in next has their faces blurred until they say otherwise.
       SystemBlurPreference().remember(isBlurOn: true)

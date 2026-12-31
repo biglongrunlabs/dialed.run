@@ -104,6 +104,24 @@ final class PiecePhotoModelTests {
     #expect(reads == 1)
   }
 
+  @Test func `leaving asks what is true of the photo`() async throws {
+    let model = model()
+    #expect(model.closeQuestion == nil)
+    let asked = Mutex<CloseQuestion?>(nil)
+    photos.state.withLock { state in
+      state.during = {
+        let question = await model.closeQuestion
+        asked.withLock { $0 = question }
+      }
+    }
+    fail(refused("PHOTO_UNREADABLE"))
+    try await model.use(PhotoLab().blurred(1))
+    #expect(asked.withLock { $0 }?.text == "This may already be saved. Close anyway?")
+    #expect(model.closeQuestion?.text == "Discard this photo?")
+    model.leave()
+    #expect(model.closeQuestion == nil)
+  }
+
   @Test func `going on without it leaves the piece as it was`() async throws {
     fail(APIFailure.unreachable)
     let model = model()

@@ -1,8 +1,8 @@
 # Apple Health: the checks only a device can make
 
 The simulator has no Apple Watch, no lock and no real background delivery, so
-these are done by hand on an iPhone with a paired Apple Watch. Do them once
-before the friends build, and again after a change to
+these are done by hand on an iPhone, most of them with a paired Apple Watch. Do
+them once before the friends build, and again after a change to
 `ios/Packages/DialedAdapters/Sources/DialedAdapters/Health/`. Record the iOS
 version, the date and pass or fail for each, and no device identifier.
 
@@ -38,3 +38,30 @@ version, the date and pass or fail for each, and no device identifier.
     to log".
 16. Tap the notification with the app open, in the background and closed. Each
     opens that run.
+
+## A run from another app, with no Apple Watch
+
+For a runner whose watch is a Garmin, for one: Garmin Connect saves the run to
+Apple Health after it syncs. Items 6 to 9 then go like this.
+
+17. In Garmin Connect, turn on sharing with Apple Health. Finish a run, sync the
+    watch, and look in the Health app until the run is there. Write down how long
+    that took: it is not the app's time.
+18. One notification arrives after the run reached Health, and the run is in the
+    list. Write down how long that took.
+19. Open the run. Its start, time and distance match Garmin Connect. Write down
+    whether Health has a route, an effort and an indoor flag for it. Without a
+    route, the weather is the runner's saved city's.
+20. Sync a run more than 12 hours after it ended. There is no notification, and
+    it is not in the list.
+21. Sync a run that is already on dialed.run from its file. Log it: there is
+    still one run on the website, with the kit on it.
+
+## Two accounts on one phone
+
+22. With Health allowed and one account signed out, sign in with another. Log a
+    run shows the page before Health's question, and a run finished now brings
+    no notification.
+23. Continue on that page. Apple's sheet does not come, and the list says "No
+    runs to log yet". The next run is noticed.
+24. Sign in with the first account again. It is not asked a second time.
