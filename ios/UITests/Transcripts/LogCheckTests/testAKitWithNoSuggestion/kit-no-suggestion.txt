@@ -1,0 +1,47 @@
+navigation bar, id: _TtGC:nSwiftUI:nNavigationStackHosting
+group, Close
+button, Close
+scroll view, id: screen.attachKit
+text, What did you wear?
+text, :n.:n miles, :n degrees Fahrenheit, damp, :n pieces
+button, Weather data provided by Visual Crossing, opens the web
+text, Who sees this run
+group, Who sees this run
+button, Private
+button, Shared
+button, Public
+text, Runners signed in to dialed.run.
+text, No usual kit at feels like :n degrees yet.
+text, Pick what you wore. After a few runs here, we'll suggest it.
+text, From the closet
+switch, feels like :n degrees, damp, matches conditions, value: :n
+text, Showing :n of :n
+text, Tops, :n of :n match
+button, All Tops
+text, All
+switch, Janji Rover Half-zip, value: :n
+button, Half-zip, Janji Rover Half-zip
+text, Half-zip
+text, Janji Rover Half-zip
+switch, Smartwool Merino Tee, value: :n
+button, Tee, Smartwool Merino Tee
+text, Tee
+text, Smartwool Merino Tee
+text, Bottoms, :n of :n match
+button, All Bottoms
+text, All
+switch, Tracksmith Session Shorts, value: :n
+button, Shorts, Tracksmith Session Shorts
+text, Shorts
+text, Tracksmith Session Shorts
+text, Outer, :n of :n match
+button, All Outer
+text, All
+button, Hands / head, :n
+button, Shoes, :n
+button, Next — did it work?
+text, NEXT — DID IT WORK?
+text, [
+text, ATTACHING
+text, ]
+button, Not now — leave it in the queue.

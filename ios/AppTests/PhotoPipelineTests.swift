@@ -148,7 +148,8 @@ struct PhotoPipelineTests {
   @Test func `the camera's purpose is in the approved words`() {
     #expect(
       Bundle.main.object(forInfoDictionaryKey: "NSCameraUsageDescription") as? String
-        == "Take photos of your kit and your closet pieces."
+        == "dialed.run uses the camera to photograph your kit and closet pieces, "
+        + "and uploads the photos you choose to use."
     )
   }
 }

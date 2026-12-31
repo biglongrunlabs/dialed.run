@@ -87,3 +87,28 @@ public struct SlowLabel: View {
       .opacity(isSlow ? 1 : 0)
   }
 }
+
+/// Words for something being looked for now, between brackets that breathe
+/// (X3).
+public struct BreathingLabel: View {
+  private let words: CopyKey
+
+  public init(_ words: CopyKey) {
+    self.words = words
+  }
+
+  public var body: some View {
+    HStack(alignment: .firstTextBaseline, spacing: 0) {
+      bracket("[")
+      Text(verbatim: words.text)
+      bracket("]")
+    }
+    .lettered(TypeStep.body, .ink, .semibold)
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel(words.text)
+  }
+
+  private func bracket(_ side: String) -> some View {
+    Text(verbatim: side).breathes()
+  }
+}

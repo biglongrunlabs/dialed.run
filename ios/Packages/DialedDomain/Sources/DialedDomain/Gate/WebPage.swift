@@ -21,6 +21,9 @@ public enum WebPage: String, CaseIterable, Identifiable, Sendable {
   case howYouRun = "/onboarding/settings/calibration"
   /// The terms to read. `terms` is where changed ones are accepted.
   case rules = "/terms"
+  case runByHand = "/runs/manual"
+  case confirmEmail = "/account/check-email"
+  case countInTotals = "/onboarding/settings/sharing"
   case findARunner = "/feed/search"
 
   public var id: String {
@@ -33,9 +36,9 @@ public enum WebPage: String, CaseIterable, Identifiable, Sendable {
   /// is signed in.
   public func address(on website: URL) -> URL {
     switch self {
-    case .leaving, .logRun, .runs, .setUp, .terms:
+    case .confirmEmail, .leaving, .logRun, .runByHand, .runs, .setUp, .terms:
       website.throughLogIn(to: rawValue)
-    case .addPiece, .addSeveral, .findARunner, .forgotPassword, .howYouRun, .privacy, .profile,
+    case .addPiece, .addSeveral, .countInTotals, .findARunner, .forgotPassword, .howYouRun, .privacy, .profile,
          .rules, .settings, .signUp, .username:
       website.appending(path: rawValue)
     }

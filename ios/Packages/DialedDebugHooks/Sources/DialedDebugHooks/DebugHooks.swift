@@ -9,14 +9,15 @@
   public import Feed
   public import Foundation
   public import Gates
+  public import Log
   import DialedDomain
   import DialedTestSupport
 
   /// Everything the app's screens ask of the server. The API client is it, and
   /// a screen test's stub.
   public typealias AppServices = AddPieceService & CallSource & ClosetSource & ConditionsSource
-    & EntrySource & FeedSource & GateService & PhotoRemoval & PhotoSource & PhotoUploads & PieceSource
-    & SignInService
+    & EntrySource & FeedSource & GateService & LogService & PhotoRemoval & PhotoSource & PhotoUploads
+    & PieceSource & SignInService
 
   /// What a test run asked of a Debug build through its launch environment
   /// and arguments (docs/ios/workplan/05-testing.md, section 4).
@@ -38,7 +39,8 @@
         testSession: environment["DIALED_TEST_SESSION"],
         cameraFixture: value(after: "-FakeCamera", in: arguments).flatMap { StubCamera.Fixture($0) },
         facesFound: value(after: "-FakeFaces", in: arguments).flatMap { StubFaces(rawValue: $0) },
-        losesPhotoAnswer: arguments.contains("-LosePhotoAnswer")
+        losesPhotoAnswer: arguments.contains("-LosePhotoAnswer"),
+        logsRun: environment["DIALED_LOG_RUN"]
       )
     }
 
@@ -81,6 +83,19 @@
     /// What stands in for the look for faces, on a photo with nobody in it.
     public func faceDetector() -> (any FaceDetector)? {
       facesFound
+    }
+
+    /// A run on the server a journey starts logging, in place of the closet.
+    let logsRun: String?
+
+    /// The run to start at, until the list of waiting runs opens one (#1972).
+    public func runBeingLogged() -> (any RunBeingLogged)? {
+      logsRun.map { PretendRun(id: $0) } ?? stubScenario?.run
+    }
+
+    /// Apple Health and the waiting runs, when a scenario plays them.
+    public func runs() -> RunEdges? {
+      stubScenario?.runs
     }
 
     private static let runner = Account(
@@ -175,15 +190,24 @@
   public import DialedMedia
   public import DialedOutbox
   public import DialedPlatform
+  public import DialedRunStore
   public import Feed
   public import Foundation
   public import Gates
+  public import Log
 
   /// Everything the app's screens ask of the server. The API client is it, and
   /// a screen test's stub.
   public typealias AppServices = AddPieceService & CallSource & ClosetSource & ConditionsSource
-    & EntrySource & FeedSource & GateService & PhotoRemoval & PhotoSource & PhotoUploads & PieceSource
-    & SignInService
+    & EntrySource & FeedSource & GateService & LogService & PhotoRemoval & PhotoSource & PhotoUploads
+    & PieceSource & SignInService
+
+  /// What Log a run needs of the phone.
+  public struct RunEdges: Sendable {
+    public let health: any HealthAccess
+    public let notifications: any NotificationAccess
+    public let store: any RunStore
+  }
 
   public enum DialedDebugHooks {
     public static func configure(_: [String: String]) -> DebugSettings {
@@ -193,6 +217,14 @@
 
   public struct DebugSettings: Equatable, Sendable {
     public let apiBaseURL: URL? = nil
+
+    public func runBeingLogged() -> (any RunBeingLogged)? {
+      nil
+    }
+
+    public func runs() -> RunEdges? {
+      nil
+    }
 
     public func keychain() -> (any KeychainStore)? {
       nil

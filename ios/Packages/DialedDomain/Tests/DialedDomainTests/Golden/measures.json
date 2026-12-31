@@ -164,5 +164,23 @@
   "paceUnit": [
     {"unit":"mi","shown":"/mi","said":"per mile"},
     {"unit":"km","shown":"/km","said":"per kilometre"}
+  ],
+  "typedDistance": [
+    {"typed":"6.2","unit":"mi","out":9977.908},
+    {"typed":"6.2","unit":"km","out":6200},
+    {"typed":"5","unit":"mi","out":8046.7},
+    {"typed":"5","unit":"km","out":5000},
+    {"typed":"0.01","unit":"mi","out":16.0934},
+    {"typed":"0.01","unit":"km","out":10},
+    {"typed":"0","unit":"mi"},
+    {"typed":"0","unit":"km"},
+    {"typed":"-1","unit":"mi"},
+    {"typed":"-1","unit":"km"},
+    {"typed":"","unit":"mi"},
+    {"typed":"","unit":"km"},
+    {"typed":"100000","unit":"mi"},
+    {"typed":"100000","unit":"km","out":100000000},
+    {"typed":"100001","unit":"mi"},
+    {"typed":"100001","unit":"km"}
   ]
 }

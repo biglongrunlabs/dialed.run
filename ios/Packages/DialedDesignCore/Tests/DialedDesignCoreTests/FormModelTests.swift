@@ -118,6 +118,12 @@ struct FormModelTests {
     #expect(form.messages == [.note: "note two"])
   }
 
+  @Test mutating func `a field that is left wrong is marked, with nothing said`() {
+    form.mark(.note, saying: "Too long.")
+    #expect(form.messages == [.note: "Too long."])
+    #expect(form.landing == nil)
+  }
+
   @Test mutating func `what the root answers leaves the form ready, with nothing said`() {
     _ = form.begin()
     form.setAside()

@@ -12,6 +12,7 @@ struct GoldenFilesTests {
     try expectAllRead(Golden<FeedFile>("feed"))
     try expectAllRead(Golden<GarmentsFile>("garments"))
     try expectAllRead(Golden<AudienceFile>("audience"))
+    try expectAllRead(Golden<KitFile>("kit"))
     try expectAllRead(Golden<VerdictsFile>("verdicts"))
     try expectAllRead(Golden<PhotoFile>("photo"))
   }
@@ -24,7 +25,7 @@ struct GoldenFilesTests {
       Set(files.map(\.lastPathComponent))
         == [
           "audience.json", "call.json", "closet.json", "conditions.json", "days.json", "feed.json",
-          "garments.json", "measures.json", "photo.json", "temperature.json", "verdicts.json"
+          "garments.json", "kit.json", "measures.json", "photo.json", "temperature.json", "verdicts.json"
         ]
     )
   }

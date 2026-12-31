@@ -3,7 +3,6 @@ import DialedClosetStore
 import DialedDesignCore
 import DialedMedia
 import DialedPlatform
-import DialedRunStore
 import Gates
 
 extension CompositionRoot {
@@ -21,12 +20,4 @@ extension CompositionRoot {
       return isClosetGone && arePhotosGone
     }
   }
-}
-
-/// Stands in for the run store until the app notices runs (#1972): there are
-/// none on the phone yet to hide or forget.
-struct NoRunsYet: RunOwnership {
-  func signedIn(as _: String) async throws {}
-  func hide() async throws {}
-  func forgetAll() async throws {}
 }

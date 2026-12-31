@@ -1,5 +1,6 @@
 import DialedDesignCore
 import DialedDomain
+import Foundation
 import Shell
 import Testing
 
@@ -19,7 +20,7 @@ struct HomeModelTests {
 
   init() {
     let asked = asked
-    model = HomeModel { asked.calls.append("refresh") } signOut: {
+    model = HomeModel(logsRunsHere: false) { asked.calls.append("refresh") } signOut: {
       asked.calls.append("sign out")
       await asked.meanwhile()
       if let failure = asked.failure {
@@ -37,7 +38,35 @@ struct HomeModelTests {
     model.tab = .you
     model.logRun()
     #expect(model.page == .logRun)
+    #expect(!model.isLoggingRun)
     #expect(model.tab == .you)
+  }
+
+  @Test func `an app that can send a run logs it over the tabs`() {
+    let model = HomeModel(logsRunsHere: true) {} signOut: {}
+    #expect(!model.isLoggingRun)
+    model.logRun()
+    #expect(model.isLoggingRun)
+    #expect(model.page == nil)
+  }
+
+  @Test func `the feed's line opens its run, and the button the list`() async {
+    let model = HomeModel(logsRunsHere: true) {} signOut: {}
+    let run = UUID()
+    model.logRun(run)
+    #expect(model.isLoggingRun)
+    #expect(model.runToLog == run)
+    await model.closeLogRun()
+    model.logRun()
+    #expect(model.runToLog == nil)
+  }
+
+  @Test func `closing it is counted as a page is`() async {
+    model.logRun(UUID())
+    await model.closeLogRun()
+    #expect(!model.isLoggingRun)
+    #expect(model.pagesClosed == 1)
+    #expect(asked.calls == ["refresh"])
   }
 
   @Test(arguments: zip(
