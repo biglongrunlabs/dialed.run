@@ -194,19 +194,17 @@ test("holds an answer, and the next action waits for what it draws", async ({
 const onReset = test.extend({
   slowOrigin: async ({ baseURL: appURL = "" }, use) => {
     const calls: string[] = [];
-    const answers: Record<string, () => string> = {
-      "/": () => CALLER,
-      "/call": () => "Answered",
-      "/calls": () => calls.join(" "),
-    };
     const server = createServer((request, response) => {
-      if (request.url === "/call") calls.push(String(request.method));
-      if (request.url === "/call" && calls.length === 1) {
-        request.socket.resetAndDestroy();
-        return;
-      }
       response.writeHead(200, { "content-type": "text/html" });
-      response.end(answers[String(request.url)]?.());
+      if (request.url === "/calls") {
+        response.end(calls.join(" "));
+      } else if (request.url === "/call") {
+        calls.push(String(request.method));
+        if (calls.length === 1) request.socket.resetAndDestroy();
+        else response.end("Answered");
+      } else {
+        response.end(CALLER);
+      }
     });
     const { hostname } = new URL(appURL);
     await new Promise<void>((resolve) => {
