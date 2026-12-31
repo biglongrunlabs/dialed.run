@@ -29,6 +29,16 @@ struct DialedApp: App {
     self.root = root
     run = root.debug.runBeingLogged()
     _model = State(initialValue: root.rootModel())
+    // Not on a screen: Apple Health also starts the app with none.
+    Task {
+      await root.lookForRuns()
+      let unlocks = NotificationCenter.default
+        .notifications(named: UIApplication.protectedDataDidBecomeAvailableNotification)
+        .map { _ in () }
+      for await _ in unlocks {
+        await root.lookForRuns()
+      }
+    }
   }
 
   var body: some Scene {
@@ -93,6 +103,11 @@ struct DialedApp: App {
       .task(id: phase) {
         if phase == .active {
           await root.owed.keepTrying()
+        }
+      }
+      .task(id: phase) {
+        if phase == .active {
+          await root.lookForRuns()
         }
       }
     }

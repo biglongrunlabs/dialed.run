@@ -6,6 +6,7 @@ import DialedDebugHooks
 import DialedDesignCore
 import DialedDomain
 import DialedPlatform
+import DialedRunStore
 import Feed
 import Foundation
 import Gates
@@ -117,6 +118,34 @@ struct CompositionRootTests {
     #expect(!preference.isBlurOn())
     await CompositionRoot(environment: ["DIALED_STUB_SCENARIO": "signedOut"]).rootModel().askAgain()
     #expect(preference.isBlurOn())
+  }
+
+  /// Its folder is a new one, so nothing here is a real runner's. It never asks
+  /// for Apple Health, whose sheet nobody would answer.
+  @MainActor
+  @Test func `the live app has all it needs to log a run`() async throws {
+    let root = CompositionRoot(
+      environment: ["DIALED_TEST_SESSION": "seeded", "API_BASE_URL": "http://localhost:1"]
+    )
+    let edges = try #require(root.runEdges)
+    #expect(edges.health is HealthKitAccess)
+    #expect(edges.notifications is SystemNotifications)
+    #expect(root.homeModel(root: root.rootModel()).tab == .feed)
+    await #expect(throws: (any Error).self) { try await edges.store.runs() }
+    try await root.runs.signedIn(as: "dana")
+    #expect(try await edges.store.runs().isEmpty)
+    try await root.runs.hide()
+    await #expect(throws: (any Error).self) { try await edges.store.runs() }
+  }
+
+  @MainActor
+  @Test func `a stubbed start never reaches the simulator's own Apple Health`() throws {
+    let plain = CompositionRoot(environment: ["DIALED_STUB_SCENARIO": "closetEmpty"])
+    #expect(plain.runEdges == nil)
+    let played = CompositionRoot(environment: ["DIALED_STUB_SCENARIO": "runsReady"])
+    let edges = try #require(played.runEdges)
+    #expect(!(edges.health is HealthKitAccess))
+    #expect(!(edges.notifications is SystemNotifications))
   }
 
   @MainActor
