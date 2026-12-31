@@ -43,11 +43,11 @@ heading, # draft, level 2
 # needs you
 list
 listitem, level 1, position 1, set size 1
-link, https://harrier.example/#mb#vn#pq#zed#kvtmver#/kept Couldn't read the page Needs you
-https://harrier.example/#mb#vn#pq#zed#kvtmver#/kept
+link, https://harrier.example/fresh-after-change/kept Couldn't read the page Needs you
+https://harrier.example/fresh-after-change/kept
 Couldn't read the page
 Needs you
-end of link, https://harrier.example/#mb#vn#pq#zed#kvtmver#/kept Couldn't read the page Needs you
+end of link, https://harrier.example/fresh-after-change/kept Couldn't read the page Needs you
 end of listitem, level 1, position 1, set size 1
 end of list
 status

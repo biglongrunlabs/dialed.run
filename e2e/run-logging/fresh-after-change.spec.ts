@@ -200,15 +200,17 @@ test("a draft added or removed is off the drafts as soon as they show", async ({
   page,
   afterwards,
 }) => {
-  const url = `https://harrier.example/${newUlid().toLowerCase()}`;
+  // Fixed, since the transcript hears a draft's address.
+  const url = "https://harrier.example/fresh-after-change";
   const read = newUlid();
   const [filled, unwanted, kept] = [newUlid(), newUlid(), newUlid()];
-  afterwards(() =>
+  const forgetDrafts = () =>
     withLocalDb(async ({ core }) => {
       await deleteOwnRows(core, RUNNER.id, [closetDrafts]);
-      await core.delete(linkReads).where(eq(linkReads.id, read));
-    }),
-  );
+      await core.delete(linkReads).where(eq(linkReads.url, url));
+    });
+  afterwards(forgetDrafts);
+  await forgetDrafts();
   await signInAsLoggedRunner(page, afterwards, RUNNER, async ({ core }) => {
     const createdAt = nowSeconds();
     await core.insert(linkReads).values({
