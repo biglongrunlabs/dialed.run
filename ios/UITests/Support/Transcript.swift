@@ -68,11 +68,15 @@ struct Transcript: Equatable {
 
   /// A recorded transcript as it reads at the largest text size. A field draws
   /// its own prompt there (design 521): an empty one says it as its value, and
-  /// one that is filled in doesn't say it.
+  /// one that is filled in doesn't say it. A search field is Apple's, and keeps
+  /// its prompt at every size.
   static func atTheLargestText(_ recorded: String) -> String {
-    recorded
-      .replacing(/(, value: [^\n]*?), placeholder: [^\n]*?(?=, id: |\n)/) { $0.1 }
-      .replacing(", placeholder: ", with: ", value: ")
+    recorded.split(separator: "\n", omittingEmptySubsequences: false).map(String.init).map { line in
+      guard !line.hasPrefix("search field") else { return line }
+      return line.replacing(/(, value: .*?), placeholder: .*?(?=, id: |$)/) { $0.1 }
+        .replacing(", placeholder: ", with: ", value: ")
+    }
+    .joined(separator: "\n")
   }
 
   /// What changed from the file, `-` for a line it had and `+` for a new one.
