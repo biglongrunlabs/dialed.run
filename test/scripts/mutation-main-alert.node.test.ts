@@ -23,6 +23,7 @@ import { withoutGitEnv } from "./git-env";
 
 const SCRIPT = path.resolve("scripts/mutation-main-alert.sh");
 const TITLE = "Mutation is red on main";
+const LARGEST = "The largest text is red on main";
 const BOT = { login: "app/github-actions" };
 const STRANGER = { login: "someone-else" };
 
@@ -31,7 +32,8 @@ case "$1 $2" in
 "issue list") cat "$STUB_DIR/issues.json" ;;
 "issue view") cat "$STUB_DIR/thread.json" ;;
 "run view") [ -z "\${STUB_RUN_VIEW_FAILS:-}" ] || exit 1
-  echo "- Mutation score: lib (ts): failure (https://example.test/job)" ;;
+  case "$*" in *'startswith("iOS app")'*) echo "- iOS app (largest text): failure (https://example.test/job)" ;;
+  *) echo "- Mutation score: lib (ts): failure (https://example.test/job)" ;; esac ;;
 *) printf '%s' "$*" | tr '\\n' ' ' >>"$STUB_DIR/calls.log"; echo >>"$STUB_DIR/calls.log" ;;
 esac
 `;
@@ -50,6 +52,10 @@ interface Comment {
 interface Scenario {
   readonly result: "success" | "failure";
   readonly issues: readonly Issue[];
+  /**
+  The alert's title, when it is not the Mutation run's.
+  */
+  readonly title?: string;
   /**
   Does `gh run view`, which lists the failed shards, fail as an API error does?
   */
@@ -81,7 +87,9 @@ function runAlert(scenario: Scenario): string[] {
     JSON.stringify(scenario.thread ?? { body: "", comments: [] }),
   );
   writeFileSync(path.join(directory, "calls.log"), "");
-  const run = spawnSync("/bin/sh", [SCRIPT, "42", scenario.result, "abc123"], {
+  const title = scenario.title === undefined ? [] : [scenario.title];
+  const args = [SCRIPT, "42", scenario.result, "abc123", ...title];
+  const run = spawnSync("/bin/sh", args, {
     encoding: "utf8",
     env: {
       ...withoutGitEnv(process.env),
@@ -156,7 +164,7 @@ describe("main's mutation alert", () => {
     expect(calls).toHaveLength(1);
     expect(calls[0]).toMatch(/^issue create /);
     expect(calls[0]).toContain(RUN_42);
-    expect(calls[0]).toContain("The failed shards could not be read.");
+    expect(calls[0]).toContain("The failed jobs could not be read.");
     expect(calls[0]).not.toContain("No shard failed");
   });
 
@@ -177,5 +185,41 @@ describe("main's mutation alert", () => {
     });
     expect(calls).toHaveLength(1);
     expect(calls[0]).toMatch(/^issue create /);
+  });
+});
+
+describe("the alert of a night at the largest text size", () => {
+  const largest = { number: 11, title: LARGEST, author: BOT };
+  const mutation = { number: 9, title: TITLE, author: BOT };
+
+  it("opens its own issue beside Mutation's, and names its own job", () => {
+    const calls = runAlert({
+      result: "failure",
+      title: LARGEST,
+      issues: [mutation],
+    });
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toMatch(/^issue create /);
+    expect(calls[0]).toContain(`--title ${LARGEST} `);
+    expect(calls[0]).toContain(RUN_42);
+    expect(calls[0]).toContain("- iOS app (largest text): failure");
+    expect(calls[0]).not.toContain("Mutation");
+  });
+
+  it("closes its own issue and leaves Mutation's open", () => {
+    const calls = runAlert({
+      result: "success",
+      title: LARGEST,
+      issues: [mutation, largest],
+      thread: { body: "red on 41", comments: [] },
+    });
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toMatch(/^issue close 11 --repo owner\/repo --comment /);
+    expect(calls[0]).not.toContain("Mutation");
+  });
+
+  it("is the title ios.yml gives", () => {
+    const workflow = readFileSync(".github/workflows/ios.yml", "utf8");
+    expect(workflow).toContain(`"$COMMIT" "${LARGEST}"`);
   });
 });

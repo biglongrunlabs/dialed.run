@@ -16,6 +16,10 @@ on:
   pull_request:
   push:
     branches: [main]
+  # Once a night, the screen checks at the largest text size, which no pull
+  # request runs. 3:17 AM US Central in winter, though GitHub often starts late.
+  schedule:
+    - cron: "17 9 * * *"
 
 permissions:
   contents: read
@@ -27,7 +31,7 @@ defaults:
     shell: bash
 
 concurrency:
-  group: ios-${{ github.ref }}
+  group: ios-${{ github.ref }}-${{ github.event_name == 'schedule' }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
@@ -37,6 +41,9 @@ jobs:
   changes:
     name: Classify the iOS change
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
     outputs:
       ios: ${{ steps.classify.outputs.ios }}
     steps:
@@ -55,7 +62,17 @@ jobs:
       - id: classify
         env:
           BASE: ${{ github.event.pull_request.base.ref }}
+          GH_TOKEN: ${{ github.token }}
         run: |
+          # A night with nothing new since the last green one costs no Mac.
+          if [ "$GITHUB_EVENT_NAME" = "schedule" ]; then
+            last="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ios.yml/runs?event=schedule&branch=main&status=success&per_page=1" \
+              --jq '.workflow_runs[0].head_sha // empty')"
+            if [ -n "$last" ] && git diff --quiet "$last" HEAD -- ios openapi .github/workflows/ios.yml .github/guardrails; then
+              echo "ios=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          fi
           if [ "$GITHUB_EVENT_NAME" != "pull_request" ]; then
             echo "ios=true" >> "$GITHUB_OUTPUT"
             exit 0
@@ -78,7 +95,7 @@ jobs:
   packages:
     name: iOS packages
     needs: changes
-    if: needs.changes.outputs.ios == 'true'
+    if: needs.changes.outputs.ios == 'true' && github.event_name != 'schedule'
     runs-on: macos-26
     timeout-minutes: 60
     env:
@@ -148,16 +165,17 @@ jobs:
   # ios/scripts/screen-part says which part runs what. The first part does
   # everything that is needed once.
   app:
-    name: iOS app (${{ matrix.part }} of 3)
+    name: iOS app (${{ matrix.part }}${{ github.event_name != 'schedule' && ' of 3' || ' text' }})
     needs: changes
     if: needs.changes.outputs.ios == 'true'
     strategy:
       # One part's failure must not hide another's.
       fail-fast: false
       matrix:
-        part: [1, 2, 3]
+        part: ${{ fromJSON(github.event_name == 'schedule' && '["largest"]' || '[1, 2, 3]') }}
     runs-on: macos-26
-    timeout-minutes: 60
+    # The night needs about 66 minutes, by an estimate of 2026-12-31 (design 528).
+    timeout-minutes: ${{ github.event_name == 'schedule' && 90 || 60 }}
     env:
       PART: ${{ matrix.part }}
       DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
@@ -223,6 +241,7 @@ jobs:
           ios/scripts/touch-log keep "$udid" "$touches" &
           keeper=$!
           export TEST_RUNNER_DIALED_TOUCH_LOG="$touches"
+          [ "$PART" != largest ] || export TEST_RUNNER_DIALED_SIZE=ax5
           status=0
           plans=(Screens)
           [ "$PART" != 1 ] || plans=(Hosted Screens)
@@ -315,9 +334,38 @@ jobs:
           # nothing iOS changed.
           wanted=success
           [ "$ios" = true ] || wanted=skipped
+          # The night runs no packages.
+          [ "$GITHUB_EVENT_NAME" != schedule ] || packages="$app"
           for result in "$packages" "$app"; do
             if [ "$result" != "$wanted" ]; then
               echo "::error::An iOS job did not pass. See the one that failed."
               exit 1
             fi
           done
+
+  # A red night opens the "The largest text is red on main" issue, and a green
+  # one closes it, as mutation.yml does for its own.
+  night:
+    name: Report the night's result
+    needs: [changes, app]
+    if: always() && github.event_name == 'schedule' && needs.changes.outputs.ios != 'false'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+    steps:
+      - uses: step-security/harden-runner@v2.24.1
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - run: sh scripts/mutation-main-alert.sh "$RUN_ID" "$RESULT" "$COMMIT" "The largest text is red on main"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+          RESULT: ${{ needs.app.result == 'success' && 'success' || 'failure' }}
+          COMMIT: ${{ github.sha }}
