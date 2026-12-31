@@ -99,6 +99,7 @@ run_plan() {
     fi
   fi
 
+  disk_warn
   if build_is_stale; then
     "$IOS_DIR/scripts/build" >"$RUN_DIR/build.txt" || {
       code=$?
