@@ -6,6 +6,8 @@ import DialedDomain
 @MainActor
 public final class DraftHold {
   fileprivate var hasWork = false
+  /// Stops what the form began, when the runner gives it up.
+  fileprivate var giveUp: () -> Void = {}
 
   public init() {}
 }
@@ -44,6 +46,10 @@ public final class Drafts {
   private var waiting: [CheckedContinuation<Bool, Never>] = []
   /// The sign-in the forms on screen belong to.
   private var turn: Int?
+  /// Where the runner goes if they give up what the forms hold.
+  private var leaving: (() -> Void)?
+  /// Whether the form in front asks if what is typed may go.
+  public private(set) var isAskingToLeave = false
   private let isSignedIn: () async -> Bool
 
   public init(isSignedIn: @escaping () async -> Bool) {
@@ -63,9 +69,11 @@ public final class Drafts {
 
   // MARK: The form's side
 
-  /// A form is on screen, and whether it holds something now.
-  public func hold(_ hold: DraftHold, hasWork: Bool) {
+  /// A form is on screen, and whether it holds something now. `giveUp` is what
+  /// its own Discard does, besides closing it.
+  public func hold(_ hold: DraftHold, hasWork: Bool, giveUp: @escaping () -> Void = {}) {
     hold.hasWork = hasWork
+    hold.giveUp = giveUp
     // Also tells whoever watches `isHeld`.
     places.removeAll { $0.hold == nil }
     if !places.contains(where: { $0.hold === hold }) {
@@ -118,6 +126,37 @@ public final class Drafts {
     }
   }
 
+  // MARK: Leaving for another screen
+
+  /// Goes to a place that takes the forms away. While one holds something, the
+  /// form in front asks first.
+  public func leaveForms(_ depart: @escaping () -> Void) {
+    guard isHeld else {
+      depart()
+      return
+    }
+    leaving = depart
+    isAskingToLeave = true
+  }
+
+  /// The question closed. Its button may answer only after that, so where it
+  /// leads is kept.
+  public func stopAsking() {
+    isAskingToLeave = false
+  }
+
+  /// The runner gives up what the forms hold.
+  public func discard() {
+    for hold in places.compactMap(\.hold) where hold.hasWork {
+      hold.hasWork = false
+      hold.giveUp()
+    }
+    isAskingToLeave = false
+    let depart = leaving
+    leaving = nil
+    depart?()
+  }
+
   private func isBack(era sentIn: Int, logIns sentAfter: Int) async -> Bool {
     // Still signed in means the refusal was of an older token. Under Log in it
     // may be someone else, so the root is waited for: it compares the accounts.
@@ -155,6 +194,8 @@ public final class Drafts {
   public func abandon() {
     era += 1
     places = []
+    leaving = nil
+    isAskingToLeave = false
     answer(false)
   }
 

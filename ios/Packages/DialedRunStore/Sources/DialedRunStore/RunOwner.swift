@@ -47,9 +47,15 @@ public struct RunOwnerFile: Sendable {
   }
 
   func check() throws {
+    _ = try runner()
+  }
+
+  /// Who is signed in, as far as the runs are told.
+  func runner() throws -> String {
     guard let owner = try file.read(), !owner.isHidden, !memory.isHidden.withLock(\.self) else {
       throw RunsHidden()
     }
+    return owner.runner
   }
 
   func isOwned(by runner: String) throws -> Bool {

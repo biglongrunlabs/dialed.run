@@ -10,17 +10,20 @@ public struct FeedView: View {
   @State private var model: FeedModel
   @State private var places = PostPlaces()
   private let pagesClosed: Int
+  private let looks: Int
   private let entry: @MainActor (String) -> EntryModel
 
   /// It keeps the first model it is given for as long as it is on screen.
   /// `pagesClosed` counts the website's pages put away anywhere in the app, this
-  /// screen's own among them, and the feed is read again after each. `entry`
+  /// screen's own among them, and the feed is read again after each. `looks`
+  /// counts the looks at Apple Health, each of which may find a run. `entry`
   /// makes the model of a run's own page, from the run's id.
   public init(
-    model: FeedModel, pagesClosed: Int, entry: @escaping @MainActor (String) -> EntryModel
+    model: FeedModel, pagesClosed: Int, looks: Int, entry: @escaping @MainActor (String) -> EntryModel
   ) {
     _model = State(initialValue: model)
     self.pagesClosed = pagesClosed
+    self.looks = looks
     self.entry = entry
   }
 
@@ -50,6 +53,7 @@ public struct FeedView: View {
       }
     }
     .onChange(of: pagesClosed) { reload() }
+    .onChange(of: looks) { Task { await model.readWaitingRun() } }
     .webPage($model.page)
     .webPage($model.runPage)
     .navigationDestination(item: $model.opened) { id in

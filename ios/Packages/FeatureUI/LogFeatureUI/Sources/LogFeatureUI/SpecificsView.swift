@@ -31,7 +31,7 @@ struct SpecificsView: View {
         }
       }
     }
-    .holdsDraft(model.isChanged)
+    .holdsDraft(model.closeQuestion)
   }
 
   /// "Way cold · optional".

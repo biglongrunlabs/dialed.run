@@ -36,6 +36,15 @@ public final class PiecePhotoModel {
     self.askGate = askGate
   }
 
+  /// What is asked before the piece's page goes: the photo is on its way and may
+  /// be on the piece already, or it did not go and is lost.
+  public var closeQuestion: CloseQuestion? {
+    if queue.isSending {
+      return CloseQuestion(mayBeSaved: nil)
+    }
+    return queue.photos.isEmpty ? nil : CloseQuestion(.blur(.discardQuestion))
+  }
+
   /// A photo was chosen and its blur checked. The piece keeps the one it had
   /// until this one is there.
   public func use(_ photo: BlurredPhoto) async {

@@ -89,7 +89,7 @@ private struct SheetFrame<Content: View>: View {
       .frame(maxWidth: .infinity, alignment: .leading)
       if leaving != .ownButtons {
         IconButton(.close, label: .action(.close), action: close)
-          .asksToDiscard(leaving.question ?? .action(.discardQuestion), isPresented: $isAsking) { dismiss() }
+          .asksToDiscard(leaving.question.map(CloseQuestion.init), isPresented: $isAsking) { dismiss() }
       }
     }
   }

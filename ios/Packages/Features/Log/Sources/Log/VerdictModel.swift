@@ -95,6 +95,15 @@ public final class VerdictModel: ChoosesAudience {
     return !isSaved && answer != kept
   }
 
+  /// What is asked before this screen goes. Nothing where there is nothing to
+  /// lose.
+  public var closeQuestion: CloseQuestion? {
+    if isUnsure {
+      return CloseQuestion(owed: owed)
+    }
+    return isChanged ? CloseQuestion(.log(.discardAnswers)) : nil
+  }
+
   /// Whether what was sent may be saved, as far as this screen knows.
   var isUnsure: Bool {
     !isSaved && (mayBeSaved || saving.isSending)

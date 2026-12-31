@@ -8,7 +8,7 @@ public import Observation
 @MainActor
 @Observable
 public final class HomeModel {
-  public var tab = AppTab.feed
+  public var tab: AppTab
   public var page: WebPage?
   /// Whether Log a run is over the tabs.
   public var isLoggingRun = false
@@ -19,6 +19,7 @@ public final class HomeModel {
   public private(set) var pagesClosed = 0
   public private(set) var signingOut = ControlModel()
 
+  private var firstRun: UUID?
   private let logsRunsHere: Bool
   private let refresh: @MainActor () async -> Void
   private let leave: @MainActor () async throws -> Void
@@ -26,15 +27,27 @@ public final class HomeModel {
   /// `refresh` asks the server again what it says about the account, which a
   /// page of the website may have changed. `signOut` signs out on this phone, and
   /// throws where the runner is still signed in. Without `logsRunsHere` the
-  /// website logs a run, until the app can send one (#1916).
+  /// website logs a run, until the app can send one (#1916). `visit` is where
+  /// the runner starts.
   public init(
-    logsRunsHere: Bool,
+    logsRunsHere: Bool, visit: HomeVisit,
     refresh: @escaping @MainActor () async -> Void,
     signOut: @escaping @MainActor () async throws -> Void
   ) {
     self.logsRunsHere = logsRunsHere
     self.refresh = refresh
     leave = signOut
+    tab = visit.tab
+    firstRun = visit.run
+  }
+
+  /// The tabs are on screen. Nothing can be shown over them before, so the run
+  /// this visit is for opens now, once.
+  public func appeared() {
+    if let run = firstRun {
+      firstRun = nil
+      logRun(run)
+    }
   }
 
   public func logRun() {
