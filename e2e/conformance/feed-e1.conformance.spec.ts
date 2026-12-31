@@ -11,6 +11,7 @@ import {
   openBoard,
   part,
 } from "../support/conformance";
+import { noonZoneAt } from "../support/noon-zone";
 import { reworded } from "../support/reworded";
 import {
   feedUserId,
@@ -70,15 +71,6 @@ async function spoken(
   return folded(leaves.map((leaf) => leaf.text.toUpperCase())).join(" ");
 }
 
-/**
- * A zone where `now` is between 06:00 and 18:00: UTC through the day, and
- * twelve hours ahead (Etc/GMT-12) through the UTC night.
- */
-function zoneAwayFromMidnight(nowS: number): string {
-  const hour = new Date(nowS * 1000).getUTCHours();
-  return hour >= 6 && hour < 18 ? "UTC" : "Etc/GMT-12";
-}
-
 test("E1's v1 card is composed as the board draws it, with a photo, without, and indoors", async ({
   page,
   baseURL,
@@ -117,14 +109,14 @@ test("E1's v1 card is composed as the board draws it, with a photo, without, and
   // Three hours back: today's run says only how long ago (R55·204), and
   // by then its hour's weather has settled. The seeded runs have no zone of
   // their own, so each card reads in its runner's saved place (#925): a
-  // zone where now is at least six hours from midnight, so the runs are
-  // today whatever the clock. They are an hour apart, so what each card's
-  // Useful says of its run is its own (#1585).
+  // zone where it is noon, so the runs are today whatever the clock. They are
+  // an hour apart, so what each card's Useful says of its run is its own
+  // (#1585).
   const startedAt = nowSeconds() - 3 * 3600;
   const runner = await seedRunner(
     rows,
     `e1_runner_${String(Date.now()).slice(-8)}`,
-    zoneAwayFromMidnight(nowSeconds()),
+    noonZoneAt(nowSeconds()),
   );
   const withPhoto = await seedEntry(rows, {
     userId: runner,
