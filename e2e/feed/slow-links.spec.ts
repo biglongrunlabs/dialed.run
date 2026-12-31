@@ -15,6 +15,7 @@ import { nowSeconds } from "../../src/lib/now";
 import {
   feedUserId,
   holdForever,
+  moveToZone,
   removeSeeded,
   seedEntry,
   seeded,
@@ -24,6 +25,7 @@ import { storageStateFor } from "../support/accounts";
 import { expect, test } from "../support/a11y";
 import { DESK, PHONE, bar } from "../support/bars";
 import { hydrated } from "../support/demo";
+import { noonZoneAt } from "../support/noon-zone";
 import { RUNNER_PLACE, seedFollowedPost } from "./followed-runner";
 
 test.use({ storageState: storageStateFor("feed") });
@@ -253,6 +255,9 @@ test("the time on your own post stays where it is while the kit loads", async ({
   });
   // Following has the viewer's own runs only once they follow someone.
   await seedFollowedPost(rows, viewerId);
+  // Noon where the viewer is, so the run is today's whatever the clock.
+  const zone = noonZoneAt(nowSeconds());
+  afterwards(await moveToZone(viewerId, zone));
   await seedEntry(rows, {
     userId: viewerId,
     place: RUNNER_PLACE,

@@ -20,6 +20,7 @@ import { nowSeconds } from "../../src/lib/now";
 import { seedEntry, seedFollow, seedRunner } from "../conformance/feed-support";
 import type { Seeded } from "../conformance/feed-support";
 import { withLocalDb } from "../support/local-db";
+import { noonZoneAt } from "../support/noon-zone";
 import { insertObservation } from "../../test/weather-rows";
 
 /**
@@ -230,14 +231,15 @@ export async function removeFollowedRunner(
 
 /**
  * Someone the feed runner follows, with one shared entry: what makes the
- * feed open on Following with a post in it.
+ * feed open on Following with a post in it. It is noon where they run, so
+ * the post says "3h ago" whatever the clock (#2549).
  */
 export async function seedFollowedPost(
   rows: Seeded,
   viewerId: string,
 ): Promise<{ username: string; entryId: string }> {
   const username = `trail_${String(Date.now()).slice(-8)}`;
-  const runnerId = await seedRunner(rows, username);
+  const runnerId = await seedRunner(rows, username, noonZoneAt(nowSeconds()));
   const { entryId } = await seedEntry(rows, {
     userId: runnerId,
     place: RUNNER_PLACE,
