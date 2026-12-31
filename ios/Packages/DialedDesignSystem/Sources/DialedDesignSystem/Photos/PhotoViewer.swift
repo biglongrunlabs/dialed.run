@@ -9,6 +9,8 @@ import UIKit
 /// Show it with `fullScreenCover`. A photo never flies out of its thumbnail.
 public struct PhotoViewer<Foot: View>: View {
   @State private var shown: String?
+  /// The latest photo that was shown, also once it is gone.
+  @State private var lastShown: String?
   @State private var isZoomed = false
   private let photos: [PhotoItem]
   private let close: () -> Void
@@ -24,7 +26,9 @@ public struct PhotoViewer<Foot: View>: View {
     self.close = close
     self.foot = foot
     let ids = photos.map(\.id)
-    _shown = State(initialValue: ids.indices.contains(start) ? ids[start] : ids.first)
+    let first = ids.indices.contains(start) ? ids[start] : ids.first
+    _shown = State(initialValue: first)
+    _lastShown = State(initialValue: first)
   }
 
   public var body: some View {
@@ -35,6 +39,22 @@ public struct PhotoViewer<Foot: View>: View {
     }
     .ground(.page)
     .accessibilityAction(.escape, close)
+    .onChange(of: photos.map(\.id)) { before, now in
+      let next = PhotoTurn.shown(lastShown, among: before, now: now)
+      guard next != lastShown else { return }
+      // The zoom was the photo's that went.
+      isZoomed = false
+      shown = next
+      if next == nil {
+        close()
+      }
+    }
+    .onChange(of: shown) {
+      // The scroll view may let go of a photo that went before its turn.
+      if let shown {
+        lastShown = shown
+      }
+    }
   }
 
   private var index: Int {

@@ -32,6 +32,8 @@
     case closetUntested
     case closetLoading
     case closetOffline
+    /// The same, and the next try takes its time.
+    case closetOfflineThenSlow
     /// No signal, over a copy from an earlier start.
     case closetOffTheShelf
     /// The same, until the closet is asked for a second time. Its photos wait

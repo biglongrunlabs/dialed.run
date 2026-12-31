@@ -33,6 +33,10 @@ final class CallScreenTests: XCTestCase {
     expect(page.heading("Wear this"), "the verb")
     XCTAssertLessThanOrEqual(page.button("Race").frame.maxX, page.app.frame.maxX)
     keepScreenshot(of: page.app, "call, largest text")
+    let piece = page.text(containing: "Rover Half-zip")
+    XCTAssertTrue(piece.label.hasSuffix("Dialed 8 of 9, 32 to 41 degrees"), "one stop: \(piece.label)")
+    page.bringToTheMiddle(piece)
+    keepScreenshot(of: page.app, "call, a kit line, largest text")
   }
 
   @MainActor

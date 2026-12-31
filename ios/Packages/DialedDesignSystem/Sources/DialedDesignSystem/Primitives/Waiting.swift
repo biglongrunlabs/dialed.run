@@ -81,10 +81,15 @@ public struct SlowLabel: View {
     Text(verbatim: step.drawn(label.shown))
   }
 
+  /// Until it is slow this only keeps its place: at no opacity, Apple's audit
+  /// still finds a bracket now and then (#2547).
+  @ViewBuilder
   private func bracket(_ side: String) -> some View {
-    Text(verbatim: side)
-      .breathes(isSlow)
-      .opacity(isSlow ? 1 : 0)
+    if isSlow {
+      Text(verbatim: side).breathes()
+    } else {
+      Text(verbatim: side).hidden()
+    }
   }
 }
 
