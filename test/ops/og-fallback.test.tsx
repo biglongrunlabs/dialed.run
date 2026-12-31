@@ -125,9 +125,8 @@ afterEach(() => {
 });
 
 describe("a card in any script, with any emoji", () => {
-  // First, and each drawing its own box before its face: satori may keep a
-  // face it was given for the cards after it. In the test, not a hook,
-  // since a mutant a hook covers runs every test (design 363).
+  // Each draws its own box, in the test and not a hook, since a mutant a
+  // hook covers runs every test (design 363).
   it.each(KIT.map((name) => [name]))(
     "draws %s from the store, where it drew a box before",
     async (name) => {
@@ -142,6 +141,18 @@ describe("a card in any script, with any emoji", () => {
       expect(drawn).not.toBe(boxed);
     },
   );
+
+  it("lends no card another card's face", async () => {
+    const jacket = ["ジャケット"];
+    const boxed = await svgOf(jacket, { store: EMPTY, faces: FACES });
+    const store = fixtureStore();
+    const drawn = await svgOf(jacket, { store, faces: FACES });
+    const next = await svgOf(jacket, { store: EMPTY, faces: FACES });
+
+    expect(store.asked).toStrictEqual([sliceKey("fixture-jp", 0)]);
+    expect(drawn).not.toBe(boxed);
+    expect(next).toBe(boxed);
+  });
 
   it("reads each face and emoji its kit needs from the store, and asks nothing else", async () => {
     const network = watchTheNetwork();

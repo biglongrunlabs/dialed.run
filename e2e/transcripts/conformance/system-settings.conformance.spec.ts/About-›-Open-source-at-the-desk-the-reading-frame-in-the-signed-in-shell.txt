@@ -196,22 +196,17 @@ group
 Read the MPL-#.# license, Projects under the Mozilla Public License #.#
 end of group
 list
-listitem, level 1, position 1, set size 3
-link, @cf-wasm/resvg
-#.#.#
-© yisibl
-end of listitem, level 1, position 1, set size 3
-listitem, level 1, position 2, set size 3
+listitem, level 1, position 1, set size 2
 link, @cf-wasm/satori
 #.#.#
 © Shu Ding
-end of listitem, level 1, position 2, set size 3
-listitem, level 1, position 3, set size 3
-link, @resvg/resvg-wasm
+end of listitem, level 1, position 1, set size 2
+listitem, level 1, position 2, set size 2
+link, satori
 #.#.#
-end of listitem, level 1, position 3, set size 3
+© Shu Ding
+end of listitem, level 1, position 2, set size 2
 end of list
-button, Show all #, Projects under the Mozilla Public License #.#
 end of region, Projects under the Mozilla Public License #.#
 region, Projects under the FIT Protocol License Agreement
 heading, Projects under the FIT Protocol License Agreement, level 2

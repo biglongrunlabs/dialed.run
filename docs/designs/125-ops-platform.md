@@ -83,6 +83,13 @@ lanes stand on: the Desk shell (D0), Turnstile, headers, icons, the OG card.
   stopping.** The route is `/og/default`; the entry card is built and
   tested, and 129 wires `/og/entry/$id` to feed's public read
   (`entryCardResponse`, exported from `modules/ops`).
+  **Updated to 0.8.1, 2026-12-31 (#2543)**, which moves satori from 0.32
+  to 0.65. The renderer's JS is 277 KB gzip (204 KB before) and its WASM
+  2.42 MB raw, 983 KB gzip (1.45 MB, 560 KB). Yoga gives way to satori's
+  own layout module, which also shapes text, so Arabic letters now join.
+  Spacing is slightly tighter, up to about 4 px. Satori now keeps the font
+  sets it was given and adds each fallback face to its set, so every card
+  gets a set of its own (`cardFonts` in `og/render.ts`).
 
 ## Contract touches
 
