@@ -1,5 +1,6 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 
+import { useLeaveChanged } from "../../lib/browser/use-leave-changed";
 import { requireSession } from "../../modules/auth/functions";
 import { BackToCloset } from "../../modules/closet/components/BackToCloset";
 import { GarmentForm } from "../../modules/closet/components/GarmentForm";
@@ -50,7 +51,7 @@ export const Route = createFileRoute("/closet/edit/$itemId")({
 function EditGarmentPage() {
   const { detail: read, units, bell } = Route.useLoaderData();
   const [detail, nearby] = read;
-  const navigate = useNavigate();
+  const leaveChanged = useLeaveChanged();
 
   return (
     <BelledLayout {...bell}>
@@ -73,7 +74,7 @@ function EditGarmentPage() {
           updateItemFn({ data: { itemId: detail.item.id, garment } })
         }
         onSaved={async () => {
-          await navigate({
+          await leaveChanged({
             to: "/closet/$itemId",
             params: { itemId: detail.item.id },
           });

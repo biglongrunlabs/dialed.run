@@ -1271,7 +1271,7 @@ describe("GarmentDetail: the retire confirm (round 22)", () => {
     const { router } = await renderWithRouter(
       garment({ overrides: {}, props: { retire } }),
     );
-    const invalidate = vi.spyOn(router, "invalidate");
+    const dropKept = vi.spyOn(router, "clearCache");
 
     await user.click(screen.getByRole("button", { name: "Retire" }));
     await user.click(within(sheet()).getByRole("button", { name: "Retire" }));
@@ -1280,7 +1280,11 @@ describe("GarmentDetail: the retire confirm (round 22)", () => {
       expect(router.state.location.pathname).toBe("/closet");
     });
     expect(retire).toHaveBeenCalledWith({ data: { itemId: "01ITEM" } });
-    expect(invalidate).toHaveBeenCalled();
+    // Before it goes and after (#2546), or the closet draws the piece as
+    // it was.
+    await waitFor(() => {
+      expect(dropKept).toHaveBeenCalledTimes(2);
+    });
     expect(router.state.location.search).toMatchObject({ retired: true });
   });
 
@@ -1343,6 +1347,7 @@ describe("GarmentDetail: the delete confirm (round 22)", () => {
     const { router } = await renderWithRouter(
       garment({ overrides: {}, props: { remove, retire } }),
     );
+    const dropKept = vi.spyOn(router, "clearCache");
 
     await user.click(screen.getByRole("button", { name: "Delete" }));
 
@@ -1360,6 +1365,10 @@ describe("GarmentDetail: the delete confirm (round 22)", () => {
     });
     expect(remove).toHaveBeenCalledWith({ data: { itemId: "01ITEM" } });
     expect(retire).not.toHaveBeenCalled();
+    // The closet kept from before still has the piece (#2546).
+    await waitFor(() => {
+      expect(dropKept).toHaveBeenCalledTimes(2);
+    });
     // Round 26 #3: C says which piece went — in history state, which a
     // crafted link cannot carry, and never in the URL.
     expect(router.state.location.state).toMatchObject({

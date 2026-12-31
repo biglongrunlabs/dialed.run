@@ -1,0 +1,54 @@
+document
+banner
+link, dialed.run
+dialed.run
+end of link, dialed.run
+navigation, Main
+list
+listitem, level 1, position 1, set size 4
+link, Feed
+end of listitem, level 1, position 1, set size 4
+listitem, level 1, position 2, set size 4
+link, Closet
+end of listitem, level 1, position 2, set size 4
+listitem, level 1, position 3, set size 4
+link, Call
+end of listitem, level 1, position 3, set size 4
+listitem, level 1, position 4, set size 4
+link, You, current page
+end of listitem, level 1, position 4, set size 4
+end of list
+end of navigation, Main
+link, Find a runner
+link, Notifications, # run needs a verdict
+Notifications, # run needs a verdict
+end of link, Notifications, # run needs a verdict
+button, Log a run
+Log a run
+end of button, Log a run
+end of banner
+main
+status
+heading, @fresh_after_change, level 1
+@fresh_after_change
+end of heading, @fresh_after_change, level 1
+link, Settings
+paragraph
+# Run
+# Following
+# Followers
+end of paragraph
+heading, Next step, level 2
+Next
+step
+end of heading, Next step, level 2
+paragraph
+Your last run has no kit yet. Add what you wore and how it felt to start a record of what works.
+end of paragraph
+link, Add your kit
+link, Settings
+Settings
+end of link, Settings
+end of main
+status
+end of document
