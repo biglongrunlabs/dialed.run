@@ -44,6 +44,9 @@ GitHub starts a schedule late, often by hours, so the hour is a wish.
 
 - `test/scripts/ios-screen-part.node.test.ts`: the night's part is every suite
   that checks a screen, and the workflow runs it. The three parts are unchanged.
+- `test/scripts/ios-night.node.test.ts`: after a red night with no change the
+  next one runs again, so its issue stays open. A night skips only when these
+  exact files have passed at night.
 - `test/scripts/mutation-main-alert.node.test.ts`: the new title opens and
   closes its own issue and leaves Mutation's alone; the workflow gives that title.
 - By hand: the night's suites at that size on a Mac here (all passed), and the
