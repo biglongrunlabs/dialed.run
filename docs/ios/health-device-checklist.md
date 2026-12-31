@@ -56,3 +56,12 @@ Apple Health after it syncs. Items 6 to 9 then go like this.
     it is not in the list.
 21. Sync a run that is already on dialed.run from its file. Log it: there is
     still one run on the website, with the kit on it.
+
+## Two accounts on one phone
+
+22. With Health allowed and one account signed out, sign in with another. Log a
+    run shows the page before Health's question, and a run finished now brings
+    no notification.
+23. Continue on that page. Apple's sheet does not come, and the list says "No
+    runs to log yet". The next run is noticed.
+24. Sign in with the first account again. It is not asked a second time.

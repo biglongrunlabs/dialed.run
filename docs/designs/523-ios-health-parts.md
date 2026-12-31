@@ -36,6 +36,24 @@ only a test's version, so none of it could run in the real app.
 - The HealthKit adapters can be made without naming HealthKit, which the app
   target may not import.
 
+### Each runner says yes for themselves (owner, 2026-12-30)
+
+iOS gives Health's permission to the app, not to an account. `RunnerHealth`
+wraps it: Health is "asked" only when iOS says so **and** the runner who is
+signed in has said yes on the app's own page. Everything that reads Health asks
+through it, so until that yes nothing is read, listed or notified.
+
+- After the yes iOS shows no sheet, because the app has its permission. The
+  first look then sets where that runner's runs start, as on a new install.
+- The yes is kept on the phone by the runner's id, through a sign-out, out of
+  the backups. It goes with the app.
+- **An account deleted on the website leaves its id in that file.** The phone is
+  never told that a deletion was carried out. The id is random, nothing from
+  Health is beside it, and no later account has it.
+- A run that is not waiting is no longer looked up in Health when it is opened,
+  so a notification left from another runner reads nothing.
+- The page and its words are the ones there are.
+
 ## Contract touches
 
 - Schema, routes, bindings, queues, crons, `/v1`: **none**.
@@ -46,6 +64,9 @@ only a test's version, so none of it could run in the real app.
 - `RunsTests` (package): the whole body, what is left out, each refusal, no
   signal, a run not there, whose runs are known.
 - `RecentRunsTests` (package): the answer, no signal, an answer too late.
+- `RunnerHealthTests` (package): two runners on one phone, both ways round; out
+  and in again; a run that comes before the second one's yes; a notification
+  left on screen.
 - `RunIntakeTests`: the known runs are asked for only when there is a new one.
 - `LiveRuns` is only built here. Its hosted test comes with part B, which puts it
   in `CompositionRoot`.

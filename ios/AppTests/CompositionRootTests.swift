@@ -128,7 +128,7 @@ struct CompositionRootTests {
       environment: ["DIALED_TEST_SESSION": "seeded", "API_BASE_URL": "http://localhost:1"]
     )
     let edges = try #require(root.runEdges)
-    #expect(edges.health is HealthKitAccess)
+    #expect(edges.health is RunnerHealth)
     #expect(edges.notifications is SystemNotifications)
     #expect(root.homeModel(root: root.rootModel()).tab == .feed)
     await #expect(throws: (any Error).self) { try await edges.store.runs() }
@@ -144,7 +144,7 @@ struct CompositionRootTests {
     #expect(plain.runEdges == nil)
     let played = CompositionRoot(environment: ["DIALED_STUB_SCENARIO": "runsReady"])
     let edges = try #require(played.runEdges)
-    #expect(!(edges.health is HealthKitAccess))
+    #expect(!(edges.health is RunnerHealth))
     #expect(!(edges.notifications is SystemNotifications))
   }
 

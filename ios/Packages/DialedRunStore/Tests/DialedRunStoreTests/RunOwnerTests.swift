@@ -80,6 +80,7 @@ final class RunOwnerTests {
     try await app.store.signedIn(as: "sam")
     #expect(try await app.store.runs().isEmpty)
     #expect(await phone.shown.isEmpty)
+    try await app.health.ask()
     #expect(await app.intake.check() == .done)
     #expect(try await app.store.runs().isEmpty)
     try await app.store.signedIn(as: "dana")
