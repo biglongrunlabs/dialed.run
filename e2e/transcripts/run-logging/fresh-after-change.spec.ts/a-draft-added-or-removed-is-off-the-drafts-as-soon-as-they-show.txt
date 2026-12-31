@@ -1,0 +1,57 @@
+document
+banner
+link, dialed.run
+dialed.run
+end of link, dialed.run
+navigation, Main
+list
+listitem, level 1, position 1, set size 4
+link, Feed
+end of listitem, level 1, position 1, set size 4
+listitem, level 1, position 2, set size 4
+link, Closet, current item
+end of listitem, level 1, position 2, set size 4
+listitem, level 1, position 3, set size 4
+link, Call
+end of listitem, level 1, position 3, set size 4
+listitem, level 1, position 4, set size 4
+link, You
+end of listitem, level 1, position 4, set size 4
+end of list
+end of navigation, Main
+link, Find a runner
+link, Notifications, # new
+Notifications, # new
+end of link, Notifications, # new
+button, Log a run
+Log a run
+end of button, Log a run
+end of banner
+main
+heading, Paste several links, level 1
+form
+status
+Product links
+textbox, Product links, One link per line, up to #., placeholder https://
+One link per line, up to #.
+button, Read links
+Read links
+end of button, Read links
+end of form
+region, # draft
+heading, # draft, level 2
+# needs you
+list
+listitem, level 1, position 1, set size 1
+link, https://harrier.example/#mb#vn#pq#zed#kvtmver#/kept Couldn't read the page Needs you
+https://harrier.example/#mb#vn#pq#zed#kvtmver#/kept
+Couldn't read the page
+Needs you
+end of link, https://harrier.example/#mb#vn#pq#zed#kvtmver#/kept Couldn't read the page Needs you
+end of listitem, level 1, position 1, set size 1
+end of list
+status
+end of region, # draft
+end of main
+status
+end of document
