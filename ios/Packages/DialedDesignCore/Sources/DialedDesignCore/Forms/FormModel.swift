@@ -135,6 +135,12 @@ public struct FormModel<Field: FormFieldName>: Equatable, Sendable {
     messages[field] = nil
   }
 
+  /// A field was left with something in it that cannot be sent. It is marked
+  /// where it is, and nothing is said or moved to.
+  public mutating func mark(_ field: Field, saying sentence: String) {
+    messages[field] = sentence
+  }
+
   private mutating func land(_ status: FormStatus, on focus: FormFocus<Field>?) {
     isSending = false
     landing = FormLanding(attempt: attempts, status: status, focus: focus)

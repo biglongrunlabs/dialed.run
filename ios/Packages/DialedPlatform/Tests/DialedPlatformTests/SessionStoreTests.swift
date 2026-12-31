@@ -28,7 +28,7 @@ struct SessionStoreTests {
   @Test func `nobody is signed in on a new phone, or with an entry that holds no token`() async throws {
     #expect(try await SessionStore(keychain: keychain).token() == nil)
     for unreadable in [Data(), Data([0xFF])] {
-      keychain.write(unreadable, to: .session)
+      try keychain.write(unreadable, to: .session)
       #expect(try await SessionStore(keychain: keychain).token() == nil)
     }
   }
@@ -171,7 +171,7 @@ struct SessionStoreTests {
   }
 
   @Test func `a locked phone is not a signed-out one`() async throws {
-    keychain.write(Data("first".utf8), to: .session)
+    try keychain.write(Data("first".utf8), to: .session)
     keychain.isLocked.withLock { $0 = true }
     let store = SessionStore(keychain: keychain)
     await #expect(throws: KeychainError(status: -25308)) { try await store.token() }
@@ -189,33 +189,5 @@ struct SessionStoreTests {
   private func next(of store: SessionStore) async -> SessionState? {
     var changes = store.changes.makeAsyncIterator()
     return await changes.next()
-  }
-}
-
-/// This package's tests cannot link DialedTestSupport, which depends on it.
-private final class StubKeychain: KeychainStore {
-  let values = Mutex<[KeychainItem: Data]>([:])
-  let writes = Mutex(0)
-  let isLocked = Mutex(false)
-  /// The one that cannot be removed.
-  let keeps = Mutex<KeychainItem?>(nil)
-
-  func read(_ item: KeychainItem) throws -> Data? {
-    if isLocked.withLock({ $0 }) {
-      throw KeychainError(status: -25308)
-    }
-    return values.withLock { $0[item] }
-  }
-
-  func write(_ new: Data, to item: KeychainItem) {
-    values.withLock { $0[item] = new }
-    writes.withLock { $0 += 1 }
-  }
-
-  func remove(_ item: KeychainItem) throws {
-    if keeps.withLock({ $0 == item }) {
-      throw KeychainError(status: -25308)
-    }
-    values.withLock { $0[item] = nil }
   }
 }

@@ -42,7 +42,6 @@ export async function productOfCodes(
       .map((code) => code.code);
     const [found] = await readInChunks(ofKind, (chunk) =>
       db
-        // fallow-ignore-next-line code-duplication -- the drizzle join-and-filter idiom; it rhymes with band-signals.ts bandSignalsForEntry only in shape, over unrelated tables
         .select({ product: products })
         .from(productCodes)
         .innerJoin(products, eq(products.id, productCodes.productId))

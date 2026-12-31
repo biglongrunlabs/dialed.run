@@ -51,6 +51,31 @@ struct RunDayTests {
     ])
   }
 
+  /// 2025-03-09 is 23 hours long in Chicago, and 2025-11-02 is 25.
+  @Test(arguments: [
+    ("2025-03-09T23:59:00-05:00", "2025-03-09T00:01:00-06:00", 0),
+    ("2025-03-10T00:01:00-05:00", "2025-03-09T00:01:00-06:00", 1),
+    ("2025-03-10T00:01:00-05:00", "2025-03-08T23:59:00-06:00", 2),
+    ("2025-11-03T00:01:00-06:00", "2025-11-02T23:59:00-06:00", 1),
+    ("2025-11-02T23:59:00-06:00", "2025-11-02T00:01:00-05:00", 0)
+  ])
+  func `days are counted by the calendar, not by hours`(
+    now: String, start: String, days: Int
+  ) throws {
+    let day = try RunDay(
+      startedAt: Date(start, strategy: .iso8601), observedZone: nil, runnerZone: "America/Chicago"
+    )
+    #expect(try day.daysBefore(Date(now, strategy: .iso8601)) == days)
+  }
+
+  @Test func `a run says today, yesterday or its day`() {
+    // Friday 2026-12-18, 6:12 AM in UTC.
+    let start = Date(timeIntervalSince1970: 1_797_574_320)
+    let day = RunDay(startedAt: start, observedZone: nil, runnerZone: nil)
+    let said = [0, 1, 2].map { CopyKey.startOf(day, now: start + $0 * 86400) }
+    #expect(said == ["Today, 6:12 AM", "Yesterday, 6:12 AM", "Fri, Dec 18, 6:12 AM"])
+  }
+
   private func day(_ row: DaysFile.Label) -> RunDay {
     RunDay(
       startedAt: Date(timeIntervalSince1970: row.epochSeconds),

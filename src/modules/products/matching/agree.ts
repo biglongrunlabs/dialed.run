@@ -23,7 +23,7 @@ export async function productWithBrand(db: PrimaryCoreDb, productId: string) {
     .select({
       gender: products.gender,
       brandId: products.brandId,
-      // fallow-ignore-next-line code-duplication -- a drizzle read of a product and its brand's names; it rhymes with feed and safety reads only in query shape
+      // fallow-ignore-next-line code-duplication -- a read of a product and its brand's names; it rhymes with auth's read of an API token's row only in query shape
       brandName: brands.name,
       name: products.name,
       normalizedName: products.normalizedName,

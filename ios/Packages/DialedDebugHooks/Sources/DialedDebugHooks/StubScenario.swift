@@ -37,6 +37,24 @@
     /// The same, until the closet is asked for a second time. Its photos wait
     /// for that too.
     case closetComesBack
+    /// A run at each step of logging it.
+    case logNoDistance
+    case logKit
+    case logKitNoSuggestion
+    case logKitUnconfirmed
+    case logKitWaitingForWeather
+    case logEmptyCloset
+    case logVerdict
+    case logVerdictUnconfirmed
+    case logOffline
+    case logRefused
+    /// Each save is refused for want of a connection.
+    case logSavesOffline
+    /// Log a run, over the closet.
+    case runsNoHealth
+    case runsNotSetUp
+    case runsNoneYet
+    case runsReady
     /// Two pages of posts, with each part a card can have and lack.
     case feedFull
     case feedNobody

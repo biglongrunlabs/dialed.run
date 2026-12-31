@@ -540,7 +540,7 @@ export async function summaryOfRun(
   db: CoreDb,
   userId: string,
   run: RunRow,
-  onUnread?: OnUnread,
+  onUnread: OnUnread,
 ): Promise<RunSummary | undefined> {
   const [summary] = await summariesOf(db, userId, [run], onUnread);
   return summary;

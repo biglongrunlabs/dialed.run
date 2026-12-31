@@ -100,7 +100,8 @@ struct ClosetPieceTests {
       "/auth/login?redirect=/account/leaving", "/closet/new", "/closet/drafts",
       "/auth/login?redirect=/runs/new", "/auth/login?redirect=/runs",
       "/feed/me", "/onboarding/settings", "/onboarding/settings/calibration", "/terms",
-      "/feed/search"
+      "/auth/login?redirect=/runs/manual", "/auth/login?redirect=/account/check-email",
+      "/onboarding/settings/sharing", "/feed/search"
     ].map { "https://app.dialed.run\($0)" })
   }
 }

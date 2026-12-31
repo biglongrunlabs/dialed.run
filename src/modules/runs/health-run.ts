@@ -202,7 +202,6 @@ async function createHealthRun(
 /**
 A Health run saved, or found, and its weather asked for after the answer.
 */
-// fallow-ignore-next-line code-duplication -- a parameter list: saveHealthRun rhymes with closet's claimSharedRows only in taking a database, a runner's id and three more values
 export async function saveHealthRun(
   db: PrimaryCoreDb,
   userId: string,

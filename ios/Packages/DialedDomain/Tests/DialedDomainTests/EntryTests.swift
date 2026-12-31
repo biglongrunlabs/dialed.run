@@ -13,6 +13,14 @@ struct EntryTests {
     #expect(Set(rows.map(\.writable)) == Set(WritableAudience.allCases))
   }
 
+  @Test func `an audience is wider than those listed before it`() {
+    let all = WritableAudience.allCases
+    #expect(all == [.private, .runners, .world])
+    for (place, audience) in all.enumerated() {
+      #expect(all.filter { audience.isWider(than: $0) } == Array(all.prefix(place)))
+    }
+  }
+
   @Test func `a verdict is the web's, coldest first`() throws {
     let rows = try Golden<VerdictsFile>("verdicts").file.verdictScale
     #expect(rows.map(\.value) == Verdict.allCases.map(\.rawValue))

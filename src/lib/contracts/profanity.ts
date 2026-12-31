@@ -152,7 +152,6 @@ export function isProfaneHandle(handle: string): boolean {
 /**
 Whether a part of `handle` is one of `listed`.
 */
-// fallow-ignore-next-line code-duplication -- one line asking whether any spelling of a handle is a listed word; it rhymes with products/links/roles.ts's isBrandDomain only in the shape of an any-piece-in-a-set check
 function hasListedPart(handle: string, listed: ReadonlySet<string>): boolean {
   return partsOf(handle).some((part) => listed.has(part));
 }

@@ -23,6 +23,8 @@
         "ClosetJourneyTests",
         "FeedJourneyTests",
         "HarnessJourneyTests",
+        "HealthJourneyTests",
+        "LogJourneyTests",
         "PhotoJourneyTests",
         "ProbeTests",
         "SignInJourneyTests",

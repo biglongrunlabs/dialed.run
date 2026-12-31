@@ -54,6 +54,11 @@ final class PhoneRunStoreTests {
     ])
   }
 
+  @Test func `a run says whether it was indoors`() async throws {
+    let store = await store(noticing: run(setting: .indoors), run(endedAgo: 7200))
+    #expect(try await store.runs().map(\.isIndoor) == [true, false])
+  }
+
   @Test func `nothing is sent or asked before a run is sent`() async throws {
     let new = run()
     let store = await store(noticing: new)

@@ -138,12 +138,6 @@ public final class AddByLinkModel {
     saved == nil && (isFormOpen || !pasted.isEmpty)
   }
 
-  /// Whether something here is saved nowhere yet: what `hasWork` asks about, or
-  /// the photo of a piece that is saved.
-  public var holdsDraft: Bool {
-    added == nil && (saved != nil || hasWork)
-  }
-
   /// An answer in the form. Setting one makes it the runner's.
   public subscript<Value: Equatable>(
     _ field: GarmentField, _ place: WritableKeyPath<GarmentDraft, Value>
@@ -372,5 +366,16 @@ public final class AddByLinkModel {
 
   private func day(_ time: Date) -> RunDay {
     RunDay(startedAt: time, observedZone: nil, runnerZone: zone.identifier)
+  }
+}
+
+public extension AddByLinkModel {
+  /// What is asked before this goes, where something here is saved nowhere yet:
+  /// what `hasWork` asks about, or the photo of a piece that is saved.
+  var closeQuestion: CloseQuestion? {
+    if added == nil, saved != nil {
+      return CloseQuestion(.blur(.discardQuestion))
+    }
+    return hasWork ? CloseQuestion(.action(.discardQuestion)) : nil
   }
 }

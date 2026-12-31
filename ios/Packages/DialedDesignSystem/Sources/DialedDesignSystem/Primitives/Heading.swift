@@ -7,6 +7,8 @@ public struct Heading: View {
   public enum Level: CaseIterable, Sendable {
     /// The screen's own title, one to a screen.
     case screen
+    /// The screen's title where a measured value over it is drawn larger.
+    case question
     case section
     /// What a page has to say in place of its content, in capitals: "Nobody yet".
     case state
@@ -43,6 +45,7 @@ private extension Heading.Level {
   var type: TypeStep {
     switch self {
     case .screen: TypeStep.title
+    case .question: TypeStep.body
     case .section: TypeStep.heading
     case .state: TypeStep.title
     case .kicker: TypeStep.monoXs
@@ -50,7 +53,11 @@ private extension Heading.Level {
   }
 
   var role: Role {
-    self == .kicker ? .muted : .ink
+    switch self {
+    case .kicker: .muted
+    case .question: .quiet
+    case .screen, .section, .state: .ink
+    }
   }
 
   /// The step sets its own case, which only a state's changes.
@@ -59,6 +66,6 @@ private extension Heading.Level {
   }
 
   var rank: AccessibilityHeadingLevel {
-    self == .screen ? .h1 : .h2
+    self == .screen || self == .question ? .h1 : .h2
   }
 }

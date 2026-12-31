@@ -41,17 +41,20 @@ public extension View {
   }
 
   /// Asks before something is thrown away, in the system's own action sheet
-  /// (iOS-1 item 7c). Ask only when there is something to lose.
+  /// (iOS-1 item 7c). Ask only when there is something to lose. With nothing to
+  /// lose any more, a sheet that is closing keeps the plain question.
   func asksToDiscard(
-    _ question: CopyKey = .action(.discardQuestion), isPresented: Binding<Bool>,
-    discard: @escaping () -> Void
+    _ asked: CloseQuestion? = nil, isPresented: Binding<Bool>, discard: @escaping () -> Void
   ) -> some View {
-    confirmationDialog(
-      question.text, isPresented: isPresented, titleVisibility: .visible
-    ) {
-      Button(CopyKey.action(.discard).text, role: .destructive, action: discard)
+    let question = asked ?? CloseQuestion(.action(.discardQuestion))
+    return confirmationDialog(question.text, isPresented: isPresented, titleVisibility: .visible) {
+      Button(question.button.text, role: .destructive, action: discard)
       // Not `.cancel`: beside the button that asked, iOS leaves that one out.
       Button(CopyKey.action(.keepEditing).text) {}
+    } message: {
+      if let note = question.note {
+        Text(verbatim: note)
+      }
     }
   }
 

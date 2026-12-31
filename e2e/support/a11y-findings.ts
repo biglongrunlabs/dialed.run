@@ -103,6 +103,7 @@ function routeOf(pathname: string): string {
  * numbers, which are counts, times and seeded handles. A time's AM or
  * PM goes too: a label that reads the clock differs by time of day.
  */
+// fallow-ignore-next-line code-duplication -- both take out what differs between runs, from different text: this from an element's description, a11y-transcript's normalize from spoken phrases, whose levels and positions stay
 function nodeOf(described: string): string {
   return described
     .replaceAll(/_[rR]_[\dA-Za-z]+_/gu, ":rid")

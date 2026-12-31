@@ -153,6 +153,7 @@ public actor PhoneRunStore: RunStore, RunOwnership {
   private func show(_ run: WaitingRun, _ facts: Facts?) -> LoggableRun {
     LoggableRun(
       id: run.candidate.id, interval: run.candidate.interval,
+      isIndoor: run.candidate.setting == .indoors,
       distance: facts?.metres.map(Distance.init) ?? run.candidate.distance,
       serverID: facts?.serverID.flatMap(RunID.init), kitID: facts?.kitID,
       isRecent: run.isRecent(at: clock.now())

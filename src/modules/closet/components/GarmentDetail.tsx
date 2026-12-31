@@ -1,4 +1,4 @@
-import { Link, useNavigate, useRouter } from "@tanstack/react-router";
+import { Link, useRouter } from "@tanstack/react-router";
 import { useId, useState } from "react";
 import type { JSX, ReactNode } from "react";
 
@@ -8,6 +8,7 @@ import type {
   Units,
 } from "../../../lib/contracts";
 import { coverageOfVerdicts } from "../../../lib/contracts";
+import { useLeaveChanged } from "../../../lib/browser/use-leave-changed";
 import { photoAcceptAttribute } from "../../../lib/photo-constraints";
 import { mileageForms, worksAtForms } from "../../../lib/contracts/measures";
 import {
@@ -598,7 +599,7 @@ function useGarmentLifecycle({
   remove,
 }: Pick<GarmentDetailProps, "retire" | "unretire" | "remove"> &
   Readonly<{ itemId: string; name: string }>) {
-  const navigate = useNavigate();
+  const leaveChanged = useLeaveChanged();
   const router = useRouter();
   const [confirming, setConfirming] = useState<ConfirmKind | undefined>();
 
@@ -615,7 +616,7 @@ function useGarmentLifecycle({
    * default, so the piece would look deleted.
    */
   async function toClosetWithRetired(): Promise<void> {
-    await navigate({ to: "/closet", search: { retired: true } });
+    await leaveChanged({ to: "/closet", search: { retired: true } });
   }
 
   /**
@@ -625,7 +626,6 @@ function useGarmentLifecycle({
   const retiring = useControlAction({
     action: async () => {
       await retire({ data: { itemId } });
-      await router.invalidate();
       await toClosetWithRetired();
     },
     kicker: "Not retired",
@@ -634,7 +634,7 @@ function useGarmentLifecycle({
   const deleting = useControlAction({
     action: async () => {
       await remove({ data: { itemId } });
-      await navigate({ to: "/closet", state: { deletedGarment: name } });
+      await leaveChanged({ to: "/closet", state: { deletedGarment: name } });
     },
     kicker: "Not deleted",
   });

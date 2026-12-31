@@ -35,7 +35,6 @@ export type Kind = (typeof KINDS)[number];
 
 export const NEW = "new";
 
-// fallow-ignore-next-line code-duplication -- a catalogue entry's zod schema; it rhymes with the corpus page schema only in shape, unrelated data
 const entrySchema = z.object({
   key: z.string(),
   name: z.string(),
