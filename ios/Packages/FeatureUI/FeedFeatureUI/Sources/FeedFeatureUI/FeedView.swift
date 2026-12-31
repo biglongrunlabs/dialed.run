@@ -242,7 +242,7 @@ private extension PostCard where Credit == WeatherCredit? {
       place: tile.place,
       strip: PostStrip(tile.distance, conditions: tile.conditions, indoor: tile.indoor),
       said: tile.said,
-      menu: tile.isOwn ? [] : [PostAction(.entry(.report)) { model.report(tile) }]
+      menu: [PostAction(tile.action.name) { model.openAction(of: tile) }]
     ) {
       model.opened = tile.id
     } credit: {

@@ -1,0 +1,8 @@
+response-property-one-of-added info
+response-body-one-of-added info
+response-property-one-of-removed err
+response-body-one-of-removed err
+response-property-enum-value-removed err
+request-parameter-removed err
+request-parameter-pattern-changed err
+request-property-pattern-changed err

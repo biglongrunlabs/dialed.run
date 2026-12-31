@@ -18,7 +18,4 @@ button, Add a piece, opens the web
 text, Add a piece
 button, Next — did it work?
 text, NEXT — DID IT WORK?
-text, [
-text, ATTACHING
-text, ]
 button, Not now — leave it in the queue.

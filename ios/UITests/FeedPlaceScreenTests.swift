@@ -208,18 +208,23 @@ extension XCTestCase {
     launchStubbed(scenario, on: "feed", theme, size: size)
   }
 
-  /// Opens the report from the post's menu, closes the website again, and waits
-  /// for the read of the feed that follows. Says where the post's top was with
-  /// its menu open.
   @discardableResult
   func closeTheReport(of runner: String, on page: AppPage) -> CGFloat {
+    openAndClose("Report this entry", of: runner, on: page)
+  }
+
+  /// Opens the page that the post's menu offers, closes the website again, and
+  /// waits for the read of the feed that follows. Says where the post's top was
+  /// with its menu open.
+  @discardableResult
+  func openAndClose(_ action: String, of runner: String, on page: AppPage) -> CGFloat {
     let post = page.piece(runner)
     post.press(forDuration: 1)
-    let report = page.button("Report this entry, opens the web")
-    expect(report, "the menu")
+    let item = page.button("\(action), opens the web")
+    expect(item, "the menu")
     keepScreenshot(of: page.app, "feed, a post's menu")
     let top = post.frameAtRest().minY
-    report.tapAtRest()
+    item.tapAtRest()
     let close = page.button("Close")
     XCTAssertTrue(close.waitForExistence(timeout: .change), "the website")
     let read = StubSignal.feedRead.expectation()

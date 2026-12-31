@@ -193,17 +193,21 @@ final class EntryModelTests {
     #expect(model.reads == 2)
   }
 
-  @Test(arguments: [(true, RunWebPage.run(id: "K1")), (false, .report(id: "K1"))])
+  @Test(arguments: [
+    (true, EntryCopy.changeOrDelete, RunWebPage.run(id: "K1")), (false, .report, .report(id: "K1"))
+  ])
   func `the last row changes the runner's own run, and reports another's`(
-    isOwn: Bool, page: RunWebPage
-  ) async {
+    isOwn: Bool, name: EntryCopy, page: RunWebPage
+  ) async throws {
     source.answer(.success(Entry(
       post: post("K1", isOwn: isOwn), duration: RunDuration(seconds: 4212), isJudged: true,
       tags: [], pieces: []
     )))
     let model = model()
     await model.load()
-    model.openLastRow()
+    let action = try #require(model.shown?.action)
+    #expect(action.name == .entry(name))
+    model.open(action)
     #expect(model.page == page)
   }
 

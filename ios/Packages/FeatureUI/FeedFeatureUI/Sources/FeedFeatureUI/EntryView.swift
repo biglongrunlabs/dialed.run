@@ -89,6 +89,6 @@ private struct RunBody: View {
       )
     }
     TagList(.entry(.tags), page.tags)
-    WebRow(.entry(page.isOwn ? .changeOrDelete : .report), action: model.openLastRow)
+    WebRow(page.action.name) { model.open(page.action) }
   }
 }

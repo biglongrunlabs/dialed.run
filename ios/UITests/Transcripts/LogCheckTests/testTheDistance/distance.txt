@@ -9,6 +9,3 @@ text, :n minutes :n seconds
 text field, Distance (mi)
 button, Next
 text, NEXT
-text, [
-text, SENDING
-text, ]

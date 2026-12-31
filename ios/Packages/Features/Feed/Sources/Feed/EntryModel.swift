@@ -89,9 +89,9 @@ public final class EntryModel {
     open(.verdict(id: id))
   }
 
-  /// The last row: the runner's own run is changed, and another's reported.
-  public func openLastRow() {
-    open(shown?.isOwn == true ? .run(id: id) : .report(id: id))
+  /// The last row.
+  public func open(_ action: RunAction) {
+    open(action.page(of: id))
   }
 
   private func open(_ ours: RunWebPage) {

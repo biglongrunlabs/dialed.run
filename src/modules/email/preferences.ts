@@ -6,10 +6,12 @@ import { and, eq, sql } from "drizzle-orm";
 import type { drizzle } from "drizzle-orm/d1";
 
 import type { PrimaryCoreDb } from "../../env";
+import { user } from "../../db/schema-auth";
 import { notificationPreferences } from "../../db/schema-core";
 import type { EmailPreferenceKind } from "../../lib/contracts/email";
 import { changedSinceLoaded } from "../../lib/seen-revision";
 import { columnWhere, firstRowWhere } from "../../lib/sql/keyed-read";
+import { rowWhere } from "../../lib/sql/row-where";
 import { nowSeconds } from "../../lib/now";
 
 type Db = ReturnType<typeof drizzle>;
@@ -82,6 +84,10 @@ export async function emailSwitchOf(
  * is made only for a press that saw 0. A press that wrote nothing is
  * refused, unless the switch already says what it asked (a retry of a press
  * that landed).
+ *
+ * A row is made only while the account exists, asked as the write runs
+ * (#2470): the purge deletes the runner's rows once, and nothing would
+ * clear one made after it.
  */
 export async function setEmailPreference(
   db: PrimaryCoreDb,
@@ -98,6 +104,7 @@ export async function setEmailPreference(
   );
   const set = { email: isOn, updatedAt: now, revision: sql`${revision} + 1` };
   const returned = { email: notificationPreferences.email, revision };
+  const accountExists = sql`exists (select 1 from ${user} where ${eq(user.id, userId)})`;
   // A held press that saw anything but 0 updates its row held to it; a
   // missing row (revision 0) cannot match. Any other press is an upsert:
   // held to 0 when it saw 0, so a row made since is not written over.
@@ -111,7 +118,13 @@ export async function setEmailPreference(
           .returning(returned)
       : await db
           .insert(notificationPreferences)
-          .values({ userId, kind, email: isOn, updatedAt: now, revision: 1 })
+          .select(
+            rowWhere(
+              notificationPreferences,
+              { userId, kind, email: isOn, updatedAt: now, revision: 1 },
+              accountExists,
+            ),
+          )
           .onConflictDoUpdate({
             target: [
               notificationPreferences.userId,

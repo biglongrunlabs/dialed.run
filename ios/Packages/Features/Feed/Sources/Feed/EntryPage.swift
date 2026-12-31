@@ -14,7 +14,7 @@ public struct EntryPage: Equatable, Sendable {
 
   /// "@dana_k", said "@dana_k’s run", or "Your run".
   public let title: Forms
-  public let isOwn: Bool
+  public let action: RunAction
   public let device: String?
   public let isUnderReview: Bool
   public let photos: [PhotoAddress]
@@ -37,7 +37,7 @@ public struct EntryPage: Equatable, Sendable {
     title = post.isOwn
       ? Forms(CopyKey.entry(.own).text)
       : Forms(shown: name, said: CopyKey.run(of: name))
-    isOwn = post.isOwn
+    action = RunAction(isOwn: post.isOwn)
     device = post.device
     isUnderReview = post.isUnderReview
     photos = post.photos.map { .kit(id: post.id, photo: $0) }

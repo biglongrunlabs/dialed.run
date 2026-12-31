@@ -151,14 +151,16 @@ final class FeedReloadTests {
     #expect(source.photos == 2)
   }
 
-  @Test func `another's run is reported on the website`() async throws {
+  @Test func `a post's menu offers what the run's own page does`() async throws {
     source.answer(FeedPage(posts: [post(isOwn: true), post("2")], next: nil, following: 1))
     let model = model()
     #expect(model.isAtTop)
     #expect(model.runPage == nil)
     await model.appear()
-    #expect(tiles(model).map(\.isOwn) == [true, false])
-    try model.report(#require(tiles(model).last))
+    #expect(tiles(model).map(\.action.name) == [.entry(.changeOrDelete), .entry(.report)])
+    try model.openAction(of: #require(tiles(model).first))
+    #expect(model.runPage == .run(id: "1"))
+    try model.openAction(of: #require(tiles(model).last))
     #expect(model.runPage == .report(id: "2"))
   }
 }
