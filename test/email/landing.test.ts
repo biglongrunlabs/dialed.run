@@ -1,6 +1,7 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { eq } from "drizzle-orm";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { account } from "../../src/db/schema-auth";
+import { account, user } from "../../src/db/schema-auth";
 import {
   notificationPreferences,
   stravaConnections,
@@ -23,6 +24,7 @@ import { ownAddressView } from "../../src/modules/account/ops";
 import { acceptanceOf } from "../../src/modules/account/terms/terms-acceptance";
 import { newUlid } from "../../src/lib/ids";
 import { changedSinceLoaded } from "../../src/lib/seen-revision";
+import { beforeNextWrite } from "../before-write-batch";
 import { core, ORIGIN, SECRET, seedUser } from "./helpers";
 
 /**
@@ -166,6 +168,46 @@ describe("switchByLink", () => {
       state: "invalid",
     });
     expect(await db.select().from(notificationPreferences)).toHaveLength(0);
+  });
+});
+
+/**
+A runner's link, whose account goes just before the switch is written.
+*/
+async function purgedBeforeTheWrite(): Promise<{
+  search: Record<string, string>;
+  window: { fired: () => boolean };
+}> {
+  const { userId } = await seedUser();
+  const search = await signedSearch(userId);
+  const window = beforeNextWrite(() =>
+    db.delete(user).where(eq(user.id, userId)),
+  );
+  return { search, window };
+}
+
+describe("an account purged while its link is being answered (#2470)", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("leaves no switch behind, and says the link doesn't work", async () => {
+    const { search, window } = await purgedBeforeTheWrite();
+
+    expect(await switchByLink(db, SECRET, search, false)).toStrictEqual({
+      state: "invalid",
+    });
+
+    expect(window.fired()).toBe(true);
+    expect(await db.select().from(notificationPreferences)).toStrictEqual([]);
+  });
+
+  it("leaves none for a press back on", async () => {
+    const { search } = await purgedBeforeTheWrite();
+
+    await switchByLink(db, SECRET, search, true, 0);
+
+    expect(await db.select().from(notificationPreferences)).toStrictEqual([]);
   });
 });
 

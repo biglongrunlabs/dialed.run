@@ -160,8 +160,10 @@ export async function classifyImage(params: {
   bytes: Uint8Array;
   contentType: string;
   apiKey: string;
+  fetchImpl: typeof fetch;
 }): Promise<ModerationResult> {
-  const response = await fetch("https://api.openai.com/v1/moderations", {
+  const { fetchImpl } = params;
+  const response = await fetchImpl("https://api.openai.com/v1/moderations", {
     method: "POST",
     headers: {
       authorization: `Bearer ${params.apiKey}`,

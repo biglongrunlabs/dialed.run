@@ -40,6 +40,3 @@ button, Confirm your email, opens the web
 text, Confirm your email
 button, Log it
 text, LOG IT
-text, [
-text, LOGGING
-text, ]

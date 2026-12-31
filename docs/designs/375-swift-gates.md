@@ -51,9 +51,14 @@ and a second skeleton PR under the gates: more pushes, no earlier merge.
     on GitHub's runner, and the job ran out of its hour after every test had
     passed. Two parts lasted until the closet's photo screens took the first
     from 64 tests to 110 and past its hour. Each part has its own runner and
-    simulator. `ios/scripts/screen-part` takes every third screen suite in
-    the tree for each of the first two parts, and the last skips exactly
-    those, so a new suite always runs. The first part also does what is
+    simulator. `ios/scripts/screen-part` names the suites of the first two
+    parts, and the last skips exactly those, so a new suite always runs. It
+    first took every third suite by name. By 2026-12-31 that had put four of
+    the five longest in the second part, which took 56 minutes of its 60
+    while the third took 17. So it deals them out by how long each took,
+    longest first, each to the part with the least so far
+    (`ios/UITests/suite-seconds.json`), and a suite with no time counts as
+    the longest. The first part also does what is
     needed once: the hosted tests, the plist and entitlement checks and the
     Release build. `iOS` takes a skipped job only when nothing iOS changed.
   - **`packages` slims down when GR-13's guardrails job lands.** Once

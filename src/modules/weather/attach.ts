@@ -19,7 +19,9 @@ import type { SpendWeatherCall } from "./budget";
 import { weatherProvider } from "./provider";
 import {
   clearWeatherHalves,
+  stillAt,
   weatherHalfStatements,
+  type SampledTimes,
 } from "./run-conditions-copy";
 import {
   sampleFailure,
@@ -117,7 +119,7 @@ async function setStatus(
   const db = primaryCoreDb();
   // batch-unguarded -- a run retimed while its hours were fetched stays
   // `pending` (design 278): the hourly cron settles it for the hours it now
-  // has, and rewrites the copy this batch leaves
+  // has, and the copy beside it is held to the same times
   const update = db
     .update(runs)
     .set({ weatherStatus: status })
@@ -132,7 +134,7 @@ async function setStatus(
     await update;
     return;
   }
-  const copy = await weatherHalfStatements(db, runId);
+  const copy = await weatherHalfStatements(db, runId, sampled);
   await db.batch([update, gaveUpClear(db, "weather", runId), ...copy]);
 }
 
@@ -147,28 +149,6 @@ function stillOwed(): SQL | undefined {
     ne(runs.weatherStatus, "attached"),
     ne(runs.weatherStatus, "manual"),
   );
-}
-
-/**
-The start and length of a run that an attach fetched hours for.
-*/
-type SampledTimes = Readonly<{ startedAt: number; durationS: number }>;
-
-/**
- * Whether the run is still at the times its hours were fetched for, read
- * when the status write runs (design 278). A retime while the provider
- * answered sets the run back to `pending` for its new hours, and the
- * attempt that fetched the old ones must not settle it over that: its
- * write misses, and the hourly cron settles the run for the hours it now
- * has. Nothing to hold to when nothing was fetched.
- */
-function stillAt(sampled: SampledTimes | undefined): SQL | undefined {
-  return sampled === undefined
-    ? undefined
-    : and(
-        eq(runs.startedAt, sampled.startedAt),
-        eq(runs.durationS, sampled.durationS),
-      );
 }
 
 /**
@@ -392,7 +372,7 @@ export async function recordManualObservation(
   if (run.lat !== null && run.lng !== null) {
     const key = cacheKeyFor(run.lat, run.lng, new Date(run.startedAt * 1000));
     if ((await findObservationRow(key)) !== undefined) {
-      await setStatus(runId, "attached");
+      await setStatus(runId, "attached", run);
       return;
     }
   }

@@ -44,9 +44,9 @@
  * - What the API answers is written open, for a client built today to
  *   read an answer a later deploy extends: an object takes members it
  *   does not name, an enum any value of its type, a `oneOf` anything
- *   beside its members. What a caller sends stays closed. A
+ *   beside its members. What a caller sends stays closed. In both, a
  *   discriminated union's members are components, told apart by a
- *   `discriminator`; a schema of one type that may be null, an open enum
+ *   `discriminator`. In an answer, a schema of one type that may be null, an open enum
  *   among them, says `null` beside its type.
  *   Whether a client generator reads these as meant is not proven: none
  *   has run over the document (design 371).
@@ -131,6 +131,11 @@ interface Reference {
 }
 
 type Define = (name: string, schema: JsonSchema) => Reference;
+
+/**
+How a schema at `place` is written: open in an answer, closed in a body.
+*/
+type Write = (schema: JsonSchema, place: string, define: Define) => JsonSchema;
 
 /**
  * Where an answer's schemas go: `define` names a component, and `answer`
@@ -390,14 +395,17 @@ class WordsAndNames extends z.core.$ZodRegistry<z.core.GlobalMeta> {
 }
 
 /**
- * An answer's schema as zod writes it, and what zod knows that JSON
- * Schema has no word for: the member a discriminated union's options are
- * told apart by, said the OpenAPI way.
+ * A schema as zod writes it, and what zod knows that JSON Schema has no
+ * word for: the member a discriminated union's options are told apart by,
+ * said the OpenAPI way.
  */
-function answerSchema(schema: z.ZodType, metadata: WordsAndNames): JsonSchema {
+function writtenSchema(
+  schema: z.ZodType,
+  how: Pick<z.core.ToJSONSchemaParams, "io" | "metadata">,
+): JsonSchema {
   return bare(
     z.toJSONSchema(schema, {
-      metadata,
+      ...how,
       override: ({ zodSchema, jsonSchema }) => {
         if (zodSchema instanceof z.core.$ZodDiscriminatedUnion) {
           jsonSchema.discriminator = {
@@ -468,12 +476,17 @@ const DISCRIMINATOR_MAX = 64;
 /**
  * A `oneOf` that says what its members are told apart by: each member a
  * component named for the place and its value, and the `discriminator`
- * mapping each value to its component. A member is opened at its own
- * name, so what two members hold at one place is named apart. A member
- * that does not say one value is refused. Anything else is left as it
- * is, a `oneOf` that says nothing among it.
+ * mapping each value to its component. A member is written (`write`) at
+ * its own name, so what two members hold at one place is named apart. A
+ * member that does not say one value is refused. Anything else is left as
+ * it is, a `oneOf` that says nothing among it.
  */
-function told(union: JsonSchema, place: string, define: Define): JsonSchema {
+function told(
+  union: JsonSchema,
+  place: string,
+  define: Define,
+  write: Write,
+): JsonSchema {
   const said = z
     .object({ propertyName: z.string().max(DISCRIMINATOR_MAX) })
     .safeParse(union.discriminator);
@@ -490,7 +503,7 @@ function told(union: JsonSchema, place: string, define: Define): JsonSchema {
       );
     }
     const name = `${place}${pascal(says.const)}`;
-    const { $ref } = define(name, opened(member, name, define));
+    const { $ref } = define(name, write(member, name, define));
     return [says.const, $ref] as const;
   });
   return {
@@ -564,8 +577,10 @@ function nullInType(
  * its members.
  */
 function opened(schema: JsonSchema, place: string, define: Define): JsonSchema {
-  const inner = withChildren(told(schema, place, define), place, (child, at) =>
-    opened(child, at, define),
+  const inner = withChildren(
+    told(schema, place, define, opened),
+    place,
+    (child, at) => opened(child, at, define),
   );
   if (inner.additionalProperties === false) {
     delete inner.additionalProperties;
@@ -584,6 +599,18 @@ function opened(schema: JsonSchema, place: string, define: Define): JsonSchema {
     return nullInType(inner, inner.anyOf);
   }
   return inner;
+}
+
+/**
+ * A body's schema, closed as it is: a union's members that are told apart
+ * made components, and nothing else changed. A break check pairs two
+ * documents' components by name, and cannot pair members written in place
+ * once a change reaches them all.
+ */
+function closed(schema: JsonSchema, place: string, define: Define): JsonSchema {
+  return withChildren(told(schema, place, define, closed), place, (child, at) =>
+    closed(child, at, define),
+  );
 }
 
 /**
@@ -704,11 +731,18 @@ function responsesOf(
  * A row's body as a caller sends it: its schema's input side, closed, as
  * JSON, or as a form whose every part is a file of one of its `files`.
  */
-function requestBodyOf(row: DocumentedRow): Readonly<Record<string, unknown>> {
+function requestBodyOf(
+  row: DocumentedRow,
+  define: Define,
+): Readonly<Record<string, unknown>> {
   if (row.body === undefined) {
     return {};
   }
-  const schema = bare(z.toJSONSchema(row.body, { io: "input" }));
+  const schema = closed(
+    writtenSchema(row.body, { io: "input" }),
+    `${pascal(row.id)}Body`,
+    define,
+  );
   if (row.files === undefined) {
     return {
       requestBody: { required: true, content: { [JSON_TYPE]: { schema } } },
@@ -737,7 +771,7 @@ function operationOf(row: DocumentedRow, into: Into): unknown {
       ...conditionalOf(isTagged(row, answer)).parameters,
       ...(isCreating(row) ? [idempotencyKey()] : []),
     ],
-    ...requestBodyOf(row),
+    ...requestBodyOf(row, into.define),
     security: securityOf(row.scheme),
     responses: responsesOf(row, answer),
   };
@@ -790,7 +824,7 @@ export function openApiDocument(
   const written = new Set<string>();
   const metadata = new WordsAndNames(names);
   const answer = (schema: z.ZodType): JsonSchema => {
-    const { $defs = {}, ...rest } = answerSchema(schema, metadata);
+    const { $defs = {}, ...rest } = writtenSchema(schema, { metadata });
     for (const [id, named] of Object.entries($defs)) {
       if (written.has(id)) {
         continue;

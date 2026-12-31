@@ -227,9 +227,9 @@ public final class FeedModel {
     page = .findARunner
   }
 
-  /// Another runner's run, reported from the feed.
-  public func report(_ tile: PostTile) {
-    runPage = .report(id: tile.id)
+  /// What the post's menu offers, on the website.
+  public func openAction(of tile: PostTile) {
+    runPage = tile.action.page(of: tile.id)
   }
 
   /// The website saves a city until the app does.

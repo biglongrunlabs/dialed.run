@@ -1,5 +1,6 @@
 import type { CountedExtractionModel } from "./counted";
 import { env } from "../../../env";
+import { outboundFetch } from "../../../lib/outbound";
 import {
   createChatCompletionsModel,
   OPENAI_ENDPOINT,
@@ -31,7 +32,7 @@ const REASONING_EFFORT = "none";
  */
 export function extractionModelFor(
   apiKey: string | undefined,
-  fetchImpl?: typeof fetch,
+  fetchImpl: typeof fetch,
 ): CountedExtractionModel | undefined {
   // An unset secret arrives as an empty string as often as undefined.
   if (apiKey === undefined || apiKey === "") return undefined;
@@ -44,5 +45,8 @@ export function extractionModelFor(
 }
 
 export function extractionModelFromEnv(): CountedExtractionModel | undefined {
-  return extractionModelFor(env.OPENAI_API_KEY);
+  return extractionModelFor(
+    env.OPENAI_API_KEY,
+    outboundFetch(env, "extraction-model"),
+  );
 }

@@ -1,12 +1,11 @@
 /**
  * Every file that reaches the network, and how (law 4). A table and its
  * types only, apart from `fetch-sinks.ts` so fallow's duplicate check
- * can leave the table's rows alone and still read the code. Only the
- * files listed here may use the global `fetch`: `eslint.config.js` turns
- * `no-restricted-globals` on for the rest of `src`, with this list as the
- * exception, and `test/architecture/fetch-sinks.node.test.ts` checks the
- * list against the source both ways, counting a fetch handed in as a
- * parameter as well as the global one.
+ * can leave the table's rows alone and still read the code. Each file
+ * takes its `fetch` as a parameter. The global one is called in
+ * `src/lib/outbound.ts` alone, which `eslint.config.js` holds, and
+ * `test/architecture/fetch-sinks.node.test.ts` checks this list against
+ * the source both ways.
  *
  * A row says where the requests go, the bound on how long one may take,
  * where the answer is parsed, and what answers for the host in e2e. A new
@@ -77,9 +76,12 @@ interface FetchSink {
    */
   readonly parsed: "here" | { readonly by: string };
   /**
-  The `fetch` it calls: the global, or one it is handed.
-  */
-  readonly fetch: "global" | "handed in";
+   * The name its requests go by when one is refused
+   * (`src/lib/outbound.ts`), and the files that read the bindings and
+   * hand it that door.
+   */
+  readonly caller: string;
+  readonly handedBy: readonly string[];
   /**
    * The functions in the file that reach out, by who pays for them.
    * The registry's test holds every row to naming them.
@@ -96,7 +98,8 @@ export const fetchSinks = {
     notMoved: "e2e sets no key for it, and without one nothing is sent",
     timeout: "TIMEOUT_MS",
     parsed: "here",
-    fetch: "global",
+    caller: "handle-screen",
+    handedBy: ["src/modules/account/handles/handle-screen.ts"],
     calls: [
       {
         names: ["screenHandle"],
@@ -110,7 +113,8 @@ export const fetchSinks = {
     movedBy: "PWNED_PASSWORDS_ORIGIN",
     timeout: "TIMEOUT_MS",
     parsed: "here",
-    fetch: "global",
+    caller: "breached-password",
+    handedBy: ["src/modules/auth/instance-parts.ts"],
     calls: [
       {
         names: ["breachVerdict"],
@@ -126,7 +130,8 @@ export const fetchSinks = {
     notMoved: "the address is a link a runner pasted, not a host of ours",
     timeout: "TIMEOUT_MS",
     parsed: { by: "src/modules/enrichment/consume.ts" },
-    fetch: "global",
+    caller: "product-page",
+    handedBy: ["src/modules/ops/desk/queues.ts"],
     calls: [{ names: ["fetchProductPage"], counted: "page-fetch" }],
   },
   "src/modules/enrichment/firecrawl.ts": {
@@ -135,7 +140,8 @@ export const fetchSinks = {
     notMoved: "e2e sets no key for it, and without one nothing is sent",
     timeout: "PROXY_TIMEOUT_MS",
     parsed: "here",
-    fetch: "handed in",
+    caller: "product-page",
+    handedBy: ["src/modules/ops/desk/queues.ts"],
     calls: [{ names: ["scrapeThroughProxy"], counted: "proxy-call" }],
   },
   "src/modules/enrichment/model/chat-completions.ts": {
@@ -144,7 +150,8 @@ export const fetchSinks = {
     notMoved: "e2e sets no key for it, and without one nothing is sent",
     timeout: "options.timeoutMs ?? TIMEOUT_MS",
     parsed: "here",
-    fetch: "global",
+    caller: "extraction-model",
+    handedBy: ["src/modules/enrichment/model/from-env.ts"],
     calls: [{ names: ["createChatCompletionsModel"], counted: "model-call" }],
   },
   "src/modules/ops/edge/turnstile.ts": {
@@ -154,7 +161,8 @@ export const fetchSinks = {
     movedBy: "TURNSTILE_VERIFY_ORIGIN",
     timeout: "TIMEOUT_MS",
     parsed: "here",
-    fetch: "global",
+    caller: "turnstile",
+    handedBy: ["src/modules/ops/edge/turnstile.ts"],
     calls: [
       {
         names: ["verifyTurnstile"],
@@ -169,7 +177,8 @@ export const fetchSinks = {
     notMoved: "e2e sets no key for it, and without one nothing is sent",
     timeout: "TIMEOUT_MS",
     parsed: "here",
-    fetch: "global",
+    caller: "analytics",
+    handedBy: ["src/modules/ops/speed/vitals-rollup.ts"],
     calls: [
       {
         names: ["rollupDepsFromEnv", "analyticsSqlQuery"],
@@ -185,7 +194,8 @@ export const fetchSinks = {
     movedBy: "GARMIN_API_ORIGIN",
     timeout: "TIMEOUT_MS",
     parsed: "here",
-    fetch: "global",
+    caller: "garmin",
+    handedBy: ["src/modules/runs/functions.ts"],
     calls: [
       {
         names: ["recentRuns", "fitFile"],
@@ -202,7 +212,8 @@ export const fetchSinks = {
     movedBy: "STRAVA_API_ORIGIN",
     timeout: "FETCH_TIMEOUT_MS",
     parsed: "here",
-    fetch: "global",
+    caller: "strava",
+    handedBy: ["src/modules/runs/strava/api-from-env.ts"],
     calls: [
       {
         names: ["exchangeCode"],
@@ -221,7 +232,8 @@ export const fetchSinks = {
     notMoved: "e2e sets no key for it, and without one nothing is sent",
     timeout: "10_000",
     parsed: "here",
-    fetch: "global",
+    caller: "photo-screen",
+    handedBy: ["src/modules/safety/screening/classifier/from-env.ts"],
     calls: [
       {
         names: ["classifyImage"],
@@ -236,7 +248,8 @@ export const fetchSinks = {
     notMoved: "e2e sets no key for it, and without one nothing is sent",
     timeout: "TIMEOUT_MS",
     parsed: "here",
-    fetch: "global",
+    caller: "weather",
+    handedBy: ["src/modules/weather/provider/index.ts"],
     calls: [
       {
         names: ["observation", "climateNormals", "forecast"],

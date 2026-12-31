@@ -574,6 +574,16 @@ describe("the simulator tiers", () => {
     expect(callsOf(machine, "reading").at(-1)).toBe("reading unset");
   });
 
+  it("says so when the disk is low, and runs all the same", () => {
+    const machine = machineWithLane();
+    machine.write("bundle/tests.json", PASSING);
+    machine.write("free-kb", String(4 * 1024 * 1024));
+    const run = command(machine, "test-screens");
+    expect(run.status).toBe(0);
+    expect(run.out).toContain("WARN disk: 4 GB free, under 15;");
+    expect(testRuns(machine)).toHaveLength(1);
+  });
+
   it("prints each failure with its file and line and exits 1", () => {
     const machine = machineWithLane();
     machine.write("bundle/tests.json", fixture(SCREENS));

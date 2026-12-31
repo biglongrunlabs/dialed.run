@@ -17,6 +17,10 @@ set -eu
 server=$1
 home=$E2E_SERVER_HOME
 
+# The local runtime asks Cloudflare what `request.cf` should say. Off, it
+# uses a value of its own (#2438: no test run reaches a real site).
+export CLOUDFLARE_CF_FETCH_ENABLED=false
+
 if [ ! -d .wrangler/state ]; then
   echo "e2e: no local database. Run npm run db:migrate:local:core, :weather and :ops first." >&2
   exit 1

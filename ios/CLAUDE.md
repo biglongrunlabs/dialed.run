@@ -70,6 +70,10 @@ The rule files load when you touch the paths they name.
   free simulator: `SIM_SLOTS` in `ios/toolchain.env` lanes use one at once.
 - `swift test` needs no simulator, so prefer it.
 - Run a full build or a simulator run in the background.
+- When you park, run `npm run worktrees:clear -- --yes --node-modules`: a
+  worktree that has been through a gate holds 6 to 9 GB of build output. It
+  keeps the lane's simulator, your files, and videos and test results. `WARN disk:` from a script
+  means under 15 GB is free: clear a worktree that no lane is using.
 
 ## Guardrails
 

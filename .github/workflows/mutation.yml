@@ -72,6 +72,7 @@ on:
       - "stryker.conf.json"
       - "test/apply-migrations.ts"
       - "test/dom-setup.ts"
+      - "test/node-setup.ts"
       - "test/wrangler.test.jsonc"
       - "vitest.config.ts"
   schedule:
@@ -452,7 +453,11 @@ jobs:
       # The glob reaches the script through `env`: it is text from
       # stryker.conf.json, which a PR can edit, and an expression expanded
       # inside a script is run as script.
-      - run: npx stryker run --incremental --mutate "$MUTATE"
+      #
+      # watch-memory.sh prints the least memory the machine had left, in the
+      # first run and in the mutants, and passes stryker's status on. It
+      # reads stryker's log file to tell the two apart.
+      - run: scripts/watch-memory.sh npx stryker run --incremental --fileLogLevel info --mutate "$MUTATE"
         env:
           MUTATE: ${{ matrix.mutate }}
 

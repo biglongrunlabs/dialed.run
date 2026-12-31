@@ -375,7 +375,7 @@ describe("the code each failure carries", () => {
     const unset = await failureFrom({}, { apiKey: undefined });
     expect(unset.code).toBe("no-key");
     const normalsError = await rejectionFrom(
-      createVisualCrossingProvider(undefined).climateNormals({
+      createVisualCrossingProvider(undefined, fetch).climateNormals({
         kind: "label",
         label: "Omaha",
       }),

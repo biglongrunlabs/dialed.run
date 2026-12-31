@@ -92,6 +92,7 @@ async function askOne(
     endpoint: OPENROUTER_ENDPOINT,
     model: choice.id,
     provider: choice.provider,
+    fetchImpl: fetch,
     // Generous on purpose — see `OpenRouterOptions.timeoutMs`. The eval
     // asks whether a model can extract, not whether it fits production's
     // bound; the first run answered the second question and reported it as

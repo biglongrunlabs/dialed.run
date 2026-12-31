@@ -17,6 +17,7 @@
 import { z } from "zod";
 
 import { RUN_METERS_MAX, RUN_SECONDS_MAX } from "../../../lib/contracts";
+import { openFetch } from "../../../lib/outbound";
 import { readCappedBytes, readCappedText } from "../../../lib/read-capped";
 import { PROVIDER_ID_MAX, listUpTo, textUpTo } from "../../../lib/sized";
 import { MAX_IMPORT_BYTES } from "../upload-limits";
@@ -147,7 +148,8 @@ export interface GarminApi {
 export function createGarminApi(
   apiKey: string,
   origin: string = GARMIN_PERSONAL_ORIGIN,
-  fetchImpl: typeof fetch = fetch,
+  // optional-step -- scripts/garmin-check.ts, run by hand, has a key and no bindings to refuse by
+  fetchImpl: typeof fetch = openFetch,
 ): GarminApi {
   async function call(
     step: string,

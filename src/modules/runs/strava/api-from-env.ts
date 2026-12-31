@@ -4,6 +4,7 @@
  * one to the queue consumer without importing `./api`.
  */
 import { env } from "../../../env";
+import { outboundFetch } from "../../../lib/outbound";
 import { standInOrigin } from "../../../lib/stand-in-origin";
 import { STRAVA_ORIGIN } from "./addresses";
 import {
@@ -34,6 +35,7 @@ export function stravaApiFromEnv(): StravaApi | undefined {
     ? undefined
     : createStravaApi(
         config,
+        outboundFetch(env, "strava"),
         standInOrigin(
           env.STRAVA_API_ORIGIN,
           env.BETTER_AUTH_URL,
