@@ -121,6 +121,22 @@ final class CallScreenTests: XCTestCase {
     keepScreenshot(of: page.app, "call, a pick that failed")
   }
 
+  /// The margin is narrower than a bracket there, and cut it (#2594).
+  @MainActor
+  func testAtTheLargestTextTheLoadingBracketsStayOnTheScreen() {
+    let page = openCall("callThenLoading", size: "UICTContentSizeCategoryAccessibilityXXXL")
+    expect(page.heading("Wear this"), "the verb")
+    page.button("Race").tapAtRest()
+    for side in ["[", "]"] {
+      let drawn = page.app.staticTexts.matching(identifier: side)
+      expect(drawn.firstMatch, "a \(side)")
+      for bracket in drawn.allElementsBoundByIndex {
+        XCTAssertTrue(page.app.frame.contains(bracket.frame), "\(side) is whole: \(bracket.frame)")
+      }
+    }
+    keepScreenshot(of: page.app, "call, asking again, largest text")
+  }
+
   @MainActor
   func testWhileItLoadsItHoldsItsPlace() {
     let page = openCall("callLoading")

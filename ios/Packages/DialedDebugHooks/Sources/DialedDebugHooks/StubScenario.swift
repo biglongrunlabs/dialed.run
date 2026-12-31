@@ -98,6 +98,8 @@
     case callOffline
     /// A Call, and then no signal for the next ask.
     case callThenOffline
+    /// A Call, and then a next ask that never ends.
+    case callThenLoading
     /// The closet can be read, but no piece in it can be opened.
     case pieceLoading
     case pieceOffline
