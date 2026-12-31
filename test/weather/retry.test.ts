@@ -12,7 +12,10 @@ import {
 } from "../../src/db/schema-core";
 import { env } from "../../src/env";
 import { newUlid, ulidSchema, type Ulid } from "../../src/lib/ids";
-import { retryPendingWeather } from "../../src/modules/weather";
+import {
+  recordManualObservation,
+  retryPendingWeather,
+} from "../../src/modules/weather";
 import { handleScheduled } from "../../src/modules/dispatch";
 import {
   askedEpochs,
@@ -22,7 +25,12 @@ import {
 } from "./fixtures/visual-crossing-observation";
 import { gaveUpUpsert } from "../../src/modules/ops/gave-up/gave-up";
 import { nowSeconds } from "../../src/lib/now";
-import { upsertManualBand } from "../../src/modules/weather/store";
+import {
+  cacheKeyFor,
+  upsertManualBand,
+  upsertRealObservation,
+} from "../../src/modules/weather/store";
+import { beforeNextWriteBatch } from "../before-write-batch";
 import { gaveUpRow } from "../gave-up-rows";
 import { countRow } from "../rate-limit-rows";
 import { WEATHER_CALLS_PER_DAY } from "../../src/modules/weather/budget";
@@ -518,6 +526,40 @@ describe("the Desk's Gave up (R-119)", () => {
 
     expect(await statusOf(runId)).toBe("attached");
     expect(await gaveUpRow("weather", runId)).toBeUndefined();
+  });
+
+  it("keeps a run on the list when it was moved before its band's reading landed (#2569)", async () => {
+    const startedAt = startedForWindowAge(5);
+    const place = { lat: 67.1, lng: 27.1 };
+    const runId = await insertPendingRun({ ...place, startedAt });
+    const at = new Date(startedAt * 1000);
+    await upsertRealObservation(cacheKeyFor(place.lat, place.lng, at), {
+      tempC: 6,
+      feelsLikeC: 4,
+      humidity: 60,
+      windKph: 8,
+      precipMm: 0,
+      condition: "clear",
+    });
+    await gaveUpUpsert(coreDb(), {
+      kind: "weather",
+      subjectId: runId,
+      reason: "x",
+      tries: 5,
+    });
+    const settle = (set: Partial<typeof runs.$inferInsert>) =>
+      coreDb().update(runs).set(set).where(eq(runs.id, runId));
+    await settle({ weatherStatus: "failed" });
+    const moved = beforeNextWriteBatch(() =>
+      settle({ startedAt: startedAt - 3600, weatherStatus: "pending" }),
+    );
+
+    await recordManualObservation(runId, 3);
+    // The move is undone: the run is `failed` again, and still to be listed.
+    await settle({ startedAt, weatherStatus: "failed" });
+
+    expect(moved.fired()).toBe(true);
+    expect(await gaveUpRow("weather", runId)).toMatchObject({ tries: 5 });
   });
 
   it("keeps a run on the list while it is only pending again", async () => {

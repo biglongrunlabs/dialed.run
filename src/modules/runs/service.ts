@@ -785,6 +785,18 @@ function isMoveKept(outcome: string): boolean {
 }
 
 /**
+ * The status an undone move leaves. A run that was settled is owed again
+ * (#2569): while it was `pending` at the new start, the hourly cron may have
+ * cleared its copy, or given up on it, and the cron mends both only for a
+ * `pending` run. Its old hours are saved, so the next pass settles it.
+ */
+function statusPutBack(
+  before: RunRow["weatherStatus"],
+): RunRow["weatherStatus"] {
+  return before === "attached" || before === "manual" ? "pending" : before;
+}
+
+/**
  * A1's one correction (round 20; round 26, item 1): the run started at
  * another time **on the same day** — the date is fixed, and it is checked
  * here, in the zone the card read the time in, not only drawn fixed. The
@@ -793,14 +805,15 @@ function isMoveKept(outcome: string): boolean {
  * edited.
  *
  * **A run never carries a time whose weather we lack** (round 26). If the
- * provider cannot answer for the new hour, the start and the status go
- * back to what they were — the old hour's observation is still in the
- * cache, so the old conditions come back with them — and the answer says
- * so, for the runner to try again. The revert only applies while the run
- * is still at the new start and unsettled, so it never undoes a retry of
- * the same correction that got its weather in the meantime. An hour too
- * recent to fetch is not weather we lack but weather not yet asked for
- * (D-156): the move stands and the run stays `pending` for the cron.
+ * provider cannot answer for the new hour, the start goes back to what it
+ * was — the old hour's observation is still in the cache, so the old
+ * conditions come back with it — and the answer says so, for the runner to
+ * try again. The status goes back too, a settled one as `pending`
+ * (`statusPutBack`). The revert only applies while the run is still at the
+ * new start and unsettled, so it never undoes a retry of the same
+ * correction that got its weather in the meantime. An hour too recent to
+ * fetch is not weather we lack but weather not yet asked for (D-156): the
+ * move stands and the run stays `pending` for the cron.
  *
  * The revert is a second write, and the two cannot be one batch: the
  * attach between them is another database (law 8c). If the worker dies in
@@ -868,7 +881,10 @@ export async function retimeRun(
   // not move the run, this writes back what was already there.
   const putBack = await db
     .update(runs)
-    .set({ startedAt: run.startedAt, weatherStatus: run.weatherStatus })
+    .set({
+      startedAt: run.startedAt,
+      weatherStatus: statusPutBack(run.weatherStatus),
+    })
     .where(
       and(
         eq(runs.id, runId),

@@ -33,6 +33,10 @@ statement's own `WHERE`, so the batch is right whichever way the race goes.
    (`retryPendingWeather`), so nothing wrong outlives the next pass.
    Changed by #2489: the cron never clears a run a second attach settled, so
    the copy is now held to the same start and length as the status.
+   Changed by #2569: the cron settles a retimed run only when the move
+   stands. An undone move puts a settled run back as `pending`, so the cron
+   writes its copy again, and a `failed` one back as `failed`. So the Gave-up
+   clear is held to the same start and length too.
 4. **#1089, `runs/consumer.ts` (reminder pairing).** The claim on the event is
    an `INSERT … SELECT` that lands only when the run is paired at this
    event's time, after `pairRunWith` in the batch. When it did not land,

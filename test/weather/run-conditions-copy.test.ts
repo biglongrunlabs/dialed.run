@@ -7,9 +7,10 @@ import {
   manualConditions,
   weatherObservations,
 } from "../../src/db/schema-weather";
-import { env } from "../../src/env";
+import { env, primaryCoreDb } from "../../src/env";
 import type { WeatherObservation } from "../../src/lib/contracts";
 import { newUlid, type Ulid } from "../../src/lib/ids";
+import { retimeRun } from "../../src/modules/runs/service";
 import {
   attachObservation,
   conditionsForRuns,
@@ -22,6 +23,7 @@ import {
   weatherHalfStatements,
 } from "../../src/modules/weather/run-conditions-copy";
 import { beforeNextWriteBatch } from "../before-write-batch";
+import { gaveUpRow } from "../gave-up-rows";
 import {
   cacheKeyFor,
   upsertRealObservation,
@@ -355,6 +357,48 @@ describe("a copy ready to write when the run is retimed (#2489)", () => {
     await recordManualObservation(runId, 3);
 
     expect(await copied(runId, "source")).toBe("manual");
+  });
+});
+
+describe("a move undone because its new hour has no weather (#2569)", () => {
+  it("gets back the copy the hourly cron cleared while it was moved", async () => {
+    vi.spyOn(console, "warn").mockImplementation(nothing);
+    const userId = newUlid();
+    const runId = await insertRun({ userId });
+    await cache(0, reading(4));
+    await attachObservation(runId);
+    const settled = await copyOf(runId);
+    const provider = vi
+      .spyOn(globalThis, "fetch")
+      .mockRejectedValue(new Error("down"));
+    // The cron's pass lands while the run waits at its new start. It is long
+    // past its window, so the pass gives up on it as well.
+    provider.mockImplementationOnce(async () => {
+      await retryPendingWeather(nothing);
+      throw new Error("down");
+    });
+
+    expect(
+      await retimeRun(primaryCoreDb(), { attach: attachObservation }, userId, {
+        runId,
+        startedAt: STARTED + 3 * HOUR,
+        shownStartedAt: STARTED,
+      }),
+    ).toBe("no-weather");
+    await expectNoWeather(runId);
+    provider.mockClear();
+    await retryPendingWeather(nothing);
+
+    expect(settled).toMatchObject({ feelsLikeC: 4 });
+    expect(await copyOf(runId)).toStrictEqual(settled);
+    const [run] = await core().select().from(runs).where(eq(runs.id, runId));
+    expect(run).toMatchObject({
+      startedAt: STARTED,
+      weatherStatus: "attached",
+    });
+    expect(await gaveUpRow("weather", runId)).toBeUndefined();
+    // The old hour is saved already, so the repair asks for nothing.
+    expect(provider).not.toHaveBeenCalled();
   });
 });
 

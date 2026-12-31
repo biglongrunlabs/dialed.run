@@ -38,8 +38,10 @@ export type SampledTimes = Readonly<{ startedAt: number; durationS: number }>;
  * when the status write runs (design 278). A retime while the provider
  * answered sets the run back to `pending` for its new hours, and the
  * attempt that fetched the old ones must not settle it over that: its
- * write misses, and the hourly cron settles the run for the hours it now
- * has. Nothing to hold to when nothing was fetched.
+ * write misses. When the move stands, the hourly cron settles the run for
+ * the hours it now has. When it is undone, `retimeRun` puts back a settled
+ * run as `pending`, for the cron, and a `failed` one as it was (#2569).
+ * Nothing to hold to when nothing was fetched.
  */
 export function stillAt(sampled: SampledTimes | undefined): SQL | undefined {
   return sampled === undefined
