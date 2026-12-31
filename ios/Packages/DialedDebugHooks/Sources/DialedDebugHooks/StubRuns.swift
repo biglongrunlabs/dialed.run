@@ -1,17 +1,10 @@
 #if DEBUG
-  public import DialedPlatform
-  public import DialedRunStore
   import DialedDomain
+  import DialedPlatform
+  import DialedRunStore
   import Foundation
 
-  /// Apple Health, the notification question and the waiting runs, played for a
-  /// scenario about Log a run.
-  public struct RunEdges: Sendable {
-    public let health: any HealthAccess
-    public let notifications: any NotificationAccess
-    public let store: any RunStore
-  }
-
+  /// What Log a run needs of the phone, played for a scenario about it.
   extension StubScenario {
     var runs: RunEdges? {
       switch self {

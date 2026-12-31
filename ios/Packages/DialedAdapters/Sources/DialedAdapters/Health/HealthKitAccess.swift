@@ -6,6 +6,11 @@ public import HealthKit
 public struct HealthKitAccess: HealthAccess {
   private let store: HKHealthStore
 
+  /// Over the app's own store, for a caller that may not name HealthKit.
+  public init() {
+    self.init(store: HealthTypes.store)
+  }
+
   public init(store: HKHealthStore) {
     self.store = store
   }

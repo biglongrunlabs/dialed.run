@@ -17,6 +17,8 @@ public enum ProblemCode: Hashable, Sendable {
   case methodNotAllowed
   case payloadTooLarge
   case rateLimited
+  /// The runner has logged as many Health runs today as a day may have.
+  case dailyLimit
   /// A shop link that may not be kept, or read.
   case linkDenied
   /// As many of the runner's photos as may wait are being checked.
@@ -42,6 +44,7 @@ public enum ProblemCode: Hashable, Sendable {
     "METHOD_NOT_ALLOWED": .methodNotAllowed,
     "PAYLOAD_TOO_LARGE": .payloadTooLarge,
     "RATE_LIMITED": .rateLimited,
+    "DAILY_LIMIT": .dailyLimit,
     "LINK_DENIED": .linkDenied,
     "PHOTOS_BEING_CHECKED": .photosBeingChecked,
     "KIT_PHOTOS_FULL": .kitPhotosFull,
