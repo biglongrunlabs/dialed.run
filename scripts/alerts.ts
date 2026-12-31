@@ -21,10 +21,9 @@
  * to its page is never printed. Its output names open alerts: stdout and
  * the private Project only, never a file in the repo, an issue or a PR.
  */
-import { execFile } from "node:child_process";
 import process from "node:process";
-import { promisify } from "node:util";
 
+import { CommandError, outputOf } from "./alerts/command";
 import {
   DRAFTS_QUERY,
   MODES,
@@ -61,8 +60,6 @@ import {
   parseProject,
 } from "./track/core";
 
-const run = promisify(execFile);
-
 /**
 `gh api` fills this in from this checkout.
 */
@@ -74,12 +71,8 @@ const REPOS: readonly Repo[] = [
   { owner: "ddteeter", name: "agentic-guardrails-scaffolding" },
 ];
 
-async function gh(args: readonly string[]): Promise<string> {
-  const { stdout } = await run("gh", [...args], {
-    maxBuffer: 256 * 1024 * 1024,
-    timeout: 120_000,
-  });
-  return stdout;
+function gh(args: readonly string[]): Promise<string> {
+  return outputOf("gh", args);
 }
 
 async function ghJson(args: readonly string[]): Promise<unknown> {
@@ -133,8 +126,7 @@ async function answerOf(
   try {
     return { name: listName(repo.name, tool), triages: await read() };
   } catch (error) {
-    const stderr =
-      error instanceof Error && "stderr" in error ? String(error.stderr) : "";
+    const stderr = error instanceof CommandError ? error.stderr : "";
     const missing = whyMissing(repo.name, tool, stderr);
     if (missing === undefined) throw error;
     return { missing };

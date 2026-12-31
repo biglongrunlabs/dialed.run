@@ -95,7 +95,9 @@ Design 317. Three kinds of alert reach a repo with no PR behind them:
   is the PR's to fix: main's ruleset blocks the merge until it is (a
   false positive is an owner question, never a dismissal by the lane).
 - **Secret-scanning alerts** open when a secret is found in the repo's
-  history. The secret is revoked first, the same day.
+  history. The secret is revoked first, the same day. GitHub lists its
+  generic patterns only when asked for by name, and `npm run alerts` does
+  not ask: turn them on for a repo and the job needs that added.
 
 **The record is GitHub's alert state and private drafts** (owner,
 2026-11-30). An open alert with no draft in the dialed.run Project is
