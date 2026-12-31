@@ -23,6 +23,8 @@ import { isInstrumented, repoPath, withoutComments } from "./source-text";
  * Comments are removed because quoting design's reasoning in a comment is
  * exactly right — the doc comment on `VerdictBacklog` quotes this very
  * note — and only rendered text is a leak.
+ *
+ * Read as text: it compares sentences, whatever markup or string holds them.
  */
 
 const boards: Record<string, string> = import.meta.glob(

@@ -18,7 +18,8 @@ public struct Entry: Equatable, Sendable {
   }
 }
 
-/// What a runner said of a whole kit. The raw value is the API's.
+/// What a runner said of a whole kit. The raw value is the API's, and the order
+/// is the website's.
 public enum EntryTag: String, CaseIterable, Sendable {
   case coldFirstMile = "cold_first_mile"
   case coldThroughout = "cold_throughout"

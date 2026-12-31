@@ -19,6 +19,7 @@ import {
   importPollIntervalMs,
   isReading,
 } from "../import-polling";
+import type { ImportOutcomeInput } from "../../inputs";
 import type { FileUpload, ImportOutcome } from "../imports";
 import { checkUpload, parseFailureSentence } from "../../upload-limits";
 import { GarminImport } from "../../garmin/components/GarminImport";
@@ -41,7 +42,7 @@ import type { Region, Retime } from "./ParsedCard";
 export interface UploadFormProps {
   upload: (input: { data: FormData }) => Promise<FileUpload>;
   getOutcome: (input: {
-    data: { importId: string };
+    data: ImportOutcomeInput;
   }) => Promise<ImportOutcome | undefined>;
   retime: Retime;
   units: Units;
@@ -432,6 +433,13 @@ function useTell(
 }
 
 /**
+What one ask brought back.
+*/
+interface Polled {
+  answer: ImportOutcome | undefined;
+}
+
+/**
  * One import, watched until it settles — and, when it does, the card that
  * replaces the well.
  */
@@ -458,7 +466,11 @@ function ImportWatch({
     // A row this runner cannot see yet answers `undefined`, which TanStack
     // Query refuses as data ("Query data cannot be undefined") and counts as
     // an error. It is an answer — still waiting — so it travels wrapped.
-    queryFn: async () => ({ answer: await getOutcome({ data: { importId } }) }),
+    queryFn: async ({ client, queryKey }): Promise<Polled> => {
+      const last = client.getQueryData<Polled>(queryKey);
+      const isUnreadTold = last?.answer?.run?.isWeatherUnread;
+      return { answer: await getOutcome({ data: { importId, isUnreadTold } }) };
+    },
     select: (polled) => polled.answer,
     // Answers and failures both count against the budget: a poll that
     // errors is still a poll, and the budget is what stops a tab asking

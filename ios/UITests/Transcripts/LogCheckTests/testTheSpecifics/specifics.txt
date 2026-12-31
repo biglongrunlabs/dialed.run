@@ -1,0 +1,27 @@
+navigation bar, id: Anything specific?
+button, Back, id: BackButton
+text, Anything specific?
+group, id: screen.specifics
+text, Optional
+group, Rover Half-zip
+button, Fine
+button, Too much
+button, Not enough
+group, Session Shorts
+button, Fine
+button, Too much
+button, Not enough
+group, Power Gloves
+button, Fine
+button, Too much
+button, Not enough
+text, Tags
+switch, cold first mile, value: :n
+switch, cold throughout, value: :n
+switch, overheated late, value: :n
+switch, sleeves damp, value: :n
+switch, chafed, value: :n
+switch, perfect warmup, value: :n
+switch, wind cut through, value: :n
+switch, hands cold, value: :n
+switch, hands sweaty, value: :n

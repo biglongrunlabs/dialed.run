@@ -1,7 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
-import { conditional, isEtagMatch } from "../../src/modules/api/etag";
+import {
+  conditional,
+  isEtagMatch,
+  unlessHeld,
+} from "../../src/modules/api/etag";
 
 /**
  * A token row's conditional answer (design 346 §Endpoints): the `ETag`
@@ -109,5 +113,32 @@ describe("If-None-Match", () => {
     expect(isEtagMatch('W/W/"a"', '"a"')).toBe(false);
     expect(isEtagMatch('"W/a"', '"a"')).toBe(false);
     expect(isEtagMatch('"a"', 'W/"a"')).toBe(false);
+  });
+});
+
+describe("an answer that already has its tag", () => {
+  it("is a 304 to a caller that holds it, and its body is let go unread", async () => {
+    const cancel = vi.fn();
+    const headers = { etag: '"held"', "content-type": "image/jpeg" };
+    const answered = new Response(new ReadableStream({ cancel }), { headers });
+    const response = await unlessHeld(answered, '"held"');
+    expect(response.status).toBe(304);
+    expect(response.body).toBeNull();
+    expect(response.headers.get("etag")).toBe('"held"');
+    expect(response.headers.get("content-type")).toBeNull();
+    expect(cancel).toHaveBeenCalledTimes(1);
+  });
+
+  it("is a 304 when it had no body to let go", async () => {
+    const answered = new Response(undefined, { headers: { etag: '"held"' } });
+    const response = await unlessHeld(answered, '"held"');
+    expect(response.status).toBe(304);
+  });
+
+  it("is sent as it is to a caller that holds another, or none", async () => {
+    const answered = new Response(BODY, { headers: { etag: '"now"' } });
+    await expect(unlessHeld(answered, '"then"')).resolves.toBe(answered);
+    await expect(unlessHeld(answered, undefined)).resolves.toBe(answered);
+    await expect(answered.text()).resolves.toBe(BODY);
   });
 });

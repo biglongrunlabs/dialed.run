@@ -178,7 +178,7 @@ describe("the T1 port", () => {
     expect(paper.size - root.size).toBeGreaterThan(10);
     expect(ink.size - root.size).toBeGreaterThan(10);
     expect(tokens).toMatch(/:root \{[^}]*@apply ground-paper;/u);
-    const applies = tokens.match(/@apply [\w:-]+;/gu)?.length;
+    const applies = tokens.match(/@apply (?:[\w-]+:)*ground-[\w-]+;/gu)?.length;
     // :root, the dark page twice, the ink block and its breakpoint header,
     // the dark page's panel block, its bottom-ruled bar, panel header and
     // row press (each twice: the attribute and the media query), night,
@@ -311,7 +311,7 @@ describe("the T1 port", () => {
     expect(tokens).toMatch(
       /:is\(\.control-check, \.control-radio, \.control-switch\):focus-visible \{\s*outline-color: var\(--action\);\s*\}/u,
     );
-    for (const name of ["control-check", "control-radio", "control-switch"]) {
+    for (const name of ["control-box", "control-switch"]) {
       expect([name, block(name).includes("appearance: none;")]).toEqual([
         name,
         true,
@@ -321,15 +321,18 @@ describe("the T1 port", () => {
         block(name).includes("border: 2px solid var(--ink);"),
       ]).toEqual([name, true]);
     }
-    // 166.1: a 20 square at RADIUS.tight; on, an ink fill and a --ground tick.
+    // 166.1 and 166.2: both are drawn on the one 20 box.
+    expect(block("control-box")).toMatch(/width: 20px;\s*height: 20px;/u);
+    // 166.1: a square at RADIUS.tight; on, an ink fill and a --ground tick.
     const check = block("control-check");
-    expect(check).toMatch(/width: 20px;\s*height: 20px;/u);
+    expect(check).toContain("@apply control-box;");
     expect(check).toContain("border-radius: var(--radius-tight);");
     expect(check).toMatch(/&:checked \{\s*background: var\(--ink\);/u);
     expect(check).toMatch(/border: solid var\(--ground\);/u);
-    // 166.2: a 20 ring with a 10 ink dot.
+    // 166.2: a ring with a 10 ink dot.
     const radio = block("control-radio");
-    expect(radio).toMatch(/width: 20px;\s*height: 20px;/u);
+    expect(radio).toContain("@apply control-box;");
+    expect(radio).toContain("border-radius: var(--radius-pill);");
     expect(radio).toMatch(
       /width: 10px;\s*height: 10px;[^}]*background: var\(--ink\);/u,
     );

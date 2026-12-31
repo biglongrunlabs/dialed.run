@@ -61,6 +61,13 @@ struct GroundTests {
   }
 
   @Test(arguments: surfaces)
+  func `ink clears 4.5 to 1 on the hatching that means no photo`(surface: Surface) {
+    for ground in [Role.photo, .hairline] {
+      #expect(contrast(.ink, ground, surface) >= 4.5, "\(ground.name)")
+    }
+  }
+
+  @Test(arguments: surfaces)
   func `text on an accent clears 4.5 to 1`(surface: Surface) {
     for accent in [Role.action, .actionHover, .failure, .teal] {
       #expect(contrast(.accentInk, accent, surface) >= 4.5, "\(accent.name)")

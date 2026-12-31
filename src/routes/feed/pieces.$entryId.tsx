@@ -6,6 +6,7 @@ import {
   attachSearch,
   orBackToFeed,
   requireSignedIn,
+  shouldReloadOnArrival,
 } from "../../modules/feed/client";
 import {
   changePiecesAction,
@@ -22,7 +23,7 @@ export const Route = createFileRoute("/feed/pieces/$entryId")({
   validateSearch: attachSearch,
   // A push changes only the search: the kit and the closet are the ones
   // already loaded, so it does not read them again.
-  shouldReload: ({ cause }: { cause: string }) => cause !== "stay",
+  shouldReload: shouldReloadOnArrival,
   beforeLoad: async ({ location }) => {
     requireSignedIn(await getSession(), location);
   },

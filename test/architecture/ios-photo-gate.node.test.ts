@@ -11,6 +11,9 @@
  * - the camera and the detector are used in their adapters alone.
  *
  * In the `node` project because it reads the files from disk.
+ *
+ * Read as text: no Swift parser is installed here, and each rule looks for a
+ * name.
  */
 import { describe, expect, it } from "vitest";
 

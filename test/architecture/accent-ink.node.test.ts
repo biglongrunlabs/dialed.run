@@ -15,6 +15,8 @@ import { isInstrumented, repoPath, withoutComments } from "./source-text";
  * **What it does not read**: an accent fill whose text colour comes from a
  * parent, or from a second string joined in at runtime. Those are stated
  * gaps; design 185's sweep found none.
+ *
+ * Read as text: a class list is a string, wherever the code keeps it.
  */
 const sources: Record<string, string> = import.meta.glob(
   "../../src/**/*.{ts,tsx}",

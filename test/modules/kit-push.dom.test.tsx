@@ -11,6 +11,7 @@ import {
   entrySearch,
   feedSearch,
   isAtDesk,
+  shouldReloadOnArrival,
   useIsAtDesk,
   verdictSearch,
 } from "../../src/modules/feed/kit-push";
@@ -28,6 +29,16 @@ describe("attachSearch", () => {
   it("reads anything else as no push, rather than refusing the page", () => {
     expect(attachSearch.parse({ pick: "socks-and-sandals" })).toEqual({});
     expect(attachSearch.parse({})).toEqual({});
+  });
+});
+
+describe("shouldReloadOnArrival", () => {
+  it.each([
+    { cause: "enter", reloads: true },
+    { cause: "preload", reloads: true },
+    { cause: "stay", reloads: false },
+  ])("answers $reloads for $cause", ({ cause, reloads }) => {
+    expect(shouldReloadOnArrival({ cause })).toBe(reloads);
   });
 });
 

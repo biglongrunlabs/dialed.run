@@ -20,10 +20,12 @@
     {
       "skippedTests": [
         "AddByLinkScreenTests",
+        "AppearanceTests",
         "CallScreenTests",
         "ClosetScreenTests",
         "ColorSpecimenTests",
         "ConditionsScreenTests",
+        "DrawnLinesTests",
         "DrawnTextTests",
         "FeedPlaceScreenTests",
         "FeedScreenTests",
@@ -32,8 +34,11 @@
         "HarnessPlaceTests",
         "HarnessRuleTests",
         "HarnessScreenTests",
+        "HarnessTouchTests",
         "HarnessWaitTests",
         "IconSpecimenTests",
+        "LogCheckTests",
+        "LogScreenTests",
         "MotionSpecimenTests",
         "PhotoSpecimenTests",
         "PhotoScreenTests",
@@ -43,9 +48,12 @@
         "ProbeTests",
         "SheetSpecimenTests",
         "ShellSpecimenTests",
+        "RunsScreenTests",
         "SidewaysRowTests",
         "SignInScreenTests",
         "TabsScreenTests",
+        "ThinTextTests",
+        "TranscriptRuleTests",
         "TypeSpecimenTests"
       ],
       "target": {

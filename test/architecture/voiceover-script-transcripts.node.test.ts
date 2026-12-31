@@ -8,6 +8,9 @@ import script from "../../docs/launch/voiceover-script.md?raw";
  * (design 197). A transcript is named after its test's title, so renaming
  * a test moves the file and leaves the script pointing at nothing. This
  * pins every path the script names to a file that exists.
+ *
+ * Read as text: a path stands in backticks, wherever the script's prose puts
+ * it.
  */
 
 /**

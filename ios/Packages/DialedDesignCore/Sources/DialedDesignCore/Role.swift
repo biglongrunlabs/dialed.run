@@ -11,6 +11,12 @@ public struct Role: Equatable, Sendable {
   }
 }
 
+public extension Role {
+  /// The yellow of a card that offers something, the same on both pages. The
+  /// contract has it as the text role's value on a dark page, not as a role.
+  static let hiviz = Role(name: "hi-viz", light: hivizText.dark, dark: hivizText.dark)
+}
+
 /// An opaque sRGB colour.
 public struct HexColor: Equatable, Sendable {
   /// `0xRRGGBB`.

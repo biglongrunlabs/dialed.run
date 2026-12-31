@@ -48,6 +48,18 @@ export const feedSearch = z.object({
 });
 
 /**
+ * `shouldReload` for a page with a push (`?pick=`, `?specifics=`): it loads
+ * when the runner arrives, not when only the search changes. What it loaded
+ * is still right, and what the runner has done on the page is not saved yet.
+ *
+ * The argument is typed by hand: inferred from the route, it made the
+ * route's own types circular.
+ */
+export function shouldReloadOnArrival({ cause }: { cause: string }): boolean {
+  return cause !== "stay";
+}
+
+/**
  * The desk breakpoint (`--breakpoint-desk` in `styles.css`'s `@theme`
  * block), as a media query: the width from which a category pushes rather
  * than opening a sheet. Below it the sheet stays as it is.

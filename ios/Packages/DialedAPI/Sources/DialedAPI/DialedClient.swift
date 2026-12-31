@@ -109,8 +109,8 @@ public struct DialedClient: Sendable {
     }
   }
 
-  /// Runs a change to the session. The Keychain refuses one only while the
-  /// phone is locked.
+  /// Runs a change to the session. The Keychain refuses one while the phone is
+  /// locked, and a sign-in on a phone too full to note that the app has started.
   private func kept<Answer>(_ change: () async throws -> Answer) async throws -> Answer {
     do {
       return try await change()

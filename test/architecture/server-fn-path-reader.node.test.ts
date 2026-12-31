@@ -15,6 +15,8 @@ import { isInstrumented, repoPath, withoutComments } from "./source-text";
  * So nothing else under `src/` may name the prefix in code: not as a
  * string, and not through the constant. Comments may; tests and e2e are
  * not scanned.
+ *
+ * Read as text: the prefix counts in any string, and so does its constant.
  */
 const production: Record<string, string> = import.meta.glob(
   "../../src/**/*.{ts,tsx}",

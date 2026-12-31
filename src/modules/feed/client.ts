@@ -11,6 +11,7 @@ export {
   attachSearch,
   entrySearch,
   feedSearch,
+  shouldReloadOnArrival,
   verdictSearch,
 } from "./kit-push";
 export { entryReportLabel } from "./posted";

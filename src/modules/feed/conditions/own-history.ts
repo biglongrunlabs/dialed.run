@@ -13,7 +13,7 @@ import { outfitEntries, runs } from "../../../db/schema-core";
  * `DIALED_WEATHER`, which `DIALED_CORE` cannot join, so the walk is in code and
  * costs a row each.
  */
-export const HISTORY_LIMIT = 200;
+const HISTORY_LIMIT = 200;
 
 export interface OwnEntryRow {
   id: string;
@@ -37,13 +37,10 @@ export function recentOwnEntries(
   userId: string,
   which?: SQL,
 ): Promise<OwnEntryRow[]> {
-  // fallow-ignore-next-line code-duplication -- fallow 3.34 matches drizzle's select/from/join/where grammar across tables; recentOwnEntries is the one read of a runner's last HISTORY_LIMIT entries; prefill.ts and entries.ts call it rather than copying it
   return database
     .select({
       id: outfitEntries.id,
-      // fallow-ignore-next-line code-duplication -- fallow 3.34 matches drizzle's select/from/join/where grammar across tables; recentOwnEntries is the one read of a runner's last HISTORY_LIMIT entries; prefill.ts and entries.ts call it rather than copying it
       runId: outfitEntries.runId,
-      // fallow-ignore-next-line code-duplication -- fallow 3.34 matches drizzle's select/from/join/where grammar across tables; recentOwnEntries is the one read of a runner's last HISTORY_LIMIT entries; prefill.ts and entries.ts call it rather than copying it
       verdict: outfitEntries.verdict,
       createdAt: outfitEntries.createdAt,
       moderationStatus: outfitEntries.moderationStatus,

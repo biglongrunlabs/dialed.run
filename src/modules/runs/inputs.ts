@@ -60,7 +60,17 @@ export const newRunSearch = z
 
 export type NewRunSearch = z.infer<typeof newRunSearch>;
 
-export const importIdInput = z.object({ importId: rowIdSchema });
+/**
+ * One ask about an import. `isUnreadTold` is whether the last answer already
+ * said the run's weather could not be read, so an upload that asks every two
+ * seconds reports it once (#2519). It decides nothing but that report.
+ */
+export const importOutcomeInput = z.object({
+  importId: rowIdSchema,
+  isUnreadTold: z.boolean().optional(),
+});
+
+export type ImportOutcomeInput = z.infer<typeof importOutcomeInput>;
 
 /**
 One tap on IMPORT › (G3): which Garmin activity, and the tap's own key, so

@@ -177,7 +177,6 @@ async function rowOf(
       revokedAt: apiTokens.revokedAt,
       claimedBy: accountDeletions.userId,
       bannedAt: userProfiles.bannedAt,
-      // fallow-ignore-next-line code-duplication -- the token gate's read of api_tokens with its owner's claim and ban and the Desk's fingerprint match over removed_fingerprints are two modules' reads of different tables; fallow 3.34 matches drizzle builders across tables
     })
     .from(apiTokens)
     .leftJoin(accountDeletions, eq(accountDeletions.userId, apiTokens.userId))

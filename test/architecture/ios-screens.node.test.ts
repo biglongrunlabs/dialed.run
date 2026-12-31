@@ -18,6 +18,9 @@
  * - the plan's tables say what the ledger says.
  *
  * In the `node` project because it reads the files from disk.
+ *
+ * Read as text: no Swift parser is installed here, and each row of the plan's
+ * tables is one line. The ledger is parsed.
  */
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -124,13 +127,11 @@ Where a runner gets to a page the app does not open by itself: a page of the web
 const REACHED_FROM: Readonly<Record<string, string>> = {
   "/join": "/",
   "/account/request-access": "/auth/signup",
-  "/account/check-email": "/auth/signup",
   "/account/username": "/onboarding/settings",
   "/onboarding/calibrate": "/",
   "/onboarding/taplist": "/",
   "/onboarding/name": "/",
   "/onboarding/done": "/",
-  "/runs/manual": "/runs/new",
   "/runs/$runId": "/runs",
   "/runs/backlog": "/runs",
   "/feed/pieces/$entryId": "/runs",
@@ -144,7 +145,6 @@ const REACHED_FROM: Readonly<Record<string, string>> = {
   "/safety/blocked": "/onboarding/settings",
   "/notifications": "/runs",
   "/onboarding/settings/units": "/onboarding/settings",
-  "/onboarding/settings/sharing": "/onboarding/settings",
   "/account/sign-in": "/onboarding/settings",
   "/account/email": "/onboarding/settings",
   "/account/password": "/onboarding/settings",

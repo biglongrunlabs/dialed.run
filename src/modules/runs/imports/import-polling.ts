@@ -18,12 +18,29 @@ const MAX_POLLS = POLL_BUDGET_MS / POLL_INTERVAL_MS;
  */
 export const STALL_AFTER_MS = 20_000;
 
+interface RunProgress {
+  weatherStatus: string;
+  indoor: boolean;
+  isWeatherUnread: boolean;
+}
+
 /**
 What of an import's outcome the policy reads.
 */
 interface Progress {
   status: string;
-  run?: { weatherStatus: string } | undefined;
+  run?: RunProgress | undefined;
+}
+
+/**
+ * Whether a run's weather can still change under the card: it is being
+ * asked for, or it could not be read just now. An indoor run has none.
+ */
+function isWeatherOwed(run: RunProgress | undefined): boolean {
+  return (
+    run !== undefined &&
+    (run.weatherStatus === "pending" || (run.isWeatherUnread && !run.indoor))
+  );
 }
 
 /**
@@ -35,7 +52,7 @@ function isUnsettled(progress: Progress | undefined): boolean {
   return (
     progress === undefined ||
     isReading(progress.status) ||
-    (progress.status === "done" && progress.run?.weatherStatus === "pending")
+    (progress.status === "done" && isWeatherOwed(progress.run))
   );
 }
 

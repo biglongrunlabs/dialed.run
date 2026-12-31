@@ -23,7 +23,6 @@ import { BackToFeed } from "./BackToFeed";
  *   viewer — a plain lead, no brackets.
  * - **Report is the foot link**, in the same place as D's.
  */
-// fallow-ignore-next-line code-duplication -- a profile page and a legal-text frame share no behaviour; what rhymes is the shape of two unrelated prop lists
 export function OtherProfile({
   profile,
   followedAt,

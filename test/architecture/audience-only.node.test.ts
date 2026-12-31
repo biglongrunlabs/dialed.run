@@ -15,6 +15,8 @@ import { isInstrumented, repoPath } from "./source-text";
  * original or the `legacy*` rename PR B gave them) or as a column, in code
  * or in a comment. Migration SQL and snapshots are history and are not
  * `.ts`, so they are outside this glob.
+ *
+ * Read as text: a name in a comment or in SQL counts as much as one in code.
  */
 const LEGACY_NAME =
   /\b(?:legacyIsPublic|legacyShareDefault|isPublic|is_public|shareDefault|share_default)\b/u;
