@@ -11,6 +11,7 @@ import {
   mkdirSync,
   readFileSync,
   rmSync,
+  utimesSync,
   writeFileSync,
 } from "node:fs";
 import path from "node:path";
@@ -52,6 +53,31 @@ function read(tree: string, file: string): string {
   return readFileSync(path.join(tree, file), "utf8");
 }
 
+/**
+What tools keep in an install: newer than npm's list, and never copied.
+*/
+const CACHES = [
+  "node_modules/.cache/file",
+  "node_modules/.mf/file",
+  "node_modules/.vite/file",
+  "node_modules/.vite-temp/file",
+  "node_modules/library/.fallow-verified",
+];
+
+/**
+npm's own list, a minute younger than the files put before it.
+*/
+function putList(tree: string, packages: unknown): void {
+  const file = "node_modules/.package-lock.json";
+  put(tree, file, { packages });
+  const earlier = new Date(Date.now() - 60_000);
+  utimesSync(
+    path.join(tree, "node_modules/library/index.js"),
+    earlier,
+    earlier,
+  );
+}
+
 interface Trees {
   readonly machine: Machine;
   /**
@@ -78,9 +104,9 @@ function twoWorktrees(): Trees {
     return tree;
   });
   if (source === undefined || fresh === undefined) throw new Error("no trees");
-  put(source, "node_modules/.package-lock.json", { packages: INSTALLED });
   put(source, "node_modules/library/index.js", "library");
-  put(source, "node_modules/.vite/cache", "about the source");
+  putList(source, INSTALLED);
+  for (const cache of CACHES) put(source, cache, "about the source");
   return { machine, source, fresh };
 }
 
@@ -110,7 +136,8 @@ describe("worktrees-install.sh", () => {
     expect(run.status).toBe(0);
     expect(run.out).toContain(`cloned node_modules from ${source}`);
     expect(read(fresh, "node_modules/library/index.js")).toBe("library");
-    expect(existsSync(path.join(fresh, "node_modules/.vite"))).toBe(false);
+    for (const cache of CACHES)
+      expect(existsSync(path.join(fresh, cache))).toBe(false);
     expect(npmCalls(machine)).toEqual(["npm run --if-present prepare"]);
     expect(machine.git(fresh, "status", "--porcelain")).not.toContain(
       "node_modules",
@@ -122,9 +149,8 @@ describe("worktrees-install.sh", () => {
     install(trees);
     put(trees.fresh, "node_modules/library/index.js", "changed");
     expect(read(trees.source, "node_modules/library/index.js")).toBe("library");
-    expect(read(trees.source, "node_modules/.vite/cache")).toBe(
-      "about the source",
-    );
+    for (const cache of CACHES)
+      expect(read(trees.source, cache)).toBe("about the source");
   });
 
   it.each([
@@ -154,13 +180,22 @@ describe("worktrees-install.sh", () => {
     ],
   ])("runs npm ci when the source's install %s", (_, packages) => {
     const trees = twoWorktrees();
-    put(trees.source, "node_modules/.package-lock.json", { packages });
+    putList(trees.source, packages);
     expectInstalledByNpm(trees);
   });
 
   it("runs npm ci when the source's own install is under way", () => {
     const trees = twoWorktrees();
     rmSync(path.join(trees.source, "node_modules/.package-lock.json"));
+    expectInstalledByNpm(trees);
+  });
+
+  it("runs npm ci when the source holds a file newer than npm's list", () => {
+    const trees = twoWorktrees();
+    const file = "node_modules/half-installed/index.js";
+    put(trees.source, file, "new");
+    const later = new Date(Date.now() + 60_000);
+    utimesSync(path.join(trees.source, file), later, later);
     expectInstalledByNpm(trees);
   });
 

@@ -7,8 +7,10 @@
 #
 # A source has this worktree's lockfile, .npmrc, mise.toml (the Node version)
 # and allowScripts (whose install scripts may run), and its install holds
-# exactly what the lockfile says. npm writes node_modules/.package-lock.json
-# last and removes it first, so an install under way is never a source.
+# exactly what the lockfile says. That is read from npm's own list,
+# node_modules/.package-lock.json, which npm writes last. `npm ci` removes it
+# first, but `npm install` does not, so a file newer than the list also rules
+# a source out: an install that stopped partway, or a package edited by hand.
 #
 # It leaves a node_modules that is already here alone: exit 1. `npm ci`
 # replaces one. `cp -c` clones on macOS alone; elsewhere it is `npm ci`.
@@ -56,10 +58,14 @@ trap 'exit 1' HUP INT TERM
 clone() {
   rm -rf "$part"
   cp -cRp "$1/node_modules" "$part" || return 1
-  # The source changed while it was read, if its own list is not the copy's.
-  cmp -s "$1/$installed" "$part/.package-lock.json" || return 1
   # Caches: what tools worked out about the source's own files.
-  rm -rf "$part/.cache" "$part/.vite" "$part/.vite-temp"
+  rm -rf "$part/.cache" "$part/.mf" "$part/.vite" "$part/.vite-temp"
+  find "$part" -type f -name .fallow-verified -exec rm -f {} +
+  # The source changed while it was read, if its own list is not the copy's.
+  # `cp -p` kept each file's date, so a newer one is seen in the copy too.
+  cmp -s "$1/$installed" "$part/.package-lock.json" || return 1
+  newer=$(find "$part" -type f -newer "$part/.package-lock.json") || return 1
+  [ -z "$newer" ] || return 1
   mv "$part" node_modules
 }
 

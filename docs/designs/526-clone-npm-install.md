@@ -17,15 +17,18 @@ writes: measured at 28 to 30 s and 15 to 20 MB (design 525).
   `allowScripts` (whose install scripts may run), and an install that holds
   exactly the lockfile's packages at its versions and hashes. Only optional
   ones, which npm skips for other platforms, may be missing.
-- **Never half an install.** npm writes `node_modules/.package-lock.json`
-  last, so an install under way is no source. The copy is made under another
-  name, compared with the source's list again, then renamed.
-- **Left out:** `.cache`, `.vite` and `.vite-temp`, which describe the
-  source's own files. `prepare` runs after, as `npm ci` would run it.
+- **Never half an install, or an edited one.** npm writes its list,
+  `node_modules/.package-lock.json`, last. The copy is made under another
+  name and renamed only if its list is still the source's and it holds no
+  file newer than the list, as an `npm install` that stopped partway or a
+  package edited by hand would.
+- **Left out:** `.cache`, `.mf`, `.vite`, `.vite-temp` and fallow's marker,
+  which describe the source's own files. `prepare` runs after, as `npm ci` would run it.
 - **It never replaces a `node_modules`.** After a lockfile change it is
   `npm ci`, as before. Linux and other disks get `npm ci` too.
-- **What it cannot see:** a source someone edited by hand inside a package.
-  Nothing here does that; `npm ci` is the way out.
+- **What it cannot see:** an edit that kept its file's old date, and an
+  install made with `--ignore-scripts`, whose native tools were never built
+  and fail when used. `npm ci` is the way out of both.
 
 The lane instructions name the command where they said `npm ci`.
 
@@ -38,7 +41,8 @@ None. `package.json` gains one script.
 Vitest, `node` project, on `ios-machine.ts` with a stub `npm`: a clone with no
 caches, then `prepare`; writes that stay apart; `npm ci` for each file that
 differs, each way an install can differ from the lockfile, an install under
-way, a source that changes during the copy and a copy that fails; and an
+way or stopped partway, a source that changes during the copy and a copy that
+fails; and an
 existing `node_modules` left alone.
 
 ## Issues
