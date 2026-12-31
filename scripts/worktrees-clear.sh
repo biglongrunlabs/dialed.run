@@ -1,9 +1,12 @@
 #!/bin/sh
-# Lists what a worktree can rebuild (Swift and web build output, test
-# reports) with its size; with --yes, removes it:
-#   npm run worktrees:clear [-- --yes] [--node-modules] [<worktree>]
+# Lists what a worktree can rebuild (Swift and web build output) with its
+# size; with --yes, removes it:
+#   npm run worktrees:clear [-- --yes] [--node-modules] [--results] [<worktree>]
 # The worktree is this one, unless one is named. --node-modules takes the npm
-# install too. Run it when a lane parks (docs/workflow.md §Worktrees; design
+# install too. What a run left behind (demo videos, test and mutation
+# reports, transcripts) no build makes again: it is listed as kept, and goes
+# only with --results. Run it as a command of its own, since a job started in
+# the same shell command is not seen as running. Run it when a lane parks (docs/workflow.md §Worktrees; design
 # 525): an iOS worktree that has been through a gate holds 6 to 9 GB of it.
 #
 # It works from a list, and takes a path only when git ignores it and tracks
@@ -16,17 +19,19 @@
 set -eu
 
 usage() {
-  echo "usage: npm run worktrees:clear [-- --yes] [--node-modules] [<worktree>]" >&2
+  echo "usage: npm run worktrees:clear [-- --yes] [--node-modules] [--results] [<worktree>]" >&2
   exit 2
 }
 
 apply=false
 npm_too=false
+results_too=false
 named=
 for word; do
   case "$word" in
   --yes) apply=true ;;
   --node-modules) npm_too=true ;;
+  --results) results_too=true ;;
   -* | "") usage ;;
   *) [ -z "$named" ] || usage; named=$word ;;
   esac
@@ -101,21 +106,31 @@ fi
 
 cd "$tree"
 
-# What can be rebuilt, one path per line, whether or not it is there.
-candidates() {
+# What a build or an install makes again, one path per line, there or not.
+rebuildable() {
   if [ -d ios ]; then
     find ios \( -path ios/UITests/Scratch -o -path ios/.derived \) -prune -o \
       -type d \( -name .build -o -name DerivedData \) -prune -print
   fi
   if [ -d ios/.derived ]; then
-    find ios/.derived -mindepth 1 -maxdepth 1 ! -name lane.env
+    find ios/.derived -mindepth 1 -maxdepth 1 \( -name dd -o -name 'dd-*' \
+      -o -name built -o -name generator -o -name generator-kept \)
   fi
-  printf '%s\n' dist .stryker-tmp reports/mutation test-results \
-    playwright-report .vitest-attachments
+  printf '%s\n' dist .stryker-tmp
   if [ "$npm_too" = true ]; then echo node_modules; fi
 }
 
-is_rebuildable() {
+# What a run left. Anything else in ios/.derived counts, known or not.
+results() {
+  if [ -d ios/.derived ]; then
+    find ios/.derived -mindepth 1 -maxdepth 1 ! -name lane.env \
+      ! -name dd ! -name 'dd-*' ! -name built ! -name generator ! -name generator-kept
+  fi
+  printf '%s\n' reports/mutation test-results playwright-report \
+    .vitest-attachments
+}
+
+may_go() {
   [ -e "$1" ] && [ ! -L "$1" ] &&
     git check-ignore -q -- "$1" &&
     [ -z "$(git ls-files -- "$1")" ]
@@ -126,9 +141,13 @@ in_mb() { echo "$((($1 + 1023) / 1024)) MB"; }
 if [ "$apply" = true ]; then verb=removed; else verb=remove; fi
 total=0
 failed=0
-list=$(candidates)
+list=$(rebuildable)
+if [ "$results_too" = true ]; then
+  list="$list
+$(results)"
+fi
 while IFS= read -r path; do
-  is_rebuildable "$path" || continue
+  may_go "$path" || continue
   size=$(du -sk -- "$path" | cut -f 1)
   if [ "$apply" = true ] && ! rm -rf -- "$path"; then
     echo "stayed   $path"
@@ -141,6 +160,12 @@ done <<EOF_LIST
 $list
 EOF_LIST
 
+if [ "$results_too" = false ]; then
+  results | while IFS= read -r path; do
+    may_go "$path" || continue
+    echo "kept  $(in_mb "$(du -sk -- "$path" | cut -f 1)")  $path (results: --results removes them)"
+  done
+fi
 echo "$verb  $(in_mb "$total") in all, from $tree"
 if [ "$apply" = false ]; then
   printf '\nNothing changed. Run with --yes to apply.\n'

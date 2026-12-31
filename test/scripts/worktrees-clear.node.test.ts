@@ -25,11 +25,22 @@ const REBUILT = [
   "ios/Packages/Closet/.build/checkouts/library/.git/HEAD",
   "ios/Tools/DerivedData/log",
   "ios/.derived/dd/product",
-  "ios/.derived/results/run/report",
+  "ios/.derived/dd-second/product",
+  "ios/.derived/built",
+  "ios/.derived/generator/tool",
+  "ios/.derived/generator-kept/client.swift",
   "dist/client/app.js",
   ".stryker-tmp/sandbox/file",
+];
+
+/**
+What a run left, which no build makes again.
+*/
+const RESULTS = [
+  "ios/.derived/results/video-1/demo.mp4",
+  "ios/.derived/not-known-yet/file",
   "reports/mutation/report.html",
-  "test-results/failure.png",
+  "test-results/demo/video.webm",
   "playwright-report/index.html",
   ".vitest-attachments/shot.png",
 ];
@@ -61,7 +72,7 @@ function present(tree: string, files: readonly string[]): string[] {
 function worktree(machine: Machine): string {
   const tree = machine.addWorktree("lane");
   copyFileSync(".gitignore", path.join(tree, ".gitignore"));
-  fill(tree, [...REBUILT, ...KEPT, INSTALLED]);
+  fill(tree, [...REBUILT, ...RESULTS, ...KEPT, INSTALLED]);
   return tree;
 }
 
@@ -110,10 +121,26 @@ describe("worktrees-clear.sh", () => {
     expect(run.status).toBe(0);
     expect(run.out).not.toContain("Nothing changed.");
     expect(present(tree, REBUILT)).toEqual([]);
-    expect(present(tree, [...KEPT, INSTALLED])).toEqual([...KEPT, INSTALLED]);
+    const others = [...RESULTS, ...KEPT, INSTALLED];
+    expect(present(tree, others)).toEqual(others);
     expect(machine.git(tree, "status", "--porcelain")).toBe(
       "M .gitignore\n?? notes-not-committed.md",
     );
+  });
+
+  it("lists a run's results as kept, and removes them only when asked", () => {
+    const machine = newMachine();
+    const tree = worktree(machine);
+    const kept = clear(machine, "--yes", tree);
+    expect(kept.out).toMatch(
+      /^kept {2}\d+ MB {2}ios\/\.derived\/results \(results: --results removes them\)$/m,
+    );
+    expect(kept.out).toMatch(/^kept {2}\d+ MB {2}test-results /m);
+    expect(present(tree, RESULTS)).toEqual(RESULTS);
+    const run = clear(machine, "--yes", "--results", tree);
+    expect(run.out).toMatch(/^removed {2}\d+ MB {2}ios\/\.derived\/results$/m);
+    expect(run.out).not.toContain("kept");
+    expect(present(tree, [...RESULTS, ...KEPT])).toEqual(KEPT);
   });
 
   it("removes the npm install only when asked", () => {
@@ -147,7 +174,7 @@ describe("worktrees-clear.sh", () => {
     ]);
     machine.git(tree, "add", "--force", "dist/tracked.js");
     symlinkSync("elsewhere", path.join(tree, "test-results"));
-    expect(clear(machine, "--yes", tree).out).toMatch(
+    expect(clear(machine, "--yes", "--results", tree).out).toMatch(
       /^removed {2}0 MB in all/,
     );
     const files = [

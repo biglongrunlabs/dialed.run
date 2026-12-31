@@ -9,7 +9,7 @@ when the lane parks. A parked worktree should take less than 500 MB.
 
 ## Approach
 
-**`npm run worktrees:clear [-- --yes] [--node-modules] [<worktree>]`**
+**`npm run worktrees:clear [-- --yes] [--node-modules] [--results] [<worktree>]`**
 (`scripts/worktrees-clear.sh`, POSIX sh beside `worktrees-prune.sh`). The
 worktree is the one it runs in, unless one is named. Without `--yes` it lists
 each path with its size and removes nothing.
@@ -17,9 +17,13 @@ each path with its size and removes nothing.
 - **A fixed list, never "everything ignored".** `git clean -X` would also
   take `.dev.vars*`, local databases and the gate's records in
   `.guardrails/state`, and it skips the git checkouts inside each `.build`.
-  The list: every `ios/**/.build` and `ios/**/DerivedData`, what is in
-  `ios/.derived`, `dist`, and the reports of Stryker, Playwright and Vitest.
-  `node_modules` only with `--node-modules`.
+  The list: every `ios/**/.build` and `ios/**/DerivedData`, the builds in
+  `ios/.derived`, `dist` and `.stryker-tmp`. `node_modules` only with
+  `--node-modules`.
+- **A run's results are not build output.** Demo videos, simulator results,
+  transcripts and the reports of Stryker, Playwright and Vitest are listed as
+  kept, with sizes, and go only with `--results`. So does anything in
+  `ios/.derived` that the script does not know.
 - **Ignored only.** A path goes only if git ignores it and tracks nothing in
   it. A symlink is left alone.
 - **Kept:** `ios/UITests/Scratch`, and `ios/.derived/lane.env`, the only
@@ -54,7 +58,8 @@ Vitest, `node` project, on the throwaway machine of `ios-machine.ts`:
 - a dry run lists each path with its size and removes nothing;
 - `--yes` removes the list and keeps source, edits, `lane.env`,
   `ios/UITests/Scratch`, `.dev.vars`, `.guardrails/state`, `node_modules`;
-- `--node-modules` takes that too;
+- `--node-modules` takes that too; results are listed as kept, and go only
+  with `--results`;
 - a listed path that is tracked, not ignored, or a symlink, stays;
 - it refuses for a process in the worktree, for one that names it, when
   processes cannot be listed, and in the primary checkout;
