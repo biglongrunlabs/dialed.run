@@ -16,6 +16,9 @@ final class HealthJourneyTests: XCTestCase {
     _ = try await seed.seed("onboarded", for: account)
     _ = try await seed.seed("closet-piece", for: account, ["name": .text("Journey shell")])
 
+    let other = try await seed.account(journey: "health-other")
+    _ = try await seed.seed("onboarded", for: other)
+
     let page = AppPage(app: XCUIApplication())
     let health = HealthSeeder.reset(page.app)
     try page.app.launchOnTheLanesWorker()
@@ -50,16 +53,24 @@ final class HealthJourneyTests: XCTestCase {
     XCTAssertTrue(page.screen("feed").waitForExistence(timeout: .server), "the tab behind it")
     XCTAssertFalse(page.button(containing: "ready to log").exists, "it is not waiting any more")
 
-    page.tab("You").choose()
-    page.button("Sign out, On this iPhone").tapAtRest()
-    XCTAssertTrue(page.screen("logIn").waitForExistence(timeout: .server), "signed out")
+    page.signOut()
 
     // The notification was for the stay before this one.
     page.signIn(as: account)
     XCTAssertFalse(page.screen("attachKit").waitForExistence(timeout: .hold), "the old run opened by itself")
-    page.tab("You").choose()
-    page.button("Sign out, On this iPhone").tapAtRest()
-    XCTAssertTrue(page.screen("logIn").waitForExistence(timeout: .server), "signed out again")
+    page.button("Log a run").tapAtRest()
+    let isKept = page.text(containing: "No runs to log yet").waitForExistence(timeout: .server)
+    XCTAssertTrue(isKept, "the same runner was asked about Apple Health again")
+    page.button("Close").tapAtRest()
+    page.signOut()
+
+    // iOS allowed the app, and this runner has said nothing yet.
+    page.signIn(as: other)
+    page.button("Log a run").tapAtRest()
+    XCTAssertTrue(page.button("Set it up").waitForExistence(timeout: .server), "another runner is asked")
+    keepScreenshot(of: page.app, "another runner on the same iPhone")
+    page.button("Close").tapAtRest()
+    page.signOut()
   }
 }
 
@@ -77,6 +88,12 @@ private extension AppPage {
     password.typeText("\(account.password)\n")
     XCTAssertTrue(screen("feed").waitForExistence(timeout: .server), "the feed")
     declineToSaveThePassword()
+  }
+
+  func signOut() {
+    tab("You").choose()
+    button("Sign out, On this iPhone").tapAtRest()
+    XCTAssertTrue(screen("logIn").waitForExistence(timeout: .server), "signed out")
   }
 
   /// Both questions are Apple's, each after a page of ours. iOS asks about

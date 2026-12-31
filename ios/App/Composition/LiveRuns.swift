@@ -21,8 +21,10 @@ struct LiveRuns {
     server: DialedClient, notifications: SystemNotifications, folder: URL,
     clock: any DialedPlatform.Clock, looks: LookCount
   ) {
-    let access = HealthKitAccess()
     let owner = RunOwnerFile(folder.appending(path: "runs.owner"))
+    let access = RunnerHealth(
+      HealthKitAccess(), owner: owner, file: folder.appending(path: "runs.health")
+    )
     let intake = RunIntake(
       source: HealthKitWorkoutSource(), access: access,
       store: IntakeFile(folder.appending(path: "runs.intake"), owner: owner),

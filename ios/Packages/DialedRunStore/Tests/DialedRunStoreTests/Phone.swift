@@ -12,6 +12,16 @@ let noonish = Date(timeIntervalSince1970: 1_766_325_600)
 actor Phone {
   var records: [WorkoutRecord] = []
   private(set) var shown: [LocalNotification] = []
+  /// What iOS says of the app, whoever is signed in.
+  private(set) var permission = HealthSetup.asked
+  private(set) var timesAsked = 0
+  private(set) var timesRead = 0
+  private var canAsk = true
+
+  func isNow(_ permission: HealthSetup, canAsk: Bool = true) {
+    self.permission = permission
+    self.canAsk = canAsk
+  }
 
   func finish(_ runs: WorkoutRecord...) {
     records += runs
@@ -25,18 +35,29 @@ actor Phone {
 
 extension Phone: HealthAccess, WorkoutSource, NotificationScheduler, KnownRuns {
   func setup() async throws -> HealthSetup {
-    .asked
+    permission
   }
 
-  func ask() async throws {}
+  func ask() async throws {
+    timesAsked += 1
+    guard canAsk else { throw Failed() }
+    permission = .asked
+  }
 
-  /// As the real one, it gives no run that was there before the first look.
+  /// As the real one, it gives no run that was there before the first look,
+  /// and each of the others once.
   func workouts(after anchor: WorkoutAnchor) async throws -> WorkoutBatch {
-    WorkoutBatch(records: anchor == .startingNow ? [] : records, next: .after(Data([1])))
+    timesRead += 1
+    let new = switch anchor {
+    case .startingNow: [WorkoutRecord]()
+    case let .after(place): Array(records.dropFirst(Int(place.first ?? 0)))
+    }
+    return WorkoutBatch(records: new, next: .after(Data([UInt8(records.count)])))
   }
 
   func workout(_ id: UUID) async throws -> WorkoutRecord? {
-    records.first { $0.id == id }
+    timesRead += 1
+    return records.first { $0.id == id }
   }
 
   func post(_ notification: LocalNotification) async {
@@ -132,12 +153,14 @@ func run(
 struct Launch {
   let intake: RunIntake
   let store: PhoneRunStore
+  let health: RunnerHealth
 
   init(_ folder: URL, _ phone: Phone, _ server: Server, at now: Date = noonish) {
     let clock = StoppedClock(instant: now)
     let owner = RunOwnerFile(folder.appending(path: "owner"))
+    health = RunnerHealth(phone, owner: owner, file: folder.appending(path: "health"))
     intake = RunIntake(
-      source: phone, access: phone,
+      source: phone, access: health,
       store: IntakeFile(folder.appending(path: "intake"), owner: owner),
       prompts: phone, known: phone, clock: clock
     ) {}
@@ -148,7 +171,9 @@ struct Launch {
   }
 }
 
-/// Signs "dana" in over the files in that folder.
+/// Signs "dana" in over the files in that folder, who says yes to Health.
 func signIn(_ folder: URL) async throws {
-  try await Launch(folder, Phone(), Server()).store.signedIn(as: "dana")
+  let app = Launch(folder, Phone(), Server())
+  try await app.store.signedIn(as: "dana")
+  try await app.health.ask()
 }

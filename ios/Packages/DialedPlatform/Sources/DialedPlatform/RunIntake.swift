@@ -108,7 +108,9 @@ public actor RunIntake {
 
   private func reread(_ workout: UUID) async throws -> WaitingRun? {
     var intake = try await store.load()
-    if let record = try? await source.workout(workout) {
+    // Health is asked only about a run it already gave this runner.
+    let isWaiting = intake.ready(at: clock.now()).contains { $0.candidate.id == workout }
+    if isWaiting, let record = try? await source.workout(workout) {
       intake.reread(record, now: clock.now())
       try await store.save(intake)
     }
