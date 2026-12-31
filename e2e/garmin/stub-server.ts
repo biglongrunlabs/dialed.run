@@ -7,6 +7,9 @@
  * `e2e/support/siteverify-stub.ts`), Strava's revoke and the
  * breached-password range (#2438, `e2e/support/outside-stubs.ts`).
  *
+ * It keeps the list of real sites the app's server refused to ask, too
+ * (`e2e/support/refusals.ts`).
+ *
  * It listens on this machine's own address only, and logs nothing of what
  * it is sent.
  *
@@ -26,6 +29,7 @@ import {
 } from "node:http";
 import process from "node:process";
 
+import { refusedPath } from "../../src/lib/outbound";
 import { RANGE_PATH } from "../../src/modules/auth/breached-password";
 import { SITEVERIFY_PATH } from "../../src/modules/ops/edge/siteverify";
 import { GARMIN_PATHS } from "../../src/modules/runs/garmin/api";
@@ -33,6 +37,7 @@ import { STRAVA_PATHS } from "../../src/modules/runs/strava/addresses";
 import { fitFile } from "../../test/runs/fit-file";
 import { zipOf } from "../../test/runs/zip-file";
 import { answerRange, answerStravaRevoke } from "../support/outside-stubs";
+import { refusalList } from "../support/refusals";
 import { answerSiteverify } from "../support/siteverify-stub";
 import { GARMIN_STUB_RUNS, stubSummaryOf } from "./stub-runs";
 
@@ -45,6 +50,8 @@ if (!Number.isSafeInteger(port) || port <= 0) {
 }
 
 const TOKEN = "e2e.stub.token";
+
+const answerRefused = refusalList();
 
 const startedAt = Date.now();
 
@@ -82,6 +89,10 @@ function didAnswerWithoutToken(
 ): boolean {
   if (pathname === "/health") {
     response.end("ok");
+    return true;
+  }
+  if (pathname === refusedPath()) {
+    void answerRefused(request, response);
     return true;
   }
   // Turnstile's siteverify too (#1501).

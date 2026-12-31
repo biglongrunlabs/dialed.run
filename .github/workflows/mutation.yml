@@ -72,6 +72,7 @@ on:
       - "stryker.conf.json"
       - "test/apply-migrations.ts"
       - "test/dom-setup.ts"
+      - "test/node-setup.ts"
       - "test/wrangler.test.jsonc"
       - "vitest.config.ts"
   schedule:

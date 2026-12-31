@@ -237,6 +237,7 @@ export default defineConfig(async () => {
             hookTimeout: TEST_TIMEOUT_MS,
             environment: "node",
             include: [NODE_TESTS],
+            setupFiles: ["test/node-setup.ts"],
             ...(process.env.STRYKER_MUTATOR_WORKER !== undefined && {
               exclude: LINT_RULE_TESTS,
             }),

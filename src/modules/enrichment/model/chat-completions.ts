@@ -203,7 +203,7 @@ export interface ChatCompletionsOptions {
    * request arguments it does not know.
    */
   provider?: string | undefined;
-  fetchImpl?: typeof fetch | undefined;
+  fetchImpl: typeof fetch;
   /**
    * How hard the model reasons before it answers, as OpenAI names it.
    * Unset is the model's default. Production sends `none` (design 318's
@@ -224,7 +224,7 @@ export function createChatCompletionsModel(
   apiKey: string,
   options: ChatCompletionsOptions,
 ): CountedExtractionModel {
-  const fetchImpl = options.fetchImpl ?? fetch;
+  const { fetchImpl } = options;
   return {
     extract: async (receipt, pageText, hint) => {
       // Spent before the provider is asked: one receipt, one call.

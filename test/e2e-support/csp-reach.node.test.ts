@@ -107,6 +107,15 @@ describe("the CSP fixture's reach (#849)", () => {
     expect(unwatched).toStrictEqual([]);
   });
 
+  it("watches each of those for a real site too, but on the CSP fixture's own pages (#2438)", () => {
+    const unwatched = [...sources]
+      .filter(([, source]) => source.includes(".newContext("))
+      .filter(([, source]) => !source.includes("watchOutsideRequests("))
+      .map(([file]) => file);
+
+    expect(unwatched).toStrictEqual(["support/csp-violations.spec.ts"]);
+  });
+
   it("has a context of its own to check", () => {
     const making = [...sources]
       .filter(([, source]) => source.includes(".newContext("))
