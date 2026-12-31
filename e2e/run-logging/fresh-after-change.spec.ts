@@ -2,7 +2,8 @@
  * Covers: #2546, what the next page shows after a delete or a saved edit.
  * Only a browser and its server together show it: the router draws a page
  * it kept while it reads that page again. So every read is held here, and
- * the page is looked at the moment it is drawn.
+ * the page is looked at the moment it is drawn. And #2554: a deleted piece's
+ * page, reached inside the app, says the piece is gone.
  */
 import type { Page } from "@playwright/test";
 
@@ -69,6 +70,9 @@ test("a deleted piece is off the closet as soon as it shows, and gone from Back"
   await expect(page).toHaveURL(piece);
   await expect(page.getByRole("heading", { name: /^Closet/u })).toBeHidden();
   expect(await page.getByRole("heading", { name: "Old tee" }).count()).toBe(0);
+  await expect(
+    page.getByText("That piece isn't in your closet."),
+  ).toBeVisible();
 });
 
 test("a saved piece shows its new name at once, and Edit opens on it", async ({

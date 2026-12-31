@@ -25,6 +25,25 @@ export class NotFoundError extends Error {
 }
 
 /**
+ * The serialization adapter's options for an error that says the thing is
+ * not there (#2554; `src/start.ts` registers it). Start sends a thrown
+ * `Error` as its message alone, so without this a piece's page reached
+ * inside the app read a deleted piece as "Didn't load".
+ *
+ * **The mark is all that crosses.** What was not found, and anything else on
+ * the error, stays on the server, and what a caller sends is not read.
+ */
+export const notFoundAdapter = {
+  key: "not-found",
+  test: (value: unknown): value is NotFoundError =>
+    value instanceof Error &&
+    "isNotFound" in value &&
+    value.isNotFound === true,
+  toSerializable: (): true => true,
+  fromSerializable: (): NotFoundError => new NotFoundError(),
+};
+
+/**
  * What `read` answers, or nothing when the row is not there: a reader
  * that answers "nothing" for a missing row, where a loader would answer
  * 404. Anything else it throws is still thrown.
