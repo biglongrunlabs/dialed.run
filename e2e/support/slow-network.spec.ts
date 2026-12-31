@@ -1,3 +1,5 @@
+import { createServer } from "node:http";
+
 import type { Page } from "@playwright/test";
 
 import { expect, test } from "./slow-network";
@@ -183,3 +185,76 @@ test("holds an answer, and the next action waits for what it draws", async ({
 
   await expect(page.locator("#place")).toHaveText("Pressed on Held");
 });
+
+/**
+ * The tests below are on a server of their own, which closes the connection
+ * on the first call its page makes, and answers every one after. `/calls`
+ * is what reached it, by method.
+ */
+const onReset = test.extend({
+  slowOrigin: async ({ baseURL: appURL = "" }, use) => {
+    const calls: string[] = [];
+    const answers: Record<string, () => string> = {
+      "/": () => CALLER,
+      "/call": () => "Answered",
+      "/calls": () => calls.join(" "),
+    };
+    const server = createServer((request, response) => {
+      if (request.url === "/call") calls.push(String(request.method));
+      if (request.url === "/call" && calls.length === 1) {
+        request.socket.resetAndDestroy();
+        return;
+      }
+      response.writeHead(200, { "content-type": "text/html" });
+      response.end(answers[String(request.url)]?.());
+    });
+    const { hostname } = new URL(appURL);
+    await new Promise<void>((resolve) => {
+      server.listen(0, hostname, resolve);
+    });
+    const address = server.address();
+    if (address === null || typeof address === "string") {
+      throw new Error("the resetting server has no port");
+    }
+    await use(`http://${hostname}:${String(address.port)}`);
+    server.closeAllConnections();
+    server.close();
+  },
+});
+
+const CALLER = `<!doctype html><html lang="en"><title>Reset</title>
+<main><button type="button">GET</button><button type="button">POST</button>
+<p id="said"></p></main>
+<script>
+const said = document.querySelector("#said");
+document.querySelector("main").onclick = async ({ target }) => {
+  try {
+    const answer = await fetch("/call", { method: target.textContent });
+    said.textContent = await answer.text();
+  } catch {
+    said.textContent = "Dropped";
+  }
+};
+</script></html>`;
+
+const RESETS: readonly (readonly [string, string, string, string])[] = [
+  ["asks again for a read", "GET", "Answered", "GET GET"],
+  ["does not ask again for a write", "POST", "Dropped", "POST"],
+];
+
+for (const [title, method, said, calls] of RESETS) {
+  onReset(
+    `${title} whose connection was reset, and says why`,
+    async ({ page, slowNetwork, slowOrigin }) => {
+      await page.goto(slowOrigin);
+      await page.getByRole("button", { name: method }).click();
+
+      await expect(page.locator("#said")).toHaveText(said);
+      const reached = await page.request.get(`${slowOrigin}/calls`);
+      expect(await reached.text()).toBe(calls);
+      expect(slowNetwork.unanswered()).toEqual([
+        `${method} /call: route.fetch: read ECONNRESET`,
+      ]);
+    },
+  );
+}
