@@ -143,3 +143,39 @@ export function closedPlaces(
     ),
   ];
 }
+
+type Document = ReturnType<typeof documentOf>;
+
+/**
+Each operation of the document, every path's under every method.
+*/
+export function operationsOf({ paths }: Document) {
+  return Object.values(paths)
+    .flatMap((methods) => Object.values(methods))
+    .filter((operation) => operation !== undefined);
+}
+
+/**
+ * The components `from` refers to, and those they refer to in turn, by
+ * name.
+ */
+export function reachedFrom(
+  from: unknown,
+  { components }: Document,
+): Readonly<Record<string, unknown>> {
+  const reached = new Map<string, unknown>();
+  const waiting = [from];
+  while (waiting.length > 0) {
+    const text = JSON.stringify(waiting.pop());
+    for (const [, name = ""] of text.matchAll(
+      /"#\/components\/schemas\/(\w+)"/g,
+    )) {
+      if (reached.has(name)) continue;
+      const schema = components.schemas[name];
+      if (schema === undefined) throw new Error(`no component ${name}`);
+      reached.set(name, schema);
+      waiting.push(schema);
+    }
+  }
+  return Object.fromEntries(reached);
+}

@@ -5,7 +5,12 @@ import { apiSchemaNames } from "../../src/lib/contracts/api-v1/reads";
 import { operationRows } from "../../src/modules/api/operation-rows";
 import { openApiDocument } from "../../src/modules/api/openapi";
 
-import { closedPlaces, documentOf } from "./openapi-document";
+import {
+  closedPlaces,
+  documentOf,
+  operationsOf,
+  reachedFrom,
+} from "./openapi-document";
 
 /**
  * The committed `/v1` contract (design 371): `openapi/v1.json` is the
@@ -46,16 +51,40 @@ describe("the committed /v1 contract", () => {
   });
 
   it("answers nothing a later deploy's answer would be refused at", () => {
-    const { components } = tableDocument();
+    const document = tableDocument();
+    const answers = operationsOf(document).map(({ responses }) => responses);
+    const answered = reachedFrom(answers, document);
 
-    expect(closedPlaces(components.schemas)).toStrictEqual([]);
+    expect(Object.keys(answered)).toContain("AddClosetPiece");
+    expect(closedPlaces(answered)).toStrictEqual([]);
+  });
+
+  it("holds no component that both an answer and a body use, nor one neither does", () => {
+    const document = tableDocument();
+    const operations = operationsOf(document);
+    const answered = Object.keys(
+      reachedFrom(
+        operations.map(({ responses }) => responses),
+        document,
+      ),
+    );
+    const sent = Object.keys(
+      reachedFrom(
+        operations.map(({ requestBody }) => requestBody),
+        document,
+      ),
+    );
+
+    expect(sent).toContain("AddClosetPieceBodyGarmentTop");
+    expect(sent.filter((name) => answered.includes(name))).toStrictEqual([]);
+    expect(new Set([...answered, ...sent])).toStrictEqual(
+      new Set(Object.keys(document.components.schemas)),
+    );
   });
 
   it("answers every problem code on some row, or lists it as no row's", () => {
-    const { paths } = tableDocument();
-    const answered = Object.values(paths)
-      .flatMap((methods) => Object.values(methods))
-      .flatMap((operation) => Object.entries(operation?.responses ?? {}))
+    const answered = operationsOf(tableDocument())
+      .flatMap(({ responses }) => Object.entries(responses))
       .filter(([status]) => Number(status) >= 400)
       .flatMap(([, { description }]) => description.split(", "));
     const unanswered = Object.keys(answeredOnNoRow);

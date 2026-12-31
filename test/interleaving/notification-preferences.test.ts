@@ -105,24 +105,4 @@ describeWriters("notificationPreferences", {
   stateOf: ({ userId }) =>
     leftIn([notificationPreferences, user], { RUNNER: userId }),
   rows: () => db.select().from(notificationPreferences),
-  // The link is read, the purge takes the account, and the switch is then
-  // written for a runner who is gone. No later purge clears that row.
-  known: {
-    "off, and leaving: the email's Unsubscribe, while the purge": [
-      {
-        gap: 1,
-        left: [
-          JSON.stringify({
-            userId: "RUNNER",
-            kind: "run_reminder",
-            email: false,
-            updatedAt: NOW,
-            revision: 1,
-          }),
-          // No account.
-          "",
-        ].join("\n--\n"),
-      },
-    ],
-  },
 });

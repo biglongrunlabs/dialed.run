@@ -4,14 +4,15 @@ import XCTest
 extension XCUIApplication {
   /// Waits until nothing on screen changes: no keyboard, no activity
   /// indicator, and two looks in a row the same. Checked in the middle of a
-  /// transition, the audit answers differently on different devices.
-  func settled(timeout: TimeInterval = 10) throws -> ScreenElement {
+  /// transition, the audit answers differently on different devices. With
+  /// `withKeyboard`, one may be up.
+  func settled(timeout: TimeInterval = 10, withKeyboard: Bool = false) throws -> ScreenElement {
     let end = Date(timeIntervalSinceNow: timeout)
     var last = try ScreenElement(snapshot())
     repeat {
       RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.15))
       let now = try ScreenElement(snapshot())
-      let isBusy = now.all.contains { $0.type == .keyboard || $0.type == .activityIndicator }
+      let isBusy = now.all.contains { $0.type == .activityIndicator } || (now.hasKeyboard && !withKeyboard)
       if now == last, !isBusy {
         return now
       }
