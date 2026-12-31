@@ -14,12 +14,31 @@ import { base64Url } from "../../lib/base64url";
 /**
 Whether `ifNoneMatch` names `etag`: any member of its list, weak or not, or `*`.
 */
-export function isEtagMatch(ifNoneMatch: string | null, etag: string): boolean {
-  // No header reads as "null", which is no tag.
+export function isEtagMatch(
+  ifNoneMatch: string | null | undefined,
+  etag: string,
+): boolean {
+  // No header reads as "null" or "undefined", and neither is a tag.
   return String(ifNoneMatch)
     .split(",")
     .map((member) => member.trim().replace(/^W\//u, ""))
     .some((member) => member === etag || member === "*");
+}
+
+/**
+ * `sent`, which carries its `ETag`, or the 304 that stands for it when
+ * the caller already holds that tag. Ask it only of an answer this caller
+ * may have: a refusal comes first, whatever tag was sent.
+ */
+export async function unlessHeld(
+  sent: Response,
+  ifNoneMatch: string | null | undefined,
+): Promise<Response> {
+  if (!isEtagMatch(ifNoneMatch, String(sent.headers.get("etag")))) return sent;
+  await sent.body?.cancel();
+  const headers = new Headers(sent.headers);
+  headers.delete("content-type");
+  return new Response(undefined, { status: 304, headers });
 }
 
 /**
@@ -35,8 +54,5 @@ export async function conditional(
   const digest = await crypto.subtle.digest("SHA-256", body);
   const etag = `"${base64Url(new Uint8Array(digest))}"`;
   sent.headers.set("etag", etag);
-  if (!isEtagMatch(ifNoneMatch, etag)) return sent;
-  const headers = new Headers(sent.headers);
-  headers.delete("content-type");
-  return new Response(undefined, { status: 304, headers });
+  return unlessHeld(sent, ifNoneMatch);
 }
