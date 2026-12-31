@@ -1,8 +1,8 @@
 import type { BrowserContext } from "@playwright/test";
 
 import type { TurnstileApi } from "../../src/ui/Turnstile";
-import { test as base } from "./csp-violations";
 import { TURNSTILE_TEST_TOKEN } from "./invites";
+import { test as base } from "./outside-requests";
 
 /**
  * Turnstile's widget, stubbed in the browser (#1501).
@@ -71,9 +71,9 @@ export async function stubTurnstileWidget(
 }
 
 /**
- * Next to the bottom of the suite's fixtures, on the CSP watch
- * (`csp-violations.ts`): every spec that imports `test` from `a11y.ts`,
- * `demo.ts` or `walkthrough.ts` gets the stand-in.
+ * Near the bottom of the suite's fixtures, on the watch for real sites
+ * (`outside-requests.ts`) and the CSP's under it: every spec that imports
+ * `test` from `a11y.ts`, `demo.ts` or `walkthrough.ts` gets the stand-in.
  */
 export const test = base.extend<{ turnstileStub: undefined }>({
   turnstileStub: [

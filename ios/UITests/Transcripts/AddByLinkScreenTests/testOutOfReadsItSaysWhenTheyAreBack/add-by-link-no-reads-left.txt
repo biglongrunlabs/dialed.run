@@ -66,9 +66,6 @@ text, Add a photo
 text, Flat on the floor works best.
 button, Add to closet
 text, ADD TO CLOSET
-text, [
-text, ADDING
-text, ]
 text, Already in your closet, Tops
 text, Janji Rover Half-zip, :n runs, :n of :n runs dialed :n to :n degrees
 text, Janji Rover Half-zip

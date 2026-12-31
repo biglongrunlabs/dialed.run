@@ -9,6 +9,7 @@
  * exists.
  */
 import { env } from "../../../../env";
+import { outboundFetch } from "../../../../lib/outbound";
 import { spendReceipt } from "../../../ops/limits";
 import type { Classify } from "../screening";
 
@@ -20,6 +21,10 @@ export function classifierFromEnv(): Classify | undefined {
     ? undefined
     : (receipt, params) => {
         spendReceipt(receipt, "photo-runner");
-        return classifyImage({ ...params, apiKey });
+        return classifyImage({
+          ...params,
+          apiKey,
+          fetchImpl: outboundFetch(env, "photo-screen"),
+        });
       };
 }

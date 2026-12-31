@@ -39,6 +39,14 @@ function movers(): string[] {
 }
 
 /**
+Every setting that only e2e makes: the ones above, and the one that turns
+refusal on (`src/lib/outbound.ts`).
+*/
+function testSettings(): string[] {
+  return [...movers(), "OUTBOUND_STAND_IN"];
+}
+
+/**
 The deployed configuration, and each file that writes a deployment's vars.
 */
 function deployedFiles(): string[] {
@@ -52,8 +60,11 @@ function deployedFiles(): string[] {
 /**
 Whether a line of `text` that is not a comment names one of the settings.
 */
-function doesNameMover(text: string): boolean {
-  const setting = new RegExp(String.raw`\b(?:${movers().join("|")})\b`, "u");
+function doesNameTestSetting(text: string): boolean {
+  const setting = new RegExp(
+    String.raw`\b(?:${testSettings().join("|")})\b`,
+    "u",
+  );
   return text
     .split("\n")
     .some((line) => !/^\s*(?:#|\/\/)/u.test(line) && setting.test(line));
@@ -89,7 +100,7 @@ describe("the settings that move a service", () => {
   it("are each set for an e2e server, to an address the app takes", () => {
     const own = ownVariables(workerServer(1, 3000));
     expect(movers()).toContain("STRAVA_API_ORIGIN");
-    for (const name of movers()) {
+    for (const name of testSettings()) {
       expect(standInOrigin(own[name], own.BETTER_AUTH_URL, REAL), name).toBe(
         "http://127.0.0.1:8900",
       );
@@ -97,13 +108,16 @@ describe("the settings that move a service", () => {
   });
 
   it("are named by no deployed configuration, but in a comment", () => {
-    expect(doesNameMover("run: wrangler secret put STRAVA_API_ORIGIN")).toBe(
-      true,
+    expect(
+      doesNameTestSetting("run: wrangler secret put STRAVA_API_ORIGIN"),
+    ).toBe(true);
+    expect(doesNameTestSetting("OUTBOUND_STAND_IN=1")).toBe(true);
+    expect(doesNameTestSetting("  # STRAVA_API_ORIGIN is not set here")).toBe(
+      false,
     );
-    expect(doesNameMover("  # STRAVA_API_ORIGIN is not set here")).toBe(false);
     expect(
       deployedFiles().filter((file) =>
-        doesNameMover(readFileSync(file, "utf8")),
+        doesNameTestSetting(readFileSync(file, "utf8")),
       ),
     ).toEqual([]);
   });

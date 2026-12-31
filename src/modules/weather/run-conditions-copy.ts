@@ -7,6 +7,7 @@
  * each half is written only by the module that owns the fact it copies.
  */
 import { and, eq, inArray, sql } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 import type { DrizzleD1Database } from "drizzle-orm/d1";
 
 import { runConditions, runs } from "../../db/schema-core";
@@ -28,6 +29,28 @@ const NO_WEATHER = {
 };
 
 /**
+The start and length of a run that an attach fetched hours for.
+*/
+export type SampledTimes = Readonly<{ startedAt: number; durationS: number }>;
+
+/**
+ * Whether the run is still at the times its hours were fetched for, read
+ * when the status write runs (design 278). A retime while the provider
+ * answered sets the run back to `pending` for its new hours, and the
+ * attempt that fetched the old ones must not settle it over that: its
+ * write misses, and the hourly cron settles the run for the hours it now
+ * has. Nothing to hold to when nothing was fetched.
+ */
+export function stillAt(sampled: SampledTimes | undefined): SQL | undefined {
+  return sampled === undefined
+    ? undefined
+    : and(
+        eq(runs.startedAt, sampled.startedAt),
+        eq(runs.durationS, sampled.durationS),
+      );
+}
+
+/**
  * The statement that writes a run's weather half, or clears it when the
  * run has no conditions to copy. An upsert on the run id, touching only
  * this half, so it is the same row whether feed wrote first or not, and
@@ -38,8 +61,16 @@ const NO_WEATHER = {
  * function returning one would run it when its promise resolved, and hand
  * back the result instead of the statement. The list is empty when the
  * run is gone, and the statement writes nothing when it has gone since.
+ *
+ * With `sampled`, the copy is of those hours, and lands only while the run
+ * is still at them (#2489), as the status write beside it does: a run
+ * retimed since may have its new hours' copy already.
  */
-export async function weatherHalfStatements(db: CoreDb, runId: string) {
+export async function weatherHalfStatements(
+  db: CoreDb,
+  runId: string,
+  sampled?: SampledTimes,
+) {
   const [run] = await db
     .select({
       id: runs.id,
@@ -53,20 +84,22 @@ export async function weatherHalfStatements(db: CoreDb, runId: string) {
     .where(eq(runs.id, runId))
     .limit(1);
   if (run === undefined) return [];
-  const derived = await conditionsForRuns([run]);
+  const { startedAt, durationS } = sampled ?? run;
+  const derived = await conditionsForRuns([{ ...run, startedAt, durationS }]);
   const conditions = derived.get(run.id);
   const half =
     conditions === undefined ? NO_WEATHER : weatherHalfOf(conditions);
+  const stillTheRun = and(eq(runs.id, run.id), stillAt(sampled));
   return [
-    // batch-unguarded -- a run deleted since the read has no copy to write, and
-    // the status write beside it finds no run either
+    // batch-unguarded -- a run deleted or retimed since the read has no copy to
+    // write here, and the status write beside it misses for the same reason
     db
       .insert(runConditions)
       .select(
         rowWhere(
           runConditions,
           { runId: run.id, userId: run.userId, ...half },
-          sql`exists (select 1 from ${runs} where ${eq(runs.id, run.id)})`,
+          sql`exists (select 1 from ${runs} where ${stillTheRun})`,
         ),
       )
       .onConflictDoUpdate({ target: runConditions.runId, set: half }),

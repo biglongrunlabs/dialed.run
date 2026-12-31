@@ -371,6 +371,11 @@ export async function fillsOf(
 const BOARD_CDN = "https://unpkg.com/**";
 
 /**
+Where a board asks for the stylesheet of its fonts.
+*/
+const BOARD_FONTS = "https://fonts.googleapis.com/**";
+
+/**
  * The longest a board may take to draw its first frame once loaded. A
  * board boots in ~250 ms locally (`goto` to first frame), and Chromium on a loaded runner is several times slower, not a
  * hundred: well past that is a board that will never boot, and failing it
@@ -406,16 +411,25 @@ async function serveBoardCdn(
 }
 
 /**
+ * The stylesheet a board `<link>`s from Google Fonts, answered empty: the
+ * board is drawn in the app's own faces (`addAppFaces`), which have the
+ * same names, so nothing in Google's is wanted (#2438).
+ */
+async function serveBoardFonts(route: Route): Promise<void> {
+  await route.fulfill({ contentType: "text/css", body: "" });
+}
+
+/**
  * Opens an artboard with the app's fonts, at the device width.
  *
- * **The fonts are the subtle part.** The boards `<link>` Google Fonts and
- * the app self-hosts; in CI the board's request fails and it falls back to
- * a system face. Different metrics mean different wrap points, so "A BIT
- * COLD" might set on one line for the board and two for the app, and the
- * signature would report a composition difference that is really a font
- * that did not load. Pointing the board at the app's own `/fonts` makes
- * both sides identical, and `document.fonts.ready` makes the wait
- * explicit rather than a timeout.
+ * **The fonts are the subtle part.** The boards `<link>` Google Fonts,
+ * which no test asks (`serveBoardFonts`), and the app self-hosts. A board
+ * left in a system face has different metrics, which mean different wrap
+ * points, so "A BIT COLD" might set on one line for the board and two for
+ * the app, and the signature would report a composition difference that is
+ * really a font that did not load. Pointing the board at the app's own
+ * `/fonts` makes both sides identical, and `document.fonts.ready` makes
+ * the wait explicit rather than a timeout.
  *
  * **The frames are drawn after the page loads** (#1705). A board is a
  * React app that `support.js` boots once React arrives from its CDN:
@@ -446,6 +460,7 @@ export async function openBoard(
   const serve = async (route: Route): Promise<void> =>
     serveBoardCdn(route, unanswered);
   await page.route(BOARD_CDN, serve);
+  await page.route(BOARD_FONTS, serveBoardFonts);
   const onConsole = (message: ConsoleMessage): void => {
     if (message.type() === "error" && message.text().startsWith("[dc]")) {
       failures.push(message.text());
@@ -464,6 +479,7 @@ export async function openBoard(
     // The app this page goes on to load is not the board's, and a route
     // makes Playwright intercept every request the page sends.
     await page.unroute(BOARD_CDN, serve);
+    await page.unroute(BOARD_FONTS, serveBoardFonts);
   }
   // Not `page.evaluate(() => document.fonts.ready)`:
   // `unicorn/isolated-functions` rejects a callback that reaches

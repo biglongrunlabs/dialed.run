@@ -27,13 +27,41 @@ final class MotionSpecimenTests: XCTestCase {
     XCTAssertFalse(isSeenToMove(still.text("[ ]"), lookingFor: .hold), "the brackets are still")
   }
 
+  /// A button's brackets come with its working label, so they start to breathe
+  /// when that does.
+  @MainActor
+  func testAWorkingButtonsBracketsBreatheUnlessTheRunAsksForReduceMotion() {
+    let moving = workingButton([])
+    XCTAssertTrue(isSeenToMove(moving, after: .hold, lookingFor: .change), "the brackets breathe")
+    let still = workingButton(["-reduceMotion"])
+    XCTAssertFalse(isSeenToMove(still, after: .hold, lookingFor: .hold), "the brackets are still")
+  }
+
+  /// The form's button once it was pressed, over an answer that never comes.
+  @MainActor
+  private func workingButton(_ arguments: [String]) -> XCUIElement {
+    let page = launchSpecimen("form", .light, arguments: arguments)
+    page.button("Held").tapAtRest()
+    page.button("Save").tapAtRest()
+    let button = page.button("Saving")
+    XCTAssertTrue(button.waitForExistence(timeout: .change), "the button works")
+    return button
+  }
+
   /// Whether two shots of an element differ. It looks for `duration`, two
   /// breaths or more, and takes ten shots however long they take: on a slow
-  /// machine one can outlast the time, and one shot alone never differs.
+  /// machine one can outlast the time, and one shot alone never differs. What
+  /// moves in the first `rest` is not looked at: a pressed button fades back.
   @MainActor
-  private func isSeenToMove(_ element: XCUIElement, lookingFor duration: TimeInterval) -> Bool {
+  private func isSeenToMove(
+    _ element: XCUIElement, after rest: TimeInterval = 0, lookingFor duration: TimeInterval
+  ) -> Bool {
+    let start = Date.now.addingTimeInterval(rest)
+    var first = element.screenshot().pngRepresentation
+    while Date.now < start {
+      first = element.screenshot().pngRepresentation
+    }
     let end = Date.now.addingTimeInterval(duration)
-    let first = element.screenshot().pngRepresentation
     var shots = 1
     while shots < 10 || Date.now < end {
       if element.screenshot().pngRepresentation != first {

@@ -34,6 +34,8 @@ const BUILT_DEV_VARS = "dist/server/.dev.vars";
  *   Turnstile's siteverify (#1501), Strava's revoke and the
  *   breached-password range (#2438). It listens on 127.0.0.1 alone, so
  *   that is the address given;
+ * - the stub again, as what the app's server tells of each real site it
+ *   refused to ask (`src/lib/outbound.ts`);
  * - the server's own address, which Better Auth refuses a sign-in without,
  *   and which the stand-ins are honoured only beside
  *   (`src/lib/stand-in-origin.ts`);
@@ -52,6 +54,7 @@ export function ownVariables(
     PWNED_PASSWORDS_ORIGIN: stub,
     STRAVA_API_ORIGIN: stub,
     TURNSTILE_VERIFY_ORIGIN: stub,
+    OUTBOUND_STAND_IN: stub,
     BETTER_AUTH_URL: server.origin,
     ANALYTICS_SQL_TOKEN: "",
     FIRECRAWL_API_KEY: "",

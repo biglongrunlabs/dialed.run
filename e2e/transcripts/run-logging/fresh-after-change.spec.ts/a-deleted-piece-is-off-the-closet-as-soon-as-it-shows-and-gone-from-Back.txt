@@ -9,7 +9,7 @@ listitem, level 1, position 1, set size 4
 link, Feed
 end of listitem, level 1, position 1, set size 4
 listitem, level 1, position 2, set size 4
-link, Closet, current item
+link, Closet
 end of listitem, level 1, position 2, set size 4
 listitem, level 1, position 3, set size 4
 link, Call
@@ -25,11 +25,11 @@ Log a run
 end of button, Log a run
 end of banner
 main
-heading, Didn't load, level 1
-We had a problem on our end. Your closet is fine.
-button, Try again, We had a problem on our end. Your closet is fine.
+heading, Nothing here, level 1
+paragraph
+That piece isn't in your closet. It may have been deleted.
+end of paragraph
+link, Go to your closet, current page
 end of main
 status
-Didn't load.
-end of status
 end of document

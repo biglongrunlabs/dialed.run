@@ -11,10 +11,10 @@ export interface EnrichmentDeps {
   db: PrimaryCoreDb;
   captureException: (error: unknown, context: Record<string, string>) => void;
   /**
-  Injected so the workers pool can hand the consumer a page without a
-  network; production passes nothing and gets `fetch`.
+  What pages are fetched by: production's is `outboundFetch`, and a test
+  hands in a page without a network.
   */
-  fetchImpl?: typeof fetch | undefined;
+  fetchImpl: typeof fetch;
   /**
   `FIRECRAWL_API_KEY`, read from `env` by the caller. Absent means a refused
   page is a failed fetch.

@@ -26,6 +26,7 @@ import {
   cacheKeyFor,
   upsertRealObservation,
 } from "../../src/modules/weather/store";
+import { mockVisualCrossing } from "./fixtures/visual-crossing-observation";
 
 /**
  * Weather's half of `run_conditions` (D-175, design 189): written in the
@@ -274,6 +275,86 @@ describe("the weather half, written as a run settles", () => {
     const runId = await insertRun();
     expect(await attachObservation(runId)).toBe("pending");
     expect(await copyOf(runId)).toBeUndefined();
+  });
+});
+
+/**
+Moves the run, as an edit of its time does, and owes it its new hours.
+*/
+async function retime(
+  runId: string,
+  to: Readonly<{ startedAt?: number; durationS?: number }>,
+): Promise<void> {
+  await core()
+    .update(runs)
+    .set({ ...to, weatherStatus: "pending" })
+    .where(eq(runs.id, runId));
+}
+
+describe("a copy ready to write when the run is retimed (#2489)", () => {
+  it.each([
+    ["moved to a new start", { startedAt: STARTED + 3 * HOUR }],
+    ["made longer", { durationS: 3 * HOUR + 600 }],
+  ])("keeps the new hours' copy of a run %s", async (_how, to) => {
+    const runId = await insertRun();
+    await cache(0, reading(4));
+    await cache(1, reading(5));
+    await cache(2, reading(6));
+    await cache(3, reading(12));
+    const moved = beforeNextWriteBatch(async () => {
+      await retime(runId, to);
+      expect(await attachObservation(runId)).toBe("attached");
+    });
+
+    await attachObservation(runId);
+
+    expect(moved.fired()).toBe(true);
+    expect(await copied(runId, "maxFeelsLikeC")).toBe(12);
+    expect(await copyOf(runId)).toMatchObject(await liveHalfOf(runId));
+  });
+
+  it("copies the hours it settled, for a run moved away and back", async () => {
+    const runId = await insertRun();
+    await cache(3, reading(12));
+    // The run is elsewhere from the provider's answer until the write.
+    const provider = mockVisualCrossing();
+    const answer = provider.getMockImplementation();
+    provider.mockImplementationOnce(async (input, init) => {
+      await retime(runId, { startedAt: STARTED + 3 * HOUR });
+      if (answer === undefined) throw new Error("the fixture has no answer");
+      return answer(input, init);
+    });
+    beforeNextWriteBatch(() => retime(runId, { startedAt: STARTED }));
+
+    expect(await attachObservation(runId)).toBe("attached");
+
+    expect(await copyOf(runId)).toMatchObject(await liveHalfOf(runId));
+  });
+
+  it("keeps the new hours' copy when a band finds the old hour's reading", async () => {
+    const runId = await insertRun({ weatherStatus: "failed" });
+    await cache(0, reading(4));
+    await cache(3, reading(12));
+    beforeNextWriteBatch(async () => {
+      await retime(runId, { startedAt: STARTED + 3 * HOUR });
+      await attachObservation(runId);
+    });
+
+    await recordManualObservation(runId, 3);
+
+    expect(await copied(runId, "feelsLikeC")).toBe(12);
+  });
+
+  it("copies a band whatever the run's times are, since it answers for the run", async () => {
+    vi.spyOn(console, "warn").mockImplementation(nothing);
+    const runId = await insertRun({ weatherStatus: "failed" });
+    beforeNextWriteBatch(() =>
+      retime(runId, { startedAt: STARTED + 3 * HOUR }),
+    );
+
+    await recordManualObservation(runId, 3);
+
+    expect(await copied(runId, "source")).toBe("manual");
   });
 });
 

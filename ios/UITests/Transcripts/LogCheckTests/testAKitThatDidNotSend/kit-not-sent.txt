@@ -39,9 +39,6 @@ button, Hands / head, :n picked
 button, Shoes, :n
 button, Next — did it work?
 text, NEXT — DID IT WORK?
-text, [
-text, ATTACHING
-text, ]
 text, It may have saved
 text, Your connection dropped.
 button, Try again

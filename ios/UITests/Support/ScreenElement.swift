@@ -16,6 +16,10 @@ struct ScreenElement: Equatable {
     [self] + children.flatMap(\.all)
   }
 
+  var hasKeyboard: Bool {
+    all.contains { $0.type == .keyboard }
+  }
+
   /// The brand's sheet where one is open, or this.
   var top: ScreenElement {
     all.last { $0.id == "sheet" } ?? self

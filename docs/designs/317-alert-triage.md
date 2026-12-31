@@ -85,3 +85,27 @@ touches the network.
 
 1. The windows above are a proposal; the owner set the cadence (wave
    start plus weekly), not the numbers.
+
+## Since: daily, secrets and more repos (owner, 2026-12-28)
+
+The owner's machine runs `sla` every day. It drafts an alert with the
+14-day window, or a leaked secret, the first time it sees one; the rest
+keep the 7-day wait. A day with nothing to write exits 0.
+
+- **Secret-scanning alerts are read too**, with GitHub's `hide_secret`, so
+  the value never arrives. A row and a draft hold the type, the repo and
+  the number, and no link: the alert's page shows the secret.
+- **"Fix now"** is a CVE in CISA's KEV list, an EPSS probability of
+  `FIX_NOW_EPSS` or more, or a leaked secret. Its window is 1 day from the
+  day its draft first says `fix-now:`, not from the day the alert opened,
+  because scores change daily. KEV is downloaded whole, so our CVEs are
+  sent nowhere; if that fails, the run says so and goes on.
+- **Each repository has its own owner.** Three are named in the script;
+  others come from `ALERTS_EXTRA_REPOS`. Keys hold the name alone, as the
+  drafts already do, so two repositories may not share one.
+- **"Off for this repo" is not "could not be checked".** The first is how
+  a repository is set up, told from GitHub's own sentence for it. The
+  second needs someone to look: the KEV list did not load, or code
+  scanning never ran. Any other failure stops the run.
+- **A draft is only called closed when its list was read**, so a run
+  without the extra repositories leaves their drafts alone.

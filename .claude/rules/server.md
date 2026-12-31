@@ -235,7 +235,10 @@ Laws, not suggestions. Numbering is stable because code comments cite it;
    on the queue; redelivery + `max_retries` + the DLQ _is_ the retry
    mechanism. Request handlers do one attempt.
 4. **Every outbound fetch** gets `AbortSignal.timeout(...)` (10s default) and
-   a zod parse.
+   a zod parse. It goes through `src/lib/outbound.ts`, the one file that
+   calls the global `fetch`: take a required `fetchImpl: typeof fetch`, hand
+   in `outboundFetch(env, "<name>")` where the bindings are read, and add a
+   row to `eslint/fetch-sinks-data.ts` (#2438).
 5. **Degrade, don't fail.** A secondary feature failing (weather, photo
    processing, notification insert) never fails the primary action. Catch,
    record status, let the retry machinery own it. The only errors a user sees

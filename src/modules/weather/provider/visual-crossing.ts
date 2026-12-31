@@ -410,13 +410,13 @@ async function fetchNormalDay(
 }
 
 /**
- * Builds the live adapter. `fetchImpl` is injectable so unit tests never
- * touch the network (default is the ambient global `fetch`), and `now` so
- * a test can pin which year the normals probes ask for.
+ * Builds the live adapter. `fetchImpl` is handed in, so a test never
+ * touches the network, and `now` so a test can pin which year the normals
+ * probes ask for.
  */
 export function createVisualCrossingProvider(
   apiKey: string | undefined,
-  fetchImpl: typeof fetch = fetch,
+  fetchImpl: typeof fetch,
   now: () => Date = () => new Date(),
 ): WeatherProvider {
   return {

@@ -46,7 +46,7 @@ nothing.
 | that one was lost too    | the test fails and names both                             |
 | nothing that can be read | a warning, once, and no touch is repeated in that process |
 
-- **It is this very touch.** Only what was written since just before it counts,
+- **It is this very touch.** Only what is stamped after it began counts,
   and only once its touchscreen has gone.
 - **A swipe or a drag** needs the page to be as it was. What was refused is its
   movement, but the finger did land and stayed as long as the swipe took, which

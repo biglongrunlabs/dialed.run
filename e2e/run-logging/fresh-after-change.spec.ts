@@ -1,18 +1,24 @@
 /**
- * Covers: #2546, what the next page shows after a delete or a saved edit.
+ * Covers: #2546 and #2555, what the next page shows after a delete or a saved edit.
  * Only a browser and its server together show it: the router draws a page
  * it kept while it reads that page again. So every read is held here, and
- * the page is looked at the moment it is drawn.
+ * the page is looked at the moment it is drawn. And #2554: a deleted piece's
+ * page, reached inside the app, says the piece is gone.
  */
 import type { Page } from "@playwright/test";
 
+import { closetDrafts, notifications } from "../../src/db/schema-core";
+import { newUlid } from "../../src/lib/ids";
+import { nowSeconds } from "../../src/lib/now";
 import { expect, test } from "../support/a11y";
 import { hydrated } from "../support/demo";
+import { withLocalDb } from "../support/local-db";
 import {
   addPiece,
   logRun,
   signInAsLoggedRunner,
 } from "../support/logged-runner";
+import { deleteOwnRows } from "../support/own-rows";
 
 const RUNNER = { id: "e2e-fresh-after-change", handle: "fresh_after_change" };
 const HELD_MS = 1000;
@@ -69,6 +75,9 @@ test("a deleted piece is off the closet as soon as it shows, and gone from Back"
   await expect(page).toHaveURL(piece);
   await expect(page.getByRole("heading", { name: /^Closet/u })).toBeHidden();
   expect(await page.getByRole("heading", { name: "Old tee" }).count()).toBe(0);
+  await expect(
+    page.getByText("That piece isn't in your closet."),
+  ).toBeVisible();
 });
 
 test("a saved piece shows its new name at once, and Edit opens on it", async ({
@@ -152,4 +161,84 @@ test("a deleted kit is off the runner's profile as soon as it shows", async ({
     page.getByRole("heading", { name: /fresh_after_change/u }),
   ).toBeVisible();
   expect(await page.locator(`a[href="${kit}"]`).count()).toBe(0);
+});
+
+test("a kit's new pieces show at once, and Change pieces opens on them", async ({
+  page,
+  afterwards,
+}) => {
+  const at = { entry: "", pieces: "" };
+  // The kit's verdict reminder, or the next test's bell counts it.
+  afterwards(() =>
+    withLocalDb(({ core }) => deleteOwnRows(core, RUNNER.id, [notifications])),
+  );
+  await signInAsLoggedRunner(page, afterwards, RUNNER, async ({ core }) => {
+    const old = await addPiece(core, RUNNER.id, { name: "Old tee" });
+    await addPiece(core, RUNNER.id, { name: "New tee" });
+    const { entryId } = await logRun(core, RUNNER.id, {
+      daysAgo: 2,
+      kit: [old],
+    });
+    at.entry = `/feed/entry/${entryId}`;
+    at.pieces = `/feed/pieces/${entryId}`;
+  });
+  await page.goto(at.entry);
+  await hydrated(page);
+  await follow(page, at.pieces);
+  const oldTee = page.getByRole("button", { name: "Old tee" });
+  const newTee = page.getByRole("button", { name: "New tee" });
+  await oldTee.click();
+  await newTee.click();
+  await holdReads(page);
+  await page.getByRole("button", { name: "Save pieces" }).click();
+
+  await expect(page).toHaveURL(`${at.entry}?saved=true`);
+  const change = page.getByRole("link", { name: "Change pieces" });
+  await expect(change).toBeVisible();
+  expect(await page.getByText("Old tee").count()).toBe(0);
+
+  await change.click();
+  await expect(page).toHaveURL(at.pieces);
+  await expect(newTee).toHaveAttribute("aria-pressed", "true");
+  await expect(oldTee).toHaveAttribute("aria-pressed", "false");
+});
+
+test("a draft added or removed is off the drafts as soon as they show", async ({
+  page,
+  afterwards,
+}) => {
+  // Fixed, since the transcript hears a draft's address.
+  const url = "https://harrier.example/fresh-after-change";
+  const [byHand, unwanted, kept] = [newUlid(), newUlid(), newUlid()];
+  afterwards(() =>
+    withLocalDb(({ core }) => deleteOwnRows(core, RUNNER.id, [closetDrafts])),
+  );
+  await signInAsLoggedRunner(page, afterwards, RUNNER, async ({ core }) => {
+    await deleteOwnRows(core, RUNNER.id, [closetDrafts]);
+    const draft = { userId: RUNNER.id, createdAt: nowSeconds() };
+    await core.insert(closetDrafts).values([
+      { ...draft, id: byHand, url: `${url}/by-hand` },
+      { ...draft, id: unwanted, url: `${url}/unwanted` },
+      { ...draft, id: kept, url: `${url}/kept` },
+    ]);
+  });
+  await page.goto("/closet/drafts");
+  await hydrated(page);
+  const linkTo = (id: string) => page.locator(`a[href="/closet/drafts/${id}"]`);
+
+  await follow(page, `/closet/drafts/${unwanted}`);
+  await holdReads(page);
+  await page.getByRole("button", { name: "Remove draft" }).click();
+  await expect(page).toHaveURL("/closet/drafts");
+  await expect(linkTo(kept)).toBeVisible();
+  expect(await linkTo(unwanted).count()).toBe(0);
+
+  await follow(page, `/closet/drafts/${byHand}`);
+  await page.getByLabel("Category").selectOption("top");
+  await page.getByRole("radio", { name: "Tee" }).check();
+  await page.getByLabel("Model / name").fill("By hand tee");
+  await page.getByRole("button", { name: "Add to closet" }).click();
+  await expect(page).toHaveURL("/closet/drafts");
+  await expect(linkTo(kept)).toBeVisible();
+  expect(await linkTo(byHand).count()).toBe(0);
 });
