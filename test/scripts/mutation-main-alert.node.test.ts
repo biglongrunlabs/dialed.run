@@ -222,4 +222,13 @@ describe("the alert of a night at the largest text size", () => {
     const workflow = readFileSync(".github/workflows/ios.yml", "utf8");
     expect(workflow).toContain(`"$COMMIT" "${LARGEST}"`);
   });
+
+  it("is closed by a night that skipped, since nothing changed", () => {
+    const workflow = readFileSync(".github/workflows/ios.yml", "utf8");
+    const night = workflow.slice(workflow.indexOf("\n  night:\n"));
+    expect(night).toContain(
+      "    if: always() && github.event_name == 'schedule'\n",
+    );
+    expect(night).toContain("|| needs.changes.outputs.ios == 'false')");
+  });
 });

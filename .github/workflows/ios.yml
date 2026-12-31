@@ -344,11 +344,13 @@ jobs:
           done
 
   # A red night opens the "The largest text is red on main" issue, and a green
-  # one closes it, as mutation.yml does for its own.
+  # one closes it, as mutation.yml does for its own. A night that skipped counts
+  # as green: the files are those of the last green night. Without it, a red
+  # night that a re-run or a revert put right would leave the issue open.
   night:
     name: Report the night's result
     needs: [changes, app]
-    if: always() && github.event_name == 'schedule' && needs.changes.outputs.ios != 'false'
+    if: always() && github.event_name == 'schedule'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -367,5 +369,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           RUN_ID: ${{ github.run_id }}
-          RESULT: ${{ needs.app.result == 'success' && 'success' || 'failure' }}
+          RESULT: ${{ (needs.app.result == 'success' || needs.changes.outputs.ios == 'false') && 'success' || 'failure' }}
           COMMIT: ${{ github.sha }}

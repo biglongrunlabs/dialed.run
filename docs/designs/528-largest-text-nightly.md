@@ -15,7 +15,8 @@ stops fitting is found only when someone runs them by hand.
   (`ios/scripts/screen-part largest`), with `DIALED_SIZE=ax5`. The packages,
   the hosted tests and the Release build are left out: main's push ran them.
 - **When nothing changed** under `ios/`, `openapi/` or the workflow since the
-  last green night, no Mac is used.
+  last green night, no Mac is used. Such a night counts as green, so it closes
+  an issue that a re-run or a revert has put right.
 - **A red night** opens the issue "The largest text is red on main", and a
   green one closes it. `scripts/mutation-main-alert.sh` does it, as for
   Mutation, and now takes the title. Each alert only ever finds its own issue.
