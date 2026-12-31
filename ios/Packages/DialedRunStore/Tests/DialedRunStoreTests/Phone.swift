@@ -140,7 +140,7 @@ struct Launch {
       source: phone, access: phone,
       store: IntakeFile(folder.appending(path: "intake"), owner: owner),
       prompts: phone, known: phone, clock: clock
-    )
+    ) {}
     store = PhoneRunStore(
       intake: intake, outbox: server, server: server, clock: clock,
       file: folder.appending(path: "runs"), owner: owner

@@ -1,6 +1,5 @@
 import DialedAdapters
 import DialedAPI
-import DialedDebugHooks
 import DialedPlatform
 import DialedRunStore
 import Foundation
@@ -16,10 +15,11 @@ struct LiveRuns {
   let ownership: any RunOwnership
 
   /// `folder` is where the runner's own files are kept. `notifications` is
-  /// made before the app finishes launching, and kept.
+  /// made before the app finishes launching, and kept. `looks` counts each look
+  /// that has ended.
   init(
     server: DialedClient, notifications: SystemNotifications, folder: URL,
-    clock: any DialedPlatform.Clock
+    clock: any DialedPlatform.Clock, looks: LookCount
   ) {
     let access = HealthKitAccess()
     let owner = RunOwnerFile(folder.appending(path: "runs.owner"))
@@ -29,7 +29,7 @@ struct LiveRuns {
       prompts: notifications,
       known: RecentRuns { try await server.recentRuns() } sleep: { try await Task.sleep(for: $0) },
       clock: clock
-    )
+    ) { await looks.add() }
     let store = PhoneRunStore(
       intake: intake, outbox: server, server: server, clock: clock,
       file: folder.appending(path: "runs"), owner: owner

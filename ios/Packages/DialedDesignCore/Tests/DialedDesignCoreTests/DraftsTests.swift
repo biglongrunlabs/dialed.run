@@ -45,6 +45,67 @@ struct DraftsTests {
     #expect(!drafts.isHeld)
   }
 
+  // MARK: Leaving for another screen
+
+  @Test func `with nothing typed, the runner goes at once`() {
+    var went = 0
+    drafts.hold(DraftHold(), hasWork: false)
+    drafts.leaveForms { went += 1 }
+    #expect(went == 1)
+    #expect(!drafts.isAskingToLeave)
+  }
+
+  @Test func `with something typed they are asked, and Discard goes on, once`() {
+    var went = 0
+    let hold = DraftHold()
+    drafts.hold(hold, hasWork: true)
+    drafts.leaveForms { went += 1 }
+    #expect(drafts.isAskingToLeave)
+    #expect(went == 0)
+    // The system closes the question, and then its button answers.
+    drafts.stopAsking()
+    #expect(!drafts.isAskingToLeave)
+    #expect(drafts.isHeld)
+    drafts.discard()
+    #expect(went == 1)
+    #expect(!drafts.isHeld)
+    drafts.discard()
+    #expect(went == 1)
+  }
+
+  @Test func `each form that holds something is given up, and no other`() {
+    var given: [String] = []
+    let (under, over, empty) = (DraftHold(), DraftHold(), DraftHold())
+    drafts.hold(under, hasWork: true) { given.append("under") }
+    drafts.hold(over, hasWork: true) { given.append("over") }
+    drafts.hold(empty, hasWork: false) { given.append("empty") }
+    drafts.leaveForms { given.append("went") }
+    #expect(given.isEmpty)
+    drafts.discard()
+    #expect(given == ["under", "over", "went"])
+  }
+
+  @Test func `a button that answers before the question closes closes it`() {
+    let hold = DraftHold()
+    drafts.hold(hold, hasWork: true)
+    drafts.leaveForms {}
+    drafts.discard()
+    #expect(!drafts.isAskingToLeave)
+  }
+
+  @Test func `signing out ends the question, and it leads nowhere`() {
+    var went = 0
+    let hold = DraftHold()
+    drafts.hold(hold, hasWork: true)
+    drafts.leaveForms { went += 1 }
+    drafts.abandon()
+    #expect(!drafts.isAskingToLeave)
+    drafts.discard()
+    #expect(went == 0)
+  }
+
+  // MARK: What is covered
+
   @Test func `a form under a gate is covered and has not gone`() {
     let hold = DraftHold()
     drafts.hold(hold, hasWork: true)

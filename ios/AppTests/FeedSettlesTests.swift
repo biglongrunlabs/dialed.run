@@ -23,7 +23,8 @@ struct FeedSettlesTests {
     let watch = MainThreadWatch(patience: .seconds(20))
     defer { watch.stop() }
     let root = CompositionRoot(environment: ["DIALED_STUB_SCENARIO": "feedLong"])
-    let home = root.homeModel(root: root.rootModel())
+    let model = root.rootModel()
+    let home = root.homeModel(root.homeVisits(root: model).visit, root: model)
     let scene = try #require(
       UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
     )
@@ -60,7 +61,9 @@ struct FeedSettlesTests {
   private func signedIn(_ root: CompositionRoot, _ home: HomeModel) -> some View {
     let model = root.rootModel()
     return HomeView(model: home) { _, home in
-      FeedView(model: root.feedModel(root: model) { _ in } openTheCall: {}, pagesClosed: home.pagesClosed) { run in
+      FeedView(
+        model: root.feedModel(root: model) { _ in } openTheCall: {}, pagesClosed: home.pagesClosed, looks: 0
+      ) { run in
         root.entryModel(run, root: model)
       }
     } logRun: { _ in

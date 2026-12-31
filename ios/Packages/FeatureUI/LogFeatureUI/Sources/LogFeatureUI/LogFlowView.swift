@@ -28,13 +28,9 @@ public struct LogFlowView: View {
   public var body: some View {
     step
       // Each page pushed over this one holds it too: this one has gone then.
-      .holdsDraft(model.closeQuestion != nil)
+      .holdsDraft(model.closeQuestion)
       .closeOnBar(leave)
-      .asksToDiscard(
-        model.closeQuestion?.text ?? CopyKey.action(.discardQuestion).text, because: model.closeQuestion?.note,
-        button: model.closeQuestion?.button ?? .action(.discard), isPresented: $isAsking,
-        discard: close
-      )
+      .asksToDiscard(model.closeQuestion, isPresented: $isAsking, discard: close)
       .task { await model.start() }
       .onChange(of: model.step.screen) { AccessibilityNotification.ScreenChanged().post() }
   }

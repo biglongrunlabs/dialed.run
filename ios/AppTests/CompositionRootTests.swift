@@ -61,7 +61,7 @@ struct CompositionRootTests {
     #expect(root.logInAgainModel(account, root: model).screen == .logInAgain)
     #expect(root.closetModel(root: model).screen == .closet)
     #expect(root.feedModel(root: model) { _ in } openTheCall: {}.screen == .feed)
-    #expect(root.homeModel(root: model).tab == .feed)
+    #expect(root.homeModel(root.homeVisits(root: model).visit, root: model).tab == .feed)
   }
 
   @MainActor
@@ -81,7 +81,8 @@ struct CompositionRootTests {
   @Test func `signing out of the tabs ends the session`() async throws {
     let root = CompositionRoot(environment: ["DIALED_STUB_SCENARIO": "closetEmpty"])
     #expect(try await root.sessions.token() != nil)
-    await root.homeModel(root: root.rootModel()).signOut()
+    let model = root.rootModel()
+    await root.homeModel(root.homeVisits(root: model).visit, root: model).signOut()
     #expect(try await root.sessions.token() == nil)
   }
 
@@ -130,7 +131,8 @@ struct CompositionRootTests {
     let edges = try #require(root.runEdges)
     #expect(edges.health is HealthKitAccess)
     #expect(edges.notifications is SystemNotifications)
-    #expect(root.homeModel(root: root.rootModel()).tab == .feed)
+    let model = root.rootModel()
+    #expect(root.homeModel(root.homeVisits(root: model).visit, root: model).tab == .feed)
     await #expect(throws: (any Error).self) { try await edges.store.runs() }
     try await root.runs.signedIn(as: "dana")
     #expect(try await edges.store.runs().isEmpty)

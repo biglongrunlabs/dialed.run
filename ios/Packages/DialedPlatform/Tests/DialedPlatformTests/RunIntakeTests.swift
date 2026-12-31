@@ -6,12 +6,16 @@ import Testing
 struct RunIntakeTests {
   private let phone = FakePhone()
   private let intake: RunIntake
+  private let looks: LookCount
 
+  @MainActor
   init() {
+    let looks = LookCount()
+    self.looks = looks
     intake = RunIntake(
       source: phone, access: phone, store: phone,
       prompts: phone, known: phone, clock: StoppedClock(instant: noonish)
-    )
+    ) { await looks.add() }
   }
 
   @Test func `a new run is kept, then asked about`() async throws {
@@ -20,6 +24,15 @@ struct RunIntakeTests {
     #expect(await intake.check() == .done)
     #expect(await phone.events == [.read(.startingNow), .saved, .posted(.finishedRun(new.id))])
     #expect(try await intake.ready().map(\.candidate.id) == [new.id])
+  }
+
+  @Test func `a look that ended is told, whatever came of it`() async {
+    await phone.set { $0.permission = .notAsked }
+    #expect(await intake.check() == .notSetUp)
+    #expect(await looks.ended == 1)
+    await phone.set { $0.permission = .asked }
+    _ = await intake.check()
+    #expect(await looks.ended == 2)
   }
 
   @Test func `each look starts where the last one ended`() async {

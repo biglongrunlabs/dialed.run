@@ -1,7 +1,7 @@
+public import DialedDesignCore
 public import DialedDomain
 public import Observation
 import DialedAPI
-import DialedDesignCore
 
 /// Logging one run, from wherever it had got to: how far it went, what was
 /// worn, then how it felt. Closing it at any step loses nothing sent.
@@ -89,10 +89,8 @@ public final class LogFlowModel {
   public var closeQuestion: CloseQuestion? {
     switch step {
     case let .distance(model) where !model.typed.isEmpty: CloseQuestion(.action(.discardQuestion))
-    case let .kit(model) where model.isUnsure: CloseQuestion(owed: model.owed)
-    case let .verdict(model) where model.isUnsure: CloseQuestion(owed: model.owed)
-    case let .kit(model) where model.isChanged: CloseQuestion(.log(.discardPicks))
-    case let .verdict(model) where model.isChanged: CloseQuestion(.log(.discardAnswers))
+    case let .kit(model): model.closeQuestion
+    case let .verdict(model): model.closeQuestion
     default: nil
     }
   }
@@ -153,28 +151,5 @@ public final class LogFlowModel {
     step = .stopped(failure)
     failures += 1
     await context.notice(error)
-  }
-}
-
-/// What Close asks, in the system's own sheet.
-public struct CloseQuestion: Equatable, Sendable {
-  public let text: String
-  /// What the app does after it, where that is something.
-  public let note: String?
-  /// The button that closes.
-  public let button: CopyKey
-
-  /// What was chosen here is lost.
-  init(_ question: CopyKey) {
-    text = question.text
-    note = nil
-    button = .action(.discard)
-  }
-
-  /// A try may have landed. `owed` is who may see the run if it did.
-  init(owed: WritableAudience?) {
-    text = CopyKey.log(.mayBeSavedQuestion).text
-    note = owed.map(CopyKey.log(.narrowsLater).naming)
-    button = .action(.close)
   }
 }

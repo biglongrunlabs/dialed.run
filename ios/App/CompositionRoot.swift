@@ -41,6 +41,8 @@ struct CompositionRoot {
   let runEdges: RunEdges?
   /// Where a tapped notification waits for a screen.
   let inbox: RouteInbox
+  /// The looks at Apple Health that have ended.
+  let looks: LookCount
   private let watch: RunWatch?
   /// Where the last answer about what is unfinished is kept.
   let gateMemory: URL
@@ -66,9 +68,11 @@ struct CompositionRoot {
       try await Task.sleep(for: $0)
     }
     inbox = RouteInbox()
+    looks = LookCount()
     let live = stub == nil
       ? LiveRuns(
-        server: client, notifications: SystemNotifications(inbox: inbox), folder: kept, clock: clock
+        server: client, notifications: SystemNotifications(inbox: inbox), folder: kept, clock: clock,
+        looks: looks
       ) : nil
     runEdges = debug.runs() ?? live?.edges
     watch = live?.watch

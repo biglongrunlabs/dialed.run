@@ -87,6 +87,15 @@ public final class KitModel: ChoosesAudience {
     !isAttached && !picked.isEmpty
   }
 
+  /// What is asked before this screen goes. Nothing where there is nothing to
+  /// lose.
+  public var closeQuestion: CloseQuestion? {
+    if isUnsure {
+      return CloseQuestion(owed: owed)
+    }
+    return isChanged ? CloseQuestion(.log(.discardPicks)) : nil
+  }
+
   /// Whether what was sent may be saved, as far as this screen knows.
   var isUnsure: Bool {
     !isAttached && (mayBeSaved || attaching.isSending)

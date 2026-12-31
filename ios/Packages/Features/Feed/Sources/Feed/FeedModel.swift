@@ -172,7 +172,7 @@ public final class FeedModel {
 
   /// The feed came to the front: the app opened, or its tab did.
   public func appear() async {
-    waiting = await waitingRuns.waitingRun()
+    await readWaitingRun()
     if await turns.wasRead() {
       return
     }
@@ -183,17 +183,22 @@ public final class FeedModel {
     await readLine()
   }
 
+  /// A look at Apple Health ended, which may have found a run or lost one.
+  public func readWaitingRun() async {
+    waiting = await waitingRuns.waitingRun()
+  }
+
   /// The runner pressed Try again, or closed a page of the website. A read
   /// that began before that may miss what they did there, so it is made again.
   public func reload() async {
-    waiting = await waitingRuns.waitingRun()
+    await readWaitingRun()
     await turns.read(read)
     await readBeside()
   }
 
   /// The runner pulled the feed down.
   public func refresh() async {
-    waiting = await waitingRuns.waitingRun()
+    await readWaitingRun()
     isPull = true
     await turns.read(read)
     await readBeside()

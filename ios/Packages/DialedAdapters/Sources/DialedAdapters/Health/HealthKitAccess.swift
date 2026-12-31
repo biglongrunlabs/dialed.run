@@ -4,6 +4,12 @@ public import HealthKit
 
 /// Apple Health's permission sheet, behind `HealthAccess`.
 public struct HealthKitAccess: HealthAccess {
+  /// All that is asked for. A request that leaves one out makes iOS forget that
+  /// it was asked about, so whatever else asks for more names these too.
+  public static var read: Set<HKObjectType> {
+    HealthTypes.read
+  }
+
   private let store: HKHealthStore
 
   /// Over the app's own store, for a caller that may not name HealthKit.

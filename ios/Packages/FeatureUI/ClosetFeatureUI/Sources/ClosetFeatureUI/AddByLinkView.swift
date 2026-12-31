@@ -51,7 +51,7 @@ public struct AddByLinkView<PhotoField: View, OwedPhoto: View>: View {
         dismiss()
       }
     }
-    .holdsDraft(model.holdsDraft)
+    .holdsDraft(model.closeQuestion, giveUp: model.discard)
   }
 
   private var step: AddStep {

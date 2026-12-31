@@ -1,5 +1,4 @@
 public import DialedPlatform
-public import DialedRunStore
 
 /// What Log a run needs of the phone: Apple Health, the notification question
 /// and the waiting runs.

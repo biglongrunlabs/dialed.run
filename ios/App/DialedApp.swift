@@ -4,6 +4,7 @@ import ClosetFeatureUI
 import DialedDebugHooks
 import DialedDesignSystem
 import DialedDomain
+import DialedPlatform
 import FeedFeatureUI
 import Gates
 import GatesFeatureUI
@@ -65,40 +66,8 @@ struct DialedApp: App {
         flow(run) { isLogged = true }
       }
     } else {
-      HomeView(model: root.homeModel(root: model)) { tab, home in
-        switch tab {
-        case .feed:
-          FeedView(
-            model: root.feedModel(root: model) {
-              home.logRun($0)
-            } openTheCall: {
-              home.tab = .call
-            }, pagesClosed: home.pagesClosed
-          ) { run in
-            root.entryModel(run, root: model)
-          }
-        case .closet:
-          ClosetView(model: root.closetModel(root: model)) { piece, units in
-            root.pieceModel(piece, in: units, root: model)
-          } photoEdit: { piece, page in
-            PiecePhotoEditor(root.editingPhoto(of: piece, root: model), on: page)
-          } adding: { adding, photo in
-            AddPieceScreen(root.addingPiece(adding, root: model), photo: photo)
-          }
-        case .call:
-          CallScreen(model: root.callModel(root: model), pagesClosed: home.pagesClosed)
-        case .you: YouView(model: home)
-        }
-      } logRun: { home in
-        if let runs = root.runEdges {
-          let close: () -> Void = {
-            Task { await home.closeLogRun() }
-            Task { await root.owed.keepTrying() }
-          }
-          LogRunView(model: root.logRunModel(runs), opening: home.runToLog, close: close) { workout in
-            flow(root.storedRun(workout, runs), close: close)
-          }
-        }
+      VisitedHome(root.homeVisits(root: model)) { visit in
+        tabs(from: visit)
       }
       .task(id: phase) {
         if phase == .active {
@@ -108,6 +77,44 @@ struct DialedApp: App {
       .task(id: phase) {
         if phase == .active {
           await root.lookForRuns()
+        }
+      }
+    }
+  }
+
+  private func tabs(from visit: HomeVisit) -> some View {
+    HomeView(model: root.homeModel(visit, root: model)) { tab, home in
+      switch tab {
+      case .feed:
+        FeedView(
+          model: root.feedModel(root: model) {
+            home.logRun($0)
+          } openTheCall: {
+            home.tab = .call
+          }, pagesClosed: home.pagesClosed, looks: root.looks.ended
+        ) { run in
+          root.entryModel(run, root: model)
+        }
+      case .closet:
+        ClosetView(model: root.closetModel(root: model)) { piece, units in
+          root.pieceModel(piece, in: units, root: model)
+        } photoEdit: { piece, page in
+          PiecePhotoEditor(root.editingPhoto(of: piece, root: model), on: page)
+        } adding: { adding, photo in
+          AddPieceScreen(root.addingPiece(adding, root: model), photo: photo)
+        }
+      case .call:
+        CallScreen(model: root.callModel(root: model), pagesClosed: home.pagesClosed)
+      case .you: YouView(model: home)
+      }
+    } logRun: { home in
+      if let runs = root.runEdges {
+        let close: () -> Void = {
+          Task { await home.closeLogRun() }
+          Task { await root.owed.keepTrying() }
+        }
+        LogRunView(model: root.logRunModel(runs), opening: home.runToLog, close: close) { workout in
+          flow(root.storedRun(workout, runs), close: close)
         }
       }
     }

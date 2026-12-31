@@ -37,7 +37,7 @@ struct RunWatchTests {
     intake = RunIntake(
       source: phone, access: phone, store: phone,
       prompts: phone, known: phone, clock: StoppedClock(instant: noonish)
-    )
+    ) {}
   }
 
   @Test func `the first run after Health is allowed is asked about, in the same launch`() async throws {

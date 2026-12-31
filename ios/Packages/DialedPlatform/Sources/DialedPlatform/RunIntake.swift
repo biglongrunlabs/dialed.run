@@ -21,11 +21,14 @@ public actor RunIntake {
   private let prompts: any NotificationScheduler
   private let known: any KnownRuns
   private let clock: any Clock
+  private let looked: @Sendable () async -> Void
   private var last: Task<Void, Never>?
 
+  /// `looked` is told each time a look has ended, whatever came of it.
   public init(
     source: any WorkoutSource, access: any HealthAccess, store: any RunIntakeStore,
-    prompts: any NotificationScheduler, known: any KnownRuns, clock: any Clock
+    prompts: any NotificationScheduler, known: any KnownRuns, clock: any Clock,
+    looked: @escaping @Sendable () async -> Void
   ) {
     self.source = source
     self.access = access
@@ -33,12 +36,15 @@ public actor RunIntake {
     self.prompts = prompts
     self.known = known
     self.clock = clock
+    self.looked = looked
   }
 
   /// Looks for new runs and asks about each. The app calls `RunWatch.look()`,
   /// which says when, and an alert calls this.
   public func check() async -> Check {
-    await inTurn { await $0.readNew() }
+    let check = await inTurn { await $0.readNew() }
+    await looked()
+    return check
   }
 
   /// The runs ready to log, the latest first.

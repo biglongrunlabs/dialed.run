@@ -6,6 +6,7 @@
   public import DialedMedia
   public import DialedOutbox
   public import DialedPlatform
+  public import DialedRunStore
   public import Feed
   public import Foundation
   public import Gates
@@ -190,6 +191,7 @@
   public import DialedMedia
   public import DialedOutbox
   public import DialedPlatform
+  public import DialedRunStore
   public import Feed
   public import Foundation
   public import Gates
