@@ -242,6 +242,24 @@ const LOCKF = `#!/bin/sh
 exec /usr/bin/flock -E 75 -w "$3" "$4"
 `;
 
+/**
+ * What the script reads of lsof, for Linux: each process and its working
+ * folder.
+ */
+const LSOF = `#!/bin/sh
+for process in /proc/[0-9]*; do
+  folder=$(readlink "$process/cwd") && printf 'p%s\\nn%s\\n' "\${process#/proc/}" "$folder"
+done 2>/dev/null
+`;
+
+/**
+ * A disk with the free kilobytes in `free-kb`, or plenty.
+ */
+const DF = `#!/bin/sh
+echo "Filesystem 1024-blocks Used Available Capacity Mounted on"
+echo "/dev/disk 999999999 0 $(cat "$MACHINE/free-kb" 2>/dev/null || echo 900000000) 1% /"
+`;
+
 const deviceSchema = z.object({
   udid: z.string(),
   name: z.string(),
@@ -300,10 +318,8 @@ function fillRepo(repo: string): void {
   mkdirSync(path.join(repo, "scripts"), { recursive: true });
   cpSync("ios/scripts", path.join(repo, "ios/scripts"), { recursive: true });
   cpSync("ios/toolchain.env", path.join(repo, "ios/toolchain.env"));
-  cpSync(
-    "scripts/worktrees-prune.sh",
-    path.join(repo, "scripts/worktrees-prune.sh"),
-  );
+  for (const script of ["worktrees-clear.sh", "worktrees-prune.sh"])
+    cpSync(`scripts/${script}`, path.join(repo, "scripts", script));
   mkdirSync(path.join(repo, "ios/Config"), { recursive: true });
   writeFileSync(
     path.join(repo, "ios/Config/Debug-Info.plist"),
@@ -403,7 +419,9 @@ export function newMachine(): Machine {
     path.join(directory, "generator/swift-openapi-generator"),
     GENERATOR,
   );
+  executable(path.join(bin, "df"), DF);
   if (!existsSync("/usr/bin/lockf")) executable(path.join(bin, "lockf"), LOCKF);
+  if (!existsSync("/usr/sbin/lsof")) executable(path.join(bin, "lsof"), LSOF);
   writeFileSync(path.join(directory, "server.cjs"), SERVER);
   writeFileSync(path.join(directory, "seed-server.cjs"), SEED_SERVER);
   writeFileSync(callLog, "");

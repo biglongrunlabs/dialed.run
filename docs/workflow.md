@@ -60,6 +60,14 @@ hold all of them, and the checkout's parent folder holds only repos.
   to remove them. It keeps anything with uncommitted changes (a leftover
   `PR_BODY.md` aside), and any branch without a PR that holds commits no
   remote has.
+- **Parking** (design 525): when a lane stops for more than a day and its
+  worktree stays, run `npm run worktrees:clear -- --yes --node-modules` in
+  it, as a command of its own. It removes only what can be rebuilt: Swift
+  and web build output and the npm install. Without `--yes` it lists each
+  with its size. It keeps edits, local settings and the lane's simulator,
+  and refuses while a process runs in the worktree. Demo videos, test and
+  mutation reports and transcripts are listed as kept; `--results` removes
+  them, once nothing in them is still needed. `npm ci` and the next build bring it back.
 - **iOS lanes** (design 388): after making the worktree, run
   `ios/scripts/lane-up <lane>`. It gives the worktree its own simulator and
   ports, in `ios/.derived/lane.env`; `ios/scripts/lane-env start` runs the

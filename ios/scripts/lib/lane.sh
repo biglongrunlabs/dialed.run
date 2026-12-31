@@ -44,6 +44,15 @@ lanes_lock() {
   fi
 }
 
+# Says so when the disk is low, and never stops anything. A worktree's build
+# output is 6 to 9 GB once it has been through a gate (design 525).
+DISK_LOW_GB=15
+disk_warn() {
+  free=$(df -Pk "$IOS_DIR" | awk 'NR == 2 { print int($4 / 1048576) }')
+  [ "${free:-$DISK_LOW_GB}" -ge "$DISK_LOW_GB" ] ||
+    echo "WARN disk: $free GB free, under $DISK_LOW_GB; fix: in a worktree no lane is using, run npm run worktrees:clear"
+}
+
 # Whether a simulator with this UDID exists.
 lane_simulator_exists() {
   xcrun simctl list devices -j |

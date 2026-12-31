@@ -57,6 +57,7 @@
     "eval": "tsx eval/run.ts",
     "eval:photos": "tsx eval/photos/run.ts",
     "pretest": "npm run stage:mediapipe",
+    "worktrees:clear": "sh scripts/worktrees-clear.sh",
     "worktrees:prune": "sh scripts/worktrees-prune.sh",
     "generate:grafana": "tsx scripts/grafana-vitals.ts",
     "track": "tsx scripts/track.ts",
