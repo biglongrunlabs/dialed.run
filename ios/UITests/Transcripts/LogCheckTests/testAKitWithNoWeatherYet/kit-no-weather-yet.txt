@@ -46,7 +46,4 @@ button, Hands / head, :n
 button, Shoes, :n
 button, Next — did it work?
 text, NEXT — DID IT WORK?
-text, [
-text, ATTACHING
-text, ]
 button, Not now — leave it in the queue.

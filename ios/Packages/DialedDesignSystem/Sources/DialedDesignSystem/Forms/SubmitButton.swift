@@ -48,7 +48,9 @@ public struct SubmitButton: View {
   }
 }
 
-/// Both labels in one place, so the longer sets the width.
+/// Both labels in one place, so the longer sets the width. The one not in use
+/// is measured and never drawn: at no opacity, Apple's audit still finds its
+/// brackets now and then, and calls them text that cannot be read (#2547).
 struct WorkingLabel: View {
   let words: ButtonWords
   let isWorking: Bool
@@ -59,17 +61,28 @@ struct WorkingLabel: View {
 
   var body: some View {
     ZStack(alignment: alignment) {
-      Text(verbatim: step.drawn(words.resting.text))
-        .opacity(isWorking ? 0 : 1)
-      HStack(spacing: Space.step1) {
-        bracket("[")
-        Text(verbatim: step.drawn(words.working.text))
-        bracket("]")
+      resting.hidden()
+      working.hidden()
+      if isWorking {
+        working
+      } else {
+        resting
       }
-      .opacity(isWorking ? 1 : 0)
     }
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(isWorking ? words.working.text : words.resting.text)
+  }
+
+  private var resting: Text {
+    Text(verbatim: step.drawn(words.resting.text))
+  }
+
+  private var working: some View {
+    HStack(spacing: Space.step1) {
+      bracket("[")
+      Text(verbatim: step.drawn(words.working.text))
+      bracket("]")
+    }
   }
 
   private func bracket(_ side: String) -> some View {

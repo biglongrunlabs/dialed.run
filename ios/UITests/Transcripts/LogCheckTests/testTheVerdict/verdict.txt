@@ -37,6 +37,3 @@ button, Public
 text, Runners signed in to dialed.run.
 button, Log it
 text, LOG IT
-text, [
-text, LOGGING
-text, ]
