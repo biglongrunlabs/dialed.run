@@ -147,7 +147,9 @@ function FileStrip({
         ref={takesFocus ? focusIfLost : undefined}
         tabIndex={takesFocus ? -1 : undefined}
         data-part="file-line"
-        className="min-w-0 truncate"
+        // `relative`, so the cut also holds the hidden, spoken half, which
+        // widened the page at 320px on a long file name (#2364).
+        className="relative min-w-0 truncate"
       >
         <Drawn isHeard={isHeard}>
           <Mono step="xs" className="text-quiet">
