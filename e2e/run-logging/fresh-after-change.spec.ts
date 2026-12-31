@@ -5,9 +5,8 @@
  * the page is looked at the moment it is drawn.
  */
 import type { Page } from "@playwright/test";
-import { eq } from "drizzle-orm";
 
-import { closetDrafts, linkReads } from "../../src/db/schema-core";
+import { closetDrafts } from "../../src/db/schema-core";
 import { newUlid } from "../../src/lib/ids";
 import { nowSeconds } from "../../src/lib/now";
 import { expect, test } from "../support/a11y";
@@ -202,33 +201,15 @@ test("a draft added or removed is off the drafts as soon as they show", async ({
 }) => {
   // Fixed, since the transcript hears a draft's address.
   const url = "https://harrier.example/fresh-after-change";
-  const read = newUlid();
-  const [filled, unwanted, kept] = [newUlid(), newUlid(), newUlid()];
-  const forgetDrafts = () =>
-    withLocalDb(async ({ core }) => {
-      await deleteOwnRows(core, RUNNER.id, [closetDrafts]);
-      await core.delete(linkReads).where(eq(linkReads.url, url));
-    });
-  afterwards(forgetDrafts);
-  await forgetDrafts();
+  const [byHand, unwanted, kept] = [newUlid(), newUlid(), newUlid()];
+  afterwards(() =>
+    withLocalDb(({ core }) => deleteOwnRows(core, RUNNER.id, [closetDrafts])),
+  );
   await signInAsLoggedRunner(page, afterwards, RUNNER, async ({ core }) => {
-    const createdAt = nowSeconds();
-    await core.insert(linkReads).values({
-      id: read,
-      url,
-      status: "done",
-      extracted: JSON.stringify({
-        name: "Merino half-zip",
-        brand: "Harrier",
-        categoryHint: "top",
-        type: "halfZip",
-      }),
-      rung: "jsonld",
-      createdAt,
-    });
-    const draft = { userId: RUNNER.id, createdAt };
+    await deleteOwnRows(core, RUNNER.id, [closetDrafts]);
+    const draft = { userId: RUNNER.id, createdAt: nowSeconds() };
     await core.insert(closetDrafts).values([
-      { ...draft, id: filled, url, readId: read },
+      { ...draft, id: byHand, url: `${url}/by-hand` },
       { ...draft, id: unwanted, url: `${url}/unwanted` },
       { ...draft, id: kept, url: `${url}/kept` },
     ]);
@@ -244,9 +225,12 @@ test("a draft added or removed is off the drafts as soon as they show", async ({
   await expect(linkTo(kept)).toBeVisible();
   expect(await linkTo(unwanted).count()).toBe(0);
 
-  await follow(page, `/closet/drafts/${filled}`);
+  await follow(page, `/closet/drafts/${byHand}`);
+  await page.getByLabel("Category").selectOption("top");
+  await page.getByRole("radio", { name: "Tee" }).check();
+  await page.getByLabel("Model / name").fill("By hand tee");
   await page.getByRole("button", { name: "Add to closet" }).click();
   await expect(page).toHaveURL("/closet/drafts");
   await expect(linkTo(kept)).toBeVisible();
-  expect(await linkTo(filled).count()).toBe(0);
+  expect(await linkTo(byHand).count()).toBe(0);
 });
