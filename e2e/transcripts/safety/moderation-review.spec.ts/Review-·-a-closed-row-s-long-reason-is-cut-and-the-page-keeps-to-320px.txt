@@ -1,0 +1,129 @@
+document
+banner
+dialed.run
+Desk
+button, Log out
+end of banner
+navigation, Desk
+list
+listitem, level 1, position 1, set size 8
+link, :when
+:when
+end of link, :when
+end of listitem, level 1, position 1, set size 8
+listitem, level 1, position 2, set size 8
+link, Review #, current page
+Review
+#
+end of link, Review #, current page
+end of listitem, level 1, position 2, set size 8
+listitem, level 1, position 3, set size 8
+link, Corrections
+Corrections
+end of link, Corrections
+end of listitem, level 1, position 3, set size 8
+listitem, level 1, position 4, set size 8
+link, Access
+Access
+end of link, Access
+end of listitem, level 1, position 4, set size 8
+listitem, level 1, position 5, set size 8
+link, Duplicates
+Duplicates
+end of link, Duplicates
+end of listitem, level 1, position 5, set size 8
+listitem, level 1, position 6, set size 8
+link, Codes
+Codes
+end of link, Codes
+end of listitem, level 1, position 6, set size 8
+listitem, level 1, position 7, set size 8
+link, Domains
+Domains
+end of link, Domains
+end of listitem, level 1, position 7, set size 8
+listitem, level 1, position 8, set size 8
+link, Runners
+Runners
+end of link, Runners
+end of listitem, level 1, position 8, set size 8
+end of list
+end of navigation, Desk
+main
+heading, Review, level 1
+# waiting, # decided today
+heading, waiting, level 2
+waiting
+end of heading, waiting, level 2
+list
+listitem, level 1, position 1, set size 2
+button, profile, @copied_#. From reports. waiting # hours, expanded
+profile, @copied_#. From reports.
+waiting # hours
+end of button, profile, @copied_#. From reports. waiting # hours, expanded
+# person
+They're pretending to be someone else
+button, Who reported, #, not expanded
+Who reported, #
+end of button, Who reported, #, not expanded
+paragraph
+Folded. Opening it is logged. Never shown to the author.
+end of paragraph
+form
+status
+Why it comes down
+combobox, Why it comes down, has popup listbox, not expanded
+option, Not set, selected, position 1, set size 8
+option, it shows where someone lives, home, not selected, position 2, set size 8
+option, it's sexual or explicit, explicit, not selected, position 3, set size 8
+option, it's an intimate image shared without consent, intimate, not selected, position 4, set size 8
+option, it harasses someone, harassment, not selected, position 5, set size 8
+option, it shows someone who didn't agree to it, othersPhotos, not selected, position 6, set size 8
+option, it's an ad or spam, spam, not selected, position 7, set size 8
+option, it uses someone else's work, copyright, not selected, position 8, set size 8
+end of combobox, Why it comes down, has popup listbox, not expanded
+button, Remove, profile, @copied_#. From reports.
+Remove
+end of button, Remove, profile, @copied_#. From reports.
+button, Approve, profile, @copied_#. From reports.
+button, Remove as suspected CSAM
+end of form
+end of listitem, level 1, position 1, set size 2
+listitem, level 1, position 2, set size 2
+button, profile, @copier_#. From reports. # person, They're pretending to be someone else waiting # hour, not expanded
+profile, @copier_#. From reports.
+# person, They're pretending to be someone else
+waiting # hour
+end of button, profile, @copier_#. From reports. # person, They're pretending to be someone else waiting # hour, not expanded
+end of listitem, level 1, position 2, set size 2
+end of list
+region, Takedown
+heading, Takedown, level 2
+Takedown
+end of heading, Takedown, level 2
+form
+status
+What it is
+combobox, What it is, has popup listbox, not expanded
+option, Not set, selected, position 1, set size 3
+option, A photo, photo, not selected, position 2, set size 3
+option, A whole entry, entry, not selected, position 3, set size 3
+end of combobox, What it is, has popup listbox, not expanded
+Its id
+textbox, Its id
+The notice
+textbox, The notice, Who sent it, and its reference.
+Who sent it, and its reference.
+button, Take it down
+Take it down
+end of button, Take it down
+end of form
+end of region, Takedown
+heading, Quarantine, #, level 2
+Quarantine, #
+end of heading, Quarantine, #, level 2
+paragraph
+Nothing is in quarantine.
+end of paragraph
+end of main
+end of document

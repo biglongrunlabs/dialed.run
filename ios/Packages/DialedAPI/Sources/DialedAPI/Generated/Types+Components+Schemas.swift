@@ -3059,6 +3059,1992 @@ extension Components {
                 case data
             }
         }
+        /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentTop`.
+        internal struct AddClosetPieceBodyGarmentTop: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentTop/name`.
+            internal var name: Swift.String
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentTop/brand`.
+            internal var brand: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentTop/size`.
+            internal var size: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentTop/color`.
+            internal var color: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentTop/colorName`.
+            internal enum ColorNamePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case black = "black"
+                case white = "white"
+                case grey = "grey"
+                case navy = "navy"
+                case brown = "brown"
+                case beige = "beige"
+                case red = "red"
+                case orange = "orange"
+                case yellow = "yellow"
+                case green = "green"
+                case blue = "blue"
+                case purple = "purple"
+                case pink = "pink"
+            }
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentTop/colorName`.
+            internal var colorName: Components.Schemas.AddClosetPieceBodyGarmentTop.ColorNamePayload?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentTop/colorHex`.
+            internal var colorHex: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentTop/visibilityLevel`.
+            internal enum VisibilityLevelPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case plain = "plain"
+                case reflective = "reflective"
+                case hiViz = "hi_viz"
+            }
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentTop/visibilityLevel`.
+            internal var visibilityLevel: Components.Schemas.AddClosetPieceBodyGarmentTop.VisibilityLevelPayload?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentTop/productUrl`.
+            internal var productUrl: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentTop/productId`.
+            internal var productId: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentTop/gender`.
+            internal enum GenderPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case men = "men"
+                case women = "women"
+                case unisex = "unisex"
+                case kids = "kids"
+            }
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentTop/gender`.
+            internal var gender: Components.Schemas.AddClosetPieceBodyGarmentTop.GenderPayload?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentTop/estTempLowC`.
+            internal var estTempLowC: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentTop/estTempHighC`.
+            internal var estTempHighC: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentTop/layer`.
+            internal enum LayerPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case base = "base"
+                case mid = "mid"
+                case outer = "outer"
+            }
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentTop/layer`.
+            internal var layer: Components.Schemas.AddClosetPieceBodyGarmentTop.LayerPayload?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentTop/weight`.
+            internal enum WeightPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case light = "light"
+                case mid = "mid"
+                case heavy = "heavy"
+            }
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentTop/weight`.
+            internal var weight: Components.Schemas.AddClosetPieceBodyGarmentTop.WeightPayload?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentTop/fabric`.
+            internal enum FabricPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case synthetic = "synthetic"
+                case merino = "merino"
+                case cotton = "cotton"
+                case blend = "blend"
+                case down = "down"
+            }
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentTop/fabric`.
+            internal var fabric: Components.Schemas.AddClosetPieceBodyGarmentTop.FabricPayload?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentTop/windResistant`.
+            internal var windResistant: Swift.Bool?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentTop/waterResistant`.
+            internal var waterResistant: Swift.Bool?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentTop/category`.
+            internal enum CategoryPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case top = "top"
+            }
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentTop/category`.
+            internal var category: Components.Schemas.AddClosetPieceBodyGarmentTop.CategoryPayload
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentTop/type`.
+            internal enum _TypePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case singlet = "singlet"
+                case tee = "tee"
+                case longSleeve = "longSleeve"
+                case halfZip = "halfZip"
+                case jacket = "jacket"
+                case vest = "vest"
+                case sportsBra = "sportsBra"
+            }
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentTop/type`.
+            internal var _type: Components.Schemas.AddClosetPieceBodyGarmentTop._TypePayload?
+            /// Creates a new `AddClosetPieceBodyGarmentTop`.
+            ///
+            /// - Parameters:
+            ///   - name:
+            ///   - brand:
+            ///   - size:
+            ///   - color:
+            ///   - colorName:
+            ///   - colorHex:
+            ///   - visibilityLevel:
+            ///   - productUrl:
+            ///   - productId:
+            ///   - gender:
+            ///   - estTempLowC:
+            ///   - estTempHighC:
+            ///   - layer:
+            ///   - weight:
+            ///   - fabric:
+            ///   - windResistant:
+            ///   - waterResistant:
+            ///   - category:
+            ///   - _type:
+            internal init(
+                name: Swift.String,
+                brand: Swift.String? = nil,
+                size: Swift.String? = nil,
+                color: Swift.String? = nil,
+                colorName: Components.Schemas.AddClosetPieceBodyGarmentTop.ColorNamePayload? = nil,
+                colorHex: Swift.String? = nil,
+                visibilityLevel: Components.Schemas.AddClosetPieceBodyGarmentTop.VisibilityLevelPayload? = nil,
+                productUrl: Swift.String? = nil,
+                productId: Swift.String? = nil,
+                gender: Components.Schemas.AddClosetPieceBodyGarmentTop.GenderPayload? = nil,
+                estTempLowC: Swift.Double? = nil,
+                estTempHighC: Swift.Double? = nil,
+                layer: Components.Schemas.AddClosetPieceBodyGarmentTop.LayerPayload? = nil,
+                weight: Components.Schemas.AddClosetPieceBodyGarmentTop.WeightPayload? = nil,
+                fabric: Components.Schemas.AddClosetPieceBodyGarmentTop.FabricPayload? = nil,
+                windResistant: Swift.Bool? = nil,
+                waterResistant: Swift.Bool? = nil,
+                category: Components.Schemas.AddClosetPieceBodyGarmentTop.CategoryPayload,
+                _type: Components.Schemas.AddClosetPieceBodyGarmentTop._TypePayload? = nil
+            ) {
+                self.name = name
+                self.brand = brand
+                self.size = size
+                self.color = color
+                self.colorName = colorName
+                self.colorHex = colorHex
+                self.visibilityLevel = visibilityLevel
+                self.productUrl = productUrl
+                self.productId = productId
+                self.gender = gender
+                self.estTempLowC = estTempLowC
+                self.estTempHighC = estTempHighC
+                self.layer = layer
+                self.weight = weight
+                self.fabric = fabric
+                self.windResistant = windResistant
+                self.waterResistant = waterResistant
+                self.category = category
+                self._type = _type
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case name
+                case brand
+                case size
+                case color
+                case colorName
+                case colorHex
+                case visibilityLevel
+                case productUrl
+                case productId
+                case gender
+                case estTempLowC
+                case estTempHighC
+                case layer
+                case weight
+                case fabric
+                case windResistant
+                case waterResistant
+                case category
+                case _type = "type"
+            }
+            internal init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.name = try container.decode(
+                    Swift.String.self,
+                    forKey: .name
+                )
+                self.brand = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .brand
+                )
+                self.size = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .size
+                )
+                self.color = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .color
+                )
+                self.colorName = try container.decodeIfPresent(
+                    Components.Schemas.AddClosetPieceBodyGarmentTop.ColorNamePayload.self,
+                    forKey: .colorName
+                )
+                self.colorHex = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .colorHex
+                )
+                self.visibilityLevel = try container.decodeIfPresent(
+                    Components.Schemas.AddClosetPieceBodyGarmentTop.VisibilityLevelPayload.self,
+                    forKey: .visibilityLevel
+                )
+                self.productUrl = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .productUrl
+                )
+                self.productId = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .productId
+                )
+                self.gender = try container.decodeIfPresent(
+                    Components.Schemas.AddClosetPieceBodyGarmentTop.GenderPayload.self,
+                    forKey: .gender
+                )
+                self.estTempLowC = try container.decodeIfPresent(
+                    Swift.Double.self,
+                    forKey: .estTempLowC
+                )
+                self.estTempHighC = try container.decodeIfPresent(
+                    Swift.Double.self,
+                    forKey: .estTempHighC
+                )
+                self.layer = try container.decodeIfPresent(
+                    Components.Schemas.AddClosetPieceBodyGarmentTop.LayerPayload.self,
+                    forKey: .layer
+                )
+                self.weight = try container.decodeIfPresent(
+                    Components.Schemas.AddClosetPieceBodyGarmentTop.WeightPayload.self,
+                    forKey: .weight
+                )
+                self.fabric = try container.decodeIfPresent(
+                    Components.Schemas.AddClosetPieceBodyGarmentTop.FabricPayload.self,
+                    forKey: .fabric
+                )
+                self.windResistant = try container.decodeIfPresent(
+                    Swift.Bool.self,
+                    forKey: .windResistant
+                )
+                self.waterResistant = try container.decodeIfPresent(
+                    Swift.Bool.self,
+                    forKey: .waterResistant
+                )
+                self.category = try container.decode(
+                    Components.Schemas.AddClosetPieceBodyGarmentTop.CategoryPayload.self,
+                    forKey: .category
+                )
+                self._type = try container.decodeIfPresent(
+                    Components.Schemas.AddClosetPieceBodyGarmentTop._TypePayload.self,
+                    forKey: ._type
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "name",
+                    "brand",
+                    "size",
+                    "color",
+                    "colorName",
+                    "colorHex",
+                    "visibilityLevel",
+                    "productUrl",
+                    "productId",
+                    "gender",
+                    "estTempLowC",
+                    "estTempHighC",
+                    "layer",
+                    "weight",
+                    "fabric",
+                    "windResistant",
+                    "waterResistant",
+                    "category",
+                    "type"
+                ])
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentBottom`.
+        internal struct AddClosetPieceBodyGarmentBottom: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentBottom/name`.
+            internal var name: Swift.String
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentBottom/brand`.
+            internal var brand: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentBottom/size`.
+            internal var size: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentBottom/color`.
+            internal var color: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentBottom/colorName`.
+            internal enum ColorNamePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case black = "black"
+                case white = "white"
+                case grey = "grey"
+                case navy = "navy"
+                case brown = "brown"
+                case beige = "beige"
+                case red = "red"
+                case orange = "orange"
+                case yellow = "yellow"
+                case green = "green"
+                case blue = "blue"
+                case purple = "purple"
+                case pink = "pink"
+            }
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentBottom/colorName`.
+            internal var colorName: Components.Schemas.AddClosetPieceBodyGarmentBottom.ColorNamePayload?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentBottom/colorHex`.
+            internal var colorHex: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentBottom/visibilityLevel`.
+            internal enum VisibilityLevelPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case plain = "plain"
+                case reflective = "reflective"
+                case hiViz = "hi_viz"
+            }
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentBottom/visibilityLevel`.
+            internal var visibilityLevel: Components.Schemas.AddClosetPieceBodyGarmentBottom.VisibilityLevelPayload?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentBottom/productUrl`.
+            internal var productUrl: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentBottom/productId`.
+            internal var productId: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentBottom/gender`.
+            internal enum GenderPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case men = "men"
+                case women = "women"
+                case unisex = "unisex"
+                case kids = "kids"
+            }
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentBottom/gender`.
+            internal var gender: Components.Schemas.AddClosetPieceBodyGarmentBottom.GenderPayload?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentBottom/estTempLowC`.
+            internal var estTempLowC: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentBottom/estTempHighC`.
+            internal var estTempHighC: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentBottom/layer`.
+            internal enum LayerPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case base = "base"
+                case mid = "mid"
+                case outer = "outer"
+            }
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentBottom/layer`.
+            internal var layer: Components.Schemas.AddClosetPieceBodyGarmentBottom.LayerPayload?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentBottom/weight`.
+            internal enum WeightPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case light = "light"
+                case mid = "mid"
+                case heavy = "heavy"
+            }
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentBottom/weight`.
+            internal var weight: Components.Schemas.AddClosetPieceBodyGarmentBottom.WeightPayload?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentBottom/fabric`.
+            internal enum FabricPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case synthetic = "synthetic"
+                case merino = "merino"
+                case cotton = "cotton"
+                case blend = "blend"
+                case down = "down"
+            }
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentBottom/fabric`.
+            internal var fabric: Components.Schemas.AddClosetPieceBodyGarmentBottom.FabricPayload?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentBottom/windResistant`.
+            internal var windResistant: Swift.Bool?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentBottom/waterResistant`.
+            internal var waterResistant: Swift.Bool?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentBottom/category`.
+            internal enum CategoryPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case bottom = "bottom"
+            }
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentBottom/category`.
+            internal var category: Components.Schemas.AddClosetPieceBodyGarmentBottom.CategoryPayload
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentBottom/type`.
+            internal enum _TypePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case shorts = "shorts"
+                case halfTights = "halfTights"
+                case tights = "tights"
+            }
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentBottom/type`.
+            internal var _type: Components.Schemas.AddClosetPieceBodyGarmentBottom._TypePayload?
+            /// Creates a new `AddClosetPieceBodyGarmentBottom`.
+            ///
+            /// - Parameters:
+            ///   - name:
+            ///   - brand:
+            ///   - size:
+            ///   - color:
+            ///   - colorName:
+            ///   - colorHex:
+            ///   - visibilityLevel:
+            ///   - productUrl:
+            ///   - productId:
+            ///   - gender:
+            ///   - estTempLowC:
+            ///   - estTempHighC:
+            ///   - layer:
+            ///   - weight:
+            ///   - fabric:
+            ///   - windResistant:
+            ///   - waterResistant:
+            ///   - category:
+            ///   - _type:
+            internal init(
+                name: Swift.String,
+                brand: Swift.String? = nil,
+                size: Swift.String? = nil,
+                color: Swift.String? = nil,
+                colorName: Components.Schemas.AddClosetPieceBodyGarmentBottom.ColorNamePayload? = nil,
+                colorHex: Swift.String? = nil,
+                visibilityLevel: Components.Schemas.AddClosetPieceBodyGarmentBottom.VisibilityLevelPayload? = nil,
+                productUrl: Swift.String? = nil,
+                productId: Swift.String? = nil,
+                gender: Components.Schemas.AddClosetPieceBodyGarmentBottom.GenderPayload? = nil,
+                estTempLowC: Swift.Double? = nil,
+                estTempHighC: Swift.Double? = nil,
+                layer: Components.Schemas.AddClosetPieceBodyGarmentBottom.LayerPayload? = nil,
+                weight: Components.Schemas.AddClosetPieceBodyGarmentBottom.WeightPayload? = nil,
+                fabric: Components.Schemas.AddClosetPieceBodyGarmentBottom.FabricPayload? = nil,
+                windResistant: Swift.Bool? = nil,
+                waterResistant: Swift.Bool? = nil,
+                category: Components.Schemas.AddClosetPieceBodyGarmentBottom.CategoryPayload,
+                _type: Components.Schemas.AddClosetPieceBodyGarmentBottom._TypePayload? = nil
+            ) {
+                self.name = name
+                self.brand = brand
+                self.size = size
+                self.color = color
+                self.colorName = colorName
+                self.colorHex = colorHex
+                self.visibilityLevel = visibilityLevel
+                self.productUrl = productUrl
+                self.productId = productId
+                self.gender = gender
+                self.estTempLowC = estTempLowC
+                self.estTempHighC = estTempHighC
+                self.layer = layer
+                self.weight = weight
+                self.fabric = fabric
+                self.windResistant = windResistant
+                self.waterResistant = waterResistant
+                self.category = category
+                self._type = _type
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case name
+                case brand
+                case size
+                case color
+                case colorName
+                case colorHex
+                case visibilityLevel
+                case productUrl
+                case productId
+                case gender
+                case estTempLowC
+                case estTempHighC
+                case layer
+                case weight
+                case fabric
+                case windResistant
+                case waterResistant
+                case category
+                case _type = "type"
+            }
+            internal init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.name = try container.decode(
+                    Swift.String.self,
+                    forKey: .name
+                )
+                self.brand = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .brand
+                )
+                self.size = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .size
+                )
+                self.color = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .color
+                )
+                self.colorName = try container.decodeIfPresent(
+                    Components.Schemas.AddClosetPieceBodyGarmentBottom.ColorNamePayload.self,
+                    forKey: .colorName
+                )
+                self.colorHex = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .colorHex
+                )
+                self.visibilityLevel = try container.decodeIfPresent(
+                    Components.Schemas.AddClosetPieceBodyGarmentBottom.VisibilityLevelPayload.self,
+                    forKey: .visibilityLevel
+                )
+                self.productUrl = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .productUrl
+                )
+                self.productId = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .productId
+                )
+                self.gender = try container.decodeIfPresent(
+                    Components.Schemas.AddClosetPieceBodyGarmentBottom.GenderPayload.self,
+                    forKey: .gender
+                )
+                self.estTempLowC = try container.decodeIfPresent(
+                    Swift.Double.self,
+                    forKey: .estTempLowC
+                )
+                self.estTempHighC = try container.decodeIfPresent(
+                    Swift.Double.self,
+                    forKey: .estTempHighC
+                )
+                self.layer = try container.decodeIfPresent(
+                    Components.Schemas.AddClosetPieceBodyGarmentBottom.LayerPayload.self,
+                    forKey: .layer
+                )
+                self.weight = try container.decodeIfPresent(
+                    Components.Schemas.AddClosetPieceBodyGarmentBottom.WeightPayload.self,
+                    forKey: .weight
+                )
+                self.fabric = try container.decodeIfPresent(
+                    Components.Schemas.AddClosetPieceBodyGarmentBottom.FabricPayload.self,
+                    forKey: .fabric
+                )
+                self.windResistant = try container.decodeIfPresent(
+                    Swift.Bool.self,
+                    forKey: .windResistant
+                )
+                self.waterResistant = try container.decodeIfPresent(
+                    Swift.Bool.self,
+                    forKey: .waterResistant
+                )
+                self.category = try container.decode(
+                    Components.Schemas.AddClosetPieceBodyGarmentBottom.CategoryPayload.self,
+                    forKey: .category
+                )
+                self._type = try container.decodeIfPresent(
+                    Components.Schemas.AddClosetPieceBodyGarmentBottom._TypePayload.self,
+                    forKey: ._type
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "name",
+                    "brand",
+                    "size",
+                    "color",
+                    "colorName",
+                    "colorHex",
+                    "visibilityLevel",
+                    "productUrl",
+                    "productId",
+                    "gender",
+                    "estTempLowC",
+                    "estTempHighC",
+                    "layer",
+                    "weight",
+                    "fabric",
+                    "windResistant",
+                    "waterResistant",
+                    "category",
+                    "type"
+                ])
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentHeadwear`.
+        internal struct AddClosetPieceBodyGarmentHeadwear: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentHeadwear/name`.
+            internal var name: Swift.String
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentHeadwear/brand`.
+            internal var brand: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentHeadwear/size`.
+            internal var size: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentHeadwear/color`.
+            internal var color: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentHeadwear/colorName`.
+            internal enum ColorNamePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case black = "black"
+                case white = "white"
+                case grey = "grey"
+                case navy = "navy"
+                case brown = "brown"
+                case beige = "beige"
+                case red = "red"
+                case orange = "orange"
+                case yellow = "yellow"
+                case green = "green"
+                case blue = "blue"
+                case purple = "purple"
+                case pink = "pink"
+            }
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentHeadwear/colorName`.
+            internal var colorName: Components.Schemas.AddClosetPieceBodyGarmentHeadwear.ColorNamePayload?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentHeadwear/colorHex`.
+            internal var colorHex: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentHeadwear/visibilityLevel`.
+            internal enum VisibilityLevelPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case plain = "plain"
+                case reflective = "reflective"
+                case hiViz = "hi_viz"
+            }
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentHeadwear/visibilityLevel`.
+            internal var visibilityLevel: Components.Schemas.AddClosetPieceBodyGarmentHeadwear.VisibilityLevelPayload?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentHeadwear/productUrl`.
+            internal var productUrl: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentHeadwear/productId`.
+            internal var productId: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentHeadwear/gender`.
+            internal enum GenderPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case men = "men"
+                case women = "women"
+                case unisex = "unisex"
+                case kids = "kids"
+            }
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentHeadwear/gender`.
+            internal var gender: Components.Schemas.AddClosetPieceBodyGarmentHeadwear.GenderPayload?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentHeadwear/estTempLowC`.
+            internal var estTempLowC: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentHeadwear/estTempHighC`.
+            internal var estTempHighC: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentHeadwear/category`.
+            internal enum CategoryPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case headwear = "headwear"
+            }
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentHeadwear/category`.
+            internal var category: Components.Schemas.AddClosetPieceBodyGarmentHeadwear.CategoryPayload
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentHeadwear/type`.
+            internal enum _TypePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case cap = "cap"
+                case beanie = "beanie"
+                case headband = "headband"
+            }
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentHeadwear/type`.
+            internal var _type: Components.Schemas.AddClosetPieceBodyGarmentHeadwear._TypePayload?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentHeadwear/weight`.
+            internal enum WeightPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case light = "light"
+                case mid = "mid"
+                case heavy = "heavy"
+            }
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentHeadwear/weight`.
+            internal var weight: Components.Schemas.AddClosetPieceBodyGarmentHeadwear.WeightPayload?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentHeadwear/fabric`.
+            internal enum FabricPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case synthetic = "synthetic"
+                case merino = "merino"
+                case cotton = "cotton"
+                case blend = "blend"
+                case down = "down"
+            }
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentHeadwear/fabric`.
+            internal var fabric: Components.Schemas.AddClosetPieceBodyGarmentHeadwear.FabricPayload?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentHeadwear/windResistant`.
+            internal var windResistant: Swift.Bool?
+            /// Creates a new `AddClosetPieceBodyGarmentHeadwear`.
+            ///
+            /// - Parameters:
+            ///   - name:
+            ///   - brand:
+            ///   - size:
+            ///   - color:
+            ///   - colorName:
+            ///   - colorHex:
+            ///   - visibilityLevel:
+            ///   - productUrl:
+            ///   - productId:
+            ///   - gender:
+            ///   - estTempLowC:
+            ///   - estTempHighC:
+            ///   - category:
+            ///   - _type:
+            ///   - weight:
+            ///   - fabric:
+            ///   - windResistant:
+            internal init(
+                name: Swift.String,
+                brand: Swift.String? = nil,
+                size: Swift.String? = nil,
+                color: Swift.String? = nil,
+                colorName: Components.Schemas.AddClosetPieceBodyGarmentHeadwear.ColorNamePayload? = nil,
+                colorHex: Swift.String? = nil,
+                visibilityLevel: Components.Schemas.AddClosetPieceBodyGarmentHeadwear.VisibilityLevelPayload? = nil,
+                productUrl: Swift.String? = nil,
+                productId: Swift.String? = nil,
+                gender: Components.Schemas.AddClosetPieceBodyGarmentHeadwear.GenderPayload? = nil,
+                estTempLowC: Swift.Double? = nil,
+                estTempHighC: Swift.Double? = nil,
+                category: Components.Schemas.AddClosetPieceBodyGarmentHeadwear.CategoryPayload,
+                _type: Components.Schemas.AddClosetPieceBodyGarmentHeadwear._TypePayload? = nil,
+                weight: Components.Schemas.AddClosetPieceBodyGarmentHeadwear.WeightPayload? = nil,
+                fabric: Components.Schemas.AddClosetPieceBodyGarmentHeadwear.FabricPayload? = nil,
+                windResistant: Swift.Bool? = nil
+            ) {
+                self.name = name
+                self.brand = brand
+                self.size = size
+                self.color = color
+                self.colorName = colorName
+                self.colorHex = colorHex
+                self.visibilityLevel = visibilityLevel
+                self.productUrl = productUrl
+                self.productId = productId
+                self.gender = gender
+                self.estTempLowC = estTempLowC
+                self.estTempHighC = estTempHighC
+                self.category = category
+                self._type = _type
+                self.weight = weight
+                self.fabric = fabric
+                self.windResistant = windResistant
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case name
+                case brand
+                case size
+                case color
+                case colorName
+                case colorHex
+                case visibilityLevel
+                case productUrl
+                case productId
+                case gender
+                case estTempLowC
+                case estTempHighC
+                case category
+                case _type = "type"
+                case weight
+                case fabric
+                case windResistant
+            }
+            internal init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.name = try container.decode(
+                    Swift.String.self,
+                    forKey: .name
+                )
+                self.brand = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .brand
+                )
+                self.size = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .size
+                )
+                self.color = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .color
+                )
+                self.colorName = try container.decodeIfPresent(
+                    Components.Schemas.AddClosetPieceBodyGarmentHeadwear.ColorNamePayload.self,
+                    forKey: .colorName
+                )
+                self.colorHex = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .colorHex
+                )
+                self.visibilityLevel = try container.decodeIfPresent(
+                    Components.Schemas.AddClosetPieceBodyGarmentHeadwear.VisibilityLevelPayload.self,
+                    forKey: .visibilityLevel
+                )
+                self.productUrl = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .productUrl
+                )
+                self.productId = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .productId
+                )
+                self.gender = try container.decodeIfPresent(
+                    Components.Schemas.AddClosetPieceBodyGarmentHeadwear.GenderPayload.self,
+                    forKey: .gender
+                )
+                self.estTempLowC = try container.decodeIfPresent(
+                    Swift.Double.self,
+                    forKey: .estTempLowC
+                )
+                self.estTempHighC = try container.decodeIfPresent(
+                    Swift.Double.self,
+                    forKey: .estTempHighC
+                )
+                self.category = try container.decode(
+                    Components.Schemas.AddClosetPieceBodyGarmentHeadwear.CategoryPayload.self,
+                    forKey: .category
+                )
+                self._type = try container.decodeIfPresent(
+                    Components.Schemas.AddClosetPieceBodyGarmentHeadwear._TypePayload.self,
+                    forKey: ._type
+                )
+                self.weight = try container.decodeIfPresent(
+                    Components.Schemas.AddClosetPieceBodyGarmentHeadwear.WeightPayload.self,
+                    forKey: .weight
+                )
+                self.fabric = try container.decodeIfPresent(
+                    Components.Schemas.AddClosetPieceBodyGarmentHeadwear.FabricPayload.self,
+                    forKey: .fabric
+                )
+                self.windResistant = try container.decodeIfPresent(
+                    Swift.Bool.self,
+                    forKey: .windResistant
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "name",
+                    "brand",
+                    "size",
+                    "color",
+                    "colorName",
+                    "colorHex",
+                    "visibilityLevel",
+                    "productUrl",
+                    "productId",
+                    "gender",
+                    "estTempLowC",
+                    "estTempHighC",
+                    "category",
+                    "type",
+                    "weight",
+                    "fabric",
+                    "windResistant"
+                ])
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentNeckwear`.
+        internal struct AddClosetPieceBodyGarmentNeckwear: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentNeckwear/name`.
+            internal var name: Swift.String
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentNeckwear/brand`.
+            internal var brand: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentNeckwear/size`.
+            internal var size: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentNeckwear/color`.
+            internal var color: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentNeckwear/colorName`.
+            internal enum ColorNamePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case black = "black"
+                case white = "white"
+                case grey = "grey"
+                case navy = "navy"
+                case brown = "brown"
+                case beige = "beige"
+                case red = "red"
+                case orange = "orange"
+                case yellow = "yellow"
+                case green = "green"
+                case blue = "blue"
+                case purple = "purple"
+                case pink = "pink"
+            }
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentNeckwear/colorName`.
+            internal var colorName: Components.Schemas.AddClosetPieceBodyGarmentNeckwear.ColorNamePayload?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentNeckwear/colorHex`.
+            internal var colorHex: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentNeckwear/visibilityLevel`.
+            internal enum VisibilityLevelPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case plain = "plain"
+                case reflective = "reflective"
+                case hiViz = "hi_viz"
+            }
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentNeckwear/visibilityLevel`.
+            internal var visibilityLevel: Components.Schemas.AddClosetPieceBodyGarmentNeckwear.VisibilityLevelPayload?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentNeckwear/productUrl`.
+            internal var productUrl: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentNeckwear/productId`.
+            internal var productId: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentNeckwear/gender`.
+            internal enum GenderPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case men = "men"
+                case women = "women"
+                case unisex = "unisex"
+                case kids = "kids"
+            }
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentNeckwear/gender`.
+            internal var gender: Components.Schemas.AddClosetPieceBodyGarmentNeckwear.GenderPayload?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentNeckwear/estTempLowC`.
+            internal var estTempLowC: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentNeckwear/estTempHighC`.
+            internal var estTempHighC: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentNeckwear/category`.
+            internal enum CategoryPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case neckwear = "neckwear"
+            }
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentNeckwear/category`.
+            internal var category: Components.Schemas.AddClosetPieceBodyGarmentNeckwear.CategoryPayload
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentNeckwear/type`.
+            internal enum _TypePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case neckGaiter = "neckGaiter"
+            }
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentNeckwear/type`.
+            internal var _type: Components.Schemas.AddClosetPieceBodyGarmentNeckwear._TypePayload?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentNeckwear/weight`.
+            internal enum WeightPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case light = "light"
+                case mid = "mid"
+                case heavy = "heavy"
+            }
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentNeckwear/weight`.
+            internal var weight: Components.Schemas.AddClosetPieceBodyGarmentNeckwear.WeightPayload?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentNeckwear/fabric`.
+            internal enum FabricPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case synthetic = "synthetic"
+                case merino = "merino"
+                case cotton = "cotton"
+                case blend = "blend"
+                case down = "down"
+            }
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentNeckwear/fabric`.
+            internal var fabric: Components.Schemas.AddClosetPieceBodyGarmentNeckwear.FabricPayload?
+            /// Creates a new `AddClosetPieceBodyGarmentNeckwear`.
+            ///
+            /// - Parameters:
+            ///   - name:
+            ///   - brand:
+            ///   - size:
+            ///   - color:
+            ///   - colorName:
+            ///   - colorHex:
+            ///   - visibilityLevel:
+            ///   - productUrl:
+            ///   - productId:
+            ///   - gender:
+            ///   - estTempLowC:
+            ///   - estTempHighC:
+            ///   - category:
+            ///   - _type:
+            ///   - weight:
+            ///   - fabric:
+            internal init(
+                name: Swift.String,
+                brand: Swift.String? = nil,
+                size: Swift.String? = nil,
+                color: Swift.String? = nil,
+                colorName: Components.Schemas.AddClosetPieceBodyGarmentNeckwear.ColorNamePayload? = nil,
+                colorHex: Swift.String? = nil,
+                visibilityLevel: Components.Schemas.AddClosetPieceBodyGarmentNeckwear.VisibilityLevelPayload? = nil,
+                productUrl: Swift.String? = nil,
+                productId: Swift.String? = nil,
+                gender: Components.Schemas.AddClosetPieceBodyGarmentNeckwear.GenderPayload? = nil,
+                estTempLowC: Swift.Double? = nil,
+                estTempHighC: Swift.Double? = nil,
+                category: Components.Schemas.AddClosetPieceBodyGarmentNeckwear.CategoryPayload,
+                _type: Components.Schemas.AddClosetPieceBodyGarmentNeckwear._TypePayload? = nil,
+                weight: Components.Schemas.AddClosetPieceBodyGarmentNeckwear.WeightPayload? = nil,
+                fabric: Components.Schemas.AddClosetPieceBodyGarmentNeckwear.FabricPayload? = nil
+            ) {
+                self.name = name
+                self.brand = brand
+                self.size = size
+                self.color = color
+                self.colorName = colorName
+                self.colorHex = colorHex
+                self.visibilityLevel = visibilityLevel
+                self.productUrl = productUrl
+                self.productId = productId
+                self.gender = gender
+                self.estTempLowC = estTempLowC
+                self.estTempHighC = estTempHighC
+                self.category = category
+                self._type = _type
+                self.weight = weight
+                self.fabric = fabric
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case name
+                case brand
+                case size
+                case color
+                case colorName
+                case colorHex
+                case visibilityLevel
+                case productUrl
+                case productId
+                case gender
+                case estTempLowC
+                case estTempHighC
+                case category
+                case _type = "type"
+                case weight
+                case fabric
+            }
+            internal init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.name = try container.decode(
+                    Swift.String.self,
+                    forKey: .name
+                )
+                self.brand = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .brand
+                )
+                self.size = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .size
+                )
+                self.color = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .color
+                )
+                self.colorName = try container.decodeIfPresent(
+                    Components.Schemas.AddClosetPieceBodyGarmentNeckwear.ColorNamePayload.self,
+                    forKey: .colorName
+                )
+                self.colorHex = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .colorHex
+                )
+                self.visibilityLevel = try container.decodeIfPresent(
+                    Components.Schemas.AddClosetPieceBodyGarmentNeckwear.VisibilityLevelPayload.self,
+                    forKey: .visibilityLevel
+                )
+                self.productUrl = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .productUrl
+                )
+                self.productId = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .productId
+                )
+                self.gender = try container.decodeIfPresent(
+                    Components.Schemas.AddClosetPieceBodyGarmentNeckwear.GenderPayload.self,
+                    forKey: .gender
+                )
+                self.estTempLowC = try container.decodeIfPresent(
+                    Swift.Double.self,
+                    forKey: .estTempLowC
+                )
+                self.estTempHighC = try container.decodeIfPresent(
+                    Swift.Double.self,
+                    forKey: .estTempHighC
+                )
+                self.category = try container.decode(
+                    Components.Schemas.AddClosetPieceBodyGarmentNeckwear.CategoryPayload.self,
+                    forKey: .category
+                )
+                self._type = try container.decodeIfPresent(
+                    Components.Schemas.AddClosetPieceBodyGarmentNeckwear._TypePayload.self,
+                    forKey: ._type
+                )
+                self.weight = try container.decodeIfPresent(
+                    Components.Schemas.AddClosetPieceBodyGarmentNeckwear.WeightPayload.self,
+                    forKey: .weight
+                )
+                self.fabric = try container.decodeIfPresent(
+                    Components.Schemas.AddClosetPieceBodyGarmentNeckwear.FabricPayload.self,
+                    forKey: .fabric
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "name",
+                    "brand",
+                    "size",
+                    "color",
+                    "colorName",
+                    "colorHex",
+                    "visibilityLevel",
+                    "productUrl",
+                    "productId",
+                    "gender",
+                    "estTempLowC",
+                    "estTempHighC",
+                    "category",
+                    "type",
+                    "weight",
+                    "fabric"
+                ])
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentGloves`.
+        internal struct AddClosetPieceBodyGarmentGloves: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentGloves/name`.
+            internal var name: Swift.String
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentGloves/brand`.
+            internal var brand: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentGloves/size`.
+            internal var size: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentGloves/color`.
+            internal var color: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentGloves/colorName`.
+            internal enum ColorNamePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case black = "black"
+                case white = "white"
+                case grey = "grey"
+                case navy = "navy"
+                case brown = "brown"
+                case beige = "beige"
+                case red = "red"
+                case orange = "orange"
+                case yellow = "yellow"
+                case green = "green"
+                case blue = "blue"
+                case purple = "purple"
+                case pink = "pink"
+            }
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentGloves/colorName`.
+            internal var colorName: Components.Schemas.AddClosetPieceBodyGarmentGloves.ColorNamePayload?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentGloves/colorHex`.
+            internal var colorHex: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentGloves/visibilityLevel`.
+            internal enum VisibilityLevelPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case plain = "plain"
+                case reflective = "reflective"
+                case hiViz = "hi_viz"
+            }
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentGloves/visibilityLevel`.
+            internal var visibilityLevel: Components.Schemas.AddClosetPieceBodyGarmentGloves.VisibilityLevelPayload?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentGloves/productUrl`.
+            internal var productUrl: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentGloves/productId`.
+            internal var productId: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentGloves/gender`.
+            internal enum GenderPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case men = "men"
+                case women = "women"
+                case unisex = "unisex"
+                case kids = "kids"
+            }
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentGloves/gender`.
+            internal var gender: Components.Schemas.AddClosetPieceBodyGarmentGloves.GenderPayload?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentGloves/estTempLowC`.
+            internal var estTempLowC: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentGloves/estTempHighC`.
+            internal var estTempHighC: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentGloves/category`.
+            internal enum CategoryPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case gloves = "gloves"
+            }
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentGloves/category`.
+            internal var category: Components.Schemas.AddClosetPieceBodyGarmentGloves.CategoryPayload
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentGloves/type`.
+            internal enum _TypePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case gloves = "gloves"
+            }
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentGloves/type`.
+            internal var _type: Components.Schemas.AddClosetPieceBodyGarmentGloves._TypePayload?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentGloves/weight`.
+            internal enum WeightPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case light = "light"
+                case mid = "mid"
+                case heavy = "heavy"
+            }
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentGloves/weight`.
+            internal var weight: Components.Schemas.AddClosetPieceBodyGarmentGloves.WeightPayload?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentGloves/windResistant`.
+            internal var windResistant: Swift.Bool?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentGloves/waterResistant`.
+            internal var waterResistant: Swift.Bool?
+            /// Creates a new `AddClosetPieceBodyGarmentGloves`.
+            ///
+            /// - Parameters:
+            ///   - name:
+            ///   - brand:
+            ///   - size:
+            ///   - color:
+            ///   - colorName:
+            ///   - colorHex:
+            ///   - visibilityLevel:
+            ///   - productUrl:
+            ///   - productId:
+            ///   - gender:
+            ///   - estTempLowC:
+            ///   - estTempHighC:
+            ///   - category:
+            ///   - _type:
+            ///   - weight:
+            ///   - windResistant:
+            ///   - waterResistant:
+            internal init(
+                name: Swift.String,
+                brand: Swift.String? = nil,
+                size: Swift.String? = nil,
+                color: Swift.String? = nil,
+                colorName: Components.Schemas.AddClosetPieceBodyGarmentGloves.ColorNamePayload? = nil,
+                colorHex: Swift.String? = nil,
+                visibilityLevel: Components.Schemas.AddClosetPieceBodyGarmentGloves.VisibilityLevelPayload? = nil,
+                productUrl: Swift.String? = nil,
+                productId: Swift.String? = nil,
+                gender: Components.Schemas.AddClosetPieceBodyGarmentGloves.GenderPayload? = nil,
+                estTempLowC: Swift.Double? = nil,
+                estTempHighC: Swift.Double? = nil,
+                category: Components.Schemas.AddClosetPieceBodyGarmentGloves.CategoryPayload,
+                _type: Components.Schemas.AddClosetPieceBodyGarmentGloves._TypePayload? = nil,
+                weight: Components.Schemas.AddClosetPieceBodyGarmentGloves.WeightPayload? = nil,
+                windResistant: Swift.Bool? = nil,
+                waterResistant: Swift.Bool? = nil
+            ) {
+                self.name = name
+                self.brand = brand
+                self.size = size
+                self.color = color
+                self.colorName = colorName
+                self.colorHex = colorHex
+                self.visibilityLevel = visibilityLevel
+                self.productUrl = productUrl
+                self.productId = productId
+                self.gender = gender
+                self.estTempLowC = estTempLowC
+                self.estTempHighC = estTempHighC
+                self.category = category
+                self._type = _type
+                self.weight = weight
+                self.windResistant = windResistant
+                self.waterResistant = waterResistant
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case name
+                case brand
+                case size
+                case color
+                case colorName
+                case colorHex
+                case visibilityLevel
+                case productUrl
+                case productId
+                case gender
+                case estTempLowC
+                case estTempHighC
+                case category
+                case _type = "type"
+                case weight
+                case windResistant
+                case waterResistant
+            }
+            internal init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.name = try container.decode(
+                    Swift.String.self,
+                    forKey: .name
+                )
+                self.brand = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .brand
+                )
+                self.size = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .size
+                )
+                self.color = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .color
+                )
+                self.colorName = try container.decodeIfPresent(
+                    Components.Schemas.AddClosetPieceBodyGarmentGloves.ColorNamePayload.self,
+                    forKey: .colorName
+                )
+                self.colorHex = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .colorHex
+                )
+                self.visibilityLevel = try container.decodeIfPresent(
+                    Components.Schemas.AddClosetPieceBodyGarmentGloves.VisibilityLevelPayload.self,
+                    forKey: .visibilityLevel
+                )
+                self.productUrl = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .productUrl
+                )
+                self.productId = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .productId
+                )
+                self.gender = try container.decodeIfPresent(
+                    Components.Schemas.AddClosetPieceBodyGarmentGloves.GenderPayload.self,
+                    forKey: .gender
+                )
+                self.estTempLowC = try container.decodeIfPresent(
+                    Swift.Double.self,
+                    forKey: .estTempLowC
+                )
+                self.estTempHighC = try container.decodeIfPresent(
+                    Swift.Double.self,
+                    forKey: .estTempHighC
+                )
+                self.category = try container.decode(
+                    Components.Schemas.AddClosetPieceBodyGarmentGloves.CategoryPayload.self,
+                    forKey: .category
+                )
+                self._type = try container.decodeIfPresent(
+                    Components.Schemas.AddClosetPieceBodyGarmentGloves._TypePayload.self,
+                    forKey: ._type
+                )
+                self.weight = try container.decodeIfPresent(
+                    Components.Schemas.AddClosetPieceBodyGarmentGloves.WeightPayload.self,
+                    forKey: .weight
+                )
+                self.windResistant = try container.decodeIfPresent(
+                    Swift.Bool.self,
+                    forKey: .windResistant
+                )
+                self.waterResistant = try container.decodeIfPresent(
+                    Swift.Bool.self,
+                    forKey: .waterResistant
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "name",
+                    "brand",
+                    "size",
+                    "color",
+                    "colorName",
+                    "colorHex",
+                    "visibilityLevel",
+                    "productUrl",
+                    "productId",
+                    "gender",
+                    "estTempLowC",
+                    "estTempHighC",
+                    "category",
+                    "type",
+                    "weight",
+                    "windResistant",
+                    "waterResistant"
+                ])
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentSocks`.
+        internal struct AddClosetPieceBodyGarmentSocks: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentSocks/name`.
+            internal var name: Swift.String
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentSocks/brand`.
+            internal var brand: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentSocks/size`.
+            internal var size: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentSocks/color`.
+            internal var color: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentSocks/colorName`.
+            internal enum ColorNamePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case black = "black"
+                case white = "white"
+                case grey = "grey"
+                case navy = "navy"
+                case brown = "brown"
+                case beige = "beige"
+                case red = "red"
+                case orange = "orange"
+                case yellow = "yellow"
+                case green = "green"
+                case blue = "blue"
+                case purple = "purple"
+                case pink = "pink"
+            }
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentSocks/colorName`.
+            internal var colorName: Components.Schemas.AddClosetPieceBodyGarmentSocks.ColorNamePayload?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentSocks/colorHex`.
+            internal var colorHex: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentSocks/visibilityLevel`.
+            internal enum VisibilityLevelPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case plain = "plain"
+                case reflective = "reflective"
+                case hiViz = "hi_viz"
+            }
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentSocks/visibilityLevel`.
+            internal var visibilityLevel: Components.Schemas.AddClosetPieceBodyGarmentSocks.VisibilityLevelPayload?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentSocks/productUrl`.
+            internal var productUrl: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentSocks/productId`.
+            internal var productId: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentSocks/gender`.
+            internal enum GenderPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case men = "men"
+                case women = "women"
+                case unisex = "unisex"
+                case kids = "kids"
+            }
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentSocks/gender`.
+            internal var gender: Components.Schemas.AddClosetPieceBodyGarmentSocks.GenderPayload?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentSocks/estTempLowC`.
+            internal var estTempLowC: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentSocks/estTempHighC`.
+            internal var estTempHighC: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentSocks/category`.
+            internal enum CategoryPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case socks = "socks"
+            }
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentSocks/category`.
+            internal var category: Components.Schemas.AddClosetPieceBodyGarmentSocks.CategoryPayload
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentSocks/type`.
+            internal enum _TypePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case socks = "socks"
+            }
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentSocks/type`.
+            internal var _type: Components.Schemas.AddClosetPieceBodyGarmentSocks._TypePayload?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentSocks/weight`.
+            internal enum WeightPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case light = "light"
+                case mid = "mid"
+                case heavy = "heavy"
+            }
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentSocks/weight`.
+            internal var weight: Components.Schemas.AddClosetPieceBodyGarmentSocks.WeightPayload?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentSocks/fabric`.
+            internal enum FabricPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case synthetic = "synthetic"
+                case merino = "merino"
+                case cotton = "cotton"
+                case blend = "blend"
+                case down = "down"
+            }
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentSocks/fabric`.
+            internal var fabric: Components.Schemas.AddClosetPieceBodyGarmentSocks.FabricPayload?
+            /// Creates a new `AddClosetPieceBodyGarmentSocks`.
+            ///
+            /// - Parameters:
+            ///   - name:
+            ///   - brand:
+            ///   - size:
+            ///   - color:
+            ///   - colorName:
+            ///   - colorHex:
+            ///   - visibilityLevel:
+            ///   - productUrl:
+            ///   - productId:
+            ///   - gender:
+            ///   - estTempLowC:
+            ///   - estTempHighC:
+            ///   - category:
+            ///   - _type:
+            ///   - weight:
+            ///   - fabric:
+            internal init(
+                name: Swift.String,
+                brand: Swift.String? = nil,
+                size: Swift.String? = nil,
+                color: Swift.String? = nil,
+                colorName: Components.Schemas.AddClosetPieceBodyGarmentSocks.ColorNamePayload? = nil,
+                colorHex: Swift.String? = nil,
+                visibilityLevel: Components.Schemas.AddClosetPieceBodyGarmentSocks.VisibilityLevelPayload? = nil,
+                productUrl: Swift.String? = nil,
+                productId: Swift.String? = nil,
+                gender: Components.Schemas.AddClosetPieceBodyGarmentSocks.GenderPayload? = nil,
+                estTempLowC: Swift.Double? = nil,
+                estTempHighC: Swift.Double? = nil,
+                category: Components.Schemas.AddClosetPieceBodyGarmentSocks.CategoryPayload,
+                _type: Components.Schemas.AddClosetPieceBodyGarmentSocks._TypePayload? = nil,
+                weight: Components.Schemas.AddClosetPieceBodyGarmentSocks.WeightPayload? = nil,
+                fabric: Components.Schemas.AddClosetPieceBodyGarmentSocks.FabricPayload? = nil
+            ) {
+                self.name = name
+                self.brand = brand
+                self.size = size
+                self.color = color
+                self.colorName = colorName
+                self.colorHex = colorHex
+                self.visibilityLevel = visibilityLevel
+                self.productUrl = productUrl
+                self.productId = productId
+                self.gender = gender
+                self.estTempLowC = estTempLowC
+                self.estTempHighC = estTempHighC
+                self.category = category
+                self._type = _type
+                self.weight = weight
+                self.fabric = fabric
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case name
+                case brand
+                case size
+                case color
+                case colorName
+                case colorHex
+                case visibilityLevel
+                case productUrl
+                case productId
+                case gender
+                case estTempLowC
+                case estTempHighC
+                case category
+                case _type = "type"
+                case weight
+                case fabric
+            }
+            internal init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.name = try container.decode(
+                    Swift.String.self,
+                    forKey: .name
+                )
+                self.brand = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .brand
+                )
+                self.size = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .size
+                )
+                self.color = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .color
+                )
+                self.colorName = try container.decodeIfPresent(
+                    Components.Schemas.AddClosetPieceBodyGarmentSocks.ColorNamePayload.self,
+                    forKey: .colorName
+                )
+                self.colorHex = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .colorHex
+                )
+                self.visibilityLevel = try container.decodeIfPresent(
+                    Components.Schemas.AddClosetPieceBodyGarmentSocks.VisibilityLevelPayload.self,
+                    forKey: .visibilityLevel
+                )
+                self.productUrl = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .productUrl
+                )
+                self.productId = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .productId
+                )
+                self.gender = try container.decodeIfPresent(
+                    Components.Schemas.AddClosetPieceBodyGarmentSocks.GenderPayload.self,
+                    forKey: .gender
+                )
+                self.estTempLowC = try container.decodeIfPresent(
+                    Swift.Double.self,
+                    forKey: .estTempLowC
+                )
+                self.estTempHighC = try container.decodeIfPresent(
+                    Swift.Double.self,
+                    forKey: .estTempHighC
+                )
+                self.category = try container.decode(
+                    Components.Schemas.AddClosetPieceBodyGarmentSocks.CategoryPayload.self,
+                    forKey: .category
+                )
+                self._type = try container.decodeIfPresent(
+                    Components.Schemas.AddClosetPieceBodyGarmentSocks._TypePayload.self,
+                    forKey: ._type
+                )
+                self.weight = try container.decodeIfPresent(
+                    Components.Schemas.AddClosetPieceBodyGarmentSocks.WeightPayload.self,
+                    forKey: .weight
+                )
+                self.fabric = try container.decodeIfPresent(
+                    Components.Schemas.AddClosetPieceBodyGarmentSocks.FabricPayload.self,
+                    forKey: .fabric
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "name",
+                    "brand",
+                    "size",
+                    "color",
+                    "colorName",
+                    "colorHex",
+                    "visibilityLevel",
+                    "productUrl",
+                    "productId",
+                    "gender",
+                    "estTempLowC",
+                    "estTempHighC",
+                    "category",
+                    "type",
+                    "weight",
+                    "fabric"
+                ])
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentShoes`.
+        internal struct AddClosetPieceBodyGarmentShoes: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentShoes/name`.
+            internal var name: Swift.String
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentShoes/brand`.
+            internal var brand: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentShoes/size`.
+            internal var size: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentShoes/color`.
+            internal var color: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentShoes/colorName`.
+            internal enum ColorNamePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case black = "black"
+                case white = "white"
+                case grey = "grey"
+                case navy = "navy"
+                case brown = "brown"
+                case beige = "beige"
+                case red = "red"
+                case orange = "orange"
+                case yellow = "yellow"
+                case green = "green"
+                case blue = "blue"
+                case purple = "purple"
+                case pink = "pink"
+            }
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentShoes/colorName`.
+            internal var colorName: Components.Schemas.AddClosetPieceBodyGarmentShoes.ColorNamePayload?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentShoes/colorHex`.
+            internal var colorHex: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentShoes/visibilityLevel`.
+            internal enum VisibilityLevelPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case plain = "plain"
+                case reflective = "reflective"
+                case hiViz = "hi_viz"
+            }
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentShoes/visibilityLevel`.
+            internal var visibilityLevel: Components.Schemas.AddClosetPieceBodyGarmentShoes.VisibilityLevelPayload?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentShoes/productUrl`.
+            internal var productUrl: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentShoes/productId`.
+            internal var productId: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentShoes/gender`.
+            internal enum GenderPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case men = "men"
+                case women = "women"
+                case unisex = "unisex"
+                case kids = "kids"
+            }
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentShoes/gender`.
+            internal var gender: Components.Schemas.AddClosetPieceBodyGarmentShoes.GenderPayload?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentShoes/estTempLowC`.
+            internal var estTempLowC: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentShoes/estTempHighC`.
+            internal var estTempHighC: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentShoes/category`.
+            internal enum CategoryPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case shoes = "shoes"
+            }
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentShoes/category`.
+            internal var category: Components.Schemas.AddClosetPieceBodyGarmentShoes.CategoryPayload
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentShoes/type`.
+            internal enum _TypePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case shoes = "shoes"
+            }
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentShoes/type`.
+            internal var _type: Components.Schemas.AddClosetPieceBodyGarmentShoes._TypePayload?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentShoes/waterResistant`.
+            internal var waterResistant: Swift.Bool?
+            /// Creates a new `AddClosetPieceBodyGarmentShoes`.
+            ///
+            /// - Parameters:
+            ///   - name:
+            ///   - brand:
+            ///   - size:
+            ///   - color:
+            ///   - colorName:
+            ///   - colorHex:
+            ///   - visibilityLevel:
+            ///   - productUrl:
+            ///   - productId:
+            ///   - gender:
+            ///   - estTempLowC:
+            ///   - estTempHighC:
+            ///   - category:
+            ///   - _type:
+            ///   - waterResistant:
+            internal init(
+                name: Swift.String,
+                brand: Swift.String? = nil,
+                size: Swift.String? = nil,
+                color: Swift.String? = nil,
+                colorName: Components.Schemas.AddClosetPieceBodyGarmentShoes.ColorNamePayload? = nil,
+                colorHex: Swift.String? = nil,
+                visibilityLevel: Components.Schemas.AddClosetPieceBodyGarmentShoes.VisibilityLevelPayload? = nil,
+                productUrl: Swift.String? = nil,
+                productId: Swift.String? = nil,
+                gender: Components.Schemas.AddClosetPieceBodyGarmentShoes.GenderPayload? = nil,
+                estTempLowC: Swift.Double? = nil,
+                estTempHighC: Swift.Double? = nil,
+                category: Components.Schemas.AddClosetPieceBodyGarmentShoes.CategoryPayload,
+                _type: Components.Schemas.AddClosetPieceBodyGarmentShoes._TypePayload? = nil,
+                waterResistant: Swift.Bool? = nil
+            ) {
+                self.name = name
+                self.brand = brand
+                self.size = size
+                self.color = color
+                self.colorName = colorName
+                self.colorHex = colorHex
+                self.visibilityLevel = visibilityLevel
+                self.productUrl = productUrl
+                self.productId = productId
+                self.gender = gender
+                self.estTempLowC = estTempLowC
+                self.estTempHighC = estTempHighC
+                self.category = category
+                self._type = _type
+                self.waterResistant = waterResistant
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case name
+                case brand
+                case size
+                case color
+                case colorName
+                case colorHex
+                case visibilityLevel
+                case productUrl
+                case productId
+                case gender
+                case estTempLowC
+                case estTempHighC
+                case category
+                case _type = "type"
+                case waterResistant
+            }
+            internal init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.name = try container.decode(
+                    Swift.String.self,
+                    forKey: .name
+                )
+                self.brand = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .brand
+                )
+                self.size = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .size
+                )
+                self.color = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .color
+                )
+                self.colorName = try container.decodeIfPresent(
+                    Components.Schemas.AddClosetPieceBodyGarmentShoes.ColorNamePayload.self,
+                    forKey: .colorName
+                )
+                self.colorHex = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .colorHex
+                )
+                self.visibilityLevel = try container.decodeIfPresent(
+                    Components.Schemas.AddClosetPieceBodyGarmentShoes.VisibilityLevelPayload.self,
+                    forKey: .visibilityLevel
+                )
+                self.productUrl = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .productUrl
+                )
+                self.productId = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .productId
+                )
+                self.gender = try container.decodeIfPresent(
+                    Components.Schemas.AddClosetPieceBodyGarmentShoes.GenderPayload.self,
+                    forKey: .gender
+                )
+                self.estTempLowC = try container.decodeIfPresent(
+                    Swift.Double.self,
+                    forKey: .estTempLowC
+                )
+                self.estTempHighC = try container.decodeIfPresent(
+                    Swift.Double.self,
+                    forKey: .estTempHighC
+                )
+                self.category = try container.decode(
+                    Components.Schemas.AddClosetPieceBodyGarmentShoes.CategoryPayload.self,
+                    forKey: .category
+                )
+                self._type = try container.decodeIfPresent(
+                    Components.Schemas.AddClosetPieceBodyGarmentShoes._TypePayload.self,
+                    forKey: ._type
+                )
+                self.waterResistant = try container.decodeIfPresent(
+                    Swift.Bool.self,
+                    forKey: .waterResistant
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "name",
+                    "brand",
+                    "size",
+                    "color",
+                    "colorName",
+                    "colorHex",
+                    "visibilityLevel",
+                    "productUrl",
+                    "productId",
+                    "gender",
+                    "estTempLowC",
+                    "estTempHighC",
+                    "category",
+                    "type",
+                    "waterResistant"
+                ])
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentAccessory`.
+        internal struct AddClosetPieceBodyGarmentAccessory: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentAccessory/name`.
+            internal var name: Swift.String
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentAccessory/brand`.
+            internal var brand: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentAccessory/size`.
+            internal var size: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentAccessory/color`.
+            internal var color: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentAccessory/colorName`.
+            internal enum ColorNamePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case black = "black"
+                case white = "white"
+                case grey = "grey"
+                case navy = "navy"
+                case brown = "brown"
+                case beige = "beige"
+                case red = "red"
+                case orange = "orange"
+                case yellow = "yellow"
+                case green = "green"
+                case blue = "blue"
+                case purple = "purple"
+                case pink = "pink"
+            }
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentAccessory/colorName`.
+            internal var colorName: Components.Schemas.AddClosetPieceBodyGarmentAccessory.ColorNamePayload?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentAccessory/colorHex`.
+            internal var colorHex: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentAccessory/visibilityLevel`.
+            internal enum VisibilityLevelPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case plain = "plain"
+                case reflective = "reflective"
+                case hiViz = "hi_viz"
+            }
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentAccessory/visibilityLevel`.
+            internal var visibilityLevel: Components.Schemas.AddClosetPieceBodyGarmentAccessory.VisibilityLevelPayload?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentAccessory/productUrl`.
+            internal var productUrl: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentAccessory/productId`.
+            internal var productId: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentAccessory/gender`.
+            internal enum GenderPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case men = "men"
+                case women = "women"
+                case unisex = "unisex"
+                case kids = "kids"
+            }
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentAccessory/gender`.
+            internal var gender: Components.Schemas.AddClosetPieceBodyGarmentAccessory.GenderPayload?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentAccessory/estTempLowC`.
+            internal var estTempLowC: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentAccessory/estTempHighC`.
+            internal var estTempHighC: Swift.Double?
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentAccessory/category`.
+            internal enum CategoryPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case accessory = "accessory"
+            }
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentAccessory/category`.
+            internal var category: Components.Schemas.AddClosetPieceBodyGarmentAccessory.CategoryPayload
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentAccessory/type`.
+            internal enum _TypePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case sunglasses = "sunglasses"
+                case armSleeves = "armSleeves"
+            }
+            /// - Remark: Generated from `#/components/schemas/AddClosetPieceBodyGarmentAccessory/type`.
+            internal var _type: Components.Schemas.AddClosetPieceBodyGarmentAccessory._TypePayload?
+            /// Creates a new `AddClosetPieceBodyGarmentAccessory`.
+            ///
+            /// - Parameters:
+            ///   - name:
+            ///   - brand:
+            ///   - size:
+            ///   - color:
+            ///   - colorName:
+            ///   - colorHex:
+            ///   - visibilityLevel:
+            ///   - productUrl:
+            ///   - productId:
+            ///   - gender:
+            ///   - estTempLowC:
+            ///   - estTempHighC:
+            ///   - category:
+            ///   - _type:
+            internal init(
+                name: Swift.String,
+                brand: Swift.String? = nil,
+                size: Swift.String? = nil,
+                color: Swift.String? = nil,
+                colorName: Components.Schemas.AddClosetPieceBodyGarmentAccessory.ColorNamePayload? = nil,
+                colorHex: Swift.String? = nil,
+                visibilityLevel: Components.Schemas.AddClosetPieceBodyGarmentAccessory.VisibilityLevelPayload? = nil,
+                productUrl: Swift.String? = nil,
+                productId: Swift.String? = nil,
+                gender: Components.Schemas.AddClosetPieceBodyGarmentAccessory.GenderPayload? = nil,
+                estTempLowC: Swift.Double? = nil,
+                estTempHighC: Swift.Double? = nil,
+                category: Components.Schemas.AddClosetPieceBodyGarmentAccessory.CategoryPayload,
+                _type: Components.Schemas.AddClosetPieceBodyGarmentAccessory._TypePayload? = nil
+            ) {
+                self.name = name
+                self.brand = brand
+                self.size = size
+                self.color = color
+                self.colorName = colorName
+                self.colorHex = colorHex
+                self.visibilityLevel = visibilityLevel
+                self.productUrl = productUrl
+                self.productId = productId
+                self.gender = gender
+                self.estTempLowC = estTempLowC
+                self.estTempHighC = estTempHighC
+                self.category = category
+                self._type = _type
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case name
+                case brand
+                case size
+                case color
+                case colorName
+                case colorHex
+                case visibilityLevel
+                case productUrl
+                case productId
+                case gender
+                case estTempLowC
+                case estTempHighC
+                case category
+                case _type = "type"
+            }
+            internal init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.name = try container.decode(
+                    Swift.String.self,
+                    forKey: .name
+                )
+                self.brand = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .brand
+                )
+                self.size = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .size
+                )
+                self.color = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .color
+                )
+                self.colorName = try container.decodeIfPresent(
+                    Components.Schemas.AddClosetPieceBodyGarmentAccessory.ColorNamePayload.self,
+                    forKey: .colorName
+                )
+                self.colorHex = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .colorHex
+                )
+                self.visibilityLevel = try container.decodeIfPresent(
+                    Components.Schemas.AddClosetPieceBodyGarmentAccessory.VisibilityLevelPayload.self,
+                    forKey: .visibilityLevel
+                )
+                self.productUrl = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .productUrl
+                )
+                self.productId = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .productId
+                )
+                self.gender = try container.decodeIfPresent(
+                    Components.Schemas.AddClosetPieceBodyGarmentAccessory.GenderPayload.self,
+                    forKey: .gender
+                )
+                self.estTempLowC = try container.decodeIfPresent(
+                    Swift.Double.self,
+                    forKey: .estTempLowC
+                )
+                self.estTempHighC = try container.decodeIfPresent(
+                    Swift.Double.self,
+                    forKey: .estTempHighC
+                )
+                self.category = try container.decode(
+                    Components.Schemas.AddClosetPieceBodyGarmentAccessory.CategoryPayload.self,
+                    forKey: .category
+                )
+                self._type = try container.decodeIfPresent(
+                    Components.Schemas.AddClosetPieceBodyGarmentAccessory._TypePayload.self,
+                    forKey: ._type
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "name",
+                    "brand",
+                    "size",
+                    "color",
+                    "colorName",
+                    "colorHex",
+                    "visibilityLevel",
+                    "productUrl",
+                    "productId",
+                    "gender",
+                    "estTempLowC",
+                    "estTempHighC",
+                    "category",
+                    "type"
+                ])
+            }
+        }
         /// - Remark: Generated from `#/components/schemas/ClosetPieceBands`.
         internal struct ClosetPieceBands: Codable, Hashable, Sendable {
             /// - Remark: Generated from `#/components/schemas/ClosetPieceBands/data`.

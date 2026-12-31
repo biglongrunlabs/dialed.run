@@ -31,6 +31,8 @@ statement's own `WHERE`, so the batch is right whichever way the race goes.
    the same batch stay as they are: the copy is read from the run as it is
    now, and the cron clears a pending run's half before re-attaching it
    (`retryPendingWeather`), so nothing wrong outlives the next pass.
+   Changed by #2489: the cron never clears a run a second attach settled, so
+   the copy is now held to the same start and length as the status.
 4. **#1089, `runs/consumer.ts` (reminder pairing).** The claim on the event is
    an `INSERT … SELECT` that lands only when the run is paired at this
    event's time, after `pairRunWith` in the batch. When it did not land,

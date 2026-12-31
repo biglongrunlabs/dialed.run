@@ -7,13 +7,19 @@ import {
   dependabotWhere,
   draftFor,
   formatReport,
+  listPath,
   parseCodeScanningAlerts,
   parseDependabotAlerts,
   parseDraftsPage,
+  parseKev,
+  parseSecretAlerts,
   planRun,
+  reposToRead,
   semverRange,
   triageCodeScanning,
   triageDependabot,
+  triageSecret,
+  whyMissing,
   windowDays,
   zoneOf,
 } from "../../scripts/alerts/core";
@@ -21,6 +27,9 @@ import type {
   CodeScanningAlert,
   DependabotAlert,
   Draft,
+  Exploited,
+  Kev,
+  Mode,
   Triage,
 } from "../../scripts/alerts/core";
 import {
@@ -183,6 +192,8 @@ function dependabot(
     range?: string;
     patched?: string | null;
     createdAt?: string;
+    cve?: string | null;
+    epss?: { percentage: number } | null;
   } = {},
 ): DependabotAlert {
   const patched = overrides.patched === undefined ? "1.4.1" : overrides.patched;
@@ -197,6 +208,9 @@ function dependabot(
     security_advisory: {
       severity: overrides.severity ?? "high",
       summary: "an invented advisory",
+      cve_id: overrides.cve === undefined ? "CVE-2000-9999" : overrides.cve,
+      epss:
+        overrides.epss === undefined ? { percentage: 0.015 } : overrides.epss,
     },
     security_vulnerability: {
       vulnerable_version_range: overrides.range ?? ">= 1.0.0, < 1.4.1",
@@ -204,6 +218,18 @@ function dependabot(
         patched === NOTHING ? NOTHING : { identifier: patched },
     },
   };
+}
+
+const KEV = parseKev({
+  vulnerabilities: [{ cveID: "CVE-2000-0001" }, { cveID: "CVE-2000-0002" }],
+});
+
+function triaged(repo: string, alert: DependabotAlert): Triage {
+  return triageDependabot(repo, alert, lock, KEV);
+}
+
+function exploitedIn(alert: DependabotAlert, kev: Kev | undefined) {
+  return triageDependabot("app", alert, lock, kev).exploited;
 }
 
 function codeScanning(
@@ -315,41 +341,36 @@ describe("why a Dependabot alert is open", () => {
 
 describe("triage", () => {
   it("keys, describes and exposes a Dependabot alert by its scope", () => {
-    const runtime = triageDependabot(
-      "app",
-      dependabot({ number: 9, scope: "runtime" }),
-      lock,
-    );
+    const runtime = triaged("app", dependabot({ number: 9, scope: "runtime" }));
     expect(runtime).toMatchObject({
       key: "app/dependabot/9",
+      tool: "dependabot",
       url: "https://example.test/dependabot/9",
       openedAt: "2026-11-01T12:00:00Z",
       severity: "high",
       what: "tiny-net (runtime): an invented advisory",
       exposed: true,
     });
-    expect(triageDependabot("app", dependabot(), lock).exposed).toBe(false);
-    expect(
-      triageDependabot("app", dependabot({ scope: NOTHING }), lock).what,
-    ).toBe("tiny-net (unknown scope): an invented advisory");
+    expect(triaged("app", dependabot()).exposed).toBe(false);
+    expect(triaged("app", dependabot({ scope: NOTHING })).what).toBe(
+      "tiny-net (unknown scope): an invented advisory",
+    );
   });
 
   it("groups alerts held by the same pins, whatever their fix", () => {
-    const first = triageDependabot("app", dependabot({ number: 1 }), lock);
-    const later = triageDependabot(
+    const first = triaged("app", dependabot({ number: 1 }));
+    const later = triaged(
       "app",
       dependabot({ number: 2, range: ">= 1.0.0, < 1.4.2", patched: "1.4.2" }),
-      lock,
     );
     expect(later.where).toContain("(fixed in 1.4.2)");
     expect(later.group).toBe(first.group);
-    const narrower = triageDependabot(
+    const narrower = triaged(
       "app",
       dependabot({ number: 3, range: ">= 1.4.0, < 1.4.1" }),
-      lock,
     );
     expect(narrower.group).not.toBe(first.group);
-    const otherRepo = triageDependabot("site", dependabot({ number: 1 }), lock);
+    const otherRepo = triaged("site", dependabot({ number: 1 }));
     expect(otherRepo.group).not.toBe(first.group);
   });
 
@@ -367,6 +388,7 @@ describe("triage", () => {
   it("keys, places and exposes a code-scanning alert by its zone", () => {
     expect(triageCodeScanning("app", codeScanning())).toEqual({
       key: "app/codeql/3",
+      tool: "codeql",
       group: "app/codeql/3",
       url: "https://example.test/codeql/3",
       openedAt: "2026-11-01T12:00:00Z",
@@ -374,6 +396,7 @@ describe("triage", () => {
       what: "js/invented-rule",
       where: "shipped: src/a/b.ts:12",
       exposed: true,
+      exploited: undefined,
     });
     expect(
       triageCodeScanning("app", codeScanning({ path: "scripts/x.ts" })).exposed,
@@ -393,15 +416,137 @@ describe("triage", () => {
   });
 });
 
+// What GitHub answers for one leaked secret, with the value and the links it
+// would hold if `hide_secret` were forgotten.
+const LEAK = {
+  number: 6,
+  created_at: "2026-11-07T12:00:00Z",
+  secret_type: "invented_token",
+  secret_type_display_name: "Invented Token",
+  secret: "not-a-real-value",
+  html_url: "https://example.test/secret/6",
+};
+
+describe("a leaked secret", () => {
+  const [alert] = parseSecretAlerts([[LEAK]]);
+  if (alert === undefined) throw new Error("no alert parsed");
+  const leaked = triageSecret("app", alert);
+
+  it("is named by its type, repo and number, and is urgent", () => {
+    expect(leaked).toMatchObject({
+      key: "app/secret/6",
+      severity: "critical",
+      what: "leaked secret: Invented Token",
+      openedAt: "2026-11-07T12:00:00Z",
+    });
+    expect(windowDays(leaked)).toBe(1);
+    expect(
+      triageSecret("app", { ...alert, secret_type_display_name: NOTHING }).what,
+    ).toBe("leaked secret: invented_token");
+  });
+
+  it("never carries the secret, or the link that shows it, into any output", () => {
+    const plan = runOver([leaked], [], NOW, "sla");
+    const written = JSON.stringify([plan, formatReport(plan, [])]);
+    expect(written).toContain("app/secret/6");
+    expect(written).not.toContain(LEAK.secret);
+    expect(written).not.toContain("https://");
+    expect(draftFor([leaked], NOW).title).toBe(
+      "FIX NOW: Alert app/secret/6: leaked secret",
+    );
+  });
+
+  it("is asked for without its value", () => {
+    const repo = { owner: "someone", name: "app" };
+    expect(listPath(repo, "secret")).toBe(
+      "repos/someone/app/secret-scanning/alerts?state=open&per_page=100&hide_secret=true",
+    );
+    expect(listPath(repo, "codeql")).toBe(
+      "repos/someone/app/code-scanning/alerts?state=open&per_page=100",
+    );
+  });
+
+  it("refuses an alert with no type", () => {
+    expect(() =>
+      parseSecretAlerts([[{ ...LEAK, secret_type: undefined }]]),
+    ).toThrow();
+  });
+});
+
+describe("the repositories to read", () => {
+  const app = { owner: "someone", name: "app" };
+
+  it("adds the extra ones, by a space or a comma, to those named", () => {
+    expect(reposToRead([app])).toEqual([app]);
+    expect(reposToRead([app], "")).toEqual([app]);
+    expect(reposToRead([app], " other/site.example, third/tool ")).toEqual([
+      app,
+      { owner: "other", name: "site.example" },
+      { owner: "third", name: "tool" },
+    ]);
+  });
+
+  it("refuses one without an owner, and one that reaches past a repository", () => {
+    expect(() => reposToRead([app], "site")).toThrow("owner/name");
+    expect(() => reposToRead([app], "other/site/actions")).toThrow(
+      "owner/name",
+    );
+    expect(() => reposToRead([app], "other/site?x=1")).toThrow("owner/name");
+  });
+
+  it("refuses two with one name, whose alerts would share keys", () => {
+    expect(() => reposToRead([app], "other/app")).toThrow("share a name");
+  });
+});
+
+describe("a list a repository does not have", () => {
+  it("is told from its own answer, and only for its own tool", () => {
+    const codeOff =
+      "gh: Code scanning is not enabled for this repository. Please enable code scanning in the repository settings. (HTTP 403)";
+    const secretsOff =
+      "gh: Secret scanning is disabled on this repository. (HTTP 404)";
+    expect(whyMissing("app", "codeql", codeOff)).toEqual({
+      kind: "off",
+      text: "app: code scanning",
+    });
+    expect(whyMissing("app", "secret", secretsOff)).toEqual({
+      kind: "off",
+      text: "app: secret scanning",
+    });
+    expect(
+      whyMissing("app", "codeql", "gh: no analysis found (HTTP 404)"),
+    ).toEqual({
+      kind: "unchecked",
+      text: "app: code scanning has never run",
+    });
+    expect(whyMissing("app", "secret", codeOff)).toBeUndefined();
+    expect(whyMissing("app", "codeql", secretsOff)).toBeUndefined();
+  });
+
+  it("is not what a real error says", () => {
+    for (const stderr of [
+      "",
+      "gh: Not Found (HTTP 404)",
+      "gh: Resource not accessible by personal access token (HTTP 403)",
+      "gh: Bad Gateway (HTTP 502)",
+    ]) {
+      expect(whyMissing("app", "codeql", stderr)).toBeUndefined();
+      expect(whyMissing("app", "secret", stderr)).toBeUndefined();
+    }
+  });
+});
+
 function triage(overrides: Partial<Triage> = {}): Triage {
   return {
     key: "app/dependabot/1",
+    tool: "dependabot",
     url: "https://example.test/1",
     openedAt: "2026-11-01T00:00:00Z",
     severity: "medium",
     what: "tiny-net (development): an invented advisory",
     where: "pinned: app-lib@2.1.0 wants 1.4.0 (fixed in 1.4.1)",
     exposed: false,
+    exploited: { kev: "not listed", epss: 0.015 },
     group: "g1",
     ...overrides,
   };
@@ -517,7 +662,7 @@ describe("a draft's text", () => {
       severity: "high",
       openedAt: "2026-11-10T00:00:00Z",
     });
-    const text = draftFor([triage(), urgent]);
+    const text = draftFor([triage(), urgent], NOW);
     expect(text.title).toBe(
       "Alert app/dependabot/1 and 1 more: tiny-net (development)",
     );
@@ -528,14 +673,14 @@ describe("a draft's text", () => {
       "Resolve by 2026-11-24.",
     ]);
     expect(text.body).toContain(
-      "- medium, opened 2026-11-01: tiny-net (development): an invented advisory\n  pinned: app-lib@2.1.0 wants 1.4.0 (fixed in 1.4.1)\n  https://example.test/1",
+      "- medium, opened 2026-11-01: tiny-net (development): an invented advisory\n  pinned: app-lib@2.1.0 wants 1.4.0 (fixed in 1.4.1)\n  EPSS 1.50%, KEV not listed\n  https://example.test/1",
     );
     expect(text.body).toContain("Disposition: the coordinator writes it here");
   });
 
   it("titles a single alert without a count", () => {
     expect(
-      draftFor([triage({ key: "app/codeql/3", what: "js/invented-rule" })])
+      draftFor([triage({ key: "app/codeql/3", what: "js/invented-rule" })], NOW)
         .title,
     ).toBe("Alert app/codeql/3: js/invented-rule");
   });
@@ -554,6 +699,18 @@ function draft(overrides: Partial<Draft> = {}): Draft {
 
 const NOW = new Date("2026-11-08T00:00:00Z");
 
+const ALL_READ = new Set(["app/dependabot", "app/codeql", "app/secret"]);
+
+function runOver(
+  triages: readonly Triage[],
+  drafts: readonly Draft[],
+  now: Date,
+  mode: Mode,
+  read: ReadonlySet<string> = ALL_READ,
+) {
+  return planRun(triages, drafts, now, mode, read);
+}
+
 describe("what a run writes", () => {
   const fresh = triage({
     key: "app/dependabot/5",
@@ -567,7 +724,7 @@ describe("what a run writes", () => {
   });
 
   it("writes nothing in list mode", () => {
-    const plan = planRun([fresh, weekOld], [], NOW, "list");
+    const plan = runOver([fresh, weekOld], [], NOW, "list");
     expect(plan.create).toEqual([]);
     expect(plan.mark).toEqual([]);
     expect(plan.rows.map((row) => row.state)).toEqual([
@@ -577,41 +734,70 @@ describe("what a run writes", () => {
   });
 
   it("drafts every untriaged alert at wave start, one draft per group", () => {
-    const plan = planRun([fresh, weekOld, sameGroup], [], NOW, "draft");
+    const plan = runOver([fresh, weekOld, sameGroup], [], NOW, "draft");
     expect(plan.create.map((text) => text.title)).toEqual([
       "Alert app/dependabot/5: tiny-net (development)",
       "Alert app/dependabot/1 and 1 more: tiny-net (development)",
     ]);
   });
 
-  it("drafts only alerts open a week in the weekly run", () => {
-    const plan = planRun([fresh, weekOld], [], NOW, "sla");
+  it("drafts an ordinary alert once it is a week old in the daily run", () => {
+    const plan = runOver([fresh, weekOld], [], NOW, "sla");
     expect(plan.create.map((text) => text.title)).toEqual([
       "Alert app/dependabot/1: tiny-net (development)",
     ]);
   });
 
+  it("drafts an urgent alert the first time the daily run sees it", () => {
+    const today = { openedAt: "2026-11-08T00:00:00Z", exposed: true };
+    const high = triage({ ...today, severity: "high" });
+    const leak = triage({
+      ...today,
+      key: "app/secret/6",
+      tool: "secret",
+      group: "app/secret/6",
+      what: "leaked secret: Invented Token",
+    });
+    const medium = triage({ ...today, key: "app/dependabot/8", group: "g8" });
+    const plan = runOver([high, leak, medium], [], NOW, "sla");
+    expect(plan.create.map((text) => text.title)).toEqual([
+      "Alert app/dependabot/1: tiny-net (development)",
+      "FIX NOW: Alert app/secret/6: leaked secret",
+    ]);
+    expect(runOver([high, leak], [], NOW, "list").create).toEqual([]);
+  });
+
+  it("writes nothing on a day with nothing new, however urgent the drafts", () => {
+    const high = triage({
+      openedAt: "2026-11-07T00:00:00Z",
+      exposed: true,
+      severity: "high",
+    });
+    const plan = runOver([high], [draft()], NOW, "sla");
+    expect([plan.create, plan.mark]).toEqual([[], []]);
+  });
+
   it("never drafts an alert a draft already names", () => {
-    const plan = planRun([weekOld, sameGroup], [draft()], NOW, "draft");
+    const plan = runOver([weekOld, sameGroup], [draft()], NOW, "draft");
     expect(plan.create.map((text) => text.title)).toEqual([
       "Alert app/dependabot/2: tiny-net (development)",
     ]);
     expect(plan.rows.map((row) => row.state)).toEqual(["triaged", "untriaged"]);
   });
 
-  it("marks a draft once its alert reaches its window, in the weekly run only", () => {
+  it("marks a draft once its alert reaches its window, in the daily run only", () => {
     const due = triage({ openedAt: "2026-10-09T00:00:00Z" });
     const almost = triage({ openedAt: "2026-10-10T00:00:00Z" });
-    expect(planRun([almost], [draft()], NOW, "sla").mark).toEqual([]);
-    expect(planRun([due], [draft()], NOW, "draft").mark).toEqual([]);
-    expect(planRun([due], [draft()], NOW, "sla").mark).toEqual([
+    expect(runOver([almost], [draft()], NOW, "sla").mark).toEqual([]);
+    expect(runOver([due], [draft()], NOW, "draft").mark).toEqual([]);
+    expect(runOver([due], [draft()], NOW, "sla").mark).toEqual([
       {
         id: "DI_1",
         title: "Alert app/dependabot/1: tiny-net",
         body: "alert-key: app/dependabot/1\n\npast-window: 2026-11-08",
       },
     ]);
-    expect(planRun([due], [draft()], NOW, "sla").rows[0]?.state).toBe(
+    expect(runOver([due], [draft()], NOW, "sla").rows[0]?.state).toBe(
       "past window",
     );
   });
@@ -619,7 +805,7 @@ describe("what a run writes", () => {
   it("marks a draft once, however many of its alerts are past", () => {
     const both = draft({ keys: ["app/dependabot/1", "app/dependabot/2"] });
     const old = { openedAt: "2026-09-01T00:00:00Z" };
-    const plan = planRun(
+    const plan = runOver(
       [triage(old), triage({ ...old, key: "app/dependabot/2" })],
       [both],
       NOW,
@@ -629,7 +815,7 @@ describe("what a run writes", () => {
     const marked = draft({
       body: "alert-key: app/dependabot/1\n\npast-window: 2026-11-01",
     });
-    expect(planRun([triage(old)], [marked], NOW, "sla").mark).toEqual([]);
+    expect(runOver([triage(old)], [marked], NOW, "sla").mark).toEqual([]);
   });
 
   it("lists open drafts none of whose alerts is still open", () => {
@@ -643,14 +829,155 @@ describe("what a run writes", () => {
       id: "DI_7",
       keys: ["app/dependabot/1", "app/dependabot/97"],
     });
-    const plan = planRun([weekOld], [closed, finished, partly], NOW, "list");
+    const plan = runOver([weekOld], [closed, finished, partly], NOW, "list");
     expect(plan.stale.map((stale) => stale.id)).toEqual(["DI_9"]);
+  });
+
+  it("does not call a draft closed when its list was not read", () => {
+    const closed = draft({ id: "DI_9", keys: ["app/dependabot/99"] });
+    const other = draft({ id: "DI_6", keys: ["elsewhere/dependabot/4"] });
+    expect(
+      runOver([], [closed, other], NOW, "list").stale.map((stale) => stale.id),
+    ).toEqual(["DI_9"]);
+    const codeOnly = new Set(["app/codeql"]);
+    expect(runOver([], [closed], NOW, "list", codeOnly).stale).toEqual([]);
+  });
+});
+
+describe("fix now", () => {
+  const listed: Exploited = { kev: "listed", epss: 0.001 };
+  const likely: Exploited = { kev: "not listed", epss: 0.2 };
+  const unlikely: Exploited = { kev: "not listed", epss: 0.1999 };
+  const today = { openedAt: "2026-11-08T00:00:00Z", severity: "low" };
+
+  it("reads KEV and EPSS for an alert, and says what it does not know", () => {
+    expect(exploitedIn(dependabot({ cve: "CVE-2000-0002" }), KEV)).toEqual({
+      kev: "listed",
+      epss: 0.015,
+    });
+    expect(exploitedIn(dependabot(), KEV)?.kev).toBe("not listed");
+    expect(
+      exploitedIn(dependabot({ cve: NOTHING, epss: NOTHING }), KEV),
+    ).toEqual({
+      kev: "unknown",
+      epss: undefined,
+    });
+    expect(
+      exploitedIn(dependabot({ cve: "CVE-2000-0002" }), undefined)?.kev,
+    ).toBe("not checked");
+  });
+
+  it("refuses a KEV list it cannot trust", () => {
+    expect(() => parseKev({ vulnerabilities: [] })).toThrow();
+    expect(() => parseKev({ vulnerabilities: [{ cve: "x" }] })).toThrow();
+    expect(() => parseKev({ error: "unavailable" })).toThrow();
+  });
+
+  it("refuses an EPSS that is not a probability", () => {
+    expect(() =>
+      parseDependabotAlerts([[dependabot({ epss: { percentage: 12 } })]]),
+    ).toThrow();
+  });
+
+  it("is a listed CVE or an EPSS of 0.20, whatever the severity or scope", () => {
+    expect(windowDays(triage({ ...today, exploited: listed }))).toBe(1);
+    expect(windowDays(triage({ ...today, exploited: likely }))).toBe(1);
+    expect(windowDays(triage({ ...today, exploited: unlikely }))).toBe(30);
+    const unknown: Exploited = { kev: "unknown", epss: undefined };
+    expect(windowDays(triage({ ...today, exploited: unknown }))).toBe(30);
+  });
+
+  it("is drafted on first sight, apart from its group, due in a day", () => {
+    const plan = runOver(
+      [
+        triage({ ...today, exploited: listed }),
+        triage({
+          key: "app/dependabot/2",
+          openedAt: "2026-11-01T00:00:00Z",
+        }),
+      ],
+      [],
+      NOW,
+      "sla",
+    );
+    expect(plan.create.map((text) => text.title)).toEqual([
+      "FIX NOW: Alert app/dependabot/1: tiny-net (development)",
+      "Alert app/dependabot/2: tiny-net (development)",
+    ]);
+    expect(plan.create[0]?.body.split("\n").slice(0, 4)).toEqual([
+      "alert-key: app/dependabot/1",
+      "fix-now: 2026-11-08",
+      "",
+      "Resolve by 2026-11-09.",
+    ]);
+    expect(plan.create[0]?.body).toContain("EPSS 0.10%, KEV listed");
+  });
+
+  it("marks a draft once when its alert becomes one, then when a day has passed", () => {
+    const old = triage({ exploited: likely, openedAt: "2026-10-20T00:00:00Z" });
+    const [first] = runOver([old], [draft()], NOW, "sla").mark;
+    expect(first).toEqual({
+      id: "DI_1",
+      title: "FIX NOW: Alert app/dependabot/1: tiny-net",
+      body: "alert-key: app/dependabot/1\n\nfix-now: 2026-11-08",
+    });
+    const marked = draft(first);
+    const sameDay = new Date("2026-11-08T23:00:00Z");
+    expect(runOver([old], [marked], sameDay, "sla").mark).toEqual([]);
+    const nextDay = new Date("2026-11-09T00:00:00Z");
+    const [second] = runOver([old], [marked], nextDay, "sla").mark;
+    expect(second?.title).toBe(first?.title);
+    expect(second?.body).toContain("past-window: 2026-11-09");
+    expect(runOver([old], [draft(second)], nextDay, "sla").mark).toEqual([]);
+  });
+
+  it("comes first in the report, with its state", () => {
+    const plan = runOver(
+      [
+        triage({ openedAt: "2026-09-01T00:00:00Z" }),
+        triage({ ...today, key: "app/dependabot/2", exploited: listed }),
+      ],
+      [],
+      NOW,
+      "list",
+    );
+    expect(formatReport(plan, []).split("\n").slice(0, 5)).toEqual([
+      "FIX NOW (1)",
+      "  app/dependabot/2  low  0/1d  untriaged  tiny-net (development): an invented advisory",
+      "      pinned: app-lib@2.1.0 wants 1.4.0 (fixed in 1.4.1)",
+      "      EPSS 0.10%, KEV listed",
+      "past window (1)",
+    ]);
+  });
+
+  it("never shows an unknown score as zero", () => {
+    const plan = runOver(
+      [triage({ exploited: { kev: "not checked", epss: undefined } })],
+      [],
+      NOW,
+      "list",
+    );
+    expect(formatReport(plan, [])).toContain("EPSS unknown, KEV not checked");
   });
 });
 
 describe("the report", () => {
+  it("tells a list that is off from one that could not be checked, even when all else is clean", () => {
+    const report = formatReport(runOver([], [], NOW, "list"), [
+      { kind: "off", text: "app: secret scanning" },
+      { kind: "unchecked", text: "KEV not checked: it did not load" },
+    ]);
+    expect(report.split("\n")).toEqual([
+      "no open alerts",
+      "COULD NOT BE CHECKED (1)",
+      "  KEV not checked: it did not load",
+      "off for this repo (1)",
+      "  app: secret scanning",
+    ]);
+  });
+
   it("prints the worst state first, then the drafts to close", () => {
-    const plan = planRun(
+    const plan = runOver(
       [
         triage({ key: "app/dependabot/3", openedAt: "2026-11-07T00:00:00Z" }),
         triage({ openedAt: "2026-09-01T00:00:00Z" }),
@@ -665,19 +992,23 @@ describe("the report", () => {
       NOW,
       "list",
     );
-    expect(formatReport(plan).split("\n")).toEqual([
+    expect(formatReport(plan, []).split("\n")).toEqual([
       "past window (1)",
       "  app/dependabot/1  medium  68/30d  tiny-net (development): an invented advisory",
       "      pinned: app-lib@2.1.0 wants 1.4.0 (fixed in 1.4.1)",
+      "      EPSS 1.50%, KEV not listed",
       "untriaged (1)",
       "  app/dependabot/3  medium  1/30d  tiny-net (development): an invented advisory",
       "      pinned: app-lib@2.1.0 wants 1.4.0 (fixed in 1.4.1)",
+      "      EPSS 1.50%, KEV not listed",
       "drafts whose alerts closed (1)",
       "  Alert app/codeql/9: rule",
     ]);
   });
 
   it("says so when nothing is open", () => {
-    expect(formatReport(planRun([], [], NOW, "list"))).toBe("no open alerts");
+    expect(formatReport(runOver([], [], NOW, "list"), [])).toBe(
+      "no open alerts",
+    );
   });
 });

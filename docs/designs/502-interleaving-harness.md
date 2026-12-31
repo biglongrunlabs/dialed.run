@@ -88,10 +88,10 @@ link is.
 
 **Every table but `notification_preferences`: nothing.**
 
-**One fault, still there: an unsubscribe while the purge runs**
-(`notification_preferences`, 1 combination). The link is read, the purge takes
-the account, and the switch is written for a runner who is gone. The row holds
-an id, the kind and "off". Nothing clears it. The moment is a few milliseconds.
+**One fault, since fixed (#2470): an unsubscribe while the purge ran**
+(`notification_preferences`, 1 combination). The link was read, the purge took
+the account, and the switch was written for a runner who was gone. The row held
+an id, the kind and "off". Nothing cleared it. The moment was a few milliseconds.
 It was reached again through `unsubscribeFn` itself, with only its TanStack
 wrapper and the settings replaced.
 

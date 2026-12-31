@@ -115,14 +115,24 @@ export async function switchByLink(
 ): Promise<SubscriptionLanding> {
   const signed = await signedFor(db, secret, search);
   if (signed === undefined) return { state: "invalid" };
-  const stored = await setEmailPreference(
-    db,
-    signed.userId,
-    signed.kind,
-    isOn,
-    seenRevision,
-  );
-  return landingOf(signed, stored);
+  const { userId, kind } = signed;
+  try {
+    const stored = await setEmailPreference(
+      db,
+      userId,
+      kind,
+      isOn,
+      seenRevision,
+    );
+    return landingOf(signed, stored);
+  } catch (error) {
+    // Refused because the account went while this ran (#2470), or for a
+    // press since, which is the caller's to show.
+    if ((await signedFor(db, secret, search)) === undefined) {
+      return { state: "invalid" };
+    }
+    throw error;
+  }
 }
 
 /**

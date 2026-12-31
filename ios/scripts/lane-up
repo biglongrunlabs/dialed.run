@@ -28,6 +28,7 @@ lane=${1:-}
 echo "$lane" | LC_ALL=C grep -qxE '[a-z0-9][a-z0-9-]*' ||
   fail "usage: lane-up <lane>, in lower-case letters, digits and hyphens"
 
+disk_warn
 lanes_lock || fail "lane: could not lock the lane list"
 
 number=""

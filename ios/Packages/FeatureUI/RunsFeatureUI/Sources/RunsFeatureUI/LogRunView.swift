@@ -13,18 +13,21 @@ public struct LogRunView<Flow: View>: View {
   @State private var model: LogRunModel
   /// Each run is a page over the list, which Back returns to.
   @State private var path: NavigationPath
+  private let looks: Int
   private let close: () -> Void
   private let flow: (UUID) -> Flow
 
   /// It keeps the first model it is given for as long as it is on screen.
   /// It starts at the run `opening`, with the list behind it, or at the list.
-  /// `flow` logs one run, named by its workout.
+  /// `looks` counts the looks at Apple Health that have ended. `flow` logs one
+  /// run, named by its workout.
   public init(
-    model: LogRunModel, opening: UUID?, close: @escaping () -> Void,
+    model: LogRunModel, opening: UUID?, looks: Int, close: @escaping () -> Void,
     @ViewBuilder flow: @escaping (UUID) -> Flow
   ) {
     _model = State(initialValue: model)
     _path = State(initialValue: NavigationPath([opening].compactMap(\.self)))
+    self.looks = looks
     self.close = close
     self.flow = flow
   }
@@ -42,6 +45,7 @@ public struct LogRunView<Flow: View>: View {
         load()
       }
     }
+    .onChange(of: looks) { Task { await model.looked() } }
     .webPage($model.page, closed: load)
   }
 

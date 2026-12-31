@@ -160,7 +160,7 @@ export interface FetchOptions {
    * is a failed fetch, exactly as with no key.
    */
   claimProxy: () => Promise<ProxyReceipt | undefined>;
-  fetchImpl?: typeof fetch | undefined;
+  fetchImpl: typeof fetch;
 }
 
 function redirectTarget(response: Response, from: URL): URL {
@@ -307,7 +307,7 @@ export async function fetchProductPage(
   options: FetchOptions,
 ): Promise<FetchedPage> {
   spendReceipt(receipt, "page-fetch");
-  const { fetchImpl = fetch } = options;
+  const { fetchImpl } = options;
   const parsed = URL.parse(rawUrl);
   if (parsed === null) throw new PageFetchError("Unparseable URL");
 

@@ -6,6 +6,7 @@
   public import DialedMedia
   public import DialedOutbox
   public import DialedPlatform
+  public import DialedRunStore
   public import Feed
   public import Foundation
   public import Gates
@@ -201,13 +202,6 @@
   public typealias AppServices = AddPieceService & CallSource & ClosetSource & ConditionsSource
     & EntrySource & FeedSource & GateService & LogService & PhotoRemoval & PhotoSource & PhotoUploads
     & PieceSource & SignInService
-
-  /// What Log a run needs of the phone.
-  public struct RunEdges: Sendable {
-    public let health: any HealthAccess
-    public let notifications: any NotificationAccess
-    public let store: any RunStore
-  }
 
   public enum DialedDebugHooks {
     public static func configure(_: [String: String]) -> DebugSettings {

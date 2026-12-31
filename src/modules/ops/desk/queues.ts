@@ -1,4 +1,5 @@
 import { env, primaryCoreDb } from "../../../env";
+import { outboundFetch } from "../../../lib/outbound";
 import { extractionModelFromEnv } from "../../enrichment";
 import { isDeniedOnLanding } from "../../safety/rules";
 import { captureException } from "../sentry";
@@ -43,6 +44,7 @@ export function enrichmentDeps() {
   return {
     db: primaryCoreDb(),
     captureException,
+    fetchImpl: outboundFetch(env, "product-page"),
     proxyApiKey: env.FIRECRAWL_API_KEY,
     model: extractionModelFromEnv(),
     isLandingDenied: isDeniedOnLanding,

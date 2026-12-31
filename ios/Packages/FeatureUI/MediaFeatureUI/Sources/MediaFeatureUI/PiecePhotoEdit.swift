@@ -53,7 +53,7 @@ public struct PiecePhotoEdit: View {
       }
     }
     .photoStep(step)
-    .holdsDraft(!model.queue.photos.isEmpty)
+    .holdsDraft(model.closeQuestion)
   }
 }
 

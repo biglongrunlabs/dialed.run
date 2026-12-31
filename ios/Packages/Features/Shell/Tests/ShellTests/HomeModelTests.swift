@@ -1,5 +1,6 @@
 import DialedDesignCore
 import DialedDomain
+import DialedPlatform
 import Foundation
 import Shell
 import Testing
@@ -16,11 +17,12 @@ struct HomeModelTests {
   }
 
   private let asked = Asked()
+  private let start = HomeVisits(inbox: RouteInbox(), drafts: Drafts { true }).visit
   private let model: HomeModel
 
   init() {
     let asked = asked
-    model = HomeModel(logsRunsHere: false) { asked.calls.append("refresh") } signOut: {
+    model = HomeModel(logsRunsHere: false, visit: start) { asked.calls.append("refresh") } signOut: {
       asked.calls.append("sign out")
       await asked.meanwhile()
       if let failure = asked.failure {
@@ -43,7 +45,7 @@ struct HomeModelTests {
   }
 
   @Test func `an app that can send a run logs it over the tabs`() {
-    let model = HomeModel(logsRunsHere: true) {} signOut: {}
+    let model = HomeModel(logsRunsHere: true, visit: start) {} signOut: {}
     #expect(!model.isLoggingRun)
     model.logRun()
     #expect(model.isLoggingRun)
@@ -51,7 +53,7 @@ struct HomeModelTests {
   }
 
   @Test func `the feed's line opens its run, and the button the list`() async {
-    let model = HomeModel(logsRunsHere: true) {} signOut: {}
+    let model = HomeModel(logsRunsHere: true, visit: start) {} signOut: {}
     let run = UUID()
     model.logRun(run)
     #expect(model.isLoggingRun)

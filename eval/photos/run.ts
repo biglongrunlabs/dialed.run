@@ -53,6 +53,7 @@ async function main(): Promise<void> {
         bytes: new Uint8Array(readFileSync(file)),
         contentType: contentTypeOf(entry.file),
         apiKey,
+        fetchImpl: fetch,
       });
       scored.push({ entry, result });
       console.log(

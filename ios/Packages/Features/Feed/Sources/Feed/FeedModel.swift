@@ -172,7 +172,7 @@ public final class FeedModel {
 
   /// The feed came to the front: the app opened, or its tab did.
   public func appear() async {
-    waiting = await waitingRuns.waitingRun()
+    await readWaitingRun()
     if await turns.wasRead() {
       return
     }
@@ -183,17 +183,22 @@ public final class FeedModel {
     await readLine()
   }
 
+  /// A look at Apple Health ended, which may have found a run or lost one.
+  public func readWaitingRun() async {
+    waiting = await waitingRuns.waitingRun()
+  }
+
   /// The runner pressed Try again, or closed a page of the website. A read
   /// that began before that may miss what they did there, so it is made again.
   public func reload() async {
-    waiting = await waitingRuns.waitingRun()
+    await readWaitingRun()
     await turns.read(read)
     await readBeside()
   }
 
   /// The runner pulled the feed down.
   public func refresh() async {
-    waiting = await waitingRuns.waitingRun()
+    await readWaitingRun()
     isPull = true
     await turns.read(read)
     await readBeside()
@@ -222,9 +227,9 @@ public final class FeedModel {
     page = .findARunner
   }
 
-  /// Another runner's run, reported from the feed.
-  public func report(_ tile: PostTile) {
-    runPage = .report(id: tile.id)
+  /// What the post's menu offers, on the website.
+  public func openAction(of tile: PostTile) {
+    runPage = tile.action.page(of: tile.id)
   }
 
   /// The website saves a city until the app does.

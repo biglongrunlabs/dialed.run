@@ -119,11 +119,12 @@ async function refusedBy(response: Response): Promise<StravaApiError> {
 }
 
 async function post(
+  fetchImpl: typeof fetch,
   url: string,
   body: Record<string, string>,
   headers: Record<string, string>,
 ): Promise<Response> {
-  const response = await fetch(url, {
+  const response = await fetchImpl(url, {
     method: "POST",
     headers: {
       "content-type": "application/x-www-form-urlencoded",
@@ -165,12 +166,14 @@ function basicAuth(config: StravaConfig): string {
  */
 export function createStravaApi(
   config: StravaConfig,
+  fetchImpl: typeof fetch,
   origin: string = STRAVA_ORIGIN,
 ): StravaApi {
   return {
     async exchangeCode(receipt, code) {
       spendReceipt(receipt, "strava-connect-runner");
       const response = await post(
+        fetchImpl,
         `${origin}${STRAVA_PATHS.token}`,
         {
           client_id: config.clientId,
@@ -197,6 +200,7 @@ export function createStravaApi(
     async revoke(refreshToken) {
       // The body is empty on success, and nothing in it is read.
       await post(
+        fetchImpl,
         `${origin}${STRAVA_PATHS.revoke}`,
         { token: refreshToken, token_type_hint: "refresh_token" },
         { authorization: basicAuth(config) },

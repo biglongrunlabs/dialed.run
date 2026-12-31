@@ -258,6 +258,20 @@ final class FeedModelTests {
     #expect(model.readyToLog != nil)
   }
 
+  @Test func `a run found after the feed was read is named without reading it again`() async {
+    source.answer(page("1"))
+    let model = model()
+    await model.appear()
+    #expect(model.readyToLog == nil)
+    let reads = model.reads
+    source.wait(for: ReadyRun(
+      id: UUID(), distance: Distance(metres: 10000), duration: RunDuration(seconds: 2892)
+    ))
+    await model.readWaitingRun()
+    #expect(model.readyToLog?.shown == "6.2 mi today is ready to log")
+    #expect(model.reads == reads)
+  }
+
   @Test func `a runner is found on the website`() {
     let model = model()
     model.findARunner()
