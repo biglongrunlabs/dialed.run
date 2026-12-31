@@ -53,6 +53,15 @@ struct Transcript: Equatable {
     return result + first[row...] + second[column...]
   }
 
+  /// A recorded transcript as it reads at the largest text size. A field draws
+  /// its own prompt there (design 521): an empty one says it as its value, and
+  /// one that is filled in doesn't say it.
+  static func atTheLargestText(_ recorded: String) -> String {
+    recorded
+      .replacing(/(, value: [^\n]*?), placeholder: [^\n]*?(?=, id: |\n)/) { $0.1 }
+      .replacing(", placeholder: ", with: ", value: ")
+  }
+
   /// What changed from the file, `-` for a line it had and `+` for a new one.
   func difference(from recorded: String) -> String {
     let before = recorded.split(separator: "\n").map(String.init)

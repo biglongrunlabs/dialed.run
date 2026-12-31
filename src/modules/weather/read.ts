@@ -81,6 +81,7 @@ export async function observationsForRuns(
   const result = new Map<Ulid, WeatherObservation>();
   const core = coreDb();
   const runRows = await readInChunks(runIds, (chunk) =>
+    // fallow-ignore-next-line code-duplication -- a chunked read of runs by id; it rhymes with products' chunked read in query shape, over another table
     core
       .select({
         id: runs.id,

@@ -148,7 +148,9 @@ export async function ownProfile(
     units.temp,
   );
 
-  const mostWorn = await mostWornBy(database, userId);
+  // A runner with no kits has worn nothing, so there is nothing to ask.
+  const mostWorn =
+    profileEntries.length === 0 ? [] : await mostWornBy(database, userId);
   const nameById = await garmentNamesByIds(
     database,
     mostWorn.map(({ itemId }) => itemId),

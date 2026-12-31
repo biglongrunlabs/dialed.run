@@ -651,7 +651,6 @@ type UpdateValue = <K extends keyof GarmentFormValues>(
  * sentence or the failure band — so the schema is the single gate and
  * `useFormSubmit` renders what it says.
  */
-// fallow-ignore-next-line code-duplication -- a ten-prop signature that matches feed/attach/components/KitPicker.tsx KitList only by destructuring one prop per line; one edits a garment, the other picks a kit, and they share nothing to extract
 export function GarmentForm({
   heading,
   back,
@@ -1182,27 +1181,25 @@ function AttributeFields({
   return (
     <fieldset className="flex flex-col gap-3 border-t border-hairline pt-4">
       <legend className="sr-only">Attributes</legend>
-      {
-        // fallow-ignore-next-line code-duplication -- three optional attributes rendered explicitly so the form reads as a form; the shared body is already ChoiceField
-        fields.layer ? (
-          <LinkedChoice
-            link={link}
-            name="layer"
-            label={LABELS.layer}
-            error={form.fieldErrors.layer}
-            field={form.field}
-            value={values.layer}
-            options={layerSchema.options}
-            optionLabels={LAYER_LABELS}
-            onChange={(picked) => {
-              update("layer", picked);
-            }}
-          />
-        ) : undefined
-      }
+      {fields.layer ? (
+        <LinkedChoice
+          link={link}
+          name="layer"
+          label={LABELS.layer}
+          error={form.fieldErrors.layer}
+          field={form.field}
+          value={values.layer}
+          options={layerSchema.options}
+          optionLabels={LAYER_LABELS}
+          onChange={(picked) => {
+            update("layer", picked);
+          }}
+        />
+      ) : undefined}
       {fields.weight ? (
         <LinkedChoice
           link={link}
+          // fallow-ignore-next-line code-duplication -- two calls of LinkedChoice, the shared part: weight and fabric each pass their own field, words and options, which their types tie together
           name="weight"
           label={LABELS.weight}
           error={form.fieldErrors.weight}

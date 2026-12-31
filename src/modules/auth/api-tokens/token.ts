@@ -5,6 +5,7 @@
  * forged token before any database read. Only the token's SHA-256 is
  * stored, the hash `lib/confirm-token.ts` computes.
  */
+import { base64Url } from "../../../lib/base64url";
 import { API_TOKEN_PREFIX as PREFIX } from "../../../lib/contracts/api-tokens";
 import { confirmTokenHash } from "../../../lib/confirm-token";
 import { hmacKey } from "../../../lib/hmac-key";
@@ -34,14 +35,6 @@ const SHAPE = new RegExp(`^${PREFIX}${CANONICAL}${CANONICAL}$`);
  * token of `SHAPE`, which it captures.
  */
 const BEARER = new RegExp(`^Bearer (${PREFIX}${CANONICAL}${CANONICAL})$`);
-
-function base64Url(bytes: Uint8Array): string {
-  // 32 bytes are 44 base64 characters, the last of them padding.
-  return btoa(String.fromCodePoint(...bytes))
-    .slice(0, PART)
-    .replaceAll("+", "-")
-    .replaceAll("/", "_");
-}
 
 function bytesOf(part: string): Uint8Array<ArrayBuffer> {
   const binary = atob(part.replaceAll("-", "+").replaceAll("_", "/"));

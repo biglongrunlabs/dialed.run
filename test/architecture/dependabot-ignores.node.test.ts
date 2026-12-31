@@ -11,6 +11,9 @@ import manifestSource from "../../package.json?raw";
  * version it holds back, a major or a minor, and the issue that ends it, as
  * `# 81: why. #2191` or `# 1.3: why. #2369`, and fails here once
  * package.json has reached that version.
+ *
+ * Read as text: the comment above an entry is what is checked, and a YAML
+ * file's data leaves its comments out.
  */
 
 /**

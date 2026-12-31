@@ -488,6 +488,7 @@ export function sendClaimOf(rows: CountRows): SendClaim {
 /**
 Count one send, and say whether it may go.
 */
+// fallow-ignore-next-line code-duplication -- claimEmailSend and claimRateLimit are two callers of claimOf, the shared part; one counts sends against fixed limits, the other takes its limits
 export async function claimEmailSend<K extends SendLimitKind>(
   db: Db,
   kind: K,

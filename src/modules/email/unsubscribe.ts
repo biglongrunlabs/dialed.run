@@ -11,6 +11,7 @@
  */
 import { z } from "zod";
 
+import { base64Url } from "../../lib/base64url";
 import { hmacKey } from "../../lib/hmac-key";
 import { rowIdSchema } from "../../lib/ids";
 import { textUpTo } from "../../lib/sized";
@@ -32,13 +33,6 @@ const encoder = new TextEncoder();
  */
 export async function signingKey(secret: string): Promise<CryptoKey> {
   return hmacKey(secret, ["sign", "verify"]);
-}
-
-function toBase64Url(bytes: ArrayBuffer): string {
-  return btoa(String.fromCodePoint(...new Uint8Array(bytes)))
-    .replaceAll("+", "-")
-    .replaceAll("/", "_")
-    .replaceAll("=", "");
 }
 
 /**
@@ -69,9 +63,12 @@ export async function unsubscribeSignature(
   kind: EmailPreferenceKind,
 ): Promise<string> {
   const key = await signingKey(secret);
-  return toBase64Url(
-    await crypto.subtle.sign("HMAC", key, message(userId, kind)),
+  const signature = await crypto.subtle.sign(
+    "HMAC",
+    key,
+    message(userId, kind),
   );
+  return base64Url(new Uint8Array(signature));
 }
 
 /**

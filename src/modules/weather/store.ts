@@ -44,6 +44,7 @@ export function cacheKeyFor(lat: number, lng: number, at: Date): CacheKey {
  * The cache-key predicate. The key has to match exactly or a lookup silently
  * returns nothing, so `./read` uses this one too.
  */
+// fallow-ignore-next-line code-duplication -- the weather cache's key as a clause; it rhymes with the feed's cursor clause only as an and() of three comparisons
 export function matchesKey(key: CacheKey) {
   return and(
     eq(weatherObservations.latR, key.latR),

@@ -671,6 +671,7 @@ describe("the simulator tiers", () => {
       `runner TEST_RUNNER_DIALED_CHECKS_DIR=${machine.repo}/ios/.derived/results/${checks}/checks`,
       "runner TEST_RUNNER_DIALED_REDUCE_MOTION=1",
       "runner TEST_RUNNER_DIALED_SIZE=ax5",
+      `runner TEST_RUNNER_DIALED_TOUCH_LOG=${machine.repo}/ios/.derived/results/${checks}/touches.ndjson`,
     ]);
     expect(
       callsOf(machine, "xcrun").some((call) => call.includes(" erase ")),

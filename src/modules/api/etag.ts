@@ -9,16 +9,7 @@
  * form the edge's compression makes of a tag still matches, and `*`
  * matches whatever is here.
  */
-
-/**
-`bytes` in base64url, unpadded.
-*/
-function base64Url(bytes: ArrayBuffer): string {
-  return btoa(String.fromCodePoint(...new Uint8Array(bytes)))
-    .replaceAll("+", "-")
-    .replaceAll("/", "_")
-    .replaceAll("=", "");
-}
+import { base64Url } from "../../lib/base64url";
 
 /**
 Whether `ifNoneMatch` names `etag`: any member of its list, weak or not, or `*`.
@@ -41,7 +32,8 @@ export async function conditional(
 ): Promise<Response> {
   if (sent.status !== 200) return sent;
   const body = await sent.clone().arrayBuffer();
-  const etag = `"${base64Url(await crypto.subtle.digest("SHA-256", body))}"`;
+  const digest = await crypto.subtle.digest("SHA-256", body);
+  const etag = `"${base64Url(new Uint8Array(digest))}"`;
   sent.headers.set("etag", etag);
   if (!isEtagMatch(ifNoneMatch, etag)) return sent;
   const headers = new Headers(sent.headers);

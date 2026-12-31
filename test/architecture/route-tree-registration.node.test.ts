@@ -12,6 +12,8 @@ import routeTree from "../../src/routeTree.gen.ts?raw";
  * notices the block going, so a regenerate-then-commit silently deletes the
  * Start SSR registration. If this fails: run `npm run build`, which writes
  * the block back, and commit that.
+ *
+ * Read as text: a generator writes the block, always in one form.
  */
 
 const REGISTRATION =
