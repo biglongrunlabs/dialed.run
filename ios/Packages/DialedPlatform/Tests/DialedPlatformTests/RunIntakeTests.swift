@@ -156,6 +156,19 @@ struct RunIntakeTests {
     #expect(try await intake.open(UUID()) == nil)
   }
 
+  @Test func `a run past its 12 hours is held, and does not open`() async throws {
+    let late = run()
+    await phone.set { $0.batches = [WorkoutBatch(records: [late], next: place(1))] }
+    _ = await intake.check()
+    let later = RunIntake(
+      source: phone, access: phone, store: phone, prompts: phone, known: phone,
+      clock: StoppedClock(instant: noonish + 13 * 3600)
+    ) {}
+    #expect(try await later.ready().isEmpty)
+    #expect(try await later.open(late.id) == nil)
+    #expect(try await later.held().map(\.candidate.id) == [late.id])
+  }
+
   @Test func `a logged run leaves the list, and its notification is taken back`() async throws {
     let new = run()
     await phone.set { $0.batches = [WorkoutBatch(records: [new], next: place(1))] }

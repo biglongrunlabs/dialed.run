@@ -23,7 +23,8 @@ public protocol RunStore: Sendable {
   /// `Outbox` throws. After `RunRefusal.conflict` the run is gone from the
   /// list: the server will never take it, and does not say why. After any
   /// other error it stays, and can be sent again. After
-  /// `RunRefusal.dailyLimit` it stays past the 12 hours too.
+  /// `RunRefusal.dailyLimit` it stays past the 12 hours too. One opened before
+  /// they ended can still be sent after them.
   func send(_ workout: UUID, distance: Distance?) async throws -> LoggableRun?
 
   /// The runner attached a kit, so the run opens at its verdict from now on.
@@ -36,6 +37,6 @@ public protocol RunStore: Sendable {
 /// Why a run was not sent.
 public enum NotSendable: Error {
   case noDistance
-  /// It is not in the list.
+  /// It is not in the list, nor was it a short while ago.
   case notWaiting
 }
