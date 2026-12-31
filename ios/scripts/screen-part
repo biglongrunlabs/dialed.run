@@ -1,0 +1,30 @@
+#!/bin/sh
+# shellcheck source-path=SCRIPTDIR
+# Which screen tests one of CI's three runners takes (design 375):
+#   screen-part 1   xcodebuild's arguments to run every third suite, by name
+#   screen-part 2   its arguments to run another third, by name
+#   screen-part 3   its arguments to run all the rest
+# The third skips exactly what the first two run. So a suite this does not
+# find is still run, by the third, and none is run twice. The suites are the
+# classes in UITests that Screens.xctestplan does not skip. Exit 3 when it
+# finds none, since each runner would then take them all.
+set -u
+# shellcheck source=lib/toolchain.sh
+. "$(dirname -- "$0")/lib/toolchain.sh"
+
+case "${1:-}" in
+1) flag=-only-testing rows='NR % 3 == 0' ;;
+2) flag=-only-testing rows='NR % 3 == 1' ;;
+3) flag=-skip-testing rows='NR % 3 != 2' ;;
+*) echo "usage: screen-part 1|2|3" >&2 && exit 3 ;;
+esac
+
+tests="$IOS_DIR/UITests"
+skipped=$(jq -r '.testTargets[].skippedTests[]?' "$tests/TestPlans/Screens.xctestplan") || exit 3
+named=$(
+  find "$tests" -name '*.swift' -not -path '*/Scratch/*' \
+    -exec sed -nE 's/^.*class +([A-Za-z0-9_]+) *: *XCTestCase.*$/\1/p' {} + |
+    LC_ALL=C sort | grep -vxF "$skipped" | awk "$rows"
+)
+[ -n "$named" ] || { echo "screen-part: no screen tests in $tests" >&2 && exit 3; }
+echo "$named" | sed "s|^|$flag:DialedUITests/|"

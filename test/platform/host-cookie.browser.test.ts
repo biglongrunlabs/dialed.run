@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 
-import { AGE_REFUSED_COOKIE } from "../../src/lib/contracts/age";
+import { ageRefusedCookie } from "../../src/lib/contracts/age";
 
 /**
  * What Chromium does with a `__Host-` cookie, the prefix every cookie the
@@ -14,7 +14,9 @@ import { AGE_REFUSED_COOKIE } from "../../src/lib/contracts/age";
  * `http://localhost`, as local dev and the e2e suite are, so the first
  * test is also what those rest on (design 239).
  */
-const HOST_ONLY = AGE_REFUSED_COOKIE;
+function hostOnly() {
+  return ageRefusedCookie();
+}
 const SECURE_ONLY = "__Secure-platform-probe";
 const BARE = "platform-probe";
 
@@ -48,7 +50,7 @@ async function deepDocument(): Promise<Document> {
 }
 
 afterEach(() => {
-  for (const name of [HOST_ONLY, SECURE_ONLY, BARE]) {
+  for (const name of [hostOnly(), SECURE_ONLY, BARE]) {
     for (const scope of [
       "Path=/",
       `Path=${DEEP_PATH}`,
@@ -65,24 +67,24 @@ describe("a __Host- cookie in Chromium", () => {
     expect(location.protocol).toBe("http:");
     expect(location.hostname).toBe("localhost");
 
-    document.cookie = `${HOST_ONLY}=1; Secure; Path=/; SameSite=Lax`;
+    document.cookie = `${hostOnly()}=1; Secure; Path=/; SameSite=Lax`;
 
-    expect(held()).toContain(HOST_ONLY);
+    expect(held()).toContain(hostOnly());
   });
 
   it("is dropped when it names a Domain, which a __Secure- cookie may", () => {
-    document.cookie = `${HOST_ONLY}=1; Secure; Path=/; Domain=localhost`;
+    document.cookie = `${hostOnly()}=1; Secure; Path=/; Domain=localhost`;
     document.cookie = `${SECURE_ONLY}=1; Secure; Path=/; Domain=localhost`;
 
-    expect(held()).not.toContain(HOST_ONLY);
+    expect(held()).not.toContain(hostOnly());
     expect(held()).toContain(SECURE_ONLY);
   });
 
   it("is dropped without Secure, which a bare name is not", () => {
-    document.cookie = `${HOST_ONLY}=1; Path=/`;
+    document.cookie = `${hostOnly()}=1; Path=/`;
     document.cookie = `${BARE}=1; Path=/`;
 
-    expect(held()).not.toContain(HOST_ONLY);
+    expect(held()).not.toContain(hostOnly());
     expect(held()).toContain(BARE);
   });
 
@@ -90,10 +92,10 @@ describe("a __Host- cookie in Chromium", () => {
     const deep = await deepDocument();
     expect(deep.location.pathname.startsWith(`${DEEP_PATH}/`)).toBe(true);
 
-    deep.cookie = `${HOST_ONLY}=1; Secure; Path=${DEEP_PATH}`;
+    deep.cookie = `${hostOnly()}=1; Secure; Path=${DEEP_PATH}`;
     deep.cookie = `${BARE}=1; Secure; Path=${DEEP_PATH}`;
 
-    expect(held(deep)).not.toContain(HOST_ONLY);
+    expect(held(deep)).not.toContain(hostOnly());
     expect(held(deep)).toContain(BARE);
   });
 });

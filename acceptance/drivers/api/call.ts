@@ -6,16 +6,19 @@
  * own data (`callRequestFor`), and the scorer's answer (`score`), as the
  * signed-up runner.
  *
- * Every import is a door. The server function and its route are not
- * built yet, so the surface names a forecast failure and a dropped run
+ * `verdictsToGo` is the Call tab's own read, as the web's server function
+ * asks it (`call/ops`). Every import is a door. The hour's Call is asked
+ * by no server function yet, so the surface names a forecast failure and a dropped run
  * are reported under are this driver's guesses at them. A dropped run is
  * reported by its id and failing fields, never what the row held.
  */
 import type { CallPort } from "../../dsl";
+import { CALL_VERDICT_THRESHOLD } from "../../../src/lib/contracts";
 import type { CallResult, PieceFact } from "../../../src/modules/call/contract";
 import type { ForecastFetch } from "../../../src/modules/call/request";
 import { homeConditions } from "../../../src/modules/call/request/conditions";
 import { callRequestFor } from "../../../src/modules/call/request/build";
+import { callTabNow } from "../../../src/modules/call/ops";
 import { score } from "../../../src/modules/call/scorer";
 import { captureException } from "../../../src/modules/ops/sentry";
 
@@ -71,6 +74,12 @@ export function callPort(userId: string, forecast: ForecastFetch): CallPort {
         kit: result.kit.map((piece) => piece.pieceId),
         cohortRunners: cohortRunnersOf(result),
       };
+    },
+    verdictsToGo: async () => {
+      const { view } = await callTabNow(userId, {});
+      return view.header.kind === "count"
+        ? { left: view.header.remaining, of: CALL_VERDICT_THRESHOLD }
+        : undefined;
     },
   };
 }

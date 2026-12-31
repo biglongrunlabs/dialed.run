@@ -14,7 +14,7 @@ export async function brandNamed(
   name: string,
 ): Promise<Readonly<{ id: string; name: string }> | undefined> {
   const normalized = normalizeIdentity(name);
-  // fallow-ignore-next-line code-duplication -- a brand by its identity; it rhymes with onboarding's aggregate-prefs read only in query shape
+  // fallow-ignore-next-line code-duplication -- a brand by its identity; it rhymes with feed's read of the entry on a run only in query shape
   if (normalized === "") return undefined;
   const [brand] = await db
     .select({ id: brands.id, name: brands.name })

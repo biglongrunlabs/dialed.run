@@ -59,11 +59,9 @@ A nullable column cleared on an UPDATE (`lib/sql/sql-null`: drizzle drops an `un
 const CLEARED = orSqlNull(undefined);
 
 /**
- * Handles nobody may claim, whatever the case (the audit's §5 list plus the
- * product's own nouns and the usual impersonations). Compared after
- * `usernameSchema` has lowercased the handle — the way the unique index
- * compares. The words in `RESERVED_WITHIN` below are refused anywhere in a
- * handle, themselves included, so they are not repeated here.
+ * Handles nobody may claim, compared lowercased, as `usernameSchema` leaves
+ * them. A word in `RESERVED_WITHIN` is refused anywhere in a handle, itself
+ * included, so it is not repeated here.
  */
 const RESERVED_EXACT: ReadonlySet<string> = new Set([
   "abuse",
@@ -112,19 +110,13 @@ export function isReservedHandle(handle: string): boolean {
 
 /**
  * Whether `handle` is held by someone other than `userId`: as a current
- * handle, or as one they gave up (an old handle is never reclaimable by
- * anyone else — the design doc's reason) — or as one a moderator locked,
- * which nobody may take, its former holder included.
+ * handle, as one they gave up (D-56), or as one a moderator locked, which its
+ * former holder may not take either.
  *
- * **Why only the profile read says NOCASE** (R-121). `user_profiles` keeps
- * its handle under a NOCASE expression index, so its reads use
- * `sameHandle` to agree with that index and be served by it. The history's
- * `username` is a plain primary key, which compares bytes, and every
- * lookup on it in this file is `=`. That is the same answer, not a gap:
- * every handle reaching either table has been through `usernameSchema`,
- * which lowercases it, so two spellings that NOCASE would call equal are
- * already the same bytes. A NOCASE lookup on the history would also stop
- * its primary key serving the read.
+ * Only the profile read says NOCASE, to match that table's index. The
+ * history's primary key compares bytes, and a NOCASE lookup would stop it
+ * serving the read; every handle in either table is already lowercased by
+ * `usernameSchema`, so `=` gives the same answer.
  */
 async function isHeldByAnother(
   db: Db,
@@ -152,9 +144,6 @@ function sameHandle(handle: string) {
   return sql`${userProfiles.username} = ${handle} COLLATE NOCASE`;
 }
 
-/**
- * Who holds a handle now, among the rows `where` picks — at most one.
- */
 function holdersNow(db: Db, where: SQL | undefined) {
   return db
     .select({ userId: userProfiles.userId })
@@ -163,9 +152,6 @@ function holdersNow(db: Db, where: SQL | undefined) {
     .limit(1);
 }
 
-/**
- * Who gave a handle up, among the rows `where` picks — at most one.
- */
 function holdersBefore(db: Db, where: SQL | undefined) {
   return db
     .select({ userId: usernameHistory.userId })
@@ -174,9 +160,6 @@ function holdersBefore(db: Db, where: SQL | undefined) {
     .limit(1);
 }
 
-/**
- * Whether this runner could take `handle` right now.
- */
 async function isFreeFor(
   db: Db,
   userId: string,
@@ -306,26 +289,22 @@ export async function profileOf(
 
 /**
  * **D-56 as SQL**: nobody but `userId` ever gave `handle` up, and no
- * moderator locked it. Every write in the claim's batch carries it, so a
- * handle retired between the read that decided and the batch that writes
- * is refused by the database, not by a read that is already stale.
+ * moderator locked it. The claim's batch retires the old handle and sets the
+ * new one only where it holds, so a handle retired between the read that
+ * decided and the batch is refused by the database, not by a stale read.
  */
 function notRetiredByAnother(userId: string, handle: string): SQL {
   return sql`NOT EXISTS (SELECT 1 FROM ${usernameHistory} WHERE ${usernameHistory.username} = ${handle} AND (${usernameHistory.userId} <> ${userId} OR ${usernameHistory.lockedAt} IS NOT NULL))`;
 }
 
 /**
- * The rename cap (SA-L02, owner 2026-11-15): a runner retires at most
- * `RENAME_CAP` handles of their own choosing in any `RENAME_WINDOW_S`.
- * D-56 keeps each one for good, so without a bound one account could take
- * any number out of circulation. Counted from `username_history` itself
- * (`username_history_user`), no table of its own: a moderator's lock is
- * not the runner's choice and does not count, and taking back `typed`
- * deletes its row, so switching between two handles retires nothing new.
+ * The rename cap (SA-L02): a runner retires at most `RENAME_CAP` handles of
+ * their own choosing in any `RENAME_WINDOW_S`, because D-56 keeps each one
+ * for good. Counted from `username_history`: a moderator's lock does not
+ * count, and taking a handle back deletes its row.
  *
- * Read against the runner's profile row, whose handle is the one this
- * claim retires: the batch writes that row into the history before it
- * moves the handle, and it is not one the cap has spent yet.
+ * The handle held now is left out: the claim's batch writes it into the
+ * history before it moves the handle, and the cap has not spent it yet.
  */
 export const RENAME_WINDOW_S = RENAME_WINDOW_DAYS * 24 * 60 * 60;
 
@@ -352,16 +331,12 @@ interface RenameStanding {
 }
 
 /**
- * Where claiming `typed` now stands against the cap, read before the
- * batch so a refusal can say why; the batch asks the same in SQL, so
- * parallel claims cannot pass it together.
+ * Where claiming `typed` stands against the cap, read before the batch so a
+ * refusal can say why; the batch asks the same in SQL, so parallel claims
+ * cannot pass it together.
  *
- * `allowedAt` is when the next change is (R60, #820): the
- * `RENAME_CAP`-th newest counted rename leaves the window
- * `RENAME_WINDOW_S` after it was retired, and from then on fewer than the
- * cap remain. With fewer than the cap counted, or no profile row (one
- * deleted mid-claim), it is now. `viewer` is the runner's own clock, read
- * from the same row, for the day the refusal names.
+ * `allowedAt` is when the `RENAME_CAP`-th newest counted rename leaves the
+ * window, or now when fewer are counted or there is no profile row.
  */
 async function renameStanding(
   db: Db,
@@ -409,11 +384,10 @@ function retireCurrent(
 }
 
 /**
- * What a claim's page showed (#1408): the handle the runner held there,
- * or `undefined` for none (a first pick). A claim that carries it is
- * refused once the runner holds another, so a late duplicate of a claim
- * from an older tab takes nothing back. Internal callers that hold the
- * claim to nothing leave it out.
+ * What a claim's page showed (#1408): the handle the runner held there, or
+ * `undefined` for none (a first pick). The claim is refused once the runner
+ * holds another, so a late duplicate from an older tab takes nothing back. A
+ * claim made without it is held to nothing.
  */
 export interface HandleShown {
   readonly shown: string | undefined;
@@ -425,9 +399,6 @@ export interface HandleShown {
   readonly key?: string | undefined;
 }
 
-/**
- * Whether this press was answered already: its key is kept.
- */
 async function isAnswered(
   db: PrimaryCoreDb,
   press: ReturnType<typeof pressOf>,
@@ -457,9 +428,6 @@ function claimKeyed(
   );
 }
 
-/**
- * The claim's press, for its key row, or none for a claim with no key.
- */
 function pressOf(userId: string, held: HandleShown | undefined) {
   return held?.key === undefined
     ? undefined
@@ -534,31 +502,21 @@ async function settledFirst(
 }
 
 /**
- * Claims `typed` as this runner's handle — at O0, or from Settings ›
- * Username. `typed` is already parsed by `usernameSchema` (the server
- * function's validator), so it is the stored form.
+ * Claims `typed`, already parsed by `usernameSchema`, as this runner's handle.
  *
- * A reserved handle reads as taken with **no suggestion** (D-57): a
- * suggestion beside it would tell a prober which names are on the list.
- * So does one on the word list, and one `screen` (OpenAI's moderation)
- * flags — asked only once the handle has passed the list and the
- * runner's hour of claims (`HANDLE_CLAIMS_PER_HOUR`) has room, and taken as
- * clear when it cannot answer (`./handle-screen.ts`). What it said is
- * stored beside the handle (`username_screen`), so a handle it could not
- * answer for is asked about again by the hourly re-ask
- * (`./handle-rescreen.ts`). A claim also settles a moderator's owed
- * re-pick: the reason O0 quotes is cleared with it.
+ * A reserved handle reads as taken with **no suggestion** (D-57), which would
+ * tell a prober which names are on the list. So does one the word list or
+ * `screen` flags. `screen` is asked only once the list has passed it and the
+ * runner's hour of claims has room; when it cannot answer, the handle is let
+ * through and stored `unknown` for the hourly re-ask.
  *
- * **One batch** (CLAUDE.md "default to one batch"): the old handle kept in
- * the history, the new handle, and the runner's own history row for it
- * removed (taking an old handle back) land together or not at all, and a
- * read of the row closes it. The read that decides happens before it; the
- * batch re-checks D-56 itself, and the unique index settles a race with a
- * runner claiming the same handle now. Either reads as taken.
+ * **One batch**: the old handle kept in the history, the new one, and the
+ * runner's own history row for it removed land together or not at all. The
+ * read that decides comes before, so the batch re-checks D-56 and the unique
+ * index settles a race with another claim.
  *
- * Claiming the handle you already have is a success that writes no new
- * handle — including a second submit of a change that has already landed
- * — and settles a moderator's owed re-pick, as Keep does.
+ * Claiming the handle you already have succeeds, and settles a moderator's
+ * owed re-pick as Keep does.
  */
 export async function claimUsername(
   db: PrimaryCoreDb,
@@ -688,10 +646,11 @@ export type ForcedRename =
   | { readonly kind: "not_found" }
   | { readonly kind: "taken" }
   /**
-   * The handle changed between the read that decided and the batch (a
-   * racing rename, or the runner's own new pick), so nothing was written
-   * (R-121). `username` is the handle as it is now, which the Desk names
-   * (round 38 #60).
+   * Nothing was renamed (R-121): the runner's handle is not the one shown,
+   * it changed before the batch landed, or the caller's own condition
+   * (`while`) stopped it. A shown handle in the runner's own history may
+   * still have been locked. `username` is the handle as it is now, which the
+   * Desk names.
    */
   | { readonly kind: "moved"; readonly username: string };
 
@@ -706,7 +665,7 @@ export interface ForceRenameRequest {
    */
   readonly shown: string | undefined;
   /**
-  The new handle, as drawn or typed; parsed here like any other.
+  The new handle, as the caller drew it; parsed here like any other.
   */
   readonly typed: string;
   /**
@@ -733,6 +692,13 @@ export interface ForceRenameRequest {
    * settles nothing.
    */
   readonly also?: ((onlyIf: SQL) => readonly BatchItem<"sqlite">[]) | undefined;
+  /**
+   * What the caller writes once the rename has run, last in its batch:
+   * the Desk's review row opened again for a report no page showed. The
+   * runner no longer holds the old handle by then, so each statement holds
+   * to its own condition.
+   */
+  readonly afterwards?: readonly BatchItem<"sqlite">[] | undefined;
   /**
    * The caller's own condition, which every write of the rename holds to
    * as it holds to the runner still holding the handle: the Desk's review
@@ -807,25 +773,17 @@ async function lockOwnHistoryHandle(
 }
 
 /**
- * A moderator's force-rename (task 128, round 27 #16), under the same
- * rules as `claimUsername`: the new handle is parsed by `usernameSchema`,
- * refused if reserved (D-57), held, or given up by anyone (D-56). The old
- * handle goes into the history **locked**, so nobody may take it — the
- * runner who held it included — and the re-pick is owed.
+ * A moderator's force-rename: the new handle is refused if reserved (D-57),
+ * held, given up by another runner (D-56) or locked. The old handle goes into
+ * the history **locked**, so nobody may take it, the runner who held it
+ * included, and the re-pick is owed.
  *
- * One batch with the caller's audit row. The read decides; the unique
- * index settles a race with a runner claiming the same handle now.
- *
- * **A race with another rename is settled in the database too** (R-121).
- * Two moderators, or one double submit, read the same `previous`. Keyed on
- * the user id alone, both batches wrote, and the later silently replaced
- * the first rename: its placeholder went into nobody's history, and the
- * audit said two renames happened. So every write carries "the profile
- * still holds `previous`". The history row, the clean-up, the audit row
- * and whatever the caller settles with it (`also`) test it; the profile
- * update is keyed on it and runs last. A rename that lost writes nothing
- * and answers `moved`, never `renamed`, so the Desk does not report a
- * rename that did not happen.
+ * **A race with another rename is settled in the database** (R-121): every
+ * write in the batch holds to "the profile still holds `previous`", and the
+ * profile update runs last. Keyed on the user id alone, the later of two
+ * renames would silently replace the first. The one that lost writes nothing
+ * and answers `moved`, so the Desk does not report a rename that did not
+ * happen.
  */
 export async function forceRename(
   db: PrimaryCoreDb,
@@ -871,7 +829,7 @@ export async function forceRename(
         )
         .onConflictDoUpdate({
           target: usernameHistory.username,
-          set: { lockedAt: now },
+          set: { retiredAt: now, lockedAt: now },
         }),
       // batch-unguarded -- only a runner whose own unlocked history holds the
       // new handle has a row here, and it goes only while they still hold the
@@ -884,8 +842,8 @@ export async function forceRename(
       // statement before the rename is
       db.delete(notifications).where(ringsNaming),
       ...(request.also?.(held) ?? []),
-      // Last, so every statement above reads the handle before it changes.
-      // batch-unguarded -- the rename itself, last: a handle that moved since
+      // After every statement that reads the handle before it changes.
+      // batch-unguarded -- the rename itself: a handle that moved since
       // the read is not replaced (R-121), every statement before it is held to
       // the same `held`, and the read after the batch answers `moved`
       db
@@ -899,20 +857,34 @@ export async function forceRename(
           usernameScreenedAt: CLEARED,
         })
         .where(holdingPrevious),
+      ...(request.afterwards ?? []),
     ]);
   } catch (error: unknown) {
     if (isHandleIndexViolation(error)) return { kind: "taken" };
     throw error;
   }
-  // The batch cannot say whether its guarded writes ran, so the profile
-  // does: holding the new handle means this rename landed. A profile with
-  // no handle left has none to take away, like no profile at all.
+  const landed = await renameLanded(db, userId, username);
+  if (landed.kind === "renamed") purge(profileCacheTags(userId, username));
+  return landed;
+}
+
+/**
+ * What a rename's batch did. It cannot say whether its guarded writes ran,
+ * so the profile does: holding the new handle means the rename landed. A
+ * profile with no handle left has none to take away, like no profile at
+ * all.
+ */
+async function renameLanded(
+  db: PrimaryCoreDb,
+  userId: string,
+  username: string,
+): Promise<ForcedRename> {
   const after = await profileOf(db, userId);
   const current = after?.username ?? undefined;
   if (current === undefined) return { kind: "not_found" };
-  if (current !== username) return { kind: "moved", username: current };
-  purge(profileCacheTags(userId, username));
-  return { kind: "renamed", username };
+  return current === username
+    ? { kind: "renamed", username }
+    : { kind: "moved", username: current };
 }
 
 /**
@@ -956,8 +928,7 @@ export async function lookUpHandle(
 }
 
 /**
- * This runner's handle, or `undefined` before O0. The one read the root
- * route makes to decide whether to send a runner to O0 first.
+ * This runner's handle, or `undefined` before O0.
  */
 export async function usernameOf(
   db: Db,
@@ -970,8 +941,9 @@ export async function usernameOf(
 /**
  * What O0's "USERNAME CHANGED BY A MODERATOR" says (round 27 #16): the
  * handle taken away, the placeholder the runner holds now, and why. The
- * handle taken away is the runner's latest locked history row — the one
- * a rename writes. `undefined` when no re-pick is owed.
+ * handle taken away is the locked one the runner gave up last: a rename
+ * dates that as it takes the handle, and locking one they had given up
+ * before leaves its date alone. `undefined` when no re-pick is owed.
  */
 export interface RenameNotice {
   readonly previous: string;
@@ -979,9 +951,6 @@ export interface RenameNotice {
   readonly reason: string;
 }
 
-/**
-The handles a moderator took from this runner.
-*/
 function lockedFrom(userId: string): SQL | undefined {
   return and(
     eq(usernameHistory.userId, userId),
@@ -1006,7 +975,7 @@ export async function renameNoticeOf(
       .select({ previous: usernameHistory.username })
       .from(usernameHistory)
       .where(lockedFrom(userId))
-      .orderBy(desc(usernameHistory.lockedAt))
+      .orderBy(desc(usernameHistory.retiredAt), desc(usernameHistory.lockedAt))
       .limit(1),
   ]);
   if (

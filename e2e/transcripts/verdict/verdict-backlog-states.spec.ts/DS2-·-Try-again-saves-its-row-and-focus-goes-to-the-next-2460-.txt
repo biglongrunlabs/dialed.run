@@ -1,0 +1,133 @@
+document
+banner
+link, dialed.run
+dialed.run
+end of link, dialed.run
+navigation, Main
+list
+listitem, level 1, position 1, set size 4
+link, Feed
+end of listitem, level 1, position 1, set size 4
+listitem, level 1, position 2, set size 4
+link, Closet
+end of listitem, level 1, position 2, set size 4
+listitem, level 1, position 3, set size 4
+link, Call
+end of listitem, level 1, position 3, set size 4
+listitem, level 1, position 4, set size 4
+link, You, current item
+end of listitem, level 1, position 4, set size 4
+end of list
+end of navigation, Main
+link, Find a runner
+link, Notifications, # runs need a verdict
+Notifications, # runs need a verdict
+end of link, Notifications, # runs need a verdict
+button, Log a run
+Log a run
+end of button, Log a run
+end of banner
+main
+heading, Verdicts, level 1
+# need one, oldest first
+table
+rowgroup
+row, Date Run Conditions Kit Did it work?
+columnheader, Date
+Date
+end of columnheader, Date
+columnheader, Run
+Run
+end of columnheader, Run
+columnheader, Conditions
+Conditions
+end of columnheader, Conditions
+columnheader, Kit
+Kit
+end of columnheader, Kit
+columnheader, Did it work?
+Did it work?
+end of columnheader, Did it work?
+end of row, Date Run Conditions Kit Did it work?
+end of rowgroup
+rowgroup
+row, :day :month # # minutes, #.# miles No conditions No kit on this run Way cold A bit cold Dialed A bit warm Way warm, current item
+cell, :day :month #
+:day :month #
+end of cell, :day :month #
+cell, # minutes, #.# miles
+# minutes, #.# miles
+end of cell, # minutes, #.# miles
+cell, No conditions
+No conditions
+end of cell, No conditions
+cell, No kit on this run
+No kit on this run
+end of cell, No kit on this run
+cell, Way cold A bit cold Dialed A bit warm Way warm
+button, Way cold, :day :month #, # minutes, #.# miles, not pressed
+Way cold
+end of button, Way cold, :day :month #, # minutes, #.# miles, not pressed
+button, A bit cold, :day :month #, # minutes, #.# miles, not pressed
+A bit cold
+end of button, A bit cold, :day :month #, # minutes, #.# miles, not pressed
+button, Dialed, :day :month #, # minutes, #.# miles, pressed
+Dialed
+end of button, Dialed, :day :month #, # minutes, #.# miles, pressed
+button, A bit warm, :day :month #, # minutes, #.# miles, not pressed
+A bit warm
+end of button, A bit warm, :day :month #, # minutes, #.# miles, not pressed
+button, Way warm, :day :month #, # minutes, #.# miles, not pressed
+Way warm
+end of button, Way warm, :day :month #, # minutes, #.# miles, not pressed
+end of cell, Way cold A bit cold Dialed A bit warm Way warm
+end of row, :day :month # # minutes, #.# miles No conditions No kit on this run Way cold A bit cold Dialed A bit warm Way warm, current item
+row, :day :month # # minutes, #.# miles No conditions No kit on this run Way cold A bit cold Dialed A bit warm Way warm
+cell, :day :month #
+:day :month #
+end of cell, :day :month #
+cell, # minutes, #.# miles
+# minutes, #.# miles
+end of cell, # minutes, #.# miles
+cell, No conditions
+No conditions
+end of cell, No conditions
+cell, No kit on this run
+No kit on this run
+end of cell, No kit on this run
+cell, Way cold A bit cold Dialed A bit warm Way warm
+button, Way cold, :day :month #, # minutes, #.# miles, not pressed
+Way cold
+end of button, Way cold, :day :month #, # minutes, #.# miles, not pressed
+button, A bit cold, :day :month #, # minutes, #.# miles, not pressed
+A bit cold
+end of button, A bit cold, :day :month #, # minutes, #.# miles, not pressed
+button, Dialed, :day :month #, # minutes, #.# miles, not pressed
+Dialed
+end of button, Dialed, :day :month #, # minutes, #.# miles, not pressed
+button, A bit warm, :day :month #, # minutes, #.# miles, not pressed
+A bit warm
+end of button, A bit warm, :day :month #, # minutes, #.# miles, not pressed
+button, Way warm, :day :month #, # minutes, #.# miles, not pressed
+Way warm
+end of button, Way warm, :day :month #, # minutes, #.# miles, not pressed
+end of cell, Way cold A bit cold Dialed A bit warm Way warm
+end of row, :day :month # # minutes, #.# miles No conditions No kit on this run Way cold A bit cold Dialed A bit warm Way warm
+end of rowgroup
+end of table
+Keys
+Up and down arrows: move between rows. A run you move past waits for later.
+# to #: way cold to way warm.
+Enter: save and go to the next.
+Tab: to the row's kit, Use and Pick.
+#
+of
+#
+saved
+link, Weather data provided by Visual Crossing
+status
+Saved :day :month #.
+end of status
+end of main
+status
+end of document

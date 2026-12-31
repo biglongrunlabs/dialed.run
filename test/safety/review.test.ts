@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { z } from "zod";
 
@@ -583,6 +583,14 @@ describe("what a decision writes", () => {
   });
 
   it("is opened when it is created (design 164)", async () => {
+    // Held still: the row is made by the first report and opened by the one
+    // that hides the entry, so a second passing between them would move
+    // `opened_at` past `created_at` (#2401). Only Date: D1 and the pool
+    // keep their own timers.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
     const { queueId } = await queuedEntry();
 
     const [row] = await core()

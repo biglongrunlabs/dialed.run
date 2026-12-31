@@ -14,9 +14,13 @@
  * Each test seeds the rows it reads, with ids it generated, and removes
  * exactly those: the feed account is the journey's too.
  */
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 
-import { entryPhotos, usernameHistory } from "../../src/db/schema-core";
+import {
+  entryPhotos,
+  idempotencyKeys,
+  usernameHistory,
+} from "../../src/db/schema-core";
 import { newUlid } from "../../src/lib/ids";
 import { nowSeconds } from "../../src/lib/now";
 import {
@@ -35,6 +39,7 @@ import { hydrated } from "../support/demo";
 import { drawnTextsOf } from "../support/drawn-text";
 import { withLocalDb } from "../support/local-db";
 import { putSamplePhotos } from "../support/media";
+import { noonZoneAt } from "../support/noon-zone";
 import { RUNNER_PLACE, seedFollowedPost } from "./followed-runner";
 
 test.use({ storageState: storageStateFor("feed") });
@@ -53,7 +58,15 @@ function seededHere(): Seeded {
 }
 
 test.afterEach(async () => {
-  for (const rows of toRemove.splice(0)) await removeSeeded(rows);
+  for (const rows of toRemove.splice(0)) {
+    await removeSeeded(rows);
+    // Each seeded photo's upload key is the photo's own id.
+    await withLocalDb(({ core }) =>
+      core
+        .delete(idempotencyKeys)
+        .where(inArray(idempotencyKeys.idempotencyKey, rows.photos)),
+    );
+  }
 });
 
 /**
@@ -78,8 +91,8 @@ async function seedOwnEntry(
     (photoId) => `entries/${ownerId}/${entryId}/${photoId}`,
   );
   await putSamplePhotos(photoKeys);
-  await withLocalDb(({ core }) =>
-    core.insert(entryPhotos).values(
+  await withLocalDb(async ({ core }) => {
+    await core.insert(entryPhotos).values(
       photoIds.map((id, position) => ({
         id,
         entryId,
@@ -87,8 +100,19 @@ async function seedOwnEntry(
         position,
         screenStatus: "pass" as const,
       })),
-    ),
-  );
+    );
+    // The row a real upload leaves beside its photo: without it a photo
+    // this new reads as one still uploading, and a clean-up asks more.
+    await core.insert(idempotencyKeys).values(
+      photoIds.map((idempotencyKey, position) => ({
+        userId: ownerId,
+        kind: "entry_photo" as const,
+        idempotencyKey,
+        targetId: photoKeys[position] ?? "",
+        createdAt: nowSeconds(),
+      })),
+    );
+  });
   return entryId;
 }
 
@@ -148,7 +172,7 @@ test("your own entry under review is marked to you: on the card, on G, on D", as
   await page.goto("/feed/me");
   await hydrated(page);
   await expect(
-    page.getByRole("heading", { name: "Recent entries" }),
+    page.getByRole("heading", { name: "Recent kits" }),
   ).toBeVisible();
   const ownRow = page.locator("li").filter({
     has: page.locator(`a[href="/feed/entry/${ownEntryId}"]`),
@@ -171,24 +195,11 @@ test("your own entry under review is marked to you: on the card, on G, on D", as
   await expect(hiddenBand).toContainText(
     "Other runners can't see this while we look at it.",
   );
-  await expect(hiddenBand).toContainText("You can still delete it.");
+  await expect(hiddenBand).toContainText(
+    "You can still change its pieces or delete it.",
+  );
   await expect(page.locator('[data-part="review-tag"]')).toHaveCount(0);
 });
-
-/**
- * A fixed-offset zone where it is about noon at `epochSeconds`, for a
- * runner whose kits were seeded in the minutes before it. They all fall on
- * that day there, so each reads "Nm ago" whenever the suite runs (#1456:
- * read in UTC, a run just after midnight heard "Yesterday" and a clock).
- * The `Etc/GMT` zones count hours west of Greenwich as positive.
- */
-function noonZoneAt(epochSeconds: number): string {
-  const hoursToNoon = 12 - new Date(epochSeconds * 1000).getUTCHours();
-  if (hoursToNoon === 0) return "Etc/GMT";
-  return hoursToNoon > 0
-    ? `Etc/GMT-${String(hoursToNoon)}`
-    : `Etc/GMT+${String(-hoursToNoon)}`;
-}
 
 test("Show more reaches the kits past the first page (#1355)", async ({
   page,
@@ -267,16 +278,16 @@ test("your own entry: take back one photo, then the whole entry", async ({
   ).toBeFocused();
 
   // …or the whole entry, from the foot under YOURS.
-  await page.getByRole("button", { name: "Delete this entry" }).click();
+  await page.getByRole("button", { name: "Delete this kit" }).click();
   await expect(
-    page.getByRole("heading", { name: "Delete this entry?" }),
+    page.getByRole("heading", { name: "Delete this kit?" }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Delete entry", exact: true }).click();
+  await page.getByRole("button", { name: "Delete kit", exact: true }).click();
   await expect(page).not.toHaveURL(new RegExp(ownEntryId));
   // The feed says so in its region (#1633 A3).
   await expect(page).toHaveURL(/\/feed\?deleted=true$/u);
   await expect(
-    page.getByRole("status").getByText("Entry deleted."),
+    page.getByRole("status").getByText("Kit deleted."),
   ).toBeAttached();
   await page.goto(`/feed/entry/${ownEntryId}`);
   await expect(page).not.toHaveURL(new RegExp(ownEntryId));
@@ -289,41 +300,42 @@ test("your own entry: take back one photo, then the whole entry", async ({
 
 test("an old handle says the runner moved on; a never-held one, nobody is here", async ({
   page,
+  afterwards,
 }) => {
   const rows = seededHere();
   const username = `trail_${String(Date.now()).slice(-8)}`;
   // A handle the same runner used to hold (FEED-10): `/feed/u/old` says
   // they changed their name, and never who they are now (D-56).
   const oldUsername = `was_${String(Date.now()).slice(-8)}`;
-  const runnerId = await seedRunner(rows, username);
-  try {
-    await withLocalDb(({ core }) =>
-      core.insert(usernameHistory).values({
-        username: oldUsername,
-        userId: runnerId,
-        retiredAt: nowSeconds(),
-      }),
-    );
-    await page.goto(`/feed/u/${oldUsername}`);
-    await hydrated(page);
-    await expect(
-      page.getByText("This runner changed their name."),
-    ).toBeVisible();
-    await expect(page.getByText(username)).toHaveCount(0);
-
-    // Round 28 #11: a handle nobody ever held gets the same page a deleted
-    // one does, never a redirect, so the two cannot be told apart.
-    await page.goto(`/feed/u/never_${String(Date.now()).slice(-8)}`);
-    await hydrated(page);
-    await expect(page).toHaveURL(/\/feed\/u\/never_/u);
-    await expect(page.getByText("This runner isn't here.")).toBeVisible();
-  } finally {
-    await withLocalDb(({ core }) =>
+  afterwards(() =>
+    withLocalDb(({ core }) =>
       core
         .delete(usernameHistory)
         .where(eq(usernameHistory.username, oldUsername)),
-    );
-  }
+    ),
+  );
+
+  const runnerId = await seedRunner(rows, username);
+  await withLocalDb(({ core }) =>
+    core.insert(usernameHistory).values({
+      username: oldUsername,
+      userId: runnerId,
+      retiredAt: nowSeconds(),
+    }),
+  );
+  await page.goto(`/feed/u/${oldUsername}`);
+  await hydrated(page);
+  await expect(
+    page.getByText("This runner changed their username."),
+  ).toBeVisible();
+  await expect(page.getByText(username)).toHaveCount(0);
+
+  // Round 28 #11: a handle nobody ever held gets the same page a deleted
+  // one does, never a redirect, so the two cannot be told apart.
+  await page.goto(`/feed/u/never_${String(Date.now()).slice(-8)}`);
+  await hydrated(page);
+  await expect(page).toHaveURL(/\/feed\/u\/never_/u);
+  await expect(page.getByText("This runner isn't here.")).toBeVisible();
 });
 
 test("one bar from 720 up: the tab bar becomes a top bar, and back", async ({

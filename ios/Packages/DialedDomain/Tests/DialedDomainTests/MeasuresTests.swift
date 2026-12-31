@@ -19,12 +19,30 @@ struct MeasuresTests {
     }
   }
 
+  @Test func `a whole distance is the web's`() {
+    for row in web.wholeDistanceForms {
+      let forms = Distance(metres: row.distanceM).wholeForms(in: row.unit)
+      #expect(forms == Forms(shown: row.shown, said: row.said))
+    }
+  }
+
   @Test func `a tenth is rounded from the exact value`() {
     // 0.15 is a little under itself in binary and 0.35 too, so `toFixed`
     // takes both down though ten times each is a half exactly.
     #expect(Distance(metres: 150).label(in: .kilometres) == "0.1km")
     #expect(Distance(metres: 350).label(in: .kilometres) == "0.3km")
     #expect(Distance(metres: 550).label(in: .kilometres) == "0.6km")
+  }
+
+  @Test func `a typed distance is what the web's form takes it for`() {
+    for row in web.typedDistance {
+      #expect(Distance(typed: row.typed, in: row.unit)?.metres == row.out)
+    }
+  }
+
+  @Test func `a comma is a point, and a space is nothing`() {
+    #expect(Distance(typed: " 5,5 ", in: .kilometres)?.metres == 5500)
+    #expect(Distance(typed: "five", in: .kilometres) == nil)
   }
 
   @Test func `a wind is the web's`() {

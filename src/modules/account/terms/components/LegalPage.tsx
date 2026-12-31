@@ -14,15 +14,12 @@ import type { BellState } from "../../../notifications";
 import { ReadingFrame, ReadingSection, ReadingShell } from "./ReadingFrame";
 
 /**
- * A legal text as a reading page (task 126, ACC-13; round 26 #14, round
- * 27 #5 and #12, round 28 #16; D-52; Round 55 · 220–224): `/privacy`,
- * `/terms` and `/copyright`, on the frame `./ReadingFrame` describes.
+ * A legal text as a reading page: `/privacy`, `/terms` and `/copyright`.
  *
- * **The text is the owner's; how it is drawn is ours.** Nothing here
- * changes a word of `docs/legal/`. The page draws the source's own
- * conventions in the app's language instead: the bracketed name as plain
- * dialed.run, an `[OWNER: …]` note as a hi-viz marker, a bare address as
- * a mailto link, and the draft banner as the app's notice block.
+ * **The text is the owner's; how it is drawn is ours.** Nothing here changes
+ * a word of `docs/legal/`: the page only draws the source's own conventions
+ * (the bracketed name, `[OWNER: …]` notes, bare addresses, the draft banner)
+ * in the app's language.
  */
 export function LegalPage({
   slug,
@@ -212,6 +209,8 @@ function TableView({
   // and TYPE.body, inside the 620. The header row and every row but the
   // last sit on a hairline, as the wide table's cards are drawn.
   return (
+    // bare-scroller -- both tables on /privacy fit from 320 up, so nothing
+    // scrolls; a focusable region would add a stop and need a name
     <div
       data-part="legal-table"
       className="overflow-x-auto rounded-card border border-hairline bg-panel px-4 py-1"
@@ -252,15 +251,9 @@ function TableView({
 }
 
 /**
- * R55·220, a table wider than two columns: each row a --panel card, its
- * first cell as the heading, then each other cell under its column's
- * header (the label is the header: a guess the PR records).
- *
- * At every width (R57·265, as built): Design ruled the cards until 1440
- * and the seven-column breakout from there, but the contract has no 1440
- * step and the breakout is MEASURE.page's width at 1280 and at 1440 alike,
- * so a row that wraps to eleven lines at one wraps the same at the other.
- * Design 315 (#761) asks again; until then, the cards.
+ * A table wider than two columns, as cards at every width (R59·315): each row
+ * a --panel card, its first cell as the heading, then each other cell under
+ * its column's header.
  */
 function WideTable({
   head,
@@ -346,15 +339,10 @@ function Inlines({
 }
 
 /**
- * R2-LEGAL-04: a file name's box never breaks, and nor does it part from
- * what touches it. The bracket before it ("the app (") and the
- * punctuation after it (`).`) are drawn inside one unbreakable run with
- * it, so neither is left hanging at a line's end or starts the next. A
- * space is where the line may break, so only what touches it moves.
- *
- * So a name's next part touches it up to that part's first space (`).`,
- * or "" when a space follows), and its part before touches it from that
- * part's last space on.
+ * A file name's box never breaks, nor parts from what touches it: the bracket
+ * before it ("the app (") and the punctuation after it (`).`) are drawn in
+ * one unbreakable run with it. A space is where the line may break, so only
+ * what is up to the nearest space moves.
  */
 function lastWord(text: string): string {
   return text.slice(text.lastIndexOf(" ") + 1);
@@ -526,9 +514,8 @@ function proseParts(text: string): readonly ProsePart[] {
 }
 
 /**
- * Runs of plain text side by side joined into one: drawn as a text node
- * a word, the browser exposed each word as its own piece of text, which a
- * reader stepping through the page said one word at a time (#1639 A65).
+ * Neighbouring runs of plain text joined into one: as a text node a word, a
+ * screen reader says them one word at a time.
  */
 function joinedText(parts: readonly ProsePart[]): readonly ProsePart[] {
   const joined: ProsePart[] = [];

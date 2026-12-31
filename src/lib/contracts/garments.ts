@@ -24,7 +24,7 @@ import { celsius, EMAIL_MAX_LENGTH, textUpTo } from "../sized";
 import {
   ACCESS_NOTE_MAX,
   INVITE_TYPED_MAX,
-  IS_INVITE_ONLY,
+  isSignUpInviteOnly,
   inviteCodeField,
 } from "./access";
 import { birthDateField } from "./age";
@@ -207,10 +207,10 @@ export const GARMENT_BRAND_MAX = 60;
  * What a runner reads of a garment's text past its length. Named, so the
  * closet form says the same of text past what it takes as typed.
  */
-export const GARMENT_NAME_TOO_LONG = `Keep the name under ${String(GARMENT_NAME_MAX)} characters.`;
-export const GARMENT_BRAND_TOO_LONG = `Keep the brand under ${String(GARMENT_BRAND_MAX)} characters.`;
-export const GARMENT_SIZE_TOO_LONG = "Keep the size under 20 characters.";
-export const GARMENT_COLOR_TOO_LONG = "Keep the color under 30 characters.";
+export const GARMENT_NAME_TOO_LONG = `Keep the name to ${String(GARMENT_NAME_MAX)} characters.`;
+export const GARMENT_BRAND_TOO_LONG = `Keep the brand to ${String(GARMENT_BRAND_MAX)} characters.`;
+export const GARMENT_SIZE_TOO_LONG = "Keep the size to 20 characters.";
+export const GARMENT_COLOR_TOO_LONG = "Keep the colorway to 30 characters.";
 
 /**
  * The brand and name a page showed a piece with, as stored, sent back
@@ -263,7 +263,7 @@ const garmentBase = z.strictObject({
   colorName: colorNameSchema.optional(),
   colorHex: colorHexSchema.optional(),
   visibilityLevel: garmentVisibilitySchema.optional(),
-  productUrl: productLinkSchema.optional(),
+  productUrl: productLinkSchema().optional(),
   productId: textUpTo(ROW_ID_MAX).optional(),
   /**
    * The cut the runner chose on F (design 369 §4): absent is none. Kept
@@ -311,7 +311,7 @@ const layered = garmentBase.extend(layeredAttributes);
  */
 export { EMAIL_MAX_LENGTH } from "../sized";
 
-const EMAIL_FORMAT_REFUSAL = "That does not look like an email address.";
+const EMAIL_FORMAT_REFUSAL = "Enter an email address, like name@example.com.";
 
 function emailField() {
   return z
@@ -375,16 +375,16 @@ function newPasswordField() {
 export function signUpSchemaFor(isInviteOnly: boolean) {
   return z.object({
     inviteCode: isInviteOnly
-      ? inviteCodeField
+      ? inviteCodeField()
       : textUpTo(INVITE_TYPED_MAX).optional(),
-    birthDate: birthDateField,
+    birthDate: birthDateField(),
     email: emailField(),
     password: newPasswordField(),
   });
 }
 
 export function signUpSchema() {
-  return signUpSchemaFor(IS_INVITE_ONLY);
+  return signUpSchemaFor(isSignUpInviteOnly());
 }
 
 /**
@@ -617,8 +617,8 @@ export const USERNAME_SHAPE_REFUSAL = {
 } as const;
 
 export const USERNAME_UNDERSCORE_REFUSAL = {
-  shown: "Handles can't start with _.",
-  said: "Handles can't start with an underscore.",
+  shown: "Usernames can't start with _.",
+  said: "Usernames can't start with an underscore.",
 } as const;
 
 function spokenRefusals(): readonly { shown: string; said: string }[] {
@@ -740,7 +740,6 @@ export const garmentSchema = z.discriminatedUnion("category", [
     category: z.literal("headwear"),
     type: z.enum(garmentTypesByCategory.headwear).optional(),
     weight: weightSchema.optional(),
-    // fallow-ignore-next-line code-duplication -- each garmentBase.extend is one category's own fields in the discriminated union; categories sharing optional fields is the domain, and garmentSchema is the source every other table derives from
     fabric: fabricSchema.optional(),
     windResistant: z.boolean().optional(),
   }),

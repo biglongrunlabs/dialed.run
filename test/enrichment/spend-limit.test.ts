@@ -1,11 +1,13 @@
 import { and, eq } from "drizzle-orm";
+import { CountFailedError } from "../../src/modules/enrichment/bounds";
+import { withFailingCount } from "../failing-count";
 import { drizzle } from "drizzle-orm/d1";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { rateLimits } from "../../src/db/schema-core";
 import { env } from "../../src/env";
 import {
-  GLOBAL_SUBJECT,
+  globalSubject,
   type RateLimitKind,
 } from "../../src/lib/contracts/rate-limits";
 import { newUlid } from "../../src/lib/ids";
@@ -48,7 +50,7 @@ beforeEach(async () => {
 
 async function countOf(
   kind: RateLimitKind,
-  subject = GLOBAL_SUBJECT,
+  subject = globalSubject(),
 ): Promise<number | undefined> {
   const [row] = await db
     .select({ count: rateLimits.count })
@@ -202,13 +204,43 @@ describe("claimProxyFor", () => {
       .values(
         countRow(
           "proxy-call",
-          GLOBAL_SUBJECT,
+          globalSubject(),
           PROXY_CALLS_PER_DAY,
           nowSeconds(),
         ),
       );
     expect(await claimProxyFor(db, PRODUCT)).toBeUndefined();
     expect(await countOf("proxy-product", PRODUCT)).toBeUndefined();
+  });
+});
+
+/**
+What claiming a proxy call threw while the count of `kind` fails.
+*/
+async function claimFailure(kind: RateLimitKind): Promise<unknown> {
+  try {
+    await withFailingCount(kind, () => claimProxyFor(db, PRODUCT));
+  } catch (error) {
+    return error;
+  }
+  throw new Error("the claim did not fail");
+}
+
+describe("claimProxyFor when the database fails (#1883)", () => {
+  it("says the count failed, and gives the product its count back", async () => {
+    const failure = await claimFailure("proxy-call");
+    expect(failure).toBeInstanceOf(CountFailedError);
+    expect(String(failure)).toMatch(
+      /^CountFailedError: Counting a proxy call failed: Error: failed statement .*overloaded/u,
+    );
+    expect(String(failure)).not.toContain(PRODUCT);
+    expect(await countOf("proxy-product", PRODUCT)).toBeUndefined();
+  });
+
+  it("says so when the product's own count is what failed, and counts nothing shared", async () => {
+    const failure = await claimFailure("proxy-product");
+    expect(failure).toBeInstanceOf(CountFailedError);
+    expect(await countOf("proxy-call")).toBeUndefined();
   });
 });
 
@@ -232,7 +264,7 @@ describe("claimModelTurn", () => {
       .values(
         countRow(
           "model-call",
-          GLOBAL_SUBJECT,
+          globalSubject(),
           MODEL_CALLS_PER_HOUR,
           nowSeconds(),
         ),

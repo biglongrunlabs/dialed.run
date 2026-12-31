@@ -10,7 +10,7 @@ import {
   conditionsBandInput,
   garminImportInput,
   disconnectStravaInput,
-  importIdInput,
+  importOutcomeInput,
   importUploadFrom,
   MAX_START_AHEAD_SECONDS,
   manualRunInput,
@@ -91,11 +91,13 @@ describe("manualRunInput", () => {
 
 describe("the id inputs", () => {
   it("take a non-empty id and refuse an empty one", () => {
-    expect(importIdInput.parse({ importId: "abc" })).toStrictEqual({
+    expect(importOutcomeInput.parse({ importId: "abc" })).toStrictEqual({
       importId: "abc",
     });
+    const again = { importId: "abc", isUnreadTold: true };
+    expect(importOutcomeInput.parse(again)).toStrictEqual(again);
     expect(runIdInput.parse({ runId: "abc" })).toStrictEqual({ runId: "abc" });
-    expect(() => importIdInput.parse({ importId: "" })).toThrow();
+    expect(() => importOutcomeInput.parse({ importId: "" })).toThrow();
     expect(() => runIdInput.parse({ runId: "" })).toThrow();
     expect(() => runIdInput.parse({})).toThrow();
   });
@@ -126,7 +128,7 @@ describe("conditionsBandInput", () => {
         sky: "rain",
       });
       expect(result.success, String(bandFloorC)).toBe(false);
-      expect(result.error?.issues[0]?.message).toBe("Pick one of the bands.");
+      expect(result.error?.issues[0]?.message).toBe("Pick one of the ranges.");
     }
     expect(
       conditionsBandInput.safeParse({
@@ -236,15 +238,17 @@ describe("stravaCallbackSearch", () => {
     ).toStrictEqual({ code: "c", state: "s", error: "e" });
   });
 
-  it("is looser than the POST input on purpose", () => {
+  it("takes an empty param, and so does the POST input (#2248)", () => {
     // `validateSearch` runs before anything else and throws if it refuses,
     // so a redirect carrying `?code=` with nothing after it would blow up
     // the route rather than reach `stravaCallbackOutcome`, whose whole job
-    // is to answer "no" politely.
+    // is to answer "no" politely. The input that follows it takes one too,
+    // or the loader would throw instead.
     expect(stravaCallbackSearch.parse({ code: "" })).toStrictEqual({
       code: "",
     });
-    expect(() => stravaCallbackInput.parse({ code: "" })).toThrow();
+    const empty = { code: "", state: "" };
+    expect(stravaCallbackInput.parse(empty)).toStrictEqual(empty);
   });
 
   it("takes a callback with nothing on it at all", () => {
@@ -272,9 +276,12 @@ describe("stravaCallbackInput", () => {
     expect(stravaCallbackInput.parse({})).toStrictEqual({});
   });
 
-  it("treats an empty code or state as absent rather than as a value", () => {
-    expect(() => stravaCallbackInput.parse({ code: "" })).toThrow();
-    expect(() => stravaCallbackInput.parse({ state: "" })).toThrow();
+  it("refuses a value longer than any of Strava's", () => {
+    for (const field of ["code", "state", "error"]) {
+      expect(() =>
+        stravaCallbackInput.parse({ [field]: "a".repeat(10_000) }),
+      ).toThrow();
+    }
   });
 });
 
@@ -419,12 +426,12 @@ describe("the bounds on ids and Strava's callback (SA-M17)", () => {
   it("bounds a run's and an import's id", () => {
     expect(runIdInput.safeParse({ runId: "x".repeat(64) }).success).toBe(true);
     expect(runIdInput.safeParse({ runId: "x".repeat(65) }).success).toBe(false);
-    expect(importIdInput.safeParse({ importId: "x".repeat(64) }).success).toBe(
-      true,
-    );
-    expect(importIdInput.safeParse({ importId: "x".repeat(65) }).success).toBe(
-      false,
-    );
+    expect(
+      importOutcomeInput.safeParse({ importId: "x".repeat(64) }).success,
+    ).toBe(true);
+    expect(
+      importOutcomeInput.safeParse({ importId: "x".repeat(65) }).success,
+    ).toBe(false);
   });
 
   it("bounds each callback value at 1024 characters", () => {

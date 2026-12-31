@@ -30,13 +30,12 @@ export const RUNS = path.join(HERE, "..", "pages", "364-runs");
  * `matchPage`'s facts (`products/matching/page.ts`), plus the page title.
  */
 export const pageFactsSchema = z.object({
-  // fallow-ignore-next-line code-duplication -- an eval record's zod fields; it rhymes with other zod objects only in shape, unrelated data
   name: z.string().optional(),
   brand: z.string().optional(),
   categoryHint: z.string().optional(),
   type: z.string().optional(),
   composition: z.string().optional(),
-  codes: z.array(productCodeSchema),
+  codes: z.array(productCodeSchema()),
 });
 export type PageFacts = z.infer<typeof pageFactsSchema>;
 
@@ -49,7 +48,6 @@ export const factsRecordSchema = z.object({
   /**
   Whether the page came from Firecrawl on this run (a cache miss, billed).
   */
-  // fallow-ignore-next-line code-duplication -- an eval record's zod fields; it rhymes with other zod objects only in shape, unrelated data
   fetched: z.boolean(),
   fetchError: z.string().optional(),
   ladderRung: z.string().optional(),

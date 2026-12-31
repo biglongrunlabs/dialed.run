@@ -12,26 +12,39 @@ description: Use before opening a pull request in dialed.run, before pushing a b
 2. **Second-model review, when the PR is risky.** `npm run review:codex --
 --check` says whether it is: 20 or more added lines in shipped code
    that write, batch, claim, owe, limit or parse (the pattern is in
-   `scripts/review/plan.ts`). A PR your brief flags is risky too, and
+   `scripts/review/plan.ts`). For a stacked PR, pass
+   `--base <the lower PR's branch>`. A PR your brief flags is risky too, and
    runs with `--astra`. Run `npm run review:codex` (plus `--astra` when
    flagged) with `run_in_background` and end your turn. It needs Codex CLI
-   0.172 or later, logged in, and it prints one last line:
-   - `review: <file>`: the findings, in a file under the OS temp folder.
+   0.172 or later, logged in. When the Codex seat is out of budget it
+   reviews with Antigravity (`agy`, logged in) instead, which takes about
+   12 minutes. Every security fix runs with `--astra`, flagged in the brief
+   or not: the script can't tell one, and would send its diff to
+   Antigravity. A flagged PR is not sent to Antigravity unless the
+   coordinator says to add `--allow-antigravity`. It prints one last line:
+   - `review: <file> (<model>)`: the findings, in a file under the OS temp folder.
      Never copy them into the repo. Treat each finding as a review comment,
      that is, a change request (§Review comments are change requests).
      Either **fix it**, with a test that fails without the fix, or
      **reject it with evidence**: the line, test or guard that makes the
      failure scenario impossible. "It's unlikely" is not evidence. A real
      but out-of-scope finding is an issue you open (§Deferring is a
-     write). Check each scenario before acting on it: Codex can name the
+     write). Check each scenario before acting on it: the reviewer can name the
      wrong trigger for a real bug.
-   - `skipped: budget (…)`: the seat is past its usage floor, because
-     production monitoring comes first. Ship without the review.
+   - `skipped: budget (…)`: Codex is past its usage floor and Antigravity is
+     too, or may not review this PR. Ship without the review.
+   - an error saying `Antigravity gave no review`: run it again once. If
+     it fails again, tell the coordinator; it is not a clean review.
    - an error saying `codex update`: update the CLI and run it again.
 
    It runs once, before the first push, not again after its own fixes.
+
+   **In a cloud session** neither Codex nor Antigravity is available. Run
+   only `--check`, and put its result in the PR body under "Second-model
+   review". The coordinator runs the review from the Mac when it is risky.
    The PR body gets a **"Second-model review"** section with one line per
-   finding (`fixed`, `rejected: <evidence>` or `deferred: #N`), or the
+   finding (`fixed`, `rejected: <evidence>` or `deferred: #N`) and the
+   model that reviewed, or the
    `skipped:` line, or "not risky" with the count `--check` printed. On a
    D-204 security fix, the section gives counts only ("3 findings: 2
    fixed, 1 rejected"), and the details go in the private design doc.
@@ -42,8 +55,14 @@ description: Use before opening a pull request in dialed.run, before pushing a b
    changed behind an unchanged UI — invoke the `pr-demo-video` skill: a
    throwaway spec in `e2e/scratch/`, scoped to the change. Work with no
    user-visible effect needs no video.
-   A PR that changes an iOS screen, permission or notification also runs
-   the `apple-standards` skill, and its findings go in the body.
+   A PR that changes an iOS screen, permission or notification records its
+   video with the `pr-demo-video-ios` skill instead, and also runs the
+   `apple-standards` skill, whose findings go in the body.
+   **Any PR that touches `ios/`** runs `ios/scripts/check` before it ships,
+   with `--ui` when a screen changed: the push gate runs no simulator test.
+   Its body names the API change (`none`, `additive`, or `breaking` with the
+   new minimum version, D-255), and it commits no `Package.resolved` change
+   it did not mean to make.
 4. **Test kinds.** Check every test the branch adds against the table in
    `.claude/rules/testing.md` §Which kind of test. A new e2e spec that a
    dom test could replace gets rewritten as one. A flow the branch changed
@@ -164,8 +183,10 @@ queues pushes; you never wait for another lane yourself.
   `ship` stops with `error` if HEAD moves, because the gate checked the
   working tree and HEAD is what is pushed. An `error` whose tail says the
   gate passed is a dropped connection: ship again.
-- `ship` attaches demo videos itself: add `--attach=<file>` (repeatable,
-  optionally `--attach=<file>#<alt text>`). It goes on a new PR as the PR
+- `ship` attaches demo videos itself: add `--attach=<file>` (repeatable).
+  Alt text, `--attach=<file>#<alt text>`, is for images only. On a video
+  `gh` refuses it ("cannot set alt text on video") after the push, and a
+  new PR is not opened. The attachment goes on a new PR as the PR
   opens, or on an open PR as one comment, posted again on each run
   (pr-demo-video). A PR with a demo and changed diagrams attaches both,
   as two files, not joined, so a reviewer can watch either alone (design
@@ -177,6 +198,10 @@ queues pushes; you never wait for another lane yourself.
   ```
 
 - On `preflight-failed` or `gate-blocked`, fix it and ship again.
+  From a Claude Code session, `gate-blocked` ends on a second line that
+  names the fixer to spawn, its manifest and the `fixer-check` line it may
+  run (0.28.0; `pointer` in the status file). Spawn that fixer, commit its
+  fix, and ship again; don't read the manifest yourself.
   `preflight-failed` names the whole preflight entry in `failing`; its
   `tail` shows which of the three steps failed, or that the lock wait ran
   out. On `ci-red`, the summary line

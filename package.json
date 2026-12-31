@@ -2,6 +2,9 @@
   "name": "dialed",
   "private": true,
   "type": "module",
+  "sideEffects": [
+    "**/*.css"
+  ],
   "scripts": {
     "dev": "vite dev --port ${PORT:-3000}",
     "generate-routes": "tsr generate",
@@ -20,6 +23,7 @@
     "test:watch": "vitest",
     "premutate": "rm -rf .stryker-tmp reports/mutation",
     "modules:pin": "tsx scripts/module-shape.ts",
+    "build-on-call": "tsx scripts/build-on-call.ts",
     "mutate": "node -e \"const {execFileSync} = require('node:child_process');for (const scope of require('./stryker.conf.json').mutate) {console.log('=== ' + scope);execFileSync('npx', ['stryker', 'run', '--mutate', scope], {stdio: 'inherit'});}\"",
     "postmutate": "rm -rf .stryker-tmp",
     "e2e": "playwright test --project=e2e",
@@ -108,7 +112,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@cloudflare/vite-plugin": "^1.72.1",
+    "@cloudflare/vite-plugin": "^1.72.3",
     "@cloudflare/vitest-pool-workers": "^0.23.0",
     "@eslint/js": "^10.0.1",
     "@fast-check/vitest": "^0.6.1",
@@ -138,6 +142,9 @@
     "@vitest/browser": "^4.1.12",
     "@vitest/browser-playwright": "^4.1.12",
     "axe-core": "^4.14.1",
+    "board-babel": "npm:@babel/standalone@7.29.0",
+    "board-react": "npm:react@18.3.1",
+    "board-react-dom": "npm:react-dom@18.3.1",
     "canvas": "^3.2.4",
     "dependency-cruiser": "^18.9.0",
     "drizzle-kit": "^0.31.11",
@@ -148,7 +155,7 @@
     "eslint-plugin-sonarjs": "^4.2.3",
     "eslint-plugin-unicorn": "^80.0.0",
     "fallow": "^3.54.0",
-    "guardrails-core": "https://github.com/ddteeter/agentic-guardrails-scaffolding/releases/download/v0.27.1/guardrails-core-0.27.1.tgz",
+    "guardrails-core": "https://github.com/ddteeter/agentic-guardrails-scaffolding/releases/download/v0.31.0/guardrails-core-0.31.0.tgz",
     "happy-dom": "^21.0.4",
     "knip": "^6.53.0",
     "likec4": "1.61.1",
@@ -157,6 +164,7 @@
     "normalize-package-data": "^9.0.0",
     "prettier": "^3.10.2",
     "semver": "^7.8.6",
+    "seroval": "^1.6.12",
     "tsx": "4.23.15",
     "typescript": "^6.0.2",
     "typescript-eslint": "^8.75.0",
@@ -176,19 +184,23 @@
   "description": "A virtual wardrobe for runners: log what you wore, on which run, in which weather.",
   "repository": {
     "type": "git",
-    "url": "https://github.com/ddteeter/dialed.run.git"
+    "url": "https://github.com/biglongrunlabs/dialed.run.git"
   },
   "engines": {
     "node": "^24.20.0 || >=26",
     "npm": ">=11.19.0"
   },
   "overrides": {
+    "board-react-dom": {
+      "react": "$react"
+    },
     "@stryker-mutator/core": {
       "minimatch": "11.0.12"
     },
     "@tailwindcss/typography": {
       "postcss-selector-parser": "6.1.6"
     },
+    "domutils": "4.1.2",
     "miniflare": {
       "sharp": "0.35.6",
       "undici": "7.30.5"

@@ -13,7 +13,7 @@
  * with a reason of at least `MIN_REASON` characters, about that site.
  *
  * Can miss: an update or delete whose WHERE is anything but
- * `eq`/`inArray`/`and` over the columns of one key of the table
+ * `eq`/`inArray`/`inJsonList`/`and` over the columns of one key of the table
  * (`eslint/table-keys.ts`) asks for more than the row (`status =
  * 'pending'`, an owner, a subquery). An insert can miss when it inserts
  * what a `.select()` finds, when its conflict does nothing
@@ -34,6 +34,30 @@
  * by a function, or held in a variable) is reported wherever it is: the
  * rule reads a WHERE where its builder is made, so it cannot read that
  * one, and no opt-out settles it.
+ *
+ * **A write that holds nothing the read before it decided** (`undecided`,
+ * #1594). A plain insert, an `onConflictDoUpdate` with no `setWhere`, and
+ * an update or delete by its key alone always land, so when the function
+ * read their table before the batch, what that read decided may be stale
+ * by then and the batch commits all the same (#1129, #1158, #1411). Such
+ * a write asks for the state in its WHERE, or a `guarded()` statement in
+ * its batch does, or the opt-out says why it is right whatever the row
+ * holds by then. The reads are followed through the functions called. Not
+ * reported: an upsert whose every value is SQL, which reads the row as it
+ * runs (a counter). Not seen: an insert finished from a variable; whether
+ * a guard in the batch asks the right question; and a write awaited on
+ * its own. Those are the interleaving harness's (#1595).
+ *
+ * **Two writes outside one batch** (`separate`, #1596). A write, or a
+ * batch, after which the function writes again, in place or in a function
+ * it calls, is two commits: a Worker that stops between them leaves the
+ * first without the second (#899). So they go in one batch, or the line
+ * before the first says why the gap is safe:
+ *
+ *     // separate-writes -- <what a stop between them leaves, and what mends it>
+ *
+ * Not seen: a first write made inside a function called (a rate limit's
+ * count), and a loop that writes once a turn.
  *
  * An opt-out on the line before nothing the rule holds is reported too,
  * so a reason cannot outlive its write.
@@ -56,20 +80,50 @@ import { tableKeys, type TableKeys } from "./table-keys.ts";
 import {
   builtAs,
   declarationOf,
+  eachNode,
   enclosingFunction,
   isNamedHelper,
+  isWrapper,
+  scopeOf,
   tableReader,
+  typeAtPath,
   unwrap,
+  valueDeclarationOf,
   type FunctionLike,
 } from "./typed.ts";
 
 const MARKER = "batch-unguarded";
+
+/**
+The opt-out of the `separate` report.
+*/
+const SEPARATE = "separate-writes";
 
 type Kind = "update" | "delete" | "insert";
 
 const KINDS: ReadonlySet<string> = new Set(["update", "delete", "insert"]);
 
 const GUARD_FILE = "/src/lib/sql/batch-guard.ts";
+
+/**
+Where `inJsonList(column, ids)` lives: a list of keys, as `inArray` is.
+*/
+const JSON_LIST_FILE = "/src/lib/sql/json-list.ts";
+
+/**
+The methods of a query that name a table it reads.
+*/
+const READS_TABLE: ReadonlySet<string> = new Set([
+  "from",
+  "innerJoin",
+  "leftJoin",
+]);
+
+const COMPARISONS: ReadonlySet<string> = new Set([
+  "eq",
+  "inArray",
+  "inJsonList",
+]);
 
 /**
  * The `onConflictDoUpdate` fields that hold a condition on the update:
@@ -140,12 +194,7 @@ function isTransparent(
   if (ts.isBinaryExpression(parent)) {
     return LOGICAL.has(parent.operatorToken.kind);
   }
-  return (
-    ts.isParenthesizedExpression(parent) ||
-    ts.isNonNullExpression(parent) ||
-    ts.isSatisfiesExpression(parent) ||
-    ts.isAsExpression(parent)
-  );
+  return isWrapper(parent);
 }
 
 function isAsync(fn: FunctionLike): boolean {
@@ -343,9 +392,10 @@ function handlersOf(
  * or a `throw`, which leave through them. A `try` with a `catch` is left
  * as the `catch` ends, however its block ends: anything in the block may
  * throw before its `return` or `throw`, so what follows the `try` runs
- * unless the `catch` itself returns or throws.
+ * unless the `catch` itself returns or throws. `isLooped` false leaves
+ * out a loop's next turn.
  */
-function ranAfter(statement: ts.Node): readonly ts.Node[] {
+function ranAfter(statement: ts.Node, isLooped = true): readonly ts.Node[] {
   const later: ts.Node[] = [];
   let current = statement;
   let leftBy: Cut["end"];
@@ -355,7 +405,8 @@ function ranAfter(statement: ts.Node): readonly ts.Node[] {
       const { rest, end } = restOfBlock(current);
       later.push(...rest);
       leftBy = end;
-      if (end === undefined && ts.isIterationStatement(parent, false)) {
+      const isTurn = isLooped && ts.isIterationStatement(parent, false);
+      if (end === undefined && isTurn) {
         later.push(parent);
       }
     }
@@ -381,10 +432,21 @@ function createChecks(program: ts.Program) {
   }
 
   /**
+  Whether a call runs a function of ours that lives in `file`.
+  */
+  function isIn(file: string, call: ts.CallExpression): boolean {
+    const fileName = declarationOf(checker, call)?.getSourceFile().fileName;
+    return fileName?.endsWith(file) ?? false;
+  }
+
+  /**
   SQL, a column or a subquery, where a WHERE compares to a plain value.
   */
   function isSql(expression: ts.Expression): boolean {
-    const type = checker.getTypeAtLocation(expression);
+    return isSqlType(checker.getTypeAtLocation(expression));
+  }
+
+  function isSqlType(type: ts.Type): boolean {
     const parts = type.isUnion() ? type.types : [type];
     return parts.some(
       (part) =>
@@ -436,10 +498,10 @@ function createChecks(program: ts.Program) {
     const isReadable =
       ts.isCallExpression(call) &&
       ts.isIdentifier(call.expression) &&
-      isDrizzle(call);
+      (isDrizzle(call) || isIn(JSON_LIST_FILE, call));
     if (!isReadable) return undefined;
     const name = call.expression.getText();
-    if (name === "eq" || name === "inArray") return comparedColumn(call, table);
+    if (COMPARISONS.has(name)) return comparedColumn(call, table);
     if (name !== "and" || call.arguments.length === 0) return undefined;
     const columns: string[] = [];
     for (const argument of call.arguments) {
@@ -546,10 +608,11 @@ function createChecks(program: ts.Program) {
   }
 
   function isGuardCall(call: ts.CallExpression): boolean {
-    if (!ts.isIdentifier(call.expression) || call.expression.text !== "guarded")
-      return false;
-    const declaration = declarationOf(checker, call);
-    return declaration?.getSourceFile().fileName.endsWith(GUARD_FILE) ?? false;
+    return (
+      ts.isIdentifier(call.expression) &&
+      call.expression.text === "guarded" &&
+      isIn(GUARD_FILE, call)
+    );
   }
 
   /**
@@ -778,7 +841,232 @@ function createChecks(program: ts.Program) {
       : undefined;
   }
 
-  return { siteAt, isLateWhere, discardedAt };
+  /**
+  What a function's code names for itself: the tables it reads, and the functions it calls.
+  */
+  const namedIn = new WeakMap<ts.Node, Named>();
+
+  function namesIn(scope: ts.Node): Named {
+    const known = namedIn.get(scope);
+    if (known !== undefined) return known;
+    const read = new Set<string>();
+    const calls = new Set<ts.Node>();
+    eachNode(scope, (node) => {
+      if (!ts.isCallExpression(node)) return;
+      const callee = tables.tableCall(node)?.method;
+      const fn = declarationOf(checker, node);
+      if (fn?.body !== undefined) calls.add(fn.body);
+      // `firstRowWhere(db, products, …)` reads the table it is handed.
+      const isRead =
+        callee === undefined ? fn !== undefined : READS_TABLE.has(callee);
+      if (!isRead) return;
+      for (const argument of node.arguments) {
+        const name = tableName(argument);
+        if (name !== undefined) read.add(name);
+      }
+    });
+    const names = { read, calls };
+    namedIn.set(scope, names);
+    return names;
+  }
+
+  /**
+  Every table the code in `scopes` reads, through the functions it calls.
+  */
+  function tablesRead(scopes: readonly ts.Node[]): ReadonlySet<string> {
+    const read = new Set<string>();
+    const reached = new Set<ts.Node>();
+    const waiting = [...scopes];
+    for (
+      let scope = waiting.pop();
+      scope !== undefined;
+      scope = waiting.pop()
+    ) {
+      if (reached.has(scope)) continue;
+      reached.add(scope);
+      const names = namesIn(scope);
+      for (const name of names.read) read.add(name);
+      waiting.push(...names.calls);
+    }
+    return read;
+  }
+
+  /**
+  What a function awaits before a batch, other than what writes.
+  */
+  function readsBefore(batch: ts.CallExpression): readonly ts.Node[] {
+    const end = batch.getStart();
+    const reads: ts.Node[] = [];
+    eachNode(scopeOf(batch), (node) => {
+      if (
+        ts.isAwaitExpression(node) &&
+        node.end <= end &&
+        !writes.isWriteAt(node) &&
+        !writes.isWriteAt(unwrap(node.expression))
+      ) {
+        reads.push(node);
+      }
+    });
+    return reads;
+  }
+
+  /**
+  An `onConflictDoUpdate` that sets nothing but SQL, which reads the row as it runs.
+  */
+  function isSetFromRow(config: ts.Expression): boolean {
+    const set = typeAtPath(checker, config, ["set"]);
+    return (
+      set !== undefined &&
+      checker
+        .getPropertiesOfType(set)
+        .every((property) =>
+          isSqlType(checker.getTypeOfSymbolAtLocation(property, config)),
+        )
+    );
+  }
+
+  /**
+  Why a write lands whatever its row holds, or undefined for one that asks.
+  */
+  function landsAnyway(
+    kind: Kind,
+    links: readonly Link[],
+    table: string,
+  ): string | undefined {
+    if (kind !== "insert") {
+      const where = linkNamed(links, "where")?.arguments[0];
+      const isByKey =
+        where !== undefined && beyondKey(where, table) === undefined;
+      return isByKey ? "its WHERE is the row's key alone" : undefined;
+    }
+    // Built on from a variable, so what it does is not all in the chain.
+    const isWhole = linkNamed(links, "values") !== undefined;
+    if (!isWhole || insertMiss(links) !== undefined) return undefined;
+    const [config] = linkNamed(links, "onConflictDoUpdate")?.arguments ?? [];
+    if (config === undefined) return "it is a plain insert";
+    return isSetFromRow(config)
+      ? undefined
+      : "its conflict update has no `setWhere`";
+  }
+
+  /**
+  What a function's own variable was given; a module's is not followed.
+  */
+  function localValue(identifier: ts.Identifier): ts.Expression | undefined {
+    const held = valueDeclarationOf(checker, identifier);
+    return held !== undefined &&
+      ts.isVariableDeclaration(held) &&
+      enclosingFunction(held) !== undefined
+      ? held.initializer
+      : undefined;
+  }
+
+  /**
+  The write a call starts, and why it lands whatever its row holds.
+  */
+  function builtBy(call: ts.CallExpression): Omit<Built, "site"> | undefined {
+    const named = tables.tableCall(call);
+    if (named === undefined || !isKind(named.method)) return undefined;
+    const kind = named.method;
+    const table = tableName(named.table) ?? "a table";
+    return {
+      kind,
+      table,
+      why: landsAnyway(kind, chainOf(call).links, table),
+    };
+  }
+
+  /**
+   * The statements a batch is built of, through the `const`s that hold
+   * them and the functions that return them, each at the node of this
+   * batch's own function that brings it in. Undefined when one of them is
+   * `guarded()`: a miss there rolls the rest back.
+   */
+  function builtInto(items: ts.Expression): readonly Built[] | undefined {
+    const built: Built[] = [];
+    const seen = new Set<ts.Node>();
+    let guards = 0;
+    /**
+    Reads a held or returned builder once; `site` is where it came in.
+    */
+    const enter = (
+      node: ts.Node | undefined,
+      site: ts.Node | undefined,
+    ): void => {
+      if (node === undefined || seen.has(node)) return;
+      seen.add(node);
+      visit(node, site);
+    };
+    const visitCall = (call: ts.CallExpression, at: ts.Node = call): void => {
+      if (isGuardCall(call)) guards += 1;
+      const write = builtBy(call);
+      if (write !== undefined) built.push({ ...write, site: at });
+      const fn = declarationOf(checker, call);
+      if (fn !== undefined && !isAsync(fn)) enter(fn.body, at);
+    };
+    const visit = (node: ts.Node, site: ts.Node | undefined): void => {
+      if (ts.isIdentifier(node)) enter(localValue(node), site);
+      if (ts.isCallExpression(node)) visitCall(node, site);
+      ts.forEachChild(node, (child) => {
+        visit(child, site);
+      });
+    };
+    visit(items, undefined);
+    return guards > 0 ? undefined : built;
+  }
+
+  /**
+   * The writes of a batch that land whatever their rows hold, on a table
+   * the function read before it.
+   */
+  function undecidedAt(call: ts.CallExpression): readonly Built[] {
+    const items = writes.isWriteBatch(call) ? writes.itemsOf(call) : undefined;
+    if (items === undefined) return [];
+    // One statement has nothing beside it to commit on a stale decision.
+    if (ts.isArrayLiteralExpression(items) && isLoneBatch(items)) return [];
+    const built = builtInto(items);
+    if (built === undefined) return [];
+    const landing = built.filter((write) => write.why !== undefined);
+    if (landing.length === 0) return [];
+    const read = tablesRead(readsBefore(call));
+    return landing.filter((write) => read.has(write.table));
+  }
+
+  /**
+  The statement of a write its function writes again after, outside its batch.
+  */
+  function separateAt(node: ts.Node): ts.Node | undefined {
+    if (!writes.isWriteAt(node)) return undefined;
+    let statement = node;
+    while (!ts.isStatement(statement)) {
+      if (ts.isSourceFile(statement) || ts.isFunctionLike(statement)) {
+        return undefined;
+      }
+      statement = statement.parent;
+    }
+    const isAgain = ranAfter(statement, false).some((later) => isAnyIn(later));
+    return isAgain ? statement : undefined;
+  }
+
+  return { siteAt, isLateWhere, discardedAt, undecidedAt, separateAt };
+}
+
+/**
+What some code names: the tables it reads, and the bodies it calls.
+*/
+interface Named {
+  readonly read: ReadonlySet<string>;
+  readonly calls: ReadonlySet<ts.Node>;
+}
+
+/**
+A statement of a batch, where the batch's function brings it in, and why it lands whatever its row holds (undefined: it asks).
+*/
+interface Built {
+  readonly kind: Kind;
+  readonly table: string;
+  readonly why: string | undefined;
+  readonly site: ts.Node;
 }
 
 interface Site extends Found {
@@ -788,6 +1076,7 @@ interface Site extends Found {
 export const batchGuarded = optOutRule({
   name: "batch-guarded",
   marker: MARKER,
+  otherMarkers: [SEPARATE],
   description:
     "A batched write that can change no row is wrapped in guarded(), or says why not (designs 277 and 308).",
   messages: {
@@ -797,15 +1086,23 @@ export const batchGuarded = optOutRule({
       "This `.where()` is put on an update or delete built somewhere else, so dialed/batch-guarded cannot read it. Build the WHERE where the builder is made: pass the condition to the function that builds it.",
     discarded:
       "This insert of `{{table}}` does nothing on a conflict, and nothing reads whether it wrote its row, so the writes after it land on a repeat as on the first call. Read what it wrote (`.returning()`, or the result's row count) and write only when it did, or put the later writes in its batch, held to its row. If they are right either way, say why on the line before it: `// batch-unguarded -- <reason>`.",
+    separate:
+      "The function writes again after this, outside this write's batch, so a Worker that stops between them leaves one without the other. Put them in one `db.batch()`. If the gap is safe, say on the line before it what a stop there leaves and what mends it: `// separate-writes -- <reason>`.",
+    undecided:
+      "`{{table}}` is read before this batch, and this {{kind}} of it lands whatever the row holds by then: {{why}}. Another request can change it in between, and the batch still commits. Ask for the state the read saw in this write's WHERE (or `insert … select`), or in a `guarded()` statement of the batch. If it is right whatever the row holds by then, say why on the line before it: `// batch-unguarded -- <reason>`.",
   },
   optOut: {
-    says: "why a miss at this site is a correct no-op",
+    says: "why this site is right as it is",
     nothing: "nothing the rule checks",
     site: "the write",
   },
   visitor(program) {
     const checks = createChecks(program);
     return (current, report, optOuts) => {
+      const separate = checks.separateAt(current);
+      if (separate !== undefined && !optOuts.covers(separate, SEPARATE)) {
+        report(separate, "separate");
+      }
       if (!ts.isCallExpression(current)) return;
       const site = checks.siteAt(current);
       // A returned write is its callers' to settle, unless it says why.
@@ -814,6 +1111,11 @@ export const batchGuarded = optOutRule({
         report(site.outer, "unguarded", { ...site.write });
       }
       if (checks.isLateWhere(current)) report(current, "lateWhere");
+      for (const { site: at, why = "", kind, table } of checks.undecidedAt(
+        current,
+      )) {
+        if (!optOuts.covers(at)) report(at, "undecided", { why, kind, table });
+      }
       const discarded = checks.discardedAt(current);
       if (discarded !== undefined && !optOuts.covers(discarded.outer)) {
         report(discarded.outer, "discarded", { ...discarded.write });

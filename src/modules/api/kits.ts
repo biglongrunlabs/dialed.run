@@ -21,6 +21,7 @@ import type {
   bandVerdictsSchema,
   closetPieceWearSchema,
   kitIdSchema,
+  kitPiecesBodySchema,
   kitSchemas,
   kitSignalsSchema,
   kitVisibilities,
@@ -44,10 +45,12 @@ import {
   bandSignalsForEntry,
   entryDetailForViewer,
   itemBandWearStat,
+  kitAudience,
   kitPhotoKey,
   photoResponse,
   prefillForRun,
   recentRunsInBand,
+  savePieces,
   saveVerdict,
   UnusablePieceError,
   verdictBandCounts,
@@ -57,6 +60,7 @@ import {
 import { removalNotice, removalsOnRun } from "../safety/ops";
 import { Created, Served } from "./answers";
 import { photoPathsOf } from "./closet";
+import { unlessHeld } from "./etag";
 
 type Schemas = ReturnType<typeof kitSchemas>;
 type WireOptions = z.input<Schemas["options"]>;
@@ -179,7 +183,7 @@ function optionOf(item: Option): WireOption {
  * nothing about what exists. A piece the kit cannot take is thrown on, to
  * be answered as what it is (`./thrown`).
  */
-async function unlessNotTheirs<T>(
+export async function unlessNotTheirs<T>(
   write: () => Promise<T>,
 ): Promise<T | undefined> {
   try {
@@ -189,7 +193,6 @@ async function unlessNotTheirs<T>(
     if (error instanceof NotFoundError || error instanceof ForbiddenError) {
       return undefined;
     }
-    // fallow-ignore-next-line code-duplication -- one helper's tail and kitOptions' head; they rhyme with kitCardOf's tail and oneKit's head only as a read, a miss and a wrapped answer
     throw error;
   }
 }
@@ -209,6 +212,7 @@ export async function kitOptions({
       conditions: context.conditions && conditionsOf(context.conditions),
       weatherPending: context.isWeatherPending,
       kitId: context.entryId,
+      visibility: visibilityOf(await kitAudience(session.userId, context)),
       groups: context.groups.map((group) => ({
         group: group.group,
         matchCount: group.matchCount,
@@ -286,6 +290,7 @@ export async function addKit({
       userId: session.userId,
       runId: body.runId,
       itemIds: body.pieceIds,
+      audience: body.visibility && audienceOf(body.visibility),
       idempotencyKey,
     }),
   );
@@ -354,40 +359,77 @@ export async function oneKit({
 
 /**
  * `GET /v1/kits/{kitId}/photos/{photoId}`: the photo as the web's route
- * serves it, or nothing when there is none or it is not this runner's to
- * see.
+ * serves it, a 304 when `ifNoneMatch` already names it, or nothing when
+ * there is none or it is not this runner's to see, whatever tag was sent.
  */
 export async function kitPhoto({
   session,
   params,
+  ifNoneMatch,
 }: InSession & {
   readonly params: { readonly kitId: string; readonly photoId: string };
+  readonly ifNoneMatch: string | undefined;
 }): Promise<Served | undefined> {
   const key = await kitPhotoKey(params.kitId, params.photoId);
   const response = await photoResponse(key, session.userId);
   if (!response.ok) return undefined;
   // One copy per bearer, as the closet's photo is kept (`./closet`).
   response.headers.set("vary", "Authorization");
-  return new Served(response);
+  return new Served(await unlessHeld(response, ifNoneMatch));
+}
+
+type WireSaved = z.input<ReturnType<typeof kitIdSchema>>;
+
+/**
+A save the app sends for one kit.
+*/
+type SentFor<Body> = InSession & OfKit & { readonly body: Body };
+
+/**
+ * The kit after `save`, which is given whose kit and which: its id, or
+ * nothing when it is not this runner's.
+ */
+function savedOn<Body>(
+  { session, params, body }: SentFor<Body>,
+  save: (
+    kit: { readonly userId: string; readonly entryId: string },
+    body: Body,
+  ) => Promise<void>,
+): Promise<WireSaved | undefined> {
+  return unlessNotTheirs(async () => {
+    await save({ userId: session.userId, entryId: params.kitId }, body);
+    return { data: { id: params.kitId } };
+  });
+}
+
+/**
+ * `PUT /v1/kits/{kitId}/pieces`: the kit made to hold the pieces sent,
+ * held to the revision the app read. A repeat of one that landed is
+ * answered as saved, while the kit still holds those pieces.
+ */
+export function changeKitPieces(
+  sent: SentFor<z.output<ReturnType<typeof kitPiecesBodySchema>>>,
+): Promise<WireSaved | undefined> {
+  return savedOn(sent, (kit, body) =>
+    savePieces({
+      ...kit,
+      itemIds: body.pieceIds,
+      audience: body.visibility && audienceOf(body.visibility),
+      seenRevision: body.revision,
+    }),
+  );
 }
 
 /**
  * `POST /v1/kits/{kitId}/verdict`: how the kit felt, held to the revision
  * the app read. A repeat of one that landed is answered as saved.
  */
-export async function submitVerdict({
-  session,
-  params,
-  body,
-}: InSession &
-  OfKit & {
-    readonly body: z.output<ReturnType<typeof verdictBodySchema>>;
-  }): Promise<z.input<ReturnType<typeof kitIdSchema>> | undefined> {
-  const { kitId } = params;
-  return unlessNotTheirs(async () => {
-    await saveVerdict({
-      userId: session.userId,
-      entryId: kitId,
+export function submitVerdict(
+  sent: SentFor<z.output<ReturnType<typeof verdictBodySchema>>>,
+): Promise<WireSaved | undefined> {
+  return savedOn(sent, (kit, body) =>
+    saveVerdict({
+      ...kit,
       verdict: verdictValues()[body.verdict],
       audience: audienceOf(body.visibility),
       tags: body.tags,
@@ -397,9 +439,8 @@ export async function submitVerdict({
       })),
       effort: body.effort,
       seenRevision: body.revision,
-    });
-    return { data: { id: kitId } };
-  });
+    }),
+  );
 }
 
 /**

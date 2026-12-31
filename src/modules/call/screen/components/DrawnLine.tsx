@@ -6,17 +6,12 @@ import type { Line } from "../../evidence";
 import { drawn, PART_MARK } from "../facts";
 
 /**
- * A measured line of the Call, drawn one way and said another (D-150).
+ * A measured line of the Call, drawn one way and said another (D-150). Drawn,
+ * it wraps only at its " · ", so each part holds together on one line. `Spoken`
+ * takes one string and cannot hold the parts, so the two halves are written out
+ * here the way it writes them.
  *
- * Drawn as Round 62's 364.1 rules it: without the engine's slot brackets,
- * and wrapping only at its " · ", so each part between the marks holds
- * together on one line. `Spoken` takes one string and cannot hold the
- * parts, so the two halves are written out here the way it writes them:
- * the drawn half hidden from a screen reader, the said half for it alone,
- * in its own case so `Mono`'s capitals do not make a reader spell a word.
- *
- * It sets no type of its own: the caller wraps it in the `Mono` step the
- * board gives the line.
+ * It sets no type of its own: the caller wraps it in a `Mono` step.
  */
 export function DrawnLine({ line }: Readonly<{ line: Line }>): JSX.Element {
   const [first, ...rest] = drawn(line.shown);
@@ -37,8 +32,7 @@ export function DrawnLine({ line }: Readonly<{ line: Line }>): JSX.Element {
 }
 
 /**
- * Whether a node draws nothing: what React renders as nothing, and what a
- * route's `hour && <X />` or `x ? <X /> : null` hands in with no hour.
+ * Whether a node draws nothing, as `hour && <X />` does with no hour.
  */
 function isEmpty(node: ReactNode): boolean {
   return (
@@ -50,11 +44,9 @@ function isEmpty(node: ReactNode): boolean {
 }
 
 /**
- * The hour line over a Call ("TOMORROW · 6:10 AM · STEADY"), in MONO.xs at
- * the label's colour. The words are the route's: an hour needs a clock and
- * the runner's time zone, and the effort is not on the result, so the
- * screen takes the line as a node and draws nothing without one, nor for
- * a node that draws nothing.
+ * The hour line over a Call ("TOMORROW · 6:15 AM · STEADY"). The effort and the
+ * runner's clock are not on the result, so the screen takes the line as a node,
+ * and draws nothing for a node that draws nothing.
  */
 export function WhenLine({
   when,

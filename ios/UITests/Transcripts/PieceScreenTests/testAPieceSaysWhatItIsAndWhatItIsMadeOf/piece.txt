@@ -1,0 +1,43 @@
+navigation bar, id: Piece
+button, Back, id: BackButton
+text, Piece
+group, id: screen.pieceDetail
+text, Top, Half-zip, M
+text, Janji Rover Half-zip
+button, Shop page, shop.example, opens the web
+text, Shop page
+text, shop.example
+text, Specs from shop.example, Some values are from shop.example
+text, navy, Midnight
+button, Add a photo
+button
+text, Add a photo
+text, Flat on the floor works best.
+text, :n miles logged, :n of :n runs dialed
+text, Works at, :n to :n degrees
+text, Works at
+text, :n to :n degrees
+text, Composition, from shop.example
+text, Body, :n% merino, :n% elastane
+text, Body
+text, :n% merino, :n% elastane
+text, Panels, :n% nylon
+text, Panels
+text, :n% nylon
+text, As labelled by Janji
+text, midweight, merino, from shop.example, wind resistant, from shop.example, reflective trim
+button, Wrong?, opens the web
+text, Wrong?
+button, Edit, opens the web
+text, Edit
+button, Retire, opens the web
+text, Retire
+button, Delete, opens the web
+text, Delete
+button, Log a run
+text, Log a run
+tab bar, Tab Bar
+button, Feed
+button, Closet
+button, Call
+button, You

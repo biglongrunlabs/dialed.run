@@ -1,8 +1,8 @@
 /**
  * The styling audit's screenshot hook (design 205). Off unless
  * `AUDIT_SHOTS` names a folder: then, every time the a11y fixture checks a
- * page, a screen state not seen before is shot at the phone and the desk,
- * light and dark, into `<AUDIT_SHOTS>/<route>/NN-<size>-<scheme>.png`, and
+ * page, a screen state not seen before is shot at each of
+ * `shotsFor`'s sizes, into `<AUDIT_SHOTS>/<route>/NN-<size>-<scheme>.png`, and
  * `index.jsonl` records which test reached it. The decisions are
  * `e2e/audit/shot-plan.ts`'s; this file only drives the page.
  *
@@ -18,23 +18,32 @@ import {
   indexLine,
   maxHeightFrom,
   routeOf,
-  SHOT_ORDER,
+  laneOf,
   SHOT_SIZES,
   ShotLedger,
   shotHeight,
   shotName,
+  shotParts,
+  shotsFor,
+  sizeAt,
   slugOf,
   STATE_ATTRIBUTES,
   stateKey,
+  type Shot,
 } from "../audit/shot-plan";
 
 const DIRECTORY = process.env.AUDIT_SHOTS;
 const MAX_HEIGHT = maxHeightFrom(process.env.AUDIT_MAX_HEIGHT);
 
 /**
-Whether a capture is running, and the test whose states are being shot.
-*/
-export const audit = { isShooting: false, title: "" };
+ * Whether a capture is running, the test whose states are being shot, and,
+ * for the audit's own specs, the one width they are shot at.
+ */
+export const audit: {
+  isShooting: boolean;
+  title: string;
+  ownWidth: number | undefined;
+} = { isShooting: false, title: "", ownWidth: undefined };
 
 /**
 Read once per worker, on the first shot, from the folder's index.
@@ -112,60 +121,119 @@ async function twoFrames(page: Page): Promise<void> {
 }
 
 /**
-Hides or shows the pointer marker; returns the document's height.
+Hides or shows the pointer marker.
 */
 async function markerVisibility(
   page: Page,
   visibility: "" | "hidden",
-): Promise<number> {
-  return page.evaluate(
+): Promise<void> {
+  await page.evaluate(
     ({ z, value }) => {
       for (const element of globalThis.document.querySelectorAll<HTMLElement>(
         "body *",
       )) {
         if (element.style.zIndex === z) element.style.visibility = value;
       }
-      return globalThis.document.documentElement.scrollHeight;
     },
     { z: MARKER_Z, value: visibility },
   );
 }
 
-async function shootAll(
+/**
+The document's height, and where each of its section headings starts.
+*/
+async function measure(
   page: Page,
-  folder: string,
-  number: number,
+): Promise<{ height: number; headings: number[] }> {
+  return page.evaluate(() => ({
+    height: globalThis.document.documentElement.scrollHeight,
+    headings: Array.from(
+      globalThis.document.querySelectorAll("h2"),
+      (heading) =>
+        Math.floor(heading.getBoundingClientRect().top + globalThis.scrollY),
+    ),
+  }));
+}
+
+/**
+One size and scheme of a state: a file, or several for a tall page.
+*/
+async function shootOne(
+  page: Page,
+  shot: Shot,
+  fileOf: (part: number) => string,
 ): Promise<string[]> {
-  const files: string[] = [];
-  for (const shot of SHOT_ORDER) {
-    const size = SHOT_SIZES[shot.size];
-    await page.emulateMedia({ colorScheme: shot.scheme });
-    await page.setViewportSize(size);
+  const size = SHOT_SIZES[shot.size];
+  await page.emulateMedia({ colorScheme: shot.scheme });
+  await page.setViewportSize(size);
+  await twoFrames(page);
+  await markerVisibility(page, "hidden");
+  const { height: tall } = await measure(page);
+  const height = shotHeight(tall, size.height, MAX_HEIGHT);
+  if (height !== size.height) {
+    await page.setViewportSize({ width: size.width, height });
     await twoFrames(page);
-    const tall = await markerVisibility(page, "hidden");
-    const height = shotHeight(tall, size.height, MAX_HEIGHT);
-    if (height !== size.height) {
-      await page.setViewportSize({ width: size.width, height });
-      await twoFrames(page);
-    }
-    const file = path.join(folder, shotName(number, shot));
+  }
+  if (tall <= MAX_HEIGHT) {
+    const file = fileOf(1);
     await page.screenshot({ path: file, animations: "disabled" });
+    return [file];
+  }
+  // Measured again: a viewport this tall can move what is sized by it.
+  const grown = await measure(page);
+  const files: string[] = [];
+  for (const part of shotParts(grown.height, MAX_HEIGHT, grown.headings)) {
+    const file = fileOf(files.length + 1);
+    await page.screenshot({
+      path: file,
+      animations: "disabled",
+      fullPage: true,
+      clip: { x: 0, y: part.y, width: size.width, height: part.height },
+    });
     files.push(file);
   }
   return files;
 }
 
+/**
+ * What a shot disturbs and the test may be about to read: the window's
+ * size, the colour scheme it emulates, the scroll and the focus. A control
+ * hidden at one of the shot widths loses the focus it had.
+ */
+async function hold(page: Page) {
+  const viewport = page.viewportSize() ?? SHOT_SIZES.desk;
+  const held = await page.evaluateHandle(() => ({
+    focused: globalThis.document.activeElement,
+    isDark: globalThis.matchMedia("(prefers-color-scheme: dark)").matches,
+    x: globalThis.scrollX,
+    y: globalThis.scrollY,
+  }));
+  const isDark = await held.evaluate((before) => before.isDark);
+  return { viewport, held, isDark };
+}
+
 async function restore(
   page: Page,
-  viewport: { width: number; height: number },
+  { viewport, held, isDark }: Awaited<ReturnType<typeof hold>>,
 ): Promise<void> {
   try {
-    await page.emulateMedia({ colorScheme: "light" });
+    await page.emulateMedia({ colorScheme: isDark ? "dark" : "light" });
     await page.setViewportSize(viewport);
     await twoFrames(page);
     await markerVisibility(page, "");
+    await held.evaluate(({ focused, x, y }) => {
+      globalThis.scrollTo(x, y);
+      if (
+        focused instanceof HTMLElement &&
+        focused !== globalThis.document.activeElement
+      ) {
+        focused.focus({ preventScroll: true });
+      }
+    });
+    await held.dispose();
   } catch {
-    // The page closed under the shot; nothing is left to restore.
+    // The page closed or navigated under the shot; nothing is left to
+    // restore.
   }
 }
 
@@ -191,19 +259,33 @@ export async function auditShot(page: Page, appOrigin: string): Promise<void> {
   )
     return;
   audit.isShooting = true;
-  const viewport = page.viewportSize() ?? SHOT_SIZES.desk;
+  const { ownWidth } = audit;
+  const isOwnWidth = ownWidth !== undefined;
+  let before: Awaited<ReturnType<typeof hold>> | undefined;
   try {
     const state = await page.evaluate(readState, STATE_ATTRIBUTES);
-    const route = routeOf(state.pathname, state.search);
+    const { width } = page.viewportSize() ?? SHOT_SIZES.desk;
+    // The end-of-test checks resize the page: another width's run has it.
+    if (ownWidth !== undefined && sizeAt(width) !== sizeAt(ownWidth)) return;
+    const screen = routeOf(state.pathname, state.search);
+    const route = isOwnWidth ? laneOf(screen, width) : screen;
     const key = stateKey(
       route,
       state.parts.map((part) => describePart(part)),
     );
     const number = ledgerFor(DIRECTORY).claim(route, key);
     if (number === undefined) return;
+    before = await hold(page);
     const folder = path.join(DIRECTORY, slugOf(route));
     mkdirSync(folder, { recursive: true });
-    const files = await shootAll(page, folder, number);
+    const files: string[] = [];
+    for (const shot of shotsFor(screen, width, isOwnWidth)) {
+      files.push(
+        ...(await shootOne(page, shot, (part) =>
+          path.join(folder, shotName(number, shot, part)),
+        )),
+      );
+    }
     appendFileSync(
       path.join(DIRECTORY, "index.jsonl"),
       indexLine({
@@ -211,14 +293,14 @@ export async function auditShot(page: Page, appOrigin: string): Promise<void> {
         route,
         url: page.url(),
         test: audit.title,
-        width: viewport.width,
+        width,
         files,
       }),
     );
   } catch {
     // The page navigated or closed under the shot; the next state is taken.
   } finally {
-    await restore(page, viewport);
+    if (before !== undefined) await restore(page, before);
     audit.isShooting = false;
   }
 }

@@ -74,6 +74,7 @@ function detail(overrides: Partial<Detail> = {}): Detail {
     composition: undefined,
     linkDetail: { link: undefined, outcome: undefined, specSource: undefined },
     pairedItems: [],
+    homeZone: undefined,
     ...overrides,
   };
 }
@@ -272,19 +273,21 @@ describe("GarmentDetail: identity", () => {
     expect(saidText(kicker)).toBe("Top, Generic, Retired");
   });
 
-  it("dates the retired tag, month first, in the runner's zone", async () => {
-    // 2026-09-12 23:30 UTC is already 13 Sep in Auckland.
+  it("dates the retired tag, month first, in the runner's home zone, never the device's (#1618)", async () => {
+    // 2026-09-12 23:30 UTC is already 13 Sep in Auckland, and still the
+    // 12th on a device in Chicago.
     const zone = vi
       .spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions")
       .mockReturnValue({
         ...new Intl.DateTimeFormat().resolvedOptions(),
-        timeZone: "Pacific/Auckland",
+        timeZone: "America/Chicago",
       });
     try {
       await renderWithRouter(
         garment({
           overrides: {
             item: wardrobeItem({ retired: true, retiredAt: 1_789_257_000 }),
+            homeZone: "Pacific/Auckland",
           },
         }),
       );
@@ -649,9 +652,9 @@ describe("GarmentDetail: Remove photo", () => {
 
     await user.click(screen.getByRole("button", { name: "Remove" }));
 
-    expect(await screen.findByText("Photo still on")).toBeVisible();
+    expect(await screen.findByText("Photo not removed")).toBeVisible();
     expect(screen.getByRole("status")).toHaveTextContent(
-      "Photo still on. Our end failed.",
+      "Photo not removed. We had a problem on our end.",
     );
     expect(invalidate).not.toHaveBeenCalled();
     expect(part("photo-well")).toHaveAttribute("data-state", "filled");
@@ -682,6 +685,15 @@ describe("GarmentDetail: stats", () => {
     expect(part("stats").firstElementChild).toHaveTextContent(
       /^No verdict yet$/,
     );
+  });
+
+  it("leaves off a mileage that would print as 0, as the tile does (#2245)", async () => {
+    await renderWithRouter(
+      garment({
+        overrides: { performance: performance({ runCount: 1, mileageM: 499 }) },
+      }),
+    );
+    expect(part("stats")).not.toHaveTextContent("logged");
   });
 
   it("prints the mileage in the runner's unit, as the tile does (N1-06)", async () => {
@@ -833,7 +845,7 @@ describe("GarmentDetail: composition", () => {
     );
     expect(within(part("composition")).getByText("Made of")).toBeVisible();
     expect(screen.getByText("100% merino wool")).toBeVisible();
-    expect(screen.getByText("As labelled by Tracksmith")).toBeVisible();
+    expect(screen.getByText("As labeled by Tracksmith")).toBeVisible();
   });
 
   it("omits the attribution for a piece with no brand rather than inventing one", async () => {
@@ -846,7 +858,7 @@ describe("GarmentDetail: composition", () => {
       }),
     );
     expect(screen.getByText("100% cotton")).toBeVisible();
-    expect(screen.queryByText(/as labelled/i)).toBeNull();
+    expect(screen.queryByText(/as labeled/i)).toBeNull();
   });
 
   it("names every attribute it knows, and visibility after them", async () => {
@@ -1173,7 +1185,7 @@ describe("GarmentDetail: actions", () => {
 
     expect(await screen.findByText("Still retired")).toBeVisible();
     expect(screen.getByRole("status")).toHaveTextContent(
-      "Still retired. Our end failed.",
+      "Still retired. We had a problem on our end.",
     );
   });
 });
@@ -1197,7 +1209,7 @@ describe("GarmentDetail: the retire confirm (round 22)", () => {
     expect(sheetHeading("Retire the Harrier?")).toBeVisible();
     expect(
       within(sheet()).getByText(
-        "It leaves the closet and the picker. Its 14 runs and verdicts stay, and still count. You can bring it back.",
+        "It leaves your closet and won't show when you pick a kit. Its 14 runs and verdicts stay, and still count. You can bring it back.",
       ),
     ).toBeVisible();
     expect(sheet().closest("dialog")).toHaveAttribute(
@@ -1214,7 +1226,7 @@ describe("GarmentDetail: the retire confirm (round 22)", () => {
     await user.click(screen.getByRole("button", { name: "Retire" }));
     expect(
       within(sheet()).getByText(
-        "It leaves the closet and the picker. Its 1 run and verdict stay, and still count. You can bring it back.",
+        "It leaves your closet and won't show when you pick a kit. Its 1 run and verdict stay, and still count. You can bring it back.",
       ),
     ).toBeVisible();
     unmount();
@@ -1223,7 +1235,7 @@ describe("GarmentDetail: the retire confirm (round 22)", () => {
     await user.click(screen.getByRole("button", { name: "Retire" }));
     expect(
       within(sheet()).getByText(
-        "It leaves the closet and the picker. You can bring it back.",
+        "It leaves your closet and won't show when you pick a kit. You can bring it back.",
       ),
     ).toBeVisible();
   });
@@ -1259,7 +1271,7 @@ describe("GarmentDetail: the retire confirm (round 22)", () => {
     const { router } = await renderWithRouter(
       garment({ overrides: {}, props: { retire } }),
     );
-    const invalidate = vi.spyOn(router, "invalidate");
+    const dropKept = vi.spyOn(router, "clearCache");
 
     await user.click(screen.getByRole("button", { name: "Retire" }));
     await user.click(within(sheet()).getByRole("button", { name: "Retire" }));
@@ -1268,7 +1280,11 @@ describe("GarmentDetail: the retire confirm (round 22)", () => {
       expect(router.state.location.pathname).toBe("/closet");
     });
     expect(retire).toHaveBeenCalledWith({ data: { itemId: "01ITEM" } });
-    expect(invalidate).toHaveBeenCalled();
+    // Before it goes and after (#2546), or the closet draws the piece as
+    // it was.
+    await waitFor(() => {
+      expect(dropKept).toHaveBeenCalledTimes(2);
+    });
     expect(router.state.location.search).toMatchObject({ retired: true });
   });
 
@@ -1294,7 +1310,7 @@ describe("GarmentDetail: the retire confirm (round 22)", () => {
 
     expect(await within(sheet()).findByText("Not retired")).toBeVisible();
     expect(screen.getByRole("status")).toHaveTextContent(
-      "Not retired. Our end failed.",
+      "Not retired. We had a problem on our end.",
     );
     expect(sheet().closest("dialog")).toHaveAttribute("open");
     expect(router.state.location.pathname).toBe("/");
@@ -1331,6 +1347,7 @@ describe("GarmentDetail: the delete confirm (round 22)", () => {
     const { router } = await renderWithRouter(
       garment({ overrides: {}, props: { remove, retire } }),
     );
+    const dropKept = vi.spyOn(router, "clearCache");
 
     await user.click(screen.getByRole("button", { name: "Delete" }));
 
@@ -1339,11 +1356,7 @@ describe("GarmentDetail: the delete confirm (round 22)", () => {
     // No runs, so round 26's sheet is not on the page at all.
     expect(document.querySelectorAll("[data-part='sheet']")).toHaveLength(1);
     expect(sheetHeading("Delete the Harrier?")).toBeVisible();
-    expect(
-      within(sheet()).getByText(
-        "This can't be undone. Retire keeps the history.",
-      ),
-    ).toBeVisible();
+    expect(within(sheet()).getByText("This can't be undone.")).toBeVisible();
 
     await user.click(within(sheet()).getByRole("button", { name: "Delete" }));
 
@@ -1352,6 +1365,10 @@ describe("GarmentDetail: the delete confirm (round 22)", () => {
     });
     expect(remove).toHaveBeenCalledWith({ data: { itemId: "01ITEM" } });
     expect(retire).not.toHaveBeenCalled();
+    // The closet kept from before still has the piece (#2546).
+    await waitFor(() => {
+      expect(dropKept).toHaveBeenCalledTimes(2);
+    });
     // Round 26 #3: C says which piece went — in history state, which a
     // crafted link cannot carry, and never in the URL.
     expect(router.state.location.state).toMatchObject({
@@ -1408,7 +1425,7 @@ describe("GarmentDetail: deleting a piece with runs (round 26 #3)", () => {
       within(sheet()).getByText("It comes off the kit of all 14 runs"),
     ).toBeVisible();
     expect(
-      await within(sheet()).findByText("Its record in 4 temperature bands"),
+      await within(sheet()).findByText("Its record in 4 temperature ranges"),
     ).toBeVisible();
     expect(bandCount).toHaveBeenCalledExactlyOnceWith({
       data: { itemId: "01ITEM" },

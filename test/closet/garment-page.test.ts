@@ -5,13 +5,12 @@ import { garmentLoader } from "../../src/modules/closet/garment-page";
 
 const FAHRENHEIT: Units = { temp: "f", distance: "mi" };
 const BELL = { unreadCount: 2, verdictsWaiting: 1 };
-const AT_DETAIL = { params: { itemId: "01ITEM" }, location: "/closet/01ITEM" };
+const AT_DETAIL = { params: { itemId: "01ITEM" } };
 
 describe("garmentLoader", () => {
   it("answers the piece it was asked for and the viewer's units", async () => {
     const asked: string[] = [];
     const load = garmentLoader(
-      () => Promise.resolve(),
       (itemId) => {
         asked.push(itemId);
         return Promise.resolve({ id: itemId });
@@ -28,41 +27,11 @@ describe("garmentLoader", () => {
     expect(asked).toStrictEqual(["01ITEM"]);
   });
 
-  it("passes the location to the gate and reads nothing until it opens", async () => {
-    const events: string[] = [];
-    const load = garmentLoader(
-      (location: string) => {
-        events.push(`gate ${location}`);
-        return Promise.reject(new Error("signed out"));
-      },
-      () => {
-        events.push("detail");
-        return Promise.resolve("piece");
-      },
-      () => {
-        events.push("units");
-        return Promise.resolve(FAHRENHEIT);
-      },
-      () => {
-        events.push("bell");
-        return Promise.resolve(BELL);
-      },
-    );
-
-    await expect(load(AT_DETAIL)).rejects.toThrow(Error);
-    await expect(load(AT_DETAIL)).rejects.toThrow("signed out");
-    expect(events).toStrictEqual([
-      "gate /closet/01ITEM",
-      "gate /closet/01ITEM",
-    ]);
-  });
-
   it("asks for the units and the bell before the piece has come back", async () => {
     let isUnitsAsked = false;
     let isBellAsked = false;
     const detail = Promise.withResolvers<string>();
     const page = garmentLoader(
-      () => Promise.resolve(),
       () => detail.promise,
       () => {
         isUnitsAsked = true;
@@ -74,8 +43,7 @@ describe("garmentLoader", () => {
       },
     )(AT_DETAIL);
 
-    // Past the gate's own await, with the piece still outstanding.
-    await Promise.resolve();
+    // The piece is still outstanding.
     expect(isUnitsAsked).toBe(true);
     expect(isBellAsked).toBe(true);
     detail.resolve("01ITEM");

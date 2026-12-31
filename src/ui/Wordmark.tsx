@@ -1,15 +1,9 @@
 const WORDMARK_CLASS = "inline-flex items-baseline font-display lowercase";
 
 /**
- * The [dialed.run] lockup: pink brackets, "dialed" in Archivo Black in the
- * inherited ink, grey ".run". Lowercase always, including sentence-initial.
- *
- * Every bar draws the brackets, the signed-out frame's included (R55·176
- * rules one wordmark, the bar's, pink-bracketed), so there is no plain
- * lockup any more.
- *
- * **`isDeskMark` is the Desk's `[dialed]`** (R55·194): the brackets and
- * "dialed", no ".run". Heard the same as every other lockup.
+ * The [dialed.run] lockup, lowercase always, including at the start of a
+ * sentence. Every bar draws the pink brackets. `isDeskMark` is the Desk's
+ * `[dialed]`, heard the same as the rest.
  */
 export function Wordmark({
   className,
@@ -28,9 +22,9 @@ export function Wordmark({
         [
       </span>
       <span aria-hidden="true">dialed</span>
-      {/* T1's --muted. The brand board draws #8B8B93, which is the *dark*
-          column's muted; on paper the role resolves to #6E6E64 and keeps
-          its contrast. CLAUDE.md §Design truth: the contract wins. */}
+      {/* T1's `--muted`, not the brand board's #8B8B93: that is the dark
+          column's value, and on paper it would lose contrast. The contract
+          outranks the board. */}
       {isDeskMark ? undefined : (
         <span aria-hidden="true" className="text-muted">
           .run
@@ -39,10 +33,9 @@ export function Wordmark({
       <span aria-hidden="true" className="text-cold-text">
         ]
       </span>
-      {/* Said once, as one word, last so the drawn lockup's text stays
-          contiguous. The two halves above are separate flex items for
-          their colours, and a screen reader walking them heard "dialed"
-          and ".run" as two pieces. */}
+      {/* Said once, as one word, since a screen reader hears the coloured
+          halves as two pieces. Last, so the drawn lockup's text stays
+          contiguous. */}
       <span className="sr-only">dialed.run</span>
     </span>
   );

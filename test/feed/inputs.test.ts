@@ -63,13 +63,14 @@ describe("attachKitInput", () => {
         itemIds: ids,
       }).success,
     ).toBe(true);
-    expect(
-      attachKitInput.safeParse({
-        idempotencyKey: newUlid(),
-        runId: newUlid(),
-        itemIds: [...ids, newUlid()],
-      }).success,
-    ).toBe(false);
+    const over = attachKitInput.safeParse({
+      idempotencyKey: newUlid(),
+      runId: newUlid(),
+      itemIds: [...ids, newUlid()],
+    });
+    expect(over.error?.issues.map((issue) => issue.message)).toStrictEqual([
+      "Pick 40 pieces or fewer.",
+    ]);
   });
 
   it("needs law 8b's key, and a ULID for it (design 321, #1404)", () => {
@@ -220,7 +221,7 @@ describe("submitVerdictInput", () => {
   it("caps the tags at the number of tags there are", () => {
     // Derived from the enum rather than a number written here: a request
     // naming more tags than exist is a repeat or a bug either way.
-    const every = [...entryTagSchema.options];
+    const every = [...entryTagSchema().options];
     expect(
       submitVerdictInput.safeParse({ ...submission(), tags: every }).success,
     ).toBe(true);

@@ -1,19 +1,11 @@
 /**
- * Every account, for the Desk (task 128 · D8, round 27 #22): the one read
- * of `user` beside a runner's own, so the Desk lists accounts through the
- * module that owns them rather than reading Better Auth's table itself.
+ * Every account, for the Desk's list (D8). What the Desk adds to each row is its
+ * own, and so is its filter, which arrives as the rows that name its accounts
+ * (`NamingRows`).
  *
- * **Sized for the Desk, not the feed.** D8's own header reads 412
- * ACCOUNTS; the list is capped at `ACCOUNTS_PAGE` rows, newest first.
- * Search is a prefix on the handle, which `user_profiles_username_nocase`
- * serves, or on the email. What the Desk adds to each row — runs, reports,
- * whether it is closed — is its own, and so is its filter, which arrives
- * as the rows that name its accounts (`NamingRows`).
- *
- * **A filter is read from its own table** (#1602). Its accounts are the
- * outer loop (`CROSS JOIN` keeps SQLite from turning it), each found in
- * `user` by its key, so a page and its count read the rows the filter
- * matches, not every account until a hundred match.
+ * A filter's accounts are the outer loop, each found in `user` by its key:
+ * `CROSS JOIN` keeps SQLite from turning it, so a page and its count read the
+ * rows the filter matches, not every account.
  */
 import { and, count, desc, eq, or, sql } from "drizzle-orm";
 import type { drizzle } from "drizzle-orm/d1";
@@ -45,9 +37,6 @@ export interface AccountsQuery {
   among?: NamingRows | undefined;
 }
 
-/**
-The most rows one read returns.
-*/
 export const ACCOUNTS_PAGE = 100;
 
 /**
@@ -56,7 +45,7 @@ export const ACCOUNTS_PAGE = 100;
  * refuses a `LIKE` pattern over 50 bytes, and the box takes an address of
  * up to 254 characters. A typed `%` or `_` is then a character like any
  * other, with nothing to escape. Handles are stored lowercased; an address
- * is compared lowercased, so neither side could use an index either way.
+ * is compared lowercased. No index serves this search.
  */
 function matching(query: string | undefined) {
   // An empty query needs no guard of its own: `instr` finds "" at 1, so it
@@ -69,9 +58,6 @@ function matching(query: string | undefined) {
   );
 }
 
-/**
-The distinct accounts a filter names, as a table to read them from.
-*/
 function matched(db: Db, among: NamingRows) {
   return db
     .selectDistinct({ userId: among.userId })
@@ -124,15 +110,14 @@ export async function listAccounts(
 }
 
 /**
- * How many accounts there are: every one, or a filter's — the same
- * `among` `listAccounts` takes, so D8's filter counts (round 28 #8) read
- * the very filter the list does, and only the rows it matches.
+ * Every account, or a filter's: the same `among` `listAccounts` takes, so a
+ * filter's count and its list cannot differ.
  */
 export async function accountCount(
   db: Db,
   among?: NamingRows,
 ): Promise<number> {
-  if (among === undefined) return db.$count(user);
+  if (among === undefined) return await db.$count(user);
   const accounts = matched(db, among);
   const rows = await db
     .select({ accounts: count() })

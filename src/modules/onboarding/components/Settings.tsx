@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import type { LinkProps } from "@tanstack/react-router";
-import { useId, useState } from "react";
+import { useId } from "react";
 import type { JSX, ReactNode } from "react";
 import type { z } from "zod";
 
@@ -10,7 +10,7 @@ import {
   thermalOffsetLabel,
 } from "../../../lib/contracts/temperature";
 import type { TempUnit } from "../../../lib/contracts";
-import { thermalOffsetSaid, UNIT_NAMES } from "../../../lib/contracts/measures";
+import { thermalOffsetSaid, unitNames } from "../../../lib/contracts/measures";
 import {
   AUDIENCE_LABELS,
   ChoiceList,
@@ -26,6 +26,7 @@ import {
   useFormSubmit,
   useTappedSlow,
 } from "../../../ui";
+import { useLoadedState } from "../../../ui/loaded-state";
 import {
   PUBLIC_DEFAULT_NEEDS_PROFILE,
   sharingInput,
@@ -37,30 +38,19 @@ import { SavedSwitchRow, SwitchStatus } from "./saved-switch";
 import { UNIT_LABELS, UnitFields } from "./UnitFields";
 
 /**
- * Settings, as round 22 rules it (item 20): *"U1/N's tap-through index
- * wins; the one long form is drift. Each sub-page is its own small form
- * with its own Save."*
- *
- * **Every row says its current value** — U1's *"a settings list you can
- * read without opening anything"* — and **a row with nowhere to go is
- * absent**: account, notifications, export and delete have no page yet,
- * and a row that opens nothing is a dead control (round 22's rule for
- * Strava, item 23, applied to its neighbours).
+ * Settings: an index of rows, each opening a page of its own. **A
+ * setting's row says its current value**, so the list can be read without
+ * opening anything, and **a row with nowhere to go is absent**.
  */
 
 /**
- * U1's Privacy row states both of its settings as they stand, so a runner
- * reads them without opening it (round 38 #61b): "New runs shared ·
- * Counted in totals", with "private" or "public" (round 41 #86a) and "Not
- * counted" when those apply — the audience in the word files write
- * (`audienceWord`), which is the screen's word lowercased. Said with a
- * comma for its dot.
+ * U1's Privacy row states both of its settings: "New runs shared ·
+ * Counted in totals", said with a comma for its dot.
  */
 export function privacyRowValue(
   current: Pick<CurrentSettings, "defaultAudience" | "countInTotals">,
 ): { shown: string; said: string } {
   const share = audienceWord[current.defaultAudience];
-  // Both halves say what they are about (owner, 2026-12-03, #1128).
   const totals = current.countInTotals
     ? "Counted in totals"
     : "Not counted in totals";
@@ -68,15 +58,12 @@ export function privacyRowValue(
 }
 
 /**
- * One tap-through row: the setting, what it is now, and how it ends.
+ * One tap-through row: the setting, what it is now, and how it ends. A
+ * row that goes somewhere ends in a chevron; one that changes something
+ * ends in a verb and no chevron.
  *
- * R55·182.1's two kinds of row. A row that goes somewhere — every
- * Settings index row — ends in a `--muted` chevron and no verb, its state
- * in the subtitle. A row that does something — every Account row — ends
- * in one bold `--cold-text` verb and no chevron.
- *
- * A slow sub-page keeps this screen up and breathes brackets on the row's
- * label (round 22 X3, in-screen links), as the bar breathes on a tab's.
+ * A slow sub-page keeps this screen up and breathes brackets on the
+ * row's label.
  */
 function SettingsRow({
   to,
@@ -99,7 +86,7 @@ function SettingsRow({
   */
   verb?: string | undefined;
   /**
-  A pink MONO tag before the chevron: Privacy's REVIEW (R55·230).
+  A tag before the chevron: Privacy's REVIEW.
   */
   tag?: string | undefined;
 }>): JSX.Element {
@@ -126,9 +113,6 @@ function SettingsRow({
   );
 }
 
-/**
- * A row's end: the verb alone, or the tag (if any) and the chevron.
- */
 function RowEnd({
   verb,
   tag,
@@ -156,10 +140,6 @@ function RowEnd({
   );
 }
 
-/**
- * A settings group's frame: a mono heading over what it holds. U1's index
- * groups and the sub-pages' groups share it and differ only in the gap.
- */
 export function GroupSection({
   title,
   className,
@@ -179,9 +159,6 @@ export function GroupSection({
   );
 }
 
-/**
- * One of U1's groups: a mono heading over its rows.
- */
 function SettingsGroup({
   title,
   children,
@@ -195,10 +172,6 @@ function SettingsGroup({
   );
 }
 
-/**
- * The Connections row states its value, as its neighbours do (R58·296):
- * "Strava · connected", or "Not connected".
- */
 function connectionsRowValue(isStravaConnected: boolean): ReactNode {
   return isStravaConnected ? (
     <Spoken {...dotted("Strava", "connected")} />
@@ -207,14 +180,11 @@ function connectionsRowValue(isStravaConnected: boolean): ReactNode {
   );
 }
 
-/**
- * What U1's index takes.
- */
 interface SettingsIndexProps {
   current: CurrentSettings;
   /**
-   * Whether a privacy setting has been added or changed since the runner
-   * last opened Privacy: its row's REVIEW tag (R55·230).
+   * Whether Privacy has changed since the runner last opened it: its
+   * row's REVIEW tag.
    */
   isPrivacyReviewDue: boolean;
   /**
@@ -222,13 +192,7 @@ interface SettingsIndexProps {
   */
   username: string | undefined;
   blockedCount: number;
-  /**
-  Whether the Strava run reminder comes by email (ACC-11).
-  */
   runReminderEmail: boolean;
-  /**
-  Whether Strava is connected: the Connections row's value (R58·296).
-  */
   isStravaConnected: boolean;
   /**
    * DISPLAY's Theme row (R48·133), the route's to wire: it saves through
@@ -241,9 +205,6 @@ interface SettingsIndexProps {
   signOut: ReactNode;
 }
 
-/**
- * U1 · the index.
- */
 export function SettingsIndex(
   props: Readonly<SettingsIndexProps>,
 ): JSX.Element {
@@ -260,8 +221,6 @@ export function SettingsIndex(
   return (
     <div className="flex flex-col gap-6">
       <SettingsGroup title="You">
-        {/* U1's first row is Account (the handle, then "· email, password"): the
-            handle, the address and the password live behind it (ACC-7/8). */}
         <SettingsRow
           to="/account/$section"
           params={{ section: "sign-in" }}
@@ -283,11 +242,9 @@ export function SettingsIndex(
           to="/onboarding/settings/$section"
           params={{ section: "units" }}
           label="Units"
-          value={`${UNIT_NAMES.temp[current.tempUnit]}, ${UNIT_NAMES.distance[current.distanceUnit]}`}
+          value={`${unitNames().temp[current.tempUnit]}, ${unitNames().distance[current.distanceUnit]}`}
         />
       </SettingsGroup>
-      {/* R55·230: Blocked runners and Notifications sit under WHO SEES
-          WHAT, after Privacy. */}
       <SettingsGroup title="Who sees what">
         <SettingsRow
           to="/onboarding/settings/$section"
@@ -313,12 +270,8 @@ export function SettingsIndex(
           }
         />
       </SettingsGroup>
-      {/* R48·133: "A new DISPLAY group after Notifications, before the
-          account and data groups." */}
       {/* A control, not a row that opens a page, so no list around it. */}
       <GroupSection title="Display" className="flex flex-col gap-1">
-        {/* The kicker over a rule, as the board draws it and as every
-            other group's rows are ruled (#630 F-05). */}
         <div data-part="display-rule" className="border-t border-hairline pt-3">
           {display}
         </div>
@@ -331,8 +284,7 @@ export function SettingsIndex(
           value={connectionsRowValue(isStravaConnected)}
         />
       </SettingsGroup>
-      {/* Settings › About (ACC-13; round 26 #14, round 28 #7, D-52): the
-          legal texts, in the footer's order. Each links even while its
+      {/* The legal texts, in the footer's order. Each links even while its
           page answers X1 (D-81). */}
       <SettingsGroup title="About">
         <SettingsRow
@@ -353,7 +305,6 @@ export function SettingsIndex(
           label="Copyright"
           value="Report something of yours posted here"
         />
-        {/* Round 29 #9: after Copyright (plan C9). */}
         <SettingsRow
           to="/open-source"
           params={{}}
@@ -361,8 +312,6 @@ export function SettingsIndex(
           value="What dialed.run is built on"
         />
       </SettingsGroup>
-      {/* R55·182.2: Sign out is the index's last row, alone in its
-          group, with a rule above it as below. */}
       <ul role="list" className="m-0 list-none border-t border-hairline p-0">
         <li>{signOut}</li>
       </ul>
@@ -371,18 +320,10 @@ export function SettingsIndex(
 }
 
 /**
- * The How you run sub-page: a settings page with the tab bar and its way
- * back, never onboarding's O1 step (#1134).
+ * How you run opens as a settings page, never onboarding's O1 step.
  */
 const CALIBRATION_SECTION = { section: "calibration" } as const;
 
-/**
- * Unanswered, "How you run" · "Not answered", the state in the subtitle
- * and the row ending in its chevron like every index row (R55·182.1, which
- * dropped "Answer ›"). Answered, it states the answer and its offset, as
- * U1 draws it — a runner is never made to open the sub-page to find out
- * what they picked.
- */
 function CalibrationRow({
   thermalLevel,
   tempUnit,
@@ -417,9 +358,8 @@ function CalibrationRow({
 }
 
 /**
- * The answer's offset as U1 draws it, "+8° offset", said as O1 says it
- * (owner, 2026-12-03, #1124): "plus 8 degrees offset", and "no offset"
- * alone for 0°, never "no offset offset".
+ * The answer's offset, drawn "+8° offset" and said "plus 8 degrees
+ * offset"; for 0° "no offset" alone, never "no offset offset".
  */
 function OffsetWords({
   level,
@@ -438,10 +378,6 @@ function OffsetWords({
   );
 }
 
-/**
- * What a sub-page's form hands the fields it holds: the value being edited,
- * a way to change it, and the form's `field()` and errors.
- */
 interface SectionFields<TValue> {
   value: TValue;
   onChange: (value: TValue) => void;
@@ -475,7 +411,7 @@ function SectionForm<TSchema extends z.ZodType>({
   onStatus?: ((status: string) => void) | undefined;
   children: (fields: SectionFields<z.output<TSchema>>) => ReactNode;
 }>): JSX.Element {
-  const [value, setValue] = useState(initial);
+  const [value, setValue] = useLoadedState(initial);
   const form = useFormSubmit({
     carry: "settings",
     schema,
@@ -502,9 +438,6 @@ function SectionForm<TSchema extends z.ZodType>({
   );
 }
 
-/**
- * The units sub-page's fields: the two segmented pairs.
- */
 function UnitsFields({
   value,
   onChange,
@@ -526,9 +459,6 @@ function UnitsFields({
   );
 }
 
-/**
- * The units sub-page: two segmented pairs and a Save of its own.
- */
 export function UnitsForm({
   current,
   saveUnits,
@@ -554,12 +484,8 @@ export function UnitsForm({
 }
 
 /**
- * NEW RUNS' group (round 41 #86b): who a new run is for, picked from the
- * same three rows A3 offers, under their labels alone, as the board draws
- * them. The legend is A3's question asked of new runs, so the group is
- * announced with what it decides; on Privacy it is also the group's
- * MONO.xs kicker (round 42 #92), so the form's legend is not printed
- * under it a second time.
+ * NEW RUNS' legend, and on Privacy also the group's kicker, so the form's
+ * own legend is not drawn a second time.
  */
 export const SHARE_DEFAULT_LEGEND = "Who sees new runs";
 
@@ -570,17 +496,10 @@ export const SHARE_DEFAULT_LEGEND = "Who sees new runs";
  */
 export const NO_PUBLIC_DEFAULT_LINE = `${PUBLIC_DEFAULT_NEEDS_PROFILE} You can still make any one run public.`;
 
-/**
-The rows NEW RUNS offers while the profile is off: all but PUBLIC.
-*/
 const NOT_PUBLIC_AUDIENCES = PICKED_AUDIENCES.filter(
   (audience) => audience !== "world",
 );
 
-/**
- * The privacy sub-page's one field: PRIVATE / SHARED, and PUBLIC while
- * the runner's profile is public.
- */
 function SharingFields({
   value,
   onChange,
@@ -597,8 +516,6 @@ function SharingFields({
         isLegendHeading
         options={isProfilePublic ? PICKED_AUDIENCES : NOT_PUBLIC_AUDIENCES}
         optionLabels={AUDIENCE_LABELS}
-        // Name labels are MONO.sm capitals at 400, as SYSTEM / LIGHT /
-        // DARK are (R54·166.5; #703 R2-ONB-01).
         optionStep="sm"
         value={value.defaultAudience}
         field={form.field}
@@ -614,10 +531,6 @@ function SharingFields({
   );
 }
 
-/**
- * The privacy sub-page: the default a new run starts from, and a Save of
- * its own.
- */
 export function SharingForm({
   current,
   saveSharing,
@@ -625,9 +538,6 @@ export function SharingForm({
 }: Readonly<{
   current: Pick<CurrentSettings, "defaultAudience" | "publicProfile">;
   saveSharing: (input: { data: SharingChoice }) => Promise<unknown>;
-  /**
-  Privacy's one status region, which its switches share.
-  */
   onStatus?: ((status: string) => void) | undefined;
 }>): JSX.Element {
   return (
@@ -650,10 +560,6 @@ export function SharingForm({
   );
 }
 
-/**
- * A sub-page's head: the screen's one status region, and the summary when
- * two or more fields fail.
- */
 function SubPageHead({
   form,
   onStatus,
@@ -676,9 +582,6 @@ function SubPageHead({
   );
 }
 
-/**
- * A sub-page's foot: the band directly above its one Save.
- */
 function SaveFoot({
   form,
 }: Readonly<{
@@ -705,10 +608,8 @@ function SaveFoot({
 }
 
 /**
- * One kind of notification on Settings › Notifications (round 26 #19,
- * "SETTINGS › NOTIFICATIONS · PER KIND"): what it is, when it comes, and
- * how it reaches you by email. No push column — PWA push is out of scope
- * (decision D-44), so the board's Push switches are absent.
+ * One kind of notification: what it is, when it comes, and how it reaches
+ * you by email. No push column: PWA push is out of scope (D-44).
  */
 function NotificationKind({
   title,
@@ -750,18 +651,10 @@ function FixedEmail({ text }: Readonly<{ text: string }>): JSX.Element {
 }
 
 /**
- * Settings › Notifications (ACC-11): only the Strava run reminder can be
- * emailed in v1, on by default; Useful stays in the app; account and
- * security email always comes.
- *
- * Run reminders · Email saves as it changes, so it is a switch with no
- * Save (D-185; R54·166.3 names notification settings; Design 309 closed
- * as answered by it, #754). It moves as it is pressed, and a failed save
- * flips it back under `Not changed`, with NOT SAVED beside it; SAVED once
- * it saves (Design 382; its reach past Privacy is Design 386, #1398, a
- * guess).
- * The page's one status region is the switch's own, since nothing else on
- * it speaks.
+ * Settings › Notifications (ACC-11): only the Strava run reminder's email
+ * is a choice; Useful stays in the app, and account and security email
+ * always comes. The reminder saves as it changes, so it is a switch with
+ * no Save (D-185).
  */
 export function NotificationSettings({
   current,
@@ -814,7 +707,7 @@ export function NotificationSettings({
       </NotificationKind>
       <NotificationKind
         title="Account and security"
-        when="Confirming your email, password and email changes."
+        when="Confirming your email, resetting your password, and changes to your account."
       >
         <FixedEmail text="Always sent" />
       </NotificationKind>
@@ -826,11 +719,8 @@ export function NotificationSettings({
 }
 
 /**
- * U1 · Account (ACC-7, ACC-8, ACC-10, ACC-9): the address and whether it
- * is confirmed, the handle, the password, signing out everywhere, the
- * export, and deleting the account (round 27 #13, #14). A row with
- * nowhere to go is absent — an account made with Google has no password
- * to change.
+ * U1 · Account. A row with nowhere to go is absent: an account made with
+ * Google has no password to change.
  */
 export function AccountIndex({
   account,
@@ -844,13 +734,13 @@ export function AccountIndex({
   account: { email: string; isVerified: boolean; hasPassword: boolean };
   username: string | undefined;
   /**
-   * The runner's read tokens that still work, for the API tokens row
-   * (Round 70 #411.12): expired and revoked ones are not counted.
+   * The runner's read tokens that still work: expired and revoked ones
+   * are not counted.
    */
   liveTokens: number;
   /**
-   * Round 26 #11's nag — "Confirm your email to share runs. Resend link" —
-   * which draws nothing once the address is confirmed (route's to wire).
+   * The confirm-your-email band, which draws nothing once the address is
+   * confirmed (the route's to wire).
    */
   confirmBand: ReactNode;
   signOutEverywhere: ReactNode;
@@ -865,9 +755,8 @@ export function AccountIndex({
 }>): JSX.Element {
   return (
     <div className="flex flex-col gap-6">
-      {/* The nag sits at the top, as it does on Feed and You. */}
       {confirmBand}
-      <SettingsGroup title="Sign-in">
+      <SettingsGroup title="Log-in">
         <SettingsRow
           to="/account/$section"
           params={{ section: "email" }}
@@ -893,13 +782,10 @@ export function AccountIndex({
             to="/account/$section"
             params={{ section: "password" }}
             label="Password"
-            // A state, as its neighbours' values are (Round 71 · 426).
             value="Set"
             verb="Change"
           />
         ) : undefined}
-        {/* Round 70 #411.12: after Password, before Sign out everywhere,
-            its value the live count, and a row that goes somewhere. */}
         <SettingsRow
           to="/account/$section"
           params={{ section: "tokens" }}
@@ -912,11 +798,10 @@ export function AccountIndex({
             )
           }
         />
-        {/* R55·182.2: Sign out everywhere is the last SIGN-IN row,
+        {/* R55·182.2: Sign out everywhere is the last LOG-IN row,
             "Every device". */}
         <li>{signOutEverywhere}</li>
       </SettingsGroup>
-      {/* Round 27 #13: "Export your data" · Get a copy (ACC-10). */}
       <SettingsGroup title="Your data">{dataExport}</SettingsGroup>
       {deletion}
     </div>

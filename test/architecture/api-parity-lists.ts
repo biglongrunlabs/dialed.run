@@ -1,6 +1,6 @@
 /**
  * The parity gate's table (design 370, #1797): where each server function
- * stands against the app's API. `./api-parity.test.ts` holds it to the
+ * stands against the app's API. `./api-parity.node.test.ts` holds it to the
  * source tree both ways. A server function is mirrored by an operation
  * (`OPERATION_MIRRORS`) or it has one row in `PLACES`, never both.
  *
@@ -85,7 +85,6 @@ export const PLACES: Readonly<Record<string, Place>> = {
   "account/functions.ts signUpPlaceQuery": "pending",
   "account/functions.ts termsPromptQuery": "pending",
   "account/functions.ts turnstileSiteKeyQuery": { replaced: APP_ATTEST },
-  "account/functions.ts usernameQuery": "pending",
   // ---- auth
   "auth/functions.ts apiTokensQuery": { webOnly: TOKENS },
   "auth/functions.ts changeCredentialFn": "pending",
@@ -100,16 +99,15 @@ export const PLACES: Readonly<Record<string, Place>> = {
   "closet/functions.ts addFromTapListFn": "pending",
   "closet/functions.ts closetNearbyFn": "pending",
   "closet/functions.ts deleteItemFn": "pending",
+  "closet/functions.ts draftCountFn": "pending",
   "closet/functions.ts getDraftFn": "pending",
   "closet/functions.ts listDraftsFn": "pending",
   "closet/functions.ts pasteDraftsFn": "pending",
   "closet/functions.ts readWaitingDraftsFn": "pending",
   "closet/functions.ts removeDraftFn": "pending",
-  "closet/functions.ts removePhotoFn": "pending",
   "closet/functions.ts retireItemFn": "pending",
   "closet/functions.ts unretireItemFn": "pending",
   "closet/functions.ts updateItemFn": "pending",
-  "closet/functions.ts uploadPhotoFn": "pending",
   // ---- email
   "email/functions.ts notificationSettingsQuery": "pending",
   "email/functions.ts resubscribeFn": { webOnly: EMAIL_LINK },
@@ -119,11 +117,9 @@ export const PLACES: Readonly<Record<string, Place>> = {
   // ---- enrichment
   // ---- feed
   "feed/functions.ts caseOverDeleteAction": "desk",
-  "feed/functions.ts changePiecesAction": "pending",
   "feed/functions.ts decideGarmentMatchAction": "desk",
   "feed/functions.ts decideRemovalRequestAction": "desk",
   "feed/functions.ts decideReviewAction": "desk",
-  "feed/functions.ts deleteEntryPhotoAction": "pending",
   "feed/functions.ts followAction": "pending",
   "feed/functions.ts judgeBacklogKitAction": "pending",
   "feed/functions.ts ownProfileQuery": "pending",
@@ -141,7 +137,6 @@ export const PLACES: Readonly<Record<string, Place>> = {
   "feed/functions.ts takedownAction": "desk",
   "feed/functions.ts unfollowAction": "pending",
   "feed/functions.ts unjudgedRunCountQuery": "pending",
-  "feed/functions.ts uploadPhotoAction": "pending",
   "feed/functions.ts verdictBacklogQuery": "pending",
   // ---- notifications
   "notifications/functions.ts bellStateFn": "pending",
@@ -185,7 +180,6 @@ export const PLACES: Readonly<Record<string, Place>> = {
   "runs/functions.ts disconnectStravaFn": { webOnly: STRAVA },
   "runs/functions.ts getGarminPickerFn": { webOnly: GARMIN },
   "runs/functions.ts getImportOutcomeFn": "pending",
-  "runs/functions.ts getRunSummaryFn": "pending",
   "runs/functions.ts getStravaStatusFn": "pending",
   "runs/functions.ts importGarminActivityFn": { webOnly: GARMIN },
   "runs/functions.ts isGarminImportEnabledFn": { webOnly: GARMIN },
@@ -289,8 +283,14 @@ export const OPERATION_MIRRORS: Readonly<Record<string, Mirror>> = {
   bands: { mirrorsNone: TOKEN_READ },
   "sign-in": { mirrorsNone: BETTER_AUTH_DIRECT },
   "sign-out": { mirrorsNone: BETTER_AUTH_DIRECT },
+  signOutEverywhere: { mirrorsNone: BETTER_AUTH_DIRECT },
   // What the app asks at launch (design 378).
-  account: { mirrors: ["account/functions.ts ownAccountQuery"] },
+  account: {
+    mirrors: [
+      "account/functions.ts ownAccountQuery",
+      "account/functions.ts usernameQuery",
+    ],
+  },
   accountGate: { mirrors: ["account/functions.ts handleGateQuery"] },
   accountOnboarding: {
     mirrors: ["onboarding/functions.ts requiresOnboardingQuery"],
@@ -317,6 +317,8 @@ export const OPERATION_MIRRORS: Readonly<Record<string, Mirror>> = {
   runRemovals: { mirrors: ["safety/functions.ts runRemovalsQuery"] },
   attachKit: { mirrors: ["feed/functions.ts attachKitAction"] },
   kit: { mirrors: ["feed/functions.ts entryDetailQuery"] },
+  // Design 434.
+  changeKitPieces: { mirrors: ["feed/functions.ts changePiecesAction"] },
   submitVerdict: { mirrors: ["feed/functions.ts submitVerdictAction"] },
   kitSignals: { mirrors: ["feed/functions.ts bandSignalsQuery"] },
   bandRuns: { mirrors: ["feed/functions.ts bandRunsQuery"] },
@@ -328,6 +330,16 @@ export const OPERATION_MIRRORS: Readonly<Record<string, Mirror>> = {
   feedConditions: { mirrors: ["feed/functions.ts yourConditionsQuery"] },
   savedConditions: { mirrors: ["feed/functions.ts compactConditionsQuery"] },
   kitPhoto: { mirrors: ["routes/feed/photo.$.tsx GET"] },
+  // One run, and a run from Apple Health (design 379), through `runs/ops`.
+  run: { mirrors: ["runs/functions.ts getRunSummaryFn"] },
+  healthRun: {
+    mirrorsNone: "a run from Apple Health, which only the app can read",
+  },
+  // A piece's photo and a kit's, added and taken off (design 393).
+  setPiecePhoto: { mirrors: ["closet/functions.ts uploadPhotoFn"] },
+  removePiecePhoto: { mirrors: ["closet/functions.ts removePhotoFn"] },
+  addKitPhoto: { mirrors: ["feed/functions.ts uploadPhotoAction"] },
+  removeKitPhoto: { mirrors: ["feed/functions.ts deleteEntryPhotoAction"] },
   session: {
     mirrors: [
       "auth/functions.ts getSession",

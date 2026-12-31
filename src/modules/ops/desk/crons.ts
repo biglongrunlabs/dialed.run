@@ -1,21 +1,11 @@
 /**
  * The cron registry: schedule -> handler name, in one place.
  *
- * Cloudflare gives a scheduled handler exactly one identifying field —
- * `ScheduledController.cron`, the literal expression from wrangler.jsonc.
- * There is no custom id to attach, so matching on the expression is not a
- * shortcut, it is the only mechanism the platform offers.
- *
- * What *was* dangerous is that the expression was a bare string literal in
- * the handler and a separate string in wrangler.jsonc, with nothing tying
- * them together: re-tuning a schedule in the (human-managed) config sent
- * every firing to the `unknown` branch, and the cron went quiet with only a
- * Sentry breadcrumb to show for it — a silent permanent failure, which
- * CLAUDE.md calls a bug outright.
- *
- * So the registry is the source of truth and test/crons.test.ts asserts it
- * against wrangler.jsonc. A schedule edited in one place and not the other
- * now fails CI instead of failing in production at 12:00 UTC.
+ * `ScheduledController.cron`, the literal expression from wrangler.jsonc, is
+ * the only field that identifies a firing, so the handler matches on it. A
+ * schedule changed there and not here would send every firing to the
+ * `unknown` branch and the cron would go quiet, so
+ * `test/bindings-conformance.test.ts` holds the two together.
  */
 
 const cronRegistry = [

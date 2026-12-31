@@ -1,20 +1,13 @@
 /**
- * The safety server functions' input contracts, kept out of `functions.ts`.
+ * The safety server functions' input contracts, apart from `functions.ts`
+ * because no test can import that file (R-41).
  *
- * That file imports `createServerFn`, so nothing in it can be imported by
- * a test or reached by mutation testing (R-41). A zod schema is a trust
- * boundary and belongs where it can be exercised, which is here.
+ * **Error copy lives in these messages**, not in the components: client and
+ * server run the same schema, so this is the sentence the runner reads.
  *
- * **Error copy lives in these messages**, not in the components. Both
- * sides run the same schema (`ui/use-form-submit`'s "one schema, run
- * twice"), so a sentence written here is the sentence the runner reads,
- * and a component authoring its own would be the rival truth one layer
- * down.
- *
- * **Each schema is built on every call, never cached** (design 283, design
- * 363, #570). Built at module scope, every mutant in this file was static:
- * Stryker re-ran every test related to it for each one. A caller builds the
- * schema where it parses, never at module scope, or the cost comes back.
+ * **Each schema is built on every call**, never at module scope, here or in a
+ * caller (design 363): built at load, every mutant in it is static, and
+ * Stryker re-runs every related test for each.
  */
 import { z } from "zod";
 
@@ -26,7 +19,7 @@ import { EMAIL_MAX_LENGTH, usernameSchema } from "../../lib/contracts/garments";
 import { takedownRequestSchema } from "../../lib/contracts/takedown";
 import {
   MAX_PRODUCT_LINK_LENGTH,
-  PRODUCT_LINK_TOO_LONG,
+  productLinkTooLong,
 } from "../../lib/contracts/common";
 import { isSiteName, typedSite } from "../../lib/domain";
 import { rowIdSchema, ulidSchema } from "../../lib/ids";
@@ -45,13 +38,9 @@ import {
 } from "./rules/contracts";
 
 /**
- * Free text on a report. Optional by design — W1's own copy is "One or two
- * lines is plenty", and a required box would turn a thirty-second action
- * into a writing task most people abandon.
- *
- * Capped because it is UGC that a person will read: long enough for the
- * context a reporter actually has, short enough that the review page shows
- * a report rather than an essay.
+ * Free text on a report. Optional, because a required box would turn a
+ * thirty-second action into a writing task most people abandon. Capped,
+ * because a person reads it on the review page.
  */
 function reportNoteSchema() {
   return z
@@ -64,9 +53,8 @@ function reportNoteSchema() {
 function reportFields() {
   return {
     /**
-     * Not a ULID: a product id is one, but a report can name a profile, and
-     * user ids come from Better Auth rather than from `newUlid`. Bounded
-     * instead, since the only thing downstream does with it is match a row.
+     * Not a ULID: a report can name a profile, and user ids come from Better
+     * Auth. Bounded instead.
      */
     subjectId: rowIdSchema,
     note: reportNoteSchema(),
@@ -137,11 +125,11 @@ export function releaseHoldsInput() {
 }
 
 /**
- * A review decision that can take content down (task 128 · SAF-5): the
- * reason is the statement the author is sent, and `quarantine` is the
- * suspected-CSAM Remove, which keeps one copy out of every route's reach.
- * `clear` takes a photo whose file is missing off its kit or garment
- * (D-157, design 167): no reason, because it is no verdict on the runner.
+ * A review decision that can take content down: the reason is the statement
+ * the author is sent, and `quarantine` is the suspected-CSAM Remove, which
+ * keeps one copy out of every route's reach. `clear` takes a photo whose file
+ * is missing off its kit or garment (D-157): no reason, because it is no
+ * verdict on the runner.
  */
 /**
  * A Review row as the page showed it: when it last went in front of a
@@ -159,27 +147,30 @@ export function shownRowSchema() {
   });
 }
 
+/**
+The queue row a decision is about, and that row as the page showed it.
+*/
+function decidedRowFields() {
+  return { queueId: ulidSchema, shown: shownRowSchema() };
+}
+
 export function reviewActionInput() {
   return z.discriminatedUnion("action", [
     z.object({
-      queueId: ulidSchema,
-      shown: shownRowSchema(),
+      ...decidedRowFields(),
       action: z.literal("approve"),
     }),
     z.object({
-      queueId: ulidSchema,
-      shown: shownRowSchema(),
+      ...decidedRowFields(),
       action: z.literal("clear"),
     }),
     z.object({
-      queueId: ulidSchema,
-      shown: shownRowSchema(),
+      ...decidedRowFields(),
       action: z.literal("remove"),
       reason: removalReasonSchema,
     }),
     z.object({
-      queueId: ulidSchema,
-      shown: shownRowSchema(),
+      ...decidedRowFields(),
       action: z.literal("quarantine"),
       reason: removalReasonSchema,
     }),
@@ -209,21 +200,19 @@ export type GarmentMatchActionValues = z.infer<
 >;
 
 /**
- * A decision on a handle the re-ask flagged (D-97): **Keep** — the handle
- * is fine, and the flag clears — or **Rename**, the moderator's
- * force-rename with a reason from its fixed list, which O0's "USERNAME
- * CHANGED BY A MODERATOR" quotes to the runner. Never Remove.
+ * A decision on a handle the re-ask flagged (D-97): Keep clears the flag, and
+ * Rename is the moderator's force-rename, whose reason the runner is shown.
+ * Never Remove.
  */
+// fallow-ignore-next-line code-duplication -- a union of a handle's two decisions, beside the four a content row takes; the fields they share are decidedRowFields
 export function handleReviewInput() {
   return z.discriminatedUnion("action", [
     z.object({
-      queueId: ulidSchema,
-      shown: shownRowSchema(),
+      ...decidedRowFields(),
       action: z.literal("keep"),
     }),
     z.object({
-      queueId: ulidSchema,
-      shown: shownRowSchema(),
+      ...decidedRowFields(),
       // The handle the row showed: a Rename takes away only that one.
       handle: usernameSchema(),
       action: z.literal("rename"),
@@ -235,8 +224,8 @@ export function handleReviewInput() {
 export type HandleReviewValues = z.infer<ReturnType<typeof handleReviewInput>>;
 
 /**
- * A copyright hold the Desk acts on (D-130, design 149): "Counter-notice
- * received" or "Court action filed", each naming only the hold.
+ * A copyright hold the Desk acts on (D-130, D-146): "Court action filed" or
+ * "Case over", each naming only the hold.
  */
 export function copyrightHoldInput() {
   return z.object({ holdId: ulidSchema });
@@ -322,9 +311,6 @@ export function takedownPress() {
   });
 }
 
-/**
-A moderator's force-rename (round 27 #16).
-*/
 export function forceRenameInput() {
   return z.object({
     userId: rowIdSchema,
@@ -339,7 +325,7 @@ export function forceRenameInput() {
 }
 
 /**
-An account on D8, by id: what each act on it extends.
+An account on D8, by id: what Reopen, Send deletion link and Keep account extend.
 */
 function accountInput() {
   return z.object({
@@ -411,16 +397,15 @@ export function banUserInput() {
   return z.object({
     userId: rowIdSchema,
     /**
-     * Required, unlike a report's note. A ban is the heaviest thing this app
-     * does to a person and the notice quotes this back to them, so "no
-     * reason given" is not an acceptable state for it to be in.
+     * Required, unlike a report's note: the closure notice quotes this back to
+     * them, except for an under-18 or suspected-CSAM closure.
      */
     reason: requiredDeskNote(
       "Say why — the ban notice quotes this back to them.",
     ),
     /**
-     * The rule it breaks, which the notice names (C8, D-145), or suspected
-     * CSAM, whose notice names none.
+     * The rule it breaks, which the notice names (C8, D-145), or under 18 or
+     * suspected CSAM, whose notices name none.
      */
     rule: closureRuleSchema,
     /**
@@ -433,16 +418,14 @@ export function banUserInput() {
 }
 
 /**
- * The Desk's Deny domain (#1166). It checks that what the operator typed
- * names a site (`typedSite`) and refuses anything that does not, rather
- * than store it as typed: an http link, a path, a lone TLD. It does not
- * replace the value with the site: the client parses before it sends and
- * the server parses again, and `typedSite` is not idempotent
- * (`www.www.example.com` loses one `www.` each time), so the site is
- * taken once, by `denyDomain`, from what was typed. The form's confirm
- * names the same `typedSite` of the same value. Still loose about the
- * shape of the input: a reviewer most often has a whole link in the
- * clipboard.
+ * The Desk's Deny domain (#1166). What was typed must name a site
+ * (`typedSite`): an http link, a path or a lone TLD is refused, and a whole
+ * https link is fine.
+ *
+ * It does not replace the value with the site: client and server both parse,
+ * and `typedSite` is not idempotent (`www.www.example.com` loses one `www.`
+ * each time), so `denyDomain` takes the site once, from what
+ * was typed.
  */
 export function denyDomainInput() {
   return z.object({
@@ -451,7 +434,7 @@ export function denyDomainInput() {
       .trim()
       .min(1, "Enter a domain.")
       // A pasted link is held to the product link's own cap (SA-M17).
-      .max(MAX_PRODUCT_LINK_LENGTH, PRODUCT_LINK_TOO_LONG)
+      .max(MAX_PRODUCT_LINK_LENGTH, productLinkTooLong())
       .refine(
         (value) => isSiteName(typedSite(value)),
         "That isn't a domain or an https link.",
@@ -497,14 +480,13 @@ export function undenyDomainInput() {
  */
 export function takedownRequestInput() {
   return takedownRequestSchema().extend({
-    turnstileToken: turnstileTokenSchema,
+    turnstileToken: turnstileTokenSchema(),
   });
 }
 
 /**
- * An operator's decision on a request (design 136): remove it, or decline
- * it with the reason the requester is sent. Error copy lives here.
- */
+The removal request a decision or a block is on, by its id.
+*/
 function removalRequestRef() {
   return z.object({ requestId: ulidSchema });
 }

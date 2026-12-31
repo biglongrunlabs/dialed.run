@@ -1,6 +1,7 @@
-views {
+views '5. Photos and safety' {
   dynamic view publicPhotosStory {
     title 'A public kit\'s photos are copied to the open web'
+    order 2
 
     include
       runner with {
@@ -11,10 +12,12 @@ views {
         description 'Each copy\'s row is the durable marker'
       }
 
-    // source: src/modules/feed/functions.ts submitVerdictAction; src/modules/feed/entries/entries.ts submitVerdict, audienceAsChosen
+    // source: src/modules/feed/functions.ts submitVerdictAction; src/modules/feed/entries/entries.ts submitVerdict, audienceAsChosen; src/modules/feed/attach/pieces.ts changePieces
     runner -> cf.app.feed.verdict 'logs the verdict with the kit PUBLIC' {
       notes '''
         A runner who has not confirmed their email keeps the kit private, whatever they chose.
+
+        The app can also make a kit PUBLIC as it changes the kit\'s pieces. That save is held to the kit\'s revision and asks for the same purge.
       '''
     }
     // source: src/modules/feed/entries/entries.ts submitVerdict, ownEntry (primaryCoreDb, requireOwned)
@@ -29,7 +32,7 @@ views {
         **Guard: the revision A3 opened with.** The batch lands only while the entry is still at it, and moves it on, so a save from a page that is behind writes nothing and is refused: "This changed since the page loaded." A repeat of a save that landed writes nothing and is answered as saved.
       '''
     }
-    // source: src/modules/feed/entries/entries.ts submitVerdict, kitCacheTags, WORLD_AUDIENCE; src/lib/cache-tags.ts kitCacheTags, entryCacheTag, runnerCacheTag; src/modules/feed/entries/photos.ts uploadPhoto, syncPublicPhotosLater (entryIds, runnerIds); src/modules/ops/public-web/edge-purge.ts purgePublicPagesFor, purgeAndSyncWithin, purgeIfCounted, PURGES_PER_RUNNER_PER_MINUTE (2); src/modules/ops/limits/rate-limit.ts countWithin, countRate; src/modules/ops/public-web/public-cache.ts PUBLIC_PAGE_TTL_SECONDS (60)
+    // source: src/modules/feed/entries/entries.ts submitVerdict, kitCacheTags, worldAudienceName; src/lib/cache-tags.ts kitCacheTags, entryCacheTag, runnerCacheTag; src/modules/feed/entries/photos.ts uploadPhoto, syncPublicPhotosLater (entryIds, runnerIds); src/modules/ops/public-web/edge-purge.ts purgePublicPagesFor, purgeAndSyncWithin, purgeIfCounted, PURGES_PER_RUNNER_PER_MINUTE (2); src/modules/ops/limits/rate-limit.ts countWithin, countRate; src/modules/ops/public-web/public-cache.ts PUBLIC_PAGE_TTL_SECONDS (60)
     cf.app.feed.verdict -> cf.app.ops.publicWeb.purge 'purges the pages of the kit and its runner from the edge, and asks for their photos' {
       notes '''
         Only for a kit that is PUBLIC now or was before. A repeat of a save that left the kit PUBLIC asks again. It names two tags: the kit\'s, and its runner\'s, whose profile lists the kit.
@@ -74,7 +77,7 @@ views {
         Nothing gives up. A photo that keeps failing, its object gone, is tried and reported again on every pass that reaches it, and takes one of the 50 places each time. The owed photos are read in no set order.
       '''
     }
-    // source: src/modules/ops/public-web/public-photos.ts copy (bucket.put); src/lib/public-photos.ts PUBLIC_PHOTO_CACHE_CONTROL (60 seconds)
+    // source: src/modules/ops/public-web/public-photos.ts copy (bucket.put); src/lib/public-photos.ts publicPhotoCacheControl (60 seconds)
     cf.app.ops.publicWeb.sync -> cf.publicPhotosBucket 'puts the bytes under the key, cached for 60 seconds' {
       notes '''
         **Not atomic with the claim, or with the next step.** The bucket and the database are two systems.
@@ -95,6 +98,7 @@ views {
 
   dynamic view publicPhotosWithdraw {
     title 'A kit stops being public, and its copies go'
+    order 3
 
     include
       runner with {
@@ -105,15 +109,15 @@ views {
         description 'Each copy\'s row is the durable marker'
       }
 
-    // source: src/modules/feed/entries/entries.ts submitVerdict, WORLD_AUDIENCE; src/lib/contracts/audience.ts writableAudienceSchema, SHARED_AUDIENCE; src/modules/feed/entries/retract.ts retractEntries, deletionCacheTags, deleteEntryPhoto; src/modules/feed/moderation/moderation.ts takeDownPlanOf, purgeTakenDown; src/modules/safety/reports/reports.ts hidePendingReview, subjectCacheTagsOf; src/modules/safety/takedowns/takedown-requests.ts purgeHeld; src/modules/safety/rules/kit-cache-tags.ts subjectCacheTagsOf; src/modules/safety/takedowns/copyright-holds.ts takeDownHoldOf, restoreDueHolds, restoreAfterCase; src/modules/ops/public-web/public-photos.ts stillPublic
+    // source: src/modules/feed/entries/entries.ts submitVerdict, worldAudienceName; src/modules/feed/attach/pieces.ts changePieces; src/lib/contracts/audience.ts writableAudienceSchema, sharedAudience; src/modules/feed/entries/retract.ts retractEntries, deletionCacheTags, deleteEntryPhoto; src/modules/feed/moderation/moderation.ts takeDownPlanOf, purgeTakenDown; src/modules/safety/reports/reports.ts hidePendingReview, subjectCacheTagsOf; src/modules/safety/takedowns/takedown-requests.ts purgeHeld; src/modules/safety/rules/kit-cache-tags.ts subjectCacheTagsOf; src/modules/safety/takedowns/copyright-holds.ts takeDownHoldOf, restoreDueHolds, restoreAfterCase; src/modules/ops/public-web/public-photos.ts stillPublic
     runner -> cf.app.feed.verdict 'makes the kit SHARED or PRIVATE' {
       notes '''
-        One of several ways a kit stops being public: it is made SHARED or PRIVATE, or deleted; it is hidden or removed by moderation (a kit a copyright hold keeps is hidden, then deleted when the hold runs out, unless a counter-notice or the case gives it back); its runner is banned or is leaving. Each writer calls the same purge.
+        One of several ways a kit stops being public: it is made SHARED or PRIVATE, with its verdict or, in the app, as its pieces change; it is deleted; it is hidden or removed by moderation (a kit a copyright hold keeps is hidden, then deleted when the hold runs out, unless a counter-notice or the case gives it back); its runner is banned or is leaving. Each writer calls the same purge.
 
         Or one photo stops being public on a kit that stays public: the runner deletes it, a report or a removal request hides it, or the Desk takes it down. Its writer calls the same purge, and only that photo\'s copy goes; the kit\'s other copies stay.
       '''
     }
-    // source: src/modules/feed/entries/entries.ts submitVerdict, doesHoldAlready (runGuarded, purge); src/modules/feed/entries/retract.ts retractOne, assertOwned, deleteEntryPhoto; src/modules/feed/moderation/moderation.ts purgePublicPages, moderateContent, wasAnswered; src/modules/account/data/deletion.ts purgePublicPagesFor; src/modules/safety/reports/reports.ts repeatOf; src/modules/safety/takedowns/takedown-requests.ts fileTakedownRequest (earlier); src/modules/safety/functions.ts fileReportAction, takedownRequestFn, REMOVAL_REQUESTS_PURGE_KEY; src/modules/dispatch/scheduled.ts reconcileReportHides (cron); src/modules/account/purge/purge.ts livePurgeDeps, purgeAccount (cron); src/modules/ops/public-web/edge-purge.ts PURGES_PER_RUNNER_PER_MINUTE (2)
+    // source: src/modules/feed/entries/entries.ts submitVerdict, doesHoldAlready (runGuarded, purge); src/modules/feed/entries/retract.ts retractOne, owned, deleteEntryPhoto; src/modules/feed/moderation/moderation.ts purgePublicPages, moderateContent, wasAnswered; src/modules/account/data/deletion.ts purgePublicPagesFor; src/modules/safety/reports/reports.ts repeatOf; src/modules/safety/takedowns/takedown-requests.ts fileTakedownRequest (earlier); src/modules/safety/functions.ts fileReportAction, takedownRequestFn, REMOVAL_REQUESTS_PURGE_KEY; src/modules/dispatch/scheduled.ts reconcileReportHides (cron); src/modules/account/purge/purge.ts livePurgeDeps, purgeAccount (cron); src/modules/ops/public-web/edge-purge.ts PURGES_PER_RUNNER_PER_MINUTE (2)
     cf.app.feed.verdict -> cf.app.ops.publicWeb.purge 'purges the kit\'s page, and asks for its photos' {
       notes '''
         **Bounded.** A runner\'s own writes, a deletion request, a report\'s hide and the removal requests (one count for them all, since a requester may have no account) each get 2 edge purges a minute. A moderator\'s do not count, and nor do the crons\': the hourly reconcile of report hides, and the daily account purge. Past that the page waits out its 60 second lifetime. The photo sync always runs.
@@ -137,7 +141,7 @@ views {
         Deleting comes before copying, in every pass. **Bounded.** Up to 25 pages of 80 for the kits named, and as many again for the runners (for each 80 of either). So a ban withdraws up to 2000 of the runner\'s copies in one pass, and the rest wait for the next, the hourly sweep at the latest.
       '''
     }
-    // source: src/modules/ops/public-web/public-photos.ts didWithdraw (deleteKeys); src/lib/sql/r2-delete.ts deleteKeys; src/lib/public-photos.ts PUBLIC_PHOTO_CACHE_CONTROL (60 seconds)
+    // source: src/modules/ops/public-web/public-photos.ts didWithdraw (deleteKeys); src/lib/sql/r2-delete.ts deleteKeys; src/lib/public-photos.ts publicPhotoCacheControl (60 seconds)
     cf.app.ops.publicWeb.sync -> cf.publicPhotosBucket 'deletes the objects first' {
       notes '''
         **Not atomic with the next step.** The objects go before their rows, so every object still up has a row naming it.
@@ -153,9 +157,12 @@ views {
       navigateTo publicPhotosRecovery
     }
   }
+}
 
+views '5. Photos and safety / When a step is lost' {
   dynamic view publicPhotosRecovery {
     title 'When a public photo copy or delete is lost'
+    order 2
 
     include
       cf.coreDb with {

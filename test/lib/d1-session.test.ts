@@ -97,15 +97,60 @@ describe("isWriteStatement", () => {
     expect(isWriteStatement("update t set x = 1 returning x")).toBe(true);
     expect(isWriteStatement("delete from t")).toBe(true);
     expect(isWriteStatement("replace into t values (1)")).toBe(true);
-    expect(
-      isWriteStatement("with x as (select 1) insert into t select * from x"),
-    ).toBe(true);
     expect(isWriteStatement("/* a */ select 1")).toBe(true);
+    expect(
+      isWriteStatement("/* a */ with c as (select 1) select * from c"),
+    ).toBe(true);
     expect(isWriteStatement("pragma table_info(t)")).toBe(true);
   });
 
   it("does not take a word that only starts like select for one", () => {
     expect(isWriteStatement("selected")).toBe(true);
+    expect(isWriteStatement("without x as (select 1) select 1")).toBe(true);
+  });
+
+  it.each([
+    "insert into t select x from c",
+    "update t set x = 1 where x in (select x from c)",
+    "delete from t where x in (select x from c)",
+    "replace into t select x from c",
+  ])("counts WITH leading a write as a write: %s", (write) => {
+    const sql = `with c as (select 1 as x) ${write}`;
+    for (const each of [sql, `${sql} returning x`]) {
+      expect(isWriteStatement(each)).toBe(true);
+      expect(isWriteStatement(each.toUpperCase())).toBe(true);
+    }
+  });
+
+  it("passes WITH as a read when nothing in it names a write, in any case", () => {
+    const read = "with c as (select 1 as x) select x from c";
+    expect(isWriteStatement(read)).toBe(false);
+    expect(isWriteStatement(read.toUpperCase())).toBe(false);
+    expect(isWriteStatement(`\n\t${read}`)).toBe(false);
+  });
+
+  it("passes WITH RECURSIVE as a read", () => {
+    expect(
+      isWriteStatement(
+        "with recursive n(x) as (select 1 union all select x + 1 from n where x < 5) select x from n",
+      ),
+    ).toBe(false);
+  });
+
+  it("passes WITH over a column whose name only holds a write's word", () => {
+    expect(
+      isWriteStatement(
+        'with c as (select "deleted_at", updated_at from t) select * from c',
+      ),
+    ).toBe(false);
+  });
+
+  it("counts a WITH read that mentions a write's word as a write", () => {
+    expect(
+      isWriteStatement(
+        "with c as (select replace(x, 'a', 'b') as x from t) select x from c",
+      ),
+    ).toBe(true);
   });
 });
 

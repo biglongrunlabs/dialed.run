@@ -1,34 +1,21 @@
 /**
- * Verdicts — one section of the shared contracts, re-exported whole by
- * `../contracts.ts`. Import from there, not from here.
+ * Verdicts: one section of the shared contracts, re-exported whole by
+ * `../contracts.ts`.
  */
 import { z } from "zod";
 
-// ---- Verdicts (D-05/D-12) -------------------------------------------------
-
 /**
- * The sentence is here because the screen used to enforce this with a
- * `disabled` submit button, which §5 bans: it drops focus, stops
- * announcing, and tells a user nothing about why nothing happened. The
- * schema refusing the submission with a reason is the contract's answer,
- * and the reason has to live where every renderer of it can find it.
+ * The sentence is here so every screen can refuse a missing verdict with a
+ * reason: a `disabled` submit button drops focus and says nothing.
  */
-export const verdictSchema = z
-  .number({ error: "Say how the kit felt." })
-  .int()
-  .min(-2)
-  .max(2);
+export function verdictSchema() {
+  return z.number({ error: "Say how the kit felt." }).int().min(-2).max(2);
+}
 
 /**
- * The verdict scale, once. Coldest to warmest — the order the A3 choices
- * render in, so no screen keeps its own array.
- *
- * `token` is the stored/analytics form and `label` is the only user-facing
- * wording (UI lexicon, docs/product.md §Brand). Both live on the same row
- * because they were previously three tables: a token map here that nothing
- * ever imported, plus display labels open-coded twice over in
- * feed/entry.$entryId.tsx and feed/verdict.$entryId.tsx — free to disagree
- * about what "0" is called, and in practice already drifting.
+ * The verdict scale, once. Coldest to warmest: the order the A3 choices render
+ * in, so no screen keeps its own array. `value` is what is stored, and `label`
+ * is the only user-facing wording.
  */
 export const verdictScale = [
   { value: -2, token: "way_cold", label: "Way cold" },
@@ -46,7 +33,9 @@ if there is no verdict to word.
 export function verdictLabel(value: number | undefined): string | undefined {
   return verdictScale.find((entry) => entry.value === value)?.label;
 }
-export const itemFlagSchema = z.enum(["too_much", "not_enough"]);
+export function itemFlagSchema() {
+  return z.enum(["too_much", "not_enough"]);
+}
 export const entryTags = [
   "cold_first_mile",
   "cold_throughout",
@@ -58,4 +47,6 @@ export const entryTags = [
   "hands_cold",
   "hands_sweaty",
 ] as const;
-export const entryTagSchema = z.enum(entryTags);
+export function entryTagSchema() {
+  return z.enum(entryTags);
+}

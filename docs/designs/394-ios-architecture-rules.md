@@ -38,12 +38,10 @@ Choices the workplan leaves open, or that differ from it:
 - **The web's "one short sentence" copy rule is not applied**, because
   `CopyKey` also holds titles and labels. The word rules are, and to the
   permission prompts in Info.plist as well.
-- **`PlaceholderScreenTests` is the one exception**: it queries the app
-  directly. TEST-05 replaces it, and a test fails if the exception outlives
-  it.
 
 The four test plans gained the time allowance section 9 asks for (120 s, at
-most 300 s).
+most 300 s). The screen tests' became 240 s later (owner, 2026-12-29): on a
+new simulator in CI an app launch alone has taken over a minute.
 
 ## Limits
 

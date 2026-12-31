@@ -2,6 +2,7 @@ import { and, eq, exists, isNull, ne, not, sql, type SQL } from "drizzle-orm";
 
 import type { PrimaryCoreDb } from "../../../env";
 import { productMatchDecisions, products } from "../../../db/schema-core";
+import { listedWords } from "../../../lib/contracts/profanity";
 import { domainOf } from "../../../lib/domain";
 import { newUlid } from "../../../lib/ids";
 import { nowSeconds } from "../../../lib/now";
@@ -36,7 +37,8 @@ export async function takeBrandName(
     return "notBrand";
   const domains = await brandDomainsOf(db, product.brandId);
   if (!isBrandDomain(domain, domains)) return "notBrand";
-  if (isListedProductName(product.brandName, pageName)) return "listed";
+  if (isListedProductName(product.brandName, pageName, listedWords()))
+    return "listed";
   const name = cleanName(pageName, product.brandName);
   // Without its gender word (design 369 §1): the gender is the product's,
   // which a page never changes.
@@ -49,6 +51,8 @@ export async function takeBrandName(
     // not undo: the lock is on the product, which outlives the correction.
     isNull(products.nameCorrectedAt),
   );
+  // separate-writes -- logIfTaken writes only when this batch renamed nothing,
+  // so a stop between leaves no rename without its log, only a miss unlogged
   const [, renamed] = await db.batch([
     renameLog(db, freeToName, {
       id: newUlid(),
@@ -123,7 +127,6 @@ async function logIfTaken(
   identity: string,
   name: string,
 ): Promise<"taken" | "kept"> {
-  // fallow-ignore-next-line code-duplication -- a drizzle read of a product and its brand's names; it rhymes with feed and safety reads only in query shape
   const [holder] = await db
     .select({ id: products.id })
     .from(products)

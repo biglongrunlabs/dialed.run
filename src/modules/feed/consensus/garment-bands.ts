@@ -1,21 +1,13 @@
 /**
- * How many temperature bands a garment has a record in (task 128 · SAF-16):
- * the number round 26's delete sheet names — "Its record in {b} bands" —
- * so a runner deleting a piece is told what the delete costs them.
+ * How many temperature bands a garment has a record in, which the delete
+ * sheet names so a runner knows what the delete costs. A record is a
+ * verdicted run the piece was worn on, in the 5 °C band of its judged feel.
  *
- * **A record is what A3's band history counts**: a verdicted run the piece
- * was worn on, placed in the 5 °C band its judged feel sits in. One piece
- * worn on five dialed runs at 41° has a record in one band.
+ * In feed, not closet: the band comes from the run's weather, which feed
+ * reads, and feed imports closet, so the closet route composes this.
  *
- * **In feed, not closet**, because the band comes from the run's weather,
- * and the walk from an entry to its observation (`observationsForEntries`,
- * `judgedFeelsLikeC`) is feed's. The arrow runs feed → closet, so the
- * closet route composes this count rather than closet importing it.
- *
- * **Asked for when the sheet opens, never with the page** (PR #129
- * review). The count walks every verdicted run in the piece and then the
- * weather, and it is a line in a sheet most views never open — so it is
- * not the garment page's to pay for, and not the page's to fail with.
+ * Asked for when the sheet opens, never with the page: it walks every
+ * verdicted run in the piece and then the weather.
  */
 import { and, eq, isNotNull } from "drizzle-orm";
 import type { DrizzleD1Database } from "drizzle-orm/d1";
@@ -30,9 +22,6 @@ import { judgedFeelsLikeC } from "../judged-conditions";
 
 type Db = DrizzleD1Database;
 
-/**
-The garment whose record is asked for.
-*/
 export const garmentBandsInput = z.object({ itemId: ulidSchema });
 
 /**
@@ -45,11 +34,9 @@ export async function garmentBandCount(
   userId: string,
   itemId: string,
 ): Promise<number> {
-  // Driven from `entries_user_created`, with the kit row found by the
-  // (entry_id, item_id) pair index: an item-only filter would scan every
-  // runner's kit rows.
+  // Scoped by the entry's runner, with the kit row matched on both the entry
+  // and the item.
   const worn = await db
-    // fallow-ignore-next-line code-duplication -- fallow 3.34 matches drizzle's select/from/join/where grammar across tables; garmentBandCount reads one garment's verdicted runs for its band counts
     .select({ runId: outfitEntries.runId, verdict: outfitEntries.verdict })
     .from(outfitEntries)
     .innerJoin(

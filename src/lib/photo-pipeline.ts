@@ -13,14 +13,9 @@
 import { photoFormatWords } from "./photo-constraints";
 
 /**
- * The size an image is stored at: itself, or scaled down so its longest
- * edge is `max`. Never scaled up.
- *
- * One expression rather than an early return, and that is a mutation-test
- * decision: the guard it replaced (`if (width <= max && height <= max)`)
- * had two equivalent mutants, because `<=` and `<` differ only when a side
- * equals `max`, and then the scale is exactly 1 either way. Clamping the
- * scale says the same thing with no branch to mutate.
+ * The size an image is stored at: itself, or scaled down so its longest edge is
+ * `max`. Never scaled up. The clamp rather than an early return, whose `<=`
+ * would be an equivalent mutant.
  */
 export function fitWithin(
   width: number,
@@ -35,14 +30,9 @@ export function fitWithin(
 }
 
 /**
- * Runs `use`, then hands the WASM image's memory back — whether `use`
- * returned or threw.
- *
- * One helper rather than two `try/finally` blocks, because a release is
- * the kind of thing that is invisible when it stops happening: nothing in
- * a test can see a leak, and nothing in production sees it either until an
- * isolate runs out of memory mid-upload. Written down once, it can at
- * least be asserted once.
+ * Runs `use`, then frees the WASM image, whether `use` returned or threw. No test
+ * sees a missed release, and production sees it only when an isolate runs out
+ * of memory.
  */
 export async function withReleased<Image extends { free: () => void }, Result>(
   image: Image,
@@ -52,6 +42,28 @@ export async function withReleased<Image extends { free: () => void }, Result>(
     return await use(image);
   } finally {
     image.free();
+  }
+}
+
+/**
+ * What `decode` makes of a photo's bytes, or `refused`'s error for bytes
+ * the decoder will not take: a file whose header reads and whose picture
+ * does not is the runner's file to replace.
+ *
+ * The decoder fails the same way when the fault is its own, so `report`
+ * hears of each one: the error's class, never what it carries (law 7).
+ */
+export function decodedOr<Image>(
+  decode: () => Image,
+  refused: () => Error,
+  report: (error: Error) => void,
+): Image {
+  try {
+    return decode();
+  } catch (error: unknown) {
+    const kind = error instanceof Error ? error.name : typeof error;
+    report(new Error(`${kind} from the photo decoder`));
+    throw refused();
   }
 }
 
@@ -95,16 +107,10 @@ function byteAt(bytes: Uint8Array, at: number): number {
   return bytes[at] ?? 0;
 }
 
-/**
-Big-endian 16-bit read.
-*/
 function u16be(bytes: Uint8Array, at: number): number {
   return byteAt(bytes, at) * 256 + byteAt(bytes, at + 1);
 }
 
-/**
-Little-endian read of `length` bytes.
-*/
 function uintLe(bytes: Uint8Array, at: number, length: number): number {
   let value = 0;
   for (let index = length - 1; index >= 0; index -= 1) {
@@ -220,7 +226,9 @@ export function imageDimensions(bytes: Uint8Array): Dimensions | undefined {
  * What a runner is told when the bytes are not an image the pipeline
  * reads, whatever type the upload claimed.
  */
-export const unreadablePhotoRefusal = `Photo must be a ${photoFormatWords}.`;
+export function unreadablePhotoRefusal(): string {
+  return `Photo must be a ${photoFormatWords()}.`;
+}
 
 /**
  * Why these bytes may not be decoded, or undefined when they may: the
@@ -231,7 +239,7 @@ export const unreadablePhotoRefusal = `Photo must be a ${photoFormatWords}.`;
 export function photoRefusal(bytes: Uint8Array): string | undefined {
   const size = imageDimensions(bytes);
   if (size === undefined || size.width === 0 || size.height === 0) {
-    return unreadablePhotoRefusal;
+    return unreadablePhotoRefusal();
   }
   return size.width * size.height > maxDecodedPixels
     ? pixelBudgetRefusal

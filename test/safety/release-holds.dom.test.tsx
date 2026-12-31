@@ -1,4 +1,6 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 import {
@@ -8,6 +10,7 @@ import {
 import type { ReleaseOutcome } from "../../src/modules/safety/review/release";
 import { INK_PILL, SECONDARY_PILL } from "../../src/ui";
 import { renderWithRouter } from "../modules/run-fixtures";
+import { drawnText } from "../modules/spoken-text";
 
 /**
  * Design 164: Review offers to release a burst of one cause's holds from
@@ -42,12 +45,13 @@ describe("ReleaseHolds", () => {
         release={release}
       />,
     );
-    expect(part("release-holds")).toHaveTextContent(
+    expect(drawnText(part("release-holds"))).toBe(
       "Held in the last day" +
         "Fingerprint matches · 37 waitingApprove all 37" +
         "Reports · 2 waitingApprove all 2" +
         "Screener · 4 waitingApprove all 4",
     );
+    expect(screen.getByText("Reports, 2 waiting")).toHaveClass("sr-only");
     // Beside Review's own lists, under its h1: a heading a screen reader
     // can move to, at their level.
     expect(
@@ -133,6 +137,46 @@ describe("ReleaseHolds", () => {
     fireEvent.click(screen.getByRole("button", { name: "Approve all" }));
     const stop = await screen.findByRole("button", { name: "Stop" });
     expect(stop.className).toBe(`target ${SECONDARY_PILL}`);
+  });
+
+  it("offers a released cause again when a later read of the page finds more", async () => {
+    const release = vi
+      .fn<ReleaseHoldsFn>()
+      .mockResolvedValue({ released: 3, hasMore: false });
+    const user = userEvent.setup();
+    const sinces = [SINCE, SINCE + 60];
+    function Page() {
+      const [reads, setReads] = useState(0);
+      return (
+        <>
+          <button
+            type="button"
+            onClick={() => {
+              setReads((n) => n + 1);
+            }}
+          >
+            Read again
+          </button>
+          <ReleaseHolds
+            bursts={[{ cause: "classifier", waiting: 3 }]}
+            since={sinces[reads] ?? 0}
+            release={release}
+          />
+        </>
+      );
+    }
+    await renderWithRouter(<Page />);
+    await user.click(screen.getByRole("button", { name: "Approve all 3" }));
+    await user.click(screen.getByRole("button", { name: "Approve all" }));
+    await waitFor(() => {
+      expect(part("release-holds")).toBeNull();
+    });
+
+    await user.click(screen.getByRole("button", { name: "Read again" }));
+
+    expect(
+      screen.getByRole("button", { name: "Approve all 3" }),
+    ).toBeInTheDocument();
   });
 
   it("counts what it has approved while it works", async () => {

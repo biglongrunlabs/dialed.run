@@ -7,7 +7,6 @@ import type { Effort, TempUnit } from "../../../lib/contracts";
 import type { WindowDays } from "../../feed/consensus";
 import type { B2View, CallReading } from "../evidence";
 import type { CallDay } from "../ask";
-import type { ScreenFacts } from "./facts";
 
 /**
  * One rung of YOUR COVERAGE (363.5): a band in the runner's range, drawn
@@ -33,7 +32,6 @@ export interface RunnersMatched {
 
 interface Shared {
   view: B2View;
-  facts: ScreenFacts;
   coverage: readonly CoverageRung[];
 }
 
@@ -57,11 +55,17 @@ export type CallTabView =
       */
       usual: string | undefined;
       /**
-      Whether the hour is read in UTC, the runner's zone being unknown.
-      */
+       * Whether the hour is read in UTC: the runner's zone is UTC or unknown.
+       */
       isUtc: boolean;
       effort: Effort;
       unit: TempUnit;
+      /**
+       * Whether the runner has a place to ask the forecast for (`callTab`
+       * knows it; the result does not). With none there is never a
+       * forecast, and C0a's note says so.
+       */
+      hasPlace: boolean;
       reading: CallReading | undefined;
       runners: RunnersMatched | undefined;
     });

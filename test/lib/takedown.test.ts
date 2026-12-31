@@ -6,7 +6,7 @@ import {
   DESCRIPTION_MAX,
   LOCATION_MAX,
   SIGNATURE_MAX,
-  TAKEDOWN_COPY,
+  takedownCopy,
   takedownRequestSchema,
   takedownSearchSchema,
   takedownSubjectOf,
@@ -42,30 +42,32 @@ describe("the request form", () => {
   });
 
   it("names the fix for each missing part, in its own words", () => {
-    expect(messages("email", "")).toStrictEqual([TAKEDOWN_COPY.email]);
-    expect(messages("email", "sam")).toStrictEqual([TAKEDOWN_COPY.emailShape]);
+    expect(messages("email", "")).toStrictEqual([takedownCopy().email]);
+    expect(messages("email", "sam")).toStrictEqual([takedownCopy().emailShape]);
     expect(messages("signature", "  ")).toStrictEqual([
-      TAKEDOWN_COPY.signature,
+      takedownCopy().signature,
     ]);
-    expect(messages("location", " ")).toStrictEqual([TAKEDOWN_COPY.location]);
-    expect(messages("isAttested", false)).toStrictEqual([TAKEDOWN_COPY.attest]);
+    expect(messages("location", " ")).toStrictEqual([takedownCopy().location]);
+    expect(messages("isAttested", false)).toStrictEqual([
+      takedownCopy().attest,
+    ]);
   });
 
   it("holds each field to its length, at the bound", () => {
     expect(messages("signature", "a".repeat(SIGNATURE_MAX))).toBeUndefined();
     expect(messages("signature", "a".repeat(SIGNATURE_MAX + 1))).toStrictEqual([
-      TAKEDOWN_COPY.signatureLong,
+      takedownCopy().signatureLong,
     ]);
     expect(messages("location", "a".repeat(LOCATION_MAX))).toBeUndefined();
     expect(messages("location", "a".repeat(LOCATION_MAX + 1))).toStrictEqual([
-      TAKEDOWN_COPY.locationLong,
+      takedownCopy().locationLong,
     ]);
     expect(
       messages("description", "a".repeat(DESCRIPTION_MAX)),
     ).toBeUndefined();
     expect(
       messages("description", "a".repeat(DESCRIPTION_MAX + 1)),
-    ).toStrictEqual([TAKEDOWN_COPY.descriptionLong]);
+    ).toStrictEqual([takedownCopy().descriptionLong]);
   });
 
   it("holds the address to the longest one a mail path carries", () => {
@@ -74,11 +76,11 @@ describe("the request form", () => {
       `${"a".repeat(length - domain.length)}${domain}`;
     expect(messages("email", ofLength(EMAIL_MAX_LENGTH))).toBeUndefined();
     expect(messages("email", ofLength(EMAIL_MAX_LENGTH + 1))).toStrictEqual([
-      TAKEDOWN_COPY.emailShape,
+      takedownCopy().emailShape,
     ]);
     expect(
       messages("email", `a+${"x".repeat(100_000)}@example.com`),
-    ).toStrictEqual([TAKEDOWN_COPY.emailShape]);
+    ).toStrictEqual([takedownCopy().emailShape]);
   });
 
   it("trims the name and the link", () => {
@@ -99,9 +101,9 @@ describe("the request form", () => {
   });
 
   it("says its words", () => {
-    expect(TAKEDOWN_COPY).toStrictEqual({
+    expect(takedownCopy()).toStrictEqual({
       email: "Enter an email address we can reach you at.",
-      emailShape: "That does not look like an email address.",
+      emailShape: "Enter an email address, like name@example.com.",
       signature: "Type your full name as your signature.",
       signatureLong: "Keep your name under 120 characters.",
       location: "Paste the link to the image, or say where it is.",
@@ -198,25 +200,25 @@ describe("reading a pasted link", () => {
 describe("takedownSearchSchema", () => {
   it("keeps a link handed in the URL", () => {
     expect(
-      takedownSearchSchema.parse({
+      takedownSearchSchema().parse({
         location: `https://dialed.run/kit/${ENTRY}`,
       }),
     ).toStrictEqual({ location: `https://dialed.run/kit/${ENTRY}` });
   });
 
   it("is empty for a plain visit", () => {
-    expect(takedownSearchSchema.parse({})).toStrictEqual({});
+    expect(takedownSearchSchema().parse({})).toStrictEqual({});
   });
 
   it("drops a value it cannot use rather than failing the page", () => {
-    expect(takedownSearchSchema.parse({ location: 5 })).toStrictEqual({
+    expect(takedownSearchSchema().parse({ location: 5 })).toStrictEqual({
       location: undefined,
     });
     expect(
-      takedownSearchSchema.parse({ location: "x".repeat(LOCATION_MAX + 1) }),
+      takedownSearchSchema().parse({ location: "x".repeat(LOCATION_MAX + 1) }),
     ).toStrictEqual({ location: undefined });
     expect(
-      takedownSearchSchema.parse({ location: "x".repeat(LOCATION_MAX) }),
+      takedownSearchSchema().parse({ location: "x".repeat(LOCATION_MAX) }),
     ).toStrictEqual({ location: "x".repeat(LOCATION_MAX) });
   });
 });

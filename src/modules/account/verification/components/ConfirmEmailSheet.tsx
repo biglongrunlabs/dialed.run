@@ -9,12 +9,9 @@ import type { ResendAnswer } from "../verification";
 import { PillButton, ResendLink } from "./ResendLink";
 
 /**
- * The lead: the one control that was refused, by name (round 29 #11). The
- * sheet names only that one — round 27's list of all three is struck —
- * and the email change has a sentence of its own. Follow's is round 35
- * #49's (it waits too since design 133, D-113), so every trigger has
- * one. A3's is the share switch's drawn lead, and the sheet opens from the
- * "Confirm your email" in A3's private line (round 38 #64, follow-up (a)).
+ * The lead names only the one control that was refused. `share` is A3's: the
+ * "Confirm your email" in its private line, or a press on SHARED or PUBLIC
+ * while the address is unconfirmed.
  */
 const WAITS_FOR: Readonly<Record<ConfirmTrigger, string>> = {
   useful: "Marking runs Useful needs a confirmed email.",
@@ -22,7 +19,7 @@ const WAITS_FOR: Readonly<Record<ConfirmTrigger, string>> = {
   correct: "Sending a correction needs a confirmed email.",
   follow: "Following runners needs a confirmed email.",
   "email-change": "Confirm this address before you change it.",
-  share: "Sharing needs a confirmed email. This run saves private.",
+  share: "Sharing needs a confirmed email. This run will be saved as private.",
 };
 
 type Resend = (input: { data: { email: string } }) => Promise<ResendAnswer>;
@@ -36,20 +33,11 @@ interface OwnAddress {
 }
 
 /**
- * "Confirm your email first" (round 26 #11, as round 27 #17 redrew it;
- * seam 7): what a control opens when the server refuses it for want of a
- * confirmed address — through `confirmEmailOnRefusal` below, one sheet
- * for the whole app, whichever control was refused (design 133). *"The
- * control draws at full strength (rule 07: 'not yet'). Pressing it opens
- * a small sheet."*
- *
- * The lead, then "We sent a link to {email}." on a line of its own
- * (round 29 #11), then Resend as the ink pill, the sheet's act, over Not
- * now's hairline pill (R58·270, D-186). **Not now** has focus — the
- * runner did not ask for a sheet, so the way out is where they land. Without a trigger the body is the address alone.
- * Until the address has arrived, or when it can't be read, the body is
- * the lead alone with no space held for the rest; the address line and
- * Resend arrive together, without motion (round 35 #49b).
+ * "Confirm your email first" (D-113): what any control opens when the server
+ * refuses it for want of a confirmed address, through `confirmEmailOnRefusal`
+ * below. **Not now** has focus: the runner did not ask for a sheet, so the way
+ * out is where they land. Until the address arrives, or if it can't be read, the
+ * body is the lead alone.
  */
 export function ConfirmEmailSheet({
   open,
@@ -77,8 +65,6 @@ export function ConfirmEmailSheet({
     if (open && notNow !== undefined) notNow.focus();
   }, [open, notNow]);
   const lead = trigger && WAITS_FOR[trigger];
-  // The lead, on its own line above the address — or alone while the
-  // address is on its way; nothing at all when there is neither.
   const leadAlone =
     lead === undefined ? undefined : <p className="m-0 text-body">{lead}</p>;
 
@@ -114,16 +100,12 @@ export function ConfirmEmailSheet({
 }
 
 /**
- * The sheet as the root opens it: asking for the runner's address when it
- * opens, because nothing at the root has it — `ownAccount` is `account`'s
- * `ownAccountQuery`. Asked on the first opening and kept: the address does
- * not change under an open tab, since an email change signs every other
- * session out.
+ * The sheet as the root opens it. Nothing at the root has the runner's address,
+ * so it is asked for on the first opening and kept: an email change needs a
+ * confirmed address, and this sheet opens only for want of one.
  *
- * A failed read leaves the address line off, and the sheet still says
- * what waits: the refusal was the server's, and the runner learns it
- * either way (law 5 — the read is secondary to what they asked). The
- * next opening asks again.
+ * A failed read leaves the address line off and the sheet still says what waits
+ * (law 5: the read is secondary). The next opening asks again.
  */
 export function ConfirmEmailOnRefusal({
   open,
@@ -162,13 +144,9 @@ export function ConfirmEmailOnRefusal({
 }
 
 /**
- * The gate the root hands `ui/unconfirmed-refusal`: the sheet every form
- * and control under it opens when the server refuses it for want of a
- * confirmed address (design 133, D-113). The root composes it because
- * `ui/` may not import this module's components.
- *
- * It asks nothing about whether the runner is confirmed: the server
- * decides that on every press, and this only says where the link went.
+ * The gate the root hands `ui/unconfirmed-refusal`, because `ui/` may not
+ * import this module's components. It asks nothing about whether the runner is
+ * confirmed: the server decides that on every press.
  */
 export function confirmEmailOnRefusal(
   ownAccount: () => Promise<OwnAddress>,

@@ -22,7 +22,7 @@ import { DURATION } from "../../src/ui/motion";
 import {
   INVITE_COPY,
   regionBlockedCopy,
-  TURNSTILE_REFUSED,
+  turnstileRefusedLine,
 } from "../../src/lib/contracts/access";
 import { signUpSchema } from "../../src/lib/contracts";
 import { AUTH_COPY, NOT_CREATED } from "../../src/modules/auth/auth-copy";
@@ -41,6 +41,7 @@ import {
 import { signUp } from "../../src/modules/auth/credentials";
 import { useGoogleSignIn } from "../../src/modules/auth/components/google-button";
 import { AccountClosed } from "../../src/modules/safety/runners/components/AccountClosed";
+import { fakeAuthClient } from "../auth/fake-auth-client";
 
 /**
  * Au2 in the invite stage (task 126, ACC-5; round 26 #20, round 27 #12),
@@ -48,13 +49,7 @@ import { AccountClosed } from "../../src/modules/safety/runners/components/Accou
  * network client replaced and the Turnstile widget standing in as a slot
  * that has already answered.
  */
-const client = vi.hoisted(() => ({ social: vi.fn(), signUp: vi.fn() }));
-vi.mock("../../src/modules/auth/auth-client", () => ({
-  authClient: {
-    signIn: { social: client.social },
-    signUp: { email: client.signUp },
-  },
-}));
+const client = { social: vi.fn(), signUp: vi.fn() };
 
 const TOKEN = "turnstile-answer";
 
@@ -194,6 +189,10 @@ async function fill(
 }
 
 beforeEach(() => {
+  fakeAuthClient({
+    signIn: { social: client.social },
+    signUp: { email: client.signUp },
+  });
   client.social.mockReset();
   client.signUp.mockReset();
 });
@@ -309,10 +308,10 @@ describe("Au2 · submitting with a code", () => {
       return found;
     });
     expect(band).toHaveTextContent("Not sent");
-    expect(band).toHaveTextContent(TURNSTILE_REFUSED);
-    expect(band).not.toHaveTextContent("Not signed in");
+    expect(band).toHaveTextContent(turnstileRefusedLine());
+    expect(band).not.toHaveTextContent("Not logged in");
     expect(screen.getByRole("status")).toHaveTextContent(
-      `Not sent. ${TURNSTILE_REFUSED}`,
+      `Not sent. ${turnstileRefusedLine()}`,
     );
   });
 });
@@ -320,7 +319,7 @@ describe("Au2 · submitting with a code", () => {
 /**
  * Round 71 · 421 (owner, 2026-12-09): every refusal band on Au2 opens NOT
  * CREATED, a server or network fault included, since a runner creating an
- * account was never signing in. Log in keeps "Not signed in"
+ * account was never signing in. Log in keeps "Not logged in"
  * (auth-page.dom.test.tsx).
  */
 describe("Au2 · a fault opens NOT CREATED (Round 71 · 421)", () => {
@@ -364,7 +363,7 @@ describe("Au2 · a fault opens NOT CREATED (Round 71 · 421)", () => {
       return found;
     });
     expect(band).toHaveTextContent(`${NOT_CREATED}${message}`);
-    expect(band).not.toHaveTextContent("Not signed in");
+    expect(band).not.toHaveTextContent("Not logged in");
     expect(screen.getByRole("status")).toHaveTextContent(
       `Not created. ${message}`,
     );
@@ -393,7 +392,7 @@ describe("Au2 · a fault opens NOT CREATED (Round 71 · 421)", () => {
         return found;
       });
       expect(band).toHaveTextContent(`${NOT_CREATED}${message}`);
-      expect(band).not.toHaveTextContent("Not signed in");
+      expect(band).not.toHaveTextContent("Not logged in");
       expect(screen.getByRole("status")).toHaveTextContent(
         `Not created. ${message}`,
       );
@@ -409,6 +408,16 @@ describe("Au2 · a fault opens NOT CREATED (Round 71 · 421)", () => {
   it.each([
     ["a fault", "invalid_code", AUTH_COPY.google],
     ["Google busy", "google_busy", AUTH_COPY.googleBusy],
+    [
+      "an address with no account",
+      "signup_disabled",
+      AUTH_COPY.googleNoAccount,
+    ],
+    [
+      "an address Google is not a login of",
+      "account_not_linked",
+      AUTH_COPY.googleNotLinked,
+    ],
   ])(
     "opens %s that Google's round trip brought back with it",
     async (_, returnedError, message) => {
@@ -445,7 +454,9 @@ describe("one band at a time (Round 55 · 177)", () => {
       expect(part("control-failure")).toHaveTextContent(AUTH_COPY.google);
     });
     expect(part("failure-band")).toBeNull();
-    expect(screen.getByRole("status")).not.toHaveTextContent(TURNSTILE_REFUSED);
+    expect(screen.getByRole("status")).not.toHaveTextContent(
+      turnstileRefusedLine(),
+    );
     // The form's primary is itself again, not the form band's Try again.
     expect(
       screen.getByRole("button", { name: "Create account" }),
@@ -454,7 +465,7 @@ describe("one band at a time (Round 55 · 177)", () => {
     // Pressing the form again clears Google's band.
     await user.click(screen.getByRole("button", { name: "Create account" }));
     await waitFor(() => {
-      expect(part("failure-band")).toHaveTextContent(TURNSTILE_REFUSED);
+      expect(part("failure-band")).toHaveTextContent(turnstileRefusedLine());
     });
     expect(part("control-failure")).toBeNull();
   });
@@ -540,11 +551,11 @@ describe("Au2 · Google in the invite stage", () => {
     );
     const band = await waitFor(() => {
       const found = part("control-failure");
-      expect(found).toHaveTextContent(TURNSTILE_REFUSED);
+      expect(found).toHaveTextContent(turnstileRefusedLine());
       return found;
     });
     // A refusal with words of its own keeps them: only a band that would
-    // open "Not signed in" opens Not created on Au2.
+    // open "Not logged in" opens Not created on Au2.
     expect(band).toHaveTextContent(/^Not sent/u);
     expect(band).not.toHaveTextContent("Not created");
     expect(leave).not.toHaveBeenCalled();
@@ -637,7 +648,7 @@ describe("Au2 · date of birth (design 134)", () => {
     });
     expect(band).toHaveTextContent("Not created");
     expect(band).toHaveTextContent("dialed.run is for runners 18 and over.");
-    expect(band).not.toHaveTextContent("Not signed in");
+    expect(band).not.toHaveTextContent("Not logged in");
     // Round 35 #56c: a retry is refused for a day, so the band offers
     // nothing to press.
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();

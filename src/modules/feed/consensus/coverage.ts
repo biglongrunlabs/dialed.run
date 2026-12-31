@@ -5,12 +5,9 @@ import { bandFloorC } from "../../../lib/contracts/temperature";
 import type { TempUnit } from "../../../lib/contracts";
 
 /**
- * How many verdicts of each kind a runner has in one 5°C band.
- *
- * Pure, and in its own file, for two reasons: the profile screen and the
- * Call tab both need this counted the same way — two implementations of
- * it is the rival-truth failure R-10 already cost us once — and nothing
- * here touches `env`, so a component or a jsdom test can import it.
+ * How many verdicts of each kind a runner has in one 5°C band. Pure, and
+ * counted here for both the profile and the Call tab. Nothing in this file
+ * touches `env`, so a component can import it.
  */
 export interface CoverageBand {
   bandFloorC: number;
@@ -24,9 +21,6 @@ export interface CoverageBand {
   warm: number;
 }
 
-/**
-A band's verdicts, every verdict counted in it.
-*/
 export function verdictsIn(band: CoverageBand): number {
   return band.cold + band.dialed + band.warm;
 }
@@ -65,10 +59,8 @@ export interface JudgedVerdict {
 }
 
 /**
- * Count judged verdicts into bands: cold, dialed or warm in the band of
- * the feel the verdict was about (`judgedFeelsLikeC`). The profile and the
- * Call tab's ladder both count the same rows, a runner's counted copies
- * (`countedVerdictsOf`, #1164, #1659); only what they draw differs.
+ * Counts judged verdicts into bands by the feel each was about. The profile
+ * and the Call tab's ladder count the same rows (`countedVerdictsOf`).
  */
 export function tallyJudged(
   judged: readonly JudgedVerdict[],
@@ -105,12 +97,8 @@ export function bandsAscending(tally: CoverageTally): CoverageBand[] {
 }
 
 /**
- * The same span with its gaps present as empty bands.
- *
- * What the ladder shows, and the difference is the whole point of O6: "a
- * runner with 40 verdicts all at 50° is still guessing in January", so the
- * screen has to render the bands they have *not* covered in order to ask
- * for them. Omitting a gap would make the ladder look complete.
+ * The same span with its gaps as empty bands, for the ladder: it asks for
+ * the bands a runner has not covered, so a gap must show.
  */
 export function bandsAscendingWithGaps(
   tally: CoverageTally,

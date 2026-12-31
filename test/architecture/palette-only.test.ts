@@ -19,6 +19,8 @@ import { isInstrumented, repoPath, withoutComments } from "./source-text";
  *
  * Strava's orange button (round 26 #21) is a vendored image, so it needs
  * no exemption from this check.
+ *
+ * Read as text: a class list is a string, wherever the code keeps it.
  */
 
 const sources: Record<string, string> = import.meta.glob(

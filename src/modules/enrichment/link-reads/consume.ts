@@ -1,23 +1,30 @@
 import { and, eq, isNull, sql } from "drizzle-orm";
 
-import type { PrimaryCoreDb } from "../../../env";
+import { env, type PrimaryCoreDb } from "../../../env";
 import { linkReads } from "../../../db/schema-core";
 import { validExtracted } from "../../../lib/contracts";
 import { nowSeconds } from "../../../lib/now";
 import { firstRowWhere } from "../../../lib/sql/keyed-read";
 import type { ReceiptFor } from "../../ops/limits";
-import { beforeStored } from "../bounds";
+import { beforeStored, ProxyBusyError } from "../bounds";
 import type { EnrichmentDeps } from "../deps";
 import { fetchProductPage } from "../fetch-page";
 import { isHomeLanding } from "../home-landing";
 import { runLadder, type LadderResult } from "../ladder";
 import { isTerminalFailure, rungAfterModel } from "../model-turn";
 import type { ReadLinkJob } from "../queue-messages";
+import { requestFirstRead } from "../request";
 import { putPage, readSnapshot, readSnapshotKey } from "../snapshot";
 import type { ModelTurn } from "../model/counted";
-import { claimModelTurn, claimPageFetch, claimProxyFor } from "../spend-limit";
+import {
+  claimModelTurn,
+  claimPageFetch,
+  claimProxyFor,
+  forgetProductProxyCall,
+} from "../spend-limit";
 import { matchPage } from "../../products/matching";
 import { applyIfOwed, decisionIdOf, matchedProductOf } from "./attach";
+import { isWithinDeadline } from "./state";
 
 type ReadRow = typeof linkReads.$inferSelect;
 interface Page {
@@ -56,9 +63,17 @@ interface Page {
  * mid-read fills (Design 390.2). One that lands after is kept on the row
  * alone, for the next paste of the link, and fills no piece (390.3).
  *
- * Errors are the product job's: a page that refuses or a model with no
- * readable answer fails the read (`failed`, one try); anything else is
- * thrown for the queue's retries (law 3).
+ * **A read that ends with nothing for the product a save named hands it
+ * on** (`ownReadOwed`, #2278): one that failed, or landed late.
+ *
+ * A page that refuses, a fetch that throws or a model with no readable
+ * answer fails the read (`failed`, one try). Anything else is thrown for
+ * the queue's retries (law 3), a page that could not be stored included.
+ *
+ * **A proxy with no room is put off, not failed** (`ProxyBusyError`,
+ * #1431): nothing re-drives a failed read, so it stays `pending`, with its
+ * proxy call given back, for the hourly sweep. A product a save named
+ * waits with it, rather than asking the busy proxy again at once.
  */
 export async function processReadJob(
   deps: EnrichmentDeps,
@@ -69,17 +84,18 @@ export async function processReadJob(
     linkReads,
     eq(linkReads.id, job.readId),
   );
-  if (row?.status === "done") {
+  if (row === undefined) return;
+  if (row.status === "done") {
     // A redelivery: the apply after `done` threw, or this is a duplicate.
-    await applyIfOwed(
-      deps.db,
-      row,
-      await productASaveNamed(deps.db, row),
-      nowSeconds(),
-    );
+    await applyOrHandOn(deps, row, await productASaveNamed(deps.db, row));
     return;
   }
-  if (row?.status !== "pending") return;
+  if (row.status === "failed") {
+    // A redelivery of a read that failed: what it owed the product a
+    // save named, if the delivery that failed it ended first.
+    await ownReadOwed(deps, row.productId);
+    return;
+  }
   try {
     const page = await pageFor(deps, row);
     if (page === "deferred") return;
@@ -95,6 +111,10 @@ export async function processReadJob(
   } catch (error) {
     if (!isTerminalFailure(error)) throw error;
     deps.captureException(error, { surface: "link-read", readId: row.id });
+    if (error instanceof ProxyBusyError) {
+      await forgetProductProxyCall(deps.db, row.id);
+      return;
+    }
     await markReadFailed(deps, row.id);
   }
 }
@@ -121,21 +141,30 @@ async function pageFor(
     }
   }
   const receipt = await claimPageFetch(deps.db);
-  return receipt === undefined
-    ? "deferred"
-    : beforeStored(() => fetchAndStore(deps, receipt, row));
+  return receipt === undefined ? "deferred" : fetchAndStore(deps, receipt, row);
 }
 
+/**
+ * The fetch, then the landing's check and the page's storage. **Only the
+ * fetch is the page's failure** (`beforeStored`): it fails the read. What
+ * follows it is ours, so a database or a bucket that fails there is thrown
+ * as itself and the queue retries the job (law 3, #1458). The product job
+ * fails the try there, because its sweep re-drives a failed product;
+ * nothing re-drives a failed read. The cost is a fetch a retry, each
+ * counted against the hour's.
+ */
 async function fetchAndStore(
   deps: EnrichmentDeps,
   receipt: ReceiptFor<"page-fetch">,
   row: ReadRow,
 ): Promise<Page | "miss"> {
-  const page = await fetchProductPage(row.url, receipt, {
-    fetchImpl: deps.fetchImpl,
-    proxyApiKey: deps.proxyApiKey,
-    claimProxy: () => claimProxyFor(deps.db, row.id),
-  });
+  const page = await beforeStored(() =>
+    fetchProductPage(row.url, receipt, {
+      fetchImpl: deps.fetchImpl,
+      proxyApiKey: deps.proxyApiKey,
+      claimProxy: () => claimProxyFor(deps.db, row.id),
+    }),
+  );
   // Denied first, so a denied landing is recorded wherever it lands.
   if (
     (await deps.isLandingDenied(row.url, page.finalUrl)) ||
@@ -145,8 +174,6 @@ async function fetchAndStore(
   const key = await putPage(readSnapshotKey(row.id, Date.now()), page.html);
   await deps.db
     .update(linkReads)
-    // Where it landed, with the page, so a try that reads it back knows
-    // whether it was the brand's (design 364 §4).
     .set({ snapshotR2Key: key, landedUrl: page.finalUrl })
     .where(and(eq(linkReads.id, row.id), eq(linkReads.status, "pending")));
   return {
@@ -188,6 +215,8 @@ async function finishRead(
         })
       : undefined;
   const finished = markDone(deps.db, row.id, page, { ...result, rung });
+  // separate-writes -- a stop between leaves the read `done`: the redelivery
+  // finds it so and applies it, or hands the product on
   const [rows] =
     matched === undefined
       ? [await finished]
@@ -197,8 +226,49 @@ async function finishRead(
         ]);
   const [done] = rows;
   if (done !== undefined) {
-    await applyIfOwed(deps.db, done, done.productId ?? undefined, nowSeconds());
+    await applyOrHandOn(deps, done, done.productId ?? undefined);
   }
+}
+
+/**
+ * A finished read and the product a save named while it ran: applied
+ * inside the deadline (`applyIfOwed`). Past it the read is a miss for
+ * the piece and nothing it found is applied (design 318 §5), so the
+ * product is handed to its own enrichment.
+ */
+async function applyOrHandOn(
+  deps: EnrichmentDeps,
+  read: ReadRow,
+  productId: string | undefined,
+): Promise<void> {
+  const now = nowSeconds();
+  await applyIfOwed(deps.db, read, productId, now);
+  if (!isWithinDeadline(read.claimedAt, now)) {
+    await ownReadOwed(deps, productId);
+  }
+}
+
+/**
+ * The product a save named, handed to its own enrichment when the read
+ * it waited on ends with nothing for it (#2278). The save asked for no
+ * enrichment of its own while the read ran (`enqueueEnrichment`), so the
+ * product is still `none`, which no sweep reads: its piece would say the
+ * page is being read until it was saved again. Only a product never read
+ * is claimed (`requestFirstRead`), so a redelivery asks once, and a
+ * product the read did fill is left alone. Not counted against a runner:
+ * the consumer has none, as its re-read has none (`rereadIfOwed`).
+ *
+ * `String(null)` and `String(undefined)` are no product's id, so a read
+ * no save named claims nothing and needs no branch of its own.
+ */
+async function ownReadOwed(
+  deps: Pick<EnrichmentDeps, "db" | "captureException">,
+  productId: string | null | undefined,
+): Promise<void> {
+  await requestFirstRead(deps.db, String(productId), {
+    queue: env.ENRICHMENT_QUEUE,
+    captureException: deps.captureException,
+  });
 }
 
 /**
@@ -220,7 +290,6 @@ function markDone(
       status: "done",
       extracted: JSON.stringify(validExtracted(extracted)),
       snapshotR2Key: page.key,
-      // With its own page's landing, as the page's key is.
       landedUrl: page.landed,
       rung,
       tries: sql`NULL`,
@@ -257,17 +326,24 @@ async function productASaveNamed(
 
 /**
  * A read that will not answer: `failed`, its try counted, while it is
- * still `pending` — a read another delivery finished is left alone.
+ * still `pending` — a read another delivery finished is left alone. The
+ * product a save named while it ran is handed to its own enrichment
+ * (`ownReadOwed`), by the row as the write found it, so a save that
+ * named it during the fetch is not missed.
  */
 export async function markReadFailed(
-  deps: Pick<EnrichmentDeps, "db">,
+  deps: Pick<EnrichmentDeps, "db" | "captureException">,
   readId: string,
 ): Promise<void> {
-  await deps.db
+  // separate-writes -- a stop between leaves the read `failed` with its product
+  // named: the redelivery finds it so and hands the product on
+  const [failed] = await deps.db
     .update(linkReads)
     .set({
       status: "failed",
       tries: sql`coalesce(${linkReads.tries}, 0) + 1`,
     })
-    .where(and(eq(linkReads.id, readId), eq(linkReads.status, "pending")));
+    .where(and(eq(linkReads.id, readId), eq(linkReads.status, "pending")))
+    .returning({ productId: linkReads.productId });
+  await ownReadOwed(deps, failed?.productId);
 }

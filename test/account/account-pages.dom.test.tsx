@@ -47,11 +47,7 @@ import { SECONDARY_PILL } from "../../src/ui";
 import { CARRIED_EMAIL_KEY } from "../../src/lib/browser/carried-email";
 import { UnconfirmedRefusalAnswer } from "../../src/ui/unconfirmed-refusal";
 import { carriedSince } from "../ui/carry-spy";
-
-vi.mock("../../src/ui/use-form-submit", async (importOriginal) => {
-  const { spyOnCarry } = await import("../ui/carry-spy");
-  return spyOnCarry(await importOriginal());
-});
+import { drawnText, saidText } from "../modules/spoken-text";
 
 /**
  * Round 26 #11's pages, as a runner meets them: Au4, the link landings,
@@ -169,7 +165,9 @@ describe("ResendLink", () => {
       "A new link is on its way. The old one no longer works.",
     );
     expect(sent.closest("[data-state]")).toHaveAttribute("data-state", "sent");
-    expect(sent.closest("p")).toHaveTextContent(/^Sent ✓ A new link/u);
+    expect(drawnText(sent.closest("p"))).toMatch(/^Sent ✓ A new link/u);
+    // The tick is drawn; the word is said as the status region says it.
+    expect(saidText(sent.closest("p"))).toMatch(/^Sent\. A new link/u);
     // The limit's band only after the limit's answer.
     expect(screen.queryByText("Not sent")).toBeNull();
     expect(status()).toHaveTextContent(
@@ -329,8 +327,12 @@ describe("ResendLink", () => {
 
     await user.click(resendButton());
 
-    expect(await screen.findByText("Our end failed.")).toBeVisible();
-    expect(status()).toHaveTextContent("Not sent. Our end failed.");
+    expect(
+      await screen.findByText("We had a problem on our end."),
+    ).toBeVisible();
+    expect(status()).toHaveTextContent(
+      "Not sent. We had a problem on our end.",
+    );
     await user.click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByText(/^Sent ✓/u)).toBeVisible();
     expect(resend).toHaveBeenCalledTimes(2);
@@ -410,7 +412,7 @@ describe("CheckEmail (Au4)", () => {
     expect(resendButton()).toBeVisible();
   });
 
-  it("signed out, offers Start over and log-in — and never says 'You're signed in'", async () => {
+  it("signed out, offers Start over and log-in — and never says 'You're logged in'", async () => {
     await renderWithRouter(
       <CheckEmail
         email="maya@example.com"
@@ -429,9 +431,9 @@ describe("CheckEmail (Au4)", () => {
       screen.getByText(/^Wrong address\?/u).closest("p"),
     ).toHaveTextContent("Wrong address? Start over");
     expect(
-      screen.getByText(/^Carry on without confirming\?/u).closest("p"),
-    ).toHaveTextContent("Carry on without confirming? Log in");
-    expect(screen.queryByText(/signed in/u)).toBeNull();
+      screen.getByText(/^Continue without confirming\?/u).closest("p"),
+    ).toHaveTextContent("Continue without confirming? Log in");
+    expect(screen.queryByText(/logged in/u)).toBeNull();
   });
 
   it("signed in, says so and offers the closet, as round 26 draws it", async () => {
@@ -444,11 +446,11 @@ describe("CheckEmail (Au4)", () => {
       />,
     );
     expect(
-      screen.getByText(/^You're signed in\./u).closest("p"),
-    ).toHaveTextContent("You're signed in. Carry on to your closet ›");
+      screen.getByText(/^You're logged in\./u).closest("p"),
+    ).toHaveTextContent("You're logged in. Go to dialed.run ›");
     // The chevron is drawn and not said: the link is the way in already.
     const closet = screen.getByRole("link", {
-      name: "Carry on to your closet",
+      name: "Go to dialed.run",
     });
     expect(closet).toHaveAttribute("href", "/");
     expect(within(closet).getByText("›")).toHaveAttribute(
@@ -466,7 +468,7 @@ describe("LinkLanding", () => {
       "Confirmed",
       "text-dialed-text",
       "Email confirmed",
-      "Your runs can go on the feed now.",
+      "New runs follow your sharing setting. Runs you've already logged stay private until you share them.",
       "Open the feed",
       "/feed",
     ],
@@ -492,10 +494,21 @@ describe("LinkLanding", () => {
       { state: "expired" },
       "Link expired",
       "text-cold-text",
-      "That link has run out",
-      "Links work for 24 hours. Log in and we'll send a fresh one.",
+      "That link has expired",
+      "Links expire after 24 hours, and a newer one replaces the old. Log in to ask for another.",
       "Log in to resend",
       "/auth/login?redirect=%2Faccount%2Fcheck-email",
+    ],
+    // A change is asked for again on the email page: Au4 writes to the
+    // address the account still has (#2287).
+    [
+      { state: "expired", purpose: "change" },
+      "Link expired",
+      "text-cold-text",
+      "That link has expired",
+      "Links expire after 24 hours, and a newer one replaces the old. Log in to ask for another.",
+      "Log in to resend",
+      "/auth/login?redirect=%2Faccount%2Femail",
     ],
   ] as const)(
     "lands %o on its kicker, heading, sentence and way on",
@@ -838,7 +851,10 @@ describe("the confirm-first sheet and the nag", () => {
     ["correct", "Sending a correction needs a confirmed email."],
     ["follow", "Following runners needs a confirmed email."],
     ["email-change", "Confirm this address before you change it."],
-    ["share", "Sharing needs a confirmed email. This run saves private."],
+    [
+      "share",
+      "Sharing needs a confirmed email. This run will be saved as private.",
+    ],
   ] as const)(
     "leads with the one control that was refused, %s, on its own line above the address (round 29 #11)",
     (trigger, lead) => {
@@ -1149,8 +1165,11 @@ describe("ChangeEmail (ACC-8)", () => {
     // With the press's key, minted when the form mounted (law 8b).
     expect(keysSent(request)[0]).toMatch(/^[0-9A-HJKMNP-TV-Z]{26}$/u);
     const sent = await screen.findByText(/^Sent ✓/u);
-    expect(sent.closest("p")).toHaveTextContent(
+    expect(drawnText(sent.closest("p"))).toBe(
       "Sent ✓ Open the link we sent to the new address. Your email stays old@example.com until you do.",
+    );
+    expect(saidText(sent.closest("p"))).toMatch(
+      /^Sent\. Open the link we sent/u,
     );
     expect(screen.getByRole("status")).toHaveTextContent("Link sent.");
     // A "sent" answer opens no confirm-first sheet.
@@ -1173,7 +1192,7 @@ describe("ChangeEmail (ACC-8)", () => {
     await fillChange(user, "not-an-address");
     await user.click(sendLink());
     expect(
-      await screen.findByText("That does not look like an email address."),
+      await screen.findByText("Enter an email address, like name@example.com."),
     ).toBeVisible();
     expect(request).not.toHaveBeenCalled();
   });

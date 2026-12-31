@@ -7,16 +7,22 @@
  * redirects to it and checks that a Turnstile challenge was solved on it
  * (design 187). Isomorphic: no env, nothing constructed.
  */
-export const MARKETING_ORIGIN = "https://dialed.run";
+export function marketingOrigin() {
+  return "https://dialed.run";
+}
 
 /**
  * The marketing site's host, as Turnstile's `siteverify` names the site a
  * challenge was solved on.
  */
-export const MARKETING_HOST = "dialed.run";
+export function marketingHost() {
+  return "dialed.run";
+}
 
 /**
  * The marketing site's ask-for-an-invite page (round 31): M5's form posts
  * from it, and its `?error=` states are drawn there.
  */
-export const MARKETING_INVITE_URL = `${MARKETING_ORIGIN}/invite`;
+export function marketingInviteUrl() {
+  return `${marketingOrigin()}/invite`;
+}

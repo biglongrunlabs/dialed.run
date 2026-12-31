@@ -8,7 +8,8 @@ import type { JSX, ReactNode } from "react";
 
 import { ACTION_PILL } from "./form";
 import { Icon } from "./icons";
-import { TabItem, TabLabel } from "./TabItem";
+import { SlowLabel } from "./SlowLabel";
+import { TabItem } from "./TabItem";
 import {
   LAUNCHER,
   PAGE_ONLY,
@@ -20,43 +21,22 @@ import {
 import { Wordmark } from "./Wordmark";
 
 /**
- * DS1 — the one top bar, from `BREAKPOINT.wide` up.
+ * The one top bar, from `BREAKPOINT.wide` up. Not a sidebar: a left rail is
+ * the Desk's chrome and marks a screen as operator-only.
  *
- * *"The tab bar becomes a top bar at 720. Same four destinations, same
- * order, as four text links."* **Not a sidebar**, and the contract is
- * emphatic about why: *"the left rail is the Desk's chrome and is what
- * marks a screen as operator-only. The product never grows one."*
+ * `data-ground="ink"` inverts the roles inside it, so the focus ring (`--ink`)
+ * and the active underline (`--cold-text`) follow without being spelled. On a
+ * dark page the block is `--panel` with a hairline (R50·143.1).
  *
- * X and C were each drawn with a slightly different bar; DS1 supersedes
- * both, so this is one bar and not a reconciliation of three.
- *
- * **It is the product's first `[data-ground="ink"]` block.** T2 rule 04 —
- * *"ink bar on paper, paper bar on ink"* — and two things fall out of it
- * rather than being spelled: the focus ring is `var(--ink)` and so inverts
- * with the block (`ui/a11y.css`), and `--cold-text` resolves to
- * `--course-pink` inside it and to #C21A6B outside, which is exactly round
- * 15's rule for the underline (*"--action on ink, --cold-text on paper"*)
- * written once. On a dark page the bar is rule 04's fallback rather than
- * paper, `--panel` with a hairline (R50·143.1, `ground-panel` in
- * `ui/tokens.css`), and it keeps the dark column's roles.
- *
- * The bell is `Layout`'s own node in a second seat, and the list it opens
- * is still the `/notifications` route — which at width *is* DS3's centred
- * panel. So R-87's trap (an unread row inside an inverted block, where
- * `--unread` stays the light column's pale yellow) never arises here: no
- * notification row is ever a descendant of this bar.
+ * The bell is `Layout`'s own node in a second seat, and it opens the
+ * `/notifications` route, so no notification row is ever drawn inside this
+ * inverted block.
  */
 
 /**
- * Full bar height with the rule at its foot, which is what makes the
- * active underline sit on the bar's own bottom edge rather than under the
- * word. The resting border is transparent rather than absent so a tab does
- * not move 2px when it becomes the current one.
- *
- * `target` for the 44 hit area; the bar's own height is `--bar-height`,
- * which is that target plus SPACE[2] either side. Nothing pins DS1a's
- * 60px — the sum happens to be 60, and `ui/Sheet` reads the same variable
- * to start the panel SPACE[12] below the bar rather than measuring it.
+ * Full bar height, so the active underline sits on the bar's own bottom edge
+ * rather than under the word. The resting border is transparent rather than
+ * absent, so a tab does not move 2px when it becomes the current one.
  */
 const ACTIVE_LINK_CLASS =
   "flex h-full items-center border-b-2 border-cold-text px-3 text-body font-bold text-ink no-underline";
@@ -64,21 +44,11 @@ const RESTING_LINK_CLASS =
   "flex h-full items-center border-b-2 border-transparent px-3 text-body text-label no-underline";
 
 /**
- * The pink pill, on every screen.
+ * The launcher at width, as `TabBar`'s is on the phone: a `<button>`, never a
+ * link, with no `aria-haspopup` because it navigates. No `aria-label`: its
+ * visible words are its name, "Log a run", the same as the phone bar's.
  *
- * *"The phone's floating action sits in the tab bar; at width it's the
- * pink pill in the top bar."* Same control as `TabBar`'s launcher and the
- * same role — a `<button>` with no `aria-haspopup` (round 52 #161: it
- * navigates), never a link, because
- * *"a launcher cannot be where you are"* — with the words the wider seat
- * has room for, "+ Log a run" (Round 71 · 414). No `aria-label`: the
- * visible words are the name, with the "+" drawn and not said, so it is
- * named "Log a run" here as in the phone bar.
- *
- * The pink pill, `ACTION_PILL` (R61·334.1). Its text is the fixed ink:
- * inside this block `--ink` is chalk, and T1's note on `--action` is
- * *"text on it is always ink"*, which an accent inside an inverted block
- * cannot say with a ground-relative role.
+ * `ACTION_PILL`'s text is the fixed ink: inside this block `--ink` is chalk.
  */
 function BarLauncher({
   to,
@@ -137,9 +107,8 @@ export function TopBar({
           gutters belong to the page, so at desk the bar's content is the
           page's 1,132 and the wordmark starts on the page's edge. */}
       <div className="mx-auto flex h-[var(--bar-height)] w-full max-w-page items-stretch gap-5 px-6 desk:gap-8">
-        {/* The one place the logo appears in the product: "the phone has
-            no wordmark on-screen". It links to Feed, which is the first
-            tab, so it is a shortcut rather than a sixth destination. */}
+        {/* Links to Feed, the first tab: a shortcut, not another
+            destination. */}
         {/* Named by the word it shows, "dialed.run", and nothing more
             (R57·255): the Wordmark says it once. */}
         <Link
@@ -169,13 +138,11 @@ export function TopBar({
                   activeClass={ACTIVE_LINK_CLASS}
                   restingClass={RESTING_LINK_CLASS}
                 >
-                  {/* X3 at desk: "same on the bar-nav item" — the lit
-                      link's label breathes once its screen has taken 300ms.
-                      Only while waiting, so a resting link's text is its
-                      label and nothing else. */}
-                  <TabLabel
+                  {/* X3 at desk: the lit link's label breathes once its
+                      screen is slow. */}
+                  <SlowLabel
                     label={tab.label}
-                    waiting={index === active && isSlow}
+                    isWaiting={index === active && isSlow}
                   />
                 </TabItem>
               ),
@@ -184,10 +151,8 @@ export function TopBar({
         </nav>
 
         <div className="ml-auto flex items-center gap-3">
-          {/* Round 15 withdrew DS1a's 240px field: "a field is an input
-              surface with states nobody drew". The glyph opens the search
-              screen the Following empty state already links to, in the
-              panel. */}
+          {/* A glyph that opens the search screen, not a field in the bar:
+              a field has states nobody drew. */}
           <Link
             to="/feed/search"
             // The screen's own name, as Feed's link says it: one place,

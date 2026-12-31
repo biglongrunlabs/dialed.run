@@ -11,11 +11,21 @@
  * entry) so a test can make it fail.
  */
 import type { PrimaryCoreDb } from "../../env";
-import { and, eq, inArray, isNull, notExists, or, sql } from "drizzle-orm";
+import {
+  and,
+  eq,
+  exists,
+  inArray,
+  isNull,
+  notExists,
+  or,
+  sql,
+} from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
 import { dlqBatchHandler } from "../ops/gave-up";
 import {
+  accountDeletions,
   imports,
   processedWebhookEvents,
   runs,
@@ -32,6 +42,7 @@ import { didClaim } from "../../lib/sql/claim";
 import type { GaveUpWrites } from "../../lib/sql/gave-up";
 import { guarded, runGuarded } from "../../lib/sql/batch-guard";
 import { rowWhere } from "../../lib/sql/row-where";
+import { proseDayLabel } from "../../lib/dates";
 import { newUlid, type Ulid } from "../../lib/ids";
 import { nowSeconds } from "../../lib/now";
 import { firstRowWhere, hasRowWhere } from "../../lib/sql/keyed-read";
@@ -62,13 +73,9 @@ import {
   unpairedUploadFor,
   unpairedUploadsWhere,
 } from "./strava";
-import {
-  duplicateRunWhere,
-  findDuplicateRun,
-  initialWeatherStatus,
-  storedStart,
-} from "./service";
+import { findDuplicateRun, initialWeatherStatus, storedStart } from "./service";
 import { MAX_START_AHEAD_SECONDS } from "./inputs";
+import { duplicateRunWhere } from "./overlap";
 
 export interface ConsumerDeps {
   db: PrimaryCoreDb;
@@ -81,20 +88,19 @@ export interface ConsumerDeps {
   captureException: (error: unknown, context: Record<string, string>) => void;
   /**
   `modules/weather`'s `attachObservation`: one attempt at an imported run's
-  conditions, made once the import is done. Required, so a queue entry that
-  forgets it does not compile — leaving it out once left every imported
-  run waiting up to an hour on the retry cron.
+  conditions, made once the import is done. Required, because without it
+  every imported run waits for the hourly retry.
   */
   attachObservation: (runId: Ulid) => Promise<unknown>;
   /**
-  Present when Strava credentials are configured; the revoke job is a
-  no-op without them.
+  Present when Strava credentials are configured. Without them a revoke job
+  is reported and dropped, since a retry would not help.
   */
   stravaApi?: Pick<StravaApi, "revoke"> | undefined;
   /**
-   * Owes an outbox row in the caller's batch — the deauthorization's email
-   * (task 126). ops' `outboxInsert`, handed in by the queue entry, since
-   * `ops` imports this module and so cannot be imported by it.
+   * Owes an outbox row in the caller's batch: the deauthorization's email, a
+   * reminder's, and a failed import's file expiry. The queue entry hands in
+   * ops' `oweInCore`.
    */
   owe: Owe;
   /**
@@ -103,8 +109,10 @@ export interface ConsumerDeps {
    * handed in by the queue entry — `ops` imports this module and onboarding
    * reaches it through `ops`, so this module cannot import onboarding — and
    * so a test can make it fail. Failing, the email is not owed.
+   * Undefined for a runner with no zone known, whose clock is UTC's and
+   * says so.
    */
-  runnerTimeZone: (userId: string) => Promise<string>;
+  runnerTimeZone: (userId: string) => Promise<string | undefined>;
   /**
    * Owes a read file's deletion in the caller's batch, and pays it once
    * the batch has landed (D-116): ops' `oweImportFileDeleteInCore`, handed
@@ -232,12 +240,10 @@ async function withPendingOnThrow(
 const FAILED_IMPORT_FILE_DAYS = 30;
 
 /**
- * A read file's deletion (decision D-116, replacing D-110's "kept as long
- * as the run"). Once the run row holds what was read, the file is only a
- * full GPS track — usually starting at a front door — that nothing reads
- * again. Owed in the batch that concludes the import, so the conclusion
- * never lands without it (law 8c), and paid straight after that batch;
- * if the delete fails, the row is the drain's.
+ * A read file's deletion (D-116). Once the run row holds what was read, the
+ * file is only a GPS track, usually starting at a front door. Owed in the
+ * batch that concludes the import (law 8c); if the delete then fails, the
+ * drain has the row.
  */
 function fileGoes(
   deps: Pick<ConsumerDeps, "oweFileDelete">,
@@ -301,7 +307,7 @@ function failImportWrites(
       userId: importRow.userId,
       kind: "import_failed",
       subjectId: importRow.id,
-      body: `Your run import didn't work: ${reason}`,
+      body: `Your run import didn't work. ${reason}`,
     }),
     deps.owe(
       {
@@ -327,13 +333,9 @@ async function failImport(
 }
 
 /**
- * The sentence the runner is shown when an import fails.
- *
- * A `RunParseError`'s message is already that sentence. Anything else (a
- * library's own error, a failed read of the stored file) is the generic
- * one (SA-L17): its message was written for a developer, and the consumer
- * reports it to Sentry instead. Exported so both halves are observable —
- * the same shape as `reasonFrom` in `modules/closet`.
+ * The sentence the runner is shown when an import fails. Only a
+ * `RunParseError`'s message was written for them; any other error's was
+ * written for a developer, so they get the generic one (SA-L17).
  */
 export function importFailureReason(error: unknown): string {
   return error instanceof RunParseError ? error.message : PARSE_FAILURE_MESSAGE;
@@ -342,11 +344,14 @@ export function importFailureReason(error: unknown): string {
 /**
  * A parsed run, refused when it starts more than `MAX_START_AHEAD_SECONDS`
  * past `now`: the bound a manual run has, so a file is held to it too.
- * Refused as a file that could not be read.
+ * Refused in its own words (#2293): the file was read, and exporting it
+ * again would carry the same date.
  */
 export function heldToTheClock(draft: RunDraft, now = nowSeconds()): RunDraft {
   if (draft.startedAt > now + MAX_START_AHEAD_SECONDS) {
-    throw new RunParseError("import: the run starts more than a day ahead");
+    throw new RunParseError("import: the run starts more than a day ahead", {
+      problem: "ahead",
+    });
   }
   return draft;
 }
@@ -371,16 +376,11 @@ async function processImportJob(
     });
     return;
   }
-  // One gate, not two. There used to be a terminal-status check here as
-  // well, reading `importRow.status` that the select above had already
-  // fetched — but the claim's own `WHERE status IN ('pending',
-  // 'processing')` refuses exactly the same rows, and it refuses them at
-  // write time rather than from a value that may already be stale. A
-  // redelivery of completed work claims nothing and stops here.
+  // No terminal-status check here: the claim's own `WHERE` refuses a
+  // concluded row at write time, where `importRow.status` may be stale.
   //
-  // Past the parse limit, only the message holding the row fails it: one
-  // another message holds is that message's to conclude, and
-  // `failImport`'s guard refuses it.
+  // Past the parse limit, only the message holding the row fails it:
+  // `failImport`'s guard refuses a row another message holds.
   if (importRow.status === "processing" && attempts > MAX_PARSE_DELIVERIES) {
     await failImport(deps, importRow, job, DEAD_IMPORT_REASON);
     return;
@@ -394,32 +394,72 @@ async function processImportJob(
 }
 
 /**
+ * The import, while it is still this message's to end: `processing` under
+ * its claim, on an account whose purge has not begun. Unsent, for the
+ * writes that end it to be held to, and for the read after one missed.
+ */
+function stillOursOf(
+  db: PrimaryCoreDb,
+  importRow: typeof imports.$inferSelect,
+  job: ImportJob,
+) {
+  const purging = sql`select 1 from ${accountDeletions} where ${accountDeletions.userId} = ${importRow.userId} and ${accountDeletions.purgeStartedAt} is not null`;
+  return db
+    .select({ one: sql`1` })
+    .from(imports)
+    .where(
+      and(
+        eq(imports.id, importRow.id),
+        eq(imports.status, "processing"),
+        heldBy(job),
+        sql`not exists (${purging})`,
+      ),
+    );
+}
+
+/**
  * One try at the parsed run: saved (and its conditions attempted), or the
  * import ended as a duplicate of a run in the log, either of which settles
  * it; or not settled, when another import of the same activity saved its
- * run between the read and the batch, and the caller tries again.
+ * run between the read and the batch, and the caller tries again. An import
+ * that is no longer this message's to end is settled too, with nothing
+ * written.
  */
 async function didSettle(
   deps: ConsumerDeps,
   importRow: typeof imports.$inferSelect,
   draft: RunDraft,
+  job: ImportJob,
 ): Promise<boolean> {
-  const duplicate = await findDuplicateRun(
-    deps.db,
-    importRow.userId,
-    draft.startedAt,
-  );
+  const stillOurs = stillOursOf(deps.db, importRow, job);
+  const sameActivity = duplicateRunWhere(importRow.userId, draft);
+  const duplicate = await findDuplicateRun(deps.db, importRow.userId, draft);
   if (duplicate !== undefined) {
     // The run is already in the log, so this copy of its file is not
     // needed either.
     const goes = fileGoes(deps, importRow);
-    await deps.db.batch([
-      deps.db
-        .update(imports)
-        .set({ status: "duplicate", runId: duplicate.id })
-        .where(eq(imports.id, importRow.id)),
+    // Held to that run still being there, and still this activity, as the
+    // batch runs: its runner can delete or retime it after the read, and
+    // this file is then the activity's only copy. A miss writes nothing and
+    // throws, so the redelivery decides again (law 3).
+    const stillThere = deps.db
+      .select({ one: sql`1` })
+      .from(runs)
+      .where(and(eq(runs.id, duplicate.id), sameActivity));
+    const itsImport = eq(imports.id, importRow.id);
+    const endIt = deps.db
+      .update(imports)
+      .set({ status: "duplicate", runId: duplicate.id })
+      .where(and(itsImport, exists(stillOurs), exists(stillThere)));
+    const ended = await runGuarded(deps.db, [
+      ...guarded(deps.db, endIt, "import-duplicate"),
       goes.write,
     ]);
+    if (!ended.ok) {
+      const [ours] = await stillOurs;
+      if (ours === undefined) return true;
+      throw new Error("import: the run it duplicates changed meanwhile");
+    }
     await goes.settle();
     return true;
   }
@@ -471,9 +511,18 @@ async function didSettle(
   const inWindow = deps.db
     .select({ one: sql`1` })
     .from(runs)
-    .where(duplicateRunWhere(importRow.userId, draft.startedAt));
-  const unique = rowWhere(runs, row, notExists(inWindow));
+    .where(sameActivity);
+  // And to the import still being this message's: the run lands with its
+  // import's conclusion or not at all.
+  const unique = rowWhere(
+    runs,
+    row,
+    sql`${notExists(inWindow)} and ${exists(stillOurs)}`,
+  );
   const goes = fileGoes(deps, importRow);
+  // Read before the batch, which cannot branch: the zone the reminder
+  // names the run's day in.
+  const zone = await runnerTimeZoneOf(deps, importRow.userId);
   const saved = await runGuarded(deps.db, [
     ...guarded(deps.db, deps.db.insert(runs).select(unique), "import-run"),
     deps.db
@@ -487,10 +536,15 @@ async function didSettle(
       userId: importRow.userId,
       kind: "kit_reminder",
       subjectId: runId,
-      body: "Add your kit for the run you just imported.",
+      body: kitReminderBody(draft.startedAt, zone),
     }),
   ]);
-  if (!saved.ok) return false;
+  // Decided again only while it is still ours: otherwise there is nothing
+  // left for this message to do.
+  if (!saved.ok) {
+    const [ours] = await stillOurs;
+    return ours === undefined;
+  }
   await goes.settle();
   await attachIfPending(deps, runId, draft);
   return true;
@@ -558,8 +612,8 @@ async function parseAndSave(
     return;
   }
 
-  let isSettled = await didSettle(deps, importRow, draft);
-  while (!isSettled) isSettled = await didSettle(deps, importRow, draft);
+  let isSettled = await didSettle(deps, importRow, draft, job);
+  while (!isSettled) isSettled = await didSettle(deps, importRow, draft, job);
 }
 
 /**
@@ -601,31 +655,18 @@ const STRAVA_REMINDER_BODY =
  */
 const REMINDER_DECISIONS = 3;
 
-/**
- * The work the webhook used to do before it could reply. Doing it here
- * costs nothing extra: the consumer has to be idempotent regardless,
- * because queue delivery is at-least-once.
- */
 async function processReminderJob(
   deps: ConsumerDeps,
   job: ReminderJob,
   decisionsLeft = REMINDER_DECISIONS,
 ): Promise<void> {
-  // Resolve the athlete first, then write both rows together.
+  // The claim and what it stands for land in one batch: a claim alone
+  // would mark the event processed and lose the reminder, since a
+  // redelivery stops at the claim.
   //
-  // Claim-then-notify was two separate writes with a gap: if the claim
-  // landed and the notification did not, the event was permanently marked
-  // processed and the reminder was lost — redelivery would hit the claim
-  // and return. Batching them closes that, and both writes are safe to
-  // repeat anyway (INSERT OR IGNORE on the event key; the notification is
-  // UNIQUE on user+kind+subject), which is what makes at-least-once
-  // delivery harmless here.
-  //
-  // A claimed event is done, whatever it did: the claim lands in the same
-  // batch as the bell row (and the email it owes) or as the pairing with
-  // an upload. Stop before branching — a redelivery after a pairing would
-  // otherwise find the run paired, so no longer "unpaired", and write a
-  // stale reminder and owe an email for a run already in the log.
+  // So a claimed event is done, whatever it did. Stop before branching: a
+  // redelivery after a pairing would find no unpaired run, write a stale
+  // reminder and owe an email for a run already in the log.
   if (await isClaimed(deps.db, job)) return;
   // Undecided after every decision this delivery had: the queue is the
   // retry (law 3), and the redelivery decides it afresh.
@@ -664,6 +705,8 @@ async function processReminderJob(
   // decided again from what is there now: another upload, or its reminder.
   if (uploaded !== undefined) {
     const pairedAt = nowSeconds();
+    // separate-writes -- the job decided again after this stops at its first
+    // read when this landed, and writes only when this wrote nothing
     await runGuarded(deps.db, [
       ...guarded(
         deps.db,
@@ -720,6 +763,8 @@ async function processReminderJob(
   // (#1372). Either way the claim writes nothing, nor do the bell row and
   // the email that hang on it, and the job is decided again from what is
   // there now: a claim stops it at its first read, an import pairs.
+  // separate-writes -- the job decided again after this stops at its first read
+  // when this landed, and writes only when this wrote nothing
   await runGuarded(deps.db, [
     ...guarded(
       deps.db,
@@ -798,13 +843,31 @@ async function isClaimed(db: CoreDb, job: ReminderJob): Promise<boolean> {
 const LOOKUP_FAILED = Symbol();
 
 /**
- * The runner's zone, or `LOOKUP_FAILED`. The email is secondary to the bell row, so a failed
- * lookup is reported and never fails the reminder (law 5).
+ * The bell row an import leaves: which run wants its kit, by its day in
+ * the runner's zone, since several runs look alike (the owner's wording,
+ * 2026-12-24). The run has no observation yet, so the runner's zone is the
+ * only one there is. With none known, or none that could be read, the day
+ * is not guessed: reckoned in UTC it could be a day off, so the row says
+ * what it said before.
+ */
+function kitReminderBody(
+  startedAt: number,
+  zone: string | undefined | typeof LOOKUP_FAILED,
+): string {
+  return zone === undefined || zone === LOOKUP_FAILED
+    ? "Add your kit for the run you just imported."
+    : `Add your kit for your ${proseDayLabel(startedAt, zone)} run.`;
+}
+
+/**
+ * The runner's zone, undefined when none is known, or `LOOKUP_FAILED`. The
+ * email is secondary to the bell row, so a failed lookup is reported and
+ * never fails the reminder (law 5).
  */
 async function runnerTimeZoneOf(
   deps: Pick<ConsumerDeps, "runnerTimeZone" | "captureException">,
   userId: string,
-): Promise<string | typeof LOOKUP_FAILED> {
+): Promise<string | undefined | typeof LOOKUP_FAILED> {
   try {
     return await deps.runnerTimeZone(userId);
   } catch (error) {
@@ -842,6 +905,8 @@ async function processRevokeJob(
   // its way, in the statement that reads it, so a reconnect handed the same
   // token either took the row first or sees the mark (#1834). It stops no
   // other delivery: revoking twice is the same as once.
+  // separate-writes -- Strava is asked between the two, which no batch can
+  // hold: a stop leaves the row, and the redelivery or the digest revokes again
   const [pending] = await deps.db
     .update(stravaRevocations)
     .set({ claimedAt: nowSeconds() })
@@ -850,8 +915,7 @@ async function processRevokeJob(
   if (pending === undefined) return; // already revoked, or cancelled
 
   await deps.stravaApi.revoke(pending.refreshToken);
-  // Only after Strava confirms. A failure above throws, the queue retries,
-  // and the row stays — which is the whole point of writing it down.
+  // Only after Strava confirms: if the revoke throws, the row stays.
   await deps.db
     .delete(stravaRevocations)
     .where(eq(stravaRevocations.id, job.revocationId));
@@ -948,7 +1012,7 @@ export async function handleImportsDlqBatch(
 }
 
 const DEAD_IMPORT_REASON =
-  "We couldn't process this import after several tries. Try uploading it again.";
+  "We couldn't finish this import after several tries. Upload the file again.";
 
 /**
  * A dead-lettered import's writes: failed, its runner told, its file's

@@ -7,6 +7,7 @@ import {
   bandContextFor,
   orBackToFeed,
   requireSignedIn,
+  shouldReloadOnArrival,
   verdictSearch,
 } from "../../modules/feed/client";
 import {
@@ -39,8 +40,7 @@ export const Route = createFileRoute("/feed/verdict/$entryId")({
   validateSearch: verdictSearch,
   // A push changes only the search: the entry and its band are the ones
   // already loaded, and A3's unsaved answer is still on the page.
-  // Typed by hand, as A2's route types it.
-  shouldReload: ({ cause }: { cause: string }) => cause !== "stay",
+  shouldReload: shouldReloadOnArrival,
   // The session it already reads also says whether the address is
   // confirmed, which picks A3's private line (D-108 E, round 27 first).
   beforeLoad: async ({ location }) => ({
@@ -107,7 +107,6 @@ function VerdictPage() {
   const { specifics } = Route.useSearch();
   const navigate = Route.useNavigate();
 
-  // DS1b: the bell is on every screen (R-102).
   return (
     <BelledLayout {...bell}>
       <RunRemovals removals={removals} />

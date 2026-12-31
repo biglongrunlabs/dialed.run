@@ -17,7 +17,11 @@ import {
   retryPendingWeather,
 } from "../../src/modules/weather";
 import { weatherHalfOf } from "../../src/lib/contracts";
-import { weatherHalfStatements } from "../../src/modules/weather/run-conditions-copy";
+import {
+  clearWeatherHalves,
+  weatherHalfStatements,
+} from "../../src/modules/weather/run-conditions-copy";
+import { beforeNextWriteBatch } from "../before-write-batch";
 import {
   cacheKeyFor,
   upsertRealObservation,
@@ -181,6 +185,17 @@ describe("the weather half, written as a run settles", () => {
     expect(await copied(runId, "userId")).toBe(userId);
   });
 
+  it("copies nothing for a run deleted before it settles", async () => {
+    const runId = await insertRun();
+    await cache(0, reading(6));
+    const deleted = beforeNextWriteBatch(() =>
+      core().delete(runs).where(eq(runs.id, runId)),
+    );
+    await attachObservation(runId);
+    expect(deleted.fired()).toBe(true);
+    expect(await copyOf(runId)).toBeUndefined();
+  });
+
   it("classes the starting hour's precipitation", async () => {
     const runId = await insertRun();
     await cache(0, reading(6, 3));
@@ -311,6 +326,25 @@ describe("the hourly cron's repair", () => {
     expect(row?.verdict).toBe(1);
     // A settled run is not the cron's to touch.
     expect(await copied(settled, "feelsLikeC")).toBe(6);
+  });
+
+  it("keeps the half of a run attached after the cron read it as pending (#1342)", async () => {
+    const attached = await insertRun({ weatherStatus: "pending" });
+    const owed = await insertRun({ weatherStatus: "pending" });
+    await core()
+      .insert(runConditions)
+      .values({ runId: owed, userId: newUlid(), feelsLikeC: 6 });
+    // What the cron holds from its read. The import, or a Retry, attaches
+    // one of the two before the clear is sent.
+    const read = [attached, owed];
+    await cache(0, reading(-3));
+    expect(await attachObservation(attached)).toBe("attached");
+
+    await clearWeatherHalves(core(), read);
+
+    expect(await copied(attached, "feelsLikeC")).toBe(-3);
+    expect(await copied(attached, "source")).toBe("visualcrossing");
+    await expectNoWeather(owed);
   });
 
   it("writes a fresh half for a pending run that settles on this pass", async () => {

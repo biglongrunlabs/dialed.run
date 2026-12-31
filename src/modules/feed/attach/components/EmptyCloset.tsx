@@ -6,9 +6,9 @@ import { Mono } from "../../../../ui";
 import { CATEGORY_CHIP_CLASS } from "./KitPicker";
 
 /**
- * F in its sheet, as the route draws it: open or not, and the two ways it
- * closes, the second with the saved piece's id. A render slot, because
- * this module may not reach the closet's.
+ * F in its sheet: open or not, and the two ways it closes, the second with the
+ * saved piece's id. A render slot, because only a route may import another
+ * module's component file.
  */
 export type RenderAddPiece = (
   sheet: Readonly<{
@@ -19,18 +19,14 @@ export type RenderAddPiece = (
 ) => ReactNode;
 
 /**
- * The chip's words (the owner, 2026-12-05: as the closet's add tile and
- * F's heading say it). The "+" before them is drawn only, as the closet's
- * tile draws its glyph: heard "Add a piece" (#1634 A37).
+ * The chip's words. The "+" before them is drawn only, so it is heard "Add a
+ * piece".
  */
 const ADD_A_PIECE = "Add a piece";
 
 /**
- * A2 with an empty closet (Round 22 Coverage, #1106): "A runner with an
- * empty closet gets + ADD A GARMENT only, which opens F in a sheet and
- * returns here." The one chip, drawn as the category chips are, opens F in
- * the route's sheet; a save closes it, reads the closet again, and picks
- * the piece.
+ * A2 with an empty closet: one chip, which opens F in the route's sheet. A
+ * save closes it, picks the piece and reads the closet again.
  */
 export function EmptyCloset({
   renderAddPiece,

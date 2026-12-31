@@ -22,8 +22,9 @@ import { ulidSchema } from "../../lib/ids";
 import { isWeatherBudgetSpent, observationsForRuns } from "../weather";
 
 /**
- * What `zoneForPlace` needs: `modules/weather`'s `timeZoneAt`, and where a
- * failed lookup is reported (`ops`'s `captureException`).
+ * What `zoneForPlace` needs: one runner's lookup (`modules/weather`'s
+ * `timeZoneAtFor`), and where a failed lookup is reported (`ops`'s
+ * `captureException`).
  */
 export interface ZoneDeps {
   readonly zoneAt: (lat: number, lng: number) => Promise<string | undefined>;
@@ -97,15 +98,10 @@ async function zoneForPlace(
 }
 
 /**
- * After a place is saved: look its zone up without making the runner wait
- * for it, and write it with the same compare-and-set the hourly fill uses.
- *
- * The save has already stored the place with a NULL zone, and that marker
- * is what makes this safe to lose: a Worker that dies before the lookup
- * lands leaves a row the next `fillMissingTimeZones` firing picks up. A
- * place without both coordinates has no zone to look for, and
- * `zoneForPlace`'s guard is the one place that says so: a second copy here
- * made each guard mask the other, so neither could be tested.
+ * Looks a saved place's zone up without making the runner wait, and writes it
+ * with the hourly fill's compare-and-set. Safe to lose: the save left a NULL
+ * zone, the marker the next `fillMissingTimeZones` firing picks up. A place
+ * without both coordinates is left to `zoneForPlace`'s guard.
  *
  * Never rejects (law 5): a failed write is reported, and the marker stays.
  */
@@ -175,9 +171,8 @@ export async function fillMissingTimeZones(
         isNotNull(userProfiles.lng),
       ),
     )
-    // Random, so rows whose lookup never succeeds cannot hold the batch:
-    // without an order the same ten came back every hour and the rest of
-    // the owed rows were never reached. The owed set is small (design 142).
+    // Random, so rows whose lookup never succeeds cannot hold the batch every
+    // hour. The owed set is small (design 142).
     .orderBy(sql`random()`)
     .limit(FILL_BATCH);
   await Promise.all(
@@ -227,7 +222,8 @@ const ZONE_RUNS = 5;
 /**
  * The runner's time zone, for their day and their clock: the profile's
  * zone, else the zone of their latest located run whose observation named
- * one, else UTC. Always an IANA name `Intl` accepts.
+ * one, else none, which is not UTC: a caller that names a day may not
+ * guess one, and one that reckons in UTC says so.
  *
  * The profile's zone is read first and is the only read for a runner who
  * has one. The run fallback covers a runner with no place saved, or one
@@ -236,7 +232,7 @@ const ZONE_RUNS = 5;
 export async function runnerTimeZone(
   db: DrizzleD1Database,
   userId: string,
-): Promise<string> {
+): Promise<string | undefined> {
   const profiles = await db
     .select({ timeZone: userProfiles.timeZone })
     .from(userProfiles)
@@ -256,10 +252,11 @@ export async function runnerTimeZone(
     .limit(ZONE_RUNS);
   const ids = located.map((run) => ulidSchema.parse(run.id));
   const observed = await observationsForRuns(ids);
-  const fromRuns = ids
-    // run-zone -- the runner's own zone, worked out from their latest
-    // located run: a place to live in, not the day of any one run
-    .map((id) => observed.get(id)?.timeZone)
-    .find((zone) => zone !== undefined);
-  return fromRuns ?? "UTC";
+  return (
+    ids
+      // run-zone -- the runner's own zone, worked out from their latest
+      // located run: a place to live in, not the day of any one run
+      .map((id) => observed.get(id)?.timeZone)
+      .find((zone) => zone !== undefined)
+  );
 }

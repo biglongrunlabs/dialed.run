@@ -5,6 +5,7 @@ import {
   linkReads,
   productMatchDecisions,
   productSnapshots,
+  products,
 } from "../../../db/schema-core";
 import { firstColumnWhere } from "../../../lib/sql/keyed-read";
 import { applyExtraction, fillPiecesSavedSince } from "../../products";
@@ -34,7 +35,9 @@ type ReadRow = typeof linkReads.$inferSelect;
  * 2026-12-11; `pageAgreement`): `apart` when it does not, and its link is
  * recorded as read but not this product's (`read_ok` false), so the
  * `reads` pick moves to a link that read OK. No name, fact or code
- * changes.
+ * changes. A product nothing had read is `done` then, as it is when the
+ * queue's own read sets a page aside, so the piece says the page doesn't
+ * match rather than that it is still being read (#2133).
  *
  * **Where the page landed decides what it may say for the brand** (design
  * 364 §3–4): only a landing on the brand's list names the product or maps
@@ -69,9 +72,17 @@ export async function applyReadTo(
   });
   if (!check.agrees) {
     await recordLinkRead(db, check.product, read.url, { ok: false });
+    // Only from `none`: a product already read or being read keeps its
+    // status, which its own read ends.
+    await db
+      .update(products)
+      .set({ extractionStatus: "done" })
+      .where(
+        and(eq(products.id, productId), eq(products.extractionStatus, "none")),
+      );
     return "apart";
   }
-  await applyExtraction(db, productId, extracted, rung);
+  await applyExtraction(db, productId, extracted, rung, read.url);
   // The brand's own page names the product (design 364 §3).
   if (landed !== undefined) {
     await takeBrandName(db, productId, landed, extracted.name);
@@ -124,15 +135,14 @@ export async function matchedProductOf(
 }
 
 /**
- * A finished read, applied to `productId`, the product a save named while
- * it ran, and the type and layer of the pieces saved meanwhile filled, if
- * it is still inside its deadline and not applied already: the consumer's
- * last step, and a redelivery's whole job when the apply threw after the
- * read was marked `done`. Undefined is no save's product, and applies nothing:
- * the product a paste's match named is applied by a save. Applied is its
- * page recorded against the product, which `applyReadTo` writes last. A
- * read with no stored page has no such mark, and only the delivery that
- * finished it applies it.
+ * A finished read, applied to `productId`, the product a save named while it
+ * ran, and the type and layer of the pieces saved meanwhile filled, while it
+ * is inside its deadline: the consumer's last step, and a redelivery's whole
+ * job when the apply threw after the read was marked `done`.
+ *
+ * Undefined is no save's product, and applies nothing: the product a paste's
+ * match named is applied by a save. Nor is a read with no stored page
+ * applied: it has no snapshot to say that it already was.
  */
 export async function applyIfOwed(
   db: PrimaryCoreDb,
@@ -188,24 +198,19 @@ async function applyUnlessRecorded(
 }
 
 /**
- * What a save does with its link's read: `applied` when the read had
- * finished with an answer (named and applied now, or before), `apart`
- * when that answer's page does not agree with the product, so nothing of
- * it was applied and the link is recorded as not the product's, `none` too
- * when the product reads another of its links, `waiting` when it is
- * still running and names this product (the consumer applies it if it
- * lands inside the deadline), and `none` when there is no read to use, so
- * the product's own enrichment is asked for as it always was. A running
- * read that names another product is `none`: the consumer applies only to
- * the product it names.
+ * What a save does with its link's read:
  *
- * A read that finished with no extraction (the seeded rows, which only
- * point at a product) is `none`: applying an empty answer would mark the
- * product read and stop its own enrichment ever running.
+ * - `applied`: it had finished, and is applied now or was before;
+ * - `apart`: its page does not agree with the product;
+ * - `waiting`: it is still running and names this product, so the consumer
+ *   applies it inside the deadline;
+ * - `none`: nothing to use, so the product's own enrichment is asked for.
+ *
+ * A read that finished with no extraction (the seeded rows) is `none`: an
+ * empty answer would mark the product read and stop its enrichment.
  *
  * **What the naming returns decides**, not the row read before it: a read
- * the consumer finished in between had no product to apply to, so the
- * save applies it.
+ * finished in between had no product, so the save applies it.
  */
 export async function useReadOnSave(
   db: PrimaryCoreDb,
@@ -216,6 +221,9 @@ export async function useReadOnSave(
   if (read.status === "done" && read.extracted === null) return "none";
   // The read's first product stays: it is the shared row a later paste of
   // the link fills from.
+  // separate-writes -- a stop between leaves a read that names the product and
+  // is not applied: the save sent again under its key, or the next save of the
+  // link, applies it
   const [named] = await db
     .update(linkReads)
     .set({ productId })
@@ -226,6 +234,5 @@ export async function useReadOnSave(
   if (latest.status === "pending") {
     return latest.productId === productId ? "waiting" : "none";
   }
-  // The read's row says where its page landed (design 364 §4).
   return applyUnlessRecorded(db, latest, productId);
 }

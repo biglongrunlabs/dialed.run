@@ -1,6 +1,6 @@
 ---
 name: styling-audit
-description: Use when running a visual styling audit of dialed.run, or re-capturing screens to confirm a styling finding before fixing it. Covers turning the screenshot hook on (AUDIT_SHOTS), the three captures (the suite, dense seeded data, the states the suite misses), what is a capture artifact rather than a finding, and the finding format.
+description: Use when running a visual styling audit of the dialed.run website (not the iOS app), or re-capturing screens to confirm a styling finding before fixing it. Covers turning the screenshot hook on (AUDIT_SHOTS), the three captures (the suite, dense seeded data, the states the suite misses), what is a capture artifact rather than a finding, and the finding format.
 ---
 
 # Styling audit
@@ -13,14 +13,23 @@ are written from it.
 
 `e2e/support/a11y.ts` checks the page after every action an e2e spec takes.
 When `AUDIT_SHOTS` names a folder, `e2e/support/audit-shot.ts` runs after
-each check. If the screen state is new, it shoots it four times (phone 390
-and desk 1280, light and dark) into `<AUDIT_SHOTS>/<route>/NN-<size>-<scheme>.png`.
-It also appends a line to `<AUDIT_SHOTS>/index.jsonl` naming the test that
-reached the state.
+each check. If the screen state is new, it shoots it at phone, tablet and
+desk widths, in light and dark, into
+`<AUDIT_SHOTS>/<route>/NN-<size>-<scheme>.png`, then puts the page back as
+the test had it. It also appends a line to `<AUDIT_SHOTS>/index.jsonl`
+naming the test that reached the state and the `width` it was reached at.
 
-What counts as "new" (route, query keys, visible structure and ARIA states)
-and the limits (16 states per route; `AUDIT_MAX_HEIGHT`, default 9000px)
-are in `e2e/audit/shot-plan.ts`. A re-run into the same folder adds only
+The sizes and schemes (`SHOT_SIZES`, `shotsFor`), what counts as "new"
+(route, query keys, visible structure and ARIA states) and the limits
+(states per route; the tallest shot, or `AUDIT_MAX_HEIGHT`) are in
+`e2e/audit/shot-plan.ts`. A page taller than one shot continues in `-p2`,
+`-p3` and so on, cut at its section headings.
+
+**The suite's states are resized; the audit specs' are not.** The suite
+reaches a state once, at one width, and the hook resizes the page for the
+others. The audit specs run once per width, as three projects
+(`audit-desk`, `audit-tablet`, `audit-phone`), and each shoots only its own,
+into `<route>_@<size>/`. A re-run into the same folder adds only
 states it has not shot yet. Without the variable the hook does nothing, and
 CI never sets it.
 
@@ -35,8 +44,7 @@ Start from a fresh local D1:
 2. Run `npm run db:migrate:local:core`, `:weather` and `:ops`.
 3. Put CI's placeholder `STRAVA_*` and `GARMIN_*` values in `.dev.vars`,
    or the Strava and Garmin screens fail before they can be shot.
-4. Use a free `DIALED_E2E_PORT`, with a matching `BETTER_AUTH_URL`, since
-   other worktrees run e2e too.
+4. Use a free `DIALED_E2E_PORT`, since other worktrees run e2e too.
 
 ```sh
 OUT=<scratchpad>/shots
@@ -45,16 +53,42 @@ OUT=<scratchpad>/shots
 AUDIT_SHOTS=$OUT npx playwright test --project e2e --project demo
 
 # 2. Dense: 40 garments, 60+ runs, 20 runners, a full Desk (e2e/audit/dense-seed.ts).
-AUDIT_SHOTS=$OUT-dense npx playwright test e2e/audit/dense.audit.spec.ts --project audit
+#    From a fresh local D1 again: the suite adds products of its own, and
+#    one with the seed's brand and name stops the seed.
+AUDIT_SHOTS=$OUT-dense npx playwright test e2e/audit/dense.audit.spec.ts --project='audit-*'
 
-# 3. Gaps and legal: states the suite does not reach, and the policies.
-AUDIT_SHOTS=$OUT-gaps npx playwright test e2e/audit/gaps.audit.spec.ts e2e/audit/legal.audit.spec.ts --project audit
+# 3. Gaps and single states: what the suite does not reach, over the dense seed.
+AUDIT_SHOTS=$OUT-gaps npx playwright test e2e/audit/gaps.audit.spec.ts e2e/audit/states.audit.spec.ts --project='audit-*'
 ```
+
+### The legal pages
+
+A policy is published by its own first lines (D-81), and until the owner
+adds them `/privacy`, `/terms` and `/copyright` answer the not-found page.
+So a capture marks them in its worktree, for this one run and last of all:
+with the terms published, every signed-in runner meets the terms prompt.
+
+```sh
+git diff --quiet docs/legal || echo "docs/legal has edits: stop"
+for text in privacy-policy terms copyright; do
+  { printf -- '---\npublished: true\n---\n'; cat "docs/legal/$text.md"; } > "$OUT.$text" &&
+    mv "$OUT.$text" "docs/legal/$text.md"
+done
+
+# 4. Legal: the policies signed out and in, and the terms prompt.
+AUDIT_SHOTS=$OUT-legal npx playwright test e2e/audit/legal.audit.spec.ts --project='audit-*'
+
+git restore docs/legal && git status --short docs/legal   # prints nothing
+```
+
+**Never commit the marks.** They publish an unreviewed draft on the next
+deploy. `test/account/legal.test.ts` fails while they are there.
 
 How the runs fit together:
 
-- The `audit` project exists only while `AUDIT_SHOTS` is set.
-- Its specs run in order: test `00` seeds the data, then the later tests
+- The `audit-*` projects exist only while `AUDIT_SHOTS` is set. Name one
+  (`--project=audit-phone`) for one width.
+- Their specs run in order: test `00` seeds the data, then the later tests
   read it back.
 - A move the spec could not make doesn't fail the run. It is recorded as an
   `audit` annotation in the Playwright report. Read those afterwards, since
@@ -67,6 +101,12 @@ into a new folder, and compare that shot with the finding's evidence.
 
 ## What is not a finding
 
+- **A resized state.** In the suite's capture, a shot at another size than
+  the line's `width` was resized there. Crossing a breakpoint can change
+  what is on screen: the Desk's pane becomes a drawer and its form loses
+  what was typed, and a sheet reached at 390 is still a sheet at 1280, where
+  the desk opens a page. Confirm it on a shot reached at that width (the
+  audit specs' always are) before reporting it.
 - **Height.** The viewport was grown to the page's height, so a fixed tab
   bar sits at the very bottom of the shot, and a `100vh` element can look
   stretched. Check the code before reporting it.

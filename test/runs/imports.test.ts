@@ -32,7 +32,8 @@ async function importRow(userId: string, importId: string) {
 }
 
 /**
-For the calls with nothing to report: only the delete-fails path reports.
+For the calls with nothing to report: only a failed
+delete and unread weather report.
 */
 function noReport(): void {
   // Nothing is expected here; the tests that expect a report pass their own.
@@ -149,8 +150,10 @@ describe("startImport (102 §2)", () => {
       noReport,
     );
 
-    expect(await getImportOutcome(db, otherUserId, importId)).toBeUndefined();
-    const outcome = await getImportOutcome(db, userId, importId);
+    expect(
+      await getImportOutcome(db, otherUserId, { importId }, noReport),
+    ).toBeUndefined();
+    const outcome = await getImportOutcome(db, userId, { importId }, noReport);
     expect(outcome?.status).toBe("pending");
     expect(outcome?.failureReason).toBeNull();
     expect(outcome).toHaveProperty("run", undefined);
@@ -205,7 +208,7 @@ describe("getImportOutcome: what A1 draws in place", () => {
   it("carries the run a parse made, as the list and run detail see it", async () => {
     const { db, userId, runId, importId } = await landed("done");
 
-    const outcome = await getImportOutcome(db, userId, importId);
+    const outcome = await getImportOutcome(db, userId, { importId }, noReport);
 
     expect(outcome?.status).toBe("done");
     expect(outcome?.run).toMatchObject({
@@ -220,12 +223,68 @@ describe("getImportOutcome: what A1 draws in place", () => {
     });
   });
 
+  it.each(["done", "duplicate"] as const)(
+    "carries a %s import's run while the weather can't be read, and says so (#2519)",
+    async (status) => {
+      const { db, userId, runId, importId } = await landed(status);
+      const failure = new Error("weather down");
+      const weather = vi
+        .spyOn(env.DIALED_WEATHER, "prepare")
+        .mockImplementation(() => {
+          throw failure;
+        });
+
+      const report = vi.fn();
+      const outcome = await getImportOutcome(db, userId, { importId }, report);
+      weather.mockRestore();
+
+      expect(outcome?.status).toBe(status);
+      expect(outcome?.run).toMatchObject({
+        id: runId,
+        conditions: undefined,
+        isWeatherUnread: true,
+      });
+      expect(report).toHaveBeenCalledExactlyOnceWith(failure, {
+        importId,
+        surface: "upload-card-conditions",
+      });
+    },
+  );
+
+  it("reports weather it can't read once for an upload, not on every ask (#2519)", async () => {
+    const { db, userId, importId } = await landed("done");
+    const weather = vi
+      .spyOn(env.DIALED_WEATHER, "prepare")
+      .mockImplementation(() => {
+        throw new Error("weather down");
+      });
+    const report = vi.fn();
+
+    await getImportOutcome(
+      db,
+      userId,
+      { importId, isUnreadTold: false },
+      report,
+    );
+    expect(report).toHaveBeenCalledOnce();
+    const again = await getImportOutcome(
+      db,
+      userId,
+      { importId, isUnreadTold: true },
+      report,
+    );
+    weather.mockRestore();
+
+    expect(again?.run?.isWeatherUnread).toBe(true);
+    expect(report).toHaveBeenCalledOnce();
+  });
+
   it("carries the run already logged, with its entry, for a duplicate", async () => {
     const { db, userId, runId, importId } = await landed("duplicate", {
       withEntry: true,
     });
 
-    const outcome = await getImportOutcome(db, userId, importId);
+    const outcome = await getImportOutcome(db, userId, { importId }, noReport);
 
     expect(outcome?.status).toBe("duplicate");
     expect(outcome?.run?.id).toBe(runId);
@@ -241,13 +300,17 @@ describe("getImportOutcome: what A1 draws in place", () => {
       userId,
       r2Key: `imports/${userId}/${importId}.gpx`,
       status: "failed",
-      failureReason: "This file has no track in it. Export the run again.",
+      failureReason:
+        "We couldn't find a run in this file. Export it again, or enter the run by hand.",
       createdAt: nowSeconds(),
     });
 
-    expect(await getImportOutcome(db, userId, importId)).toStrictEqual({
+    expect(
+      await getImportOutcome(db, userId, { importId }, noReport),
+    ).toStrictEqual({
       status: "failed",
-      failureReason: "This file has no track in it. Export the run again.",
+      failureReason:
+        "We couldn't find a run in this file. Export it again, or enter the run by hand.",
       run: undefined,
     });
   });
@@ -256,7 +319,7 @@ describe("getImportOutcome: what A1 draws in place", () => {
     const { db, userId, runId, importId } = await landed("done");
     await db.delete(runs).where(eq(runs.id, runId));
 
-    const outcome = await getImportOutcome(db, userId, importId);
+    const outcome = await getImportOutcome(db, userId, { importId }, noReport);
 
     expect(outcome?.status).toBe("done");
     expect(outcome?.run).toBeUndefined();
@@ -281,7 +344,9 @@ describe("startImport: the rules, in the words the user reads", () => {
         },
         noReport,
       ),
-    ).rejects.toThrow("That's not a GPX, TCX or FIT file.");
+    ).rejects.toThrow(
+      "That's not a GPX, TCX or FIT file. Export the run in one of those formats.",
+    );
   });
 
   it("caps uploads at 25 MB, in bytes", () => {
@@ -338,7 +403,9 @@ describe("startImport: the rules, in the words the user reads", () => {
         },
         noReport,
       ),
-    ).rejects.toThrow("That FIT file is larger than 10 MB.");
+    ).rejects.toThrow(
+      "That FIT file is larger than 10 MB. Enter the run by hand instead.",
+    );
 
     expect(queue.sent).toStrictEqual([]);
     const stored = await env.IMPORTS.list({ prefix: `imports/${userId}/` });

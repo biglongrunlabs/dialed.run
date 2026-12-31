@@ -15,28 +15,42 @@ Twice the longest IANA zone name: no zone `Intl` knows is longer.
 export const ZONE_NAME_MAX = 64;
 
 /**
- * An hour's weather. Each reading is held to more than any hour on record:
- * wind to 1,000 km/h and rain to 5,000 mm, and the provider's words for
- * the sky to 500 characters, several times its longest list of them.
+ * The readings of an hour's weather, for every shape that holds them. Each
+ * is held to more than any hour on record: wind to 1,000 km/h and rain to
+ * 5,000 mm, and the provider's words for the sky to 500 characters,
+ * several times its longest list of them.
  */
-export const weatherObservationSchema = z.object({
-  tempC: celsius(),
-  feelsLikeC: celsius(),
-  humidity: z.number().min(0).max(100),
-  windKph: z.number().min(0).lte(1000),
-  precipMm: z.number().min(0).lte(5000),
-  condition: textUpTo(500),
-  /**
-   * The IANA zone of the place observed, as the provider names it (R-96).
-   *
-   * Optional, and additive: a manual observation has none, and neither
-   * does anything cached before the column existed. Refined rather than
-   * any string, because an invalid zone does not fail here — it throws
-   * inside `Intl` at render time, on every screen that shows the run.
-   */
-  timeZone: textUpTo(ZONE_NAME_MAX).refine(isTimeZone).optional(),
-});
-export type WeatherObservation = z.infer<typeof weatherObservationSchema>;
+export function weatherReadingShape() {
+  return {
+    tempC: celsius(),
+    feelsLikeC: celsius(),
+    humidity: z.number().min(0).max(100),
+    windKph: z.number().min(0).lte(1000),
+    precipMm: z.number().min(0).lte(5000),
+    condition: textUpTo(500),
+  };
+}
+
+/**
+An hour's weather.
+*/
+export function weatherObservationSchema() {
+  return z.object({
+    ...weatherReadingShape(),
+    /**
+     * The IANA zone of the place observed, as the provider names it (R-96).
+     *
+     * Optional, and additive: a manual observation has none, and neither
+     * does anything cached before the column existed. Refined rather than
+     * any string, because an invalid zone does not fail here — it throws
+     * inside `Intl` at render time, on every screen that shows the run.
+     */
+    timeZone: textUpTo(ZONE_NAME_MAX).refine(isTimeZone).optional(),
+  });
+}
+export type WeatherObservation = z.infer<
+  ReturnType<typeof weatherObservationSchema>
+>;
 
 /**
  * R2b's second pick (design round 26, item 2): the sky a runner says they
@@ -45,8 +59,10 @@ export type WeatherObservation = z.infer<typeof weatherObservationSchema>;
  * first. Like the band, it is excluded from every aggregate.
  */
 export const manualSkies = ["dry", "damp", "rain", "snow"] as const;
-export const manualSkySchema = z.enum(manualSkies);
-export type ManualSky = z.infer<typeof manualSkySchema>;
+export function manualSkySchema() {
+  return z.enum(manualSkies);
+}
+export type ManualSky = z.infer<ReturnType<typeof manualSkySchema>>;
 
 /**
  * What a place is like in a season, rather than on a day.

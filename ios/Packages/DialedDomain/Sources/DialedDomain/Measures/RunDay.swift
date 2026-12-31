@@ -36,22 +36,30 @@ public struct RunDay: Equatable, Sendable {
 
   /// "6:04 AM".
   public var clock: String {
-    let hour = calendar.component(.hour, from: startedAt)
-    let minute = calendar.component(.minute, from: startedAt)
-    let half = hour < 12 ? "AM" : "PM"
-    return "\((hour + 11) % 12 + 1):\(Wording.padded(minute)) \(half)"
+    Wording.clock(
+      calendar.component(.hour, from: startedAt), calendar.component(.minute, from: startedAt)
+    )
   }
 
-  private var weekday: String {
+  /// How many days before today it was, by the calendar where it happened: 0
+  /// for today, whatever the hour.
+  public func daysBefore(_ now: Date) -> Int? {
+    calendar.dateComponents(
+      [.day], from: calendar.startOfDay(for: startedAt), to: calendar.startOfDay(for: now)
+    ).day
+  }
+
+  var weekday: String {
     Self.weekdays[calendar.component(.weekday, from: startedAt) - 1]
   }
 
-  private var monthDay: String {
+  /// "Aug 29".
+  public var monthDay: String {
     let month = Self.months[calendar.component(.month, from: startedAt) - 1]
     return "\(month) \(calendar.component(.day, from: startedAt))"
   }
 
-  private var calendar: Calendar {
+  var calendar: Calendar {
     var calendar = Calendar(identifier: .gregorian)
     calendar.timeZone = zone
     return calendar

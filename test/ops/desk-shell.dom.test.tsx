@@ -79,7 +79,7 @@ async function renderToday(today: DeskToday) {
     <Today
       today={today}
       gaveUp={[]}
-      retry={vi.fn(() => Promise.resolve("retried"))}
+      retry={vi.fn(() => Promise.resolve("retried" as const))}
       drop={vi.fn(() => Promise.resolve())}
       onChanged={vi.fn(() => Promise.resolve())}
     />,
@@ -646,7 +646,7 @@ describe("DeskTodayPage", () => {
             hasStoredPage: false,
           },
         ]}
-        retry={vi.fn(() => Promise.resolve())}
+        retry={vi.fn(() => Promise.resolve("retried" as const))}
         drop={drop}
       />
     );

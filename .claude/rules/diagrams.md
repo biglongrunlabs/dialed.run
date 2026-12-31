@@ -30,6 +30,9 @@ diagrams:format` fixes the formatting. `npm run diagrams` opens the
   stops resolving; the form is in skill `architecture-diagrams`.
   `npm run diagrams:stale` lists the stories that cite a file your branch
   changed. The wording is audited, not tested (skill `diagram-audit`).
+- **Every view has its place in the reading order**: a numbered group's
+  folder and an `order` in it. `test/architecture/diagram-order.node.test.ts`
+  fails without them; skill `architecture-diagrams` says how to pick.
 - **A PR that changes a view carries a video of it**:
   `npm run diagrams:record` writes `diagrams.demo.mp4` (skill `pr-ready`).
 - **Nothing rendered is committed**: no PNG, no `dist/`, no exported

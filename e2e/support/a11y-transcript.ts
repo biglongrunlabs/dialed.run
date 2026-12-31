@@ -47,13 +47,21 @@ const GUIDEPUP = classicScript(
  * How far a transcript may run before it is cut: a long feed is a few
  * hundred phrases, and a page that never ends must still end.
  */
-export const MAX_PHRASES = 1500;
+const MAX_PHRASES = 1500;
 
 /**
  * The phrases it says last, which mark the end of the walk: Guidepup
  * moves past it back to the start.
  */
 const END = "end of document";
+
+/**
+ * The last line of a transcript that was cut, so nobody takes it for the
+ * whole page (#1794).
+ */
+function cutLine(max: number): string {
+  return `[transcript cut at ${String(max)} phrases: the rest of the page was not read]`;
+}
 
 /**
  * What differs between two runs of the same test, and between the dev
@@ -149,6 +157,11 @@ The native controls whose checked state lives in a property.
 const NATIVE_BOXES = 'input[type="checkbox"], input[type="radio"]';
 
 /**
+What a closed `<details>` keeps from a reader: all but its summary.
+*/
+const FOLDED = "details:not([open]) > :not(summary)";
+
+/**
  * Guidepup's reader, as `globalThis.__guidepup.virtual`.
  */
 export async function loadReader(page: Page): Promise<void> {
@@ -156,43 +169,109 @@ export async function loadReader(page: Page): Promise<void> {
 }
 
 /**
- * The page's transcript, from the top to the end of the document.
+ * Guidepup reads a native control's state from its markup, which is only
+ * its state as first rendered: a box ticked since then reads "not
+ * checked", and an option picked since then "not selected". So the markup
+ * is made to follow the state while the reader is on the page. Runs in
+ * the page, and returns what puts the markup back.
  */
-export async function transcriptOf(page: Page): Promise<string[]> {
-  await loadReader(page);
-  const phrases = await page.evaluate(
-    async ({ end, max, boxes }) => {
-      const reader = globalThis.__guidepup?.virtual;
-      if (reader === undefined) return [];
-      // Guidepup reads a native checkbox or radio's state from its
-      // `checked` attribute, which is only its state as first rendered:
-      // one ticked since then reads "not checked". So the attribute
-      // follows the property while the reader is on the page, and is put
-      // back after. Changing it does not move the property: where the two
-      // differ the control has been set since render, and the attribute
-      // no longer drives it.
-      const stale = [
-        ...globalThis.document.querySelectorAll<HTMLInputElement>(boxes),
-      ].filter((input) => input.checked !== input.hasAttribute("checked"));
-      for (const input of stale) input.toggleAttribute("checked");
-      await reader.start({
-        container: globalThis.document.body,
-        displayCursor: false,
+function matchMarkupToState({
+  boxes,
+  folded,
+}: Readonly<{ boxes: string; folded: string }>): () => void {
+  const { document } = globalThis;
+  const undo: (() => void)[] = [];
+  const mark = (element: Element, name: string, value: string): void => {
+    const before = element.getAttribute(name);
+    undo.push(() => {
+      element.toggleAttribute(name, before !== null);
+      if (before !== null) element.setAttribute(name, before);
+    });
+    element.setAttribute(name, value);
+  };
+  // Changing `checked` does not move the property: where the two differ
+  // the control has been set since render, and the attribute no longer
+  // drives it.
+  for (const input of document.querySelectorAll<HTMLInputElement>(boxes)) {
+    if (input.checked === input.hasAttribute("checked")) continue;
+    input.toggleAttribute("checked");
+    undo.push(() => input.toggleAttribute("checked"));
+  }
+  // `selected` is read before `aria-selected`, so it goes from an option
+  // no longer picked. Unlike `checked` it can still drive the option, so
+  // putting it back could pick it again: the pick is put back after it.
+  // (No select in the app takes more than one.)
+  for (const select of document.querySelectorAll("select")) {
+    const { selectedIndex } = select;
+    for (const option of select.options) {
+      mark(option, "aria-selected", String(option.selected));
+      if (option.selected || !option.hasAttribute("selected")) continue;
+      option.removeAttribute("selected");
+      undo.push(() => {
+        option.toggleAttribute("selected", true);
+        select.selectedIndex = selectedIndex;
       });
-      try {
-        for (let step = 0; step < max; step += 1) {
-          await reader.next();
-          if ((await reader.lastSpokenPhrase()) === end) break;
+    }
+  }
+  // A textarea's text is its default; what is typed is its value.
+  for (const area of document.querySelectorAll("textarea")) {
+    const { defaultValue, value } = area;
+    if (value === defaultValue) continue;
+    area.defaultValue = value;
+    undo.push(() => {
+      area.defaultValue = defaultValue;
+    });
+  }
+  for (const element of document.querySelectorAll(folded)) {
+    mark(element, "aria-hidden", "true");
+  }
+  return () => {
+    for (const restore of undo) restore();
+  };
+}
+
+/**
+ * The page's transcript, from the top to the end of the document, or to
+ * the cap, which its last line then says.
+ */
+export async function transcriptOf(
+  page: Page,
+  max = MAX_PHRASES,
+): Promise<string[]> {
+  await loadReader(page);
+  const putBack = await page.evaluateHandle(matchMarkupToState, {
+    boxes: NATIVE_BOXES,
+    folded: FOLDED,
+  });
+  let phrases: string[];
+  try {
+    phrases = await page.evaluate(
+      async ({ end, cap }) => {
+        const reader = globalThis.__guidepup?.virtual;
+        if (reader === undefined) return [];
+        await reader.start({
+          container: globalThis.document.body,
+          displayCursor: false,
+        });
+        try {
+          for (let step = 0; step < cap; step += 1) {
+            await reader.next();
+            if ((await reader.lastSpokenPhrase()) === end) break;
+          }
+          return await reader.spokenPhraseLog();
+        } finally {
+          await reader.stop();
         }
-        return await reader.spokenPhraseLog();
-      } finally {
-        await reader.stop();
-        for (const input of stale) input.toggleAttribute("checked");
-      }
-    },
-    { end: END, max: MAX_PHRASES, boxes: NATIVE_BOXES },
-  );
-  return phrases.map((phrase) => normalize(phrase));
+      },
+      { end: END, cap: max },
+    );
+  } finally {
+    await putBack.evaluate((restore) => {
+      restore();
+    });
+  }
+  const said = phrases.map((phrase) => normalize(phrase));
+  return phrases.at(-1) === END ? said : [...said, cutLine(max)];
 }
 
 /**

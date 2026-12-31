@@ -22,8 +22,9 @@ export const MODULE_LOAD_FAILURE_OPENINGS = [
 ] as const;
 
 /**
- * A failed import's message names the script's address after one of the
- * openings: far inside this, and nothing longer is read as one.
+ * A failed import's message is one of the openings, with the script's
+ * address after it in Chromium and Firefox: far inside this, and nothing
+ * longer is read as one.
  */
 const FAILURE_MESSAGE_MAX = 4096;
 

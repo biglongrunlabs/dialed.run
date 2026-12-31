@@ -25,7 +25,7 @@ export interface PastedLines {
   */
   readonly links: readonly string[];
   /**
-  Lines that are not a link, as typed: "These lines aren't links."
+  Lines that are not a link, as typed: "We couldn't use these lines. Each one needs a full link, starting with https://."
   */
   readonly notLinks: readonly string[];
   /**
@@ -45,10 +45,12 @@ export function linesOf(text: string): PastedLines {
   const notLinks: string[] = [];
   const overCap: string[] = [];
   const seen = new Set<string>();
+  // One schema for the paste, not one a line (design 373).
+  const productLink = productLinkSchema();
   for (const raw of text.split(/\r?\n/u)) {
     const line = raw.trim();
     if (line === "") continue;
-    const link = productLinkSchema.safeParse(line).data;
+    const link = productLink.safeParse(line).data;
     if (link === undefined) {
       notLinks.push(line);
       continue;

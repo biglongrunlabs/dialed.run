@@ -8,20 +8,13 @@ import { DeletePhoto } from "./RetractEntry";
 import type { DeletePhotoProps } from "./RetractEntry";
 
 /**
- * The photos, one at a time: a scroll-snapping row a thumb swipes, each
- * photo at 4:5 with its own `1 / 2` bottom right from two photos, and its
- * delete top right when the viewer owns it. Absent with no photos.
+ * The photos, one at a time, in a scroll-snapping row. The arrows and keys
+ * move the row, and the row's own scroll moves the index back, so the two
+ * never disagree. Absent with no photos.
  *
- * At desk (R55·207) the photo is capped at 560 tall and centred on
- * `--photo` in the column, and the shared `PagerArrows` sit inside its
- * edges; ← and → turn the page wherever focus is in the pager. The arrows
- * and the keys move the row, and the row's own scroll (a swipe, a
- * trackpad) moves the index back, so the two never disagree.
- *
- * D's, and `/k`'s since design 163 step 8, so its own file: `/k` must not
- * reach D's screen to draw it. `srcOf` is where a key is served: the
- * app's own photo route on D, and the public bucket's URL as it stands on
- * `/k`.
+ * Its own file because `/kit` draws it too and must not reach D's screen.
+ * `srcOf` is where a key is served: the app's photo route on D, the public
+ * bucket's URL as it stands on `/kit`.
  */
 const PAGER_LABELS = { previous: "Previous photo", next: "Next photo" };
 
@@ -101,7 +94,6 @@ export function PhotoPager({
   return (
     <div
       data-part="photo-pager"
-      // A named group, so the photos and their arrows read as one thing.
       ref={groupRef}
       role="group"
       aria-label="Photos"
@@ -173,12 +165,10 @@ export function PhotoPager({
 }
 
 /**
- * Where focus goes once an owner's photo is gone (#1633 A3, owner
- * 2026-12-08): to the photo left in its place, or the one before it when
- * it was the last, on that photo's delete. Its own button and sheet left
- * with it, so without this focus fell to the page. Held until the page
- * draws the photos again, without it; with none left there is no pager
- * to land in, so the host is asked where it goes (`onNoneLeft`).
+ * Moves focus once an owner's photo is gone, or it would fall to the page:
+ * to the delete of the photo in its place, or the one before it. Held until
+ * the page draws the photos again; with none left, the host is asked
+ * (`onNoneLeft`).
  */
 function useFocusAfterDelete(
   photoKeys: readonly string[],
@@ -197,8 +187,6 @@ function useFocusAfterDelete(
         groupRef.current?.querySelectorAll<HTMLButtonElement>(
           ":scope li button",
         ) ?? [];
-      // The photo left in its place, or the one before it when it was the
-      // last; with none left (index -1) there is no delete to land on.
       const target = deletes[Math.min(page, deletes.length - 1)];
       if (target === undefined) onNoneLeft?.();
       else target.focus();

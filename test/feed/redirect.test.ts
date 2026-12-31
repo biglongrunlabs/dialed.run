@@ -1,5 +1,5 @@
 import { isRedirect } from "@tanstack/react-router";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, expectTypeOf, it, vi } from "vitest";
 import { z } from "zod";
 
 import type { ProfileAtHandle } from "../../src/modules/feed/following/profiles";
@@ -107,6 +107,19 @@ describe("requireSignedIn", () => {
     ).toMatchObject({
       options: { to: "/auth/login", search: { redirect: undefined } },
     });
+  });
+
+  it("takes a session with a user, and nothing without one", () => {
+    // A type with no bound would take anything a route hands it, so a call
+    // that forgot to read the session would pass for a signed-in one.
+    type Taken = Parameters<typeof requireSignedIn>[0];
+    expectTypeOf<{ user: { id: string } } | null>().toExtend<Taken>();
+    expectTypeOf<{ user: { id: string; name: string } }>().toExtend<Taken>();
+    expectTypeOf<{ session: { id: string } }>().not.toExtend<Taken>();
+    expectTypeOf<{ user: { name: string } }>().not.toExtend<Taken>();
+    expectTypeOf<
+      Promise<{ user: { id: string } } | null>
+    >().not.toExtend<Taken>();
   });
 });
 

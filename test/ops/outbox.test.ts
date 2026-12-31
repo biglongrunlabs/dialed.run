@@ -1,7 +1,20 @@
-import { eq } from "drizzle-orm";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { eq, inArray, sql } from "drizzle-orm";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest";
 
-import { entryPhotos, outbox, wardrobeItems } from "../../src/db/schema-core";
+import {
+  entryPhotos,
+  outbox,
+  outfitEntries,
+  wardrobeItems,
+} from "../../src/db/schema-core";
 import { env, primaryCoreDb } from "../../src/env";
 import { configuredDeployment } from "./configured-deployment";
 import {
@@ -27,6 +40,7 @@ import {
   OUTBOX_FAST_PATH_GRACE_S,
   OUTBOX_TERMINAL_ATTEMPTS,
   outboxInsert,
+  outboxInsertEach,
   oweFastPathed,
   oweOutbox,
   settleOutbox,
@@ -44,8 +58,11 @@ import {
   isLiveObject,
   reconcileEntryPhotos,
   reconcileItemPhotos,
+  UPLOAD_ENDS_WITHIN_S,
 } from "../../src/modules/ops/outbox/storage-handlers";
+import { OWED_AGAIN } from "../../src/modules/ops/outbox/handler";
 import { Uncounted } from "../../src/modules/ops/limits";
+import { storedByAPress } from "../stored-by-a-press";
 
 /**
  * The drains' registry, as production assembles it (no linker). Built when
@@ -225,6 +242,101 @@ describe("outboxInsert", () => {
   });
 });
 
+async function garment(userId: string): Promise<string> {
+  const { id } = await createItem(db(), userId, {
+    category: "top",
+    name: "Owed for",
+  });
+  return id;
+}
+
+/**
+A debt for each of `ids` that names a garment there.
+*/
+function owedFor(ids: readonly string[], now: number) {
+  return outboxInsertEach(
+    db(),
+    (itemId) => photoDelete("u1", itemId),
+    { id: wardrobeItems.id, where: inArray(wardrobeItems.id, [...ids]) },
+    now,
+  );
+}
+
+/**
+Each debt's row as `outboxInsert` would have written it.
+*/
+async function writtenFor(itemId: string) {
+  const [row] = await db()
+    .select()
+    .from(outbox)
+    .where(eq(outbox.dedupeKey, `u1:${itemId}`));
+  return row;
+}
+
+describe("outboxInsertEach", () => {
+  it("owes one debt for each row found, and names them back", async () => {
+    const userId = newUlid();
+    const first = await garment(userId);
+    const second = await garment(userId);
+    const owed = owedFor([first, second, newUlid()], NOW);
+
+    const back = owed.owedBy(await owed.insert);
+
+    expect(new Set(back.map(({ named }) => named))).toStrictEqual(
+      new Set([first, second]),
+    );
+    for (const { named, debt } of back) {
+      expect(debt.message).toStrictEqual(photoDelete("u1", named));
+      expect(await writtenFor(named)).toMatchObject({
+        id: debt.id,
+        kind: "photo_delete",
+        payload: JSON.stringify({ userId: "u1", itemId: named }),
+        attempts: 0,
+        nextAttemptAt: NOW + OUTBOX_FAST_PATH_GRACE_S,
+        createdAt: NOW,
+      });
+    }
+    expect(await db().select().from(outbox)).toHaveLength(2);
+  });
+
+  it("owes nothing when no row is found", async () => {
+    const owed = owedFor([newUlid()], NOW);
+
+    expect(owed.owedBy(await owed.insert)).toStrictEqual([]);
+    expect(await db().select().from(outbox)).toStrictEqual([]);
+  });
+
+  it("takes over a debt already owed for the same row", async () => {
+    const item = await garment(newUlid());
+    const older = oweOutbox(photoDelete("u1", item));
+    await outboxInsert(db(), older, NOW);
+    const owed = owedFor([item], NOW + 10);
+
+    const [back] = owed.owedBy(await owed.insert);
+
+    expect(back?.debt.id).not.toBe(older.id);
+    expect(await db().select().from(outbox)).toHaveLength(1);
+    expect(await writtenFor(item)).toMatchObject({
+      id: back?.debt.id,
+      nextAttemptAt: NOW + 10 + OUTBOX_FAST_PATH_GRACE_S,
+      createdAt: NOW,
+    });
+  });
+
+  it("gives each writer's debt for the same row an id of its own", async () => {
+    const item = await garment(newUlid());
+    const first = owedFor([item], NOW);
+    const [older] = first.owedBy(await first.insert);
+    const second = owedFor([item], NOW + 10);
+
+    const [newer] = second.owedBy(await second.insert);
+
+    expect(newer?.named).toBe(older?.named);
+    expect(newer?.debt.id).not.toBe(older?.debt.id);
+    expect(await writtenFor(item)).toMatchObject({ id: newer?.debt.id });
+  });
+});
+
 describe("settleOutbox (the fast path)", () => {
   it("runs the handler and deletes its row", async () => {
     const debt = oweOutbox(photoDelete());
@@ -318,6 +430,48 @@ describe("drainOutbox", () => {
     expect(await rowById(id)).toBeUndefined();
     expect(anomalies).toStrictEqual([
       "1 photo_delete outbox row(s) were owed; 1 settled",
+    ]);
+  });
+
+  it("works the rows after a sent one whose delete throws, and leaves that one owed (#1337)", async () => {
+    const sent = await owedRow({ nextAttemptAt: NOW - 60, sentAt: NOW - 60 });
+    const behind = await owedRow({ nextAttemptAt: NOW });
+    await db().run(
+      sql.raw(
+        `CREATE TRIGGER refuse_outbox_delete BEFORE DELETE ON outbox WHEN OLD.id = '${sent}' BEGIN SELECT RAISE(ABORT, 'delete refused'); END`,
+      ),
+    );
+    onTestFinished(async () => {
+      await db().run(sql`DROP TRIGGER IF EXISTS refuse_outbox_delete`);
+    });
+    const anomalies: string[] = [];
+    const run = vi.fn().mockResolvedValue(undefined);
+    const report = vi.fn();
+
+    await drainOutbox(db(), anomalies, {
+      now: NOW,
+      handlers: handlersRunning(run),
+      report,
+    });
+
+    // Sent once already, so only its delete was tried.
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(await rowById(sent)).toBeDefined();
+    expect(await rowById(behind)).toBeUndefined();
+    expect(report.mock.calls).toStrictEqual([
+      [
+        expect.any(Error),
+        {
+          surface: "outbox-drain",
+          kind: "photo_delete",
+          outboxId: sent,
+          attempts: "1",
+          terminal: "false",
+        },
+      ],
+    ]);
+    expect(anomalies).toStrictEqual([
+      "2 photo_delete outbox row(s) were owed; 1 settled",
     ]);
   });
 
@@ -817,6 +971,7 @@ describe("reconcileItemPhotos", () => {
       .set({ photoKey: live })
       .where(eq(wardrobeItems.id, item.id));
     await env.MEDIA.put(`${prefix}/01V1/card.webp`, new Uint8Array([1]));
+    await storedByAPress(userId, "garment_photo", `${prefix}/01V1`);
     await env.MEDIA.put(`${live}/card.webp`, new Uint8Array([1]));
 
     await reconcileItemPhotos(db(), userId, item.id);
@@ -842,6 +997,7 @@ describe("reconcileItemPhotos", () => {
       .set({ photoKey: `${prefix}/01V1` })
       .where(eq(wardrobeItems.id, other.id));
     await env.MEDIA.put(`${prefix}/01V1/card.webp`, new Uint8Array([1]));
+    await storedByAPress(userId, "garment_photo", `${prefix}/01V1`);
 
     await reconcileItemPhotos(db(), userId, item.id);
 
@@ -1442,5 +1598,162 @@ describe("the hourly firings' email drain (design 232)", () => {
     expect(
       await db().select().from(outbox).where(eq(outbox.kind, "operator_email")),
     ).toStrictEqual([]);
+  });
+});
+
+/**
+How long after an upload's last object the clean-up runs.
+*/
+function secondsLater(seconds: number): void {
+  vi.setSystemTime(Date.now() + seconds * 1000);
+}
+
+async function pieceFile() {
+  const userId = newUlid();
+  const { id } = await createItem(db(), userId, {
+    category: "top",
+    name: "No photo yet",
+  });
+  const version = `${photoKeyFor(userId, id)}/${newUlid()}`;
+  const key = `${version}/card.webp`;
+  await env.MEDIA.put(key, new Uint8Array([1]));
+  return {
+    key,
+    press: () => storedByAPress(userId, "garment_photo", version),
+    pressOf: (runner: string) =>
+      storedByAPress(runner, "garment_photo", version),
+    clear: () => reconcileItemPhotos(db(), userId, id),
+    clearAll: () => reconcileItemPhotos(db(), userId, undefined),
+  };
+}
+
+async function kitFile() {
+  const userId = newUlid();
+  const entryId = newUlid();
+  await db().insert(outfitEntries).values({
+    id: entryId,
+    runId: newUlid(),
+    userId,
+    createdAt: NOW,
+  });
+  const key = entryPhotoKeyFor(userId, entryId, newUlid());
+  await env.MEDIA.put(key, new Uint8Array([1]));
+  return {
+    userId,
+    entryId,
+    key,
+    press: () => storedByAPress(userId, "entry_photo", key),
+    pressOf: (runner: string) => storedByAPress(runner, "entry_photo", key),
+    clear: () => reconcileEntryPhotos(db(), userId, entryId),
+    clearAll: () => reconcileEntryPhotos(db(), userId, undefined),
+  };
+}
+
+describe("a file no row names, on a piece or kit still there (#2161)", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  describe.each([
+    ["a piece", pieceFile],
+    ["a kit", kitFile],
+  ])("%s", (_what, made) => {
+    it("is kept while its upload may still be running, and stays owed", async () => {
+      const file = await made();
+
+      expect(await file.clear()).toBe(OWED_AGAIN);
+
+      expect(await stored(file.key)).toStrictEqual([file.key]);
+      await env.MEDIA.delete(file.key);
+    });
+
+    it("goes at once when a press stored it: its photo was taken off", async () => {
+      const file = await made();
+      await file.press();
+
+      expect(await file.clear()).toBeUndefined();
+
+      expect(await stored(file.key)).toStrictEqual([]);
+    });
+
+    it("is not told by another runner's press", async () => {
+      const file = await made();
+      await file.pressOf(newUlid());
+
+      await file.clear();
+
+      expect(await stored(file.key)).toStrictEqual([file.key]);
+      await env.MEDIA.delete(file.key);
+    });
+
+    it("goes once no upload could still be running", async () => {
+      const file = await made();
+      secondsLater(UPLOAD_ENDS_WITHIN_S + 5);
+
+      expect(await file.clear()).toBeUndefined();
+
+      expect(await stored(file.key)).toStrictEqual([]);
+    });
+
+    it("goes with the account, however new", async () => {
+      const file = await made();
+
+      expect(await file.clearAll()).toBeUndefined();
+
+      expect(await stored(file.key)).toStrictEqual([]);
+    });
+  });
+
+  it("stays owed for a file left on any page, not only the last", async () => {
+    const { userId, entryId, key } = await kitFile();
+    // Named after it in the listing, and stored by a press.
+    const later = `${key}~`;
+    await env.MEDIA.put(later, new Uint8Array([1]));
+    await storedByAPress(userId, "entry_photo", later);
+
+    expect(await reconcileEntryPhotos(db(), userId, entryId, 1)).toBe(
+      OWED_AGAIN,
+    );
+
+    expect(await stored(key)).toStrictEqual([key]);
+    await env.MEDIA.delete(key);
+  });
+
+  it("leaves the debt on the fast path, and the drain takes the file once its hour is up", async () => {
+    // A second copy of an upload that died before clearing its own file:
+    // the photo it copied is taken off, and nothing else comes back for it.
+    const { userId, entryId, key } = await kitFile();
+    const debt = oweOutbox({
+      kind: "entry_media_delete",
+      payload: { userId, entryId },
+    });
+    await db().batch([outboxInsert(db(), debt)]);
+    const report = vi.fn();
+    await settleOutbox(db(), debt, outboxHandlers(), report);
+    expect(await stored(key)).toStrictEqual([key]);
+    expect(report).not.toHaveBeenCalled();
+
+    secondsLater(UPLOAD_ENDS_WITHIN_S + 5);
+    await drainOutbox(db(), [], { report, handlers: outboxHandlers() });
+
+    expect(await stored(key)).toStrictEqual([]);
+    expect(
+      await db().select().from(outbox).where(eq(outbox.id, debt.id)),
+    ).toStrictEqual([]);
+    expect(report).not.toHaveBeenCalled();
+  });
+
+  it("holds a file on its last second", async () => {
+    const file = await kitFile();
+    const object = await env.MEDIA.head(file.key);
+    vi.setSystemTime(
+      Math.floor((object?.uploaded.getTime() ?? 0) / 1000) * 1000 +
+        UPLOAD_ENDS_WITHIN_S * 1000,
+    );
+
+    await file.clear();
+
+    expect(await stored(file.key)).toStrictEqual([file.key]);
+    await env.MEDIA.delete(file.key);
   });
 });

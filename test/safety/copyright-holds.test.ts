@@ -1,5 +1,5 @@
 import { eq, inArray, sql } from "drizzle-orm";
-import { beforeEach, describe, expect, it, onTestFinished } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { z } from "zod";
 
@@ -69,6 +69,7 @@ import {
 } from "./helpers";
 import { purgePublicPages } from "../operator-purge";
 import { limitsOff } from "../limits-posture";
+import { storedByAPress } from "../stored-by-a-press";
 
 /**
  * D-130, design 149: a copyright takedown hides for 30 days; a counter-
@@ -80,8 +81,11 @@ function core() {
   return primaryCoreDb();
 }
 
-function quiet(): void {
-  // The fast path is live; nothing here expects a report.
+/**
+A reporter for a call that has nothing to report: what it is told, it throws.
+*/
+function quiet(error: unknown): never {
+  throw error;
 }
 
 const DAY = 24 * 60 * 60;
@@ -128,6 +132,7 @@ async function posted() {
     screenStatus: "pass",
     fingerprint: "00ff00ff00ff00ff",
   });
+  await storedByAPress(author, "entry_photo", key);
   return { author, runId, entryId, photoId, key };
 }
 
@@ -1247,13 +1252,17 @@ describe("the runner's own delete of what a hold names (SA-L09)", () => {
 /**
 A report on a subject from a new runner, for a reason that hides at once.
 */
-async function reported(subjectType: "entry" | "photo", subjectId: string) {
+async function reported(
+  subjectType: "entry" | "photo",
+  subjectId: string,
+  reason: "intimate" | "spam" = "intimate",
+) {
   await fileReport(
     {
       reporterId: await makeUser(),
       subjectType,
       subjectId,
-      reason: "intimate",
+      reason,
     },
     oweInCore,
     noPurge,
@@ -1322,6 +1331,33 @@ describe("a restore of what something else still holds", () => {
     await sweepCopyrightHolds(core(), restoreAt, quiet);
 
     expect(await entryStatus(entryId)).toBe("hidden_pending_review");
+  });
+
+  it("restores past a report that hid nothing, and tells its author nothing", async () => {
+    const { entryId, photoId } = await posted();
+    await reported("entry", entryId, "spam");
+    await reported("photo", photoId, "spam");
+    await takeDown("entry", entryId);
+    await takeDown("photo", photoId);
+    // Still waiting as it was, whatever the takedown settled.
+    await core().update(reviewQueue).set({ status: "pending", hid: 3 });
+    const kit = await counterNotice(await holdIdOf(entryId));
+    await counterNotice(await holdIdOf(photoId));
+    await core().delete(notifications);
+
+    await sweepCopyrightHolds(core(), kit.restoreAt, quiet);
+
+    expect(await entryStatus(entryId)).toBe("ok");
+    expect(await screenOf(photoId)).toBe("pending");
+    expect(
+      await core()
+        .select({ kind: notifications.kind })
+        .from(notifications)
+        .where(eq(notifications.kind, "content_hidden")),
+    ).toStrictEqual([]);
+    expect(
+      await core().select({ status: reviewQueue.status }).from(reviewQueue),
+    ).toStrictEqual([{ status: "pending" }, { status: "pending" }]);
   });
 
   it("hands a photo to review rather than to screening", async () => {
@@ -1594,6 +1630,7 @@ async function secondPhoto(author: string, entryId: string) {
     position: 1,
     screenStatus: "pass",
   });
+  await storedByAPress(author, "entry_photo", key);
   return { photoId, key };
 }
 
@@ -1602,6 +1639,9 @@ describe("which holds a take-down reads (owner, 2026-11-21)", () => {
     const { author, entryId, photoId } = await posted();
     const stray = entryPhotoKeyFor(author, entryId, newUlid());
     await env.MEDIA.put(stray, new Uint8Array([9]));
+    // Its upload is done, or the clean-up would keep it as one still on
+    // its way (#2161), whatever was owed.
+    await storedByAPress(author, "entry_photo", stray);
 
     await takeDown("photo", photoId);
     await takeDown("photo", photoId, "intimate");
@@ -2523,23 +2563,77 @@ describe("held take-downs, in sequence (owner, 2026-11-21)", () => {
     ]);
   });
 
-  it("still fails the sweep on a taken-down delete refused for any other reason", async () => {
+  it("reports a taken-down delete refused for any other reason, and goes on to the next (#1337)", async () => {
+    const other = await posted();
+    await takeDown("photo", other.photoId);
+    await takeDown("photo", other.photoId, "intimate");
     const { photoId, key } = await posted();
     await takeDown("photo", photoId);
     await takeDown("photo", photoId, "intimate");
+    await counterNotice(await holdIdOf(other.photoId));
     const { restoreAt } = await counterNotice(await holdIdOf(photoId));
+    // The one listed first is refused, whichever that is.
+    const [listed] = await takenDown();
+    const [refused, spared] =
+      listed?.subjectId === photoId
+        ? [{ photoId, key }, other]
+        : [other, { photoId, key }];
     await core().run(
-      sql`CREATE TRIGGER refuse_photo_delete BEFORE DELETE ON entry_photos BEGIN SELECT RAISE(ABORT, 'photo delete refused'); END`,
+      sql.raw(
+        `CREATE TRIGGER refuse_photo_delete BEFORE DELETE ON entry_photos WHEN OLD.id = '${refused.photoId}' BEGIN SELECT RAISE(ABORT, 'photo delete refused'); END`,
+      ),
     );
     onTestFinished(async () => {
       await core().run(sql`DROP TRIGGER IF EXISTS refuse_photo_delete`);
     });
 
-    await expect(sweepCopyrightHolds(core(), restoreAt, quiet)).rejects.toThrow(
-      /photo delete refused/,
-    );
+    const report = vi.fn();
 
-    expect(await isStored(key)).toBe(true);
+    await sweepCopyrightHolds(core(), restoreAt, report);
+
+    expect(report.mock.calls).toStrictEqual([
+      [
+        expect.any(Error),
+        {
+          surface: "taken-down-delete",
+          subjectType: "photo",
+          subjectId: refused.photoId,
+        },
+      ],
+    ]);
+    expect(await isStored(refused.key)).toBe(true);
+    expect(await photoRow(spared.photoId)).toBeUndefined();
+  });
+
+  it("purges the holds after one whose delete is refused, and leaves that one purging (#1337)", async () => {
+    const kits = [await posted(), await posted()];
+    for (const { photoId } of kits) await takeDown("photo", photoId);
+    const holds = await Promise.all(kits.map(({ photoId }) => holdOf(photoId)));
+    const purgeAt = Math.max(...holds.map((hold) => hold.purgeAt));
+    const deleted: string[] = [];
+    const report = vi.fn();
+    // Each photo's delete is refused until one has been.
+    await core().run(
+      sql`CREATE TRIGGER refuse_photo_delete BEFORE DELETE ON entry_photos WHEN OLD.id = (SELECT subject_id FROM copyright_holds WHERE status = 'purging' ORDER BY purge_at, id LIMIT 1) BEGIN SELECT RAISE(ABORT, 'photo delete refused'); END`,
+    );
+    onTestFinished(async () => {
+      await core().run(sql`DROP TRIGGER IF EXISTS refuse_photo_delete`);
+    });
+
+    await sweepCopyrightHolds(core(), purgeAt, report);
+
+    for (const { photoId } of kits) {
+      if ((await photoRow(photoId)) === undefined) deleted.push(photoId);
+    }
+    expect(deleted).toHaveLength(1);
+    const kept = holds.find((hold) => !deleted.includes(hold.subjectId));
+    expect(report.mock.calls).toStrictEqual([
+      [
+        expect.any(Error),
+        { surface: "copyright-hold-purge", holdId: kept?.id },
+      ],
+    ]);
+    expect(await holdStatus(kept?.subjectId ?? "")).toBe("purging");
   });
 
   it("forgets a take-down's row the sweep after its subject's delete", async () => {

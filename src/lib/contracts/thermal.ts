@@ -18,9 +18,6 @@ export interface TempRange {
 }
 
 /**
-Fahrenheit -> Celsius, for the tables below only.
-*/
-/**
  * A table entry, which always has both ends — the open-ended cases are a
  * property of the *answer*, decided in `estimateTempRange`, not of the
  * underlying band. Typing it separately from `TempRange` is what lets the
@@ -39,19 +36,12 @@ function f(lowF: number, highF: number): Band {
 }
 
 /**
- * Hand-built thermal defaults (docs/tasks/101 §3): the attribute-derived
- * guess per category × weight, with outer-layer variants for top/bottom.
- * The future call epic replaces these with learned per-user bands;
- * `fabric_composition` is deliberately unused here (noted in the packet).
+ * Hand-built thermal defaults: the attribute-derived guess per category ×
+ * weight, with outer-layer variants for top and bottom.
  *
- * **Written in Fahrenheit, stored in Celsius.** Every value that leaves
- * this file is °C — the contract fields, the DB columns and the 5°C band
- * arithmetic are all Celsius, and mixing units in the data is how you get
- * a class of bug that is very hard to see. But these ~30 numbers are a
- * human judgement about how warm a mid-weight merino top feels, and they
- * are reviewed by a US-based owner who can tell at a glance that 55-70°F
- * is wrong and cannot do the same for 13-21°C. So the literals are the
- * ones a reviewer can judge, and `f()` converts once at module load.
+ * **Written in Fahrenheit, converted once at load.** Every value that leaves
+ * this file is °C. The literals are °F because they are judgements about how
+ * warm a garment feels, and the owner who reviews them thinks in °F.
  */
 // A rhyme, not a clone: this table and BOTTOM_RANGES below have the same
 // shape because every garment has a weight, and different numbers because a
@@ -134,10 +124,6 @@ export interface ThermalInput {
 }
 
 /**
- * The attribute-derived temp band, or undefined when the attributes cannot
- * support a guess (no weight; shoes/accessories carry no thermal signal).
- */
-/**
  * Categories you always wear one of. There is no lighter option than a
  * light top — you are still wearing a top at 95°F — so the lightest weight
  * in these has no upper bound. An optional layer is different: above its
@@ -148,10 +134,6 @@ const ALWAYS_WORN: ReadonlySet<Category> = new Set<Category>([
   "bottom",
   "socks",
 ]);
-// "shoes" was in this set and could never be read: shoes have no
-// ACCESSORY_RANGES entry, so `estimateTempRange` returns undefined at the
-// `range === undefined` guard before it ever asks. Mutation testing found
-// it — replacing the string with "" changed nothing.
 
 /**
  * The attribute-derived temp band, or undefined when the attributes cannot
@@ -192,9 +174,6 @@ export function estimateTempRange(input: ThermalInput): TempRange | undefined {
     input.weight === "light" && !isOuter && ALWAYS_WORN.has(input.category);
   const hasOpenLow = isOuter && input.weight === "heavy";
 
-  // No null check on `range.lowC`: a Band always has both ends, which is
-  // why Band exists separately from TempRange. The check that used to be
-  // here could never be false, and mutation testing said so.
   const lowC = input.windResistant
     ? range.lowC - WIND_LOW_EXTENSION_C
     : range.lowC;

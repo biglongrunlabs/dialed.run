@@ -128,14 +128,14 @@ describe("owedReminderEmail: whether a landing owes the email", () => {
     expect(REMINDER_EMAIL_DELAY_S).toBe(1200);
   });
 
-  it("writes the clock and the day in UTC when the runner's zone is unknown", () => {
+  it("writes the clock and the day in UTC, and marks the clock as UTC's, when the runner's zone is unknown (#2293)", () => {
     const debt = owedReminderEmail(
       { earlier: [], emailed: [] },
       landing({ zone: undefined }),
     );
     expect(debt?.message).toMatchObject({
       payload: {
-        email: { template: { landedAt: "2:00 PM" } },
+        email: { template: { landedAt: "2:00 PM UTC" } },
         reminder: { day: "12 Oct 2026" },
       },
     });
@@ -334,19 +334,19 @@ describe("the consumer owes it in the bell row's batch", () => {
       message: {
         kind: "email",
         payload: {
-          dedupeKey: `run_reminder:${userId}:${calendarDay(landed)}`,
+          dedupeKey: `run_reminder:${userId}:${calendarDay(landed, "UTC")}`,
           email: {
             to: { userId },
             template: {
               kind: "run_reminder",
-              landedAt: clockLabel(landed),
+              landedAt: `${clockLabel(landed, "UTC")} UTC`,
               runs: 1,
             },
           },
           reminder: {
             userId,
             landedAt: landed,
-            day: calendarDay(landed),
+            day: calendarDay(landed, "UTC"),
           },
         },
       },
@@ -361,7 +361,11 @@ describe("the consumer owes it in the bell row's batch", () => {
     // Yesterday's email was owed by the first; the second came later.
     await core()
       .insert(reminderEmailDays)
-      .values({ userId, day: calendarDay(yesterday), coveredUntil: yesterday });
+      .values({
+        userId,
+        day: calendarDay(yesterday, "UTC"),
+        coveredUntil: yesterday,
+      });
     await core()
       .insert(notifications)
       .values(
@@ -442,7 +446,7 @@ describe("the consumer owes it in the bell row's batch", () => {
     // Owed two hours ago, so a mark at the send would be two hours later.
     const landedAt = nowSeconds() - 2 * HOUR;
     await bellRow(userId, landedAt);
-    const day = calendarDay(landedAt);
+    const day = calendarDay(landedAt, "UTC");
     await owe(debtFor(userId, landedAt, day));
     await drainLater(fakeMail());
 

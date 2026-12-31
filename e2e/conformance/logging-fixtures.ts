@@ -1,9 +1,10 @@
-import { eq, inArray } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 import type { Page } from "@playwright/test";
 
 import { user } from "../../src/db/schema-auth";
 import {
   imports,
+  notifications,
   outfitEntries,
   outfitEntryItems,
   runs,
@@ -15,6 +16,7 @@ import { nowSeconds } from "../../src/lib/now";
 import { accountEmail } from "../support/accounts";
 import type { DemoAccount } from "../support/accounts";
 import { withLocalDb } from "../support/local-db";
+import { insertObservation } from "../../test/weather-rows";
 
 /**
  * What the logging lane's conformance specs seed: a run in the boards' own
@@ -33,8 +35,8 @@ export const BOARD_MORNING = Math.floor(Date.UTC(2026, 7, 29, 11, 4) / 1000);
 /**
 6.2 miles, and 51:38 — A1's "6.2 MI · 51:38".
 */
-export const BOARD_DISTANCE_M = 9978;
-export const BOARD_DURATION_S = 3098;
+const BOARD_DISTANCE_M = 9978;
+const BOARD_DURATION_S = 3098;
 
 const LAT = 44.98;
 const LNG = -93.27;
@@ -117,24 +119,18 @@ export async function seedRun(
     });
     if (!options.observed) return;
     const hourBucket = Math.floor(startedAt / 3600);
-    await weather
-      .insert(weatherObservations)
-      .values({
-        id: newUlid(),
-        latR: LAT,
-        lngR: LNG,
-        hourBucket,
-        tempC: 5,
-        feelsLikeC: 2,
-        humidity: 88,
-        windKph: 14,
-        precipMm: 1,
-        condition: "light rain",
-        timeZone: "America/Chicago",
-        source: "visualcrossing",
-        fetchedAt: nowSeconds(),
-      })
-      .onConflictDoNothing();
+    await insertObservation(weather, {
+      latR: LAT,
+      lngR: LNG,
+      hourBucket,
+      tempC: 5,
+      feelsLikeC: 2,
+      humidity: 88,
+      windKph: 14,
+      precipMm: 1,
+      condition: "light rain",
+      timeZone: "America/Chicago",
+    }).onConflictDoNothing();
   });
   seeded.runIds.push(runId);
   return runId;
@@ -154,31 +150,26 @@ export async function seedObservation(
       tempC: reading.tempC,
       feelsLikeC: reading.tempC - 3,
       precipMm: reading.precipMm,
-      fetchedAt: nowSeconds(),
     };
     // Upserted: a cell a previous run left behind takes this reading, and
     // its id is the one handed back to take out.
-    const [row] = await weather
-      .insert(weatherObservations)
-      .values({
-        id: newUlid(),
-        latR: LAT,
-        lngR: LNG,
-        hourBucket,
-        humidity: 80,
-        windKph: 10,
-        condition: "overcast",
-        timeZone: "America/Chicago",
-        source: "visualcrossing",
-        ...values,
-      })
+    const [row] = await insertObservation(weather, {
+      latR: LAT,
+      lngR: LNG,
+      hourBucket,
+      humidity: 80,
+      windKph: 10,
+      condition: "overcast",
+      timeZone: "America/Chicago",
+      ...values,
+    })
       .onConflictDoUpdate({
         target: [
           weatherObservations.latR,
           weatherObservations.lngR,
           weatherObservations.hourBucket,
         ],
-        set: values,
+        set: { ...values, fetchedAt: sql`excluded.fetched_at` },
       })
       .returning({ id: weatherObservations.id });
     if (row === undefined) throw new Error("no observation seeded");
@@ -251,7 +242,7 @@ export async function seedEntry(
 export async function unseed(seeded: Seeded): Promise<void> {
   await withLocalDb(async ({ core, weather }) => {
     const imported = await core
-      .select({ runId: imports.runId })
+      .select({ id: imports.id, runId: imports.runId })
       .from(imports)
       .where(eq(imports.userId, seeded.userId));
     const runIds = [
@@ -278,6 +269,16 @@ export async function unseed(seeded: Seeded): Promise<void> {
       await core
         .delete(outfitEntries)
         .where(inArray(outfitEntries.id, entryIds));
+    }
+    // What the app wrote about them: a file it could not read leaves an
+    // `import_failed`, and an imported run a `kit_reminder`. Left unread,
+    // one put "# new" on the bell of every later test's transcript, and of
+    // a repeat of this one (#1770).
+    const subjects = [...imported.map((row) => row.id), ...runIds, ...entryIds];
+    if (subjects.length > 0) {
+      await core
+        .delete(notifications)
+        .where(inArray(notifications.subjectId, subjects));
     }
     if (runIds.length > 0) {
       await core.delete(runs).where(inArray(runs.id, runIds));

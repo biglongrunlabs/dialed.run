@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   ForbiddenError,
@@ -23,17 +23,17 @@ import {
 import { newUlid } from "../../src/lib/ids";
 import { nowSeconds } from "../../src/lib/now";
 import {
-  PHOTO_LIMIT_REACHED,
+  photoLimitReached,
+  maxPhotoBytes,
   PHOTO_UPLOADS_PER_DAY,
   PHOTOS_HELD_AT_ONCE,
-  PHOTOS_STILL_HELD,
+  photosStillHeld,
 } from "../../src/lib/photo-constraints";
 import { countedKeys, countRow } from "../rate-limit-rows";
 import { heldGarmentPhotos } from "../held-photo-rows";
 import { imageDimensions } from "../../src/lib/photo-pipeline";
 import {
   InvalidPhotoError,
-  MAX_PHOTO_BYTES,
   MAX_PHOTOS_PER_ENTRY,
   getPhotoObject,
   isPhotoVisible,
@@ -56,13 +56,17 @@ import {
   makeUser,
   resetTables,
 } from "./helpers";
-import { deleteEntryPhoto } from "../../src/modules/feed/entries/retract";
+import {
+  deleteEntryPhoto,
+  retractEntry,
+} from "../../src/modules/feed/entries/retract";
 import { purgePublicPages } from "../operator-purge";
 import { primaryCoreDb } from "../../src/env";
 import { tinyJpeg } from "./photos-fixture";
 import type { Audience } from "../../src/lib/contracts";
 import { Counted } from "../../src/modules/ops/limits/rate-limit";
 import { withoutClassifierKey } from "../without-classifier-key";
+import { afterPhotoPut } from "../after-photo-put";
 
 // A real JPEG: every stored photo is decoded and re-encoded (task 128 ·
 // SAF-1), so three made-up bytes would be refused before they reached R2.
@@ -254,19 +258,20 @@ describe("entry photos: the rules, and what they say", () => {
     // `>`, not `>=`: ten megabytes is the cap, not one byte under it.
     const { userId, entryId } = await ownEntry();
 
+    const overTheCap = new ArrayBuffer(maxPhotoBytes() + 1);
     await expect(
       uploadPhoto({
         idempotencyKey: newUlid(),
         userId,
         entryId,
         contentType: "image/jpeg",
-        bytes: new ArrayBuffer(MAX_PHOTO_BYTES + 1),
+        bytes: overTheCap,
       }),
     ).rejects.toThrow(/too large/);
 
     // A real JPEG, padded out after its end marker to exactly the cap: the
     // bytes must decode now that every photo is re-encoded.
-    const exactlyTen = new Uint8Array(MAX_PHOTO_BYTES);
+    const exactlyTen = new Uint8Array(maxPhotoBytes());
     exactlyTen.set(new Uint8Array(JPEG_BYTES));
     await expect(
       uploadPhoto({
@@ -479,7 +484,7 @@ describe("entry photos: the rules, and what they say", () => {
   it("caps a photo at ten mebibytes", () => {
     // The number a runner is shown ("10 MB") and the number enforced are
     // the same number, and nothing tied them together.
-    expect(MAX_PHOTO_BYTES).toBe(10 * 1024 * 1024);
+    expect(maxPhotoBytes()).toBe(10 * 1024 * 1024);
   });
 });
 
@@ -503,7 +508,38 @@ function jpeg(bytes = 10): File {
   });
 }
 
+/**
+The sentence and the reason `photoUploadFrom` refuses `input` with.
+*/
+function refusalFor(input: unknown) {
+  try {
+    photoUploadFrom(input);
+  } catch (error) {
+    if (!(error instanceof InvalidPhotoError)) throw error;
+    return { sentence: error.message, refusal: error.refusal };
+  }
+  throw new Error("nothing was refused");
+}
+
 describe("photoUploadFrom", () => {
+  it("says why it refused a part it cannot take", () => {
+    const entryId = newUlid();
+    const tooLarge = formWith({ entryId, photo: jpeg(maxPhotoBytes() + 1) });
+
+    expect(refusalFor({ entryId })).toStrictEqual({
+      sentence: "expected multipart form data",
+      refusal: { reason: "unreadable" },
+    });
+    expect(refusalFor(formWith({ entryId }))).toStrictEqual({
+      sentence: "no photo in upload",
+      refusal: { reason: "unreadable" },
+    });
+    expect(refusalFor(tooLarge)).toStrictEqual({
+      sentence: "photo too large",
+      refusal: { reason: "too-large" },
+    });
+  });
+
   it("pulls the entry, the type and the file out of a multipart body", () => {
     const entryId = newUlid();
     const idempotencyKey = newUlid();
@@ -543,16 +579,15 @@ describe("photoUploadFrom", () => {
     // The declared size, not the buffered one: an oversized upload is
     // refused without being allocated in the isolate. And `>`, not `>=` —
     // ten megabytes is the cap, not one byte under it.
+    const cap = maxPhotoBytes();
     expect(() =>
-      photoUploadFrom(
-        formWith({ entryId: newUlid(), photo: jpeg(MAX_PHOTO_BYTES + 1) }),
-      ),
+      photoUploadFrom(formWith({ entryId: newUlid(), photo: jpeg(cap + 1) })),
     ).toThrow(/too large/);
     expect(() =>
       photoUploadFrom(
         formWith({
           entryId: newUlid(),
-          photo: jpeg(MAX_PHOTO_BYTES),
+          photo: jpeg(cap),
           idempotencyKey: newUlid(),
         }),
       ),
@@ -753,7 +788,7 @@ describe("bounds on what one runner stores (SA-M14)", () => {
         contentType: "image/jpeg",
         bytes: JPEG_BYTES,
       }),
-    ).rejects.toThrow(new InvalidPhotoError(PHOTO_LIMIT_REACHED));
+    ).rejects.toThrow(photoLimitReached());
     const listed = await env.MEDIA.list({
       prefix: entryPhotoPrefix(userId, entryId),
     });
@@ -774,7 +809,9 @@ describe("bounds on what one runner stores (SA-M14)", () => {
         contentType: "image/jpeg",
         bytes: JPEG_BYTES,
       }),
-    ).rejects.toThrow(new InvalidPhotoError(PHOTOS_STILL_HELD));
+    ).rejects.toThrow(
+      new InvalidPhotoError(photosStillHeld(), { reason: "held" }),
+    );
     const listed = await env.MEDIA.list({
       prefix: entryPhotoPrefix(userId, entryId),
     });
@@ -822,7 +859,9 @@ describe("bounds on what one runner stores (SA-M14)", () => {
     await uploadPhoto({ ...upload, idempotencyKey: newUlid() });
     await expect(
       uploadPhoto({ ...upload, idempotencyKey: newUlid() }),
-    ).rejects.toThrow(new InvalidPhotoError(PHOTOS_STILL_HELD));
+    ).rejects.toThrow(
+      new InvalidPhotoError(photosStillHeld(), { reason: "held" }),
+    );
   });
 
   it("takes one of two uploads sent at once for the runner's last held place, and keeps no object for the other", async () => {
@@ -847,7 +886,7 @@ describe("bounds on what one runner stores (SA-M14)", () => {
     expect(taken).toHaveLength(1);
     expect(refused).toHaveLength(1);
     expect(refused[0]?.reason).toStrictEqual(
-      new InvalidPhotoError(PHOTOS_STILL_HELD),
+      new InvalidPhotoError(photosStillHeld(), { reason: "held" }),
     );
     const rows = await drizzle(env.DIALED_CORE)
       .select({ key: entryPhotos.photoKey })
@@ -951,7 +990,7 @@ describe("bounds on what one runner stores (SA-M14)", () => {
       userId,
       entryId,
       contentType: "image/jpeg",
-      bytes: JPEG_BYTES,
+      file: new File([JPEG_BYTES], "run.jpg"),
     };
     const first = await uploadPhotoAnswer({
       ...upload,
@@ -963,10 +1002,12 @@ describe("bounds on what one runner stores (SA-M14)", () => {
       .update(rateLimits)
       .set({ count: PHOTO_UPLOADS_PER_DAY })
       .where(eq(rateLimits.subject, userId));
+    const until: unknown = expect.any(Number);
     expect(
       await uploadPhotoAnswer({ ...upload, idempotencyKey: newUlid() }),
     ).toStrictEqual({
       refusal: "That's 50 photos today. You can add more tomorrow.",
+      refused: { reason: "day-limit", until },
     });
   });
 
@@ -982,11 +1023,12 @@ describe("bounds on what one runner stores (SA-M14)", () => {
         userId,
         entryId,
         contentType: "image/jpeg",
-        bytes: JPEG_BYTES,
+        file: new File([JPEG_BYTES], "run.jpg"),
       }),
     ).toStrictEqual({
       refusal:
         "Your last 10 photos are still being checked. You can add more once they're through.",
+      refused: { reason: "held" },
     });
   });
 
@@ -998,7 +1040,7 @@ describe("bounds on what one runner stores (SA-M14)", () => {
         userId,
         entryId: newUlid(),
         contentType: "image/jpeg",
-        bytes: JPEG_BYTES,
+        file: new File([JPEG_BYTES], "run.jpg"),
       }),
     ).rejects.toThrow("entry not found");
     await expect(
@@ -1007,7 +1049,7 @@ describe("bounds on what one runner stores (SA-M14)", () => {
         userId,
         entryId: newUlid(),
         contentType: "image/gif",
-        bytes: JPEG_BYTES,
+        file: new File([JPEG_BYTES], "run.jpg"),
       }),
     ).rejects.toBeInstanceOf(InvalidPhotoError);
   });
@@ -1330,5 +1372,56 @@ describe("a photo's key outlives the photo (design 321, #1404)", () => {
 
     expect(outcome).toStrictEqual({ already: first });
     expect(await photosOn(entryId)).toStrictEqual([]);
+  });
+});
+
+async function photoOn(userId: string, entryId: string): Promise<string> {
+  return uploadPhoto({
+    idempotencyKey: newUlid(),
+    userId,
+    entryId,
+    contentType: "image/jpeg",
+    bytes: JPEG_BYTES,
+  });
+}
+
+describe("a photo still uploading when another is taken off its kit (#2161)", () => {
+  beforeEach(resetTables);
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("keeps its file, and the one taken off goes at once", async () => {
+    const { userId, entryId } = await aKit();
+    const first = await photoOn(userId, entryId);
+    afterPhotoPut(1, () =>
+      deleteEntryPhoto(
+        primaryCoreDb(),
+        userId,
+        entryPhotoIdOf(first),
+        quiet,
+        purgePublicPages,
+      ),
+    );
+
+    const second = await photoOn(userId, entryId);
+
+    expect(await env.MEDIA.head(second)).not.toBeNull();
+    expect(await env.MEDIA.head(first)).toBeNull();
+    expect(await photosOn(entryId)).toHaveLength(1);
+  });
+
+  it("leaves no file when the kit itself went", async () => {
+    const { userId, entryId } = await aKit();
+    afterPhotoPut(1, () =>
+      retractEntry(primaryCoreDb(), userId, entryId, quiet, purgePublicPages),
+    );
+
+    await expect(photoOn(userId, entryId)).rejects.toThrow("entry not found");
+
+    const left = await env.MEDIA.list({
+      prefix: entryPhotoPrefix(userId, entryId),
+    });
+    expect(left.objects).toStrictEqual([]);
   });
 });

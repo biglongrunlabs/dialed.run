@@ -68,6 +68,7 @@ const detail = {
   composition: undefined,
   linkDetail: { link: undefined, outcome: undefined, specSource: undefined },
   pairedItems: [],
+  homeZone: undefined,
 };
 
 async function renderWithRouter(element: ReactElement) {
@@ -242,6 +243,12 @@ describe("GarmentDetail: the shop page and its one line (round 43 #94-95)", () =
       "Not read, Add a brand and model",
     ],
     [
+      { kind: "mismatch" },
+      "[Page doesn't match this piece] · Check the link",
+      "Page doesn't match this piece, Check the link",
+    ],
+    [{ kind: "noProduct" }, "[Not read]", "Not read"],
+    [
       { kind: "unconfirmed" },
       "[Not read yet] · Confirm your email to read it",
       "Not read yet, Confirm your email to read it",
@@ -323,10 +330,10 @@ describe("GarmentDetail: the shop page and its one line (round 43 #94-95)", () =
       ...document.querySelectorAll('[data-part="shop-page"] p .sr-only'),
     ].at(-1);
     // Said with the site, as each lent word is (#1635 A32).
-    expect(said).toHaveTextContent(/^Some values are from janji\.com$/u);
+    expect(said).toHaveTextContent(/^Some details are from janji\.com$/u);
     expect(said?.previousElementSibling).toHaveAttribute("aria-hidden", "true");
     expect(said?.previousElementSibling).toHaveTextContent(
-      /^Grey values are from the page$/u,
+      /^Gray details are from the page$/u,
     );
     expect(screen.getByText("midweight")).toHaveClass("text-quiet");
     expect(screen.getByText("synthetic")).toHaveClass("text-ink");
@@ -346,9 +353,9 @@ describe("GarmentDetail: the shop page and its one line (round 43 #94-95)", () =
     const said = [
       ...document.querySelectorAll('[data-part="shop-page"] p .sr-only'),
     ].at(-1);
-    expect(said).toHaveTextContent(/^Some values are from the maker's page$/u);
+    expect(said).toHaveTextContent(/^Some details are from the maker's page$/u);
     expect(said?.previousElementSibling).toHaveTextContent(
-      /^Grey values are from the page$/u,
+      /^Gray details are from the page$/u,
     );
   });
 });
@@ -536,6 +543,7 @@ function withCorrection(
       productName: "Rover",
       current: {},
       waiting: [],
+      homeZone: undefined,
     }),
     fileCorrection: vi.fn().mockResolvedValue(undefined),
   };
@@ -596,7 +604,7 @@ describe("GarmentDetail: WRONG? › (R-74, R48·129)", () => {
     expect(actions.loadContext).not.toHaveBeenCalled();
     fireEvent.click(wrong);
     expect(
-      await screen.findByRole("heading", { name: "What's wrong with it?" }),
+      await screen.findByRole("heading", { name: "Suggest a correction" }),
     ).toBeVisible();
     expect(actions.loadContext).toHaveBeenCalledWith({
       data: { productId: "prod-1" },
@@ -641,14 +649,14 @@ describe("GarmentDetail: WRONG? › (R-74, R48·129)", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Close" }));
     await waitFor(() => {
       expect(
-        screen.queryByRole("heading", { name: "What's wrong with it?" }),
+        screen.queryByRole("heading", { name: "Suggest a correction" }),
       ).toBeNull();
     });
     // Closed is gone, not a shut dialog left behind.
     expect(document.querySelectorAll("dialog")).toHaveLength(shut);
     fireEvent.click(screen.getByRole("button", { name: WRONG }));
     expect(
-      await screen.findByRole("heading", { name: "What's wrong with it?" }),
+      await screen.findByRole("heading", { name: "Suggest a correction" }),
     ).toBeVisible();
     expect(actions.loadContext).toHaveBeenCalledTimes(2);
   });

@@ -88,7 +88,7 @@ system_account   int      -- boolean, NOT NULL DEFAULT 0: an account the
                           --  confirmedUserId refuses its shared writes. No
                           --  app code writes it; the owner sets it with one
                           --  `wrangler d1 execute` (docs/deployment.md §9).
-                          --  test/architecture/system-account.test.ts holds
+                          --  test/architecture/system-account.node.test.ts holds
                           --  both.
 ```
 
@@ -291,7 +291,7 @@ brand_domains            -- a brand's own sites; subdomains are the brand's
 product_match_decisions  -- one row per match decision (§7); no user id
   id, created_at, brand_id
   path        text     -- enum: read | save | backfill (the gender
-                       -- backfill logs only the products it leaves)
+                       -- backfill's, now gone: the products it left)
   facts       text     -- JSON: what came in
   candidates  text     -- JSON: [{ id, name, score? }]
   rule        text     -- enum: code | exact | far | model | fallback |
@@ -367,8 +367,11 @@ page is recorded as that product's snapshot rather than fetched again.
 ```
 id           text PK   -- ULID
 user_id      text FK
-source       text      -- enum: manual | file | garmin   (Strava is NOT a source;
-                       -- garmin = fetched through Garmin's API, plan 160)
+source       text      -- enum: manual | file | garmin | health   (Strava is NOT a
+                       -- source; garmin = fetched through Garmin's API, plan 160;
+                       -- health = sent by the iOS app from Apple Health, D-256:
+                       -- counts in consensus and the Call, and is left out of
+                       -- every published anonymous total)
 started_at   int       -- epoch seconds
 duration_s   int       -- elapsed: keeps running through a pause (D-111)
 distance_m   real
@@ -386,6 +389,8 @@ reminder_matched_at int -- NULLABLE; the Strava reminder this file run answered 
 rpe          int       -- NULLABLE; the watch's perceived effort 1–10 (FIT workout_rpe ÷ 10)
 effort_source text     -- NULLABLE enum: watch | runner — who picked `effort` (G5)
 device_name  text      -- NULLABLE; Garmin's name for the device, for attribution (G1)
+external_id  text      -- NULLABLE; a Health workout's identifier (design 379).
+                       -- UNIQUE (user_id, source, external_id)
 ```
 
 ### outfit_entries
@@ -583,7 +588,7 @@ Design 183 added:
 
 ```
 product_corrections: id, product_id, user_id, garment_id, field ('name'|
-                 'weight'|'fabric'|'wind'|'water'|'composition'|'link'),
+                 'gender'|'weight'|'fabric'|'wind'|'water'|'composition'|'link'),
                  value, note NULLABLE, status ('waiting'|'applied'|
                  'declined'), reason NULLABLE, decided_by NULLABLE,
                  decided_at NULLABLE, idempotency_key, created_at
@@ -878,10 +883,10 @@ show in a schema.
   reads all of the runner's pieces and runs. `shared_and_public` reads
   what a signed-in stranger could (`publiclyVisibleEntry()`): its run has
   no `title` (D-197), no `effort` and no `flag` on a kit's piece, the
-  three only a kit's own runner sees in the app. Its `movingS` and
-  `elevation` are always `null`, and its `band` is the weather's
-  (`observed`) or `null`, never one the runner set: the app shows
-  another runner none of those on a shared kit. A thing outside the
+  three only a kit's own runner sees in the app. Its `band` is the
+  weather's (`observed`) or `null`, never one the runner set. Its
+  `movingS` and `elevation` are answered for a `public` run, whose page on
+  the open web shows both, and are `null` on a `shared` one. A thing outside the
   scope answers as a made-up id does: 404.
 - **A run** says who may see its kit as `visibility`: `public`, `shared`
   or `private`. Only a `public` run carries `entryUrl`. Its `band` is an
@@ -894,6 +899,8 @@ show in a schema.
 - **Paging** is by cursor: `next` is the sort key of the following page's
   first row, absent on the last page. A cursor is opaque to a caller and
   good only for the query it came from.
+- **Example answers** for both scopes, and each 401, are in
+  `openapi/examples/`, made up and parsed by a test.
 - **Conditional reads.** A token row's 200 carries an `ETag` of its body,
   and a request whose `If-None-Match` names it is answered 304. The gate
   runs first: a refused token is a 401 whatever tag it sends.

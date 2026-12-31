@@ -1,46 +1,18 @@
 import { Link, type LinkProps } from "@tanstack/react-router";
 import type { JSX, ReactNode } from "react";
 
-import { PendingLabel } from "./form";
 import { PAGE_ONLY } from "./tabs";
 
 /**
- * A tab's label: the word, or — once its screen has taken over 300ms — the
- * word with breathing brackets.
+ * One bar destination, shared by the phone bar and the wide one.
  *
- * Only while waiting, so a resting tab's text is its label and nothing else.
- */
-export function TabLabel({
-  label,
-  waiting,
-}: Readonly<{ label: string; waiting: boolean }>): JSX.Element {
-  return waiting ? (
-    <PendingLabel label={label} pendingLabel={label} pending />
-  ) : (
-    <>{label}</>
-  );
-}
-
-/**
- * One bar destination, shared by the phone bar and the wide one: a list item
- * holding a `Link`. What differs between the bars (the item's class, the two
- * link classes, and what sits inside the link) is passed in; what must not
- * differ is here once.
+ * `aria-current` is the router's `"page"` only on the tab's own path
+ * (`PAGE_ONLY`; `Link` spreads it last). Anywhere else a lit tab says
+ * `"true"`: it is the current item in the set, and the runner is not on its
+ * page.
  *
- * `aria-current` is ours on a lit tab and the router's on the page itself:
- * `Link` spreads `"page"` last, and `PAGE_ONLY` limits that to the tab's own
- * path. Everywhere else a lit tab — beneath its page, or held under the log
- * flow — says `"true"`.
- *
- * `"true"` and never `"page"`, per the Accessibility Contract's round-12 row:
- * the held tab is the current item in the set, and the runner is not on it.
- * Claiming the page would send somebody to the wrong screen.
- *
- * **Not while it waits.** Over 300ms the old screen stays up (X3) and the
- * router still marks its tab the page, so a lit tab that also said
- * "current" left a listener two answers to which screen is in front of
- * them (#1639 A61). The waiting tab is heard by its label and the status
- * region's "Loading …", and says current again once its screen is up.
+ * Not while it waits: the old screen is still up and the router still marks
+ * its tab the page, so a listener would hear two current tabs.
  */
 export function TabItem({
   to,

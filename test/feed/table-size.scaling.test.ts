@@ -219,7 +219,7 @@ describe("a runner's profile beside a thousand other runners", () => {
 });
 
 /**
- * `MIN_RUNNERS` runners in the viewer's band at `PLACE` an hour ago, so
+ * `MIN_RUNNERS` runners in the viewer's band at `PLACE` this morning, so
  * the consensus matches in its first window and reads its whole path:
  * the band, the kits, the garments.
  */

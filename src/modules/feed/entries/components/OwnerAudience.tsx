@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import type { JSX } from "react";
 
 import { writableAudienceOf } from "../../../../lib/contracts";
@@ -13,21 +13,11 @@ import {
 } from "../../../../ui";
 
 /**
- * D's owner meta (round 41 #86a): who the runner's own kit is for, as the
- * bracketed state label — [PRIVATE], [SHARED] or [PUBLIC], MONO.xs ink —
- * and for a PUBLIC kit the line that says what that means, Copy link and
- * Change. Only the author sees it.
+ * D's owner meta for a PUBLIC kit: what PUBLIC means, Copy link and Change.
  *
- * - **Copy link** copies the kit's `/kit/<id>` page, absolute against the
- *   host the runner is on, so it is the app's host wherever the app runs
- *   and nothing here names one. What happened is said in the screen's
- *   status region (`onStatus`), as Useful's count is.
- * - **Change** opens A3, which holds the same picker, rather than a sheet
- *   over D: A3 saves the audience with the verdict, and D has no write of
- *   the audience alone.
- *
- * A stored `groups`, which nothing can write yet, reads as PRIVATE, as
- * every writer stores it again.
+ * Copy link is absolute against the host the runner is on, so nothing here
+ * names one. Change opens A3, which saves the audience with the verdict: D
+ * has no write of the audience alone.
  */
 export const PUBLIC_KIT_LINE = "Public: anyone with the link can see it.";
 export const LINK_COPIED = "Link copied.";
@@ -47,9 +37,8 @@ export function publicKitUrl(entryId: string, origin: string): string {
 export const COPY_HOLD_MS = 2000;
 
 /**
- * What the pill says: at rest, after a copy (AF1), and after a refused
- * copy. "Not copied" is the owner's call (2026-11-12), drawn by R55·171:
- * the rest look, only the word changed, and heard as "Link not copied."
+ * What the pill says: at rest, after a copy, and after a refused copy,
+ * which keeps the rest look.
  */
 const PILL_WORD = {
   rest: "Copy link",
@@ -71,17 +60,10 @@ const CHANGE_CLASS =
   "target inline-flex items-center text-body font-semibold text-ink underline underline-offset-4";
 
 /**
- * D's owner meta, drawn as round 41 draws it: the audiences as tags with
- * the current one in ink, then for a PUBLIC kit the sentence in body ink,
- * an outlined Copy link pill and Change.
- *
- * **The three tags show in every state**, in MONO.xs, the current one in
- * ink and the other two muted (R55·172). The board's order is PUBLIC,
- * SHARED, PRIVATE, the picker's reversed. Only the current one is heard;
- * the other two are drawn and not read. SEEN BY, MONO.xs, comes first on
- * the same line, drawn rather than hidden (R59·323): it says what the line
- * does not, so the eye gets it too. Muted, as the tags it labels are
- * (a guess: the ruling gives no colour).
+ * D's owner meta: the three audiences as tags, the current one in ink, and
+ * for a PUBLIC kit the line, Copy link and Change. Only the current tag is
+ * heard. SEEN BY is drawn and heard, muted as the tags are (a guess: the
+ * ruling gives no colour).
  */
 export function OwnerAudience({
   entryId,
@@ -93,9 +75,10 @@ export function OwnerAudience({
   onStatus: (sentence: string) => void;
 }>): JSX.Element {
   const shown = writableAudienceOf(audience);
+  const seenById = useId();
   return (
     <div data-part="owner-meta" className="flex flex-col gap-3">
-      <span className="flex flex-wrap gap-x-2">
+      <span id={seenById} className="flex flex-wrap gap-x-2">
         <Mono step="xs" className="text-muted">
           Seen by
         </Mono>
@@ -123,6 +106,7 @@ export function OwnerAudience({
             <Link
               to="/feed/verdict/$entryId"
               params={{ entryId }}
+              aria-describedby={seenById}
               className={CHANGE_CLASS}
             >
               Change

@@ -1,15 +1,11 @@
 import {
   extractedProductSchema,
+  storedFieldSchemas,
   validExtracted,
   type ExtractedProduct,
 } from "../../lib/contracts";
 import { textUpTo } from "../../lib/sized";
 import { MAX_BYTES } from "./bounds";
-
-/**
- * Reading loose data into an `ExtractedProduct`, and assembling what a rung
- * found.
- */
 
 /**
  * One string field off an object of unknown shape.
@@ -26,42 +22,35 @@ export function textAt(source: unknown, key: string): string | undefined {
 }
 
 /**
- * The fields an `ExtractedProduct` can carry, read from the schema rather
- * than listed again here.
- *
- * Listing them was ten near-identical lines, and worse, a second copy of a
- * fact the contract already states — so a field added there and forgotten
- * here would be one the ladder silently never passes on, from any rung, with
- * nothing failing (CLAUDE.md §Derive, don't mirror).
+ * Read from the schema: a field listed there and forgotten here would be one
+ * the ladder silently never passes on.
  */
-const FIELDS = Object.keys(extractedProductSchema.shape);
+const FIELDS = Object.keys(extractedProductSchema().shape);
 
 /**
  * Assembling what a rung found.
  *
- * A rung that found nothing must say *nothing* rather than hand the ladder
- * an empty object — an empty object reads as a rung that succeeded, and
- * stops the next one being tried. A field that fails its own schema is
- * dropped here (SA-L17, `validExtracted`), so a bad value from one rung
- * leaves the field blank for the next.
+ * A rung that found nothing must say *nothing* rather than hand back an
+ * empty object: `isHoldingPage` reads any object as a declared product. A
+ * field that fails its own schema is dropped here (SA-L17,
+ * `validExtracted`), so a bad value from one rung leaves the field blank for
+ * the next. `stored` is `validExtracted`'s, for a page of many products.
  */
 export function someExtracted(
   fields: Readonly<Partial<Record<keyof ExtractedProduct, unknown>>>,
+  stored = storedFieldSchemas(),
 ): ExtractedProduct | undefined {
-  const found = validExtracted(fields);
+  const found = validExtracted(fields, stored);
   return Object.keys(found).length > 0 ? found : undefined;
 }
 
 /**
  * Fill the blanks in `into` from `from`, and say how many landed.
  *
- * This is "best data wins **per field**" — the ladder's actual rule. A
- * JSON-LD page carrying a name but no `material` still falls through to
- * Shopify's description for the composition alone, rather than the first
- * rung that answers at all taking the whole answer.
- *
- * Earlier rungs win ties because the ladder runs best-first: a field already
- * filled is never overwritten.
+ * This is "best data wins **per field**", the ladder's rule: a page whose
+ * JSON-LD gives a name but no image still takes the image from a later rung.
+ * A field already filled is never overwritten, because the ladder runs
+ * best-first and the model runs after it.
  */
 export function fillBlanksFrom(
   into: ExtractedProduct,

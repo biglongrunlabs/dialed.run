@@ -98,7 +98,7 @@ function RefusedReport() {
         ask?.("report");
       }}
     >
-      Report this entry
+      Report this kit
     </button>
   );
 }
@@ -421,7 +421,6 @@ describe("EntryDetail: the owner's verdict prompt", () => {
   it("takes the badge's place, directly under the strip, and opens A3", async () => {
     await renderFeedScreen(
       detail({
-        overrides: { verdict: 0 },
         options: { viewerId: OWNER, shouldPrompt: true },
       }),
     );
@@ -453,6 +452,61 @@ describe("EntryDetail: the owner's verdict prompt", () => {
   it("is absent when the entry is not owed one", async () => {
     await renderFeedScreen(detail());
     expect(part("verdict-prompt")).toBeNull();
+  });
+
+  it("keeps asking on this visit once it has asked, until there is a verdict (#2276)", async () => {
+    // Showing it spends it, so the page read again says it is not owed.
+    const user = userEvent.setup();
+    const reads = [
+      { shouldPrompt: true, overrides: {} },
+      { shouldPrompt: false, overrides: {} },
+      { shouldPrompt: false, overrides: { id: "01OTHER" } },
+      { shouldPrompt: true, overrides: { id: "01OTHER" } },
+      { shouldPrompt: false, overrides: { id: "01OTHER", verdict: 0 } },
+    ];
+    function Visit() {
+      const [read, setRead] = useState(0);
+      return (
+        <>
+          <button
+            type="button"
+            onClick={() => {
+              setRead(read + 1);
+            }}
+          >
+            Read again
+          </button>
+          {detail({
+            overrides: reads[read]?.overrides ?? {},
+            options: {
+              viewerId: OWNER,
+              shouldPrompt: reads[read]?.shouldPrompt ?? false,
+            },
+          })}
+        </>
+      );
+    }
+    await renderFeedScreen(<Visit />);
+    const readAgain = screen.getByRole("button", { name: "Read again" });
+    expect(part("verdict-prompt")).not.toBeNull();
+
+    await user.click(readAgain);
+    expect(part("verdict-prompt")).not.toBeNull();
+    expect(part("verdict-badge")).toBeNull();
+
+    // Another entry on the same page is asked about only if it is owed.
+    await user.click(readAgain);
+    expect(part("verdict-prompt")).toBeNull();
+    await user.click(readAgain);
+    expect(part("verdict-prompt")).toHaveAttribute(
+      "href",
+      "/feed/verdict/01OTHER",
+    );
+
+    // Judged: there is nothing left to ask.
+    await user.click(readAgain);
+    expect(part("verdict-prompt")).toBeNull();
+    expect(part("verdict-badge")).not.toBeNull();
   });
 
   it("spends the once-only budget by showing, once, and only when shown", async () => {
@@ -981,7 +1035,7 @@ describe("EntryDetail: Useful and Report", () => {
   it("puts Report at the foot, in a quiet line", async () => {
     await renderFeedScreen(detail());
     const report = part("report");
-    expect(report).toHaveTextContent("Report this entry");
+    expect(report).toHaveTextContent("Report this kit");
     expect(report).toHaveClass("text-small", "text-label");
   });
 });
@@ -1033,7 +1087,7 @@ describe("EntryDetail: Useful and report wait for a confirmed address (round 26 
       detail({ overrides: {}, options: { setUseful: unconfirmed } }),
     );
 
-    await user.click(screen.getByRole("button", { name: "Report this entry" }));
+    await user.click(screen.getByRole("button", { name: "Report this kit" }));
     expect(screen.getAllByRole("dialog")).toHaveLength(1);
     expect(sheet()).toHaveTextContent("Opened from report");
     await user.click(screen.getByRole("button", { name: "Not now" }));
@@ -1124,6 +1178,18 @@ describe("EntryDetail: the owner meta (round 41 #86a)", () => {
       "href",
       "/feed/verdict/01ENTRY",
     );
+  });
+
+  it("describes Change by who sees the kit now (#1585)", async () => {
+    await renderFeedScreen(
+      detail({
+        overrides: { audience: "world" },
+        options: { viewerId: OWNER },
+      }),
+    );
+    expect(
+      screen.getByRole("link", { name: "Change" }),
+    ).toHaveAccessibleDescription("Seen by Public");
   });
 
   it("copies the kit's absolute /k address on the runner's host, and says so", async () => {

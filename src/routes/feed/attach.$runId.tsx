@@ -5,6 +5,7 @@ import { AddPieceInSheet } from "../../modules/closet/components/AddPieceSheet";
 import {
   createItemFn,
   removePhotoFn,
+  updateItemFn,
   uploadPhotoFn,
 } from "../../modules/closet/functions";
 import {
@@ -17,11 +18,14 @@ import {
   orBackToFeed,
   orOnToVerdict,
   requireSignedIn,
+  shouldReloadOnArrival,
 } from "../../modules/feed/client";
 import {
   attachContextQuery,
   attachKitAction,
   bandRunsQuery,
+  changePiecesAction,
+  piecesContextQuery,
   prefillForRunQuery,
   uploadPhotoAction,
   viewerUnitsQuery,
@@ -43,9 +47,7 @@ export const Route = createFileRoute("/feed/attach/$runId")({
   validateSearch: attachSearch,
   // A push changes only the search: the run and the closet are the ones
   // already loaded, so it does not read them again.
-  // Typed by hand: inferred from the route, it made the route's own
-  // types circular.
-  shouldReload: ({ cause }: { cause: string }) => cause !== "stay",
+  shouldReload: shouldReloadOnArrival,
   beforeLoad: async ({ location }) => {
     requireSignedIn(await getSession(), location);
   },
@@ -92,6 +94,8 @@ function AttachKitPage() {
         prefillFor={prefillForRunQuery}
         bandRunsFor={bandRunsQuery}
         attachKit={attachKitAction}
+        piecesFor={piecesContextQuery}
+        changePieces={changePiecesAction}
         uploadPhoto={uploadPhotoAction}
         renderPhotoStep={photoBlurStep}
         // F in a sheet, for an empty closet (Round 22 Coverage, #1106).
@@ -105,9 +109,9 @@ function AttachKitPage() {
               poll: linkReadQuery,
               save: async (garment, idempotencyKey) =>
                 createItemFn({ data: { garment, idempotencyKey } }),
-              onBrandInput: (prefix) => {
-                void searchBrandsFn({ data: { prefix } });
-              },
+              change: (itemId, garment) =>
+                updateItemFn({ data: { itemId, garment } }),
+              searchBrands: searchBrandsFn,
               photo: {
                 upload: uploadPhotoFn,
                 remove: removePhotoFn,

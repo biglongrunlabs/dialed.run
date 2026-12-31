@@ -27,9 +27,14 @@ import {
   productSnapshots,
   rateLimits,
   wardrobeItems,
+  productLinks,
 } from "../../src/db/schema-core";
-import { addProductLink } from "../../src/modules/products/links";
+import {
+  addProductLink,
+  recordLinkRead,
+} from "../../src/modules/products/links";
 import type { MatchModel } from "../../src/modules/products/matching/decide";
+import { listedWords } from "../../src/lib/contracts/profanity";
 import { isListedProductName } from "../../src/modules/products/matching/names";
 import { CURATED_BRANDS } from "../../src/modules/products/seed-brands";
 import { normalizeIdentity } from "../../src/lib/normalize";
@@ -137,6 +142,8 @@ describe("products: the first pasted link (design 163, Q1)", () => {
 
   it("keeps the first link when a later paste brings another", async () => {
     const { brandId } = await made("https://janji.com/p/rover");
+    // Seen earlier: two saves in one millisecond have no order.
+    await db().update(productLinks).set({ firstSeenAt: 1 });
     const again = await createOrGetProduct(db(), {
       brandId,
       name: "Rover Half-Zip",
@@ -590,7 +597,55 @@ describe("products: what garment detail learns of enrichment (design 163)", () =
       createdAt: product.createdAt,
       tries: 2,
       sourceUrl: "https://janji.com/p/tee",
+      setAsideUrl: undefined,
     });
+  });
+
+  it("carries the link it reads once that page is set aside, and no other link's", async () => {
+    const client = db();
+    const link = "https://janji.com/p/tee";
+    const { product } = await resolveProduct(client, {
+      brandName: `Set aside ${newUlid()}`,
+      productName: "A Tee",
+      sourceUrl: link,
+      createdBy: newUlid(),
+    });
+    const setAsideNow = async () => {
+      const detail = await getProductForDetail(client, product.id);
+      return detail?.extraction.setAsideUrl;
+    };
+    // Not read yet, then read and the product's, then read and not.
+    expect(await setAsideNow()).toBeUndefined();
+    await recordLinkRead(client, product, link, { ok: true });
+    expect(await setAsideNow()).toBeUndefined();
+    await recordLinkRead(client, product, link, { ok: false });
+    expect(await setAsideNow()).toBe(link);
+    // A second link that reads takes over, and the first is not its page.
+    const next = "https://shop.example.com/p/tee";
+    await addProductLink(client, product, next);
+    await recordLinkRead(client, product, next, { ok: true });
+    expect(await setAsideNow()).toBeUndefined();
+  });
+
+  it("carries no other product's link set aside", async () => {
+    const client = db();
+    const link = "https://janji.com/p/tee";
+    const [first, second] = await Promise.all(
+      ["A Tee", "Another Tee"].map((productName) =>
+        resolveProduct(client, {
+          brandName: `Two ${newUlid()}`,
+          productName,
+          sourceUrl: link,
+          createdBy: newUlid(),
+        }),
+      ),
+    );
+    if (first === undefined || second === undefined) {
+      throw new Error("both products are made");
+    }
+    await recordLinkRead(client, first.product, link, { ok: false });
+    const detail = await getProductForDetail(client, second.product.id);
+    expect(detail?.extraction.setAsideUrl).toBeUndefined();
   });
 
   it("has no page to name for a product nobody linked", async () => {
@@ -607,6 +662,7 @@ describe("products: what garment detail learns of enrichment (design 163)", () =
       createdAt: product.createdAt,
       tries: undefined,
       sourceUrl: undefined,
+      setAsideUrl: undefined,
     });
   });
 });
@@ -740,13 +796,9 @@ describe("prefix autocomplete is an index range", () => {
 describe("suggestions typed rows cannot crowd out (design 232)", () => {
   it("offers a seeded brand ahead of typed brands that sort before it", async () => {
     const client = db();
-    const stem = `Zeta${newUlid()}`;
-    await client.insert(brands).values({
-      id: newUlid(),
-      name: stem,
-      normalized: normalizeIdentity(stem),
-      seeded: true,
-    });
+    // A brand the migration seeded, never one inserted here: the curated-seed
+    // tests count every seeded row, whatever order the file runs in (#1874).
+    const stem = "Goodr";
     for (let n = 0; n < 8; n += 1) {
       await createOrGetBrand(client, `${stem.toUpperCase()} ${String(n)}`);
     }
@@ -923,19 +975,27 @@ describe("resolveProduct matches before it makes (design 364 §5)", () => {
 
 describe("isListedProductName checks the name as typed and as cleaned (design 232, 364 §6)", () => {
   it("passes a name clean both ways", () => {
-    expect(isListedProductName("Janji", "Janji Rover Tee | Shop")).toBe(false);
+    expect(
+      isListedProductName("Janji", "Janji Rover Tee | Shop", listedWords()),
+    ).toBe(false);
   });
 
   it("refuses a name listed as typed", () => {
-    expect(isListedProductName("Janji", "Blue Waffle")).toBe(true);
+    expect(isListedProductName("Janji", "Blue Waffle", listedWords())).toBe(
+      true,
+    );
   });
 
   it("refuses a name whose shop tail, once dropped, leaves a listed phrase", () => {
-    expect(isListedProductName("Janji", "Blue Waffle | Shop")).toBe(true);
+    expect(
+      isListedProductName("Janji", "Blue Waffle | Shop", listedWords()),
+    ).toBe(true);
   });
 
   it("refuses a name whose leading brand, once dropped, leaves a listed phrase", () => {
-    expect(isListedProductName("Janji", "Janji Blue Waffle")).toBe(true);
+    expect(
+      isListedProductName("Janji", "Janji Blue Waffle", listedWords()),
+    ).toBe(true);
   });
 });
 

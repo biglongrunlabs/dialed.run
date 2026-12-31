@@ -1,6 +1,6 @@
 import { Link, useRouter } from "@tanstack/react-router";
 import type { JSX, KeyboardEvent } from "react";
-import { Fragment, useId, useState } from "react";
+import { Fragment, useEffect, useId, useRef, useState } from "react";
 
 import type { VerdictValue } from "../../../lib/contracts";
 import { measuredLine } from "../../../lib/contracts/measures";
@@ -12,8 +12,9 @@ import {
   ACTION_HOVER_CLASS,
   Bracketed,
   classifyFailure,
-  dotted,
   ControlFailureBand,
+  dotted,
+  FieldMessage,
   Mono,
   MONO_CLASS,
   PendingLabel,
@@ -34,43 +35,28 @@ import { setConditionsForms } from "../run-conditions";
 import { actionForKey, rowAfterMove, verdictKeys } from "../backlog-keys";
 
 /**
- * DS2 — the one wide layout v1 earns.
+ * DS2, the verdict backlog: a row per run with no verdict, each one A3's
+ * three inputs laid flat (outfit, verdict, save), worked from the keyboard.
  *
- * *"A row per imported run with no outfit. **Each row is A3's three
- * inputs laid flat** — outfit, verdict, save — not a new form."* The
- * reason it exists is the keyboard: *"the phone version is six S1
- * prompts, each opening an A3 sheet — six round trips for six decisions
- * the runner can make in twelve seconds once the conditions and their
- * usual kit are side by side. The table doesn't add inputs; it removes
- * the trips."*
+ * It is not a new form. Picking an outfit opens A2 as the route it already
+ * is, never a picker rebuilt here. And *"verdicts saved here count exactly
+ * like verdicts from the phone. There is no 'bulk' rule"*: a row with no
+ * kit makes one entry through `attachKit`, and a row with one is judged by
+ * `judgeKit`.
  *
- * Two things follow from "not a new form" and both are load-bearing.
- * Editing an outfit still opens A2, as the route it already is — a `Link`,
- * not a picker rebuilt here. And a row saves through the same `attachKit`
- * + `submitVerdict` the phone calls, so *"verdicts saved here count
- * exactly like verdicts from the phone. There is no 'bulk' rule — every
- * row is one A3."*
- *
- * A saved row **stays where it is**: *"it leaves the list on the next
- * visit, not on save — motion has no 'row flies away'."*
+ * A saved row stays where it is, and leaves the list on the next visit.
  */
 
 /**
- * The slot's shape, which is DS2's own: a shrunk, square-cornered mono
- * key, in capitals as MONO.xs is everywhere (D1-11; `ui/Mono` pairs the
- * step with `uppercase`, and the accessible name stays in normal case). Its *colour* is not DS2's to choose — see `ui/verdictHue`, which A3
- * reads too, so the two mirrored surfaces cannot drift apart (round 19).
+ * The slot's shape: a shrunk, square-cornered mono key. Its colour is
+ * `verdictHue`'s, which A3 reads too, so the two cannot drift apart.
  */
 const SLOT_BASE = `inline-flex flex-col items-center justify-center rounded-none border px-0.5 text-center ${MONO_CLASS.xs} desk:min-w-min desk:px-2`;
 const SLOT_RESTING = `${SLOT_BASE} border-hairline-2 font-normal text-quiet`;
 
 /**
- * Resting, or chosen and wearing its verdict's T2 hue.
- *
- * A resting slot is `--quiet` rather than `--muted`, which is the board's
- * own off state. The hue is read from the value's sign by `verdictHue`, so
- * both cold steps are pink and both warm steps grey — round 16: *"hue
- * follows T2 and **position carries the degree**, as AB1 says it must."*
+ * Resting (`--quiet`, the board's off state), or chosen and wearing its
+ * verdict's T2 hue, which carries the sign while position carries the degree.
  */
 function slotClass(value: VerdictValue, isChosen: boolean): string {
   return isChosen
@@ -79,36 +65,26 @@ function slotClass(value: VerdictValue, isChosen: boolean): string {
 }
 
 /**
- * The day a row's run happened, where it happened (R-96).
+ * The day a row's run happened, where it happened (R-96): in the zone its
+ * own observation names, else its runner's saved zone, else UTC
+ * (`runDayOf`).
  *
- * A late-evening Chicago run is the Monday it was run on, not the Tuesday
- * UTC had reached; the zone comes from the run's own observation. A run
- * with none — indoor, a typed temperature, an hour cached before zones
- * were stored — is dated in its runner's saved zone, as every other screen
- * dates it (`runDayOf`; owner, 2026-11-20, #925, #1578), and in UTC only
- * when the runner has no place saved either.
- *
- * Every date the row shows goes through here — the cell, the rail, and
- * what the live region says on save — so a row cannot be one day in the
- * table and another in the announcement.
+ * Every date the row shows goes through here, the cell and what the live
+ * region says, so a row cannot be one day in the table and another in the
+ * announcement.
  */
 function runDay(row: BacklogRow, runnerZone: string | undefined): string {
   return runDayOf(row.startedAt, row.conditions?.timeZone, runnerZone);
 }
 
 /**
- * The row's and the rail's conditions, as one measured line.
+ * A row's conditions as one measured line: the **actual** temperature, not
+ * feels-like, and wind in the runner's units.
  *
- * **The actual temperature, and wind in the runner's units.** It led with
- * feels-like and wrote `WIND ${windKph}` — kph for everybody — which is how
- * task 115 misread DS2's `41°F · 88% · MIST · SE 9`. Found by the
- * 2026-09-22 reconciliation sweep, where a runner set to miles read
- * `36° · light rain · WIND 15` for a 41°F morning with a 9mph wind.
- *
- * Still short of the board by two fields, both recorded rather than faked:
- * humidity is in the observations table but not in `Conditions`, and wind
- * *direction* is not stored at all.
+ * DS2 also draws humidity and wind direction. `Conditions` carries neither,
+ * so the line leaves them out.
  */
+// fallow-ignore-next-line code-duplication -- one call of measuredLine, the shared part; Garmin's row label draws a run's day, distance and time, and this one draws its weather
 function conditionsLine(
   conditions: Conditions,
   units: Units,
@@ -127,7 +103,7 @@ function conditionsLine(
 /**
  * The conditions cell. A provider's reading is the measured line in the
  * dialed text colour. A band the runner set reads as the runs list draws
- * it (R2-RUNS-04): `SET · 42–51° · DRY` in the label colour, never its
+ * it (R2-RUNS-04): `SET · 41–50° · DRY` in the label colour, never its
  * stored middle, the storage word "manual" or a wind nobody measured
  * (round 26, item 2).
  */
@@ -137,7 +113,7 @@ function ConditionsCell({
 }: Readonly<{ conditions: Conditions; units: Units }>): JSX.Element {
   if (conditions.source === "manual") {
     return (
-      <Mono step="sm" className="text-label">
+      <Mono step="sm" className="text-label desk:text-quiet">
         <Spoken
           {...setConditionsForms(conditions.tempC, conditions.sky, units.temp)}
         />
@@ -204,18 +180,24 @@ function OutfitCell({
   runId,
   dayId,
   suggestion,
+  runnerZone,
   chosen,
   onUse,
 }: Readonly<{
   runId: string;
   /**
-   * The id of the row's visible day cell, which describes Use and Pick as
+   * The id of the row's day, time and distance (#1585: two runs can be on
+   * one day), which describes Use and Pick as
    * it describes the verdict buttons (D-187): the name is the visible
-   * word. Use is described by its "Same as …?" line first, the kit it
-   * takes, and Pick is heard "Pick a kit" (Round 71 · 417).
+   * word. Use is described by the day, then by its "Same as …?" line, the
+   * kit it takes; Pick is heard "Pick a kit" (Round 71 · 417).
    */
   dayId: string;
   suggestion: BacklogSuggestion | undefined;
+  /**
+  The runner's saved zone, for a suggested run with no observed one (#1609).
+  */
+  runnerZone: string | undefined;
   chosen: BacklogKit | undefined;
   onUse: (kit: BacklogSuggestion) => void;
 }>): JSX.Element {
@@ -239,7 +221,13 @@ function OutfitCell({
           <span id={`${dayId}-same`} className="text-small text-quiet">
             Same as{" "}
             <span className="whitespace-nowrap">
-              {proseDayLabel(suggestion.wornAt)}?
+              {runDayOf(
+                suggestion.wornAt,
+                suggestion.timeZone,
+                runnerZone,
+                proseDayLabel,
+              )}
+              ?
             </span>
           </span>
           <button
@@ -271,18 +259,11 @@ function OutfitCell({
 }
 
 /**
- * One verdict slot — A3's button, shrunk.
+ * One verdict slot: A3's verdict cell, shrunk, in A3's order and words. No
+ * digit is drawn on it (no numeric scores in the UI); the legend has those.
  *
- * Round 16 made the mirror the rule: *"the verdict cell is A3's five
- * buttons, shrunk, in A3's order and with A3's words."* No digits
- * anywhere on the surface, because the Flow Map forbids numeric scores in
- * the UI and because a runner who saw `1`–`5` on film could not tell what
- * they were. The digits survive as shortcuts, in the legend only.
- *
- * `text-mono-xs` and not the board's 9px: MONO.xs is 10px and `tokens.js`
- * calls it the floor everywhere. The board says so too — "nothing shrinks
- * below MONO.xs" — in the same paragraph it draws 9px, and a contract
- * beats a drawing.
+ * `text-mono-xs`, not the board's 9px: 10px is the type floor everywhere,
+ * and a contract beats a drawing.
  */
 function VerdictSlotButton({
   slot,
@@ -292,7 +273,7 @@ function VerdictSlotButton({
 }: Readonly<{
   slot: VerdictSlot;
   /**
-  The id of the row's visible day cell, the button's description.
+  The id of the row's day, time and distance, the button's description.
   */
   dayId: string;
   isChosen: boolean;
@@ -302,7 +283,7 @@ function VerdictSlotButton({
     <button
       type="button"
       aria-pressed={isChosen}
-      // The visible word is the name (D-187), and the row's day cell, what
+      // The visible word is the name (D-187), and the row's run, what
       // the eye gets from the row it is in, is the description. The key is
       // not in either: it is a shortcut, and reading "key 3" to somebody
       // who cannot see the legend is noise.
@@ -390,6 +371,84 @@ function useRowSave({
 }
 
 /**
+ * What each row shows and what was stored for it. Two saves can be in
+ * flight at once, and a digit can land while one is, so every change is
+ * made to the latest marks, not to those of the press that made it.
+ */
+interface RowMarks {
+  /**
+  The verdict each row shows.
+  */
+  readonly verdicts: ReadonlyMap<string, VerdictValue>;
+  /**
+  The verdict last stored for each row. Asked of no row, it has none.
+  */
+  readonly stored: ReadonlyMap<string | undefined, VerdictValue>;
+}
+
+/**
+ * Whether a row is saved: what it shows is what was stored. One whose
+ * verdict changed since, or while it was being saved, is not.
+ */
+function isSaved({ verdicts, stored }: RowMarks, row: BacklogRow): boolean {
+  const kept = stored.get(row.runId);
+  return kept !== undefined && kept === verdicts.get(row.runId);
+}
+
+function useRowMarks() {
+  const [marks, setMarks] = useState<RowMarks>({
+    verdicts: new Map(),
+    stored: new Map(),
+  });
+  const latest = useRef(marks);
+  function mark(
+    which: keyof RowMarks,
+    row: BacklogRow,
+    verdict: VerdictValue,
+  ): RowMarks {
+    const now = latest.current;
+    latest.current = {
+      ...now,
+      [which]: new Map(now[which]).set(row.runId, verdict),
+    };
+    setMarks(latest.current);
+    return latest.current;
+  }
+  return { marks, mark };
+}
+
+/**
+ * The row the table is on, kept by its run, since the table read again can
+ * list other rows. When that run has left: a saved one leaves the table
+ * at its first row still to do, and any other leaves it where it was, or
+ * on the last row there is.
+ */
+function useSelectedRow(rows: readonly BacklogRow[], marks: RowMarks) {
+  const runIds = rows.map((row) => row.runId);
+  const [on, setOn] = useState({ index: 0, runId: runIds[0] });
+  function hereNow(): number {
+    const index = rows.findIndex((row) => row.runId === on.runId);
+    if (index !== -1) return index;
+    return marks.stored.has(on.runId)
+      ? rows.findIndex((row) => !isSaved(marks, row))
+      : Math.min(on.index, rows.length - 1);
+  }
+  function select(index: number): void {
+    setOn({ index, runId: runIds[index] });
+  }
+  /**
+  Moves on from `row`, unless the table is on another by now.
+  */
+  function moveOnFrom(row: BacklogRow): void {
+    const next = rowAfterMove(rows.indexOf(row), 1, rows.length);
+    setOn((now) =>
+      now.runId === row.runId ? { index: next, runId: runIds[next] } : now,
+    );
+  }
+  return { here: hereNow(), select, moveOnFrom };
+}
+
+/**
 What a row's save answers: its entry, and the revision it left.
 */
 interface SavedKit {
@@ -432,29 +491,28 @@ export function VerdictBacklog({
   saveRow,
   judgeKit,
 }: Readonly<VerdictBacklogProps>): JSX.Element {
-  const [selected, setSelected] = useState(0);
-  // The table read again (after a refused row) can be shorter than the
-  // row the selection was on: it is then on the last row there is.
-  const here = Math.min(selected, rows.length - 1);
-  const [verdicts, setVerdicts] = useState<ReadonlyMap<string, VerdictValue>>(
-    new Map(),
-  );
+  const { marks, mark } = useRowMarks();
+  const { here, select, moveOnFrom } = useSelectedRow(rows, marks);
+  const [keyMove, setKeyMove] = useState<object>();
   const [kits, setKits] = useState<ReadonlyMap<string, BacklogKit>>(new Map());
-  const [saved, setSaved] = useState<ReadonlySet<string>>(new Set());
-  const [saving, setSaving] = useState<string | undefined>();
+  // How many saves are on their way: the keys can start a second first.
+  const [saving, setSaving] = useState(0);
   const [failures, setFailures] = useState<ReadonlyMap<string, ControlFailure>>(
     new Map(),
   );
   const [said, setSaid] = useState("");
+  // The run whose save was refused for want of an outfit, drawn on its
+  // card until one is taken (#2293).
+  const [needsKit, setNeedsKit] = useState<string>();
   const saveOne = useRowSave({ saveRow, judgeKit });
   const router = useRouter();
 
   function use(row: BacklogRow, kit: BacklogSuggestion): void {
-    setKits(new Map(kits).set(row.runId, kit));
+    setKits((now) => new Map(now).set(row.runId, kit));
   }
 
   function choose(row: BacklogRow, value: VerdictValue): void {
-    setVerdicts(new Map(verdicts).set(row.runId, value));
+    mark("verdicts", row, value);
   }
 
   function dayOf(row: BacklogRow): string {
@@ -468,13 +526,36 @@ export function VerdictBacklog({
     return row.kit ?? kits.get(row.runId);
   }
 
-  async function save(row: BacklogRow): Promise<void> {
-    const verdict = verdicts.get(row.runId);
+  /**
+  Selects the row `by` steps on from `from`, the selected one unless told, and takes focus there with it (#2242).
+  */
+  function moveFocus(by: number, from = here): void {
+    const next = rowAfterMove(from, by, rows.length);
+    if (next === from) return;
+    select(next);
+    setKeyMove({});
+  }
+
+  /**
+   * `pressedOn` is the row that had focus as the save began: the one Enter
+   * was pressed on, or the one Try again handed its focus to (#2460). When
+   * focus is still there as the save lands, it goes on to the next row with
+   * the selection. When the runner has gone elsewhere meanwhile, both stay
+   * where they went: the keys answer for the selected row, so it is never
+   * moved off the one with focus. A press that held no such focus moves
+   * the selection on from its own row.
+   */
+  async function save(
+    row: BacklogRow,
+    pressedOn?: Element | null,
+  ): Promise<void> {
+    const verdict = marks.verdicts.get(row.runId);
     const kit = kitOf(row);
     // Both halves, and the message names the missing one: a row is A3's
     // three inputs, and A3 does not save without an outfit either.
     if (kit === undefined) {
-      setSaid("Pick an outfit for this run first.");
+      setSaid(PICK_FIRST);
+      setNeedsKit(row.runId);
       return;
     }
     if (verdict === undefined) {
@@ -484,8 +565,8 @@ export function VerdictBacklog({
     // A retry starts clean: leaving last attempt's band on a row that is
     // being saved again would say "this failed" about something still in
     // flight.
-    setFailures(without(failures, row.runId));
-    setSaving(row.runId);
+    setFailures((now) => without(now, row.runId));
+    setSaving((now) => now + 1);
     try {
       // A row refused for holding an old revision reads the table again,
       // so its next press holds the one there now (design 321).
@@ -493,14 +574,17 @@ export function VerdictBacklog({
         () => saveOne(row, kit.itemIds, verdict),
         () => void router.invalidate(),
       );
-      const nowSaved = new Set(saved).add(row.runId);
-      setSaved(nowSaved);
+      const now = mark("stored", row, verdict);
+      // Another verdict was picked meanwhile: the row still needs saving,
+      // so the table stays on it, and what was said of the pick stands.
+      if (!isSaved(now, row)) return;
       setSaid(`Saved ${dayOf(row)}.`);
-      setSelected(rowAfterMove(here, 1, rows.length));
+      if (!pressedOn) moveOnFrom(row);
+      else if (pressedOn.matches(":focus")) moveFocus(1, rows.indexOf(row));
       // The last row cleared: the queue is empty, so the bar's count goes
       // (round 22, item 18) — asked of the server, which is the only thing
       // that knows the count.
-      if (rows.every((each) => nowSaved.has(each.runId))) {
+      if (rows.every((each) => isSaved(now, each))) {
         await router.invalidate();
       }
     } catch (error: unknown) {
@@ -514,15 +598,15 @@ export function VerdictBacklog({
       // Nothing animates: the failure path is static (task 114's
       // `failure-path-is-static` test says so for the form components,
       // and the rule is the doctrine's, not that file's).
-      setFailures(
-        new Map(failures).set(row.runId, {
+      setFailures((now) =>
+        new Map(now).set(row.runId, {
           kicker: "Not logged",
           message: classifyFailure(error).message,
         }),
       );
-      setSaid(`Could not save ${dayOf(row)}. Try again.`);
+      setSaid(`We couldn't save ${dayOf(row)}. Try again.`);
     } finally {
-      setSaving(undefined);
+      setSaving((now) => now - 1);
     }
   }
 
@@ -534,9 +618,12 @@ export function VerdictBacklog({
     // A key the table does not claim stays the browser's — Tab above all,
     // which is how the outfit cell is reached at all.
     if (action === undefined) return;
+    // Enter on Use, Pick or a verdict presses that control: only the row
+    // itself saves with it (#2241).
+    if (action.kind === "save" && event.target !== event.currentTarget) return;
     event.preventDefault();
     if (action.kind === "move") {
-      setSelected(rowAfterMove(here, action.by, rows.length));
+      moveFocus(action.by);
       return;
     }
     if (action.kind === "verdict") {
@@ -544,12 +631,15 @@ export function VerdictBacklog({
       setSaid(`${dayOf(row)}: ${action.slot.label}.`);
       return;
     }
-    void save(row);
+    void save(row, event.currentTarget);
   }
 
   // Every row cleared — on this visit, or before it. "Clearing the last
   // shows [ ALL LOGGED ] and the bar's count goes."
-  const isClear = rows.every((row) => saved.has(row.runId));
+  const saved = new Set(
+    rows.filter((row) => isSaved(marks, row)).map((row) => row.runId),
+  );
+  const isClear = saved.size === rows.length;
   // The row the table is on, or none once it is clear — which is also the
   // only way to have no rows at all (a typed URL with an empty queue), so
   // the one question narrows both.
@@ -577,7 +667,9 @@ export function VerdictBacklog({
       </div>
 
       {current === undefined ? (
-        <AllLogged />
+        // Rows, and every one saved: this visit cleared them, and the table
+        // went with whatever in it had focus (#2460).
+        <AllLogged isJustCleared={rows.length > 0} />
       ) : (
         <>
           <BacklogTable
@@ -585,22 +677,30 @@ export function VerdictBacklog({
             units={units}
             selection={{
               selected: here,
-              onSelect: setSelected,
+              onSelect: select,
+              keyMove,
               onKeyDown: (event) => {
                 onKeyDown(event, current);
               },
             }}
-            rowState={{ saved, failures, kitOf, dayOf, verdicts }}
+            rowState={{
+              saved,
+              failures,
+              kitOf,
+              dayOf,
+              runnerZone,
+              verdicts: marks.verdicts,
+              needsKit,
+              saying: said,
+            }}
             rowActions={{
               onUse: use,
               onChoose: choose,
-              onSave: (row) => {
-                void save(row);
+              onSave: (row, pressedOn) => {
+                void save(row, pressedOn);
               },
             }}
           />
-          {/* Round 55 · 236: the rail goes, and the credit sits once
-              under the table. */}
           <WeatherAttribution />
         </>
       )}
@@ -614,7 +714,7 @@ export function VerdictBacklog({
         <PendingLabel
           label={said}
           pendingLabel="Saving"
-          pending={saving !== undefined}
+          pending={saving > 0}
           align="start"
         />
       </p>
@@ -634,45 +734,79 @@ interface BacklogRowState {
   The row's day, in `runDay`'s zone.
   */
   dayOf: (row: BacklogRow) => string;
+  runnerZone: string | undefined;
   verdicts: ReadonlyMap<string, VerdictValue>;
+  /**
+  The run whose save was refused for want of an outfit, if one was.
+  */
+  needsKit: string | undefined;
+  /**
+  What the screen's status region says now, for a drawn copy heard once.
+  */
+  saying: string;
 }
 
 /**
- * The three things a row can do, all bubbling up to the screen that owns
- * `save`/`use`/`choose` — grouped so the table's own signature says "state"
- * and "actions" rather than eleven same-shaped props in a row.
+ * A row's refusal with no outfit taken (A3 does not save without one
+ * either). Said in the status region, and drawn on a card under Log it
+ * (#2293): on a phone nothing showed, and only a listener knew why the
+ * press did nothing. The field message's look, the system's mark for "this
+ * was not accepted"; a guess, on design 461's delta list.
+ */
+const PICK_FIRST = "Pick a kit for this run first.";
+
+function RowRefusal({
+  runId,
+  isShown,
+  isHeard,
+}: Readonly<{ runId: string; isShown: boolean; isHeard: boolean }>):
+  JSX.Element | undefined {
+  if (!isShown) return undefined;
+  return (
+    <span data-part="row-refusal" className="mt-2 flex desk:hidden">
+      <FieldMessage
+        name={`backlog-${runId}`}
+        error={PICK_FIRST}
+        isHeard={isHeard}
+      />
+    </span>
+  );
+}
+
+/**
+ * The three things a row can do, all owned by the screen.
  */
 interface BacklogRowActions {
   onUse: (row: BacklogRow, kit: BacklogSuggestion) => void;
   onChoose: (row: BacklogRow, value: VerdictValue) => void;
-  onSave: (row: BacklogRow) => void;
+  /**
+  `pressedOn` as `save` takes it: the row, when it has focus.
+  */
+  onSave: (row: BacklogRow, pressedOn?: Element | null) => void;
 }
 
 /**
  * Which row has the roving focus, and the two ways that changes — a mouse
- * focus and an arrow key. Grouped for the same reason `BacklogRowState` and
+ * focus and an arrow key. `keyMove` is a new object for each move the keys
+ * made, and the table then focuses the selected row. Grouped for the same reason `BacklogRowState` and
  * `BacklogRowActions` are: one thing the table is told, not three loose
  * same-shaped props.
  */
 interface BacklogSelection {
   selected: number;
   onSelect: (index: number) => void;
+  keyMove: object | undefined;
   onKeyDown: (event: KeyboardEvent<HTMLTableRowElement>) => void;
 }
 
 /**
- * The five verdict segments: five on a card's row, and equal columns at
- * the desk too, as 236a draws them (R2-RUNS-05). At the desk the tracks
- * are `1fr`, whose floor is each button's `min-width`: `min-w-min`
- * (`SLOT_BASE`), its least width, since `target`'s 44px min-width would
- * otherwise replace the grid's own min-content floor. A button there
- * holds the longest single word unseen, so all five floor at that word
- * and their labels wrap onto two lines: the table gives this column its
- * least width, beside the outfit cell that takes the rest. Holding the
- * longest *label* on one line (`min-w-max`) took the row and cut the
- * outfit's suggestion before its date (#1135 RUNS-01). `minmax(0,1fr)`
- * let the table squeeze them under the target, and each word's own floor
- * left them unequal.
+ * The five verdict segments: equal columns on a card and at the desk
+ * (R2-RUNS-05). At the desk a `1fr` track's floor is the button's
+ * `min-width`, so `SLOT_BASE` sets `min-w-min` over `target`'s 44px. Each
+ * button holds the longest single word unseen, so all five share a floor
+ * and labels wrap. Don't hold the longest *label* (`min-w-max`): it takes
+ * the row's width from the outfit cell. Nor `minmax(0,1fr)`: it lets the
+ * table squeeze them under the target.
  */
 const VERDICT_SEGMENTS_CLASS =
   "grid grid-cols-5 gap-1 desk:grid-cols-[repeat(5,1fr)]";
@@ -741,12 +875,20 @@ function BacklogTable({
   rowState: Readonly<BacklogRowState>;
   rowActions: Readonly<BacklogRowActions>;
 }>): JSX.Element {
-  const { selected, onSelect, onKeyDown } = selection;
+  const { selected, onSelect, keyMove, onKeyDown } = selection;
   const { saved, failures, kitOf, dayOf, verdicts } = rowState;
+  const { needsKit, saying } = rowState;
   const { onUse, onChoose, onSave } = rowActions;
   const { shown, more, showAll } = useShownRows(rows, selected);
-  // Each row's day cell describes that row's controls.
+  // Each row's day, time and distance describe that row's controls.
   const dayIdPrefix = useId();
+  const hereRow = useRef<HTMLTableRowElement>(null);
+  // After the render, since the row the keys reached may be one that was
+  // still behind Show more.
+  useEffect(() => {
+    const reached = keyMove === undefined ? undefined : hereRow.current;
+    reached?.focus();
+  }, [keyMove]);
   return (
     <>
       {/* Round 55 · 236a: at the desk, one --panel card with a hairline
@@ -758,7 +900,7 @@ function BacklogTable({
         <table className="block w-full border-collapse text-left desk:table">
           <thead className="hidden desk:table-header-group">
             <tr className="border-b border-hairline">
-              {["Date", "Run", "Conditions", "Outfit", "Did it work?"].map(
+              {["Date", "Run", "Conditions", "Kit", "Did it work?"].map(
                 (heading) => (
                   <th key={heading} scope="col" className="px-2 pb-2">
                     <Mono step="xs" className="text-muted">
@@ -774,14 +916,30 @@ function BacklogTable({
               const failure = failures.get(row.runId);
               const isHere = index === selected;
               const day = dayOf(row);
+              const measured = measuredLine(
+                [
+                  [{ kind: "duration", durationS: row.durationS }],
+                  [
+                    {
+                      kind: "distance",
+                      distanceM: row.distanceM,
+                      spaced: true,
+                    },
+                  ],
+                ],
+                units,
+              );
               const dayId = `${dayIdPrefix}-day-${row.runId}`;
+              const rowId = `${dayIdPrefix}-row-${row.runId}`;
               const verdict = verdicts.get(row.runId);
               return (
                 <Fragment key={row.runId}>
                   <tr
+                    id={rowId}
                     // Roving focus: one row is in the tab order and the
                     // arrows move which. A table of fifty rows that put every
                     // row in the sequence would be fifty tab stops.
+                    ref={isHere ? hereRow : undefined}
                     tabIndex={isHere ? 0 : -1}
                     aria-current={isHere ? "true" : undefined}
                     data-saved={saved.has(row.runId) ? "true" : undefined}
@@ -793,48 +951,31 @@ function BacklogTable({
                     // (plan 161 step 7: a key handler on the body is one on
                     // a non-interactive element). Every row has it, and the
                     // one with focus answers: `↑`/`↓` move the selection,
-                    // and focus follows it to the next row's handler.
+                    // and focus follows it to the next row (`keyMove`).
                     onKeyDown={onKeyDown}
                     className={rowClass(isHere, failure !== undefined)}
                   >
                     <td className={CELL}>
-                      <span
-                        id={dayId}
-                        className={isHere ? DAY_PICKED_CLASS : DAY_CLASS}
-                      >
+                      <span className={isHere ? DAY_PICKED_CLASS : DAY_CLASS}>
                         {day}
+                      </span>
+                      {/* What the row's controls are described by, and
+                          not read in the row, which says both already. */}
+                      <span hidden id={dayId}>
+                        {`${day}, ${measured.said}`}
                       </span>
                     </td>
                     <td className={CELL}>
                       <span data-part="run-line" className={RUN_LINE}>
                         {/* At the desk `--quiet`, like the conditions
-                          beside it: the picked row is tinted, and
-                          `--muted` is 4.0:1 on the tint. On a card, teal,
-                          one line with the conditions (R58·301). */}
+                                                  beside it: the picked row is tinted, and
+                                                  `--muted` is 4.3:1 on the light tint. On a card,
+                                                  teal, one line with the conditions (R58·301). */}
                         <Mono
                           step="sm"
                           className="text-dialed-text desk:text-quiet"
                         >
-                          <Spoken
-                            {...measuredLine(
-                              [
-                                [
-                                  {
-                                    kind: "duration",
-                                    durationS: row.durationS,
-                                  },
-                                ],
-                                [
-                                  {
-                                    kind: "distance",
-                                    distanceM: row.distanceM,
-                                    spaced: true,
-                                  },
-                                ],
-                              ],
-                              units,
-                            )}
-                          />
+                          <Spoken {...measured} />
                           <span aria-hidden="true" className={RUN_SPACER}>
                             {" · "}
                           </span>
@@ -857,6 +998,7 @@ function BacklogTable({
                         runId={row.runId}
                         dayId={dayId}
                         suggestion={row.suggestion}
+                        runnerZone={rowState.runnerZone}
                         chosen={kitOf(row)}
                         onUse={(kit) => {
                           onUse(row, kit);
@@ -864,13 +1006,10 @@ function BacklogTable({
                       />
                     </td>
                     <td className={WORDS_CELL}>
-                      {/* `aria-pressed`, not a `radiogroup`, and for a
-                        sharper reason than A3's: the arrow keys here move
-                        between *rows*, so a group promising arrow-key
-                        selection would be a promise the table cannot keep.
-                        A3 reached the same answer from the other side
-                        (R-84), and one answer to "what is a verdict
-                        control" is the point. */}
+                      {/* `aria-pressed`, not a `radiogroup`: the arrow keys
+                        here move between *rows*, so a group promising
+                        arrow-key selection would be a promise the table
+                        can't keep. */}
                       <div
                         data-part="verdict-segments"
                         className={VERDICT_SEGMENTS_CLASS}
@@ -892,6 +1031,7 @@ function BacklogTable({
                       {verdict === undefined ? undefined : (
                         <button
                           type="button"
+                          aria-describedby={dayId}
                           onClick={() => {
                             onSave(row);
                           }}
@@ -900,26 +1040,23 @@ function BacklogTable({
                           Log it
                         </button>
                       )}
+                      <RowRefusal
+                        runId={row.runId}
+                        isShown={
+                          needsKit === row.runId && kitOf(row) === undefined
+                        }
+                        isHeard={saying === PICK_FIRST}
+                      />
                     </td>
                   </tr>
                   {failure === undefined ? undefined : (
-                    // The band spans the row it is about, directly under it.
-                    <tr
-                      data-slot="row-failure"
-                      className="block desk:table-row"
-                    >
-                      <td
-                        colSpan={5}
-                        className="block desk:table-cell desk:px-2 desk:pb-3"
-                      >
-                        <ControlFailureBand
-                          failure={failure}
-                          onRetry={() => {
-                            onSave(row);
-                          }}
-                        />
-                      </td>
-                    </tr>
+                    <RowFailure
+                      failure={failure}
+                      rowId={rowId}
+                      onRetry={(pressedOn) => {
+                        onSave(row, pressedOn);
+                      }}
+                    />
                   )}
                 </Fragment>
               );
@@ -953,6 +1090,45 @@ function BacklogTable({
         </Mono>
       </div>
     </>
+  );
+}
+
+/**
+ * A failed row's band, which spans the row it is about, directly under it.
+ *
+ * Try again leaves with the band as the retry starts, so a press that had
+ * focus hands it to the row first, and `onRetry` is told which that is
+ * (#2460). The save then takes it on, as it does after Enter.
+ */
+function RowFailure({
+  failure,
+  rowId,
+  onRetry,
+}: Readonly<{
+  failure: ControlFailure;
+  rowId: string;
+  onRetry: (pressedOn: Element | null | undefined) => void;
+}>): JSX.Element {
+  const retry = useRef<HTMLButtonElement>(null);
+  return (
+    <tr data-slot="row-failure" className="block desk:table-row">
+      <td colSpan={5} className="block desk:table-cell desk:px-2 desk:pb-3">
+        <ControlFailureBand
+          failure={failure}
+          retryRef={retry}
+          onRetry={() => {
+            const row =
+              document.activeElement === retry.current
+                ? document.querySelector<HTMLElement>(
+                    `[id="${CSS.escape(rowId)}"]`,
+                  )
+                : undefined;
+            row?.focus();
+            onRetry(row);
+          }}
+        />
+      </td>
+    </tr>
   );
 }
 
@@ -1002,26 +1178,21 @@ function ShowMore({
 }
 
 /**
- * A run below the desk is a card, as S1 draws a prompt; from the desk up
- * it is a table row on a hairline. **The picked row takes the tint**
- * (Round 55 · 236), which is what lets the rail's "Selected" card go.
+ * A run is a card below the desk, and from the desk up a table row on a
+ * hairline.
  */
 const ROW_CLASS =
   "row-press flex flex-wrap gap-2 rounded-card border border-hairline bg-panel p-4 desk:table-row desk:rounded-none desk:border-x-0 desk:border-t-0 desk:last:border-b-0 desk:bg-transparent desk:p-0";
 /**
- * The picked row: the tint, and over it the Accessibility Contract's
- * focus ring, 2px in the text colour, inset (Round 62 · 353.1). The tint
- * alone was about 1.05:1 in dark, so a keyboard runner could not see
- * which run "3" would judge. When the row also has focus, `ui/a11y.css`'s
- * ring takes the outline, outside it.
+ * The picked row: the tint, and a 2px inset ring in the text colour (Round
+ * 62 · 353.1), because the tint alone is about 1.05:1 in dark. A focused
+ * row's ring is `ui/a11y.css`'s, outside it.
  */
 const ROW_PICKED_CLASS =
   "row-press flex flex-wrap gap-2 rounded-card border border-hairline bg-panel p-4 desk:table-row desk:rounded-none desk:border-x-0 desk:border-t-0 desk:last:border-b-0 desk:bg-tint desk:p-0 desk:outline-2 desk:-outline-offset-2 desk:outline-ink";
 /**
- * The failure mark is **border weight, not hue** — the Form Contract's own
- * rule, one layer out from a field: "pink is action, never failure", and a
- * field error is marked by border weight and a hi-viz band. A row cannot
- * carry a band, so it carries the weight.
+ * The failure mark is **border weight, not hue**: pink is action, never
+ * failure. The failure band is the table row under this one.
  */
 const ROW_FAILED_CLASS =
   "row-press flex flex-wrap gap-2 rounded-card border-2 border-ink bg-panel p-4 desk:table-row desk:rounded-none desk:border-x-0 desk:border-t-0 desk:last:border-b-0 desk:bg-transparent desk:p-0";
@@ -1066,7 +1237,6 @@ const LEGEND: readonly {
   */
   said: string | undefined;
 }[] = [
-  // The owner's words (#1128, 2026-12-03).
   {
     keys: "↑↓",
     does: "row",
@@ -1081,20 +1251,40 @@ const LEGEND: readonly {
   { keys: "↓", does: "skip", said: undefined },
   {
     keys: "Tab",
-    does: "outfit",
-    said: "Tab: to the row's outfit, Use and Pick.",
+    does: "kit",
+    said: "Tab: to the row's kit, Use and Pick.",
   },
 ];
+
+/**
+ * The last save takes the table away, and with it what had focus: the
+ * sentence in its place takes it (#2460), as the feed's end does for Show
+ * more. Focus a runner moved elsewhere meanwhile stays where they put it.
+ */
+function keepDroppedFocus(line: HTMLElement | null): void {
+  if (document.activeElement === document.body) line?.focus();
+}
 
 /**
  * Round 55 · 237: nothing waits. The count line is `[ALL LOGGED]` in the
  * dialed text colour, then what happens next and the way on.
  */
-function AllLogged(): JSX.Element {
+function AllLogged({
+  isJustCleared,
+}: Readonly<{
+  /**
+  Whether this visit cleared the queue, rather than opening on none.
+  */
+  isJustCleared: boolean;
+}>): JSX.Element {
   return (
     <div data-slot="all-logged" className="flex flex-col gap-3">
       <Bracketed className="text-dialed-text">All logged</Bracketed>
-      <p className="m-0 text-lead">
+      <p
+        ref={isJustCleared ? keepDroppedFocus : undefined}
+        tabIndex={-1}
+        className="m-0 text-lead"
+      >
         Every run has a verdict. Your next one shows up here once it&rsquo;s
         logged.
       </p>

@@ -112,8 +112,8 @@ describe("unitsFromLocale", () => {
   it("falls back rather than guessing which English", () => {
     // A bare `en` names no place. Guessing "American" from it is how a
     // header with no region becomes a wrong unit the user has to notice.
-    expect(unitsFromLocale("en")).toEqual(defaultUnits);
-    expect(unitsFromLocale("en;q=0.9")).toEqual(defaultUnits);
+    expect(unitsFromLocale("en")).toEqual(defaultUnits());
+    expect(unitsFromLocale("en;q=0.9")).toEqual(defaultUnits());
   });
 
   it("falls back when there is no header at all", () => {
@@ -126,10 +126,10 @@ describe("unitsFromLocale", () => {
     // `getRequestHeaders().get("accept-language")` straight through, so
     // this is that value and not an impression of it.
     expect(unitsFromLocale(new Headers().get("accept-language"))).toEqual(
-      defaultUnits,
+      defaultUnits(),
     );
-    expect(unitsFromLocale(undefined)).toEqual(defaultUnits);
-    expect(unitsFromLocale("")).toEqual(defaultUnits);
+    expect(unitsFromLocale(undefined)).toEqual(defaultUnits());
+    expect(unitsFromLocale("")).toEqual(defaultUnits());
   });
 
   it("does not care about case", () => {

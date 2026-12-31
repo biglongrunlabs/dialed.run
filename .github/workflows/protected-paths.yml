@@ -6,7 +6,8 @@ name: Protected paths
 # the git hooks, the ESLint, dependency-cruiser, lockfile-lint, knip,
 # fallow, Vite, Vitest, Playwright and TypeScript configs (the ESLint and
 # TypeScript ones, `jsconfig.json` among them, in any folder), `.npmrc`,
-# `scripts/`, `test/architecture/`, the Claude settings, the Codex hooks,
+# `scripts/`, `test/architecture/`, the iOS audit baseline (what Apple's
+# accessibility audit may find), the Claude settings, the Codex hooks,
 # `wrangler.jsonc` (every merge to main deploys, so its bindings, routes,
 # vars and crons are a production change, #1304), and in package.json
 # everything outside its dependency lists (the
@@ -54,7 +55,7 @@ jobs:
     steps:
       # Audit first (design 196): reports the hosts this job reaches and
       # blocks none. It moves to `block` once that list is known and short.
-      - uses: step-security/harden-runner@v2.23.0
+      - uses: step-security/harden-runner@v2.24.1
         with:
           egress-policy: audit
 
@@ -88,6 +89,7 @@ jobs:
             \.npmrc
             scripts/.+
             test/architecture/.+
+            ios/UITests/a11y-audit-baseline\.json
             \.claude/settings\.json
             \.codex/hooks\.json
             wrangler\.jsonc

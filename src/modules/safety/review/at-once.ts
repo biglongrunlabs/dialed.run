@@ -11,13 +11,24 @@ import { reasonsOnTheClock } from "../rules";
 
 /**
  * No report of a reason that hides at once is filed on this queue row's
- * subject (SA-L12): a correlated `NOT EXISTS` over `reports_subject`, for
- * a read of `review_queue`. Such a row is on the removal clock, so the
- * burst release leaves it for a person, and the reports breaker does not
- * count it (that report never asked the breaker). Built on call.
+ * subject in its current opening. A row with one is on the removal clock, so
+ * the burst release leaves it for a person. Built on call.
  */
 export function noReportHidingAtOnce(): SQL {
   return sql`not ${reportHidingAtOnce()}`;
+}
+
+/**
+ * No report on this queue row's subject still waits for a person to read
+ * it, unless reports are why the row waits: what a burst release of an
+ * automatic check's holds asks, since approving the row would answer
+ * those reports unread. Counted from the last Approve a person made, not
+ * from the row's opening, which a check that opened it after a report
+ * moved past it. Over `review_queue`. Built on call.
+ */
+export function noOtherReportUnread(): SQL {
+  const approvedAt = qualified(reviewQueue, reviewQueue.approvedAt);
+  return sql`(${qualified(reviewQueue, reviewQueue.source)} = 'reports' or not exists (select 1 from ${reports} where ${qualified(reports, reports.subjectType)} = ${qualified(reviewQueue, reviewQueue.subjectType)} and ${qualified(reports, reports.subjectId)} = ${qualified(reviewQueue, reviewQueue.subjectId)} and ${qualified(reports, reports.createdAt)} > coalesce(${approvedAt}, 0)))`;
 }
 
 /**
@@ -29,7 +40,6 @@ export function noReportHidingAtOnce(): SQL {
  * before it (`review.ts`).
  */
 export function reportHidingAtOnce(...also: readonly SQL[]): SQL {
-  // Both sides named by table (`qualified`).
   return sql`exists (select 1 from ${reports} where ${qualified(reports, reports.subjectType)} = ${qualified(reviewQueue, reviewQueue.subjectType)} and ${qualified(reports, reports.subjectId)} = ${qualified(reviewQueue, reviewQueue.subjectId)} and ${and(inArray(reports.reason, reasonsOnTheClock), inThisOpening(), ...also)})`;
 }
 
@@ -43,9 +53,8 @@ export function reportHidingAtOnce(...also: readonly SQL[]): SQL {
  * included, as `fileReport`'s bar counts) and its opening. A report's
  * opening is stamped with the report's own time (`enqueueForReview`'s
  * `at`), and an Approve is never earlier than the opening it decides, so
- * the opening is the earlier only when the report that reopened the row
- * was filed before an Approve that raced it: `fileReport`'s bar counts
- * that report as filed after the Approve, and so does this. With no
+ * the opening is the earlier only while the row stands as that Approve
+ * left it: a report that lands after it is recorded no earlier. With no
  * Approve, or no queue row (a LEFT join that found none), every report
  * counts. Over `reports` and `review_queue`, named by table.
  */

@@ -9,21 +9,13 @@ import { isListedName } from "../../../lib/contracts/profanity";
 import { normalizeIdentity } from "../../../lib/normalize";
 
 /**
- * A product name as its brand would write it (design 364 §6): the shop's
- * trailing segment ("Rover Tee | Janji", "Rover Tee – Shop Name") and a
- * leading brand ("Janji Rover Tee") are a page's title, not the product's
- * name. Gender and category words stay in the name as written: the
- * gender is read out of it into the identity (`identityName`, design
- * 369), and telling a retailer's long name from the brand's short one is
- * the match decision's job, not this one's.
- *
- * Only what is plainly a title's frame goes, and never the whole name: a
- * name that is nothing but its brand, or nothing but one segment, stays
- * as it was. A gender is never dropped (owner, 2026-12-10: men's and
- * women's cuts are different products): a shop that puts it in its own
- * segment, leading ("Men's | ASICS Novablast 3", Fleet Feet) or trailing
- * ("Rover Tee | Men's"), has it moved to the front: "Men's Novablast 3",
- * "Men's Rover Tee".
+ * A product name as its brand would write it (design 364 §6): without the
+ * shop's trailing segment ("Rover Tee | Janji") or a leading brand ("Janji
+ * Rover Tee"). Only what is plainly a title's frame goes, never the whole
+ * name. A gender is never dropped, since men's and women's cuts are
+ * different products (owner, 2026-12-10): in a segment of its own, leading
+ * or trailing, it moves to the front ("Rover Tee | Men's" is "Men's Rover
+ * Tee"), and `identityName` reads it from there.
  */
 export function cleanName(name: string, brand: string | undefined): string {
   const framed = withoutShop(name.trim());
@@ -110,9 +102,11 @@ function withoutBrand(name: string, brand: string | undefined): string {
 export function isListedProductName(
   brandName: string,
   productName: string,
+  listed: ReadonlySet<string>,
 ): boolean {
   return (
-    isListedName(productName) || isListedName(cleanName(productName, brandName))
+    isListedName(productName, listed) ||
+    isListedName(cleanName(productName, brandName), listed)
   );
 }
 

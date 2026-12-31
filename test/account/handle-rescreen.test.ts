@@ -1,5 +1,13 @@
-import { and, eq, inArray } from "drizzle-orm";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { and, eq, inArray, sql } from "drizzle-orm";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest";
 
 import {
   accountDeletions,
@@ -137,7 +145,8 @@ describe("the claim records what moderation said", () => {
       shown: "quiet_mile",
       typed: "runner_0042",
       reason: "Advertising",
-      recordedAs: () => db.select().from(userProfiles).limit(0),
+      recordedAs: () =>
+        db.select().from(userProfiles).where(eq(userProfiles.userId, "")),
     });
     expect(renamed).toStrictEqual({ kind: "renamed", username: "runner_0042" });
     const row = await screenOf(userId);
@@ -207,8 +216,14 @@ describe("rescreenHandles", () => {
         .where(eq(userProfiles.userId, userId)),
     );
 
-    await rescreenHandles(db, answering("flagged").rescreen, [], 5000);
+    const failures = await rescreenHandles(
+      db,
+      answering("flagged").rescreen,
+      [],
+      5000,
+    );
 
+    expect(failures).toStrictEqual([]);
     expect(rename.fired()).toBe(true);
     expect(await screenOf(userId)).toStrictEqual({
       username: "loud_mile",
@@ -348,8 +363,9 @@ describe("rescreenHandles", () => {
         return verdict;
       };
 
-      await rescreenHandles(db, rescreen, [], 5000);
+      const failures = await rescreenHandles(db, rescreen, [], 5000);
 
+      expect(failures).toStrictEqual([]);
       const row = await screenOf(userId);
       expect(row?.username).toBe("second_pick");
       expect(row?.screen).toBe("unknown");
@@ -434,6 +450,61 @@ describe("the claim's read (D1 bills rows scanned)", () => {
       "SEARCH user_profiles USING INDEX user_profiles_username_screen_pending (username_screen=?)",
     );
     expect(details.filter((line) => line.startsWith("SCAN"))).toStrictEqual([]);
+  });
+});
+
+describe("one handle whose turn throws (#1337)", () => {
+  it("asks about the handles after it, and hands the failure back", async () => {
+    await claimedDuringOutage("quiet_mile");
+    await claimedDuringOutage("long_run");
+    const boom = new Error("D1 stopped");
+    const asked: string[] = [];
+    const rescreen: Rescreen = (_handle, userId) => {
+      asked.push(userId);
+      return asked.length === 1
+        ? Promise.reject(boom)
+        : Promise.resolve("clear");
+    };
+
+    const failures = await rescreenHandles(db, rescreen, [], 5000);
+
+    const [thrown = "", after = ""] = asked;
+    expect(asked).toHaveLength(2);
+    expect(await stateOf(after)).toBe("clear");
+    // Still claimed: asked about again once the lease runs out.
+    expect(await stateOf(thrown)).toBe("checking");
+    expect(failures).toStrictEqual([{ error: boom, userId: thrown }]);
+  });
+
+  it("reports it once a firing, ahead of the calls that got no answer", async () => {
+    const refused = await claimedDuringOutage("quiet_mile");
+    await claimedDuringOutage("long_run");
+    await db.run(
+      sql.raw(
+        `CREATE TRIGGER refuse_settle BEFORE UPDATE ON user_profiles WHEN NEW.user_id = '${refused}' AND NEW.username_screen = 'unknown' BEGIN SELECT RAISE(ABORT, 'settle refused'); END`,
+      ),
+    );
+    onTestFinished(async () => {
+      await db.run(sql`DROP TRIGGER IF EXISTS refuse_settle`);
+    });
+    vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("down"));
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {
+      // Sentry is disabled in tests and logs instead; read it here.
+    });
+
+    await rescreenHandlesFromEnv([]);
+
+    // Two calls with no answer, and one write refused.
+    expect(logged.mock.calls).toStrictEqual([
+      [
+        "[sentry-disabled]",
+        { surface: "handle-rescreen", userId: refused, failed: "3" },
+        expect.objectContaining({
+          message: expect.stringContaining("settle refused") as unknown,
+        }),
+      ],
+    ]);
+    expect(JSON.stringify(logged.mock.calls)).not.toContain("quiet");
   });
 });
 

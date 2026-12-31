@@ -37,6 +37,7 @@ import {
 } from "../../../db/schema-core";
 import { coreDb, primaryCoreDb, type PrimaryCoreDb } from "../../../env";
 import { guarded, runGuarded } from "../../../lib/sql/batch-guard";
+import { pinPrimary } from "../../../lib/sql/d1-session";
 import { columnQuery } from "../../../lib/sql/keyed-read";
 import { rowWhere } from "../../../lib/sql/row-where";
 import type {
@@ -47,26 +48,27 @@ import type {
   itemFlagSchema,
 } from "../../../lib/contracts";
 import { kitCacheTags, type PurgeTags } from "../../../lib/cache-tags";
-import { WORLD_AUDIENCE } from "../../../lib/contracts";
+import { worldAudienceName } from "../../../lib/contracts";
 import { ForbiddenError, NotFoundError } from "../../../lib/errors";
 import { readInChunks } from "../../../lib/chunked";
 import { forIds } from "../../../lib/for-ids";
 import {
   entryVisibleTo,
-  heldPhotoStatus,
   isUnderReviewForAuthor,
-  publicPhotoStatus,
+  photoItsAuthorSees,
   publiclyVisibleEntry,
+  publicPhoto,
 } from "../../safety/rules";
 import { requireOwned, requireOwner } from "../../../lib/sql/owned";
 import { allowedLinksOf, typeWordOf } from "../../closet";
+import { captureException } from "../../ops/sentry";
 import { runEffortStatement } from "../../runs/writes";
 import { newUlid } from "../../../lib/ids";
 import { bandFloorC } from "../../../lib/contracts/temperature";
 import {
   type Conditions,
+  conditionsOrNone,
   observationsForEntries,
-  observationsForRuns,
   entryHalfStatement,
   recentOwnEntries,
 } from "../conditions";
@@ -78,18 +80,16 @@ import { nowSeconds } from "../../../lib/now";
 import { changedSinceLoaded } from "../../../lib/seen-revision";
 
 type EntryTag = (typeof entryTags)[number];
-type ItemFlag = z.infer<typeof itemFlagSchema>;
+type ItemFlag = z.infer<ReturnType<typeof itemFlagSchema>>;
 
 function db() {
   return coreDb();
 }
 
 /**
-Re-exported, not re-declared. These were a private pair here and a third,
-incompatible `NotFoundError` in `closet/service.ts`; they live in
-`lib/errors.ts` now. The re-export keeps `modules/feed`'s public surface
-unchanged for its callers.
-*/
+ * Re-exported for the tests that import them from this file; the classes live
+ * in `lib/errors.ts`.
+ */
 export { ForbiddenError, NotFoundError } from "../../../lib/errors";
 
 export interface AttachKitInput {
@@ -103,17 +103,16 @@ export interface AttachKitInput {
    */
   idempotencyKey: string;
   /**
-   * The verdict to stamp as the entry is created, for a caller that has
-   * the kit and the judgement at the same moment.
-   *
-   * The phone flow omits it: it asks for them on two screens (A2 then
-   * A3), so the entry genuinely exists unjudged for as long as the runner
-   * takes. **The verdict backlog does not** — one `Enter` is both, and a
-   * runner who presses it expects both to land or neither. Passing it
-   * here is what makes that one `batch()` instead of two transactions
-   * with a half-state between them.
+   * The verdict to stamp as the entry is created. The phone flow omits it,
+   * since it asks on a later screen. The verdict backlog passes it: one `Enter`
+   * is both, and they land in one `batch()` or not at all.
    */
   verdict?: number | undefined;
+  /**
+   * Who sees the entry, where the runner chose as they picked the kit (the
+   * app); left out, it starts at their default.
+   */
+  audience?: WritableAudience | undefined;
 }
 
 /**
@@ -124,10 +123,6 @@ export interface AttachKitInput {
  */
 export class UnusablePieceError extends ForbiddenError {}
 
-/**
- * Refuses a kit that names a garment the runner does not own, or one they
- * have retired.
- */
 async function requireUsableItems(
   database: PrimaryCoreDb,
   userId: string,
@@ -160,21 +155,15 @@ async function requireUsableItems(
 }
 
 /**
- * Idempotent by its key (law 8b, design 321): a repeat of a press whose
- * key has a row answers the entry that press made and writes nothing,
- * even after a Retract deleted it, so a late duplicate never makes the kit
- * again at the runner's default audience. The key's row is written in the
- * entry's own batch, guarded, so two copies racing past the read make one
- * entry between them.
+ * Idempotent by its key (law 8b): a repeat answers the entry the first press
+ * made and writes nothing, even after a Retract, so a late duplicate never
+ * makes the kit again.
  *
- * A run already has at most one entry (UNIQUE `entries_run`). A2 pressed
- * again over a run that has one, by a newer key, is answered with it, and
- * writes only its key's row naming it: this has never replaced a kit. A judged create (a
- * backlog row) over a run that has one is refused, since the row it was
- * pressed on showed no kit: it changed since the page loaded.
+ * A run has at most one entry (UNIQUE `entries_run`). A newer press over a run
+ * that has one is answered with it, never replacing its kit; one that carries a
+ * verdict is refused, since the row it was pressed on showed no kit.
  */
 export async function attachKit(input: AttachKitInput): Promise<string> {
-  // fallow-ignore-next-line code-duplication -- two owner-scoped reads in one function, over runs and over entries; see the note on the second
   const database = primaryCoreDb();
   const keyed = {
     userId: input.userId,
@@ -185,7 +174,6 @@ export async function attachKit(input: AttachKitInput): Promise<string> {
   if (made !== undefined) return made;
 
   const [runRow] = await database
-    // fallow-ignore-next-line code-duplication -- read-a-row-then-guard over two tables; these read by id and check the owner in code on purpose, so 404 and 403 stay distinct -- selectOwnedRow scopes in SQL and would collapse them
     .select({ id: runs.id, userId: runs.userId })
     .from(runs)
     .where(eq(runs.id, input.runId))
@@ -206,25 +194,19 @@ export async function attachKit(input: AttachKitInput): Promise<string> {
     await requireUsableItems(database, input.userId, input.itemIds);
   }
 
-  const audience = await defaultAudienceFor(database, input.userId);
+  const audience =
+    input.audience === undefined
+      ? await defaultAudienceFor(database, input.userId)
+      : await audienceAsChosen(database, input.userId, input.audience);
 
   const entryId = newUlid();
-  // One batch, not two awaits: the entry and the items it contains are the
-  // same fact (CLAUDE.md "default to one batch"). Two statements left a
-  // kit with no garments in it if the second failed, which renders as an
-  // empty entry and cannot be told from a deliberate one.
+  // One batch: an entry without its items cannot be told from a deliberate bare
+  // kit.
   //
-  // caption is a nullable-no-default column: omitting it here (rather
-  // than writing a literal null) inserts SQL NULL either way. `verdict`
-  // is the same, and is now written explicitly because a caller may have
-  // it — see `AttachKitInput`.
-  // Held to the run still being there as the batch runs (#1091), and
-  // guarded: a run its runner deleted since the read stops the batch, so
-  // no entry, copy or kit row is left naming it.
-  // And to the run still having no entry: a press from another tab, by
-  // another key, that made one since the read above is answered as the
-  // read would have been, rather than failing on the run's UNIQUE index
-  // with its key unwritten (design 321).
+  // Held to the run still being there and still having no entry as the batch
+  // runs, and guarded: a run deleted since the read stops the batch, and a
+  // press from another tab that made one is answered rather than failing on the
+  // run's UNIQUE index with its key unwritten.
   const runIsThere = sql`${runStillThere(database, input.runId)} AND ${notExists(
     database
       .select({ one: sql`1` })
@@ -238,28 +220,24 @@ export async function attachKit(input: AttachKitInput): Promise<string> {
         id: entryId,
         runId: input.runId,
         userId: input.userId,
-        // **The runner's default, seeding this entry's own column.** Asked on
-        // review, and the distinction is the product rule: sharing is
-        // per-entry (`outfit_entries.audience`, which A3's toggle writes and
-        // `submitVerdict` carries on every save) *with* a per-user default
-        // that decides where a new one starts. This line is only that start.
-        // Changing the preference later republishes nothing, and an entry
-        // made private stays private. The run itself has no public flag —
-        // see `./share-default`.
+        // Only where this entry starts: what they chose as they picked the kit,
+        // or the runner's default, copied onto its own column. Changing the
+        // preference later republishes nothing, and an entry made private
+        // stays private.
         audience,
-        // Present only for a caller that has both at once. `undefined` is
-        // what the phone flow passes and inserts SQL NULL, which is the
-        // unjudged state `shouldPromptForVerdict` looks for.
+        // `undefined` inserts NULL, the unjudged state `shouldPromptForVerdict`
+        // looks for.
         verdict: input.verdict,
         createdAt: nowSeconds(),
       },
       runIsThere,
     ),
   );
-  // The entry's half of its run's copy (D-175) reads the row back, so it
-  // follows the insert in the same batch.
+  // Reads the entry's row back (D-175), so it follows the insert.
   const copy = entryHalfStatement(database, entryId);
   const key = keyRow(database, { ...keyed, targetId: entryId, while: sql`1` });
+  // separate-writes -- what writes after this runs only when a guard missed and
+  // rolled this back, so there is nothing for a stop to leave half done
   const attached = await runGuarded(database, [
     // First, so a copy of this press racing past the read above finds the
     // key taken and makes nothing.
@@ -278,11 +256,7 @@ export async function attachKit(input: AttachKitInput): Promise<string> {
   return (await keyedTarget(database, keyed)) ?? entryId;
 }
 
-/**
- * The entry a run has, if any: at most one (UNIQUE `entries_run`).
- */
 async function entryOnRun(database: PrimaryCoreDb, runId: string) {
-  // fallow-ignore-next-line code-duplication -- read-a-row-then-guard; owned.ts records why each call site keeps its own columns and predicate -- one of those choices is a covering index
   const [entry] = await database
     .select({ id: outfitEntries.id, userId: outfitEntries.userId })
     .from(outfitEntries)
@@ -291,10 +265,6 @@ async function entryOnRun(database: PrimaryCoreDb, runId: string) {
   return entry;
 }
 
-/**
- * A create pressed over a run that has an entry: found by the read, or
- * made by another press while this one's batch waited.
- */
 async function answeredOver(
   database: PrimaryCoreDb,
   input: AttachKitInput,
@@ -318,11 +288,9 @@ async function answeredOver(
   // The press's key names the entry it was answered with, so a late
   // duplicate after that entry's Retract finds it and makes nothing.
   await keyRow(database, { ...keyed, targetId: entry.id, while: sql`1` });
-  // Answered by the key, not the entry: a copy of this press that made a
-  // kit since the key was read named that kit, and if the runner has
-  // retracted it and made another, this press's answer is still the one
-  // that copy made, so nothing pressed with it (a held photo) reaches
-  // the new kit.
+  // Answered by the key, not the entry: a racing copy of this press may have
+  // named a kit since retracted and replaced, and nothing pressed with it (a
+  // held photo) may reach the new one.
   return (await keyedTarget(database, keyed)) ?? entry.id;
 }
 
@@ -389,11 +357,9 @@ export interface SubmitVerdictInput {
 }
 
 /**
- * The entry, if the runner owns it: not found, or forbidden in the words
- * the caller's press is refused with. It authorizes a write's batch, so it
- * reads the primary (#1324): a replica a moment behind could still show an
- * entry its owner has just taken back. The verdict, the backlog's judgement,
- * a kit photo and Change pieces all open with it.
+ * The entry, if the runner owns it. It authorizes a write's batch, so it reads
+ * the primary: a replica a moment behind could still show an entry its owner
+ * has just taken back.
  */
 export async function ownEntry(
   database: PrimaryCoreDb,
@@ -406,7 +372,6 @@ export async function ownEntry(
   runId: string;
   audience: Audience;
 }> {
-  // fallow-ignore-next-line code-duplication -- two different reads of outfit_entries that happen to select three columns each: this one gates ownership of a single entry by id, the other scans the user's last 200 for a band statistic
   const [entry] = await database
     .select({
       id: outfitEntries.id,
@@ -422,18 +387,10 @@ export async function ownEntry(
 
 /**
  * The verdict, its tags and its per-item flags are one user action, so they
- * land as one D1 batch.
+ * land as one D1 batch: every statement commits or none does.
  *
- * They used to be a run of separately awaited statements, which is not a
- * transaction: a failure after the verdict update but before the tag insert
- * left an entry carrying a new verdict and the previous submission's tags,
- * with nothing to reconcile it. D1 has no interactive transactions
- * (CLAUDE.md §D1 query discipline), so `batch()` is the primitive — every
- * statement commits or none does.
- *
- * The entry's item ids still have to be read first: which flags are
- * legitimate depends on what the entry contains, and a batch cannot branch
- * on its own results.
+ * The entry's item ids are read first, because a batch cannot branch on its own
+ * results.
  */
 export async function submitVerdict(
   input: SubmitVerdictInput,
@@ -524,11 +481,9 @@ export async function submitVerdict(
         ]),
   ];
 
-  // `batch` needs a non-empty tuple; the first two statements always exist.
   const [first, ...rest] = statements;
-  // Unreachable: the verdict update and the tag delete are always in the
-  // list. It is here because `batch` needs a non-empty tuple and an array
-  // cannot promise one.
+  // Unreachable: the verdict update is always in the list. `batch` needs a
+  // non-empty tuple, which an array cannot promise.
   // Stryker disable next-line ConditionalExpression
   if (first === undefined) return;
   const saved = await runGuarded(database, [first, ...rest]);
@@ -549,7 +504,10 @@ export async function submitVerdict(
   // kit leaving PUBLIC is a retraction; one coming to it replaces the
   // not-public page cached at its path. Either way the edge is told, and
   // a kit that was never PUBLIC has nothing there to purge.
-  if (audience === WORLD_AUDIENCE || owned.audience === WORLD_AUDIENCE) {
+  if (
+    audience === worldAudienceName() ||
+    owned.audience === worldAudienceName()
+  ) {
     purge(kitCacheTags(input.userId, input.entryId));
   }
 }
@@ -688,8 +646,7 @@ function hasVerdict(
 
 /**
  * One of a runner's verdicted entries in a band, with the conditions that
- * placed it there: the A2/A3 rails show them (round 25), and reading them
- * again would be a second cross-database walk for what this one had.
+ * placed it there, so a caller need not repeat the cross-database walk.
  */
 export interface InBandEntry {
   id: string;
@@ -699,16 +656,11 @@ export interface InBandEntry {
 }
 
 /**
- * The user's own verdicted entries whose runs fall in one 5°C band — the
- * walk every "your history in this band" answer is built on.
+ * The user's own verdicted entries whose runs fall in one 5°C band: the one
+ * walk behind the verdict counts, the chips' band record and the rail's band
+ * runs, so they cannot disagree.
  *
- * One walk, shared, because there are now two answers built on it — the
- * verdict counts under A3's row, and the band record the generated chips
- * read (design round 20) — and a second copy of a cross-database walk is
- * a rival that drifts: the WHERE-before-LIMIT fix below had to be made
- * once, and would have had to be remembered twice.
- *
- * `excludeEntryId` keeps a not-yet-verdicted entry from counting itself.
+ * `excludeEntryId` keeps an entry from counting itself.
  */
 export async function verdictedEntriesInBand(
   userId: string,
@@ -798,11 +750,8 @@ export async function itemBandWearStat(
   itemId: string,
   targetBandFloorC: number,
 ): Promise<{ worn: number; total: number }> {
-  // The band filter below genuinely cannot move into SQL: the band comes
-  // from a weather observation in DIALED_WEATHER, and DIALED_CORE cannot
-  // join across databases (CLAUDE.md §D1 query discipline). So the walk
-  // is over the runner's last HISTORY_LIMIT entries, the same window the
-  // prefill and the conditions history read.
+  // The band comes from DIALED_WEATHER, which SQL here cannot join, so this
+  // walks the runner's last HISTORY_LIMIT entries.
   const own = await recentOwnEntries(db(), userId);
   // Equivalent mutant: no entries means no observations and an empty
   // band, so the zeroes come out either way. The return saves the walk.
@@ -836,7 +785,6 @@ export async function itemBandWearStat(
   return { worn: wearingItem.length, total: inBand.length };
 }
 
-// fallow-ignore-next-line code-duplication -- same read shape, different question: one asks whether to prompt for a verdict, the other whether a viewer may react at all
 export async function shouldPromptForVerdict(
   userId: string,
   entryId: string,
@@ -975,15 +923,13 @@ function runEffortOf(run: typeof runs.$inferSelect): RunEffort {
 
 export async function getEntryDetail(
   entryId: string,
-  // fallow-ignore-next-line code-duplication -- the same four-line read of two different entities; merging would couple an entry's detail to a profile's
   viewerId: string | undefined,
+  report: typeof captureException = captureException,
 ): Promise<EntryDetail | undefined> {
   const database = db();
-  // Through the one visibility rule (task 128): the owner sees their own
-  // entry whatever its state, and anyone else only what the rule allows —
-  // shared, `ok`, an author who is not banned, no block between the two
-  // and nothing the viewer reported. It used to read the sharing flag alone, so
-  // an entry three people reported stayed open here to anyone with its link.
+  // Through the one visibility rule: the owner sees their own entry whatever
+  // its state, anyone else only what the rule allows. Reading the audience
+  // alone would leave a reported entry open to anyone with its link.
   const [entry] = await database
     .select()
     .from(outfitEntries)
@@ -1041,9 +987,7 @@ export async function getEntryDetail(
       and(
         eq(entryPhotos.entryId, entryId),
         // The author sees all but a photo a copyright takedown holds.
-        entry.userId === viewerId
-          ? ne(entryPhotos.screenStatus, heldPhotoStatus)
-          : eq(entryPhotos.screenStatus, publicPhotoStatus),
+        entry.userId === viewerId ? photoItsAuthorSees() : publicPhoto(),
       ),
     )
     .orderBy(entryPhotos.position);
@@ -1058,8 +1002,6 @@ export async function getEntryDetail(
     .from(reactions)
     .where(countedUsefulOf(eq(reactions.entryId, entryId)));
 
-  const observations = await observationsForRuns([run]);
-
   // Per-item flags are never public (docs/contracts.md): only the
   // entry's own owner sees them, regardless of the entry's share state.
   // Equivalent mutant on the first operand: `undefined === entry.userId`
@@ -1068,6 +1010,15 @@ export async function getEntryDetail(
   // things to a reader.
   // Stryker disable next-line ConditionalExpression
   const isOwner = viewerId !== undefined && viewerId === entry.userId;
+
+  // Their own run's weather may be what they just set, so it is never read
+  // from a replica that lags (#2248). Anyone else may read a stale one.
+  if (isOwner) pinPrimary("weather");
+  const observations = await conditionsOrNone(
+    [run],
+    { entryId: entry.id, surface: "entry-detail-conditions" },
+    report,
+  );
 
   return {
     id: entry.id,
@@ -1109,14 +1060,6 @@ export async function getEntryDetail(
   };
 }
 
-/**
- * The entry detail a viewer sees, with the social counts folded in.
- *
- * The reaction lookup is skipped for a signed-out viewer rather than asked
- * with an undefined id, and a missing entry answers with nothing rather
- * than a half-built card. Both are decisions, which is why they are here
- * and not in `functions.ts` (R-41).
- */
 export async function entryDetailForViewer(
   entryId: string,
   viewerId: string | undefined,

@@ -50,15 +50,15 @@ export interface BanInput {
   userId: string;
   reason: string;
   /**
-  The rule it breaks, or suspected CSAM, which names none (C8, D-145).
+  The rule it breaks, or under 18 or suspected CSAM, which name none (C8, D-145).
   */
   rule: ClosureRule;
   bannedBy: string;
   /**
    * When the page that showed the account open was loaded (#1286): the
-   * close lands only while the account is open and nothing has been
-   * decided on it since. Absent, the close is held to nothing beyond the
-   * account being open.
+   * close lands only while the account is open and no close or reopen has
+   * been recorded on it since. Absent, the close is held to nothing beyond
+   * the account being open.
    */
   seenAt?: number | undefined;
 }
@@ -83,22 +83,13 @@ Why a close wrote nothing: the account is not as the page showed it.
 const ACCOUNT_CHANGED = "This account changed since the page loaded.";
 
 /**
- * Bans a user and drops every session they hold.
+ * Bans a user and drops every session they hold, in one batch, so there is
+ * never a banned account with live sessions.
  *
- * **One batch**, and this is the case the rule exists for: the ban and the
- * session revocation are a claim plus the thing that enforces it. A gap
- * between them is a banned account with live sessions, which is precisely
- * the state a ban is supposed to make impossible.
- *
- * **Held to the open account the page showed** (#1286): the profile's
- * upsert is guarded on `openSince`, so a second click, or a late duplicate
- * after a Reopen, writes nothing at all — no session dropped, no email
- * owed, no deletion scheduled, no purge. So does a miss of any guard
- * `also` adds (an age closure's, #1377). Either is refused in the
- * operator's words, which Close account's band says (owner, 2026-11-30),
- * rather than reading "Account closed." over a close that wrote nothing.
- * `settle` runs only after a close that landed: the fast path for what
- * `also` owed in its batch.
+ * The profile's upsert is guarded on `openSince` (#1286): a second click, a
+ * late duplicate after a Reopen, or a miss of a guard `also` adds (#1377)
+ * writes nothing at all and is refused in the operator's words. `settle`
+ * runs only after a close that landed.
  */
 export async function banUser(
   input: BanInput,
@@ -108,18 +99,13 @@ export async function banUser(
   // The closure's time: its email's key and generation name it (#1417).
   bannedAt = nowSeconds(),
 ): Promise<void> {
-  // The runner's reporters are told it went (C8, D-132), read before the
-  // batch — unless it is suspected CSAM, which tells nobody (D-70). An
+  // The runner's reporters are told it went (C8, D-132), found as the
+  // batch runs — unless it is suspected CSAM, which tells nobody (D-70). An
   // age closure tells them too (owner, 2026-11-27).
   const told =
     input.rule === "suspected_csam"
       ? []
-      : await reporterNotices(
-          primaryCoreDb(),
-          "profile",
-          input.userId,
-          "removed",
-        );
+      : [reporterNotices(primaryCoreDb(), "profile", input.userId, "removed")];
   // The follow rows on others' bells that name them go with the ban: the
   // handle is out of everyone's sight from now on.
   const profile = await firstRowWhere(
@@ -176,17 +162,14 @@ export async function banUser(
 }
 
 /**
- * The ban's email (round 27 #15, "Email ban"), as an outbox message: the
- * server function owes it through `ops` and hands `banUser` its insert
- * (`also`), so it lands in the ban's batch. Safety cannot reach `ops`
- * itself — `ops` imports safety.
+ * The ban's email, as an outbox message. The server function owes it and
+ * hands `banUser` its insert (`also`), so it lands in the ban's batch, and
+ * settles it: `ops/owed-email`, the fast path, imports safety.
  *
  * **Keyed by the closure** (#1417): the runner and `bannedAt`, the time
- * `banUser` writes, and the closure is the email's generation, which the
- * send checks. One key per runner let a later closure's email take over
- * an earlier one's unsent row and keep its words, so a drain could send
- * the first closure's notice under the second. A second click on Close
- * account writes no second closure (#1286), so it owes no second email.
+ * `banUser` writes, which is also the generation the send checks. With one
+ * key per runner, a later closure would take over an earlier one's unsent
+ * row and keep its words.
  */
 export function banEmail(
   input: BanInput,
@@ -221,10 +204,10 @@ interface StillBanned {
 }
 
 /**
- * The reopen email (D-89), as the lift's caller owes and sends it: `owe`
- * is its outbox insert, conditioned on `stillBanned`, and `settle` is the
- * fast path. Safety cannot reach `ops` (`ops` imports safety), so the
- * server function hands both in, as `banUser`'s `also` is handed in.
+ * The reopen email (D-89), as the lift's caller owes and sends it: `owe` is
+ * its outbox insert, conditioned on `stillBanned`, and `settle` is the fast
+ * path. The server function hands both in, because `ops/owed-email`, which
+ * settles, imports safety.
  */
 export interface Reopening {
   readonly owe: (
@@ -251,24 +234,17 @@ export interface ReopenDeletion {
 }
 
 /**
- * Lifts a ban. No appeal flow exists (packet §4), so the only caller is a
- * person who decided directly — but the path has to exist, because a ban
- * applied by mistake with no way back is worse than no ban mechanism.
+ * Lifts a ban. Sessions are not restored, since they were deleted: the user
+ * signs in again.
  *
- * Sessions are not restored, and could not be: they were deleted. The user
- * signs in again, which is the correct outcome.
- *
- * **Only a real reopen owes the email** (review of PR #142). A second
- * press of Reopen — a slow connection, a stale tab — lifts nothing, and
- * must send nothing: the first email may already be out, its outbox row
- * gone, and an unconditional insert would owe a second. So the email's
- * insert runs **before** the lift in the same batch, owed only while
- * `banned_at` is still set, and the fast path runs only when the lift
- * found a ban to lift. Two presses racing each other are ordered by D1:
- * the second batch finds the ban already gone.
+ * **Only a real reopen owes the email.** A second press may come after the
+ * first email has gone and its outbox row with it, so an unconditional
+ * insert would send a second. The insert therefore runs **before** the lift
+ * in the same batch, only while `banned_at` is still set, and `settle` runs
+ * only when the lift found a ban.
  *
  * **A deletion can hold it** (`deletion.heldBy`): then nothing lifts, and
- * nothing is recorded, owed or undone. `isReopened` says which.
+ * nothing is recorded, owed or undone.
  */
 export async function unbanUser(
   userId: string,
@@ -304,11 +280,8 @@ export async function unbanUser(
   // lifts nothing, records nothing and owes nothing, and `recorded` says which
   const lift = db()
     .update(userProfiles)
-    // orSqlNull, not `undefined`. Drizzle DROPS an undefined set-value, so
-    // the plain version of this silently did nothing at all — the row kept
-    // its banned_at and the user stayed banned, with no error anywhere.
-    // This is the exact failure lib/sql/sql-null.ts was written to prevent, and
-    // it still got written once before the docblock was taken seriously.
+    // orSqlNull, not `undefined`: Drizzle drops an undefined set-value, so
+    // the row would keep its banned_at with no error.
     .set({ bannedAt: orSqlNull(undefined), banReason: orSqlNull(undefined) })
     .where(stillBanned.where);
   // The lift is recorded beside the ban it undoes, and only where there
@@ -358,7 +331,8 @@ export function deskReopenAnswer(outcome: { readonly isReopened: boolean }): {
  * owed in the lift's batch like the ban's (task 126 wrote the template).
  * Keyed by the runner, so a second press replaces the debt. A runner
  * closed before they picked a handle has none to name, and the email
- * says the account instead.
+ * says the account instead, and that there is no username to keep
+ * (`hasUsername`, owner, 2026-12-24).
  */
 export function reopenEmail(
   userId: string,
@@ -370,7 +344,7 @@ export function reopenEmail(
       to: { userId },
       template:
         handle === undefined
-          ? { kind: "account_reopened" }
+          ? { kind: "account_reopened", hasUsername: false }
           : { kind: "account_reopened", handle },
     },
     { dedupeKey: `account_reopened:${userId}` },
@@ -395,7 +369,7 @@ export interface BanState {
   banned: boolean;
   reason: string | undefined;
   /**
-  When, in epoch seconds — D4 dates the notice ("closed it on 16 September").
+  When, in epoch seconds. The sign-in notice does not print it (`ban-gate.ts`).
   */
   bannedAt: number | undefined;
 }
@@ -415,19 +389,15 @@ export async function banStateOf(
   userId: string,
   reader: ReturnType<typeof db> = db(),
 ): Promise<BanState> {
-  // The full row, not just the two ban columns: `userId` is the primary
-  // key, so this is one row read whichever way it is written, and
-  // `firstRowWhere` is the shared primary-key lookup the rest of this
-  // module already leans on (see `lib/sql/keyed-read.ts`).
+  // The full row costs no more than two columns: `userId` is the primary
+  // key, so it is one row read.
   const row = await firstRowWhere(
     reader,
     userProfiles,
     eq(userProfiles.userId, userId),
   );
 
-  // `typeof !== "number"` rather than a null comparison: it covers both
-  // "no profile row yet" and "row with no ban" in one test, and the repo
-  // forbids the null literal (unicorn/no-null).
+  // Covers both no profile row yet and a row with no ban.
   if (typeof row?.bannedAt !== "number") {
     return { banned: false, reason: undefined, bannedAt: undefined };
   }

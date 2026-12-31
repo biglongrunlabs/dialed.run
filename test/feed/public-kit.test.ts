@@ -67,7 +67,11 @@ interface Seeded {
  * a start time, coordinates, flags and notes, a Useful and a follow.
  */
 async function fullyPopulated(
-  overrides: { audience?: Audience; profileZone?: string } = {},
+  overrides: {
+    audience?: Audience;
+    profileZone?: string;
+    precipMm?: number;
+  } = {},
 ): Promise<Seeded> {
   const handle = `maya_${newUlid().slice(-6).toLowerCase()}`;
   const runner = await makeUser({
@@ -96,7 +100,7 @@ async function fullyPopulated(
     startedAt: STARTED,
     tempC: 5,
     feelsLikeC: 3.3,
-    precipMm: 1,
+    precipMm: overrides.precipMm ?? 1,
     timeZone: "America/Chicago",
   });
   const tight = await makeItem({ userId: runner, category: "bottom" });
@@ -200,6 +204,17 @@ async function resetAll(): Promise<void> {
 beforeEach(resetAll);
 
 describe("publicKitRead: a public kit", () => {
+  it("names a wet run rain, drawn and said, as the app does (#1610)", async () => {
+    const { entryId } = await fullyPopulated({ precipMm: 4 });
+
+    const kit = await kitOf(entryId);
+
+    expect(kit?.conditions).toMatchObject({
+      sky: "rain",
+      said: "38 degrees, rain",
+    });
+  });
+
   it("shows exactly the fields D-151 lists, in the runner's units, on the run's day", async () => {
     const { runner, handle, entryId, garments } = await fullyPopulated();
 

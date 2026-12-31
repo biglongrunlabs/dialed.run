@@ -5,13 +5,18 @@
  *
  * - `a11y-audit-baseline.json` (TEST-05): audit findings a stock Apple
  *   control raises. Only the two descriptions such a control is known to
- *   raise, an exact count, a reason and an issue. The owner adds entries.
+ *   raise, an exact count, a reason and an issue. The owner adds entries. A
+ *   third description, "Text clipped", is for the product link's field alone,
+ *   which keeps one line (owner, 2026-12-28, #2463).
  * - `a11y-coverage.json` (TEST-05): screens no test visits yet, and why.
  * - `quarantine.json` (TEST-11): one test, an issue, and an expiry at most
  *   14 days ahead. An expired entry fails this test on purpose: the test is
  *   fixed or the entry is argued for again.
  *
  * In the `node` project because it reads the files from disk.
+ *
+ * Read as text: only the `ScreenID` cases, because no Swift parser is
+ * installed here. The JSON files are parsed.
  */
 import { existsSync, readFileSync } from "node:fs";
 
@@ -29,6 +34,27 @@ const LONGEST_QUARANTINE_DAYS = 14;
 const issueSchema = z.int().positive();
 const reasonSchema = z.string().trim().min(1);
 
+const TEXT_CLIPPED = "Text clipped";
+
+/**
+ * Text cut off is the product link's to have, once a state, and no other's.
+ */
+function isClippedOnlyInTheLink(entry: {
+  screen: string;
+  type: string;
+  description: string;
+  label: string | null;
+  count: number;
+}): boolean {
+  return (
+    entry.description !== TEXT_CLIPPED ||
+    (entry.screen === "addByLink" &&
+      entry.type === "textClipped" &&
+      entry.label === "Product link, optional" &&
+      entry.count === 1)
+  );
+}
+
 function baselineSchema(screens: readonly string[]) {
   const entry = z.strictObject({
     screen: z.enum(screens),
@@ -37,6 +63,7 @@ function baselineSchema(screens: readonly string[]) {
     description: z.enum([
       "Contrast nearly passed",
       "Dynamic Type font sizes are partially unsupported",
+      TEXT_CLIPPED,
     ]),
     label: z.string().nullable(),
     count: z.int().positive(),
@@ -44,7 +71,10 @@ function baselineSchema(screens: readonly string[]) {
     reason: reasonSchema,
     issue: issueSchema,
   });
-  return z.array(entry).refine(
+  const allowed = entry.refine(isClippedOnlyInTheLink, {
+    error: "only the product link's field may have its text cut off",
+  });
+  return z.array(allowed).refine(
     (entries) => {
       const keys = entries.map((each) =>
         JSON.stringify([
@@ -126,6 +156,27 @@ describe("the rules themselves", () => {
     ["a field of its own", { note: "x" }],
   ])("refuses a finding with %s", (_name, change) => {
     expect(baseline.safeParse([{ ...finding, ...change }]).success).toBe(false);
+  });
+
+  it("lets the product link's field cut its text off, and nothing else", () => {
+    const either = baselineSchema(["feed", "addByLink"]);
+    const link = {
+      ...finding,
+      screen: "addByLink",
+      type: "textClipped",
+      description: "Text clipped",
+      label: "Product link, optional",
+    };
+    expect(either.safeParse([link]).success).toBe(true);
+    for (const change of [
+      { screen: "feed" },
+      { type: "contrast" },
+      { label: "Brand" },
+      { label: "" },
+      { count: 2 },
+    ]) {
+      expect(either.safeParse([{ ...link, ...change }]).success).toBe(false);
+    }
   });
 
   it("refuses the same finding twice", () => {

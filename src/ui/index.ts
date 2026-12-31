@@ -5,8 +5,6 @@ export {
   PUBLIC_PREVIEW_LINE,
 } from "./audience";
 export { Bracketed } from "./Bracketed";
-// One polling fragment's own TanStack Query client.
-export { ScopedQueries } from "./ScopedQueries";
 export { afterOf, PageLinks } from "./PageLinks";
 export { BracketHeadline } from "./BracketHeadline";
 export { DeskDetail, DeskPaneName } from "./DeskDetail";
@@ -18,6 +16,7 @@ export {
   RECORD_BAR,
   RECORD_PANEL,
   RecordHead,
+  type DeskSubmit,
 } from "./DeskForm";
 export { shortId } from "./short-id";
 export { DeskSplit, RailCard } from "./DeskSplit";
@@ -61,8 +60,10 @@ export {
   FailureBand,
   ACTION_HOVER_CLASS,
   ACTION_PILL,
+  ACTION_PILL_UNTIL_WIDE,
   ACTION_PRIMARY,
   BAND_PILL,
+  BAR_INK_PILL,
   BAND_SECONDARY_PILL,
   CHALK_PILL,
   CHIP,

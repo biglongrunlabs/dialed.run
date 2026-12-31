@@ -8,7 +8,7 @@ final class ColorSpecimenTests: XCTestCase {
     for theme in [XCUIDevice.Appearance.light, .dark] {
       let app = launchSpecimen("color", theme).app
       try auditContrast(of: app)
-      app.swipeUp()
+      app.move("a swipe up") { app.swipeUp() }
       keepScreenshot(of: app, "color end")
       try auditContrast(of: app)
       app.terminate()
@@ -21,7 +21,7 @@ final class ColorSpecimenTests: XCTestCase {
   @MainActor
   private func auditContrast(of app: XCUIApplication) throws {
     var found: [String] = []
-    try app.performAccessibilityAudit(for: .contrast) { issue in
+    try app.audit(for: .contrast) { issue in
       let label = issue.element?.label ?? "no element"
       if label != "lifted" {
         found.append("\(label): \(issue.compactDescription)")

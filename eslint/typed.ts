@@ -104,15 +104,33 @@ export function typedRule(
   };
 }
 
+type Wrapper =
+  | ts.ParenthesizedExpression
+  | ts.NonNullExpression
+  | ts.AsExpression
+  | ts.SatisfiesExpression;
+
+/**
+ * Syntax that leaves the value it holds as it is: `(x)`, `x!`, `x as T` and
+ * `x satisfies T`. The one list of them for every rule, so a rule reads a
+ * value the same however it is wrapped (#2440). `as` is on it although it
+ * changes the type: the rules ask what was written, and a cast hides that.
+ */
+export function isWrapper(node: ts.Node): node is Wrapper {
+  return (
+    ts.isParenthesizedExpression(node) ||
+    ts.isNonNullExpression(node) ||
+    ts.isAsExpression(node) ||
+    ts.isSatisfiesExpression(node)
+  );
+}
+
+/**
+The expression inside its wrappers.
+*/
 export function unwrap(expression: ts.Expression): ts.Expression {
   let current = expression;
-  while (
-    ts.isParenthesizedExpression(current) ||
-    ts.isNonNullExpression(current) ||
-    ts.isSatisfiesExpression(current)
-  ) {
-    current = current.expression;
-  }
+  while (isWrapper(current)) current = current.expression;
   return current;
 }
 
@@ -164,6 +182,15 @@ export function builtAs(
     : expression;
 }
 
+/**
+The expression a node sits in, climbing through what changes nothing.
+*/
+export function unwrapUp(node: ts.Node): ts.Node {
+  let current = node;
+  while (isWrapper(current.parent)) current = current.parent;
+  return current;
+}
+
 export function isFunctionLike(node: ts.Node): node is FunctionLike {
   return ts.isFunctionLike(node);
 }
@@ -189,6 +216,21 @@ export function isNamedHelper(fn: FunctionLike): boolean {
   if (ts.isFunctionDeclaration(fn) || ts.isMethodDeclaration(fn)) return true;
   const isExpression = ts.isArrowFunction(fn) || ts.isFunctionExpression(fn);
   return isExpression && ts.isVariableDeclaration(fn.parent);
+}
+
+/**
+ * The code that runs before a write: its function, and, while that is a
+ * callback written in place, the function the callback is written in.
+ */
+export function scopeOf(write: ts.Node): ts.Node {
+  let fn = enclosingFunction(write);
+  for (;;) {
+    if (fn === undefined) return write.getSourceFile();
+    if (isNamedHelper(fn)) return fn;
+    const outer = enclosingFunction(fn);
+    if (outer === undefined) return fn;
+    fn = outer;
+  }
 }
 
 /**

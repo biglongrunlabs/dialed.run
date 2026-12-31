@@ -1,13 +1,12 @@
 /**
- * The suspected-CSAM quarantine's record (task 128 · SAF-5; decision
- * D-70): `quarantined_content`, written once and read only by an admin.
+ * The suspected-CSAM quarantine's record (D-70): `quarantined_content`.
+ * What it preserves is never rewritten, and only an admin lists it; a
+ * report and a purge's claim move only its clock and report fields.
  *
- * The rows a quarantine deletes are copied here first, in the same batch,
- * so they are hidden from every read at once — no read anywhere has to
- * remember a filter — and still exist, with who uploaded them and when,
- * for the owner's report to NCMEC's CyberTipline. Kept a year
- * (`QUARANTINE_RETENTION_SECONDS`) after the quarantine, or a year after
- * that report when it is later (`recordNcmecReport`, C12).
+ * The rows a quarantine deletes are copied here in the same batch, so no
+ * read anywhere has to remember a filter, and they still exist for the
+ * owner's report to NCMEC's CyberTipline. Kept a year after the
+ * quarantine, or after that report when later (`recordNcmecReport`).
  */
 import { and, asc, desc, eq, lte, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
@@ -65,24 +64,15 @@ export function quarantineInsert(db: Db, record: QuarantineRecord) {
 
 /**
  * Who uploaded it, as their account stands now, as JSON for the record's
- * `uploader_snapshot` (design 157): the context 18 U.S.C. §2258A(h)(2)
- * asks a provider to preserve with a report — "data … that may provide
- * context or additional information about the reported material or
- * person" — copied into the record so it keeps the record's clock.
+ * `uploader_snapshot`: the context 18 U.S.C. §2258A(h)(2) asks a provider
+ * to preserve with a report. Copied because a ban, the session sweep and
+ * the account purge would each delete it before the report's year was
+ * out; the record has no foreign key, so none of them touches it.
  *
- * Without it, a ban deletes every session at once, the daily sweep
- * deletes an expired one 30 days on, and the account purge deletes the
- * email: each would take the context before the report's year was out.
- * In the record it has no foreign key, is touched by none of them, and
- * goes with the record's own purge.
- *
- * The email, when the account was made, the username, and each session's
- * times, IP address and browser — the only IP addresses we hold; no
- * upload records one. **Never a session's token**, which is a credential.
- * Read before the quarantine's batch, which cannot read for itself; an
- * account already gone gives no email or username and no sessions. At
- * most the `SNAPSHOT_SESSIONS` newest sessions are kept, newest first: an
- * account keeps no more than that many (`auth/session-cap.ts`).
+ * **Never a session's token**, which is a credential. Read before the
+ * quarantine's batch, which cannot read for itself; an account already
+ * gone gives no email, username or sessions. The session limit is the most
+ * an account keeps (`auth/session-cap.ts`).
  */
 export async function uploaderContextOf(
   db: Db,
@@ -90,7 +80,6 @@ export async function uploaderContextOf(
 ): Promise<string> {
   const [account, profile, sessions] = await db.batch([
     db
-      // fallow-ignore-next-line code-duplication -- fallow 3.34 matches drizzle's select/from/join/where grammar across tables; uploaderContextOf reads one uploader's account, profile and sessions for a quarantine record, each table once
       .select({ email: user.email, createdAt: user.createdAt })
       // fallow-ignore-next-line code-duplication -- fallow 3.34 matches drizzle's select/from/join/where grammar across tables; uploaderContextOf reads one uploader's account, profile and sessions for a quarantine record, each table once
       .from(user)
@@ -99,13 +88,10 @@ export async function uploaderContextOf(
       .select({ username: userProfiles.username })
       .from(userProfiles)
       .where(eq(userProfiles.userId, uploaderId)),
-    // fallow-ignore-next-line code-duplication -- fallow 3.34 matches drizzle's select/from/join/where grammar across tables; uploaderContextOf reads one uploader's account, profile and sessions for a quarantine record, each table once
     db
       .select({
         createdAt: session.createdAt,
-        // fallow-ignore-next-line code-duplication -- fallow 3.34 matches drizzle's select/from/join/where grammar across tables; uploaderContextOf reads one uploader's account, profile and sessions for a quarantine record, each table once
         updatedAt: session.updatedAt,
-        // fallow-ignore-next-line code-duplication -- fallow 3.34 matches drizzle's select/from/join/where grammar across tables; uploaderContextOf reads one uploader's account, profile and sessions for a quarantine record, each table once
         expiresAt: session.expiresAt,
         ipAddress: session.ipAddress,
         userAgent: session.userAgent,
@@ -124,28 +110,17 @@ export async function uploaderContextOf(
   });
 }
 
-/**
-The most records one read returns.
-*/
 export const QUARANTINE_PAGE = 100;
 
-/**
-The most sessions an uploader snapshot keeps.
-*/
 export const SNAPSHOT_SESSIONS = 50;
 
 /**
- * What is in quarantine — for an admin only. Anyone else is refused with
- * `AdminRequiredError`, before anything is read.
+ * What is in quarantine, for an admin only: anyone else is refused before
+ * anything is read.
  *
- * Every record still owed its report comes first, newest first, then the
- * reported ones, newest first: a record waiting on a report is never
- * pushed off the page by newer ones. The table holds a year or so of
- * records, so the sort reads all of them.
- *
- * The record's columns without its two snapshots: this is what Review
- * lists, and the snapshots are the content itself, which has no business
- * in a page's loader data.
+ * Records still owed their report come first, so newer ones never push
+ * them off the page. The two snapshots are left out: they are the content
+ * itself, which has no business in a page's loader data.
  */
 export async function quarantinedContentFor(db: Db, viewerId: string) {
   requireAdmin(viewerId);
@@ -208,26 +183,18 @@ export interface NcmecReport {
 /**
  * Record that a quarantined record was reported to NCMEC, now.
  *
- * A completed CyberTipline report is a request to preserve its contents
- * for a year after the report (18 U.S.C. §2258A(h)(1), as the REPORT Act
- * amended it), so `retain_until` becomes the later of what it was and a
- * year past the report. It never moves earlier: the quarantine's own year
- * stays the floor, and so does a purge's lease.
+ * A CyberTipline report is a request to preserve its contents for a year
+ * after it (18 U.S.C. §2258A(h)(1)), so `retain_until` becomes the later
+ * of what it was and a year past the report, never earlier.
  *
- * **The first recording is the report time.** Recording again — a
- * double-click, a retry, or adding the report id afterwards — keeps the
- * time it first recorded and so moves nothing, which is what makes it
- * safe to repeat. One statement, so the time and the clock it sets can
- * never disagree: SQLite reads every column in `SET` as it stood before
- * the update.
+ * The first recording is the report time: a later one, to add or correct
+ * the report id, keeps it and so moves nothing. It is the moment of
+ * recording, not a typed time, so the year ends no earlier than the
+ * report's would. One statement sets both, so they never disagree:
+ * SQLite reads every column in `SET` as it stood before the update.
  *
- * The time is when the operator records it, not a time they type: the
- * record is made after the report is filed, so its year ends no earlier
- * than the report's would. Each recording writes its own audit row, in
- * the same batch, so every report id ever given is kept with who gave
- * it. Admin-only, refused before anything is written. Says `gone` when
- * there is no record by that id (already purged, or never), and otherwise
- * the record's report and clock as they now stand.
+ * Each recording writes its own audit row in the same batch, so every
+ * report id given is kept with who gave it.
  */
 export async function recordNcmecReport(
   db: PrimaryCoreDb,
@@ -298,10 +265,10 @@ function recordAsShown(report: NcmecReport) {
 }
 
 /**
- * The audit row of one recording, in its batch: who recorded it, on the
- * record's subject and uploader, with the report id given (empty when
- * none) as its reason. Written only while the record exists, so a record
- * purged between the read and the batch records nothing.
+ * The audit row of one recording, in its batch, with the report id given
+ * (empty when none) as its reason. Written only while the record is as the
+ * Desk showed it, so a repeat, or a record purged since the read, records
+ * nothing.
  */
 function ncmecReportAudit(
   db: Db,
@@ -329,15 +296,12 @@ function ncmecReportAudit(
 
 /**
  * What the quarantine records keep out of the photo backup
- * (`backUpMedia`): for each record, the photo's key, the kit's prefix or
- * the garment photo's version. That is what its audit row's
- * `preserved_key` names, without the quarantine prefix, since the photos
- * were copied there under the keys they had. An audit row stays while
- * its record does (`retention.ts`).
+ * (`backUpMedia`): each record's `preserved_key` without the quarantine
+ * prefix. The audit row holding it stays while its record does
+ * (`retention.ts`).
  *
- * A key that is not under its uploader's own photos, with the quarantine
- * prefix in front, names nothing: the key is a column, and a backup
- * delete that trusted it could be pointed at another runner's copies.
+ * A key not under its uploader's own photos names nothing: a backup delete
+ * that trusted the column could be pointed at another runner's copies.
  * Read from the primary, so a record that has just landed is in it.
  */
 export async function quarantinedScopes(): Promise<string[]> {
@@ -376,16 +340,11 @@ export const QUARANTINE_PURGE_CAP = 50;
 
 /**
  * How far a claim moves a record's `retain_until` on: the lease that keeps
- * an overlapping purge off it, and — if this one fails — when a later
- * firing may try again. Retention only ever lengthens, so a claim can
- * never make evidence go early.
+ * an overlapping purge off it, and when a failed one may be tried again.
+ * Never earlier than it was, so a claim cannot make evidence go early.
  *
- * **Half the daily interval, not a whole one** (PR #129 review). The purge
- * reads `now` when the digest reaches it, which is some way into the
- * firing and never at the same moment twice. A 24h lease taken late one
- * day ran past the next day's firing if that one reached the purge any
- * earlier, so a failed record was retried every other day. Twelve hours
- * is still far longer than any purge runs, and ends well before the next.
+ * Half the daily interval, not a whole one: firings reach the purge at
+ * varying times, so a 24h lease could outlast the next day's and skip it.
  */
 export const QUARANTINE_PURGE_LEASE_SECONDS = 12 * 60 * 60;
 
@@ -401,10 +360,8 @@ const photosSnapshotSchema = listUpTo(
 
 /**
  * A record's snapshot read back: the copies it names, or what is wrong
- * with it. The two failures are named apart, as the outbox's rows are,
- * because they point at different culprits — a snapshot that is not JSON
- * was written wrong, a well-formed one of the wrong shape was written by
- * another build — and the name is what reaches Sentry.
+ * with it. Not JSON and the wrong shape are named apart because they point
+ * at different culprits, and the name is what reaches Sentry.
  */
 export type SnapshotKeys =
   | { readonly ok: true; readonly keys: string[] }
@@ -436,10 +393,11 @@ export function preservedKeysOf(snapshot: string): SnapshotKeys {
 export interface QuarantinePurge {
   readonly purged: number;
   /**
-   * What this run could not finish, with why — for the caller to report
-   * (law 6): a record by its id, which stays and is due again when its
-   * lease passes, or `unlisted-copies` for the sweep of copies no record
-   * lists, which runs again the next day.
+   * What this run could not finish, with why, for the caller to report
+   * (law 6). By a record's id: its delete failed or its snapshot could not
+   * be read, and it is due again when its lease passes; or it went and its
+   * copies did not, which are the sweep's now. `unlisted-copies` is the
+   * sweep itself, which runs again the next day.
    */
   readonly failed: readonly { readonly id: string; readonly error: unknown }[];
 }
@@ -496,25 +454,17 @@ export async function claimQuarantine(
 }
 
 /**
- * The year is up: delete a quarantine's record, then the preserved copies
- * it names that no other record lists (decision D-70: silent, everything
- * kept a year, then gone). Nobody is told — the uploader never was.
+ * The year is up: delete a quarantine's record, then the copies it names
+ * that no other record lists. Nobody is told (D-70).
  *
- * **The delete is held to the claim.** The record goes only while its
- * `retain_until` is still the lease this purge set, so a report recorded
- * after the claim (which moves it a year on) keeps the record, and with
- * it every copy it lists.
+ * The record goes only while its `retain_until` is still the lease this
+ * purge set, so a report recorded after the claim keeps the record and
+ * every copy it lists.
  *
- * **Copies go by one rule:** a copy under the quarantine prefix stays
- * while any record lists it, and for `QUARANTINE_UNLISTED_GRACE_SECONDS`
- * after R2 says it was written, then the sweep deletes it
- * (`sweepUnlistedCopies`). The purge deletes the copies a record it just
- * deleted listed; any it could not are unlisted now, and the sweep takes
- * them (law 8c: the copy itself is the marker, and the next firing
- * re-drives it).
- *
- * The `moderation_actions` row stays: it says who acted, when and why, and
- * holds none of the content.
+ * A copy whose delete fails is then listed by no record, and
+ * `sweepUnlistedCopies` takes it once its grace is up (law 8c: the copy
+ * itself is the marker). The `moderation_actions` row stays: it holds none
+ * of the content.
  */
 export async function purgeExpiredQuarantine(
   db: Db,
@@ -589,9 +539,6 @@ export const QUARANTINE_UNLISTED_GRACE_SECONDS =
  */
 export const QUARANTINE_SWEEP_PAGES = 20;
 
-/**
-The objects one page of the sweep lists.
-*/
 const SWEEP_PAGE = 100;
 
 /**

@@ -114,9 +114,8 @@ describe("HOSTED_TAIL_MS", () => {
 });
 
 describe("speechRequest · OpenAI", () => {
-  const request = speechRequest(openai, "The Desk", "walkthrough", "k-1");
-
   it("posts to the speech endpoint with the key as a bearer token", () => {
+    const request = speechRequest(openai, "The Desk", "walkthrough", "k-1");
     expect(request.url).toBe("https://api.openai.com/v1/audio/speech");
     expect(request.headers).toEqual({
       Authorization: "Bearer k-1",
@@ -126,6 +125,7 @@ describe("speechRequest · OpenAI", () => {
   });
 
   it("asks for the line in the pace's direction and speed, as WAV", () => {
+    const request = speechRequest(openai, "The Desk", "walkthrough", "k-1");
     expect(JSON.parse(request.body)).toEqual({
       model: "gpt-4o-mini-tts",
       voice: "marin",
@@ -148,9 +148,8 @@ describe("speechRequest · OpenAI", () => {
 });
 
 describe("speechRequest · ElevenLabs", () => {
-  const request = speechRequest(eleven, "The Desk", "walkthrough", "k-2");
-
   it("posts to the voice's convert endpoint for MP3, the key in its header", () => {
+    const request = speechRequest(eleven, "The Desk", "walkthrough", "k-2");
     expect(request.url).toBe(
       "https://api.elevenlabs.io/v1/text-to-speech/voice%2F1?output_format=mp3_44100_128",
     );
@@ -162,6 +161,7 @@ describe("speechRequest · ElevenLabs", () => {
   });
 
   it("sends the line and model, at the pace's speed", () => {
+    const request = speechRequest(eleven, "The Desk", "walkthrough", "k-2");
     expect(JSON.parse(request.body)).toEqual({
       text: "The Desk",
       model_id: "eleven_v4",
@@ -184,18 +184,20 @@ describe("the directions", () => {
   });
 });
 
-describe("hostedFileName", () => {
-  const name = hostedFileName(openai, "The Desk", "walkthrough", "wav");
+function deskFileName(): string {
+  return hostedFileName(openai, "The Desk", "walkthrough", "wav");
+}
 
+describe("hostedFileName", () => {
   it("names the engine and the format around a 16-digit key", () => {
-    expect(name).toMatch(/^openai-[\da-f]{16}\.wav$/u);
+    expect(deskFileName()).toMatch(/^openai-[\da-f]{16}\.wav$/u);
     expect(hostedFileName(eleven, "The Desk", "walkthrough", "mp3")).toMatch(
       /^elevenlabs-[\da-f]{16}\.mp3$/u,
     );
   });
 
   it("is stable, so a re-record reuses a paid rendering", () => {
-    expect(hostedFileName(openai, "The Desk", "walkthrough", "wav")).toBe(name);
+    expect(deskFileName()).toBe(deskFileName());
   });
 
   it.each([
@@ -225,7 +227,7 @@ describe("hostedFileName", () => {
         ),
     ],
   ])("changes with %s", (_what, other) => {
-    expect(other()).not.toBe(name);
+    expect(other()).not.toBe(deskFileName());
   });
 
   it("keys the engine too, not only its prefix", () => {
@@ -236,7 +238,7 @@ describe("hostedFileName", () => {
       "wav",
     );
     expect(asEleven.slice("elevenlabs-".length)).not.toBe(
-      name.slice("openai-".length),
+      deskFileName().slice("openai-".length),
     );
   });
 });

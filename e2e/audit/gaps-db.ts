@@ -1,12 +1,12 @@
 /**
  * Writes the gaps seed (design 205): the states the dense seed does not
- * reach. Glue: the rows come from `planGaps` and `nowhereObservations`,
+ * reach. Glue: the rows come from `planGaps` and `readingsFrom`,
  * which are pure and tested; this reads what the dense seed left, clears
  * what an earlier run left, and batches the writes.
  */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 
-import { and, eq, inArray, like, or, sql } from "drizzle-orm";
+import { and, eq, like, or, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import {
@@ -17,17 +17,17 @@ import {
   stravaConnections,
   userProfiles,
 } from "../../src/db/schema-core";
-import { weatherObservations } from "../../src/db/schema-weather";
+import { weatherForecasts } from "../../src/db/schema-weather";
 import { nowSeconds } from "../../src/lib/now";
-import { deleteWhereLike, inBatches, insertsFor } from "./batching";
-import { note } from "./capture";
-import { MAYA_ID } from "./dense-seed";
 import {
-  NOWHERE,
-  nowhereObservations,
-  planGaps,
-  type GapSeed,
-} from "./gaps-plan";
+  deleteWhereLike,
+  forecastsAt,
+  inBatches,
+  insertsFor,
+} from "./batching";
+import { note } from "./capture";
+import { MAYA_ID, readingsFrom } from "./dense-seed";
+import { NOWHERE, planGaps, type GapSeed } from "./gaps-plan";
 import { gapTables } from "./tables";
 import { withLocalDb } from "../support/local-db";
 
@@ -98,27 +98,20 @@ export async function settleRunner(
 A reading at the brand-new runner's place, far from every seeded run.
 */
 export async function observeNowhere(feelsLikeC: number): Promise<void> {
-  const rows = nowhereObservations(nowSeconds(), feelsLikeC);
-  const sameCells = and(
-    eq(weatherObservations.latR, NOWHERE.lat),
-    eq(weatherObservations.lngR, NOWHERE.lng),
-    inArray(
-      weatherObservations.hourBucket,
-      rows.map((row) => row.hourBucket),
-    ),
-  );
+  const rows = readingsFrom(nowSeconds(), 3, NOWHERE, {
+    feelsC: feelsLikeC,
+    precipMm: 0,
+    condition: "clear",
+  });
   await withLocalDb(async ({ weather }) => {
     await weather.batch([
-      weather
-        .delete(weatherObservations)
-        .where(sql`${weatherObservations.id} like 'audit-gobs%'`),
-      weather.delete(weatherObservations).where(sameCells),
-      ...rows.map((row) => weather.insert(weatherObservations).values(row)),
+      weather.delete(weatherForecasts).where(forecastsAt(NOWHERE)),
+      weather.insert(weatherForecasts).values(rows),
     ]);
   });
 }
 
-export async function cleanGaps(): Promise<void> {
+async function cleanGaps(): Promise<void> {
   // Builders where a value is bound: a raw statement with one throws
   // inside `batch()` (see `deleteWhereLike`).
   const mayaBlocks = or(

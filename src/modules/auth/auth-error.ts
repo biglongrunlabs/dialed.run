@@ -9,15 +9,14 @@
  */
 
 import {
-  AUTH_REQUIRED_CODE,
   EMAIL_UNCONFIRMED_CODE,
   TERMS_NOT_ACCEPTED_CODE,
 } from "../../lib/auth-signal";
 
 /**
- * What every refusal here is: an `Error` with a `code`, the own property
- * that survives the RPC boundary (see `AuthRequiredError`), and a `name`.
- * Each refusal below is its words and its code, and nothing else.
+ * What every refusal here is: an `Error` with a `code` and a `name`. The code
+ * reaches the client only for the signals `signalAdapter`
+ * (`lib/auth-signal`) carries.
  */
 class CodedError<TCode extends string> extends Error {
   readonly code: TCode;
@@ -29,25 +28,15 @@ class CodedError<TCode extends string> extends Error {
   }
 }
 
-/**
- * The single unauthenticated signal.
- *
- * `instanceof` is deliberately NOT the detection mechanism: a server
- * function's thrown error is serialised across the RPC boundary, so the
- * prototype is gone by the time a route or component sees it. `code` is a
- * plain own property and survives that trip, which is what `isAuthRequired`
- * checks. Use the guard, never `instanceof`, on anything that came back
- * from a server function.
- */
-export class AuthRequiredError extends CodedError<typeof AUTH_REQUIRED_CODE> {
-  constructor() {
-    super(AUTH_REQUIRED_CODE, "Sign in required.", "AuthRequiredError");
-  }
-}
-
 // The guard lives in lib/ so `ui/` can use it too — it may not import
 // modules, and the alternative was matching the message text with a regex.
-export { AUTH_REQUIRED_CODE, isAuthRequired } from "../../lib/auth-signal";
+// The error is beside it, for a module `auth` imports that must refuse as
+// the gates do (`account/verification`).
+export {
+  AUTH_REQUIRED_CODE,
+  AuthRequiredError,
+  isAuthRequired,
+} from "../../lib/auth-signal";
 
 /**
  * The code a leaving runner's refusal carries: `requireUserId` saying no
@@ -77,14 +66,9 @@ export class AccountLeavingError extends CodedError<
 }
 
 /**
- * A signed-in runner who has not accepted the current published terms,
- * asking a server function for anything (task 126, ACC-6). Its own code
- * (`TERMS_NOT_ACCEPTED_CODE`, in `lib/` so the client can read it), as the
- * leaving refusal's is, because the runner is signed in — "You were signed
- * out" would be untrue. Their way on is the terms prompt, which the root
- * route already puts in front of them; this is the server saying so to a
- * client that went round it, and the client answers it by opening the
- * prompt (decision D-96).
+ * A signed-in runner who has not accepted the current published terms (ACC-6).
+ * Its own code, because "You were logged out" would be untrue; the client
+ * answers it by opening the terms prompt (D-96).
  */
 export class TermsNotAcceptedError extends CodedError<
   typeof TERMS_NOT_ACCEPTED_CODE
@@ -99,12 +83,9 @@ export class TermsNotAcceptedError extends CodedError<
 }
 
 /**
- * A signed-in runner whose address is not confirmed, asking for a write
- * other runners see or that trusts the address (design 133, decision
- * D-113): `verifiedUserId` saying no. Its own code
- * (`EMAIL_UNCONFIRMED_CODE`, in `lib/` so the client can read it), for the
- * terms refusal's reason: the runner is signed in. The client answers it
- * by opening "Confirm your email first", never a failure band.
+ * A signed-in runner whose address is not confirmed, asking for a write other
+ * runners see or that trusts the address (D-113). The client answers it by
+ * opening "Confirm your email first", never a failure band.
  */
 export class EmailUnconfirmedError extends CodedError<
   typeof EMAIL_UNCONFIRMED_CODE

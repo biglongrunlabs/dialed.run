@@ -30,18 +30,25 @@ describe("the operation table", () => {
     expect(new Set(paths).size).toBe(paths.length);
   });
 
-  it("says for every POST what makes its repeat safe, and for no other row", () => {
+  it("says for every write what makes its repeat safe, and for no other row", () => {
     expect(
       operationRows().flatMap(({ id, method, repeats }) =>
-        method === "POST" || repeats !== undefined ? [[id, repeats]] : [],
+        method === "GET" && repeats === undefined ? [] : [[id, repeats]],
       ),
     ).toStrictEqual([
       ["sign-in", "creates-nothing"],
       ["sign-out", "creates-nothing"],
+      ["signOutEverywhere", "creates-nothing"],
       ["startLinkRead", "natural-key"],
       ["addClosetPiece", "header-key"],
       ["attachKit", "header-key"],
+      ["changeKitPieces", "natural-key"],
       ["submitVerdict", "natural-key"],
+      ["healthRun", "header-key"],
+      ["setPiecePhoto", "header-key"],
+      ["removePiecePhoto", "creates-nothing"],
+      ["addKitPhoto", "header-key"],
+      ["removeKitPhoto", "creates-nothing"],
     ]);
   });
 
@@ -57,6 +64,7 @@ describe("the operation table", () => {
       ["bands", "/v1/bands", "apiToken"],
       ["sign-in", "/v1/auth/sign-in/email", "none"],
       ["sign-out", "/v1/auth/sign-out", "session"],
+      ["signOutEverywhere", "/v1/auth/sign-out-everywhere", "session"],
       ["session", "/v1/session", "session"],
       ["account", "/v1/account", "session"],
       ["accountGate", "/v1/account/gate", "session"],
@@ -75,6 +83,7 @@ describe("the operation table", () => {
       ["runRemovals", "/v1/runs/:runId/removals", "session"],
       ["attachKit", "/v1/kits", "session"],
       ["kit", "/v1/kits/:kitId", "session"],
+      ["changeKitPieces", "/v1/kits/:kitId/pieces", "session"],
       ["submitVerdict", "/v1/kits/:kitId/verdict", "session"],
       ["kitSignals", "/v1/kits/:kitId/signals", "session"],
       ["bandRuns", "/v1/band-runs", "session"],
@@ -86,7 +95,36 @@ describe("the operation table", () => {
       ["feedConditions", "/v1/feed/conditions", "session"],
       ["savedConditions", "/v1/feed/conditions/saved", "session"],
       ["kitPhoto", "/v1/kits/:kitId/photos/:photoId", "session"],
+      ["run", "/v1/runs/:runId", "session"],
+      ["healthRun", "/v1/runs/health", "session"],
+      ["setPiecePhoto", "/v1/closet/pieces/:pieceId/photo", "session"],
+      ["removePiecePhoto", "/v1/closet/pieces/:pieceId/photo", "session"],
+      ["addKitPhoto", "/v1/kits/:kitId/photos", "session"],
+      ["removeKitPhoto", "/v1/kits/:kitId/photos/:photoId", "session"],
     ]);
+  });
+
+  it("says what limits each row that takes no credential, which has no limiter here", () => {
+    // The owner kept a limiter by address out (2026-12-23, design 420). A
+    // new row fails here until it says what bounds it; one that reads the
+    // database and has no limit of its own is a question for the owner.
+    const limitedBy = {
+      meta: "the zone's rule by address: a constant, with no read behind it",
+      "sign-in": "auth's own limits, by address and by account",
+    };
+    expect(
+      operationRows()
+        .filter(({ scheme }) => scheme === "none")
+        .map(({ id }) => id),
+    ).toStrictEqual(Object.keys(limitedBy));
+  });
+
+  it("holds every session row to the session's limit but the two that sign out", () => {
+    expect(
+      operationRows()
+        .filter((row) => row.scheme === "session" && !row.isLimited)
+        .map(({ id }) => id),
+    ).toStrictEqual(["sign-out", "signOutEverywhere"]);
   });
 
   it("names each row's own problems: not found where its path names a thing, upstream where it reads weather, sign-in's refusals", () => {
@@ -104,6 +142,7 @@ describe("the operation table", () => {
         ["CREDENTIALS_REFUSED", "RATE_LIMITED", "ACCOUNT_UNAVAILABLE"],
       ],
       ["sign-out", []],
+      ["signOutEverywhere", ["AUTH_REQUIRED"]],
       ["session", []],
       ["account", []],
       ["accountGate", []],
@@ -122,6 +161,7 @@ describe("the operation table", () => {
       ["runRemovals", []],
       ["attachKit", ["NOT_FOUND", "CONFLICT"]],
       ["kit", ["NOT_FOUND"]],
+      ["changeKitPieces", ["NOT_FOUND", "CONFLICT"]],
       ["submitVerdict", ["NOT_FOUND", "CONFLICT"]],
       ["kitSignals", []],
       ["bandRuns", []],
@@ -133,6 +173,35 @@ describe("the operation table", () => {
       ["feedConditions", []],
       ["savedConditions", []],
       ["kitPhoto", ["NOT_FOUND"]],
+      ["run", ["NOT_FOUND"]],
+      ["healthRun", ["CONFLICT", "DAILY_LIMIT"]],
+      [
+        "setPiecePhoto",
+        [
+          "NOT_FOUND",
+          "CONFLICT",
+          "PHOTOS_BEING_CHECKED",
+          "PAYLOAD_TOO_LARGE",
+          "PHOTO_TYPE_UNSUPPORTED",
+          "PHOTO_UNREADABLE",
+          "RATE_LIMITED",
+        ],
+      ],
+      ["removePiecePhoto", ["NOT_FOUND", "CONFLICT"]],
+      [
+        "addKitPhoto",
+        [
+          "NOT_FOUND",
+          "CONFLICT",
+          "PHOTOS_BEING_CHECKED",
+          "KIT_PHOTOS_FULL",
+          "PAYLOAD_TOO_LARGE",
+          "PHOTO_TYPE_UNSUPPORTED",
+          "PHOTO_UNREADABLE",
+          "RATE_LIMITED",
+        ],
+      ],
+      ["removeKitPhoto", ["NOT_FOUND", "CONFLICT"]],
     ]);
     // Those that name a thing and never say it is missing: a poll of no
     // read is a miss, and a run, a kit or a piece not the runner's has
@@ -229,6 +298,7 @@ describe("the operation table", () => {
       meta?.scheme === "none"
         ? await meta.handle({
             readBody: UNREAD,
+            readPhotoForm: UNREAD,
             bodyType: undefined,
             connectingIp: undefined,
             ifNoneMatch: undefined,
@@ -263,6 +333,7 @@ describe("the operation table", () => {
     await expect(
       row.handle({
         readBody: UNREAD,
+        readPhotoForm: UNREAD,
         bodyType: undefined,
         connectingIp: undefined,
         ifNoneMatch: undefined,
@@ -280,6 +351,7 @@ describe("the operation table", () => {
     await expect(
       row.handle({
         readBody: UNREAD,
+        readPhotoForm: UNREAD,
         bodyType: undefined,
         connectingIp: undefined,
         ifNoneMatch: undefined,
@@ -304,6 +376,7 @@ describe("the operation table", () => {
     await expect(
       row.handle({
         readBody: UNREAD,
+        readPhotoForm: UNREAD,
         bodyType: undefined,
         connectingIp: undefined,
         ifNoneMatch: undefined,
@@ -332,6 +405,7 @@ describe("the operation table", () => {
     await expect(
       row.handle({
         readBody: UNREAD,
+        readPhotoForm: UNREAD,
         bodyType: undefined,
         connectingIp: undefined,
         ifNoneMatch: undefined,
@@ -352,6 +426,7 @@ describe("the operation table", () => {
       await expect(
         row.handle({
           readBody: UNREAD,
+          readPhotoForm: UNREAD,
           bodyType: undefined,
           connectingIp: undefined,
           ifNoneMatch: undefined,
@@ -375,6 +450,7 @@ describe("the operation table", () => {
     await expect(
       optional.handle({
         readBody: UNREAD,
+        readPhotoForm: UNREAD,
         bodyType: undefined,
         connectingIp: undefined,
         ifNoneMatch: undefined,
@@ -386,6 +462,7 @@ describe("the operation table", () => {
     await expect(
       optional.handle({
         readBody: UNREAD,
+        readPhotoForm: UNREAD,
         bodyType: undefined,
         connectingIp: undefined,
         ifNoneMatch: undefined,
@@ -398,6 +475,7 @@ describe("the operation table", () => {
     await expect(
       row.handle({
         readBody: UNREAD,
+        readPhotoForm: UNREAD,
         bodyType: undefined,
         connectingIp: undefined,
         ifNoneMatch: undefined,
@@ -418,6 +496,7 @@ describe("the operation table", () => {
     await expect(
       typed.handle({
         readBody: UNREAD,
+        readPhotoForm: UNREAD,
         bodyType: undefined,
         connectingIp: undefined,
         ifNoneMatch: undefined,
@@ -430,6 +509,7 @@ describe("the operation table", () => {
     await expect(
       typed.handle({
         readBody: UNREAD,
+        readPhotoForm: UNREAD,
         bodyType: undefined,
         connectingIp: undefined,
         ifNoneMatch: undefined,
@@ -460,6 +540,7 @@ describe("a row's answer", () => {
     await expect(
       row.handle({
         readBody: UNREAD,
+        readPhotoForm: UNREAD,
         bodyType: undefined,
         connectingIp: undefined,
         ifNoneMatch: undefined,
@@ -485,6 +566,7 @@ describe("a row's answer", () => {
     await expect(
       row.handle({
         readBody: UNREAD,
+        readPhotoForm: UNREAD,
         bodyType: undefined,
         connectingIp: undefined,
         ifNoneMatch: undefined,
@@ -497,6 +579,7 @@ describe("a row's answer", () => {
     await expect(
       row.handle({
         readBody: UNREAD,
+        readPhotoForm: UNREAD,
         bodyType: undefined,
         connectingIp: undefined,
         ifNoneMatch: undefined,
@@ -525,6 +608,7 @@ describe("a row's answer", () => {
     await expect(
       row.handle({
         readBody: UNREAD,
+        readPhotoForm: UNREAD,
         bodyType: undefined,
         connectingIp: undefined,
         ifNoneMatch: undefined,
@@ -599,6 +683,7 @@ describe("a row's answer", () => {
       answer: "refused",
       code: "RATE_LIMITED",
       retryAfterS: undefined,
+      limit: undefined,
     });
   });
 
@@ -730,6 +815,7 @@ describe("what a row's run may answer beside a body", () => {
   const input = {
     ...BARE,
     readBody: () => Promise.resolve(new TextEncoder().encode("{}")),
+    readPhotoForm: UNREAD,
     bodyType: "application/json",
     params: {},
     query: {},
@@ -765,6 +851,7 @@ describe("what a row's run may answer beside a body", () => {
       answer: "refused",
       code: "CONFLICT",
       retryAfterS: undefined,
+      limit: undefined,
     });
     const silent = openOperation({ ...spec, run });
     await expect(silent.handle(input)).rejects.toBe(refusal);

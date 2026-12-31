@@ -8,36 +8,37 @@ import type {
   apiCallSchema,
   callQueryShape,
 } from "../../lib/contracts/api-v1/call";
+import { CALL_VERDICT_THRESHOLD } from "../../lib/contracts/profile";
 import type { ApiSession } from "../../lib/contracts/api-v1/sessions";
 import { callTabNow } from "../call/ops";
 
 type WireCall = z.input<ReturnType<typeof apiCallSchema>>;
 type Tab = Awaited<ReturnType<typeof callTabNow>>;
 
-/**
-The Call tab, as the wire writes it.
-*/
 export function callOf(tab: Tab): WireCall {
-  const { header, pieces, paragraph } = tab.view;
+  const { header, pieces, paragraph, whyNot } = tab.view;
   const coverage = [...tab.coverage];
   if (tab.state === "count" && header.kind === "count") {
     const { title, remaining, noun } = header;
     const { state, hasVerdicts } = tab;
-    return { data: { state, title, remaining, noun, hasVerdicts, coverage } };
+    const threshold = CALL_VERDICT_THRESHOLD;
+    return {
+      data: { state, title, remaining, threshold, noun, hasVerdicts, coverage },
+    };
   }
   if (tab.state === "call" && header.kind === "call") {
     const { state, day, at, usual, effort, reading, runners } = tab;
-    const { title, body, verb } = header;
+    const { title, body, noForecast, verb } = header;
     return {
       data: {
         state,
         title,
         body,
-        noForecast: tab.facts.noForecast,
+        noForecast,
         verb,
         pieces: [...pieces],
         paragraph,
-        whyNots: [...tab.facts.whyNots],
+        whyNots: [...whyNot],
         day,
         at,
         usual,
@@ -57,9 +58,6 @@ export function callOf(tab: Tab): WireCall {
   throw new Error("the Call's header is not its state's");
 }
 
-/**
-`GET /v1/call`.
-*/
 export async function callAnswer({
   session,
   query,
@@ -69,5 +67,7 @@ export async function callAnswer({
     z.ZodObject<ReturnType<typeof callQueryShape>, z.core.$strict>
   >;
 }): Promise<WireCall> {
+  // The app's request carries no device zone, so a runner with no saved
+  // place reads the hour on their latest run's clock, as before (#2283).
   return callOf(await callTabNow(session.userId, query));
 }

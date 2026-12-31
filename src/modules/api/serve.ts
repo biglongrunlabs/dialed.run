@@ -15,7 +15,8 @@
  * and is a 304 for a caller that already holds it (`./etag`): only after
  * the gate, so a refused token is never told its copy is current. A
  * personal token sent to a `session` row is refused by its shape before
- * the session gate is asked, with the answer an unknown session gets.
+ * the session gate is asked, with the answer an unknown session gets. A
+ * session the gate lets through is asked of a limiter of its own.
  *
  * A weather read that fails on a row that names `UPSTREAM_UNAVAILABLE`
  * is a 503, and its cause is reported the way every throw is; on any
@@ -38,7 +39,7 @@ import type {
 } from "../../lib/contracts/api-v1/sessions";
 import { runInD1Scope } from "../../lib/sql/d1-session";
 import type { HolderAnswer, TokenHolder } from "../auth/api-tokens";
-import { apiRequestBody } from "../ops/edge";
+import { apiPhotoBody, apiRequestBody } from "../ops/edge";
 import type { KeepAlive } from "../ops/sentry";
 import { conditional } from "./etag";
 import { matchOperation, rawQueryOf } from "./match";
@@ -66,6 +67,10 @@ export interface ApiDeps {
   */
   readonly withinLimit: (tokenId: string) => Promise<boolean>;
   /**
+  Whether the limiter lets this session make one more request.
+  */
+  readonly withinSessionLimit: (sessionId: string) => Promise<boolean>;
+  /**
   Writes the holder's `last_used_at` when it is due.
   */
   readonly touch: (holder: TokenHolder) => Promise<void>;
@@ -84,24 +89,28 @@ export interface ApiDeps {
 }
 
 /**
-`Retry-After` on a token's 429: the limiter's window is a minute.
+`Retry-After` on a token's or a session's 429: each limiter's window is a minute.
 */
 const RETRY_AFTER_S = 60;
 
 /**
  * A 429, with when to try again: every one says so (D-252). A refusal
- * that did not say waits the token limiter's minute.
+ * that did not say waits the limiters' minute.
  */
-function limited(retryAfterS = RETRY_AFTER_S): Response {
-  return problemResponse("RATE_LIMITED", {
+function limited(
+  code: "DAILY_LIMIT" | "RATE_LIMITED" = "RATE_LIMITED",
+  retryAfterS = RETRY_AFTER_S,
+  limit?: number,
+): Response {
+  return problemResponse(code, {
+    limit,
     headers: { "retry-after": String(retryAfterS) },
   });
 }
 
 /**
- * Round 70 #10's sentence for the first parameter that failed. A path's
- * first member is a parameter the row's schema declares: an unknown one
- * fails with an empty path, so no word a caller made up is ever echoed.
+ * The 400's sentence, naming the first member that failed. An unknown
+ * member fails with an empty path, so no word a caller made up is echoed.
  */
 function detailOf(issues: QueryIssues): string | undefined {
   const named = issues.find(({ path }) => path.length > 0)?.path[0];
@@ -125,10 +134,12 @@ function responseOf(result: OperationResult): Response {
     }
     case "refused": {
       // Sign-in's refusals refused no bearer, so its 401's challenge is a
-      // bare one. Only a 401 carries a challenge: the 403 none.
-      return result.code === "RATE_LIMITED"
-        ? limited(result.retryAfterS)
-        : problemResponse(result.code, { hasCredentials: false });
+      // bare one; `AUTH_REQUIRED` refused the session that came. Only a
+      // 401 carries a challenge: the 403 none.
+      const { code, retryAfterS, limit } = result;
+      return code === "RATE_LIMITED" || code === "DAILY_LIMIT"
+        ? limited(code, retryAfterS, limit)
+        : problemResponse(code, { hasCredentials: code === "AUTH_REQUIRED" });
     }
     case "invalid": {
       return problemResponse("INVALID_REQUEST", {
@@ -246,7 +257,10 @@ async function answered(
       }
       const { session } = gate;
       context.userId = session.userId;
-      return responseOf(await operation.handle({ ...input, session }));
+      return !operation.isLimited ||
+        (await deps.withinSessionLimit(session.sessionId))
+        ? responseOf(await operation.handle({ ...input, session }))
+        : limited();
     }
   }
 }
@@ -276,6 +290,7 @@ export async function serveApi(
           params,
           query: rawQueryOf(url.searchParams),
           readBody: () => apiRequestBody(request),
+          readPhotoForm: () => apiPhotoBody(request),
           bodyType: request.headers.get("content-type") ?? undefined,
           connectingIp: request.headers.get("cf-connecting-ip") ?? undefined,
           ifNoneMatch: request.headers.get("if-none-match") ?? undefined,

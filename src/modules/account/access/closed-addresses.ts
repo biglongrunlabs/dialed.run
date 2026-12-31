@@ -1,10 +1,11 @@
 /**
- * Closed addresses (SA-L09; owner, 2026-11-15): when the account purge
- * deletes an account an operator closed, each of its email addresses is
- * kept as a keyed fingerprint for `CLOSED_ADDRESS_KEPT_S`, and sign-up
- * refuses an address that matches. GDPR Art. 17(3) and the abuse-prevention
- * interest allow keeping that much, and nothing more: no name, no handle,
- * no content, and a fingerprint that cannot be checked without the secret.
+ * Closed addresses (SA-L09): when the account purge deletes an account an
+ * operator closed, each email address it had proved is kept as a keyed
+ * fingerprint for `CLOSED_ADDRESS_KEPT_S`, and sign-up refuses an address
+ * that matches. An account closed for age keeps none. GDPR Art. 17(3) and
+ * the abuse-prevention interest allow keeping that much, and nothing more:
+ * no name, no handle, no content, and a fingerprint that cannot be checked
+ * without the secret.
  *
  * HMAC-SHA256 under `CLOSED_ADDRESS_SECRET`, over a purpose label and the
  * address trimmed and lower-cased, so `Ada@Example.com ` and
@@ -26,9 +27,6 @@ export const CLOSED_ADDRESS_KEPT_S = 3 * 365 * 24 * 60 * 60;
 
 const PURPOSE = "dialed.run closed address v1";
 
-/**
- * The fingerprint of one address under `secret`, as lowercase hex.
- */
 export async function closedAddressHash(
   secret: string,
   email: string,

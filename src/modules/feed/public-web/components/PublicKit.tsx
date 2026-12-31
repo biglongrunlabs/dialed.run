@@ -20,17 +20,15 @@ import {
 } from "./PublicFrame";
 
 /**
- * The open web's kit (round 41 #86c) and its not-public twin (#86f):
- * `/kit/<id>`, for anyone, signed in or not, in the frame every public page
- * wears (`PublicFrame`). No Useful, follow or comment, signed in or not.
+ * The open web's kit, `/kit/<id>`, in the frame every public page wears
+ * (`PublicFrame`, which also has its not-public twin). No Useful, follow or
+ * comment, signed in or not.
  */
 
 /**
- * `/kit/<id>` for a public kit (round 41 #86c). Order: who and which day,
- * the photo when it has one, conditions and verdict, the four stats, the
- * caption, the kit, the credit, the pitch, the foot. The photos are D's
- * pager, served from the public bucket (D-153, design 163 step 8), with
- * no delete: nobody owns anything on the open web's page.
+ * `/kit/<id>` for a public kit. The photos are D's pager, served from the
+ * public bucket (D-153), with no delete: nobody owns anything on the open
+ * web's page.
  *
  * `origin` is where the page lives, for the link Report this kit hands
  * `/takedown`: the route's, so the server's page and the browser's agree.
@@ -104,7 +102,7 @@ function Conditions({ kit }: Readonly<{ kit: PublicKit }>) {
       </div>
       {conditions === undefined ? undefined : (
         <Mono step="xs" className="text-muted">
-          {/* The dot drawn, a comma said (owner, 2026-12-10, #1639). */}
+          {/* The dot drawn, a comma said. */}
           <Dotted parts={["Feels like", "Sky"]} />
         </Mono>
       )}
@@ -112,11 +110,6 @@ function Conditions({ kit }: Readonly<{ kit: PublicKit }>) {
   );
 }
 
-/**
- * The four stats as round 41 draws them: the number in MONO.lg, its word
- * under it in MONO.xs. Moving time is named for what it is: "moving" when
- * the file measured it, "time" when the run's own clock is all there is.
- */
 /**
  * A track per stat: distance and time always, pace and gain when known.
  */
@@ -140,10 +133,7 @@ function Stats({ kit }: Readonly<{ kit: PublicKit }>) {
       : [{ value: kit.gain.value, unit: `${kit.gain.unit} gain` }]),
   ];
   return (
-    // R55·219, R41: ruled above and below, the label tight under its
-    // number, and as many tracks as there are stats, so three fill the
-    // row. The board's 15px number is not on the mono ramp; MONO.md is
-    // the nearest step.
+    // As many tracks as there are stats, so three fill the row.
     <dl
       data-part="stats"
       className={`m-0 grid gap-2 border-y border-hairline py-3 ${statTracks(stats.length)}`}
@@ -170,7 +160,8 @@ function Stats({ kit }: Readonly<{ kit: PublicKit }>) {
 
 /**
  * A stat as drawn, and its halves as a screen reader should say them
- * where the drawn form misreads — the time and the pace.
+ * where the drawn form misreads — the distance's unit, the time and the
+ * pace.
  */
 interface StatWords {
   readonly value: string;
@@ -178,9 +169,6 @@ interface StatWords {
   readonly said?: { readonly value?: string; readonly unit?: string };
 }
 
-/**
-The drawn words, or `Spoken` when they are said some other way.
-*/
 function Said({
   shown,
   said,
@@ -203,8 +191,7 @@ function Pieces({ pieces }: Readonly<{ pieces: readonly PublicPiece[] }>) {
       title="The kit"
       level={2}
       pieces={pieces}
-      // R55·219, R41: ruled top and bottom (PieceSection), names in 600:
-      // the name's own, so the type word keeps MONO.xs's (FEED-05).
+      // The 600 is the name's own, so the type word keeps MONO.xs's weight.
       itemClassName="flex min-h-target items-center justify-between gap-3 border-b border-hairline py-2 text-body"
       row={(piece) => (
         <>

@@ -1,23 +1,14 @@
 /**
- * The IANA zone a place is in (design 142), for the profile's cached zone.
+ * The IANA zone a place is in (design 142), for the profile's cached zone:
+ * the provider's reading for this moment, read for its zone.
  *
- * **Not a second way to call Visual Crossing.** It is the provider's
- * reading for this moment, read for its zone: the same adapter, under the
- * same `AbortSignal.timeout`, through the same zod parse and `isTimeZone`
- * check. The zone is the one at the Timeline response's root (R-96), which
- * a one-record `include=current` read already carries.
+ * **Never written to the observation cache** (D-156). The hour is in
+ * progress, so the reading can still be partly forecast, and that cache is
+ * shared and never refreshed: it would stand as that hour's weather for
+ * good. The cost is one request per lookup, counted against `spend`.
  *
- * **Uncached, and deliberately** (D-156). The hour being looked up is in
- * progress, so the provider can still be blending its reading from a
- * forecast. The observation cache is shared by every run in the cell that
- * hour and never refreshed, which is why `attach.ts` asks for an hour only
- * once it has settled. Writing this reading there would make it that
- * hour's weather for good. The cost is one request per lookup, counted
- * against `spend` first like any other (`./budget`).
- *
- * Throws what the provider throws: an unavailable provider is the caller's
- * to degrade from. `undefined` when the provider answered without a zone
- * `Intl` accepts.
+ * Throws what `spend` and the provider throw, for the caller to degrade
+ * from. `undefined` when the answer names no zone `Intl` accepts.
  */
 import { runnerWeatherBudget } from "./budget";
 import type { SpendWeatherCall } from "./budget";
@@ -38,8 +29,8 @@ export async function timeZoneAt(
 }
 
 /**
- * A runner's zone lookup, as their place save asks it, counted against
- * their day's budget when it reaches the provider (SA-M13).
+ * A runner's zone lookup, for their place save and for the hourly fill of
+ * missing zones, counted against their day's budget (SA-M13).
  */
 export function timeZoneAtFor(
   userId: string,

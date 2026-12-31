@@ -11,7 +11,8 @@
  * - proxy calls for one product, one a day, counted before the shared
  *   count below, so a product's later tries that day go direct only and
  *   spend nothing shared (owner, 2026-11-21). A product whose call the
- *   shared count refuses is given its count back;
+ *   shared count refuses, or the proxy had no room for (#1431), is given
+ *   its count back;
  * - proxy calls across everyone, 150 a day, counted before each one. Over
  *   either, a refused page is a failed fetch, as it is with no proxy key;
  * - model calls across everyone, 200 an hour, counted before each one the
@@ -26,7 +27,7 @@
 import type { drizzle } from "drizzle-orm/d1";
 
 import {
-  GLOBAL_SUBJECT,
+  globalSubject,
   type RateLimitKind,
 } from "../../lib/contracts/rate-limits";
 import { nowSeconds } from "../../lib/now";
@@ -37,6 +38,7 @@ import {
   type ReceiptFor,
   type SendClaim,
 } from "../ops/limits";
+import { CountFailedError } from "./bounds";
 import type { CountedExtractionModel, ModelTurn } from "./model/counted";
 
 type Db = ReturnType<typeof drizzle>;
@@ -78,7 +80,7 @@ function claimGlobal<K extends RateLimitKind>(
 ) {
   return claimWithin(
     db,
-    { kind, subject: GLOBAL_SUBJECT, limit, windowS },
+    { kind, subject: globalSubject(), limit, windowS },
     now,
   );
 }
@@ -159,7 +161,9 @@ export async function canSpendProductProxyCall(
 
 /**
  * The product's proxy count, forgotten: one statement, for a call the
- * shared count refused, so the product has not had its call.
+ * shared count refused, or one the proxy had no room for
+ * (`ProxyBusyError`), so the product has not had its call. The shared
+ * count keeps the second kind: it bounds how often a busy proxy is asked.
  */
 export function forgetProductProxyCall(db: Db, productId: string) {
   return forgetRateLimit(db, "proxy-product", productId);
@@ -200,14 +204,38 @@ export async function claimModelTurn(
  * first, so a product that has had its call spends nothing shared, then
  * the day's count across everyone, whose receipt the call spends. When
  * the day's count refuses, the product's count is forgotten, so the
- * product has its call still when the day's count has room again.
+ * product has its call still when the day's count has room again. It is
+ * forgotten when the day's count fails too, so the queue's retry has it.
+ *
+ * Throws a `CountFailedError` when the database fails: that is no verdict
+ * on the page, and the queue retries the job (#1883).
  */
 export async function claimProxyFor(
   db: Db,
   productId: string,
 ): Promise<ReceiptFor<"proxy-call"> | undefined> {
-  if (!(await canSpendProductProxyCall(db, productId))) return undefined;
-  const receipt = await claimProxyCall(db);
-  if (receipt === undefined) await forgetProductProxyCall(db, productId);
+  try {
+    return (await canSpendProductProxyCall(db, productId))
+      ? await claimSharedProxyCall(db, productId)
+      : undefined;
+  } catch (error) {
+    throw new CountFailedError(error);
+  }
+}
+
+/**
+One of the day's proxy calls for a product just counted, whose own count is
+forgotten when there is none to have.
+*/
+async function claimSharedProxyCall(
+  db: Db,
+  productId: string,
+): Promise<ReceiptFor<"proxy-call"> | undefined> {
+  let receipt: ReceiptFor<"proxy-call"> | undefined;
+  try {
+    receipt = await claimProxyCall(db);
+  } finally {
+    if (receipt === undefined) await forgetProductProxyCall(db, productId);
+  }
   return receipt;
 }

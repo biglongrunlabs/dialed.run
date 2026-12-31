@@ -5,14 +5,10 @@ import type { B2Piece } from "../../evidence";
 import { DrawnLine } from "./DrawnLine";
 
 /**
- * The kit, one ruled row a piece (Round 62, "B2 probable"): the runner's
- * own name for the piece, and under it the piece's one counted line in
- * MONO.xs, never beside it (364.1). A list, so a screen reader says how
- * many pieces the kit has.
- *
- * A piece the lookup has no name for draws its line alone: the screen
- * writes no name of its own (design 302, Q11). With no piece there is no
- * list, since an empty one would be announced.
+ * The kit, one row a piece, as a list so a screen reader says how many pieces
+ * it has. A piece the lookup has no name for draws its line alone: the screen
+ * writes no name of its own. With no piece there is no list, since an empty one
+ * would be announced.
  */
 export function KitPieces({
   pieces,
@@ -43,10 +39,8 @@ function PieceName({
 }
 
 /**
- * B2's hi-viz field: the app telling the runner something, in one or two
- * of the engine's sentences. With no sentence the field is absent, not
- * empty (Round 62, 364.2). The paragraph holds no measure, so it is said
- * as it is drawn. Square, as a statement is; its text is accent ink, which
+ * B2's hi-viz field. With no sentence it is absent, not empty. The paragraph
+ * holds no measure, so it needs no said form. Its text is accent ink, which
  * stays ink on a dark page.
  */
 export function KitParagraph({

@@ -12,27 +12,83 @@
 import { z } from "zod";
 
 /**
-The two widths every state is shot at: the phone and the desk.
-*/
+ * The widths a state is shot at. `between` and `tablet` sit in the two
+ * ranges the phone and the desk leave out: below the `wide` breakpoint
+ * (720) and below `desk` (1040).
+ */
 export const SHOT_SIZES = {
   phone: { width: 390, height: 844 },
+  between: { width: 600, height: 900 },
+  tablet: { width: 900, height: 1100 },
   desk: { width: 1280, height: 800 },
 } as const;
 
 export type ShotSize = keyof typeof SHOT_SIZES;
 
-/**
-Shots per state, in the order they are taken.
-*/
-export const SHOT_ORDER: readonly {
+export interface Shot {
   scheme: "light" | "dark";
   size: ShotSize;
-}[] = [
+}
+
+/**
+ * Shots per state. The tablet is for layout, so it is light only: dark
+ * changes no layout, and both schemes are shot at the phone and the desk.
+ */
+export const SHOT_ORDER: readonly Shot[] = [
   { scheme: "light", size: "phone" },
   { scheme: "light", size: "desk" },
   { scheme: "dark", size: "phone" },
   { scheme: "dark", size: "desk" },
+  { scheme: "light", size: "tablet" },
 ];
+
+/**
+ * The size whose range a viewport width is in, so a page at 414 is a phone
+ * and one at 1440 a desk.
+ */
+export function sizeAt(width: number): ShotSize {
+  if (width >= 1040) return "desk";
+  if (width >= 720) return "tablet";
+  return width > 480 ? "between" : "phone";
+}
+
+/**
+ * The shots a state gets, from the width the test reached it at.
+ *
+ * Crossing a breakpoint can remount what is on screen: the Desk swaps its
+ * pane for a drawer, and a form loses what was typed in it. So the size the
+ * state was reached at is shot first, while the state is as the test left
+ * it. With `isOwnWidth` (the audit's own specs, which run once per width)
+ * no other size is shot at all.
+ *
+ * Onboarding's steps are one column that grows, so they are also shot
+ * between the phone and `wide`. No breakpoint lies between those two, so a
+ * page reached at one is unchanged at the other.
+ */
+export function shotsFor(
+  route: string,
+  width: number,
+  isOwnWidth: boolean,
+): readonly Shot[] {
+  const own = sizeAt(width);
+  const all: readonly Shot[] = route.startsWith("/onboarding/")
+    ? [...SHOT_ORDER, { scheme: "light", size: "between" }]
+    : SHOT_ORDER;
+  const first = all.filter((shot) => shot.size === own);
+  const others = all.filter((shot) => shot.size !== own);
+  if (!isOwnWidth) return [...first, ...others];
+  return own === "phone"
+    ? [...first, ...others.filter((shot) => shot.size === "between")]
+    : first;
+}
+
+/**
+ * The route as a capture at its own width files it, so each width keeps its
+ * own states, numbers and cap: `/closet @phone`.
+ */
+export function laneOf(route: string, width: number): string {
+  return `${route} @${sizeAt(width)}`;
+}
 
 /**
 A route with more distinct states than this stops being shot.
@@ -40,7 +96,7 @@ A route with more distinct states than this stops being shot.
 export const CAP_PER_ROUTE = 16;
 
 /**
-The tallest shot, in px, unless `AUDIT_MAX_HEIGHT` says otherwise.
+The tallest single shot, in px, unless `AUDIT_MAX_HEIGHT` says otherwise.
 */
 const DEFAULT_MAX_HEIGHT = 9000;
 
@@ -156,13 +212,12 @@ export function withForcedKey(href: string, what: string): string {
 }
 
 /**
-A shot's file name: the state's number on its route, the size, the scheme.
+A shot's file name: the state's number on its route, the size, the scheme,
+and which part of a page too tall for one shot (`-p2` on).
 */
-export function shotName(
-  number: number,
-  shot: { scheme: "light" | "dark"; size: ShotSize },
-): string {
-  return `${String(number).padStart(2, "0")}-${shot.size}-${shot.scheme}.png`;
+export function shotName(number: number, shot: Shot, part = 1): string {
+  const suffix = part === 1 ? "" : `-p${String(part)}`;
+  return `${String(number).padStart(2, "0")}-${shot.size}-${shot.scheme}${suffix}.png`;
 }
 
 /**
@@ -179,6 +234,36 @@ export function shotHeight(
 }
 
 /**
+Parts a page is shot in at most: a list with no end stops being shot.
+*/
+export const MAX_PARTS = 8;
+
+/**
+ * The bands of a page to shoot, top to bottom, none taller than `max`: one
+ * for most pages, several for a long one (the privacy policy runs past
+ * 30,000px on a phone). Each band ends at the last of `headings` (their
+ * tops, in px from the page's) it has room for, so a section is not cut in
+ * two unless it is taller than a band.
+ */
+export function shotParts(
+  documentHeight: number,
+  max: number,
+  headings: readonly number[],
+): readonly { y: number; height: number }[] {
+  const parts: { y: number; height: number }[] = [];
+  let y = 0;
+  while (documentHeight - y > max && parts.length < MAX_PARTS - 1) {
+    const from = y;
+    const inReach = headings.filter((top) => top > from && top <= from + max);
+    const end = inReach.length === 0 ? from + max : Math.max(...inReach);
+    parts.push({ y, height: end - y });
+    y = end;
+  }
+  parts.push({ y, height: Math.min(max, documentHeight - y) });
+  return parts;
+}
+
+/**
 `AUDIT_MAX_HEIGHT` as a positive whole number of px, or the default.
 */
 export function maxHeightFrom(value: string | undefined): number {
@@ -189,7 +274,7 @@ export function maxHeightFrom(value: string | undefined): number {
 /**
 One line of `index.jsonl`: a state that was shot, and where.
 */
-export const indexRowSchema = z.object({
+const indexRowSchema = z.object({
   key: z.string().min(1),
   route: z.string(),
   url: z.string(),

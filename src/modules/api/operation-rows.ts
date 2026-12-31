@@ -34,6 +34,7 @@ import {
   bandVerdictsSchema,
   closetPieceWearSchema,
   kitIdSchema,
+  kitPiecesBodySchema,
   kitSchemas,
   kitSignalsSchema,
   newKitBodySchema,
@@ -42,13 +43,23 @@ import {
   verdictBodySchema,
 } from "../../lib/contracts/api-v1/kits";
 import {
+  kitPhotoFormSchema,
+  piecePhotoFormSchema,
+} from "../../lib/contracts/api-v1/photos";
+import {
   feedPlaceSchema,
   feedQueryShape,
   placeQueryShape,
   wornNowSchema,
 } from "../../lib/contracts/api-v1/feed";
+import {
+  healthRunBodySchema,
+  oneRunSchema,
+  savedHealthRunSchema,
+} from "../../lib/contracts/api-v1/run";
 import { apiMetaSchema } from "../../lib/contracts/api-v1/meta";
 import {
+  addedPiecePhotoSchema,
   addedPieceSchema,
   closetPieceBandsSchema,
   closetQueryShape,
@@ -72,6 +83,7 @@ import {
   runsPageSchemas,
   runsQueryShape,
 } from "../../lib/contracts/api-v1/runs";
+import { allowedPhotoTypes } from "../../lib/photo-constraints";
 import { apiAuth, endApiSessionOf } from "../auth/api-sessions";
 import {
   accountAnswer,
@@ -85,6 +97,7 @@ import {
   addKit,
   bandRuns,
   bandVerdicts,
+  changeKitPieces,
   closetPieceWear,
   kitOptions,
   kitPhoto,
@@ -105,9 +118,16 @@ import {
   closetPieceBands,
   closetPieces,
 } from "./closet";
+import {
+  addKitPhoto,
+  removeKitPhoto,
+  removePiecePhoto,
+  setPiecePhoto,
+} from "./photos";
 import { onePiece, piecesPage } from "./pieces";
+import { addHealthRun, oneRun } from "./run";
 import { pieceRunsPage, runDeps, runsPage } from "./runs";
-import { sessionView, signOut } from "./session-view";
+import { sessionView, signOut, signOutEverywhere } from "./session-view";
 import {
   noInput,
   NOT_FOUND,
@@ -212,16 +232,32 @@ export function operationRows(
       run: ({ body, connectingIp }) =>
         forwardSignIn(apiAuth(), body, connectingIp, endApiSessionOf),
     }),
-    // Any session a purge has not reached may end, as on the web.
+    // Any session a purge has not reached may end, as on the web, and one
+    // past its limit too (design 420).
     sessionOperation({
       id: "sign-out",
       method: "POST",
       repeats: "creates-nothing",
       path: "/v1/auth/sign-out",
       gate: "requireUserIdWhileLeaving",
+      skipsLimit: true,
       ...noInput(),
       response: apiSignedOutSchema(),
       run: signOut,
+    }),
+    // Its gate is sign-out's: a runner who is leaving, or behind on the
+    // terms, may still end their sessions (design 403).
+    sessionOperation({
+      id: "signOutEverywhere",
+      method: "POST",
+      repeats: "creates-nothing",
+      path: "/v1/auth/sign-out-everywhere",
+      gate: "requireUserIdWhileLeaving",
+      skipsLimit: true,
+      ...noInput(),
+      problems: ["AUTH_REQUIRED"],
+      response: apiSignedOutSchema(),
+      run: signOutEverywhere,
     }),
     // A runner behind on the terms is told who they are; the next row
     // that needs the terms says so.
@@ -394,6 +430,19 @@ export function operationRows(
       run: async (input) => (await oneKit(input)) ?? NOT_FOUND,
     }),
     sessionOperation({
+      id: "changeKitPieces",
+      method: "PUT",
+      path: "/v1/kits/:kitId/pieces",
+      gate: "requireUserId",
+      repeats: "natural-key",
+      body: kitPiecesBodySchema(),
+      params: z.strictObject({ kitId: apiIdSchema() }),
+      query: z.strictObject({}),
+      problems: ["NOT_FOUND", "CONFLICT"],
+      response: kitIdSchema(),
+      run: async (input) => (await changeKitPieces(input)) ?? NOT_FOUND,
+    }),
+    sessionOperation({
       id: "submitVerdict",
       method: "POST",
       path: "/v1/kits/:kitId/verdict",
@@ -441,7 +490,6 @@ export function operationRows(
       response: apiAccountTotalsSchema(),
       run: accountTotals,
     }),
-    // The feed (design 383 §D).
     sessionOperation({
       id: "feed",
       path: "/v1/feed",
@@ -477,6 +525,100 @@ export function operationRows(
       problems: ["NOT_FOUND"],
       response: photoBytesSchema("image/jpeg"),
       run: async (input) => (await kitPhoto(input)) ?? NOT_FOUND,
+    }),
+    // One run, and a run from Apple Health (design 379).
+    sessionOperation({
+      id: "run",
+      path: "/v1/runs/:runId",
+      ...signedInRead({ runId: apiIdSchema() }, {}),
+      problems: ["NOT_FOUND"],
+      response: oneRunSchema(),
+      run: async (input) => (await oneRun(input)) ?? NOT_FOUND,
+    }),
+    sessionOperation({
+      id: "healthRun",
+      method: "POST",
+      path: "/v1/runs/health",
+      gate: "requireUserId",
+      repeats: "header-key",
+      ...noInput(),
+      body: healthRunBodySchema(),
+      response: savedHealthRunSchema(),
+      problems: ["CONFLICT", "DAILY_LIMIT"],
+      run: addHealthRun,
+    }),
+    // A piece's photo and a kit's (design 393), through the web's pipeline.
+    sessionOperation({
+      id: "setPiecePhoto",
+      method: "POST",
+      path: "/v1/closet/pieces/:pieceId/photo",
+      gate: "requireUserId",
+      repeats: "header-key",
+      params: z.strictObject({ pieceId: apiIdSchema() }),
+      query: z.strictObject({}),
+      files: allowedPhotoTypes,
+      body: piecePhotoFormSchema(),
+      response: addedPiecePhotoSchema(),
+      problems: [
+        "NOT_FOUND",
+        "CONFLICT",
+        "PHOTOS_BEING_CHECKED",
+        "PAYLOAD_TOO_LARGE",
+        "PHOTO_TYPE_UNSUPPORTED",
+        "PHOTO_UNREADABLE",
+        "RATE_LIMITED",
+      ],
+      run: async (input) => (await setPiecePhoto(input)) ?? NOT_FOUND,
+    }),
+    sessionOperation({
+      id: "removePiecePhoto",
+      method: "DELETE",
+      repeats: "creates-nothing",
+      path: "/v1/closet/pieces/:pieceId/photo",
+      gate: "requireUserId",
+      params: z.strictObject({ pieceId: apiIdSchema() }),
+      query: z.strictObject({ v: apiIdSchema() }),
+      response: addedPieceSchema(),
+      problems: ["NOT_FOUND", "CONFLICT"],
+      run: async (input) => (await removePiecePhoto(input)) ?? NOT_FOUND,
+    }),
+    sessionOperation({
+      id: "addKitPhoto",
+      method: "POST",
+      path: "/v1/kits/:kitId/photos",
+      gate: "requireUserId",
+      repeats: "header-key",
+      params: z.strictObject({ kitId: apiIdSchema() }),
+      query: z.strictObject({}),
+      files: allowedPhotoTypes,
+      body: kitPhotoFormSchema(),
+      response: kitIdSchema(),
+      problems: [
+        "NOT_FOUND",
+        "CONFLICT",
+        "PHOTOS_BEING_CHECKED",
+        "KIT_PHOTOS_FULL",
+        "PAYLOAD_TOO_LARGE",
+        "PHOTO_TYPE_UNSUPPORTED",
+        "PHOTO_UNREADABLE",
+        "RATE_LIMITED",
+      ],
+      run: async (input) => (await addKitPhoto(input)) ?? NOT_FOUND,
+    }),
+    sessionOperation({
+      id: "removeKitPhoto",
+      method: "DELETE",
+      repeats: "creates-nothing",
+      path: "/v1/kits/:kitId/photos/:photoId",
+      gate: "requireUserId",
+      params: z.strictObject({
+        kitId: apiIdSchema(),
+        photoId: apiIdSchema(),
+      }),
+      query: z.strictObject({}),
+      response: kitIdSchema(),
+      problems: ["NOT_FOUND", "CONFLICT"],
+      run: async (input) => (await removeKitPhoto(input)) ?? NOT_FOUND,
     }),
   ];
 }

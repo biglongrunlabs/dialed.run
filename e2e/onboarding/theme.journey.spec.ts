@@ -89,10 +89,10 @@ test("pin the dark theme, keep it across pages, follow the phone again", async (
     .getByRole("radio", { name: "Dark" })
     .check();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-  await page.getByRole("button", { name: "Sign out on this device" }).click();
+  await page.getByRole("button", { name: "Log out on this device" }).click();
   await expect(page).toHaveURL(/\/$/u);
   await hydrated(page);
-  await scene(page, "Signed out, the page follows the phone again");
+  await scene(page, "Logged out, the page follows the phone again");
   await expect(page.locator("html")).not.toHaveAttribute("data-theme");
   expect(await cached(page)).toBeNull();
   await expect(page.locator("body")).toHaveCSS("background-color", PAPER);

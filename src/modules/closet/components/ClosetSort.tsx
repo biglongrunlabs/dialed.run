@@ -9,10 +9,6 @@ import { HiddenSearch } from "./HiddenSearch";
 /**
  * Each order's words. The empty value is the grid's own order, and the
  * search holds no `sort` for it.
- *
- * Design 408 (#1650, round 70, as design 342 guessed): the boards draw
- * `SORT: MOST DIALED ▾` and nothing else in the list. The other choice is
- * the order the grid already has, named for what it follows.
  */
 const SORT_WORDS = {
   "": "Group",
@@ -24,10 +20,8 @@ function sortOf(value: string): ClosetSort | undefined {
 }
 
 /**
- * Board C's `SORT: MOST DIALED ▾` (R-185), over the grid at the nudge's
- * right. A GET form, so it works before hydration: Apply sends it, with
- * the rest of the search riding along. Hydrated, choosing is enough, and
- * Apply goes, as WORKS AT's does.
+ * Board C's SORT. A GET form, so it works before hydration: Apply sends it
+ * with the rest of the search. Hydrated, choosing is enough.
  */
 export function ClosetSortControl({
   search,

@@ -29,16 +29,15 @@ import { shownOnceFacts, tokenDay } from "./token-words";
 export const COPIED_HOLD_MS = 2000;
 
 /**
- * What the shown-once sheet says (Round 30 #6d, Round 70 #411.6; owner,
- * 2026-12-06), and what it announces: the copy's two outcomes, in the
- * placeholder words of design 346.
- */
+The sheet's words, and what it announces after a copy (placeholders, design 346).
+*/
 export const SHOWN_ONCE_WORDS = {
-  lead: "You won’t see this again. If you lose it, revoke it and make another.",
+  lead: "You won’t see this again. If you lose it, revoke it and create another.",
   replayed:
-    "This token was made, but we can’t show it again. We only keep a fingerprint of it. If you didn’t copy it, revoke it and make another.",
+    "This token was created, but we can’t show it again. We only keep a fingerprint of it. If you didn’t copy it, revoke it and create another.",
   copied: "Token copied.",
-  notCopied: "Not copied. The token is selected: copy it yourself.",
+  notCopied:
+    "The token didn't copy. It's selected, so you can copy it yourself.",
 } as const;
 
 type CopyState = "rest" | "copied" | "refused";
@@ -47,18 +46,16 @@ interface ShownOnceProps {
   made: MadeToken;
   viewer: ViewerZone;
   /**
-  "Revoke and make another", for a replay: revokes it, then opens Create.
+  "Revoke and create another", for a replay: revokes it, then opens Create.
   */
   remake: (token: ApiTokenView) => Promise<void>;
   onDone: () => void;
 }
 
 /**
- * After Create: Round 30 #6d's "Copy your token" for a token just made,
- * or Round 70 #411.6's ALREADY MADE for a press the server had answered
- * before, whose value it no longer holds. Done is the only way out
- * (`isDoneOnly`): no scrim, no Escape, no ✕. Once it closes the value is
- * gone from the page, and the server never had more than its hash.
+ * After Create: the token just made, or, for a press the server had already
+ * answered, "Already created" without the value, since the server keeps only
+ * its hash. `isDoneOnly`: no scrim, Escape or ✕ closes it.
  */
 export function ShownOnceSheet(props: Readonly<ShownOnceProps>): JSX.Element {
   const { made, onDone } = props;
@@ -72,7 +69,7 @@ export function ShownOnceSheet(props: Readonly<ShownOnceProps>): JSX.Element {
       open
       isDoneOnly
       onClose={onDone}
-      kicker="Already made"
+      kicker="Already created"
       label={made.token.name}
     >
       <ReplayAnswer {...props} facts={facts} />
@@ -145,19 +142,12 @@ function TokenShown({
   );
 }
 
-/**
-What the status region says after a copy, and nothing at rest.
-*/
 const SAID_OF: Readonly<Record<CopyState, string>> = {
   rest: "",
   copied: SHOWN_ONCE_WORDS.copied,
   refused: SHOWN_ONCE_WORDS.notCopied,
 };
 
-/**
- * Copy's word: `[ Copied ]` for the hold after a copy, "Select it and
- * copy" after a refused one, and Copy otherwise.
- */
 function CopyWord({ state }: Readonly<{ state: CopyState }>): JSX.Element {
   if (state === "copied") return <Bracketed isBare>{" Copied "}</Bracketed>;
   return <>{state === "refused" ? "Select it and copy" : "Copy"}</>;
@@ -172,7 +162,9 @@ function useCopyState(): [CopyState, (state: CopyState) => void] {
   useEffect(() => {
     if (copy !== "copied") return;
     const timer = globalThis.setTimeout(() => {
-      setCopy("rest");
+      // Only from copied: React cancels this timer a moment after a refused
+      // copy's words are drawn, and it can fire in between.
+      setCopy((now) => (now === "copied" ? "rest" : now));
     }, COPIED_HOLD_MS);
     return () => {
       globalThis.clearTimeout(timer);
@@ -201,7 +193,7 @@ async function copied(
 
 /**
  * Round 70 #411.6: the press was answered before, and the value went with
- * that answer. Revoke and make another, or Done.
+ * that answer. Revoke and create another, or Done.
  */
 function ReplayAnswer({
   made,
@@ -237,7 +229,7 @@ function ReplayAnswer({
           className={`target ${INK_PILL}`}
         >
           <PendingLabel
-            label="Revoke and make another"
+            label="Revoke and create another"
             pendingLabel="Revoking"
             pending={action.pending}
           />

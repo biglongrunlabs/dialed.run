@@ -16,10 +16,9 @@ import { NotFoundError } from "../../../lib/errors";
 import type { PublicKit } from "./public-kit-shape";
 
 /**
- * One kit as the profile lists it: a tile, its conditions, its day and
- * distance, and its verdict. `photo` is the kit's first photo as the
- * public bucket serves it (D-153, design 163 step 8), the one `/k` shows
- * first; absent with none, when the tile is --tint.
+ * One kit as the profile lists it. `photo` is the kit's first photo as the
+ * public bucket serves it (D-153), the one `/kit/<id>` shows first; absent
+ * with none, when the tile is --tint.
  */
 export type PublicKitRow = Pick<
   PublicKit,
@@ -59,10 +58,13 @@ export interface PublicProfile {
 export const FIRST_KITS = 3;
 
 /**
-"Show {N} more", or nothing when the page already lists every kit.
+"Show {N} more", or nothing when the page already lists every kit, or is
+the one the link opens, which stops at a hundred.
 */
 export function moreKits(profile: PublicProfile): number {
-  return profile.kitCount - profile.kits.length;
+  return profile.kits.length > FIRST_KITS
+    ? 0
+    : profile.kitCount - profile.kits.length;
 }
 
 type HeadMeta = { name: string; content: string } | { title: string };
@@ -93,10 +95,6 @@ export function profileOrNotFound({
   return profile;
 }
 
-/**
- * What the page's server function answers: the profile, or none when it
- * is not public.
- */
 export interface PublicProfileAnswer {
   readonly profile: PublicProfile | undefined;
 }

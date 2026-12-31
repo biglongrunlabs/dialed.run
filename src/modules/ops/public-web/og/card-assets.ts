@@ -15,25 +15,58 @@
  * draws the box it drew before.
  *
  * `scripts/card-fonts.ts` makes the slices and SVGs, uploads them, and
- * writes `card-faces.ts`, the table that says which slice holds which
+ * writes `card-faces.json`, the table that says which slice holds which
  * characters; the keys below are the one place both read them from.
  */
 import type { SatoriOptions } from "@cf-wasm/og/workerd";
 import { z } from "zod";
 
 /**
- * A face cut into slices. Each slice holds the face's characters from its
- * first codepoint to its last, inclusive, and the slices are in order.
- * `locale` is the satori language a face is for, when it is for one: a
- * Han character is drawn by the face of the language satori saw it in.
+ * One slice of a face as the table holds it: its first codepoint, then
+ * the lengths of the runs of codepoints it holds and of the gaps between
+ * them, in turn, ending on a run. `[65, 3, 2, 1]` is A, B, C and F.
+ *
+ * What it holds, and not only its first and last (#1673): the Japanese
+ * face's first Han slice spans 1,375 codepoints and holds 1,000, and a
+ * later face draws some of the rest.
+ */
+export type SliceRow = readonly [first: number, ...lengths: number[]];
+
+/**
+ * A slice as the Worker reads it: the span its row covers, and the row's
+ * runs and gaps.
+ */
+export interface CardSlice {
+  readonly first: number;
+  readonly last: number;
+  readonly lengths: readonly number[];
+}
+
+export function cardSlice([first, ...lengths]: SliceRow): CardSlice {
+  let end = first;
+  for (const length of lengths) end += length;
+  return { first, last: end - 1, lengths };
+}
+
+/**
+ * A face cut into slices, in order. `locale` is the satori language a face
+ * is for, when it is for one: a Han character is drawn by the face of the
+ * language satori saw it in.
  */
 export interface CardFace {
   readonly name: string;
   readonly locale?: string | undefined;
-  readonly slices: readonly (readonly [first: number, last: number])[];
+  readonly slices: readonly CardSlice[];
 }
 
-const sliceSchema = z.tuple([z.number().int(), z.number().int()]);
+/**
+ * A row: a first codepoint, then runs and gaps in turn, ending on a run.
+ * So it is an even count, and never the first alone.
+ */
+const sliceSchema = z
+  .tuple([z.number().int()], z.number().int())
+  .refine(({ length }) => length % 2 === 0)
+  .transform((row) => cardSlice(row));
 
 const cardFacesSchema = z.array(
   z.object({
@@ -60,8 +93,11 @@ Where every fallback asset lives in `STATIC` (owner, 2026-11-22 and 2026-12-07).
 export const CARD_ASSET_PREFIX = "fonts/";
 
 /**
-The key of one slice of a face.
-*/
+ * The key of one slice of a face. A face's name in the table ends in a
+ * hash of how its slices were cut (`scripts/card-fonts.ts`), so a set that
+ * is cut again is put beside the old one, never over it: a rolled-back
+ * Worker still reads the slices its own table describes (#1674).
+ */
 export function sliceKey(face: string, index: number): string {
   return `${CARD_ASSET_PREFIX}${face}/${String(index)}.woff`;
 }
@@ -73,7 +109,8 @@ const VARIATION_SELECTOR = 0xfe_0f;
  * codepoint in lower-case hex of four digits or more, joined by `_`, with
  * the emoji variation selector dropped (`🏃‍♀️` is
  * `emoji_u1f3c3_200d_2640`, `#️⃣` is `emoji_u0023_20e3`, and a flag is
- * its two regional indicators, `🇺🇸` `emoji_u1f1fa_1f1f8`).
+ * its two regional indicators, `🇺🇸` `emoji_u1f1fa_1f1f8`). It carries no
+ * hash: a key is the same emoji in every set, whichever drew it.
  */
 export function emojiKey(grapheme: string): string {
   const name = Array.from(
@@ -87,14 +124,27 @@ export function emojiKey(grapheme: string): string {
 }
 
 /**
+ * Whether a slice holds a codepoint no later than its last: the runs and
+ * gaps are walked from its first, and a run is every other one.
+ */
+function isHeldBy({ first, lengths }: CardSlice, codepoint: number): boolean {
+  let end = first;
+  const within = lengths.findIndex((length) => {
+    end += length;
+    return codepoint < end;
+  });
+  return codepoint >= first && within % 2 === 0;
+}
+
+/**
  * The slice of a face that holds a codepoint, if any does. The slices are
- * in order and few, so a scan is enough.
+ * in order, so the first that ends at or after it is the only one that
+ * can.
  */
 function sliceHolding(face: CardFace, codepoint: number): number | undefined {
-  const index = face.slices.findIndex(
-    ([first, last]) => codepoint >= first && codepoint <= last,
-  );
-  return index === -1 ? undefined : index;
+  const index = face.slices.findIndex(({ last }) => codepoint <= last);
+  const slice = face.slices[index];
+  return slice !== undefined && isHeldBy(slice, codepoint) ? index : undefined;
 }
 
 /**

@@ -30,21 +30,28 @@ import {
 } from "../../modules/auth/client";
 import { signedInQuery } from "../../modules/auth/functions";
 import { useGoogleSignIn } from "../../modules/auth/components/google-button";
+import { requiresOnboardingQuery } from "../../modules/onboarding/functions";
 import { AccountClosed } from "../../modules/safety/runners/components/AccountClosed";
 import { Turnstile, useTurnstileToken } from "../../ui";
 
 /**
- * Au2 · create an account (round 26 renumbered it): the invite code while
- * invite-only is on (round 26 #20), then email and password. The handle is
- * O0's, the first onboarding step (round 26 #7). Turnstile sits directly
- * above the primary and covers Google too (round 27 #12).
+ * Create an account. The handle is O0's, the first onboarding step, so it
+ * is not asked for here. Turnstile covers Google too.
  */
 export const Route = createFileRoute("/auth/signup")({
   // `error`: a failed Google round trip comes back to sign-up, and says so
   // (Au6). `code`: an invite link's, via `/join`.
   validateSearch: parseSignInSearch,
   // A runner already signed in has no account to make (#1386).
-  beforeLoad: (context) => onIfSignedIn(signedInQuery, context),
+  beforeLoad: (context): Promise<void> =>
+    onIfSignedIn(
+      {
+        signedIn: signedInQuery,
+        requiresOnboarding: requiresOnboardingQuery,
+      },
+      context,
+      typeof document !== "undefined",
+    ),
   loader: async () => {
     const [{ siteKey }, { isFromBlockedRegion }] = await Promise.all([
       turnstileSiteKeyQuery(),

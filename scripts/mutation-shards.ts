@@ -2,7 +2,7 @@
  * The Mutation workflow's shard list (`.github/workflows/mutation.yml`,
  * the `scopes` job; design 259).
  *
- *   tsx scripts/mutation-shards.ts                      every shard (a push to main)
+ *   tsx scripts/mutation-shards.ts                      every shard (main's own run)
  *   tsx scripts/mutation-shards.ts <changes> <reports>  the shards a PR's own diff can affect
  *   tsx scripts/mutation-shards.ts --docs-only <changes> `true` when no shard runs
  *   tsx scripts/mutation-shards.ts --static-budget <report> <shard>
@@ -14,7 +14,7 @@
  * why each shard was kept. The decisions are in `mutation-shards/select.ts`.
  *
  * `--docs-only` is asked of the PR's own diff first: `true` when it
- * changes only docs that nothing reads (`mutation-shards/docs.ts`, design
+ * changes only docs that nothing imports (`mutation-shards/docs.ts`, design
  * 360), and the workflow then runs no shard.
  *
  * `--static-budget` is asked after a shard runs, of the report it wrote:
@@ -37,8 +37,7 @@ import {
 import staticBudget from "./mutation-shards/static-budget.json";
 import { readCoverage } from "./mutation-shards/coverage";
 import { isDocsOnly } from "./mutation-shards/docs";
-import { readGraph, readPathLiterals } from "./mutation-shards/graph";
-import { namedPaths } from "./mutation-shards/literals";
+import { readGraph } from "./mutation-shards/graph";
 import {
   keptShards,
   parseNameStatus,
@@ -84,8 +83,7 @@ if (changesFile === undefined) {
   }
   const graph = await readGraph();
   const changes = parseNameStatus(readFileSync(ownChanges, "utf8"));
-  const named = namedPaths(readPathLiterals(graph));
-  console.log(String(isDocsOnly(changes, graph, named)));
+  console.log(String(isDocsOnly(changes, graph)));
 } else if (reportsDirectory === undefined) {
   throw new Error("usage: tsx scripts/mutation-shards.ts <changes> <reports>");
 } else {
@@ -96,7 +94,6 @@ if (changesFile === undefined) {
     changes,
     graph,
     readCoverage(reportsDirectory, shards),
-    namedPaths(readPathLiterals(graph)),
   );
   if (selection.kind === "all") {
     console.error(`Every shard: ${selection.reason}.`);

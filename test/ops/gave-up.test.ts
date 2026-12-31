@@ -142,7 +142,7 @@ async function failedImport(userId: string) {
     userId,
     r2Key,
     status: "failed",
-    failureReason: "We couldn't process this import after several tries.",
+    failureReason: "We couldn't finish this import after several tries.",
     createdAt: nowSeconds(),
   });
   return { id, r2Key };
@@ -869,13 +869,14 @@ describe("retryGaveUp with the Worker's own deps", () => {
   it("hands the stored page to enrichment's own extraction, model and all", async () => {
     // The test pool's model key is a placeholder, so the model refuses:
     // which proves the stored page reached enrichment's real deps, and
-    // that a failed re-run keeps the row for another press.
+    // that a failed re-run keeps the row for another press. The page has no
+    // name: one that names another product is set aside first (#2289).
     vi.spyOn(globalThis, "fetch").mockResolvedValue(
       new Response("{}", { status: 401 }),
     );
     const shoe = await product();
     const r2Key = `snapshots/${shoe.id}/live.html`;
-    await env.MEDIA.put(r2Key, "<html><head><title>Tee</title></head></html>");
+    await env.MEDIA.put(r2Key, "<p>Fits true to size.</p>");
     await db().insert(productSnapshots).values({
       id: newUlid(),
       productId: shoe.id,

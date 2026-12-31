@@ -24,10 +24,7 @@ import { apiSignedOutSchema } from "../../src/lib/contracts/api-v1/auth";
 import { newUlid } from "../../src/lib/ids";
 import { nowSeconds } from "../../src/lib/now";
 import { endApiSessionOf } from "../../src/modules/auth/api-sessions";
-import {
-  SIGN_IN_TRIES,
-  SIGN_IN_WINDOW_S,
-} from "../../src/lib/contracts/access";
+import { SIGN_IN_TRIES, signInWindowS } from "../../src/lib/contracts/access";
 import { CLOSED_AUTH_PATHS } from "../../src/modules/auth/closed-paths";
 import { account, PASSWORD, rowOf, signedIn } from "../auth/app-sessions";
 import { z } from "zod";
@@ -326,7 +323,7 @@ describe("POST /v1/auth/sign-in/email", () => {
     expect(last.status).toBe(429);
     const wait = Number(last.headers.get("retry-after"));
     expect(wait).toBeGreaterThan(60);
-    expect(wait).toBeLessThanOrEqual(SIGN_IN_WINDOW_S);
+    expect(wait).toBeLessThanOrEqual(signInWindowS());
   });
 });
 
@@ -796,7 +793,7 @@ describe("what a 500 off a token's row reports", () => {
 describe("GET /v1/session and POST /v1/auth/sign-out", () => {
   it("are the session rows, with the gates they name", () => {
     const rows = operationRows().filter(({ id }) =>
-      ["sign-in", "sign-out", "session"].includes(id),
+      ["sign-in", "sign-out", "signOutEverywhere", "session"].includes(id),
     );
     expect(
       rows.map((row) => ({
@@ -820,6 +817,14 @@ describe("GET /v1/session and POST /v1/auth/sign-out", () => {
         id: "sign-out",
         method: "POST",
         path: "/v1/auth/sign-out",
+        scheme: "session",
+        gate: "requireUserIdWhileLeaving",
+        takesBody: false,
+      },
+      {
+        id: "signOutEverywhere",
+        method: "POST",
+        path: "/v1/auth/sign-out-everywhere",
         scheme: "session",
         gate: "requireUserIdWhileLeaving",
         takesBody: false,
@@ -902,6 +907,7 @@ describe("GET /v1/session and POST /v1/auth/sign-out", () => {
   it.each([
     ["GET", "/v1/session"],
     ["POST", "/v1/auth/sign-out"],
+    ["POST", "/v1/auth/sign-out-everywhere"],
   ])(
     "%s %s answers a gone row, a wrong signature, an expired row and one past the cap alike",
     async (method, path) => {

@@ -13,6 +13,7 @@ import {
   SECONDARY_PILL,
   inFlight,
   useControlAction,
+  Spoken,
 } from "../../../../ui";
 import type { ResendAnswer } from "../verification";
 
@@ -22,14 +23,15 @@ import type { ResendAnswer } from "../verification";
 export const SENT_FOR_MS = 60_000;
 
 /**
- * The kicker every failed resend wears: the link is the thing not sent.
- */
+Puts a sentence in the screen's status region.
+*/
+export type Announce = (status: string) => void;
+
 const NOT_SENT = "Not sent";
 
 /**
- * Round 26 #11's rate-limit band, naming when the next link can go on the
- * viewer's clock: the home zone signed in, the device's signed out (Au4;
- * R47·111), marked UTC when that is the clock.
+ * The rate-limit band, on the viewer's clock: the home zone signed in, the
+ * device's signed out.
  */
 export function limitedMessage(
   until: number,
@@ -49,9 +51,6 @@ export function visitorLimitedMessage(
   return `Too many links from here this hour. You can send another at ${viewerClockLabel(until, viewer)}.`;
 }
 
-/**
-The band's sentence for a refused Resend.
-*/
 function refusalMessage(
   refusal: Exclude<ResendAnswer, { status: "sent" }>,
   viewer: ViewerZone | undefined,
@@ -71,19 +70,21 @@ function refusalMessage(
  * send failed. Never disabled: a runner can always press it, and the
  * server says whether it went.
  *
- * It carries the screen's status region, since every screen it sits on has
- * no other.
+ * It carries its own status region where the screen has no other (Au4, the
+ * sheet). On a screen with one, the screen passes `announce` and this
+ * mounts none: one region a screen (Accessibility Contract rule 08).
  *
- * **Two looks, one control** (round 29 #12): the text link in the band
- * and on Au4, and on the "Confirm your email first" sheet the ink pill,
+ * **Three looks, one control** (round 29 #12): the text link in the band
+ * (its own colour) and on Au4, and on the "Confirm your email first" sheet the ink pill,
  * because there it is the sheet's act (R58·270); focus still lands on Not
- * now, the way out. Both run the same three states.
+ * now, the way out. All run the same three states.
  */
 export function ResendLink({
   email,
   resend,
   viewer,
   look = "link",
+  announce,
 }: Readonly<{
   email: string;
   /**
@@ -91,11 +92,11 @@ export function ResendLink({
    */
   viewer: ViewerZone | undefined;
   resend: (input: { data: { email: string } }) => Promise<ResendAnswer>;
-  /**
-   * Which of the three looks: the check-email page's ink link, the
-   * confirm band's `--cold-text` link (R55·211, R29), or the sheet's pill.
-   */
   look?: keyof typeof RESEND_LOOK | undefined;
+  /**
+  Says the link's status in the screen's own region, instead of one here.
+  */
+  announce?: Announce | undefined;
 }>): JSX.Element {
   const [isSent, setIsSent] = useState(false);
   const [refusal, setRefusal] = useState<
@@ -125,10 +126,13 @@ export function ResendLink({
   const limited =
     refusal === undefined ? undefined : refusalMessage(refusal, viewer);
   const status = statusOf(control.status, isSent, limited);
+  useEffect(() => {
+    announce?.(status);
+  }, [announce, status]);
 
   return (
     <div data-part="resend" className="flex flex-col items-start gap-3">
-      <FormStatus>{status}</FormStatus>
+      {announce === undefined ? <FormStatus>{status}</FormStatus> : undefined}
       <button
         type="button"
         {...inFlight(control.pending)}
@@ -145,7 +149,10 @@ export function ResendLink({
       </button>
       {isSent ? (
         <p data-state="sent" className="m-0 text-body">
-          <span className="font-semibold">Sent ✓</span> {SENT_SENTENCE}
+          <span className="font-semibold">
+            <Spoken shown="Sent ✓" said="Sent." />
+          </span>{" "}
+          {SENT_SENTENCE}
         </p>
       ) : undefined}
       {/* No Try again: pressing again inside the limit is refused again
@@ -163,18 +170,12 @@ export function ResendLink({
 }
 
 /**
- * Each is a 44 target, written at the element (rule 03 reads it there).
- * The looks: the page's text link, and on the sheet the ink pill — the
- * sheet's primary, over Not now's hairline pill, as every sheet's pair is
- * (R58·270, D-186), each the sheet's width.
+ * Each look's 44 target is written at the element, where rule 03 reads it. The
+ * pill is ink because Resend is the sheet's primary, over Not now's hairline.
  */
 export const RESEND_LINK =
   "cursor-pointer border-none bg-transparent p-0 text-body font-semibold text-ink underline underline-offset-4";
 export const RESEND_PILL = INK_PILL;
-/**
- * The confirm band's link: R29 draws it 600 in the cold pink, underlined,
- * on the sentence's line (R55·211).
- */
 export const RESEND_BAND_LINK =
   "cursor-pointer border-none bg-transparent p-0 font-semibold text-cold-text underline underline-offset-4";
 
@@ -185,9 +186,8 @@ const RESEND_LOOK = {
 } as const;
 
 /**
- * The sheet's other answer, Not now: the hairline pill under Resend's ink
- * one (R58·270), a full-width pair (round 29 #11's board; B-11). It lives
- * beside the pill so the pair is read where it is written.
+ * The sheet's other answer, Not now: beside Resend's pill so the pair is read
+ * where it is written.
  */
 export function PillButton({
   label,
@@ -212,10 +212,6 @@ export function PillButton({
 
 const SENT_SENTENCE = "A new link is on its way. The old one no longer works.";
 
-/**
- * The screen's one announcement: the band's words when the hour's links
- * are used up, the failure's when the send failed, "Sent" when it went.
- */
 function statusOf(
   failed: string,
   isSent: boolean,

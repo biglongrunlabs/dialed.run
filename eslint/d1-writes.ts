@@ -99,6 +99,9 @@ export function d1Writes(checker: ts.TypeChecker) {
     }
   }
 
+  /**
+  What a batch is given: `db.batch(items)` or `runGuarded(db, items)`.
+  */
   function itemsOf(call: ts.CallExpression): ts.Expression | undefined {
     const callee = call.expression;
     if (ts.isIdentifier(callee) && callee.text === "runGuarded") {
@@ -189,6 +192,7 @@ export function d1Writes(checker: ts.TypeChecker) {
     isHandleType,
     isSelectType,
     useOf,
+    itemsOf,
     isWriteBatch,
     isSingleWrite,
     isWriteAt,

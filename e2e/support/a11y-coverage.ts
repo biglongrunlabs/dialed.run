@@ -1,9 +1,18 @@
-import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
+import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
 import { fileURLToPath } from "node:url";
 
 import type { Page } from "@playwright/test";
 import { CoverageReport } from "monocart-coverage-reports";
-import type { CoverageReportOptions } from "monocart-coverage-reports";
+import type {
+  CoverageFile,
+  CoverageReportOptions,
+} from "monocart-coverage-reports";
 import { z } from "zod";
 
 /**
@@ -16,6 +25,13 @@ import { z } from "zod";
 const COVERAGE_DIR = "test-results/a11y/coverage";
 
 const VISITS_PATH = "test-results/a11y/visits.jsonl";
+
+/**
+ * The branches a run missed (#1779). Beside `coverage/`, not in it: CI
+ * uploads `test-results/` after a failed run and leaves that folder out
+ * for its size.
+ */
+const MISSED_PATH = "test-results/a11y/missed-branches.json";
 
 /**
  * On the dev leg, where Vite serves source maps, and only for a whole
@@ -220,6 +236,48 @@ export function patternOf(route: string): RegExp {
   return new RegExp(`^${segments.join("/")}/?$`, "u");
 }
 
+/**
+ * Each component's missed branches, as `line:column` and the source that
+ * begins there, so two runs' files can be compared with `diff`. An `if`
+ * whose missing `else` was never taken has no source of its own: it is
+ * named by the `if`.
+ */
+export function missedBranches(
+  files: readonly CoverageFile[],
+): Record<string, string[]> {
+  const missed: [string, string[]][] = [];
+  for (const { sourcePath, source = "", data } of files) {
+    const branches = (data?.branches ?? [])
+      .filter((branch) => branch.count === 0 && branch.ignored !== true)
+      .map((branch) => {
+        const before = source.slice(0, branch.start).split("\n");
+        const at = `${String(before.length)}:${String((before.at(-1) ?? "").length + 1)}`;
+        const text = source
+          .slice(branch.start, branch.end)
+          .replaceAll(/\s+/gu, " ")
+          .slice(0, 80);
+        return `${at} ${branch.none === true ? "no else: " : ""}${text}`;
+      });
+    if (branches.length > 0) missed.push([sourcePath, branches]);
+  }
+  return Object.fromEntries(
+    missed.toSorted(([a], [b]) => a.localeCompare(b, "en")),
+  );
+}
+
+/**
+Writes `missedBranches` where CI's upload finds it.
+*/
+export function writeMissed(
+  files: readonly CoverageFile[],
+  path = MISSED_PATH,
+): void {
+  writeFileSync(
+    path,
+    `${JSON.stringify(missedBranches(files), undefined, 2)}\n`,
+  );
+}
+
 const baselineSchema = z.object({
   branches: z.number(),
   unvisited: z.record(z.string(), z.string().min(1)),
@@ -262,7 +320,7 @@ export function judge(
   const problems: string[] = [];
   if (reached.branches < baseline.branches - FIGURE_NOISE) {
     problems.push(
-      `branch coverage fell to ${String(reached.branches)}%, more than ${String(FIGURE_NOISE)} below the baseline's ${String(baseline.branches)}%`,
+      `branch coverage fell to ${String(reached.branches)}%, more than ${String(FIGURE_NOISE)} below the baseline's ${String(baseline.branches)}%: ${MISSED_PATH} lists every branch missed`,
     );
   }
   for (const route of reached.routes) {

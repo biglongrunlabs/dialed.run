@@ -1,6 +1,7 @@
-views {
+views '7. How work survives failure' {
   dynamic view outboxStory {
     title 'A debt to another system is written with its change, and paid at once'
+    order 1
 
     include
       runner with {
@@ -42,12 +43,14 @@ views {
       '''
       navigateTo outboxRecovery
     }
-    // source: src/modules/ops/outbox/storage-handlers.ts photoDeleteHandler, reconcileItemPhotos, forEachPage, isLiveObject, MAX_LIST_PAGES (1,000); src/modules/ops/daily/media-backup.ts GONE_PREFIX, GONE_RETENTION_S (30 days)
+    // source: src/modules/ops/outbox/storage-handlers.ts photoDeleteHandler, reconcileItemPhotos, photosOnTheirWay, OWED_AGAIN, UPLOAD_ENDS_WITHIN_S (1 hour), forEachPage, isLiveObject, MAX_LIST_PAGES (1,000); src/modules/ops/create-keys/create-keys.ts storedTargets; src/modules/ops/daily/media-backup.ts GONE_PREFIX, GONE_RETENTION_S (30 days)
     cf.app.ops.outbox -> cf.mediaBucket 'deletes what the photo\'s prefix holds beyond what its row names' {
       notes '''
         Reconciled against the row, not a list of keys, so a repeat deletes nothing more and an object a row still names is kept.
 
-        **Bounded.** The row is read after each page is listed, so an upload that finished meanwhile is kept. One caught between storing its files and writing its row can lose them, and that photo shows broken until it is uploaded again: a narrow race, accepted. Past 1,000 pages the listing throws and the row stays owed.
+        **Guard: a photo still uploading is kept.** A file put within the hour that no upload\'s key names yet may be between its files and its row, so it stays while the garment is there. A photo that was stored has its key\'s row, so one just removed or replaced still goes at once. A clean-up that leaves a file keeps its debt, and a later daily drain takes the file if nothing names it by then.
+
+        **Bounded.** The row is read after each page is listed, so an upload that finished meanwhile is kept. Past 1,000 pages the listing throws and the row stays owed.
 
         The backup bucket\'s copy is set aside under gone/ at the next daily backup, and deleted 30 days later.
       '''
@@ -91,9 +94,12 @@ views {
       navigateTo outboxRecovery
     }
   }
+}
 
+views '7. How work survives failure / When a step is lost' {
   dynamic view outboxRecovery {
     title 'When a fast path does not pay its debt'
+    order 1
 
     include
       cf.coreDb with {
@@ -114,7 +120,7 @@ views {
 
           **Bounded.** 50 rows a kind a run, so one kind\'s backlog cannot starve the others; 5 for product links, each of which is many calls.
 
-          **If it fails:** a read, a claim, or the delete of an email already sent that throws ends the day\'s outbox check. The digest\'s other checks still run, the firing\'s check-in closes as an error, and the error is reported once. Nothing fires it again: rows not yet claimed stay due for the next drain of their kind, and rows claimed but not reached wait their backoff, one attempt spent.
+          **If it fails:** a read or a claim that throws ends the day\'s outbox check. The digest\'s other checks still run, the firing\'s check-in closes as an error, and the error is reported once. Nothing fires it again: rows not yet claimed stay due for the next drain of their kind, and rows claimed but not reached wait their backoff, one attempt spent. A throw while one claimed row is worked, the delete of an email already sent included, is reported and costs only that row.
         '''
       }
       // source: src/modules/ops/outbox/outbox.ts workClaimed, workRow, readOutboxRow; src/modules/dispatch/outbox-handlers.ts outboxHandlers

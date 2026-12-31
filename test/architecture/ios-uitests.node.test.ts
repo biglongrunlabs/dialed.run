@@ -6,12 +6,16 @@
  * - element queries live in `UITests/Support/`, where the page objects and
  *   the harness are;
  * - nothing sleeps;
+ * - Apple's audit is asked for in `Support/Audit.swift` alone, which asks for
+ *   contrast first;
  * - no static text or other element is tapped, so tappable text with no
  *   button trait is a failure and not a pass;
  * - every test plan has a time allowance;
  * - every state a test records has its transcript file.
  *
  * In the `node` project because it reads the files from disk.
+ *
+ * Read as text: no Swift parser is installed here. The test plans are parsed.
  */
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
@@ -24,11 +28,6 @@ import { codeOnly, withoutComments } from "./source-text";
 
 const UITESTS = `${IOS}/UITests`;
 const SUPPORT = `${UITESTS}/Support/`;
-
-/**
-The skeleton's one screen test, from before the page objects. TEST-05 (#1927) replaces it and takes this away.
-*/
-const BEFORE_PAGE_OBJECTS = `${UITESTS}/PlaceholderScreenTests.swift`;
 
 const ELEMENT_QUERIES = [
   "buttons",
@@ -63,6 +62,8 @@ const QUERY = new RegExp(
   "u",
 );
 const SLEEP = /\bu?sleep\(|\bTask\.sleep\b|\bThread\.sleep\b/u;
+const APPLES_AUDIT = /\bperformAccessibilityAudit\b/u;
+const AUDIT_FILE = `${SUPPORT}Audit.swift`;
 const TEXT_QUERY = /\.(?:staticTexts|otherElements)\b/u;
 const TAP = /\.(?:tap|doubleTap|press)\(/u;
 
@@ -86,21 +87,36 @@ function testProblems(file: SourceFile): readonly string[] {
       ? [`${file.path} queries elements outside Support/`]
       : []),
     ...(SLEEP.test(code) ? [`${file.path} sleeps`] : []),
+    ...(APPLES_AUDIT.test(code) && file.path !== AUDIT_FILE
+      ? [`${file.path} asks for Apple's audit itself, not app.audit(for:)`]
+      : []),
     ...(code.split("\n").some((line) => doesTapText(line))
       ? [`${file.path} taps a static text or other element`]
       : []),
   ];
 }
 
-const allowanceSchema = z.object({
-  testTimeoutsEnabled: z.literal(true),
-  defaultTestExecutionTimeAllowance: z.literal(120),
-  maximumTestExecutionTimeAllowance: z.literal(300),
-});
-const planSchema = z.object({ defaultOptions: allowanceSchema });
+/**
+The plan whose tests may take longer (owner, 2026-12-29).
+*/
+const SCREENS_PLAN = "Screens.xctestplan";
 
-function hasAllowance(plan: string): boolean {
-  return planSchema.safeParse(JSON.parse(plan)).success;
+function planSchema(seconds: number) {
+  return z.object({
+    defaultOptions: z.object({
+      testTimeoutsEnabled: z.literal(true),
+      defaultTestExecutionTimeAllowance: z.literal(seconds),
+      maximumTestExecutionTimeAllowance: z.literal(300),
+    }),
+  });
+}
+
+/**
+240 seconds for a screen test, and 120 for any other.
+*/
+function hasAllowance(file: string, plan: string): boolean {
+  const seconds = path.basename(file) === SCREENS_PLAN ? 240 : 120;
+  return planSchema(seconds).safeParse(JSON.parse(plan)).success;
 }
 
 /**
@@ -134,6 +150,17 @@ function plan(defaultOptions: object): string {
   return JSON.stringify({ defaultOptions });
 }
 
+/**
+A plan's file, with this default for each test.
+*/
+function allowing(seconds: number): string {
+  return plan({
+    testTimeoutsEnabled: true,
+    defaultTestExecutionTimeAllowance: seconds,
+    maximumTestExecutionTimeAllowance: 300,
+  });
+}
+
 describe("the rules themselves", () => {
   const SCREEN_TEST = `${UITESTS}/Screens/FeedScreenTests.swift`;
 
@@ -159,6 +186,14 @@ describe("the rules themselves", () => {
     expect(testProblems(planted)).toStrictEqual([
       `${SUPPORT}Settle.swift sleeps`,
     ]);
+  });
+
+  it("keeps Apple's audit in one file", () => {
+    const code = "try app.performAccessibilityAudit(for: .contrast)";
+    expect(testProblems(swift(code, SCREEN_TEST))).toStrictEqual([
+      `${SCREEN_TEST} asks for Apple's audit itself, not app.audit(for:)`,
+    ]);
+    expect(testProblems(swift(code, AUDIT_FILE))).toStrictEqual([]);
   });
 
   it("refuses a tap on text, even in a page object", () => {
@@ -187,11 +222,19 @@ describe("the rules themselves", () => {
       defaultTestExecutionTimeAllowance: 120,
       maximumTestExecutionTimeAllowance: 300,
     };
-    expect(hasAllowance(plan(allowance))).toBe(true);
-    expect(hasAllowance(plan({}))).toBe(false);
+    const other = "Journeys.xctestplan";
+    expect(hasAllowance(other, plan(allowance))).toBe(true);
+    expect(hasAllowance(other, plan({}))).toBe(false);
     expect(
-      hasAllowance(plan({ ...allowance, testTimeoutsEnabled: false })),
+      hasAllowance(other, plan({ ...allowance, testTimeoutsEnabled: false })),
     ).toBe(false);
+  });
+
+  it("gives the screen tests 240 seconds, and no other plan", () => {
+    const screens = `ios/UITests/TestPlans/${SCREENS_PLAN}`;
+    expect(hasAllowance(screens, allowing(240))).toBe(true);
+    expect(hasAllowance(screens, allowing(120))).toBe(false);
+    expect(hasAllowance("Journeys.xctestplan", allowing(240))).toBe(false);
   });
 
   it("names the transcript of each state, by suite and test", () => {
@@ -233,26 +276,12 @@ describe("ios/UITests", () => {
   });
 
   it("queries, waits and taps as the rules say", () => {
-    expect(
-      tests
-        .filter((file) => file.path !== BEFORE_PAGE_OBJECTS)
-        .flatMap((file) => testProblems(file)),
-    ).toStrictEqual([]);
-  });
-
-  it("still needs its one exception", () => {
-    expect(
-      tests
-        .filter((file) => file.path === BEFORE_PAGE_OBJECTS)
-        .flatMap((file) => testProblems(file)),
-    ).toStrictEqual([
-      `${BEFORE_PAGE_OBJECTS} queries elements outside Support/`,
-    ]);
+    expect(tests.flatMap((file) => testProblems(file))).toStrictEqual([]);
   });
 
   it("gives every plan a time allowance", () => {
     expect(
-      plans.filter((file) => !hasAllowance(readFileSync(file, "utf8"))),
+      plans.filter((file) => !hasAllowance(file, readFileSync(file, "utf8"))),
     ).toStrictEqual([]);
   });
 

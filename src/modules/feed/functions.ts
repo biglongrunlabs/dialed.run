@@ -1,7 +1,7 @@
 /**
- * Server-function glue: zod-validates every input, resolves the session,
- * then delegates to the pure query modules. Route files import from here
- * (and only from here) — no business logic lives in `src/routes/feed/`.
+ * Server functions: each parses the input it takes, resolves the session
+ * unless the page is public, and delegates. No logic lives here, because a
+ * test cannot import a file that imports `createServerFn`.
  */
 import { createServerFn } from "@tanstack/react-start";
 import { setResponseHeaders } from "@tanstack/react-start/server";
@@ -31,7 +31,6 @@ import {
 } from "./inputs";
 import {
   attachRunInput,
-  changePieces,
   piecesContext,
   saveBacklogRow,
   unjudgedRunCount,
@@ -44,8 +43,6 @@ import {
   shouldPromptForVerdict,
   bandRunsInput,
   photoUploadFrom,
-  uploadPhotoAnswer,
-  deleteEntryPhoto,
   photoIdInput,
   retractEntry,
   setUsefulReaction,
@@ -80,14 +77,17 @@ import {
   compactConditions,
   conditionsHome,
   consensusAt,
+  deleteKitPhoto,
   entryDetailForViewer,
   followingFeed,
   garmentBandCountOrNone,
   itemBandWearStat,
   prefillForRun,
   recentRunsInBand,
+  savePieces,
   saveVerdict,
   unitsFor,
+  uploadPhotoAnswer,
   verdictBandCounts,
 } from "./ops";
 import { publicKitForPage, publicProfileForPage } from "./public-web";
@@ -103,9 +103,8 @@ export const attachKitAction = createServerFn({ method: "POST" })
     return { entryId };
   });
 
-// A2 reads the run's own conditions, never the device's (round 22), so the
-// picker and the suggestion are keyed by the run rather than by a position
-// — see `./attach-context`.
+// A2 reads the run's own conditions, never the device's (round 22), so this
+// is keyed by the run rather than by a position.
 export const attachContextQuery = createServerFn({ method: "GET" })
   .validator((input: unknown) => attachRunInput.parse(input))
   .handler(async ({ data }) => {
@@ -144,7 +143,7 @@ export const changePiecesAction = createServerFn({ method: "POST" })
   .validator((input: unknown) => changePiecesInput.parse(input))
   .handler(async ({ data }) => {
     const userId = await requireUserId();
-    await changePieces({ userId, ...data }, purgePublicPagesFor(userId));
+    await savePieces({ userId, ...data });
   });
 
 // ---- The verdict backlog (DS2) ----------------------------------------------
@@ -220,9 +219,9 @@ export const recordVerdictPromptedAction = createServerFn({ method: "POST" })
 export const entryDetailQuery = createServerFn({ method: "GET" })
   .validator((input: unknown) => entryIdInput.parse(input))
   .handler(async ({ data }) => {
-    // A session, not an optional one (task 128, SAF-14): "public" means
-    // visible to signed-in runners, never the open web (decision D-58), so
-    // a signed-out request — a crawler's included — gets nothing.
+    // A session, not an optional one: this page is for signed-in runners,
+    // so a signed-out request, a crawler's included, gets nothing here. The
+    // open web reads a PUBLIC kit through `publicKitQuery` instead (D-151).
     const viewerId = await requireUserId();
     return entryDetailForViewer(data.entryId, viewerId);
   });
@@ -299,8 +298,8 @@ export const yourConditionsQuery = createServerFn({ method: "GET" })
 
 /**
  * For the Following feed's loader: where the Conditions tab looks without
- * asking — the saved location, and the city label if one was typed (round
- * 22, E2-lite).
+ * asking — the saved location, and the profile's city label if there is
+ * one (round 22, E2-lite).
  */
 export const feedConditionsQuery = createServerFn({ method: "GET" }).handler(
   async () => ({ home: await conditionsHome(await requireUserId()) }),
@@ -365,31 +364,17 @@ export const searchQuery = createServerFn({ method: "GET" })
 // ---- Photos -----------------------------------------------------------------
 
 /**
- * Multipart, not base64.
+ * Multipart, not base64: encoding would add a third to the bytes and two more
+ * passes over the file inside a 128MB isolate.
  *
- * The previous version encoded the file to base64 in the browser and
- * decoded it here with a byte-at-a-time loop. That is ~33% more bytes on
- * the wire, plus two full passes over up to 10MB inside a 128MB isolate —
- * pure overhead, and it stacked badly against the image resize that runs
- * next. TanStack's types special-case FormData for POST server functions
- * (see ValidateValidatorInput), so the file streams as multipart and the
- * handler gets bytes with no transcode. No URL is involved, so this stays
- * a called server function rather than a fetch to a string path.
- *
- * Size is checked before the bytes are read, so an oversized upload is
- * rejected without allocating it.
+ * `photoUploadFrom` checks the size before the bytes are read, so an oversized
+ * upload is rejected without copying it.
  */
 export const uploadPhotoAction = createServerFn({ method: "POST" })
   .validator(photoUploadFrom)
   .handler(async ({ data }) => {
     const userId = await requireUserId();
-    return uploadPhotoAnswer({
-      userId,
-      entryId: data.entryId,
-      contentType: data.contentType,
-      bytes: await data.file.arrayBuffer(),
-      idempotencyKey: data.idempotencyKey,
-    });
+    return uploadPhotoAnswer({ userId, ...data });
   });
 
 // ---- Taking it back (task 128 · SAF-3) ---------------------------------------
@@ -411,13 +396,7 @@ export const deleteEntryPhotoAction = createServerFn({ method: "POST" })
   .validator((input: unknown) => photoIdInput.parse(input))
   .handler(async ({ data }) => {
     const userId = await requireUserId();
-    await deleteEntryPhoto(
-      primaryCoreDb(),
-      userId,
-      data.photoId,
-      captureException,
-      purgePublicPagesFor(userId),
-    );
+    await deleteKitPhoto(userId, data.photoId);
   });
 
 /**
@@ -447,9 +426,8 @@ export const decideReviewAction = createServerFn({ method: "POST" })
   });
 
 /**
- * A garment photo found by copy search, taken down from Review (R-167,
- * design 159): a Remove that tells its owner, or a quarantine that tells
- * nobody. Admin-only; the takedown lives in `./garment-moderation`.
+ * A garment photo found by copy search, taken down from Review (R-167): a
+ * Remove tells its owner, a quarantine tells nobody. Admin-only.
  */
 export const decideGarmentMatchAction = createServerFn({ method: "POST" })
   .validator((input: unknown) => garmentMatchActionInput().parse(input))

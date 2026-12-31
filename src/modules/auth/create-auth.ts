@@ -12,10 +12,12 @@ import {
 } from "better-auth/api";
 import { eq, sql } from "drizzle-orm";
 import type { drizzle } from "drizzle-orm/d1";
+import { z } from "zod";
 
 import * as authSchema from "../../db/schema-auth";
 import { newUlid } from "../../lib/ids";
 import { isLocalHttpOrigin } from "../../lib/local-hosts";
+import { textUpTo } from "../../lib/sized";
 import { changeLinkWithdrawal, type AuthMail } from "../account/verification";
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "../../lib/contracts";
 import { outboxInsertWhere, oweOutbox } from "../ops/outbox";
@@ -39,6 +41,7 @@ import {
 import { countSocialStart, holdSocialBody } from "./social-body";
 import {
   BREACHED_CODE,
+  CHANGE_PASSWORD_PATH,
   newPasswordIn,
   type BreachVerdict,
 } from "./breached-password";
@@ -62,42 +65,33 @@ export interface AuthConfig {
    *  TanStack Start internals (which the vitest workers pool can't load). */
   plugins?: BetterAuthPlugin[] | undefined;
   /**
-   * Breach screening for a new password (NIST SP 800-63B §3.1.1.2), and
-   * where a screen that could not answer is reported. Required, so no
-   * construction of the auth instance can quietly skip it; the instance
-   * wires the real range-API check and Sentry, tests a stub.
+   * Breach screening for a new password (NIST SP 800-63B §3.1.1.2), and where a
+   * screen that could not answer is reported. Required, so no construction can
+   * quietly skip it.
    */
   passwordScreen: {
     verdict: (password: string) => Promise<BreachVerdict>;
     report: (error: unknown, context: Record<string, string>) => void;
   };
   /**
-   * The emails auth sends (task 126: ACC-3, ACC-4) — the confirm link for
-   * a new account, "you already have an account" for a sign-up with a
-   * registered address, and the reset link. Required for the reason the
-   * breach screen is: no construction can quietly send nothing. The
-   * instance wires `account`'s `authMail`; tests a recorder.
+   * The emails auth sends (ACC-3, ACC-4). Required, so no construction can
+   * quietly send nothing.
    */
   mail: AuthMail;
   /**
-   * Keeps the Worker alive for work the answer does not wait on — the
-   * instance wires `waitUntil`. With it, every email auth sends leaves
-   * the request path: a reset request, a sign-up and a repeat sign-up then
-   * answer in the same time whether or not the address has an account,
-   * which is what their identical bodies were promising.
+   * Keeps the Worker alive for work the answer does not wait on. Every email
+   * auth sends goes through it, so a reset or a sign-up answers in the same
+   * time whether or not the address has an account.
    */
   background: (work: Promise<unknown>) => void;
   /**
-   * The way in (ACC-5): Turnstile and the invite code on sign-up, email
-   * and Google, and the code spent as the account is made. Required for
-   * the breach screen's reason: no construction can leave the door open
-   * by forgetting it. See `./access-hook.ts`.
+   * The way in (ACC-5, `./access-hook`). Required, so no construction can leave
+   * the door open by forgetting it.
    */
   access: AccessGate;
   /**
    * How long a session lives, renews and may live at most
-   * (`./session-life`): the web's when left out, which the app's own
-   * instance and every test that signs in on a cookie want.
+   * (`./session-life`): the web's (`WEB_SESSION`) when left out.
    */
   session?: SessionLife | undefined;
 }
@@ -132,17 +126,68 @@ async function screenPassword(
   });
 }
 
+const RESET_PATH = "/reset-password";
+
 /**
 Better Auth's Sign out everywhere, as its hooks name it.
 */
 const REVOKE_SESSIONS_PATH = "/revoke-sessions";
 
 /**
- * Sign out everywhere also withdraws the runner's open change-email link:
- * it is what a runner presses when they think someone else got in, and a
- * change that someone asked for must not outlive it. Withdrawn before the
- * sessions end, from the session that asked; no session, nothing to do
- * (the endpoint refuses it anyway).
+ * Better Auth's endpoints that end every session a runner has: Sign out
+ * everywhere, a reset and a password change.
+ */
+function doesEndEverySession(path: string | undefined): boolean {
+  return (
+    path === REVOKE_SESSIONS_PATH ||
+    path === RESET_PATH ||
+    path === CHANGE_PASSWORD_PATH
+  );
+}
+
+/**
+ * The before-delete hook for sessions. Where an endpoint is ending all of
+ * a runner's, they go here, in one batch with the runner's open
+ * change-email link: these are what a runner presses when they think
+ * someone else got in, and a change that someone asked for must not
+ * outlive it. A new link is held to the session that asks for it
+ * (`requestEmailChange`), so none follows it.
+ *
+ * Better Auth runs this once per session it found; the first run ends them
+ * all, and `ended` keeps the rest from asking again.
+ *
+ * Not for a session that has run out, which Better Auth deletes as it
+ * reads one, in any endpoint: its cookie signs nobody out.
+ */
+async function endSessionsWithLink(
+  db: AuthConfig["db"],
+  ended: WeakSet<object>,
+  row: Readonly<{ userId: string; expiresAt: Date }>,
+  ctx: Readonly<{ path?: string | undefined }> | null,
+): Promise<void> {
+  if (
+    !ctx ||
+    ended.has(ctx) ||
+    !doesEndEverySession(ctx.path) ||
+    row.expiresAt < new Date()
+  )
+    return;
+  await db.batch([
+    // batch-unguarded -- the session may have logged out since Better Auth
+    // read it, and the withdrawal after this is right with none left
+    db
+      .delete(authSchema.session)
+      .where(eq(authSchema.session.userId, row.userId)),
+    changeLinkWithdrawal(db, row.userId),
+  ]);
+  ended.add(ctx);
+}
+
+/**
+ * Sign out everywhere withdraws the open change-email link by its runner
+ * too, before the sessions end and after: `endSessionsWithLink` needs a
+ * session to end, and this must hold where the last one has just logged
+ * out. No session on the request, nothing to do: the endpoint refuses it.
  */
 async function withdrawChangeOnSignOutEverywhere(
   db: AuthConfig["db"],
@@ -152,6 +197,35 @@ async function withdrawChangeOnSignOutEverywhere(
   const session = await getSessionFromCtx(ctx);
   if (session === null) return;
   await changeLinkWithdrawal(db, session.user.id);
+}
+
+/**
+ * A reset's token, as the app's own page sends it: in the body, and no
+ * longer than any token of Better Auth's (24 characters).
+ */
+function resetBody() {
+  return z.object({ token: textUpTo(RESET_TOKEN_MAX) });
+}
+const RESET_TOKEN_MAX = 128;
+
+/**
+ * A reset withdraws the runner's open change-email link before anything
+ * else, since a runner signed in nowhere has no session for it to go with.
+ * The runner is the one the token names; a token that names nobody, or has
+ * run out, withdraws nothing, and the endpoint refuses it.
+ */
+async function withdrawChangeOnReset(
+  db: AuthConfig["db"],
+  ctx: Parameters<Parameters<typeof createAuthMiddleware>[0]>[0],
+): Promise<void> {
+  if (ctx.path !== RESET_PATH) return;
+  const body = resetBody().safeParse(ctx.body);
+  if (!body.success) return;
+  const reset = await ctx.context.internalAdapter.findVerificationValue(
+    `reset-password:${body.data.token}`,
+  );
+  if (!reset || reset.expiresAt < new Date()) return;
+  await changeLinkWithdrawal(db, reset.value);
 }
 
 /**
@@ -169,20 +243,15 @@ export const HOST_ONLY_COOKIES = {
 } as const;
 
 /**
- * What the deployment's own origin says about how auth should behave
- * (OPS-4, audit finding 0.7), decided here rather than by `NODE_ENV`,
- * which Better Auth reads by default and a Worker does not have.
+ * How auth behaves, decided by the deployment's own origin and not by
+ * `NODE_ENV`, which Better Auth reads by default and a Worker does not have.
  *
- * An `https` origin is a real deployment: its cookies carry the
- * `__Host-` prefix (`HOST_ONLY_COOKIES`), and sign-in, sign-up and the other sensitive paths
- * are rate limited. Anything else — local dev and CI, on
- * `http://localhost` — gets neither: a browser refuses a secure cookie
- * over plain http, and every e2e account signs up from one address inside
- * a few seconds, which a production limit exists to refuse.
+ * An `https` origin gets the `__Host-` cookies and the rate limits. Anything
+ * else (local dev, CI) gets neither: a browser refuses a secure cookie over
+ * plain http, and e2e signs up many accounts from one address in seconds.
  *
- * The limits' own reading of the origin decides both (`LimitsPosture`),
- * and is handed on as `limits`: what an entry passes to a flow that may
- * skip a count because the limits are off.
+ * `limits` is that same reading, for a flow that may skip a count when the
+ * limits are off.
  */
 export function deploymentPosture(baseUrl: string | undefined): {
   secureCookies: boolean;
@@ -208,15 +277,10 @@ function isServedOrigin(origin: string): boolean {
 }
 
 /**
- * The deployment's origin, or no auth instance at all.
- *
- * An origin decides the posture (`deploymentPosture`): anything but a
- * lower-case `https://` one has the limiter and the `__Host-` cookies
- * off. So auth starts only on an https origin, or on plain http to
- * `localhost` or `127.0.0.1`, which local dev and CI set; an unset or
- * blank `BETTER_AUTH_URL`, or any other value (`http://` to a real host, a
- * bare host, `HTTPS://`), stops the instance being built, as an unset
- * secret does, and so the Worker serving anything.
+ * The deployment's origin, or no auth instance at all. Anything but an https
+ * origin turns the limiter and the `__Host-` cookies off, so an unset, blank or
+ * other value stops the instance being built, and so the Worker serving
+ * anything. Plain http is allowed only on this machine.
  */
 export function deploymentOrigin(origin: string | undefined): string {
   if (origin === undefined || origin.trim() === "") {
@@ -257,16 +321,12 @@ function toWholeSecond(date: Date): Date {
 }
 
 /**
- * The Google provider, or `undefined` when the deployment has no
- * credentials (law 5: a missing secondary feature degrades, it does not
- * fail — email/password still works).
+ * The Google provider, or `undefined` without credentials (law 5:
+ * email/password still works). Both halves must be set: half a credential would
+ * fail at the redirect, not at boot.
  *
- * Here rather than inline in ./instance because that file reads bindings,
- * and a test inside the isolate cannot change a binding: the decision would
- * only ever be exercised with both values unset. Both halves matter — a
- * deployment with one of the two set is a misconfiguration, and starting
- * Google OAuth with half a credential fails at the redirect rather than at
- * boot.
+ * Here, not in ./instance, because that file reads bindings, which a test
+ * inside the isolate cannot change.
  */
 export function googleCredentials(
   clientId: string | undefined,
@@ -278,25 +338,18 @@ export function googleCredentials(
 }
 
 /**
- * What Better Auth would keep of an OAuth grant, kept as nothing (legal C4).
+ * What Better Auth would keep of an OAuth grant, kept as nothing (legal C4). By
+ * default it writes Google's access, refresh and ID tokens to the `account`
+ * row. Nothing here reads them, and Google's OAuth 2.0 Policies say to delete
+ * tokens you do not need, so they are never stored.
  *
- * After "Sign in with Google" Better Auth writes Google's access, refresh
- * and ID tokens to the `account` row, and refreshes them on every later
- * sign-in. Nothing here reads them: Google only proves who the runner is,
- * at the callback, which has already used the tokens by the time the row
- * is written. Google's OAuth 2.0 Policies say to delete tokens you do not
- * need, so they are never stored.
+ * On every account write, not only Google's: a token refresh updates a row
+ * without saying whose provider it is, and email/password accounts carry no
+ * tokens.
  *
- * Every account write, not only Google's: the token-refresh paths update
- * a row without saying whose provider it is, and the only other accounts
- * Better Auth holds are email/password ones, which carry no tokens.
- * Strava's grant is not one of them; it lives in our own tables.
- *
- * `undefined`, not NULL: the hook's data is spread over Better Auth's, and
- * its adapter skips an `undefined` field, so these columns are simply
- * never written. A new row leaves them NULL; an update leaves them as
- * they are, which is NULL, because no write ever filled them. (The app has
- * never been deployed, so no row from before this exists to clear.)
+ * `undefined`, not NULL: the hook's data is spread over Better Auth's, and its
+ * adapter skips an `undefined` field, so these columns are never written and
+ * stay NULL.
  */
 const NO_PROVIDER_TOKENS = {
   accessToken: undefined,
@@ -332,6 +385,7 @@ export function createAuth({
 }: AuthConfig) {
   const origin = deploymentOrigin(baseUrl);
   const posture = deploymentPosture(origin);
+  const ended = new WeakSet();
   return betterAuth({
     secret: signingSecret(secret),
     telemetry: { enabled: false },
@@ -350,9 +404,9 @@ export function createAuth({
     // Said here, not left to Better Auth's defaults (design 370 §A3): the
     // web's and the app's sessions share a table and live apart.
     session: { expiresIn: life.expiresIn, updateAge: life.updateAge },
-    // Better Auth's own limits for its sensitive paths (sign-in and
-    // sign-up: 3 per 10 s per address) and 100 per minute elsewhere, with
-    // the counters in D1 so every isolate shares them.
+    // Better Auth's own limits for its sensitive paths, per address (sign-in
+    // and sign-up: 3 per 10 s; a reset request: 3 per minute), and 100 per
+    // minute elsewhere, with the counters in D1 so every isolate shares them.
     rateLimit: {
       enabled: posture.rateLimited,
       storage: "database",
@@ -372,12 +426,9 @@ export function createAuth({
     // leaked database hands nobody a live reset link.
     verification: { storeIdentifier: "hashed" },
     database: drizzleAdapter(db, {
-      // Equivalent mutant, and the evidence is worth keeping: a *wrong*
-      // recognised provider fails loudly — building this with "mysql" and
-      // signing up gives "Failed to create user" — but an unrecognised one
-      // falls back to no dialect-specific handling, which is what D1
-      // through drizzle wants anyway. So `""` and `"sqlite"` cannot be
-      // told apart from outside, while the mistake that matters can.
+      // Equivalent mutant: an unrecognised provider falls back to no
+      // dialect-specific handling, which D1 wants anyway, so `""` and
+      // `"sqlite"` behave alike. A wrong recognised one fails loudly.
       // Stryker disable next-line StringLiteral
       provider: "sqlite",
       schema: authSchema,
@@ -391,14 +442,10 @@ export function createAuth({
       // And its ceiling, Better Auth's own default, said here so the forms'
       // `PASSWORD_MAX_LENGTH` and the server cannot drift apart.
       maxPasswordLength: PASSWORD_MAX_LENGTH,
-      // Every email sign-up ends on Au4, "Check your email" (round 26
-      // #11), whether the address is new or registered, and the page must
-      // not be able to tell the two apart. Signing a new account in would
-      // tell them apart, so sign-up signs nobody in — Better Auth then
-      // answers a registered address with the same body as a new one, and
-      // calls `onExistingUserSignUp` instead of making an account. The
-      // runner logs in (unconfirmed runners can: D-50), or follows the
-      // link, whichever comes first.
+      // Sign-up signs nobody in: a new address and a registered one must get
+      // the same answer, and a session would tell them apart. Better Auth then
+      // answers both alike, and calls `onExistingUserSignUp` for a registered
+      // one instead of making an account.
       autoSignIn: false,
       // What Better Auth answers a registered address with: the user a new
       // account's answer carries, as the create hook and the column leave
@@ -425,13 +472,10 @@ export function createAuth({
       sendResetPassword: ({ user, token }) => mail.resetPassword(user, token),
       resetPasswordTokenExpiresIn: RESET_LINK_TTL_S,
       revokeSessionsOnPasswordReset: true,
-      // A spent reset link proves the runner reads that inbox, which is
-      // everything a confirm link proves (owner, 2026-09-27): an
-      // unconfirmed runner who resets is confirmed by it — and is owed
-      // what a confirmation owes, the link of their garments to the
-      // shared products (design 133, D-113 Q1). Owed only when this reset
-      // is what confirms the address: the debt's insert reads the row
-      // before the update beside it does, in one batch.
+      // A spent reset link proves the runner reads that inbox, so it confirms
+      // the address, and owes a confirmation's product link. Only when this
+      // reset is what confirms it: the insert reads the row before the update
+      // beside it.
       onPasswordReset: async ({ user }) => {
         const account = eq(authSchema.user.id, user.id);
         const productLink = oweOutbox({
@@ -462,8 +506,9 @@ export function createAuth({
           before: claimInvite(access),
           after: async (user) => {
             // The code's use is the account's for good now, even if the
-            // account is deleted later. Awaited: it is one small write,
-            // and until it lands the address alone holds the use.
+            // account is deleted later, and the terms it was made under are
+            // recorded. Awaited: it is one small batch, and until it lands
+            // the address alone holds the use.
             await access.confirm(user.id);
             // Better Auth's own sends go through `backgroundTasks`; this
             // one, in a hook it awaits, is handed to the background too.
@@ -475,6 +520,9 @@ export function createAuth({
         create: {
           before: (row) => Promise.resolve(cutUserAgent(row)),
           after: (row) => endOldestSessions(db, row),
+        },
+        delete: {
+          before: (row, ctx) => endSessionsWithLink(db, ended, row, ctx),
         },
         // A renewal never carries a capped session past its cap: the
         // session being renewed is the one Better Auth has just read.
@@ -517,11 +565,13 @@ export function createAuth({
         await screenPassword(passwordScreen, ctx);
         await admitSignUp(access, ctx);
         await withdrawChangeOnSignOutEverywhere(db, ctx);
+        await withdrawChangeOnReset(db, ctx);
         await countSignInTry(db, ctx);
         // Last, so a press the way in refused is not counted as a start.
         await countSocialStart(db, ctx.context.socialProviders, press);
       }),
       after: createAuthMiddleware(async (ctx) => {
+        await withdrawChangeOnSignOutEverywhere(db, ctx);
         await clearSignInTries(db, ctx);
       }),
     },

@@ -10,7 +10,7 @@ import * as opsSchema from "../../src/db/schema-ops";
 import * as weatherSchema from "../../src/db/schema-weather";
 import { env, primaryCoreDb } from "../../src/env";
 import {
-  GLOBAL_SUBJECT,
+  globalSubject,
   RATE_LIMIT_KINDS,
 } from "../../src/lib/contracts/rate-limits";
 import type { GaveUpKind } from "../../src/lib/contracts/gave-up";
@@ -147,6 +147,7 @@ const ID_NAMES: Readonly<Record<string, IdName>> = {
   claimed_by: { holds: "the queue message working an import" },
   code_id: { holds: "an invite code", table: coreSchema.inviteCodes },
   entry_id: { holds: "an entry", table: coreSchema.outfitEntries },
+  external_id: { holds: "an Apple Health workout (design 379)" },
   garment_id: GARMENT,
   garmin_activity_id: { holds: "a Garmin activity" },
   item_id: GARMENT,
@@ -940,8 +941,9 @@ describe("the purge's coverage", () => {
       ...groupKeys("runner", stranger),
       ...groupKeys("address", "stranger@example.test"),
       ...groupKeys("visitor", "203.0.113.0/24"),
-      ...groupKeys("global", GLOBAL_SUBJECT),
+      ...groupKeys("global", globalSubject()),
       ...groupKeys("product", product),
+      ...groupKeys("deployment", "a-version A_SETTING"),
     ].toSorted((a, b) => a.localeCompare(b));
     for (const rows of [
       groupRows("runner", runner, NOW),
@@ -949,8 +951,9 @@ describe("the purge's coverage", () => {
       groupRows("address", address.toLowerCase(), NOW),
       groupRows("address", "stranger@example.test", NOW),
       groupRows("visitor", "203.0.113.0/24", NOW),
-      groupRows("global", GLOBAL_SUBJECT, NOW),
+      groupRows("global", globalSubject(), NOW),
       groupRows("product", product, NOW),
+      groupRows("deployment", "a-version A_SETTING", NOW),
     ]) {
       await core.insert(coreSchema.rateLimits).values(rows);
     }

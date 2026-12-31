@@ -23,7 +23,6 @@ import { BackToFeed } from "./BackToFeed";
  *   viewer — a plain lead, no brackets.
  * - **Report is the foot link**, in the same place as D's.
  */
-// fallow-ignore-next-line code-duplication -- a profile page and a legal-text frame share no behaviour; what rhymes is the shape of two unrelated prop lists
 export function OtherProfile({
   profile,
   followedAt,
@@ -36,9 +35,8 @@ export function OtherProfile({
   follow: FollowAction;
   unfollow: UnfollowAction;
   /**
-   * W1's report control, composed by the route — a node rather than a
-   * callback for the same boundary reason as `EntryDetail`: this module
-   * may not reach `modules/safety`.
+   * W1's report control, composed by the route: importing it here would
+   * reach `modules/safety`'s barrel, and with it D1, from the client bundle.
    */
   reportAffordance?: ReactNode;
 }>) {
@@ -88,8 +86,8 @@ export function OtherProfile({
           <p className="m-0 text-lead">No shared runs yet.</p>
           {/* Once followed, the line stops asking for what is done (#590,
               owner 2026-11-11). It turns with the pill, on the server's
-              answer, and is not a live region: the pill's new name is the
-              one thing announced. */}
+              answer, and is not a live region: the screen's status region
+              already announces the follow. */}
           <p className="m-0 text-body text-quiet">
             {toggle.isFollowing
               ? "Their shared runs will show in your feed."

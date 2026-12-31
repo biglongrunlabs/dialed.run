@@ -66,6 +66,7 @@ async function entryParts(
 test("D's sparse own entry is the strip, the prompt in the badge's place, and the kit", async ({
   page,
   baseURL,
+  afterwards,
 }) => {
   if (baseURL === undefined) throw new Error("no baseURL");
 
@@ -79,6 +80,8 @@ test("D's sparse own entry is the strip, the prompt in the badge's place, and th
   expect(drawn.parts, "the board has no sparse D").not.toHaveLength(0);
 
   const rows = seeded();
+  afterwards(() => removeSeeded(rows));
+
   // No photo, no conditions, no verdict: nothing but the run.
   const { entryId } = await seedEntry(rows, {
     userId: await feedUserId(),
@@ -87,35 +90,32 @@ test("D's sparse own entry is the strip, the prompt in the badge's place, and th
     audience: "private",
   });
 
-  try {
-    await page.setViewportSize(PHONE);
-    await page.goto(`/feed/entry/${entryId}`);
-    await hydrated(page);
-    await expect(page.getByRole("heading", { name: "Your run" })).toBeVisible();
+  await page.setViewportSize(PHONE);
+  await page.goto(`/feed/entry/${entryId}`);
+  await hydrated(page);
+  await expect(page.getByRole("heading", { name: "Your run" })).toBeVisible();
 
-    // **The same parts in the same order** — and the prompt where the
-    // badge would be read, not a banner above the page.
-    expect(await entryParts(page, "body")).toEqual(drawn.parts);
-    expect(folded(await cellsOf(page, '[data-part="verdict-prompt"]'))).toEqual(
-      drawn.prompt,
-    );
-    expect(await fillOf(page, '[data-part="verdict-prompt"]')).toBe(
-      drawn.promptFill,
-    );
-    // **The strip loses its conditions line**: when, then how far and how
-    // fast — the board's two cells. The values are this run's.
-    const strip = await cellsOf(page, '[data-part="run-strip"]');
-    expect(strip).toHaveLength(drawn.strip.length);
-    expect(strip[1]).toMatch(/\/MI$/u);
-    expect(drawn.strip[1]).toMatch(/\/MI$/u);
-  } finally {
-    await removeSeeded(rows);
-  }
+  // **The same parts in the same order** — and the prompt where the
+  // badge would be read, not a banner above the page.
+  expect(await entryParts(page, "body")).toEqual(drawn.parts);
+  expect(folded(await cellsOf(page, '[data-part="verdict-prompt"]'))).toEqual(
+    drawn.prompt,
+  );
+  expect(await fillOf(page, '[data-part="verdict-prompt"]')).toBe(
+    drawn.promptFill,
+  );
+  // **The strip loses its conditions line**: when, then how far and how
+  // fast — the board's two cells. The values are this run's.
+  const strip = await cellsOf(page, '[data-part="run-strip"]');
+  expect(strip).toHaveLength(drawn.strip.length);
+  expect(strip[1]).toMatch(/\/MI$/u);
+  expect(drawn.strip[1]).toMatch(/\/MI$/u);
 });
 
 test("D for someone else's entry: strip with badge, kit, tags, Useful, Report", async ({
   page,
   baseURL,
+  afterwards,
 }) => {
   if (baseURL === undefined) throw new Error("no baseURL");
 
@@ -130,6 +130,8 @@ test("D for someone else's entry: strip with badge, kit, tags, Useful, Report", 
   );
 
   const rows = seeded();
+  afterwards(() => removeSeeded(rows));
+
   const runner = await seedRunner(
     rows,
     `d_runner_${String(Date.now()).slice(-8)}`,
@@ -143,33 +145,30 @@ test("D for someone else's entry: strip with badge, kit, tags, Useful, Report", 
     tags: ["overheated_late", "chafed"],
   });
 
-  try {
-    await page.setViewportSize(PHONE);
-    await page.goto(`/feed/entry/${entryId}`);
-    await hydrated(page);
+  await page.setViewportSize(PHONE);
+  await page.goto(`/feed/entry/${entryId}`);
+  await hydrated(page);
 
-    // **One known gap, and it is a question rather than drift**: the board
-    // puts a per-item flag on a stranger's entry; `docs/contracts.md`
-    // says per-item flags are never public. The contract holds until the
-    // owner says otherwise, so the flag is the one part not compared.
-    expect(await entryParts(page, "body")).toEqual(
-      drawn.parts.filter((name) => name !== "item-flag"),
-    );
-    // The board's outlined pill is retired: Round 62 · 361.5 makes a
-    // verdict in a row or card the T2 chip, and the board will not catch
-    // up. A bit warm is T2's quiet grey.
-    expect(await fillOf(page, '[data-part="verdict-badge"]')).toBe("--quiet");
-    // Tags on the bar-track fill, so they do not read as tappable.
-    expect(await fillsOf(page, '[data-part="tags"]')).toEqual(drawn.tagFills);
-    const kit = await cellsOf(page, '[data-part="kit"]');
-    expect(kit[0]).toBe(drawn.kit[0]);
-  } finally {
-    await removeSeeded(rows);
-  }
+  // **One known gap, and it is a question rather than drift**: the board
+  // puts a per-item flag on a stranger's entry; `docs/contracts.md`
+  // says per-item flags are never public. The contract holds until the
+  // owner says otherwise, so the flag is the one part not compared.
+  expect(await entryParts(page, "body")).toEqual(
+    drawn.parts.filter((name) => name !== "item-flag"),
+  );
+  // The board's outlined pill is retired: Round 62 · 361.5 makes a
+  // verdict in a row or card the T2 chip, and the board will not catch
+  // up. A bit warm is T2's quiet grey.
+  expect(await fillOf(page, '[data-part="verdict-badge"]')).toBe("--quiet");
+  // Tags on the bar-track fill, so they do not read as tappable.
+  expect(await fillsOf(page, '[data-part="tags"]')).toEqual(drawn.tagFills);
+  const kit = await cellsOf(page, '[data-part="kit"]');
+  expect(kit[0]).toBe(drawn.kit[0]);
 });
 
 test("D for someone else's entry with two photos: the row is a region a keyboard reaches", async ({
   page,
+  afterwards,
 }) => {
   // #694, D-189: with two photos the row scrolls, and a stranger has no
   // Delete in it, so the row itself takes focus, named only by its
@@ -177,6 +176,8 @@ test("D for someone else's entry with two photos: the row is a region a keyboard
   // fixture's axe pass (scrollable-region-focusable) and Tab walk are
   // the check; this case is what brings them here.
   const rows = seeded();
+  afterwards(() => removeSeeded(rows));
+
   const runner = await seedRunner(
     rows,
     `d_photos_${String(Date.now()).slice(-8)}`,
@@ -194,26 +195,22 @@ test("D for someone else's entry with two photos: the row is a region a keyboard
     await seedPhoto(rows, entryId),
   ]);
 
-  try {
-    await page.setViewportSize(PHONE);
-    await page.goto(`/feed/entry/${entryId}`);
-    await hydrated(page);
-    const photos = page.getByRole("group", { name: "Photos" });
-    const region = photos.locator('[data-part="photo"]');
-    await expect(region).toHaveAttribute("role", "region");
-    await expect(region).not.toHaveAttribute("aria-label");
-    await expect(region.getByRole("listitem")).toHaveCount(2);
-    await expect(
-      region.getByRole("img", { name: "Photo 2 of 2" }),
-    ).toBeAttached();
-    await expect(
-      photos.getByRole("button", {
-        name: /Delete/u,
-      }),
-    ).toHaveCount(0);
-    await region.focus();
-    await expect(region).toBeFocused();
-  } finally {
-    await removeSeeded(rows);
-  }
+  await page.setViewportSize(PHONE);
+  await page.goto(`/feed/entry/${entryId}`);
+  await hydrated(page);
+  const photos = page.getByRole("group", { name: "Photos" });
+  const region = photos.locator('[data-part="photo"]');
+  await expect(region).toHaveAttribute("role", "region");
+  await expect(region).not.toHaveAttribute("aria-label");
+  await expect(region.getByRole("listitem")).toHaveCount(2);
+  await expect(
+    region.getByRole("img", { name: "Photo 2 of 2" }),
+  ).toBeAttached();
+  await expect(
+    photos.getByRole("button", {
+      name: /Delete/u,
+    }),
+  ).toHaveCount(0);
+  await region.focus();
+  await expect(region).toBeFocused();
 });

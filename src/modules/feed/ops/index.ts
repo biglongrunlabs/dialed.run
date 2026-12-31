@@ -2,7 +2,12 @@
  * Feed's operation surface (design 378, as `closet/ops`): what the web's
  * server functions and the app's `/v1` rows both call.
  */
-export { attachContext, prefillForRun, type AttachContext } from "../attach";
+export {
+  attachContext,
+  kitAudience,
+  prefillForRun,
+  type AttachContext,
+} from "../attach";
 export { unitsFor } from "../conditions";
 export {
   compactConditions,
@@ -22,7 +27,10 @@ export {
   photoResponse,
   recentRunsInBand,
   UnusablePieceError,
+  uploadPhotoAnswer,
   verdictBandCounts,
 } from "../entries";
 export { followingFeed, type FeedItem as FeedEntry } from "../following";
+export { deleteKitPhoto } from "./photos";
+export { savePieces } from "./pieces";
 export { saveVerdict } from "./verdict";

@@ -24,7 +24,9 @@ let package = Package(
   platforms: [.iOS(.v26)],
   products: [.library(name: "ShellFeatureUI", targets: ["ShellFeatureUI"])],
   dependencies: [
+    .package(path: "../../DialedDesignCore"),
     .package(path: "../../DialedDesignSystem"),
+    .package(path: "../../DialedDomain"),
     .package(path: "../../Features/Shell")
   ],
   targets: [
@@ -32,7 +34,9 @@ let package = Package(
       name: "ShellFeatureUI",
       dependencies: [
         .product(name: "Shell", package: "Shell"),
-        .product(name: "DialedDesignSystem", package: "DialedDesignSystem")
+        .product(name: "DialedDesignCore", package: "DialedDesignCore"),
+        .product(name: "DialedDesignSystem", package: "DialedDesignSystem"),
+        .product(name: "DialedDomain", package: "DialedDomain")
       ],
       swiftSettings: strict
     )

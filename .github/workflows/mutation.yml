@@ -31,7 +31,9 @@ name: Mutation
 #
 #   pull_request  incremental, seeded from main's report. Fast, and what
 #                 you wait on.
-#   push to main  incremental report written from cold. Slow, nobody waits.
+#   main's run    incremental report written from cold. Slow, nobody waits.
+#                 Once a night, not on every merge (owner, 2026-12-26;
+#                 #2370, design 473).
 #
 # The PR run reuses stryker's incremental report, which re-tests mutants in
 # changed files and mutants whose covering tests changed, and trusts the
@@ -41,10 +43,40 @@ name: Mutation
 # cold, no restore, every mutant actually executed — and it is what the
 # PR runs are calibrated against. If it goes red, fix forward; `main` is
 # protected and the PR gate has already caught everything cheaper.
+#
+# Main's run starts in three ways, and everything below that is main's asks
+# for the ref, not the event, so a fourth would count too:
+#
+#   schedule            every night at 04:17 UTC, 10:17 PM US Central in
+#                       winter and 11:17 PM in summer, so its four hours or
+#                       so end before morning. Off the hour, when GitHub
+#                       delays schedules most. Skips when main has not moved
+#                       since a green run (scripts/main-mutation-due.sh).
+#   push                a merge that changes what every shard runs on: the
+#                       lockfile, the test setup, Stryker's or vitest's
+#                       config, this file. Without a run of its own, each
+#                       such merge would leave every PR cold until the
+#                       night. No globs: main-mutation-due.sh reads this
+#                       list, and skips a lockfile change that no test can
+#                       feel, such as a linter bump.
+#   workflow_dispatch   by hand, on main: `gh workflow run mutation.yml`,
+#                       for a full green run before a TestFlight build or
+#                       the public launch. Always measures.
 on:
   pull_request:
   push:
     branches: [main]
+    paths:
+      - ".github/workflows/mutation.yml"
+      - "package-lock.json"
+      - "stryker.conf.json"
+      - "test/apply-migrations.ts"
+      - "test/dom-setup.ts"
+      - "test/wrangler.test.jsonc"
+      - "vitest.config.ts"
+  schedule:
+    - cron: "17 4 * * *"
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -59,9 +91,13 @@ permissions:
 # cold, for 2 to 3 hours. Measured 2026-11-01: the last 11 `main` runs were
 # cancelled, and no `main` cache existed for either shard under the
 # current key. Without cancellation, GitHub keeps one run going and at most
-# one newer run pending.
+# one newer run pending, and the newer one replaces it. So each event has a
+# group of its own: in one shared group, a merge or a run started by hand
+# would silently replace a night that was waiting its turn, and the night
+# one of theirs. Two of main's runs can then go at once, which costs
+# runners and loses no measurement.
 concurrency:
-  group: mutation-${{ github.ref }}
+  group: mutation-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -84,7 +120,7 @@ jobs:
     steps:
       # Audit first (design 196): reports the hosts this job reaches and
       # blocks none. It moves to `block` once that list is known and short.
-      - uses: step-security/harden-runner@v2.23.0
+      - uses: step-security/harden-runner@v2.24.1
         with:
           egress-policy: audit
 
@@ -107,7 +143,7 @@ jobs:
       # is used when it meets the floor, and one is fetched only when it
       # does not. `check-latest` fetches one for every job, which is where
       # that download hung (owner, 2026-12-20 and 2026-12-22).
-      - uses: actions/setup-node@v7.1.0
+      - uses: actions/setup-node@v7.2.0
         timeout-minutes: 10
         with:
           node-version: "^24.20.0"
@@ -174,24 +210,29 @@ jobs:
       # static mutant and a changed test imports one of its files, when a
       # changed test its report does not know imports one, or when a
       # changed file outside every scope is imported by a file in its scope.
-      # A changed file a string literal names counts as a change to the
-      # file naming it (design 360). The reports are the ones a shard's
+      # Only imports count: a test that opens a file by name is not seen
+      # (design 478). The reports are the ones a shard's
       # seed reads, found by scripts/main-mutation-reports.sh in one
       # download; a shard with no report to read runs. The changed files
       # are the PR's own, read with `-z` so git hands over every name as it
-      # is. What main changed after its reports is not counted: main's push
-      # run measures it. It keeps every shard when the diff touches the
-      # toolchain or the test harness, or when the import graph cannot
-      # answer. An empty list skips `mutate`, and the `Mutation` job
+      # is. What main changed after its reports is not counted: main's next
+      # run measures it. It keeps every shard when the diff touches what
+      # every shard runs on: Stryker's, vitest's or this file's settings,
+      # the tsconfig, the migrations or the test setup. An empty list
+      # skips `mutate`, and the `Mutation` job
       # passes as it does for a docs-only PR. This used to be a `paths:`
       # filter on the trigger, which cannot work once the job is required: a
       # workflow that does not run reports no context, and a required
       # context that never arrives blocks the merge indefinitely. If the
       # selector itself fails, every shard runs.
       #
-      # A push to `main` runs every shard — that run exists to refresh the
+      # Main's run takes every shard — that run exists to refresh the
       # cold measurement every PR is seeded from, not to react to a diff,
       # and it is what catches a survivor a skipped shard would have hidden.
+      # Or none, when there is nothing to measure: the night main has not
+      # moved, the merge no test can feel. It says which, in the run's
+      # summary, and scripts/main-mutation-due.sh decides. If that fails,
+      # every shard runs.
       #
       # The base is the PR's own (`pull_request.base.ref`), not
       # `github.base_ref`: in a GitHub stack, `base_ref` names the branch
@@ -209,15 +250,21 @@ jobs:
         run: |
           set -euo pipefail
           if [ "$GITHUB_EVENT_NAME" != "pull_request" ]; then
-            list=$(npx tsx scripts/mutation-shards.ts)
+            why=$(sh scripts/main-mutation-due.sh "$GITHUB_EVENT_NAME" "$DEPS") ||
+              why="due: the check itself failed"
+            echo "Main's full Mutation run, $why." | tee -a "$GITHUB_STEP_SUMMARY"
+            case $why in
+              skip:*) list="[]" ;;
+              *) list=$(npx tsx scripts/mutation-shards.ts) ;;
+            esac
           else
             git fetch --no-tags origin \
               "+refs/heads/$BASE:refs/remotes/origin/$BASE"
             git fetch --quiet --no-tags origin +refs/heads/main:refs/remotes/origin/main
             changes="$RUNNER_TEMP/changes.txt"
             git diff -z --name-status --no-renames "origin/$BASE...HEAD" >"$changes"
-            # A PR whose own diff is only docs that nothing imports or
-            # names runs no shard (design 360), not even one with no report
+            # A PR whose own diff is only docs that nothing imports
+            # runs no shard (design 360), not even one with no report
             # to read. Anything but `true`, a failure included, chooses as
             # below.
             if docs=$(npx tsx scripts/mutation-shards.ts --docs-only "$changes") &&
@@ -268,7 +315,7 @@ jobs:
       contents: read
       # To find main's runs and download a shard's report from one.
       actions: read
-    # A push to main runs every shard cold, for hours, and at most 24 at
+    # Main's run takes every shard cold, for hours, and at most 24 at
     # once, so PR jobs (lint, tests, this matrix) still find runners in
     # the account's 40 (owner, 2026-12-07; design 360). On the two full
     # runs before the cap, 24 at once moved main's run from about 3h35 to
@@ -281,13 +328,13 @@ jobs:
     # 256 is GitHub's limit on a matrix.
     strategy:
       fail-fast: false
-      max-parallel: ${{ github.event_name == 'push' && 24 || github.event.pull_request.user.login == 'dependabot[bot]' && 8 || 256 }}
+      max-parallel: ${{ github.event_name != 'pull_request' && 24 || github.event.pull_request.user.login == 'dependabot[bot]' && 8 || 256 }}
       matrix:
         include: ${{ fromJSON(needs.scopes.outputs.list) }}
     steps:
       # Audit first (design 196): reports the hosts this job reaches and
       # blocks none. It moves to `block` once that list is known and short.
-      - uses: step-security/harden-runner@v2.23.0
+      - uses: step-security/harden-runner@v2.24.1
         with:
           egress-policy: audit
 
@@ -296,7 +343,7 @@ jobs:
           persist-credentials: false
 
       # Each setup step is capped as in `scopes` above (#2045).
-      - uses: actions/setup-node@v7.1.0
+      - uses: actions/setup-node@v7.2.0
         timeout-minutes: 10
         with:
           node-version: "^24.20.0"
@@ -320,7 +367,8 @@ jobs:
       # and a condition naming a scope here would be the hand-kept copy
       # that file exists to avoid.
       - name: Install the browser the vitest browser project drives
-        run: npx playwright install --with-deps chromium
+        timeout-minutes: 10
+        run: scripts/install-browser.sh chromium
 
       # MediaPipe's WASM is gitignored and staged out of node_modules, and
       # the `browser` vitest project fetches it over HTTP. `npm test` stages
@@ -340,7 +388,7 @@ jobs:
       # instead (`toolchain`, recorded as stryker-toolchain.txt), so a
       # runtime bump keeps main's kills and a test-stack bump runs cold.
       # That trades soundness for hours: a bump that flips a verdict is
-      # caught by main's cold run after the merge (owner, 2026-12-15; the
+      # caught by main's cold run the next night (owner, 2026-12-15; the
       # week to 2026-12-20 had 12 cold Dependabot runs at about 60 runner-
       # hours each; #1888). The PR's author decides it, not its branch
       # name, which anyone can choose.
@@ -350,7 +398,7 @@ jobs:
       # it, so they are tested again (stryker reuses a cached survivor of
       # module-level code even after a killing test lands, stryker-js#6119)
       # and only kills carry over, as the local gate's seed does.
-      # It is read from main's push runs only, never from a PR's own runs,
+      # It is read from main's own runs only, never from a PR's,
       # so every push to a PR starts from main's report and re-tests what
       # the PR changed. A run counts only when its commit is in main's
       # history, fetched here (commits only) and named by its full ref.
@@ -425,7 +473,7 @@ jobs:
       # Local seeding (guardrails-core 0.14.0, #543). A fresh worktree's
       # gate fetches these through scripts/fetch-mutation-seed.sh
       # (guardrails.config.json `mutationCache.seedFrom`) instead of running
-      # cold. Main pushes only: that is the base every branch's gate diffs
+      # cold. Main's runs only: that is the base every branch's gate diffs
       # against. The sidecar pins stryker's version, its config and the
       # lockfile, so a seed from a different setup is discarded locally.
       # An artifact, not actions/cache: a laptop cannot read the cache.
@@ -442,7 +490,7 @@ jobs:
       # scope cold until `main` went green (#660: closet and safety tsx,
       # wave 8). The report has to exist: a dry-run crash writes none.
       - name: Fingerprint the report for local seeding
-        if: "!cancelled() && github.event_name == 'push' && hashFiles('reports/stryker-incremental.json') != ''"
+        if: "!cancelled() && github.ref == 'refs/heads/main' && hashFiles('reports/stryker-incremental.json') != ''"
         run: node ./node_modules/guardrails-core/dist/cli.mjs mutation-fingerprint
 
       # The dependency digests the report was measured under, for a PR's
@@ -450,7 +498,7 @@ jobs:
       # Dependabot PR matches. Not `.json`, so the local seed reader passes
       # over them.
       - name: Record the dependency digest
-        if: "!cancelled() && github.event_name == 'push' && hashFiles('reports/stryker-incremental.json') != ''"
+        if: "!cancelled() && github.ref == 'refs/heads/main' && hashFiles('reports/stryker-incremental.json') != ''"
         env:
           DEPS: ${{ needs.scopes.outputs.deps }}
           TOOLCHAIN: ${{ needs.scopes.outputs.toolchain }}
@@ -459,9 +507,10 @@ jobs:
           printf '%s\n' "$TOOLCHAIN" >reports/stryker-toolchain.txt
 
       # Seven days, so a PR opened after a quiet spell on main still finds
-      # a seed (owner, 2026-11-22).
+      # a seed (owner, 2026-11-22). A night measures a main that stands
+      # still again two days before they expire (main-mutation-due.sh).
       - name: Upload the report for seeding
-        if: "!cancelled() && github.event_name == 'push' && hashFiles('reports/stryker-incremental.json') != ''"
+        if: "!cancelled() && github.ref == 'refs/heads/main' && hashFiles('reports/stryker-incremental.json') != ''"
         uses: actions/upload-artifact@v7.0.2
         with:
           name: stryker-incremental-${{ matrix.slug }}
@@ -489,7 +538,7 @@ jobs:
     steps:
       # Audit first (design 196): reports the hosts this job reaches and
       # blocks none. It moves to `block` once that list is known and short.
-      - uses: step-security/harden-runner@v2.23.0
+      - uses: step-security/harden-runner@v2.24.1
         with:
           egress-policy: audit
 
@@ -554,12 +603,15 @@ jobs:
   # turned three PRs red before anyone noticed. On red this opens (or
   # comments on) the "Mutation is red on main" issue; on green it closes it.
   # scripts/mutation-main-alert.sh does the work and is re-runnable.
-  # Pushes to main only, and only for a run that finished: a cancelled run
-  # was replaced by a newer one, which reports instead.
+  # Main's runs only, whatever started them, and every one that started its
+  # shards: a night that was cancelled or timed out half way is as red as a
+  # survivor, or nobody would know main went unmeasured. A waiting run that
+  # a newer one replaced starts no job, so it does not reach here. Nor does
+  # a run that skipped: it measured nothing, so it closes no alert.
   main-status:
     name: Report main's Mutation result
-    needs: [gate]
-    if: always() && github.event_name == 'push' && (needs.gate.result == 'success' || needs.gate.result == 'failure')
+    needs: [scopes, gate]
+    if: always() && github.ref == 'refs/heads/main' && needs.scopes.outputs.relevant != 'false'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -569,7 +621,7 @@ jobs:
     steps:
       # Audit first (design 196): reports the hosts this job reaches and
       # blocks none. It moves to `block` once that list is known and short.
-      - uses: step-security/harden-runner@v2.23.0
+      - uses: step-security/harden-runner@v2.24.1
         with:
           egress-policy: audit
 
@@ -582,5 +634,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           RUN_ID: ${{ github.run_id }}
-          RESULT: ${{ needs.gate.result }}
+          RESULT: ${{ needs.gate.result == 'success' && 'success' || 'failure' }}
           COMMIT: ${{ github.sha }}

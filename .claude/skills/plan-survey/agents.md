@@ -46,7 +46,7 @@ Every brief starts with the same preamble:
 > (`gh pr list --state merged --limit 500 --json number,title,body`); open
 > items in docs/design-deltas.md marked "not built" / "follow-up"; TODO /
 > FIXME / `Pending(` / `[OWNER]` markers in src/. Before calling anything
-> orphaned, search for its issue: `gh issue list -R ddteeter/dialed.run
+> orphaned, search for its issue: `gh issue list -R biglongrunlabs/dialed.run
 --state all --search "<keywords>"` with two or three phrasings. An item
 > with an issue (open or closed) is not yours. One that was built is not
 > yours either. Fan out to helper agents if the volume needs it.
@@ -55,7 +55,7 @@ Every brief starts with the same preamble:
 > favouring launch-blocker and important ones and the oldest. Report any
 > whose work the code already does, with the file and line.
 >
-> **(c) Rot.** List open issues (`gh issue list -R ddteeter/dialed.run
+> **(c) Rot.** List open issues (`gh issue list -R biglongrunlabs/dialed.run
 --state open --limit 500 --json number,title,body,milestone`) and flag:
 > one whose `**Trigger:**` line names an event or date that has passed
 > (`trigger-passed`); one with no trigger line (`no-trigger`); one in

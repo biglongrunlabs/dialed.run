@@ -1,6 +1,6 @@
 /**
  * A moderator's force-rename (round 27 #16): the handle becomes
- * `@runner_NNNN`, the old one is locked for everyone — its former holder
+ * `@runner_NNNNNN`, the old one is locked for everyone — its former holder
  * included — and the runner owes a re-pick: O0's "USERNAME CHANGED BY A
  * MODERATOR" field, which is 126's screen, reads `username_reset_reason`
  * and clears it.
@@ -56,9 +56,6 @@ export function isPlaceholderHandle(handle: string): boolean {
   return /^runner_\d+$/u.test(handle);
 }
 
-/**
-How many six-digit numbers there are.
-*/
 const PLACEHOLDER_SPACE = 1_000_000;
 
 /**
@@ -69,10 +66,8 @@ const PLACEHOLDER_SPACE = 1_000_000;
 const DRAW_LIMIT = Math.floor(2 ** 32 / PLACEHOLDER_SPACE) * PLACEHOLDER_SPACE;
 
 /**
- * Six digits from the platform's CSPRNG, each as likely as any other: a
- * draw at or past `DRAW_LIMIT` is drawn again (about one in 4,300). A
- * handle is not a secret, but the lint is right that `Math.random` should
- * not be reached for.
+ * Six digits from the platform's CSPRNG, each as likely as any other: a draw
+ * at or past `DRAW_LIMIT` is drawn again (about one in 4,400).
  */
 function randomDigits(): number {
   const draw = new Uint32Array(1);

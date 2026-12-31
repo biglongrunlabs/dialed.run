@@ -196,7 +196,7 @@ in it. Before the deploy that binds `PUBLIC_PHOTOS`:
    [default cache behavior](https://developers.cloudflare.com/cache/concepts/default-cache-behavior/)),
    and a photo's key has none, so without the rule no photo is cached and
    the scanning tool sees none of them. The TTLs come from each object's
-   own `Cache-Control` (`PUBLIC_PHOTO_CACHE_CONTROL`), short enough that a
+   own `Cache-Control` (`publicPhotoCacheControl`), short enough that a
    retracted photo leaves the edge within the time the privacy policy
    promises; never set a TTL in the rule that overrides it. Check it after
    the first public kit: deployment plan §11, "Platform checks at the first
@@ -214,7 +214,8 @@ CI fills it (`ci.yml`'s `card-assets-build` and `card-assets-upload`
 jobs, design 343). A set is uploaded once, under its hash, and marked
 `fonts/.uploaded-<hash>`. An Actions cache keyed on the hash remembers
 the upload, so a deploy whose set is already there builds and uploads
-nothing. The upload uses a token scoped to this bucket alone (§7).
+nothing. Each face's folder ends in a hash of how it was cut, so a new
+set goes beside the old one and a rolled-back Worker still finds its own. The upload uses a token scoped to this bucket alone (§7).
 
 ### The evidence bucket (to create; no binding)
 
@@ -492,9 +493,11 @@ needs its own Strava app, not a second subscription.
 - `GET /api/health`, **signed in as an operator** (design 237): anyone
   else gets only `ok`, `version` and `at`, with 200 or 503. Expect every
   check `ok`, `staleCrons` empty and `missing` empty. A failure here
-  names the binding, and `missing` names a required var by its own name
-  (`BETTER_AUTH_URL`, `BETTER_AUTH_SECRET`, `UNSUBSCRIBE_SECRET`), which
-  is faster than reading a stack. Either makes it answer 503. `config`
+  names the binding, and `missing` names a required value by its own name,
+  which is faster than reading a stack. Either makes it answer 503. In
+  production `missing` covers every value marked `yes`, `before friends`
+  or `before public` (#2441); elsewhere only `BETTER_AUTH_URL`,
+  `BETTER_AUTH_SECRET` and `UNSUBSCRIBE_SECRET`. `config`
   shows every value in the deployment plan's §2 as `set` or `missing`;
   read it against the stage you are deploying for. The daily digest names
   the missing ones that are required or needed by a stage.
@@ -650,6 +653,20 @@ without that check the spec would pass on the old code. The spec is
 read-only: health, the signed-out landing, and logging in as the smoke
 account to read its closet.
 
+**A refused release (#2441).** A version that lacks a value marked `yes`,
+`before friends` or `before public` in the deployment plan's §2, or has it
+blank, is not healthy, so the smoke test fails and the old version stays.
+Its log is public and never says which value. Sentry names it
+(`surface: health`), or Workers Logs when `SENTRY_DSN` is unset. Set the
+value, then run the deploy again.
+
+- **Set the value in production before the PR that adds it at one of those
+  levels merges**, or that merge's own release is refused.
+- **Replace a leaked key; never delete it.** With one of these values gone,
+  every release is refused, a security fix included, until it is back.
+- The live site's `/api/health` fails too when one is lost. The site keeps
+  serving: nothing restarts or rolls back on that answer.
+
 **During a shift, both versions share D1, R2 and the queues.** That is
 safe only because migrations are expand→contract (resilience law 8, so
 the old version runs against the new schema) and a queue message is a
@@ -733,6 +750,20 @@ Its diff is public from the moment the PR opens, so keep the PR open only
 as long as its checks take; the time from merge to 100% is the window.
 The fix's design doc is in the private home (`.claude/rules/publishing.md`,
 §Security fixes).
+
+### A full mutation run before a release
+
+Main's full Mutation run is nightly, so main can be a day ahead of its last
+one. Before a TestFlight build, and before the public launch, start one by hand
+and wait for green, about four hours:
+
+```sh
+gh workflow run mutation.yml --ref main
+gh run list --workflow mutation.yml --event workflow_dispatch --limit 1
+```
+
+Its result opens or closes "Mutation is red on main", as a night's does
+(design 473).
 
 ### Rolling back the Worker
 

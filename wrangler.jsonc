@@ -188,6 +188,10 @@
       {
         "queue": "dialed-enrichment",
         "max_batch_size": 1,
+        // Two reads at once: Firecrawl's Free plan runs two and answers 429
+        // past ten a minute, and a 50-link paste is one job a link (owner,
+        // 2026-12-27; #1431). Raise it with the plan.
+        "max_concurrency": 2,
         "max_batch_timeout": 30,
         "max_retries": 3,
         "dead_letter_queue": "dialed-enrichment-dlq",
@@ -249,6 +253,14 @@
       "name": "READ_API_LIMITER",
       "namespace_id": "1001",
       "simple": { "limit": 60, "period": 60 },
+    },
+    // Owner-approved for design 420 (2026-12-23): the app's ceiling, 600
+    // requests a minute, keyed by the session's id after the gate. Its one
+    // reader is the same file, and 1002 is as unique as 1001.
+    {
+      "name": "API_LIMITER",
+      "namespace_id": "1002",
+      "simple": { "limit": 600, "period": 60 },
     },
   ],
   // Matched against src/modules/ops/desk/crons.ts by the conformance test. A

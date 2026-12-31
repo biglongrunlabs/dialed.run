@@ -1,13 +1,8 @@
 /**
- * How A2 waits for a run's weather (Round 62 · 351, #1107).
- *
- * While the weather is on its way, A2 asks for its context again every
- * `WEATHER_POLL_MS`, and the conditions, the matches and the suggestion
- * swap in where they land. It stops asking once the weather is in, once
- * the fetch has given up, or after `WEATHER_WAIT_MS`: a run just finished
- * waits hours for its settled hour (D-156), and a screen left open should
- * not ask all that time. The pending line stays when the asking stops
- * (Design 405, #1568, a guess).
+ * How A2 waits for a run's weather: it asks for its context again every
+ * `WEATHER_POLL_MS`, for at most `WEATHER_WAIT_MS`. A run just finished waits
+ * hours for its weather to settle (D-156), and a screen left open should not
+ * ask all that time. The pending line stays when the asking stops.
  */
 import type { AttachContext } from "./attach-context";
 

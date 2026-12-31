@@ -4,6 +4,8 @@
  * one. Isomorphic: the closet form reads a typed name's word with the
  * same words a save and a read do.
  */
+import { z } from "zod";
+
 import { normalizeIdentity } from "../normalize";
 
 /**
@@ -13,6 +15,9 @@ import { normalizeIdentity } from "../normalize";
  */
 export const PRODUCT_GENDERS = ["men", "women", "unisex", "kids"] as const;
 export type ProductGender = (typeof PRODUCT_GENDERS)[number];
+export function productGenderSchema() {
+  return z.enum(PRODUCT_GENDERS);
+}
 
 /**
  * The words that name each gender (design 369 §1), lower case, with a
@@ -53,7 +58,9 @@ function wordPattern(): string {
 /**
  * A title's separator around a segment: a bar, a dash or a hyphen, spaced.
  */
-const SEPARATOR = "[|–—-]";
+function separator() {
+  return "[|–—-]";
+}
 
 /**
  * A name's gender, and the name without its word (design 369 §1). The
@@ -68,11 +75,14 @@ export function genderOfName(
 ): Readonly<{ name: string; gender: ProductGender | undefined }> {
   const trimmed = name.trim();
   const words = wordPattern();
-  const lead = new RegExp(String.raw`^(${words})\s+(?:${SEPARATOR}\s+)?`, "iu");
+  const lead = new RegExp(
+    String.raw`^(${words})\s+(?:${separator()}\s+)?`,
+    "iu",
+  );
   // The spaces before the separator are taken from the first of them
   // only, so a long run of spaces is read once, not again from each.
   const trail = new RegExp(
-    String.raw`(?<!\s)\s+${SEPARATOR}\s+(${words})$`,
+    String.raw`(?<!\s)\s+${separator()}\s+(${words})$`,
     "iu",
   );
   const cut = lead.exec(trimmed) ?? trail.exec(trimmed);

@@ -1,0 +1,56 @@
+document
+banner
+link, dialed.run
+dialed.run
+end of link, dialed.run
+navigation, Main
+list
+listitem, level 1, position 1, set size 4
+link, Feed
+end of listitem, level 1, position 1, set size 4
+listitem, level 1, position 2, set size 4
+link, Closet
+end of listitem, level 1, position 2, set size 4
+listitem, level 1, position 3, set size 4
+link, Call
+end of listitem, level 1, position 3, set size 4
+listitem, level 1, position 4, set size 4
+link, You, current item
+end of listitem, level 1, position 4, set size 4
+end of list
+end of navigation, Main
+link, Find a runner
+link, Notifications, # run needs a verdict
+Notifications, # run needs a verdict
+end of link, Notifications, # run needs a verdict
+button, Log a run
+Log a run
+end of button, Log a run
+end of banner
+main
+heading, Run, :day :month #, level 1
+Run, :day :month #
+end of heading, Run, :day :month #, level 1
+:day :month #, #:# UTC, from a file
+paragraph
+#.# miles
+# minutes # seconds per mile
+end of paragraph
+heading, No conditions, level 2
+No conditions
+end of heading, No conditions, level 2
+No weather came back for this time and place.
+button, Set conditions, has popup dialog
+Set
+end of button, Set conditions, has popup dialog
+heading, Kit, level 2
+Kit
+end of heading, Kit, level 2
+paragraph
+No kit yet. Without one, the Call can’t use this run.
+end of paragraph
+link, What did you wear?
+button, Delete this run
+end of main
+status
+end of document

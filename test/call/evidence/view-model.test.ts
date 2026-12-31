@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { uiGroups } from "../../../src/lib/contracts";
 import { b2View } from "../../../src/modules/call/evidence";
 import { names, piece, result } from "./fixtures";
 
@@ -48,8 +49,8 @@ describe("b2View", () => {
       header: {
         kind: "call",
         title: {
-          shown: "CONFIDENT · [11 RUNS] IN BAND",
-          said: "Confident, 11 runs in band",
+          shown: "CONFIDENT · 11 RUNS LIKE THIS",
+          said: "Confident, 11 runs like this",
         },
         verb: "Wear this",
       },
@@ -58,7 +59,7 @@ describe("b2View", () => {
           pieceId: "zip",
           name: "Blue L/S Half-Zip",
           line: {
-            shown: "DIALED [8 OF 9] · [41–50°]",
+            shown: "DIALED 8 OF 9 · 41–50°",
             said: "Dialed 8 of 9, 41 to 50 degrees",
           },
         },
@@ -66,14 +67,31 @@ describe("b2View", () => {
           pieceId: "shorts",
           name: "Black 5in Split Shorts",
           line: {
-            shown: "WORKS AT [37°+]",
+            shown: "WORKS AT 37°+",
             said: "Works at 37 degrees and up",
           },
         },
       ],
       paragraph:
-        "You've been too cold twice in this band. Skip the gloves — too much once in this band.",
-      whyNot: ["vest", "tee", "gloves"],
+        "You've been too cold twice on runs like this. Skip the gloves — too much once on runs like this.",
+      whyNot: [
+        {
+          pieceId: "tee",
+          question: "Why not the Grey tee?",
+          answer:
+            "The Blue L/S Half-Zip: dialed 8 of 9 on runs like this. No verdicts here yet for the Grey tee.",
+        },
+        {
+          pieceId: "vest",
+          question: "Why not the vest?",
+          answer: "Your runs like this don't call for the vest.",
+        },
+        {
+          pieceId: "gloves",
+          question: "Why not the gloves?",
+          answer: "You marked the gloves too much once on runs like this.",
+        },
+      ],
     });
   });
 
@@ -96,7 +114,9 @@ describe("b2View", () => {
       result({ kit: [tee], ranking: [tee], warmRuns, evidence }),
       options,
     );
-    expect(view.paragraph).toBe("You've been too warm twice in this band.");
+    expect(view.paragraph).toBe(
+      "You've been too warm twice on runs like this.",
+    );
     expect(
       b2View(result({ kit: [tee], ranking: [tee], evidence }), options)
         .paragraph,
@@ -109,6 +129,18 @@ describe("b2View", () => {
       ranking: [zip, piece("anon", "tops"), piece("ls", "tops")],
     });
     expect(b2View(call, { unit: "c", names: runner }).whyNot).toEqual([]);
+  });
+
+  it("orders the why-nots as the closet draws its groups, not by rank", () => {
+    const ranking = uiGroups
+      .toReversed()
+      .map((group) => piece(`${group}-piece`, group));
+    const named = new Map(ranking.map((left) => [left.pieceId, left.pieceId]));
+    expect(
+      b2View(result({ ranking }), { unit: "c", names: named }).whyNot.map(
+        (row) => row.pieceId,
+      ),
+    ).toStrictEqual(uiGroups.map((group) => `${group}-piece`));
   });
 
   it("leaves a piece's name out when the lookup lacks it", () => {
@@ -138,8 +170,8 @@ describe("b2View", () => {
     );
     expect(b2View(result(ranked), options)).toMatchObject({
       paragraph:
-        "You've been too cold twice in this band. Skip the gloves — too much once in this band.",
-      whyNot: ["zip", "vest", "gloves"],
+        "You've been too cold twice on runs like this. Skip the gloves — too much once on runs like this.",
+      whyNot: [{ pieceId: "zip" }, { pieceId: "vest" }, { pieceId: "gloves" }],
     });
     expect(view).toStrictEqual({
       header: {

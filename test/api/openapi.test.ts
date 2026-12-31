@@ -430,6 +430,20 @@ describe("a token's row", () => {
       content: PROBLEM,
     });
     expect(responses?.["429"]?.description).toBe("RATE_LIMITED");
+    const daily: DocumentedRow = {
+      ...pieces,
+      id: "daily",
+      path: "/v1/daily",
+      scheme: "none",
+      response: z.string(),
+      problems: ["DAILY_LIMIT"],
+    };
+    expect(
+      documentOf([daily]).paths["/v1/daily"]?.get?.responses["429"],
+    ).toMatchObject({
+      description: "DAILY_LIMIT",
+      headers: { "Retry-After": { required: true } },
+    });
     expect(responses?.["503"]).toStrictEqual({
       description: "UPSTREAM_UNAVAILABLE",
       content: PROBLEM,
@@ -597,12 +611,13 @@ A session's row, behind `gate`.
 */
 type SessionRow = Extract<DocumentedRow, { scheme: "session" }>;
 
-function sessionRow(gate: SessionRow["gate"]): SessionRow {
+function sessionRow(gate: SessionRow["gate"], isLimited = true): SessionRow {
   return {
     id: "mine",
     path: "/v1/mine",
     scheme: "session",
     gate,
+    isLimited,
     problems: [],
     params: z.strictObject({}),
     query: z.strictObject({}),
@@ -638,15 +653,28 @@ describe("a session's row", () => {
     });
   });
 
-  it("answers what its gate can refuse, by status", () => {
+  it("answers what its gate and its limiter can refuse, by status", () => {
     expect(statusesOf(sessionRow("requireUserId"))).toStrictEqual([
       ["200", "OK"],
       ["400", "INVALID_REQUEST"],
       ["401", "AUTH_REQUIRED"],
       ["403", "ACCOUNT_LEAVING, TERMS_NOT_ACCEPTED"],
+      ["429", "RATE_LIMITED"],
       ["500", "INTERNAL"],
     ]);
     expect(statusesOf(sessionRow("requireUserIdWhileLeaving"))).toStrictEqual([
+      ["200", "OK"],
+      ["400", "INVALID_REQUEST"],
+      ["401", "AUTH_REQUIRED"],
+      ["429", "RATE_LIMITED"],
+      ["500", "INTERNAL"],
+    ]);
+  });
+
+  it("answers no 429 for a row that skips the limiter", () => {
+    expect(
+      statusesOf(sessionRow("requireUserIdWhileLeaving", false)),
+    ).toStrictEqual([
       ["200", "OK"],
       ["400", "INVALID_REQUEST"],
       ["401", "AUTH_REQUIRED"],
@@ -717,6 +745,49 @@ describe("a row that takes a body", () => {
     expect(documentOf([meta]).paths["/v1/meta"]?.get).not.toHaveProperty(
       "requestBody",
     );
+  });
+});
+
+describe("a row that takes a file", () => {
+  it("is written as a multipart form, each part's types in its encoding", () => {
+    const upload: DocumentedRow = {
+      ...sessionRow("requireUserId"),
+      id: "upload",
+      method: "DELETE",
+      path: "/v1/upload",
+      body: z.strictObject({ photo: z.file().meta({ maxLength: 9 }) }),
+      files: ["image/jpeg", "image/png"],
+    };
+
+    const { paths } = documentOf([upload]);
+    expect(Object.keys(paths["/v1/upload"] ?? {})).toStrictEqual(["delete"]);
+    expect(paths["/v1/upload"]?.delete?.requestBody).toStrictEqual({
+      required: true,
+      content: {
+        "multipart/form-data": {
+          schema: {
+            type: "object",
+            properties: {
+              photo: {
+                type: "string",
+                format: "binary",
+                contentEncoding: "binary",
+                maxLength: 9,
+              },
+            },
+            required: ["photo"],
+            additionalProperties: false,
+          },
+          encoding: { photo: { contentType: "image/jpeg, image/png" } },
+        },
+      },
+    });
+  });
+
+  it("refuses a form that is no object", () => {
+    expect(() =>
+      documentOf([{ ...meta, body: z.string().max(1), files: [] }]),
+    ).toThrow(new TypeError("meta: its form is not an object"));
   });
 });
 

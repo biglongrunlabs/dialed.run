@@ -1,12 +1,12 @@
 import { counted } from "../../../lib/counted";
 import { useRouter } from "@tanstack/react-router";
-import { useState } from "react";
+import { useId, useState } from "react";
 import type { JSX } from "react";
 import type { z } from "zod";
 
 import {
   correctionDecisionSchema,
-  DECLINE_REASON_LABELS,
+  declineReasonLabels,
   DECLINE_REASONS,
   declineReasonSchema,
 } from "../../../lib/contracts/product-corrections";
@@ -15,7 +15,7 @@ import type {
   DeclineReason,
 } from "../../../lib/contracts/product-corrections";
 import { valueWords } from "../../../lib/correction-words";
-import { monthDayLabel } from "../../../lib/dates";
+import { monthDayLabel, utc } from "../../../lib/dates";
 import {
   Bracketed,
   FailureBand,
@@ -26,6 +26,9 @@ import {
   PickOne,
   RECORD_PANEL,
   QuietAction,
+  Dotted,
+  dotted,
+  Spoken,
 } from "../../../ui";
 import type {
   ApplyOutcome,
@@ -41,6 +44,7 @@ import type {
  */
 const FIELD_KICKER: Readonly<Record<CorrectionField, string>> = {
   name: "Name",
+  gender: "Gender",
   weight: "Weight",
   fabric: "Fabric",
   wind: "Wind",
@@ -60,11 +64,9 @@ export interface DeskCorrectionsProps {
 }
 
 /**
- * The Desk's Corrections queue (D-163, R48·130): one row per product,
- * field and suggested value, with the runners who sent it, most runners
- * first. Apply (chalk) writes the product; Decline (outline) asks for one
- * of three reasons inline, then Confirm. No Merge. Product names and notes
- * are runner-typed, so they are only ever React text.
+ * The Desk's Corrections queue (D-163, R48·130): one row per product, field
+ * and suggested value, most runners first. Product names and notes are
+ * runner-typed, so they are only ever React text.
  */
 export function DeskCorrections({
   queue,
@@ -81,7 +83,12 @@ export function DeskCorrections({
           Corrections
         </h1>
         <Bracketed step="xs" className="text-muted">
-          {`${String(queue.waiting)} waiting · ${String(queue.decidedToday)} decided today`}
+          <Dotted
+            parts={[
+              `${String(queue.waiting)} waiting`,
+              `${String(queue.decidedToday)} decided today`,
+            ]}
+          />
         </Bracketed>
       </div>
       {queue.groups.length === 0 ? (
@@ -120,23 +127,35 @@ function CorrectionRow({
     field: group.field,
     value: group.value,
   };
-  const title = `${group.brandName} · ${group.productName}`;
+  const title = dotted(group.brandName, group.productName);
+  const headId = useId();
   return (
     <li>
       <article
-        aria-label={title}
+        aria-label={title.said}
         // R58·278: 197's round card, as every Desk row that stands alone.
         className={RECORD_PANEL}
       >
-        <Mono step="xs" className="text-muted">
-          {FIELD_KICKER[group.field]} ·{" "}
-          {counted(group.filers.length, "runner", "runners")} · oldest{" "}
-          {monthDayLabel(group.firstAt)}
+        <Mono step="xs" id={`${headId}-line`} className="text-muted">
+          <Dotted
+            parts={[
+              FIELD_KICKER[group.field],
+              counted(group.filers.length, "runner", "runners"),
+              `oldest ${monthDayLabel(group.firstAt, utc())}`,
+            ]}
+          />
         </Mono>
-        <h2 className="m-0 text-body font-bold wrap-anywhere">{title}</h2>
+        <h2 id={headId} className="m-0 text-body font-bold wrap-anywhere">
+          <Spoken {...title} />
+        </h2>
         <NowAndSuggested group={group} />
         <Filers filers={group.filers} />
-        <DecisionBar subject={key} apply={apply} decline={decline} />
+        <DecisionBar
+          subject={key}
+          describedBy={`${headId} ${headId}-line`}
+          apply={apply}
+          decline={decline}
+        />
       </article>
     </li>
   );
@@ -215,22 +234,23 @@ function FilerLine({
   const who = filer.handle === null ? "A deleted runner" : `@${filer.handle}`;
   return (
     <li className="text-small wrap-anywhere">
-      {who} · {monthDayLabel(filer.createdAt)}
-      {filer.note === null ? undefined : <> · &ldquo;{filer.note}&rdquo;</>}
+      <Dotted
+        parts={[
+          who,
+          monthDayLabel(filer.createdAt, utc()),
+          ...(filer.note === null ? [] : [`“${filer.note}”`]),
+        ]}
+      />
     </li>
   );
 }
 
 /**
- * Apply (chalk), with Decline beside it. A name another product of the
- * brand has is refused, not failed: the line says what to do instead.
- */
-/**
  * Sends a decision to its server function. Decline has nothing to refuse,
  * so it answers as applied.
  */
 async function decide(
-  values: z.output<typeof correctionDecisionSchema>,
+  values: z.output<ReturnType<typeof correctionDecisionSchema>>,
   apply: DeskCorrectionsProps["apply"],
   decline: DeskCorrectionsProps["decline"],
 ): Promise<ApplyOutcome> {
@@ -253,22 +273,25 @@ const REFUSED_LINES: Readonly<
   applied: undefined,
   name_taken:
     "Another product of this brand already has that name. Decline it, and look in Duplicates.",
-  // The runner filed again since the page loaded (SA-L11).
+  // Filed again, declined or applied since the page loaded.
   changed: "That suggestion changed. Reload to see it.",
 };
 
 /**
- * The row's decision, one form: Apply (chalk) with Decline beside it, and
- * Decline's inline select, "No reason given" by default, then Confirm or
- * Cancel. A name another product of the brand has is refused, not failed:
- * the line says what to do instead.
+ * The row's decision, one form. A name another product of the brand has is
+ * refused, not failed: the line says what to do instead.
  */
 function DecisionBar({
   subject,
+  describedBy,
   apply,
   decline,
 }: Readonly<{
   subject: Key;
+  /**
+  The product's id and its line's: whose Apply and Decline these are.
+  */
+  describedBy: string;
   apply: DeskCorrectionsProps["apply"];
   decline: DeskCorrectionsProps["decline"];
 }>): JSX.Element {
@@ -278,7 +301,7 @@ function DecisionBar({
   const [refusedLine, setRefusedLine] = useState<string | undefined>();
   const form = useFormSubmit({
     carry: "page",
-    schema: correctionDecisionSchema,
+    schema: correctionDecisionSchema(),
     action: (values) => decide(values, apply, decline),
     onSuccess: () => router.invalidate(),
     successMessage: isDeclining ? "Declined." : "Applied.",
@@ -303,8 +326,8 @@ function DecisionBar({
       }}
       submit={
         isDeclining
-          ? { label: "Confirm", pendingLabel: "Declining" }
-          : { label: "Apply", pendingLabel: "Applying" }
+          ? { label: "Confirm", pendingLabel: "Declining", describedBy }
+          : { label: "Apply", pendingLabel: "Applying", describedBy }
       }
       also={
         isDeclining ? (
@@ -320,6 +343,7 @@ function DecisionBar({
         ) : (
           <QuietAction
             label="Decline"
+            describedBy={describedBy}
             onPress={() => {
               // The refusal was Apply's; it is not a hint about Decline's
               // select (G-20).
@@ -335,16 +359,15 @@ function DecisionBar({
           name="reason"
           label="Reason"
           options={DECLINE_REASONS}
-          optionLabels={DECLINE_REASON_LABELS}
-          schema={declineReasonSchema}
+          optionLabels={declineReasonLabels()}
+          schema={declineReasonSchema()}
           value={reason}
           onChange={setReason}
           field={form.field}
           error={form.fieldErrors.reason}
         />
       ) : undefined}
-      {/* A refusal reads as every other one on the Desk: a kicker over
-          the sentence (G-20; NOT APPLIED, owner 2026-11-12). */}
+      {/* A refusal reads as every other on the Desk: a kicker over it. */}
       {refusedLine === undefined ? undefined : (
         <div role="status">
           <FailureBand

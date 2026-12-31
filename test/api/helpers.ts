@@ -1,6 +1,8 @@
+import { eq } from "drizzle-orm";
 import { expect, vi } from "vitest";
 import { z } from "zod";
 
+import { user } from "../../src/db/schema-auth";
 import { apiTokens } from "../../src/db/schema-core";
 import { env, primaryCoreDb } from "../../src/env";
 import { API_ORIGIN } from "../../src/lib/api-origin";
@@ -84,6 +86,7 @@ export const UNREAD: BodyReader = () =>
  */
 export const BARE = {
   readBody: UNREAD,
+  readPhotoForm: UNREAD,
   bodyType: undefined,
   connectingIp: undefined,
   ifNoneMatch: undefined,
@@ -203,12 +206,12 @@ export async function runIdsOf(path: string, token: string): Promise<string[]> {
 
 /**
  * What `path` answers the app, through the real frame: a `GET` with
- * `bearer`, or a `POST` of `sent.body` under `sent.key`.
+ * `bearer`, or a `POST` (or `sent.method`) of `sent.body` under `sent.key`.
  */
 export async function responseOf(
   path: string,
   bearer: string,
-  sent?: { body: unknown; key?: string },
+  sent?: { body: unknown; key?: string; method?: "PUT" },
 ): Promise<Response> {
   const headers = new Headers({ authorization: `Bearer ${bearer}` });
   if (sent !== undefined) headers.set("content-type", "application/json");
@@ -217,7 +220,7 @@ export async function responseOf(
     new Request(`${API_ORIGIN}${path}`, {
       headers,
       ...(sent !== undefined && {
-        method: "POST",
+        method: sent.method ?? "POST",
         body: JSON.stringify(sent.body),
       }),
     }),
@@ -232,6 +235,16 @@ export async function call(...asked: Parameters<typeof responseOf>) {
   const response = await responseOf(...asked);
   const body: unknown = await response.json();
   return { status: response.status, headers: response.headers, body };
+}
+
+/**
+Confirms a runner's address, so their kits may be shared.
+*/
+export async function confirm(userId: string): Promise<void> {
+  await primaryCoreDb()
+    .update(user)
+    .set({ emailVerified: true })
+    .where(eq(user.id, userId));
 }
 
 /**

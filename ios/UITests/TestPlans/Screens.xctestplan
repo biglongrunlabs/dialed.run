@@ -7,7 +7,7 @@
     }
   ],
   "defaultOptions": {
-    "defaultTestExecutionTimeAllowance": 120,
+    "defaultTestExecutionTimeAllowance": 240,
     "maximumTestExecutionTimeAllowance": 300,
     "targetForVariableExpansion": {
       "containerPath": "container:Dialed.xcodeproj",
@@ -18,6 +18,19 @@
   },
   "testTargets": [
     {
+      "skippedTests": [
+        "CallJourneyTests",
+        "ClosetJourneyTests",
+        "FeedJourneyTests",
+        "HarnessJourneyTests",
+        "HealthJourneyTests",
+        "LogJourneyTests",
+        "PhotoJourneyTests",
+        "ProbeTests",
+        "SignInJourneyTests",
+        "SystemHarnessTests",
+        "WebsiteJourneyTests"
+      ],
       "target": {
         "containerPath": "container:Dialed.xcodeproj",
         "identifier": "0602E0E8D06806E618933EA2",

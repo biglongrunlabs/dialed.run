@@ -107,9 +107,6 @@ export function refusalMemory(): RefusalMemory {
   };
 }
 
-/**
-What the gate reads a token's row with.
-*/
 interface TokenRow {
   readonly id: string;
   readonly userId: string;
@@ -180,7 +177,6 @@ async function rowOf(
       revokedAt: apiTokens.revokedAt,
       claimedBy: accountDeletions.userId,
       bannedAt: userProfiles.bannedAt,
-      // fallow-ignore-next-line code-duplication -- the token gate's read of api_tokens with its owner's claim and ban and the Desk's fingerprint match over removed_fingerprints are two modules' reads of different tables; fallow 3.34 matches drizzle builders across tables
     })
     .from(apiTokens)
     .leftJoin(accountDeletions, eq(accountDeletions.userId, apiTokens.userId))
@@ -212,13 +208,11 @@ function reportContext(row: TokenRow): Record<string, string> {
 }
 
 /**
- * Step 6: claim the hour on the row while no token of the runner's was
- * reported within it, this one included, and report only when the claim
- * changed the row. The claim is not `last_used_at`: a token used at 10:00
- * and revoked at 10:05 must still report a try at 10:10. The claim
- * commits before the report is sent, so a send the isolate never makes is
- * lost until the next hour; with the owner the only runner before launch,
- * that is not worth an outbox row (design 346, decided in PR 4).
+ * Step 6: report only when the claim changed the row. The claim is not
+ * `last_used_at`: a token used at 10:00 and revoked at 10:05 must still
+ * report a try at 10:10. It commits before the report is sent, so a send
+ * the isolate never makes is lost until the next hour, which is accepted
+ * (design 346).
  */
 async function reportRevokedUse(
   { db, now, report }: GateDeps,
@@ -264,8 +258,9 @@ async function reportedRevokedUse(deps: GateDeps, row: TokenRow) {
 }
 
 /**
- * Who `headers` holds, under `deps`. Throws only when the secret is unset,
- * which no request can fix: the caller reports it as a 500.
+ * Who `headers` holds, under `deps`. A refusal is an answer, never a throw.
+ * It throws when the secret is unset, which no request can fix, or when the
+ * read fails.
  */
 export async function tokenHolder(
   headers: Headers,
@@ -301,10 +296,10 @@ export async function tokenHolder(
 }
 
 /**
- * Step 7's write: `last_used_at`, only when it is unset or more than an
- * hour old (design 130 §`last_used_at`), so a token read every minute
- * writes once an hour. The caller keeps it alive and catches its failure
- * (law 5): a request that passed the gate is answered whatever this does.
+ * Writes `last_used_at` when it is unset or at least an hour old, so a token
+ * read every minute writes once an hour. The caller keeps it alive and
+ * catches its failure (law 5): a request that passed the gate is answered
+ * whatever this does.
  */
 export async function touchApiToken(
   db: PrimaryCoreDb,

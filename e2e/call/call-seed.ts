@@ -25,6 +25,7 @@ import {
   seedRunner,
 } from "../conformance/feed-support";
 import { withLocalDb } from "../support/local-db";
+import { insertObservation } from "../../test/weather-rows";
 
 /**
  * The Call journey's rows (design 361): a runner over the verdict
@@ -43,14 +44,14 @@ import { withLocalDb } from "../support/local-db";
 /**
 Home, rounded to the weather caches' two places. No other spec seeds it.
 */
-export const HOME = { lat: 44.98, lng: -93.27 };
+const HOME = { lat: 44.98, lng: -93.27 };
 
 /**
  * The feels-like of every run and every forecast hour here, 73 °F: no
  * other spec seeds a reading within the consensus band of it, so the
  * runners block counts these five runners alone.
  */
-export const CALL_FEELS_C = 23;
+const CALL_FEELS_C = 23;
 
 /**
 How many runners in the hour's conditions, and how many of them dialed.
@@ -77,14 +78,14 @@ const FORECAST_HOURS_AFTER = 54;
  * runner-up, so the Call has four why-nots: three, and one more behind
  * "1 more".
  */
-const USUAL_KIT = [
+export const USUAL_KIT = [
   { name: "Race singlet", category: "top", type: "singlet" },
   { name: "Split shorts", category: "bottom", type: "shorts" },
   { name: "Road flats", category: "shoes", type: "shoes" },
   { name: "Thin socks", category: "socks", type: "socks" },
 ] as const;
 
-const OTHER_KIT = [
+export const OTHER_KIT = [
   { name: "Cotton tee", category: "top", type: "tee" },
   { name: "Half tights", category: "bottom", type: "halfTights" },
   { name: "Trail shoes", category: "shoes", type: "shoes" },
@@ -94,7 +95,7 @@ const OTHER_KIT = [
 /**
 Runs in the other kit; every other counted run is in the usual one.
 */
-const OTHER_KIT_RUNS = 4;
+export const OTHER_KIT_RUNS = 4;
 
 /**
 Every counted run: one over the threshold.
@@ -154,10 +155,10 @@ function garmentRow(rows: Seeded, userId: string, piece: Piece, at: number) {
  * later in the day than now, so the usual start is a quarter hour still
  * to come today (or, late in the evening, tomorrow).
  */
-function runStarts(now: number): number[] {
+export function runStarts(now: number, count = COUNTED_RUNS): number[] {
   const later = now - (now % QUARTER_S) + 3 * HOUR_S;
   return Array.from(
-    { length: COUNTED_RUNS },
+    { length: count },
     (_, index) => later - (index + 1) * DAY_S,
   );
 }
@@ -252,14 +253,12 @@ async function seedRun(
       entryShared: isStrangerAudience("private"),
     }),
   ]);
-  await weather.insert(weatherObservations).values({
+  await insertObservation(weather, {
     id: observationId,
     latR: HOME.lat,
     lngR: HOME.lng,
     hourBucket: Math.floor(run.startedAt / HOUR_S),
     ...READING,
-    source: "visualcrossing",
-    fetchedAt: run.startedAt + HOUR_S,
   });
 }
 
@@ -339,7 +338,7 @@ export async function seedOthersInTheHour(
     await seedEntry(rows, {
       userId,
       place: { lat: (3101 + index) / 100, lng: 72.31 },
-      startedAt: now - (2 + index) * HOUR_S,
+      startedAt: now - (3 + index) * HOUR_S,
       feelsLikeC: CALL_FEELS_C,
       verdict: index < OTHERS_DIALED ? 0 : -1,
     });

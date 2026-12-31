@@ -1,3 +1,5 @@
+import path from "node:path";
+
 import { defineConfig } from "vite";
 import { devtools } from "@tanstack/devtools-vite";
 
@@ -7,7 +9,16 @@ import viteReact from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { cloudflare } from "@cloudflare/vite-plugin";
 
+/**
+ * The folder of one browser test worker's server (#461), set by
+ * `playwright.config.ts` alone: the server keeps its databases and Vite's
+ * cache there, so several run at once from one checkout. Unset, both are
+ * where they always are.
+ */
+const home = process.env.E2E_SERVER_HOME;
+
 const config = defineConfig({
+  ...(home !== undefined && { cacheDir: `${home}/vite` }),
   resolve: { tsconfigPaths: true },
   build: {
     /**
@@ -44,7 +55,12 @@ const config = defineConfig({
   },
   plugins: [
     devtools(),
-    cloudflare({ viteEnvironment: { name: "ssr" } }),
+    cloudflare({
+      viteEnvironment: { name: "ssr" },
+      ...(home !== undefined && {
+        persistState: { path: path.resolve(home, ".wrangler/state") },
+      }),
+    }),
     tailwindcss(),
     tanstackStart(),
     viteReact(),

@@ -23,13 +23,8 @@ import {
   type CallTabAsk,
   type CallTime,
 } from "../../ask";
-import {
-  clockWords,
-  DAY_WORDS,
-  effortLineWords,
-  pillWords,
-  SCREEN_WORDS,
-} from "../words";
+import { words } from "../../evidence";
+import { clockWords, DAY_WORDS, effortLineWords, pillWords } from "../words";
 
 /**
  * The hour sheet's other times (Design 428): every quarter hour from
@@ -46,8 +41,9 @@ const FIRST_OTHER = "04:00";
 const LAST_OTHER = "22:00";
 
 /**
- * The header's choices are radio groups outside a form: a pick asks at
- * once, so nothing is in flight, invalid or described.
+ * The header's and the hour sheet's choices are radio groups outside a
+ * form: a pick is never submitted with one, so no field is read-only,
+ * invalid or described.
  */
 function choiceField(name: string): FieldProps {
   return {
@@ -63,9 +59,6 @@ function ignoreInput(): void {
   // A radio's change is handled by `onChange`; there is no text to keep.
 }
 
-/**
-The sheet's three rows (Design 428): the usual start, now, another time.
-*/
 const TIME_CHOICES = ["usual", "now", "other"] as const;
 type TimeChoice = (typeof TIME_CHOICES)[number];
 
@@ -110,11 +103,7 @@ export function CallHeader(props: Readonly<CallHeaderProps>): JSX.Element {
         <span aria-hidden="true">▾</span>
       </button>
       <div className="flex flex-col gap-2">
-        {/* Keyed by the effort answered, so an answer replaces a pick
-            still showing. Only the segment: the header stays, and a
-            sheet opened before an answer lands stays open. */}
         <EffortSegment
-          key={props.effort}
           effort={props.effort}
           onPick={(effort) => {
             props.onAsk({ effort });
@@ -143,23 +132,28 @@ export function CallHeader(props: Readonly<CallHeaderProps>): JSX.Element {
  * drawn: the board draws none.
  *
  * The pick shows at once, before the loader answers: a radio that does
- * not move when pressed tells a screen reader nothing happened. The
- * header keys the segment by the effort answered, so the answer
- * replaces this.
+ * not move when pressed tells a screen reader nothing happened. A new
+ * answer replaces the pick, in the segment as it stands: mounting it
+ * again would take the focus off the radio just pressed (#2283).
  */
 function EffortSegment({
   effort,
   onPick,
 }: Readonly<{ effort: Effort; onPick: (effort: Effort) => void }>) {
   const [picked, setPicked] = useState(effort);
+  const [answered, setAnswered] = useState(effort);
+  if (effort !== answered) {
+    setAnswered(effort);
+    setPicked(effort);
+  }
   return (
     <div data-part="effort">
       <ChoiceList
         name="call-effort"
-        legend={SCREEN_WORDS.effort}
+        legend={words.effort.text}
         isLegendHeading
-        options={effortSchema.options}
-        optionLabels={effortWords}
+        options={effortSchema().options}
+        optionLabels={effortWords()}
         optionStep="xs"
         layout="segmented"
         value={picked}
@@ -185,10 +179,7 @@ interface SheetPick {
 }
 
 /**
- * The hour sheet (366.4; Design 428): "When", TODAY / TOMORROW as a
- * segment, then the rows USUAL at the runner's usual start, NOW and OTHER
- * TIME, and "Show this hour", which asks for that hour and closes it.
- * Nothing is asked until then.
+ * The hour sheet (Design 428). Nothing is asked until "Show this hour".
  */
 function HourSheet({
   day,
@@ -204,11 +195,11 @@ function HourSheet({
     other: listedOther(at),
   }));
   return (
-    <Sheet open onClose={onClose} label={SCREEN_WORDS.sheetTitle}>
+    <Sheet open onClose={onClose} label={words.sheetTitle.text}>
       <div className="flex flex-col gap-6">
         <ChoiceList
           name="call-day"
-          legend={SCREEN_WORDS.day}
+          legend={words.day.text}
           options={CALL_DAYS}
           optionLabels={DAY_WORDS}
           optionStep="xs"
@@ -234,7 +225,7 @@ function HourSheet({
           }}
           className={`target w-full ${INK_PILL}`}
         >
-          {SCREEN_WORDS.showHour}
+          {words.showHour.text}
         </button>
       </div>
     </Sheet>
@@ -242,9 +233,8 @@ function HourSheet({
 }
 
 /**
- * The sheet's rows, one radio group: USUAL with its time, NOW (drawn on
- * TOMORROW, unavailable, "Today only"), and OTHER TIME with its select of
- * quarter hours at the row's right. Choosing a time checks OTHER TIME.
+ * The sheet's rows, one radio group. On TOMORROW, NOW is drawn but unavailable.
+ * Choosing a time checks OTHER TIME.
  */
 function TimeRows({
   picked,
@@ -263,16 +253,16 @@ function TimeRows({
   return (
     <ChoiceList<TimeChoice>
       name="call-time-choice"
-      legend={SCREEN_WORDS.time}
+      legend={words.time.text}
       options={
         usual === undefined
           ? TIME_CHOICES.filter((choice) => choice !== "usual")
           : TIME_CHOICES
       }
       optionLabels={{
-        usual: SCREEN_WORDS.usual,
-        now: SCREEN_WORDS.now,
-        other: SCREEN_WORDS.otherTime,
+        usual: words.usual.text,
+        now: words.now.text,
+        other: words.otherTime.text,
       }}
       optionStep="sm"
       optionNotes={
@@ -285,12 +275,12 @@ function TimeRows({
               },
             }
       }
-      optionHints={isTomorrow ? { now: SCREEN_WORDS.todayOnly } : undefined}
+      optionHints={isTomorrow ? { now: words.todayOnly.text } : undefined}
       optionUnavailable={isTomorrow ? ["now"] : undefined}
       optionAside={{
         other: (
           <Select
-            aria-label={SCREEN_WORDS.otherTime}
+            aria-label={words.otherTime.text}
             value={picked.choice === "other" ? picked.other : NO_CHOICE}
             onChange={(event) => {
               const time = OTHER_TIMES.find(
@@ -300,7 +290,7 @@ function TimeRows({
                 pick({ ...picked, choice: "other", other: time });
             }}
           >
-            <option value={NO_CHOICE}>{SCREEN_WORDS.pick}</option>
+            <option value={NO_CHOICE}>{words.pick.text}</option>
             {OTHER_TIMES.map((option) => (
               <option key={option} value={option}>
                 {clockWords(option, isUtc)}
@@ -349,9 +339,6 @@ function withChoice(
   };
 }
 
-/**
-The time asked: now, the usual start, or the other time.
-*/
 function askedTime(
   picked: SheetPick,
   usual: string | undefined,

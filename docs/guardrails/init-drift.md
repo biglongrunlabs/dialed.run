@@ -10,20 +10,21 @@ This file is the repo's, not guardrails'. `init` does not write it.
 
 ## What the plan shows when nothing is wrong
 
-- **`drift`** on `.githooks/pre-push`, `.github/workflows/guardrails.yml`
-  and `.claude/agents/guardrail-fixer.md`.
+- **`drift`** on `.githooks/pre-push` and `.github/workflows/guardrails.yml`.
+- **`create`** on the files under `.agents/`, another tool's copies of the
+  guidance and hooks. They have not been taken here. The plan has offered
+  them since at least 0.29.0.
 - **`merge`** on every shared file. The plan prints that line whether or
   not the merge would write anything.
 - A warning that `core.hooksPath` is already set. The hooks are active.
 
 Checked on 0.14.0, 0.14.1, 0.14.2, 0.15.0, 0.16.0, 0.17.0, 0.18.2,
-0.19.1 and 0.23.0. At 0.19.1 and later `init --apply` also rewrites `.codex/hooks.json` (the
+0.19.1, 0.23.0, 0.30.0 and 0.31.0. At 0.19.1 and later `init --apply` also rewrites `.codex/hooks.json` (the
 same hooks, reordered) and drops `reports/guardrails-run.json` from
 `.gitignore`: discard both.
 At 0.18.2 the plan also showed `update` on the two crushing-mutants
-files, which no one here edits: their templates gained 0.18.0's timeout
-re-test and `guardrails lock`. A different
-list is not expected: stop and ask the owner.
+files: their templates gained 0.18.0's timeout re-test and `guardrails lock`.
+A different list is not expected: stop and ask the owner.
 
 ## Why each drifted file must stay as it is
 
@@ -47,9 +48,8 @@ list is not expected: stop and ask the owner.
   The template has floating tags and no concurrency group. The comments in
   the file give each reason. (The Chromium install and MediaPipe staging
   left with Stryker's move off the ci rung, #2057.)
-- **`.claude/agents/guardrail-fixer.md`** is the template after Prettier.
 
-`test/architecture/init-drift.test.ts` pins the lines a forced overwrite
+`test/architecture/init-drift.node.test.ts` pins the lines a forced overwrite
 would remove, so it fails if one goes missing. It is the list; this section
 is the reasons.
 
@@ -69,7 +69,8 @@ only "drift". So compare, every time:
 4. Run `init --apply` (no `--force`) in a second scratch copy to see what
    the merges would write.
 5. Run `init --apply` once in the checkout, revert `.codex/hooks.json`
-   (below), and commit what it writes to `.guardrails/scaffold.json`.
+   (below) and `.gitignore`, delete the `.agents/` it creates with its
+   entries in `.guardrails/scaffold.json`, and commit the rest.
 
 ## The one thing `--apply` writes that nobody wants
 
@@ -78,8 +79,9 @@ of them. It was reverted on the 0.11.1, 0.12.0, 0.16.0, 0.17.0 and 0.18.2
 upgrades. If you run `--apply` in the checkout, revert that file. If the diff is ever
 more than a reorder, read it as a real change.
 
-`.guardrails/scaffold.json` is the one file `--apply` in the checkout
-should change. Since 0.16.0 it re-records the hash of an owned file that
+`.guardrails/scaffold.json` and the files the plan marks `update` or
+`merge` are all that `--apply` in the checkout should change. Since 0.16.0
+`scaffold.json` re-records the hash of an owned file that
 already matches its template, so a file brought up to a template by hand
 reads as unchanged at the next upgrade instead of as drift. It records the
 new version only when it writes a hash: at 0.17.0 no template changed, so

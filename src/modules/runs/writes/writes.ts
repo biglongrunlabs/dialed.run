@@ -1,9 +1,7 @@
 /**
- * `runs`' own writes that another module asks for (design 275, design 258
- * proposal 7): the Desk's two retries and a kit's pick of effort. Each
- * keeps its batch whole, so the caller hands in what rides with it: the
- * Desk's row to settle (`gave_up` is not `runs`'), or the verdict's other
- * statements around the effort's.
+ * `runs`' own writes that another module asks for. Each batch stays whole:
+ * the Desk hands in its `gave_up` row's statement, which is not `runs`' to
+ * write, and the verdict takes the effort's into its own batch.
  */
 import type { PrimaryCoreDb } from "../../../env";
 import { and, eq, sql } from "drizzle-orm";
@@ -24,35 +22,26 @@ type Db = DrizzleD1Database;
  */
 type Settle = () => BatchItem<"sqlite">;
 
-/**
-What a retry did: sent the job back, or found nothing left to retry.
-*/
 type Retried = "retried" | "gone";
 
 export interface ImportRetryDeps {
   readonly settle: Settle;
   readonly queue: { send: (message: ImportJob) => Promise<unknown> };
-  /**
-  Whether an import's run file is still in the bucket.
-  */
   readonly importFileExists: (key: string) => Promise<boolean>;
   readonly report: (error: unknown, context: Record<string, string>) => void;
 }
 
 /**
- * An import goes back to `pending`, its owed file deletion is cancelled —
- * the file is to be read again, and reading it owes its deletion (D-116) — and
- * `import` is sent. The row takes the new message's claim as it goes back
- * (#1607), so a dead letter of the attempt that failed it, delivered
- * again, finds the row another message's and leaves it alone, even when
- * the send failed and the sweep re-drives it. A send that fails leaves the import `pending`, which
- * the stalled-import sweep re-dispatches, so the send's failure is
- * reported rather than thrown. A retry that fails again re-owes the
- * deletion, as every failure does.
+ * An import goes back to `pending`, its owed file deletion is cancelled,
+ * since the file is to be read again, and `import` is sent.
  *
- * The job is sent only when this retry moved the import off `failed`
- * (#1771): a second press finds it moved already, sends nothing, and
- * answers that nothing was left to retry.
+ * The row takes the new message's claim as it goes back (#1607), so a dead
+ * letter of the attempt that failed it, delivered again, leaves it alone. A
+ * send that fails is reported, not thrown: the stalled-import sweep
+ * re-dispatches a `pending` import.
+ *
+ * Sent only when this retry moved the import off `failed` (#1771), so a
+ * second press sends nothing.
  */
 export async function retryFailedImport(
   db: PrimaryCoreDb,
@@ -60,10 +49,8 @@ export async function retryFailedImport(
   deps: ImportRetryDeps,
 ): Promise<Retried> {
   const importRow = await firstRowWhere(db, imports, eq(imports.id, importId));
-  // An import whose file has gone — its 30-day expiry paid, or the
-  // account purged — cannot be read again: re-sending it would fail at
-  // once and send its runner a second, misleading failure notice. So the
-  // row goes, and nothing is sent.
+  // An import whose file has gone cannot be read again: re-sending it would
+  // fail at once and send its runner a second, misleading failure notice.
   if (
     importRow === undefined ||
     !(await deps.importFileExists(importRow.r2Key))

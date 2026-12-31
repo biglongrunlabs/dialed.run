@@ -1,24 +1,21 @@
 /**
- * Whether an owed email still says something true (#1334, design 314).
- * An email waits in the outbox until its fast path or the drain sends it,
- * and a later event can reverse what it reports: a closure lifted, a
- * deletion kept, a revoked invite. Nothing withdraws the debt, so the
- * handler asks this when it sends, and an email whose state has gone
- * settles unsent, as a skipped send does.
+ * Whether an owed email still says something true. An email waits in the
+ * outbox, and a later event can reverse what it reports: a closure lifted,
+ * a deletion kept, an invite revoked. Nothing withdraws the debt, so the
+ * handler asks this as it sends, and one whose state has gone settles
+ * unsent.
  *
- * **A table over every kind**, as `lib/contracts/email.ts`'s
- * `PREFERENCE_OF` is, so a lane adding a kind has to say whether it can go
- * stale: the compiler refuses a kind this does not name. `"always"` is a
- * kind nothing reverses before it sends, one never owed at all (a
- * link, sent at once), or one its handler checks as it rewrites it (a
- * removal reminder summary's recount). Here rather than in the contract,
- * because each check is a read, and contracts run in the browser too.
+ * **A table over every kind**, so the compiler refuses a new kind until
+ * someone says whether it can go stale. `"always"` is a kind nothing
+ * reverses, one never owed (a link, sent at once), or one its handler checks
+ * as it rewrites it (a removal reminder summary). Here rather than in the
+ * contract, because each check is a database read and contracts run in the
+ * browser too.
  *
- * Each check is one read on a primary key or a unique index, on the
- * tables themselves: `account` imports this module's fast path, so this
- * module cannot import `account`.
+ * The checks read the tables themselves: `account` imports this module's
+ * fast path, so this module cannot import `account`.
  */
-import { and, eq, gt, isNotNull, isNull, or } from "drizzle-orm";
+import { and, eq, gt, isNotNull, isNull, or, sql } from "drizzle-orm";
 import type { drizzle } from "drizzle-orm/d1";
 
 import {
@@ -65,10 +62,6 @@ function runnerOf(to: EmailRecipient): string | undefined {
   return "userId" in to ? to.userId : undefined;
 }
 
-/**
- * Runs a check about the runner an email goes to; false when there is no
- * account to ask about.
- */
 async function isTrueOfRunner(
   to: EmailRecipient,
   isTrueOf: (userId: string) => Promise<boolean>,
@@ -197,10 +190,8 @@ function liveOrUndoable(now: number) {
 }
 
 /**
- * A Strava reminder's email (design 140): checked when it is due, as it
- * always was — no reminder from its landing still unread, the runner
- * disconnected, or the day's email already gone, and it goes unsent. A
- * reminder owed with no reference (an earlier deploy's) goes as owed.
+ * A Strava reminder's email, by `isReminderStillOwed`. One owed with no
+ * reference (an earlier deploy's) goes as owed.
  */
 const isReminderOwed: StillTrue<"run_reminder"> = async (db, { reminder }) =>
   reminder === undefined || (await isReminderStillOwed(db, reminder));
@@ -210,11 +201,14 @@ const isReminderOwed: StillTrue<"run_reminder"> = async (db, { reminder }) =>
  * by the link's own token, still `ready` and not past its seven days. A
  * send held up past them would otherwise say "ready" over the dead-link
  * page, once the sweep removed the ZIP. Read as the download reads it
- * (`account`'s `exportFileResponse`), on `data_exports_link`.
+ * (`account`'s `exportFileResponse`), on `data_exports_link`. And its
+ * account's purge has not begun: that ends every session, and the download
+ * asks for one.
  */
 const isExportLive: StillTrue<"export_ready"> = (db, { email }, now) =>
-  isTrueOfRunner(email.to, (userId) =>
-    hasRowWhere(
+  isTrueOfRunner(email.to, (userId) => {
+    const purging = sql`select 1 from ${accountDeletions} where ${accountDeletions.userId} = ${userId} and ${accountDeletions.purgeStartedAt} is not null`;
+    return hasRowWhere(
       db,
       dataExports,
       dataExports.id,
@@ -223,9 +217,10 @@ const isExportLive: StillTrue<"export_ready"> = (db, { email }, now) =>
         eq(dataExports.userId, userId),
         eq(dataExports.status, "ready"),
         gt(dataExports.expiresAt, now),
+        sql`not exists (${purging})`,
       ),
-    ),
-  );
+    );
+  });
 
 /**
  * The removal a 40-hour reminder or a request's alert is about is still
@@ -294,10 +289,6 @@ async function doesHold<K extends EmailKind>(
   return check === "always" || (await check(db, owed, now));
 }
 
-/**
- * Whether the owed email still says something true, by its kind's check,
- * at `now`.
- */
 export function isStillTrue(
   db: Db,
   owed: PayloadOf<"email">,

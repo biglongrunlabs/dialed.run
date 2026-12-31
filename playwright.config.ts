@@ -3,7 +3,15 @@ import path from "node:path";
 
 import { defineConfig } from "@playwright/test";
 
-import { garminStubPort, pointServerAtStub } from "./e2e/garmin/stub-origin";
+import { writeServerVariables } from "./e2e/garmin/stub-origin";
+import { SERVER_ORIGIN_VARIABLE } from "./e2e/support/server-origin";
+import {
+  workerCount,
+  workerIndex,
+  workerServer,
+  workerServers,
+  type WorkerServer,
+} from "./e2e/support/worker-server";
 
 /** `.git`'s text when it is a file (a worktree's pointer to its gitdir),
  *  or `undefined` when it is the gitdir itself. Read, not checked first:
@@ -55,8 +63,21 @@ function resolvePort(): number {
   return lane === undefined ? 3000 : 3000 + Number(lane);
 }
 
-const port = resolvePort();
-const stubPort = garminStubPort(port);
+const runPort = resolvePort();
+const workers = workerCount(process.env);
+
+/**
+ * This process's own server. Each test process loads this file, so
+ * `baseURL` below, and the origin the specs' seeds and reads go to
+ * (#2437), are its worker's.
+ */
+const own = workerServer(workerIndex(), runPort);
+if (own.index >= workers) {
+  throw new Error(
+    `worker ${String(own.index)} has no server: ${String(workers)} were started. Set E2E_WORKERS, not --workers, for more.`,
+  );
+}
+process.env[SERVER_ORIGIN_VARIABLE] = own.origin;
 
 /**
  * What the suite drives. The dev server by default, which is what a lane
@@ -68,11 +89,6 @@ const stubPort = garminStubPort(port);
  * so build first.
  */
 const server = process.env.E2E_SERVER === "preview" ? "preview" : "dev";
-const serverCommand =
-  server === "preview"
-    ? `npx vite preview --port ${String(port)} --strictPort`
-    : "npm run dev";
-
 /**
  * Milliseconds of pacing between demo actions, and the switch that decides
  * whether a video is recorded at all. 0 (the default, and what CI gets)
@@ -124,17 +140,22 @@ const walkthroughProjects = [
  * `auditShot` hook. They exist only for a capture, so the project exists
  * only while `AUDIT_SHOTS` names the folder the shots go to; CI, which
  * never sets it, never sees them. The skill `styling-audit` has the run.
+ *
+ * One project per width, each shooting only its own: resizing a page
+ * across a breakpoint can remount what the spec had reached (#705).
  */
 const AUDIT_SPECS = "audit/**/*.audit.spec.ts";
 const isCapturing = (process.env.AUDIT_SHOTS ?? "") !== "";
 const auditProjects = isCapturing
   ? [
-      {
-        name: "audit",
-        testMatch: AUDIT_SPECS,
-        use: { viewport: { width: 1280, height: 800 } },
-      },
-    ]
+      { name: "audit-desk", size: { width: 1280, height: 800 } },
+      { name: "audit-tablet", size: { width: 900, height: 1100 } },
+      { name: "audit-phone", size: { width: 390, height: 844 } },
+    ].map(({ name, size }) => ({
+      name,
+      testMatch: AUDIT_SPECS,
+      use: { viewport: size },
+    }))
   : [];
 
 /**
@@ -160,32 +181,69 @@ const webkitProjects =
       ]
     : [];
 
+/**
+ * The app's server for one worker, started by `e2e/support/serve.sh` on a
+ * copy of the local databases.
+ */
+function appServer(each: WorkerServer) {
+  return {
+    command: `sh e2e/support/serve.sh ${server}${isCapturing ? " keep" : ""}`,
+    // VITE_DEVTOOLS=off keeps the floating devtools button out of demo
+    // recordings (it covers the tab bar's last item at 1280×720).
+    env: {
+      PORT: String(each.port),
+      E2E_SERVER_HOME: each.home,
+      CLOUDFLARE_ENV: writeServerVariables(server, each),
+      VITE_DEVTOOLS: "off",
+      // Each response says what it asked D1 (design 182); the dev leg
+      // only, since a build made without it folds the counter away.
+      VITE_D1_QUERY_TALLY: "1",
+      // The door the specs' seeds and reads use (`server-storage.ts`),
+      // on by default today.
+      X_LOCAL_EXPLORER: "true",
+    },
+    url: each.origin,
+    // Never reuse: with per-worktree ports there is nothing legitimate to
+    // reuse, and a busy port must fail loudly rather than hand these tests a
+    // server built from a different worktree.
+    reuseExistingServer: false,
+    timeout: 60_000,
+  };
+}
+
+/**
+ * Garmin's Personal API, stubbed (plan 160, step 9), on a port that
+ * follows the app server's, whose `GARMIN_API_ORIGIN` points here
+ * (`e2e/garmin/stub-origin.ts`). Synthetic answers only;
+ * `e2e/garmin/stub-server.ts` says what it serves.
+ */
+function garminStub(each: WorkerServer) {
+  return {
+    command: "tsx e2e/garmin/stub-server.ts",
+    env: { GARMIN_STUB_PORT: String(each.stubPort) },
+    url: `http://localhost:${String(each.stubPort)}/health`,
+    reuseExistingServer: false,
+    timeout: 30_000,
+  };
+}
+
 export default defineConfig({
   testDir: "e2e",
   // A capture shoots every new state four times, page-height, inside the
   // test that reached it, so a test that visits twenty screens outlives the
   // 30s default by far. Only while capturing; CI's runs keep the default.
   ...(isCapturing && { timeout: 15 * 60_000 }),
-  // One worker, because every spec shares one dev server and one local D1 —
-  // which is one SQLite file. Specs sign up users, so they all write, and
-  // parallel workers produce `SQLITE_BUSY: database is locked` on the
-  // session insert. That surfaces as a spec failing on an element that
-  // never appeared, which reads like a flaky assertion and is not one.
-  //
-  // A database per worker is the right answer and is not expensive — an
-  // empty SQLite file is free and this dev server boots in ~210ms. What it
-  // costs is wiring, because the database belongs to the dev server, not to
-  // the test: `@cloudflare/vite-plugin` keeps local D1 under `persistState`
-  // (default `.wrangler/state`), so isolation means N dev servers on N ports
-  // with N state directories, and Playwright has no per-worker `webServer`.
-  // The recipe: make `persistState.path` and `PORT` read the same env var in
-  // vite.config.ts, start the servers from a globalSetup indexed by worker,
-  // and hand each worker its baseURL from a fixture. That is a real change to
-  // a human-managed config file for a suite that currently runs in ~11s, so
-  // it waits until the suite is slow enough to pay for it.
-  workers: 1,
+  // Each worker has a server, a database and a Garmin stub of its own
+  // (#461, design 516): one SQLite file takes one writer at a time, and a
+  // test must not read what another worker's test wrote. A spec file still
+  // runs in order on one worker. How many: `./e2e/support/worker-server`.
+  workers,
+  // Most waits are on a server's answer, and a CI runner can stall for
+  // longer than the default 5 s (#2189). A wait still ends as soon as it is
+  // met, so only a failing test takes longer.
+  expect: { timeout: 15_000 },
   use: {
-    baseURL: `http://localhost:${String(port)}`,
+    baseURL: own.origin,
     // The browser's zone reaches the server in its cookie (#1110), and a
     // time on a UTC clock is marked " UTC". Pinned, so a transcript reads
     // the same on a laptop as on CI's runners, which are UTC.
@@ -290,37 +348,8 @@ export default defineConfig({
     ...auditProjects,
     ...webkitProjects,
   ],
-  webServer: [
-    {
-      command: serverCommand,
-      // VITE_DEVTOOLS=off keeps the floating devtools button out of demo
-      // recordings (it covers the tab bar's last item at 1280×720).
-      env: {
-        PORT: String(port),
-        VITE_DEVTOOLS: "off",
-        // Each response says what it asked D1 (design 182); the dev leg
-        // only, since a build made without it folds the counter away.
-        VITE_D1_QUERY_TALLY: "1",
-        ...pointServerAtStub(server, stubPort),
-      },
-      url: `http://localhost:${String(port)}`,
-      // Never reuse: with per-worktree ports there is nothing legitimate to
-      // reuse, and a busy port must fail loudly rather than hand these tests a
-      // server built from a different worktree.
-      reuseExistingServer: false,
-      timeout: 60_000,
-    },
-    // Garmin's Personal API, stubbed (plan 160, step 9), on a port that
-    // follows the app's so worktrees never share one. `pointServerAtStub`
-    // above points the server's `GARMIN_API_ORIGIN` here; how is
-    // `e2e/garmin/stub-origin.ts`'s. Synthetic answers only;
-    // `e2e/garmin/stub-server.ts` says what it serves.
-    {
-      command: "tsx e2e/garmin/stub-server.ts",
-      env: { GARMIN_STUB_PORT: String(stubPort) },
-      url: `http://localhost:${String(stubPort)}/health`,
-      reuseExistingServer: false,
-      timeout: 30_000,
-    },
-  ],
+  webServer: workerServers(workers, runPort).flatMap((each) => [
+    appServer(each),
+    garminStub(each),
+  ]),
 });

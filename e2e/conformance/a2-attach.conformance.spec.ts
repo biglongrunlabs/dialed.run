@@ -10,6 +10,7 @@ import {
   part,
   signatureOf,
 } from "../support/conformance";
+import { rewordedRows } from "../support/reworded";
 import type { Seeded } from "./logging-fixtures";
 import {
   BOARD_MORNING,
@@ -177,8 +178,15 @@ test.describe("A2 · before a suggestion", () => {
     await expect(none).toHaveAttribute("data-state", "none", {
       timeout: 15_000,
     });
+    // The board's words but the promise (design-deltas 464).
+    const accepted = rewordedRows(asRecorded(drawnNone), [
+      [
+        "After a few runs here, we'll suggest it.",
+        "We'll suggest a kit next time the weather is like this.",
+      ],
+    ]);
     expect(plain(await signatureOf(page, MOST_LIKELY))).toEqual(
-      plain(asRecorded(drawnNone)),
+      plain(accepted),
     );
     const look = await lookOf(page, MOST_LIKELY);
     expect(colorRole(look.fill)).toBe(colorRole(drawnNoneLook.fill));
@@ -263,8 +271,22 @@ test.describe("A2 · heard at 390", () => {
     await expect(
       sheet.getByRole("checkbox", { name: /^Conformance top/u }),
     ).toBeVisible();
+    await suggestionRead(page);
   });
 });
+
+/**
+ * Waits for the card over the picker to say there is no usual kit. It is
+ * read after the page is up, so a test that doesn't wait can end, or go
+ * on, while the card still says it is checking.
+ */
+async function suggestionRead(page: Page): Promise<void> {
+  await expect(page.locator(MOST_LIKELY)).toHaveAttribute(
+    "data-state",
+    "none",
+    { timeout: 15_000 },
+  );
+}
 
 /**
 Picks a photo with A2's add box and keeps it through W3's blur step.
@@ -323,6 +345,7 @@ test.describe("A2 · the full photo", () => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto(`/feed/attach/${runId}`);
     await hydrated(page);
+    await suggestionRead(page);
 
     await keepPhoto(page, "front.png", PNG_1X1);
     await keepPhoto(page, "back.png", PNG_2X1);

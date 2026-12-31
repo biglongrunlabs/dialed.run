@@ -1,15 +1,11 @@
 /**
- * The moderation thresholds, read from config rather than source (owner,
- * 2026-11-06): the `MODERATION_THRESHOLDS` secret, JSON parsed through
- * zod like anything else from outside. Its value lives with the deploy
- * checklist, not in this repo; the tests run on invented values of their
- * own (`test/wrangler.test.jsonc`).
+ * The moderation thresholds, from the `MODERATION_THRESHOLDS` secret: the
+ * real values never go in this repo, and the tests run on invented ones.
  *
  * **Absent or malformed, moderation fails closed.** Every report reason
  * hides on its first report, and screening does not run, so a new photo
- * stays `pending`, seen by its owner and nobody else, as it is with no
- * classifier at all; the hourly sweep screens the backlog once the
- * secret is right. The same sweep tells Sentry for as long as it is not.
+ * stays `pending`, seen only by its owner. The hourly sweep reports it
+ * until the secret is right, then screens the backlog.
  */
 import { z } from "zod";
 
@@ -52,9 +48,6 @@ export function parseThresholds(
   return moderationThresholdsSchema.safeParse(json).data;
 }
 
-/**
- * The thresholds this Worker runs on, from its environment.
- */
 export function moderationThresholds(): ModerationThresholds | undefined {
   return parseThresholds(env.MODERATION_THRESHOLDS);
 }
@@ -73,8 +66,9 @@ export function reportersToHide(
 }
 
 /**
- * The fewest reporters any reason in `reasons` needs: the reconcile
- * sweep's bar for a subject over it by count. One, failing closed.
+ * The lowest bar among `reasons`, which a filed report holds its
+ * subject's reporter count to. One, failing closed. The reconcile sweep
+ * applies the same rule in SQL (`lowestFiledBar`).
  */
 export function fewestReportersToHide(
   reasons: readonly ReportReason[],

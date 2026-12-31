@@ -1,8 +1,9 @@
 /**
- * The table behind `words.ts`: every user-facing string of B2's evidence,
- * once, with where its wording comes from. Data only, split from `fill`
- * the way `closet/tap-list-data.ts` is split from its readers: every row
- * has the shape of every other, so a run of rows reads as a clone.
+ * The table behind `words.ts`: every user-facing string of B2's evidence
+ * and of the screen that draws it, once, with where its wording comes
+ * from. Data only, split from `fill` the way `closet/tap-list-data.ts` is
+ * split from its readers: every row has the shape of every other, so a run
+ * of rows reads as a clone.
  */
 /**
  * Where a string's wording comes from: a Claude Design board, the said
@@ -25,33 +26,33 @@ export const words = {
   // B2: "DIALED 8 OF 9 · 38–46°".
   pieceDialed: {
     origin: "board",
-    text: "DIALED [{dialed} OF {of}] · [{band}]",
+    text: "DIALED {dialed} OF {of} · {band}",
   },
   pieceDialedSaid: { origin: "said", text: "Dialed {dialed} of {of}, {band}" },
-  flagTooMuch: { origin: "guess", text: "TOO MUCH [{times}] · [{band}]" },
+  flagTooMuch: { origin: "guess", text: "TOO MUCH {times} · {band}" },
   flagTooMuchSaid: { origin: "said", text: "Too much {times}, {band}" },
-  flagNotEnough: { origin: "guess", text: "NOT ENOUGH [{times}] · [{band}]" },
+  flagNotEnough: { origin: "guess", text: "NOT ENOUGH {times} · {band}" },
   flagNotEnoughSaid: { origin: "said", text: "Not enough {times}, {band}" },
   // O5 draws "CLIMATE COHORT · 78% AT 58°"; the contract carries a band,
   // not a temperature, so the band takes the number's place.
   cohortClimate: {
     origin: "guess",
-    text: "CLIMATE COHORT · [{percent}%] AT [{band}]",
+    text: "RUNNERS IN YOUR CLIMATE · {percent}% AT {band}",
   },
   cohortClimateSaid: {
     origin: "said",
-    text: "Climate cohort, {percent} percent at {band}",
+    text: "Runners in your climate, {percent} percent at {band}",
   },
   cohortEveryone: {
     origin: "guess",
-    text: "ALL RUNNERS · [{percent}%] AT [{band}]",
+    text: "ALL RUNNERS · {percent}% AT {band}",
   },
   cohortEveryoneSaid: {
     origin: "said",
     text: "All runners, {percent} percent at {band}",
   },
   // Closet C's WORKS AT readout, said as `worksAtForms` says it.
-  worksAt: { origin: "guess", text: "WORKS AT [{range}]" },
+  worksAt: { origin: "guess", text: "WORKS AT {range}" },
   worksAtSaid: { origin: "said", text: "Works at {range}" },
   // B2's evidence slot for a piece with nothing counted behind it.
   noVerdicts: { origin: "board", text: "NO VERDICTS YET" },
@@ -61,18 +62,18 @@ export const words = {
   // C0a: "You've been too cold twice in this band."
   coldRuns: {
     origin: "board",
-    text: "You've been too cold {times} in this band.",
+    text: "You've been too cold {times} on runs like this.",
   },
   // The owner's warm mirror of C0a's cold sentence (Q10, 2026-11-26).
   warmRuns: {
     origin: "guess",
-    text: "You've been too warm {times} in this band.",
+    text: "You've been too warm {times} on runs like this.",
   },
   // C0a: "Skip gloves — too much at 41° last week." The contract carries
   // a count, not a date or a temperature.
   skipPiece: {
     origin: "guess",
-    text: "Skip the {name} — too much {times} in this band.",
+    text: "Skip the {name} — too much {times} on runs like this.",
   },
 
   // ---- the reading ----------------------------------------------------------
@@ -82,27 +83,39 @@ export const words = {
 
   // ---- the header ---------------------------------------------------------
   // C0a: "CONFIDENT · 11 RUNS IN BAND".
-  confident: { origin: "board", text: "CONFIDENT · [{runs}] IN BAND" },
-  confidentSaid: { origin: "said", text: "Confident, {runs} in band" },
-  probable: { origin: "guess", text: "PROBABLE · [{runs}] IN BAND" },
-  probableSaid: { origin: "said", text: "Probable, {runs} in band" },
+  confident: { origin: "board", text: "CONFIDENT · {runs} LIKE THIS" },
+  confidentSaid: { origin: "said", text: "Confident, {runs} like this" },
+  probable: { origin: "guess", text: "PROBABLE · {runs} LIKE THIS" },
+  probableSaid: { origin: "said", text: "Probable, {runs} like this" },
+  // Round 62, 366.3: with no forecast the count is all the runner's runs,
+  // with no "LIKE THIS".
+  probableAllRuns: { origin: "board", text: "PROBABLE · {runs}" },
+  probableAllRunsSaid: { origin: "said", text: "Probable, {runs}" },
   // C1b. The heading's tag (Round 63, 371), typed in sentence case and
   // drawn in capitals by `Mono`, so the heading is heard "Borrowed call".
   borrowed: { origin: "board", text: "Borrowed call" },
-  // C1b: "You've logged 0 runs above 72°. This comes from Denver runners
-  // at 84°, not from you." A sentence names its band as feels-like
-  // (R65·378: "at feels 32–41°"), said as a measured line says "feels".
-  borrowedInBand: {
-    origin: "guess",
-    text: "You've logged {runs} at feels {band}. This comes from {source}, not from you.",
-  },
-  borrowedInBandSaid: {
-    origin: "said",
-    text: "You've logged {runs} at feels like {band}. This comes from {source}, not from you.",
-  },
-  borrowedNoBand: {
+  // C1b's "You've logged 0 runs above 72°. This comes from Denver runners
+  // at 84°, not from you." is not built: a borrowed Call with a forecast
+  // opens on `borrowedNoVerdicts` below, whoever it leans on (the owner,
+  // 2026-12-24, #2300). Where the kit came from, when a cohort share is
+  // behind a pick:
+  borrowedFromRunners: {
     origin: "guess",
     text: "This comes from {source}, not from you.",
+  },
+  // No count of runs is given, since the Call's count (judged runs at
+  // effort, in the same rain) is not the one the runner sees elsewhere
+  // (#2282, #2283, #2300). `{from}` says where the kit came from: other
+  // runners, or with no cohort share behind any pick the closet's own
+  // estimated ranges, and then no other runner is credited. The owner's
+  // two sentences (2026-12-24), the second also said alone.
+  borrowedNoVerdicts: {
+    origin: "owner",
+    text: "No verdicts from you yet for an hour like this. {from}",
+  },
+  borrowedFromCloset: {
+    origin: "owner",
+    text: "This comes from your closet's estimated ranges, not your runs.",
   },
   // C0b: "Runners in your climate mostly go long-sleeve…".
   sourceClimate: { origin: "board", text: "runners in your climate" },
@@ -133,26 +146,107 @@ export const words = {
   whyNotQuestion: { origin: "board", text: "Why not the {name}?" },
   answerFlagged: {
     origin: "owner",
-    text: "You marked the {name} too much {times} in this band.",
+    text: "You marked the {name} too much {times} on runs like this.",
   },
-  // Round 69, 365.1: both in the owner's "in this band" shape (owner,
-  // 2026-12-06; "the {name}" so a plural reads right, owner, 2026-12-07).
   answerLeftOut: {
     origin: "owner",
-    text: "Your runs in this band don't call for the {name}.",
+    text: "Your runs like this don't call for the {name}.",
   },
+  // #2283 (owner, 2026-12-24): an answer cites only runs there are. With
+  // no run of the runner's in the band, or no forecast and so no band:
+  answerLeftOutNoRuns: {
+    origin: "owner",
+    text: "Nothing in your runs calls for the {name} yet.",
+  },
+  // The chosen piece has no record in the band, so its rank came from its
+  // estimate; with no forecast there is no band for "here" to mean.
   answerRanked: {
     origin: "owner",
-    text: "The {chosen} ranked higher on your runs in this band.",
+    text: "The {chosen} ranked higher on estimated range. No verdicts here yet.",
+  },
+  answerRankedNoForecast: {
+    origin: "owner",
+    text: "The {chosen} ranked higher across all your runs.",
   },
   answerDialedOnly: {
     origin: "owner",
-    text: "The {chosen}: dialed {dialed} of {of} in this band. No verdicts here yet for the {name}.",
+    text: "The {chosen}: dialed {dialed} of {of} on runs like this. No verdicts here yet for the {name}.",
   },
   answerDialedBoth: {
     origin: "owner",
-    text: "The {chosen}: dialed {dialed} of {of} in this band. The {name}: {askedDialed} of {askedOf}.",
+    text: "The {chosen}: dialed {dialed} of {of} on runs like this. The {name}: {askedDialed} of {askedOf}.",
   },
+
+  // ---- the screen ---------------------------------------------------------
+  // Captions are typed in sentence case and drawn in capitals by `Mono`, so
+  // a screen reader says a word and does not spell one.
+  // Round 63, 371: the heading's tag, NO FORECAST, and the sentence
+  // under the heading. They replace 366.3's card.
+  noForecast: { origin: "board", text: "No forecast" },
+  noForecastBody: {
+    origin: "board",
+    text: "There's no forecast for this hour, so this Call comes from all your runs.",
+  },
+  // The owner's wording (2026-12-24), not a board's: the sentence when
+  // there is no place to ask a forecast for, so none comes until one is
+  // added. `noForecastBody` stays for a forecast that failed.
+  noPlaceBody: {
+    origin: "owner",
+    text: "We don't know where you run, so there's no forecast. This Call comes from all your runs.",
+  },
+  // 365: the caption over the why-nots.
+  whyNot: { origin: "board", text: "Why not" },
+  // Round 63, 370: the button over the folded why-nots.
+  more: { origin: "board", text: "{count} more" },
+  // The owner's wording (2026-11-27, by dialog), not a board's: what a
+  // screen reader hears after "N more", which draws no subject.
+  whyNotOne: { origin: "owner", text: "why-not" },
+  whyNotMany: { origin: "owner", text: "why-nots" },
+  // 362: the meter's reading, and the line when the runner has verdicts
+  // and none counts.
+  verdictsCounted: {
+    origin: "board",
+    text: "{counted} of {threshold} verdicts counted",
+  },
+  noneCounted: {
+    origin: "board",
+    text: "Verdicts count on runs with conditions. Yours so far have none.",
+  },
+  // Round 69, 363.5: K's ladder, rungs only, and a band with none.
+  coverage: { origin: "board", text: "Your verdicts by temperature" },
+  noneYet: { origin: "board", text: "None yet" },
+  // 367.4: B2's runners block, retitled, its count, and the window the
+  // match widened to.
+  runnersTitle: { origin: "board", text: "Runners in these conditions" },
+  runnersDialed: { origin: "board", text: "{dialed} of {runners} dialed" },
+  lastThreeDays: { origin: "board", text: "Last 3 days" },
+  lastTwoWeeks: { origin: "board", text: "Last 2 weeks" },
+  // Round 69, 371.1: the tab's plain title, not a heading.
+  title: { origin: "board", text: "The Call" },
+  // 366.4: the segment's name, as A3's effort row is named.
+  effort: { origin: "board", text: "Effort" },
+  // 366.2, drawn and said with the step's two forms.
+  effortLine: {
+    origin: "board",
+    text: "Dress lighter for harder runs: a workout feels about {step} warmer.",
+  },
+  // 363.5: under C0b's card.
+  logRun: { origin: "board", text: "Log a run" },
+  // 366.4: the hour sheet's two days.
+  today: { origin: "board", text: "Today" },
+  tomorrow: { origin: "board", text: "Tomorrow" },
+  // Design 428 (#1697, Round 71): the hour sheet's title, its rows, NOW's
+  // line on TOMORROW, the other time's empty choice, and the press that
+  // asks.
+  sheetTitle: { origin: "board", text: "When" },
+  day: { origin: "board", text: "Day" },
+  time: { origin: "board", text: "Time" },
+  now: { origin: "board", text: "Now" },
+  usual: { origin: "board", text: "Usual" },
+  otherTime: { origin: "board", text: "Other time" },
+  todayOnly: { origin: "board", text: "Today only" },
+  pick: { origin: "board", text: "Pick" },
+  showHour: { origin: "board", text: "Show this hour" },
 } as const satisfies Record<
   string,
   { readonly origin: WordOrigin; readonly text: string }

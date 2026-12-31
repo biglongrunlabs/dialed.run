@@ -1,10 +1,11 @@
 export {
-  hiddenNotice,
+  givenBackNotice,
   hiddenNoticeTo,
-  keptNotice,
+  lastToldOutcome,
   photoReporterNotices,
   reporterIdsOf,
   reporterNotices,
   screeningHoldNotice,
   screeningNotice,
+  subjectAuthorNotice,
 } from "./notices";

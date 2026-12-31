@@ -16,6 +16,8 @@ struct GroundTests {
     (.ink, .dark, Surface(column: .dark, fill: .panel, edge: .hairline)),
     (.press, .light, Surface(column: .dark, fill: .ground, edge: nil)),
     (.press, .dark, Surface(column: .light, fill: .ground, edge: nil)),
+    (.sheet, .light, Surface(column: .light, fill: .panel, edge: nil)),
+    (.sheet, .dark, Surface(column: .dark, fill: .panel, edge: nil)),
     (.paper, .light, Surface(column: .light, fill: .ground, edge: nil)),
     (.paper, .dark, Surface(column: .light, fill: .ground, edge: nil))
   ])
@@ -55,6 +57,13 @@ struct GroundTests {
     }
     for ground in [Role.ground, .panel] {
       #expect(contrast(.label, ground, surface) >= 4.5, "label on \(ground.name)")
+    }
+  }
+
+  @Test(arguments: surfaces)
+  func `ink clears 4.5 to 1 on the hatching that means no photo`(surface: Surface) {
+    for ground in [Role.photo, .hairline] {
+      #expect(contrast(.ink, ground, surface) >= 4.5, "\(ground.name)")
     }
   }
 

@@ -45,11 +45,6 @@ import type { ApiTokenCreated } from "../../src/modules/auth/api-tokens/create";
 import type { ApiTokenView } from "../../src/modules/auth/api-tokens/view";
 import { carriedSince } from "../ui/carry-spy";
 
-vi.mock("../../src/ui/use-form-submit", async (importOriginal) => {
-  const { spyOnCarry } = await import("../ui/carry-spy");
-  return spyOnCarry(await importOriginal());
-});
-
 /**
  * Settings › Account › API tokens (Round 30 #6a–6e; Round 70 #411.1–.6;
  * design 346): the list, Create with its scope, expiry and proof, the
@@ -171,7 +166,7 @@ describe("ApiTokens: the list (Round 30 #6a, #6b)", () => {
     await page({ tokens: [token()] });
     const row = screen.getByRole("listitem");
     expect(row).not.toHaveTextContent(/Expire/u);
-    expect(row).toHaveTextContent(/Made \w{3} \d+ · Used never/u);
+    expect(row).toHaveTextContent(/Created \w{3} \d+ · Used never/u);
     const monos = [...row.querySelectorAll(".font-mono")];
     expect(monos).not.toHaveLength(0);
     expect(monos.filter((mono) => mono.textContent === "")).toEqual([]);
@@ -218,7 +213,7 @@ describe("ApiTokens: the list (Round 30 #6a, #6b)", () => {
     expect(within(shared).getByText(/^Expires /u)).not.toHaveClass(
       "text-cold-text",
     );
-    expect(shared).toHaveTextContent(/Made \w{3} \d+ · Used \w{3} \d+/u);
+    expect(shared).toHaveTextContent(/Created \w{3} \d+ · Used \w{3} \d+/u);
     // Revoke is a verb in --cold-text, named for its token.
     const revoke = within(shared).getByRole("button", {
       name: "Revoke biglongrun build",
@@ -242,7 +237,7 @@ describe("ApiTokens: the list (Round 30 #6a, #6b)", () => {
   it("for an account with no password, asks to email a link in place of Create", async () => {
     await page({ tokens: [token()], hasPassword: false });
     const line = screen.getByText(
-      `Accounts that sign in with Google confirm by email. We’ll send a link to ${ADDRESS}. It works once, within the hour.`,
+      `Accounts that log in with Google confirm by email. We’ll send a link to ${ADDRESS}. It works once, within the hour.`,
     );
     expect(line).toHaveClass("text-small", "text-muted");
     expect(
@@ -326,8 +321,9 @@ describe("ApiTokens: Create (Round 30 #6c, Round 70 #411.1–.3)", () => {
     expect(group).toHaveTextContent(
       API_TOKEN_SCOPE_WORDS.shared_and_public.hint,
     );
-    const expires = within(sheet).getByLabelText("Expires · optional");
+    const expires = within(sheet).getByLabelText(/Expires, optional$/u);
     expect(expires).toHaveAttribute("type", "date");
+    expect(expires).toHaveAccessibleName("Expires, optional");
     expect(expires).toHaveAccessibleDescription(CREATE_WORDS.expiresHint);
     const password = within(sheet).getByLabelText("Your password");
     expect(password).toHaveAttribute("type", "password");
@@ -359,7 +355,7 @@ describe("ApiTokens: Create (Round 30 #6c, Round 70 #411.1–.3)", () => {
       within(sheet).getByRole("radio", { name: /^Shared and public only/u }),
     );
     await user.type(
-      within(sheet).getByLabelText("Expires · optional"),
+      within(sheet).getByLabelText(/Expires, optional$/u),
       "2030-03-01",
     );
     await fillAndCreate(user, sheet);
@@ -411,7 +407,7 @@ describe("ApiTokens: Create (Round 30 #6c, Round 70 #411.1–.3)", () => {
     [{ status: "wrong-password" }, "Your password", CREATE_WORDS.passwordWrong],
     [
       { status: "expiry-not-after-today" },
-      "Expires · optional",
+      /Expires, optional$/u,
       CREATE_WORDS.expiresRefused,
     ],
   ] as const)(
@@ -534,7 +530,7 @@ describe("ApiTokens: Create (Round 30 #6c, Round 70 #411.1–.3)", () => {
     await waitFor(() => {
       expect(onMade).toHaveBeenCalledWith(made);
     });
-    expect(status?.textContent).toBe("Token made.");
+    expect(status?.textContent).toBe("Token created.");
   });
 });
 
@@ -628,6 +624,78 @@ describe("ApiTokens: shown once (Round 30 #6d, Round 70 #411.5–.6)", () => {
     expect(copy).toHaveTextContent("Select it and copy");
   });
 
+  it("keeps a refused copy's words when the copied hold ends before React has cancelled it", async () => {
+    const { user, shown } = await shownOnce();
+    const writeText = vi.spyOn(navigator.clipboard, "writeText");
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    // React cancels the hold a moment after it draws the refused words, and
+    // the hold can end in between: here, it is never cancelled.
+    vi.spyOn(globalThis, "clearTimeout").mockReturnValue();
+    const copy = within(shown).getByRole("button", { name: "Copy" });
+    await user.click(copy);
+    await waitFor(() => {
+      expect(copy).toHaveAttribute("data-state", "copied");
+    });
+    writeText.mockRejectedValueOnce(new Error("denied"));
+    await user.click(copy);
+    await waitFor(() => {
+      expect(copy).toHaveAttribute("data-state", "refused");
+    });
+    act(() => {
+      vi.advanceTimersByTime(COPIED_HOLD_MS + 100);
+    });
+    expect(copy).toHaveAttribute("data-state", "refused");
+  });
+
+  it("starts no hold for a refused copy, which could cut the next copy's words short", async () => {
+    const { user, shown } = await shownOnce();
+    const writeText = vi.spyOn(navigator.clipboard, "writeText");
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    // As above: a hold that was started is never cancelled.
+    vi.spyOn(globalThis, "clearTimeout").mockReturnValue();
+    const copy = within(shown).getByRole("button", { name: "Copy" });
+    writeText.mockRejectedValueOnce(new Error("denied"));
+    await user.click(copy);
+    await waitFor(() => {
+      expect(copy).toHaveAttribute("data-state", "refused");
+    });
+    act(() => {
+      vi.advanceTimersByTime(COPIED_HOLD_MS * 0.7);
+    });
+    await user.click(copy);
+    await waitFor(() => {
+      expect(copy).toHaveAttribute("data-state", "copied");
+    });
+    act(() => {
+      vi.advanceTimersByTime(COPIED_HOLD_MS * 0.5);
+    });
+    expect(copy).toHaveAttribute("data-state", "copied");
+  });
+
+  it("holds a second copy's words for the whole hold, not the first one's rest", async () => {
+    const { user, shown } = await shownOnce();
+    const writeText = vi.spyOn(navigator.clipboard, "writeText");
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const copy = within(shown).getByRole("button", { name: "Copy" });
+    const press = async (state: string) => {
+      await user.click(copy);
+      await waitFor(() => {
+        expect(copy).toHaveAttribute("data-state", state);
+      });
+    };
+    await press("copied");
+    act(() => {
+      vi.advanceTimersByTime(COPIED_HOLD_MS * 0.7);
+    });
+    writeText.mockRejectedValueOnce(new Error("denied"));
+    await press("refused");
+    await press("copied");
+    act(() => {
+      vi.advanceTimersByTime(COPIED_HOLD_MS * 0.5);
+    });
+    expect(copy).toHaveAttribute("data-state", "copied");
+  });
+
   it("says to copy it yourself even where the page has no selection to give", async () => {
     const { user, shown } = await shownOnce();
     vi.spyOn(navigator.clipboard, "writeText").mockRejectedValueOnce(
@@ -681,23 +749,23 @@ describe("ApiTokens: shown once (Round 30 #6d, Round 70 #411.5–.6)", () => {
     expect(document.body).not.toHaveTextContent(VALUE);
   });
 
-  it("answers a repeat press with ALREADY MADE, and Revoke and make another opens Create afresh", async () => {
+  it("answers a repeat press with ALREADY MADE, and Revoke and create another opens Create afresh", async () => {
     const { user, create, revoke, onChanged } = await page();
     const old = token({ id: "01OLD", name: "Home sheet" });
     create.mockResolvedValueOnce({ status: "replayed", token: old });
     const sheet = await openCreate(user);
     await fillAndCreate(user, sheet);
     const replay = await screen.findByRole("dialog", { name: "Home sheet" });
-    expect(replay).toHaveTextContent("Already made");
+    expect(replay).toHaveTextContent("Already created");
     expect(within(replay).queryByRole("button", { name: "Close" })).toBeNull();
     expect(replay).toHaveTextContent(SHOWN_ONCE_WORDS.replayed);
     expect(replay).toHaveTextContent("Home sheet · SHARED ONLY");
     // A replay whose token still works names no revoked day.
     expect(replay).not.toHaveTextContent("Revoked");
     expect(replay).not.toHaveTextContent(VALUE);
-    // Revoke and make another is the ink pill; Done the outline one.
+    // Revoke and create another is the ink pill; Done the outline one.
     const remake = within(replay).getByRole("button", {
-      name: "Revoke and make another",
+      name: "Revoke and create another",
     });
     expect(remake.className).toBe(`target ${INK_PILL}`);
     expect(within(replay).getByRole("button", { name: "Done" }).className).toBe(
@@ -710,6 +778,36 @@ describe("ApiTokens: shown once (Round 30 #6d, Round 70 #411.5–.6)", () => {
     const fresh = await screen.findByRole("dialog", { name: "Create a token" });
     expect(within(fresh).getByLabelText("Name")).toHaveValue("");
     expect(onChanged).toHaveBeenCalled();
+  });
+
+  it("goes back to the page's ask for an account with no password, whose link is spent (#2286)", async () => {
+    const { user, create, revoke, onChanged } = await page({
+      hasPassword: false,
+      link: LINK,
+      linkState: "live",
+    });
+    create.mockResolvedValueOnce({
+      status: "replayed",
+      token: token({ id: "01OLD", name: "Home sheet" }),
+    });
+    const sheet = await screen.findByRole("dialog", { name: "Create a token" });
+    await user.type(within(sheet).getByLabelText("Name"), "Home sheet");
+    await user.click(
+      within(sheet).getByRole("button", { name: "Create token" }),
+    );
+    const replay = await screen.findByRole("dialog", { name: "Home sheet" });
+    onChanged.mockClear();
+    await user.click(
+      within(replay).getByRole("button", { name: "Revoke and create another" }),
+    );
+
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+    expect(revoke).toHaveBeenCalledWith({ data: { tokenId: "01OLD" } });
+    expect(onChanged).toHaveBeenCalledOnce();
+    expect(pageStatus()).toHaveTextContent(/^Revoked Home sheet\.$/u);
+    expect(document.querySelector("[data-part='api-tokens']")).toHaveFocus();
   });
 
   it("says on ALREADY MADE when its token was revoked since", async () => {
@@ -738,7 +836,7 @@ describe("ApiTokens: shown once (Round 30 #6d, Round 70 #411.5–.6)", () => {
       name: "biglongrun build",
     });
     await user.click(
-      within(replay).getByRole("button", { name: "Revoke and make another" }),
+      within(replay).getByRole("button", { name: "Revoke and create another" }),
     );
     expect(await within(replay).findByText("Not revoked")).toBeVisible();
     await user.click(within(replay).getByRole("button", { name: "Done" }));
@@ -756,7 +854,7 @@ describe("ApiTokens: shown once (Round 30 #6d, Round 70 #411.5–.6)", () => {
     });
     onChanged.mockClear();
     await user.click(
-      within(replay).getByRole("button", { name: "Revoke and make another" }),
+      within(replay).getByRole("button", { name: "Revoke and create another" }),
     );
     expect(
       await within(replay).findByText(TOKENS_WORDS.notOnThisAccount),
@@ -838,7 +936,7 @@ describe("ApiTokens: Revoke (Round 30 #6e, #6f)", () => {
       within(sheet).getByText(TOKENS_WORDS.notOnThisAccount),
     ).toBeVisible();
     expect(TOKENS_WORDS.notOnThisAccount).toBe(
-      "That token isn’t on the account you’re signed in to.",
+      "That token isn’t on the account you’re logged in to.",
     );
     expect(onChanged).not.toHaveBeenCalled();
     expect(pageStatus()?.textContent).not.toContain("Revoked");

@@ -1,37 +1,26 @@
 /**
- * The public photo bucket (D-153, design 161 step 8): a copy of each
- * screened photo on a PUBLIC kit, under an unguessable key, so `/kit/<id>`
- * can show it and Cloudflare's cache (and the CSAM Scanning Tool) serves
- * it. Deleted when the kit or the photo stops being public, for whatever
- * reason.
+ * The public photo bucket (D-153, design 163 step 8): a copy of each screened
+ * photo on a PUBLIC kit, under an unguessable key, so `/kit/<id>` can show it
+ * and Cloudflare's cache (and the CSAM Scanning Tool) serves it.
  *
- * **One rule decides, and it is the page's.** A copy may exist only while
- * its photo is `pass` (`publicPhotoStatus`) on a kit `worldVisibleEntry()`
- * admits: so a photo still pending, held for review, under a copyright
- * hold or quarantined is never copied, and a copy whose kit was made
- * private, hidden, held, removed or deleted, or whose runner was banned or
- * is leaving, is deleted. `syncPublicPhotos` makes the bucket match the
- * rule for some kits or runners; it is re-runnable from any point (law 1)
- * and both directions are idempotent.
+ * **One rule decides, and it is the page's.** A copy may exist only while its
+ * photo is `pass` (`publicPhotoStatus`) on a kit `worldVisibleEntry()` admits.
+ * `syncPublicPhotos` makes the bucket match the rule for some kits or runners,
+ * and is re-runnable from any point (law 1).
  *
- * **Not transactional with D1 (law 8c): reconciled.** `public_photos` is
- * the record of what is in the bucket. A copy is claimed there before it
- * is put (law 2), and its row is deleted only after the object is, so
- * every object has a row until it is gone. What the fast paths miss — a
- * failed delete, a Worker that died mid-copy — the hourly sweep finds: a
- * row the rule no longer admits, a copy still owed, or an object no row
- * names.
+ * **Not transactional with D1 (law 8c): reconciled.** A copy is claimed in
+ * `public_photos` before it is put (law 2), and its row is deleted only after
+ * the object is, so a row outlasts its object. What the fast paths miss, the
+ * hourly sweep finds: a row the rule no longer admits, a copy still owed, or an
+ * object no row names.
  *
- * **Every retraction reaches it through the purge.** `purgePublicPages`
- * (`./edge-purge`), which every path that takes a page back already
- * calls, syncs the kits and runners its tags name. A photo's own
- * retraction (hidden, held, removed, deleted) purges its kit's page for
- * the same reason. Publications the purge does not see are the sweep's,
- * within the hour, as their pages are the TTL's.
+ * **Every retraction reaches it through the purge**: `purgePublicPages`
+ * (`./edge-purge`) syncs the kits and runners its tags name. A photo upload
+ * syncs its own kit; any other publication no purge sees waits for the sweep.
  *
  * **Never fails the write that asked** (law 5): the fast path runs in
- * `waitUntil`, and each copy's failure is reported to Sentry (law 7) with
- * the photo's id, never its public key, and the rest go on.
+ * `waitUntil`, and a copy's failure is reported to Sentry (law 7) with the
+ * photo's id, never its public key.
  */
 import {
   and,
@@ -63,10 +52,10 @@ import { deleteKeys } from "../../../lib/sql/r2-delete";
 import { nowSeconds } from "../../../lib/now";
 import {
   newPublicPhotoKey,
-  PUBLIC_PHOTO_CACHE_CONTROL,
+  publicPhotoCacheControl,
   publicPhotoUrl,
 } from "../../../lib/public-photos";
-import { publicPhotoStatus, worldVisibleEntry } from "../../safety/rules";
+import { publicPhoto, worldVisibleEntry } from "../../safety/rules";
 
 import { captureException, type KeepAlive } from "../sentry";
 
@@ -106,7 +95,7 @@ const COPIES_PER_PASS = 50;
  * on a kit the open web may see. A row whose photo or kit is gone fails it.
  */
 function stillPublic(): SQL {
-  return sql`exists (select 1 from ${entryPhotos} inner join ${outfitEntries} on ${outfitEntries.id} = ${entryPhotos.entryId} where ${entryPhotos.id} = ${publicPhotos.photoId} and ${entryPhotos.screenStatus} = ${publicPhotoStatus} and ${worldVisibleEntry()})`;
+  return sql`exists (select 1 from ${entryPhotos} inner join ${outfitEntries} on ${outfitEntries.id} = ${entryPhotos.entryId} where ${entryPhotos.id} = ${publicPhotos.photoId} and ${publicPhoto()} and ${worldVisibleEntry()})`;
 }
 
 /**
@@ -163,28 +152,22 @@ async function reconcile(deps: PublicPhotoDeps, reach: Reach): Promise<number> {
   return deleted;
 }
 
-/**
- * One copy: the object, then the row that names it. A failure between
- * leaves a row naming nothing, which the next pass deletes again.
- */
 async function withdraw(deps: PublicPhotoDeps, key: string): Promise<void> {
   await didWithdraw(deps, [key]);
 }
 
 /**
- * Pages a drain deletes at most: `STALE_PAGES` of `IN_LIST_CHUNK` copies,
- * each page one bucket call and one row delete, so an invocation spends a
- * few dozen subrequests however many copies it withdraws.
+ * Pages a drain deletes at most: `STALE_PAGES` of `IN_LIST_CHUNK` copies, each
+ * page one read, one bucket call and one row delete, so a drain spends at most
+ * 75 subrequests however many copies are stale.
  */
 const STALE_PAGES = 25;
 
 /**
- * Deletes the copies in reach that the rule no longer admits, the objects
- * before their rows, a page at a time until none is left (SA-L09): a ban
- * or a leaving withdraws every copy of the runner's in the pass it asks
- * for, not 50 of them, and the sweep drains the same way. Returns how
- * many went; a page that fails is reported and ends the drain, and the
- * next pass deletes it again.
+ * Deletes the copies in reach that the rule no longer admits, a page at a time,
+ * up to `STALE_PAGES`, so a ban or a leaving withdraws a runner's copies in the
+ * pass it asks for (SA-L09). Returns how many went. A page that fails is
+ * reported and ends the drain, and the next pass deletes it again.
  */
 async function deleteStale(
   deps: PublicPhotoDeps,
@@ -232,12 +215,11 @@ async function copyOwed(
   deps: PublicPhotoDeps,
   kits: SQL | undefined,
 ): Promise<void> {
-  // The photo's kit, and its copy if one was claimed.
   const itsKit = eq(outfitEntries.id, entryPhotos.entryId);
   const itsCopy = eq(publicPhotos.photoId, entryPhotos.id);
   const notYetLanded = and(
     kits,
-    eq(entryPhotos.screenStatus, publicPhotoStatus),
+    publicPhoto(),
     worldVisibleEntry(),
     isNull(publicPhotos.publishedAt),
   );
@@ -283,9 +265,12 @@ async function copy(deps: PublicPhotoDeps, photo: Owed): Promise<void> {
   await deps.bucket.put(key, await object.arrayBuffer(), {
     httpMetadata: {
       ...object.httpMetadata,
-      cacheControl: PUBLIC_PHOTO_CACHE_CONTROL,
+      cacheControl: publicPhotoCacheControl(),
     },
   });
+  // separate-writes -- the copy is withdrawn only when this marked nothing; a
+  // stop before that leaves a copy the rule no longer admits, which the sweep
+  // withdraws
   const landed = await deps.db
     .update(publicPhotos)
     .set({ publishedAt: nowSeconds() })
@@ -319,10 +304,6 @@ async function claim(deps: PublicPhotoDeps, photo: Owed): Promise<string> {
   return claimed.key;
 }
 
-/**
- * Runs one copy's work; a failure is reported with the photo's id and the
- * pass goes on.
- */
 async function settle(
   deps: PublicPhotoDeps,
   photoId: string,
@@ -350,9 +331,10 @@ export interface SweepFound {
 }
 
 /**
- * The hourly sweep: the reconcile over everything (bounded per pass), then
- * every object in the bucket no row names — a copy whose Worker died
- * between the put and the row's delete, or whose claim lost a race.
+ * The hourly sweep: the reconcile over everything (bounded per pass), then every
+ * object in the bucket no row names: a copy whose row was deleted while its
+ * bytes were in flight, and whose own delete then failed or whose Worker stopped
+ * before making it.
  */
 export async function sweepPublicPhotos(
   deps: PublicPhotoDeps,
@@ -400,7 +382,7 @@ async function deleteUnnamedOf(
 }
 
 /**
- * The switch (proposal 161, phase 4): `PUBLIC_PHOTOS_ORIGIN`, set once the
+ * The switch (proposal 163, phase 4): `PUBLIC_PHOTOS_ORIGIN`, set once the
  * bucket, its domain and the scanning tool are live. Unset or empty, no
  * copy is made and the page shows none; deleting goes on regardless.
  */
@@ -442,9 +424,6 @@ export function syncPublicPhotosLater(
   keepAlive(syncReported(deps(), scope));
 }
 
-/**
-`syncPublicPhotos`, never rejecting: a failure is reported instead.
-*/
 async function syncReported(
   deps: PublicPhotoDeps,
   scope: TaggedScope,
@@ -497,14 +476,15 @@ A served copy: landed, of a screened photo on one of these kits.
 function served(entryIds: string[]): SQL | undefined {
   return and(
     inArray(entryPhotos.entryId, entryIds),
-    eq(entryPhotos.screenStatus, publicPhotoStatus),
+    publicPhoto(),
     isNotNull(publicPhotos.publishedAt),
   );
 }
 
 /**
  * The landed copies of these kits' screened photos as served, in each
- * kit's order, an `IN` list at a time: what `/k` and `/@handle` both show.
+ * kit's order, an `IN` list at a time: what `/kit/<id>` and `/@handle` both
+ * show.
  */
 async function landedCopies(
   db: Db,

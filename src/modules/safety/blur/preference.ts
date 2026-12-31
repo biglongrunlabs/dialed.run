@@ -1,40 +1,24 @@
 /**
- * Whether this device wants faces blurred.
- *
- * **On by default** — that is W3, and it is the whole point: a privacy
+ * Whether this device wants faces blurred. On by default (W3): a privacy
  * default that has to be switched on is one most people never switch on.
  *
- * **Off is remembered, on is not.** The only state worth storing is the
- * refusal, because the refusal is what saves the download: MediaPipe is
- * ~2.6 MB brotli and ~11.9 MB instantiated, and someone who has told us
- * they do not want this should never pay it again. Storing the default
- * would mean writing to every runner's browser to record that nothing
- * unusual happened.
+ * Only the refusal is stored, since it is what saves the MediaPipe download
+ * (`loadModelDetector`).
  *
- * **A read that fails means on.** Private windows, cleared site data and
- * blocked storage all throw or come back empty, and the safe direction is
- * unambiguous: failing to read a preference must not silently stop
- * blurring someone's face.
+ * A read that fails means on: failing to read a preference must not silently
+ * stop blurring someone's face.
  */
 
 const KEY = "dialed.blurFaces";
 const OFF = "off";
 
-/**
- * Reads the stored choice. `true` unless this device has explicitly said
- * otherwise.
- */
 export function shouldBlurFaces(storage?: Storage): boolean {
   try {
     const store = storage ?? globalThis.localStorage;
     return store.getItem(KEY) !== OFF;
   } catch {
-    // Every way this can go wrong lands here and means the same thing:
-    // no stored refusal, so blur is on. A private window, cleared site
-    // data, blocked storage, and an environment with no localStorage at
-    // all (the Worker, during SSR) are four causes of one answer, and
-    // guarding them separately made three branches that no input could
-    // tell apart.
+    // A private window, cleared site data, blocked storage, or no localStorage
+    // at all (the Worker, during SSR): no stored refusal, so blur is on.
     return true;
   }
 }

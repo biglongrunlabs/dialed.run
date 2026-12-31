@@ -1,16 +1,13 @@
 /**
  * A garment's product link, if it may still be shown (design 163).
  *
- * **The one read every surface asks.** Garment detail, kit detail D and
- * the public kit page all show a runner's link, and each must drop the
- * same links: one that does not parse, one that is not https, and one
- * whose domain an operator has denied — since it was saved, too, which is
- * the case a check at save cannot cover. /kit once read the denylist
- * itself; a second copy of the rule is one that can disagree, and the
- * disagreement is a denied link on the open web.
+ * **The one read every surface asks**, so they all drop the same links: one
+ * that does not parse, is not https, is a page of the app's own, or whose
+ * domain an operator has denied, including since it was saved, which a
+ * check at save cannot cover. A second copy of the rule could disagree, and
+ * put a denied link on the open web.
  *
- * Server-only: the denylist is in D1. The anchor itself is `ui`'s
- * `ProductLink`, which takes what this returns.
+ * Server-only: the denylist is in D1.
  */
 import type { drizzle } from "drizzle-orm/d1";
 
@@ -18,6 +15,7 @@ import { domainOf, linkDomainOf } from "../../lib/domain";
 import { isUnconfirmed } from "../account/verification";
 import { isSweepOwed } from "../enrichment";
 import type { ProductForDetail } from "../products";
+import { urlKey } from "../products/links";
 import { deniedLinksOf } from "../safety/rules";
 import { isTapListPlaceholder } from "./tap-list-placeholder";
 
@@ -25,9 +23,10 @@ type Db = ReturnType<typeof drizzle>;
 
 /**
  * What enrichment made of a garment's link, as E's one line under it says
- * (round 43 #94). `source` is the domain of the page that was read — the
- * product's first pasted link, which may be another runner's — or
- * `undefined` when that domain is denied, and the line names no site.
+ * (round 43 #94). `source` is the domain of the page the product's facts
+ * last came from, or of the product's own link while no page has given any;
+ * either may be another runner's link. `undefined` when that link is denied,
+ * and the line names no site.
  */
 export type LinkOutcome =
   | Readonly<{ kind: "found"; source: string | undefined }>
@@ -37,9 +36,11 @@ export type LinkOutcome =
       source: string | undefined;
       isRetrying: boolean;
     }>
+  | Readonly<{ kind: "mismatch" }>
   | Readonly<{ kind: "reading" }>
   | Readonly<{ kind: "noIdentity" }>
-  | Readonly<{ kind: "unconfirmed" }>;
+  | Readonly<{ kind: "unconfirmed" }>
+  | Readonly<{ kind: "noProduct" }>;
 
 /**
  * Garment detail's link, its outcome, and the site its specs came from
@@ -59,7 +60,10 @@ type Extraction = ProductForDetail["extraction"];
 /**
  * Why a garment with no product had nothing read. A brand and a model are
  * what make a product, and "no brand" wins over "unconfirmed" (round 43
- * #94): confirming would still read nothing.
+ * #94): confirming would still read nothing. A confirmed runner's piece
+ * with both has no product for a cause the line does not name (#2135): the
+ * day's new products were spent, or its name is refused or empty once
+ * normalized.
  */
 async function unlinkedOutcome(
   db: Db,
@@ -67,23 +71,33 @@ async function unlinkedOutcome(
 ): Promise<LinkOutcome> {
   const hasIdentity =
     (garment.brand ?? "").trim() !== "" && !isTapListPlaceholder(garment);
-  return hasIdentity && (await isUnconfirmed(db, garment.userId))
+  if (!hasIdentity) return { kind: "noIdentity" };
+  return (await isUnconfirmed(db, garment.userId))
     ? { kind: "unconfirmed" }
-    : { kind: "noIdentity" };
+    : { kind: "noProduct" };
 }
 
 /**
- * A linked product's outcome. `none` reads as `reading`: a product with a
- * link and no claim is one whose claim failed, and the next save asks
- * again.
+ * A linked product's outcome. `none` reads as `reading`: no read of its
+ * link has been claimed (the claim failed, say, or the runner's day's count
+ * was spent), and the next save asks again.
+ *
+ * `mismatch` is this garment's own link read and set aside, on a product
+ * with no specs from any other (#2133). A garment with another link than
+ * the one set aside is not told its page doesn't match.
  */
 function linkedOutcome(
   extraction: Extraction,
   source: string | undefined,
+  link: string,
 ): LinkOutcome {
   switch (extraction.status) {
     case "done": {
-      return { kind: extraction.hasSpecs ? "found" : "nothing", source };
+      if (extraction.hasSpecs) return { kind: "found", source };
+      const { setAsideUrl } = extraction;
+      return setAsideUrl !== undefined && urlKey(setAsideUrl) === urlKey(link)
+        ? { kind: "mismatch" }
+        : { kind: "nothing", source };
     }
     case "failed": {
       // The line says it is trying again exactly while the sweep owes it
@@ -131,7 +145,7 @@ export async function linkDetailOf(
   const outcome =
     extraction === undefined
       ? await unlinkedOutcome(db, garment)
-      : linkedOutcome(extraction, specSource);
+      : linkedOutcome(extraction, specSource, String(link));
   return { link: String(garment.productUrl), outcome, specSource };
 }
 

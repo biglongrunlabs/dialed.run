@@ -1,7 +1,7 @@
 /**
  * The reading for a place now, or for an hour still to come (design 306):
- * what the Conditions consensus matches on, and what the Call will ask
- * for, from a cache of its own.
+ * what the Conditions consensus and the Call ask for, from a cache of its
+ * own.
  *
  * **Never the observation cache** (D-156). `weather_observations` holds an
  * hour only once it has settled and keeps it for good, because a run's
@@ -32,9 +32,6 @@ export const FORECAST_MAX_AGE_S = 60 * 60;
 
 type ForecastRow = typeof weatherForecasts.$inferSelect;
 
-/**
-The stored reading at this cell and hour, if it is young enough to serve.
-*/
 async function freshForecastRow(
   key: CacheKey,
   now: number,
@@ -128,8 +125,8 @@ export type ForecastFetch = (
 
 /**
  * A runner's readings, each provider call counted against their day's
- * budget (SA-M13): the door the Conditions consensus, and later the Call,
- * reach this path by.
+ * budget (SA-M13): the door the Conditions consensus and the Call reach
+ * this path by.
  */
 export function forecastFor(userId: string): ForecastFetch {
   const spend = runnerWeatherBudget(userId);

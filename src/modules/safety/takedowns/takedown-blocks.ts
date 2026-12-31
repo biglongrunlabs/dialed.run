@@ -10,7 +10,7 @@ import type { drizzle } from "drizzle-orm/d1";
 import { takedownBlocks, takedownRequests } from "../../../db/schema-core";
 import { didTakeAsShown, heldDelete } from "../../../lib/sql/held-delete";
 import { qualified } from "../../../lib/sql/qualified";
-import { BLOCKED_REASON } from "../../../lib/contracts/takedown";
+import { blockedReason } from "../../../lib/contracts/takedown";
 
 type Db = ReturnType<typeof drizzle<Record<string, never>>>;
 
@@ -41,7 +41,7 @@ export async function takedownBlocksListed(
     string | null
   >`(select ${takedownRequests.requesterEmail} from ${takedownRequests} where ${and(
     sql`${qualified(takedownRequests, takedownRequests.ipKey)} = ${qualified(takedownBlocks, takedownBlocks.key)}`,
-    eq(takedownRequests.declineReason, BLOCKED_REASON),
+    eq(takedownRequests.declineReason, blockedReason()),
     sql`${qualified(takedownRequests, takedownRequests.resolvedAt)} = ${qualified(takedownBlocks, takedownBlocks.createdAt)}`,
   )} limit 1)`;
   const rows = await db

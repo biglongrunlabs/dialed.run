@@ -40,12 +40,24 @@ export const entrySearch = z.object({
 
 /**
  * The feed, arrived at from an entry its owner just deleted: `?deleted=true`,
- * so the feed says "Entry deleted." in its status region, the way D says
+ * so the feed says "Kit deleted." in its status region, the way D says
  * "Pieces saved." (#1633 A3). Anything but `true` reads as nothing to say.
  */
 export const feedSearch = z.object({
   deleted: z.boolean().optional().catch(undefined),
 });
+
+/**
+ * `shouldReload` for a page with a push (`?pick=`, `?specifics=`): it loads
+ * when the runner arrives, not when only the search changes. What it loaded
+ * is still right, and what the runner has done on the page is not saved yet.
+ *
+ * The argument is typed by hand: inferred from the route, it made the
+ * route's own types circular.
+ */
+export function shouldReloadOnArrival({ cause }: { cause: string }): boolean {
+  return cause !== "stay";
+}
 
 /**
  * The desk breakpoint (`--breakpoint-desk` in `styles.css`'s `@theme`
@@ -70,8 +82,7 @@ function subscribeToDesk(onChange: () => void): () => void {
 }
 
 /**
- * Below the desk, as far as the server can tell: it has no window, and
- * the sheet is the press's answer at every width but one.
+ * The server has no window, so it draws below the desk.
  */
 function isAtDeskOnTheServer(): boolean {
   return false;

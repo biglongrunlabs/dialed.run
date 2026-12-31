@@ -1,15 +1,12 @@
 /**
- * Where the request being answered was placed (design 370 §A4): one
- * scope per request, opened by `src/server.ts` from the Worker's own
- * request before it is dispatched to either side, and read back by the
- * sign-up hooks (`./access-hook`).
+ * Where the request being answered was placed (design 370 §A4): one scope per
+ * request, opened by `src/server.ts` before it is dispatched, and read back by
+ * the sign-up hooks (`../access-hook`).
  *
- * The placement is read once, from Cloudflare's `cf` on that request
- * (`blockedRegionOf`: the edge writes it and a client cannot, and no
- * header is read), so whatever Better Auth is handed later, a copy of
- * the request or a request made here, answers from the same placement.
- * A request with no `cf` (local dev) is placed nowhere, which is not
- * blocked. Work with no request has no scope at all.
+ * Read once, from Cloudflare's `cf`, which the edge writes and a client cannot;
+ * no header is read. So whatever request object Better Auth is handed later
+ * answers from the same placement. A request with no `cf` (local dev) is placed
+ * nowhere, which is not blocked. Work with no request has no scope at all.
  */
 import { AsyncLocalStorage } from "node:async_hooks";
 

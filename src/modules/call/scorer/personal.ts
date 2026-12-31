@@ -7,13 +7,9 @@ import type { ItemFlag, PersonalRun } from "../contract";
 import { feelAtEffortC } from "./effort";
 
 /**
- * The band and condition class a Call is for: the key the cohort's cells
- * carry, and the one the runner's own runs are counted under.
- *
- * The band is the 5 °C `bandFloorC` band of the feel at the run's effort
- * (`feelAtEffortC`), and the class is `PrecipClass`. Both are readings of
- * design 194's "feels-like band × condition class" (design 279,
- * Q1 and Q2).
+ * The band and condition class a Call is for: the key the cohort's cells carry
+ * and the runner's own runs are counted under. The band is that of the feel at
+ * the run's effort (`feelAtEffortC`).
  */
 export interface CallScope {
   bandFloorC: number;
@@ -26,21 +22,14 @@ The verdict that says the kit was right (`verdictScale`).
 export const DIALED: VerdictValue = 0;
 const TOO_MUCH: ItemFlag = "too_much";
 
-/**
- * The band a past run is counted in: the band of its judged feel at the
- * effort it was run at.
- */
 export function runBandFloorC(run: PersonalRun): number {
   return bandFloorC(feelAtEffortC(run.judgedFeelsLikeC, run.effort));
 }
 
 /**
- * The runs a Call is answered from: the ones in its band and class, or,
- * with no forecast and so no band, all of them.
- *
- * Every run with a verdict counts here, typed weather included (owner,
- * 2026-11-26, #1103): this is the runner's own layer. Typed weather stays
- * out of the cohort, which is counted elsewhere and arrives as cells.
+ * The runs a Call is answered from: the ones in its band and class, or all of
+ * them with no forecast. Typed-weather runs count here; they stay out of the
+ * cohort only.
  */
 export function scopedRuns(
   history: readonly PersonalRun[],
@@ -55,10 +44,6 @@ export function scopedRuns(
       );
 }
 
-/**
- * How a set of runs felt: the verdicts on the cold side, at dialed, and on
- * the warm side.
- */
 export interface BandCount {
   cold: number;
   dialed: number;
@@ -76,10 +61,6 @@ export function bandCount(runs: readonly PersonalRun[]): BandCount {
   return count;
 }
 
-/**
- * One piece's record in one band: the runs it was worn on, how many of
- * them were dialed, and how often the runner flagged it.
- */
 export interface PieceCount {
   bandFloorC: number;
   worn: number;
@@ -97,12 +78,9 @@ function emptyCount(floor: number): PieceCount {
 }
 
 /**
- * Every worn piece's record, by piece and then by band, coldest band
- * first. A band a piece was never worn in has no entry.
- *
- * The verdict is the run's, so a piece is "dialed" on a run when the whole
- * kit was: there is no per-piece verdict (#400). The flag is the only
- * thing a runner says about one piece.
+ * Every worn piece's record, by piece, then by band, coldest first. The verdict
+ * is the run's, so a piece is "dialed" when the whole kit was. Only the flag is
+ * about one piece.
  */
 export function pieceCounts(
   runs: readonly PersonalRun[],

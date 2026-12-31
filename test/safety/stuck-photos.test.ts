@@ -61,6 +61,7 @@ import {
   resetSafetyTables,
   screened,
 } from "./helpers";
+import { storedByAPress } from "../stored-by-a-press";
 
 const DAY = 24 * 60 * 60;
 
@@ -105,6 +106,7 @@ async function entryPhoto(
   await core()
     .insert(entryPhotos)
     .values({ id: photoId, entryId, photoKey, position: 0 });
+  await storedByAPress(userId, "entry_photo", photoKey);
   if (hasBytes) {
     await env.MEDIA.put(photoKey, new Uint8Array([1, 2, 3]), {
       httpMetadata: { contentType: "image/jpeg" },
@@ -126,6 +128,7 @@ async function garmentPhoto(
   const userId = await makeUser();
   const itemId = await makeItem({ userId });
   const versionKey = `items/${userId}/${itemId}/${mintedAgo(now, age)}`;
+  await storedByAPress(userId, "garment_photo", versionKey);
   await core()
     .update(wardrobeItems)
     .set({ photoKey: versionKey, visibility: "pending" })
@@ -736,7 +739,7 @@ describe("Clear photo on a missing file (owner, 2026-10-31)", () => {
       photo:
         "We couldn't find the file for a photo on your run, so we took it off. Add it again if you'd like it there.",
       garment:
-        "We couldn't find the file for the photo of one of your garments, so we took it off. Add it again from your Closet if you'd like it there.",
+        "We couldn't find the file for the photo of one of your pieces, so we took it off. Add it again from your Closet if you'd like it there.",
     });
   });
 

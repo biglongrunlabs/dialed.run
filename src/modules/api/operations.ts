@@ -23,6 +23,9 @@
  *   request's JSON body, read under the API's ceiling only after the
  *   path's parameters and the query parse. A row with none never reads a
  *   body, whatever the request sent.
+ * - `files`, on a row that takes an upload, is the media types its file
+ *   may be (design 393): its body is then a `multipart/form-data` form,
+ *   one member per part, read under the photo's ceiling.
  * - `response` is what the row answers, parsed before it is sent: one
  *   schema for a row with no token, one per scope for a token's row, so
  *   a member a scope must not read is refused rather than sent. A row's
@@ -52,8 +55,10 @@ import type {
 import type { ApiTokenScope } from "../../lib/contracts/api-tokens";
 import { ulidSchema } from "../../lib/ids";
 import type { TokenHolder } from "../auth/api-tokens";
+import { byName } from "./by-name";
 import {
   Created,
+  KEY_HEADER,
   Refused,
   Served,
   Unreadable,
@@ -67,19 +72,16 @@ A query as it arrives: each parameter once, or every value of a repeated one.
 */
 export type RawQuery = Readonly<Record<string, string | readonly string[]>>;
 
-/**
-The methods a row may answer.
-*/
-export type Method = "GET" | "POST";
+export type Method = "GET" | "POST" | "PUT" | "DELETE";
 
 /**
- * What makes a repeat of a `POST` safe (law 8b), which every one says:
+ * What makes a repeat of a write safe (law 8b), which every one says:
  *
  * - `header-key`: it creates a row, once per runner and `Idempotency-Key`.
  *   Its `run` is handed the key, and it answers 201 with `Location`, a
  *   repeat as the first did;
- * - `natural-key`: what it makes is one per value its body names, so a
- *   repeat finds it;
+ * - `natural-key`: the request names what a repeat is held to (a link's
+ *   one read, a kit's revision), so a repeat finds it done;
  * - `creates-nothing`: a repeat makes nothing a runner would see twice.
  */
 export type Repeats = "header-key" | "natural-key" | "creates-nothing";
@@ -88,7 +90,7 @@ export type Repeats = "header-key" | "natural-key" | "creates-nothing";
  * The request's body, read under the API's ceiling when a row asks for
  * it: its bytes, or `undefined` when it passed the ceiling.
  */
-export type BodyReader = () => Promise<Uint8Array | undefined>;
+export type BodyReader = () => Promise<Uint8Array<ArrayBuffer> | undefined>;
 
 /**
  * What a row's handler is given: the path's parameters as matched, the
@@ -101,6 +103,10 @@ export interface OperationInput {
   readonly params: Readonly<Record<string, string>>;
   readonly query: RawQuery;
   readonly readBody: BodyReader;
+  /**
+  The body's reader for a row that takes a file, under the photo's ceiling.
+  */
+  readonly readPhotoForm: BodyReader;
   readonly bodyType: string | undefined;
   readonly connectingIp: string | undefined;
   /**
@@ -113,21 +119,12 @@ export interface OperationInput {
   readonly idempotencyKey: string | undefined;
 }
 
-/**
-What an `apiToken` row's handler is given besides: who the token reads as.
-*/
 interface Held {
   readonly holder: TokenHolder;
 }
 
-/**
-What a row with no credential is given besides: nothing.
-*/
 type Nothing = Record<never, never>;
 
-/**
-What a `session` row's handler is given besides: who the session is.
-*/
 interface InSession {
   readonly session: ApiSession;
 }
@@ -168,6 +165,7 @@ export type OperationResult =
       readonly answer: "refused";
       readonly code: RowRefusal;
       readonly retryAfterS: number | undefined;
+      readonly limit: number | undefined;
     }
   | { readonly answer: "served"; readonly response: Response };
 
@@ -192,6 +190,10 @@ interface Row {
   readonly params: z.ZodType;
   readonly query: z.ZodType;
   readonly body: z.ZodType | undefined;
+  /**
+  The media types its body's file may be; none for a row that takes JSON.
+  */
+  readonly files: readonly string[] | undefined;
   readonly problems: readonly RowProblem[];
   /**
   Whether the row answers a session's bearer, as `set-auth-token`.
@@ -203,23 +205,14 @@ interface Row {
   readonly repeats: Repeats | undefined;
 }
 
-/**
-A token row's answers, one schema per scope.
-*/
 export type ScopedResponse = Readonly<Record<ApiTokenScope, z.ZodType>>;
 
-/**
-A row that takes no token.
-*/
 export interface OpenOperation extends Row {
   readonly scheme: "none";
   readonly response: z.ZodType;
   readonly handle: (input: OperationInput) => Promise<OperationResult>;
 }
 
-/**
-A row behind the `apiToken` gate.
-*/
 export interface TokenOperation extends Row {
   readonly scheme: "apiToken";
   readonly method: "GET";
@@ -228,12 +221,13 @@ export interface TokenOperation extends Row {
   readonly handle: (input: OperationInput & Held) => Promise<OperationResult>;
 }
 
-/**
-A row behind a request gate, over the session a bearer holds.
-*/
 export interface SessionOperation extends Row {
   readonly scheme: "session";
   readonly gate: SessionGateName;
+  /**
+  Whether the row counts against its session's limit (design 420).
+  */
+  readonly isLimited: boolean;
   readonly response: z.ZodType;
   readonly handle: (
     input: OperationInput & InSession,
@@ -291,15 +285,15 @@ interface RowSpec<
   */
   readonly answersBearer?: true;
   /**
-  What makes a repeat safe, which a `POST` must say.
+  The media types its body's file may be, for a row whose body is a form.
+  */
+  readonly files?: readonly string[];
+  /**
+  What makes a repeat safe, which a write must say.
   */
   readonly repeats?: Repeats;
 }
 
-/**
- * The parsed path parameters and query a `run` is handed, and the
- * request's connecting address.
- */
 interface Parsed<
   Params extends z.core.$ZodLooseShape,
   Query extends z.core.$ZodLooseShape,
@@ -310,9 +304,6 @@ interface Parsed<
   readonly ifNoneMatch: string | undefined;
 }
 
-/**
-What a row that takes a body is handed besides: the body, parsed.
-*/
 interface WithBody<Body extends z.core.$ZodLooseShape> {
   readonly body: z.output<StrictObject<Body>>;
 }
@@ -327,9 +318,6 @@ interface Named {
   readonly repeats?: Repeats;
 }
 
-/**
-The codes a row names as its own: none when it names none.
-*/
 function problemsOf(spec: Named): readonly RowProblem[] {
   return spec.problems ?? [];
 }
@@ -354,9 +342,6 @@ How a row that is handed no key may say a repeat is safe.
 */
 type Unkeyed = Exclude<Repeats, "header-key">;
 
-/**
-A row that takes no body: its `run` is handed none.
-*/
 interface TakesNone<
   Params extends z.core.$ZodLooseShape,
   Query extends z.core.$ZodLooseShape,
@@ -367,9 +352,6 @@ interface TakesNone<
   readonly run: (input: Parsed<Params, Query> & Given) => unknown;
 }
 
-/**
-A row that takes a body: its `run` is handed it, parsed.
-*/
 interface TakesBody<
   Params extends z.core.$ZodLooseShape,
   Query extends z.core.$ZodLooseShape,
@@ -383,9 +365,6 @@ interface TakesBody<
   ) => unknown;
 }
 
-/**
-What a row that creates is handed besides: the press's key.
-*/
 interface WithKey {
   readonly idempotencyKey: string;
 }
@@ -406,19 +385,17 @@ interface TakesKeyed<
   ) => unknown;
 }
 
-/**
-What an open row names besides its spec.
-*/
 interface OpenSpec {
   readonly method: Method;
   readonly response: z.ZodType;
 }
 
-/**
-What a session row names besides its spec.
-*/
 interface SessionSpec extends OpenSpec {
   readonly gate: SessionGateName;
+  /**
+  A session past its limit may still make this request: for a row that ends one.
+  */
+  readonly skipsLimit?: true;
 }
 
 /**
@@ -465,43 +442,76 @@ function jsonOf(bytes: Uint8Array): unknown {
 }
 
 /**
- * Whether a `Content-Type` names JSON: its media type, whatever its
+ * Whether a `Content-Type` names `media`: its media type, whatever its
  * parameters, in any case.
  */
-export function isJsonType(type: string | undefined): boolean {
-  // No type at all reads as "undefined", which is no JSON.
+function isOfType(type: string | undefined, media: string): boolean {
+  // No type at all reads as "undefined", which is no media type.
   return String(type)
     .split(";", 1)
-    .map((media) => media.trim().toLowerCase())
-    .includes("application/json");
+    .map((named) => named.trim().toLowerCase())
+    .includes(media);
 }
 
 /**
- * A body sent as anything but JSON: answered as a body that is not JSON
- * is (`invalid` of the issue every body schema raises for it), without
- * reading it.
+Whether a `Content-Type` names JSON.
+*/
+export function isJsonType(type: string | undefined): boolean {
+  return isOfType(type, "application/json");
+}
+
+/**
+ * `bytes` as a form's parts by name, or `undefined` when they are not the
+ * form `type` says, which every body schema refuses. A part given twice
+ * is every value, as a query's is.
  */
-function notJson(): OperationResult {
+async function partsOf(
+  bytes: Uint8Array<ArrayBuffer>,
+  type: string | undefined,
+): Promise<unknown> {
+  let parts: unknown;
+  try {
+    const headers = { "content-type": String(type) };
+    parts = byName(await new Response(bytes, { headers }).formData());
+  } catch {
+    // Not the form `type` says: `parts` stays undefined.
+  }
+  return parts;
+}
+
+/**
+ * A body sent as another type than its row takes: answered as a body that
+ * is not JSON is (`invalid` of the issue every body schema raises for it),
+ * without reading it.
+ */
+function wrongType(): OperationResult {
   return { answer: "invalid", issues: [{ path: [], code: "invalid_type" }] };
 }
 
 /**
  * The body, read under the ceiling and parsed by `schema`. One whose
  * `Content-Type` is not JSON is `invalid` before a byte is read, so a
- * form or `text/plain` post is never parsed. Past the ceiling is
- * `too-large`, and a body that is not JSON, or that the schema refuses,
+ * form or `text/plain` post is never parsed; for a row that takes a file
+ * (`isForm`) it is the other way round. Past the ceiling is `too-large`,
+ * and a body that is not what its type says, or that the schema refuses,
  * is `invalid` with each issue's path and code, never a value.
  */
 function bodyStep<Body extends z.core.$ZodLooseShape>(
   schema: StrictObject<Body>,
+  isForm: boolean,
 ): Step<z.output<StrictObject<Body>>> {
-  return async ({ readBody, bodyType }) => {
-    if (!isJsonType(bodyType)) return { ok: false, result: notJson() };
-    const bytes = await readBody();
+  return async ({ readBody, readPhotoForm, bodyType }) => {
+    const isTaken = isForm
+      ? isOfType(bodyType, "multipart/form-data")
+      : isJsonType(bodyType);
+    if (!isTaken) return { ok: false, result: wrongType() };
+    const bytes = await (isForm ? readPhotoForm() : readBody());
     if (bytes === undefined) {
       return { ok: false, result: { answer: "too-large" } };
     }
-    const read = schema.safeParse(jsonOf(bytes));
+    const read = schema.safeParse(
+      isForm ? await partsOf(bytes, bodyType) : jsonOf(bytes),
+    );
     return read.success
       ? { ok: true, value: read.data }
       : { ok: false, result: invalid(read.error.issues) };
@@ -509,18 +519,12 @@ function bodyStep<Body extends z.core.$ZodLooseShape>(
 }
 
 /**
-The header a creating row's key comes in, as a 400 names it.
-*/
-const KEY_HEADER = "Idempotency-Key";
-
-/**
  * The press's key, then the body: a key that is missing or no ULID is
  * `invalid` before the body is read.
  */
 function keyedStep<Body extends z.core.$ZodLooseShape>(
-  schema: StrictObject<Body>,
+  bodyOf: Step<z.output<StrictObject<Body>>>,
 ): Step<WithBody<Body> & WithKey> {
-  const bodyOf = bodyStep(schema);
   return async (input) => {
     const key = ulidSchema.safeParse(input.idempotencyKey);
     if (!key.success) {
@@ -617,8 +621,8 @@ function resultOf(
 ): OperationResult {
   if (body === NOT_FOUND) return namedBy(spec, "NOT_FOUND", NOT_FOUND);
   if (body instanceof Refused) {
-    const { code, retryAfterS } = body;
-    return namedBy(spec, code, { answer: "refused", code, retryAfterS });
+    const { code, retryAfterS, limit } = body;
+    return namedBy(spec, code, { answer: "refused", code, retryAfterS, limit });
   }
   if (body instanceof Unreadable) {
     return {
@@ -668,10 +672,12 @@ function handlerOf<
   takes: Takes<Params, Query, Body, Given>,
   response: (given: Given) => z.ZodType,
 ): (input: OperationInput, given: Given) => Promise<OperationResult> {
+  const isForm = spec.files !== undefined;
   if (takes.repeats === "header-key") {
     const { body, run } = takes;
+    const step = keyedStep(bodyStep(body, isForm));
     return (input, given) =>
-      answer(spec, input, keyedStep(body), response(given), (parsed, value) =>
+      answer(spec, input, step, response(given), (parsed, value) =>
         run({ ...parsed, ...given, ...value }),
       );
   }
@@ -684,14 +690,15 @@ function handlerOf<
   }
   const { body, run } = takes;
   return (input, given) =>
-    answer(spec, input, bodyStep(body), response(given), (parsed, value) =>
-      run({ ...parsed, ...given, body: value }),
+    answer(
+      spec,
+      input,
+      bodyStep(body, isForm),
+      response(given),
+      (parsed, value) => run({ ...parsed, ...given, body: value }),
     );
 }
 
-/**
-What every row keeps, from its spec.
-*/
 function rowOf<
   Params extends z.core.$ZodLooseShape,
   Query extends z.core.$ZodLooseShape,
@@ -702,6 +709,7 @@ function rowOf<
     pattern: new URLPattern({ pathname: spec.path }),
     params: spec.params,
     query: spec.query,
+    files: spec.files,
     problems: problemsOf(spec),
     answersBearer: spec.answersBearer === true,
     repeats: spec.repeats,
@@ -730,9 +738,6 @@ interface Builder<Spec, Given, Built> {
   ): Built;
 }
 
-/**
-What every row that may take a body keeps, besides its scheme's own fields.
-*/
 type Common = ReturnType<typeof rowOf> & {
   readonly method: Method;
   readonly body: z.ZodType | undefined;
@@ -823,6 +828,7 @@ export const sessionOperation = builderOf<
 >((row, common, handle) => ({
   ...common,
   gate: row.gate,
+  isLimited: row.skipsLimit !== true,
   scheme: "session",
   handle: ({ session, ...input }) => handle(input, { session }),
 }));
@@ -851,9 +857,6 @@ export function signedInRead<
   } as const;
 }
 
-/**
-A read of the runner's own that takes nothing.
-*/
 export function ownRead() {
   return signedInRead({}, {});
 }

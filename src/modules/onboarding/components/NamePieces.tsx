@@ -28,7 +28,7 @@ import { NameRowForm, type NameRowFormProps } from "./NameRowForm";
  * absent — not empty. One flat list, closet order."*
  *
  * **Never a gate** (rule 04). The counter is a fraction, not a quota;
- * the step's Skip and Next (`PasteFirst`) are live at zero named. O3 can say "enough to start" because six
+ * the step's Skip and Next (`PasteFirst`) are live at zero named. O3 can say "enough to start" because three
  * taps is a real threshold for a first call — naming changes nothing about
  * whether the app works today.
  */
@@ -48,7 +48,7 @@ export function NamePieces({
     data: { itemId: string; shown: ShownName } & NameIdentity;
   }) => Promise<NamedResult>;
   /**
-  Brand suggestions for the row being named, from the curated seed list.
+  Brand suggestions for the row being named.
   */
   brandOptions: readonly string[];
   onBrandInput: (value: string) => void;
@@ -68,14 +68,9 @@ export function NamePieces({
   );
   const [expanded, setExpanded] = useState(false);
 
-  // Only a linked product counts. A brand-only row has told us something
-  // true and is not finished (rule 04), so counting it would inflate the
-  // fraction against the runner's own sense of what they have done.
-  //
-  // The count is read, not announced: each row's own form owns the live
-  // region and says what it named. Two regions on one screen is the case
-  // §Forms & failure names outright — "two live regions firing at once
-  // means one of them is lost" — and the screen-level one said less.
+  // Only a finished row counts: a brand-only one is still on offer (rule
+  // 04). The count is not announced, because each row's form owns a live
+  // region, and two firing at once lose one.
   let namedCount = 0;
   for (const [, row] of named) if (row.isNamed) namedCount += 1;
 
@@ -85,7 +80,7 @@ export function NamePieces({
   return (
     <div className="flex flex-col gap-5">
       <p className="m-0 text-body text-quiet">
-        Name those. A category can&rsquo;t remember &mdash; a product can.
+        Name the ones you wear most. That&rsquo;s how we tell your pieces apart.
       </p>
 
       <ul role="list" className="m-0 flex list-none flex-col gap-2 p-0">
@@ -124,9 +119,7 @@ export function NamePieces({
       />
 
       <div className="border-t border-hairline pt-3">
-        {/* A fraction, never a goal — and the same sentence shape the
-            closet nudge already uses, so a runner meets one idea twice
-            rather than two ideas once. */}
+        {/* A fraction, never a goal. */}
         <Mono className="text-muted">
           {namedCount} of {offer.totalCount} named
         </Mono>
@@ -135,11 +128,6 @@ export function NamePieces({
   );
 }
 
-/**
- * A row's edge for its state (AC2a and AC3a, R55·229): the open row a 2px
- * ink edge, so it reads as the one being named; a named row a teal edge,
- * as its teal "… · MATCHED" says it is done; any other row a hairline.
- */
 function rowEdge(isNaming: boolean, isFinished: boolean): string {
   if (isNaming) return OPEN_ROW;
   return isFinished ? NAMED_ROW : RESTING_ROW;
@@ -152,13 +140,6 @@ const NAMED_ROW =
 const RESTING_ROW =
   "flex flex-col gap-3 rounded-field border border-hairline bg-ground px-4 py-3";
 
-/**
- * One offer: what it is now, and the form that gives it a name.
- *
- * Collapsed it states the Z language — `categoryLabel · GENERIC` — because
- * that is what the closet says about it everywhere else. Named, it states
- * the identity it gained.
- */
 function PieceRow({
   item,
   startRef,
@@ -187,8 +168,6 @@ function PieceRow({
     | "onNamed"
     | "onStale"
   >): JSX.Element {
-  // A named row shows what it gained; a brand-only one shows what it now
-  // knows and keeps its offer (rule 04).
   const label = result?.label ?? item.label;
   const subtitle = result?.subtitle ?? item.subtitle;
   const isFinished = result?.isNamed === true;
@@ -213,10 +192,9 @@ function PieceRow({
             ref={startRef}
             type="button"
             onClick={onStartNaming}
-            // Which piece, for a reader that hears the button alone: one
-            // per row would otherwise all say "Name it" (#582). Described
-            // by the row's own name, as garment detail's Edit and Retire
-            // are; the name stays the visible words (D-187).
+            // Every row's button says "Name it", so each is described by
+            // its piece's name; its own name stays the visible words
+            // (D-187).
             aria-describedby={labelId}
             className={`target shrink-0 ${CHIP}`}
           >

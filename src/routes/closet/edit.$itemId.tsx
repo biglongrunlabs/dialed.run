@@ -1,5 +1,6 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 
+import { useLeaveChanged } from "../../lib/browser/use-leave-changed";
 import { requireSession } from "../../modules/auth/functions";
 import { BackToCloset } from "../../modules/closet/components/BackToCloset";
 import { GarmentForm } from "../../modules/closet/components/GarmentForm";
@@ -7,6 +8,7 @@ import {
   formValuesFromItem,
   garmentLoader,
   productPlaceholders,
+  refusedPhotoWords,
   storedLinkErrors,
   storedPhotoOf,
 } from "../../modules/closet/client";
@@ -25,13 +27,6 @@ import { BelledLayout } from "../../modules/notifications/components/BelledLayou
 import { bellStateFn } from "../../modules/notifications/functions";
 import { PieceNotFoundPage } from "../../named-not-found";
 
-const garmentPage = garmentLoader(
-  requireSession,
-  (itemId) => getItemFn({ data: { itemId } }),
-  viewerUnitsQuery,
-  bellStateFn,
-);
-
 /**
 The card beside the edit form: the closet, less the piece being edited.
 */
@@ -40,26 +35,23 @@ function nearbyBut(itemId: string) {
 }
 
 export const Route = createFileRoute("/closet/edit/$itemId")({
+  beforeLoad: ({ location }) => requireSession(location),
   // Round 54 · 168.2: edit, as add, has "Already in your closet" beside it.
-  loader: async (context) => {
-    const [page, nearby] = await Promise.all([
-      garmentPage(context),
-      nearbyBut(context.params.itemId),
-    ]);
-    return { ...page, nearby };
-  },
+  loader: garmentLoader(
+    (itemId) =>
+      Promise.all([getItemFn({ data: { itemId } }), nearbyBut(itemId)]),
+    viewerUnitsQuery,
+    bellStateFn,
+  ),
   // Round 55 · 185: the missing thing named, in its own column.
   notFoundComponent: PieceNotFoundPage,
   component: EditGarmentPage,
 });
 
-async function handleBrandInput(prefix: string) {
-  await searchBrandsFn({ data: { prefix } });
-}
-
 function EditGarmentPage() {
-  const { detail, units, bell, nearby } = Route.useLoaderData();
-  const navigate = useNavigate();
+  const { detail: read, units, bell } = Route.useLoaderData();
+  const [detail, nearby] = read;
+  const leaveChanged = useLeaveChanged();
 
   return (
     <BelledLayout {...bell}>
@@ -82,14 +74,12 @@ function EditGarmentPage() {
           updateItemFn({ data: { itemId: detail.item.id, garment } })
         }
         onSaved={async () => {
-          await navigate({
+          await leaveChanged({
             to: "/closet/$itemId",
             params: { itemId: detail.item.id },
           });
         }}
-        onBrandInput={(value) => {
-          void handleBrandInput(value);
-        }}
+        searchBrands={searchBrandsFn}
         submitLabel="Save"
         pendingLabel="Saving"
         successMessage="Changes saved."
@@ -100,9 +90,8 @@ function EditGarmentPage() {
           renderStep: photoBlurStep,
           refusedBand: (refusal) => (
             <NoticeBand
-              kicker="Photo not changed"
+              {...refusedPhotoWords(storedPhotoOf(detail.item))}
               message={refusal.reason}
-              detail="Your old photo stays."
             />
           ),
         }}

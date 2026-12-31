@@ -70,8 +70,10 @@ for name in $names; do
   [ -d "$folder/Tests" ] || continue
   log="$RUN_DIR/$name.log"
   events="$RUN_DIR/$name.events.jsonl"
-  # The gate builds with coverage too, so neither rebuilds after the other.
-  (cd "$folder" && swift test --enable-code-coverage --event-stream-output-path "$events") >"$log" 2>&1
+  # The same build flags as the gate's, or each compiles the package again
+  # after the other.
+  (cd "$folder" && swift test --enable-code-coverage -Xswiftc -diagnostic-style=llvm \
+    --event-stream-output-path "$events") >"$log" 2>&1
   code=$?
   cases="[]"
   if [ -s "$events" ]; then

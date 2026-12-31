@@ -104,9 +104,9 @@ export async function checkDrift(
 }
 
 /**
- * Both checks, each whichever of them fails, each finding handed to
- * `report`. A check that fails throws once the other has reported, so the
- * firing's check-in closes as an error.
+ * What `hourlySpeed` runs on. It runs both checks whichever of them fails, and
+ * throws only once the other's findings are reported, so the firing's check-in
+ * closes as an error.
  */
 export interface HourlySpeedDeps {
   readonly query: RollupDeps["query"];

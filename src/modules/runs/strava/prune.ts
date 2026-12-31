@@ -1,23 +1,17 @@
 /**
  * Strava's cache rule, applied to the only Strava data we keep (STR-10).
  *
- * API Policy §6.2: "You may not retain Strava Data in your cache for
- * longer than seven (7) days." We never store an activity, but three
- * places hold an activity **id**: the webhook dedupe table, a reminder's
- * `subject_id`, and a dead-lettered reminder's Gave up row, whose subject
- * is the job (`reminderSubject`). Whether a bare id is "Strava Data" is
- * arguable; pruning it is cheap, so it goes (production-readiness audit
- * §1.6).
+ * API Policy §6.2: "You may not retain Strava Data in your cache for longer
+ * than seven (7) days." No activity is stored, but three places hold an
+ * activity **id**: the webhook dedupe table, a reminder's `subject_id`, and
+ * a dead-lettered reminder's Gave up row.
  *
- * **The dedupe window survives it.** Strava retries a push it did not get a
- * 200 for "up to a total of three attempts", within minutes of the event
- * (developers.strava.com/docs/webhooks); nothing redelivers a week-old
- * event. So a key only has to outlive the retries, and seven days is
- * orders of magnitude more than that.
+ * **Deduping survives it.** Strava retries a push for "up to a total of
+ * three attempts" (developers.strava.com/docs/webhooks), within minutes, so
+ * a key a week old has no redelivery left to stop.
  *
- * Runs from the daily digest's firing (`modules/dispatch/scheduled.ts`) — no
- * cron of its own. Every statement is re-runnable (law 1): a second pass
- * finds nothing older than the cutoff left to change.
+ * Runs from the daily digest (`modules/dispatch/scheduled.ts`), and is
+ * re-runnable (law 1).
  */
 import { and, eq, isNotNull, lt } from "drizzle-orm";
 
@@ -34,23 +28,14 @@ import type { CoreDb } from "../core-db";
 const SEVEN_DAYS_S = 7 * 24 * 60 * 60;
 
 /**
- * Delete the dedupe keys, and forget which activity each reminder was for,
- * once they are seven days old.
+ * Delete the week-old dedupe keys, dead-lettered reminders and emailed-day
+ * records, and forget which activity each week-old reminder was for. The
+ * reminder itself stays: it is the runner's own notification and carries no
+ * Strava data but its subject.
  *
- * A reminder row itself stays: it is the runner's own notification, its
- * body carries no Strava data, and its time is when the run landed. Only
- * the subject goes. So does a dead-lettered reminder's Gave up row
- * (R-142's follow-up), and the record of which days a reminder email
- * went. The statements are independent — none records or authorises
- * another — but they are one policy, so they are one batch, and a failure
- * leaves all of them for tomorrow rather than some.
- *
- * Every filter is index-backed (`add_strava_prune_indexes`, owner
- * approved 2026-09-26): `notifications_kind_created`,
- * `webhook_events_time`, Gave up's own index and
- * `reminder_email_days_covered_until`, so the prune reads what it changes
- * rather than whole tables. `test/runs/strava-prune.test.ts` holds the
- * query plans.
+ * One batch because it is one policy: a failure leaves all of it for
+ * tomorrow. Every filter is index-backed, so it never scans a whole table;
+ * `test/runs/strava-prune.test.ts` holds the query plans.
  */
 export async function pruneStravaIds(db: CoreDb): Promise<void> {
   const cutoff = nowSeconds() - SEVEN_DAYS_S;

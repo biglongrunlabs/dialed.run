@@ -159,15 +159,26 @@ describe("a run", () => {
     ["an effort of none", { effort: NULL }],
     ["a piece's flag", { kit: OWN.kit }],
     ["a piece's flag of none", { kit: [{ ...RUN.kit[0], flag: NULL }] }],
-    ["a moving time", { movingS: OWN.movingS }],
-    ["a moving time of nothing", { movingS: 0 }],
-    ["a climb", { elevation: OWN.elevation }],
-    ["a climb of nothing", { elevation: { m: 0, ft: 0 } }],
     ["a band its runner set", { band: { id: "0-5c", source: "manual" } }],
   ])("under shared_and_public refuses %s", (_, change) => {
     expect(
       runSchemas().shared_and_public.safeParse({ ...RUN, ...change }).success,
     ).toBe(false);
+  });
+
+  it.each([
+    ["a moving time", { movingS: OWN.movingS }],
+    ["a moving time of nothing", { movingS: 0 }],
+    ["a climb", { elevation: OWN.elevation }],
+    ["a climb of nothing", { elevation: { m: 0, ft: 0 } }],
+  ])("under shared_and_public takes %s on a public run alone", (_, change) => {
+    const schema = runSchemas().shared_and_public;
+    const open = { ...RUN, ...change };
+    expect(schema.parse(open)).toStrictEqual(open);
+    for (const visibility of ["shared", "private"]) {
+      expect(schema.safeParse({ ...open, visibility }).success).toBe(false);
+      expect(schema.safeParse({ ...RUN, visibility }).success).toBe(true);
+    }
   });
 
   it("may lack a zone, a kit, a band, a verdict and a link", () => {

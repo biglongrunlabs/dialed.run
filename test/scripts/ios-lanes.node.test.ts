@@ -7,6 +7,8 @@
  *
  * In the `node` project because it runs a shell.
  */
+import { spawn } from "node:child_process";
+import { once } from "node:events";
 import {
   chmodSync,
   existsSync,
@@ -14,11 +16,14 @@ import {
   readFileSync,
   writeFileSync,
 } from "node:fs";
+import { createServer } from "node:http";
 import path from "node:path";
+import { text } from "node:stream/consumers";
 
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
+import { z } from "zod";
 
-import { newMachine, type Machine, type Run } from "./ios-machine";
+import { holdPorts, newMachine, type Machine, type Run } from "./ios-machine";
 
 function laneFile(tree: string): string {
   return path.join(tree, "ios/.derived/lane.env");
@@ -51,9 +56,48 @@ function grandchild(machine: Machine): number {
   );
 }
 
+function port(machine: Machine, lane: number): string {
+  return String(machine.portBase + lane);
+}
+
+/**
+The first lane's seed server: its Worker's port + 100.
+*/
+function seedPort(machine: Machine): string {
+  return port(machine, 101);
+}
+
 function isServing(machine: Machine, tree: string): boolean {
   const url = `${String(laneEnv(tree).API_BASE_URL)}/v1/meta`;
   return machine.run("curl", ["-sf", "-m", "5", url]).status === 0;
+}
+
+function machineWithServers(): Machine {
+  const machine = newMachine();
+  mkdirSync(path.join(machine.repo, "node_modules"));
+  expect(machine.script(machine.repo, "lane-up", "a").out).toContain(
+    "RESULT lane-up passed",
+  );
+  return machine;
+}
+
+/**
+Starts the lane's servers. A start that failed fails the test with the script's reason.
+*/
+function startServers(machine: Machine, tree = machine.repo): void {
+  expect(machine.script(tree, "lane-env", "start").out).toContain(
+    "RESULT lane-env passed",
+  );
+}
+
+function isSeeding(machine: Machine): boolean {
+  const url = `http://127.0.0.1:${seedPort(machine)}/health`;
+  return machine.run("curl", ["-sf", "-m", "5", url]).status === 0;
+}
+
+function serverPid(machine: Machine, name: string): number {
+  const file = path.join(machine.repo, "ios/.derived", name, "pid");
+  return Number(readFileSync(file, "utf8"));
 }
 
 /**
@@ -69,6 +113,27 @@ function prune(machine: Machine, ...args: string[]): Run {
   );
 }
 
+describe("a machine's ports", () => {
+  it("are its own until its test ends", () => {
+    const { portBase } = newMachine();
+    expect(() => holdPorts([portBase])).toThrow("is taken");
+  });
+
+  it("are never ones a program answers on", async () => {
+    const other = createServer();
+    other.listen(0, "127.0.0.1");
+    await once(other, "listening");
+    onTestFinished(() => {
+      other.close();
+    });
+    const { port: taken } = z
+      .object({ port: z.number() })
+      .parse(other.address());
+    expect(() => holdPorts([taken - 1])).toThrow("is taken");
+    expect(() => holdPorts([taken - 101])).toThrow("is taken");
+  });
+});
+
 describe("lane-up", () => {
   it("makes the lane's simulator and writes its lane.env", () => {
     const machine = newMachine();
@@ -81,12 +146,12 @@ describe("lane-up", () => {
       DIALED_LANE_NUMBER: "1",
       SIM_UDID: env.SIM_UDID,
       SIM_NAME: "dialed-33-ios-iPhone-17",
-      DIALED_E2E_PORT: "3201",
-      BETTER_AUTH_URL: "http://localhost:3201",
-      API_BASE_URL: "http://localhost:3201",
+      DIALED_E2E_PORT: port(machine, 1),
+      BETTER_AUTH_URL: `http://localhost:${port(machine, 1)}`,
+      API_BASE_URL: `http://localhost:${port(machine, 1)}`,
     });
     expect(run.out).toContain(
-      `RESULT lane-up passed lane=33-ios simulator=dialed-33-ios-iPhone-17 udid=${String(env.SIM_UDID)} port=3201`,
+      `RESULT lane-up passed lane=33-ios simulator=dialed-33-ios-iPhone-17 udid=${String(env.SIM_UDID)} port=${port(machine, 1)}`,
     );
   });
 
@@ -126,7 +191,7 @@ describe("lane-up", () => {
     expect(machine.script(machine.repo, "lane-up", "a").status).toBe(0);
     const after = laneEnv(machine.repo);
     expect(after.SIM_UDID).not.toBe(before.SIM_UDID);
-    expect(after.DIALED_E2E_PORT).toBe("3202");
+    expect(after.DIALED_E2E_PORT).toBe(port(machine, 2));
     expect(machine.devices()).toStrictEqual(["dialed-a-iPhone-17"]);
   });
 
@@ -138,10 +203,17 @@ describe("lane-up", () => {
     machine.script(machine.repo, "lane-up", "a");
     machine.script(b, "lane-up", "b");
     machine.script(c, "lane-up", "c");
-    expect(laneEnv(c).DIALED_E2E_PORT).toBe("3203");
+    expect(laneEnv(c).DIALED_E2E_PORT).toBe(port(machine, 3));
     machine.script(b, "lane-down");
     machine.script(d, "lane-up", "d");
-    expect(laneEnv(d).DIALED_E2E_PORT).toBe("3202");
+    expect(laneEnv(d).DIALED_E2E_PORT).toBe(port(machine, 2));
+  });
+
+  it("counts a lane's port from 3200, unless told otherwise", () => {
+    const machine = newMachine();
+    const script = path.join(machine.repo, "ios/scripts/lane-up");
+    machine.run("env", ["LANE_PORT_BASE=", script, "a"]);
+    expect(laneEnv(machine.repo).DIALED_E2E_PORT).toBe("3201");
   });
 
   it("refuses another lane's name in a worktree that has one", () => {
@@ -197,7 +269,7 @@ describe("lane-env", () => {
     machine.script(machine.repo, "lane-up", "a");
     const started = machine.script(machine.repo, "lane-env", "start");
     expect(started.out).toContain(
-      "RESULT lane-env passed worker=http://localhost:3201",
+      `RESULT lane-env passed worker=http://localhost:${port(machine, 1)} seed=http://127.0.0.1:${seedPort(machine)}`,
     );
     expect(started.status).toBe(0);
     expect(isServing(machine, machine.repo)).toBe(true);
@@ -209,8 +281,9 @@ describe("lane-env", () => {
       "npx --no-install wrangler d1 migrations apply dialed-core --local",
       "npx --no-install wrangler d1 migrations apply dialed-weather --local",
       "npx --no-install wrangler d1 migrations apply dialed-ops --local",
-      "npx --no-install vite dev --port 3201 --strictPort",
+      `npx --no-install vite dev --port ${port(machine, 1)} --strictPort`,
       "env CLOUDFLARE_ENV=ios",
+      "npx --no-install tsx e2e/support/seed-server.ts",
     ]);
 
     const child = grandchild(machine);
@@ -227,18 +300,18 @@ describe("lane-env", () => {
     mkdirSync(path.join(machine.repo, "node_modules"));
     machine.script(machine.repo, "lane-up", "a");
     const written = path.join(machine.repo, ".dev.vars.ios");
-    machine.script(machine.repo, "lane-env", "start");
+    startServers(machine);
     expect(readFileSync(written, "utf8")).toBe(
-      "# Written by ios/scripts/lane-env from .dev.vars.example; edit that instead.\nBETTER_AUTH_SECRET=a-placeholder\nBETTER_AUTH_URL=http://localhost:3201\n",
+      `# Written by ios/scripts/lane-env from .dev.vars.example; edit that instead.\nBETTER_AUTH_SECRET=a-placeholder\nBETTER_AUTH_URL=http://localhost:${port(machine, 1)}\n`,
     );
     machine.script(machine.repo, "lane-env", "stop");
     writeFileSync(
       path.join(machine.repo, ".dev.vars"),
       "BETTER_AUTH_URL=http://localhost:3000\nMINE=1\n",
     );
-    machine.script(machine.repo, "lane-env", "start");
+    startServers(machine);
     expect(readFileSync(written, "utf8")).toBe(
-      "# Written by ios/scripts/lane-env from .dev.vars; edit that instead.\nMINE=1\nBETTER_AUTH_URL=http://localhost:3201\n",
+      `# Written by ios/scripts/lane-env from .dev.vars; edit that instead.\nMINE=1\nBETTER_AUTH_URL=http://localhost:${port(machine, 1)}\n`,
     );
   }, 60_000);
 
@@ -250,8 +323,10 @@ describe("lane-env", () => {
       [other, "b"],
     ] as const) {
       mkdirSync(path.join(tree, "node_modules"));
-      machine.script(tree, "lane-up", lane);
-      expect(machine.script(tree, "lane-env", "start").status).toBe(0);
+      expect(machine.script(tree, "lane-up", lane).out).toContain(
+        "RESULT lane-up passed",
+      );
+      startServers(machine, tree);
     }
     expect(isServing(machine, machine.repo)).toBe(true);
     expect(isServing(machine, other)).toBe(true);
@@ -275,7 +350,7 @@ describe("lane-env", () => {
     const serve = machine.script(machine.repo, "lane-env", "start");
     expect(serve.status).toBe(3);
     expect(serve.out).toContain("vite: broken");
-    expect(serve.out).toContain("did not answer on port 3201");
+    expect(serve.out).toContain(`did not answer on port ${port(machine, 1)}`);
     expect(
       readFileSync(
         path.join(machine.repo, "ios/.derived/worker-failed.log"),
@@ -296,21 +371,90 @@ describe("lane-env", () => {
   });
 });
 
+describe("lane-env's seed server", () => {
+  it("starts beside the Worker, and stops with it", () => {
+    const machine = machineWithServers();
+    startServers(machine);
+    expect(isSeeding(machine)).toBe(true);
+    const stopped = machine.script(machine.repo, "lane-env", "stop");
+    expect(stopped.out).toContain("worker=stopped seed=stopped");
+    expect(isSeeding(machine)).toBe(false);
+    expect(isServing(machine, machine.repo)).toBe(false);
+  }, 60_000);
+
+  it("is started again alone when only it has died, and stop still works", () => {
+    const machine = machineWithServers();
+    startServers(machine);
+    const worker = serverPid(machine, "worker");
+    process.kill(serverPid(machine, "seed"), "SIGKILL");
+    startServers(machine);
+    expect(isSeeding(machine)).toBe(true);
+    expect(serverPid(machine, "worker")).toBe(worker);
+    process.kill(serverPid(machine, "seed"), "SIGKILL");
+    expect(machine.script(machine.repo, "lane-env", "stop").status).toBe(0);
+    expect(isServing(machine, machine.repo)).toBe(false);
+  }, 60_000);
+
+  it("takes down with it only a Worker the same start brought up", () => {
+    const machine = machineWithServers();
+    machine.flag("no-seed", true);
+    const run = machine.script(machine.repo, "lane-env", "start");
+    expect(run.status).toBe(3);
+    expect(run.out).toContain("seed: broken");
+    expect(run.out).toContain(`did not answer on port ${seedPort(machine)}`);
+    expect(isServing(machine, machine.repo)).toBe(false);
+
+    machine.flag("no-seed", false);
+    startServers(machine);
+    process.kill(serverPid(machine, "seed"), "SIGKILL");
+    machine.flag("no-seed", true);
+    expect(machine.script(machine.repo, "lane-env", "start").status).toBe(3);
+    expect(isServing(machine, machine.repo)).toBe(true);
+  }, 60_000);
+
+  it("refuses a port something else answers on, whatever it answers", async () => {
+    const machine = machineWithServers();
+    const other = createServer((_request, response) => {
+      response.statusCode = 404;
+      response.end();
+    });
+    other.listen(Number(seedPort(machine)), "127.0.0.1");
+    await once(other, "listening");
+    onTestFinished(() => {
+      other.close();
+    });
+    // The script runs beside this process, which has to go on answering.
+    const child = spawn(
+      path.join(machine.repo, "ios/scripts/lane-env"),
+      ["start"],
+      { env: machine.env, stdio: ["ignore", "pipe", "ignore"] },
+    );
+    const closed = once(child, "close");
+    const out = await text(child.stdout);
+    await closed;
+    expect(out).toContain(
+      `seed: something else answers on port ${seedPort(machine)}`,
+    );
+    expect(child.exitCode).toBe(3);
+  }, 60_000);
+});
+
 describe("lane-down", () => {
   it("stops the Worker, deletes the simulator and removes ios/.derived", () => {
     const machine = newMachine();
     mkdirSync(path.join(machine.repo, "node_modules"));
     machine.addDevice("iPhone 17");
     machine.script(machine.repo, "lane-up", "a");
-    machine.script(machine.repo, "lane-env", "start");
+    startServers(machine);
     const run = machine.script(machine.repo, "lane-down");
     expect(run.status).toBe(0);
     expect(run.out).toContain("RESULT lane-down passed lane=a");
     expect(machine.devices()).toStrictEqual(["iPhone 17"]);
     expect(existsSync(path.join(machine.repo, "ios/.derived"))).toBe(false);
-    expect(machine.run("curl", ["-sf", "localhost:3201/v1/meta"]).status).toBe(
-      7,
-    );
+    expect(
+      machine.run("curl", ["-sf", `localhost:${port(machine, 1)}/v1/meta`])
+        .status,
+    ).toBe(7);
     expect(machine.script(machine.repo, "lane-down").status).toBe(0);
   }, 60_000);
 

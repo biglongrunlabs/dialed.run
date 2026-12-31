@@ -14,11 +14,8 @@ import {
 } from "../../../../ui";
 
 /**
- * The row's sub-line for each state: idle (less "and your run files", which
- * D-116 made rarely true; design deltas item 57) and preparing are round 27 #13's
- * words, ready and failed round 28 #15's. An idle row a refused link
- * opened says the link is dead, the same for an expired link and someone
- * else's (#15).
+ * The row's sub-line for each state. A dead link reads the same whether it expired
+ * or was someone else's.
  */
 function subLine(
   state: ExportRowState,
@@ -28,8 +25,8 @@ function subLine(
   switch (state.state) {
     case "idle": {
       return isLinkDead
-        ? "That link doesn't work any more. Get a copy for a new one."
-        : "Runs, closet, entries and photos";
+        ? "That link doesn't work anymore. Choose Get a copy for a new one."
+        : "Runs, closet, kits, verdicts and photos";
     }
     case "preparing": {
       return "We'll email a link when it's ready.";
@@ -52,14 +49,9 @@ function subLine(
 }
 
 /**
- * U1's "Export your data" row (ACC-10; round 27 #13), ending, as every
- * Account row does, in one bold `--cold-text` verb (R55·182.1): Get a
- * copy, Try again, or Download — or none, while the next export waits for
- * tomorrow or an operator makes a copy too large to build here. Get a copy queues
- * the ZIP, and the row turns to `[ Preparing ]` and "We'll email a link
- * when it's ready." One a day: on the day a copy is ready the row offers
- * it instead. A control outside a form, so `useControlAction`'s — with a
- * key per press (law 8b), rotated once the server has it.
+ * U1's "Export your data" row. One a day: on the day a copy is ready the row offers
+ * it instead of a new one. One key per press (law 8b), rotated once the server has
+ * it.
  */
 export function ExportRow({
   state,
@@ -129,7 +121,7 @@ function ExportAction({
   pending: boolean;
   onRequest: () => void;
 }>): JSX.Element | undefined {
-  // Nothing to press until tomorrow, or until an operator sends the copy.
+  // Nothing to press until another export may be asked for.
   if (state.state === "failed-wait" || state.state === "too-large") {
     return undefined;
   }

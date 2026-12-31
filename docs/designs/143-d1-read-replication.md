@@ -25,7 +25,10 @@ never reads a replica.
   `verifiedUserId()` read that column in the batch they already send, so it
   costs no round trip; signed-out and `optionalUserId()` pages use the
   cookie alone. Weather opens
-  `first-unconstrained`, because cron is its only writer.
+  `first-unconstrained`. _Changed by #2248:_ cron is not its only writer
+  (a runner sets a band, a retry fetches a reading), so what reads a
+  runner's own runs pins the weather primary. Everyone else's runs are
+  still read from any replica.
 - **Write-class gates pin the primary.** `verifiedUserId()` is already the
   one gate for writes other runners can see (D-113), and
   `verification-class.test.ts` classifies every function. Calling it
@@ -94,10 +97,11 @@ never reads a replica.
    type-checks with no cast and runs `batch`.
 2. **What counts as a write.** Only whether the runner's bookmark is
    stored rides on it. A statement starting with `SELECT` is a read, by
-   SQLite's grammar; everything else counts as a write, so a miss costs
-   one idempotent UPDATE rather than a lost store. D1's `meta.changed_db`
-   cannot replace it: drizzle reads `.returning()` through `raw()`, which
-   has no meta.
+   SQLite's grammar, and so is one starting with `WITH` that nowhere says
+   insert, update, delete or replace; everything else counts as a write, so
+   a miss costs one idempotent UPDATE rather than a lost store. D1's
+   `meta.changed_db` cannot replace it: drizzle reads `.returning()` through
+   `raw()`, which has no meta.
 3. **Audit.** Primary for: the closet's link denylist (`safety/denylist`),
    the takedown and request-access abuse limits, and the weather-cache
    reads in attach and manual bands (`pinPrimary("weather")`). Already

@@ -40,6 +40,7 @@ const INPUT_HELPERS = new Set(["noInput", "ownRead", "signedInRead"]);
 const FIELDS = new Set([
   "answersBearer",
   "body",
+  "files",
   "gate",
   "id",
   "method",
@@ -50,6 +51,7 @@ const FIELDS = new Set([
   "repeats",
   "response",
   "run",
+  "skipsLimit",
 ]);
 
 const LITERALS = new Set([

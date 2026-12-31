@@ -30,6 +30,11 @@
  * the answer is UTC, deterministically, which is the difference between a
  * wrong date and a flickering one.
  *
+ * **Every label here takes its zone as a required argument** (#1842). A
+ * call that named none drew the day in UTC, and nothing said so: #1609's
+ * line dated a Saturday evening run on Sunday. A caller that means UTC (the
+ * Desk, an operator's email) says so with `utc()`.
+ *
  * A formatter is built per call rather than cached per zone. A cache would
  * be a branch whose miss produces the same text as its hit — a mutant no
  * test can kill — and building one costs microseconds against a table of
@@ -60,8 +65,18 @@ export function isTimeZone(value: unknown): value is string {
   }
 }
 
+/**
+ * UTC, for a caller that means it: the Desk's clock, an operator's email.
+ * One function, not the text at each call: a zone `Intl` refuses reads as
+ * UTC, so a misspelling there would draw the right day and no test could
+ * tell.
+ */
+export function utc(): string {
+  return "UTC";
+}
+
 function zoneOf(timeZone: string | undefined): string {
-  return isTimeZone(timeZone) ? timeZone : "UTC";
+  return isTimeZone(timeZone) ? timeZone : utc();
 }
 
 function part(
@@ -97,7 +112,7 @@ function part(
  *   single-field formatter returns a `string`, so there is nothing to fall
  *   back from and the mutant cannot exist. Restructuring beat granting it.
  *
- * `timeZone` is the run's own (R-96); omitted or invalid, it is UTC.
+ * `timeZone` is the run's own (R-96); undefined or invalid, it is UTC.
  */
 function dayParts(
   epochSeconds: number,
@@ -135,7 +150,10 @@ function dayJoin(
  * The day as a mono label draws it — "Sat Aug 29", which the mono step's
  * CSS sets as "SAT AUG 29". No comma: a label is a row of cells.
  */
-export function dayLabel(epochSeconds: number, timeZone?: string): string {
+export function dayLabel(
+  epochSeconds: number,
+  timeZone: string | undefined,
+): string {
   return dayJoin(epochSeconds, timeZone, "");
 }
 
@@ -143,7 +161,10 @@ export function dayLabel(epochSeconds: number, timeZone?: string): string {
  * The day without its weekday, as a mono label draws an age past a month
  * (D7, round 28 #9) — "Aug 29", which the mono step sets as "AUG 29".
  */
-export function monthDayLabel(epochSeconds: number, timeZone?: string): string {
+export function monthDayLabel(
+  epochSeconds: number,
+  timeZone: string | undefined,
+): string {
   return dayJoin(epochSeconds, timeZone, undefined);
 }
 
@@ -151,7 +172,10 @@ export function monthDayLabel(epochSeconds: number, timeZone?: string): string {
  * The day as a sentence says it — "Sat, Aug 29", with the comma en-US
  * prose puts after the weekday.
  */
-export function proseDayLabel(epochSeconds: number, timeZone?: string): string {
+export function proseDayLabel(
+  epochSeconds: number,
+  timeZone: string | undefined,
+): string {
   return dayJoin(epochSeconds, timeZone, ",");
 }
 
@@ -159,9 +183,25 @@ export function proseDayLabel(epochSeconds: number, timeZone?: string): string {
  * The day with its weekday in full — "Tuesday, Sep 16" — as D5's Today
  * heads its counts (round 26 #9's order, the weekday spelled out).
  */
-export function longDayLabel(epochSeconds: number, timeZone?: string): string {
+export function longDayLabel(
+  epochSeconds: number,
+  timeZone: string | undefined,
+): string {
   const weekday = part(epochSeconds, timeZone, { weekday: "long" });
   return `${weekday}, ${monthDayLabel(epochSeconds, timeZone)}`;
+}
+
+/**
+ * The month in full and the day, with no weekday — "December 26" — for a
+ * date a person reads once in a sentence, as the removal receipt's
+ * deadline (owner, 2026-12-24).
+ */
+export function longMonthDayLabel(
+  epochSeconds: number,
+  timeZone: string | undefined,
+): string {
+  const month = part(epochSeconds, timeZone, { month: "long" });
+  return `${month} ${part(epochSeconds, timeZone, { day: "numeric" })}`;
 }
 
 /**
@@ -170,7 +210,7 @@ export function longDayLabel(epochSeconds: number, timeZone?: string): string {
  */
 export function monthYearLabel(
   epochSeconds: number,
-  timeZone?: string,
+  timeZone: string | undefined,
 ): string {
   const { month } = dayParts(epochSeconds, timeZone);
   return `${month} ${part(epochSeconds, timeZone, { year: "numeric" })}`;
@@ -188,7 +228,10 @@ export function monthYearLabel(
  * Current ICU gives "00:00" for both, so nothing here would have caught it
  * — this is a guard against the engine, not a fix for it.
  */
-export function dayTimeLabel(epochSeconds: number, timeZone?: string): string {
+export function dayTimeLabel(
+  epochSeconds: number,
+  timeZone: string | undefined,
+): string {
   const time = part(epochSeconds, timeZone, {
     hour: "2-digit",
     minute: "2-digit",
@@ -206,9 +249,12 @@ export function dayTimeLabel(epochSeconds: number, timeZone?: string): string {
  * because `en-GB` writes "am" and a screen reader should hear the letters
  * the eye sees.
  *
- * `timeZone` is the run's own (R-96); omitted or invalid, it is UTC.
+ * `timeZone` is the run's own (R-96); undefined or invalid, it is UTC.
  */
-export function clockLabel(epochSeconds: number, timeZone?: string): string {
+export function clockLabel(
+  epochSeconds: number,
+  timeZone: string | undefined,
+): string {
   return part(epochSeconds, timeZone, {
     hour: "numeric",
     minute: "2-digit",
@@ -220,7 +266,10 @@ export function clockLabel(epochSeconds: number, timeZone?: string): string {
  * The time of day as a time input writes it — "06:04", 24-hour — so A1's
  * time correction can start from the run's own clock.
  */
-export function timeOfDay(epochSeconds: number, timeZone?: string): string {
+export function timeOfDay(
+  epochSeconds: number,
+  timeZone: string | undefined,
+): string {
   return part(epochSeconds, timeZone, {
     hour: "2-digit",
     minute: "2-digit",
@@ -233,7 +282,10 @@ export function timeOfDay(epochSeconds: number, timeZone?: string): string {
  * "29 Aug 2026". For a rule about the date rather than for display: A1's
  * correction may move a start's time and never its date (round 26, #1).
  */
-export function calendarDay(epochSeconds: number, timeZone?: string): string {
+export function calendarDay(
+  epochSeconds: number,
+  timeZone: string | undefined,
+): string {
   return part(epochSeconds, timeZone, {
     year: "numeric",
     month: "short",
@@ -249,7 +301,7 @@ export function calendarDay(epochSeconds: number, timeZone?: string): string {
  */
 export function isoCalendarDay(
   epochSeconds: number,
-  timeZone?: string,
+  timeZone: string | undefined,
 ): string {
   const year = part(epochSeconds, timeZone, { year: "numeric" });
   const month = part(epochSeconds, timeZone, { month: "2-digit" });
@@ -275,7 +327,7 @@ const HOUR_S = 3600;
  */
 export function previousCalendarDay(
   epochSeconds: number,
-  timeZone?: string,
+  timeZone: string | undefined,
 ): string {
   const today = calendarDay(epochSeconds, timeZone);
   let before = epochSeconds - HOUR_S;
@@ -299,11 +351,14 @@ const QUARTER_HOUR_S = 900;
  * first instant of the day is the one the step finds. Every day starts on
  * a quarter hour, so no step passes it.
  */
-export function startOfDayAfter(day: string, timeZone?: string): number {
+export function startOfDayAfter(
+  day: string,
+  timeZone: string | undefined,
+): number {
   const [year = 0, month = 1, date = 1] = day.split("-").map(Number);
   const nextMidnightUtc = Date.UTC(year, month - 1, date + 1) / 1000;
-  // The day after `day`: with no zone, `isoCalendarDay` reads UTC.
-  const next = isoCalendarDay(nextMidnightUtc);
+  // The day after `day`, read in the zone its midnight was made in.
+  const next = isoCalendarDay(nextMidnightUtc, utc());
   let at = nextMidnightUtc - ZONE_REACH_S;
   while (isoCalendarDay(at, timeZone) < next) at += QUARTER_HOUR_S;
   return at;
@@ -320,19 +375,53 @@ function minutesOf(hhmm: string): number {
  *
  * An absolute epoch, not a shift, so sending it twice is sending the same
  * fact twice: a retry after a lost response moves the run to the time
- * picked, where a shift would have moved it by that much again. The
- * arithmetic is still a difference between two times on one clock, so it
- * needs no zone rules to be right. The day does not change — a run that
- * started on another day is another run.
+ * picked, where a shift would have moved it by that much again. The day
+ * does not change — a run that started on another day is another run.
+ *
+ * **Two steps along the clock, not one** (#2283): a step is a difference
+ * between two times on one clock, and on a day the clocks change the
+ * start's offset may not be the picked time's, so the first step can land
+ * an hour out; the second, from there, is on the picked time's own
+ * offset. Each step is to the time on the start's own day, so one that
+ * lands past midnight, on a day of 23 or 25 hours, is brought back by the
+ * other. A time the clocks skip that day reads on neither step, and is
+ * the later of the two: 02:30 on a morning the clocks go from 02:00 to
+ * 03:00 is 03:30, as a clock set to it would show.
  */
 export function startAtTimeOfDay(
   epochSeconds: number,
   timeZone: string | undefined,
   hhmm: string,
 ): number {
+  const picked =
+    dayMinutesOf(isoCalendarDay(epochSeconds, timeZone)) + minutesOf(hhmm);
+  const first =
+    epochSeconds + (picked - clockMinutes(epochSeconds, timeZone)) * 60;
+  const second = first + (picked - clockMinutes(first, timeZone)) * 60;
+  return clockMinutes(second, timeZone) === picked
+    ? second
+    : Math.max(first, second);
+}
+
+/**
+The minutes from the epoch to a calendar day's midnight, were it UTC's.
+*/
+function dayMinutesOf(isoDay: string): number {
+  return Date.parse(isoDay) / 60_000;
+}
+
+/**
+ * What a zone's clock and calendar read at an instant, as minutes: the
+ * difference between two of them is how far apart the clock reads, days
+ * included.
+ */
+function clockMinutes(
+  epochSeconds: number,
+  timeZone: string | undefined,
+): number {
   return (
-    epochSeconds +
-    (minutesOf(hhmm) - minutesOf(timeOfDay(epochSeconds, timeZone))) * 60
+    dayMinutesOf(isoCalendarDay(epochSeconds, timeZone)) +
+    minutesOf(timeOfDay(epochSeconds, timeZone))
   );
 }
 
@@ -391,7 +480,7 @@ function clockZoneOf(viewer: ViewerZone | undefined): string | undefined {
  * day alone rarely moves with the zone (owner, 2026-11-05).
  */
 function markedIfUtc(label: string, timeZone: string | undefined): string {
-  return zoneOf(timeZone) === "UTC" ? `${label} UTC` : label;
+  return zoneOf(timeZone) === utc() ? `${label} UTC` : label;
 }
 
 /**
@@ -466,7 +555,10 @@ export function runDayOf(
   startedAt: number,
   observedZone: string | null | undefined,
   runnerZone: string | null | undefined,
-  format: (epochSeconds: number, timeZone?: string) => string = dayLabel,
+  format: (
+    epochSeconds: number,
+    timeZone: string | undefined,
+  ) => string = dayLabel,
 ): string {
   return format(startedAt, runZoneOf(observedZone, runnerZone));
 }
@@ -504,11 +596,13 @@ function spanParts(seconds: number): { count: number; unit: SpanUnit } {
 
 type SpanUnit = "minute" | "hour" | "day";
 
-const SPAN_MARKS: Readonly<Record<SpanUnit, string>> = {
-  minute: "m",
-  hour: "h",
-  day: "d",
-};
+function spanMarks(): Readonly<Record<SpanUnit, string>> {
+  return {
+    minute: "m",
+    hour: "h",
+    day: "d",
+  };
+}
 
 /**
  * How long, in the Desk boards' largest whole unit: "45m", "6h", "2d" —
@@ -516,7 +610,7 @@ const SPAN_MARKS: Readonly<Record<SpanUnit, string>> = {
  */
 export function spanLabel(seconds: number): string {
   const { count, unit } = spanParts(seconds);
-  return `${String(count)}${SPAN_MARKS[unit]}`;
+  return `${String(count)}${spanMarks()[unit]}`;
 }
 
 /**

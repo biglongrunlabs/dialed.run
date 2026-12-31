@@ -1,9 +1,26 @@
+import Foundation
+
 /// A distance, held in metres and read in the runner's unit.
 public struct Distance: Equatable, Sendable {
   public let metres: Double
 
   public init(metres: Double) {
     self.metres = metres
+  }
+
+  /// The most a run is taken to be (`RUN_METERS_MAX`, held by the golden
+  /// vectors).
+  private static let mostMetres: Double = 100_000_000
+
+  /// What a runner typed. Nothing for what cannot be a run's distance: no
+  /// number, zero or less, or more than the website takes. The keyboard has a
+  /// comma for the point in much of the world.
+  public init?(typed: String, in unit: DistanceUnit) {
+    let number = typed.trimmingCharacters(in: .whitespaces).replacing(",", with: ".")
+    guard let count = Double(number) else { return nil }
+    let metres = count * unit.metres
+    guard metres > 0, metres <= Self.mostMetres else { return nil }
+    self.init(metres: metres)
   }
 
   /// "6.2mi", for a line of measures set tight.
@@ -20,7 +37,13 @@ public struct Distance: Equatable, Sendable {
     )
   }
 
-  private func number(in unit: DistanceUnit) -> String {
+  /// "412 mi" drawn, "412 miles" said, for a total. A single one is "1 mile".
+  public func wholeForms(in unit: DistanceUnit) -> Forms {
+    let whole = Rounding.whole(metres / unit.metres)
+    return Forms(shown: "\(whole) \(unit.rawValue)", said: Wording.counted(whole, unit.word))
+  }
+
+  func number(in unit: DistanceUnit) -> String {
     Rounding.tenth(metres / unit.metres)
   }
 }

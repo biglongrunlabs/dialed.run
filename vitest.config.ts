@@ -60,6 +60,26 @@ const BROWSER_TESTS = "test/**/*.browser.test.ts";
 const NODE_TESTS = "test/**/*.node.test.ts";
 
 /**
+ * The lint rules' own tests, left out of the `node` project when Stryker is
+ * the harness (design 492). Each lints a probe in the typed program of the
+ * whole repo, which takes gigabytes for as long as the file runs. Stryker
+ * runs four suites at once and starts every static mutant's with its
+ * slowest tests, so four of those programs could be up together on a runner
+ * with 16 GB. They test `eslint/`, which is not mutated. `npm test` runs
+ * them.
+ */
+const LINT_RULE_TESTS = ["test/eslint/**", "test/lint/**"];
+
+/**
+ * The interleaving registries (design 502), left out of the `worker`
+ * project when Stryker is the harness. Each runs every pair of a table's
+ * writers, so it covers nearly every mutant in all of them and adds its
+ * seconds to every shard's dry run. The writers' own tests kill those
+ * mutants. `npm test` runs these.
+ */
+const INTERLEAVING_TESTS = "test/interleaving/**";
+
+/**
  * The per-test deadline: a minute, whatever runs the suite. Why it is not
  * vitest's 5s is on the worker project below.
  *
@@ -189,7 +209,14 @@ export default defineConfig(async () => {
             testTimeout: TEST_TIMEOUT_MS,
             hookTimeout: TEST_TIMEOUT_MS,
             include: ["test/**/*.test.{ts,tsx}"],
-            exclude: [DOM_TESTS, BROWSER_TESTS, NODE_TESTS],
+            exclude: [
+              DOM_TESTS,
+              BROWSER_TESTS,
+              NODE_TESTS,
+              ...(process.env.STRYKER_MUTATOR_WORKER === undefined
+                ? []
+                : [INTERLEAVING_TESTS]),
+            ],
             setupFiles: ["test/apply-migrations.ts"],
           },
         }),
@@ -210,6 +237,9 @@ export default defineConfig(async () => {
             hookTimeout: TEST_TIMEOUT_MS,
             environment: "node",
             include: [NODE_TESTS],
+            ...(process.env.STRYKER_MUTATOR_WORKER !== undefined && {
+              exclude: LINT_RULE_TESTS,
+            }),
           },
         }),
         defineProject({

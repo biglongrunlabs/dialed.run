@@ -37,23 +37,16 @@ export function normalsForRequest(
 }
 
 /**
- * What O3 is handed: one list, ordered for where this runner runs.
+ * What O3 is handed: one list, ordered for where this runner runs. The band
+ * decides position and never removes a row, so a bad band costs a scroll, not a
+ * garment.
  *
- * **The band never removes a row** (design round 6 §AA), so everything
- * this decides is *position*. That is what makes the climate lookup worth
- * doing and also what makes it safe to get wrong: a bad band costs a
- * scroll, where a bad filter would cost the garment.
+ * Ordered here, server-side, because `tapListFor` is behind `modules/closet`'s
+ * barrel, which reaches `db/schema`: a component importing it would ship
+ * drizzle to the browser.
  *
- * The ordering happens here, server-side, rather than in the component,
- * because `tapListFor` lives behind `modules/closet`'s barrel — and that
- * barrel re-exports the service, which pulls `db/schema`. A route or
- * component importing it ships drizzle to the browser and fails nothing
- * (CLAUDE.md's client-bundle rule, twice measured). So the list crosses
- * the wire already sorted.
- *
- * `normalsFor` is a parameter rather than an import so a test can run this
- * without a provider, and so the degrade path is reachable by making it
- * reject — which is `resolveClimateBand`'s whole contract.
+ * `normalsFor` is a parameter so a test needs no provider and can make it
+ * reject.
  */
 export async function starterList(
   db: DrizzleD1Database,
@@ -65,35 +58,23 @@ export async function starterList(
 }
 
 /**
- * The place the runner gave, in the order O1 can give it: coordinates when
- * the browser was allowed to say, else the city they typed, else nothing.
+ * The band for the place the runner gave: its coordinates, else its label, else
+ * the mild ordering with no lookup. O1's location step is refusable, so no
+ * coordinates is an ordinary outcome, not an error.
  *
- * O1's location step is refusable, so "no lat/lng" is an ordinary outcome
- * rather than an error. It used to be the end of the road — the typed
- * city was a label with nothing behind it, and a Minneapolis runner who
- * refused the permission got the mild list. The provider resolves place
- * names itself (R-59), so the label is now the second answer rather than
- * no answer. A runner who gave neither gets the mild ordering and never a
- * lookup: asking the provider about `null` would be a wasted record and a
- * failure to catch.
+ * Neither place writer accepts a label without coordinates, so the label is
+ * only a fallback for a row that has one.
  */
 async function bandFor(
   db: DrizzleD1Database,
   userId: string,
   normalsFor: (place: ClimatePlace) => Promise<ClimateNormals>,
 ) {
-  // A generic `firstRowWhere(db, table, columns, where)` in `lib/sql/keyed-read`
-  // is the obvious extraction and it does not typecheck. Drizzle infers the
-  // row type for a *literal* column map and stops for a generic one: with
-  // `TColumns extends Record<string, SQLiteColumn>` the `select().from()
-  // .where()` chain widens to a union that includes the query builder
-  // itself, so the awaited value is neither iterable nor indexable. Tried
-  // four ways — annotating the result, `.all()`, `.execute()`, making the
-  // table generic too. Same class of failure CLAUDE.md already records for
-  // wrapping `createServerFn`: the concrete version compiles and the
-  // generic one cannot.
+  // `firstRowWhere` in `lib/sql/keyed-read` reads whole rows. A version taking
+  // a column map does not typecheck: drizzle infers the row type for a literal
+  // map, and widens a generic one to a union that includes the query builder.
   //
-  // fallow-ignore-next-line code-duplication -- the query is the same read as feed/conditions/units.ts's, and the extraction that would merge them does not typecheck (see above); what differs after it is the part that matters, since "no location" and "no unit preference" are different facts with different right answers
+  // fallow-ignore-next-line code-duplication -- a read of the profile row by its key, as account/handles/username.ts makes for other columns; a shared read that takes the columns does not typecheck (see above)
   const [row] = await db
     .select({
       lat: userProfiles.lat,
@@ -104,15 +85,9 @@ async function bandFor(
     .where(eq(userProfiles.userId, userId))
     .limit(1);
   if (row === undefined) return BAND_WITHOUT_LOCATION;
-  // `typeof`, not a comparison against `null`: the columns are nullable,
-  // so each arrives as `T | null`, and `unicorn/no-null` rules out writing
-  // the literal. Asking whether it *is* a number narrows it and reads as
-  // the question being asked — "do we have a coordinate" — rather than as
-  // a list of the ways we might not.
-  //
-  // Both halves are checked because `calibrationInput` takes `lat` and
-  // `lng` independently, so a row with one and not the other is
-  // expressible, and half a coordinate is not a place.
+  // `typeof`, since `unicorn/no-null` rules out comparing with `null`. Both
+  // halves, because `calibrationInput` takes `lat` and `lng` independently and
+  // half a coordinate is not a place.
   const { lat, lng, cityLabel } = row;
   if (typeof lat === "number" && typeof lng === "number") {
     return resolveClimateBand({ kind: "coordinates", lat, lng }, normalsFor);

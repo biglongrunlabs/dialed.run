@@ -1,10 +1,11 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { env, primaryCoreDb } from "../../src/env";
 import { entryPhotoPrefix } from "../../src/lib/entry-photo-key";
 import {
   imageDimensions,
   pixelBudgetRefusal,
+  unreadablePhotoRefusal,
 } from "../../src/lib/photo-pipeline";
 import { createItem } from "../../src/modules/closet/service";
 import {
@@ -190,6 +191,60 @@ describe("the pixel budget (SAF-2)", () => {
     );
     await expect(refused).rejects.toThrow(PhotoValidationError);
     await expect(refused).rejects.toThrow(pixelBudgetRefusal);
+  });
+
+  it("refuses an entry photo that will not decode, and reports the decoder's error by its class", async () => {
+    const { userId, entryId } = await publicEntry();
+    const report = vi.fn();
+    const headerAlone = oversizedJpegHeader(64, 48);
+
+    await expect(
+      uploadPhoto(
+        {
+          idempotencyKey: newUlid(),
+          userId,
+          entryId,
+          contentType: "image/jpeg",
+          bytes: new Uint8Array(headerAlone).buffer,
+        },
+        { classify: CLEAN, report },
+      ),
+    ).rejects.toThrow(unreadablePhotoRefusal());
+
+    expect(report.mock.calls).toStrictEqual([
+      [
+        new Error("RuntimeError from the photo decoder"),
+        { surface: "entry-photo", userId, entryId },
+      ],
+    ]);
+  });
+
+  it("refuses a garment photo that will not decode, and reports it too", async () => {
+    const userId = await makeUser();
+    const { id: itemId } = await createItem(db(), userId, {
+      category: "top",
+      name: "Header alone",
+    });
+    const report = vi.fn();
+
+    await expect(
+      uploadItemPhoto(
+        db(),
+        userId,
+        itemId,
+        oversizedJpegHeader(64, 48),
+        "image/jpeg",
+        CLEAN,
+        report,
+      ),
+    ).rejects.toThrow("Photo upload failed.");
+
+    expect(report.mock.calls).toStrictEqual([
+      [
+        new Error("RuntimeError from the photo decoder"),
+        { surface: "closet-photo-upload", userId, itemId },
+      ],
+    ]);
   });
 
   it("says it in megapixels", () => {

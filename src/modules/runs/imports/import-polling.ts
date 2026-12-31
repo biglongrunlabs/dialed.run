@@ -1,55 +1,58 @@
 /**
- * When A1 asks again how an upload is getting on, and when it stops.
- *
- * A plain module rather than part of the component: the component takes
- * server functions as props, but the policy is arithmetic, and arithmetic
- * is tested without timers or a rendered screen.
+ * When A1 asks again how an upload is getting on, and when it stops. Apart
+ * from the component so it is tested without timers or a rendered screen.
  */
 const POLL_INTERVAL_MS = 2000;
 
 /**
- * Give up polling after two minutes.
- *
- * Polling used to continue for as long as the status was non-terminal,
- * which is fine for the normal case (a few seconds) and wrong for the one
- * that matters: an import wedged in `processing` — a consumer that claimed
- * the row and then died — left every open tab polling every two seconds
- * forever. The queue's own retries and the DLQ own recovery; the browser
- * asking again for the rest of the afternoon adds nothing.
+ * Give up polling after two minutes, so an import wedged in `processing` does
+ * not leave a tab polling forever. Recovery is the queue's retries and the
+ * DLQ, not the browser.
  */
 const POLL_BUDGET_MS = 120_000;
 const MAX_POLLS = POLL_BUDGET_MS / POLL_INTERVAL_MS;
 
 /**
- * When A1 says it is slow: twenty seconds still reading (round 22, *"Stalled
- * (>20s pending) → failure band … 'Our end is slow. Your file is fine.'"*).
- * Polling carries on behind the band, so a parse that lands late still
- * lands.
+ * When A1 says it is slow. Polling carries on behind the band, so a parse
+ * that lands late still lands.
  */
 export const STALL_AFTER_MS = 20_000;
+
+interface RunProgress {
+  weatherStatus: string;
+  indoor: boolean;
+  isWeatherUnread: boolean;
+}
 
 /**
 What of an import's outcome the policy reads.
 */
 interface Progress {
   status: string;
-  run?: { weatherStatus: string } | undefined;
+  run?: RunProgress | undefined;
 }
 
 /**
- * Whether there is more to wait for: the file is still being read, or the
- * run is in and its weather is still being asked for — the parsed card's
- * conditions block breathes until it lands.
- *
- * **No answer yet is more to wait for.** It is what a first poll that
- * failed leaves behind, and treating it as settled stopped polling for
- * good on one dropped request. The budget still ends it.
+ * Whether a run's weather can still change under the card: it is being
+ * asked for, or it could not be read just now. An indoor run has none.
+ */
+function isWeatherOwed(run: RunProgress | undefined): boolean {
+  return (
+    run !== undefined &&
+    (run.weatherStatus === "pending" || (run.isWeatherUnread && !run.indoor))
+  );
+}
+
+/**
+ * Whether there is more to wait for: the file, or the run's weather. No
+ * answer yet counts as more: it is what a first poll that failed leaves
+ * behind, and one dropped request must not end the polling.
  */
 function isUnsettled(progress: Progress | undefined): boolean {
   return (
     progress === undefined ||
     isReading(progress.status) ||
-    (progress.status === "done" && progress.run?.weatherStatus === "pending")
+    (progress.status === "done" && isWeatherOwed(progress.run))
   );
 }
 
@@ -65,9 +68,6 @@ export function importPollIntervalMs(
   return isUnsettled(progress) && pollCount < MAX_POLLS ? POLL_INTERVAL_MS : 0;
 }
 
-/**
-True while the file itself is still being read.
-*/
 export function isReading(status: string | undefined): boolean {
   return status === "pending" || status === "processing";
 }
