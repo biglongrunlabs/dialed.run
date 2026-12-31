@@ -10,7 +10,11 @@ struct KitModelTests {
   let service = ToldService()
   let gates = Tally()
   let pauses = Tally()
+  /// The kits the run was told of.
+  let kept = Tally()
+  /// The times it went on to the verdict.
   let attached = Tally()
+  let photos = ToldPhotos()
 
   let keys = Tally()
 
@@ -31,7 +35,9 @@ struct KitModelTests {
           try Task.checkCancellation()
         }
       ),
-      onAttached: { [attached] _ in attached.add() }
+      photos: photos.asked,
+      onAttached: { [kept] _ in kept.add() },
+      onDone: { [attached] _ in attached.add() }
     )
   }
 

@@ -1,3 +1,4 @@
+import DialedDomain
 import XCTest
 
 /// Logging a run: how far, the kit, the verdict and Noted (design 432).
@@ -97,6 +98,18 @@ final class LogScreenTests: XCTestCase {
     page.button("Close").tapAtRest()
     expect(page.text(containing: "This may already be saved."), "the question")
     expect(page.text(containing: "change it to Private when"), "what happens after")
+  }
+
+  /// "That's it" is at the top, and what is said of it at the foot.
+  @MainActor
+  func testWhatStoppedTheKitIsScrolledIntoView() {
+    let page = launchStubbed("logSavesOffline", on: "attachKit")
+    page.button("That's it").tapAtRest()
+    XCTAssertTrue(
+      page.text(containing: "Your connection dropped.").wait(for: \.isHittable, toEqual: true, timeout: .change),
+      "the reason, in view"
+    )
+    keepScreenshot(of: page.app, "kit, not sent from the suggestion")
   }
 
   @MainActor
@@ -212,5 +225,83 @@ final class LogScreenTests: XCTestCase {
       let whole = verdict.contains(" ") ? [false, false] : [false]
       XCTAssertEqual(lines.areCut, whole, "\(state): \(verdict)")
     }
+  }
+}
+
+// MARK: Photos (iOS-2 item 10)
+
+@MainActor
+extension LogScreenTests {
+  func testPhotosAreHeldUpToFourAndSeenWhole() {
+    let page = kitWithAPhoto(in: "logKit")
+    expect(page.text(containing: "Photos, 1 of 4"), "the count")
+    for count in 2 ... 4 {
+      takeAPhoto(page)
+      expect(page.button("Photo \(count) of \(count)"), "photo \(count)")
+    }
+    XCTAssertTrue(page.button("Add photo").waitForNonExistence(timeout: .change), "there is room for no more")
+    keepScreenshot(of: page.app, "kit, four photos")
+    page.button("Photo 2 of 4").tapAtRest()
+    page.button("Remove").tapAtRest()
+    expect(page.button("Photo 3 of 3"), "one fewer")
+    expect(page.button("Add photo"), "room for another")
+    page.button("Close").tapAtRest()
+    expect(page.text(containing: "Discard your photos?"), "the question")
+  }
+
+  func testAPhotoThatDoesNotGoLosesNoKit() {
+    let page = kitWithAPhoto(in: "logPhotoOffline")
+    page.button("That's it").tapAtRest()
+    XCTAssertTrue(
+      page.text(containing: "The photo didn't upload. Your kit is attached")
+        .wait(for: \.isHittable, toEqual: true, timeout: .change),
+      "what happened, in view"
+    )
+    XCTAssertFalse(page.text(containing: "Nothing attached").exists, "the kit is on")
+    // At the largest text each has a row of its own.
+    if !RunOptions.current.isLargest {
+      XCTAssertEqual(
+        page.button("Photo 1 of 1").frame.minY, page.button("Add photo").frame.minY, accuracy: 1,
+        "the photo and the way to add one are in line"
+      )
+    }
+    keepScreenshot(of: page.app, "kit, its photo not sent")
+    page.goToTheTop(of: .attachKit)
+    checkScreen(page.app, .attachKit, state: "photo-not-sent")
+    page.button("Photo 1 of 1").tapAtRest()
+    page.button("Remove").tapAtRest()
+    expect(page.text(containing: "Photos, 0 of 4"), "none is left")
+    page.button("Next — did it work?").tapAtRest()
+    expect(page.screen("verdict"), "the verdict, without the photo")
+  }
+
+  func testAPhotoTheServerWillNotHaveSaysWhyAndHowToGoOn() {
+    let page = kitWithAPhoto(in: "logPhotoTooBig")
+    page.button("That's it").tapAtRest()
+    expect(page.text(containing: "That photo is over 10 MB."), "why")
+    expect(page.text(containing: "remove any photo still here and press Next."), "how to go on")
+  }
+
+  func testPhotosAtTheLargestText() {
+    let page = kitWithAPhoto(in: "logKit", size: "UICTContentSizeCategoryAccessibilityXXXL")
+    keepScreenshot(of: page.app, "kit, a photo, largest text")
+  }
+
+  /// The kit's screen, with one photo from the camera on it.
+  private func kitWithAPhoto(in scenario: String, size: String? = nil) -> AppPage {
+    let page = launchStubbed(
+      scenario, on: "attachKit", size: size,
+      arguments: ["-FakeCamera", "photo", "-FakeFaces", "none", "-dialed.blurFaces", "on"]
+    )
+    takeAPhoto(page)
+    expect(page.button("Photo 1 of 1"), "the photo")
+    return page
+  }
+
+  private func takeAPhoto(_ page: AppPage) {
+    page.button("Add photo").tapAtRest()
+    page.button("Take Photo").tapAtRest()
+    page.button("Use this photo").tapAtRest()
+    XCTAssertTrue(page.button("Use this photo").waitForNonExistence(timeout: .change), "the check is over")
   }
 }

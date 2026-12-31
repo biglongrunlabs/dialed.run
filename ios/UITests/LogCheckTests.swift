@@ -83,6 +83,7 @@ final class LogCheckTests: XCTestCase {
     XCTAssertTrue(page.reach(page.button("Next — did it work?")))
     page.button("Next — did it work?").tapAtRest()
     expect(page.text(containing: "It may have saved"), "what is not known")
+    page.goToTheTop(of: .attachKit)
     checkScreen(page.app, .attachKit, state: "kit-not-sent")
   }
 

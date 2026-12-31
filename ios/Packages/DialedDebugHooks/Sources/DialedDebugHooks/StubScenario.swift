@@ -110,6 +110,9 @@
     /// The terms changed before the piece is added. They are agreed to once the
     /// website has been open.
     case linkNewTerms
+    /// The kit is on the run, and none of its photos goes up.
+    case logPhotoOffline
+    case logPhotoTooBig
     /// The piece is added, and its photo does not go up.
     case photoOffline
     case photoDayLimit

@@ -10,7 +10,8 @@
       switch self {
       case .logNoDistance: PretendRun(id: nil)
       case .logEmptyCloset, .logKit, .logKitNoSuggestion, .logKitUnconfirmed,
-           .logKitWaitingForWeather, .logOffline, .logRefused, .logSavesOffline: PretendRun(id: "R1")
+           .logKitWaitingForWeather, .logOffline, .logPhotoOffline, .logPhotoTooBig, .logRefused,
+           .logSavesOffline: PretendRun(id: "R1")
       case .logVerdict, .logVerdictUnconfirmed: PretendRun(id: "R1", kitID: "K1")
       default: nil
       }

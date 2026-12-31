@@ -13,6 +13,7 @@ struct LogFlowModelTests {
   let drafts = Drafts { true }
   let gates = Tally()
   let owed: OwedAudiences
+  let photos = ToldPhotos()
 
   init() {
     owed = .test(service)
@@ -25,7 +26,7 @@ struct LogFlowModelTests {
         service: service, drafts: drafts, owed: owed, askGate: { [gates] in gates.add() },
         pause: { _ in try Task.checkCancellation() }
       ),
-      makeKey: { "one-key" }
+      makeKey: { "one-key" }, photos: photos.asked
     )
   }
 

@@ -34,6 +34,34 @@ final class LogJourneyTests: XCTestCase {
     XCTAssertTrue(page.screen("feed").waitForExistence(timeout: .server), "the tab under it")
   }
 
+  /// The kit goes first and its photo after it. The server has the photo and
+  /// the phone does not know it, so Next sends the same one again, and nothing
+  /// of the kit (#1974, design 529).
+  @MainActor
+  func testAPhotoOnTheKitGoesUpAfterItAndNextSendsItAgain() async throws {
+    let seed = try SeedClient()
+    let account = try await seed.account(journey: "log-photo")
+    let ids = try await seed.seed("run-waiting", for: account, ["earlierKit": .flag(true)])
+
+    let page = AppPage(app: XCUIApplication())
+    page.app.launchEnvironment["DIALED_LOG_RUN"] = ids["runId"]
+    page.app.launchArguments += ["-FakeCamera", "photo", "-dialed.blurFaces", "on", "-LosePhotoAnswer"]
+    try page.app.launch(as: account)
+    XCTAssertTrue(page.button("That's it").waitForExistence(timeout: .serverWork), "the earlier run's kit")
+    page.button("Add photo").tapAtRest()
+    page.button("Take Photo").tapAtRest()
+    page.button("Use this photo").tapAtRest()
+    XCTAssertTrue(page.button("Photo 1 of 1").waitForExistence(timeout: .change), "the photo on the kit")
+    page.button("That's it").tapAtRest()
+    XCTAssertTrue(
+      page.text(containing: "The photo didn't upload. Your kit is attached").waitForExistence(timeout: .serverWork),
+      "what happened"
+    )
+    keepScreenshot(of: page.app, "the kit is on, and its photo is not")
+    page.button("Next — did it work?").tapAtRest()
+    XCTAssertTrue(page.screen("verdict").waitForExistence(timeout: .serverWork), "the verdict")
+  }
+
   /// The kit landed, and the runner has changed who sees it since. That is
   /// another thing to save, so the kit on the server is changed (#2269).
   @MainActor

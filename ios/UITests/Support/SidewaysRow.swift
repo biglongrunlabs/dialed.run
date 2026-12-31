@@ -232,8 +232,10 @@ extension XCUIApplication {
     let frame = row.frame
     // The first points of a drag only tell it from a tap.
     let travel = way < 0 ? min(way - 10, -20) : max(way + 10, 20)
+    // At its foot, but not where the system has the drag: the screen's own foot.
+    let down = min(frame.maxY - 3, self.frame.maxY - 40)
     let point = { (across: Double) in
-      self.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: across, dy: frame.maxY - 3))
+      self.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: across, dy: down))
     }
     move("a drag along a row") {
       point(frame.midX + travel / 2).press(

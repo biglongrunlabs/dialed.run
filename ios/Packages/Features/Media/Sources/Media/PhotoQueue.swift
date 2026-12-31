@@ -64,7 +64,8 @@ public final class PhotoQueue {
       return
     }
     photos.removeAll { $0.id == id }
-    refusal = nil
+    // The others still have not gone.
+    refusal = photos.isEmpty ? nil : refusal
   }
 
   /// Sends them one at a time, in order, and says whether none is left.

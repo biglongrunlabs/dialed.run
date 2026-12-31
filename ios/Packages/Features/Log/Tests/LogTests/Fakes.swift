@@ -226,6 +226,28 @@ final class ToldRun: RunBeingLogged {
   }
 }
 
+/// Photos held for a kit: as many go, each time they are sent, as it is told.
+@MainActor
+final class ToldPhotos {
+  var held = 0
+  /// Taken in turn, and then all go.
+  var going: [Int] = []
+  /// Runs while they are on their way.
+  var during: () async -> Void = {}
+  private(set) var sent: [String] = []
+
+  nonisolated init() {}
+
+  var asked: KitPhotos {
+    KitPhotos(held: { self.held }, send: { kitID in
+      self.sent.append("\(self.held) to \(kitID)")
+      await self.during()
+      self.held -= self.going.isEmpty ? self.held : self.going.removeFirst()
+      return self.held == 0
+    })
+  }
+}
+
 /// Counts what it was asked for.
 final class Tally: Sendable {
   private let counted = Mutex(0)
