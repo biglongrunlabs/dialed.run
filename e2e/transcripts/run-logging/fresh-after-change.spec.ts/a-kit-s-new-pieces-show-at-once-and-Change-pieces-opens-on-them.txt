@@ -1,0 +1,57 @@
+document
+banner
+link, dialed.run
+dialed.run
+end of link, dialed.run
+navigation, Main
+list
+listitem, level 1, position 1, set size 4
+link, Feed, current item
+end of listitem, level 1, position 1, set size 4
+listitem, level 1, position 2, set size 4
+link, Closet
+end of listitem, level 1, position 2, set size 4
+listitem, level 1, position 3, set size 4
+link, Call
+end of listitem, level 1, position 3, set size 4
+listitem, level 1, position 4, set size 4
+link, You
+end of listitem, level 1, position 4, set size 4
+end of list
+end of navigation, Main
+link, Find a runner
+link, Notifications, # run needs a verdict
+Notifications, # run needs a verdict
+end of link, Notifications, # run needs a verdict
+button, Log a run
+Log a run
+end of button, Log a run
+end of banner
+main
+link, Back
+heading, Change pieces, level 1
+status
+region, From the closet
+heading, From the closet, level 2
+From the closet
+end of heading, From the closet, level 2
+heading, Tops, #, level 3
+Tops, #
+end of heading, Tops, #, level 3
+button, All Tops
+All
+end of button, All Tops
+button, Old tee, not pressed
+Old tee
+end of button, Old tee, not pressed
+button, New tee, pressed
+New tee
+end of button, New tee, pressed
+end of region, From the closet
+button, Save pieces
+Save pieces
+end of button, Save pieces
+link, Cancel
+end of main
+status
+end of document

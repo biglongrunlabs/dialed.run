@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
+import { useLeaveChanged } from "../../lib/browser/use-leave-changed";
 import { getSession } from "../../modules/auth/functions";
 import { ChangePieces } from "../../modules/feed/attach/components/ChangePieces";
 import {
@@ -42,6 +43,7 @@ function ChangePiecesPage() {
   const { context, units, bell } = Route.useLoaderData();
   const { pick } = Route.useSearch();
   const navigate = Route.useNavigate();
+  const leaveChanged = useLeaveChanged();
   return (
     <BelledLayout {...bell}>
       <ChangePieces
@@ -56,7 +58,7 @@ function ChangePiecesPage() {
         }}
         changePieces={changePiecesAction}
         onSaved={async () => {
-          await navigate({
+          await leaveChanged({
             to: "/feed/entry/$entryId",
             params: { entryId: context.entryId },
             search: { saved: true },

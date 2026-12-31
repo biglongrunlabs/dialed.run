@@ -1,5 +1,6 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 
+import { useLeaveChanged } from "../../lib/browser/use-leave-changed";
 import { requireSession } from "../../modules/auth/functions";
 import { useFollowedAdd } from "../../modules/closet/components/add-save";
 import { GarmentForm } from "../../modules/closet/components/GarmentForm";
@@ -45,7 +46,7 @@ export const Route = createFileRoute("/closet/drafts/$draftId")({
 function DraftPage() {
   const loaded = Route.useLoaderData();
   const { draft, bell } = loaded;
-  const navigate = useNavigate();
+  const leaveChanged = useLeaveChanged();
   // The draft's id is its Add's key, so a second press after a lost
   // answer is answered with the first piece, as F's own Add is (#2280).
   const save = useFollowedAdd({
@@ -63,7 +64,7 @@ function DraftPage() {
           <RemoveDraft
             remove={() => removeDraftFn({ data: { draftId: draft.id } })}
             onRemoved={async () => {
-              await navigate({
+              await leaveChanged({
                 to: "/closet/drafts",
                 state: { draftRemoved: true },
               });
@@ -75,7 +76,7 @@ function DraftPage() {
         link={draftLink(draft, linkReadQuery, loaded.zone)}
         save={save}
         onSaved={async () => {
-          await navigate({ to: "/closet/drafts" });
+          await leaveChanged({ to: "/closet/drafts" });
         }}
         searchBrands={searchBrandsFn}
         submitLabel="Add to closet"
