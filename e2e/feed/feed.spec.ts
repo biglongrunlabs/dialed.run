@@ -39,6 +39,7 @@ import { hydrated } from "../support/demo";
 import { drawnTextsOf } from "../support/drawn-text";
 import { withLocalDb } from "../support/local-db";
 import { putSamplePhotos } from "../support/media";
+import { noonZoneAt } from "../support/noon-zone";
 import { RUNNER_PLACE, seedFollowedPost } from "./followed-runner";
 
 test.use({ storageState: storageStateFor("feed") });
@@ -199,21 +200,6 @@ test("your own entry under review is marked to you: on the card, on G, on D", as
   );
   await expect(page.locator('[data-part="review-tag"]')).toHaveCount(0);
 });
-
-/**
- * A fixed-offset zone where it is about noon at `epochSeconds`, for a
- * runner whose kits were seeded in the minutes before it. They all fall on
- * that day there, so each reads "Nm ago" whenever the suite runs (#1456:
- * read in UTC, a run just after midnight heard "Yesterday" and a clock).
- * The `Etc/GMT` zones count hours west of Greenwich as positive.
- */
-function noonZoneAt(epochSeconds: number): string {
-  const hoursToNoon = 12 - new Date(epochSeconds * 1000).getUTCHours();
-  if (hoursToNoon === 0) return "Etc/GMT";
-  return hoursToNoon > 0
-    ? `Etc/GMT-${String(hoursToNoon)}`
-    : `Etc/GMT+${String(-hoursToNoon)}`;
-}
 
 test("Show more reaches the kits past the first page (#1355)", async ({
   page,

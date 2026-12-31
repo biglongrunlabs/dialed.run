@@ -445,6 +445,31 @@ export async function seedRunner(
 }
 
 /**
+ * Gives a runner's saved place `timeZone`, which their runs with none of
+ * their own are read in, and answers what puts the old one back.
+ */
+export async function moveToZone(
+  userId: string,
+  timeZone: string,
+): Promise<() => Promise<void>> {
+  const theirs = eq(userProfiles.userId, userId);
+  const [before] = await withLocalDb(({ core }) =>
+    core
+      .select({ timeZone: userProfiles.timeZone })
+      .from(userProfiles)
+      .where(theirs),
+  );
+  if (before === undefined) throw new Error("the runner has no profile");
+  const save = async (zone: typeof before) => {
+    await withLocalDb(({ core }) =>
+      core.update(userProfiles).set(zone).where(theirs),
+    );
+  };
+  await save({ timeZone });
+  return () => save(before);
+}
+
+/**
 `followerId` follows `followeeId`, removed with the followee.
 */
 export async function seedFollow(

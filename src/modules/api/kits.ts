@@ -60,6 +60,7 @@ import {
 import { removalNotice, removalsOnRun } from "../safety/ops";
 import { Created, Served } from "./answers";
 import { photoPathsOf } from "./closet";
+import { unlessHeld } from "./etag";
 
 type Schemas = ReturnType<typeof kitSchemas>;
 type WireOptions = z.input<Schemas["options"]>;
@@ -358,21 +359,23 @@ export async function oneKit({
 
 /**
  * `GET /v1/kits/{kitId}/photos/{photoId}`: the photo as the web's route
- * serves it, or nothing when there is none or it is not this runner's to
- * see.
+ * serves it, a 304 when `ifNoneMatch` already names it, or nothing when
+ * there is none or it is not this runner's to see, whatever tag was sent.
  */
 export async function kitPhoto({
   session,
   params,
+  ifNoneMatch,
 }: InSession & {
   readonly params: { readonly kitId: string; readonly photoId: string };
+  readonly ifNoneMatch: string | undefined;
 }): Promise<Served | undefined> {
   const key = await kitPhotoKey(params.kitId, params.photoId);
   const response = await photoResponse(key, session.userId);
   if (!response.ok) return undefined;
   // One copy per bearer, as the closet's photo is kept (`./closet`).
   response.headers.set("vary", "Authorization");
-  return new Served(response);
+  return new Served(await unlessHeld(response, ifNoneMatch));
 }
 
 type WireSaved = z.input<ReturnType<typeof kitIdSchema>>;
