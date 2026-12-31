@@ -137,7 +137,7 @@ public struct Segmented<Value: Hashable>: View {
   }
 }
 
-private struct ChoiceButton<Value: Hashable>: View {
+struct ChoiceButton<Value: Hashable>: View {
   let choice: Choice<Value>
   let isPicked: Bool
   let hasEdge: Bool
@@ -149,18 +149,28 @@ private struct ChoiceButton<Value: Hashable>: View {
         .padding(.horizontal, Space.step3)
         .padding(.vertical, Space.step2)
         .frame(maxWidth: hasEdge ? nil : .infinity, minHeight: Height.target)
-        .background { Capsule().fill(.role(.ink)).opacity(isPicked ? 1 : 0) }
+        .background { shape.fill(.role(.ink)).opacity(isPicked ? 1 : 0) }
         .overlay {
           if hasEdge, !isPicked {
-            ControlEdge(shape: Capsule())
+            ControlEdge(shape: chip)
           }
         }
-        .contentShape(.capsule)
+        .contentShape(shape)
     }
     .buttonStyle(.plain)
     .flips(with: isPicked)
     .accessibilityLabel(choice.said)
     .accessibilityAddTraits(isPicked ? .isSelected : [])
+  }
+
+  /// A capsule at one line. The ends of a taller capsule would cut into the
+  /// corners of its words.
+  private var chip: RoundedRectangle {
+    RoundedRectangle(cornerRadius: Height.target / 2)
+  }
+
+  private var shape: AnyShape {
+    hasEdge ? AnyShape(chip) : AnyShape(Capsule())
   }
 
   @ViewBuilder private var words: some View {

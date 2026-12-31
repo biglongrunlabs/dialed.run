@@ -117,12 +117,13 @@ struct StoppedClock: DialedPlatform.Clock {
 
 /// An hour's run that ended that long before `noonish`.
 func run(
-  endedAgo: TimeInterval = 0, id: UUID = UUID(), metres: Double? = 10000
+  endedAgo: TimeInterval = 0, id: UUID = UUID(), metres: Double? = 10000,
+  setting: WorkoutSetting = .unknown
 ) -> WorkoutRecord {
   let end = noonish - endedAgo
   return WorkoutRecord(
     id: id, kind: .running, start: end - 3600, end: end,
-    distance: metres.map(Distance.init), setting: .unknown, effort: nil, startPoint: nil
+    distance: metres.map(Distance.init), setting: setting, effort: nil, startPoint: nil
   )
 }
 

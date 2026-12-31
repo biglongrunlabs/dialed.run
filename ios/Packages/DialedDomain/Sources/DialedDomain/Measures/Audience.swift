@@ -31,8 +31,17 @@ public enum Audience: String, CaseIterable, Sendable {
 }
 
 /// Who the app may store an entry for.
-public enum WritableAudience: String, CaseIterable, Sendable {
+public enum WritableAudience: String, CaseIterable, Codable, Sendable {
   case `private`
   case runners
   case world
+
+  /// Whether someone can see it who could not see it at `other`.
+  public func isWider(than other: WritableAudience) -> Bool {
+    switch self {
+    case .private: false
+    case .runners: other == .private
+    case .world: other != .world
+    }
+  }
 }

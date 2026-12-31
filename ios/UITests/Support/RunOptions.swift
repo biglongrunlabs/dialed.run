@@ -62,15 +62,18 @@ struct RunOptions {
   }
 
   /// The appearance the page is drawn in, from its left edge, where only its
-  /// ground is.
+  /// ground is. It reads between 70 and 85% of the way down: at the largest text
+  /// a black band fills more than half the page over that, in light too.
   @MainActor
   static func appearance(of image: UIImage) -> String? {
     let format = UIGraphicsImageRendererFormat()
     format.scale = 1
     format.opaque = true
     format.preferredRange = .standard
-    guard let edge = image.cgImage.flatMap({ $0.cropping(to: CGRect(x: 0, y: 0, width: 2, height: $0.height)) })
-    else { return nil }
+    guard let whole = image.cgImage else { return nil }
+    let height = CGFloat(whole.height)
+    let part = CGRect(x: 0, y: height * 0.7, width: 2, height: height * 0.15)
+    guard let edge = whole.cropping(to: part) else { return nil }
     let pixel = UIGraphicsImageRenderer(size: CGSize(width: 1, height: 1), format: format).image { _ in
       UIImage(cgImage: edge).draw(in: CGRect(x: 0, y: 0, width: 1, height: 1))
     }

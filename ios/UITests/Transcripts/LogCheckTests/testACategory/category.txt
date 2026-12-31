@@ -1,0 +1,11 @@
+navigation bar, id: Tops
+button, Back, id: BackButton
+text, Tops
+group, id: screen.kitCategory
+text, :n of :n match
+switch, Matches conditions, value: :n
+switch, Janji Rover Half-zip, value: :n
+switch, Smartwool Merino Tee, value: :n
+text, Hidden by the filter, :n
+search field, Search, placeholder: Search
+image, Search, id: magnifyingglass

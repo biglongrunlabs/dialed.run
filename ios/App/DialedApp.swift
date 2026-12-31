@@ -7,6 +7,9 @@ import DialedDomain
 import FeedFeatureUI
 import Gates
 import GatesFeatureUI
+import Log
+import LogFeatureUI
+import RunsFeatureUI
 import Shell
 import ShellFeatureUI
 import SwiftUI
@@ -16,11 +19,15 @@ import SwiftUI
 @main
 struct DialedApp: App {
   private let root: CompositionRoot
+  private let run: (any RunBeingLogged)?
+  @Environment(\.scenePhase) private var phase
+  @State private var isLogged = false
   @State private var model: RootModel
 
   init() {
     let root = CompositionRoot(environment: ProcessInfo.processInfo.environment)
     self.root = root
+    run = root.debug.runBeingLogged()
     _model = State(initialValue: root.rootModel())
   }
 
@@ -34,30 +41,69 @@ struct DialedApp: App {
         } finishFirst: { unfinished in
           FinishFirstView(model: FinishFirstModel(unfinished, root: model))
         } home: {
-          HomeView(model: root.homeModel(root: model)) { tab, home in
-            switch tab {
-            case .feed:
-              FeedView(
-                model: root.feedModel(root: model) { home.tab = .call }, pagesClosed: home.pagesClosed
-              ) { run in
-                root.entryModel(run, root: model)
-              }
-            case .closet:
-              ClosetView(model: root.closetModel(root: model)) { piece, units in
-                root.pieceModel(piece, in: units, root: model)
-              } photoEdit: { piece, page in
-                PiecePhotoEditor(root.editingPhoto(of: piece, root: model), on: page)
-              } adding: { adding, photo in
-                AddPieceScreen(root.addingPiece(adding, root: model), photo: photo)
-              }
-            case .call:
-              CallScreen(model: root.callModel(root: model), pagesClosed: home.pagesClosed)
-            case .you: YouView(model: home)
-            }
-          }
+          home
         }
         .environment(\.website, Website(root.website, door: root.websiteDoor))
       }
     }
+  }
+
+  /// The tabs, or the run a debug build was asked to log.
+  @ViewBuilder private var home: some View {
+    if let run, !isLogged {
+      NavigationStack {
+        flow(run) { isLogged = true }
+      }
+    } else {
+      HomeView(model: root.homeModel(root: model)) { tab, home in
+        switch tab {
+        case .feed:
+          FeedView(
+            model: root.feedModel(root: model) {
+              home.logRun($0)
+            } openTheCall: {
+              home.tab = .call
+            }, pagesClosed: home.pagesClosed
+          ) { run in
+            root.entryModel(run, root: model)
+          }
+        case .closet:
+          ClosetView(model: root.closetModel(root: model)) { piece, units in
+            root.pieceModel(piece, in: units, root: model)
+          } photoEdit: { piece, page in
+            PiecePhotoEditor(root.editingPhoto(of: piece, root: model), on: page)
+          } adding: { adding, photo in
+            AddPieceScreen(root.addingPiece(adding, root: model), photo: photo)
+          }
+        case .call:
+          CallScreen(model: root.callModel(root: model), pagesClosed: home.pagesClosed)
+        case .you: YouView(model: home)
+        }
+      } logRun: { home in
+        if let runs = root.runEdges {
+          let close: () -> Void = {
+            Task { await home.closeLogRun() }
+            Task { await root.owed.keepTrying() }
+          }
+          LogRunView(model: root.logRunModel(runs), opening: home.runToLog, close: close) { workout in
+            flow(root.storedRun(workout, runs), close: close)
+          }
+        }
+      }
+      .task(id: phase) {
+        if phase == .active {
+          await root.owed.keepTrying()
+        }
+      }
+    }
+  }
+
+  private func flow(
+    _ run: any RunBeingLogged, close: @escaping () -> Void
+  ) -> LogFlowView {
+    LogFlowView(
+      model: root.logFlowModel(run, root: model),
+      photo: { [root] in try await root.piecePhoto($0, version: $1) }, close: close
+    )
   }
 }

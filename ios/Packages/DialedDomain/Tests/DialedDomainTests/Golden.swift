@@ -25,7 +25,6 @@ struct Golden<File: Decodable> {
 }
 
 extension Audience: Decodable {}
-extension WritableAudience: Decodable {}
 
 struct MeasuresFile: Decodable {
   struct DistanceLabel: Decodable { let distanceM: Double, unit: DistanceUnit, out: String }
@@ -37,6 +36,7 @@ struct MeasuresFile: Decodable {
     let durationS: Int, distanceM: Double, unit: DistanceUnit, shown: String?, said: String?
   }
 
+  struct TypedDistance: Decodable { let typed: String, unit: DistanceUnit, out: Double? }
   struct PaceUnit: Decodable { let unit: DistanceUnit, shown: String, said: String }
 
   let formatDistance: [DistanceLabel]
@@ -48,6 +48,7 @@ struct MeasuresFile: Decodable {
   let formatPace: [PaceLabel]
   let paceForms: [PaceForms]
   let paceUnit: [PaceUnit]
+  let typedDistance: [TypedDistance]
 }
 
 struct ClosetFile: Decodable {
@@ -238,3 +239,34 @@ struct PhotoFile: Decodable {
 }
 
 extension BlurMark.Source: Decodable {}
+
+struct KitFile: Decodable {
+  struct SkyRow: Decodable { let precipMm: Double, out: String }
+  struct Reading: Decodable { let tempC: Double, unit: TempUnit, shown: String, said: String }
+  struct Matched: Decodable { let feelsLikeC: Double, unit: TempUnit, shown: String, said: String }
+  struct Judged: Decodable { let verdict: Int, out: Int }
+  struct Tag: Decodable { let tag: String }
+
+  struct Piece: Decodable { let itemId: String, name: String, category: String, layer: String? }
+  struct Record: Decodable { let total: Int, dialed: Int, colder: Int, warmer: Int }
+  struct Drawn: Decodable {
+    let pieceId: String?, flag: String?, tag: String?, words: String
+  }
+
+  struct ChipCase: Decodable {
+    let verdict: Int?
+    let kit: [Piece]
+    let records: [String: Record]
+    let tagUse: [String: Int]
+    let chosenFlags: [String: String]
+    let chosenTags: [String]
+    let out: [Drawn]
+  }
+
+  let sky: [SkyRow]
+  let reading: [Reading]
+  let matched: [Matched]
+  let judgedBand: [Judged]
+  let tags: [Tag]
+  let chips: [ChipCase]
+}

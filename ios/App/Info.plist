@@ -25,7 +25,7 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>Take photos of your kit and your closet pieces.</string>
+	<string>dialed.run uses the camera to photograph your kit and closet pieces, and uploads the photos you choose to use.</string>
 	<key>NSHealthShareUsageDescription</key>
 	<string>dialed.run reads your finished runs from Health so it can ask what you wore and match the run to its weather.</string>
 	<key>UIAppFonts</key>

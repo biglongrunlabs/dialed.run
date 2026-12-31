@@ -10,17 +10,30 @@ struct Transcript: Equatable {
     lines = Self.merged(lines, Self.lines(of: viewport))
   }
 
-  /// One line an element. The app itself, scroll bars, and a container that
-  /// says nothing are left out.
+  /// One line an element. The app itself, scroll bars, a container that says
+  /// nothing, and two parts iOS puts in by itself are left out.
   static func lines(of root: ScreenElement) -> [String] {
     root.all.dropFirst().filter { element in
       if element.type == .scrollBar || element.label.contains("scroll bar") {
+        return false
+      }
+      if isApplesOwn(element) {
         return false
       }
       return ScreenElement.interactive[element.type] != nil
         || !(element.label + element.value + element.placeholder + element.id).isEmpty
     }
     .map(\.line)
+  }
+
+  /// The dimming behind a cover, and a toolbar nobody named. They move, or come
+  /// and go, from run to run. One of ours has another name, and stays.
+  private static func isApplesOwn(_ element: ScreenElement) -> Bool {
+    switch element.type {
+    case .image: element.id == "AdditionalDimmingOverlay" && element.label.isEmpty
+    case .toolbar: element.id == "Toolbar" && element.label == "Toolbar"
+    default: false
+    }
   }
 
   /// The shortest list that holds both in their own order.
@@ -55,11 +68,15 @@ struct Transcript: Equatable {
 
   /// A recorded transcript as it reads at the largest text size. A field draws
   /// its own prompt there (design 521): an empty one says it as its value, and
-  /// one that is filled in doesn't say it.
+  /// one that is filled in doesn't say it. A search field is Apple's, and keeps
+  /// its prompt at every size.
   static func atTheLargestText(_ recorded: String) -> String {
-    recorded
-      .replacing(/(, value: [^\n]*?), placeholder: [^\n]*?(?=, id: |\n)/) { $0.1 }
-      .replacing(", placeholder: ", with: ", value: ")
+    recorded.split(separator: "\n", omittingEmptySubsequences: false).map(String.init).map { line in
+      guard !line.hasPrefix("search field") else { return line }
+      return line.replacing(/(, value: .*?), placeholder: .*?(?=, id: |$)/) { $0.1 }
+        .replacing(", placeholder: ", with: ", value: ")
+    }
+    .joined(separator: "\n")
   }
 
   /// What changed from the file, `-` for a line it had and `+` for a new one.

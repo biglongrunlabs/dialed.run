@@ -9,6 +9,11 @@ public struct FormScope<Field: FormFieldName> {
   let reading: AccessibilityFocusState<FormFocus<Field>?>.Binding
   let submit: () -> Void
 
+  /// Puts the keyboard away.
+  public func stopTyping() {
+    typing.wrappedValue = nil
+  }
+
   /// A value the runner may change unless the form is on its way, and whose
   /// change takes its field's mark away. A field also writes its own text back
   /// as it takes focus, which is no change: a refusal moves focus to the field
