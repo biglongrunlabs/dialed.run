@@ -34,6 +34,17 @@ struct MeasuresTests {
     #expect(Distance(metres: 550).label(in: .kilometres) == "0.6km")
   }
 
+  @Test func `a typed distance is what the web's form takes it for`() {
+    for row in web.typedDistance {
+      #expect(Distance(typed: row.typed, in: row.unit)?.metres == row.out)
+    }
+  }
+
+  @Test func `a comma is a point, and a space is nothing`() {
+    #expect(Distance(typed: " 5,5 ", in: .kilometres)?.metres == 5500)
+    #expect(Distance(typed: "five", in: .kilometres) == nil)
+  }
+
   @Test func `a wind is the web's`() {
     for row in web.formatWind {
       #expect(Wind(kph: row.windKph).label(in: row.unit) == row.out)

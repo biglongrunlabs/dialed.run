@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { user } from "../../src/db/schema-auth";
 import {
+  blocks,
   entryPhotos,
   entryTags,
   follows,
@@ -10,9 +11,12 @@ import {
   userProfiles,
 } from "../../src/db/schema-core";
 import { env, primaryCoreDb } from "../../src/env";
+import { API_ORIGIN } from "../../src/lib/api-origin";
 import { runCursorOf } from "../../src/lib/contracts/api-v1/runs";
 import { newUlid } from "../../src/lib/ids";
 import { nowSeconds } from "../../src/lib/now";
+import { apiDeps } from "../../src/modules/api/deps";
+import { serveApi } from "../../src/modules/api/serve";
 import { signedIn } from "../auth/app-sessions";
 import {
   makeEntry,
@@ -315,6 +319,23 @@ async function kitOf(userId: string, audience: "private" | "runners") {
   return makeEntry({ userId, runId, audience });
 }
 
+interface Lost {
+  readonly kitId: string;
+  readonly authorId: string;
+  readonly readerId: string;
+}
+
+/**
+The photo asked for again by an app that holds `etag`.
+*/
+function asked(path: string, bearer: string, etag: string): Promise<Response> {
+  const headers = { authorization: `Bearer ${bearer}`, "if-none-match": etag };
+  return serveApi(new Request(`${API_ORIGIN}${path}`, { headers }), {
+    ...apiDeps(),
+    keepAlive: vi.fn(),
+  });
+}
+
 describe("GET /v1/kits/{kitId}/photos/{photoId}", () => {
   it("serves the bytes to a runner who may see the kit, one copy per bearer", async () => {
     const author = await runner();
@@ -330,6 +351,79 @@ describe("GET /v1/kits/{kitId}/photos/{photoId}", () => {
       new Uint8Array([1, 2, 3]),
     );
   });
+
+  it("answers a 304 with no body for the photo the app holds, and the photo for any other tag", async () => {
+    const author = await runner();
+    const reader = await runner();
+    const kitId = await kitOf(author.userId, "runners");
+    const path = await photoOn(kitId, author.userId, "pass");
+    const first = await responseOf(path, reader.bearer);
+    const etag = String(first.headers.get("etag"));
+    expect(etag).toMatch(/^"/u);
+    await first.arrayBuffer();
+
+    const held = await asked(path, reader.bearer, etag);
+    expect(held.status).toBe(304);
+    expect(held.headers.get("etag")).toBe(etag);
+    expect(held.headers.get("vary")).toBe("Authorization");
+    expect(held.headers.get("cache-control")).toBe("private, max-age=3600");
+    expect(held.body).toBeNull();
+
+    const other = await asked(path, reader.bearer, '"another"');
+    expect(other.status).toBe(200);
+    const bytes = await other.arrayBuffer();
+    expect(bytes.byteLength).toBe(3);
+  });
+
+  it.each([
+    [
+      "the kit was made private",
+      async ({ kitId }: Lost) => {
+        await db
+          .update(outfitEntries)
+          .set({ audience: "private" })
+          .where(eq(outfitEntries.id, kitId));
+      },
+    ],
+    [
+      "its author blocked them",
+      async ({ authorId, readerId }: Lost) => {
+        await db.insert(blocks).values({
+          blockerId: authorId,
+          blockedId: readerId,
+          createdAt: NOW,
+        });
+      },
+    ],
+    [
+      "the photo was flagged",
+      async ({ kitId }: Lost) => {
+        await db
+          .update(entryPhotos)
+          .set({ screenStatus: "flagged" })
+          .where(eq(entryPhotos.entryId, kitId));
+      },
+    ],
+  ])(
+    "refuses a reader who holds the photo, never with a 304, once %s",
+    async (_, lose) => {
+      const author = await runner();
+      const reader = await runner();
+      const kitId = await kitOf(author.userId, "runners");
+      const path = await photoOn(kitId, author.userId, "pass");
+      const first = await responseOf(path, reader.bearer);
+      expect(first.status).toBe(200);
+      await first.arrayBuffer();
+      const etag = String(first.headers.get("etag"));
+      await lose({ kitId, authorId: author.userId, readerId: reader.userId });
+      for (const tag of [etag, `W/${etag}`, "*"]) {
+        const refused = await asked(path, reader.bearer, tag);
+        expect(refused.status, tag).toBe(404);
+        expect(refused.headers.get("etag"), tag).toBeNull();
+        expect(await refused.json(), tag).toMatchObject({ code: "NOT_FOUND" });
+      }
+    },
+  );
 
   it("is served by its row, from a table of its own", async () => {
     const { userId } = await runner();

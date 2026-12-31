@@ -46,12 +46,22 @@ public extension View {
     _ question: CopyKey = .action(.discardQuestion), isPresented: Binding<Bool>,
     discard: @escaping () -> Void
   ) -> some View {
-    confirmationDialog(
-      question.text, isPresented: isPresented, titleVisibility: .visible
-    ) {
-      Button(CopyKey.action(.discard).text, role: .destructive, action: discard)
+    asksToDiscard(question.text, isPresented: isPresented, discard: discard)
+  }
+
+  /// `note` is what the app does after it, and `button` the one that leaves.
+  func asksToDiscard(
+    _ question: String, because note: String? = nil, button: CopyKey = .action(.discard),
+    isPresented: Binding<Bool>, discard: @escaping () -> Void
+  ) -> some View {
+    confirmationDialog(question, isPresented: isPresented, titleVisibility: .visible) {
+      Button(button.text, role: .destructive, action: discard)
       // Not `.cancel`: beside the button that asked, iOS leaves that one out.
       Button(CopyKey.action(.keepEditing).text) {}
+    } message: {
+      if let note {
+        Text(verbatim: note)
+      }
     }
   }
 

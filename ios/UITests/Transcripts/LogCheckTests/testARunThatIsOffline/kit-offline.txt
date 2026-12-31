@@ -1,0 +1,7 @@
+navigation bar, id: _TtGC:nSwiftUI:nNavigationStackHosting
+group, Close
+button, Close
+scroll view, id: screen.attachKit
+text, What did you wear?
+text, Your connection dropped.
+button, Try again

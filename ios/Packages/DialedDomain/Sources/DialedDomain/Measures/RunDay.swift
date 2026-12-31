@@ -41,6 +41,14 @@ public struct RunDay: Equatable, Sendable {
     )
   }
 
+  /// How many days before today it was, by the calendar where it happened: 0
+  /// for today, whatever the hour.
+  public func daysBefore(_ now: Date) -> Int? {
+    calendar.dateComponents(
+      [.day], from: calendar.startOfDay(for: startedAt), to: calendar.startOfDay(for: now)
+    ).day
+  }
+
   var weekday: String {
     Self.weekdays[calendar.component(.weekday, from: startedAt) - 1]
   }

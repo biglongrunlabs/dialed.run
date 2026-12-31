@@ -29,6 +29,13 @@ export function getRouter() {
     routeTree,
     scrollRestoration: true,
     defaultPreload: "intent",
+    /**
+     * A page loaded early, on hover, is read again on the click (#2531).
+     * Nobody waits for that second read. Trusting the early one, even for
+     * 5 seconds, would show a page from before a change unless every change
+     * in the app dropped it, and a page out of date is worse than a second
+     * read. Look again if database reads become a cost or a limit.
+     */
     defaultPreloadStaleTime: 0,
     /**
      * The navigation type comes from the edge, not the destination.

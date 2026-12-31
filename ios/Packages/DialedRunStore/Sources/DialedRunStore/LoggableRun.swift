@@ -13,6 +13,8 @@ public struct LoggableRun: Equatable, Identifiable, Sendable {
   /// Its workout in Apple Health.
   public let id: UUID
   public let interval: RunInterval
+  /// Whether Health said it was run indoors.
+  public let isIndoor: Bool
   /// Nothing where Health had none, until the run is sent with one the runner
   /// types.
   public var distance: Distance?
@@ -24,11 +26,12 @@ public struct LoggableRun: Equatable, Identifiable, Sendable {
   public let isRecent: Bool
 
   public init(
-    id: UUID, interval: RunInterval, distance: Distance?, serverID: RunID? = nil,
-    kitID: String? = nil, isRecent: Bool = true
+    id: UUID, interval: RunInterval, isIndoor: Bool = false, distance: Distance?,
+    serverID: RunID? = nil, kitID: String? = nil, isRecent: Bool = true
   ) {
     self.id = id
     self.interval = interval
+    self.isIndoor = isIndoor
     self.distance = distance
     self.serverID = serverID
     self.kitID = kitID

@@ -1,0 +1,7 @@
+navigation bar, id: _TtGC:nSwiftUI:nNavigationStackHosting
+group, Close
+button, Close
+scroll view, id: screen.attachKit
+text, What did you wear?
+text, This run can't be logged. It may have been deleted, or belong to another account.
+button, Done
