@@ -6,7 +6,7 @@
  */
 import type { Page } from "@playwright/test";
 
-import { closetDrafts } from "../../src/db/schema-core";
+import { closetDrafts, notifications } from "../../src/db/schema-core";
 import { newUlid } from "../../src/lib/ids";
 import { nowSeconds } from "../../src/lib/now";
 import { expect, test } from "../support/a11y";
@@ -164,6 +164,10 @@ test("a kit's new pieces show at once, and Change pieces opens on them", async (
   afterwards,
 }) => {
   const at = { entry: "", pieces: "" };
+  // The kit's verdict reminder, or the next test's bell counts it.
+  afterwards(() =>
+    withLocalDb(({ core }) => deleteOwnRows(core, RUNNER.id, [notifications])),
+  );
   await signInAsLoggedRunner(page, afterwards, RUNNER, async ({ core }) => {
     const old = await addPiece(core, RUNNER.id, { name: "Old tee" });
     await addPiece(core, RUNNER.id, { name: "New tee" });
