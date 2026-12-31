@@ -29,7 +29,7 @@ export function redirectTo<
  * The signed-in gate a route's `beforeLoad` calls. Here rather than written
  * in each route, because a test cannot import a route file.
  */
-export function requireSignedIn<T>(
+export function requireSignedIn<T extends { user: { id: string } }>(
   session: T | null,
   location: Readonly<{ pathname: string; searchStr: string }>,
 ): T {
