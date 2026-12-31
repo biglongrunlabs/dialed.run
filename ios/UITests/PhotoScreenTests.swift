@@ -21,6 +21,16 @@ final class PhotoScreenTests: XCTestCase {
   }
 
   @MainActor
+  func testAtTheLargestTextTheCheckStaysInsideItsSquare() {
+    let page = check(faces: "none", .light, size: "UICTContentSizeCategoryAccessibilityXXXL")
+    let square = page.button("Blur top-left")
+    square.tapAtRest()
+    XCTAssertTrue(square.wait(for: \.isSelected, toEqual: true, timeout: .change), "the square is on")
+    keepScreenshot(of: page.app, "a square that is on, at the largest text")
+    XCTAssertTrue(page.isPlain(around: square, margin: 6), "the check has room round it")
+  }
+
+  @MainActor
   func testATapOnTheFaceUncoversIt() {
     let page = check(faces: "one")
     expect(page.text(containing: "Auto-blur covered 1 area."), "what was found")
