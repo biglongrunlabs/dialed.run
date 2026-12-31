@@ -1,0 +1,200 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "probe",
+    "version": "v1"
+  },
+  "paths": {
+    "/thing": {
+      "get": {
+        "operationId": "thing",
+        "parameters": [
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 9
+            }
+          },
+          {
+            "name": "at",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]{2}:(00|30)$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Thing"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "addThing",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "pattern": "^[a-z]+$"
+                  },
+                  "shape": {
+                    "oneOf": [
+                      {
+                        "$ref": "#/components/schemas/ShapeRound"
+                      },
+                      {
+                        "$ref": "#/components/schemas/ShapeSquare"
+                      }
+                    ],
+                    "discriminator": {
+                      "propertyName": "kind",
+                      "mapping": {
+                        "round": "#/components/schemas/ShapeRound",
+                        "square": "#/components/schemas/ShapeSquare"
+                      }
+                    }
+                  }
+                },
+                "required": ["shape"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/outcome": {
+      "get": {
+        "operationId": "outcome",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Found"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Thing": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "color": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": ["red"]
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/Found"
+                  }
+                ]
+              },
+              {}
+            ]
+          }
+        },
+        "required": ["name", "color", "outcome"]
+      },
+      "Found": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "const": "found"
+          }
+        },
+        "required": ["kind"]
+      },
+      "Lost": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "const": "lost"
+          }
+        },
+        "required": ["kind"]
+      },
+      "ShapeRound": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "round"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 9
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "required": ["kind", "name"],
+        "additionalProperties": false
+      },
+      "ShapeSquare": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "square"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 9
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "required": ["kind", "name"],
+        "additionalProperties": false
+      }
+    }
+  }
+}

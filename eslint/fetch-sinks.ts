@@ -1,20 +1,4 @@
 /**
- * What the fetch registry (`fetch-sinks-data.ts`) is read for: the files
- * `eslint.config.js` lets use the global `fetch`, and the libraries that
- * reach the network on their own.
- */
-import { fetchSinks } from "./fetch-sinks-data.ts";
-
-/**
-The files allowed to use the global `fetch`: what `eslint.config.js` exempts.
-*/
-export function globalFetchFiles(): string[] {
-  return Object.entries(fetchSinks)
-    .filter(([, row]) => row.fetch === "global")
-    .map(([path]) => path);
-}
-
-/**
  * Libraries that reach the network on their own, where no file in `src`
  * calls `fetch`. A scan of `src` never sees them, so they are listed by
  * hand and re-read whenever a dependency is added or upgraded. One that

@@ -13,6 +13,7 @@ import { isCheckableToken } from "../../../lib/turnstile-token";
 import { z } from "zod";
 
 import { env } from "../../../env";
+import { outboundFetch } from "../../../lib/outbound";
 import { readCappedText } from "../../../lib/read-capped";
 import { listUpTo, textUpTo } from "../../../lib/sized";
 import { siteverifyUrl } from "./siteverify";
@@ -145,7 +146,7 @@ export function turnstileAttempt(
 export async function verifyTurnstile(
   secret: string | undefined,
   { token, remoteIp, hostname, action }: TurnstileAttempt,
-  fetchImpl: typeof fetch = fetch,
+  fetchImpl: typeof fetch,
   verifyUrl: string = siteverifyUrl(undefined, undefined, secret),
 ): Promise<TurnstileVerdict> {
   if (secret === undefined || secret === "") return refuse("missing-secret");
@@ -205,7 +206,7 @@ export async function verifyTurnstileToken(
   const verdict = await verifyTurnstile(
     env.TURNSTILE_SECRET_KEY,
     attempt,
-    fetch,
+    outboundFetch(env, "turnstile"),
     siteverifyUrl(
       env.TURNSTILE_VERIFY_ORIGIN,
       env.BETTER_AUTH_URL,

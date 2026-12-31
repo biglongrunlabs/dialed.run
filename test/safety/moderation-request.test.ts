@@ -90,6 +90,7 @@ describe("the request", () => {
       bytes: BYTES,
       contentType: "image/jpeg",
       apiKey: "sk-test",
+      fetchImpl: fetch,
     });
 
     expect(urlOf(fetchSpy)).toBe("https://api.openai.com/v1/moderations");
@@ -109,6 +110,7 @@ describe("the request", () => {
       bytes: BYTES,
       contentType: "image/jpeg",
       apiKey: "sk-test",
+      fetchImpl: fetch,
     });
 
     // A GET, or a body sent without the content type, reaches the same
@@ -127,6 +129,7 @@ describe("the request", () => {
       bytes: BYTES,
       contentType: "image/png",
       apiKey: "sk-test",
+      fetchImpl: fetch,
     });
 
     // In production the photos are R2 objects behind an authenticated
@@ -147,7 +150,12 @@ describe("the request", () => {
     // classifier is asked about.
     const big = new Uint8Array(70_000).fill(65);
 
-    await classifyImage({ bytes: big, contentType: "image/jpeg", apiKey: "k" });
+    await classifyImage({
+      bytes: big,
+      contentType: "image/jpeg",
+      apiKey: "k",
+      fetchImpl: fetch,
+    });
 
     const body = bodyOf(fetchSpy);
     const encoded = /base64,([^"]+)/.exec(body)?.[1] ?? "";
@@ -163,6 +171,7 @@ describe("the request", () => {
       bytes: BYTES,
       contentType: "image/jpeg",
       apiKey: "k",
+      fetchImpl: fetch,
     });
 
     // A slow upstream must never wedge a photo upload or a cron sweep.
@@ -188,6 +197,7 @@ describe("the response", () => {
       bytes: BYTES,
       contentType: "image/jpeg",
       apiKey: "k",
+      fetchImpl: fetch,
     });
 
     expect(result.flagged).toBe(true);
@@ -410,6 +420,7 @@ function classifyJpeg(): Promise<ModerationResult> {
     bytes: BYTES,
     contentType: "image/jpeg",
     apiKey: "k",
+    fetchImpl: fetch,
   });
 }
 
@@ -432,7 +443,12 @@ describe("when the far side misbehaves", () => {
     // flagged" would publish a photo nobody screened — degradation that
     // produces a WRONG answer rather than none.
     await expect(
-      classifyImage({ bytes: BYTES, contentType: "image/jpeg", apiKey: "k" }),
+      classifyImage({
+        bytes: BYTES,
+        contentType: "image/jpeg",
+        apiKey: "k",
+        fetchImpl: fetch,
+      }),
     ).rejects.toThrow(/no results/u);
   });
 
@@ -443,7 +459,12 @@ describe("when the far side misbehaves", () => {
     // this into `deferred`, which leaves the photo pending — far better
     // than inventing a verdict from a body we did not understand.
     await expect(
-      classifyImage({ bytes: BYTES, contentType: "image/jpeg", apiKey: "k" }),
+      classifyImage({
+        bytes: BYTES,
+        contentType: "image/jpeg",
+        apiKey: "k",
+        fetchImpl: fetch,
+      }),
     ).rejects.toThrow();
   });
 
@@ -451,7 +472,12 @@ describe("when the far side misbehaves", () => {
     vi.stubGlobal("fetch", respondWith({ results: [] }));
 
     await expect(
-      classifyImage({ bytes: BYTES, contentType: "image/jpeg", apiKey: "k" }),
+      classifyImage({
+        bytes: BYTES,
+        contentType: "image/jpeg",
+        apiKey: "k",
+        fetchImpl: fetch,
+      }),
     ).rejects.toThrow();
   });
 });

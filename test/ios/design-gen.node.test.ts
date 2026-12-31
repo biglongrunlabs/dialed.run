@@ -17,6 +17,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
+import { appIcon } from "../../scripts/design/ios-app-icon";
 import {
   buildContract,
   contractDifferences,
@@ -24,9 +25,11 @@ import {
   type ContractSources,
 } from "../../scripts/design/ios-contract";
 import {
+  APP_ICON,
   CONTRACT,
   COLOR_ASSETS,
   contractText,
+  FAVICON,
   GENERATED,
   generatedDifferences,
   ICON_ASSETS,
@@ -241,6 +244,69 @@ describe("the generated Swift", () => {
     );
     expect(() => iconAssets(contractWith({ icons: {} }))).toThrow(
       "the contract has no feed",
+    );
+  });
+
+  it("has the website's mark as the app icon, in the contract's colours", () => {
+    const icon = appIcon(readJson(CONTRACT), readFileSync(FAVICON, "utf8"));
+    expect(generatedDifferences(".", APP_ICON, icon)).toStrictEqual([]);
+    // Pinned once by hand, as the launch colour is: ink, for dark too.
+    const ink = { solid: "srgb:0.04314,0.04314,0.05490,1.00000" };
+    const grey = { solid: "srgb:0.78824,0.78431,0.74510,1.00000" };
+    const document: unknown = JSON.parse(icon.get("icon.json") ?? "");
+    expect(document).toMatchObject({
+      "fill-specializations": [{ value: ink }, { appearance: "dark", value: ink }],
+      groups: [
+        { layers: [{ "image-name": "letter.svg" }] },
+        {
+          layers: [
+            {
+              "image-name": "brackets.svg",
+              "fill-specializations": [{ appearance: "tinted", value: grey }],
+            },
+          ],
+        },
+      ],
+    });
+    expect(document).not.toHaveProperty(
+      ["groups", 0, "layers", 0, "fill-specializations"],
+    );
+    const fills = (layer: string): readonly (string | undefined)[] =>
+      Array.from(
+        (icon.get(`Assets/${layer}.svg`) ?? "").matchAll(/fill="([^"]+)"/gu),
+        ([, color]) => color,
+      );
+    expect(fills("letter")).toStrictEqual(["#f4f3ef"]);
+    expect(fills("brackets")).toStrictEqual(["#ff2d8a", "#ff2d8a"]);
+  });
+
+  it("stops on a favicon that is not the mark in the contract's colours", () => {
+    const favicon = readFileSync(FAVICON, "utf8");
+    const drawnFrom = (from: string, to: string) => () =>
+      appIcon(readJson(CONTRACT), favicon.split(from).join(to));
+    expect(drawnFrom("#0B0B0E", "#000000")).toThrow(
+      "the favicon's #000000 is not the contract's ink",
+    );
+    expect(drawnFrom("#F4F3EF", "#FFFFFF")).toThrow(
+      "the favicon's #FFFFFF is not the contract's ground",
+    );
+    expect(drawnFrom("<rect", "<circle")).toThrow(
+      "the favicon's undefined is not the contract's ink",
+    );
+    const shape = "the favicon is not a ground, two brackets and a letter";
+    expect(drawnFrom("<g transform", "<g id")).toThrow(shape);
+    expect(drawnFrom("<path", "<line")).toThrow(shape);
+    expect(() => appIcon(contractWith({ palette: {} }), favicon)).toThrow(
+      "the favicon's #0B0B0E is not the contract's ink",
+    );
+    const { palette } = z
+      .object({ palette: z.record(z.string(), z.unknown()) })
+      .parse(readJson(CONTRACT));
+    const rest = Object.fromEntries(
+      Object.entries(palette).filter(([role]) => role !== "hairline-2"),
+    );
+    expect(() => appIcon(contractWith({ palette: rest }), favicon)).toThrow(
+      "the contract has no hairline-2",
     );
   });
 

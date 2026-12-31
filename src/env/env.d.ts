@@ -34,6 +34,11 @@ declare namespace Cloudflare {
     GARMIN_API_ORIGIN?: string;
     STRAVA_API_ORIGIN?: string;
     PWNED_PASSWORDS_ORIGIN?: string;
+    /** Set only by e2e, and named by no deployment: the app then refuses
+     * to ask any address that is not on this machine, and tells the
+     * server named here of it (`lib/outbound.ts`). Ignored beside a
+     * `BETTER_AUTH_URL` that is not on this machine too. */
+    OUTBOUND_STAND_IN?: string;
     STRAVA_CLIENT_ID?: string;
     STRAVA_CLIENT_SECRET?: string;
     STRAVA_WEBHOOK_VERIFY_TOKEN?: string;

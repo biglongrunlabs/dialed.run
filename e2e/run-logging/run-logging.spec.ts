@@ -297,7 +297,10 @@ test("A1 · a Garmin file writes a lap a mile, and A1 reads every lap (R-130)", 
   const seeded = await seededFor();
   afterwards(() => unseed(seeded));
 
-  const card = await dropTcx(page, "forerunner_six_laps.tcx", SIX_LAPS);
+  // Longer than a phone is wide: the strip cuts it, and the check at 320px
+  // that ends every test sees that the page stays put (#2364).
+  const name = "forerunner_six_laps_around_the_lake_before_breakfast.tcx";
+  const card = await dropTcx(page, name, SIX_LAPS);
   // Five auto-lap miles and a short last one, all counted. The card's
   // headline in the app's own formatters: "5.3 mi · 41:49", where the
   // first lap alone read "1.0 mi · 8:02".

@@ -3,7 +3,8 @@
  * journey's path: round 28 #8's row where suspected CSAM asks again; a
  * garment photo still pending a day on whose file is missing, cleared with
  * no reason, and its owner asked to add it again (D-157, design 167; round
- * 45 #100); and a flagged handle's row with its Keep (round 35 #45).
+ * 45 #100); a flagged handle's row with its Keep (round 35 #45); and a closed
+ * row with a long report reason, which stays within a 320px screen (#2364).
  *
  * Needs `ADMIN_USER_IDS=e2e-desk-operator` in the dev server's
  * `.dev.vars`, as the journey does. Every test seeds its rows with ids it
@@ -17,6 +18,7 @@ import {
   moderationActions,
   notifications,
   outfitEntries,
+  reports,
   reviewQueue,
   runs,
   wardrobeItems,
@@ -294,4 +296,63 @@ test("Review · a handle the hourly re-check flagged, and its Keep", async ({
       .getByRole("navigation", { name: "Desk" })
       .getByRole("link", { name: "Review", exact: true }),
   ).toBeVisible();
+});
+
+test("Review · a closed row's long reason is cut, and the page keeps to 320px", async ({
+  page,
+  afterwards,
+}) => {
+  const reporterId = newUlid();
+  // Two rows, since the one that has waited longest opens itself.
+  const opened = { id: newUlid(), handle: handleOf("copied"), waited: 7200 };
+  const closed = { id: newUlid(), handle: handleOf("copier"), waited: 3600 };
+  const rows = [opened, closed];
+  const ids = rows.map((row) => row.id);
+  afterwards(async () => {
+    await removeQueueRows(ids);
+    await withLocalDb(({ core }) =>
+      core.delete(reports).where(inArray(reports.subjectId, ids)),
+    );
+    await removeRunnerRows([reporterId, ...ids]);
+  });
+
+  const now = nowSeconds();
+  await seedRunnerRow(reporterId, handleOf("teller"));
+  for (const row of rows) await seedRunnerRow(row.id, row.handle);
+  await withLocalDb(async ({ core }) => {
+    await core.insert(reports).values(
+      rows.map((row) => ({
+        id: newUlid(),
+        reporterId,
+        subjectType: "profile" as const,
+        subjectId: row.id,
+        reason: "impersonation" as const,
+        createdAt: now - row.waited,
+      })),
+    );
+    await core.insert(reviewQueue).values(
+      rows.map((row) => ({
+        id: newUlid(),
+        subjectType: "profile" as const,
+        subjectId: row.id,
+        source: "reports" as const,
+        status: "pending" as const,
+        createdAt: now - row.waited,
+      })),
+    );
+  });
+
+  await page.setViewportSize({ width: 320, height: 568 });
+  await signInAsOperator(page);
+  await page.goto("/desk/review");
+  await hydrated(page);
+  const summary = page
+    .getByRole("listitem")
+    .filter({ hasText: closed.handle })
+    .locator("[data-part='row-summary']");
+  await expect(summary).toContainText("They're pretending to be someone else");
+  const sideways = await page
+    .locator("html")
+    .evaluate((html) => html.scrollWidth - html.clientWidth);
+  expect(sideways, "how far the page scrolls sideways").toBe(0);
 });

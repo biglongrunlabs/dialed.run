@@ -8,7 +8,6 @@ import tseslint from "typescript-eslint";
 
 import { batchGuarded } from "./eslint/batch-guarded.ts";
 import { batchPrimaryReads } from "./eslint/batch-primary-reads.ts";
-import { globalFetchFiles } from "./eslint/fetch-sinks.ts";
 import { inListBounded } from "./eslint/in-list-bounded.ts";
 import { measuresDoor } from "./eslint/measures-door.ts";
 import { r2DeleteKeys } from "./eslint/r2-delete-keys.ts";
@@ -623,11 +622,12 @@ export default tseslint.config(
     },
   },
   {
-    // Only registered files reach the network (law 4; owner's grant,
-    // 2026-12-11). Every file that uses the global `fetch` has a row in
-    // `eslint/fetch-sinks-data.ts` saying where it calls, how long it waits and
-    // where the answer is parsed. The exceptions below are that list, read
-    // from it rather than restated here.
+    // The global `fetch` is called in one file, `src/lib/outbound.ts`,
+    // which refuses every real site in tests (#2438; law 4; owner's grants,
+    // 2026-12-11 and 2026-12-28). A file that asks an outside service takes
+    // its `fetch` as a parameter and has a row in
+    // `eslint/fetch-sinks-data.ts` saying where it calls, how long it waits
+    // and where the answer is parsed.
     files: ["src/**/*.ts", "src/**/*.tsx"],
     rules: {
       "no-restricted-globals": [
@@ -635,13 +635,13 @@ export default tseslint.config(
         {
           name: "fetch",
           message:
-            "Only the files in eslint/fetch-sinks-data.ts call the network. Call one of them, or add this file's row there: its hosts, its timeout and where it parses the answer.",
+            'Only src/lib/outbound.ts calls the global fetch. Take a `fetchImpl: typeof fetch` parameter, hand in outboundFetch(env, "<name>") where the bindings are read, and add this file\'s row to eslint/fetch-sinks-data.ts: its hosts, its timeout and where it parses the answer.',
         },
       ],
     },
   },
   {
-    files: globalFetchFiles(),
+    files: ["src/lib/outbound.ts"],
     rules: { "no-restricted-globals": "off" },
   },
   {

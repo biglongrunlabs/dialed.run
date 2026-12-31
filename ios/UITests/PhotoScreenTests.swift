@@ -157,7 +157,9 @@ final class PhotoScreenTests: XCTestCase {
 
   @MainActor
   func testWhileThePhotoIsSentItStaysAndCloseAsksNothing() {
-    let page = check(in: "photoSending", faces: "none")
+    // Still, so that the audit reads the button's brackets at their full strength
+    // and never halfway through a breath.
+    let page = check(in: "photoSending", faces: "none", arguments: ["-reduceMotion"])
     page.button("Use this photo").tapAtRest()
     expect(page.button("Replace"), "the photo on the form")
     page.button("Add to closet").tapAtRest()
@@ -198,11 +200,11 @@ final class PhotoScreenTests: XCTestCase {
   private func form(
     in scenario: String = "closetFull", camera: String = "photo", faces: String = "none",
     blur: String = "on", _ theme: XCUIDevice.Appearance? = nil,
-    size: String? = nil
+    size: String? = nil, arguments: [String] = []
   ) -> AppPage {
     let page = launchStubbed(
       scenario, on: "closet", theme, size: size,
-      arguments: ["-FakeCamera", camera, "-FakeFaces", faces, "-dialed.blurFaces", blur]
+      arguments: ["-FakeCamera", camera, "-FakeFaces", faces, "-dialed.blurFaces", blur] + arguments
     )
     page.button("Add a piece").tapAtRest()
     page.field("Paste a product link").tapAtRest()
@@ -217,9 +219,11 @@ final class PhotoScreenTests: XCTestCase {
   private func check(
     in scenario: String = "closetFull", camera: String = "photo", faces: String,
     blur: String = "on", _ theme: XCUIDevice.Appearance? = nil,
-    size: String? = nil
+    size: String? = nil, arguments: [String] = []
   ) -> AppPage {
-    let page = form(in: scenario, camera: camera, faces: faces, blur: blur, theme, size: size)
+    let page = form(
+      in: scenario, camera: camera, faces: faces, blur: blur, theme, size: size, arguments: arguments
+    )
     takePhoto(page)
     expect(page.heading("Check the blur"), "the sheet")
     XCTAssertNotNil(page.closeOfTheTopSheet(), "the sheet, in view")

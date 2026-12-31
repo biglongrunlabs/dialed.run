@@ -78,7 +78,7 @@ async function sha1Hex(text: string): Promise<string> {
 
 export async function breachVerdict(
   password: string,
-  fetchImpl: typeof fetch = fetch,
+  fetchImpl: typeof fetch,
   origin: string = RANGE_ORIGIN,
 ): Promise<BreachVerdict> {
   const hash = await sha1Hex(password);

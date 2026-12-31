@@ -675,9 +675,12 @@ function ReviewRow({
           <span className="flex min-w-0 flex-col gap-1">
             <RowHead row={row} label={label} heardId={heardId} />
             {active ? undefined : (
+              // `relative`, so the cut also holds the line's hidden, spoken
+              // half: that is placed after the whole line, and uncut it
+              // widened the page at 320px (#2364).
               <span
                 data-part="row-summary"
-                className="truncate text-small text-quiet"
+                className="relative truncate text-small text-quiet"
               >
                 <Dotted parts={rowSummary(row)} />
               </span>
