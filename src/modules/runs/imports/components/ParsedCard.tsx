@@ -36,7 +36,12 @@ import {
 import { runClockLabel } from "../../run-clock";
 import { hasProvidersReading } from "../../run-conditions";
 import type { RunSummary } from "../../service";
-import { ConditionsRow } from "../../components/ConditionsBlock";
+import {
+  ConditionsRow,
+  UNREAD,
+  WaitingSlot,
+  weatherShown,
+} from "../../components/ConditionsBlock";
 
 export type Retime = (input: {
   data: { runId: string; startedAt: number; shownStartedAt: number };
@@ -273,13 +278,15 @@ function Facts({ children }: Readonly<{ children: ReactNode[] }>): JSX.Element {
 
 /**
  * The run's conditions before the correction, for the WAS line: drawn, and
- * said in words.
+ * said in words. Nothing when they could not be read: "no weather" would be
+ * untrue of them.
  */
 function conditionsWords(
   run: RunSummary,
   units: Units,
-): { shown: string; said: string } {
+): { shown: string; said: string } | undefined {
   const { conditions } = run;
+  if (run.isWeatherUnread) return undefined;
   if (conditions === undefined) {
     return { shown: "no weather", said: "no weather" };
   }
@@ -308,7 +315,7 @@ function WeatherFor({
   isProviders,
 }: Readonly<{
   time: string;
-  was: { shown: string; said: string };
+  was: { shown: string; said: string } | undefined;
   at: string;
   /**
   Whether WAS is the provider's reading, which keeps its credit (D-144).
@@ -329,8 +336,13 @@ function WeatherFor({
         <PendingLabel label="" pendingLabel="Getting it" pending />
       </Mono>
       <Mono step="xs" className="text-quiet">
-        Was <Spoken {...was} />
-        <Dot />
+        Was{" "}
+        {was === undefined ? undefined : (
+          <>
+            <Spoken {...was} />
+            <Dot />
+          </>
+        )}
         {`at ${at}`}
       </Mono>
       {isProviders ? <WeatherAttribution /> : undefined}
@@ -707,8 +719,25 @@ function RunConditions(props: Readonly<RunConditionsProps>): JSX.Element {
       {props.isRetiming ? RETIMING_NOTE : RESTING_NOTE}
     </p>
   );
+  // The card asks again by itself, so the slot keeps the block's room.
+  if (weatherShown(run) === "unread") {
+    return (
+      <WaitingSlot
+        state="unread"
+        kicker={UNREAD}
+        line={UNREAD_LINE}
+        note={note}
+      />
+    );
+  }
   return <ConditionsRow run={run} units={units} note={note} />;
 }
+
+/**
+ * Under "Conditions didn't load" (the owner, 2026-12-30). Not a run page's
+ * "Reload the page": that would lose this card, which asks again by itself.
+ */
+const UNREAD_LINE = "Your run is saved. You can go on without them.";
 
 const RESTING_NOTE =
   "Never typed by hand. Wrong time? Press Change beside the start time and we’ll get the weather for it.";

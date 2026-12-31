@@ -53,7 +53,7 @@ views '3. A runner\'s core flows' {
       notes '''
         **Timing boundary: the request ends here.** One attempt, no retries inside it.
 
-        The upload screen then asks for the import\'s status every 2 seconds, for at most two minutes, while the file is still being read or its run\'s weather is pending. After 20 seconds of reading it says the import is slow. That band\'s Try again sends the same file under the same key, which returns the same import and enqueues nothing, and the form waits another 20 seconds.
+        The upload screen then asks for the import\'s status every 2 seconds, for at most two minutes, while the file is still being read or its run\'s weather is pending or couldn\'t be read. A run whose weather can\'t be read still shows as saved, and the read is reported. After 20 seconds of reading it says the import is slow. That band\'s Try again sends the same file under the same key, which returns the same import and enqueues nothing, and the form waits another 20 seconds.
       '''
     }
     // source: src/modules/dispatch/queues.ts handleQueueBatch; wrangler.jsonc queues.consumers, max_retries, max_batch_size; src/lib/sql/queue-batch.ts consumeEach; src/modules/runs/consumer.ts processImportJob

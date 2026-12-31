@@ -20,6 +20,15 @@ import {
 const INTERVAL = 2000;
 const BUDGET_POLLS = 60;
 
+/**
+A run whose weather has arrived.
+*/
+const SETTLED = {
+  weatherStatus: "attached",
+  indoor: false,
+  isWeatherUnread: false,
+};
+
 describe("importPollIntervalMs", () => {
   it("asks again every two seconds while the file is read", () => {
     expect(importPollIntervalMs({ status: "pending" }, 0)).toBe(INTERVAL);
@@ -29,16 +38,32 @@ describe("importPollIntervalMs", () => {
   it("asks again while a run that landed waits on its weather", () => {
     expect(
       importPollIntervalMs(
-        { status: "done", run: { weatherStatus: "pending" } },
+        { status: "done", run: { ...SETTLED, weatherStatus: "pending" } },
         1,
       ),
     ).toBe(INTERVAL);
   });
 
+  it("asks again while the weather can't be read, but not for an indoor run (#2519)", () => {
+    const run = { ...SETTLED, isWeatherUnread: true };
+    expect(importPollIntervalMs({ status: "done", run }, 1)).toBe(INTERVAL);
+    expect(importPollIntervalMs({ status: "done", run }, BUDGET_POLLS)).toBe(0);
+    expect(importPollIntervalMs({ status: "duplicate", run }, 1)).toBe(0);
+    expect(
+      importPollIntervalMs(
+        { status: "done", run: { ...run, indoor: true } },
+        1,
+      ),
+    ).toBe(0);
+  });
+
   it("stops once the weather has an answer, whichever it is", () => {
     for (const weatherStatus of ["attached", "manual", "failed", "none"]) {
       expect(
-        importPollIntervalMs({ status: "done", run: { weatherStatus } }, 1),
+        importPollIntervalMs(
+          { status: "done", run: { ...SETTLED, weatherStatus } },
+          1,
+        ),
         weatherStatus,
       ).toBe(0);
     }
@@ -48,7 +73,7 @@ describe("importPollIntervalMs", () => {
     expect(importPollIntervalMs({ status: "failed" }, 1)).toBe(0);
     expect(
       importPollIntervalMs(
-        { status: "duplicate", run: { weatherStatus: "pending" } },
+        { status: "duplicate", run: { ...SETTLED, weatherStatus: "pending" } },
         1,
       ),
     ).toBe(0);
