@@ -20,12 +20,13 @@ public struct RunnerHealth: HealthAccess {
     agreed = KeptFile(url: file)
   }
 
-  /// Throws `RunsHidden` where iOS has allowed it and nobody is known to be
-  /// signed in.
+  /// Throws `RunsHidden` where nobody is known to be signed in: there is no one
+  /// to ask yet.
   public func setup() async throws -> HealthSetup {
     let setup = try await phone.setup()
-    guard setup == .asked else { return setup }
+    guard setup != .unavailable else { return setup }
     let runner = try owner.runner()
+    guard setup == .asked else { return setup }
     return try agreed.read()?.contains(runner) == true ? .asked : .notAsked
   }
 

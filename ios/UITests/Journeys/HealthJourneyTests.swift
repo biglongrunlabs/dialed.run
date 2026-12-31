@@ -28,16 +28,17 @@ final class HealthJourneyTests: XCTestCase {
     XCTAssertTrue(isEmpty, "a run from before it was set up")
     keepScreenshot(of: page.app, "no runs yet")
 
-    // The run comes after the first look, from an app that says nothing of a
-    // route, an effort or a treadmill. It is found at the next start: Apple's
-    // sheet for saving it lies over the start that saves it.
+    // Apple's sheet for saving a run is answered over one too old to be asked
+    // about. The next start needs no sheet, and stays open while its run is
+    // saved and found. That one comes from an app that says nothing of a route,
+    // an effort or a treadmill.
     page.app.terminate()
-    page.app.launchEnvironment["DIALED_SEED_HEALTH"] = "synced-run"
+    page.app.launchEnvironment["DIALED_SEED_HEALTH"] = "old-run"
     page.app.launch()
     health.allowAll()
     XCTAssertTrue(page.screen("feed").waitForExistence(timeout: .server), "the feed")
     page.app.terminate()
-    page.app.launchEnvironment["DIALED_SEED_HEALTH"] = nil
+    page.app.launchEnvironment["DIALED_SEED_HEALTH"] = "synced-run"
     page.app.launch()
     Springboard().openNotification(titled: "What did you wear?")
     XCTAssertTrue(page.screen("attachKit").waitForExistence(timeout: .serverWork), "the run it names")

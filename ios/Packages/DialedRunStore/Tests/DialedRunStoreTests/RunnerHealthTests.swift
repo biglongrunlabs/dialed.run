@@ -116,7 +116,12 @@ final class RunnerHealthTests {
     let app = try await launch("dana", noticing: run())
     try await app.store.hide()
     let asked = await phone.timesAsked
-    await #expect(throws: RunsHidden.self) { try await app.health.setup() }
+    for setup in [HealthSetup.asked, .notAsked] {
+      await phone.isNow(setup)
+      await #expect(throws: RunsHidden.self) { try await app.health.setup() }
+    }
+    await phone.isNow(.unavailable)
+    #expect(try await app.health.setup() == .unavailable)
     await #expect(throws: RunsHidden.self) { try await app.health.ask() }
     #expect(await phone.timesAsked == asked)
   }

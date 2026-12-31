@@ -113,7 +113,10 @@ struct DialedApp: App {
           Task { await home.closeLogRun() }
           Task { await root.owed.keepTrying() }
         }
-        LogRunView(model: root.logRunModel(runs), opening: home.runToLog, close: close) { workout in
+        LogRunView(
+          model: root.logRunModel(runs), opening: home.runToLog, looks: root.looks.ended,
+          close: close
+        ) { workout in
           flow(root.storedRun(workout, runs), close: close)
         }
       }

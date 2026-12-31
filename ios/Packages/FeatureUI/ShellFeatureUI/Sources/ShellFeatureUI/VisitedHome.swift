@@ -22,8 +22,8 @@ public struct VisitedHome<Home: View>: View {
       .transaction(value: visits.visit) { $0.disablesAnimations = true }
       .onChange(of: visits.isDue, initial: true) { visits.follow() }
       .task(id: visits.next) {
-        if visits.next != nil {
-          await Covers.putAway()
+        // Another place cancels this one, and has its own turn.
+        if visits.next != nil, await (try? Covers.putAway()) != nil {
           visits.arrive()
         }
       }

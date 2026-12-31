@@ -30,8 +30,7 @@ that page there, empty. Log a run opens once the new tabs are on screen.
   question, because only what is in front can show one: `holdsDraft` does it,
   as it does for Log in again. Giving up stops what the form's own Discard
   stops.
-- A place waits while nobody is signed in, or while something has to be
-  finished over a form.
+- A place waits while something has to be finished over a form.
 - The visits belong to one stay in the tabs, and a place that waits is dropped
   when the runner signs out. So nothing opens by itself at the next sign-in.
 - A run that is no longer waiting opens nothing: Log a run closes again, and

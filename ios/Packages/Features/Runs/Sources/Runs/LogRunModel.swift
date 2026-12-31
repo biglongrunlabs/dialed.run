@@ -28,6 +28,10 @@ public final class LogRunModel {
   public var page: WebPage?
 
   private var isAsking = false
+  /// The phone could not say yet, as before it knows who is signed in.
+  private var isUnanswered = false
+  /// The looks at Apple Health that ended while this was on screen.
+  private var looks = 0
   private let health: any HealthAccess
   private let notifications: any NotificationAccess
   private let store: any RunStore
@@ -55,7 +59,16 @@ public final class LogRunModel {
   /// The screen appeared, the app came to the front, or a page of the website
   /// closed.
   public func load() async {
-    guard let setup = try? await health.setup() else { return }
+    let before = looks
+    guard let setup = try? await health.setup() else {
+      isUnanswered = true
+      // One that ended meanwhile found nobody waiting for it.
+      if looks != before {
+        await looked()
+      }
+      return
+    }
+    isUnanswered = false
     let isFirst = content == .loading
     switch setup {
     case .unavailable: content = .byHandOnly
@@ -66,6 +79,15 @@ public final class LogRunModel {
         question = await nextQuestion()
       }
       await listRuns()
+    }
+  }
+
+  /// A look at Apple Health ended. One follows as soon as the phone knows who
+  /// is signed in, so what could not be answered is asked again.
+  public func looked() async {
+    looks += 1
+    if isUnanswered {
+      await load()
     }
   }
 
