@@ -30,9 +30,12 @@ public struct Skeleton: View {
 /// it moves, and is said the same way throughout.
 ///
 /// One that `hangs` has its brackets in the margins, so that it still starts
-/// where the lines over and under it do. It draws the words as it is given them,
-/// so one in capitals is given `step`.
+/// where the lines over and under it do. At an accessibility text size a bracket
+/// is wider than the margin and would cross the screen's edge, so there it stands
+/// beside the words (#2594). It draws the words as it is given them, so one in
+/// capitals is given `step`.
 public struct SlowLabel: View {
+  @Environment(\.dynamicTypeSize) private var typeSize
   @State private var isSlow = false
   private let label: Forms
   private let isLoading: Bool
@@ -60,7 +63,7 @@ public struct SlowLabel: View {
   }
 
   @ViewBuilder private var bracketed: some View {
-    if hangs {
+    if hangs, !typeSize.isAccessibilitySize {
       words
         .overlay(alignment: .topLeading) {
           bracket("[").fixedSize().alignmentGuide(.leading) { $0[.trailing] }
