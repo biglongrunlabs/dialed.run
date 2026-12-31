@@ -18,7 +18,4 @@ button, Blur bottom-right
 text, Blur by area. Ink = blurred.
 button, Use this photo
 text, Use this photo
-text, [
-text, Use this photo
-text, ]
 button, Pick another
