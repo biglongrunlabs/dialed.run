@@ -16,7 +16,6 @@ export const Route = createFileRoute("/call/")({
   loaderDeps: ({ search }) => search,
   beforeLoad: ({ location }) => requireSession(location),
   loader: async ({ deps }) => {
-    // fallow-ignore-next-line code-duplication -- two signed-in routes with a two-call loader are the same route shape by mandate: createFileRoute + Promise.all + shell is what server-functions-are-glue requires of a route
     const [tab, bell] = await Promise.all([
       callTabQuery({ data: deps }),
       bellStateFn(),

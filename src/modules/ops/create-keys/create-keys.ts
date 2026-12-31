@@ -58,6 +58,7 @@ export async function storedTargets(
   kind: CreateKind,
   targetIds: readonly string[],
 ): Promise<ReadonlySet<string>> {
+  // fallow-ignore-next-line code-duplication -- a chunked read of a runner's create keys; it rhymes with runs' entriesByRun only in being chunked and owner-scoped
   const rows = await readInChunks([...targetIds], (chunk) =>
     database
       .select({ targetId: idempotencyKeys.targetId })

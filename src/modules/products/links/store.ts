@@ -198,7 +198,6 @@ async function linksOf(db: ReadDb, product: ProductRef) {
  * never overwrites what the brand's own page said. Compared by `urlKey`,
  * as links are kept. A product that is not there has no pick.
  */
-// fallow-ignore-next-line code-duplication -- a drizzle read of products' own tables; it rhymes with feed, runs and onboarding reads only in query shape
 export async function isReadsPick(
   db: PrimaryCoreDb,
   productId: string,
@@ -229,7 +228,6 @@ export async function brandDomainsOf(
   return new Set(rows.map((row) => row.domain));
 }
 
-// fallow-ignore-next-line code-duplication -- a one-column select of a brand's domains; it rhymes with invites.ts codeStanding only in token shape, two unrelated tables
 function domainsOfBrand(db: ReadDb, brandId: string) {
   return db
     .select({ domain: brandDomains.domain })
@@ -260,7 +258,6 @@ export async function brandOfDomain(
 ): Promise<Readonly<{ id: string; name: string }> | undefined> {
   const candidates = domainAndParents(domain).slice(-BRAND_DOMAIN_LABELS);
   const rows = await db
-    // fallow-ignore-next-line code-duplication -- a drizzle read of products' own tables; it rhymes with feed, runs and onboarding reads only in query shape
     .select({ domain: brandDomains.domain, id: brands.id, name: brands.name })
     .from(brandDomains)
     .innerJoin(brands, eq(brands.id, brandDomains.brandId))

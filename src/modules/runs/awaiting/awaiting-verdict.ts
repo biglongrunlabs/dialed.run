@@ -13,7 +13,6 @@ export function runsWithEntry(db: CoreDb) {
   return db
     .select({
       id: runs.id,
-      // fallow-ignore-next-line code-duplication -- fallow 3.34 matches drizzle's select/from/join/where grammar across tables; runsWithEntry is the one projection of a run with its entry, shared by the attach screen and the verdict backlog
       startedAt: runs.startedAt,
       durationS: runs.durationS,
       distanceM: runs.distanceM,

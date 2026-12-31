@@ -214,10 +214,8 @@ export async function blockedRunners(
 ): Promise<BlockedRunner[]> {
   // LEFT, not inner: a runner whose handle is withheld (`notBlockedBack`),
   // or who has no profile row, must still appear on the roster.
-  // fallow-ignore-next-line code-duplication -- fallow 3.34 matches drizzle's select/from/join/where grammar across tables; blockedRunners reads a runner's blocks with each blocked handle, a fact no other query states
   const rows = await db()
     .select({
-      // fallow-ignore-next-line code-duplication -- fallow 3.34 matches drizzle's select/from/join/where grammar across tables; blockedRunners reads a runner's blocks with each blocked handle, a fact no other query states
       blockedId: blocks.blockedId,
       createdAt: blocks.createdAt,
       username: userProfiles.username,

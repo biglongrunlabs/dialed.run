@@ -74,7 +74,7 @@ async function bandFor(
   // a column map does not typecheck: drizzle infers the row type for a literal
   // map, and widens a generic one to a union that includes the query builder.
   //
-  // fallow-ignore-next-line code-duplication -- the query is the same read as feed/conditions/units.ts's, and the extraction that would merge them does not typecheck (see above); what differs after it is the part that matters, since "no location" and "no unit preference" are different facts with different right answers
+  // fallow-ignore-next-line code-duplication -- a read of the profile row by its key, as account/handles/username.ts makes for other columns; a shared read that takes the columns does not typecheck (see above)
   const [row] = await db
     .select({
       lat: userProfiles.lat,
