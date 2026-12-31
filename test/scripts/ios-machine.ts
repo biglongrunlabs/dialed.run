@@ -318,7 +318,11 @@ function fillRepo(repo: string): void {
   mkdirSync(path.join(repo, "scripts"), { recursive: true });
   cpSync("ios/scripts", path.join(repo, "ios/scripts"), { recursive: true });
   cpSync("ios/toolchain.env", path.join(repo, "ios/toolchain.env"));
-  for (const script of ["worktrees-clear.sh", "worktrees-prune.sh"])
+  for (const script of [
+    "worktrees-clear.sh",
+    "worktrees-install.sh",
+    "worktrees-prune.sh",
+  ])
     cpSync(`scripts/${script}`, path.join(repo, "scripts", script));
   mkdirSync(path.join(repo, "ios/Config"), { recursive: true });
   writeFileSync(
