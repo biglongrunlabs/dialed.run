@@ -19,13 +19,13 @@ struct EntryPageTests {
   @Test func `someone else's run is named after them`() {
     let page = shown(post())
     #expect(page.title == Forms(shown: "@dana_k", said: "@dana_k’s run"))
-    #expect(!page.isOwn)
+    #expect(page.action == .report)
   }
 
   @Test func `the runner's own is Your run`() {
     let page = shown(post(isOwn: true))
     #expect(page.title == Forms("Your run"))
-    #expect(page.isOwn)
+    #expect(page.action == .change)
   }
 
   @Test func `a runner with no username is a runner`() {

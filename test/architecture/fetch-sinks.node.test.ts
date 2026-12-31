@@ -3,12 +3,13 @@
  *
  * Law 4 asks every outbound call for a timeout and a parsed answer, and
  * that is only checkable where the calls are known. The registry lists
- * every file that uses the global `fetch`, and this test holds it to the
+ * every file that calls a `fetch`, and this test holds it to the
  * source both ways: a file that starts calling out fails until it has a
- * row, and a row whose file stopped fails until it goes. ESLint's
- * `no-restricted-globals` (`eslint.config.js`) says the same thing at the
- * line, with this list as its exception, so this also checks that the
- * config takes its list from the registry.
+ * row, and a row whose file stopped fails until it goes. The global
+ * `fetch` is called in one file, the door (`src/lib/outbound.ts`, #2438),
+ * which ESLint's `no-restricted-globals` holds at the line and this checks
+ * too. Each row names the files that hand its sink the door, and no file
+ * makes a door that no row names.
  *
  * A sink is a file that calls a fetch: the global one, or one it holds
  * as a parameter or variable typed `typeof fetch` or defaulted to the
@@ -33,7 +34,7 @@ import tseslint from "typescript-eslint";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
-import { fetchingLibraries, globalFetchFiles } from "../../eslint/fetch-sinks";
+import { fetchingLibraries } from "../../eslint/fetch-sinks";
 import {
   bindingSinks,
   fetchSinks,
@@ -50,6 +51,11 @@ import {
 import { withoutComments } from "./source-text";
 
 const RULE = "no-restricted-globals";
+
+/**
+The one file that calls the global `fetch`.
+*/
+const DOOR = "src/lib/outbound.ts";
 
 const linter = new Linter();
 
@@ -139,14 +145,23 @@ const declaredAsFetch = z.object({
 });
 
 /**
-Whether a variable holds a fetch, read from how it is declared.
+ * The name a fetch goes by where it is taken off an object, whose type
+ * says it is one and may be written in another file.
+ */
+const HANDED_IN = "fetchImpl";
+
+/**
+Whether a variable holds a fetch, read from its name or how it is declared.
 */
 function doesHoldFetch(variable: Scope.Variable): boolean {
-  return variable.defs.some(
-    (def) =>
-      typedAsFetch.safeParse(def.name).success ||
-      defaultedToFetch.safeParse(def.name).success ||
-      declaredAsFetch.safeParse(def.node).success,
+  return (
+    variable.name === HANDED_IN ||
+    variable.defs.some(
+      (def) =>
+        typedAsFetch.safeParse(def.name).success ||
+        defaultedToFetch.safeParse(def.name).success ||
+        declaredAsFetch.safeParse(def.node).success,
+    )
   );
 }
 
@@ -302,13 +317,21 @@ The kinds a source spends a receipt as, one per `spendReceipt` call. One
 that is not a plain string answers as it is written, which no row names.
 */
 function spentIn(source: string): string[] {
-  if (!source.includes(SPEND)) return [];
+  return namesHandedTo(source, SPEND);
+}
+
+/**
+The second argument of each call to `called`, whatever it is imported as:
+the text of a plain string, or the argument as it is written.
+*/
+function namesHandedTo(source: string, called: string): string[] {
+  if (!source.includes(called)) return [];
   const file = parse("probe.ts", source);
-  const spenders = namesHolding(file, SPEND);
+  const holders = namesHolding(file, called);
   return pickNodes(file, (node) => {
     if (
       !ts.isCallExpression(node) ||
-      !spenders.has(lastNameOf(node.expression) ?? "")
+      !holders.has(lastNameOf(node.expression) ?? "")
     ) {
       return;
     }
@@ -344,20 +367,19 @@ describe("the fetch registry", () => {
   // Parsed only where the word appears: a file without it cannot use it.
   const mentioning = files
     .map((file) => [file, read(file)] as const)
-    .filter(([, source]) => source.includes("fetch"));
+    .filter(([, source]) => /fetch/iu.test(source));
+  // What the door passes on carries its caller's own signal.
+  const callers = mentioning.filter(([file]) => file !== DOOR);
 
-  it("lists exactly the files that use the global fetch", () => {
+  it("has one file use the global fetch, the door", () => {
     const using = mentioning
       .filter(([, source]) => globalFetchUses(source) > 0)
       .map(([file]) => file);
-    expect(using).toContain("src/modules/runs/strava/api.ts");
-    expect(using.toSorted(byName)).toStrictEqual(
-      globalFetchFiles().toSorted(byName),
-    );
+    expect(using).toStrictEqual([DOOR]);
   });
 
   it("has a sink row for exactly the files that call a fetch", () => {
-    const calling = mentioning
+    const calling = callers
       .filter(([, source]) => fetchCalls(source).calls.length > 0)
       .map(([file]) => file);
     expect(calling).toContain("src/modules/enrichment/firecrawl.ts");
@@ -367,10 +389,23 @@ describe("the fetch registry", () => {
   });
 
   it("gives every fetch call a signal", () => {
-    const untimed = mentioning.flatMap(([file, source]) =>
+    const untimed = callers.flatMap(([file, source]) =>
       fetchCalls(source).untimed.map((line) => `${file}:${String(line)}`),
     );
     expect(untimed).toStrictEqual([]);
+  });
+
+  it("has every door handed in by the files its sink's row names", () => {
+    const handed = callers.flatMap(([file, source]) =>
+      namesHandedTo(source, "outboundFetch").map(
+        (caller) => `${file} ${caller}`,
+      ),
+    );
+    expect(handed).toContain("src/modules/runs/strava/api-from-env.ts strava");
+    const named = rows.flatMap(([, { caller, handedBy }]) =>
+      handedBy.map((file) => `${file} ${caller}`),
+    );
+    expect(new Set(handed)).toStrictEqual(new Set(named));
   });
 
   it("has no file reach fetch through the global object", () => {
@@ -464,15 +499,20 @@ describe("ESLint's fetch rule", () => {
     return ruleSchema.parse(config).rules[RULE];
   }
 
-  it("refuses the global fetch outside the registry", async () => {
-    expect(await ruleFor("src/modules/feed/functions.ts")).toStrictEqual([
-      2,
-      expect.objectContaining({ name: "fetch" }),
-    ]);
+  it("refuses the global fetch outside the door", async () => {
+    for (const file of [
+      "src/modules/feed/functions.ts",
+      "src/modules/runs/strava/api.ts",
+    ]) {
+      expect(await ruleFor(file)).toStrictEqual([
+        2,
+        expect.objectContaining({ name: "fetch" }),
+      ]);
+    }
   });
 
-  it.each(globalFetchFiles())("allows it in %s", async (file) => {
-    expect(await ruleFor(file)).toStrictEqual([
+  it("allows it in the door", async () => {
+    expect(await ruleFor(DOOR)).toStrictEqual([
       0,
       expect.objectContaining({ name: "fetch" }),
     ]);
@@ -557,6 +597,9 @@ describe("ESLint's fetch rule", () => {
         "const { go = fetch } = o;\ngo(u, { signal: AbortSignal.timeout(T) });",
       ),
     ).toStrictEqual({ calls: [2], untimed: [] });
+    expect(
+      fetchCalls("function f({ fetchImpl }: Deps) { fetchImpl(u); }"),
+    ).toStrictEqual({ calls: [1], untimed: [1] });
     expect(
       fetchCalls("function f(go = fetch) { go(u, { signal }); }"),
     ).toStrictEqual({ calls: [1], untimed: [] });

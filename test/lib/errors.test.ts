@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   ForbiddenError,
   NotFoundError,
+  notFoundAdapter,
   unlessNotFound,
 } from "../../src/lib/errors";
 import { requireOwned, requireOwner } from "../../src/lib/sql/owned";
@@ -37,6 +38,33 @@ describe("NotFoundError", () => {
 
   it("says something when given nothing", () => {
     expect(new NotFoundError().message).toBe("not found");
+  });
+});
+
+describe("notFoundAdapter (#2554)", () => {
+  it("keeps its wire key: a tab from the last deploy reads by it", () => {
+    expect(notFoundAdapter.key).toBe("not-found");
+  });
+
+  it("takes an error with the mark, and leaves everything else to the framework", () => {
+    const marked = (isNotFound: unknown) =>
+      Object.assign(new Error("gone"), { isNotFound });
+
+    expect(notFoundAdapter.test(new NotFoundError("run not found"))).toBe(true);
+    expect(notFoundAdapter.test(marked(true))).toBe(true);
+    expect(notFoundAdapter.test(marked(false))).toBe(false);
+    expect(notFoundAdapter.test(new Error("D1 down"))).toBe(false);
+    // The router's own `notFound()` object has its own way across.
+    expect(notFoundAdapter.test({ isNotFound: true })).toBe(false);
+    expect(notFoundAdapter.test(undefined)).toBe(false);
+  });
+
+  it("sends nothing but that, and brings back an error with the mark", () => {
+    expect(notFoundAdapter.toSerializable()).toBe(true);
+
+    const back = notFoundAdapter.fromSerializable();
+    expect(back).toBeInstanceOf(NotFoundError);
+    expect(back).toMatchObject({ isNotFound: true, message: "not found" });
   });
 });
 

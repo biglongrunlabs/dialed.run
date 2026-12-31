@@ -14,6 +14,7 @@
 import { z } from "zod";
 
 import { env } from "../../../env";
+import { outboundFetch } from "../../../lib/outbound";
 import { listUpTo } from "../../../lib/sized";
 import { spendReceipt, type Receipt } from "../../ops/limits";
 import { MODERATION_MODEL, moderationAnswer } from "../../safety/screening";
@@ -86,11 +87,11 @@ export async function screenHandle(
   handle: string,
   {
     apiKey,
-    fetchImpl = fetch,
+    fetchImpl,
     report,
   }: Readonly<{
     apiKey: string | undefined;
-    fetchImpl?: typeof fetch;
+    fetchImpl: typeof fetch;
     report: (error: unknown, context: Record<string, string>) => void;
   }>,
 ): Promise<HandleScreenVerdict> {
@@ -118,9 +119,20 @@ export async function screenHandle(
   }
 }
 
+/**
+The `fetch` both callers of the check hand it: the claim and the re-ask.
+*/
+export function handleScreenFetch(): typeof fetch {
+  return outboundFetch(env, "handle-screen");
+}
+
 export function handleScreenFromEnv(
   report: (error: unknown, context: Record<string, string>) => void,
 ): ScreenHandle {
   return (receipt, handle) =>
-    screenHandle(receipt, handle, { apiKey: env.OPENAI_API_KEY, report });
+    screenHandle(receipt, handle, {
+      apiKey: env.OPENAI_API_KEY,
+      fetchImpl: handleScreenFetch(),
+      report,
+    });
 }

@@ -312,14 +312,14 @@ views '3. A runner\'s core flows' {
     }
     // source: src/modules/weather/attach.ts sampleRunHours; src/modules/weather/store.ts upsertRealObservation
     cf.app.weather -> cf.weatherDb 'caches the observation'
-    // source: src/modules/weather/attach.ts resolveAndAttach, setStatus, stillAt; src/modules/weather/run-conditions-copy.ts weatherHalfStatements
+    // source: src/modules/weather/attach.ts resolveAndAttach, setStatus; src/modules/weather/run-conditions-copy.ts weatherHalfStatements, stillAt
     cf.app.weather -> cf.coreDb 'writes weather_status and run_conditions' {
       notes '''
         **Not atomic with the previous step.** They are two databases, written in order: this write comes after the cache write and is derived from it. `pending` is the marker between them, so a run whose status was lost is asked for again and finds its hours cached.
 
         A write that settles the run is one batch: the status, the run\'s copy of its conditions, and the removal of its Gave up row. A `pending` write is the status alone.
 
-        **Guard: held to the hours fetched.** The status is written only while the run still starts and lasts as it did when its hours were fetched, so a run retimed meanwhile stays `pending` for the cron. A failed try writes `pending` only while the run is still owed its conditions, so it never undoes another try that settled it. Only the status is held to them: the copy is written while the run is still there, the Gave up removal lands anyway, and the hourly pass clears that copy before it asks again.
+        **Guard: held to the hours fetched.** The status is written only while the run still starts and lasts as it did when its hours were fetched, so a run retimed meanwhile stays `pending` for the cron. A failed try writes `pending` only while the run is still owed its conditions, so it never undoes another try that settled it. The copy is held to the same hours, so it never replaces the one a later try wrote for the run\'s new time. The Gave up removal lands anyway.
       '''
     }
     opt 'some hours had not settled, the provider failed, or the runner\'s day of calls was spent' {

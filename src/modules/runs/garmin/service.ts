@@ -47,10 +47,10 @@ export interface GarminDeps {
   */
   config: GarminConfig | undefined;
   report: ReportException;
-  fetchImpl?: typeof fetch;
+  fetchImpl: typeof fetch;
 }
 
-function apiOf(config: GarminConfig, fetchImpl: typeof fetch | undefined) {
+function apiOf(config: GarminConfig, fetchImpl: typeof fetch) {
   return createGarminApi(config.apiKey, config.origin, fetchImpl);
 }
 

@@ -21,11 +21,12 @@ struct TouchRecord {
 
   let file: URL
 
-  /// What became of the touch made since the file was `start` bytes long.
-  func fate(since start: UInt64) -> Fate {
+  /// What became of the touch made after `began`, when the file was `start`
+  /// bytes long.
+  func fate(since start: UInt64, _ began: Date) -> Fate {
     var fate = Fate.unread
     _ = becomesTrue(within: .look) {
-      fate = Self.fate(in: text(from: start))
+      fate = Self.fate(in: text(from: start), since: began)
       return fate != .unread
     }
     return fate
@@ -46,11 +47,14 @@ struct TouchRecord {
 
   /// Each touch has a touchscreen of its own, which comes and goes with it. Its
   /// lines are all there once it has gone. Being set up twice and having events
-  /// refused prove a loss only together.
-  static func fate(in text: String) -> Fate {
-    let messages = text.split(separator: "\n").compactMap { line in
-      try? JSONDecoder().decode(Line.self, from: Data(line.utf8)).eventMessage
-    }
+  /// refused prove a loss only together. A line can reach the file late, so one
+  /// from before `began` is of an earlier touch. The clock reads a line's time
+  /// down to its thousandth, so one of the same thousandth is this touch's.
+  static func fate(in text: String, since began: Date) -> Fate {
+    let messages = text.split(separator: "\n")
+      .compactMap { try? JSONDecoder().decode(Line.self, from: Data($0.utf8)) }
+      .filter { line in clock.date(from: line.timestamp).map { $0 >= began - 0.001 } ?? false }
+      .map(\.eventMessage)
     let come = messages.compactMap { $0.firstMatch(of: /^digitizer attached \(sender (\w+)\)/)?.1 }
     let gone = messages.compactMap { $0.firstMatch(of: /^digitizer detached \(sender (\w+)\)/)?.1 }
     guard !come.isEmpty, come.allSatisfy(gone.contains) else { return .unread }
@@ -59,7 +63,16 @@ struct TouchRecord {
     return isTwice && refused > 0 ? .lost(refused: refused) : .arrived
   }
 
+  /// How the simulator's log writes a time.
+  static let clock = {
+    let clock = DateFormatter()
+    clock.locale = Locale(identifier: "en_US_POSIX")
+    clock.dateFormat = "yyyy-MM-dd HH:mm:ss.SSSSSSZ"
+    return clock
+  }()
+
   private struct Line: Decodable {
+    let timestamp: String
     let eventMessage: String
   }
 }
@@ -92,8 +105,9 @@ func failureOfTouch(
   var lost: [Int] = []
   repeat {
     let start = record.length
+    let began = Date.now
     make()
-    switch record.fate(since: start) {
+    switch record.fate(since: start, began) {
     case .arrived:
       return nil
     case .unread:
@@ -125,8 +139,10 @@ extension XCUIApplication {
   ) {
     guard TouchRecord.current != nil else { return make() }
     let before = view ?? (try? ScreenElement(snapshot()))
+    let isTyping = before?.hasKeyboard ?? false
     touch(
-      what(), isAsBefore: { before != nil && (try? settled()) == before }, file: file, line: line, make
+      what(), isAsBefore: { before != nil && (try? settled(withKeyboard: isTyping)) == before },
+      file: file, line: line, make
     )
   }
 }

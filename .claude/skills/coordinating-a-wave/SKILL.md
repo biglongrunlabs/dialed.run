@@ -60,7 +60,7 @@ Don't dispatch a feature lane until the Swift Stop and commit gates run on `ios/
 
 Dependabot and CodeQL alerts open on main with no PR behind them (design 317, `docs/dependencies.md` §Alerts). Every alert-derived item is a private draft in the Project until its alert is fixed, and the owner approves every dismissal (owner, 2026-11-30).
 
-1. Run `npm run alerts -- draft`. It prints each open alert in both repos with why it is still open, and drafts the untriaged ones, one draft per package held by the same pins. Its output names open alerts: keep it out of briefs' public parts, issues, PRs and commits.
+1. Run `npm run alerts -- draft`. It prints each open alert in the repos it reads with why it is still open, and drafts the untriaged ones, one draft per package held by the same pins. Its output names open alerts: keep it out of briefs' public parts, issues, PRs and commits.
 2. Write a disposition into each new draft, and into each draft marked `past-window`:
    - **runtime dependency or code under `src/`**: a lane on the D-204 route (`.claude/rules/publishing.md`, "Security fixes"), its design doc in the private home;
    - **dev dependency, tooling, test or archive**: one hygiene lane for the wave, or the lane that already owns the file. An override past a pin is a `package.json` edit, so it needs the `owner-approved` label;
@@ -135,7 +135,7 @@ Work can also go to the cloud, on top of the lanes on this Mac (owner, 2026-12-2
   1. Check that `gh pr view N --json mergeStateStatus` is CLEAN, and that no "Mutation is red on main" issue is open. `mutation.yml` opens that issue when main's run goes red or does not finish, and closes it when main is green again (#876). Main's full run is nightly (04:17 UTC), so read the issue each morning: a red one can come from any merge of the day before. After its fix merges, start a run by hand (`gh workflow run mutation.yml`) rather than wait for the night. While it is open, a lane that is red only because of main's survivor gives up its place, as below. Before an iOS merge, look for "The largest text is red on main" too: `ios.yml`'s night opens and closes it (design 528). No PR runs that size, so it holds back no lane, but its fix is the next iOS work.
   2. Run `gh pr merge N --merge`.
   3. In the primary checkout, run `git merge --ff-only origin/main`. Use `update-ref` only where main isn't checked out.
-  4. For an iOS lane, run `ios/scripts/lane-down` in its worktree first: it stops the Worker and deletes the simulator. Run `git worktree remove .claude/worktrees/wN-<slug>` and `git branch -D <branch>`. GitHub auto-deletes the remote branch; if not, use `gh api -X DELETE`, never `git push --delete`, which takes the gate lock.
+  4. For an iOS lane, run `ios/scripts/lane-down` in its worktree first: it stops the Worker and deletes the simulator. Run `git worktree remove .claude/worktrees/wN-<slug>` and `git branch -D <branch>`. GitHub auto-deletes the remote branch; if not, use `gh api -X DELETE`, never `git push --delete`, which takes the gate lock. A worktree that stays for a parked lane is cleared the same day: `npm run worktrees:clear -- --yes --node-modules <worktree>` (`docs/workflow.md` §Worktrees), or its build output fills the disk.
   5. Check the PR's `Closes #N` issues closed (the Project's workflow sets them Done). Close by hand, with a comment, any it finished without naming.
   6. Tell any session waiting on that merge.
 

@@ -2,7 +2,7 @@
  * Writes the iOS design contract from `design/` (DES-05, #1945; design 382):
  * `ios/DesignContract/contract.json`, and from it the Swift in
  * `DialedDesignCore`'s `Generated/` and the app's colour and
- * icon assets. Run through `ios/scripts/design-gen`:
+ * icon assets and its own icon. Run through `ios/scripts/design-gen`:
  *
  *   design-gen                        writes them
  *   design-gen --check                exits 1 and names each value, and each
@@ -12,14 +12,17 @@
  * What they hold is decided in `ios-contract.ts` and `ios-swift.ts`; only
  * the reading and the writing are here and in `ios-contract-files.ts`.
  */
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
+import { appIcon } from "./ios-app-icon";
 import { contractDifferences, provisionalReport } from "./ios-contract";
 import {
+  APP_ICON,
   CONTRACT,
   COLOR_ASSETS,
   contractText,
+  FAVICON,
   GENERATED,
   generatedDifferences,
   ICON_ASSETS,
@@ -38,6 +41,7 @@ if (process.argv.includes("--report-provisional")) {
     [GENERATED, swiftFiles(contract)],
     [COLOR_ASSETS, colorAssets(contract)],
     [ICON_ASSETS, iconAssets(contract)],
+    [APP_ICON, appIcon(contract, readFileSync(FAVICON, "utf8"))],
   ] as const;
   if (process.argv.includes("--check")) {
     const differences = contractDifferences(readJson(CONTRACT), contract).map(
@@ -56,6 +60,6 @@ if (process.argv.includes("--report-provisional")) {
         mkdirSync(path.dirname(file), { recursive: true });
         writeFileSync(file, text);
       }
-    console.log(`wrote ${CONTRACT}, ${GENERATED}, ${COLOR_ASSETS} and ${ICON_ASSETS}`);
+    console.log(`wrote ${CONTRACT}, ${GENERATED}, ${COLOR_ASSETS}, ${ICON_ASSETS} and ${APP_ICON}`);
   }
 }

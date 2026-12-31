@@ -22,7 +22,7 @@ public struct PostTile: Equatable, Identifiable, Sendable {
   /// Said in place of the weather, on a run indoors that has none.
   public let indoor: CopyKey?
   public let isCredited: Bool
-  public let isOwn: Bool
+  public let action: RunAction
 
   init(_ post: Post, in units: Units, at now: Date) {
     id = post.id
@@ -41,7 +41,7 @@ public struct PostTile: Equatable, Identifiable, Sendable {
     conditions = post.conditions?.forms(in: units.temperature)
     indoor = post.conditions == nil && post.isIndoor ? .feed(.indoor) : nil
     isCredited = post.conditions?.isProviders == true
-    isOwn = post.isOwn
+    action = RunAction(isOwn: post.isOwn)
   }
 
   /// The whole card, as one stop.

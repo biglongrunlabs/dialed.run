@@ -11,6 +11,12 @@ import { createCanvas, loadImage } from "canvas";
 import { afterAll, afterEach, beforeEach, vi } from "vitest";
 import { z } from "zod";
 
+import { refuseNetwork } from "./platform/refuse-network";
+
+// No test reaches the network (#2438), as in the `worker` project: one that
+// asks for any address fails with its name. A test that means to stubs it.
+refuseNetwork();
+
 /**
  * A real 2D context for happy-dom's canvas.
  *

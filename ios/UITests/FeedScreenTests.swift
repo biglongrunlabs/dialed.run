@@ -220,14 +220,13 @@ final class FeedScreenTests: XCTestCase {
 
   /// A press and hold offers what the run's own page does (iOS-1 item 7g).
   @MainActor
-  func testHoldingAnothersPostOffersToReportIt() {
+  func testHoldingAPostOffersWhatItsRunsPageDoes() {
     let page = openFeed("feedFull")
     closeTheReport(of: "@dana_k", on: page)
     press("Show more", on: page)
     let own = page.piece("@stub")
     scroll(page, to: own)
-    own.press(forDuration: 1)
-    XCTAssertFalse(page.button("Report this entry, opens the web").exists, "on their own run")
+    openAndClose("Change or delete this entry", of: "@stub", on: page)
   }
 
   @MainActor
