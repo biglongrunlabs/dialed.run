@@ -97,7 +97,6 @@ function shownRunsAndKits(entryIds: string[]) {
   return coreDb()
     .select({
       entryId: outfitEntries.id,
-      // fallow-ignore-next-line code-duplication -- fallow 3.34 matches drizzle's select/from/join/where grammar across tables; shownRunsAndKits reads each shown band run's start and its pieces' names for the A2/A3 desk rails
       startedAt: runs.startedAt,
       itemId: wardrobeItems.id,
       name: wardrobeItems.name,

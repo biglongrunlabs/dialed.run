@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import { confirmTokenHash } from "../../src/lib/confirm-token";
 import {
@@ -31,6 +31,27 @@ describe("a read token's text", () => {
     }
     expect(minted.map(({ token }) => token).join("")).toMatch(/[-_]/u);
     expect(apiTokenHash).toBe(confirmTokenHash);
+  });
+
+  it("is one known text for one known body", async () => {
+    // Worked out apart from the code: base64url of the body, then of its
+    // HMAC-SHA-256 under SECRET, by Node's own `toString("base64url")`.
+    const body = new Uint8Array(32).fill(0xff);
+    body[0] = 0xfb;
+    const random = vi
+      .spyOn(crypto, "getRandomValues")
+      .mockImplementation((array) => {
+        if (array instanceof Uint8Array) array.set(body);
+        return array;
+      });
+    try {
+      const { token } = await mintApiToken(SECRET);
+      expect(token).toBe(
+        "drn_-_________________________________________8Ylj1pbZkno_7RlURYQYdC3_6jyEwPrfB_LdJyvgrB_I",
+      );
+    } finally {
+      random.mockRestore();
+    }
   });
 
   it("is new each time", () => {
