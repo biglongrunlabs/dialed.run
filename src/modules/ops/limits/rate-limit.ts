@@ -8,12 +8,12 @@
  * A send is counted per address whatever the address is: see
  * `rate_limits` for why an unknown address is counted too.
  */
-import { and, eq, inArray, lt, sql } from "drizzle-orm";
+import { and, eq, inArray, lt, or, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import type { drizzle } from "drizzle-orm/d1";
 
 import { rateLimits } from "../../../db/schema-core";
-import { SIGN_IN_TRIES, SIGN_IN_WINDOW_S } from "../../../lib/contracts/access";
+import { SIGN_IN_TRIES, signInWindowS } from "../../../lib/contracts/access";
 import { API_TOKENS_MADE_PER_DAY } from "../../../lib/contracts/api-tokens";
 import { EMAIL_SENDS_PER_HOUR } from "../../../lib/contracts/email";
 import {
@@ -29,6 +29,7 @@ import { PHOTO_UPLOADS_PER_DAY } from "../../../lib/photo-constraints";
 import { visitorAddress } from "../../../lib/visitor-address";
 import { deleteInBatches } from "../../../lib/sql/batched-delete";
 import { rowWhere } from "../../../lib/sql/row-where";
+import { inboxKey } from "./inbox-key";
 import {
   windowedCountSet,
   windowedCountUntil,
@@ -73,14 +74,19 @@ function keyOf(kind: RateLimitKind, subject: string): string {
  * Forget an address's counters (ACC-9): a deleted account's address is
  * not kept, even as the subject of an hour's count. Every kind counted by
  * address, in one statement, for the purge's batch; each kind is a
- * primary-key probe.
+ * primary-key probe. A takedown's receipts are counted by the address's
+ * inbox (`inboxKey`), so that count goes under that key too.
  */
 export function forgetSendLimits(db: Db, address: string) {
   const addressKinds = inArray(rateLimits.kind, [
     ...RATE_LIMIT_KINDS_BY_SUBJECT.address,
   ]);
   const ofAddress = eq(rateLimits.subject, sendSubject(address));
-  return db.delete(rateLimits).where(and(addressKinds, ofAddress));
+  const ofInbox = and(
+    eq(rateLimits.kind, "takedown-to"),
+    eq(rateLimits.subject, inboxKey(address)),
+  );
+  return db.delete(rateLimits).where(or(and(addressKinds, ofAddress), ofInbox));
 }
 
 /**
@@ -129,7 +135,7 @@ export function rateLimitSweepRules(now: number): readonly SQL[] {
     sql`${rateLimits.kind} = ${kind} and ${rateLimits.windowStartedAt} < ${cutoff}`;
   return [
     lt(rateLimits.windowStartedAt, now - SEND_WINDOW_S - RATE_LIMIT_KEPT_S),
-    ofKindBefore("sign-in", now - SIGN_IN_WINDOW_S - SHORT_KEPT_S),
+    ofKindBefore("sign-in", now - signInWindowS() - SHORT_KEPT_S),
     ofKindBefore("verify", now - SEND_WINDOW_S - SHORT_KEPT_S),
   ];
 }
@@ -482,6 +488,7 @@ export function sendClaimOf(rows: CountRows): SendClaim {
 /**
 Count one send, and say whether it may go.
 */
+// fallow-ignore-next-line code-duplication -- claimEmailSend and claimRateLimit are two callers of claimOf, the shared part; one counts sends against fixed limits, the other takes its limits
 export async function claimEmailSend<K extends SendLimitKind>(
   db: Db,
   kind: K,
@@ -515,7 +522,7 @@ export async function claimRunnerChange(
 
 /**
  * Count one email sign-in for the typed address, and say whether it may
- * be tried: `SIGN_IN_TRIES` in `SIGN_IN_WINDOW_S`, the address lowercased
+ * be tried: `SIGN_IN_TRIES` in `signInWindowS()`, the address lowercased
  * as Better Auth looks it up.
  */
 export async function claimSignInTry(
@@ -528,7 +535,7 @@ export async function claimSignInTry(
     "sign-in",
     sendSubject(address),
     SIGN_IN_TRIES,
-    SIGN_IN_WINDOW_S,
+    signInWindowS(),
     now,
   );
 }
@@ -588,6 +595,12 @@ export const GOOGLE_STARTS_PER_HOUR = 500;
  */
 export const NEW_SHARED_ROWS_PER_RUNNER_PER_DAY = 50;
 
+/**
+ * How many times an hour one version reports one set of missing settings
+ * (#2441): anyone may ask for `/api/health`, and each ask would send one.
+ */
+export const HEALTH_MISSING_REPORTS_PER_HOUR = 1;
+
 const DAY_S = 24 * 60 * 60;
 
 /**
@@ -596,10 +609,11 @@ const DAY_S = 24 * 60 * 60;
  * id), `/takedown`'s receipts per address (lowercased, as the request
  * is), a runner's "delete scheduled" emails (their id), Au5's
  * confirmed asks and confirm links per address (lowercased), the
- * Google sign-ins started across everyone (`GLOBAL_SUBJECT`), the
+ * Google sign-ins started across everyone (`globalSubject()`), the
  * shared brand and product rows a runner's saves make (their id), a
  * runner's handle claims (their id), the read tokens a runner makes
- * (their id), and the busy-hour alerts an operator is owed (their id).
+ * (their id), the busy-hour alerts an operator is owed (their id), and
+ * the reports of a version's missing settings (the version and the names).
  */
 const LIMIT_OF = {
   "resend-visitor": {
@@ -623,6 +637,10 @@ const LIMIT_OF = {
   "api-token-runner": { limit: API_TOKENS_MADE_PER_DAY, windowS: DAY_S },
   "takedown-valve": {
     limit: TAKEDOWN_VALVE_ALERTS_PER_HOUR,
+    windowS: SEND_WINDOW_S,
+  },
+  "health-missing": {
+    limit: HEALTH_MISSING_REPORTS_PER_HOUR,
     windowS: SEND_WINDOW_S,
   },
 } as const satisfies Partial<

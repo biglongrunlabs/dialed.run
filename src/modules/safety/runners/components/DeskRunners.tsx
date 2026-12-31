@@ -1,11 +1,11 @@
 import { counted } from "../../../../lib/counted";
 import { Link, useNavigate, useRouter } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import type { JSX } from "react";
 import { z } from "zod";
 
 import { DELETION_GRACE_S } from "../../../../lib/contracts/garments";
-import { monthDayLabel, proseDayLabel } from "../../../../lib/dates";
+import { monthDayLabel, proseDayLabel, utc } from "../../../../lib/dates";
 import { keysOf } from "../../../../lib/narrow";
 import { textUpTo } from "../../../../lib/sized";
 import {
@@ -22,6 +22,8 @@ import {
   useFormSubmit,
   DeskForm,
   PickOne,
+  Dot,
+  Dotted,
 } from "../../../../ui";
 import {
   CLOSURE_HAIRLINES,
@@ -46,12 +48,9 @@ import { NotRenamedBand } from "./NotRenamedBand";
 import { useFocusWhen } from "../../components/use-focus-when";
 
 /**
- * Desk · Runners, "D8" (round 27 #22). A search and four filters over a
- * table of every account; a row click selects, and the selected runner's
- * right column holds the flag when one is open (D-161, R47·124), Rename
- * (#16), then Close account (D3's ban panel, moved here from the entry
- * view). **There is no separate runner page.** R47·124: nothing on D8
- * says "intimate".
+ * Desk · Runners, "D8" (round 27 #22): a search and four filters over every
+ * account, with the selected runner's panels beside it. There is no separate
+ * runner page. Nothing on D8 says "intimate" (R47·124).
  */
 
 type Rename = (input: {
@@ -160,9 +159,6 @@ export function metaLine(
   return `${String(matched)} match${among}`;
 }
 
-/**
-Round 28 #8: text links, the current one ink, semibold and underlined.
-*/
 const FILTER_CLASS =
   "target inline-flex items-center gap-1 px-2 text-body text-quiet";
 const CURRENT_FILTER_CLASS =
@@ -247,9 +243,6 @@ const STATE_TONE_CLASS: Readonly<Record<RunnerState, string>> = {
   CLOSED: "text-ink",
 };
 
-/**
-One state, in its tone.
-*/
 function StateTag({ state }: Readonly<{ state: RunnerState }>): JSX.Element {
   return (
     <Bracketed
@@ -262,19 +255,16 @@ function StateTag({ state }: Readonly<{ state: RunnerState }>): JSX.Element {
 }
 
 /**
- * A runner's state, and a hi-viz FLAGGED beside it while a flag is open,
- * each kept whole on its line (168.3: MONO.sm brackets). A closed account
- * that is leaving shows PENDING DELETE after CLOSED: its purge still runs.
+ * A runner's state, and a hi-viz FLAGGED beside it while a flag is open
+ * (168.3: MONO.sm brackets), each kept whole on its line from `wide`. A
+ * closed account that is leaving shows PENDING DELETE after CLOSED: its
+ * purge still runs.
  */
 function StateTags({ runner }: Readonly<{ runner: DeskRunner }>): JSX.Element {
   return (
-    // 8 apart (R60·327). A second tag wraps under the first, at the start,
-    // each tag whole from `wide`; below `wide` a long tag still wraps
-    // inside the cell (R58·276), so one [PENDING DELETE] does not set the
-    // column's width and cut every handle (Design 335, #838). From desk
-    // the usual pair is one line; with the tracks fixed (#1137 DESK-01),
-    // [CLOSED] [PENDING DELETE] (182px) is the one that wraps rather than
-    // leave the table.
+    // Tags wrap whole from `wide`; below it a long tag wraps inside the
+    // cell. The column's width is fixed (`COLUMNS`), so an unwrapped
+    // [PENDING DELETE] would run out of its cell on a phone.
     <span className="flex flex-wrap gap-x-2">
       <StateTag state={runner.state} />
       {runner.state === "CLOSED" && runner.deletion !== undefined ? (
@@ -289,19 +279,14 @@ function StateTags({ runner }: Readonly<{ runner: DeskRunner }>): JSX.Element {
   );
 }
 
-/**
-How the table names a runner: their handle, or a dash when they have none.
-*/
 function handleOf(runner: DeskRunner): string {
   return runner.username === undefined ? "—" : `@${runner.username}`;
 }
 
 /**
- * Round 54 · 168.3: every cell one line. Handles and emails truncate, with
- * the whole value in a title and in the pane; numbers right-align. Below
- * `wide` (not drawn; a guess) the email sits under the handle, and Joined
- * and Runs are left to the pane, so the columns the filters are about
- * stay on screen.
+ * A cut value is whole in its title and the pane (168.3). Below `wide` (not
+ * drawn; a guess) the email sits under the handle, and Joined and Runs go to
+ * the pane, so the filters' columns stay on screen.
  */
 const CELL = "px-3 py-3 align-baseline";
 const NUMBER_CELL = `${CELL} text-right`;
@@ -322,14 +307,11 @@ const CUT = "grid grid-cols-[minmax(0,1fr)]";
 const LEAD_CELL = `${CELL} border-l-3 border-transparent`;
 
 /**
- * The columns, each a fixed share of the table (R54·168d, #1137 DESK-01):
- * with `table-fixed` the heads set the tracks, so a filter never moves a
- * column and a long state tag never takes the handle's width. On a phone
- * only Handle, Reports and State show; State takes what is left. Each share
- * holds its head and its widest usual value whole at desk (a date, REPORTS,
- * and State's [ACTIVE] [FLAGGED]: 131px of the 142 State keeps beside the
- * pane at 1280). Handles and emails truncate, with the whole value in the
- * pane.
+ * The columns, each a fixed share of the table (#1137 DESK-01): with
+ * `table-fixed` the heads set the tracks, so a filter never moves a column
+ * and a long state tag never takes the handle's width. Each share holds its
+ * head and its widest usual value whole at desk, except handles and emails,
+ * which truncate.
  */
 const COLUMNS: readonly { heading: string; className: string }[] = [
   { heading: "Handle", className: `${CELL} w-1/2 wide:w-1/5` },
@@ -356,12 +338,11 @@ function RunnerRow({
 }>): JSX.Element {
   const nameRef = useFocusWhen(focusName);
   const handle = handleOf(runner);
+  const emailId = useId();
   return (
     <tr
       aria-selected={selected}
       onClick={onSelect}
-      // Round 27 #22: the picked row takes the panel's fill and a hi-viz
-      // bar at its left edge.
       className="group cursor-pointer border-b border-hairline aria-selected:bg-panel"
     >
       <td className={`${LEAD_CELL} group-aria-selected:border-hi-viz`}>
@@ -370,6 +351,10 @@ function RunnerRow({
             ref={nameRef}
             type="button"
             title={handle}
+            // Two runners with no handle are both "—" (#1585).
+            aria-describedby={
+              runner.username === undefined ? emailId : undefined
+            }
             // Its 44 inside the cell's 12 + 12, not stacked on them, so a
             // one-line row is the board's height (#1137 DESK-01, as Codes).
             className="target -my-3 block w-full truncate py-3 text-left font-semibold"
@@ -387,7 +372,9 @@ function RunnerRow({
       </td>
       <td title={runner.email} className={`${CELL} ${WIDE_CELL}`}>
         <span className={CUT}>
-          <span className="truncate">{runner.email}</span>
+          <span id={emailId} className="truncate">
+            {runner.email}
+          </span>
         </span>
       </td>
       <td className={`${CELL} ${WIDE_CELL} whitespace-nowrap`}>
@@ -411,12 +398,6 @@ function RunnerRow({
   );
 }
 
-/**
- * Where the first row would be when nothing matches: round 28 #8's words
- * for a search, and "Nobody in {Filter}." for a filter alone (owner,
- * 2026-11-12). A search under a filter names the filter, and offers the
- * same search over every runner in place of the hint (round 71 #412).
- */
 function NoRunners({
   filter,
 }: Readonly<{ filter: RunnersFilter }>): JSX.Element {
@@ -434,11 +415,6 @@ function NoRunners({
   );
 }
 
-/**
- * A search that found nobody (round 71 #412). Under All, round 28 #8's
- * sentence and its hint; under a filter, the sentence names it, and
- * "Search all runners" keeps the query and sets All.
- */
 function NoMatch({
   query,
   filter,
@@ -467,9 +443,6 @@ function NoMatch({
   );
 }
 
-/**
-What a panel acting on the selected runner is handed.
-*/
 interface PanelProps<TAction> {
   runner: DeskRunner;
   act: TAction;
@@ -521,7 +494,7 @@ function RenamePanel({
         error={form.fieldErrors.nameReason}
       />
       <p className="text-small text-quiet">
-        The handle becomes @runner_ and four digits, and the old one is never
+        The handle becomes @runner_ and six digits, and the old one is never
         given to anyone else. They pick a new one on their next visit.
       </p>
       <RenameSaid outcome={said} />
@@ -568,15 +541,13 @@ function CloseAccountPanel({
         hint="Their notice quotes this back to them."
         autoComplete="off"
       />
-      {/* C8 (D-145): the notice names the rule, or none for suspected
-          CSAM, which stays silent. */}
+      {/* C8 (D-145): the notice names the rule picked here; an age closure
+          and suspected CSAM name none. */}
       <PickOne<ClosureRule>
         name="rule"
         label={CLOSE_LABELS.rule}
         options={closureRules}
         optionLabels={closureRuleLabels}
-        // Round 39 #76, round 64 #373: the terms' rules, a hairline,
-        // Under 18, a hairline, then CSAM.
         hairlinesBefore={CLOSURE_HAIRLINES}
         schema={closureRuleSchema}
         value={rule}
@@ -588,7 +559,7 @@ function CloseAccountPanel({
           still there if the submit fails. Desk days are UTC. */}
       {rule === "under_18" ? (
         <p className="m-0 text-small">
-          {`Closing for age also deletes the account on ${proseDayLabel(now + DELETION_GRACE_S)}. No link is sent.`}
+          {`Closing for age also deletes the account on ${proseDayLabel(now + DELETION_GRACE_S, utc())}. No link is sent.`}
         </p>
       ) : undefined}
     </DeskForm>
@@ -643,12 +614,10 @@ function FlaggedPanel({
           Flagged
         </Mono>
       </h2>
-      <p className="text-body">{`A takedown of an image they posted was upheld on ${monthDayLabel(flaggedAt)}. Nothing has happened to the account. Keep it, or ban it below.`}</p>
+      <p className="text-body">{`A takedown of an image they posted was upheld on ${monthDayLabel(flaggedAt, utc())}. Nothing has happened to the account. Keep it, or ban it below.`}</p>
       <button
         type="button"
         {...inFlight(control.pending)}
-        // R47·124: Keep account is an outline pill, beside Close account's
-        // chalk below.
         className={`target ${QUIET_PILL}`}
         onClick={() => {
           void control.run();
@@ -682,7 +651,13 @@ function RunnerHead({ runner }: Readonly<{ runner: DeskRunner }>): JSX.Element {
       </span>
       <StateTags runner={runner} />
       <Mono step="xs" className="text-muted">
-        {`${counted(runner.runs, "run", "runs")} · ${counted(runner.reports, "report", "reports")} on name · `}
+        <Dotted
+          parts={[
+            counted(runner.runs, "run", "runs"),
+            `${counted(runner.reports, "report", "reports")} on name`,
+          ]}
+        />
+        <Dot />
         <span className="whitespace-nowrap">{`joined ${joinedLabel(runner.joinedAt)}`}</span>
       </Mono>
     </div>
@@ -690,8 +665,8 @@ function RunnerHead({ runner }: Readonly<{ runner: DeskRunner }>): JSX.Element {
 }
 
 /**
- * The selected runner's right column: Rename, any open flag, then Close
- * account, or Reopen once closed.
+ * The selected runner's right column: any open flag while the account is
+ * open, then Rename, then Close account, or Reopen once closed.
  */
 function RunnerPanels({
   runner,
@@ -732,7 +707,6 @@ function RunnerPanels({
   return (
     <>
       <RunnerHead runner={runner} />
-      {/* R47·124: at the top of the column. */}
       {isClosed || runner.flaggedAt === undefined ? undefined : (
         <FlaggedPanel
           key={`flag-${runner.userId}`}
@@ -765,7 +739,8 @@ function RunnerPanels({
           now={now}
           reopen={acts.unban}
           sendLink={acts.sendLink}
-          onDone={onDecided}
+          onDone={onDone}
+          onReopened={onDecided}
         />
       )}
     </>
@@ -861,7 +836,6 @@ export function DeskRunners({
         </Bracketed>
       </span>
       <Search filter={filter} counts={counts} />
-      {/* 168.3: the table and its pane (DeskDetail). */}
       <DeskDetail
         onUnpick={() => {
           setSelectedId(undefined);

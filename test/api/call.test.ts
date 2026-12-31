@@ -10,6 +10,7 @@ import {
   GARMENT_BRAND_MAX,
   GARMENT_NAME_MAX,
 } from "../../src/lib/contracts/garments";
+import { CALL_VERDICT_THRESHOLD } from "../../src/lib/contracts/profile";
 import { apiDeps, serveApi } from "../../src/modules/api";
 import { callOf } from "../../src/modules/api/call";
 import { CALL_DAYS, callAskSchema } from "../../src/modules/call/ask";
@@ -35,7 +36,6 @@ function countTab(): Extract<CallTabView, { state: "count" }> {
       pieces: [],
       whyNot: [],
     },
-    facts: { whyNots: [] },
     coverage,
     hasVerdicts: true,
   };
@@ -48,16 +48,13 @@ function callTab(): Extract<CallTabView, { state: "call" }> {
       header: {
         kind: "call",
         title: line("15 runs in band"),
+        noForecast: line("over 15 runs"),
         body: line("borrowed"),
         verb: "Wear this",
       },
       pieces: [{ pieceId, name: "Tee", line: line("dialed twice") }],
       paragraph: "It is dark.",
-      whyNot: [pieceId],
-    },
-    facts: {
-      noForecast: line("over 15 runs"),
-      whyNots: [{ pieceId, question: "Why not the vest?", answer: "Warm." }],
+      whyNot: [{ pieceId, question: "Why not the vest?", answer: "Warm." }],
     },
     coverage,
     day: "tomorrow",
@@ -66,6 +63,7 @@ function callTab(): Extract<CallTabView, { state: "call" }> {
     isUtc: true,
     effort: "easy",
     unit: "c",
+    hasPlace: true,
     reading: { feels: line("Feels 2°"), air: line("Air 5°") },
     runners: { runners: 9, dialed: 7, windowDays: 3 },
   };
@@ -90,6 +88,7 @@ describe("the Call on the wire", () => {
         state: "count",
         title: "Soon",
         remaining: 12,
+        threshold: CALL_VERDICT_THRESHOLD,
         noun: "verdicts",
         hasVerdicts: true,
         coverage,
@@ -165,7 +164,8 @@ describe("GET /v1/call", () => {
       body: {
         data: {
           state: "count",
-          remaining: 15,
+          remaining: CALL_VERDICT_THRESHOLD,
+          threshold: CALL_VERDICT_THRESHOLD,
           hasVerdicts: false,
           coverage: [],
         },

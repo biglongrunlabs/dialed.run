@@ -157,11 +157,13 @@ describe("tapListFor", () => {
 describe("tapListSelectionSchema", () => {
   it("needs at least one key", () => {
     expect(
-      tapListSelectionSchema.safeParse({ keys: [], idempotencyKey: newUlid() })
-        .success,
+      tapListSelectionSchema().safeParse({
+        keys: [],
+        idempotencyKey: newUlid(),
+      }).success,
     ).toBe(false);
     expect(
-      tapListSelectionSchema.safeParse({
+      tapListSelectionSchema().safeParse({
         keys: ["tee"],
         idempotencyKey: newUlid(),
       }).success,
@@ -171,11 +173,11 @@ describe("tapListSelectionSchema", () => {
   it("needs the press's idempotency key, and a ULID for it (#1407)", () => {
     // A tab open across the deploy sends none and is refused here; a
     // reload mints one (design 325, as designs 322 and 324).
-    expect(tapListSelectionSchema.safeParse({ keys: ["tee"] }).success).toBe(
+    expect(tapListSelectionSchema().safeParse({ keys: ["tee"] }).success).toBe(
       false,
     );
     expect(
-      tapListSelectionSchema.safeParse({
+      tapListSelectionSchema().safeParse({
         keys: ["tee"],
         idempotencyKey: "retry-1",
       }).success,
@@ -183,7 +185,7 @@ describe("tapListSelectionSchema", () => {
   });
 
   it("takes no band, because a key means the same thing in every band", () => {
-    const parsed = tapListSelectionSchema.parse({
+    const parsed = tapListSelectionSchema().parse({
       keys: ["tee"],
       idempotencyKey: newUlid(),
     });
@@ -203,7 +205,7 @@ describe("tapListSelectionSchema", () => {
     const everything = tapList().map((row) => row.key);
 
     expect(
-      tapListSelectionSchema.safeParse({
+      tapListSelectionSchema().safeParse({
         keys: [...everything, "tee", "tee"],
         idempotencyKey: newUlid(),
       }).success,
@@ -214,7 +216,7 @@ describe("tapListSelectionSchema", () => {
     // O3's zero-tap "Next" lands here, and the forms contract forbids the
     // grey disabled button that would otherwise have said this silently.
     // So the sentence has to name the way out.
-    const failed = tapListSelectionSchema.safeParse({ keys: [] });
+    const failed = tapListSelectionSchema().safeParse({ keys: [] });
 
     expect(failed.success).toBe(false);
     expect(failed.error?.issues[0]?.message).toBe(

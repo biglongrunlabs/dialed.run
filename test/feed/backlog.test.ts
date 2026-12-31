@@ -59,6 +59,13 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+async function retire(itemId: string): Promise<void> {
+  await coreDb()
+    .update(wardrobeItems)
+    .set({ retired: true })
+    .where(eq(wardrobeItems.id, itemId));
+}
+
 /**
 A run with an observation at the same place and hour.
 */
@@ -174,6 +181,20 @@ describe("how many are waiting", () => {
     expect(await unjudgedRunCount(userId)).toBe(2);
   });
 
+  it("counts every run that waits, past the fifty the table shows (#2293)", async () => {
+    const userId = await makeUser();
+    const other = await makeUser();
+    await makeRun({ userId: other, ...PLACE, startedAt: NOW - DAY });
+    for (let run = 0; run < 53; run += 1) {
+      await makeRun({ userId, ...PLACE, startedAt: NOW - DAY - run });
+    }
+
+    expect(await unjudgedRunCount(userId)).toBe(53);
+    // The table still shows its first fifty.
+    const table = await verdictBacklog(userId);
+    expect(table.rows).toHaveLength(50);
+  });
+
   it("stops counting a run the moment it has a verdict", async () => {
     // The same rule the table follows, so the link cannot promise a row
     // the table will not show.
@@ -223,36 +244,100 @@ describe("what the outfit cell is offered", () => {
     expect(only?.suggestion?.wornAt).toBe(NOW - 10 * DAY);
   });
 
-  it("keeps a deleted garment's id but drops its chip", async () => {
-    // A garment the runner has since deleted leaves its id on the entry
-    // with no row to name it. The chip is dropped rather than drawn
-    // empty; the id stays, so "Use" still attaches what was actually
-    // worn. Both halves matter, and neither is visible from the other.
+  it("names the zone the suggested kit's run was observed in, not the row's own (#1609)", async () => {
+    const userId = await makeUser();
+    const halfZip = await makeItem({ userId, name: "Janji half-zip" });
+    const wornAt = NOW - 10 * DAY;
+    await makeObservation({
+      ...PLACE,
+      startedAt: wornAt,
+      tempC: 5,
+      feelsLikeC: 3,
+      timeZone: "America/Chicago",
+    });
+    const wornRun = await makeRun({ userId, ...PLACE, startedAt: wornAt });
+    await makeEntry({
+      userId,
+      runId: wornRun,
+      verdict: 0,
+      itemIds: [halfZip],
+      createdAt: wornAt,
+    });
+    await makeObservation({
+      ...PLACE,
+      startedAt: NOW - DAY,
+      tempC: 5,
+      feelsLikeC: 3,
+      timeZone: "Asia/Tokyo",
+    });
+    await makeRun({ userId, ...PLACE, startedAt: NOW - DAY });
+
+    const { rows } = await verdictBacklog(userId);
+    expect(rows[0]?.suggestion?.timeZone).toBe("America/Chicago");
+  });
+
+  it("leaves a retired or deleted piece out of a suggestion: a new kit may not hold one (#2242)", async () => {
     const userId = await makeUser();
     const kept = await makeItem({ userId, name: "Janji half-zip" });
     const gone = await makeItem({ userId, name: "Deleted tee" });
+    const old = await makeItem({ userId, name: "Retired tee" });
     const priorRun = await runAt(userId, NOW - 10 * DAY, 4);
     await makeEntry({
       userId,
       runId: priorRun,
       verdict: 0,
-      itemIds: [kept, gone],
+      itemIds: [kept, gone, old],
       createdAt: NOW - 10 * DAY,
     });
     await coreDb().delete(wardrobeItems).where(eq(wardrobeItems.id, gone));
+    await retire(old);
 
+    const runId = await runAt(userId, NOW - DAY, 3);
+    const { rows } = await verdictBacklog(userId);
+    const suggestion = rows[0]?.suggestion;
+    expect(suggestion?.itemIds).toStrictEqual([kept]);
+    expect(suggestion?.itemNames).toStrictEqual(["Janji half-zip"]);
+
+    // What Use sends is a kit the save takes.
+    await expect(
+      saveBacklogRow({
+        userId,
+        runId,
+        itemIds: suggestion?.itemIds ?? [],
+        verdict: 0,
+        idempotencyKey: newUlid(),
+      }),
+    ).resolves.toMatchObject({ revision: 0 });
+  });
+
+  it("offers nothing when every piece of the nearest kit is retired (#2242)", async () => {
+    const userId = await makeUser();
+    const old = await makeItem({ userId, name: "Retired tee" });
+    const priorRun = await runAt(userId, NOW - 10 * DAY, 4);
+    await makeEntry({
+      userId,
+      runId: priorRun,
+      verdict: 0,
+      itemIds: [old],
+      createdAt: NOW - 10 * DAY,
+    });
+    await retire(old);
     await runAt(userId, NOW - DAY, 3);
     const { rows } = await verdictBacklog(userId);
+    expect(rows[0]?.suggestion).toBeUndefined();
+  });
 
-    expect(rows[0]?.suggestion?.itemNames).toStrictEqual(["Janji half-zip"]);
-    // As a set: the read has no ORDER BY and `outfit_entry_items` has no
-    // position column, so the order the ids come back in is SQLite's
-    // business. What matters is that the deleted one is still there.
-    expect(
-      [...(rows[0]?.suggestion?.itemIds ?? [])].toSorted((a, b) =>
-        a.localeCompare(b),
-      ),
-    ).toStrictEqual([kept, gone].toSorted((a, b) => a.localeCompare(b)));
+  it("keeps a retired piece, and a deleted one's id, on the kit a run already has", async () => {
+    const userId = await makeUser();
+    const old = await makeItem({ userId, name: "Retired tee" });
+    const gone = await makeItem({ userId, name: "Deleted tee" });
+    const runId = await runAt(userId, NOW - DAY, 3);
+    await makeEntry({ userId, runId, itemIds: [old, gone] });
+    await coreDb().delete(wardrobeItems).where(eq(wardrobeItems.id, gone));
+    await retire(old);
+    const { rows } = await verdictBacklog(userId);
+    expect(new Set(rows[0]?.kit?.itemIds)).toStrictEqual(new Set([old, gone]));
+    expect(rows[0]?.kit?.itemNames).toStrictEqual(["Retired tee"]);
   });
 
   it("offers nothing when the only prior entry had an empty kit", async () => {

@@ -22,11 +22,11 @@ describe("the verdict scale", () => {
   it("covers exactly the range the schema accepts, in cold-to-warm order", () => {
     expect(verdictScale.map((entry) => entry.value)).toEqual([-2, -1, 0, 1, 2]);
     for (const entry of verdictScale) {
-      expect(verdictSchema.safeParse(entry.value).success).toBe(true);
+      expect(verdictSchema().safeParse(entry.value).success).toBe(true);
     }
-    expect(verdictSchema.safeParse(3).success).toBe(false);
-    expect(verdictSchema.safeParse(-3).success).toBe(false);
-    expect(verdictSchema.safeParse(0.5).success).toBe(false);
+    expect(verdictSchema().safeParse(3).success).toBe(false);
+    expect(verdictSchema().safeParse(-3).success).toBe(false);
+    expect(verdictSchema().safeParse(0.5).success).toBe(false);
   });
 
   it("keeps 0 as dialed — the product's fixed point", () => {
@@ -61,11 +61,11 @@ describe("photo constraints", () => {
   });
 
   it("offers the same list to an <input accept>", () => {
-    expect(photoAcceptAttribute.split(",")).toEqual([...allowedPhotoTypes]);
+    expect(photoAcceptAttribute().split(",")).toEqual([...allowedPhotoTypes]);
   });
 
   it("states the limits the server enforces", () => {
-    expect(maxPhotoBytes).toBe(10 * 1024 * 1024);
+    expect(maxPhotoBytes()).toBe(10 * 1024 * 1024);
     expect(maxPhotosPerEntry).toBe(4);
   });
 });

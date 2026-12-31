@@ -52,6 +52,13 @@ function conditionsOf(
 }
 
 /**
+The weather could not be read: the answer fails, rather than say the run has none.
+*/
+function failsWithTheRead(error: unknown): never {
+  throw error;
+}
+
+/**
 `GET /v1/runs/{runId}`: the runner's run, and where its conditions stand.
 */
 export async function oneRun({
@@ -60,7 +67,12 @@ export async function oneRun({
 }: InSession & { readonly params: { readonly runId: string } }): Promise<
   WireRun | undefined
 > {
-  const run = await getRunSummary(coreDb(), session.userId, params.runId);
+  const run = await getRunSummary(
+    coreDb(),
+    session.userId,
+    params.runId,
+    failsWithTheRead,
+  );
   if (run === undefined) return undefined;
   const { clockZone, verdict } = run;
   return {

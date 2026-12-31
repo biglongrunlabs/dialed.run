@@ -1,6 +1,7 @@
-views {
+views '3. A runner\'s core flows' {
   dynamic view followingStory {
     title 'The Following feed is read'
+    order 4
 
     include
       runner with {
@@ -46,7 +47,7 @@ views {
         Fanout on read: there is no feed table. At most a page and one more is read for each author, and one row more than the page overall, to know whether there is a next one.
       '''
     }
-    // source: src/modules/feed/following/feed.ts hydrateEntries, garmentNamesByIds; src/modules/feed/conditions/garment-names.ts garmentNamesByIds, garmentsByIds, readInChunks; src/modules/safety/rules/visibility.ts publicPhotoStatus, heldPhotoStatus
+    // source: src/modules/feed/following/feed.ts hydrateEntries, garmentNamesByIds; src/modules/feed/conditions/garment-names.ts garmentNamesByIds, garmentsByIds, readInChunks; src/modules/safety/rules/visibility.ts publicPhoto, photoItsAuthorSees
     cf.app.feed.following -> cf.coreDb 'reads the page\'s runs, authors, kit items, photos, tags, Useful counts and the reader\'s own marks in one batch, then the garments\' names' {
       notes '''
         The garments\' names are a second read after the batch, in chunks. A garment no longer found shows as [removed item].
@@ -54,7 +55,7 @@ views {
         A photo that has not passed screening is shown to its author only, except one a copyright takedown holds: its author was told it was removed, so it is shown to nobody.
       '''
     }
-    // source: src/modules/weather/run-conditions.ts conditionsForRuns, manualReadingsForRuns; src/modules/feed/conditions/conditions.ts observationsForRuns (an alias of conditionsForRuns); src/modules/feed/following/feed.ts hydrateEntries, conditionsOrNone
+    // source: src/modules/weather/run-conditions.ts conditionsForRuns, manualReadingsForRuns; src/modules/feed/conditions/conditions.ts conditionsOrNone; src/modules/feed/following/feed.ts hydrateEntries
     cf.app.feed.following -> cf.app.weather 'reads each run\'s conditions' {
       notes '''
         **Degrade, don\'t fail.** If the weather read fails, the cards are shown without their conditions, as a run with no observation already is, and the error goes to Sentry with the reader.
@@ -85,6 +86,7 @@ views {
 
   dynamic view feedPhotoStory {
     title 'A feed card\'s photo is fetched'
+    order 5
 
     include
       runner with {
@@ -101,7 +103,7 @@ views {
         **Guard: it is a read.** The answer may be kept in the browser\'s own cache for an hour, never a shared one.
       '''
     }
-    // source: src/modules/feed/entries/photos.ts isPhotoVisible; src/modules/safety/rules/visibility.ts publiclyVisibleEntry, publicPhotoStatus, heldPhotoStatus
+    // source: src/modules/feed/entries/photos.ts isPhotoVisible; src/modules/safety/rules/visibility.ts publiclyVisibleEntry, publicPhoto, photoItsAuthorSees
     cf.app.feed.entries.photo -> cf.coreDb 'checks this viewer may see the photo' {
       notes '''
         **Guard: a signed-in viewer, and a photo visible to them.** Signed out is refused before the read. Otherwise the kit passes safety\'s visibility rule as this viewer sees it and the photo passed screening, or the photo is the viewer\'s own and no copyright takedown holds it.
@@ -127,6 +129,7 @@ views {
 
   dynamic view consensusStory {
     title 'What other runners wore in these conditions'
+    order 6
 
     include
       runner with {
@@ -216,6 +219,7 @@ views {
 
   dynamic view conditionsCityStory {
     title 'A runner saves a city on Conditions'
+    order 7
 
     include
       runner with {
@@ -284,9 +288,12 @@ views {
       navigateTo conditionsCityRecovery
     }
   }
+}
 
+views '3. A runner\'s core flows / When a step is lost' {
   dynamic view conditionsCityRecovery {
     title 'When a saved place\'s time zone is not filled'
+    order 3
 
     include
       cf.coreDb with {

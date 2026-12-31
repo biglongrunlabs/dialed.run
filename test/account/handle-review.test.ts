@@ -152,6 +152,79 @@ describe("Keep", () => {
   });
 });
 
+/**
+A flagged runner reported since the page that shows the row was read.
+*/
+async function reportedSince() {
+  const { userId, queueId } = await flaggedRunner();
+  const now = nowSeconds();
+  await db.insert(reports).values({
+    id: newUlid(),
+    reporterId: newUlid(),
+    subjectType: "profile",
+    subjectId: userId,
+    reason: "spam",
+    createdAt: now - 10,
+  });
+  const shown = { ...(await shownRowOf(queueId)), readAt: now - 50 };
+  return { userId, queueId, shown, now };
+}
+
+async function waiting(queueId: string) {
+  const [row] = await db
+    .select({
+      status: reviewQueue.status,
+      source: reviewQueue.source,
+      openedAt: reviewQueue.openedAt,
+    })
+    .from(reviewQueue)
+    .where(eq(reviewQueue.id, queueId));
+  return row;
+}
+
+describe("a report on the runner filed after the page was read", () => {
+  it("waits for a person once a Keep has answered the flag", async () => {
+    const { userId, queueId, shown, now } = await reportedSince();
+
+    expect(
+      await reviewFlaggedHandle(db, REVIEWER, {
+        queueId,
+        shown,
+        action: "keep",
+      }),
+    ).toStrictEqual({ outcome: "resolved" });
+
+    expect(await profileOf(userId)).toMatchObject({ screen: "clear" });
+    expect(await waiting(queueId)).toStrictEqual({
+      status: "pending",
+      source: "reports",
+      openedAt: now - 10,
+    });
+  });
+
+  it("waits for a person once a Rename has answered the flag", async () => {
+    const { userId, queueId, shown, now } = await reportedSince();
+
+    expect(
+      await reviewFlaggedHandle(db, REVIEWER, {
+        queueId,
+        shown,
+        handle: "quadzilla_69",
+        action: "rename",
+        nameReason: "Advertising",
+      }),
+    ).toStrictEqual({ outcome: "resolved" });
+
+    const profile = await profileOf(userId);
+    expect(profile?.username).toMatch(/^runner_/u);
+    expect(await waiting(queueId)).toStrictEqual({
+      status: "pending",
+      source: "reports",
+      openedAt: now - 10,
+    });
+  });
+});
+
 describe("Keep racing another decision on the row (SA-L11)", () => {
   it("clears nothing once the row was settled between its read and its batch", async () => {
     const { userId, queueId } = await flaggedRunner();

@@ -12,16 +12,12 @@ export interface RenderedEmail {
 }
 
 /**
- * One email, as the two bodies every message carries: HTML for the
- * clients that show it, and plain text for the ones that do not (and for
- * the spam filters that score a message without one).
+ * One email, as the two bodies every message carries: HTML, and plain text
+ * for clients that show no HTML and spam filters that mark its absence. The
+ * text is derived from the HTML, so the two cannot say different things.
  *
- * `renderToStaticMarkup` rather than `@react-email/render`, which was
- * measured first: it renders fine in workerd, but it imports Prettier's
- * standalone build at module scope for an optional `pretty` flag, and
- * that is most of a megabyte in the Worker for a feature nothing here
- * uses. The text is derived from the same HTML, so the two bodies cannot
- * say different things.
+ * Not `@react-email/render`: it imports Prettier's standalone build at
+ * module scope, most of a megabyte in the Worker.
  */
 export function renderEmail(
   template: EmailTemplate,

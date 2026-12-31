@@ -10,17 +10,23 @@ import type { SQL } from "drizzle-orm";
 
 import { gaveUpClear, gaveUpUpsert } from "../ops/gave-up";
 import { gaveUp, idempotencyKeys, imports, runs } from "../../db/schema-core";
-import { primaryCoreDb } from "../../env";
+import { primaryCoreDb, type PrimaryCoreDb } from "../../env";
 import { pinPrimary } from "../../lib/sql/d1-session";
-import type { ManualSky } from "../../lib/contracts";
-import { ulidSchema, type Ulid } from "../../lib/ids";
-import { isWeatherBudgetSpent, runnerWeatherBudget } from "./budget";
+import type { ManualSky, WeatherObservation } from "../../lib/contracts";
+import { ulidSchema, ulidSeconds, type Ulid } from "../../lib/ids";
+import { runnerWeatherBudget } from "./budget";
 import type { SpendWeatherCall } from "./budget";
 import { weatherProvider } from "./provider";
 import {
   clearWeatherHalves,
   weatherHalfStatements,
 } from "./run-conditions-copy";
+import {
+  sampleFailure,
+  type SampleFailure,
+  type SampleFailureCode,
+} from "./sample-failure";
+import { settlesAt } from "./settles";
 import {
   runHourKeys,
   lastSampledHourBucket,
@@ -40,27 +46,6 @@ const HOUR_SECONDS = 60 * 60;
 const FAIL_AFTER_SECONDS = 5 * HOUR_SECONDS;
 
 /**
- * How long after an hour ends its weather is final enough to cache (D-156).
- *
- * The cache is shared — every runner in the cell that hour reads the same
- * row — and it is never refreshed, so whatever the first fetch got is that
- * hour's weather for good, and the training signal the Call will learn
- * from. Visual Crossing answers for the current or just-finished hour with
- * a value that can still be partly forecast, blended in until its station
- * observations arrive. Two hours is the margin the owner accepted for
- * those to settle; a run saved sooner attaches the hours already settled
- * and the hourly retry cron fills the rest.
- */
-const SETTLE_MARGIN_SECONDS = 2 * HOUR_SECONDS;
-
-/**
- * When an hour's weather may be fetched: the hour's end, plus the margin.
- */
-function settlesAt(hourBucket: number): number {
-  return (hourBucket + 1) * HOUR_SECONDS + SETTLE_MARGIN_SECONDS;
-}
-
-/**
  * Why a run's conditions gave up, for its Gave up row. The cron keeps no
  * error — a provider failure is logged and the run left `pending` — so
  * what it can say is how long it tried; the logs have the rest.
@@ -70,10 +55,9 @@ const WEATHER_GAVE_UP_REASON =
 
 /**
  * The same, for a run the cron fails on its first pass already past the
- * window: an operator's Retry (which puts it back to `pending`), or a run
- * logged by hand so long after it ran that its window had already closed.
- * Either way it had one
- * try, and saying "five hours of hourly tries" again would be untrue.
+ * window: a Retry, the runner's or an operator's, puts it back to
+ * `pending`. It had one try, and saying "five hours of hourly tries" again
+ * would be untrue.
  */
 const WEATHER_LATE_TRY_REASON =
   "No weather came back for this run on its latest try, made after its five-hour window had closed.";
@@ -85,17 +69,24 @@ const WEATHER_LATE_TRY_REASON =
  * The cron fails a run on its first pass at or past five hours, so a run
  * that was pending all along is failed before its window is six hours
  * old, having had about five hourly goes. One failed later than that was not pending
- * all along — it came back after a give-up, or entered late — and had the
+ * all along — it came back after a give-up — and had the
  * one go this pass made. A run already listed adds that to its tries
  * (`gaveUpUpsert`), so a retried run counts one more, not five.
  */
 function giveUpFact(age: number): { reason: string; tries: number } {
-  return age < FAIL_AFTER_SECONDS + HOUR_SECONDS
-    ? {
+  return isLateTry(age)
+    ? { reason: WEATHER_LATE_TRY_REASON, tries: 1 }
+    : {
         reason: WEATHER_GAVE_UP_REASON,
         tries: FAIL_AFTER_SECONDS / HOUR_SECONDS,
-      }
-    : { reason: WEATHER_LATE_TRY_REASON, tries: 1 };
+      };
+}
+
+/**
+Whether a run failed at this age had one try, not the window's five.
+*/
+function isLateTry(age: number): boolean {
+  return age >= FAIL_AFTER_SECONDS + HOUR_SECONDS;
 }
 
 /**
@@ -203,12 +194,19 @@ type AttachOutcome =
   | "skipped-not-found";
 
 /**
+An attempt's outcome, and what failed when that left it `pending`.
+*/
+type Attempt =
+  | { readonly outcome: Exclude<AttachOutcome, "pending"> }
+  | { readonly outcome: "pending"; readonly failure: SampleFailureCode };
+
+/**
  * Core idempotent unit. Returns what happened rather than throwing on a
  * degraded path — only genuinely unexpected errors (e.g. a DB failure)
  * propagate; a weather-provider outage never does (law 5).
  */
 // fallow-ignore-next-line code-duplication -- the same one-line run read with different failure handling: one warns and skips, the other throws
-async function resolveAndAttach(runId: Ulid): Promise<AttachOutcome> {
+async function resolveAndAttach(runId: Ulid): Promise<Attempt> {
   // The cache read decides whether to fetch and what the run links to, so
   // it reads the primary (D-123, design 143); outside a request it is
   // the primary anyway.
@@ -220,17 +218,17 @@ async function resolveAndAttach(runId: Ulid): Promise<AttachOutcome> {
     .limit(1);
   if (!run) {
     console.warn("[weather] attach: run not found", { runId });
-    return "skipped-not-found";
+    return { outcome: "skipped-not-found" };
   }
   if (isResolved(run.weatherStatus)) {
-    return "skipped-resolved";
+    return { outcome: "skipped-resolved" };
   }
   if (run.indoor || run.lat === null || run.lng === null) {
     console.warn("[weather] attach: no-op (indoor or no location)", {
       runId,
       indoor: run.indoor,
     });
-    return "skipped-no-location";
+    return { outcome: "skipped-no-location" };
   }
 
   // The run's own band, if its runner set one, is its conditions — the
@@ -239,7 +237,7 @@ async function resolveAndAttach(runId: Ulid): Promise<AttachOutcome> {
   // the band landed) settles as `manual` rather than fetching over it.
   if ((await findManualBand(runId)) !== undefined) {
     await setStatus(runId, "manual");
-    return "manual";
+    return { outcome: "manual" };
   }
 
   // Only the hours that have settled (D-156). They are a prefix of the
@@ -249,66 +247,103 @@ async function resolveAndAttach(runId: Ulid): Promise<AttachOutcome> {
   const keys = runHourKeys(run.lat, run.lng, run.startedAt, run.durationS);
   const now = nowSeconds();
   const settled = keys.filter((key) => settlesAt(key.hourBucket) <= now);
-  let outcome: AttachOutcome =
-    settled.length === keys.length ? "attached" : "awaiting-hours";
-  try {
-    // Sample every hour the run spans, not just its start.
-    //
-    // A 9-11am run resolved only at 09:00 is remembered as a 4 degree run
-    // even if it finished at 12. The verdict covers the whole run, so the
-    // model would learn that 4 degrees means overdressed — which poisons
-    // the signal the call epic is built on rather than merely displaying a
-    // stale number. People also judge an outfit by the extremes, not the
-    // mean, which is why entry_tags already has cold_first_mile and
-    // overheated_late.
-    //
-    // No schema change: observations are already cached per rounded
-    // hour, so "the conditions across a run" is derivable at read time
-    // from started_at + duration_s. What was missing was resolving the
-    // later hours at all. The run still links to its starting hour, so
-    // every existing reader is unaffected.
-    await sampleRunHours(
-      settled,
-      { lat: run.lat, lng: run.lng, startedAt: run.startedAt },
-      runnerWeatherBudget(run.userId),
+  let attempt: Attempt = {
+    outcome: settled.length === keys.length ? "attached" : "awaiting-hours",
+  };
+  // Sample every hour the run spans, not just its start.
+  //
+  // A 9-11am run resolved only at 09:00 is remembered as a 4 degree run
+  // even if it finished at 12. The verdict covers the whole run, so the
+  // model would learn that 4 degrees means overdressed — which poisons
+  // the signal the call epic is built on rather than merely displaying a
+  // stale number. People also judge an outfit by the extremes, not the
+  // mean, which is why entry_tags already has cold_first_mile and
+  // overheated_late.
+  //
+  // No schema change: observations are already cached per rounded
+  // hour, so "the conditions across a run" is derivable at read time
+  // from started_at + duration_s. What was missing was resolving the
+  // later hours at all. The run still links to its starting hour, so
+  // every existing reader is unaffected.
+  const failure = await sampleRunHours(
+    settled,
+    { lat: run.lat, lng: run.lng, startedAt: run.startedAt },
+    runnerWeatherBudget(run.userId),
+  );
+  if (failure !== undefined) {
+    // No run id, place or message (#1889): what failed and how long it ran.
+    console.warn(
+      "[weather] attach: no weather fetched, marking pending",
+      failure,
     );
-  } catch (error) {
-    console.warn("[weather] attach: provider call failed, marking pending", {
-      runId,
-      error: error instanceof Error ? error.message : String(error),
-    });
-    outcome = isWeatherBudgetSpent(error) ? "budget-spent" : "pending";
+    attempt =
+      failure.code === "budget-spent"
+        ? { outcome: "budget-spent" }
+        : { outcome: "pending", failure: failure.code };
   }
-  await setStatus(runId, outcome === "attached" ? "attached" : "pending", run);
-  return outcome;
+  await setStatus(
+    runId,
+    attempt.outcome === "attached" ? "attached" : "pending",
+    run,
+  );
+  return attempt;
 }
 
 /**
- * Fetch each hour not cached yet. Each fetch is counted against the run's
- * runner's day's budget first (SA-M13), whether the runner or the hourly
- * retry asks; a spent budget throws, and the run stays `pending` as it
+ * Fetch each hour not cached yet, up to the first that fails, and hand
+ * back that failure. Each fetch is counted against the run's runner's
+ * day's budget first (SA-M13), whether the runner or the hourly retry
+ * asks; a spent budget is a failure too, and the run stays `pending` as it
  * does when the provider is down.
  */
 async function sampleRunHours(
   keys: readonly CacheKey[],
   run: Readonly<{ lat: number; lng: number; startedAt: number }>,
   spend: SpendWeatherCall,
-): Promise<void> {
+): Promise<SampleFailure | undefined> {
   const provider = weatherProvider();
   for (const [index, hourKey] of keys.entries()) {
+    const at = new Date((run.startedAt + index * HOUR_SECONDS) * 1000);
+    const failure = await sampleHour(hourKey, async () => {
+      const receipt = await spend();
+      return () => provider.observation(receipt, run.lat, run.lng, at);
+    });
+    if (failure !== undefined) return failure;
+  }
+  return undefined;
+}
+
+/**
+ * One hour into the cache, or why not. `pay` counts the request and hands
+ * back the call it paid for. The time a failure took is its own step's, so
+ * a provider's deadline is not blurred by our own reads around it.
+ */
+async function sampleHour(
+  hourKey: CacheKey,
+  pay: () => Promise<() => Promise<WeatherObservation>>,
+): Promise<SampleFailure | undefined> {
+  let isAsking = false;
+  let began = Date.now();
+  try {
     // An hour already cached — by this run's earlier attempt, or by
     // someone else's run at the same place — needs no upstream call.
-    if ((await findObservationRow(hourKey)) !== undefined) continue;
-    const at = new Date((run.startedAt + index * HOUR_SECONDS) * 1000);
-    const observation = await provider.observation(
-      await spend(),
-      run.lat,
-      run.lng,
-      at,
-    );
+    if ((await findObservationRow(hourKey)) !== undefined) return undefined;
+    const ask = await pay();
+    isAsking = true;
+    began = Date.now();
+    const observation = await ask();
+    isAsking = false;
+    began = Date.now();
     // No hour names the run (C1): the row is a shared cache cell, found
     // by place and hour, and a run id on it would outlive the run.
     await upsertRealObservation(hourKey, observation);
+    return undefined;
+  } catch (error) {
+    return sampleFailure(
+      error,
+      isAsking ? "unexpected" : "storage",
+      Date.now() - began,
+    );
   }
 }
 
@@ -318,7 +353,8 @@ async function sampleRunHours(
  * `weather_pending` on provider failure — never throws (law 5).
  */
 export async function attachObservation(runId: Ulid): Promise<AttachOutcome> {
-  return resolveAndAttach(runId);
+  const { outcome } = await resolveAndAttach(runId);
+  return outcome;
 }
 
 /**
@@ -373,24 +409,30 @@ export async function recordManualObservation(
 /**
  * When a pending run's five hours of tries start: when it entered the
  * system (`imports.created_at` for a file import, the Health run's own key
- * row for one the app sent, else `started_at`), or
- * when its last sampled hour settles (D-156), whichever is later.
+ * row for one the app sent, the save of one logged by hand, else
+ * `started_at`), or when its last sampled hour settles (D-156), whichever is later.
  *
  * Counting from entry alone would give up on a long run before its last
  * hour could be asked for: a three-hour run's last hour settles five
  * hours after it started, which was the whole window. So the tries that
  * count are the ones made once every hour is fetchable, and a give-up
  * still means five hourly tries at a complete run. A run that entered
- * late (a file uploaded days after, a workout a phone synced the next day)
- * is already settled, and its window opens on arrival.
+ * late (a file uploaded days after, a workout a phone synced the next day,
+ * a run typed in at the weekend) is already settled, and its window opens
+ * on arrival (#2376).
  */
 function windowOpensAt(run: {
+  id: string;
+  source: (typeof runs.$inferSelect)["source"];
   startedAt: number;
   durationS: number;
   importCreatedAt: number | null;
   sentAt: number | null;
 }): number {
-  const entered = run.importCreatedAt ?? run.sentAt ?? run.startedAt;
+  // A run logged by hand has no row that says when, but its id does: the
+  // save mints it. A Health run's id is its phone's, so it is not read.
+  const saved = run.source === "manual" ? ulidSeconds(run.id) : undefined;
+  const entered = run.importCreatedAt ?? run.sentAt ?? saved ?? run.startedAt;
   return Math.max(
     entered,
     settlesAt(lastSampledHourBucket(run.startedAt, run.durationS)),
@@ -409,17 +451,37 @@ interface RetryCronResult {
  */
 type Report = (error: unknown, context: Record<string, string>) => void;
 
-interface AttachedEach {
+/**
+ * What a pass's attempts came to. A run skipped (gone, settled since the
+ * read, or with no place) is selected and not attempted.
+ */
+interface PassTally {
+  readonly attempted: number;
   readonly attached: number;
+  /**
+  The runs whose attach threw: each is its own Sentry event.
+  */
+  readonly errored: number;
+  /**
+  Every settled hour is in, and one has not settled yet: nothing failed.
+  */
+  readonly awaitingHours: number;
   /**
   The runs only their runner's spent budget held back.
   */
   readonly budgetHeld: ReadonlySet<string>;
+  /**
+  The runs no attempt found settled or gone, the ones that threw included.
+  */
+  readonly unsettled: readonly string[];
+  /**
+  How many attempts each failure left pending, by its code.
+  */
+  readonly failures: Readonly<Record<string, number>>;
 }
 
 /**
- * One attach for each candidate: how many settled, and which only a
- * spent budget held back.
+ * One attach for each candidate, tallied.
  *
  * **The `try` is inside the loop on purpose and must stay there** (#892).
  * A provider failure never reaches it: the attach absorbs that and leaves
@@ -432,98 +494,66 @@ interface AttachedEach {
 async function attachEach(
   runIds: readonly string[],
   report: Report,
-): Promise<AttachedEach> {
-  let attached = 0;
-  const budgetHeld = new Set<string>();
+): Promise<PassTally> {
+  const attempts = new Map<string, Attempt>();
   for (const runId of runIds) {
     try {
-      const outcome = await resolveAndAttach(ulidSchema.parse(runId));
-      if (outcome === "attached" || outcome === "manual") {
-        attached += 1;
-      } else if (outcome === "budget-spent") {
-        budgetHeld.add(runId);
-      }
+      attempts.set(runId, await resolveAndAttach(ulidSchema.parse(runId)));
     } catch (error) {
       report(error, { surface: "weather-retry", runId });
     }
   }
-  return { attached, budgetHeld };
+  const withOutcome = (...outcomes: readonly AttachOutcome[]) =>
+    runIds.filter((runId) => {
+      const attempt = attempts.get(runId);
+      return attempt !== undefined && outcomes.includes(attempt.outcome);
+    });
+  const skipped = withOutcome(
+    "skipped-no-location",
+    "skipped-resolved",
+    "skipped-not-found",
+  );
+  const done = new Set(
+    withOutcome("attached", "manual", "skipped-resolved", "skipped-not-found"),
+  );
+  const failures: Record<string, number> = {};
+  for (const attempt of attempts.values()) {
+    if (attempt.outcome !== "pending") continue;
+    failures[attempt.failure] = (failures[attempt.failure] ?? 0) + 1;
+  }
+  return {
+    attempted: runIds.length - skipped.length,
+    attached: withOutcome("attached", "manual").length,
+    errored: runIds.length - attempts.size,
+    awaitingHours: withOutcome("awaiting-hours").length,
+    budgetHeld: new Set(withOutcome("budget-spent")),
+    unsettled: runIds.filter((runId) => !done.has(runId)),
+    failures,
+  };
 }
 
 /**
- * The hourly retry cron body (docs/tasks/103-weather.md requirement 4/5).
- * `weather_status` has no `processing` state, so there is no literal
- * claim-then-work UPDATE here; overlap safety instead comes from
- * `resolveAndAttach`'s idempotency plus the cache's UNIQUE key (worst case
- * on a genuinely overlapping run is a duplicate provider call, never a
- * duplicate row or a lost update: the closing status write is held to the
- * times its hours were fetched for, `stillAt`, design 278, and a failure's
- * to the run still being owed, `stillOwed`) — documented
- * deviation from law 2's literal shape, flagged in the design doc.
- *
- * The packet's "5 attempts" cap is approximated with a 5-hour window
- * instead of a persisted per-run counter — no schema change needed, at the
- * cost of exact-5 counting (docs/designs/103-weather.md open questions;
- * reviewer may veto for a `runs.weather_attempts` column). See
- * `windowOpensAt` for when the five hours start.
+A pending run past its window, and how long that has been open.
+*/
+type Exhausted = Readonly<{ id: string; age: number }>;
+
+/**
+ * Fail the runs whose window has closed, and list them on the Desk's Gave
+ * up. Hands back the ones it failed.
  */
-export async function retryPendingWeather(
-  report: Report,
-): Promise<RetryCronResult> {
-  const db = primaryCoreDb();
-  // Each runner's pending runs are numbered oldest first, and the pass
-  // reads by that number before the start, so every runner with a run
-  // waiting has one tried before any runner has a second.
-  const placeInRunnersQueue = sql`row_number() over (partition by ${runs.userId} order by ${runs.startedAt}, ${runs.id})`;
-  // fallow-ignore-next-line code-duplication -- fallow 3.34 matches drizzle's select/from/join/where grammar across tables; retryPendingWeather reads the runs still waiting for weather with when their import arrived
-  const candidates = await db
-    .select({
-      // fallow-ignore-next-line code-duplication -- fallow 3.34 matches drizzle's select/from/join/where grammar across tables; retryPendingWeather reads the runs still waiting for weather with when their import arrived
-      id: runs.id,
-      startedAt: runs.startedAt,
-      durationS: runs.durationS,
-      importCreatedAt: imports.createdAt,
-      sentAt: idempotencyKeys.createdAt,
-    })
-    .from(runs)
-    // Only the import that made the run (#1199): a duplicate upload points
-    // at the run it matched as well, and joined it would make the run two
-    // rows of the pass, tried twice and dated by the later upload.
-    .leftJoin(
-      imports,
-      and(eq(imports.runId, runs.id), eq(imports.status, "done")),
-    )
-    // The key a Health run was sent under is the run's own id (design 379),
-    // so at most one row, and none for a run made any other way.
-    .leftJoin(
-      idempotencyKeys,
-      and(
-        eq(idempotencyKeys.userId, runs.userId),
-        eq(idempotencyKeys.kind, "run"),
-        eq(idempotencyKeys.idempotencyKey, runs.id),
-      ),
-    )
-    .where(eq(runs.weatherStatus, "pending"))
-    .orderBy(placeInRunnersQueue, asc(runs.startedAt), asc(runs.id))
-    .limit(RETRY_BATCH_SIZE);
-
-  // The copy's repair (law 8c): a run owed weather again keeps no half
-  // until it settles, and settling it below writes a fresh one.
-  const runIds = candidates.map((candidate) => candidate.id);
-  await clearWeatherHalves(db, runIds);
-  const { attached, budgetHeld } = await attachEach(runIds, report);
-
-  const now = nowSeconds();
-  const toFail = candidates
-    .map((c) => ({ id: c.id, age: now - windowOpensAt(c) }))
-    .filter((c) => c.age >= FAIL_AFTER_SECONDS);
+async function giveUpOn(
+  db: PrimaryCoreDb,
+  toFail: readonly Exhausted[],
+  budgetHeld: ReadonlySet<string>,
+  now: number,
+): Promise<readonly Exhausted[]> {
   // Equivalent mutant: skipping this return changes nothing an assertion
   // can see — an empty `inArray` matches nothing, so the batch below fails
-  // nothing, lists nothing and returns the same zero. What it saves is the
-  // batch, on a cron that fires every hour.
+  // nothing, lists nothing and returns the same empty list. What it
+  // saves is the batch, on a cron that fires every hour.
   // Stryker disable next-line ConditionalExpression,EqualityOperator,BlockStatement
   if (toFail.length === 0) {
-    return { claimed: candidates.length, attached, failed: 0 };
+    return [];
   }
 
   // Failed and on the Desk's Gave up together (R-119), and only what is
@@ -571,11 +601,109 @@ export async function retryPendingWeather(
     // when every listed run did fail there is nothing to take back
     db.delete(gaveUp).where(listedButNotFailed),
   ]);
-  const failedIds = failed.map((row) => row.id);
-  if (failedIds.length > 0) {
-    console.warn("[weather] retry cron: exhausted, marking failed", {
-      runIds: failedIds,
-    });
-  }
-  return { claimed: candidates.length, attached, failed: failedIds.length };
+  const failedIds = new Set(failed.map((row) => row.id));
+  return toFail.filter((c) => failedIds.has(c.id));
+}
+
+/**
+ * One line for each firing (#1889), so that "the cron ran" and "the cron
+ * recovered a run" are two facts in the log: a firing that found nothing
+ * says so with zeros. Counts and codes alone, never a run or a place, and
+ * one line however many runs were waiting.
+ *
+ * `selected` at `limit` means more may be waiting than this firing took.
+ * `stillPending` is what this pass left waiting, by its own attempts: a
+ * run its runner settles or moves after its attempt is not looked at again.
+ */
+function logPass(
+  selected: number,
+  { budgetHeld, unsettled, ...counts }: PassTally,
+  failed: readonly Exhausted[],
+): void {
+  const failedIds = new Set(failed.map(({ id }) => id));
+  console.log("[weather] retry cron: pass done", {
+    limit: RETRY_BATCH_SIZE,
+    selected,
+    ...counts,
+    budgetDenied: budgetHeld.size,
+    stillPending: unsettled.filter((id) => !failedIds.has(id)).length,
+    markedFailed: failed.length,
+    // Of those, the ones that had a single try: a Retry (`giveUpFact`).
+    failedOnOneTry: failed.filter(({ age }) => isLateTry(age)).length,
+  });
+}
+
+/**
+ * The hourly retry cron body (docs/tasks/103-weather.md requirement 4/5).
+ * `weather_status` has no `processing` state, so there is no literal
+ * claim-then-work UPDATE here; overlap safety instead comes from
+ * `resolveAndAttach`'s idempotency plus the cache's UNIQUE key (worst case
+ * on a genuinely overlapping run is a duplicate provider call, never a
+ * duplicate row or a lost update: the closing status write is held to the
+ * times its hours were fetched for, `stillAt`, design 278, and a failure's
+ * to the run still being owed, `stillOwed`) — documented
+ * deviation from law 2's literal shape, flagged in the design doc.
+ *
+ * The packet's "5 attempts" cap is approximated with a 5-hour window
+ * instead of a persisted per-run counter — no schema change needed, at the
+ * cost of exact-5 counting (docs/designs/103-weather.md open questions;
+ * reviewer may veto for a `runs.weather_attempts` column). See
+ * `windowOpensAt` for when the five hours start.
+ */
+export async function retryPendingWeather(
+  report: Report,
+): Promise<RetryCronResult> {
+  const db = primaryCoreDb();
+  // Each runner's pending runs are numbered oldest first, and the pass
+  // reads by that number before the start, so every runner with a run
+  // waiting has one tried before any runner has a second.
+  const placeInRunnersQueue = sql`row_number() over (partition by ${runs.userId} order by ${runs.startedAt}, ${runs.id})`;
+  const candidates = await db
+    .select({
+      id: runs.id,
+      source: runs.source,
+      startedAt: runs.startedAt,
+      durationS: runs.durationS,
+      importCreatedAt: imports.createdAt,
+      sentAt: idempotencyKeys.createdAt,
+    })
+    .from(runs)
+    // Only the import that made the run (#1199): a duplicate upload points
+    // at the run it matched as well, and joined it would make the run two
+    // rows of the pass, tried twice and dated by the later upload.
+    .leftJoin(
+      imports,
+      and(eq(imports.runId, runs.id), eq(imports.status, "done")),
+    )
+    // The key a Health run was sent under is the run's own id (design 379),
+    // so at most one row, and none for a run made any other way.
+    .leftJoin(
+      idempotencyKeys,
+      and(
+        eq(idempotencyKeys.userId, runs.userId),
+        eq(idempotencyKeys.kind, "run"),
+        eq(idempotencyKeys.idempotencyKey, runs.id),
+      ),
+    )
+    .where(eq(runs.weatherStatus, "pending"))
+    .orderBy(placeInRunnersQueue, asc(runs.startedAt), asc(runs.id))
+    .limit(RETRY_BATCH_SIZE);
+
+  // The copy's repair (law 8c): a run owed weather again keeps no half
+  // until it settles, and settling it below writes a fresh one.
+  const runIds = candidates.map((candidate) => candidate.id);
+  await clearWeatherHalves(db, runIds);
+  const tally = await attachEach(runIds, report);
+
+  const now = nowSeconds();
+  const toFail = candidates
+    .map((c) => ({ id: c.id, age: now - windowOpensAt(c) }))
+    .filter((c) => c.age >= FAIL_AFTER_SECONDS);
+  const failed = await giveUpOn(db, toFail, tally.budgetHeld, now);
+  logPass(runIds.length, tally, failed);
+  return {
+    claimed: candidates.length,
+    attached: tally.attached,
+    failed: failed.length,
+  };
 }

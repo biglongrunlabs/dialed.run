@@ -70,6 +70,16 @@ Choices the plan leaves open, or that differ from it:
   entry once agentic-guardrails-scaffolding#433 is released.
 - **The mutation runner already left out `Generated/`**, and GitHub shows it as
   generated (designs 375 and GR-13).
+- **The built generator is kept** (2026-12-30, #2508), in
+  `ios/.derived/generator-kept/`, under a hash of what it was made from: the
+  tool's two package files and `ios/toolchain.env`. It is one file of 19 MB;
+  its packages' downloads are nine times that. CI keeps the folder in its
+  cache, about 5 MB, so a pull request downloads nothing for it (owner,
+  2026-12-30). Only main saves it, and it is used only for the same three
+  files. When it is not there, CI builds the generator again. When the
+  generator does not build, the script prints
+  the end of the log: Swift first warns about each package's shared copy, and
+  those lines hid the reason.
 - **XcodeGen copies `Dependencies/Package.resolved` into the project it
   writes** (`postGenCommand` in `ios/project.yml`; owner, 2026-12-23). A build
   may not choose versions itself, and Xcode reads them from that copy, so a

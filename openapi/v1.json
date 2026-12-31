@@ -8135,6 +8135,11 @@
             "minimum": 0,
             "maximum": 1000000000
           },
+          "threshold": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
           "noun": {
             "type": "string",
             "maxLength": 1000
@@ -8180,6 +8185,7 @@
           "state",
           "title",
           "remaining",
+          "threshold",
           "noun",
           "hasVerdicts",
           "coverage"

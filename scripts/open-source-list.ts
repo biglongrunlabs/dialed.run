@@ -18,6 +18,9 @@
  * Then the type: `public/fonts/OFL.txt`'s header names each family the
  * app serves, and `src/ui/fonts.css` must declare nothing it does not name.
  *
+ * Then what the iOS app bundles, as a file of its own beside the list,
+ * `open-source-ios.json` (`./open-source/ios.ts`, design 414).
+ *
  * **Run by `postbuild`**, because the reports exist only after a build. The
  * list stays committed, so tests, dev and the mutation sandbox read the
  * same file without building. Under `CI` a list that a build changes fails:
@@ -43,9 +46,11 @@ import {
   type ListedPiece,
 } from "../src/modules/account/terms/licence-text";
 
+import { iosPart } from "./open-source/ios";
 import { readIfPresent } from "./read-if-present";
 
 const OUT = path.join("src", "modules", "account", "open-source-list.json");
+const IOS_OUT = path.join("src", "modules", "account", "open-source-ios.json");
 const REPORTS = ["client", "server"].map((environment) =>
   path.join("dist", environment, ".vite", "license.json"),
 );
@@ -174,7 +179,9 @@ function bundled(nodes: readonly InstalledNode[]): Bundled[] {
 }
 
 /**
-Every direct dependency no bundle holds, as installed at the top level.
+Every direct dependency no bundle holds, as installed at the top level,
+under the name package.json gives it: npm names an aliased package
+(`board-react`) by its own manifest, which would read as the app's React.
 */
 function tools(
   nodes: readonly InstalledNode[],
@@ -186,15 +193,12 @@ function tools(
     ...Object.keys(manifest.devDependencies),
   ]);
   return toolList(
-    nodes.flatMap(({ name, version, ...node }) =>
-      name !== undefined &&
-      version !== undefined &&
-      direct.has(name) &&
-      !shipped.has(name) &&
-      node.location === `node_modules/${name}`
+    nodes.flatMap(({ version, ...node }) => {
+      const name = node.location.replace(/^node_modules\//u, "");
+      return version !== undefined && direct.has(name) && !shipped.has(name)
         ? { ...node, name, version }
-        : [],
-    ),
+        : [];
+    }),
   );
 }
 
@@ -279,14 +283,26 @@ const list = {
   tools: tools(nodes, new Set(packages.map((piece) => piece.name))),
   licences: { ...licences, "OFL-1.1": fontLicenceText(fontLines) },
 };
-const written = `${JSON.stringify(list, undefined, 2)}\n`;
-const before = readIfPresent(OUT) ?? "";
-writeFileSync(OUT, written);
+/**
+Writes one list; true where the file already said it.
+*/
+function didMatch(file: string, value: unknown): boolean {
+  const written = `${JSON.stringify(value, undefined, 2)}\n`;
+  const before = readIfPresent(file) ?? "";
+  writeFileSync(file, written);
+  return written === before;
+}
+
+const ios = iosPart(".", type);
+const stale = [
+  ...(didMatch(OUT, list) ? [] : [OUT]),
+  ...(didMatch(IOS_OUT, ios) ? [] : [IOS_OUT]),
+];
 console.log(
-  `open-source list: ${String(packages.length)} packages shipped, ${String(list.tools.length)} tools, ${String(type.length)} type families`,
+  `open-source list: ${String(packages.length)} packages shipped, ${String(list.tools.length)} tools, ${String(type.length)} type families; the iOS app: ${String(ios.packages.length)} packages, ${String(ios.type.length)} type families`,
 );
-if (written !== before && process.env.CI !== undefined) {
+if (stale.length > 0 && process.env.CI !== undefined) {
   throw new Error(
-    `${OUT} was out of date: a dependency changed. Run \`npm run build\` and commit the list.`,
+    `${stale.join(" and ")} out of date: a dependency changed. Run \`npm run build\` and commit the list.`,
   );
 }

@@ -532,6 +532,48 @@ describe("the simulator tiers", () => {
     ).toStrictEqual([]);
   });
 
+  it.each([
+    ["never set", undefined, "0"],
+    ["off", "0\n", "0"],
+    ["on", "1\n", "0"],
+    ["never set, and the tests fail", undefined, "70"],
+    ["off, and the tests fail", "0\n", "70"],
+  ])(
+    "test-hosted has the screen read, and puts the setting back: %s",
+    (_, before, exit) => {
+      const machine = machineWithLane();
+      machine.write("bundle/tests.json", PASSING);
+      command(machine, "build");
+      if (before !== undefined) machine.write("reading", before);
+      machine.write("xcode-exit", exit);
+      command(machine, "test-hosted");
+      expect(testRuns(machine)).toHaveLength(1);
+      expect(callsOf(machine, "reading").at(-1)).toBe("reading 1");
+      const file = path.join(machine.directory, "reading");
+      expect(existsSync(file) ? readFileSync(file, "utf8") : undefined).toBe(
+        before,
+      );
+    },
+  );
+
+  it("runs no hosted test when the screen cannot be read", () => {
+    const machine = machineWithLane();
+    machine.write("bundle/tests.json", PASSING);
+    machine.flag("no-reading", true);
+    const run = command(machine, "test-hosted");
+    expect(run.status).toBe(3);
+    expect(run.out).toContain("reading could not be turned on");
+    expect(testRuns(machine)).toStrictEqual([]);
+  });
+
+  it("leaves the setting to XCTest for the screen tests", () => {
+    const machine = machineWithLane();
+    machine.write("bundle/tests.json", PASSING);
+    command(machine, "test-screens");
+    expect(testRuns(machine)).toHaveLength(1);
+    expect(callsOf(machine, "reading").at(-1)).toBe("reading unset");
+  });
+
   it("prints each failure with its file and line and exits 1", () => {
     const machine = machineWithLane();
     machine.write("bundle/tests.json", fixture(SCREENS));
@@ -542,12 +584,14 @@ describe("the simulator tiers", () => {
     const run = command(machine, "test-screens");
     expect(run.status).toBe(1);
     const lines = linesOf(run);
-    expect(lines).toHaveLength(3);
-    for (const line of lines.slice(0, 2))
+    expect(lines).toHaveLength(4);
+    // What the simulator says of its touches; ios-touch-log has the cases.
+    expect(lines[0]).toMatch(/^touches: /u);
+    for (const line of lines.slice(1, 3))
       expect(line).toMatch(
         /^FAIL TypeSpecimenTests\/testTheAuditFindsOnlyTheRuledCaps\(\) TypeSpecimenTests\.swift:20 XCTAssertEqual failed/u,
       );
-    expect(lines[2]).toContain(
+    expect(lines[3]).toContain(
       "RESULT test-screens failed tests=3 passed=2 failed=1",
     );
     expect(run.out).not.toContain("simctl");
@@ -555,6 +599,18 @@ describe("the simulator tiers", () => {
     expect(artifacts.map((file) => path.basename(file))).toEqual(
       expect.arrayContaining(["attachments", "Screens.xcresult"]),
     );
+  });
+
+  it("leaves no record of touches running when it is stopped", () => {
+    const machine = machineWithLane();
+    command(machine, "build");
+    machine.flag("stops-run", true);
+    expect(command(machine, "test-screens").status).toBe(143);
+    const recorder = readFileSync(
+      path.join(machine.directory, "recorder"),
+      "utf8",
+    ).trim();
+    expect(machine.run("ps", ["-p", recorder]).status).toBe(1);
   });
 
   it("is an environment failure when xcodebuild fails and no test did", () => {
@@ -615,6 +671,7 @@ describe("the simulator tiers", () => {
       `runner TEST_RUNNER_DIALED_CHECKS_DIR=${machine.repo}/ios/.derived/results/${checks}/checks`,
       "runner TEST_RUNNER_DIALED_REDUCE_MOTION=1",
       "runner TEST_RUNNER_DIALED_SIZE=ax5",
+      `runner TEST_RUNNER_DIALED_TOUCH_LOG=${machine.repo}/ios/.derived/results/${checks}/touches.ndjson`,
     ]);
     expect(
       callsOf(machine, "xcrun").some((call) => call.includes(" erase ")),

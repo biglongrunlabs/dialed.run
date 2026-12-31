@@ -30,7 +30,8 @@ const STUB = `#!/bin/sh
 case "$1 $2" in
 "issue list") cat "$STUB_DIR/issues.json" ;;
 "issue view") cat "$STUB_DIR/thread.json" ;;
-"run view") echo "- Mutation score: lib (ts): failure (https://example.test/job)" ;;
+"run view") [ -z "\${STUB_RUN_VIEW_FAILS:-}" ] || exit 1
+  echo "- Mutation score: lib (ts): failure (https://example.test/job)" ;;
 *) printf '%s' "$*" | tr '\\n' ' ' >>"$STUB_DIR/calls.log"; echo >>"$STUB_DIR/calls.log" ;;
 esac
 `;
@@ -49,6 +50,10 @@ interface Comment {
 interface Scenario {
   readonly result: "success" | "failure";
   readonly issues: readonly Issue[];
+  /**
+  Does `gh run view`, which lists the failed shards, fail as an API error does?
+  */
+  readonly shardsUnread?: true;
   readonly thread?: { readonly body: string; readonly comments: Comment[] };
 }
 
@@ -83,6 +88,7 @@ function runAlert(scenario: Scenario): string[] {
       PATH: `${directory}:${process.env.PATH ?? ""}`,
       STUB_DIR: directory,
       GH_REPO: "owner/repo",
+      STUB_RUN_VIEW_FAILS: scenario.shardsUnread === true ? "1" : "",
     },
     timeout: 60_000,
     killSignal: "SIGKILL",
@@ -139,6 +145,19 @@ describe("main's mutation alert", () => {
       },
     });
     expect(calls).toEqual([]);
+  });
+
+  it("still raises the alert when the failed shards could not be read", () => {
+    const calls = runAlert({
+      result: "failure",
+      issues: [],
+      shardsUnread: true,
+    });
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toMatch(/^issue create /);
+    expect(calls[0]).toContain(RUN_42);
+    expect(calls[0]).toContain("The failed shards could not be read.");
+    expect(calls[0]).not.toContain("No shard failed");
   });
 
   it("closes its own issue when main is green", () => {

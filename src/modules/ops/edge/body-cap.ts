@@ -28,8 +28,9 @@ import { MAX_IMPORT_BYTES } from "../../runs";
 
 const MEGABYTE = 1024 * 1024;
 
-export const MULTIPART_BODY_LIMIT =
-  Math.max(MAX_IMPORT_BYTES, maxPhotoBytes) + MEGABYTE;
+export function multipartBodyLimit(): number {
+  return Math.max(MAX_IMPORT_BYTES, maxPhotoBytes()) + MEGABYTE;
+}
 
 export const OTHER_BODY_LIMIT = MEGABYTE;
 
@@ -63,7 +64,7 @@ export function bodyLimitFor(request: Request): number {
   // branch of its own.
   const type = String(request.headers.get("content-type"));
   return type.toLowerCase().startsWith("multipart/form-data")
-    ? MULTIPART_BODY_LIMIT
+    ? multipartBodyLimit()
     : OTHER_BODY_LIMIT;
 }
 
@@ -122,5 +123,5 @@ export function apiRequestBody(
 export function apiPhotoBody(
   request: Request,
 ): Promise<Uint8Array<ArrayBuffer> | undefined> {
-  return cappedBody(request, maxPhotoFormBytes);
+  return cappedBody(request, maxPhotoFormBytes());
 }

@@ -3,7 +3,7 @@ banner
 dialed.run
 Desk
 @desk_operator, Operator
-button, Sign out
+button, Log out
 end of banner
 navigation, Desk
 list
@@ -61,29 +61,30 @@ waiting
 end of heading, waiting, level 2
 list
 listitem, level 1, position 1, set size 1
-button, entry, :id, @rude_#. From reports. waiting # minutes, expanded
-entry, :id, @rude_#. From reports.
+button, photo, :id, @rude_#. From the classifier. waiting # minutes, expanded
+photo, :id, @rude_#. From the classifier.
 waiting # minutes
-end of button, entry, :id, @rude_#. From reports. waiting # minutes, expanded
+end of button, photo, :id, @rude_#. From the classifier. waiting # minutes, expanded
+image, Under review
 Nobody reported this.
-link, Open the kit
+link, Open its kit
 form
 status
 Why it comes down
 combobox, Why it comes down, explicit, has popup listbox, not expanded
 option, Not set, not selected, position 1, set size 8
 option, it shows where someone lives, home, not selected, position 2, set size 8
-option, it's sexual or explicit, explicit, not selected, position 3, set size 8
+option, it's sexual or explicit, explicit, selected, position 3, set size 8
 option, it's an intimate image shared without consent, intimate, not selected, position 4, set size 8
 option, it harasses someone, harassment, not selected, position 5, set size 8
 option, it shows someone who didn't agree to it, othersPhotos, not selected, position 6, set size 8
 option, it's an ad or spam, spam, not selected, position 7, set size 8
 option, it uses someone else's work, copyright, not selected, position 8, set size 8
 end of combobox, Why it comes down, explicit, has popup listbox, not expanded
-button, Remove
+button, Remove, photo, :id, @rude_#. From the classifier.
 Remove
-end of button, Remove
-button, Approve
+end of button, Remove, photo, :id, @rude_#. From the classifier.
+button, Approve, photo, :id, @rude_#. From the classifier.
 button, Remove as suspected CSAM
 end of form
 end of listitem, level 1, position 1, set size 1

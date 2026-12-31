@@ -1,12 +1,12 @@
 import { useRouter } from "@tanstack/react-router";
-import { useState } from "react";
+import { useId, useState } from "react";
 import type { JSX } from "react";
 
 import {
   isBlockedRegion,
   regionInviteRefusal,
 } from "../../../../lib/contracts/access";
-import { Bracketed, FormStatus, Mono, PageLinks } from "../../../../ui";
+import { Bracketed, FormStatus, Mono, PageLinks, Dotted } from "../../../../ui";
 import type { AccessDesk, DeskRequest } from "../invites";
 import {
   ageLabel,
@@ -23,9 +23,14 @@ import {
  */
 function InviteAction({
   region,
+  emailId,
   onInvite,
 }: Readonly<{
   region: string;
+  /**
+  The id of the address it invites, which it is described by.
+  */
+  emailId: string;
   onInvite: () => void;
 }>): JSX.Element {
   if (isBlockedRegion(region)) {
@@ -35,6 +40,7 @@ function InviteAction({
     <button
       type="button"
       className="target font-semibold underline"
+      aria-describedby={emailId}
       onClick={onInvite}
     >
       Send invite
@@ -64,12 +70,14 @@ function RequestRow({
   decline: RowActionHandle<Shown>;
 }>): JSX.Element {
   const region = request.blockedRegion;
+  const emailId = useId();
   return (
     <li className="flex flex-col gap-2 border-b border-hairline py-4">
       <span className="flex items-baseline justify-between gap-4">
         {/* A long address wraps, so the age keeps its place (N3-09). */}
         <span className="flex min-w-0 flex-wrap items-baseline gap-2">
           <span
+            id={emailId}
             data-part="request-email"
             className="min-w-0 font-semibold wrap-anywhere"
           >
@@ -84,12 +92,18 @@ function RequestRow({
           {ageLabel(request.createdAt, asOf)}
         </Mono>
       </span>
-      <span className={request.note === null ? "text-muted" : "text-ink"}>
+      {/* A note can be one long link, so it wraps as the address does (#535). */}
+      <span
+        className={
+          request.note === null ? "text-muted" : "text-ink wrap-anywhere"
+        }
+      >
         {request.note ?? "No note."}
       </span>
       <span className="flex gap-4">
         <InviteAction
           region={region}
+          emailId={emailId}
           onInvite={() => {
             invite.run({ id: request.id, updatedAt: request.updatedAt });
           }}
@@ -97,6 +111,7 @@ function RequestRow({
         <button
           type="button"
           className="target text-quiet underline"
+          aria-describedby={emailId}
           onClick={() => {
             decline.run({ id: request.id, updatedAt: request.updatedAt });
           }}
@@ -202,12 +217,14 @@ function RequestsSection({
   return (
     <section aria-labelledby="desk-requests" className="flex flex-col gap-2">
       {/* R58·279: the muted kicker with its count, as Review's sections,
-          under the page's one display heading. One string, so it is heard
-          as one line. The count is every request waiting, on this page or
+          under the page's one display heading. Said as one line, a comma
+          for each dot. The count is every request waiting, on this page or
           not. */}
       <h2 id="desk-requests" className="m-0">
         <Mono step="xs" className="text-muted">
-          {`Requests · ${String(waiting)} waiting · oldest first`}
+          <Dotted
+            parts={["Requests", `${String(waiting)} waiting`, "oldest first"]}
+          />
         </Mono>
       </h2>
       <ul role="list" className="m-0 flex list-none flex-col p-0">

@@ -35,10 +35,9 @@ export const searchBrandsFn = createServerFn({ method: "GET" })
     return searchBrands(client, data.prefix);
   });
 
-// A product is made only where a garment is written (`closet`'s
-// `withResolvedProduct`), which is where design 133 (D-113 Q1) clamps it
-// for an unconfirmed runner. There was a `resolveProductFn` here that made
-// a brand and a product for anyone signed in, and no route called it.
+// No server function here makes a product: `closet` makes one when a garment
+// is saved (`withResolvedProduct`), and for an unconfirmed runner only once
+// they confirm (D-113 Q1).
 
 /**
  * WRONG?'s sheet (D-163, R48·129a): a correction reaches the Desk and, in
@@ -61,10 +60,6 @@ export const correctionContextFn = createServerFn({ method: "GET" })
     correctionContext(await requireUserId(), data.productId),
   );
 
-/**
- * The Desk's Corrections queue (D-163, R48·130): one row per product,
- * field and suggested value, most runners first.
- */
 export const deskCorrectionsQuery = createServerFn({ method: "GET" }).handler(
   async () => {
     requireAdmin(await verifiedUserId());
@@ -73,9 +68,8 @@ export const deskCorrectionsQuery = createServerFn({ method: "GET" }).handler(
 );
 
 /**
- * Apply: the product takes the value, and every runner who suggested it
- * hears so. A name another product of the brand has is refused with an
- * answer the row can say, not an error (no Merge, R48·130).
+ * Apply. A name another product of the brand has is refused with an answer
+ * the row can say, not an error.
  */
 export const applyCorrectionFn = createServerFn({ method: "POST" })
   .validator((data: unknown) => correctionKeyInput.parse(data))
@@ -84,11 +78,8 @@ export const applyCorrectionFn = createServerFn({ method: "POST" })
     return applyCorrection({ actorId, key: data });
   });
 
-/**
- * Decline, with the optional reason every runner in the row reads.
- */
 export const declineCorrectionFn = createServerFn({ method: "POST" })
-  .validator((data: unknown) => declineCorrectionInput.parse(data))
+  .validator((data: unknown) => declineCorrectionInput().parse(data))
   .handler(async ({ data }) => {
     const { reason, ...key } = data;
     const actorId = requireAdmin(await verifiedUserId());

@@ -22,14 +22,14 @@ describe("an extraction's sizes", () => {
     const longest = "a".repeat(EXTRACTED_TEXT_MAX);
     for (const field of ["name", "brand", "categoryHint"] as const) {
       expect(
-        extractedProductSchema.safeParse({ [field]: longest }).success,
+        extractedProductSchema().safeParse({ [field]: longest }).success,
       ).toBe(true);
       expect(
-        extractedProductSchema.safeParse({ [field]: `${longest}a` }).success,
+        extractedProductSchema().safeParse({ [field]: `${longest}a` }).success,
       ).toBe(false);
     }
     expect(
-      extractedProductSchema.safeParse({
+      extractedProductSchema().safeParse({
         fabricComposition: { verbatim: `${longest}a` },
       }).success,
     ).toBe(false);
@@ -37,17 +37,20 @@ describe("an extraction's sizes", () => {
 
   it("takes as many parts and materials as its limit, and no more", () => {
     const parts = Array.from({ length: EXTRACTED_LIST_MAX }, () => part);
-    expect(fabricPartsSchema.safeParse(parts).success).toBe(true);
-    expect(fabricPartsSchema.safeParse([...parts, part]).success).toBe(false);
+    expect(fabricPartsSchema().safeParse(parts).success).toBe(true);
+    expect(fabricPartsSchema().safeParse([...parts, part]).success).toBe(false);
     const materials = Array.from({ length: EXTRACTED_LIST_MAX + 1 }, () => ({
       material: "merino",
     }));
-    expect(fabricPartsSchema.safeParse([{ materials }]).success).toBe(false);
+    expect(fabricPartsSchema().safeParse([{ materials }]).success).toBe(false);
   });
 
   it("reads an extraction that carried extras, without them", () => {
     expect(
-      extractedProductSchema.parse({ name: "Rover", extras: { sku: "RHZ-1" } }),
+      extractedProductSchema().parse({
+        name: "Rover",
+        extras: { sku: "RHZ-1" },
+      }),
     ).toStrictEqual({ name: "Rover" });
   });
 });
@@ -56,7 +59,7 @@ describe("httpsUrlSchema", () => {
   it("takes a link as long as a product link, and no longer", () => {
     const start = "https://example.com/";
     const longest = start.padEnd(MAX_PRODUCT_LINK_LENGTH, "a");
-    expect(httpsUrlSchema.safeParse(longest).success).toBe(true);
-    expect(httpsUrlSchema.safeParse(`${longest}a`).success).toBe(false);
+    expect(httpsUrlSchema().safeParse(longest).success).toBe(true);
+    expect(httpsUrlSchema().safeParse(`${longest}a`).success).toBe(false);
   });
 });

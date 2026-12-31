@@ -16,8 +16,8 @@ export const Route = createFileRoute("/closet/")({
   // /closet omits it, and the rail's filters (R-94). A delete's landing
   // rides history state instead.
   validateSearch: closetSearch,
-  loader: async ({ location }) => {
-    await requireSession(location);
+  beforeLoad: ({ location }) => requireSession(location),
+  loader: async () => {
     const [listing, units, bell] = await Promise.all([
       listItemsFn({ data: { includeRetired: true } }),
       viewerUnitsQuery(),
@@ -32,8 +32,7 @@ function ClosetPage() {
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
   const { listing, units, bell } = Route.useLoaderData();
-  // Round 26 #3's "{name} deleted.", from the navigation the delete made:
-  // history state, which a link cannot carry (task 128, PR #129 review).
+  // "{name} deleted." rides history state, which a link cannot carry.
   const deleted = useLocation({
     select: (location) => location.state.deletedGarment,
   });

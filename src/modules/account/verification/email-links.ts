@@ -17,6 +17,7 @@ import { z } from "zod";
 
 import { user } from "../../../db/schema-auth";
 import { emailVerifications } from "../../../db/schema-core";
+import { base64Url } from "../../../lib/base64url";
 import {
   DELETION_LINK_TTL_S,
   LINK_SEND_WINDOW_S,
@@ -29,9 +30,6 @@ import { textUpTo } from "../../../lib/sized";
 
 type Db = ReturnType<typeof drizzle>;
 
-/**
-"It works once, for 24 hours" (round 26 #11).
-*/
 export const EMAIL_LINK_TTL_S = 24 * 60 * 60;
 
 /**
@@ -51,9 +49,6 @@ export type LinkPurpose = z.infer<typeof linkPurposeSchema>;
 export const CONFIRM_PURPOSES = ["verify", "change"] as const;
 export type ConfirmPurpose = (typeof CONFIRM_PURPOSES)[number];
 
-/**
-How long each purpose's link works.
-*/
 const LINK_TTL_S: Readonly<Record<LinkPurpose, number>> = {
   verify: EMAIL_LINK_TTL_S,
   change: EMAIL_LINK_TTL_S,
@@ -69,7 +64,7 @@ const LINK_TOKEN_MAX = 128;
 
 /**
  * A token as it arrives in a link's search: untrusted, so parsed. Exactly
- * three dot-separated parts — see `issueEmailLink`.
+ * three dot-separated parts — see `emailLinkWrite`.
  */
 const linkTokenSchema = textUpTo(LINK_TOKEN_MAX)
   .transform((token) => token.split("."))
@@ -81,59 +76,42 @@ const linkTokenSchema = textUpTo(LINK_TOKEN_MAX)
     ]),
   );
 
-function toBase64Url(bytes: Uint8Array): string {
-  return btoa(String.fromCodePoint(...bytes))
-    .replaceAll("+", "-")
-    .replaceAll("/", "_")
-    .replaceAll("=", "");
-}
-
 async function sha256(text: string): Promise<string> {
   const digest = await crypto.subtle.digest(
     "SHA-256",
     new TextEncoder().encode(text),
   );
-  return toBase64Url(new Uint8Array(digest));
+  return base64Url(new Uint8Array(digest));
 }
 
 /**
- * A fresh link's token, written over whatever link this runner had for
- * this purpose — which is what makes the old one stop working.
+ * A fresh link's token and its write, unsent, over whatever link this runner
+ * had for this purpose, which is what makes the old one stop working. Written
+ * only while `heldTo` holds as the batch runs, over an earlier link as much as
+ * where there is none; the caller guards it.
  *
  * The token is `purpose.userId.secret`: the row is found by the first two
  * and proved by the third. 32 random bytes, so it cannot be guessed.
  */
-export async function issueEmailLink(
-  db: Db,
-  link: Readonly<{ userId: string; purpose: LinkPurpose; email: string }>,
-  now = nowSeconds(),
-): Promise<string> {
-  const { token, write } = await emailLinkWrite(db, link, now);
-  await write;
-  return token;
-}
-
-/**
- * `issueEmailLink`'s token and its write, unsent — for a caller whose
- * `db.batch()` the link must land in. Written only while `heldTo` holds as
- * the batch runs, over an earlier link as much as where there is none; the
- * caller guards it.
- */
 export async function emailLinkWrite(
   db: Db,
-  link: Readonly<{ userId: string; purpose: LinkPurpose; email: string }>,
+  link: Readonly<{
+    userId: string;
+    purpose: LinkPurpose;
+    email: string;
+    heldTo: SQL;
+  }>,
   now = nowSeconds(),
-  heldTo: SQL = sql`1`,
 ) {
   const { token, values } = await freshLink(link, now);
   const row = { userId: link.userId, purpose: link.purpose, ...values };
   return {
     token,
-    // batch-unguarded -- it misses only where the caller handed in `heldTo`,
-    // and that caller wraps this in `guarded()`
+    // batch-unguarded -- it misses only where the caller's `heldTo` does not
+    // hold, and that caller wraps this in `guarded()`
     write: db
       .insert(emailVerifications)
-      .select(rowWhere(emailVerifications, row, heldTo))
+      .select(rowWhere(emailVerifications, row, link.heldTo))
       .onConflictDoUpdate({
         target: [emailVerifications.userId, emailVerifications.purpose],
         // A fresh link is an unspent one, whatever the last one was.
@@ -149,7 +127,7 @@ async function freshLink(
   link: Readonly<{ userId: string; purpose: LinkPurpose; email: string }>,
   now: number,
 ) {
-  const secret = toBase64Url(crypto.getRandomValues(new Uint8Array(32)));
+  const secret = base64Url(crypto.getRandomValues(new Uint8Array(32)));
   return {
     token: `${link.purpose}.${link.userId}.${secret}`,
     values: {
@@ -171,22 +149,15 @@ export interface ClaimedLink {
 }
 
 /**
- * A fresh link only where none is live (law 2, claim then work): written
- * when the runner has no link for this purpose, or over one
- * `replaceable` allows, and never over a live one. The link when this
- * claim wrote the row, `undefined` when it did not — so a second press
- * sends nothing. The Desk's deletion link is one at a time (round 64
- * #372).
+ * A fresh link only where none is live (law 2, claim then work): `undefined`
+ * when one is, so a second press sends nothing.
  *
- * **It lives only the send window** until `markLinkSent` (#1359). The
- * row carries no mark of whether its email went, so a claim that lived
- * its whole week from the start would hold the next press off for that
- * week whenever the send never finished. A sent mark would need a column,
- * and would let two presses at once both send; the window does neither.
+ * **It lives only the send window** until `markLinkSent`: the row does not say
+ * whether its email went, so a claim given its whole life at once would block the
+ * next press that long if the send never finished.
  *
- * **Held to `heldTo`** (#1379): the state the caller read that allows the
- * link, as SQL, checked by the claim itself, on the insert and on the
- * write over a link that ran out. A change since the read writes no link.
+ * **Held to `heldTo`**: the state the caller read that allows the link, checked
+ * again by the claim itself, on the insert and on the write over an old link.
  */
 export async function claimFreshEmailLink(
   db: Db,
@@ -316,6 +287,17 @@ export interface ReadLink<Purpose extends LinkPurpose = LinkPurpose> {
   readonly tokenHash: string;
 }
 
+/**
+ * What a token says it is for, whether or not it names a live link: a
+ * replaced link's row holds the newer one's secret, so the token is all
+ * that is left to say which page asks for the next (#2287). Anyone can
+ * write one, so it chooses a page's words and nothing else.
+ */
+export function claimedPurpose(token: unknown): LinkPurpose | undefined {
+  const parsed = linkTokenSchema.safeParse(token);
+  return parsed.success ? parsed.data[0] : undefined;
+}
+
 export async function readEmailLink<Purpose extends LinkPurpose>(
   db: Db,
   token: unknown,
@@ -362,11 +344,9 @@ function spendable(link: ReadLink, now: number) {
 
 /**
  * Spend a link (law 2), unsent, for the batch that writes the work it
- * authorises: guarded there, the spend and the work land together or not
- * at all, and nothing has to hand the link back. Two tabs opening one
- * link both read it unspent; only one spend lands. A link that ran out
- * since it was read is not spent. `heldTo`, where given, is the state the
- * caller read that allows the spend, as SQL, checked by the spend itself.
+ * authorises: guarded there, both land or neither does, and of two tabs only one
+ * spend lands. `heldTo` is the state the caller read that allows it, checked by
+ * the spend itself.
  */
 export function emailLinkSpend(
   db: Db,
@@ -381,10 +361,9 @@ export function emailLinkSpend(
 }
 
 /**
- * The read of whether this runner's address is confirmed, unsent — a seek
- * on `user`'s primary key, so at most one row — for a caller whose
- * `db.batch()` it rides in: the verification gate reads it beside the
- * terms gate's two (`auth/terms-gate.ts`).
+ * Whether this runner's address is confirmed, unsent, for a caller's
+ * `db.batch()`: the verification gate reads it beside the terms gate's rows
+ * (`auth/terms-gate.ts`).
  */
 export function emailConfirmationRead(
   // The wider handle `lib/sql/keyed-read` explains: every spelling of a
@@ -399,10 +378,8 @@ export function emailConfirmationRead(
 }
 
 /**
- * Whether this runner's address is confirmed: `true` or `false`, or
- * `undefined` when there is no such account. The one read of the fact;
- * the gate below decides what an absent account means.
- */
+`undefined` when there is no such account.
+*/
 export async function emailConfirmationOf(
   db: DrizzleD1Database<Record<string, unknown>>,
   userId: string,

@@ -59,11 +59,11 @@ Three of the four new titles are placeholders (#1879); the full kit's is
 the owner's (2026-12-24, #2147).
 
 Two changes to the upload the web shares. A file whose header reads and whose picture
-does not decode is now refused with "Photo must be a JPG, PNG or WebP." on a piece,
-where it gave the decoder's own error. No screen shows it: the browser decodes and
-redraws every picked photo first, and stops at one it cannot. And a piece's upload
-that fails for no reason we name is now reported to Sentry: the web showed it and
-told nobody.
+does not decode is refused on a piece as `unreadable`, with "Photo upload failed."
+(design 463), and the decoder's error is reported by its class. No screen shows it:
+the browser decodes and redraws every picked photo first, and stops at one it cannot.
+A piece's upload that fails for no reason we name is reported to Sentry, as design 463
+has it.
 
 ## Limits
 
@@ -77,6 +77,9 @@ the web's constant: `maxLength` from `maxPhotoBytes`, the part's `encoding` from
 - Schema, bindings, queues, crons: **none**. A row's method may now be `DELETE`.
 - `scripts/api-contract/schemathesis.toml`: random bytes are not a photo, so the
   two uploads are left out of the check that well-formed input is accepted.
+- `scripts/api-contract/hooks.py`: each of the two uploads goes under a key of its
+  own. A repeated key answers with the first photo even once that is deleted, which
+  Schemathesis read as a created photo gone missing. The unit tests hold repeats.
 - Diagram: `screening.c4`, the two uploads' notes name the app's rows.
 
 ## Test plan

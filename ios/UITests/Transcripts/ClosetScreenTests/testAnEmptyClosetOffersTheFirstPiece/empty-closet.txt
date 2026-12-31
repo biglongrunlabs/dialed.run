@@ -1,0 +1,11 @@
+group, id: screen.closet
+text, Closet, Nothing in here yet
+text, Add what you run in most. Three pieces is enough to start.
+button, Add a piece
+button, Log a run
+text, Log a run
+tab bar, Tab Bar
+button, Feed
+button, Closet
+button, Call
+button, You

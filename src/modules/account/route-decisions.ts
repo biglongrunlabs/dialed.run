@@ -25,7 +25,7 @@ import type { ViewerZone } from "../../lib/dates";
  * links. Neither the handle gate nor the terms gate may stand in front of
  * one: each redirects, and drops the link's token on the way.
  *
- * `test/architecture/email-link-landings.test.ts` holds every link the
+ * `test/architecture/email-link-landings.node.test.ts` holds every link the
  * app builds on its origin to this list or to an exempt one with a
  * reason, so a new emailed link cannot land behind a gate unseen.
  */
@@ -57,25 +57,18 @@ const OPEN_WITHOUT_HANDLE: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * …and the auth pages: signing out, or finishing what a sign-in started,
- * must not need a handle first.
+ * …and the auth pages, log in and sign up.
  */
 function isOpenWithoutHandle(pathname: string): boolean {
   return OPEN_WITHOUT_HANDLE.has(pathname) || pathname.startsWith("/auth/");
 }
 
 /**
- * Every page's first decision about a signed-in runner: no handle yet
- * means O0, before O1 or anything else (round 26 #7 — "Everyone, email or
- * Google, picks a handle at O0, the first step of onboarding").
+ * No handle yet means O0, before O1 or anything else. Asked from the root
+ * route, so there is no road around O0: a sign-in carrying `?redirect=`, a
+ * bookmark and a typed URL all pass through it.
  *
- * The root route asks it on every navigation, so there is no road around
- * O0: a sign-in carrying `?redirect=`, a bookmark or a typed URL all pass
- * through the root first. It used to be `/`'s alone, and a sign-in that
- * went straight to its `redirect` never met it.
- *
- * Here rather than in the route for the reason `onboarding/route-decisions`
- * gives: a route file cannot be imported by a test, and this can.
+ * Here because a route file cannot be imported by a test.
  */
 export function startHandleIfNeeded(
   requiresHandle: boolean,
@@ -94,26 +87,20 @@ export function startHandleIfNeeded(
 const HANDLE_CLAIMED = "has-handle";
 
 /**
- * The root route's `beforeLoad`: ask whether this visitor needs O0, and
- * send them there if so.
+ * The root route's `beforeLoad`: ask what this visitor must do first, and
+ * send them there.
  *
- * **Asked once per session in the browser, not on every navigation.**
- * The question is a server round trip, and it used to be paid before
- * every page. Its one answer kept is "has a handle" — a handle is renamed,
- * never cleared — so the browser keeps that one and skips the trip
- * afterwards, until a refusal says it went stale: newer terms published
- * under an open tab (`lib/browser/session-memo`, decision D-96). The other two answers are
- * asked again each time: "signed out" and "no handle yet" both end the
- * moment the runner signs in or claims one. Signing in or out forgets the
- * memo (`auth/credentials`), and the memo is keyed to the runner the
- * server named, so a switch of account in another tab is asked about too.
+ * **Asked once per session in the browser, not on every navigation**, because
+ * it is a server round trip. Only "has a handle" is remembered: a handle is
+ * renamed, never cleared. Every other answer ends when the runner acts, so it
+ * is asked again. The memo is keyed to the runner the server named, and
+ * signing in or out, or a refusal for newer terms (D-96), forgets it.
  *
- * `isInBrowser` is the caller's to say, because on the server the memo
- * would be shared by every request the isolate serves.
+ * `isInBrowser` is the caller's to say, because on the server the memo would
+ * be shared by every request the isolate serves.
  *
- * **Never on the open web** (design 163, D-154): a public page is the same
- * for every viewer, so it reads no session and sends nobody anywhere —
- * the app's own pages are where a runner meets O0.
+ * **Never on the open web** (D-154): a public page is the same for every
+ * viewer, so it reads no session and sends nobody anywhere.
  */
 export async function gateOnHandle({
   ask,
@@ -147,9 +134,9 @@ export async function gateOnHandle({
 }
 
 /**
- * The pages a runner whose account is being deleted may still reach
- * (ACC-9; round 27 #14): "Keep your account?" itself, the auth pages —
- * Log out is how they leave it as it was — and the privacy policy.
+ * The pages a runner whose account is being deleted may still reach (ACC-9):
+ * "Keep your account?" itself, the legal texts and the open-source list. The
+ * auth pages stay open too (`sendUnlessOpen`).
  */
 const OPEN_WHILE_LEAVING: ReadonlySet<string> = new Set([
   "/account/leaving",
@@ -202,10 +189,10 @@ function sendUnlessOpen(
  * The pages a runner who is behind on the terms may still reach (ACC-6):
  * the prompt itself; Settings › Account (`/account/sign-in`, U1), where
  * Delete account is, since a runner who will not accept must still be
- * able to leave; Au4; the open-source list beside the legal texts; every
+ * able to leave; Au4; the open-source list beside the legal texts; and every
  * page an emailed link opens, the texts the prompt asks them to read
- * among them; and the auth pages, Log out among them. Not O0: a handle is
- * claimed through a server function, which refuses them.
+ * among them. The auth pages are open too (`sendUnlessOpen`). Not O0: a
+ * handle is claimed through a server function, which refuses them.
  */
 const OPEN_WHILE_BEHIND: ReadonlySet<string> = new Set([
   "/account/terms",
@@ -248,7 +235,8 @@ export const checkEmailSearch = z.object({
 });
 
 /**
- * A token link's search — the confirm link's and the reset link's.
+ * A token link's search: the confirm, reset, deletion and access-request
+ * links'.
  */
 export const tokenSearch = z.object({ token: optionalText });
 
@@ -310,13 +298,11 @@ export function checkEmailView(
 export const DELETE_REAUTH_RETURN = "/account/sign-in?deleting=1";
 
 /**
- * A search flag that is `true` or absent, never `false`: the router
- * writes a parsed search back into the URL, and a `deleting=false` there
- * would read as present on the next load and open the sheet on every
- * visit. And the `true` it writes back must parse as `true` again:
- * `deleting=1` is rewritten to `deleting=true` before the page renders,
- * and a schema that refused that dropped the parameter, so the sheet
- * never reopened (found by round 40 C1's demo).
+ * A search flag that is `true` or absent, never `false`, so the router, which
+ * writes a parsed search back into the URL, never writes `deleting=false`.
+ * The `true` it writes back must parse as `true` again: `deleting=1` is
+ * rewritten to `deleting=true` before the page renders, and refusing that
+ * would drop the flag.
  */
 function returnFlag() {
   // Only what could be the flag is read at all: a boolean, a number no
@@ -361,8 +347,8 @@ export const accountSectionSearch = z.object({
 /**
  * The account's settings pages (ACC-7, ACC-8, ACC-11), one route like
  * Settings' own sections: U1 Account ("sign-in"), and its Email,
- * Password and API tokens, and Notifications. Every email footer's "Email settings" is
- * `/account/notifications`.
+ * Password and API tokens, and Notifications, where the run reminder
+ * email's "Email settings" link goes.
  */
 const accountSectionSchema = z.enum([
   "sign-in",
@@ -385,9 +371,6 @@ export function accountSectionOrNotFound(section: string): AccountSection {
   throw notFound(`no account section "${section}"`);
 }
 
-/**
-The heading each section's page wears.
-*/
 export const ACCOUNT_SECTION_TITLES: Readonly<Record<AccountSection, string>> =
   {
     "sign-in": "Account",
@@ -473,7 +456,7 @@ export const deskAccessSearch = z.object({
 
 /**
  * `/account/leaving`'s search: the date a request just answered (epoch
- * seconds), for the signed-out "Your account goes on …", and the zone the
+ * seconds), for the signed-out "Your account will be deleted on …", and the zone the
  * runner's home is in, so that page names the same day the sheet and the
  * email did (R-96 (3)) — the runner is signed out by then, so there is no
  * profile to read it from. Only a zone `Intl` accepts is used (see
@@ -492,7 +475,7 @@ export const leavingSearch = z.object({
   zone: z.string().max(64).optional().catch(undefined),
   // The page the gate turned a runner away from, for Keep to return to:
   // a token email's revoke (design 346). A path on this site, or nothing.
-  from: returnPathSchema.optional().catch(undefined),
+  from: returnPathSchema().optional().catch(undefined),
 });
 
 /**
@@ -507,7 +490,7 @@ const SAVED_PAGE_MAX = 100;
  * them to — a path on this site, or nothing, and Accept goes home.
  */
 export const termsPromptSearch = z.object({
-  from: returnPathSchema.optional().catch(undefined),
+  from: returnPathSchema().optional().catch(undefined),
 });
 
 /**
@@ -528,7 +511,19 @@ export const savedPageSchema = z
  * Home, when the page has nothing to say: on `/account/leaving`, a runner
  * with no deletion pending or a signed-out visitor with no date; on
  * `/account/terms`, a runner who is current, or nobody.
+ *
+ * `rootMatch` is the loader's `parentMatchPromise`. The router answers a
+ * redirect at once, without waiting for the root loader it runs beside
+ * this one, so the root's theme read was sometimes counted in the
+ * request's D1 queries and sometimes not (#1704). A redirect waits for it;
+ * a page with something to say does not need to, because the router waits
+ * for every loader before it renders.
  */
-export function homeIfNothingToSay(view: LeavingView | TermsPromptView): void {
-  if (view.state === "none") redirect({ to: "/", throw: true });
+export async function homeIfNothingToSay(
+  view: LeavingView | TermsPromptView,
+  rootMatch: Promise<unknown>,
+): Promise<void> {
+  if (view.state !== "none") return;
+  await rootMatch;
+  redirect({ to: "/", throw: true });
 }

@@ -8,7 +8,7 @@ import {
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { isValidElement } from "react";
+import { isValidElement, useState } from "react";
 import { z } from "zod";
 
 import { photoAcceptAttribute } from "../../src/lib/photo-constraints";
@@ -241,7 +241,7 @@ describe("with blur on", () => {
       expect(screen.getByText("Tap to blur")).toBeInTheDocument();
     });
     expect(
-      screen.getByLabelText("Outfit photo. Tap a spot to blur it."),
+      screen.getByLabelText("Your photo. Tap a spot to blur it."),
     ).toBeInTheDocument();
   });
 });
@@ -264,7 +264,7 @@ describe("tapping", () => {
     });
 
     await user.click(
-      screen.getByLabelText("Outfit photo. Tap a spot to blur it."),
+      screen.getByLabelText("Your photo. Tap a spot to blur it."),
     );
 
     await waitFor(() => {
@@ -290,7 +290,7 @@ describe("tapping", () => {
     });
 
     await user.click(
-      screen.getByLabelText("Outfit photo. Tap a spot to blur it."),
+      screen.getByLabelText("Your photo. Tap a spot to blur it."),
     );
 
     // "Auto-blur covered" is a claim about detection; a tap is not one, and
@@ -317,7 +317,7 @@ describe("tapping", () => {
     await waitFor(() => {
       expect(screen.getByText(/Auto-blur found nothing/)).toBeInTheDocument();
     });
-    const photo = screen.getByLabelText("Outfit photo. Tap a spot to blur it.");
+    const photo = screen.getByLabelText("Your photo. Tap a spot to blur it.");
 
     // The same point twice: the second tap lands inside the first spot.
     await user.click(photo);
@@ -427,7 +427,7 @@ describe("with blur turned off", () => {
     // Round 22, item 22: the same paragraph, now saying blur is off —
     // plain body copy, not a warning colour.
     expect(outcome).toHaveTextContent(
-      "Faces won't be blurred. Anyone in this photo can be recognised.",
+      "Faces won't be blurred. Anyone in this photo can be recognized.",
     );
     expect(outcome).toHaveClass("text-small");
     expect(outcome.className).not.toMatch(/failure|hiviz|cold/u);
@@ -1034,7 +1034,7 @@ describe("the keyboard path (R-84(b))", () => {
     await waitFor(() => {
       expect(
         screen.getByText(
-          "Faces won't be blurred. Anyone in this photo can be recognised.",
+          "Faces won't be blurred. Anyone in this photo can be recognized.",
         ),
       ).toBeInTheDocument();
     });
@@ -1625,7 +1625,7 @@ describe("W3 waits for the runner (round 28 #5)", () => {
     const input = screen.getByLabelText("Pick another");
     expect(input).toBe(picker());
     expect(input).toHaveAttribute("type", "file");
-    expect(input).toHaveAttribute("accept", photoAcceptAttribute);
+    expect(input).toHaveAttribute("accept", photoAcceptAttribute());
   });
 
   it("draws Use this photo as the ink pill and Pick another as the hairline secondary, both 48 (R54·167.1)", () => {
@@ -1941,6 +1941,34 @@ describe("Pick another checks a file as the well does", () => {
       "That photo is over 10 MB. Pick a smaller one.",
     );
   });
+
+  it("says it to the region the screen has now, not the one it opened with", async () => {
+    const first = vi.fn();
+    const now = vi.fn();
+    const { pipeline } = fakePipeline();
+    const storage = emptyStorage();
+    const step = (announce: (sentence: string) => void) => (
+      <PhotoBlur
+        file={PHOTO}
+        onReady={noop}
+        onCancel={noop}
+        onAnnounce={announce}
+        pipeline={pipeline}
+        storage={storage}
+      />
+    );
+    const user = userEvent.setup({ applyAccept: false });
+    const { rerender } = render(step(first));
+    rerender(step(now));
+
+    await user.upload(
+      picker(),
+      new File(["%PDF"], "kit.pdf", { type: "application/pdf" }),
+    );
+
+    expect(now).toHaveBeenCalledWith("Photos must be JPG, PNG or WebP.");
+    expect(first).not.toHaveBeenCalledWith("Photos must be JPG, PNG or WebP.");
+  });
 });
 
 describe("when the photo cannot be prepared", () => {
@@ -2136,3 +2164,207 @@ function picker(): HTMLInputElement {
   if (found === null) throw new Error("no picker");
   return found;
 }
+
+describe("uncovering a face the detector found", () => {
+  const FACES = [
+    { x: 100, y: 100, width: 50, height: 50 },
+    { x: 800, y: 800, width: 50, height: 50 },
+  ];
+
+  function renderWithFaces(overrides: Partial<BlurPipeline> = {}): {
+    painted: BlurRegion[][];
+    detect: ReturnType<typeof vi.fn<BlurPipeline["detect"]>>;
+  } {
+    const detect = vi
+      .fn<BlurPipeline["detect"]>()
+      .mockResolvedValue({ status: "ran", faces: FACES });
+    const { pipeline, painted } = fakePipeline({ detect, ...overrides });
+    render(
+      <PhotoBlur
+        file={PHOTO}
+        onReady={vi.fn()}
+        onCancel={noop}
+        pipeline={pipeline}
+        storage={emptyStorage()}
+      />,
+    );
+    return { painted, detect };
+  }
+
+  it("clears it from the keyboard, and counts what is left", async () => {
+    const user = userEvent.setup();
+    const { painted } = renderWithFaces();
+    await screen.findByText(/^Auto-blur covered 2 areas\./);
+    const cell = screen.getByRole("button", { name: "Blur top-left" });
+    expect(cell).toHaveAttribute("aria-pressed", "true");
+
+    cell.focus();
+    await user.keyboard("{Enter}");
+
+    await screen.findByText(/^Auto-blur covered 1 area\./);
+    expect(cell).toHaveAttribute("aria-pressed", "false");
+    expect(painted.at(-1)).toStrictEqual([{ ...FACES[1], source: "detected" }]);
+  });
+
+  it("leaves Blur faces on when the last one goes, and does not look again", async () => {
+    const user = userEvent.setup();
+    const { painted, detect } = renderWithFaces();
+    await screen.findByText(/^Auto-blur covered 2 areas\./);
+    await user.click(screen.getByRole("button", { name: "Blur top-left" }));
+    await user.click(screen.getByRole("button", { name: "Blur bottom-right" }));
+
+    await waitFor(() => {
+      expect(painted.at(-1)).toStrictEqual([]);
+    });
+    expect(
+      screen.getByText(
+        "Nothing is covered now. Tap the photo or a cell to blur an area.",
+      ),
+    ).toBeVisible();
+    expect(screen.getByRole("switch", { name: "Blur faces" })).toBeChecked();
+    expect(detect).toHaveBeenCalledOnce();
+  });
+
+  it("brings them back when Blur faces is turned off and on", async () => {
+    const user = userEvent.setup();
+    const { painted } = renderWithFaces();
+    await screen.findByText(/^Auto-blur covered 2 areas\./);
+    await user.click(screen.getByRole("button", { name: "Blur top-left" }));
+    await screen.findByText(/^Auto-blur covered 1 area\./);
+
+    const toggle = screen.getByRole("switch", { name: "Blur faces" });
+    await user.click(toggle);
+    await user.click(toggle);
+
+    await screen.findByText(/^Auto-blur covered 2 areas\./);
+    expect(painted.at(-1)).toHaveLength(2);
+  });
+
+  it("keeps it uncovered when Try again paints the photo again", async () => {
+    const user = userEvent.setup();
+    const toFile = vi
+      .fn<BlurPipeline["toFile"]>()
+      .mockResolvedValueOnce(BLURRED)
+      .mockResolvedValueOnce(undefined)
+      .mockResolvedValue(BLURRED);
+    const { painted, detect } = renderWithFaces({ toFile });
+    await waitFor(() => {
+      expect(toFile).toHaveBeenCalledOnce();
+    });
+    await user.click(screen.getByRole("button", { name: "Blur top-left" }));
+
+    await user.click(await screen.findByRole("button", { name: "Try again" }));
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole("button", { name: "Use this photo" }),
+      ).not.toHaveAttribute("aria-disabled");
+    });
+    expect(toFile).toHaveBeenCalledTimes(3);
+    expect(detect).toHaveBeenCalledOnce();
+    expect(painted.at(-1)).toStrictEqual([{ ...FACES[1], source: "detected" }]);
+  });
+});
+
+/**
+The step under a screen with one status region, as every host has.
+*/
+function Host({
+  pipeline,
+  storage,
+}: Readonly<{ pipeline: BlurPipeline; storage: Storage }>) {
+  const [said, setSaid] = useState("");
+  return (
+    <>
+      <p role="status">{said}</p>
+      <PhotoBlur
+        file={PHOTO}
+        onReady={noop}
+        onCancel={noop}
+        onAnnounce={setSaid}
+        pipeline={pipeline}
+        storage={storage}
+      />
+    </>
+  );
+}
+
+/**
+How many times a reader going through the page meets `sentence`.
+*/
+const timesHeard = (sentence: string) =>
+  screen
+    .queryAllByText(sentence)
+    .filter((node) => node.closest('[aria-hidden="true"]') === null).length;
+
+const undecodable = () =>
+  fakePipeline({ load: () => Promise.reject(new Error("undecodable")) })
+    .pipeline;
+
+describe("a failure the screen's region is saying (#2486)", () => {
+  it("is heard once, and drawn, when the photo cannot be prepared", async () => {
+    render(<Host pipeline={undecodable()} storage={emptyStorage()} />);
+    await waitFor(() => {
+      expect(screen.getByRole("status")).toHaveTextContent(PREPARE_FAILED);
+    });
+
+    expect(band()).toHaveTextContent(PREPARE_FAILED);
+    expect(timesHeard(PREPARE_FAILED)).toBe(1);
+    // The band's words are hidden, never its way on, which still says why.
+    expect(
+      screen.getByRole("button", { name: "Try again" }),
+    ).toHaveAccessibleDescription(PREPARE_FAILED);
+  });
+
+  it("is heard once with blur off, in that failure's own words", async () => {
+    const storage = emptyStorage();
+    storage.setItem("dialed.blurFaces", "off");
+    const { pipeline } = fakePipeline({
+      toFile: () => Promise.resolve(undefined),
+    });
+    render(<Host pipeline={pipeline} storage={storage} />);
+    const sentence =
+      "This photo couldn't be prepared without blur. Turn blur on, or pick another photo.";
+    await waitFor(() => {
+      expect(screen.getByRole("status")).toHaveTextContent(sentence);
+    });
+
+    expect(band()).toHaveTextContent(sentence);
+    expect(timesHeard(sentence)).toBe(1);
+  });
+
+  it("is heard on the band once the region says something else", async () => {
+    const user = userEvent.setup({ applyAccept: false });
+    render(<Host pipeline={undecodable()} storage={emptyStorage()} />);
+    await waitFor(() => {
+      expect(screen.getByRole("status")).toHaveTextContent(PREPARE_FAILED);
+    });
+
+    await user.upload(
+      picker(),
+      new File(["%PDF"], "kit.pdf", { type: "application/pdf" }),
+    );
+
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Photos must be JPG, PNG or WebP.",
+    );
+    expect(timesHeard(PREPARE_FAILED)).toBe(1);
+  });
+
+  it("is heard on the band when the screen has no region to say it in", async () => {
+    render(
+      <PhotoBlur
+        file={PHOTO}
+        onReady={noop}
+        onCancel={noop}
+        pipeline={undecodable()}
+        storage={emptyStorage()}
+      />,
+    );
+    await waitFor(() => {
+      expect(band()).not.toBeNull();
+    });
+
+    expect(timesHeard(PREPARE_FAILED)).toBe(1);
+  });
+});

@@ -13,7 +13,14 @@ import {
   stopMeasuring,
 } from "./a11y-coverage";
 import type { Finding } from "./a11y-findings";
-import { findingOf, keyOf, loadBaseline, RULES } from "./a11y-findings";
+import {
+  ALLOWED_NAMES,
+  BARE_VERBS,
+  findingOf,
+  keyOf,
+  loadBaseline,
+  RULES,
+} from "./a11y-findings";
 import { endOfTest } from "./a11y-end";
 import type { CheckReport } from "./a11y-page";
 import { installChecker } from "./a11y-page";
@@ -157,6 +164,10 @@ export interface A11y {
    */
   readonly endOfTest: () => Promise<void>;
   readonly findings: () => readonly Finding[];
+  /**
+   * What stopped a check from running, which fails a test like a finding.
+   */
+  readonly errors: () => readonly string[];
 }
 
 /**
@@ -168,12 +179,22 @@ const worker: {
   measure: Measure | undefined;
   isWrapped: boolean;
   origin: string;
+  before: (() => Promise<void>) | undefined;
 } = {
+  before: undefined,
   origin: "",
   current: undefined,
   measure: undefined,
   isWrapped: false,
 };
+
+/**
+ * What to run before each wrapped action, ahead of its check: the slow
+ * network's wait for a quiet screen (`slow-network.ts`).
+ */
+export function beforeActions(run: (() => Promise<void>) | undefined): void {
+  worker.before = run;
+}
 
 async function checkNow(page: Page): Promise<void> {
   if (page.isClosed() || audit.isShooting) return;
@@ -196,6 +217,7 @@ function wrap(prototype: object, names: readonly string[]): void {
       prototype,
       name,
       async function checked(this: unknown, ...args: unknown[]) {
+        await worker.before?.();
         if (worker.current !== undefined) await checkNow(worker.current);
         if (worker.measure !== undefined && NAVIGATIONS.has(name)) {
           await flushCoverage(worker.measure);
@@ -299,6 +321,8 @@ async function arm(
     origin: new URL(baseURL).origin,
     rules: RULES,
     minTarget: MIN_TARGET,
+    bareVerbs: BARE_VERBS,
+    allowedNames: ALLOWED_NAMES,
   });
   await page.addInitScript(installWalk, new URL(baseURL).origin);
 }
@@ -474,9 +498,16 @@ function failOnNew(collected: Collected): void {
   );
 }
 
+/**
+ * Runs `cleanUp` once the test is over, however it ended. `afterwards(…)`
+ * goes where the rows it removes are named, before they are seeded.
+ */
+export type Afterwards = (cleanUp: () => Promise<unknown>) => void;
+
 export const test = base.extend<{
   a11yMode: "enforce" | "collect";
   a11y: A11y;
+  afterwards: Afterwards;
 }>({
   a11yMode: ["enforce", { option: true }],
   a11y: [
@@ -498,11 +529,16 @@ export const test = base.extend<{
       worker.measure = measure;
       worker.origin = new URL(appURL).origin;
       audit.title = testInfo.titlePath.join(" > ");
+      // The audit's own projects each run at one width (design 205).
+      audit.ownWidth = testInfo.project.name.startsWith("audit")
+        ? testInfo.project.use.viewport?.width
+        : undefined;
       try {
         await use({
           checkNow: () => checkNow(page),
           endOfTest: () => runEndOfTest(page, appURL, collected),
           findings: () => distinct(collected.findings),
+          errors: () => [...collected.errors],
         });
         if (testInfo.status === testInfo.expectedStatus) {
           await hydrated(page, appURL, collected);
@@ -528,6 +564,37 @@ export const test = base.extend<{
     },
     { auto: true },
   ],
+  /*
+   * Seeded rows go here, not in the test's own `finally` (#2150): a test
+   * that times out is never resumed, so its `finally` never runs and the
+   * tests after it read what it left. A fixture's teardown always runs,
+   * with a timeout of its own.
+   *
+   * The a11y fixture is automatic, so it is set up before this one and
+   * torn down after it: the rows are gone before the end-of-test checks
+   * read the page, as with a `finally`. The last registered goes first, and
+   * one that fails stops none of the others.
+   */
+  afterwards: async ({ page }, use) => {
+    const cleanUps: (() => Promise<unknown>)[] = [];
+    await use((cleanUp) => {
+      cleanUps.push(cleanUp);
+    });
+    const failures: unknown[] = [];
+    for (const cleanUp of cleanUps.toReversed()) {
+      try {
+        await cleanUp();
+      } catch (error) {
+        failures.push(error);
+      }
+    }
+    if (failures.length > 0) {
+      throw new AggregateError(
+        failures,
+        `Cleaning up failed after a test that ended on ${page.url()}`,
+      );
+    }
+  },
 });
 
 export { expect } from "@playwright/test";

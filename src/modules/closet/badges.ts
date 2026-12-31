@@ -1,19 +1,12 @@
 import type { PerformanceSummary } from "./service";
 
 /**
- * Board C's computed badges and its SORT: MOST DIALED (R-185, R46·109m).
+ * Board C's computed badges and its SORT: MOST DIALED.
  *
- * The board's rule, which no one sets: *"MOST DIALED is the one piece in
- * the visible set with the highest dialed share at ≥5 runs; RETIRE? is any
- * piece at ≥5 runs with dialed ≤25% and the same off-direction on ≥3 of
- * them."* A run counts once it has a verdict: a share of runs nobody
- * judged says nothing.
- *
- * Design 408 (#1650, round 70, as design 342 guessed): a tie for the top
- * share gives no MOST DIALED, since the board says "the one piece"; a piece
- * never dialed is never MOST DIALED; a retired piece wears neither badge,
- * as it is already out of the rotation; and a piece RETIRE? names is not
- * also MOST DIALED.
+ * MOST DIALED is the one piece in view with the highest dialed share at ≥5
+ * judged runs: a tie, or a piece never dialed, gives none. RETIRE? is a
+ * piece at ≥5 judged runs with ≤25% dialed and ≥3 off the same way; it is
+ * never also MOST DIALED. A retired piece wears neither.
  */
 
 /**
@@ -29,9 +22,6 @@ const RETIRE_MIN_OFF = 3;
 
 export type TileBadge = "mostDialed" | "retire";
 
-/**
-What a badge reads off a piece: whether it is retired, and its record.
-*/
 export interface BadgeInput {
   id: string;
   retired: boolean;
@@ -87,14 +77,10 @@ export function tileBadges(
 }
 
 /**
- * SORT: MOST DIALED's order within active or retired: pieces the badges
- * can read (≥5 judged) first; within each side of that, the higher dialed
- * share first, then the more judged runs, which puts a piece judged a few
- * times before one never judged. Equal pieces keep the order they came in.
- *
- * Design 408 (#1650, round 70, as design 342 guessed): one piece
- * dialed once is not ranked over one dialed 9 times in 10, so the
- * badge's floor leads.
+ * SORT: MOST DIALED's order within active or retired: pieces with ≥5 judged
+ * runs first, so one dialed once never outranks one dialed 9 times in 10;
+ * then the higher dialed share, then more judged runs. Equal pieces keep
+ * the order they came in.
  */
 export function compareMostDialed(
   a: PerformanceSummary | undefined,

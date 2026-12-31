@@ -46,9 +46,8 @@ Each code's status and title.
 export const API_PROBLEMS = {
   INVALID_REQUEST: {
     status: 400,
-    // Owner, 2026-12-07 (#1655): Round 70 #10 words this "{name} isn’t a
-    // value we can read.", but a title is fixed per code, so the name goes
-    // in `detail`, and only for a parameter the operation declares.
+    // A title is fixed per code, so the parameter's name goes in `detail`,
+    // and only for one the operation declares.
     title: "That isn’t a value we can read.",
   },
   INVALID_TOKEN: { status: 401, title: "No token, or one we don’t know." },
@@ -56,7 +55,7 @@ export const API_PROBLEMS = {
   TOKEN_EXPIRED: { status: 401, title: "This token expired." },
   // The session codes (design 370): each title is a placeholder until
   // Design words it (#1879), as #1655 did for the token codes.
-  AUTH_REQUIRED: { status: 401, title: "Sign in to do this." },
+  AUTH_REQUIRED: { status: 401, title: "Log in to do this." },
   // Sign-in's one refusal for an unknown address, a wrong password and an
   // account whose purge has started, alike (design 370 §A3).
   CREDENTIALS_REFUSED: {
@@ -95,7 +94,7 @@ export const API_PROBLEMS = {
   LINK_DENIED: { status: 422, title: "That link isn’t allowed here." },
   RATE_LIMITED: {
     status: 429,
-    title: "Too many requests. Try again in a minute.",
+    title: "Too many requests. Try again later.",
   },
   // Apart from `RATE_LIMITED`, whose wait is a minute (design 379). The app
   // words its own sentence from the problem's `limit`; this title is a

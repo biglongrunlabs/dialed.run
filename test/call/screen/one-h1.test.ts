@@ -3,11 +3,10 @@ import { describe, expect, it } from "vitest";
 import { codeOnly } from "../../architecture/source-text";
 
 /**
- * `test/architecture/one-h1-per-route.test.ts` counts every `<h1>` written
- * in the files a route renders, following each component it uses. The
- * screen draws the verb's `h1` or the count's, never both, but a scan of
- * source would read two states that each wrote one as two headings. So
- * the screen writes its `h1` in one file, and every state renders it.
+ * The screen draws the verb's `h1` or the count's, never both, so it
+ * writes its `h1` in one file, and every state renders it.
+ * `test/architecture/one-h1-per-route.node.test.ts` holds every route to
+ * one heading in each state it can draw.
  */
 const sources: Record<string, string> = import.meta.glob(
   "../../../src/modules/call/screen/**/*.tsx",

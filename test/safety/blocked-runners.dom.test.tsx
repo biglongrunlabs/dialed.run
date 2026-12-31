@@ -46,7 +46,7 @@ describe("what the screen leads with", () => {
     );
 
     expect(
-      screen.getByText(/can't see your entries, your closet/),
+      screen.getByText(/can't see your shared runs or your closet/),
     ).toBeInTheDocument();
     expect(
       screen.getByText(/won't see them in the feed or in search/),
@@ -62,7 +62,9 @@ describe("what the screen leads with", () => {
     // blocks.test.ts pins that from the outside. This copy is the promise
     // that behaviour makes to a runner, so it is pinned too.
     expect(
-      screen.getByText(/verdicts count in anonymous\s+conditions numbers/),
+      screen.getByText(
+        /verdicts count in anonymous\s+totals, which never show names/,
+      ),
     ).toBeInTheDocument();
   });
 
@@ -74,9 +76,9 @@ describe("what the screen leads with", () => {
       screen.getByText(/not told\. Blocking is quiet/),
     ).toBeInTheDocument();
     // The tinted closing note, its first sentence back (P3-10).
-    const note = screen.getByText(/Nothing here is a list anyone else can see/);
+    const note = screen.getByText(/Nobody else can see this list/);
     expect(note).toHaveTextContent(
-      "Unblocking takes effect immediately and doesn't re-follow anyone. Nothing here is a list anyone else can see.",
+      "Unblocking takes effect immediately and doesn't re-follow anyone. Nobody else can see this list.",
     );
     expect(note).toHaveAttribute("data-part", "blocked-note");
     expect(note).toHaveClass("bg-tint");
@@ -100,7 +102,7 @@ describe("what the screen leads with", () => {
     }
     // The words sit in the second column, apart from the tag.
     expect(lines[0]?.lastElementChild).toHaveTextContent(
-      /^They can't see your entries/u,
+      /^They can't see your shared runs/u,
     );
   });
 });
@@ -118,6 +120,20 @@ describe("the roster", () => {
     expect(screen.getByText(bracketed("2 blocked"))).toBeInTheDocument();
     expect(screen.getByText("@j_holloway")).toBeInTheDocument();
     expect(screen.getByText("@gearfiend22")).toBeInTheDocument();
+  });
+
+  it("describes each Unblock by the runner it is about (#1585)", () => {
+    render(
+      <BlockedRunners
+        viewer={UTC_VIEWER}
+        blocked={[runner(), runner({ userId: "u-2", username: "gearfiend22" })]}
+        unblock={vi.fn()}
+      />,
+    );
+
+    const [first, second] = screen.getAllByRole("button", { name: "Unblock" });
+    expect(first).toHaveAccessibleDescription("@j_holloway");
+    expect(second).toHaveAccessibleDescription("@gearfiend22");
   });
 
   it("reads the blocked day on the runner's home clock, as every date is (R57·259d, #677)", () => {
@@ -329,11 +345,11 @@ describe("Unblock as a control that can fail (round 22, item 21)", () => {
       band,
     );
     expect(band).toHaveTextContent("Still blocked");
-    expect(band).toHaveTextContent("Our end failed.");
+    expect(band).toHaveTextContent("We had a problem on our end.");
     expect(screen.getByText(bracketed("2 blocked"))).toBeInTheDocument();
     // The one status region says it once.
     expect(screen.getByRole("status")).toHaveTextContent(
-      "Still blocked. Our end failed.",
+      "Still blocked. We had a problem on our end.",
     );
   });
 

@@ -132,9 +132,19 @@ describe("todayCounts", () => {
     expect(await todayCounts()).toMatchObject({
       waiting: 2,
       oldestWaitingAt: 100,
-      screenerUnfinished: 1,
+      screenerUnfinished: 0,
     });
     await coreDb().delete(reports);
+  });
+
+  it("counts a flagged handle as waiting, and not as a photo the screener couldn't finish", async () => {
+    await queueRow({ subjectType: "profile", source: "classifier" });
+    await queueRow({ source: "classifier" });
+
+    expect(await todayCounts()).toMatchObject({
+      waiting: 2,
+      screenerUnfinished: 1,
+    });
   });
 
   it("counts each account flagged after an intimate-image removal once (D-161)", async () => {

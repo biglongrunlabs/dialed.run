@@ -8,6 +8,7 @@ import {
   readE2eJob,
   scriptText,
   substitute,
+  updatingSnapshots,
   type CiJob,
   type PlannedStep,
 } from "../../scripts/e2e-ci/ci-e2e";
@@ -37,7 +38,7 @@ jobs:
       - if: env.RUN == 'true'
         run: npm ci
       - if: env.RUN == 'true'
-        run: npx playwright install --with-deps chromium
+        run: scripts/install-browser.sh chromium
       - name: Write the vars
         if: env.RUN == 'true'
         run: |
@@ -80,7 +81,7 @@ describe("readE2eJob", () => {
     ).toEqual([
       "actions/checkout@v7.0.1",
       "npm ci",
-      "npx playwright install --with-deps chromium",
+      "scripts/install-browser.sh chromium",
       "{",
       "npm run build",
       "npx playwright test",
@@ -195,6 +196,12 @@ describe("isMet", () => {
     expect(isMet("matrix.os == 'dev'", {}, "dev")).toBe(false);
   });
 
+  it("never holds on a step CI runs only after a failure", () => {
+    expect(
+      isMet("failure() && env.RUN == 'true'", { RUN: "true" }, "dev"),
+    ).toBe(false);
+  });
+
   it("throws on a term it does not understand", () => {
     expect(() =>
       isMet("env.RUN == 'true' || always()", { RUN: "true" }, "dev"),
@@ -228,7 +235,7 @@ describe("planLeg", () => {
       { kind: "skip", label: "npm ci", reason: "this worktree's own install" },
       {
         kind: "skip",
-        label: "npx playwright install --with-deps chromium",
+        label: "scripts/install-browser.sh chromium",
         reason: "the browser is already installed",
       },
     ]);
@@ -331,6 +338,42 @@ describe("planLeg", () => {
         (step) => step.label,
       ),
     ).toEqual(["actions/checkout@v7.0.1"]);
+  });
+});
+
+describe("updatingSnapshots", () => {
+  it("re-records changed snapshots in the Playwright step and leaves the rest alone", () => {
+    const planned = planLeg(job, "preview", 4123);
+    const updating = updatingSnapshots(planned);
+
+    expect(updating.slice(0, -1)).toEqual(planned.slice(0, -1));
+    expect(updating.at(-1)).toEqual({
+      ...planned.at(-1),
+      label: "npx playwright test (updating snapshots)",
+      script: "npx playwright test --update-snapshots=changed",
+    });
+  });
+
+  it("puts the flag on the Playwright line of a longer script", () => {
+    const step = { kind: "run", label: "x", env: {} } as const;
+    expect(
+      updatingSnapshots([
+        { ...step, script: "echo a\nnpx playwright test --shard=1/2\necho b" },
+      ]),
+    ).toEqual([
+      {
+        ...step,
+        label: "x (updating snapshots)",
+        script:
+          "echo a\nnpx playwright test --shard=1/2 --update-snapshots=changed\necho b",
+      },
+    ]);
+  });
+
+  it("throws when the leg has no Playwright run to update", () => {
+    expect(() =>
+      updatingSnapshots(planLeg(job, "dev", 1).slice(0, -1)),
+    ).toThrow("found no `npx playwright test` step to update snapshots in");
   });
 });
 

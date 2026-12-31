@@ -13,11 +13,7 @@ import { changedSinceLoaded } from "../../src/lib/seen-revision";
 import { UnsubscribeLanding } from "../../src/modules/email/components/UnsubscribeLanding";
 import type { SubscriptionLanding } from "../../src/modules/email/landing";
 import { carriedSince } from "../ui/carry-spy";
-
-vi.mock("../../src/ui/use-form-submit", async (importOriginal) => {
-  const { spyOnCarry } = await import("../ui/carry-spy");
-  return spyOnCarry(await importOriginal());
-});
+import { drawnText } from "../modules/spoken-text";
 
 /**
  * The unsubscribe landing (round 26 #19, D-64): opening the link asks,
@@ -66,12 +62,12 @@ describe("UnsubscribeLanding (round 27 #8)", () => {
     expect(screen.queryByText(/push/iu)).toBeNull();
     expect(screen.queryByRole("button", { name: "Unsubscribe" })).toBeNull();
     const settingsLink = screen.getByRole("link", {
-      name: "Settings › Notifications",
+      name: /^Settings ?, then Notifications$/u,
     });
     expect(settingsLink).toHaveAttribute("href", "/account/notifications");
     expect(settingsLink).toHaveClass("underline");
-    expect(settingsLink.closest("p")).toHaveTextContent(
-      "Change every kind in Settings › Notifications.",
+    expect(drawnText(settingsLink.closest("p"))).toBe(
+      "See every kind of email in Settings › Notifications.",
     );
   });
 
@@ -130,7 +126,7 @@ describe("UnsubscribeLanding (round 27 #8)", () => {
     await user.click(screen.getByRole("button", { name: "Turn them back on" }));
     await waitFor(() => {
       expect(screen.getByRole("status")).toHaveTextContent(
-        "Still off. Our end failed.",
+        "Still off. We had a problem on our end.",
       );
     });
     expect(
@@ -213,7 +209,9 @@ describe("UnsubscribeLanding (round 27 #8)", () => {
       />,
     );
     await user.click(screen.getByRole("button", { name: "Turn them back on" }));
-    await screen.findByText("Still off. Our end failed.", { exact: false });
+    await screen.findByText("Still off. We had a problem on our end.", {
+      exact: false,
+    });
     expect(reread).not.toHaveBeenCalled();
   });
 
@@ -229,11 +227,11 @@ describe("UnsubscribeLanding (round 27 #8)", () => {
     expect(
       screen.getByRole("heading", { name: "That link doesn't work" }),
     ).toBeVisible();
-    expect(screen.getByText(/^Change emails in/u)).toHaveTextContent(
+    expect(drawnText(screen.getByText(/^Change emails in/u))).toBe(
       "Change emails in Settings › Notifications.",
     );
     expect(
-      screen.getByRole("link", { name: "Settings › Notifications" }),
+      screen.getByRole("link", { name: /^Settings ?, then Notifications$/u }),
     ).toHaveAttribute("href", "/account/notifications");
   });
 
@@ -257,7 +255,7 @@ describe("UnsubscribeLanding (round 27 #8)", () => {
         "We'll stop emailing ma•••@example.com when a run lands on Strava. Account emails don't change.",
       ),
     ).toBeVisible();
-    expect(screen.getByText(/^Change every kind in/u)).toBeVisible();
+    expect(screen.getByText(/^See every kind of email in/u)).toBeVisible();
     // No band before anything has failed.
     expect(screen.queryByText("Still subscribed")).toBeNull();
     expect(unsubscribe).not.toHaveBeenCalled();

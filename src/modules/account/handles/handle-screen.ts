@@ -1,19 +1,15 @@
 /**
- * The considered half of a handle's word check (task 126; owner,
- * 2026-09-27): OpenAI's omni-moderation, asked once at claim time. The
- * instant half is the vendored list (`lib/contracts/profanity.ts`), which runs
- * first and is all there is when this cannot answer.
+ * The considered half of a handle's word check: OpenAI's omni-moderation. The
+ * instant half is the vendored list (`lib/contracts/profanity.ts`), which
+ * runs first.
  *
- * **Fails open, to the list** (law 5). Claiming a handle is the primary
- * action and this check is secondary, so no key, a slow or failed call,
- * and an answer that does not parse all let the handle through and report
- * why — a moderator can still rename a handle the list missed (ACC-12).
+ * **Fails open, to the list** (law 5): no key, a slow or failed call and an
+ * answer that does not parse all let the handle through, since claiming it is
+ * the primary action.
  *
- * Its own request rather than `modules/safety`'s: safety screens images
- * only, and its `classifyImage` sends an image part and reads image
- * categories. The model is safety's, and so is the read of the answer
- * (its status, and no more of its body than a limit), both from its
- * barrel, so the two never drift apart.
+ * Its own request because safety's `classifyImage` screens images only. The
+ * model and the bounded read of the answer are safety's, so the two cannot
+ * drift apart.
  */
 import { z } from "zod";
 
@@ -122,9 +118,6 @@ export async function screenHandle(
   }
 }
 
-/**
- * The check against the deployed key, for the claim's server function.
- */
 export function handleScreenFromEnv(
   report: (error: unknown, context: Record<string, string>) => void,
 ): ScreenHandle {

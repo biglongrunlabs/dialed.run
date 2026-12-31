@@ -1,5 +1,8 @@
 # Design: 360 a PR runs only the Mutation shards its own diff can change (`shard-skip`)
 
+> **Amended by design 478**: no string literal is read, and the list of what runs
+> every shard is shorter.
+
 ## Problem
 
 Mutation is most of a PR's runner time (#1665). The shard selector
@@ -69,7 +72,8 @@ token and contrast tests read `design/tokens.js`, `motion.js` and
 - (f) a changed file that is not code, and that a string literal in
   another file names, counts as a change to that file: (a) to (e) are
   asked of it. A path in a `watch.ignored` list is not counted, because
-  the file leaves it alone (#2252);
+  the file leaves it alone (#2252), nor is a folder a
+  file only takes off a path (#2371, design 476);
 - (g) it has no seed report to read.
 
 The `scopes` job emits the shards left. An empty list skips the

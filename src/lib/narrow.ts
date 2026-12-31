@@ -1,7 +1,6 @@
 /**
- * Narrowing that checks, for the places a type assertion used to claim
- * (#1527: `consistent-type-assertions` is "never" in `src/`). Each answers
- * from the value at run time, so its type is earned rather than asserted.
+ * Narrowing that checks: each answers from the value at run time, since
+ * `consistent-type-assertions` is "never" in `src/`.
  */
 
 /**
@@ -38,4 +37,14 @@ export function nonEmpty<T extends string>(list: readonly T[]): [T, ...T[]] {
   const [first, ...rest] = list;
   if (first === undefined) throw new Error("expected a list of at least one");
   return [first, ...rest];
+}
+
+/**
+ * Everything in `text` before the first `mark`, or all of it. `split(mark)[0]`
+ * would need a `?.` under `noUncheckedIndexedAccess`, a branch no input can
+ * take and no test can kill.
+ */
+export function upTo(text: string, mark: string): string {
+  const at = text.indexOf(mark);
+  return at === -1 ? text : text.slice(0, at);
 }

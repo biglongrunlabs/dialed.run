@@ -33,8 +33,9 @@ const GIT = "/usr/bin/git";
 /**
  * The `simctl` and `xcresulttool` calls the scripts make. A simulator is
  * created shut down, and shutting down one that is not booted fails, as
- * simctl's does. A result bundle is a folder holding the JSON the real
- * tool prints for it.
+ * simctl's does. Whether its screen is read is the 1 or 0 in `reading`, and
+ * no file is a setting never made. A result bundle is a folder holding the
+ * JSON the real tool prints for it.
  */
 const XCRUN = `#!/bin/sh
 state="$MACHINE/devices.json"
@@ -55,6 +56,17 @@ case "$1 $2" in
   [ ! -e "$MACHINE/no-delete" ] || exit 1
   change --arg u "$3" '.devices[] |= map(select(.udid != $u))' ;;
 "simctl bootstatus" | "simctl erase" | "simctl privacy") ;;
+"simctl spawn")
+  [ "$(state_of "$3")" = Booted ] || exit 1
+  case "$4 $5 $6 $7 $8" in
+  "log stream "*) echo $$ >"$MACHINE/recorder"; exec sleep 300 ;;
+  "defaults read com.apple.Accessibility ApplicationAccessibilityEnabled ") cat "$MACHINE/reading" ;;
+  "defaults delete com.apple.Accessibility ApplicationAccessibilityEnabled ") rm "$MACHINE/reading" ;;
+  "defaults write com.apple.Accessibility ApplicationAccessibilityEnabled -bool")
+    [ ! -e "$MACHINE/no-reading" ] || exit 1
+    case "$9" in true) echo 1 ;; false) echo 0 ;; *) exit 64 ;; esac >"$MACHINE/reading" ;;
+  *) echo "unexpected: xcrun $*" >&2; exit 64 ;;
+  esac ;;
 "simctl ui")
   [ "$#" -eq 5 ] || case "$4" in appearance) echo light ;; *) echo large ;; esac ;;
 "simctl io")
@@ -94,17 +106,23 @@ echo "	Duration: 99.000 seconds"
  * bundle holding what the test put in `bundle/`, prints `xcode-log`, and
  * exits with the number in `xcode-exit`. The app it builds has the Debug-only
  * keys, or the plist in `built-plist`. It records the test runner's
- * environment.
+ * environment, and whether the simulator's screen is read. With `stops-run`
+ * it stops the script that called it, once the touches are being recorded.
  */
 const XCODEBUILD = `#!/bin/sh
 if [ "$1" = -version ]; then echo "Xcode $XCODE_VERSION"; exit 0; fi
 echo "xcodebuild $*" >>"$MACHINE/calls"
 env | sed -n 's/^TEST_RUNNER_/runner &/p' | sort >>"$MACHINE/calls"
+echo "reading $(cat "$MACHINE/reading" 2>/dev/null || echo unset)" >>"$MACHINE/calls"
 while [ "$#" -gt 0 ]; do
   [ "$1" != -resultBundlePath ] || bundle=$2
   shift
 done
 cat "$MACHINE/xcode-log" 2>/dev/null
+if [ -e "$MACHINE/stops-run" ]; then
+  while [ ! -s "$MACHINE/recorder" ]; do sleep 0.05; done
+  kill -TERM "$PPID"
+fi
 [ ! -d "$MACHINE/bundle" ] || cp -R "$MACHINE/bundle" "$bundle"
 app="$IOS_DIR/.derived/dd/Build/Products/Debug-iphonesimulator/Dialed.app"
 mkdir -p "$app"
@@ -303,17 +321,74 @@ function fillRepo(repo: string): void {
 }
 
 /**
+ * The bases a machine's ports are counted from: its lanes' Workers take the
+ * nine ports after its base, and their seed servers the same nine 100 higher.
+ * No two bases share a port. All are below the ports the system hands out, on
+ * macOS and on Linux.
+ */
+const PORT_BASES = Array.from(
+  { length: 1100 },
+  (_, index) => 10_000 + Math.floor(index / 10) * 200 + (index % 10) * 10,
+);
+
+/**
+Whether a program on this computer already answers on one of a base's ports.
+*/
+function isTaken(portBase: number): boolean {
+  const tries = `for port in $(seq ${String(portBase + 1)} ${String(portBase + 9)}); do
+    for host in 127.0.0.1 ::1; do
+      for at in $port $((port + 100)); do
+        { true 3<>"/dev/tcp/$host/$at"; } 2>/dev/null && exit 0
+      done
+    done
+  done
+  exit 1`;
+  const child = spawnSync("/bin/bash", ["-c", tries], {
+    timeout: 60_000,
+    killSignal: "SIGKILL",
+  });
+  return child.status !== 1;
+}
+
+/**
+ * The first of these bases that no other test holds and no program answers
+ * on. An empty folder named after the base holds its ports against every test
+ * running beside this one. It goes when the test ends, after everything the
+ * test cleans up later than this call, so after a machine's servers stop.
+ */
+export function holdPorts(portBases: readonly number[]): number {
+  for (const portBase of portBases) {
+    const hold = path.join(tmpdir(), `ios-ports-${String(portBase)}`);
+    if (existsSync(hold) || isTaken(portBase)) continue;
+    try {
+      mkdirSync(hold, { mode: 0o700 });
+    } catch (error) {
+      if (existsSync(hold)) continue;
+      throw error;
+    }
+    onTestFinished(() => {
+      rmSync(hold, { recursive: true, force: true });
+    });
+    return portBase;
+  }
+  throw new Error("every port a machine could use is taken");
+}
+
+/**
 A machine for the running test. When it ends, its Workers are stopped and it is deleted.
 */
 export function newMachine(): Machine {
+  const first = randomInt(PORT_BASES.length);
+  const portBase = holdPorts([
+    ...PORT_BASES.slice(first),
+    ...PORT_BASES.slice(0, first),
+  ]);
   const prefix = path.join(tmpdir(), "ios-machine-");
   const directory = realpathSync(mkdtempSync(prefix));
   const repo = path.join(directory, "repo");
   const bin = path.join(directory, "bin");
   const state = path.join(directory, "devices.json");
   const callLog = path.join(directory, "calls");
-  // Below the ports the system hands out, on macOS and on Linux.
-  const portBase = randomInt(1000, 3200) * 10;
   mkdirSync(bin);
   mkdirSync(path.join(directory, "home"));
   executable(path.join(bin, "xcrun"), XCRUN);

@@ -602,7 +602,7 @@ describe("a garment match's takedown", () => {
     expect(
       within(bar ?? document.body).getByText(
         `Decide · garment photo · ${GARMENT} · @k_lopes`,
-      ),
+      ).parentElement,
     ).toHaveClass("font-mono", "text-mono-xs", "uppercase");
     expect(garment).toHaveClass(
       "outline",
@@ -652,6 +652,9 @@ describe("a garment match's takedown", () => {
     expect(
       screen.getByText(`Decide · garment photo · ${OTHER_GARMENT}`),
     ).toBeVisible();
+    expect(
+      screen.getByText(`Decide, garment photo, ${OTHER_GARMENT}`),
+    ).toHaveClass("sr-only");
     expect(first).not.toHaveClass("outline");
     expect(second).toHaveClass("outline");
     expect(decideOf(first)).toBeVisible();

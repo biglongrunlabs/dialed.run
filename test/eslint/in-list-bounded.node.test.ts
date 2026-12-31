@@ -1,5 +1,5 @@
 /**
- * `dialed/in-list-bounded` (#1584), fed probes. The rule lands at zero
+ * `dialed/in-list-bounded` (#1584, #1852), fed probes. The rule lands at zero
  * hits over `src`, and a rule that read nothing would also report zero, so
  * a clean `npm run lint` proves nothing about it. Each probe is linted at
  * the path of a real file, so it is typed in the real program, drizzle's
@@ -17,6 +17,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { CHUNKED_HOME } from "../../eslint/in-list-bounded";
 import { MIN_REASON } from "../../eslint/opt-out";
 import { IN_LIST_CHUNK } from "../../src/lib/chunked";
+import { WRAPPINGS } from "./wrappings";
 
 const eslint = new ESLint({
   ruleFilter: ({ ruleId }) => ruleId === "dialed/in-list-bounded",
@@ -392,6 +393,25 @@ export async function probe() {
     );
   });
 
+  it.each(WRAPPINGS)(
+    "fails two chunks in one tree, each list and the tree written %s (#2440)",
+    async (_how, wrap) => {
+      const list = (column: string) =>
+        wrap(`inArray(${column}, chunk)`, "ReturnType<typeof inArray>");
+      const tree = wrap(
+        `or(${list("runs.id")}, ${list("runs.userId")})`,
+        "ReturnType<typeof or>",
+      );
+      const body = `
+export async function probe(ids: readonly string[]) {
+  await readInChunks(ids, (chunk) => read().where(${tree}));
+}`;
+      expect(await hitsIn(body)).toStrictEqual([
+        { id: "sharedWhere", line: 3 },
+      ]);
+    },
+  );
+
   it("fails two parameters' lists in one tree, which no call can sum", async () => {
     const body = `
 function kits(ask: { entryIds: readonly string[]; runIds: readonly string[] }) {
@@ -414,6 +434,141 @@ export async function probe() {
   await readInChunks(ids, (chunk) => read().where(inArray(runs.userId, chunk)));
 }`;
     expect(await hitsIn(body)).toStrictEqual([]);
+  });
+});
+
+describe("a multi-row insert", () => {
+  /**
+  Five bound values a row, and the brand's upsert binds two more (#2240).
+  */
+  const CODES = `
+import { sql } from "drizzle-orm";
+import { productCodes } from "../../../db/schema-core";
+interface Code { readonly kind: "gtin" | "sku"; readonly code: string }
+const row = (code: Code) => ({ brandId: "b", productId: "p", source: "brand" as const, ...code });
+const theirs = {
+  target: [productCodes.brandId, productCodes.kind, productCodes.code],
+  set: { productId: sql\`excluded.product_id\`, source: "brand" as const },
+  setWhere: eq(productCodes.source, "other"),
+};
+`;
+
+  async function refusalsIn(body: string) {
+    const messages = await messagesIn(body, `${HEAD}${CODES}`);
+    const lines = CODES.split("\n").length - 1;
+    return messages.map((message) => ({
+      id: message.messageId,
+      line: message.line - HEAD_LINES - lines,
+      message: message.message,
+    }));
+  }
+
+  it("fails rows with no bound, and says how many columns each binds", async () => {
+    const [refusal, ...others] = await refusalsIn(`
+export async function probe() {
+  const rows = (await db.select().from(productCodes)).map((code) => row(code));
+  await db.insert(productCodes).values(rows);
+}`);
+    expect(refusal).toMatchObject({ id: "unboundedRows", line: 4 });
+    expect(refusal?.message).toContain("binds 5 a row");
+    expect(refusal?.message).toContain("rows read with no `.limit()`");
+    expect(others).toStrictEqual([]);
+  });
+
+  it("passes the most rows that fit, and fails one more", async () => {
+    const refusals = await refusalsIn(`
+export async function probe(codes: readonly Code[]) {
+  for (const chunk of chunked(codes, 20))
+    await db.insert(productCodes).values(chunk.map((code) => row(code)));
+  for (const chunk of chunked(codes, 21))
+    await db.insert(productCodes).values(chunk.map((code) => row(code))).onConflictDoNothing();
+}`);
+    expect(refusals).toMatchObject([{ id: "unboundedRows", line: 6 }]);
+    expect(refusals[0]?.message).toContain(
+      "This insert binds 5 a row, so it has room for 20 rows",
+    );
+    expect(refusals[0]?.message).toContain("may hold 21");
+  });
+
+  it("counts what onConflictDoUpdate binds, chained or called on a const (#2240)", async () => {
+    const refusals = await refusalsIn(`
+export async function probe(codes: readonly Code[]) {
+  for (const chunk of chunked(codes, 19)) {
+    const insert = db.insert(productCodes).values(chunk.map((code) => row(code)));
+    await (codes.length > 1 ? insert.onConflictDoUpdate({ ...theirs, setWhere: eq(productCodes.source, "other") }) : insert.onConflictDoNothing());
+  }
+  for (const chunk of chunked(codes, 20)) {
+    const insert = db.insert(productCodes).values(chunk.map((code) => row(code)));
+    await (codes.length > 1
+      ? insert.onConflictDoUpdate({
+          target: theirs.target,
+          set: { productId: sql\`excluded.product_id\`, source: "brand" },
+          setWhere: eq(productCodes.source, "other"),
+        })
+      : insert.onConflictDoNothing());
+  }
+  for (const chunk of chunked(codes, 20))
+    await db.insert(productCodes).values(chunk.map((code) => row(code))).onConflictDoUpdate({
+      target: theirs.target,
+      set: { productId: sql\`\${"p"}\` },
+    });
+}`);
+    expect(refusals).toMatchObject([
+      { id: "unboundedRows", line: 8 },
+      { id: "unboundedRows", line: 18 },
+    ]);
+    expect(refusals[0]?.message).toContain("room for 19 rows");
+  });
+
+  it.each(WRAPPINGS)(
+    "counts what an upsert's SQL binds, written %s (#2440)",
+    async (_how, wrap) => {
+      const set = wrap(`sql\`\${"p"}\``, "ReturnType<typeof sql>");
+      const refusals = await refusalsIn(`
+export async function probe(codes: readonly Code[]) {
+  for (const chunk of chunked(codes, 20))
+    await db.insert(productCodes).values(chunk.map((code) => row(code))).onConflictDoUpdate({
+      target: theirs.target,
+      set: { productId: ${set} },
+    });
+}`);
+      expect(refusals).toMatchObject([{ id: "unboundedRows", line: 4 }]);
+      expect(refusals[0]?.message).toContain("room for 19 rows");
+    },
+  );
+
+  it("binds nothing for a column given as SQL", async () => {
+    const refusals = await refusalsIn(`
+export async function probe(codes: readonly Code[]) {
+  for (const chunk of chunked(codes, 25))
+    await db.insert(productCodes).values(chunk.map((code) => ({ ...row(code), source: sql\`'brand'\` })));
+}`);
+    expect(refusals).toStrictEqual([]);
+  });
+
+  it("holds a helper's caller to the insert's room, less the rows the helper adds", async () => {
+    const refusals = await refusalsIn(`
+async function save(codes: readonly Code[]) {
+  await db.insert(productCodes).values([row({ kind: "gtin", code: "1" }), ...codes.map((code) => row(code))]);
+}
+export async function probe(codes: readonly Code[]) {
+  for (const chunk of chunked(codes, 19)) await save(chunk);
+  for (const chunk of chunked(codes, 20)) await save(chunk);
+}`);
+    expect(refusals).toMatchObject([{ id: "unboundedRowsArgument", line: 7 }]);
+    expect(refusals[0]?.message).toMatch(/^`save` puts this into an insert/u);
+  });
+
+  it("passes one row, a closed set of rows, and rows an opt-out caps", async () => {
+    const refusals = await refusalsIn(`
+export async function probe(kinds: readonly ("gtin" | "sku")[]) {
+  await db.insert(productCodes).values(row({ kind: "gtin", code: "1" }));
+  await db.insert(productCodes).values(kinds.map((kind) => row({ kind, code: "1" })));
+  const rows = (await db.select().from(productCodes)).map((code) => ({ ...code }));
+  // in-list-bounded -- ${"x".repeat(MIN_REASON)}
+  await db.insert(productCodes).values(rows);
+}`);
+    expect(refusals).toStrictEqual([]);
   });
 });
 

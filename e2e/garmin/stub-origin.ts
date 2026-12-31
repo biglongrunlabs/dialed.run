@@ -1,58 +1,65 @@
 /**
- * Where the Garmin stub listens, and how the server under test learns it
- * (plan 160, step 9).
+ * How each server under test learns where its Garmin stub is, and its own
+ * address (plan 160, step 9; design 516).
  *
- * The stub's port follows the app's: app port + 900, so CI's 3000 gives
- * 3900 and a lane on 3007 gives 3907. Worktrees already run on distinct
- * app ports (`playwright.config.ts`'s `resolvePort`), so their stubs never
- * share one either. One number, chosen once, handed to both sides.
+ * Every worker's server has a stub of its own (`../support/worker-server`).
+ * Handing its address over is the awkward half, because the Worker reads
+ * `GARMIN_API_ORIGIN` and the other stand-ins' settings from a vars file and never from the process environment while a `.dev.vars` exists
+ * (https://developers.cloudflare.com/workers/development-testing/environment-variables/).
+ * So each server gets a vars file of its own, written here into its folder
+ * and put where the server looks by `../support/serve.sh`:
  *
- * Handing it to the server is the awkward half, because the Worker reads
- * `GARMIN_API_ORIGIN` (and `TURNSTILE_VERIFY_ORIGIN`, #1501) from a vars
- * file and never from the process environment while a `.dev.vars` exists
- * (https://developers.cloudflare.com/workers/development-testing/environment-variables/):
- *
- * - **dev** — `CLOUDFLARE_ENV=e2e` makes the Vite plugin load
- *   `.dev.vars.e2e` *instead of* `.dev.vars`. That file is written here:
- *   `.dev.vars` as it stands, with the origin line set to the stub. There
- *   is no `env.e2e` in `wrangler.jsonc`, so the top-level config applies
+ * - **dev** — `CLOUDFLARE_ENV=e2e-0` makes the Vite plugin load
+ *   `.dev.vars.e2e-0` *instead of* `.dev.vars`. There is no such
+ *   environment in `wrangler.jsonc`, so the top-level config applies
  *   unchanged and Wrangler warns "No environment found" once at startup.
  * - **preview** — `vite preview` ignores `CLOUDFLARE_ENV` and reads the
- *   `.dev.vars` the build wrote beside its `wrangler.json`, so that copy's
- *   origin line is set in place. It is a build artifact, rewritten by the
- *   next `npm run build`.
- *
- * Both writes happen only when the content would change, because the
- * config is loaded again in every test worker and the dev server restarts
- * when its vars file is touched.
+ *   `.dev.vars` beside the built `wrangler.json`, of which each server has
+ *   a copy.
  */
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import path from "node:path";
 
-const STUB_PORT_OFFSET = 900;
-
-/**
-The Cloudflare environment name whose vars file dev reads.
-*/
-const E2E_CLOUDFLARE_ENV = "e2e";
+import type { WorkerServer } from "../support/worker-server";
 
 /**
 Where `npm run build` writes the Worker's vars for `vite preview`.
 */
 const BUILT_DEV_VARS = "dist/server/.dev.vars";
 
-export function garminStubPort(appPort: number): number {
-  return appPort + STUB_PORT_OFFSET;
-}
-
 /**
- * The settings that point the server's outbound calls at the stub: Garmin's
- * Personal API, and Turnstile's siteverify (#1501), which the stub answers
- * too, so no spec waits on Cloudflare.
+ * What a server's own vars say in place of the shared file's:
+ *
+ * - the stub, for each service it answers: Garmin's Personal API,
+ *   Turnstile's siteverify (#1501), Strava's revoke and the
+ *   breached-password range (#2438). It listens on 127.0.0.1 alone, so
+ *   that is the address given;
+ * - the server's own address, which Better Auth refuses a sign-in without,
+ *   and which the stand-ins are honoured only beside
+ *   (`src/lib/stand-in-origin.ts`);
+ * - blank, the keys of the services with no stand-in, so a laptop whose
+ *   `.dev.vars` holds real ones sends as little as CI does: nothing.
+ *   Google's two are left alone: blank ones would turn its log-in on
+ *   (`googleCredentials`), and a spec that presses its button answers the
+ *   press itself.
  */
-const STUB_ORIGIN_KEYS: readonly string[] = [
-  "GARMIN_API_ORIGIN",
-  "TURNSTILE_VERIFY_ORIGIN",
-];
+export function ownVariables(
+  server: WorkerServer,
+): Readonly<Record<string, string>> {
+  const stub = `http://127.0.0.1:${String(server.stubPort)}`;
+  return {
+    GARMIN_API_ORIGIN: stub,
+    PWNED_PASSWORDS_ORIGIN: stub,
+    STRAVA_API_ORIGIN: stub,
+    TURNSTILE_VERIFY_ORIGIN: stub,
+    BETTER_AUTH_URL: server.origin,
+    ANALYTICS_SQL_TOKEN: "",
+    FIRECRAWL_API_KEY: "",
+    OPENAI_API_KEY: "",
+    SENTRY_DSN: "",
+    VISUAL_CROSSING_API_KEY: "",
+  };
+}
 
 /**
 The name a dotenv line sets, as written before its `=`.
@@ -62,47 +69,37 @@ function keyOf(line: string): string {
 }
 
 /**
-`vars` (dotenv text) with each of `STUB_ORIGIN_KEYS` set to `origin`.
+`vars` (dotenv text) with each of `own` set to its value.
 */
-function withStubOrigin(vars: string, origin: string): string {
+export function withOwnVariables(
+  vars: string,
+  own: Readonly<Record<string, string>>,
+): string {
   const kept = vars
     .split("\n")
-    .filter((line) => !STUB_ORIGIN_KEYS.includes(keyOf(line)));
+    .filter((line) => !Object.hasOwn(own, keyOf(line)));
   while (kept.length > 0 && kept.at(-1)?.trim() === "") kept.pop();
   return [
     ...kept,
-    ...STUB_ORIGIN_KEYS.map((key) => `${key}=${origin}`),
+    ...Object.entries(own).map(([key, value]) => `${key}=${value}`),
     "",
   ].join("\n");
 }
 
-function readIfPresent(file: string): string {
-  return existsSync(file) ? readFileSync(file, "utf8") : "";
-}
-
-function writeIfChanged(file: string, content: string): void {
-  if (readIfPresent(file) !== content) writeFileSync(file, content);
-}
-
 /**
- * Points the server `E2E_SERVER` names at the stub on `stubPort`, and
- * returns what the server's process needs in its environment for that.
+ * Writes the vars of `server`, a dev server or one over the build, into
+ * its folder, and returns the Cloudflare environment dev reads them by.
  */
-export function pointServerAtStub(
-  server: "dev" | "preview",
-  stubPort: number,
-): Record<string, string> {
-  const origin = `http://localhost:${String(stubPort)}`;
-  if (server === "preview") {
-    writeIfChanged(
-      BUILT_DEV_VARS,
-      withStubOrigin(readIfPresent(BUILT_DEV_VARS), origin),
-    );
-    return {};
-  }
-  writeIfChanged(
-    `.dev.vars.${E2E_CLOUDFLARE_ENV}`,
-    `# Written by e2e/garmin/stub-origin.ts from .dev.vars; edit that instead.\n${withStubOrigin(readIfPresent(".dev.vars"), origin)}`,
+export function writeServerVariables(
+  kind: "dev" | "preview",
+  server: WorkerServer,
+): string {
+  const source = kind === "preview" ? BUILT_DEV_VARS : ".dev.vars";
+  const vars = existsSync(source) ? readFileSync(source, "utf8") : "";
+  mkdirSync(server.home, { recursive: true });
+  writeFileSync(
+    path.join(server.home, ".dev.vars"),
+    `# Written by e2e/garmin/stub-origin.ts from ${source}; edit that instead.\n${withOwnVariables(vars, ownVariables(server))}`,
   );
-  return { CLOUDFLARE_ENV: E2E_CLOUDFLARE_ENV };
+  return `e2e-${String(server.index)}`;
 }

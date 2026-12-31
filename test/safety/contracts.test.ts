@@ -16,7 +16,7 @@ import {
   reportReasonLabels,
   reportReasonSchema,
   reportReasons,
-  STORED_REPORT_REASONS,
+  storedReportReasons,
   reportSubjectTypeSchema,
   reportSubjectTypes,
   reportSubjectsThatHide,
@@ -61,7 +61,7 @@ function values(table: readonly { value: string }[]): Set<string> {
  */
 describe("the stored reasons are both sheets' values, once each", () => {
   it("lists W1's values and then a profile's own, with no repeats", () => {
-    expect(STORED_REPORT_REASONS).toStrictEqual([
+    expect(storedReportReasons()).toStrictEqual([
       "explicit",
       "intimate",
       "harassment",
@@ -71,14 +71,14 @@ describe("the stored reasons are both sheets' values, once each", () => {
       "offensive",
       "impersonation",
     ]);
-    expect(new Set(STORED_REPORT_REASONS)).toEqual(
+    expect(new Set(storedReportReasons())).toEqual(
       new Set([...values(reportReasons), ...values(profileReportReasons)]),
     );
   });
 
   it("is what the column takes and what the Desk parses", () => {
-    expect(reports.reason.enumValues).toStrictEqual(STORED_REPORT_REASONS);
-    expect(reportReasonSchema.options).toStrictEqual(STORED_REPORT_REASONS);
+    expect(reports.reason.enumValues).toStrictEqual(storedReportReasons());
+    expect(reportReasonSchema.options).toStrictEqual(storedReportReasons());
   });
 
   it("lets W1 file only W1's reasons, and a profile only its own", () => {
@@ -133,7 +133,7 @@ describe("the label lookup derives from the same table", () => {
     // Sets, because the order a table is written in is not a fact about
     // the derivation.
     expect(new Set(Object.keys(reportReasonLabels))).toEqual(
-      new Set(STORED_REPORT_REASONS),
+      new Set(storedReportReasons()),
     );
   });
 

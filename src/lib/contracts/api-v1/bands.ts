@@ -1,19 +1,12 @@
 /**
- * The feels-like bands the read API names (design 346 §Endpoints):
- * `/v1/bands`' list, and the id a run's `band` carries.
+ * The feels-like bands the read API names: `/v1/bands`' list, and the id a
+ * run's `band` carries. Read from `bandFloorC` and `bandLabel`, so the API
+ * cannot name a band the app does not count in. The list runs wider than the
+ * Set conditions sheet's, because an observed feels-like is not held to
+ * those; a reading outside it has no band.
  *
- * The bands are the app's own 5 °C steps, read from `bandFloorC` and
- * labelled by `bandLabel`, so the API cannot draw a band the app does
- * not count in. The list runs wider than the twelve the Set conditions
- * sheet offers (owner, 2026-12-15), because an observed feels-like is not
- * held to those, and a run's `band.id` is always an id the list holds: a
- * reading outside the list has no band.
- *
- * Each schema, and the list, is built on call, not at module load
- * (design 363).
- *
- * A contract between deploys and with every caller: within `/v1/` a
- * band's id is never renamed or repurposed.
+ * A contract between deploys: within `/v1/` a band's id is never renamed or
+ * repurposed. Built on call, not at module load.
  */
 import { z } from "zod";
 
@@ -38,14 +31,8 @@ A band's label at its longest: `−76–−67°`.
 */
 const BAND_LABEL_MAX = 8;
 
-/**
-A guide's address at its longest.
-*/
 const GUIDE_URL_MAX = 200;
 
-/**
-A band as `/v1/bands` lists it.
-*/
 export interface ApiBand {
   readonly id: string;
   readonly floorC: number;
@@ -57,9 +44,8 @@ export interface ApiBand {
 }
 
 /**
- * Every band's floor from the list's coldest degree to its last, then
- * the first degree past it: each band's ceiling is the next one's floor.
- * Read from `bandFloorC` degree by degree, so the width is its alone.
+ * Every band's floor, then the first past the last band: each band's ceiling
+ * is the next one's floor.
  */
 function floors(): readonly number[] {
   const found = new Set<number>();
@@ -83,6 +69,7 @@ function idOf(floorC: number, ceilingC: number): string {
  */
 export function apiBands(): readonly ApiBand[] {
   const steps = floors();
+  const unit = tempUnitSchema().enum;
   return steps.slice(0, -1).map((floorC, index) => {
     const ceilingC = Number(steps[index + 1]);
     return {
@@ -90,9 +77,9 @@ export function apiBands(): readonly ApiBand[] {
       floorC,
       ceilingC,
       // measures-door -- an API field's label, not a measure on a page
-      labelC: bandLabel(floorC, tempUnitSchema.enum.c),
+      labelC: bandLabel(floorC, unit.c),
       // measures-door -- an API field's label, not a measure on a page
-      labelF: bandLabel(floorC, tempUnitSchema.enum.f),
+      labelF: bandLabel(floorC, unit.f),
       guidePublished: false,
       guideUrl: apiNull(),
     };
@@ -109,8 +96,8 @@ export function bandIdAt(feelsLikeC: number): string | undefined {
 }
 
 /**
-A band's id, as a run carries it: one of the list's, and no other.
-*/
+ * A band's id by its shape, not by whether the list holds it.
+ */
 export function bandIdSchema() {
   return z
     .string()

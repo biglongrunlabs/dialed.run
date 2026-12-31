@@ -21,21 +21,38 @@ let package = Package(
   platforms: [.iOS(.v26), .macOS(.v26)],
   products: [.library(name: "Closet", targets: ["Closet"])],
   dependencies: [
+    .package(path: "../../DialedAPI"),
+    .package(path: "../../DialedClosetStore"),
+    .package(path: "../../DialedDesignCore"),
     .package(path: "../../DialedDomain"),
-    .package(path: "../../DialedPlatform")
+    .package(path: "../../DialedMedia"),
+    .package(path: "../../DialedPlatform"),
+    .package(path: "../../DialedTestSupport")
   ],
   targets: [
     .target(
       name: "Closet",
       dependencies: [
+        .product(name: "DialedAPI", package: "DialedAPI"),
+        .product(name: "DialedClosetStore", package: "DialedClosetStore"),
+        .product(name: "DialedDesignCore", package: "DialedDesignCore"),
         .product(name: "DialedDomain", package: "DialedDomain"),
+        .product(name: "DialedMedia", package: "DialedMedia"),
         .product(name: "DialedPlatform", package: "DialedPlatform")
       ],
       swiftSettings: strict
     ),
     .testTarget(
       name: "ClosetTests",
-      dependencies: ["Closet"],
+      dependencies: [
+        "Closet",
+        .product(name: "DialedAPI", package: "DialedAPI"),
+        .product(name: "DialedClosetStore", package: "DialedClosetStore"),
+        .product(name: "DialedDesignCore", package: "DialedDesignCore"),
+        .product(name: "DialedDomain", package: "DialedDomain"),
+        .product(name: "DialedMedia", package: "DialedMedia"),
+        .product(name: "DialedTestSupport", package: "DialedTestSupport")
+      ],
       swiftSettings: strict
     )
   ]

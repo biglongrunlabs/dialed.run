@@ -4,7 +4,7 @@
  * and its landing (round 26 #19), Sign out everywhere, Export your data
  * (ACC-10: Get a copy, Preparing, the queued ZIP, Download, a dead link), Delete account with Keep inside
  * the week (ACC-9; round 27 #14, round 28 #12), the way back from Google
- * and NOT KEPT once the purge has begun (round 40 C1), "Confirm your email first"
+ * and Keep refused once the purge has begun, "Confirm your email first"
  * from Change email while unconfirmed (round 29 #11–12), Settings › Account ›
  * API tokens (Round 30 #6, design 346: make one, see it once, read the
  * closet with it through the local mount, revoke it, and be refused; and
@@ -148,7 +148,7 @@ test("account settings -> change password -> reminder emails off and on -> sign 
 
   await scene(
     page,
-    "Settings › Account: the address, the handle, the password",
+    "Settings › Account: the address, the username, the password",
   );
   await page.goto("/onboarding/settings");
   await hydrated(page);
@@ -179,7 +179,7 @@ test("account settings -> change password -> reminder emails off and on -> sign 
   await page.getByLabel("New password").fill(`${PASSPHRASE}-2`);
   await page.getByRole("button", { name: "Change password" }).click();
   await expect(page.locator("form").getByRole("status")).toHaveText(
-    "Password changed. Every other device was signed out.",
+    "Password changed. Every other device was logged out.",
     { timeout: 15_000 },
   );
 
@@ -368,11 +368,11 @@ test("account settings -> change password -> reminder emails off and on -> sign 
     page.getByRole("heading", { name: "Stop run reminder emails?" }),
   ).toBeVisible({ timeout: 15_000 });
 
-  await scene(page, "Sign out everywhere");
+  await scene(page, "Log out everywhere");
   await page.goto("/account/sign-in");
   await hydrated(page);
-  // R55·182.2: the last SIGN-IN row, "Every device", its verb Sign out, named for its scope (#1637 A8).
-  await page.getByRole("button", { name: "Sign out every device" }).click();
+  // R55·182.2: the last LOG-IN row, "Every device", its verb Log out, named for its scope (#1637 A8).
+  await page.getByRole("button", { name: "Log out every device" }).click();
   await expect(page).toHaveURL(/\/$/u, { timeout: 15_000 });
   await page.goto("/call");
   await expect(page).toHaveURL(/\/auth\/login/u, { timeout: 15_000 });
@@ -488,7 +488,7 @@ test("account settings -> change password -> reminder emails off and on -> sign 
   await hydrated(page);
   const exportRow = page.locator("[data-part='export-row']");
   await expect(exportRow).toContainText(
-    "That link doesn't work any more. Get a copy for a new one.",
+    "That link doesn't work anymore. Choose Get a copy for a new one.",
   );
   await exportRow.getByRole("button", { name: "Get a copy" }).click();
   // Preparing — or already past it. `dialed-exports` hands its consumer one
@@ -544,7 +544,7 @@ test("account settings -> change password -> reminder emails off and on -> sign 
   await sheet.getByLabel("Current password").fill(`${PASSPHRASE}-2`);
   await sheet.getByRole("button", { name: "Delete my account" }).click();
   await expect(
-    page.getByRole("heading", { name: /^Your account goes on /u }),
+    page.getByRole("heading", { name: /^Your account will be deleted on /u }),
   ).toBeVisible({ timeout: 15_000 });
   await expect(page.getByText("Deletion scheduled")).toBeVisible();
   // Signed out on every device.
@@ -566,7 +566,7 @@ test("account settings -> change password -> reminder emails off and on -> sign 
   // Keep brings everything back but Strava, and says so (round 28 #12).
   await expect(
     page.getByText(
-      /Keep it and your runs, closet and entries come back as they were\.$/u,
+      /Keep it and your runs, closet, kits and verdicts come back as they were\.$/u,
     ),
   ).toBeVisible();
   await expect(
@@ -574,26 +574,29 @@ test("account settings -> change password -> reminder emails off and on -> sign 
       "Strava is disconnected, and stays that way until you connect it again.",
     ),
   ).toBeVisible();
-  // Round 40 C1: Keep pressed once the purge has begun is NOT KEPT in
-  // Keep's place, with no Try again; Log out stays.
-  await scene(page, "Keep after the purge has begun: NOT KEPT, Log out stays");
+  // Keep pressed once the purge has begun finds nobody signed in: the band
+  // is in Keep's place, with Log in and no Try again; Log out stays.
+  await scene(page, "Keep after the purge has begun: log in, or it's going");
   await setPurgeStarted(email, nowSeconds());
   await page.getByRole("button", { name: "Keep my account" }).click();
-  const notKept = page.locator(
+  const keepRefused = page.locator(
     "[data-part='failure-band'][data-state='refused']",
   );
-  await expect(notKept).toContainText("Not kept", { timeout: 15_000 });
-  await expect(notKept).toContainText(
-    "Your account is already being deleted. It can't be kept now.",
+  await expect(keepRefused).toContainText("You were logged out", {
+    timeout: 15_000,
+  });
+  await expect(keepRefused).toContainText(
+    "Log in again to keep your account. If you can't log in, it's already being deleted.",
   );
+  await expect(
+    keepRefused.getByRole("link", { name: "Log in" }),
+  ).toHaveAttribute("href", /^\/auth\/login\?redirect=%2Faccount%2Fleaving/u);
   await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(0);
   await expect(
     page.getByRole("button", { name: "Keep my account" }),
   ).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Log out" })).toBeVisible();
   await expect(page.getByText("Deletion scheduled")).toBeVisible();
-  // Not "You were signed out." with a Try again that cannot work.
-  await expect(page.getByText("You were signed out.")).toHaveCount(0);
   // The rest of the journey is a purge that never started.
   await setPurgeStarted(email, undefined);
   await page.reload();

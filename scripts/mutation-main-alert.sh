@@ -1,7 +1,7 @@
 #!/bin/sh
 # Main's Mutation result, where a coordinator will see it (#876; resilience
 # law 6). Run by `.github/workflows/mutation.yml`'s `main-status` job after
-# every Mutation run on a push to main:
+# every full Mutation run on main, whatever started it:
 #
 #   sh scripts/mutation-main-alert.sh <run id> <success|failure> <commit>
 #
@@ -57,10 +57,13 @@ fi
 
 case "$result" in
 failure)
+  # The list is a detail of the alert, so a failed read costs the list and
+  # not the alert.
   shards=$(gh run view "$run" --repo "$repo" --json jobs --jq '.jobs[]
     | select(.name | startswith("Mutation score"))
     | select(.conclusion != "success" and .conclusion != "skipped")
-    | "- \(.name): \(.conclusion) (\(.url))"')
+    | "- \(.name): \(.conclusion) (\(.url))"') ||
+    shards="The failed shards could not be read. See the run."
   body=$(printf '%s\n\n%s\n\n%s\n' \
     "Main's Mutation run $url went red on $commit." \
     "${shards:-No shard failed: the scopes job or the gate itself did. See the run.}" \

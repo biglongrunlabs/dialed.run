@@ -10,7 +10,7 @@ import { fill } from "./words";
 import { words } from "./words-data";
 
 /**
-A measured line both ways: `shown` with its brackets drawn, `said` without.
+A measured line both ways: `shown`, with no slot brackets (Round 62, 364.1), and `said`.
 */
 export interface Line {
   shown: string;
@@ -133,11 +133,8 @@ export function factLine(fact: PieceFact, unit: TempUnit): Line | undefined {
 }
 
 /**
- * Which fact a piece's line shows, strongest first: the runner's own runs
- * in it, then their flags on it, then the cohort, then the estimate. The
- * runner's runs in the band are the result's fact, not a piece's (owner,
- * 2026-11-27, #1102), so a piece with no record of its own reads the
- * cohort's share.
+ * Which fact a piece's line shows, strongest first: the runner's own runs in
+ * it, their flags on it, the cohort's share, the estimate.
  */
 const STRENGTH: Readonly<Record<PieceFact["kind"], number>> = {
   "personal-piece": 0,

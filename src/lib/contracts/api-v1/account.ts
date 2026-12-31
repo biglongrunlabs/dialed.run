@@ -34,8 +34,8 @@ export function apiAccountSchema() {
 export function apiPreferencesSchema() {
   return z.strictObject({
     units: z.strictObject({
-      temperature: tempUnitSchema,
-      distance: distanceUnitSchema,
+      temperature: tempUnitSchema(),
+      distance: distanceUnitSchema(),
     }),
     timeZone: z.string().max(ZONE_MAX).optional(),
   });
@@ -54,9 +54,6 @@ export const accountGates = [
   "has-handle",
 ] as const;
 
-/**
-`GET /v1/account/gate`.
-*/
 export function apiAccountGateSchema() {
   return z.strictObject({ gate: z.enum(accountGates) });
 }

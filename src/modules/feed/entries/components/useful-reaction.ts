@@ -21,26 +21,15 @@ export interface UsefulReactionInput {
 }
 
 /**
- * Useful's count and mark, shared by D's button and the E1 card (round 22
- * draws it in both places): press, wait for the server behind `[ Noting ]`,
- * then show what the server says.
+ * Useful's count and mark, shared by D's button and the E1 card.
  *
- * **The press carries the state it wants**, fixed when pressed, so the
- * band's Try again repeats that same request: if the first one landed and
- * only its answer was lost, the retry changes nothing — where a toggle
- * would have taken the mark back.
+ * The press carries the state it wants, fixed when pressed, so Try again
+ * repeats that same request: if the first one landed and only its answer was
+ * lost, the retry changes nothing, where a toggle would take the mark back.
  *
- * The state still true when the press fails is the one it tried to leave:
- * §4a names "Not marked" for Useful, and taking one back that fails is
- * still marked (design-deltas item 27).
- *
- * **Every press asks the server**, whatever the page thinks of the
- * runner's address: a page's answer is as old as its loader, and a runner
- * who confirmed in another tab must not be told to confirm. Useful waits
- * for a confirmed address (round 26 #11; D-113), and the server's refusal
- * opens the root's "Confirm your email first", led by Useful's sentence
- * (`ui/unconfirmed-refusal`); the mark and the count stay as they were,
- * because nothing changed.
+ * Every press asks the server, whatever the page thinks of the runner's
+ * address: a page's answer is as old as its loader, and a runner who confirmed
+ * in another tab must not be told to confirm (D-113).
  */
 export function useUsefulReaction({
   entryId,
@@ -48,14 +37,28 @@ export function useUsefulReaction({
   viewerHasReacted,
   setUseful,
 }: UsefulReactionInput) {
-  const [useful, setState] = useState({
-    count: usefulCount,
-    reacted: viewerHasReacted,
-  });
+  // What the server answered a press with, over what the page had read by
+  // then. It stands until the page reads something else: a card kept from
+  // before a press on the run's own page showed the old count for good,
+  // since the fresh read never reached it (#2276).
+  const [answer, setAnswer] = useState<{
+    over: { count: number; reacted: boolean };
+    now: { count: number; reacted: boolean };
+  }>();
+  const read = { count: usefulCount, reacted: viewerHasReacted };
+  const isAnswerCurrent =
+    answer?.over.count === read.count && answer.over.reacted === read.reacted;
+  // Dropped, not only passed over: a later read that happens to match what
+  // it answered over would bring it back.
+  if (answer !== undefined && !isAnswerCurrent) setAnswer(undefined);
+  const useful = isAnswerCurrent ? answer.now : read;
   const markUseful = useControlAction({
     action: async (isUseful: boolean) => {
       const result = await setUseful({ data: { entryId, useful: isUseful } });
-      setState({ count: result.count, reacted: result.useful });
+      setAnswer({
+        over: read,
+        now: { count: result.count, reacted: result.useful },
+      });
     },
     kicker: useful.reacted ? "Still marked" : "Not marked",
     confirmTrigger: "useful",

@@ -54,6 +54,40 @@ struct ProblemTests {
     #expect(failure(#"{"title": "No.", "status": 401, "code": "\#(code)"}"#).endsSession == ends)
   }
 
+  @Test(arguments: [
+    ("AUTH_REQUIRED", ProblemRoute.logIn), ("TERMS_NOT_ACCEPTED", .gate), ("ACCOUNT_LEAVING", .gate),
+    ("EMAIL_UNCONFIRMED", .confirmEmail), ("INVALID_REQUEST", .here), ("CREDENTIALS_REFUSED", .here),
+    ("ACCOUNT_UNAVAILABLE", .here), ("FORBIDDEN", .here), ("NOT_FOUND", .here),
+    ("METHOD_NOT_ALLOWED", .here), ("PAYLOAD_TOO_LARGE", .here), ("RATE_LIMITED", .here),
+    ("INTERNAL", .here), ("UPSTREAM_UNAVAILABLE", .here), ("NEW_CODE", .here)
+  ])
+  func `each refusal is answered in one place`(code: String, route: ProblemRoute) {
+    #expect(failure(#"{"title": "No.", "status": 400, "code": "\#(code)"}"#).route == route)
+  }
+
+  @Test func `values that could not be read go to their fields`() {
+    let body = """
+    {"title": "No.", "status": 400, "code": "INVALID_REQUEST", "issues": [{"path": ["email"], "code": "custom"}]}
+    """
+    #expect(failure(body).route == .fields([Problem.Issue(path: ["email"], code: "custom")]))
+  }
+
+  @Test(arguments: [APIFailure.unreachable, .unreadable(status: 401), .locked])
+  func `an answer that is no refusal is the screen's to say`(failure: APIFailure) {
+    #expect(failure.route == .here)
+  }
+
+  @Test(arguments: [("30", Duration.seconds(30)), ("Tue, 22 Dec 2026 12:00:00 GMT", nil), (nil, nil)])
+  func `a refusal says how long to wait, in seconds`(header: String?, wait: Duration?) {
+    let body = Data(#"{"title": "No.", "status": 429, "code": "RATE_LIMITED"}"#.utf8)
+    let failure = APIFailure(status: 429, contentType: Self.json, retryAfter: header, body: body)
+    guard case let .refused(problem) = failure else {
+      Issue.record("not refused: \(failure)")
+      return
+    }
+    #expect(problem.retryAfter == wait)
+  }
+
   @Test func `no answer ends no session`() {
     #expect(!APIFailure.unreachable.endsSession)
     #expect(!APIFailure.unreadable(status: 401).endsSession)

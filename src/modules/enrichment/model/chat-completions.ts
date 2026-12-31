@@ -18,31 +18,20 @@ import { parseJson } from "../html";
 import { isRecord, strictSchemaFor, withoutNulls } from "./json-schema";
 
 /**
- * The LLM rung, over the chat-completions wire format (packet §5).
+ * The LLM rung, over the chat-completions wire format.
  *
  * **It is the last rung and should stay that way.** Everything above it is
  * a shop stating a fact; this is a model reading prose and inferring one.
  * Its answer is parsed through the same contract as every other rung, and
  * it lands only where the declared rungs left a blank.
  *
- * **One adapter, two endpoints.** The packet asked for OpenRouter so that
- * one key could cover every model the eval compares, and the eval still
- * goes through it. Production does not (PR #72 review): the eval landed on
- * one model, `gpt-5.6-luna`, and once the choice is a single OpenAI model
- * an intermediary is a second party that can be down, a routing layer whose
- * only job here was to be told not to route, and a margin on every call.
- * So the consumer talks to OpenAI directly, with its own key. The request
- * shape is the same on both — OpenRouter is OpenAI-compatible by design —
- * which is why this is one file with an endpoint parameter rather than two
- * adapters, and why the eval's provider pin is the one field that differs.
- *
- * **Why the pin exists at all.** Structured output is per *endpoint*, not
- * per model (confirmed at design time): OpenRouter serves `gpt-5.6-luna`
- * from seven endpoints and Amazon Bedrock's ignores `response_format`,
- * answering with prose. That is not an error; it is a successful completion
- * nobody can parse. Through OpenRouter the provider is pinned and fallbacks
- * are off. Against OpenAI directly there is one endpoint, and the field is
- * not sent — OpenAI rejects request arguments it does not know.
+ * **One adapter, two endpoints.** Production asks OpenAI directly
+ * (`from-env.ts`); the eval also goes through OpenRouter, which takes the
+ * same request shape plus a provider pin. Structured output is
+ * per *endpoint*, not per model, and a provider that ignores
+ * `response_format` answers with prose, a successful completion nobody can
+ * parse. So the pin is set for OpenRouter and left out for OpenAI, which
+ * rejects request arguments it does not know.
  */
 
 export const OPENAI_ENDPOINT = "https://api.openai.com/v1/chat/completions";
@@ -65,9 +54,6 @@ export const MAX_ANSWER_TOKENS = 4000;
  */
 export const MAX_PROMPT_ADDRESS_LENGTH = 300;
 
-/**
-The page's address as the prompt names it.
-*/
 export function promptAddress(url: string): string {
   const parsed = URL.parse(url);
   const address = parsed === null ? "" : parsed.origin + parsed.pathname;
@@ -76,28 +62,22 @@ export function promptAddress(url: string): string {
 
 /**
  * What the model is asked for: the contract **minus the page's declared
- * codes and stock** (design 364 §4), derived from it rather than restated.
- * A GTIN or a stock word is something a page declares or does not, and a
- * code a model made up would settle a match it had no business settling.
- * **Nor `gender`** (design 369 §2), for the same one: a read's gender is
- * the page's data, its name and its address, never a model's guess.
+ * codes, stock and gender**. Each is the page's data or nothing: a code a
+ * model made up would settle a match it had no business settling.
  *
- * This and the schemas, table and words below that are built by a function
- * are built on each call (design 363): held at module scope, their mutants
- * were static, each re-running every test related to this file. Not
- * cached and not an arrow const, for design 283's reasons.
+ * Built on each call, like the schemas and word lists below: at module
+ * scope its mutants would be static, each re-running every related test.
  */
 function askedSchema() {
-  return extractedProductSchema
+  return extractedProductSchema()
     .omit({ codes: true, availability: true, gender: true })
     .extend({ categoryHint: z.enum(garmentCategories).optional() });
 }
 
 /**
- * Each field with its meaning attached (`FIELD_GUIDE`, design 318), so
- * the JSON Schema carries it as `description`. The category hint is asked
- * as the closet's own enum, which carries the list the prompt used to
- * spell out; what the contract stores for it is still any string.
+ * Each field with its meaning (`FIELD_GUIDE`) as the JSON Schema's
+ * `description`. The category hint is asked as the closet's own enum,
+ * though the contract stores any string.
  */
 function modelOutputSchema() {
   const described = Object.entries(askedSchema().shape).map(
@@ -193,21 +173,14 @@ function completionSchema() {
 const SYSTEM_PROMPT = [
   "You read a running-apparel product page and report only what the page states.",
   "Never infer, guess, or fill a field from general knowledge about the brand.",
-  // Design 318: without it "never infer" forbids the fields the lane added,
-  // which describe what the product is rather than quote it.
+  // Without this, "never infer" forbids fields that describe the product.
   "Category, type and layer describe what the product is: judge them from the page's own description of the product.",
   "If the page does not state a field, return null for it.",
   "fabricComposition.verbatim must be copied from the page exactly, character for character.",
-  // The vocabulary as a *hint*, which is where it moved to when it stopped
-  // being a parser gate (2026-09-14). The eval measured the need: models
-  // called `Coreloft™ 80`, `Arato™ 15`, `2:09 Mesh` and `decoration`
-  // materials. Those are fabric trade names and a legal disclaimer, and a
-  // model that has been told what a fibre is stops offering them.
-  //
-  // Examples rather than an allow-list, deliberately. A shop may state a
-  // proprietary fibre this list cannot contain — `100% Primeflex` — and the
-  // answer there is to report it, not to drop it. That was the gate's
-  // mistake and the prompt must not inherit it.
+  // Told what a fibre is, a model stops offering fabric trade names
+  // (`Coreloft™ 80`, `2:09 Mesh`) as materials. Examples, not an
+  // allow-list: a shop may state a proprietary fibre this list cannot
+  // contain (`100% Primeflex`), and that is to be reported, not dropped.
   `A material is a fibre, such as: ${knownFibres().join(", ")}.`,
   "A fabric's trade name is not a material: report the fibres it is made of,",
   "and put the trade name in the part label where the page puts it.",
@@ -239,17 +212,10 @@ export interface ChatCompletionsOptions {
    */
   reasoningEffort?: "none" | "low" | undefined;
   /**
-   * Overrides the default bound, and exists for the eval rather than for
-   * production.
-   *
-   * The default is a *resilience* limit (law 4) — a slow upstream must not
-   * wedge a consumer — and 30 seconds is right for work a queue is waiting
-   * on. The eval is asking a different question: whether a model *can*
-   * extract, not whether it can do so inside our budget. Scoring a slow
-   * provider as incapable conflates the two, which is exactly what happened
-   * the first time round: two models were recorded as answering 9 and 5
-   * pages of 22, and every failure was a timeout or a rate limit rather
-   * than a bad extraction.
+   * Overrides the default bound, for the eval. The default is a resilience
+   * limit (law 4): a slow upstream must not wedge a consumer. The eval asks
+   * whether a model *can* extract, so a slow provider must not score there
+   * as an incapable one.
    */
   timeoutMs?: number;
 }
@@ -322,13 +288,9 @@ async function completionOf(
       ...(options.provider !== undefined && {
         provider: { order: [options.provider], allow_fallbacks: false },
       }),
-      // No `temperature`, and it used to be 0. The first live call to OpenAI
-      // directly answered `400 unsupported_value: 'temperature' does not
-      // support 0 with this model. Only the default (1) value is supported`
-      // — through OpenRouter the field had been dropped silently, so the
-      // eval never ran at 0 either. The task is transcription and the
-      // structured schema is what holds the answer to the page; the sampling
-      // knob was never doing that work.
+      // No `temperature`: OpenAI has refused 0 with a 400
+      // (`unsupported_value`, only the default 1 is supported). The
+      // structured schema is what holds the answer to the page.
       response_format: {
         type: "json_schema",
         json_schema: {
@@ -348,10 +310,8 @@ async function completionOf(
   });
   if (!response.ok) {
     // The body, trimmed, because the status alone is not actionable: a 400
-    // is the provider's complaint, and the first one said "'propertyNames'
-    // is not permitted" — which is the difference between a fix and a week
-    // of guessing. It carries no secret; the key is a request header, never
-    // echoed.
+    // carries the provider's complaint. It holds no secret; the key is a
+    // request header, never echoed.
     const complaint = await bodyOf(response);
     const detail = complaint.slice(0, MAX_ERROR_CHARS);
     throw new ModelUnavailableError(
@@ -361,13 +321,7 @@ async function completionOf(
   return bodyOf(response);
 }
 
-/**
-The extraction a completion's body holds.
-*/
 function answerOf(body: string): ExtractedProduct {
-  // `parseJson` rather than a second copy of it: a body that is not JSON
-  // and a body of the wrong shape are the same failure to the caller, which
-  // is exactly what that helper already exists to say (`html.ts`).
   const envelope = completionSchema().safeParse(parseJson(body));
   if (!envelope.success) {
     throw new ModelUnavailableError(
@@ -392,40 +346,26 @@ function answerOf(body: string): ExtractedProduct {
 }
 
 /**
- * A composition whose verbatim is the *word* "null", dropped.
- *
- * **Observed, not imagined**: asked for a page that states no composition,
- * a model returned `{"verbatim": "null"}` — the string, not the JSON value.
- * The schema accepts it, because a string is what the field wants, so it
- * reached the eval as a page where a composition had been found. In
- * production it would reach `products.fabric_composition`, and a runner
- * would be shown the word "null" as their garment's fabric.
- *
- * `withoutNulls` cannot catch this: that one removes real JSON nulls, which
- * is how the prompt asks for "not stated". This is the same intent spelled
- * as prose by a model that did not follow it.
- *
- * Whitespace-trimmed and case-folded, and "none" and "n/a" join it, because
- * they are the same mistake in the same place. Anything else is left alone
- * — a shop could write something odd and mean it.
+ * The words a model writes as a composition's verbatim when it means "not
+ * stated": one has answered `{"verbatim": "null"}`, the string rather than
+ * the JSON value. The schema accepts any string and `withoutNulls` removes
+ * only real nulls, so unchecked a runner would be shown "null" as their
+ * garment's fabric. Anything else is left alone: a shop could write
+ * something odd and mean it.
  */
 function saidNull(): ReadonlySet<string> {
   return new Set(["null", "none", "n/a", "na", "undefined"]);
 }
 
 function withoutSaidNull(found: ExtractedProduct): ExtractedProduct {
-  // Narrowed in two steps rather than one optional chain: `has(undefined)`
-  // on a `Set<string>` is already false, so a single combined guard has a
-  // branch no input can distinguish.
+  // Not one optional chain: `has(undefined)` is already false, so a
+  // combined guard has an untestable branch.
   const composition = found.fabricComposition;
   if (
     composition === undefined ||
     !saidNull().has(composition.verbatim.trim().toLowerCase())
   )
     return found;
-  // Rebuilt without the field rather than destructured around it: an
-  // unused binding is what the rest-spread form leaves behind, and the
-  // lint rule is right that it reads as a mistake.
   const kept: ExtractedProduct = { ...found };
   delete kept.fabricComposition;
   return kept;

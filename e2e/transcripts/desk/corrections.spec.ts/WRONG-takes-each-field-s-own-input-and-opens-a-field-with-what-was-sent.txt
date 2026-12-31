@@ -42,34 +42,36 @@ end of paragraph
 button, Wrong? Suggest a correction, Janji Rain Shell #, has popup dialog
 Wrong?
 end of button, Wrong? Suggest a correction, Janji Rain Shell #, has popup dialog
-dialog, What's wrong with it?
-dialog, What's wrong with it?
-heading, What's wrong with it?, level 2
+dialog, Suggest a correction
+dialog, Suggest a correction
+heading, Suggest a correction, level 2
 button, Close
 form
 status
 Janji
 Rain Shell #
 paragraph
-This fixes it for every runner. Your own garment keeps what you entered.
+If we agree, we'll fix it for every runner. Your own piece keeps what you entered.
 end of paragraph
 group, What's wrong?
 What's wrong?
 What's wrong?
 end, What's wrong?
-radio, Name, checked, position 1, set size 7
+radio, Name, checked, position 1, set size 8
 Name
-radio, Weight, not checked, position 2, set size 7
+radio, Gender, not checked, position 2, set size 8
+Gender
+radio, Weight, not checked, position 3, set size 8
 Weight
-radio, Fabric, not checked, position 3, set size 7
+radio, Fabric, not checked, position 4, set size 8
 Fabric
-radio, Wind, not checked, position 4, set size 7
+radio, Wind, not checked, position 5, set size 8
 Wind
-radio, Water, not checked, position 5, set size 7
+radio, Water, not checked, position 6, set size 8
 Water
-radio, Composition, not checked, position 6, set size 7
+radio, Composition, not checked, position 7, set size 8
 Composition
-radio, Link, not checked, position 7, set size 7
+radio, Link, not checked, position 8, set size 8
 Link
 end of group, What's wrong?
 It says Rain Shell #. It should say
@@ -89,7 +91,7 @@ button, Send correction
 Send correction
 end of button, Send correction
 end of form
-end of dialog, What's wrong with it?
+end of dialog, Suggest a correction
 paragraph
 midweight
 , from the maker's page

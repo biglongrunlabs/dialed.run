@@ -1,38 +1,27 @@
 /**
- * The speed reporter (design 165, part 1): what the browser measures and
- * how it reaches `POST /api/vitals`.
+ * The speed reporter: what the browser measures and how it reaches
+ * `POST /api/vitals`. `web-vitals` measures the hard load; the router
+ * measures `nav`, a client-side navigation, which `web-vitals` cannot see.
  *
- * Two sources. `web-vitals` measures the hard load (LCP, INP, CLS, FCP,
- * TTFB), with the attribution build's sub-parts for LCP and INP. The
- * router measures `nav`: a client-side navigation from its start to the
- * render of the screen it lands on, which `web-vitals` cannot see and is
- * most of the waiting in an app that navigates without reloading.
+ * **Grouped by route id, never by URL.** A hard-load metric belongs to the
+ * screen the page loaded on, even when it is reported later; a `nav` to the
+ * screen it landed on.
  *
- * **Grouped by route id, never by URL**: the router's own id for the
- * screen (`/runs/$runId`). A hard-load metric belongs to the screen the
- * page loaded on, even when it is reported later, at hide: the load is
- * what it measures. A `nav` belongs to the screen it landed on.
+ * **Sent on hide**, with `sendBeacon`, which survives the page going away.
+ * `web-vitals` finalises LCP, CLS and INP then too: its listeners are window
+ * capture listeners, so they run before this file's, on the document.
  *
- * **Sent on hide**, the one moment a page reliably gets to speak:
- * `sendBeacon` survives the page going away, and `web-vitals` finalises
- * LCP, CLS and INP then. Its listeners are window capture listeners, so
- * they run before this file's, which listens on the document. One beacon
- * per route and navigation type, because a payload carries one of each,
- * and at most `MAX_METRICS_PER_BEACON` metrics per beacon.
- *
- * **Each metric is sent once.** `web-vitals` reports CLS and INP again on
- * a later hide if they grew; sending that too would count one page twice.
- * Until the first send the latest value wins, and after it later reports
- * are dropped, which understates a page that kept shifting after it was
- * first hidden. That is the cheaper error: a percentile over samples
- * counted twice is wrong everywhere, and this is wrong only for that page.
+ * **Each metric is sent once.** `web-vitals` reports CLS and INP again on a
+ * later hide if they grew; sending that would count one page twice and skew
+ * every percentile. Dropping it understates only the page that kept
+ * shifting.
  */
 import type { MetricWithAttribution } from "web-vitals/attribution";
 
 import {
   MAX_METRICS_PER_BEACON,
   VITAL_METRICS,
-  VITALS_PATH,
+  vitalsPath,
   vitalMetricSchema,
   vitalsPayloadSchema,
   type VitalsPayload,
@@ -41,10 +30,6 @@ import {
 type BeaconMetric = VitalsPayload["metrics"][number];
 type NavigationType = VitalsPayload["navigationType"];
 
-/**
- * The router, as much of it as this file reads. TanStack's router
- * satisfies it; a test builds one by hand.
- */
 export interface VitalsRouter {
   subscribe(
     event: "onBeforeNavigate",
@@ -99,17 +84,13 @@ async function observeOnLoad(
   }
 }
 
-/**
- * The real browser: the beacon, the document's visibility, the screen's
- * width and `performance.now`.
- */
 export function browserVitalsDeps(): VitalsReporterDeps {
   return {
     observe: (report) => {
       void observeOnLoad(report);
     },
     send: (body) => {
-      navigator.sendBeacon(VITALS_PATH, body);
+      navigator.sendBeacon(vitalsPath(), body);
     },
     onHidden: (flush) => {
       const listener = (): void => {
@@ -126,9 +107,8 @@ export function browserVitalsDeps(): VitalsReporterDeps {
 }
 
 /**
- * The sub-parts a metric carries, in `VITAL_METRICS`' order, read off the
- * attribution by the contract's own names: none for a metric the contract
- * gives none. Unparsed: `beaconMetricOf` checks them.
+ * The metric's sub-parts, in `VITAL_METRICS`' order. Unparsed:
+ * `beaconMetricOf` checks them.
  */
 function partsOf(metric: MetricWithAttribution): unknown[] {
   const attribution = new Map<string, unknown>(
@@ -138,10 +118,6 @@ function partsOf(metric: MetricWithAttribution): unknown[] {
   return names.map((name) => attribution.get(name));
 }
 
-/**
- * `web-vitals`' navigation types are the contract's, except that it
- * spells a client-side navigation out.
- */
 function navigationTypeOf(metric: MetricWithAttribution): NavigationType {
   return metric.navigationType === "soft-navigation"
     ? "soft"
@@ -164,17 +140,13 @@ interface Group {
   readonly metrics: readonly BeaconMetric[];
 }
 
-/**
- * The current screen's route id: the deepest match.
- */
 function routeIdOf(router: VitalsRouter): string | undefined {
   return router.state.matches.at(-1)?.routeId;
 }
 
 /**
- * The pending metrics as beacons: grouped by route and navigation type,
- * in groups no bigger than one beacon may carry, and parsed by the
- * endpoint's own schema, so a route id of the wrong shape is never sent.
+ * The pending metrics as beacons, parsed by the endpoint's own schema, so a
+ * route id of the wrong shape is never sent.
  */
 function beaconsOf(
   pending: Iterable<Pending>,
@@ -186,11 +158,13 @@ function beaconsOf(
     const group = groups.get(key) ?? { route, navigationType, metrics: [] };
     groups.set(key, { ...group, metrics: [...group.metrics, metric] });
   }
+  // One schema for every beacon of the flush (design 373).
+  const payload = vitalsPayloadSchema();
   const beacons: VitalsPayload[] = [];
   for (const { route, navigationType, metrics } of groups.values()) {
     const rest = [...metrics];
     while (rest.length > 0) {
-      const parsed = vitalsPayloadSchema.safeParse({
+      const parsed = payload.safeParse({
         route,
         navigationType,
         device,
@@ -208,8 +182,7 @@ function beaconsOf(
  * sinking its beacon.
  */
 function beaconMetricOf(metric: unknown): BeaconMetric | undefined {
-  const parsed = vitalMetricSchema.safeParse(metric);
-  return parsed.success ? parsed.data : undefined;
+  return vitalMetricSchema().safeParse(metric).data;
 }
 
 /**

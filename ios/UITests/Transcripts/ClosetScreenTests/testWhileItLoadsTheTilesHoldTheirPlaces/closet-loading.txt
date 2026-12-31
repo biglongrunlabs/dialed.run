@@ -1,0 +1,9 @@
+group, id: screen.closet
+text, Closet
+button, Log a run
+text, Log a run
+tab bar, Tab Bar
+button, Feed
+button, Closet
+button, Call
+button, You

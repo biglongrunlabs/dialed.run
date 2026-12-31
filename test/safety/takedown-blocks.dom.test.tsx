@@ -14,11 +14,6 @@ import { changedSinceLoaded } from "../../src/lib/seen-revision";
 import { carriedSince } from "../ui/carry-spy";
 import { drawnText, saidText } from "../modules/spoken-text";
 
-vi.mock("../../src/ui/use-form-submit", async (importOriginal) => {
-  const { spyOnCarry } = await import("../ui/carry-spy");
-  return spyOnCarry(await importOriginal());
-});
-
 /**
  * Review's Blocked section (design 137): each block on `/takedown`, and
  * its Unblock, which asks in place first.
@@ -75,6 +70,29 @@ describe("Review · Blocked", () => {
       "networkfrom a request by r@example.com, blocked Jan 15Unblock",
       "networkblocked Jan 15Unblock",
     ]);
+  });
+
+  it("describes Unblock, and the question's, by the block's line (#1585)", async () => {
+    render(
+      <TakedownBlocks
+        blocks={[address, network]}
+        unblock={vi.fn<UnblockFn>()}
+      />,
+    );
+    const user = userEvent.setup();
+    const abouts = [
+      "r@example.com, blocked Jan 15",
+      "from a request by r@example.com, blocked Jan 15",
+    ];
+    for (const [index, about] of abouts.entries()) {
+      const row = within(rows()[index] ?? document.body);
+      const unblock = row.getByRole("button", { name: "Unblock" });
+      expect(unblock).toHaveAccessibleDescription(about);
+      await user.click(unblock);
+      expect(
+        row.getByRole("button", { name: "Unblock" }),
+      ).toHaveAccessibleDescription(about);
+    }
   });
 
   it("asks before it unblocks, can be cancelled, and says it is unblocked", async () => {
@@ -137,7 +155,9 @@ describe("Review · Blocked", () => {
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: "Unblock" }));
     await user.click(screen.getByRole("button", { name: "Unblock" }));
-    expect(await screen.findAllByText(/Our end failed\./u)).not.toHaveLength(0);
+    expect(
+      await screen.findAllByText(/We had a problem on our end\./u),
+    ).not.toHaveLength(0);
     expect(onStale).not.toHaveBeenCalled();
   });
 

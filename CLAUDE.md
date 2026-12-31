@@ -77,7 +77,7 @@ examples: `lib/contracts/garment-fields.ts` reads `garmentSchema.options`, and
 **One gate per concern.** `requireUserId` and `requireSession` in
 `modules/auth` are the only auth gates; a write others can see takes
 `verifiedUserId()` and needs a row in
-`test/architecture/verification-class.test.ts` (`.claude/rules/server.md`).
+`test/architecture/verification-class.node.test.ts` (`.claude/rules/server.md`).
 
 ## Product rules that are also code rules
 
@@ -273,7 +273,7 @@ the owner grants these one change at a time, and wants the callout (owner,
 ### Issue tracker
 
 Open work (build items, Design asks, owner questions, watch items) is GitHub
-Issues on ddteeter/dialed.run, with status in the dialed.run Project; a
+Issues on biglongrunlabs/dialed.run, with status in the dialed.run Project; a
 lane opens issues in its scope and closes them with `Closes #N`. See
 `docs/agents/issue-tracker.md`, and `npm run track` for the Project's
 fields. `docs/deferred.md` is a frozen archive.

@@ -16,7 +16,7 @@ import {
 } from "../../src/db/schema-core";
 import { env, primaryCoreDb } from "../../src/env";
 import { ageClosure } from "../../src/modules/account/data";
-import { issueEmailLink } from "../../src/modules/account/verification/email-links";
+import { issueEmailLink } from "../issue-email-link";
 import {
   ControlRefusal,
   controlRefusalMessage,
@@ -583,7 +583,10 @@ describe("unbanning", () => {
         kind: "email",
         payload: {
           dedupeKey: `account_reopened:${id}`,
-          email: { to: { userId: id }, template: { kind: "account_reopened" } },
+          email: {
+            to: { userId: id },
+            template: { kind: "account_reopened", hasUsername: false },
+          },
         },
       });
     }
@@ -591,7 +594,10 @@ describe("unbanning", () => {
       kind: "email",
       payload: {
         dedupeKey: `account_reopened:${userId}`,
-        email: { to: { userId }, template: { kind: "account_reopened" } },
+        email: {
+          to: { userId },
+          template: { kind: "account_reopened", hasUsername: false },
+        },
       },
     });
   });

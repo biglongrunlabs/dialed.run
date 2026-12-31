@@ -5,17 +5,23 @@ import DialedDesignCore
 /// A setting that saves the moment it changes, as a row with its switch at
 /// the end. The system's own toggle underneath, so it is said and worked as one.
 public struct BrandToggle: View {
-  private let label: CopyKey
+  private let label: Forms
   @Binding private var isOn: Bool
 
   public init(_ label: CopyKey, isOn: Binding<Bool>) {
+    self.init(Forms(label.text), isOn: isOn)
+  }
+
+  /// A label that is not fixed copy, such as one with a count.
+  public init(_ label: Forms, isOn: Binding<Bool>) {
     self.label = label
     _isOn = isOn
   }
 
   public var body: some View {
     Toggle(isOn: $isOn) {
-      Text(verbatim: label.text).lettered(TypeStep.body, .ink, .semibold)
+      Text(verbatim: label.shown).lettered(TypeStep.body, .ink, .semibold)
+        .accessibilityLabel(label.said)
     }
     .toggleStyle(BrandSwitch())
   }

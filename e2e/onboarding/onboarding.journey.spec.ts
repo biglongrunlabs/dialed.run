@@ -19,7 +19,8 @@ import { eq, sql } from "drizzle-orm";
 import { userProfiles } from "../../src/db/schema-core";
 import { counted } from "../../src/lib/counted";
 import { storageStateFor } from "../support/accounts";
-import { expect, scene, test } from "../support/demo";
+import { clearRunner } from "../support/clear-runner";
+import { expect, hydrated, scene, test } from "../support/demo";
 import { userIdOf } from "../conformance/logging-fixtures";
 import { MINNEAPOLIS, seedCity } from "../support/cities";
 import { withLocalDb } from "../support/local-db";
@@ -28,17 +29,12 @@ import { withLocalDb } from "../support/local-db";
 // this one account unfinished, because walking the flow is the journey.
 test.use({ storageState: storageStateFor("onboarding") });
 
-/** Layout stamps html[data-hydrated] once React attaches; driving
- *  controlled inputs before that races hydration's state reset. */
-async function hydrated(page: import("@playwright/test").Page): Promise<void> {
-  await page
-    .locator('html[data-hydrated="true"]')
-    .waitFor({ state: "attached" });
-}
-
 test("calibrate -> tap what you own -> now go run -> an honest ladder", async ({
   page,
+  afterwards,
 }, testInfo) => {
+  const runnerId = await userIdOf("onboarding");
+  afterwards(() => clearRunner(runnerId));
   // ~30 actions at the demo project's slowMo 1800 is ~54s of pacing before
   // any real work, past Playwright's 30s default. Same bump as the closet
   // and run-logging demos.
@@ -65,7 +61,7 @@ test("calibrate -> tap what you own -> now go run -> an honest ladder", async ({
   await scene(page, "Location refused: focus to the field, one plain line");
   await page.getByRole("button", { name: "Use my location" }).click();
   await expect(
-    page.getByText("Location’s off. Type your city instead."),
+    page.getByText("We couldn’t get your location. Type your city instead."),
   ).toBeVisible({ timeout: 15_000 });
   await expect(page.getByLabel("Where you run")).toBeFocused();
   await scene(page, "Units are two segmented pairs, from the locale");
@@ -157,7 +153,7 @@ test("calibrate -> tap what you own -> now go run -> an honest ladder", async ({
   await page.getByRole("button", { name: /Everything else/ }).click();
   await page.getByRole("checkbox", { name: "Running socks" }).check();
 
-  // "Enough to start" is advice and appears at six. Next has been live
+  // "Enough to start" is advice and appears at three. Next has been live
   // since the first tap, which is why this is a caption and not a gate.
   // The drawn caption, not the status region's "Enough to start." (#1638
   // A60).
@@ -176,7 +172,9 @@ test("calibrate -> tap what you own -> now go run -> an honest ladder", async ({
   ).toBeVisible({ timeout: 15_000 });
   await page.getByRole("button", { name: "Add by hand" }).click();
   await scene(page, "P2.5 · ranked, never filtered; a fraction, not a quota");
-  await expect(page.getByText(/A category can.t remember/)).toBeVisible();
+  await expect(
+    page.getByText(/That.s how we tell your pieces apart/),
+  ).toBeVisible();
   // Not a step of its own: the tap list's kicker, with the bar full.
   await expect(page.getByText("Step 3 of 3 · Optional")).toBeVisible();
   await expect(
@@ -206,7 +204,7 @@ test("calibrate -> tap what you own -> now go run -> an honest ladder", async ({
     timeout: 15_000,
   });
   await expect(
-    page.getByText(/verdicts we start making the call for you/),
+    page.getByText(/verdicts, the Call tells you what to wear/),
   ).toBeVisible();
 
   // The closet the tap list actually created — six real rows, grouped, and

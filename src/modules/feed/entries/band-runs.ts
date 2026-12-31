@@ -16,20 +16,12 @@ import { verdictedEntriesInBand } from "./entries";
 import type { InBandEntry } from "./entries";
 
 /**
- * The band history on A2's and A3's desk rails (round 25): the runner's
- * last runs in this band, each with its day, its conditions, its verdict
- * and what was worn. On A2 it is *"the evidence behind MOST LIKELY"*
- * (`LAST 3 IN 38–46° DAMP`); on A3 the same rows sit under the kit being
- * judged (`BEFORE, IN 38–46° DAMP`).
+ * The band history on A2's and A3's desk rails: the runner's own last runs
+ * in this band, with day, conditions, verdict and pieces.
  *
- * **The same band as A3's history line and its chips**: the rows are
- * `verdictedEntriesInBand`'s, newest first, so the rail, the line beneath
- * the verdict row and the chips can never disagree about what "this band"
- * holds. The board's own rows mix DAMP and RAIN under one heading, so the
- * band is the temperature band alone, as everywhere else.
- *
- * Read-only, and only the runner's own: the walk is scoped to `userId` in
- * SQL, and the kit rows are read only for the entries it returned.
+ * The rows are `verdictedEntriesInBand`'s, as A3's history line and chips
+ * are, so they agree on what "this band" holds: the temperature band alone,
+ * whatever the precipitation.
  */
 export const BAND_RUNS_SHOWN = 3;
 
@@ -57,9 +49,9 @@ export async function recentRunsInBand(
   bandFloorC: number,
   excludeEntryId?: string,
 ): Promise<BandRun[]> {
-  // The runner's own zone, for a run whose conditions carry none (an
-  // indoor run, one with no weather, a band they set): A2's card then
-  // dates it as the runs list does, not a day off in UTC (P2a-02).
+  // The runner's own zone, for a run whose conditions carry none, as a band
+  // the runner set does: A2's card then dates it as the runs list does, not
+  // a day off in UTC (P2a-02).
   const [inBand, home] = await Promise.all([
     verdictedEntriesInBand(userId, bandFloorC, excludeEntryId),
     viewerZone(coreDb(), userId),
@@ -105,7 +97,6 @@ function shownRunsAndKits(entryIds: string[]) {
   return coreDb()
     .select({
       entryId: outfitEntries.id,
-      // fallow-ignore-next-line code-duplication -- fallow 3.34 matches drizzle's select/from/join/where grammar across tables; shownRunsAndKits reads each shown band run's start and its pieces' names for the A2/A3 desk rails
       startedAt: runs.startedAt,
       itemId: wardrobeItems.id,
       name: wardrobeItems.name,

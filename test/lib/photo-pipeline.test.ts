@@ -477,7 +477,7 @@ describe("imageDimensions and Photon's decoder, on the same JPEG", () => {
       height: 123,
     });
     expect(imageDimensions(stuffed)).toBeUndefined();
-    expect(photoRefusal(stuffed)).toBe(unreadablePhotoRefusal);
+    expect(photoRefusal(stuffed)).toBe(unreadablePhotoRefusal());
   });
 
   it("the decoder sizes its image from the frame header, which is what the walk reads", async () => {
@@ -513,10 +513,10 @@ describe("photoRefusal", () => {
 
   it("refuses a header it cannot read, and an empty image", () => {
     expect(photoRefusal(new Uint8Array([1, 2, 3]))).toBe(
-      unreadablePhotoRefusal,
+      unreadablePhotoRefusal(),
     );
-    expect(photoRefusal(pngOf(0, 10))).toBe(unreadablePhotoRefusal);
-    expect(photoRefusal(pngOf(10, 0))).toBe(unreadablePhotoRefusal);
+    expect(photoRefusal(pngOf(0, 10))).toBe(unreadablePhotoRefusal());
+    expect(photoRefusal(pngOf(10, 0))).toBe(unreadablePhotoRefusal());
     expect(photoRefusal(pngOf(1, 1))).toBeUndefined();
   });
 
@@ -528,7 +528,7 @@ describe("photoRefusal", () => {
 describe("the refusals' words", () => {
   it("say what to do, in the pipeline's own terms", () => {
     expect(pixelBudgetRefusal).toBe("Photo must be 16 megapixels or smaller.");
-    expect(unreadablePhotoRefusal).toBe("Photo must be a JPG, PNG or WebP.");
+    expect(unreadablePhotoRefusal()).toBe("Photo must be a JPG, PNG or WebP.");
   });
 });
 

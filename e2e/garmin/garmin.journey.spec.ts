@@ -35,6 +35,7 @@ const OWNER_HANDLE = "garmin_owner";
 
 test("import a run from Garmin: the picker, the credit, the watch's effort", async ({
   page,
+  afterwards,
 }, testInfo) => {
   testInfo.setTimeout(180_000);
 
@@ -45,87 +46,83 @@ test("import a run from Garmin: the picker, the credit, the watch's effort", asy
     itemIds: [],
     entryIds: [],
   };
+  afterwards(() => unseed(seeded));
+
   // A previous local run's imports and runs: the stub's runs are the same
   // runs each time, so they would read as already here.
   await unseed(seeded);
   await seedItem(seeded, "Garmin demo tee", "top");
 
-  try {
-    await page.goto("/runs/new");
-    await hydrated(page);
+  await page.goto("/runs/new");
+  await hydrated(page);
 
-    // ---- A1 · the picker ----------------------------------------------
-    await scene(page, "A1 · the owner's last runs on Garmin, under the well");
-    const picker = page.getByRole("region", {
-      name: "IMPORT FROM GARMIN, LAST 10",
-    });
-    const imports = picker.getByRole("button", { name: "Import", exact: true });
-    await expect(imports).toHaveCount(3, { timeout: 20_000 });
+  // ---- A1 · the picker ----------------------------------------------
+  await scene(page, "A1 · the owner's last runs on Garmin, under the well");
+  const picker = page.getByRole("region", {
+    name: "IMPORT FROM GARMIN, LAST 10",
+  });
+  const imports = picker.getByRole("button", { name: "Import", exact: true });
+  await expect(imports).toHaveCount(3, { timeout: 20_000 });
 
-    await scene(page, "One tap fetches the run and reads it here");
-    await imports.first().click();
+  await scene(page, "One tap fetches the run and reads it here");
+  await imports.first().click();
 
-    // ---- the parsed card, credited --------------------------------------
-    await expect(
-      page.getByText("Parsed · From Garmin", { exact: true }),
-    ).toBeVisible({
-      timeout: 20_000,
-    });
-    await scene(page, "A1's own parsed card, credited to Garmin");
-    await expect(picker).toHaveCount(0);
-    await page.getByRole("link", { name: "What did you wear?" }).click();
-    await hydrated(page);
+  // ---- the parsed card, credited --------------------------------------
+  await expect(
+    page.getByText("Loaded · From Garmin", { exact: true }),
+  ).toBeVisible({
+    timeout: 20_000,
+  });
+  await scene(page, "A1's own parsed card, credited to Garmin");
+  await expect(picker).toHaveCount(0);
+  await page.getByRole("link", { name: "What did you wear?" }).click();
+  await hydrated(page);
 
-    // ---- A2 → A3 · the effort the watch rated ---------------------------
-    // Both steps credit Garmin under their title, once (D2-12; G1).
-    const garminCredit = page.locator('[data-part="garmin-attribution"]');
-    await expect(garminCredit).toHaveCount(1);
-    await expect(
-      page.locator('[data-slot="header"] [data-part="garmin-attribution"]'),
-    ).toBeVisible();
-    await page.getByRole("button", { name: "Garmin demo tee" }).click();
-    await page.getByRole("button", { name: "Next — did it work?" }).click();
-    await page.waitForURL("**/feed/verdict/**");
-    await hydrated(page);
+  // ---- A2 → A3 · the effort the watch rated ---------------------------
+  // Both steps credit Garmin under their title, once (D2-12; G1).
+  const garminCredit = page.locator('[data-part="garmin-attribution"]');
+  await expect(garminCredit).toHaveCount(1);
+  await expect(
+    page.locator('[data-slot="header"] [data-part="garmin-attribution"]'),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Garmin demo tee" }).click();
+  await page.getByRole("button", { name: "Next — did it work?" }).click();
+  await page.waitForURL("**/feed/verdict/**");
+  await hydrated(page);
 
-    await scene(page, "A3 · the effort is the watch's own rating: 2 of 10");
-    await expect(garminCredit).toHaveCount(1);
-    await expect(
-      page.locator('[data-slot="header"] [data-part="garmin-attribution"]'),
-    ).toBeVisible();
-    // One of a set: radios in a radiogroup (#1634 A13).
-    const effort = page.getByRole("radiogroup", { name: "Effort" });
-    await expect(effort).toHaveAccessibleDescription(
-      "From your watch, rated 2 of 10",
-    );
-    await expect(effort.getByRole("radio", { name: "Easy" })).toBeChecked();
-    await page.getByRole("radio", { name: "Dialed", exact: true }).click();
-    await page.getByRole("button", { name: "Log it" }).click();
-    await expect(page.locator('[data-slot="noted"]')).toBeVisible({
-      timeout: 15_000,
-    });
+  await scene(page, "A3 · the effort is the watch's own rating: 2 of 10");
+  await expect(garminCredit).toHaveCount(1);
+  await expect(
+    page.locator('[data-slot="header"] [data-part="garmin-attribution"]'),
+  ).toBeVisible();
+  // One of a set: radios in a radiogroup (#1634 A13).
+  const effort = page.getByRole("radiogroup", { name: "Effort" });
+  await expect(effort).toHaveAccessibleDescription(
+    "From your watch, rated 2 of 10",
+  );
+  await expect(effort.getByRole("radio", { name: "Easy" })).toBeChecked();
+  await page.getByRole("radio", { name: "Dialed", exact: true }).click();
+  await page.getByRole("button", { name: "Log it" }).click();
+  await expect(page.locator('[data-slot="noted"]')).toBeVisible({
+    timeout: 15_000,
+  });
 
-    // ---- the runs list, and the picker again ----------------------------
-    await page.goto("/runs");
-    await hydrated(page);
-    await scene(page, "Runs · Garmin credited on the run it sent");
-    await expect(page.locator('[data-part="garmin-attribution"]')).toHaveCount(
-      1,
-    );
+  // ---- the runs list, and the picker again ----------------------------
+  await page.goto("/runs");
+  await hydrated(page);
+  await scene(page, "Runs · Garmin credited on the run it sent");
+  await expect(page.locator('[data-part="garmin-attribution"]')).toHaveCount(1);
 
-    await page.goto("/runs/new");
-    await hydrated(page);
-    await scene(page, "Back on A1, the run reads IMPORTED and opens its entry");
-    const imported = page.getByRole("link", { name: "Imported", exact: true });
-    await expect(imported).toHaveCount(1, { timeout: 20_000 });
-    await imported.click();
-    // The link is described by the run (D-187); a logged run redirects to its entry
-    // (`beforeItsEntry`), which is D, credited too.
-    await expect(page).toHaveURL(/\/feed\/entry\/[0-9A-Z]{26}$/u);
-    await expect(
-      page.locator('[data-part="garmin-attribution"]').first(),
-    ).toBeVisible();
-  } finally {
-    await unseed(seeded);
-  }
+  await page.goto("/runs/new");
+  await hydrated(page);
+  await scene(page, "Back on A1, the run reads IMPORTED and opens its kit");
+  const imported = page.getByRole("link", { name: "Imported", exact: true });
+  await expect(imported).toHaveCount(1, { timeout: 20_000 });
+  await imported.click();
+  // The link is described by the run (D-187); a logged run redirects to its entry
+  // (`beforeItsEntry`), which is D, credited too.
+  await expect(page).toHaveURL(/\/feed\/entry\/[0-9A-Z]{26}$/u);
+  await expect(
+    page.locator('[data-part="garmin-attribution"]').first(),
+  ).toBeVisible();
 });

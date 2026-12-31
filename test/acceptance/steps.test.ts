@@ -7,6 +7,7 @@ import {
   judgedRuns,
   pieceIn,
   ranIn,
+  ranInTeeAndShorts,
   refused,
   RefusedError,
   runnersWhoJudged,
@@ -200,6 +201,31 @@ describe("judgedRuns()", () => {
     await judgedRuns(runner, 0, { pieceIds: [], verdict: 0 }, "2026-10-30");
 
     expect(logRun).not.toHaveBeenCalled();
+  });
+});
+
+describe("ranInTeeAndShorts()", () => {
+  it("adds a tee and shorts, wears both on the run, and answers every id", async () => {
+    const { runner, addPiece, logRun, wear } = willingRunner();
+    addPiece
+      .mockResolvedValueOnce(accepted({ pieceId: "tee-1" }))
+      .mockResolvedValueOnce(accepted({ pieceId: "shorts-1" }));
+
+    expect(await ranInTeeAndShorts(runner, RUN)).toStrictEqual({
+      top: "tee-1",
+      shorts: "shorts-1",
+      runId: "sam-run-1",
+      kitId: "sam-kit-1",
+    });
+
+    expect(addPiece.mock.calls).toStrictEqual([
+      [{ name: "Merino tee", category: "top" }],
+      [{ name: "Split shorts", category: "bottom" }],
+    ]);
+    expect(logRun.mock.calls).toStrictEqual([[RUN]]);
+    expect(wear.mock.calls).toStrictEqual([
+      ["sam-run-1", ["tee-1", "shorts-1"]],
+    ]);
   });
 });
 

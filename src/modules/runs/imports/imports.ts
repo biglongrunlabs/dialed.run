@@ -1,9 +1,7 @@
 /**
- * Import intake (102 §2): stores the raw upload in R2, records the
- * `imports` row, and enqueues the parse job. The R2 key carries the file
- * extension (`imports/{userId}/{importId}.{ext}`) so the queue consumer
- * can pick a parser without a schema column — the `imports` table stays
- * exactly the contract shape in docs/contracts.md.
+ * Import intake: the raw upload to R2, its `imports` row, and the parse job.
+ * The R2 key carries the file extension, which is how the consumer picks a
+ * parser.
  */
 
 import { and, eq, sql } from "drizzle-orm";
@@ -34,9 +32,8 @@ import type { RunSummary } from "../service";
 import { nowSeconds } from "../../../lib/now";
 
 /**
- * Re-exported, not declared: both live in `./upload-limits` so a route can
- * reach them without reaching this file's schema and parser imports. See
- * that file for the measurement.
+ * Re-exported from `../upload-limits`, which a route can import without
+ * reaching this file's database imports.
  */
 export { ImportUploadError, MAX_IMPORT_BYTES } from "../upload-limits";
 
@@ -58,8 +55,8 @@ export interface StartImportInput {
 }
 
 /**
-Sentry's `captureException`, handed in by `functions.ts`: importing `ops`
-here would be a cycle (see `strava/oauth.ts`).
+Sentry's `captureException`, handed in by the caller, so a test can pass
+its own.
 */
 export type ReportException = (
   error: unknown,
@@ -67,9 +64,10 @@ export type ReportException = (
 ) => void;
 
 /**
-Validates size/type, writes the raw bytes to R2, records the `imports` row,
-and enqueues the parse job. Never throws on a parseable-later problem — only
-on inputs the upload step itself can reject outright (size, extension).
+Validates the file, writes the raw bytes to R2, records the `imports` row,
+and enqueues the parse job. A file is refused here, with an
+`ImportUploadError`, only for its size, its extension or being empty; one
+that might not parse is taken, and fails on its row.
 */
 export async function startImport(
   db: PrimaryCoreDb,
@@ -87,19 +85,14 @@ export async function startImport(
   if (!check.ok) throw new ImportUploadError(check.problem);
   const { extension } = check;
 
-  // Three systems in sequence — R2, the row, the queue — and nothing spans
-  // them (law 8c). The reconciliation is `imports.status`: a row stuck
-  // `pending` past the grace window is re-dispatched by the daily digest,
-  // so a failed queue send costs a delay rather than the upload. An R2 put
-  // that succeeds where the insert then fails would leave an object no row
-  // names, and no bucket rule expires it: so the failed insert
-  // takes its object back with it, one attempt (law 3). A Worker that dies
-  // between the two still leaves one, and account deletion's purge lists
-  // the runner's whole prefix rather than reading rows, so it goes then.
-  // A repeat of a submission we already have returns its import, so a
-  // retry does not upload the same file twice or start a second parse
-  // (law 8b). Checked before the R2 put, because the put is the expensive
-  // half.
+  // R2, the row and the queue: nothing spans them (law 8c). A row stuck
+  // `pending` is re-dispatched by the daily digest, so a failed send costs a
+  // delay, not the upload. No bucket rule expires an object no row names, so a
+  // failed insert takes its object back, one attempt (law 3); one a dead Worker
+  // leaves goes with the account's purge, which lists the runner's prefix.
+  //
+  // A repeat answers with its own import (law 8b), checked before the R2 put,
+  // the expensive half.
   const existing = await repeatOf(db, input);
   if (existing !== undefined) return { importId: existing };
 
@@ -149,6 +142,33 @@ export async function startImport(
 }
 
 /**
+ * A failed import of the same Garmin activity lets go of it, so the
+ * activity's one place goes to the import being made (#2273). It made no
+ * run, and it would otherwise answer every later press with its failure.
+ * The cost, accepted: should the Desk retry the failed one after this and
+ * it land, its run says it came from a file, with no Garmin credit.
+ */
+function releasedActivity(
+  db: PrimaryCoreDb,
+  input: Readonly<Pick<StartImportInput, "userId" | "garminActivityId">>,
+) {
+  if (input.garminActivityId === undefined) return [];
+  return [
+    // batch-unguarded -- most activities have no failed import, and one still running keeps its place: the insert's unique index then refuses
+    db
+      .update(imports)
+      .set({ garminActivityId: sql`NULL` })
+      .where(
+        and(
+          eq(imports.userId, input.userId),
+          eq(imports.garminActivityId, input.garminActivityId),
+          eq(imports.status, "failed"),
+        ),
+      ),
+  ];
+}
+
+/**
  * The import's row, with its key's own row first in the batch when it has
  * one (kind `run_import`, design 325), so the key outlives the import and
  * a copy racing past the read above makes nothing. The id of the import a
@@ -183,6 +203,7 @@ async function insertedImport(
       keyRow(db, { ...keyed, targetId: row.id, while: sql`1` }),
       "import-key",
     ),
+    ...releasedActivity(db, input),
     insert,
   ]);
   if (made.ok) return undefined;
@@ -240,11 +261,12 @@ export type FileUpload =
 /**
  * A file a runner uploads: `startImport`, within `UPLOADS_PER_DAY` a
  * runner (SA-M29). A repeat of a submission returns its import and is not
- * counted again. A Garmin import calls `startImport` itself: each
- * activity imports once, so the picker is bounded already.
+ * counted again. A Garmin import calls `startImport` itself and is not
+ * counted: each activity lands once, and only one that failed can be
+ * fetched again (`releasedActivity`).
  *
  * The refusal is an answer, not an error: a thrown one reaches the form
- * as "Our end failed", and this is the runner's to read.
+ * as "We had a problem on our end", and this is the runner's to read.
  */
 export async function startFileUpload(
   db: PrimaryCoreDb,
@@ -269,13 +291,8 @@ export async function startFileUpload(
 }
 
 /**
- * Where an import has got to, and the run at the end of it.
- *
- * **A1's one poll** (round 22: *"Every upload outcome renders in A1, in
- * place"*). The status and the run come back together so the card that
- * lands is the run's own — its distance, its time in its own zone, and its
- * conditions from the observation, "not a re-fetch". A duplicate's run is
- * the one already logged, entry and all, which is what its receipt opens.
+ * Where an import has got to, and the run at the end of it: together, so A1
+ * has one poll. A duplicate's run is the one already logged.
  */
 export interface ImportOutcome {
   status: ImportRow["status"];

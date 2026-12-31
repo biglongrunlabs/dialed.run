@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import axe from "axe-core";
 import { z } from "zod";
 
-import type { PageFinding } from "./a11y-page";
+import type { AllowedName, PageFinding } from "./a11y-page";
 
 /**
  * The node half of the a11y fixture (plan 161): which rules run, how a
@@ -22,6 +22,60 @@ export const RULES: readonly string[] = [
     .filter((rule) => rule.tags.some((tag) => WCAG_TAG.test(tag)))
     .map((rule) => rule.ruleId),
   "region",
+];
+
+/**
+ * Names that say an act and not what it acts on (#1585): on a button with
+ * no description, "Retire" alone leaves a listener to guess what.
+ *
+ * Close, Save, Clear, Show and Hide are left out: each acts on what the
+ * reader is already in. "Following" and the Desk's "Review" are places.
+ */
+export const BARE_VERBS: readonly string[] = [
+  "apply",
+  "approve",
+  "block",
+  "change",
+  "confirm",
+  "decline",
+  "delete",
+  "deny",
+  "drop",
+  "edit",
+  "follow",
+  "keep",
+  "name it",
+  "remove",
+  "rename",
+  "retire",
+  "retry",
+  "revoke",
+  "unblock",
+  "undeny",
+  "undo",
+  "unfollow",
+];
+
+/**
+ * What the two name rules leave alone, each with why.
+ */
+export const ALLOWED_NAMES: readonly AllowedName[] = [
+  {
+    rule: "shared-name",
+    name: "log a run",
+    reason: "the bar's button and the page's own link both open A1",
+  },
+  {
+    rule: "shared-name",
+    name: "request access",
+    reason: "both start an access request: here, or on dialed.run",
+  },
+  {
+    rule: "bare-verb",
+    name: "rename",
+    page: "/desk/runners",
+    reason: "it is in the panel of the one runner who is open",
+  },
 ];
 
 const ULID = /[0-9A-HJKMNP-TV-Z]{26}/gu;
@@ -49,6 +103,7 @@ function routeOf(pathname: string): string {
  * numbers, which are counts, times and seeded handles. A time's AM or
  * PM goes too: a label that reads the clock differs by time of day.
  */
+// fallow-ignore-next-line code-duplication -- both take out what differs between runs, from different text: this from an element's description, a11y-transcript's normalize from spoken phrases, whose levels and positions stay
 function nodeOf(described: string): string {
   return described
     .replaceAll(/_[rR]_[\dA-Za-z]+_/gu, ":rid")

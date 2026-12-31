@@ -17,19 +17,19 @@ import { firstColumnWhere } from "../../../lib/sql/keyed-read";
 import { rowWhere } from "../../../lib/sql/row-where";
 
 /**
- * Law 8b's keys for what a runner's form creates on a kit, kept in a row
- * of their own that outlives what they made (design 321, #1404). A key on
- * the entry or photo row went with it: after Retract or Delete photo, a
- * late duplicate of the create found nothing and made the kit, or the
- * photo, again. Nothing deletes these rows but the account's purge.
+ * Law 8b's keys for what a runner's press makes, each kept in a row of its
+ * own that outlives what it made. A key only on the made row would go with
+ * it, and a late duplicate of the create would find nothing and make the
+ * thing again. Nothing deletes these rows but the account's purge.
  */
 export type CreateKind = (typeof idempotencyKeys.$inferInsert)["kind"];
 
 /**
- * What the first call with this key made, or nothing: the entry's id, or
- * the photo's stored key. A repeat answers it and writes nothing, whether
- * or not the thing it names is still there. Read from the primary handle
- * a create's own batch uses, so a key written a moment ago is seen.
+ * What the first call with this key made, or nothing: its `target_id`, whose
+ * meaning is the kind's (`idempotencyKeys` in the schema). A repeat answers
+ * it and writes nothing, whether or not the thing it names is still there.
+ * Read from the primary handle a create's own batch uses, so a key written a
+ * moment ago is seen.
  */
 export async function keyedTarget(
   database: DrizzleD1Database,
@@ -58,6 +58,7 @@ export async function storedTargets(
   kind: CreateKind,
   targetIds: readonly string[],
 ): Promise<ReadonlySet<string>> {
+  // fallow-ignore-next-line code-duplication -- a chunked read of a runner's create keys; it rhymes with runs' entriesByRun only in being chunked and owner-scoped
   const rows = await readInChunks([...targetIds], (chunk) =>
     database
       .select({ targetId: idempotencyKeys.targetId })
@@ -208,13 +209,9 @@ export function garmentKeyKept(
 }
 
 /**
- * A photo's key, kept as it is deleted (design 321): the key on the
- * photo's own row, written to this table if no row has it yet. Every
- * upload since 0005 wrote one, and 0005 brought the older ones over, but
- * the Worker before it kept serving until the deploy was promoted, and an
- * upload it took then has its key only on the photo. Taken off without
- * this, a late copy of that upload would find no key and store the photo
- * again. In the photo's deletion batch, before the row goes.
+ * A photo's key, kept as it is deleted: some older photos carry their key
+ * only on their own row, and without this a late copy of that upload would
+ * store the photo again. In the deletion batch, before the row goes.
  */
 export function photoKeyKept(
   database: DrizzleD1Database<Record<string, unknown>>,

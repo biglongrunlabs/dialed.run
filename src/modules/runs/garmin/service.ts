@@ -7,7 +7,7 @@
  * waiting, a failure says so and they tap again (law 8c's "neither"), and
  * nothing is written until the file is in hand.
  */
-import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, ne, sql } from "drizzle-orm";
 
 import { imports } from "../../../db/schema-core";
 import { runDayOf } from "../../../lib/dates";
@@ -22,16 +22,13 @@ import { createGarminApi, GarminUnavailable } from "./api";
 import type { GarminActivity, RecentRuns } from "./api";
 import type { GarminConfig } from "./config";
 
-/**
-G3: IMPORT FROM GARMIN · LAST 10.
-*/
 export const GARMIN_PICKER_SIZE = 10;
 
 export interface GarminPickerRow extends GarminActivity {
   /**
-   * The run's day, "Sat Aug 29", in its runner's saved zone (`runDayOf`):
-   * dated here, where that zone is read, so the picker never asks the
-   * device's clock.
+   * The run's day, "Sat Aug 29", in its runner's home zone, else their
+   * device's: dated on the server, where `viewerZone` reads both, so the
+   * picker never works out a zone of its own.
    */
   day: string;
   /**
@@ -123,20 +120,28 @@ export async function garminPicker(
     rows: shown.map((activity) => ({
       ...activity,
       // Garmin's list names no zone, and nothing is observed before the
-      // import: the run is dated in its runner's saved zone, as the runs
-      // list dates a run with no zone of its own (owner, 2026-12-05).
+      // import: the run is dated in its runner's home zone, else their
+      // device's, as the runs list dates a run with no zone of its own.
       day: runDayOf(activity.startedAt, undefined, home.homeZone),
       runId: runOf.get(activity.activityId) ?? undefined,
     })),
   };
 }
 
+/**
+ * The activity's import, unless it failed: that one made no run, so a new
+ * press fetches the activity again and takes it over (`startImport`).
+ */
 function importOf(db: CoreDb, userId: string, activityId: string) {
   return firstColumnWhere(
     db,
     imports,
     imports.id,
-    and(eq(imports.userId, userId), eq(imports.garminActivityId, activityId)),
+    and(
+      eq(imports.userId, userId),
+      eq(imports.garminActivityId, activityId),
+      ne(imports.status, "failed"),
+    ),
   );
 }
 
@@ -152,7 +157,7 @@ export type GarminImport =
  * Imports one activity. A repeat of a press answers the import its key
  * started, and is refused once that import went with its run (design
  * 325). One that is already here, or on its way, returns its own import
- * and fetches nothing: picked twice, or tapped twice, it imports once.
+ * and fetches nothing, unless that import failed: picked twice, or tapped twice, it imports once.
  * Two taps that race both download, and the UNIQUE index on
  * `(user_id, garmin_activity_id)` lets one insert win; the loser's file
  * goes with its failed insert (`startImport`), and it answers with the

@@ -11,7 +11,7 @@ import { forgetSession } from "../lib/browser/session-memo";
  * the root gate's has-handle memo (`lib/browser/session-memo`), so its
  * in-app navigations never ask the gate again — the server's refusal
  * (`TERMS_NOT_ACCEPTED`) is the first it hears. That refusal is not a
- * failure: nothing broke, and "Our end failed" would be untrue. So it goes
+ * failure: nothing broke, and "We had a problem on our end" would be untrue. So it goes
  * straight to the accept prompt, with no band and no new copy, and never
  * says the refused write was saved.
  *
@@ -54,19 +54,16 @@ declare module "@tanstack/react-router" {
   }
   interface StaticDataRouteOption {
     /**
-     * What D-102's line calls this page, in the runner's words ("Log a
-     * run", "Add a piece"; round 30 #4b), where those are not its heading.
+     * What D-102's line calls this page, in the runner's words ("Attach the
+     * kit"). Without it, the line uses the page's heading.
      */
     savedPage?: string;
   }
 }
 
 /**
- * The page a refused save left, by name: the nearest route's `savedPage`,
- * or else the page's heading — the words the runner saw on it ("Edit
- * Harrier"), since a screen has one (rule 04). Read when the refusal
- * lands, which is after the page drew it. A page with neither gets no
- * name, and the prompt no line.
+ * The page a refused save left, by name: the nearest route's `savedPage`, or
+ * else the page's one heading, the words the runner saw on it.
  */
 function savedPageName(
   matches: readonly { staticData: { savedPage?: string | undefined } }[],
@@ -79,10 +76,6 @@ function savedPageName(
   );
 }
 
-/**
- * The root's provider: everything under it answers a terms refusal by
- * opening the prompt.
- */
 export function TermsRefusalAnswer({
   children,
 }: Readonly<{ children: ReactNode }>): JSX.Element {
@@ -105,9 +98,6 @@ export function TermsRefusalAnswer({
   );
 }
 
-/**
- * The answer to a terms refusal, or `undefined` with no provider above.
- */
 export function useTermsRefusal(): AnswerTermsRefusal | undefined {
   return useContext(TermsRefusal);
 }

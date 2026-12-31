@@ -42,10 +42,9 @@
  * utilities live in `@layer utilities`, and an unlayered rule beats a
  * layered one whatever the specificity — so an `outline-none` utility
  * cannot quietly win. That is "never removed" enforced by the cascade
- * rather than by review, and it is why `outline-none` does not appear
- * anywhere in `src/` any more: the one legitimate case has its own rule
- * below, and `test/architecture/targets-and-focus.test.ts` fails on a
- * new one.
+ * rather than by review, and it is why `outline-none` has no place in
+ * `src/`: the one legitimate case has its own rule below, and
+ * `test/architecture/targets-and-focus.node.test.ts` fails on a new one.
  * ------------------------------------------------------------------ */
 a:focus-visible,
 button:focus-visible,

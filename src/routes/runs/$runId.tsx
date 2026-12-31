@@ -1,5 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 
+import { requireSession } from "../../modules/auth/functions";
 import { viewerUnitsQuery } from "../../modules/feed/functions";
 import { BelledLayout } from "../../modules/notifications/components/BelledLayout";
 import { bellStateFn } from "../../modules/notifications/functions";
@@ -18,6 +19,7 @@ import { beforeItsEntry, runOrNotFound } from "../../modules/runs/client";
 import { Page } from "../../ui";
 
 export const Route = createFileRoute("/runs/$runId")({
+  beforeLoad: ({ location }) => requireSession(location),
   loader: async ({ params }) => {
     const [run, units, bell, removals] = await Promise.all([
       getRunSummaryFn({ data: { runId: params.runId } }),
@@ -32,7 +34,6 @@ export const Route = createFileRoute("/runs/$runId")({
       removals,
     };
   },
-  // Round 55 · 185: the missing thing named, in its own column.
   notFoundComponent: RunNotFoundPage,
   component: RunDetailPage,
 });
@@ -45,7 +46,7 @@ function RunDetailPage() {
     <BelledLayout {...bell}>
       {/* Heard with its day, drawn as the board draws it (#1634 A21). */}
       <Page title={<RunTitle run={run} />}>
-        {/* R-140: an entry the Desk removed, in its place. */}
+        {/* R-140: what the Desk took off this run, an entry or a photo. */}
         <RunRemovals removals={removals} />
         <RunDetail
           run={run}

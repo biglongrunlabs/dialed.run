@@ -39,7 +39,7 @@ import {
 import { readInChunks } from "../../lib/chunked";
 import { firstRowWhere } from "../../lib/sql/keyed-read";
 import { qualified } from "../../lib/sql/qualified";
-import { hasWrittenSpecs } from "./apply-extraction";
+import { hasWrittenSpecs, ledgerPage } from "./apply-extraction";
 import { addProductLink } from "./links";
 import {
   brandNamed,
@@ -63,14 +63,10 @@ export type ProductRow = typeof products.$inferSelect;
 const AUTOCOMPLETE_LIMIT = 8;
 
 /**
- * The UNIQUE indexes two callers racing on the same identity collide on.
- *
- * Hoisted out of the insert chains, and named, for two reasons: a Stryker
- * directive cannot attach to an object literal buried mid-chain, and the
- * mutant it suppresses is genuinely equivalent — emptying the target leaves
- * a bare `ON CONFLICT DO NOTHING`, which swallows this collision and every
- * other one too. Naming the index is what says which collision is expected;
- * no query can tell the two apart.
+ * The UNIQUE index two callers racing on one brand collide on. Hoisted out
+ * of the insert chain so the Stryker directive can attach: its mutant is
+ * equivalent, since an empty target is a bare `ON CONFLICT DO NOTHING`,
+ * which swallows this collision too.
  */
 // Stryker disable next-line ObjectLiteral
 const BRAND_IDENTITY_CONFLICT = { target: brands.normalized };
@@ -103,16 +99,10 @@ const PREFIX_UPPER_SENTINEL = "\u{10FFFF}";
 
 /**
  * The autocomplete prefix as an index range on `column`, or undefined when
- * there is nothing to search for.
- *
- * A range and not `LIKE 'prefix%'`, because SQLite's `LIKE` is
- * case-insensitive and the `normalized` indexes use the binary collation,
- * so a `LIKE` cannot use them and every keystroke scanned the table — and
- * rows scanned are what D1 bills. The key is already lowercase, so the
- * case-insensitivity bought nothing.
- *
- * No escaping either: a range has no wildcards, and `normalizeIdentity`
- * keeps only letters and digits (in any script, R-137) anyway.
+ * there is nothing to search for. Not `LIKE 'prefix%'`: SQLite's `LIKE` is
+ * case-insensitive and the `normalized` indexes are binary, so it would
+ * scan the table, and D1 bills rows scanned. A range has no wildcards to
+ * escape either.
  */
 function prefixMatch(column: SQLiteColumn, prefix: string): SQL | undefined {
   const normalized = normalizeIdentity(prefix);
@@ -125,12 +115,8 @@ function prefixMatch(column: SQLiteColumn, prefix: string): SQL | undefined {
 }
 
 /**
- * Create-if-missing, then read back whichever row is now there.
- *
- * Both identity resolvers do exactly this and both wrote out the same
- * unreachable guard afterwards. The read is the part that makes it
- * converge: two callers inserting the same identity concurrently both see
- * whichever insert won, and neither has to know which.
+ * Create-if-missing, then read back whichever row is now there: two
+ * callers inserting the same identity at once both get the one that won.
  */
 async function insertThenRead<Row>(
   insert: () => Promise<unknown>,
@@ -225,21 +211,12 @@ The product's gender (design 369): none is undefined.
 /**
  * Create-if-missing on UNIQUE(brand_id, normalized_name, gender) (D-30,
  * design 369), and the caller's link tied to the product, new or found
- * (design 364 §2).
+ * (`addProductLink`), with `source_url` following the `reads` pick.
  *
- * **While the old identity index stands** (design 369 §6), a second cut
- * of a name ("Rover Tee" when a women's "Rover Tee" exists) is refused by
- * `products_brand_name`, which the insert does not target, so the insert
- * throws. The save then falls back to the product the old index refuses
- * for, today's product, and logs it `gender_held`, so nothing fails. Any
- * other failure is thrown.
- *
- * **Every link is kept, and `source_url` is the `reads` pick.** It used to
- * be the first link ever pasted (`coalesce`), often a retailer's, and the
- * brand's own page could never take over. Now each link joins
- * `product_links` (`addProductLink`), and `source_url` follows the pick,
- * so `requestEnrichment`, which needs one, reads the page `linkRoles`
- * chose. A product made before its first link gets it here, as it did.
+ * **While the old identity index stands** (design 369 §6), a second cut of
+ * a name is refused by `products_brand_name`, which the insert does not
+ * target, so the insert throws. The save then takes the product that index
+ * refuses for and logs it `gender_held`. Any other failure is thrown.
  */
 export async function createOrGetProduct(
   db: PrimaryCoreDb,
@@ -258,6 +235,9 @@ export async function createOrGetProduct(
   const row = await insertThenRead(
     async () => {
       try {
+        // separate-writes -- a stop between leaves a product with no link, as
+        // one saved by name: the save sent again finds it here and adds the
+        // link
         // batch-unguarded -- `insertThenRead` reads the product after it,
         // whichever caller made it, or the held one when the catch below
         // takes it, and the link is written to the row that read found
@@ -365,20 +345,13 @@ export interface ResolveProductInput {
 }
 
 /**
- * A brand's known products, for P2.5's model suggestions.
+ * A brand's known products, for P2.5's model chips, which a runner reads
+ * before typing, so there is no prefix to match on.
  *
- * **Not a prefix search.** Design §AC asks for "a suggestion chip row
- * from that brand's known products, typed only if none fit" — chips a
- * runner reads *before* typing, so there is no prefix to match on.
- *
- * Resolves the brand by its normalized name and **does not create it**:
- * this runs while someone is still typing, and a lookup that created a
- * brand per keystroke would fill the shared vocabulary with fragments.
- * An unknown brand simply has no products yet.
- *
- * A chip is a name, so each product is read as its id and name only: any
- * signed-in runner can ask this on every keystroke, and nothing else a
- * product row holds is theirs to be sent.
+ * **Does not create the brand**: this runs on every keystroke, and would
+ * fill the shared vocabulary with fragments. Reads id and name only, since
+ * any signed-in runner can ask and nothing else on the row is theirs to be
+ * sent.
  */
 export async function productsForBrand(
   db: Db,
@@ -417,13 +390,10 @@ function wornBeyondItsMaker(): SQL {
  * runs it in its last batch.
  */
 export function forgetMaker(db: Db, userId: string) {
-  return (
-    db
-      .update(products)
-      // fallow-ignore-next-line code-duplication -- forgetMaker's update and newRowsFor's signature and first read; they rhyme with feed's bandSignals only in shape
-      .set({ createdBy: sql`'deleted:' || ${products.id}` })
-      .where(eq(products.createdBy, userId))
-  );
+  return db
+    .update(products)
+    .set({ createdBy: sql`'deleted:' || ${products.id}` })
+    .where(eq(products.createdBy, userId));
 }
 
 /**
@@ -469,17 +439,11 @@ export async function newRowsFor(
 }
 
 /**
- * The screen-F identity step in one call: resolve (create-if-missing) the
- * brand, then the product under it. Garment save always has both ids ready
- * to link `product_id`, or the caller skips this entirely for a generic
- * entry (category only).
- *
- * **Matched before it is made** (design 364 §5): `matchProduct` finds the
- * existing product a save means, by its cleaned name today and by the
- * model once it is switched on; only new makes a row, under the cleaned
- * name. `match` is the save's (`SAVE_MATCH`) but for tests. A save that
- * names its garment or key (`input.save`) logs its decision under one id
- * for that save.
+ * The brand (create-if-missing), then the product under it, for a save that
+ * names both. **Matched before it is made** (design 364 §5): only what
+ * `matchProduct` calls new makes a row, under the cleaned name. `match` is
+ * for tests. A save that names its garment or key (`input.save`) logs one
+ * decision however often it is sent.
  */
 export async function resolveProduct(
   db: PrimaryCoreDb,
@@ -545,9 +509,6 @@ const SAVE_MATCH: MatchDeps = {
   timeoutMs: 3000,
 };
 
-/**
-The product a save matched, with the save's link added as any save's is.
-*/
 async function withSavedLink(
   db: PrimaryCoreDb,
   row: ProductRow,
@@ -567,13 +528,9 @@ export interface ProductAttributeDefaults {
 }
 
 /**
- * What a product is made of, for garment detail and nowhere else.
- *
- * Deliberately **not** folded into `ProductAttributeDefaults`: that shape
- * is read in bulk for the closet grid, and §AG's whole point is that
- * composition does not appear there. Widening the bulk read would ship the
- * text to a screen forbidden to render it, one careless `.map` away from
- * the spec sheet design refused.
+ * What a product is made of, for garment detail and nowhere else. **Not**
+ * in `ProductAttributeDefaults`, which is read in bulk for the closet grid,
+ * where §AG forbids showing composition.
  */
 export interface ProductComposition {
   /**
@@ -587,28 +544,18 @@ export interface ProductComposition {
 }
 
 /**
- * Everything garment detail needs from a product, in one read.
- *
- * Two functions asking the same primary key for the same row is two round
- * trips for one answer — and it was also a second `productId === null`
- * branch at the call site, which is a mutant nothing can kill twice for
- * the same reason it cannot kill it once (a null lookup answers nothing
- * either way). One read, one branch.
- *
- * Still not the bulk shape: §AG keeps composition off the closet grid, and
- * the grid reads `getProductAttributeDefaultsBulk`, which does not select
- * it.
+ * Everything garment detail needs from a product, in one read. Not the bulk
+ * shape: §AG keeps composition off the closet grid, so
+ * `getProductAttributeDefaultsBulk` does not select it.
  */
 export interface ProductForDetail {
   readonly defaults: ProductAttributeDefaults;
   readonly composition: ProductComposition;
   /**
-   * What enrichment has made of the product, for E's outcome line (design
-   * 163, round 43 #94): its status, whether it wrote anything, when the
-   * product was made and how many tries have failed (the sweep retries a
-   * failure inside its first day and under a cap, #881), and the page it
-   * read, whose domain E names once the denylist allows it: the page its
-   * facts last came from, or the one it is reading.
+   * What enrichment has made of the product, for E's outcome line. `tries`
+   * with `createdAt` says whether the sweep still owes a retry (#881), and
+   * `sourceUrl` is the newest page a rung read, or else the one it is
+   * reading; E names its domain once the denylist allows it.
    */
   readonly extraction: Readonly<{
     status: ProductRow["extractionStatus"];
@@ -623,7 +570,6 @@ export interface ProductForDetail {
   }>;
 }
 
-// fallow-ignore-next-line code-duplication -- a product and the page it last read, batched; it rhymes with linkRolesOf's batch only in query shape
 export async function getProductForDetail(
   db: Db,
   productId: string,
@@ -666,7 +612,8 @@ export async function getProductForDetail(
       hasSpecs: hasWrittenSpecs(row.extracted),
       createdAt: row.createdAt,
       tries: row.extractionTries ?? undefined,
-      sourceUrl: applied?.url ?? row.sourceUrl ?? undefined,
+      sourceUrl:
+        ledgerPage(row.extracted) ?? applied?.url ?? row.sourceUrl ?? undefined,
       setAsideUrl: setAsideUrl ?? undefined,
     },
   };
@@ -677,6 +624,7 @@ export async function getProductForDetail(
  * read (design 364 §3). Not `source_url`, which moves to a brand's link as
  * it arrives, before it is read: F names the page that said what it shows,
  * and while a brand's page is still to be read that is the retailer's.
+ * For a product whose ledger does not name its page (`ledgerPage`).
  */
 function lastReadPage(db: Db, productId: string) {
   return db
@@ -693,24 +641,17 @@ function lastReadPage(db: Db, productId: string) {
 }
 
 /**
- * The column is `text`, so this is a trust boundary even though we wrote
- * it: a row from an older deploy, or one edited by hand against the local
- * D1, is `unknown` until the schema says otherwise.
- *
- * A row that fails to parse reads as "no parts" rather than throwing.
- * Composition is reading material beside a garment; a malformed cache of
- * someone else's hang tag must not be what stops the screen rendering.
- * `verbatim` is a separate column and still shows.
+ * The column is `text`, so a row from an older deploy or a hand edit is
+ * `unknown` until the schema parses it. One that fails reads as "no parts"
+ * rather than throwing: a bad composition must not stop the screen, and
+ * `verbatim` still shows.
  */
 function parseParts(raw: string | null): readonly FabricPart[] {
   try {
     // No null guard: `String(null)` is `"null"`, which parses to `null`,
-    // which the schema rejects — the same empty list the guard returned.
-    // It was written, and mutation testing showed it unobservable: no
-    // input distinguishes the two, so it was a branch no test could ever
-    // reach for a reason no reader could ever check.
+    // which the schema rejects, so a guard would be a branch no test sees.
     const parsed: unknown = JSON.parse(String(raw));
-    const result = fabricPartsSchema.safeParse(parsed);
+    const result = fabricPartsSchema().safeParse(parsed);
     return result.success ? result.data : [];
   } catch {
     return [];
@@ -718,8 +659,8 @@ function parseParts(raw: string | null): readonly FabricPart[] {
 }
 
 /**
- * Batch variant for closet list/detail reads, which need defaults for many
- * linked products in one query per chunk of ids rather than one per item.
+ * The defaults of many linked products at once, for the closet's lists: one
+ * query per chunk of ids rather than one per item.
  */
 export async function getProductAttributeDefaultsBulk(
   db: Db,

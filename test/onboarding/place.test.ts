@@ -138,35 +138,38 @@ describe("lookUpCity", () => {
 
 describe("cityLookupInput", () => {
   it("takes a trimmed, bounded label and refuses a blank one in the field's words", () => {
-    expect(cityLookupInput.parse({ label: "  Austin  " })).toStrictEqual({
+    expect(cityLookupInput().parse({ label: "  Austin  " })).toStrictEqual({
       label: "Austin",
     });
-    const blank = cityLookupInput.safeParse({ label: " ".repeat(3) });
+    const blank = cityLookupInput().safeParse({ label: " ".repeat(3) });
     expect(blank.error?.issues.map((issue) => issue.message)).toStrictEqual([
       "Type the city you run in.",
     ]);
-    expect(cityLookupInput.safeParse({ label: "a".repeat(121) }).success).toBe(
-      false,
-    );
-    expect(cityLookupInput.safeParse({ label: "a".repeat(120) }).success).toBe(
-      true,
-    );
+    const long = cityLookupInput().safeParse({ label: "a".repeat(121) });
+    expect(long.error?.issues.map((issue) => issue.message)).toStrictEqual([
+      "Type just the city and its state or country.",
+    ]);
+    expect(
+      cityLookupInput().safeParse({ label: "a".repeat(120) }).success,
+    ).toBe(true);
   });
 
   it("takes the browser's time zone, or none, bounded", () => {
     expect(
-      cityLookupInput.parse({
+      cityLookupInput().parse({
         label: "Portland",
         timeZone: "America/New_York",
       }),
     ).toStrictEqual({ label: "Portland", timeZone: "America/New_York" });
-    expect(cityLookupInput.safeParse({ label: "Portland" }).success).toBe(true);
+    expect(cityLookupInput().safeParse({ label: "Portland" }).success).toBe(
+      true,
+    );
     expect(
-      cityLookupInput.safeParse({ label: "P", timeZone: "a".repeat(65) })
+      cityLookupInput().safeParse({ label: "P", timeZone: "a".repeat(65) })
         .success,
     ).toBe(false);
     expect(
-      cityLookupInput.safeParse({ label: "P", timeZone: "a".repeat(64) })
+      cityLookupInput().safeParse({ label: "P", timeZone: "a".repeat(64) })
         .success,
     ).toBe(true);
   });

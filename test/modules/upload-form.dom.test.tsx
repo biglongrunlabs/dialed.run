@@ -2,6 +2,7 @@ import {
   act,
   cleanup,
   configure,
+  getConfig,
   fireEvent,
   screen,
   waitFor,
@@ -9,6 +10,7 @@ import {
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {
+  afterAll,
   afterEach,
   beforeEach,
   describe,
@@ -48,11 +50,6 @@ import {
 } from "./run-fixtures";
 import { carriedSince } from "../ui/carry-spy";
 import { drawnText, saidText } from "./spoken-text";
-
-vi.mock("../../src/ui/use-form-submit", async (importOriginal) => {
-  const { spyOnCarry } = await import("../ui/carry-spy");
-  return spyOnCarry(await importOriginal());
-});
 
 /**
  * A1, in place (round 22): every outcome of an upload renders in the step
@@ -261,6 +258,17 @@ function move(by: Owner, work: () => unknown): Promise<void> {
   return step;
 }
 
+/**
+ * Testing Library's own way to move a fake clock, put back once this file
+ * is done. Its setting is the process's, and `move` waits forever for a
+ * test it does not own: with isolation off, every fake-clock `waitFor` in
+ * the files after this one hung on it (#1891).
+ */
+const originalConfig = { ...getConfig() };
+afterAll(() => {
+  configure({ ...originalConfig });
+});
+
 beforeEach(() => {
   const test: Owner = { isOpen: true };
   clock.owner = test;
@@ -392,9 +400,13 @@ describe("A1: a file refused before it is sent", () => {
     [
       "a wrong type",
       new File(["x"], "run.csv"),
-      "That's not a GPX, TCX or FIT file.",
+      "That's not a GPX, TCX or FIT file. Export the run in one of those formats.",
     ],
-    ["an empty file", new File([], "run.gpx"), "That file is empty."],
+    [
+      "an empty file",
+      new File([], "run.gpx"),
+      "That file is empty. Export the run again.",
+    ],
   ])("marks the well for %s, and sends nothing", async (_, file, sentence) => {
     const user = setupUser({ applyAccept: false });
     const upload = vi.fn<Upload>();
@@ -449,7 +461,10 @@ describe("A1: a file refused before it is sent", () => {
     await user.upload(dropInput(), big);
 
     expect(
-      screen.getByText("That FIT file is larger than 10 MB.", ON_SCREEN),
+      screen.getByText(
+        "That FIT file is larger than 10 MB. Enter the run by hand instead.",
+        ON_SCREEN,
+      ),
     ).toBeVisible();
   });
 
@@ -460,7 +475,11 @@ describe("A1: a file refused before it is sent", () => {
     await user.upload(dropInput(), new File(["x"], "run.csv"));
     await user.upload(dropInput(), gpx());
 
-    expect(screen.queryByText("That's not a GPX, TCX or FIT file.")).toBeNull();
+    expect(
+      screen.queryByText(
+        "That's not a GPX, TCX or FIT file. Export the run in one of those formats.",
+      ),
+    ).toBeNull();
   });
 
   it("does nothing when the picker is dismissed", async () => {
@@ -509,7 +528,11 @@ describe("A1: a file refused before it is sent", () => {
     await user.upload(dropInput(), gpx("good.gpx"));
 
     expect(well()).toHaveAttribute("data-state", "uploading");
-    expect(screen.queryByText("That's not a GPX, TCX or FIT file.")).toBeNull();
+    expect(
+      screen.queryByText(
+        "That's not a GPX, TCX or FIT file. Export the run in one of those formats.",
+      ),
+    ).toBeNull();
     pending.resolve({ isStarted: true, importId: "01IMPORT" });
   });
 
@@ -524,7 +547,10 @@ describe("A1: a file refused before it is sent", () => {
     await user.upload(dropInput(), new File(["x"], "run.csv"));
 
     expect(
-      screen.getByText("That's not a GPX, TCX or FIT file.", ON_SCREEN),
+      screen.getByText(
+        "That's not a GPX, TCX or FIT file. Export the run in one of those formats.",
+        ON_SCREEN,
+      ),
     ).toBeVisible();
     expect(screen.queryByText("Nothing saved")).toBeNull();
   });
@@ -542,7 +568,10 @@ describe("A1: a file refused before it is sent", () => {
     await user.upload(dropInput(), new File(["x"], "run.csv"));
 
     expect(
-      screen.getByText("That's not a GPX, TCX or FIT file.", ON_SCREEN),
+      screen.getByText(
+        "That's not a GPX, TCX or FIT file. Export the run in one of those formats.",
+        ON_SCREEN,
+      ),
     ).toBeVisible();
     expect(screen.queryByText(PARSE_FAILURE_MESSAGE)).toBeNull();
   });
@@ -785,7 +814,7 @@ describe("A1: sending and reading", () => {
 
     await elapse(15_000);
 
-    expect(screen.getByText("Parsed · run.gpx")).toBeVisible();
+    expect(screen.getByText("Loaded · run.gpx")).toBeVisible();
     expect(getOutcome.mock.calls.length).toBeGreaterThanOrEqual(5);
   });
 
@@ -847,7 +876,7 @@ describe("A1: sending and reading", () => {
     );
     await renderWithRouter(form({ upload, getOutcome }));
     await user.upload(dropInput(), gpx());
-    await screen.findByText("Parsed · run.gpx");
+    await screen.findByText("Loaded · run.gpx");
     await user.click(screen.getByRole("button", { name: "Replace" }));
 
     await user.upload(dropInput(), gpx("second.gpx"));
@@ -882,7 +911,7 @@ describe("A1: sending and reading", () => {
 });
 
 describe("A1: a file that would not parse", () => {
-  it("names the file when it had no track in it", async () => {
+  it("says the file had no run in it, under the well that names it", async () => {
     const user = setupUser();
     await renderWithRouter(
       form({
@@ -897,13 +926,13 @@ describe("A1: a file that would not parse", () => {
 
     expect(
       await screen.findByText(
-        "MORNING_RUN.GPX has no track in it. Export the run again.",
+        "We couldn't find a run in this file. Export it again, or enter the run by hand.",
         ON_SCREEN,
       ),
     ).toBeVisible();
     expect(well()).toHaveAttribute("data-state", "error");
     expectHeardOnce(
-      "MORNING_RUN.GPX has no track in it. Export the run again.",
+      "We couldn't find a run in this file. Export it again, or enter the run by hand.",
     );
     // After the well it is about, not above the step (#1639 A11).
     expect(
@@ -985,13 +1014,17 @@ describe("A1: a run imported from Garmin is watched like an upload", () => {
     const user = setupUser({ applyAccept: false });
     await renderWithRouter(form({ garmin: garmin(), getOutcome: parsed() }));
     await user.upload(dropInput(), new File([], "run.gpx"));
-    expect(screen.getByText("That file is empty.", ON_SCREEN)).toBeVisible();
+    expect(
+      screen.getByText("That file is empty. Export the run again.", ON_SCREEN),
+    ).toBeVisible();
 
     await tapImport(user);
-    await screen.findByText("Parsed · From Garmin");
+    await screen.findByText("Loaded · From Garmin");
     await user.click(screen.getByRole("button", { name: "Replace" }));
 
-    expect(screen.queryByText("That file is empty.")).toBeNull();
+    expect(
+      screen.queryByText("That file is empty. Export the run again."),
+    ).toBeNull();
     expect(well()).toHaveAttribute("data-state", "empty");
   });
 
@@ -1007,7 +1040,7 @@ describe("A1: a run imported from Garmin is watched like an upload", () => {
     expect(await screen.findByText("Your connection dropped.")).toBeVisible();
 
     await tapImport(user);
-    await screen.findByText("Parsed · From Garmin");
+    await screen.findByText("Loaded · From Garmin");
     await user.click(screen.getByRole("button", { name: "Replace" }));
 
     expect(screen.queryByText("Your connection dropped.")).toBeNull();
@@ -1054,7 +1087,7 @@ describe("A1: Garmin's credit on the card (G1)", () => {
       form({ getOutcome: parsed({ deviceName: "Garmin" }) }),
     );
     await user.upload(dropInput(), gpx("morning.gpx"));
-    await screen.findByText("Parsed · morning.gpx");
+    await screen.findByText("Loaded · morning.gpx");
 
     const credit = parsedCard().querySelector(
       "[data-part='garmin-attribution']",
@@ -1073,7 +1106,7 @@ describe("A1: the parsed card", () => {
 
     await user.upload(dropInput(), gpx("morning.gpx"));
 
-    const strip = await screen.findByText("Parsed · morning.gpx");
+    const strip = await screen.findByText("Loaded · morning.gpx");
     const card = parsedCard();
     expect(card).toContainElement(strip);
     expect(card).toHaveAttribute("data-state", "parsed");
@@ -1160,7 +1193,7 @@ describe("A1: the parsed card", () => {
     const user = setupUser();
     await renderWithRouter(form({ getOutcome: parsed() }));
     await user.upload(dropInput(), gpx());
-    await screen.findByText("Parsed · run.gpx");
+    await screen.findByText("Loaded · run.gpx");
 
     await user.click(screen.getByRole("button", { name: "Replace" }));
 
@@ -1190,13 +1223,13 @@ describe("A1: the parsed card", () => {
     expect(field).toHaveFocus();
     expect(
       within(card).getByText(
-        "The file said 6:04 AM. Change it if your watch's clock was off.",
+        "The start time is 6:04 AM. Change it if your watch's clock was off.",
       ),
     ).toBeVisible();
     // The hint is heard with the field, not only seen under it.
     expect(field).toHaveAttribute("aria-describedby", "time-hint");
     expect(field).toHaveAccessibleDescription(
-      "The file said 6:04 AM. Change it if your watch's clock was off.",
+      "The start time is 6:04 AM. Change it if your watch's clock was off.",
     );
     expect(
       within(card).getByRole("button", { name: "Get weather" }),
@@ -1211,6 +1244,63 @@ describe("A1: the parsed card", () => {
       ),
     ).toBeVisible();
     expect(screen.queryByText(/Wrong time\?/u)).toBeNull();
+  });
+
+  it("follows the run's zone when it arrives after the card, over a time typed on the old clock (#2273)", async () => {
+    // The weather brings the run's own zone. Until then the card reads the
+    // runner's home zone, two hours behind.
+    const user = setupUser();
+    const retime = vi
+      .fn<Retime>()
+      .mockResolvedValueOnce("refused")
+      .mockResolvedValue("moved");
+    const getOutcome = vi.fn<GetOutcome>(
+      parsed({ clockZone: "America/Los_Angeles" }),
+    );
+    await renderWithRouter(form({ getOutcome, retime }));
+    await user.upload(dropInput(), gpx());
+    await user.click(
+      await screen.findByRole("button", { name: "4:04 AM Change" }),
+    );
+    const typedIn = screen.getByLabelText("Start time");
+    expect(typedIn).toHaveValue("04:04");
+    await user.clear(typedIn);
+    await user.type(typedIn, "04:10");
+    expect(typedIn).toHaveValue("04:10");
+
+    // A refused move reads the run again, now with its zone.
+    getOutcome.mockImplementation(parsed());
+    await user.click(screen.getByRole("button", { name: "Get weather" }));
+
+    await screen.findByText(/The start time is 6:04 AM/u);
+    const field = screen.getByLabelText("Start time");
+    expect(field).toHaveValue("06:04");
+    await user.click(screen.getByRole("button", { name: "Get weather" }));
+    await waitFor(() => {
+      expect(retime).toHaveBeenCalledTimes(2);
+    });
+    expect(retime.mock.calls[1]?.[0].data.startedAt).toBe(SAT_MORNING);
+  });
+
+  it("names the corrected start when Change is opened again (#2273)", async () => {
+    const user = setupUser();
+    const retime = vi.fn<Retime>(() => Promise.resolve("moved"));
+    await renderWithRouter(form({ getOutcome: parsed(), retime }));
+    await user.upload(dropInput(), gpx());
+    await user.click(
+      await screen.findByRole("button", { name: "6:04 AM Change" }),
+    );
+    const field = screen.getByLabelText("Start time");
+    await user.clear(field);
+    await user.type(field, "07:34");
+    await user.click(screen.getByRole("button", { name: "Get weather" }));
+
+    await user.click(
+      await screen.findByRole("button", { name: "7:34 AM Changed" }),
+    );
+
+    expect(screen.getByText(/The start time is 7:34 AM/u)).toBeVisible();
+    expect(screen.getByLabelText("Start time")).toHaveValue("07:34");
   });
 
   it("moves the start on the run's own clock, and says CHANGED when the weather comes", async () => {
@@ -1259,6 +1349,25 @@ describe("A1: the parsed card", () => {
     expect(told()).toHaveTextContent("Start time changed to 7:34 AM.");
     // The run is asked for again, so the block fills in for the new hour.
     expect(getOutcome.mock.calls.length).toBeGreaterThan(asked);
+  });
+
+  it("names a wet reading rain on the Was line (#1610)", async () => {
+    const user = setupUser();
+    const getOutcome = parsed({ conditions: runConditions({ precipMm: 4 }) });
+    const retime = vi.fn<Retime>(
+      () => Promise.withResolvers<"moved">().promise,
+    );
+    await renderWithRouter(form({ getOutcome, retime }));
+    await user.upload(dropInput(), gpx());
+    await user.click(
+      await screen.findByRole("button", { name: "6:04 AM Change" }),
+    );
+    const field = screen.getByLabelText("Start time");
+    await user.clear(field);
+    await user.type(field, "06:34");
+    await user.click(screen.getByRole("button", { name: "Get weather" }));
+
+    expect(await screen.findByText("41°F rain · feels 36°")).toBeVisible();
   });
 
   it("says what it is getting, and what it was, while the weather is fetched", async () => {
@@ -1436,7 +1545,7 @@ describe("A1: the parsed card", () => {
     getOutcome.mockImplementation(parsed({ startedAt: since }));
     await user.click(screen.getByRole("button", { name: "Get weather" }));
     await screen.findByText("Nothing saved");
-    await screen.findByText(/The file said 6:34 AM/u);
+    await screen.findByText(/The start time is 6:34 AM/u);
 
     await user.click(screen.getByRole("button", { name: "Get weather" }));
 
@@ -1444,6 +1553,32 @@ describe("A1: the parsed card", () => {
       expect(retime).toHaveBeenCalledTimes(3);
     });
     expect(retime.mock.calls[2]?.[0].data.shownStartedAt).toBe(since);
+  });
+
+  it("forgets what was typed once the start has moved, so a later re-read fills the field", async () => {
+    const user = setupUser();
+    const retime = vi
+      .fn<Retime>()
+      .mockResolvedValueOnce("moved")
+      .mockResolvedValue("refused");
+    const getOutcome = vi.fn<GetOutcome>(parsed());
+    await renderWithRouter(form({ getOutcome, retime }));
+    await user.upload(dropInput(), gpx());
+    await user.click(
+      await screen.findByRole("button", { name: "6:04 AM Change" }),
+    );
+    await user.clear(screen.getByLabelText("Start time"));
+    await user.type(screen.getByLabelText("Start time"), "07:34");
+    await user.click(screen.getByRole("button", { name: "Get weather" }));
+    await user.click(
+      await screen.findByRole("button", { name: "7:34 AM Changed" }),
+    );
+    getOutcome.mockImplementation(parsed({ startedAt: SAT_MORNING + 30 * 60 }));
+
+    await user.click(screen.getByRole("button", { name: "Get weather" }));
+
+    await screen.findByText(/The start time is 6:34 AM/u);
+    expect(screen.getByLabelText("Start time")).toHaveValue("06:34");
   });
 
   it("treats a refused correction as a failure: nothing changed", async () => {
@@ -1472,12 +1607,12 @@ describe("A1: the parsed card", () => {
         run={runSummary()}
         units={{ temp: "f", distance: "mi" }}
         retime={() => Promise.resolve("moved")}
-        region={{ told: "Parsed run.gpx. Weather found.", say }}
+        region={{ told: "Loaded run.gpx. Weather found.", say }}
         onRetimed={vi.fn()}
         onReplace={vi.fn()}
       />,
     );
-    await screen.findByText("Parsed · run.gpx");
+    await screen.findByText("Loaded · run.gpx");
 
     expect(say).not.toHaveBeenCalled();
   });
@@ -1498,7 +1633,7 @@ describe("A1: the parsed card", () => {
     await waitFor(() => {
       expect(told()).not.toHaveTextContent(/^$/u);
     });
-    expect(told()).not.toHaveTextContent(/^Parsed /u);
+    expect(told()).not.toHaveTextContent(/^Loaded /u);
 
     await user.type(screen.getByLabelText("Start time"), "7");
 
@@ -1754,6 +1889,22 @@ describe("A1: the parsed card", () => {
 });
 
 describe("A1: a run already logged", () => {
+  it("names a wet reading rain, as the Call does (#1610)", async () => {
+    const user = setupUser();
+    const run = runSummary({ conditions: runConditions({ precipMm: 4 }) });
+    await renderWithRouter(
+      form({
+        getOutcome: () =>
+          Promise.resolve(outcome({ status: "duplicate", run })),
+      }),
+    );
+
+    await user.upload(dropInput(), gpx());
+
+    await screen.findByText("Already logged");
+    expect(within(parsedCard()).getByText("41°F rain")).toBeVisible();
+  });
+
   it("is a receipt in the card's place, from the existing run", async () => {
     const user = setupUser();
     await renderWithRouter(
@@ -1966,18 +2117,18 @@ describe("A1 says each sentence once: drawn copies are unheard while the region 
     await user.upload(dropInput(), gpx());
     await screen.findByText("Conditions · auto-attached");
 
-    expect(told()).toHaveTextContent(/^Parsed run\.gpx\. Weather found\.$/u);
+    expect(told()).toHaveTextContent(/^Loaded run\.gpx\. Weather found\.$/u);
     // Through `ui`'s `Drawn`: the line keeps its id and focus, and its
     // words are the drawn copy.
     const line = document.querySelector("[data-part='file-line']");
     expect(line).not.toHaveAttribute("aria-hidden");
     expect(drawnFileLine()).toHaveAttribute("aria-hidden", "true");
-    expect(drawnText(drawnFileLine())).toBe("Parsed · run.gpx");
+    expect(drawnText(drawnFileLine())).toBe("Loaded · run.gpx");
     // Still Replace's description: a description is read from hidden words,
     // and only the said ones, never the hidden dot (#1639).
     expect(
       screen.getByRole("button", { name: "Replace" }),
-    ).toHaveAccessibleDescription("Parsed, run.gpx");
+    ).toHaveAccessibleDescription("Loaded, run.gpx");
     // One region on the step: the card mounts none of its own.
     expect(screen.getAllByRole("status")).toHaveLength(1);
 
@@ -2050,7 +2201,7 @@ describe("A1 tells a screen reader each outcome, once (a11y audit M2)", () => {
     expect(told()).toBe(status);
     expect(heard.said).toStrictEqual([
       "Reading MORNING_RUN.GPX.",
-      "Parsed MORNING_RUN.GPX. Fetching weather.",
+      "Loaded MORNING_RUN.GPX. Fetching weather.",
       "Weather found.",
     ]);
   });
@@ -2062,7 +2213,7 @@ describe("A1 tells a screen reader each outcome, once (a11y audit M2)", () => {
     await user.upload(dropInput(), gpx());
     await screen.findByText("Conditions · auto-attached");
 
-    expect(told()).toHaveTextContent(/^Parsed run\.gpx\. Weather found\.$/u);
+    expect(told()).toHaveTextContent(/^Loaded run\.gpx\. Weather found\.$/u);
   });
 
   it("says when no weather came", async () => {
@@ -2076,7 +2227,7 @@ describe("A1 tells a screen reader each outcome, once (a11y audit M2)", () => {
     await user.upload(dropInput(), gpx());
     await screen.findByText("No conditions");
 
-    expect(told()).toHaveTextContent(/^Parsed run\.gpx\. No conditions\.$/u);
+    expect(told()).toHaveTextContent(/^Loaded run\.gpx\. No conditions\.$/u);
   });
 
   it("says nothing of weather for a treadmill run, which has none to wait for", async () => {
@@ -2094,7 +2245,7 @@ describe("A1 tells a screen reader each outcome, once (a11y audit M2)", () => {
     await user.upload(dropInput(), gpx());
     await screen.findByText("Treadmill");
 
-    expect(told()).toHaveTextContent(/^Parsed run\.gpx\.$/u);
+    expect(told()).toHaveTextContent(/^Loaded run\.gpx\.$/u);
   });
 
   it("says a run already logged is, in the receipt's words", async () => {
@@ -2156,12 +2307,12 @@ describe("A1 tells a screen reader each outcome, once (a11y audit M2)", () => {
 
     await user.upload(dropInput(), gpx("MORNING_RUN.GPX"));
     await screen.findByText(
-      "MORNING_RUN.GPX has no track in it. Export the run again.",
+      "We couldn't find a run in this file. Export it again, or enter the run by hand.",
       ON_SCREEN,
     );
 
     expect(told()).toHaveTextContent(
-      /^MORNING_RUN\.GPX has no track in it\. Export the run again\.$/u,
+      /^We couldn't find a run in this file\. Export it again, or enter the run by hand\.$/u,
     );
   });
 
@@ -2178,12 +2329,12 @@ describe("A1 tells a screen reader each outcome, once (a11y audit M2)", () => {
 
     await user.upload(dropInput(), gpx("MORNING_RUN.GPX"));
     await screen.findByText(
-      "MORNING_RUN.GPX has no track in it. Export the run again.",
+      "We couldn't find a run in this file. Export it again, or enter the run by hand.",
       ON_SCREEN,
     );
 
     expect(told()).toHaveTextContent(
-      /^MORNING_RUN\.GPX has no track in it\. Export the run again\.$/u,
+      /^We couldn't find a run in this file\. Export it again, or enter the run by hand\.$/u,
     );
   });
 
@@ -2207,7 +2358,9 @@ describe("A1 tells a screen reader each outcome, once (a11y audit M2)", () => {
 
     await user.upload(dropInput(), new File([], "run.gpx"));
 
-    expect(told()).toHaveTextContent(/^That file is empty\.$/u);
+    expect(told()).toHaveTextContent(
+      /^That file is empty\. Export the run again\.$/u,
+    );
   });
 
   it("says a dropped connection saved nothing, as the band does", async () => {
@@ -2273,7 +2426,7 @@ describe("A1 keeps focus where the runner can find it (a11y audit M2)", () => {
     await renderWithRouter(form({ getOutcome: parsed() }));
 
     await user.upload(dropInput(), gpx());
-    await screen.findByText("Parsed · run.gpx");
+    await screen.findByText("Loaded · run.gpx");
 
     const headline = parsedCard().querySelector("[data-part='headline']");
     expect(headline).toHaveTextContent(/^6\.2 mi · 51:38/u);
@@ -2323,7 +2476,7 @@ describe("A1 keeps focus where the runner can find it (a11y audit M2)", () => {
     const elsewhere = screen.getByRole("button", { name: "Elsewhere" });
     elsewhere.focus();
     await elapse(pollMs());
-    await screen.findByText("Parsed · run.gpx");
+    await screen.findByText("Loaded · run.gpx");
 
     expect(document.activeElement).toBe(elsewhere);
   });
@@ -2373,9 +2526,9 @@ describe("A1: Replace is described by the file it replaces (a11y audit, D-187)",
     expect(replace).toHaveTextContent(/^Replace$/u);
     const line = document.querySelector("[data-part='file-line']");
     // The dot is drawn, a comma said (#1639).
-    expect(drawnText(line)).toBe("Parsed · MORNING_RUN.GPX");
+    expect(drawnText(line)).toBe("Loaded · MORNING_RUN.GPX");
     expect(saidText(drawnFileLine()?.firstElementChild)).toBe(
-      "Parsed, MORNING_RUN.GPX",
+      "Loaded, MORNING_RUN.GPX",
     );
     // Its own hidden copy of the said words: a description is read from a
     // node it names even while hidden, and from every hidden node inside
@@ -2384,8 +2537,8 @@ describe("A1: Replace is described by the file it replaces (a11y audit, D-187)",
       `[id="${CSS.escape(replace.getAttribute("aria-describedby") ?? "")}"]`,
     );
     expect(words).toHaveAttribute("hidden");
-    expect(words).toHaveTextContent(/^Parsed, MORNING_RUN\.GPX$/u);
-    expect(replace).toHaveAccessibleDescription("Parsed, MORNING_RUN.GPX");
+    expect(words).toHaveTextContent(/^Loaded, MORNING_RUN\.GPX$/u);
+    expect(replace).toHaveAccessibleDescription("Loaded, MORNING_RUN.GPX");
   });
 
   it("describes a Garmin import by where it came from", async () => {
@@ -2396,7 +2549,7 @@ describe("A1: Replace is described by the file it replaces (a11y audit, D-187)",
 
     expect(
       await screen.findByRole("button", { name: "Replace" }),
-    ).toHaveAccessibleDescription("Parsed, From Garmin");
+    ).toHaveAccessibleDescription("Loaded, From Garmin");
   });
 });
 

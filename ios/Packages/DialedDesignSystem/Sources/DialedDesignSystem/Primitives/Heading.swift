@@ -1,6 +1,6 @@
+public import DialedDesignCore
 public import DialedDomain
 public import SwiftUI
-import DialedDesignCore
 
 /// The only way to draw a heading, so that each is one to VoiceOver too.
 public struct Heading: View {
@@ -8,26 +8,31 @@ public struct Heading: View {
     /// The screen's own title, one to a screen.
     case screen
     case section
+    /// What a page has to say in place of its content, in capitals: "Nobody yet".
+    case state
     /// The small line over a list, in muted mono.
     case kicker
   }
 
   private let words: Forms
   private let level: Level
+  private let role: Role
 
   public init(_ key: CopyKey, _ level: Level = .section) {
     self.init(Forms(key.text), level)
   }
 
   /// A heading that is not fixed copy, such as a garment's name.
-  public init(_ words: Forms, _ level: Level = .section) {
+  /// `role` is for one that is not on the page's own ground.
+  public init(_ words: Forms, _ level: Level = .section, in role: Role? = nil) {
     self.words = words
     self.level = level
+    self.role = role ?? level.role
   }
 
   public var body: some View {
-    Text(verbatim: words.shown)
-      .lettered(level.type, level.role)
+    Text(verbatim: level.isUppercase ? words.shown.uppercased() : words.shown)
+      .lettered(level.type, role)
       .accessibilityLabel(words.said)
       .accessibilityAddTraits(.isHeader)
       .accessibilityHeading(level.rank)
@@ -39,12 +44,18 @@ private extension Heading.Level {
     switch self {
     case .screen: TypeStep.title
     case .section: TypeStep.heading
+    case .state: TypeStep.title
     case .kicker: TypeStep.monoXs
     }
   }
 
   var role: Role {
     self == .kicker ? .muted : .ink
+  }
+
+  /// The step sets its own case, which only a state's changes.
+  var isUppercase: Bool {
+    self == .state || type.isUppercase
   }
 
   var rank: AccessibilityHeadingLevel {

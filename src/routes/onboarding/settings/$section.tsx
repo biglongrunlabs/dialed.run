@@ -26,20 +26,20 @@ import {
 } from "../../../modules/onboarding/functions";
 
 /**
- * A settings sub-page — Units, Privacy or How you run — each its own small form with
- * its own Save (round 22, item 20). An unknown section is X1.
+ * A settings sub-page: Units, Privacy or How you run. An unknown section
+ * is X1.
  */
 export const Route = createFileRoute("/onboarding/settings/$section")({
-  loader: async ({ params, location }) => {
-    // Signed in first: a signed-out visitor to a bad section is sent to
-    // log in, not told the page does not exist.
-    const session = await requireSession(location);
+  // Signed in first: a signed-out visitor to a bad section is sent to
+  // log in, not told the page does not exist.
+  beforeLoad: ({ location }) => requireSession(location),
+  loader: async ({ params, context }) => {
     const section = settingsSectionOrNotFound(params.section);
     return {
       section,
       // Whether the address is confirmed picks the totals switch's lines
       // (round 38 #61d); the session it already read says so.
-      isVerified: session.user.emailVerified,
+      isVerified: context.user.emailVerified,
       ...(await settingsSubPageData(bellStateFn())),
     };
   },

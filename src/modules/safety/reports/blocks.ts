@@ -1,20 +1,14 @@
 /**
- * Blocking (W2), which is the runner's own tool and not ours.
+ * Blocking (W2), which is the runner's own tool and not ours. Three
+ * promises the screen's copy makes, kept here:
  *
- * Three properties the artboard states as copy, implemented here as
- * behaviour, because copy that the code contradicts is worse than no copy:
- *
- * - **Both directions.** "They can't see your entries, your closet, or find
- *   you in search" *and* "You won't see them in the feed or in search". One
- *   row, read from both ends — which is why `blocks_blocked` exists as well
- *   as the primary key.
- * - **Quiet.** Nothing notifies the blocked runner, and nothing renders a
- *   list anyone else can see. There is no notification insert here at all;
- *   that absence is the feature.
+ * - **Both directions.** One row, read from both ends, which is why
+ *   `blocks_blocked` exists as well as the primary key.
+ * - **Quiet.** Nothing notifies the blocked runner; there is no
+ *   notification insert here, on purpose.
  * - **Still counts anonymously.** A blocked runner's verdicts stay in the
- *   conditions aggregate, because those name nobody. Nothing in this file
- *   is imported by the consensus path, and `blocks.test.ts` pins that from
- *   the outside so the carve-out cannot rot.
+ *   conditions aggregate, because those name nobody, so the consensus path
+ *   must not read `blocks` (`test/safety/visibility.test.ts` pins it).
  */
 import { and, count, eq, or, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
@@ -53,25 +47,18 @@ export class SelfBlockError extends Error {
   }
 }
 
-/**
-A key row's target when what the key made is someone else's.
-*/
 const NAMES_NOBODY = "";
 
 /**
- * Blocks `blockedId` for `blockerId`. Idempotent: blocking someone already
- * blocked is a no-op, not an error, because the UI offers no way to tell
- * and a retried submit must not fail (law 8b).
+ * Blocks `blockedId` for `blockerId`. Blocking someone already blocked is
+ * a no-op, because a retried submit must not fail (law 8b).
  *
- * **A press's key outlives the block** (design 324, #1405): a Block from a
- * screen carries one, written in the block's batch and kept after an
- * Unblock, so a late duplicate of the press after the runner unblocked
- * (and the two followed each other again) finds it and changes nothing.
+ * **A press's key outlives the block** (#1405): it is written in the
+ * block's batch and kept after an Unblock, so a late duplicate of the
+ * press changes nothing.
  *
- * **A conditional insert** (design 232): a row is written only for a
- * runner who exists (has a profile, as anyone a runner can see does), so
- * an invented id writes nothing, and keeps no key. There is no cap on how
- * many (owner, 2026-11-16): a real block is one small row.
+ * **Only a runner with a profile is blocked**, so an invented id writes
+ * nothing and keeps no key. There is no cap on blocks, on purpose.
  */
 export async function blockRunner(
   blockerId: string,
@@ -121,8 +108,6 @@ export function blockWrites(
   also: SQL = sql`1`,
 ) {
   if (blockerId === blockedId) throw new SelfBlockError();
-  // The pair's follows, in either direction. Built before the batch so the
-  // predicate is not nested inside the batch call.
   const pairFollows = or(
     followBetween(blockerId, blockedId),
     followBetween(blockedId, blockerId),
@@ -162,7 +147,6 @@ export async function blockedCount(blockerId: string): Promise<number> {
   return counted(rows);
 }
 
-// The block row running from `blockerId` to `blockedId`, if there is one.
 function blockBetween(blockerId: string, blockedId: string) {
   return and(eq(blocks.blockerId, blockerId), eq(blocks.blockedId, blockedId));
 }
@@ -186,13 +170,8 @@ export async function unblockRunner(
 }
 
 /**
- * The singleton case of `blockedAmong`, expressed as one.
- *
- * Written out as its own `hasRowWhere` first, which gave the module two
- * spellings of "is this pair blocked" and left the clone detector right to
- * say so. One query shape now serves both, and `blocks_pk` leads on
- * `blocker_id` so a one-element `inArray` is the same index seek the
- * two-`eq` predicate was.
+ * The one-pair case of `blockedAmong`. `blocks_pk` leads on `blocker_id`,
+ * so a one-element `inArray` is still an index seek.
  */
 export async function isBlocked(
   blockerId: string,
@@ -203,13 +182,9 @@ export async function isBlocked(
 }
 
 /**
- * Every user id this viewer must not see and must not be seen by — their
- * own blocks and the blocks against them, in one read.
- *
- * **One query with an OR, not two.** The caller needs the union, and
- * issuing two reads to union them in memory bills D1 twice for an answer
- * one index pass gives. Both sides are index-served: `blocks_pk` leads on
- * `blocker_id`, `blocks_blocked` on `blocked_id`.
+ * Every user id this viewer must not see and must not be seen by. One
+ * query with an OR, not two, so D1 bills once; `blocks_pk` serves one side
+ * and `blocks_blocked` the other.
  */
 export async function hiddenCounterpartIds(
   viewerId: string,
@@ -234,25 +209,13 @@ export interface BlockedRunner {
   blockedAt: number;
 }
 
-/**
- * The W2 roster. Empty is the normal case — the artboard says so, and the
- * screen is built around the explanation rather than the list — so this
- * returning nothing is not an edge case to guard.
- */
 export async function blockedRunners(
   blockerId: string,
 ): Promise<BlockedRunner[]> {
-  // One joined read, not a read plus an `IN` over its results. The pair
-  // needed an `if (rows.length === 0)` in front of it, and that guard was
-  // a branch no test could see: drizzle turns an empty `inArray` into a
-  // predicate that matches nothing, so removing it changed no answer —
-  // only the number of round trips. A LEFT JOIN has neither problem, and
-  // it is left rather than inner because a blocked account may have no
-  // profile row and must still appear on the roster.
-  // fallow-ignore-next-line code-duplication -- fallow 3.34 matches drizzle's select/from/join/where grammar across tables; blockedRunners reads a runner's blocks with each blocked handle, a fact no other query states
+  // LEFT, not inner: a runner whose handle is withheld (`notBlockedBack`),
+  // or who has no profile row, must still appear on the roster.
   const rows = await db()
     .select({
-      // fallow-ignore-next-line code-duplication -- fallow 3.34 matches drizzle's select/from/join/where grammar across tables; blockedRunners reads a runner's blocks with each blocked handle, a fact no other query states
       blockedId: blocks.blockedId,
       createdAt: blocks.createdAt,
       username: userProfiles.username,
@@ -282,9 +245,8 @@ function notBlockedBack(blockerId: string) {
 }
 
 /**
- * Which of these users this viewer has blocked — the read a "who reported
- * whom" list needs, kept here so `blocks` has one reader.
- */
+Which of these users this viewer has blocked.
+*/
 export async function blockedAmong(
   blockerId: string,
   candidateIds: readonly string[],

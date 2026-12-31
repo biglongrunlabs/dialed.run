@@ -4,9 +4,9 @@ import type { BandCount, CallScope, PieceCount } from "./personal";
 import type { EstimateAtFeel } from "./shrinkage";
 
 /**
- * The counted facts behind a piece's score, and only those: each is a
- * number the blend read. The evidence lines are templates over them
- * (design 194, "LLM": none in the Call's path).
+ * The counted facts behind a piece's score and its place in the kit. The
+ * evidence lines are templates over them; no LLM is in the Call's path (design
+ * 194).
  */
 export interface PieceFacts {
   pieceId: string;
@@ -14,17 +14,8 @@ export interface PieceFacts {
   The weather's band for the Call's hour; absent with no forecast.
   */
   weatherBandFloorC: number | undefined;
-  /**
-  The piece's own record, by band (`pieceCounts`).
-  */
   counts: readonly PieceCount[];
-  /**
-  The cohort cell read for the piece's group, if any.
-  */
   cell: CohortCell | undefined;
-  /**
-  The estimate the prior read, if any.
-  */
   estimate: EstimateAtFeel | undefined;
 }
 
@@ -41,8 +32,8 @@ function pieceFacts(facts: PieceFacts): PieceFact[] {
 
 function flagFacts(facts: PieceFacts): PieceFact[] {
   return facts.counts.flatMap((count) =>
-    itemFlagSchema.options
-      .filter((flag) => count.flags[flag] > 0)
+    itemFlagSchema()
+      .options.filter((flag) => count.flags[flag] > 0)
       .map((flag) => ({
         kind: "personal-flag",
         pieceId: facts.pieceId,
@@ -78,16 +69,11 @@ function estimateFacts(facts: PieceFacts): PieceFact[] {
 }
 
 /**
- * A piece's evidence, in a fixed order: its record band by band (coldest
- * first), its flags the same way (in `itemFlagSchema`'s order within a
- * band), the cohort's share for its group, the estimate.
+ * A piece's evidence, in a fixed order. Every fact here is about the piece or
+ * its group; the band's own record is the result's (`resultEvidence`).
  *
- * Every fact here is about the piece or its group. The band's own record
- * is the result's (`resultEvidence`).
- *
- * With a forecast every count is in the Call's band (`scopedRuns`), and
- * the cell is the Call's band's, so each fact that names a band carries
- * the Call's weather band beside it.
+ * With a forecast every count is in the Call's band, so each fact that names a
+ * band carries the Call's weather band beside it.
  */
 export function evidenceFor(facts: PieceFacts): PieceFact[] {
   return [

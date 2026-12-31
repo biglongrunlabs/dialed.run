@@ -1,16 +1,10 @@
 /**
- * The route-loader half of the auth gate's decision.
+ * The route-loader half of the auth gate: a redirect, where
+ * `requireUserId` throws. No route hand-rolls it.
  *
- * Loaders want a redirect, not a thrown error — `requireUserId` is the
- * server-function half. Both exist so no route hand-rolls `getSession()` +
- * `redirect()`, which is how lane 101 and lane 104 ended up with two
- * different idioms and one route that bypassed the module entirely.
- *
- * Separate from ./functions for the same reason ./session-user is separate
- * from ./require-user: `@tanstack/react-router` resolves inside the vitest
- * workers pool and `@tanstack/react-start` does not, so keeping the
- * decision out of the file that calls `createServerFn` is what makes it
- * testable at all.
+ * Apart from ./functions because `@tanstack/react-start` does not resolve
+ * inside the vitest workers pool, so a decision in the file that calls
+ * `createServerFn` could not be tested.
  */
 import { redirect } from "@tanstack/react-router";
 

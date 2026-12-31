@@ -81,6 +81,10 @@ describe("holderOf", () => {
       "2020 Keeps (parenthesised) words",
     ],
     ["Licensed MIT, Copyright 2020 After A Title", "2020 After A Title"],
+    // Straight after a title, a bare mark needs no year.
+    ["MIT License (c) Acme Foundation", "Acme Foundation"],
+    ["  (The MIT License) (C) Acme", "Acme"],
+    ["The MIT Licence (MIT) (c) Acme", "Acme"],
   ])("reads %j as %j", (line, holder) => {
     expect(holderOf(line)).toBe(holder);
   });
@@ -116,6 +120,9 @@ describe("holderOf", () => {
     "      (c) You must retain, in the Source form of any Derivative Works",
     "(c) You keep it for 3 years",
     "(C) Your Name",
+    // @garmin/fitsdk's clauses, which mention a licence before the mark.
+    "Licensed Technology or (c) Modifications or Licensee's services, designs and/or",
+    "to) the Licensed Technology and (c) Licensee shall delete all copies of the",
     "Permission is hereby granted",
     "",
   ])("finds no holder in %j", (line) => {
@@ -308,6 +315,16 @@ describe("shippedList", () => {
       ["c", `${PERMISSION}\n\nAnd one more clause.`],
       ["d", undefined],
     ]);
+  });
+
+  it("credits the holder a title line names without a year, not the author", () => {
+    const [row] = shippedList([
+      {
+        ...MIT("x", `MIT License (c) Acme Foundation\n\n${PERMISSION}`),
+        author: "X Person",
+      },
+    ]).packages;
+    expect(row?.copyright).toBe("Acme Foundation");
   });
 
   it("falls back to the author for a file that names no holder, and leaves out an empty notice", () => {

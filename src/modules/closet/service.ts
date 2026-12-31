@@ -36,11 +36,11 @@ import type {
   weightSchema,
 } from "../../lib/contracts";
 import { garmentSchema, uiGroupFor } from "../../lib/contracts";
-// Was private to this file until modules/safety needed the same helper.
+import { hasRowWhere } from "../../lib/sql/keyed-read";
 import { orSqlNull } from "../../lib/sql/sql-null";
 import { garmentTypesFor } from "../../lib/contracts/garment-fields";
 import type { ProductGender } from "../../lib/contracts/product-genders";
-import { isListedName } from "../../lib/contracts/profanity";
+import { isListedName, listedWords } from "../../lib/contracts/profanity";
 import {
   FIELD_REFUSAL_CODE,
   type FieldRefusalOnTheWire,
@@ -66,6 +66,7 @@ import {
   newRowsFor,
   resolveProduct,
 } from "../products";
+import { keptProduct } from "../products/links";
 import { isListedProductName, type SaveKey } from "../products/matching";
 import { claimLimit, type SendClaim } from "../ops/limits";
 import {
@@ -97,21 +98,12 @@ const RETIRE_CANDIDATE_DAYS = 180;
 const SECONDS_PER_DAY = 86_400;
 const RETIRE_CANDIDATE_S = RETIRE_CANDIDATE_DAYS * SECONDS_PER_DAY;
 
-/**
-Re-exported, not re-declared. This was a third `NotFoundError` — same name
-as `modules/feed`'s, incompatible shape (no message argument), and neither
-carried the `isNotFound` marker the router duck-types on. One type now,
-in `lib/errors.ts`.
-*/
 export { NotFoundError } from "../../lib/errors";
 
 /**
- * Writes a real SQL NULL for "not stated", which is distinct from false —
- * an unstated flag is what lets a product default fill the gap, so drizzle
- * dropping an `undefined` set-value would silently mean "leave as-is".
- *
- * The 0/1 conversion this used to do is now the column's own codec
- * (mode:"boolean"), so this only handles the null case.
+ * Writes a real SQL NULL for "not stated", which is distinct from false: an
+ * unstated flag lets a product default fill the gap, and drizzle drops an
+ * `undefined` set-value, leaving the column as it was.
  */
 function boolToSqlValue(value: boolean | undefined): boolean | SQL {
   return value ?? sql`NULL`;
@@ -124,8 +116,6 @@ export function statedFlag(value: boolean | null): boolean | undefined {
   return value ?? undefined;
 }
 
-// ---- Attribute normalization (discriminated union -> flat nullable row) ---
-
 interface NormalizedAttributes {
   layer: Layer | undefined;
   weight: Weight | undefined;
@@ -135,12 +125,10 @@ interface NormalizedAttributes {
 }
 
 /**
- * Flattens the union to the row shape. `in` narrowing rather than an
- * exhaustive switch over all eight categories: the switch was correct, and
- * the compiler did catch a *new category*, but it silently ignored a new
- * *attribute* — nothing forced a fresh field on an existing variant to be
- * read here. This reads whatever the parsed variant actually carries, so
- * both kinds of change are covered.
+ * Flattens the union to the row shape. `in` narrowing rather than a switch
+ * on category, so a category that gains one of these attributes is read with
+ * no edit here. A new attribute must be added by hand: nothing fails if it
+ * is not.
  */
 function normalizeAttributes(garment: Garment): NormalizedAttributes {
   return {
@@ -170,19 +158,9 @@ function estimateForGarment(
 }
 
 /**
- * Everything §AH collects about colour, as one group.
- *
- * Grouped rather than inlined because they *are* a group — a colourway,
- * the name it maps to, the exact shade, and how much the piece is built to
- * be seen — and because four more `orSqlNull` lines in the middle of
- * `garmentRowValues` made one half of that literal a clone of the other
- * half. Naming the group is the better answer to that than a suppression.
- *
- * All four are independent: a runner can give the colourway without the
- * name, the name without the shade, and the visibility without either.
- * `orSqlNull` is what lets clearing one on an edit actually clear it —
- * drizzle drops an `undefined` set-value, so the column would keep what it
- * had.
+ * The colour columns. All four are independent: a runner can give any without
+ * the others. `orSqlNull` lets an edit clear one, since drizzle drops an
+ * `undefined` set-value.
  */
 function colorColumns(garment: Garment) {
   return {
@@ -193,8 +171,6 @@ function colorColumns(garment: Garment) {
   };
 }
 
-/** Shared insert/update column values — every write path builds the row
- * exactly the same way from a validated Garment. */
 function garmentRowValues(garment: Garment) {
   const normalized = normalizeAttributes(garment);
   const estRange = estimateForGarment(garment, normalized);
@@ -221,8 +197,6 @@ function garmentRowValues(garment: Garment) {
     gender: orSqlNull(garment.gender),
   };
 }
-
-// ---- CRUD -------------------------------------------------------------
 
 export async function getOwnedItem(
   db: Db,
@@ -257,7 +231,7 @@ export function itemNotFound(): NotFoundError {
  * **A field issue, not a failure** (round 43 #93): it carries the
  * `{ issues: [{ path, message }] }` shape `useFormSubmit` lands on a
  * field, so F marks the link and keeps every other value, where a bare
- * `Error` read as "Our end failed". The code is what carries the issues
+ * `Error` read as "We had a problem on our end". The code is what carries the issues
  * across the server function's response (`lib/field-refusal`): without it
  * the framework sends the message alone, and F showed exactly that
  * failure for every denied link until R-176 (design 171).
@@ -287,12 +261,9 @@ export async function createItem(
   if (idempotencyKey === undefined) {
     return insertedItem(db, userId, garment, origin);
   }
-  // Add-a-piece is the highest-traffic form in the product, and a
-  // double-click, a browser POST replay and a retry over a flaky
-  // connection are indistinguishable from someone genuinely adding two of
-  // the same shirt (law 8b). A key that already made a piece answers it,
-  // and its row outlives the piece (#1409, design 325), so a late copy
-  // after a Delete makes nothing.
+  // A double-click or a retry looks like adding two of one shirt (law 8b).
+  // A key that already made a piece answers it, and its row outlives the
+  // piece, so a late copy after a Delete makes nothing.
   const answered = await keyedItem(db, userId, idempotencyKey);
   if (answered !== undefined) return answered;
   const keyed = { userId, kind: "garment", key: idempotencyKey } as const;
@@ -333,9 +304,6 @@ async function insertedItem(
   return getOwnedItem(db, userId, id);
 }
 
-/**
-A new piece's columns.
-*/
 function itemValues(
   userId: string,
   garment: Garment,
@@ -381,11 +349,6 @@ export async function keyedItem(
 }
 
 /**
- * The ownership predicate, once. It was written out at six call sites; a
- * single one of them forgetting the `userId` clause is a cross-account
- * write, so it is not a phrase worth retyping.
- */
-/**
  * Equivalent mutant either way: `inArray` would not match a null, so the
  * defaults come back the same with or without this. Dropping the nulls is
  * what keeps the `IN` list the size of the real work.
@@ -399,11 +362,6 @@ function ownedItemWhere(userId: string, itemId: string) {
   return ownedBy(wardrobeItems, { id: itemId, userId });
 }
 
-/**
- * Every owner-scoped mutation is the same three steps — prove ownership,
- * apply, re-read — differing only in what gets set. updateItem, retireItem
- * and unretireItem were three copies of it.
- */
 export async function updateOwnedItem(
   db: PrimaryCoreDb,
   userId: string,
@@ -460,9 +418,10 @@ export async function updateItemWithProduct(
   itemId: string,
   submitted: Garment,
 ): Promise<WardrobeItemRow> {
-  await getOwnedItem(db, userId, itemId);
-  const garment = await withResolvedProduct(db, submitted, userId, {
-    garmentId: itemId,
+  const row = await getOwnedItem(db, userId, itemId);
+  const garment = await resolvedProduct(db, submitted, userId, {
+    save: { garmentId: itemId },
+    edited: row,
   });
   return updateItem(db, userId, itemId, garment);
 }
@@ -482,9 +441,6 @@ export async function retireItem(
   });
 }
 
-/**
-Unretire, clearing the date with the flag.
-*/
 export async function unretireItem(
   db: PrimaryCoreDb,
   userId: string,
@@ -497,36 +453,36 @@ export async function unretireItem(
 }
 
 /**
- * Delete a garment, whatever it was worn on (owner's ruling on task 122:
- * Retire stays the recommended action, Delete is offered beside it).
+ * Delete a garment, whatever it was worn on. Entries and verdicts stay.
  *
- * **Entries and verdicts stay.** The piece leaves the kit of every run it
- * was on — its `outfit_entry_items` rows go — and the garment row goes,
- * in one `db.batch()`: a failure between the two would leave kit rows
- * naming a garment that no longer exists, or a garment whose history was
- * half erased. `outfit_entry_items` has no foreign key to cascade, which
- * is why the first statement exists.
+ * The kit rows and the garment go in one `db.batch()`, so no kit row names a
+ * garment that is gone. `outfit_entry_items` has no foreign key to cascade.
  *
- * **Then the photo, through the outbox** (law 8c). The batch also writes
- * an `outbox` row owing the garment's R2 prefix a delete, so the rows and
- * the debt land together or not at all: a failed batch leaves the garment
- * and its photo whole, and a committed one always leaves the bytes owed.
- * The fast path clears them straight after; if R2 fails, the Delete has
- * still succeeded and the daily drainer finishes it (law 5). Proving
- * ownership later needs no row: the prefix is built from the signed-in
- * runner's own id, so a cleanup can only ever reach their objects.
+ * **Then the photo, through the outbox** (law 8c). The batch also owes the
+ * garment's R2 prefix a delete, so the rows and the debt land together or
+ * not at all. If the fast path after it fails, the Delete has still
+ * succeeded and the daily drainer finishes it (law 5). The prefix is built
+ * from the signed-in runner's own id, so a cleanup reaches only their
+ * objects.
  */
 export async function deleteItem(
   db: PrimaryCoreDb,
   userId: string,
   itemId: string,
 ): Promise<void> {
-  await getOwnedItem(db, userId, itemId);
+  // Already deleted, or somebody else's, which it does not say: a retry
+  // whose first answer was lost would otherwise read "Not deleted" for good
+  // (#2275).
+  const isThere = await hasRowWhere(
+    db,
+    wardrobeItems,
+    wardrobeItems.id,
+    ownedItemWhere(userId, itemId),
+  );
+  if (!isThere) return;
   const debt = oweOutbox({ kind: "photo_delete", payload: { userId, itemId } });
-  // Reached through this runner's entries rather than by `item_id` alone:
-  // the only index on the table is (entry_id, item_id), so an item-only
-  // filter would scan every runner's kit rows. `entries_user_created`
-  // finds the entries, and the pair index finds each row.
+  // Through this runner's entries, not by `item_id` alone, so the delete can
+  // only reach their own kits.
   const ownEntries = db
     .select({ id: outfitEntries.id })
     .from(outfitEntries)
@@ -553,11 +509,6 @@ export async function deleteItem(
   ]);
   await settleOutbox(db, debt, storageHandlers);
 }
-
-// ---- UI groups -----------------------------------------------------------
-//
-// The group table moved to lib/contracts.ts: the feed's kit picker groups by
-// the same table and had written its own copy.
 
 // ---- Product-default merge (docs/contracts.md: garment columns override) --
 
@@ -594,8 +545,6 @@ export function effectiveTempRange(
     windResistant: effective.windResistant,
   });
 }
-
-// ---- Performance (D-27 filters; per-item verdict summary) ------------------
 
 export interface PerformanceSummary {
   /**
@@ -686,11 +635,9 @@ async function fetchUserEntryItemRows(
   return (
     db
       .select({
-        // fallow-ignore-next-line code-duplication -- fallow 3.34 matches drizzle's select/from/join/where grammar across tables; fetchUserEntryItemRows reads a runner's worn items with each run's verdict and distance and the item's retired flag
         entryId: outfitEntries.id,
         itemId: outfitEntryItems.itemId,
         wornAt: runs.startedAt,
-        // fallow-ignore-next-line code-duplication -- fallow 3.34 matches drizzle's select/from/join/where grammar across tables; fetchUserEntryItemRows reads a runner's worn items with each run's verdict and distance and the item's retired flag
         verdict: outfitEntries.verdict,
         distanceM: runs.distanceM,
         retired: wardrobeItems.retired,
@@ -698,7 +645,6 @@ async function fetchUserEntryItemRows(
       .from(outfitEntries)
       .innerJoin(
         outfitEntryItems,
-        // fallow-ignore-next-line code-duplication -- fallow 3.34 matches drizzle's select/from/join/where grammar across tables; fetchUserEntryItemRows reads a runner's worn items with each run's verdict and distance and the item's retired flag
         eq(outfitEntryItems.entryId, outfitEntries.id),
       )
       .innerJoin(runs, eq(runs.id, outfitEntries.runId))
@@ -711,9 +657,6 @@ async function fetchUserEntryItemRows(
   );
 }
 
-/**
-A judged run, into the piece's counts: dialed, or off warm or cold.
-*/
 function countVerdict(summary: PerformanceSummary, verdict: number): void {
   summary.verdictCount += 1;
   // Three checks, not an else-chain: each reads its own side of 0, so
@@ -769,9 +712,6 @@ export function summarizeByItem(rows: EntryItemRow[]): {
   return { summaries, dialedKits };
 }
 
-/** Co-occurrence counts per item, from the per-entry item lists. Isolated in
- * its own function so the inner pairwise loop's `continue` never nests
- * inside a caller's loop (unicorn/no-break-in-nested-loop). */
 export function buildCoOccurrence(
   entryItems: Map<string, string[]>,
 ): Map<string, Map<string, number>> {
@@ -797,9 +737,8 @@ function addPairCounts(
 }
 
 /**
- * Top `limit` co-occurring items by count, with the count — the chip says
- * it ("BANDIT 5" SPLIT · 6"). The selection itself is `lib/top-by-count` —
- * the profile's "most worn" is the same one, and both had their own loop.
+ * Top `limit` co-occurring items by count, with the count, which the chip
+ * shows ("BANDIT 5" SPLIT · 6").
  */
 export function topPairs(
   counts: Map<string, number>,
@@ -819,9 +758,6 @@ export function topPairs(
 const PAIRS_WITH_LIMIT = 3;
 const PAIRS_WITH_MIN_RUNS = 3;
 
-/**
-The pairs a piece shows, or none while it has too few runs to have any.
-*/
 export function pairsFor(
   summary: PerformanceSummary,
   counts: Map<string, number> | undefined,
@@ -832,10 +768,9 @@ export function pairsFor(
 }
 
 /**
- * One index-covered scan of the user's whole logging history, aggregated in
- * memory (small per-user scale at launch) into per-item verdict/mileage/
- * pairs-with stats. Reused by both the closet list (performance filter) and
- * garment detail (verdict summary + mileage + "pairs with").
+ * Per-item verdict, mileage and pairs-with stats, from one read of the
+ * runner's whole logging history aggregated in memory. The cost grows with
+ * that history, whichever piece is asked about.
  */
 export async function computeUserPerformance(
   db: Db,
@@ -856,8 +791,6 @@ export async function computeUserPerformance(
   }
   return result;
 }
-
-// ---- Closet list (screen C) ------------------------------------------------
 
 export interface ClosetFilters {
   category?: WardrobeItemRow["category"] | undefined;
@@ -926,11 +859,9 @@ export function shouldIncludeByPerformanceFilter(
 }
 
 /**
- * Rows as the closet shows them: each with its product's defaults merged
- * in, its working range, its record, and whether its link is still being
- * read. One read of the defaults for every linked product, one of the
- * runner's history and one of the reads, however many rows.
- * Shared by C's listing and F's "Already in your closet".
+ * Rows as the closet shows them: each with its product's defaults merged in,
+ * its working range, its record, and whether its link is still being read.
+ * The reads are for the whole list, never one per row.
  */
 export async function viewsOf(
   db: Db,
@@ -953,9 +884,6 @@ export async function viewsOf(
   }));
 }
 
-/**
- * The products a closet's rows link to, each once.
- */
 export function linkedProductIdsOf(rows: readonly WardrobeItemRow[]): string[] {
   // Stryker disable next-line MethodExpression
   const linked = rows.map((row) => row.productId).filter(isLinked);
@@ -975,10 +903,6 @@ export function defaultsOfRow(
     : defaultsByProduct.get(row.productId);
 }
 
-/**
- * The runner's garments in the order they were added, unretired unless
- * asked, of one category if asked.
- */
 export function closetRows(
   db: Db,
   userId: string,
@@ -997,9 +921,8 @@ export function closetRows(
             : undefined,
         ),
       )
-      // The order they were added. Unsaid, it was whichever index the
-      // planner read: a tap list's keys (`<key>:<slug>`) listed its pieces
-      // alphabetically, and P2.5 offers them in this order.
+      // The order they were added, as P2.5 offers them. Unsaid, it is whichever
+      // index the planner reads.
       .orderBy(sql`${wardrobeItems}.rowid`)
   );
 }
@@ -1010,9 +933,8 @@ export function closetRows(
 export interface ItemDetail extends Omit<ClosetItemView, "reading"> {
   productDefaults: ProductAttributeDefaults | undefined;
   /**
-   * Design round 10 §AG. Read here and not in `listItems`, because the
-   * block is garment-detail only and a list that holds the text is one
-   * `.map` from rendering it.
+   * Read here and not in `listItems`: composition is for garment detail only
+   * (§AG).
    */
   composition: ProductComposition | undefined;
   /**
@@ -1038,9 +960,8 @@ export async function getItemDetail(
       : getProductForDetail(db, item.productId),
     computeUserPerformance(db, userId),
   ]);
-  // One read for both, because §AG's composition and the attribute
-  // defaults are the same row asked for by the same id — two calls were
-  // two round trips and a second copy of the branch above.
+  // One read for both: the composition and the attribute defaults are on the
+  // same product row.
   const productDefaults = product?.defaults;
   const view = toItemView(
     item,
@@ -1057,9 +978,8 @@ export async function getItemDetail(
 }
 
 /**
- * Cross-user pairs-with resolution (garment detail's "pairs with" chips need
- * the paired items' names, not just ids) — small, id-scoped lookup so it
- * never needs a wardrobe_items(id) index beyond the primary key.
+ * This runner's pieces among `itemIds`, for the names on garment detail's
+ * "pairs with" chips. An id that is another runner's is left out.
  */
 export async function getItemsByIds(
   db: Db,
@@ -1082,9 +1002,6 @@ export async function getItemsByIds(
         );
 }
 
-/**
-One "pairs with" chip, named: the other piece, and the dialed runs shared.
-*/
 export interface PairedItem {
   item: WardrobeItemRow;
   count: number;
@@ -1144,12 +1061,28 @@ export async function claimSharedRows(
  * **The product is only ever the server's answer** (SA-L04): whatever
  * `productId` the submission carried is dropped first, so a garment with
  * no brand, no name or an unconfirmed owner saves with none.
+ *
+ * **An edit that leaves the name alone keeps its product** (#2277):
+ * `edited` is the row as it stands, and its product stays while the edit
+ * names the piece as the row does (`keptProductId`).
  */
 export async function withResolvedProduct(
   db: PrimaryCoreDb,
   submitted: Garment,
   createdBy: string,
   save?: SaveKey,
+): Promise<Garment> {
+  return resolvedProduct(db, submitted, createdBy, { save });
+}
+
+/**
+`withResolvedProduct` for a save (`save`) and for an edit of `edited`.
+*/
+async function resolvedProduct(
+  db: PrimaryCoreDb,
+  submitted: Garment,
+  createdBy: string,
+  { save, edited }: { save: SaveKey | undefined; edited?: NamedRow },
 ): Promise<Garment> {
   const garment = garmentSchema.parse({ ...submitted, productId: undefined });
   const brand = garment.brand ?? "";
@@ -1159,10 +1092,11 @@ export async function withResolvedProduct(
   // the link (`linkTypedGarments`). Nor does a listed word, ever (design 232),
   // in the name as typed or as the product would be made under it.
   // A name the catalogue cannot take ("?") saves as typed too.
+  const listed = listedWords();
   if (
     !isCatalogueName(brand, garment.name) ||
-    isListedName(brand) ||
-    isListedProductName(brand, garment.name) ||
+    isListedName(brand, listed) ||
+    isListedProductName(brand, garment.name, listed) ||
     (await isUnconfirmed(db, createdBy))
   ) {
     return garment;
@@ -1178,6 +1112,7 @@ export async function withResolvedProduct(
       productUrl: garment.productUrl,
       category: garment.category,
       gender: garment.gender,
+      linked: keptProductId(edited, garment, brand),
     },
     createdBy,
     save,
@@ -1192,6 +1127,45 @@ export async function withResolvedProduct(
     ...(garment.type === undefined &&
       link.type !== undefined && { type: link.type }),
   });
+}
+
+/**
+What an edit's row says the piece is, and the product it links.
+*/
+type NamedRow = Pick<
+  WardrobeItemRow,
+  "brand" | "name" | "gender" | "productId"
+>;
+
+/**
+Whether a stored name and a typed one are one name to the catalogue.
+*/
+function isSameIdentity(stored: string | null, typed: string): boolean {
+  return (
+    stored !== null && normalizeIdentity(stored) === normalizeIdentity(typed)
+  );
+}
+
+/**
+ * The product an edit keeps (#2277): the one the row links, while the
+ * edit gives the piece the brand, the name and the cut the row has. The
+ * name on a garment is the runner's own, and the shared product's can
+ * change under it (a brand's page, a Desk correction), so resolving the
+ * unchanged name again would make a second product under the old one
+ * and move the piece to it. An edit that renames the piece, or changes
+ * its cut, resolves as a save does.
+ */
+function keptProductId(
+  row: NamedRow | undefined,
+  garment: Garment,
+  brand: string,
+): string | undefined {
+  if (row === undefined) return undefined;
+  const isNamedAsItWas =
+    isSameIdentity(row.brand, brand) &&
+    isSameIdentity(row.name, garment.name) &&
+    (row.gender ?? undefined) === (garment.gender ?? undefined);
+  return isNamedAsItWas ? (row.productId ?? undefined) : undefined;
 }
 
 /**
@@ -1250,29 +1224,25 @@ export async function productLinkFor(
 The runner's choice (design 369 §4); null or undefined is none.
 */
     gender: ProductGender | null | undefined;
+    /**
+     * The product the garment links already, kept by an edit that leaves
+     * its name alone (`keptProductId`): it makes no row, so it is not
+     * counted, and it is not matched again.
+     */
+    linked?: string | undefined;
   }>,
   createdBy: string,
   save?: SaveKey,
 ): Promise<ProductLink | OverSharedRows> {
-  const gender = typed.gender ?? undefined;
-  const claim = await claimSharedRows(
-    db,
-    createdBy,
-    typed.brand,
-    typed.name,
-    gender,
-  );
-  if (!claim.isAllowed) return { until: claim.until };
   const link = typed.productUrl ?? undefined;
   const allowedLink = (await isDeniedLink(link)) ? undefined : link;
-  const { product } = await resolveProduct(db, {
-    brandName: typed.brand,
-    productName: typed.name,
-    gender,
-    sourceUrl: allowedLink,
-    createdBy,
-    save,
-  });
+  const kept =
+    typed.linked === undefined
+      ? undefined
+      : await keptProduct(db, typed.linked, allowedLink);
+  const product =
+    kept ?? (await countedProduct(db, typed, allowedLink, createdBy, save));
+  if ("until" in product) return product;
   // The link's read, when it was pasted first (design 318), else the
   // product's own enrichment.
   await enqueueEnrichment(
@@ -1292,4 +1262,42 @@ The runner's choice (design 369 §4); null or undefined is none.
       ? product.type
       : undefined;
   return { productId: product.id, type };
+}
+
+type ProductRow = Awaited<ReturnType<typeof resolveProduct>>["product"];
+
+/**
+ * The product a typed brand and name find or make (`resolveProduct`),
+ * counted first (`claimSharedRows`): past the runner's day's count the
+ * answer is `OverSharedRows` and nothing is made.
+ */
+async function countedProduct(
+  db: PrimaryCoreDb,
+  typed: Readonly<{
+    brand: string;
+    name: string;
+    gender: ProductGender | null | undefined;
+  }>,
+  sourceUrl: string | undefined,
+  createdBy: string,
+  save: SaveKey | undefined,
+): Promise<ProductRow | OverSharedRows> {
+  const gender = typed.gender ?? undefined;
+  const claim = await claimSharedRows(
+    db,
+    createdBy,
+    typed.brand,
+    typed.name,
+    gender,
+  );
+  if (!claim.isAllowed) return { until: claim.until };
+  const { product } = await resolveProduct(db, {
+    brandName: typed.brand,
+    productName: typed.name,
+    gender,
+    sourceUrl,
+    createdBy,
+    save,
+  });
+  return product;
 }

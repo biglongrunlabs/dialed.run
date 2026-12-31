@@ -3,13 +3,9 @@ import type { JSX } from "react";
 import { ConfirmLink } from "../../../ui";
 
 /**
- * Deleting a run from its own page (task 128 · SAF-3). The entry, its
- * photos and any uploaded file go with it — the sheet says so, because a
- * runner deleting a run may not know the entry hangs on it.
- *
- * **Undrawn** ("the run-detail action" is one of the packet's design
- * asks): a text link at the foot of the run, round 22's confirm sheet.
- * Listed as a design delta.
+ * Deleting a run from its own page (SAF-3). The sheet names the entry, its
+ * photos and any uploaded file, because a runner may not know the entry
+ * hangs on the run.
  */
 export function DeleteRun({
   runId,
@@ -28,7 +24,7 @@ export function DeleteRun({
       <ConfirmLink
         label="Delete this run"
         heading="Delete this run?"
-        body="Its entry, verdict and photos go with it, and so does any file you uploaded for it. This can't be undone."
+        body="This deletes the run from your log. This can't be undone."
         verb="Delete"
         pendingVerb="Deleting"
         kicker="Not deleted"

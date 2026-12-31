@@ -37,8 +37,8 @@ import {
 import type {
   LinkFill,
   LinkRead,
+  ReadFill,
   ReadState,
-  StartingValues,
 } from "../../enrichment/link-reads";
 import { linesOf, OPEN_DRAFTS_CAP } from "./lines";
 
@@ -61,17 +61,18 @@ export interface DraftReads {
   readonly fills: (
     readIds: readonly string[],
     now: number,
-  ) => Promise<ReadonlyMap<string, StartingValues>>;
+  ) => Promise<ReadonlyMap<string, ReadFill>>;
 }
 
 /**
- * What a paste did, and the lines that stay in the box, each list as
- * typed and in the order pasted.
+ * What a paste did, and the lines that stay in the box, each list in the
+ * order pasted. Lines that are not links, and links past the paste's cap,
+ * are as typed; a link past the open drafts' cap is normalized.
  */
 export interface PasteOutcome {
   readonly drafted: number;
   /**
-  "These lines aren't links."
+  "We couldn't use these lines. Each one needs a full link, starting with https://."
   */
   readonly notLinks: readonly string[];
   /**
@@ -92,25 +93,18 @@ function readColumns(answer: LinkRead) {
 }
 
 /**
- * Read a paste into drafts.
+ * Read a paste into drafts: each link not already a draft, in turn, up to
+ * the room left under `OPEN_DRAFTS_CAP`. A link the day's reads cannot
+ * cover is drafted NO READS LEFT, the rest still read, since a
+ * catalogue hit costs no read. A denied link, or a read that failed, is
+ * drafted with no read.
  *
- * Each link not already a draft is read in turn, up to the room left
- * under `OPEN_DRAFTS_CAP`. A link the day's reads cannot cover is drafted
- * with no read and when the reads come back, NO READS LEFT, for the
- * runner to read later or add by hand (owner, 2026-12-02, Round 67's
- * 395.7); the rest are still read, since a catalogue hit costs no read. A
- * denied link, or a read that failed, is drafted with no read and needs
- * the runner.
- *
- * **Re-runnable** (law 1, law 8b). The reads come first and are each
- * idempotent on the link, and the drafts are one batch whose unique
- * (runner, link) pair makes a second paste of a link draft nothing new.
- * The press's key goes first in that batch and outlives its drafts
- * (#1407, design 325), so a retried or late copy reads nothing and drafts
- * nothing, even after its drafts were added or removed, and answers with
- * the count the first drafted. Two pastes at once can each fill the room
- * they read as free, so the cap holds to within one paste: a bound on the
- * table, not a promise.
+ * **Re-runnable** (law 1, law 8b). Each read is idempotent on its link, and
+ * the unique (runner, link) pair drafts a link once. The press's key goes
+ * first in the batch and outlives the drafts, so a late copy drafts nothing
+ * even after they were added or removed, and answers the first's count.
+ * Two pastes at once can each fill the room they read as free, so the cap
+ * holds only to within one paste.
  */
 export async function pasteDrafts(
   db: PrimaryCoreDb,
@@ -261,7 +255,8 @@ export async function readWaitingDrafts(
 
 /**
  * A draft's state on the list (390.4): FILLED when its read is done and
- * its fill is a whole garment with a type, READING while its read is out,
+ * its fill is a whole garment with a type, READING while its read is owed
+ * (its row is `pending`, past the two-minute deadline too; design 480),
  * NEEDS YOU otherwise: no read, a read that missed, a fill the runner has
  * to finish, or a link denied since it was read, which F's save refuses.
  */
@@ -272,8 +267,9 @@ export interface DraftRow {
   readonly url: string;
   /**
    * Its read, and the read's own state, which opens F with the right
-   * tags and its poll while READING (24a's `link`); none for a draft
-   * unread, whose F opens with the miss band.
+   * tags and its poll while `pending`; a READING draft past its two minutes
+   * opens as a miss. None for a draft unread, whose F opens with the miss
+   * band, or the no-reads band under `readsBackAt`.
    */
   readonly read?: Readonly<{ id: string; state: ReadState }>;
   readonly state: DraftState;
@@ -287,6 +283,11 @@ export interface DraftRow {
    * when they come back (epoch seconds). It counts as NEEDS YOU.
    */
   readonly readsBackAt?: number;
+  /**
+   * The link is not allowed here, at paste or since (#2292): F's save
+   * refuses it, so F opens saying so on the link, as Edit does.
+   */
+  readonly isLinkDenied?: boolean;
 }
 
 /**
@@ -311,6 +312,7 @@ export async function listDrafts(
   const drafts = await db
     .select({
       id: closetDrafts.id,
+      // fallow-ignore-next-line code-duplication -- a runner's drafts, oldest first; it rhymes with the export's api_tokens read only in query shape, over another table
       url: closetDrafts.url,
       readId: closetDrafts.readId,
       readsBackAt: closetDrafts.readsBackAt,
@@ -324,7 +326,7 @@ export async function listDrafts(
   }
   const [fills, denied] = await Promise.all([
     readIds.length === 0
-      ? new Map<string, StartingValues>()
+      ? new Map<string, ReadFill>()
       : reads.fills(readIds, now),
     deniedLinksOf(
       db,
@@ -341,10 +343,20 @@ export async function listDrafts(
     url: draft.url,
     ...stateOf(draft.url, found.get(draft.readId), denied.has(draft.url)),
     ...(draft.readsBackAt !== null && { readsBackAt: draft.readsBackAt }),
+    ...(denied.has(draft.url) && { isLinkDenied: true }),
   }));
 }
 
-type FoundRead = Readonly<{ id: string; fill: StartingValues }>;
+/**
+ * How many drafts the runner has waiting, for the add's "Paste several
+ * links · 3 drafts" (the owner's yes, 2026-12-24): one count, on the
+ * drafts' runner index.
+ */
+export async function draftCount(db: Db, userId: string): Promise<number> {
+  return db.$count(closetDrafts, eq(closetDrafts.userId, userId));
+}
+
+type FoundRead = Readonly<{ id: string; fill: ReadFill }>;
 
 function stateOf(
   url: string,
@@ -354,7 +366,7 @@ function stateOf(
   if (found === undefined) return { state: "needs-you", values: {} };
   const { fill } = found;
   const read = { id: found.id, state: fill.state };
-  if (fill.state === "pending") {
+  if (fill.isOwed) {
     return { state: "reading", values: fill.values, read };
   }
   // FILLED is "category and type known" (390.4), on a fill that is a
@@ -397,17 +409,13 @@ const DRAFT_REMOVED = "This draft was removed.";
 /**
  * A draft added to the closet: F's save, then the draft gone.
  *
- * The save is closet's create path (`withResolvedProduct`, `createItem`)
- * with the draft's id as its idempotency key (law 8b), so the piece links
- * its product and takes its read exactly as F's save does. Two steps, in
- * the order that fails safely (law 1): a save whose delete failed leaves
- * the draft, and adding it again returns the same piece and deletes it.
- * The delete is scoped to the runner, so another runner's draft id
- * deletes nothing.
+ * The draft's id is the save's idempotency key (law 8b). The save goes
+ * first (law 1): if the delete then fails, adding the draft again returns
+ * the same piece and deletes it.
  *
- * A draft that is gone saves nothing: the piece its add made, when a
- * retry finds the add already done, and otherwise the refusal, since it
- * was removed (in another tab, say) and a stale F must not bring it back.
+ * A draft that is gone saves nothing: it answers the piece its add made, or
+ * is refused, since a stale F must not bring back a draft removed in
+ * another tab.
  */
 export async function addDraft(
   db: PrimaryCoreDb,

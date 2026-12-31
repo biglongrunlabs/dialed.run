@@ -14,6 +14,8 @@
  * - every state a test records has its transcript file.
  *
  * In the `node` project because it reads the files from disk.
+ *
+ * Read as text: no Swift parser is installed here. The test plans are parsed.
  */
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
@@ -94,15 +96,27 @@ function testProblems(file: SourceFile): readonly string[] {
   ];
 }
 
-const allowanceSchema = z.object({
-  testTimeoutsEnabled: z.literal(true),
-  defaultTestExecutionTimeAllowance: z.literal(120),
-  maximumTestExecutionTimeAllowance: z.literal(300),
-});
-const planSchema = z.object({ defaultOptions: allowanceSchema });
+/**
+The plan whose tests may take longer (owner, 2026-12-29).
+*/
+const SCREENS_PLAN = "Screens.xctestplan";
 
-function hasAllowance(plan: string): boolean {
-  return planSchema.safeParse(JSON.parse(plan)).success;
+function planSchema(seconds: number) {
+  return z.object({
+    defaultOptions: z.object({
+      testTimeoutsEnabled: z.literal(true),
+      defaultTestExecutionTimeAllowance: z.literal(seconds),
+      maximumTestExecutionTimeAllowance: z.literal(300),
+    }),
+  });
+}
+
+/**
+240 seconds for a screen test, and 120 for any other.
+*/
+function hasAllowance(file: string, plan: string): boolean {
+  const seconds = path.basename(file) === SCREENS_PLAN ? 240 : 120;
+  return planSchema(seconds).safeParse(JSON.parse(plan)).success;
 }
 
 /**
@@ -134,6 +148,17 @@ function transcriptsOf(file: SourceFile): readonly string[] {
 
 function plan(defaultOptions: object): string {
   return JSON.stringify({ defaultOptions });
+}
+
+/**
+A plan's file, with this default for each test.
+*/
+function allowing(seconds: number): string {
+  return plan({
+    testTimeoutsEnabled: true,
+    defaultTestExecutionTimeAllowance: seconds,
+    maximumTestExecutionTimeAllowance: 300,
+  });
 }
 
 describe("the rules themselves", () => {
@@ -197,11 +222,19 @@ describe("the rules themselves", () => {
       defaultTestExecutionTimeAllowance: 120,
       maximumTestExecutionTimeAllowance: 300,
     };
-    expect(hasAllowance(plan(allowance))).toBe(true);
-    expect(hasAllowance(plan({}))).toBe(false);
+    const other = "Journeys.xctestplan";
+    expect(hasAllowance(other, plan(allowance))).toBe(true);
+    expect(hasAllowance(other, plan({}))).toBe(false);
     expect(
-      hasAllowance(plan({ ...allowance, testTimeoutsEnabled: false })),
+      hasAllowance(other, plan({ ...allowance, testTimeoutsEnabled: false })),
     ).toBe(false);
+  });
+
+  it("gives the screen tests 240 seconds, and no other plan", () => {
+    const screens = `ios/UITests/TestPlans/${SCREENS_PLAN}`;
+    expect(hasAllowance(screens, allowing(240))).toBe(true);
+    expect(hasAllowance(screens, allowing(120))).toBe(false);
+    expect(hasAllowance("Journeys.xctestplan", allowing(240))).toBe(false);
   });
 
   it("names the transcript of each state, by suite and test", () => {
@@ -248,7 +281,7 @@ describe("ios/UITests", () => {
 
   it("gives every plan a time allowance", () => {
     expect(
-      plans.filter((file) => !hasAllowance(readFileSync(file, "utf8"))),
+      plans.filter((file) => !hasAllowance(file, readFileSync(file, "utf8"))),
     ).toStrictEqual([]);
   });
 

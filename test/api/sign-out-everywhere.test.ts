@@ -6,7 +6,7 @@ import { accountDeletions } from "../../src/db/schema-core";
 import { primaryCoreDb } from "../../src/env";
 import { API_ORIGIN } from "../../src/lib/api-origin";
 import { newUlid } from "../../src/lib/ids";
-import { issueEmailLink } from "../../src/modules/account/verification/email-links";
+import { issueEmailLink } from "../issue-email-link";
 import { confirmEmail } from "../../src/modules/account/verification/verification";
 import { apiDeps, serveApi } from "../../src/modules/api";
 import { account, bearerFor, cookieFor, signedIn } from "../auth/app-sessions";
@@ -110,7 +110,10 @@ describe("POST /v1/auth/sign-out-everywhere", () => {
 
     await signOutEverywhere(bearer);
 
-    expect(await confirmEmail(db, link)).toStrictEqual({ state: "expired" });
+    expect(await confirmEmail(db, link)).toStrictEqual({
+      state: "expired",
+      purpose: "change",
+    });
     expect(await confirmEmail(db, theirs)).toMatchObject({
       state: "confirmed",
     });

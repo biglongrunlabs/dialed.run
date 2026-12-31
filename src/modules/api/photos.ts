@@ -140,18 +140,17 @@ export function addKitPhoto({
 
 /**
  * `DELETE /v1/kits/{kitId}/photos/{photoId}`: one photo off the runner's
- * kit, or nothing when the kit has no such photo or is not theirs.
+ * kit, or nothing when the kit has no such photo or is not theirs. The key
+ * says whose it is; `deleteKitPhoto` answers the same for a photo it left.
  */
-export function removeKitPhoto({
-  session,
+export async function removeKitPhoto({
+  session: { userId },
   params: { kitId, photoId },
 }: InSession & {
   readonly params: { readonly kitId: string; readonly photoId: string };
 }): Promise<z.input<ReturnType<typeof kitIdSchema>> | undefined> {
-  return unlessNotTheirs(async () => {
-    const key = await kitPhotoKey(kitId, photoId);
-    if (key === undefined) return;
-    await deleteKitPhoto(session.userId, photoId);
-    return { data: { id: photoId } };
-  });
+  const key = await kitPhotoKey(kitId, photoId);
+  if (key !== entryPhotoKeyFor(userId, kitId, photoId)) return undefined;
+  await deleteKitPhoto(userId, photoId);
+  return { data: { id: photoId } };
 }

@@ -1,51 +1,35 @@
 /**
- * The security headers (OPS-8, audit §3.9), in two places that must agree:
- * `server.ts` sets them around the framework's fetch handler, so a route
- * cannot forget them, and `public/_headers` sets them on the static assets,
- * which Cloudflare answers without running the Worker. A test pins the
- * second to this file. A request that throws gets the platform's own error
- * page, and none of them.
+ * The security headers (OPS-8), in two places that must agree: `server.ts`
+ * sets them around the framework's fetch handler, so a route cannot forget
+ * them, and `public/_headers` sets them on the static assets, which
+ * Cloudflare answers without running the Worker. A test pins the second to
+ * this file. A request that throws gets the platform's own error page, and
+ * none of them.
  *
- * Pure of bindings, so the ui project's test can import it; the shell that
- * reads the DSN is ./secure-response.
+ * Pure of bindings, so the ui project's test can import it.
  *
- * **The CSP is enforced** (#362, design 366). A policy that blocks is a
- * policy that can take the app down on a script origin nobody listed, so
- * the flip rests on the e2e suite (owner, 2026-11-18, #849): every e2e
- * test fails on a violation (`e2e/support/csp-violations.ts`), in
- * Chromium on both servers and in WebKit on the build. A violation is
- * still reported, to Sentry's security endpoint derived from the DSN, so
- * one the suite never reached lands where every other failure does.
+ * **The CSP is enforced** (#362, design 366), so an origin nobody listed is
+ * blocked. Every e2e test fails on a violation
+ * (`e2e/support/csp-violations.ts`), and one in production is reported to our
+ * own collector (`./csp-report`).
  *
  * **Inline script runs on a nonce, never on `'unsafe-inline'`.** TanStack
- * Start writes its hydration state as inline `<script>`s. `server.ts`
- * mints a nonce per request (`lib/csp-nonce`), hands it to the framework,
- * which stamps it on every script it and React's stream renderer write
- * (the router's `ssr.nonce`, read in `router.tsx`), and names it here. An
- * inline script without it — one nobody wrote, or an injected one — is a
- * report. Only a response the Worker generates has a nonce; the static
- * assets' copy in `public/_headers` names none, and needs none, because
- * none of those files is a document that runs script.
+ * Start writes its hydration state as inline `<script>`s. `server.ts` mints
+ * a nonce per request (`lib/csp-nonce`), the framework stamps it on every
+ * script it writes, and the policy names it, so an injected script is
+ * refused. `public/_headers` names none: none of those files is a document
+ * that runs script.
  *
  * **A page the edge may store runs on hashes instead** (design 163): a
  * stored page would hand one nonce to every visitor for as long as it is
- * kept. Its policy names the SHA-256 of each inline script in that page
- * (`./inline-script-hashes`), and the page carries no nonce at all.
+ * kept (`./inline-script-hashes`).
  *
- * **Nothing else may be stored** (design 163, Workers Caching): a Worker
- * response with no `Cache-Control` is cached by heuristic freshness, two
- * hours for a 200. So every response that does not say otherwise leaves
- * with `private, no-store`, set here beside the security headers.
- * Framing, object embeds, base-tag hijacking and foreign form targets are
- * refused regardless.
+ * **Nothing else may be stored**: a Worker response with no `Cache-Control`
+ * is cached by heuristic freshness, two hours for a 200, so every response
+ * that does not say otherwise leaves with `private, no-store`.
  */
-import { PUBLIC_PHOTOS_ORIGIN } from "../../../lib/public-photos";
+import { productionPhotosOrigin } from "../../../lib/public-photos";
 
-/**
- * The policy's header: enforced (OPS-8, #362). It was
- * `Content-Security-Policy-Report-Only` until the suite could stand for
- * the reports.
- */
 export const CSP_HEADER = "Content-Security-Policy";
 
 /**
@@ -98,7 +82,7 @@ export function contentSecurityPolicy(
     "default-src 'self'",
     `script-src 'self'${inlineScriptSources(inline)} 'wasm-unsafe-eval' ${TURNSTILE_ORIGIN}`,
     "style-src 'self' 'unsafe-inline'",
-    `img-src 'self' blob: data: ${PUBLIC_PHOTOS_ORIGIN}`,
+    `img-src 'self' blob: data: ${productionPhotosOrigin()}`,
     "font-src 'self'",
     "connect-src 'self'",
     "worker-src 'self'",
@@ -125,18 +109,12 @@ function inlineScriptSources(inline: InlineScripts | undefined): string {
 /**
  * The headers, as a list, for the response wrapper and for the test.
  *
- * HSTS without `preload`: preload is a submission to browsers that is slow
- * to undo, and the domain is not chosen yet (deployment plan). No
- * `includeSubDomains` for the same reason — the zone may carry hosts this
- * app does not own.
+ * HSTS without `preload`, which is a submission to browsers that is slow to
+ * undo, and without `includeSubDomains`, so it covers only the host that
+ * answered.
  *
  * Permissions-Policy turns off what the app never asks for, and keeps
- * geolocation for its own origin: onboarding offers "use my location".
- *
- * One policy, enforced. While it only reported, a second header enforced
- * `connect-src` (SA-M40) and the directives that cannot refuse the app's
- * own scripts (SA-L08); the whole policy carries both now, with the same
- * values.
+ * geolocation for its own origin: onboarding asks for it.
  */
 export function securityHeaders(
   reportUri: string | undefined,
@@ -157,15 +135,11 @@ export function securityHeaders(
 }
 
 /**
- * The response with the headers set. A response's headers can be
- * immutable (one passed through from `fetch`), so this copies the
- * response rather than editing it; the body streams through untouched.
- * A header the route already set wins — a route that knows better (an
- * embeddable card, say) is not overridden. That includes `Cache-Control`:
- * a public page's, or a photo's `private, max-age=…`, stands, and only a
- * response that names none gets `UNSTORED`. That one is not in
- * `securityHeaders`, because `public/_headers` copies that list onto the
- * static assets, which browsers and the edge should cache.
+ * The response with the headers set. It is copied, because a response's
+ * headers can be immutable; the body streams through untouched. A header the
+ * route already set wins, `Cache-Control` included. `UNSTORED` is not in
+ * `securityHeaders` because `public/_headers` copies that list onto the static
+ * assets, which should be cached.
  */
 export function withSecurityHeaders(
   response: Response,

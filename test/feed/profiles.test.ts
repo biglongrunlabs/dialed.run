@@ -196,7 +196,32 @@ describe("ownProfile: coverage bands", () => {
   });
 });
 
+/**
+How many times G asks which pieces a runner's kits hold.
+*/
+async function wornReads(userId: string): Promise<number> {
+  const prepare = vi.spyOn(env.DIALED_CORE, "prepare");
+  await ownProfile(userId);
+  const statements = prepare.mock.calls.map(([sql]) => sql);
+  prepare.mockRestore();
+  return statements.filter((sql) => sql.includes('"outfit_entry_items"'))
+    .length;
+}
+
 describe("ownProfile: most worn", () => {
+  it("asks what was worn only of a runner with kits (#2436)", async () => {
+    const noKits = await makeVerifiedUser();
+    await makeRun({ userId: noKits });
+    const oneKit = await makeVerifiedUser();
+    await makeEntry({
+      userId: oneKit,
+      runId: await makeRun({ userId: oneKit }),
+    });
+
+    expect(await wornReads(noKits)).toBe(0);
+    expect(await wornReads(oneKit)).toBe(1);
+  });
+
   it("counts wear across a history longer than D1 binds in one statement", async () => {
     // D1 refuses more than 100 bound parameters in one statement, and the
     // history is up to 200 entries: read as one list, a runner with more
@@ -226,6 +251,58 @@ describe("ownProfile: most worn", () => {
     expect(profile.mostWornItems).toStrictEqual([
       { itemId: shell, name: "Shell", wearCount: 150 },
     ]);
+  });
+
+  it("counts every kit, past the 200 the rest of the page reads (#2276)", async () => {
+    const userId = await makeVerifiedUser();
+    const shell = await makeItem({ userId, name: "Shell" });
+    const older = await makeItem({ userId, name: "Older" });
+    const newer = await makeItem({ userId, name: "Newer" });
+    for (let index = 0; index < 203; index += 1) {
+      const runId = await makeRun({ userId });
+      await makeEntry({
+        userId,
+        runId,
+        itemIds: [
+          shell,
+          ...(index === 0 ? [older] : []),
+          ...(index === 1 ? [newer] : []),
+        ],
+        createdAt: NOW + index,
+      });
+    }
+    // Another runner's kit with the same piece is not this one's wear.
+    const other = await makeVerifiedUser();
+    await makeEntry({
+      userId: other,
+      runId: await makeRun({ userId: other }),
+      itemIds: [shell],
+    });
+
+    const profile = await ownProfile(userId);
+
+    expect(profile.mostWornItems).toStrictEqual([
+      { itemId: shell, name: "Shell", wearCount: 203 },
+      { itemId: newer, name: "Newer", wearCount: 1 },
+      { itemId: older, name: "Older", wearCount: 1 },
+    ]);
+  });
+
+  it("lists five pieces at most", async () => {
+    const userId = await makeVerifiedUser();
+    const worn: string[] = [];
+    for (let index = 0; index < 6; index += 1) {
+      worn.push(await makeItem({ userId, name: `Piece ${String(index)}` }));
+    }
+    await makeEntry({
+      userId,
+      runId: await makeRun({ userId }),
+      itemIds: worn,
+    });
+
+    const profile = await ownProfile(userId);
+
+    expect(profile.mostWornItems).toHaveLength(5);
   });
 
   it("ranks items by how often they were worn", async () => {

@@ -38,18 +38,10 @@ public struct MonoText: View {
   }
 
   public var body: some View {
-    drawn
+    Text(verbatim: keepsCase ? value.shown : step.type.drawn(value.shown))
       .lettered(step.type, role)
       // Set even where the two forms are the same, so that capitals are only
       // drawn: a voice may spell a short word in capitals letter by letter.
       .accessibilityLabel(value.said)
-  }
-
-  @ViewBuilder private var drawn: some View {
-    if keepsCase {
-      Text(verbatim: value.shown).textCase(nil)
-    } else {
-      Text(verbatim: value.shown)
-    }
   }
 }

@@ -79,6 +79,19 @@ describe("Page", () => {
     expect(page).not.toHaveClass("max-w-column");
   });
 
+  it("takes the signed-out pages' panel, centred, with their gutter, for the root crash (R62·342)", () => {
+    const panel = render(<Page width="panel">body</Page>).container
+      .firstElementChild;
+    expect(panel).toHaveClass(
+      "mx-auto",
+      "w-full",
+      "max-w-panel",
+      "px-5",
+      "wide:px-6",
+    );
+    expect(panel).not.toHaveClass("wide:max-w-column");
+  });
+
   it("lets a Desk table run to the page measure, left-aligned (168.3)", () => {
     const table = render(<Page width="table">body</Page>).container
       .firstElementChild;

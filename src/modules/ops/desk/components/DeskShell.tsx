@@ -1,31 +1,23 @@
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
-import { timeOfDay } from "../../../../lib/dates";
+import { timeOfDay, utc } from "../../../../lib/dates";
 import { Mono, MONO_CASED_CLASS, Page, Spoken, Wordmark } from "../../../../ui";
 import type { DeskToday } from "../desk";
 import { DeskSignOut } from "./DeskSignOut";
 
 /**
- * The Desk's shell (Operator Screens D0; decision D-35). Always dark
- * whatever the operator's theme — it is a tool, not the product — with
- * hi-viz as its only accent, a left rail the runner app never has, and no
- * link to or from the runner app.
+ * The Desk's shell (Operator Screens D0; D-35). Always dark whatever the
+ * operator's theme, and with no link to or from the runner app.
  *
- * `data-ground="night"` is T1's dark column in both themes (design 185):
- * it redefines every ground-relative role, so the tokens below mean
- * "against ink" without a second palette, and it reads nothing from the
- * page. Not `ink`, the ink block, which becomes `--panel` with a hairline
- * on a dark page (R50·143.1, rule 04's fallback): T3 says the Desk
- * "doesn't read the runner's theme", and R50·143.1 that "the Desk stays
- * ink".
+ * `data-ground="night"` is dark in both themes and redefines every
+ * ground-relative role. Not `ink`, which becomes `--panel` with a hairline
+ * on a dark page: the Desk does not read the runner's theme.
  */
 
 /**
- * Every destination the rail names, in Round 55 · 194's order: the board's
- * seven, with Codes its own page beside Access (Requests). Gave up is not
- * one: it is a section of Today, and Today's rail count is its count.
- * Domains (#1166) is its own entry after Codes (Design 379, #1310).
+ * Every destination, in the rail's order. Gave up is not one: it is a
+ * section of Today, and Today's rail count is its count.
  */
 const DESK_PAGES = [
   "today",
@@ -41,11 +33,9 @@ const DESK_PAGES = [
 export type DeskPage = (typeof DESK_PAGES)[number];
 
 /**
- * Round 54 · 168.3: Runners, Codes and Review are tables, and fill the
- * width beside the rail up to MEASURE.page. The rest keep the 620
- * document column. Every page starts at the rail (R57·264, #709): the
- * Desk is not a runner screen, so 168.1's centring does not reach it,
- * and a 620 page leaves its spare width on the right.
+ * Whether a page keeps the 620 document column. The table pages fill the
+ * width beside the rail, up to MEASURE.page. Every page starts at the rail:
+ * the Desk is not a runner screen, so its column is not centred (R57·264).
  */
 const COLUMN_PAGES: Readonly<Record<DeskPage, boolean>> = {
   today: true,
@@ -58,9 +48,6 @@ const COLUMN_PAGES: Readonly<Record<DeskPage, boolean>> = {
   domains: true,
 };
 
-/**
-The 620 column, at the rail's edge: the page's own gap, left-aligned.
-*/
 const DESK_COLUMN = "flex w-full max-w-column flex-col gap-6";
 
 const LABEL: Readonly<Record<DeskPage, string>> = {
@@ -74,11 +61,6 @@ const LABEL: Readonly<Record<DeskPage, string>> = {
   domains: "Domains",
 };
 
-/**
- * Where each destination lives. Every one is built, so the rail has no
- * placeholder entry and a new page cannot be named without a route to go
- * with it.
- */
 const HREF: Readonly<
   Record<
     DeskPage,
@@ -104,10 +86,8 @@ const HREF: Readonly<
 
 /**
  * A count that needs a person is hi-viz; at zero it is not shown at all.
- * The entry is named by what it draws, "Review 4": hidden text may voice a
- * visible mark but never add words (R57·255, D-187), and the rail draws
- * the bare number (R55·194), so the unit the a11y audit of 2026-11-04 put
- * in sr-only text is gone. The page the entry opens says what it counts.
+ * The bare number, with no unit in sr-only text: hidden text may voice a
+ * visible mark but never add words (D-187).
  */
 function RailCount({ count }: Readonly<{ count: number | undefined }>) {
   if (count === undefined || count === 0) return;
@@ -119,10 +99,8 @@ function RailCount({ count }: Readonly<{ count: number | undefined }>) {
 }
 
 /**
- * R55·194/195: the current entry is marked by its edge, not its colour, so
- * hi-viz text stays for the counts that need a person. At width that edge
- * is a 2px hi-viz bar on the left with a --panel fill and bold text; on a
- * phone, where the rail is one row, it is a 2px hi-viz underline.
+ * The current entry is marked by its edge, not its colour, so hi-viz text
+ * stays for the counts that need a person (R55·194/195).
  */
 const RAIL_ENTRY =
   "flex min-h-control items-center gap-2 border-b-2 px-3 text-body text-ink no-underline wide:justify-between wide:border-b-0 wide:border-l-2 wide:px-2";
@@ -168,12 +146,9 @@ function RailEntry({
 }
 
 /**
- * The rail's foot at width (R55·194), pinned there: whether screening is
- * holding (a breaker over its ceiling this hour, design 164) and when the
- * daily digest last ran, in UTC like the date on Today. The words for
- * neither-OK state are the owner's (2026-11-13, #635). R58·312: LAST
- * DIGEST stacks over the time, in tabular mono, so neither sets the
- * rail's width; the rail's measure does.
+ * The rail's foot at width: whether a hold breaker is at its ceiling this
+ * hour (design 164), and when the daily digest last ran, in UTC. The digest's
+ * label stacks over its time so neither sets the rail's width.
  */
 function RailFooter({ today }: Readonly<{ today: DeskToday }>) {
   const isHolding = today.breakers.length > 0;
@@ -195,7 +170,9 @@ function RailFooter({ today }: Readonly<{ today: DeskToday }>) {
           Last digest
         </Mono>
         <Mono step="xs" className="text-ink tabular-nums">
-          {lastDigestAt === undefined ? "Not yet" : timeOfDay(lastDigestAt)}
+          {lastDigestAt === undefined
+            ? "Not yet"
+            : timeOfDay(lastDigestAt, utc())}
         </Mono>
       </span>
     </div>
@@ -203,10 +180,8 @@ function RailFooter({ today }: Readonly<{ today: DeskToday }>) {
 }
 
 /**
- * The Desk's top bar (R55·194/195): `[dialed] DESK` at the left, and at the
- * right the operator's handle, their role and Sign out. On a phone the bar
- * is the 48 row and keeps only Sign out. The handle is in its own case:
- * a handle is never shouted (G-19).
+ * The Desk's top bar (R55·194/195). On a phone it keeps only Sign out. The
+ * handle is in its own case: a handle is never shouted (G-19).
  */
 function DeskBar({ handle }: Readonly<{ handle: string | undefined }>) {
   return (
@@ -274,7 +249,7 @@ export function DeskShell({
       <DeskBar handle={today.operatorHandle} />
       {/* The rail beside the content from `wide`; below it, one sticky row
           under the bar that scrolls sideways (R55·195), so a page's heading
-          starts near the top instead of under six stacked rows (G-03). */}
+          starts near the top instead of under a stack of rows (G-03). */}
       {/* From `wide` the rail and the page are one group inside the
           centred MEASURE.page, the rail on its content edge (R57·263:
           x=74 at 1280). The left gutter is the group's; the page's own

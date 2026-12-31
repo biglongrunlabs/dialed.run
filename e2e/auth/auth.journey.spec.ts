@@ -5,8 +5,8 @@
  * its receipt), D7 (the request, Send invite), `/join` (the invite link
  * fills the code), Au2 (create account), Au4 (check your email, Resend),
  * the confirm link's landing (signed out, its Log in filled — Design 381),
- * O0 (pick a handle, a taken one first), log-in signed in (on to the
- * feed, #1386), Au3
+ * O0 (pick a handle, a taken one first), log-in signed in (on to
+ * unfinished onboarding, #2452, then to the feed, #1386), Au3
  * (wrong password), Au6 (Google didn't answer, under its button), ACC-4
  * (forgot it, the reset link, a new password), Au1
  * (log in, landing on the deep link that sent the runner there), sign out
@@ -24,7 +24,7 @@ import { eq } from "drizzle-orm";
 import { user } from "../../src/db/schema-auth";
 import { termsAcceptances } from "../../src/db/schema-core";
 import { INVITE_COPY } from "../../src/lib/contracts/access";
-import { AGE_CODES, AGE_COPY } from "../../src/lib/contracts/age";
+import { AGE_CODES, ageCopy } from "../../src/lib/contracts/age";
 import { signInAsOperator } from "../desk/operator";
 import { expect, scene, test } from "../support/demo";
 import {
@@ -47,13 +47,6 @@ async function hydrated(page: import("@playwright/test").Page): Promise<void> {
 Not a secret: a throwaway account on the local dev database.
 */
 const PASSPHRASE = ["a", "long", "enough", "passphrase"].join("-");
-
-/**
- * How often the journey asks for `/account/terms` (#1664). Even, because
- * the gate's p50 is the nearest rank, the lower of the middle two: with
- * four visits, three must come in high to move it.
- */
-const QUERY_GATE_VISITS = 4;
 
 test("request access -> an invite from the Desk -> create an account -> sign out -> a guarded page -> a wrong password -> a deep link -> log in and back to it", async ({
   page,
@@ -103,18 +96,18 @@ test("request access -> an invite from the Desk -> create an account -> sign out
   // cut-off; under 18 is the server's refusal, in the band. Answered here
   // rather than for real, so the refusal's day-long cookie does not stop
   // the sign-up this journey goes on to make.
-  await scene(page, "Under 18: the server says no, in the band");
+  await scene(page, "Under 18: the server says no, and the page says so");
   await page.route("**/api/auth/sign-up/email", (route) =>
     route.fulfill({
       status: 403,
-      json: { code: AGE_CODES.refused, message: AGE_COPY.refused },
+      json: { code: AGE_CODES.refused, message: ageCopy().refused },
     }),
   );
   await turnstileAnswered(page);
   await page.getByRole("button", { name: "Create account" }).click();
   const ageBand = page.locator("[data-part='failure-band']");
   await expect(ageBand).toContainText("Not created", { timeout: 15_000 });
-  await expect(ageBand).toContainText(AGE_COPY.refused);
+  await expect(ageBand).toContainText(ageCopy().refused);
   // Round 35 #56c: a retry is refused for a day, so nothing to press.
   await expect(ageBand.getByRole("button", { name: "Try again" })).toHaveCount(
     0,
@@ -124,7 +117,7 @@ test("request access -> an invite from the Desk -> create an account -> sign out
   // Round 28 #9: Google says the same refusal in a band under its button,
   // NOT CREATED, with Request access and no Try again. The server's
   // refusal is answered here so the demo never reaches Google.
-  await scene(page, "Google with a refused code: the band under the button");
+  await scene(page, "Google with a refused code: the message under the button");
   await page.route("**/api/auth/sign-in/social", (route) =>
     route.fulfill({
       status: 400,
@@ -170,7 +163,7 @@ test("request access -> an invite from the Desk -> create an account -> sign out
   ).toBeVisible();
   await page.getByLabel("Email").fill(email);
   await page
-    .getByLabel("Note · optional")
+    .getByLabel("Note, optional")
     .fill("Winter runner. Maya said to ask.");
   await turnstileAnswered(page);
   await page.getByRole("button", { name: "Send request" }).click();
@@ -285,7 +278,7 @@ test("request access -> an invite from the Desk -> create an account -> sign out
   // Design 381: chosen by the session, not the link. Sign-up signed
   // nobody in, so the landing offers log-in, with the address filled,
   // then the feed.
-  await scene(page, "Confirmed, signed out: Log in, with the address filled");
+  await scene(page, "Confirmed, logged out: Log in, with the address filled");
   await expect(
     page.getByText(
       "Your address is confirmed. Log in and your runs can go on the feed.",
@@ -317,27 +310,32 @@ test("request access -> an invite from the Desk -> create an account -> sign out
   await expect(page.getByText("@admin is taken. Try another.")).toBeVisible({
     timeout: 15_000,
   });
-  await scene(page, "A free handle goes on to O1");
+  await scene(page, "A free username goes on to O1");
   await handleField.fill(`smoke_${String(Date.now()).slice(-8)}`);
   await page.getByRole("button", { name: "Next" }).click();
 
   // O1 next (R-52); the close screen's own link is the way a runner first
   // leaves onboarding.
   await expect(page).toHaveURL(/\/onboarding\/calibrate/u, { timeout: 15_000 });
+
+  // #2452: until onboarding is finished, log-in goes on to it, for a runner
+  // already logged in and for Google's return alike.
+  await page.goto("/auth/login");
+  await expect(page).toHaveURL(/\/onboarding\/calibrate/u, { timeout: 15_000 });
   await page.goto("/onboarding/done");
   await page.getByRole("link", { name: "Done for now" }).click();
 
   // #1386: log-in has nothing to offer a runner already signed in, so
   // the marketing site's "Log in" goes straight on to the feed.
-  await scene(page, "Signed in, Log in goes straight to the feed");
+  await scene(page, "Already logged in, Log in goes straight to the feed");
   await page.goto("/auth/login");
   await expect(page).toHaveURL(/\/feed$/u, { timeout: 15_000 });
 
   // Sign out lives at the foot of the settings index now (U1).
-  await scene(page, "Sign out, from the foot of settings");
+  await scene(page, "Log out, from the foot of settings");
   await page.goto("/onboarding/settings");
   await hydrated(page);
-  await page.getByRole("button", { name: "Sign out on this device" }).click();
+  await page.getByRole("button", { name: "Log out on this device" }).click();
   await expect(page).toHaveURL(/\/$/u, { timeout: 15_000 });
   // One per view: the bar's from 720, the hero's below it (R55·175).
   await expect(
@@ -347,7 +345,7 @@ test("request access -> an invite from the Desk -> create an account -> sign out
   ).toBeVisible();
 
   // A guarded page, signed out, goes to log-in carrying the way back.
-  await scene(page, "Signed out, the Call sends you to log in and back");
+  await scene(page, "Logged out, the Call sends you to log in and back");
   await page.goto("/call");
   await expect(page).toHaveURL(/\/auth\/login\?redirect=%2Fcall$/u, {
     timeout: 15_000,
@@ -362,13 +360,13 @@ test("request access -> an invite from the Desk -> create an account -> sign out
     page.getByText("That password doesn't match this email."),
   ).toBeVisible({ timeout: 15_000 });
   await expect(page.getByRole("status")).toHaveText(
-    "Not signed in. One field needs a fix.",
+    "Not logged in. One field needs a fix.",
   );
 
   // Au6 as round 33 draws it (R-128): Google's failure is a control
   // failure directly under its button, with Try again. Google's answer is
   // made to fail here so the demo never reaches Google.
-  await scene(page, "Au6 · Google didn't answer: the band under its button");
+  await scene(page, "Au6 · Google didn't answer: the message under its button");
   await page.route("**/api/auth/sign-in/social", (route) =>
     route.fulfill({ status: 502, body: "{}" }),
   );
@@ -376,7 +374,7 @@ test("request access -> an invite from the Desk -> create an account -> sign out
   const googleFailed = page.locator(
     "[data-part='control-failure'][data-state='google-failed']",
   );
-  await expect(googleFailed).toContainText("Not signed in", {
+  await expect(googleFailed).toContainText("Not logged in", {
     timeout: 15_000,
   });
   await expect(googleFailed).toContainText(
@@ -411,7 +409,7 @@ test("request access -> an invite from the Desk -> create an account -> sign out
 
   // A deep link opened signed out — an emailed link to a feed page, say —
   // goes to log-in carrying its path and search, and lands back on it.
-  await scene(page, "Signed out, a link into the feed goes to log in");
+  await scene(page, "Logged out, a link into the feed goes to log in");
   await page.goto("/feed/search?q=smoke");
   await expect(page).toHaveURL(
     /\/auth\/login\?redirect=%2Ffeed%2Fsearch%3Fq%3Dsmoke$/u,
@@ -451,15 +449,8 @@ test("request access -> an invite from the Desk -> create an account -> sign out
   await page.goto("/closet");
   await expect(page).toHaveURL(/\/closet$/u, { timeout: 15_000 });
   // The prompt itself has nothing to ask, and sends the runner home.
-  // Asked QUERY_GATE_VISITS times, because this is the D1 query gate's
-  // only sample of the route (#1664): its redirect is answered as soon as
-  // its own loader throws, while the root loader's theme read may or may
-  // not have landed, so one visit counts 6 statements or, now and then, 7.
-  // Several visits give the gate a real median.
-  for (let visit = 0; visit < QUERY_GATE_VISITS; visit += 1) {
-    await page.goto("/account/terms");
-    await expect(page).not.toHaveURL(/\/account\/terms/u, { timeout: 15_000 });
-  }
+  await page.goto("/account/terms");
+  await expect(page).not.toHaveURL(/\/account\/terms/u, { timeout: 15_000 });
 
   // Au7 (D-155): the session lapses while a run is typed in. The save goes
   // to log-in carrying the form's noun and the way back, the notice says
@@ -469,13 +460,13 @@ test("request access -> an invite from the Desk -> create an account -> sign out
   await hydrated(page);
   await page.getByLabel("Started").fill("2026-10-30T07:30");
   await page.context().clearCookies();
-  await page.getByRole("button", { name: "Next, pick the outfit" }).click();
+  await page.getByRole("button", { name: "Next, pick your kit" }).click();
   await expect(page).toHaveURL(/\/auth\/login\?.*carried=run/u, {
     timeout: 15_000,
   });
   await hydrated(page);
   const notice = page.locator("[data-part='session-notice']");
-  await expect(notice).toContainText("You were signed out");
+  await expect(notice).toContainText("You were logged out");
   await expect(notice).toContainText(
     "Log in and you're back on your run. What you typed wasn't kept.",
   );

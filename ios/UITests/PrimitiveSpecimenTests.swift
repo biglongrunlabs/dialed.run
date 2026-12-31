@@ -42,8 +42,8 @@ final class PrimitiveSpecimenTests: XCTestCase {
     XCTAssertGreaterThan(button.frame.width, 43.99)
     XCTAssertGreaterThan(button.frame.height, 43.99)
     XCTAssertTrue(page.text("9").exists)
-    button.tap()
-    XCTAssertTrue(page.text("10").waitForExistence(timeout: 2))
+    button.tapAtRest()
+    XCTAssertTrue(page.text("10").waitForExistence(timeout: .change))
   }
 
   @MainActor
@@ -51,12 +51,12 @@ final class PrimitiveSpecimenTests: XCTestCase {
     let page = launchSpecimen("primitives", .light)
     let label = page.button("2 hours ago")
     // Before it is measured, since a tap scrolls to what is off screen.
-    page.app.swipeUp()
+    page.app.move("a swipe up") { page.app.swipeUp() }
     XCTAssertTrue(label.isHittable)
-    let resting = label.frame
-    label.tap()
+    let resting = label.frameAtRest()
+    label.tapAtRest()
     // Past the 300 ms after which it shows.
-    XCTAssertFalse(label.waitForNonExistence(timeout: 1))
+    expectToStay(label, "the label")
     XCTAssertEqual(label.frame, resting)
     keepScreenshot(of: page.app, "slow label")
   }

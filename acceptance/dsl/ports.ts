@@ -329,9 +329,11 @@ export interface CallPort {
   */
   forHour(startsAt: string): Promise<CallView>;
   /**
-  The verdicts still to give before the first Call: none once there is one.
+  The verdicts still to give before the first Call, of how many: none once there is one.
   */
-  verdictsToGo(): Promise<number | undefined>;
+  verdictsToGo(): Promise<
+    { readonly left: number; readonly of: number } | undefined
+  >;
 }
 
 /**

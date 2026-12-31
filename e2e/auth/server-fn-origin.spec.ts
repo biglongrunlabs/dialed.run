@@ -11,6 +11,7 @@ import type {
 import { newUlid } from "../../src/lib/ids";
 import { expect, test } from "../support/a11y";
 import { storageStateFor } from "../support/accounts";
+import { hydrated } from "../support/hydrated";
 import { isServerFnCall } from "../support/server-fn";
 
 /**
@@ -20,7 +21,7 @@ import { isServerFnCall } from "../support/server-fn";
  *
  * A Playwright spec because only the running Worker shows it: the check is
  * TanStack Start's own middleware, listed in `src/start.ts`, which no test
- * can import. `test/architecture/server-fn-request-check.test.ts` pins the
+ * can import. `test/architecture/server-fn-request-check.node.test.ts` pins the
  * wiring; this pins what a request meets.
  *
  * The first half sets `Sec-Fetch-Site` by hand, through Playwright's own
@@ -217,9 +218,7 @@ test("a server function answers only this app's own pages", async ({
   // bell page's loader, run in the browser after a client-side navigation.
   // Before hydration the link is a plain one and the page loads whole.
   await page.goto("/closet");
-  await page
-    .locator('html[data-hydrated="true"]')
-    .waitFor({ state: "attached" });
+  await hydrated(page);
   const sent = page.waitForRequest(
     (request) =>
       request.url().includes("/_serverFn/") && request.method() === "GET",
@@ -304,6 +303,12 @@ test("a server function answers only this app's own pages", async ({
   } finally {
     elsewhere.close();
   }
+
+  // The press is only waited for as far as its first request: end on the
+  // page it opens, not on the one it left.
+  await expect(
+    page.getByRole("heading", { name: "Notifications", level: 1 }),
+  ).toBeVisible();
 });
 
 test("a server-function path with no function id is answered with a 404", async ({

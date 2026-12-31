@@ -50,7 +50,7 @@ import {
  *   its first three rows and the "Show all {N}" pill opens the rest.
  *   A row is the name, which is the link to its
  *   project, the shipped version and the copyright line; "Notice" where
- *   the package ships an Apache NOTICE, and "Licence" where its own
+ *   the package ships an Apache NOTICE, and "License" where its own
  *   licence text says something the group's does not (an undesigned
  *   addition: design deltas).
  * - **The third-party notices** follow the groups: R39's four rows, one
@@ -76,13 +76,7 @@ export function OpenSourcePage({
   bell,
 }: Readonly<{
   groups: readonly LicenceGroup[];
-  /**
-  "Tools we build with": the tools that build the app and do not ship in it.
-  */
   tools: LicenceGroup;
-  /**
-  The third-party notices: vendored material and credits.
-  */
   notices: LegalDoc;
   bellState: BellState | undefined;
   bell: ComponentType<BellState>;
@@ -116,7 +110,7 @@ export function OpenSourcePage({
         contents={contentsOf(licences, shownNotices, notices.title, shownTools)}
       >
         <p className="m-0">
-          {`dialed.run runs on code and type that people chose to give away. Here are all ${counted(pieceCount(groups), "piece", "pieces")}, grouped by licence, with a link to each project.`}
+          {`dialed.run runs on code and type that people chose to give away. Here are all ${counted(pieceCount(groups), "piece", "pieces")}, grouped by license, with a link to each project.`}
         </p>
         <SearchField query={query} onQuery={setQuery} />
         <FormStatus>{searchStatus(query, shown, shownNotices)}</FormStatus>
@@ -144,11 +138,6 @@ export function OpenSourcePage({
 
 const NOTICES_ID = "third-party-notices";
 
-/**
- * The contents, filtered with the page (R55·225): each group the search
- * leaves, with what it leaves counted, then the notices while any is
- * left, then the tools.
- */
 function contentsOf(
   licences: readonly LicenceGroup[],
   notices: readonly Section[],
@@ -163,9 +152,8 @@ function contentsOf(
 }
 
 /**
- * "Find a package", and the pack's ✕ at a 44 target in ink while there is
- * text (R55·226): pressing it empties the field and leaves focus in it.
- * The browser's own clear is hidden for every search field (`styles.css`).
+ * The Clear button is ours: the browser's own is hidden for every search
+ * field (`styles.css`).
  */
 function SearchField({
   query,
@@ -205,10 +193,6 @@ function SearchField({
   );
 }
 
-/**
- * What the search's status region says: nothing until there is a query,
- * then how many packages match, or the line that says nothing does.
- */
 function searchStatus(
   query: string,
   shown: readonly LicenceGroup[],
@@ -227,9 +211,8 @@ function noMatch(query: string): string {
 }
 
 /**
- * One third-party notice: R39's row, its heading bold on a hairline, then
- * its text as written, at TYPE.body: notices are rows of this page, not a
- * legal text (R58·288), so not the article's reading step.
+ * At `text-body`, not the article's reading step: notices are rows of this
+ * page, not a legal text.
  */
 function NoticeRow({ notice }: Readonly<{ notice: Section }>): JSX.Element {
   return (
@@ -284,9 +267,8 @@ function GroupSection({
       id={group.id}
       heading={group.heading}
       aside={
-        // Drawn "57 · NOT SHIPPED", said "57 packages" (owner, 2026-12-03,
-        // #1124): the dot is not read (#1126), and the line under the
-        // heading already says what kind of group it is.
+        // The drawn dot is not read, and the line under the heading
+        // says what kind of group it is.
         <Mono step="sm" className="shrink-0 text-muted">
           <Spoken
             shown={`${count}${COUNT_SUFFIX[group.kind]}`}
@@ -301,17 +283,16 @@ function GroupSection({
         </p>
       )}
       {group.text === undefined ? undefined : (
-        // Described by the group's h2, so three "Read the licence text"s
-        // say which licence each opens, with no new words (#1639 A19).
+        // Described by the group's h2: several groups' controls can read "Read
+        // the license text".
         <TextDisclosure
           label={readLabel(group)}
           describedBy={group.id}
           text={group.text}
         />
       )}
-      {/* R61·331: no "Projects" heading of its own. The group's h2 says
-          it ("Projects under the MIT License"), so each link is named by
-          its package under a heading that says what it is (R59·318). */}
+      {/* No "Projects" heading: the group's h2 already says what the
+          links under it are. */}
       <ul role="list" className="m-0 flex list-none flex-col p-0 text-body">
         {rows.map((piece, index) => (
           <PieceRow
@@ -323,15 +304,14 @@ function GroupSection({
         ))}
       </ul>
       {rows.length < group.pieces.length ? (
-        // A-01c: the board's full-width hairline pill.
         <button
           type="button"
           onClick={() => {
             press();
             onOpen(group.id);
           }}
-          // Three on the page: whose rows it shows is its description, the
-          // group's h2 (#1125).
+          // Several on the page: whose rows it shows is its description, the
+          // group's h2.
           aria-describedby={group.id}
           className={`target ${SECONDARY_PILL}`}
         >
@@ -342,34 +322,26 @@ function GroupSection({
   );
 }
 
-/**
-The line under a heading that is not a licence's.
-*/
 const GROUP_LINES = {
   type: {
     text: "The typefaces you read everything in.",
     className: "text-body",
   },
-  // Round 40 #82: TYPE.small in --quiet.
   tools: {
-    text: "We build and test dialed.run with these. None of them ships in the app, so each is credited by name and licence.",
+    text: "We build and test dialed.run with these. None of them ships in the app, so each is credited by name and license.",
     className: "text-small text-quiet",
   },
 } as const;
 
 /**
- * What a group's count says after the number (round 40 #82: "44 · NOT
- * SHIPPED"); uppercase lives in the type, so it is written in normal case.
- */
+In normal case: Mono's `sm` step uppercases it.
+*/
 const COUNT_SUFFIX = {
   type: " · Type",
   licence: "",
   tools: " · Not shipped",
 } as const;
 
-/**
-A group's entry in the contents column, with its count.
-*/
 function contentsEntry(group: LicenceGroup) {
   return { id: group.id, title: group.name, count: group.pieces.length };
 }
@@ -406,7 +378,6 @@ function PieceRow({
         )}
       </span>
       {showsLicence && piece.licence !== undefined ? (
-        // Round 40 #82: a tool's licence id sits in the copyright line's slot.
         <Mono step="xs" className="text-muted">
           {piece.licence}
         </Mono>
@@ -418,18 +389,15 @@ function PieceRow({
         <TextDisclosure label="Notice" of={piece.name} text={piece.notice} />
       )}
       {piece.text === undefined ? undefined : (
-        <TextDisclosure label="Licence" of={piece.name} text={piece.text} />
+        <TextDisclosure label="License" of={piece.name} text={piece.text} />
       )}
     </li>
   );
 }
 
 /**
- * R59·318: the package name is the link to its project, 600 and
- * underlined, named by the package alone under its group's "Projects
- * under the …" heading. A-02: a line target, so a row with a link is as tall as one
- * without; the row's 12 padding holds its hit area. No project on
- * record, no link.
+ * A line target, so a row with a link is as tall as one without; the row's
+ * own padding holds its hit area. No project on record, no link.
  */
 function PieceName({ piece }: Readonly<{ piece: OpenSourcePiece }>) {
   return piece.project === undefined ? (
@@ -445,11 +413,8 @@ function PieceName({ piece }: Readonly<{ piece: OpenSourcePiece }>) {
 }
 
 /**
- * A licence or notice, closed until asked for. Native `<details>`, so it
- * opens without script and nothing animates. R55·226: no browser marker;
- * the text link carries the pack's chevron, turned down while open. The
- * text is reflowed into paragraphs the page wraps (A-12), not printed
- * with its file's line breaks.
+ * Native `<details>`, so it opens without script. The text is reflowed into
+ * paragraphs the page wraps, not printed with its file's line breaks.
  */
 function TextDisclosure({
   label,
@@ -464,7 +429,7 @@ function TextDisclosure({
   describedBy?: string | undefined;
   /**
    * The package a row's Notice or Licence belongs to, said after the word
-   * so a list of summaries is not a hundred "Licence"s. The drawn word
+   * so a list of summaries is not a hundred "License"s. The drawn word
    * starts the name (WCAG 2.5.3); the Project link is named the same way.
    */
   of?: string | undefined;

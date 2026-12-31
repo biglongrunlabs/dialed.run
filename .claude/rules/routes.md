@@ -21,7 +21,7 @@ components. Nothing imports from `routes/`, and route files never import each
 other.
 
 A route cannot be imported by any test, so
-`test/architecture/server-functions-are-glue.test.ts` requires it to be glue:
+`test/architecture/server-functions-are-glue.node.test.ts` requires it to be glue:
 it may import, wire and delegate, and may not branch, loop, throw, declare a
 schema, `.map(`, or choose markup with a ternary or an `&&`. Input schemas go
 in `inputs.ts` next door, decisions in a plain sibling, and anything a route
@@ -82,7 +82,7 @@ constructor `/*#__PURE__*/`.
 **Until design 255, nothing but the production build saw this** — not tsc, eslint,
 dependency-cruiser or the suite. A binding import breaks `npm run build`
 (`cloudflare:workers` is externalised); anything else is silent, which is why
-`postbuild` runs `check:bundle` and `test/architecture/client-bundle.test.ts`
+`postbuild` runs `check:bundle` and `test/architecture/client-bundle.node.test.ts`
 pins the fixes. A decision a route needs goes in a sibling that imports
 nothing server-side (`feed/route-decisions.ts`, `runs/not-found.ts`),
 re-exported by the module's `client.ts`, and the queries stay behind
@@ -95,6 +95,6 @@ import is used.
 `npm run generate-routes` (`tsr generate`) omits the trailing
 `declare module '@tanstack/react-start'` block that the vite plugin writes
 during `npm run build`. Run `npm run build` after regenerating;
-`test/architecture/route-tree-registration.test.ts` fails if the block is
+`test/architecture/route-tree-registration.node.test.ts` fails if the block is
 missing. The file's generator `as any` casts are granted whole in
 `guardrails.config.json` — nothing to do.

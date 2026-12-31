@@ -21,20 +21,24 @@
  * its runner signing in again sees the drawn notice over the form, not a
  * failure band.
  */
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 
 import { user } from "../../src/db/schema-auth";
 import { newUlid } from "../../src/lib/ids";
 import { outfitEntries, runs, userProfiles } from "../../src/db/schema-core";
 import { accountEmail, storageStateFor } from "../support/accounts";
+import { clearRunner } from "../support/clear-runner";
 import { expect, hydrated, scene, test } from "../support/demo";
 import { withLocalDb } from "../support/local-db";
+import { userIdOf } from "../conformance/logging-fixtures";
+import { removeRunnerRows } from "./moderation-support";
 import { nowSeconds } from "../../src/lib/now";
 
 test.use({ storageState: storageStateFor("safety") });
 
 test("report a runner, block them, and take the block back", async ({
   page,
+  afterwards,
 }, testInfo) => {
   // Paced for recording, the journey and its closing sign-in run past the
   // default 30s.
@@ -47,6 +51,22 @@ test("report a runner, block them, and take the block back", async ({
   const reportedRunId = newUlid();
   const reportedEntryId = newUlid();
   const startedAt = nowSeconds() - 3 * 3600;
+  const reporterId = await userIdOf("safety");
+  afterwards(async () => {
+    // What was reported waits on Review for a person (design 238), so it
+    // goes with the stranger who posted it.
+    await clearRunner(strangerId);
+    await removeRunnerRows([strangerId]);
+    await clearRunner(reporterId);
+    // Reopened: the walk closes this account (SAF-4), which hides its kits
+    // and its pieces from the Desk of every spec after it.
+    await withLocalDb(({ core }) =>
+      core
+        .update(userProfiles)
+        .set({ bannedAt: sql`NULL`, banReason: sql`NULL` })
+        .where(eq(userProfiles.userId, reporterId)),
+    );
+  });
 
   // One stranger with one public entry. Scoped to ids generated here —
   // never a bare delete of these tables.
@@ -112,8 +132,8 @@ test("report a runner, block them, and take the block back", async ({
   // optional note, and no block offer — and ✕ throws the draft away.
   await page.goto(`/feed/entry/${entryId}`);
   await hydrated(page);
-  await scene(page, "W1 from an entry · a foot link, and no block offer");
-  await page.getByRole("button", { name: "Report this entry" }).click();
+  await scene(page, "W1 from a kit · a foot link, and no block offer");
+  await page.getByRole("button", { name: "Report this kit" }).click();
   await page.getByRole("radio", { name: "It's an ad, or it's spam" }).click();
   await expect(
     page
@@ -123,7 +143,7 @@ test("report a runner, block them, and take the block back", async ({
   await scene(page, "✕ closes and discards, with no confirm");
   await page.getByRole("button", { name: "Close" }).click();
   await expect(page.locator("dialog[open]")).toHaveCount(0);
-  await page.getByRole("button", { name: "Report this entry" }).click();
+  await page.getByRole("button", { name: "Report this kit" }).click();
   await expect(
     page.getByRole("radio", { name: "It's an ad, or it's spam" }),
   ).not.toBeChecked();
@@ -144,7 +164,7 @@ test("report a runner, block them, and take the block back", async ({
   await page.reload();
   await hydrated(page);
   await expect(
-    page.getByRole("button", { name: "Report this entry" }),
+    page.getByRole("button", { name: "Report this kit" }),
   ).toBeVisible();
   await expect(sheet).toHaveCount(0);
   await page.goBack();
@@ -155,7 +175,7 @@ test("report a runner, block them, and take the block back", async ({
   await page.goto(`${entryPath}?report=true`);
   await expect(page).toHaveURL(/\/auth\/login\?redirect=/);
   await hydrated(page);
-  await scene(page, "Signed out, its address asks for a log-in first");
+  await scene(page, "Logged out, its address asks for a log-in first");
   await page.getByLabel("Email").fill(accountEmail("safety"));
   await page.getByLabel("Password").fill("a-long-enough-password");
   await page.getByRole("button", { name: "Log in" }).click();
@@ -166,8 +186,8 @@ test("report a runner, block them, and take the block back", async ({
   // SAF-13: the report is the hide, for the reporter, straight away.
   await page.goto(`/feed/entry/${reportedEntryId}`);
   await hydrated(page);
-  await scene(page, "Report an entry, and it leaves your feed at once");
-  await page.getByRole("button", { name: "Report this entry" }).click();
+  await scene(page, "Report a kit, and it leaves your feed at once");
+  await page.getByRole("button", { name: "Report this kit" }).click();
   await page.getByRole("radio", { name: "It's an ad, or it's spam" }).click();
   await page.getByRole("button", { name: "Send report" }).click();
   await expect(page.locator("dialog[open]")).toHaveCount(0);
@@ -239,7 +259,7 @@ test("report a runner, block them, and take the block back", async ({
 
   // SAF-12: a block hides, both ways — their entry is gone from here.
   await page.goto(`/feed/entry/${entryId}`);
-  await scene(page, "Blocked, their entries are gone from everywhere you look");
+  await scene(page, "Blocked, their kits are gone from everywhere you look");
   await expect(page).not.toHaveURL(new RegExp(entryId));
   await page.goto("/safety/blocked");
   await hydrated(page);
@@ -249,26 +269,22 @@ test("report a runner, block them, and take the block back", async ({
   await expect(page.getByText(strangerName)).toBeHidden();
   await expect(page.getByText("You haven't blocked anyone.")).toBeVisible();
 
-  await scene(page, "Unblocked, their entry is back");
+  await scene(page, "Unblocked, their kit is back");
   await page.goto(`/feed/entry/${entryId}`);
   await hydrated(page);
   await expect(page).toHaveURL(new RegExp(`/feed/entry/${entryId}$`));
   await expect(
-    page.getByRole("button", { name: "Report this entry" }),
+    page.getByRole("button", { name: "Report this kit" }),
   ).toBeVisible();
 
   // SAF-4: close this runner's account the way the Desk's Close account
   // leaves it (the moderation demo drives that screen), then sign in again.
   const email = accountEmail("safety");
   await withLocalDb(async ({ core }) => {
-    const [me] = await core
-      .select({ id: user.id })
-      .from(user)
-      .where(eq(user.email, email));
     await core
       .update(userProfiles)
       .set({ bannedAt: nowSeconds(), banReason: "Spam accounts" })
-      .where(eq(userProfiles.userId, me?.id ?? ""));
+      .where(eq(userProfiles.userId, reporterId));
   });
   await page.context().clearCookies();
   await page.goto("/auth/login");
@@ -277,7 +293,7 @@ test("report a runner, block them, and take the block back", async ({
   await page.getByLabel("Password").fill("a-long-enough-password");
   await page.getByRole("button", { name: "Log in" }).click();
 
-  await scene(page, "Closed: signing in again says why, never an error");
+  await scene(page, "Closed: logging in again says why, never an error");
   const notice = page.locator("[data-part='account-closed']");
   await expect(notice).toContainText("Account closed");
   await expect(notice).toContainText(

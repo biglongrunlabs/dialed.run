@@ -75,7 +75,7 @@ verdict's does not: only the default does (D-151).
 - `openapi/v1.json` and the Swift client, regenerated
 - Protected files: `test/architecture/api-parity-lists.ts` and
   `api-parity.test.ts` (one row fewer pending),
-  `run-conditions-writers.test.ts` (one more writer of an entry's audience), and
+  `run-conditions-writers.node.test.ts` (one more writer of an entry's audience), and
   `system-account.test.ts` (one more reader of a runner's own rows)
 
 ## Test plan

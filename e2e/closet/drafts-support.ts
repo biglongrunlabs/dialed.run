@@ -1,4 +1,4 @@
-import { eq, inArray } from "drizzle-orm";
+import { inArray } from "drizzle-orm";
 
 import {
   closetDrafts,
@@ -9,6 +9,7 @@ import { newUlid } from "../../src/lib/ids";
 import { nowSeconds } from "../../src/lib/now";
 import { closetUserId } from "../conformance/closet-seed";
 import { withLocalDb } from "../support/local-db";
+import { deleteOwnRows } from "../support/own-rows";
 
 /**
  * Two shop pages the catalogue has already read, so a paste of either is
@@ -27,7 +28,7 @@ export async function seedReadLinks(): Promise<ReadLinks> {
     halfZip: `https://harrier.example/${run}/merino-half-zip`,
     shorts: `https://bandit.example/${run}/5in-split`,
     // No read, and a host that never answers: it stays READING until its
-    // read fails or its deadline passes, and then NEEDS YOU.
+    // read fails, and then NEEDS YOU.
     unread: `https://mystery.invalid/${run}/p/8841`,
   };
   const now = nowSeconds();
@@ -66,7 +67,7 @@ export async function clearDrafted(links: ReadLinks): Promise<void> {
   const userId = await closetUserId();
   const urls = Object.values(links);
   await withLocalDb(async ({ core }) => {
-    await core.delete(closetDrafts).where(eq(closetDrafts.userId, userId));
+    await deleteOwnRows(core, userId, [closetDrafts]);
     await core
       .delete(wardrobeItems)
       .where(inArray(wardrobeItems.productUrl, urls));

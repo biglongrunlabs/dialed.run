@@ -2,10 +2,9 @@
  * The share card's colours, as literal hex because satori paints an image
  * and cannot read a CSS custom property.
  *
- * **A copy, pinned.** Each value is a role from `src/ui/tokens.css` — the
- * palette constants and T1's dark column, which is what an ink card is —
- * and `test/ops/og.test.ts` reads that file and fails if any value here
- * drifts from it. Round 26 #22 draws the card on ink with these roles.
+ * **A copy, pinned.** Each value is a role from `src/ui/tokens.css` (the
+ * palette constants and the dark column, which is what an ink card is), and
+ * `test/ops/og-palette.node.test.ts` fails if one drifts from it.
  */
 export const OG_PALETTE = {
   /**
@@ -21,7 +20,7 @@ export const OG_PALETTE = {
   */
   pink: "#ff2d8a",
   /**
-  `--split-teal`: a dialed verdict, and the precipitation word.
+  `--split-teal`: a dialed verdict, and the sky's word.
   */
   teal: "#00e0c6",
   /**
@@ -29,7 +28,7 @@ export const OG_PALETTE = {
   */
   quiet: "#b9b8ae",
   /**
-  Dark `--muted`: the wordmark's `.run` and the date.
+  Dark `--muted`: the wordmark's `.run` and the card's small print.
   */
   muted: "#8b8b93",
   /**

@@ -1,7 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 
+import { requireSession } from "../../modules/auth/functions";
 import { viewerUnitsQuery } from "../../modules/feed/functions";
 import { BelledLayout } from "../../modules/notifications/components/BelledLayout";
+import { withBell } from "../../modules/notifications/client";
 import { bellStateFn } from "../../modules/notifications/functions";
 import { ManualRunForm } from "../../modules/runs/components/ManualRunForm";
 import { submitManualRun } from "../../modules/runs/functions";
@@ -12,18 +14,13 @@ import { Page } from "../../ui";
 export const Route = createFileRoute("/runs/manual")({
   staticData: { title: "Log a run" },
   validateSearch: newRunSearch,
-  loader: async () => {
-    const [bell, units] = await Promise.all([
-      bellStateFn(),
-      viewerUnitsQuery(),
-    ]);
-    return { bell, units };
-  },
+  beforeLoad: ({ location }) => requireSession(location),
+  loader: async () => withBell(viewerUnitsQuery(), bellStateFn()),
   component: ManualRunPage,
 });
 
 function ManualRunPage() {
-  const { bell, units } = Route.useLoaderData();
+  const { data: units, bell } = Route.useLoaderData();
   const { date } = Route.useSearch();
 
   return (

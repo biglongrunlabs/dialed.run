@@ -20,6 +20,8 @@ import { nowSeconds } from "../../src/lib/now";
 import { seedEntry, seedFollow, seedRunner } from "../conformance/feed-support";
 import type { Seeded } from "../conformance/feed-support";
 import { withLocalDb } from "../support/local-db";
+import { noonZoneAt } from "../support/noon-zone";
+import { insertObservation } from "../../test/weather-rows";
 
 /**
  * The runner the feed journey finds, follows and reads: one public entry
@@ -58,8 +60,8 @@ export async function seedFollowedRunner(): Promise<FollowedRunner> {
     privateEntryId: newUlid(),
     observationIds: [newUlid(), newUlid(), newUlid()],
   };
-  // Three hours back, so a two-hour run is entirely in the past.
-  const startedAt = nowSeconds() - 3 * 3600;
+  // Five hours back, so a two-hour run's last hour has settled too.
+  const startedAt = nowSeconds() - 5 * 3600;
   const { lat: latR, lng: lngR } = RUNNER_PLACE;
   const hourBucket = Math.floor(startedAt / 3600);
 
@@ -185,17 +187,15 @@ export async function seedFollowedRunner(): Promise<FollowedRunner> {
         condition: "clear",
       },
     ];
-    await weather.insert(weatherObservations).values(
-      readings.map((reading, hour) => ({
+    for (const [hour, reading] of readings.entries()) {
+      await insertObservation(weather, {
         ...reading,
         id: runner.observationIds[hour] ?? newUlid(),
         latR,
         lngR,
         hourBucket: hourBucket + hour,
-        source: "visualcrossing" as const,
-        fetchedAt: startedAt,
-      })),
-    );
+      });
+    }
   });
   return runner;
 }
@@ -231,14 +231,15 @@ export async function removeFollowedRunner(
 
 /**
  * Someone the feed runner follows, with one shared entry: what makes the
- * feed open on Following with a post in it.
+ * feed open on Following with a post in it. It is noon where they run, so
+ * the post says "3h ago" whatever the clock (#2549).
  */
 export async function seedFollowedPost(
   rows: Seeded,
   viewerId: string,
 ): Promise<{ username: string; entryId: string }> {
   const username = `trail_${String(Date.now()).slice(-8)}`;
-  const runnerId = await seedRunner(rows, username);
+  const runnerId = await seedRunner(rows, username, noonZoneAt(nowSeconds()));
   const { entryId } = await seedEntry(rows, {
     userId: runnerId,
     place: RUNNER_PLACE,

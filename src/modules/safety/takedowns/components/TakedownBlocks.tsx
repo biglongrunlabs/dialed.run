@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { JSX } from "react";
 
-import { monthDayLabel } from "../../../../lib/dates";
+import { monthDayLabel, utc } from "../../../../lib/dates";
 import {
   Bracketed,
   Dotted,
@@ -30,10 +30,8 @@ type Unblock = (input: {
 const KIND_WORD = { email: "address", ip: "network" } as const;
 
 /**
- * Review's Blocked section (design 137): each block Block and decline all
- * made on `/takedown`, newest first, and its Unblock. Undesigned: the
- * Desk's record rows and the removal requests' question in place. Not
- * drawn while nothing is blocked.
+ * Review's Blocked section (design 137): each block that Block and decline
+ * all made, newest first, and its Unblock.
  */
 export function TakedownBlocks({
   blocks,
@@ -48,8 +46,6 @@ export function TakedownBlocks({
    */
   onStale?: (() => void) | undefined;
 }>): JSX.Element {
-  // A refused press reads the page again, so the row shows the block
-  // that stands now.
   const press: Unblock = (input) => whileFresh(() => unblock(input), onStale);
   return (
     <ListSection title="Blocked" items={blocks} hasCards>
@@ -64,11 +60,18 @@ export function TakedownBlocks({
  * Its facts, drawn with a dot between them and said with a comma (#1639).
  */
 function blockNamed(block: TakedownBlockListed): string[] {
-  const when = `blocked ${monthDayLabel(block.createdAt)}`;
+  const when = `blocked ${monthDayLabel(block.createdAt, utc())}`;
   if (block.kind === "email") return [block.key, when];
   return block.address === undefined
     ? [when]
     : [`from a request by ${block.address}`, when];
+}
+
+/**
+The id of a block's line, which its Unblock is described by (#1585).
+*/
+function blockLineId(block: TakedownBlockListed): string {
+  return `takedown-block-${block.key}`;
 }
 
 function BlockRow({
@@ -86,7 +89,7 @@ function BlockRow({
     <li data-part="takedown-block" className={RECORD_PANEL}>
       <span className="text-micro text-ink wrap-anywhere">
         <Bracketed step="xs">{KIND_WORD[block.kind]}</Bracketed>
-        <Mono step="xs">
+        <Mono step="xs" id={blockLineId(block)}>
           <Dotted parts={blockNamed(block)} />
         </Mono>
       </span>
@@ -116,6 +119,7 @@ function BlockRow({
           <button
             ref={askedFrom.ref}
             type="button"
+            aria-describedby={blockLineId(block)}
             className={`target ${QUIET_PILL}`}
             onClick={() => {
               setIsAsking(true);
@@ -129,9 +133,6 @@ function BlockRow({
   );
 }
 
-/**
-What Unblock's answer says, in the row's place.
-*/
 function unblockedSaid(result: { outcome: UnblockResult }): string {
   return result.outcome === "unblocked"
     ? "Unblocked."
@@ -168,6 +169,7 @@ function UnblockQuestion({
       answer={{
         label: "Unblock",
         pendingLabel: "Unblocking",
+        describedBy: blockLineId(block),
         onCancel,
         cancelHasFocus: true,
       }}

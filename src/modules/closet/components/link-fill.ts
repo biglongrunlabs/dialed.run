@@ -6,6 +6,7 @@ import { READ_DEADLINE_S } from "../../../lib/contracts";
 import { garmentTypesFor } from "../../../lib/contracts/garment-fields";
 import type { LinkFill, ReadState } from "../../enrichment/link-reads";
 import type { GarmentFormValues } from "../form-schema";
+import { DENIED_LINK } from "../link-copy";
 
 /**
  * A pasted link's read, as F takes it (Design 390.2): what it filled when
@@ -26,11 +27,28 @@ export interface GarmentLink {
    * ("8:00 PM tomorrow"). F's band says it in place of the miss's.
    */
   readsBackAt?: string | undefined;
+  /**
+   * The link is not allowed here (round 43 #93). F opens with the save's
+   * own refusal on the link's field and without the miss band, whose
+   * sentence says the link stays on the piece (#2292).
+   */
+  isDenied?: boolean | undefined;
   poll?:
     | ((input: {
         data: { readId: string };
       }) => Promise<{ state: ReadState; values: LinkFill }>)
     | undefined;
+}
+
+/**
+ * The errors F opens with from its link: a link that is not allowed is
+ * told on its field in the save's words, as Edit tells a stored one
+ * (`storedLinkErrors`), and not left for the save to refuse (#2292).
+ */
+export function linkErrors(
+  link: GarmentLink | undefined,
+): { productUrl: string } | undefined {
+  return link?.isDenied === true ? { productUrl: DENIED_LINK } : undefined;
 }
 
 type FillKey = keyof LinkFill;
@@ -113,7 +131,6 @@ function withFill(held: HeldValues, fill: LinkFill): HeldValues {
   const { category, type } = fill;
   let next =
     category === undefined ? held : withField(held, "category", category);
-  // A type goes in only where it is one of the category's as it now stands.
   const fitting = garmentTypesFor(next.values.category).find(
     (option) => option === type,
   );
@@ -154,10 +171,8 @@ function withEdit<K extends ValueKey>(
 /**
 How often F asks after a read that is still running.
 */
-// Two seconds, as A1 asks after an upload: a read lands in a few seconds
-// to a minute (the fetch ladder, then the model), so a field fills within
-// two seconds of its answer, and the two-minute deadline is sixty asks at
-// most, each one indexed row.
+// A read lands in a few seconds to a minute, so a field fills soon after its
+// answer, and `READ_DEADLINE_S` caps the asks at sixty.
 const POLL_EVERY_MS = 2000;
 
 /**
@@ -165,10 +180,9 @@ const POLL_EVERY_MS = 2000;
  * `READ_DEADLINE_S` from when F opened, which is then a miss. Each answer
  * fills what still waits for it; the state is returned.
  *
- * TanStack Query on a client of its own (the polling case CLAUDE.md
- * allows), handed to `useQuery` rather than through a provider, since
- * nothing else on F shares it. `gcTime: Infinity` leaves no collection
- * timer behind on unmount (`UploadForm`'s reason).
+ * A query client of its own, handed to `useQuery` rather than through a
+ * provider, since nothing else on F shares it. `gcTime: Infinity` leaves no
+ * collection timer behind on unmount (`ScopedQueries` says why).
  */
 function useLinkRead(
   link: GarmentLink | undefined,
@@ -198,7 +212,6 @@ function useLinkRead(
     {
       queryKey: [readId],
       queryFn: isAsking ? () => poll({ data: { readId } }) : skipToken,
-      // `skipToken` alone does not stop the interval: `enabled` does.
       enabled: isAsking,
       refetchInterval: POLL_EVERY_MS,
       // A poll that fails is one ask: the next is two seconds away.
@@ -256,6 +269,7 @@ export function useGarmentValues(
   const isRelinkedNow = isRelinked(held);
   const state = useLinkRead(link, setHeld, isRelinkedNow);
   const isReading = state === "pending" && !isRelinkedNow;
+  const isDenied = link?.isDenied === true;
   return {
     values: held.values,
     /**
@@ -280,7 +294,8 @@ export function useGarmentValues(
       isMissed:
         (state === "missed" || state === "unread") &&
         !held.hasFilled &&
-        !isRelinkedNow,
+        !isRelinkedNow &&
+        !isDenied,
       /**
       When the runner's reads come back, if they are out of them.
       */

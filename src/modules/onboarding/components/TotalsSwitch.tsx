@@ -2,43 +2,38 @@ import { Link } from "@tanstack/react-router";
 import { useId } from "react";
 import type { JSX } from "react";
 
+import { guidesRebuiltWithin } from "../../../lib/contracts/profile";
 import type { CountInTotalsPress, CountInTotalsState } from "../inputs";
 import { SavedSwitchRow } from "./saved-switch";
 
 /**
- * Settings › Privacy's "Count my runs in anonymous totals" (D-108 D;
- * round 32, frames 1a and 1b, as round 38 #64 confirms and rewords them).
+ * Settings › Privacy's "Count my runs in anonymous totals" (D-108 D).
  *
  * - Totals count a broad climate zone derived from where a run was
  *   (D-120), so neither line says "where you ran".
- * - **The switch is U2's conditions pool too** (owner, 2026-10-12: fold U2
- *   into `count_in_totals`; round 38 retires U2's card). Off also leaves a
- *   runner's shared runs out of the in-app Same conditions block
- *   (`feed/consensus/consensus.ts`), at once, while the block still works for them —
- *   so both lines say so. One switch, one writer (`setCountInTotals`).
+ * - Off also leaves a runner's shared runs out of the in-app Same
+ *   conditions block (`feed/consensus/consensus.ts`), at once, while the
+ *   block still works for them, so both lines say so.
  */
 export const TOTALS_LABEL = "Count my runs in anonymous totals";
 export const TOTALS_ON =
-  "Shared and private runs add their temperature, kit and verdict to the guides and reports. Shared runs also count in Same conditions, which other runners see. Never your name, notes, photos, when you ran, or anywhere more precise than a broad climate zone.";
-export const TOTALS_OFF =
-  "Off. Your runs leave the guides at the next rebuild, within a month. They leave Same conditions now, and it still works for you. Reports already published stay as they are.";
+  "Shared and private runs add their weather, month, kit and verdict to the guides and reports. Shared runs also count in Same conditions, which other runners see. Never your name, notes, photos, the day or time you ran, or anywhere more precise than a broad climate zone.";
+export const TOTALS_OFF = `Off. Your runs leave the guides at the next rebuild, ${guidesRebuiltWithin()}. They leave Same conditions now, and it still works for you. Reports already published stay as they are.`;
 
 /**
- * An unconfirmed runner's lines (round 38 #61d). D-108 C counts confirmed
- * accounts only, so the confirmed ON line's claim would be untrue: the
- * same sentence, led by the condition, and an OFF with nothing leaving,
- * so no "next rebuild" or "now". They may still turn totals off, with no
- * confirm sheet (owner, 2026-10-11).
+ * An unconfirmed runner's lines. Totals count confirmed accounts only
+ * (D-108 C), so ON leads with that condition and OFF has nothing leaving.
+ * They may still turn totals off, with no confirm sheet.
  */
 export const TOTALS_ON_UNCONFIRMED =
-  "Once you confirm your email, your runs add their temperature, kit and verdict to the guides and reports, and shared runs count in Same conditions. Never your name, notes, photos, when you ran, or anywhere more precise than a broad climate zone.";
+  "Once you confirm your email, your runs add their weather, month, kit and verdict to the guides and reports, and shared runs count in Same conditions. Never your name, notes, photos, the day or time you ran, or anywhere more precise than a broad climate zone.";
 export const TOTALS_OFF_UNCONFIRMED =
   "Off. Your runs won't count, even after you confirm your email.";
 
 type TotalsSwitchProps = Readonly<{
   initial: boolean;
   /**
-  The switch's revision as loaded (design 321, #1403).
+  The switch's revision as loaded.
   */
   initialRevision: number;
   /**
@@ -58,25 +53,11 @@ type TotalsSwitchProps = Readonly<{
 }>;
 
 /**
- * The switch itself: the same `ToggleField` the sharing default uses
- * (round 32: "the switch uses the same component as Share new runs"),
- * saved on toggle with no confirm ("off is a normal choice, not a loss").
+ * The switch, its sub-line and the guides link. The sub-line follows the
+ * saved state, so it never says something the server has not agreed to.
  *
- * The switch moves as it is pressed, and a failed save flips it back
- * under a `Not changed` band with Try again (Design 382). The sub-line
- * follows the saved state, so it never says something the server has not
- * agreed to.
- *
- * `onSaved` tells a caller that shows the setting elsewhere — A3's
- * private line — what it now is.
- *
- * A switch at its row's right (D-185, R54·166.3), SAVED beside it and
- * "Saved." said once the save lands (Design 382): into Privacy's one
- * status region through `onAnnounce`, or its own region in A3's sheet,
- * where nothing else speaks.
- *
- * "How the guides are made" opens `/how-it-works#totals` (#523; the
- * design-deltas open queue's item 61).
+ * `onSaved` tells a caller that shows the setting elsewhere, A3's private
+ * line, what it now is.
  */
 export function TotalsSwitch(props: TotalsSwitchProps): JSX.Element {
   const hintId = useId();
@@ -112,9 +93,6 @@ export function TotalsSwitch(props: TotalsSwitchProps): JSX.Element {
   );
 }
 
-/**
-The sub-line for the saved state, in the confirmed or unconfirmed words.
-*/
 function totalsLine(isOn: boolean, isVerified: boolean): string {
   if (isVerified) return isOn ? TOTALS_ON : TOTALS_OFF;
   return isOn ? TOTALS_ON_UNCONFIRMED : TOTALS_OFF_UNCONFIRMED;

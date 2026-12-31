@@ -57,6 +57,36 @@
     // The paydown ran 31 groups -> 0 (4.62% -> 0.00%): 12 real extractions
     // and 19 suppressions.
     "mode": "semantic",
+    // The two settings below, owner-approved 2026-12-28 (#2431). Semantic
+    // mode ignores every name, so any two queries read alike.
+    //
+    // `consistentIdentifiers`: names may differ between two copies, but each
+    // name must stand for the same other name throughout. A renamed copy
+    // still matches; two unrelated queries mostly do not.
+    //
+    // `near`: also compares whole functions that differ by a few edits,
+    // which wins back most of what the first setting loses.
+    //
+    // Measured on c7582ba01 with every note taken out. "History" is 52 real
+    // copies a later commit had unified; "planted" is 42 real functions,
+    // copied and then edited:
+    //
+    //                              | semantic alone | first | both
+    //   history, found of 52       |             23 |    19 |   21
+    //   planted, names changed     |             42 |    42 |   42
+    //   planted, names + 2 edits   |             31 |    28 |   31
+    //   planted, names + 4 edits   |             25 |    18 |   20
+    //   groups on that commit      |             81 |    35 |   50
+    //   ... of them only alike     |             68 |    23 |   32
+    //
+    // So this is a net, not a proof that nothing is copied: it misses more
+    // than half of the 52, and heavily edited copies most of all.
+    //
+    // A note hides every group with a copy that contains the line after it,
+    // so one in the middle of a function also hides a `near` match of the
+    // whole function.
+    "normalization": { "consistentIdentifiers": true },
+    "near": true,
     // The floor for what counts as a clone. Lower finds more and rhymes more;
     // 50 is fallow's default and a reasonable place to start tuning.
     "minTokens": 50,
@@ -172,6 +202,11 @@
       // `test/architecture/operation-rows.node.test.ts` refuses anything in
       // the file but imports and rows. Owner-approved 2026-12-21.
       "src/modules/api/operation-rows.ts", // operation table: rows only, no behaviour
+      // Where the iPhone app gets each of the Call's words: one row per word,
+      // so every row has the shape of every other and of any flat list. Split
+      // from `golden-vectors.ts` so the ignore covers the rows and not the
+      // code that reads them. Owner-approved 2026-12-29.
+      "scripts/ios/call-word-sources.ts", // word table: rows and their types only, no behaviour
       // The acceptance suite's behaviour catalog (#1039): one id and one
       // line of text per behaviour, so it has the shape of any list of
       // strings. Split from `behaviours.ts` so the ignore covers the list

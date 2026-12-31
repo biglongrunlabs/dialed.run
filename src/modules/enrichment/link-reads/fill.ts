@@ -82,9 +82,6 @@ function validFill(candidate: Record<string, unknown>): LinkFill {
   return linkFillSchema.parse(fill);
 }
 
-/**
-What a read's extraction fills.
-*/
 export function fillFromExtracted(extracted: ExtractedProduct): LinkFill {
   // The brand's name for it, not the page's title (design 364 §6).
   const name =
@@ -116,8 +113,9 @@ export interface ProductFacts {
 }
 
 /**
- * What a catalogue hit fills: the product as it stands, a person's edits
- * and corrections included, rather than what a page once said.
+ * What a catalogue hit fills: the product's own values, a person's edits
+ * and corrections included. The caller has already filled its blanks from
+ * the link's read (`withReadBeneath`).
  */
 export function fillFromProduct(product: ProductFacts): LinkFill {
   return validFill({
@@ -128,11 +126,15 @@ export function fillFromProduct(product: ProductFacts): LinkFill {
 
 /**
  * A stored extraction, read back: the column is text, so it is `unknown`
- * until the contract says otherwise. Unreadable is nothing to fill.
+ * until the contract says otherwise. Unreadable is nothing to fill. Many
+ * reads hand in one schema for all of them (design 373).
  */
-export function storedExtraction(raw: string | null): ExtractedProduct {
+export function storedExtraction(
+  raw: string | null,
+  extracted = extractedProductSchema(),
+): ExtractedProduct {
   try {
-    const parsed = extractedProductSchema.safeParse(JSON.parse(String(raw)));
+    const parsed = extracted.safeParse(JSON.parse(String(raw)));
     return parsed.success ? parsed.data : {};
   } catch {
     return {};

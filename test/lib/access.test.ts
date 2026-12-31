@@ -5,16 +5,16 @@ import {
   ACCESS_CODES,
   ACCESS_HEADERS,
   BLOCKED_US_REGIONS,
-  INVITE_ALPHABET,
+  inviteAlphabet,
   INVITE_COPY,
-  INVITE_PREFIX,
-  REGION_BLOCKED_CODE,
+  invitePrefix,
+  regionBlockedCode,
   regionBlockedCopy,
   regionCopy,
   signInLimitedCode,
   SIGN_IN_TRIES,
-  SIGN_IN_WINDOW_S,
-  TURNSTILE_REFUSED,
+  signInWindowS,
+  turnstileRefusedLine,
   blockedRegionOf,
   inviteCodeField,
   isBlockedRegion,
@@ -31,18 +31,23 @@ import {
  */
 describe("the invite code", () => {
   it("is DIAL- and two groups of four of an alphabet with no 0/O or 1/I", () => {
-    expect(INVITE_PREFIX).toBe("DIAL-");
-    expect(INVITE_ALPHABET).toHaveLength(32);
+    expect(invitePrefix()).toBe("DIAL-");
+    expect(inviteAlphabet()).toHaveLength(32);
     for (const confusable of ["0", "O", "1", "I"]) {
-      expect(INVITE_ALPHABET).not.toContain(confusable);
+      expect(inviteAlphabet()).not.toContain(confusable);
     }
-    expect(new Set(INVITE_ALPHABET).size).toBe(32);
+    expect(new Set(inviteAlphabet()).size).toBe(32);
   });
 
   it("ignores case and spaces, and puts back a DIAL- left off", () => {
     expect(normalizeInviteCode(" dial-7k3p-2qxm ")).toBe("DIAL-7K3P-2QXM");
     expect(normalizeInviteCode("7k 3p-2q xm")).toBe("DIAL-7K3P-2QXM");
     expect(normalizeInviteCode("DIAL-7K3P-2QXM")).toBe("DIAL-7K3P-2QXM");
+  });
+
+  it("takes DIAL with a space, or nothing, after it (#2290)", () => {
+    expect(normalizeInviteCode("DIAL 7K3P 2QXM")).toBe("DIAL-7K3P-2QXM");
+    expect(normalizeInviteCode("dial7k3p2qxm")).toBe("DIAL-7K3P-2QXM");
   });
 
   it("puts the middle hyphen where it goes, typed or not", () => {
@@ -52,10 +57,10 @@ describe("the invite code", () => {
   });
 
   it("parses to the stored form, refusing the wrong shape as invalid", () => {
-    expect(inviteCodeField.parse("dial-7k3p-2qxm")).toBe("DIAL-7K3P-2QXM");
-    expect(inviteCodeField.parse("7k3p2qxm")).toBe("DIAL-7K3P-2QXM");
+    expect(inviteCodeField().parse("dial-7k3p-2qxm")).toBe("DIAL-7K3P-2QXM");
+    expect(inviteCodeField().parse("7k3p2qxm")).toBe("DIAL-7K3P-2QXM");
     const message = (typed: string) =>
-      inviteCodeField
+      inviteCodeField()
         .safeParse(typed)
         .error?.issues.map((issue) => issue.message);
     expect(message("")).toStrictEqual([INVITE_COPY.missing]);
@@ -90,14 +95,14 @@ describe("the words", () => {
       missing: "Enter the code from your invite.",
       invalid: "That code doesn't work. Check it, or request access.",
     });
-    expect(TURNSTILE_REFUSED).toBe(
+    expect(turnstileRefusedLine()).toBe(
       "We couldn't check this browser. Reload the page and try again.",
     );
   });
 
   it("limit sign-in to the owner's ten tries in fifteen minutes, in the owner's sentence", () => {
     expect(SIGN_IN_TRIES).toBe(10);
-    expect(SIGN_IN_WINDOW_S).toBe(900);
+    expect(signInWindowS()).toBe(900);
     expect(signInLimitedCode()).toBe("SIGN_IN_LIMITED");
     // 2027-01-15 08:15 UTC, on a device whose clock is UTC.
     expect(signInLimitedMessage(1_800_000_900)).toBe(
@@ -110,6 +115,8 @@ describe("the words", () => {
       inviteCode: "x-invite-code",
       turnstileToken: "x-turnstile-token",
     });
+    // Sent to pages loaded before a deploy, which know only these words: a
+    // renamed constant never changes one.
     expect(ACCESS_CODES).toStrictEqual({
       turnstile: "TURNSTILE_REFUSED",
       missing: "INVITE_MISSING",
@@ -173,7 +180,7 @@ describe("isFromBlockedRegion", () => {
         "Thanks. Sign-up isn't open in Mississippi or Tennessee yet, because state laws there require ID age checks for every new account. We'll email you if that changes.",
     });
     expect(regionBlockedCopy()).toBe(regionCopy().signUp);
-    expect(REGION_BLOCKED_CODE).toBe("REGION_BLOCKED");
+    expect(regionBlockedCode()).toBe("REGION_BLOCKED");
   });
 
   it("tells D7 which state, and why there is no invite", () => {

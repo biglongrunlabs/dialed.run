@@ -12,11 +12,7 @@ import type { CorrectionGroup } from "../../src/modules/products/correction-queu
 import { QUIET_CANCEL } from "../../src/ui";
 import { renderWithRouter } from "../modules/run-fixtures";
 import { carriedSince } from "../ui/carry-spy";
-
-vi.mock("../../src/ui/use-form-submit", async (importOriginal) => {
-  const { spyOnCarry } = await import("../ui/carry-spy");
-  return spyOnCarry(await importOriginal());
-});
+import { drawnText, saidText } from "../modules/spoken-text";
 
 const NOTHING = z.null().parse(JSON.parse("null"));
 const PRODUCT = "01HZZZZZZZZZZZZZZZZZZZZZZP";
@@ -105,6 +101,9 @@ describe("the Desk's Corrections (R48·130)", () => {
       screen.getByRole("heading", { level: 1, name: "Corrections" }),
     ).toBeVisible();
     expect(screen.getByText("1 waiting · 1 decided today")).toBeVisible();
+    expect(screen.getByText("1 waiting, 1 decided today")).toHaveClass(
+      "sr-only",
+    );
   });
 
   it("says so when nothing waits", async () => {
@@ -116,7 +115,7 @@ describe("the Desk's Corrections (R48·130)", () => {
   it("draws one row: kicker, product, now and suggested in words, the newest runner", async () => {
     await renderQueue([group()]);
     const row = screen.getByRole("article", {
-      name: "Janji · AFO Middle Layer",
+      name: "Janji, AFO Middle Layer",
     });
     // R58·278: 197's round card, as every Desk row that stands alone.
     expect(row).toHaveClass("rounded-card", "border-hairline", "bg-panel");
@@ -124,9 +123,13 @@ describe("the Desk's Corrections (R48·130)", () => {
       within(row).getByText("Weight · 3 runners · oldest Nov 2"),
     ).toBeVisible();
     expect(
+      within(row).getByText("Weight, 3 runners, oldest Nov 2"),
+    ).toHaveClass("sr-only");
+    expect(within(row).getByText("Janji · AFO Middle Layer")).toBeVisible();
+    expect(
       within(row).getByRole("heading", {
         level: 2,
-        name: "Janji · AFO Middle Layer",
+        name: "Janji, AFO Middle Layer",
       }),
     ).toBeVisible();
     expect(within(row).getByText("Now").closest("div")).toHaveTextContent(
@@ -136,8 +139,12 @@ describe("the Desk's Corrections (R48·130)", () => {
       "SuggestedLight",
     );
     expect(within(row).getAllByRole("listitem")).toHaveLength(1);
-    expect(within(row).getByRole("listitem")).toHaveTextContent(
+    const line = within(row).getByRole("listitem");
+    expect(drawnText(line)).toBe(
       "@hillsplits · Nov 6 · “It's on the maker's page.”",
+    );
+    expect(saidText(line)).toBe(
+      "@hillsplits, Nov 6, “It's on the maker's page.”",
     );
   });
 
@@ -150,7 +157,7 @@ describe("the Desk's Corrections (R48·130)", () => {
     const row = screen.getByRole("article");
     const lines = within(row)
       .getAllByRole("listitem")
-      .map((line) => line.textContent);
+      .map((line) => drawnText(line));
     expect(lines).toStrictEqual([
       "@hillsplits · Nov 6 · “It's on the maker's page.”",
       "@ada · Nov 2",
@@ -223,7 +230,7 @@ describe("the Desk's Corrections (R48·130)", () => {
       within(reason)
         .getAllByRole("option")
         .map((o) => o.textContent),
-    ).toContain("The maker's page says otherwise");
+    ).toContain("The brand's page says otherwise");
     expect(screen.queryByRole("button", { name: "Apply" })).toBeNull();
     await user.click(screen.getByRole("button", { name: "Confirm" }));
     await waitFor(() => {
@@ -238,6 +245,32 @@ describe("the Desk's Corrections (R48·130)", () => {
     });
     expect(apply).not.toHaveBeenCalled();
     expect(await screen.findByText("Declined.")).toBeInTheDocument();
+  });
+
+  it("describes each decision by its product and line, so two rows' are told apart (#1585)", async () => {
+    const user = userEvent.setup();
+    await renderQueue([
+      group(),
+      group({ field: "wind", value: "yes", now: "no" }),
+    ]);
+    const abouts = [
+      "Janji, AFO Middle Layer Weight, 3 runners, oldest Nov 2",
+      "Janji, AFO Middle Layer Wind, 3 runners, oldest Nov 2",
+    ];
+    for (const [index, about] of abouts.entries()) {
+      const row = within(
+        screen.getAllByRole("article")[index] ?? document.body,
+      );
+      expect(
+        row.getByRole("button", { name: "Apply" }),
+      ).toHaveAccessibleDescription(about);
+      const decline = row.getByRole("button", { name: "Decline" });
+      expect(decline).toHaveAccessibleDescription(about);
+      await user.click(decline);
+      expect(
+        row.getByRole("button", { name: "Confirm" }),
+      ).toHaveAccessibleDescription(about);
+    }
   });
 
   it("declines with the reason picked", async () => {
@@ -271,7 +304,7 @@ describe("the Desk's Corrections (R48·130)", () => {
     expect(
       screen
         .getAllByRole("article")
-        .map((row) => within(row).getByText(/oldest/u).textContent),
+        .map((row) => within(row).getByText(/· oldest/u).textContent),
     ).toStrictEqual([
       "Weight · 3 runners · oldest Nov 2",
       "Fabric · 3 runners · oldest Nov 2",
@@ -280,6 +313,7 @@ describe("the Desk's Corrections (R48·130)", () => {
 
   it.each([
     ["name", "Rover", "Rove", "Name"],
+    ["gender", "women", "men", "Gender"],
     ["weight", "light", "mid", "Weight"],
     ["fabric", "merino", "synthetic", "Fabric"],
     ["wind", "yes", "no", "Wind"],
@@ -311,7 +345,7 @@ describe("the Desk's Corrections (R48·130)", () => {
     await user.click(screen.getByRole("button", { name: "2 more runners" }));
     await user.click(screen.getByRole("button", { name: "Re-sort" }));
     const [top, bottom] = screen.getAllByRole("article");
-    expect(top).toHaveAccessibleName("Janji · Rover");
+    expect(top).toHaveAccessibleName("Janji, Rover");
     expect(within(top ?? document.body).getAllByRole("listitem")).toHaveLength(
       1,
     );
@@ -320,7 +354,7 @@ describe("the Desk's Corrections (R48·130)", () => {
         name: "1 more runner",
       }),
     ).toBeVisible();
-    expect(bottom).toHaveAccessibleName("Janji · AFO Middle Layer");
+    expect(bottom).toHaveAccessibleName("Janji, AFO Middle Layer");
     expect(
       within(bottom ?? document.body).getAllByRole("listitem"),
     ).toHaveLength(3);

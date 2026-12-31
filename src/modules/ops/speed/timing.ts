@@ -7,7 +7,7 @@
  * its time to first byte; the invocation's own wall time, which Workers
  * Logs records beside this line, covers the rest of the body.
  */
-import { SERVER_FN_ROUTE } from "../../../lib/query-report";
+import { serverFnRoute } from "../../../lib/query-report";
 
 import { serverFnIdOf } from "../edge";
 import { captureException } from "../sentry";
@@ -22,7 +22,7 @@ import { knownRouteClause, UNMATCHED } from "./vitals-queries";
  */
 export type RequestNamer = (url: URL) => string;
 
-const FAILED_SERVER_FN = `${SERVER_FN_ROUTE}failed`;
+const FAILED_SERVER_FN = `${serverFnRoute()}failed`;
 
 /**
  * The name a timing line records: a server function that did not answer
@@ -32,7 +32,7 @@ const FAILED_SERVER_FN = `${SERVER_FN_ROUTE}failed`;
  */
 export function timedName(name: string, status: number): string {
   const isAnswered = status >= 200 && status < 300;
-  return !isAnswered && name.startsWith(SERVER_FN_ROUTE)
+  return !isAnswered && name.startsWith(serverFnRoute())
     ? FAILED_SERVER_FN
     : name;
 }
@@ -68,16 +68,15 @@ export interface RouteKnown {
 }
 
 /**
-Every route name kept, with no filter: what `knownRoutes` falls back to.
-*/
+ * Every route name kept, with no filter: for a test of the speed checks.
+ */
 export const isAnyRoute: RouteKnown = Object.assign(() => true, {
   sqlFilter: () => [],
 });
 
 /**
- * `RouteKnown` over the router `makeRouter` builds, on the first question.
- * A router that will not build is reported and every name is kept, as
- * before this check (law 5).
+ * `RouteKnown` over `makeRouter`'s router, built once, on the first question. A
+ * failed build is reported and keeps every name (law 5).
  */
 export function knownRoutes(
   makeRouter: () => RouteFinder,
@@ -103,7 +102,7 @@ export function knownRoutes(
     return (
       ids === undefined ||
       name === UNMATCHED ||
-      name.startsWith(SERVER_FN_ROUTE) ||
+      name.startsWith(serverFnRoute()) ||
       Object.hasOwn(ids, name)
     );
   };
@@ -147,7 +146,7 @@ export function requestNamer(
     const id = serverFnIdOf(url);
     return id === undefined
       ? namePage()(url.pathname)
-      : `${SERVER_FN_ROUTE}${id}`;
+      : `${serverFnRoute()}${id}`;
   };
 }
 

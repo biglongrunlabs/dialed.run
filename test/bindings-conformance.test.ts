@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import wranglerJsonc from "../wrangler.jsonc?raw";
 import testWranglerJsonc from "./wrangler.test.jsonc?raw";
 
-import { PUBLIC_PHOTOS_ORIGIN } from "../src/lib/public-photos";
+import { productionPhotosOrigin } from "../src/lib/public-photos";
 import { cronSchedules } from "../src/modules/ops/desk/crons";
 import { API_ORIGIN } from "../src/lib/api-origin";
 import { PUBLIC_ORIGIN } from "../src/lib/public-origin";
@@ -117,6 +117,7 @@ interface BoundConsumer {
   dlq: string | undefined;
   maxRetries: number | undefined;
   maxBatchSize: number | undefined;
+  maxConcurrency: number | undefined;
 }
 
 function queueConsumers(config: unknown): BoundConsumer[] {
@@ -146,6 +147,10 @@ function queueConsumers(config: unknown): BoundConsumer[] {
       maxBatchSize:
         "max_batch_size" in consumer
           ? Number(consumer.max_batch_size)
+          : undefined,
+      maxConcurrency:
+        "max_concurrency" in consumer
+          ? Number(consumer.max_concurrency)
           : undefined,
     };
   });
@@ -284,6 +289,13 @@ describe("wrangler.jsonc matches the code that depends on it", () => {
     }
   });
 
+  it("reads two product pages at once at most, as Firecrawl's plan does (#1431)", () => {
+    const enrichment = queueConsumers(config).find(
+      (consumer) => consumer.queue === "dialed-enrichment",
+    );
+    expect(enrichment?.maxConcurrency).toBe(2);
+  });
+
   it("gives the test pool every queue producer the Worker has", () => {
     // test/wrangler.test.jsonc is what the workers pool binds, so a
     // producer missing there is an `env.X_QUEUE` that is undefined in
@@ -332,7 +344,7 @@ describe("wrangler.jsonc matches the code that depends on it", () => {
       "PUBLIC_PHOTOS_ORIGIN" in vars
         ? vars.PUBLIC_PHOTOS_ORIGIN
         : undefined;
-    expect(photos).toBe(PUBLIC_PHOTOS_ORIGIN);
+    expect(photos).toBe(productionPhotosOrigin());
   });
 
   it("binds the buckets, the public one by name, in the Worker and the test pool alike", () => {
@@ -349,7 +361,7 @@ describe("wrangler.jsonc matches the code that depends on it", () => {
       { binding: "MEDIA_BACKUP", bucket_name: "dialed-media-backup" },
       // The share cards' faces and emoji (design 343, #966): a bucket of
       // their own, never `dialed-media`, which holds runners' photos.
-      // test/architecture/static-bucket.test.ts pins what the Worker does
+      // test/architecture/static-bucket.node.test.ts pins what the Worker does
       // with it.
       { binding: "STATIC", bucket_name: "dialed-static" },
     ]);

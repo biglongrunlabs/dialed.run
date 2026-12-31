@@ -26,6 +26,7 @@ import { beforeNextWrite } from "../before-write-batch";
 import { makeObservation } from "../feed/helpers";
 
 import { nowSeconds } from "../../src/lib/now";
+import { failsTheTest } from "../weather-unread";
 const START = 1_755_000_000;
 
 describe("initialWeatherStatus (D-24)", () => {
@@ -144,7 +145,7 @@ describe("createManualRun + findDuplicateRun (102 §1, resilience)", () => {
       indoor: true,
       title: "Second",
     });
-    const rows = await listRunSummaries(db, userId);
+    const rows = await listRunSummaries(db, userId, failsTheTest);
     expect(rows.map((r) => r.startedAt)).toEqual([
       START + 41_000,
       START + 40_000,
@@ -338,9 +339,9 @@ describe("findDuplicateRun looks only at the caller's own runs", () => {
 
 describe("listRunSummaries", () => {
   it("answers with nothing for a runner who has logged nothing", async () => {
-    expect(await listRunSummaries(primaryCoreDb(), newUlid())).toStrictEqual(
-      [],
-    );
+    expect(
+      await listRunSummaries(primaryCoreDb(), newUlid(), failsTheTest),
+    ).toStrictEqual([]);
   });
 });
 
@@ -462,6 +463,7 @@ describe("getRunSummary / listRunSummaries: a run as the screens draw it", () =>
       indoor: false,
       weatherStatus: "attached",
       canSetConditions: false,
+      isWeatherUnread: false,
       hasPlace: true,
       conditions: {
         tempC: 5,
@@ -480,7 +482,11 @@ describe("getRunSummary / listRunSummaries: a run as the screens draw it", () =>
       deviceName: undefined,
       clockZone: "America/Chicago",
     });
-    const [listed] = await listRunSummaries(primaryCoreDb(), userId);
+    const [listed] = await listRunSummaries(
+      primaryCoreDb(),
+      userId,
+      failsTheTest,
+    );
     expect(listed).toStrictEqual(summary);
   });
 
@@ -501,7 +507,11 @@ describe("getRunSummary / listRunSummaries: a run as the screens draw it", () =>
       .values({ userId, timeZone: "America/Los_Angeles" });
     const after = await getRunSummary(primaryCoreDb(), userId, runId);
     expect(after?.clockZone).toBe("America/Los_Angeles");
-    const [listed] = await listRunSummaries(primaryCoreDb(), userId);
+    const [listed] = await listRunSummaries(
+      primaryCoreDb(),
+      userId,
+      failsTheTest,
+    );
     expect(listed?.clockZone).toBe("America/Los_Angeles");
   });
 
@@ -510,7 +520,11 @@ describe("getRunSummary / listRunSummaries: a run as the screens draw it", () =>
     const runId = await aRun(userId, { startedAt: START + 7200 });
     await recordManualObservation(runId as Ulid, 12.5, "damp");
 
-    const [listed] = await listRunSummaries(primaryCoreDb(), userId);
+    const [listed] = await listRunSummaries(
+      primaryCoreDb(),
+      userId,
+      failsTheTest,
+    );
     expect(listed?.weatherStatus).toBe("manual");
     expect(listed?.conditions?.tempC).toBe(12.5);
     expect(listed?.conditions?.isSetByYou).toBe(true);
@@ -546,7 +560,11 @@ describe("getRunSummary / listRunSummaries: a run as the screens draw it", () =>
         },
       ]);
 
-    const listed = await listRunSummaries(primaryCoreDb(), userId);
+    const listed = await listRunSummaries(
+      primaryCoreDb(),
+      userId,
+      failsTheTest,
+    );
 
     expect(
       listed.map((run) => [run.id, run.entryId, run.hasVerdict, run.verdict]),
@@ -580,7 +598,11 @@ describe("getRunSummary / listRunSummaries: a run as the screens draw it", () =>
       lat: NOWHERE,
     });
 
-    const listed = await listRunSummaries(primaryCoreDb(), userId);
+    const listed = await listRunSummaries(
+      primaryCoreDb(),
+      userId,
+      failsTheTest,
+    );
     const byId = new Map(listed.map((run) => [run.id, run]));
 
     expect(byId.get(failed)?.canSetConditions).toBe(true);
@@ -599,7 +621,11 @@ describe("getRunSummary / listRunSummaries: a run as the screens draw it", () =>
     }
     await aRun(newUlid());
 
-    const listed = await listRunSummaries(primaryCoreDb(), userId);
+    const listed = await listRunSummaries(
+      primaryCoreDb(),
+      userId,
+      failsTheTest,
+    );
 
     expect(listed).toHaveLength(50);
     expect(listed[0]?.startedAt).toBe(START + 50);
@@ -622,7 +648,11 @@ describe("getRunSummary / listRunSummaries: a run as the screens draw it", () =>
     const userId = newUlid();
     const mine = await aRun(userId, { startedAt });
 
-    const [listed] = await listRunSummaries(primaryCoreDb(), userId);
+    const [listed] = await listRunSummaries(
+      primaryCoreDb(),
+      userId,
+      failsTheTest,
+    );
     expect(listed?.id).toBe(mine);
     expect(listed?.conditions).toBeUndefined();
     const summary = await getRunSummary(primaryCoreDb(), userId, mine);
@@ -666,7 +696,11 @@ describe("getRunSummary / listRunSummaries: a run as the screens draw it", () =>
       weatherStatus: "manual",
     });
 
-    const [listed] = await listRunSummaries(primaryCoreDb(), userId);
+    const [listed] = await listRunSummaries(
+      primaryCoreDb(),
+      userId,
+      failsTheTest,
+    );
     expect(listed?.weatherStatus).toBe("manual");
     expect(listed?.conditions).toBeUndefined();
   });
@@ -1156,15 +1190,64 @@ describe("retimeRun: A1's time correction", () => {
         },
       };
 
-      expect(await retime(racing, userId, runId, START + 1800)).toBe(
-        "no-weather",
-      );
+      // The move stood, with its weather in, and the answer says so (#2248).
+      expect(await retime(racing, userId, runId, START + 1800)).toBe("moved");
       expect(await getRun(primaryCoreDb(), userId, runId)).toMatchObject({
         startedAt: START + 1800,
         weatherStatus: settled,
       });
     },
   );
+
+  it("says no weather when the run was corrected to a third start in the meantime", async () => {
+    const userId = newUlid();
+    const runId = await aRun(userId, { weatherStatus: "failed" });
+    const racing = {
+      attach: async () => {
+        await primaryCoreDb()
+          .update(runs)
+          .set({ startedAt: START + 3600, weatherStatus: "attached" })
+          .where(eq(runs.id, runId));
+        return "pending";
+      },
+    };
+    expect(await retime(racing, userId, runId, START + 1800)).toBe(
+      "no-weather",
+    );
+    expect(await getRun(primaryCoreDb(), userId, runId)).toMatchObject({
+      startedAt: START + 3600,
+    });
+  });
+
+  it("says no weather when the run was deleted in the meantime", async () => {
+    const userId = newUlid();
+    const runId = await aRun(userId, { weatherStatus: "failed" });
+    const racing = {
+      attach: async () => {
+        await primaryCoreDb().delete(runs).where(eq(runs.id, runId));
+        return "pending";
+      },
+    };
+    expect(await retime(racing, userId, runId, START + 1800)).toBe(
+      "no-weather",
+    );
+  });
+
+  it("keeps the new time when another call had settled its weather already (#2248)", async () => {
+    const userId = newUlid();
+    const runId = await aRun(userId, { weatherStatus: "attached" });
+    expect(
+      await retime(
+        fakeWeather("skipped-resolved"),
+        userId,
+        runId,
+        START + 1800,
+      ),
+    ).toBe("moved");
+    expect(await getRun(primaryCoreDb(), userId, runId)).toMatchObject({
+      startedAt: START + 1800,
+    });
+  });
 
   it("keeps the new time when its hours are only too recent to fetch yet (D-156)", async () => {
     // Weather owed is not weather refused: the run stays pending at the new

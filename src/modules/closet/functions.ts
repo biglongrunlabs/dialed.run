@@ -19,6 +19,7 @@ import {
   addDraft,
   addFilledDrafts,
   deleteDraft,
+  draftCount,
   draftGarmentInput,
   draftIdInput,
   draftOrBack,
@@ -134,7 +135,7 @@ export const deleteItemFn = createServerFn({ method: "POST" })
   });
 
 export const addFromTapListFn = createServerFn({ method: "POST" })
-  .validator((data: unknown) => tapListSelectionSchema.parse(data))
+  .validator((data: unknown) => tapListSelectionSchema().parse(data))
   .handler(async ({ data }) => {
     const userId = await requireUserId();
     return addFromTapList(primaryCoreDb(), userId, data);
@@ -180,9 +181,6 @@ function draftReads(
   };
 }
 
-/**
-The bulk paste (390.4): each link read and drafted.
-*/
 const pasteDraftsFn = createServerFn({ method: "POST" })
   .validator((data: unknown) => pasteDraftsInput.parse(data))
   .handler(async ({ data }) => {
@@ -208,10 +206,17 @@ export const listDraftsFn = createServerFn({ method: "GET" }).handler(
 );
 
 /**
-"Read N links" under the NO READS LEFT drafts (395.7, Design 398).
+How many drafts wait, for the add's "Paste several links · 3 drafts".
 */
+export const draftCountFn = createServerFn({ method: "GET" }).handler(
+  async (): Promise<number> => {
+    const userId = await requireUserId();
+    return draftCount(db(), userId);
+  },
+);
+
 const readWaitingDraftsFn = createServerFn({ method: "POST" })
-  .validator((data: unknown) => noInput.parse(data))
+  .validator((data: unknown) => noInput().parse(data))
   .handler(async () => {
     const userId = await requireUserId();
     const client = primaryCoreDb();
@@ -230,9 +235,6 @@ export const getDraftFn = createServerFn({ method: "GET" })
     return draftOrBack(drafts, data.draftId);
   });
 
-/**
-A draft added from F, as the runner confirmed or fixed it.
-*/
 export const addDraftFn = createServerFn({ method: "POST" })
   .validator((data: unknown) => draftGarmentInput.parse(data))
   .handler(async ({ data }) => {
@@ -244,16 +246,13 @@ export const addDraftFn = createServerFn({ method: "POST" })
 "Add N filled pieces": one bounded run, which the page repeats.
 */
 const addFilledDraftsFn = createServerFn({ method: "POST" })
-  .validator((data: unknown) => noInput.parse(data))
+  .validator((data: unknown) => noInput().parse(data))
   .handler(async () => {
     const userId = await requireUserId();
     const client = primaryCoreDb();
     return addFilledDrafts(client, userId, draftReads(userId, client));
   });
 
-/**
-A draft the runner removes (Design 392, Round 67).
-*/
 export const removeDraftFn = createServerFn({ method: "POST" })
   .validator((data: unknown) => draftIdInput.parse(data))
   .handler(async ({ data }) => {

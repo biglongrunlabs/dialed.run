@@ -31,13 +31,17 @@ export const HEALTH_RUN_FIELDS = [
 ] as const;
 export type HealthRunField = (typeof HEALTH_RUN_FIELDS)[number];
 
-export const effortSchema = z.enum(["easy", "steady", "workout", "race"]);
+export function effortSchema() {
+  return z.enum(["easy", "steady", "workout", "race"]);
+}
 // Who picked `runs.effort` (design G5): the watch's own perceived-effort
 // rating, until the runner taps a chip on A3, after which it is theirs.
 export const effortSources = ["watch", "runner"] as const;
 // The 1–10 perceived-effort rating a watch asks for after a run. FIT
 // stores it ×10 (`session.workout_rpe`); this is the rating itself.
-export const rpeSchema = z.number().int().min(1).max(10);
+export function rpeSchema() {
+  return z.number().int().min(1).max(10);
+}
 /**
  * The latest start any run can have, in seconds: the last instant a
  * JavaScript `Date` holds, so every label can format it (SA-M31). A manual
@@ -91,8 +95,14 @@ export function runDraftSchema() {
     lat: latitudeSchema().optional(),
     lng: longitudeSchema().optional(),
     indoor: z.boolean().default(false),
-    effort: effortSchema.optional(),
-    title: z.string().min(1, "Give the run a name.").max(RUN_TITLE_MAX),
+    effort: effortSchema().optional(),
+    title: z
+      .string()
+      .min(1, "Give the run a title.")
+      .max(
+        RUN_TITLE_MAX,
+        `Keep the title to ${String(RUN_TITLE_MAX)} characters.`,
+      ),
     // Read from an uploaded file only (D-111). `durationS` is elapsed time and
     // keeps running through a pause; `movingS` is the time spent moving. An
     // indoor run and a manual one carry neither, and a file that cannot say
@@ -105,23 +115,25 @@ export function runDraftSchema() {
       .optional(),
     // Read from an uploaded file only, when the watch asked the runner how
     // hard it was (plan 160). Absent when it did not.
-    rpe: rpeSchema.optional(),
+    rpe: rpeSchema().optional(),
   });
 }
 export type RunDraft = z.infer<ReturnType<typeof runDraftSchema>>;
-export type Effort = z.infer<typeof effortSchema>;
+export type Effort = z.infer<ReturnType<typeof effortSchema>>;
 
 /**
  * Each effort as a screen names it: A3's effort chips and the Call's
  * effort segment (Round 69, 366.4), typed in sentence case and drawn in
  * capitals by the mono step.
  */
-export const effortWords: Readonly<Record<Effort, string>> = {
-  easy: "Easy",
-  steady: "Steady",
-  workout: "Workout",
-  race: "Race",
-};
+export function effortWords(): Readonly<Record<Effort, string>> {
+  return {
+    easy: "Easy",
+    steady: "Steady",
+    workout: "Workout",
+    race: "Race",
+  };
+}
 
 /**
 The effort a watch's rating prefills (design G5, owner 2026-10-24): 1–4
@@ -159,9 +171,8 @@ export interface ParseTally {
 }
 
 /**
- * Every import path (file parser now; Polar/Fitbit later) produces this.
- * The import consumer hands a tally in and logs it beside the outcome; a
- * test that has no use for one leaves it out.
+ * What each run-file parser is. The import consumer hands a tally in and logs
+ * it beside the outcome.
  */
 export interface RunSource {
   readonly kind: "fit" | "gpx" | "tcx";

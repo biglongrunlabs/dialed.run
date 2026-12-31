@@ -39,8 +39,8 @@ const WINDOW_MAX = 366;
 const BANDS_MAX = 61;
 
 /**
-The days the Call is asked for (`call/ask`'s, which a test holds this to).
-*/
+ * `call/ask`'s days, which a test pins this to.
+ */
 const callDays = ["today", "tomorrow"] as const;
 
 /**
@@ -56,7 +56,7 @@ export function callQueryShape() {
       .max(CLOCK_LENGTH)
       .regex(/^(?:now|(?:[01]\d|2[0-3]):(?:00|15|30|45))$/u)
       .optional(),
-    effort: effortSchema.optional(),
+    effort: effortSchema().optional(),
   };
 }
 
@@ -88,9 +88,6 @@ function coverageSchema() {
   );
 }
 
-/**
-One piece of the kit, and the evidence it is worn on.
-*/
 function kitPieceSchema() {
   return z.strictObject({
     pieceId: apiIdSchema(),
@@ -99,9 +96,6 @@ function kitPieceSchema() {
   });
 }
 
-/**
-"Why not the X?", and its answer.
-*/
 function whyNotSchema() {
   return z.strictObject({
     pieceId: apiIdSchema(),
@@ -112,13 +106,15 @@ function whyNotSchema() {
 
 /**
  * Below the verdict threshold: how many are still to log before the first
- * Call.
+ * Call, and the threshold itself, so "4 of 15 verdicts counted" can be
+ * drawn with no copy of it.
  */
 function countStateSchema() {
   return z.strictObject({
     state: z.literal("count"),
     title: sentence(),
     remaining: countSchema(),
+    threshold: countSchema(),
     noun: sentence(),
     // Whether the runner has given any verdict, counted or not.
     hasVerdicts: z.boolean(),
@@ -147,8 +143,8 @@ function callStateSchema() {
     usual: clock.optional(),
     // The hour is read in UTC, the runner's zone being unknown.
     inUtc: z.boolean(),
-    effort: effortSchema,
-    temperatureUnit: tempUnitSchema,
+    effort: effortSchema(),
+    temperatureUnit: tempUnitSchema(),
     reading: z.strictObject({ feels: line, air: line }).optional(),
     // How many runners matched the hour's conditions, and how many of
     // them dialed it.
@@ -163,9 +159,6 @@ function callStateSchema() {
   });
 }
 
-/**
-`GET /v1/call`: the count, or the Call, by `state`.
-*/
 export function apiCallSchema() {
   return z.strictObject({
     data: z.discriminatedUnion("state", [

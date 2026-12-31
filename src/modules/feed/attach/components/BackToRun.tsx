@@ -4,14 +4,9 @@ import type { JSX } from "react";
 import { Icon } from "../../../../ui";
 
 /**
- * "← Back" above A2's and A3's titles, at both widths (Round 55 · 242, as
- * Round 54 · 169.1 sets a sub-page's way back). It goes to the run the kit
- * and the verdict are for: A2 for a run that already has its kit sends the
- * runner on to A3, so the step before A3 is not somewhere to go back to.
- *
- * Drawn "Back", heard "Back to run" (#1634 A17, the owner, 2026-12-08):
- * the entry screen's way back says where it goes, and this one goes to the
- * run, not to the step before.
+ * "← Back" above A2's and A3's titles. It goes to the run, not the step
+ * before: A2 for a run that already has its kit sends the runner on to A3, so
+ * from A3 it is nowhere to go back to. Heard "Back to run", to say so.
  */
 export function BackToRun({ runId }: Readonly<{ runId: string }>): JSX.Element {
   return (

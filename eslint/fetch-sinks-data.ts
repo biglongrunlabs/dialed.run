@@ -9,8 +9,9 @@
  * parameter as well as the global one.
  *
  * A row says where the requests go, the bound on how long one may take,
- * and where the answer is parsed. A new outbound call adds its row in the
- * same pull request; a call that moves edits the row.
+ * where the answer is parsed, and what answers for the host in e2e. A new
+ * outbound call adds its row in the same pull request; a call that moves
+ * edits the row.
  *
  * A sink also names each call it makes and who pays for it. A counted
  * call takes a receipt the rate limiter mints, of the kind the row names,
@@ -46,6 +47,13 @@ interface UncountedCall {
 export type SinkCall = CountedCall | UncountedCall;
 
 /**
+ * What answers for a sink's hosts in e2e: the deployment variable that
+ * points its calls at a stand-in on this machine
+ * (`src/lib/stand-in-origin.ts`), or why there is none.
+ */
+type StandIn = { readonly movedBy: string } | { readonly notMoved: string };
+
+/**
 A file that calls the network itself.
 */
 interface FetchSink {
@@ -59,10 +67,6 @@ interface FetchSink {
   The file the hosts are written in, when it is not the sink itself.
   */
   readonly hostsIn?: string;
-  /**
-  A deployment variable that points the calls somewhere else (tests and e2e).
-  */
-  readonly movedBy?: string;
   /**
   What the sink passes to `AbortSignal.timeout(…)`, as written.
   */
@@ -83,12 +87,13 @@ interface FetchSink {
   readonly calls?: readonly SinkCall[];
 }
 
-export type FetchRow = FetchSink;
+export type FetchRow = FetchSink & StandIn;
 
 export const fetchSinks = {
   "src/modules/account/handles/handle-screen.ts": {
     kind: "sink",
     hosts: ["api.openai.com"],
+    notMoved: "e2e sets no key for it, and without one nothing is sent",
     timeout: "TIMEOUT_MS",
     parsed: "here",
     fetch: "global",
@@ -102,6 +107,7 @@ export const fetchSinks = {
   "src/modules/auth/breached-password.ts": {
     kind: "sink",
     hosts: ["api.pwnedpasswords.com"],
+    movedBy: "PWNED_PASSWORDS_ORIGIN",
     timeout: "TIMEOUT_MS",
     parsed: "here",
     fetch: "global",
@@ -117,6 +123,7 @@ export const fetchSinks = {
   "src/modules/enrichment/fetch-page.ts": {
     kind: "sink",
     hosts: "any public host",
+    notMoved: "the address is a link a runner pasted, not a host of ours",
     timeout: "TIMEOUT_MS",
     parsed: { by: "src/modules/enrichment/consume.ts" },
     fetch: "global",
@@ -125,6 +132,7 @@ export const fetchSinks = {
   "src/modules/enrichment/firecrawl.ts": {
     kind: "sink",
     hosts: ["api.firecrawl.dev"],
+    notMoved: "e2e sets no key for it, and without one nothing is sent",
     timeout: "PROXY_TIMEOUT_MS",
     parsed: "here",
     fetch: "handed in",
@@ -133,6 +141,7 @@ export const fetchSinks = {
   "src/modules/enrichment/model/chat-completions.ts": {
     kind: "sink",
     hosts: ["api.openai.com", "openrouter.ai"],
+    notMoved: "e2e sets no key for it, and without one nothing is sent",
     timeout: "options.timeoutMs ?? TIMEOUT_MS",
     parsed: "here",
     fetch: "global",
@@ -157,6 +166,7 @@ export const fetchSinks = {
   "src/modules/ops/speed/vitals-rollup.ts": {
     kind: "sink",
     hosts: ["api.cloudflare.com"],
+    notMoved: "e2e sets no key for it, and without one nothing is sent",
     timeout: "TIMEOUT_MS",
     parsed: "here",
     fetch: "global",
@@ -188,6 +198,8 @@ export const fetchSinks = {
   "src/modules/runs/strava/api.ts": {
     kind: "sink",
     hosts: ["www.strava.com"],
+    hostsIn: "src/modules/runs/strava/addresses.ts",
+    movedBy: "STRAVA_API_ORIGIN",
     timeout: "FETCH_TIMEOUT_MS",
     parsed: "here",
     fetch: "global",
@@ -206,6 +218,7 @@ export const fetchSinks = {
   "src/modules/safety/screening/classifier/moderation.ts": {
     kind: "sink",
     hosts: ["api.openai.com"],
+    notMoved: "e2e sets no key for it, and without one nothing is sent",
     timeout: "10_000",
     parsed: "here",
     fetch: "global",
@@ -220,6 +233,7 @@ export const fetchSinks = {
   "src/modules/weather/provider/visual-crossing.ts": {
     kind: "sink",
     hosts: ["weather.visualcrossing.com"],
+    notMoved: "e2e sets no key for it, and without one nothing is sent",
     timeout: "TIMEOUT_MS",
     parsed: "here",
     fetch: "global",

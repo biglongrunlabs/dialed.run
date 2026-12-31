@@ -18,7 +18,7 @@ import {
   confirmEmail,
   requestEmailChange,
 } from "../../src/modules/account/verification/verification";
-import { issueEmailLink } from "../../src/modules/account/verification/email-links";
+import { issueEmailLink } from "../issue-email-link";
 import { changeOwnPassword } from "../../src/modules/auth/change-password";
 import {
   checkOwnPassword,
@@ -29,7 +29,7 @@ import { PASSWORD_ATTEMPTS_PER_WINDOW } from "../../src/lib/contracts";
 import {
   signInLimitedCode,
   SIGN_IN_TRIES,
-  SIGN_IN_WINDOW_S,
+  signInWindowS,
 } from "../../src/lib/contracts/access";
 import { nowSeconds } from "../../src/lib/now";
 import { ADDRESS_MAX } from "../../src/modules/auth/sign-in-limit";
@@ -328,6 +328,11 @@ async function addressOf(userId: string): Promise<string | undefined> {
   return row?.email;
 }
 
+/**
+What a withdrawn change link answers: it has run out, and it was a change's.
+*/
+const RAN_OUT = { state: "expired", purpose: "change" };
+
 describe("an open change-email link, once the password changes hands", () => {
   const next = ["a", "replaced", "long", "passphrase"].join("-");
 
@@ -344,7 +349,7 @@ describe("an open change-email link, once the password changes hands", () => {
     );
 
     expect(reset.status).toBe(200);
-    expect(await confirmEmail(db, link)).toStrictEqual({ state: "expired" });
+    expect(await confirmEmail(db, link)).toStrictEqual(RAN_OUT);
     expect(await addressOf(userId)).toBe(email);
     expect(await confirmEmail(db, theirs)).toMatchObject({
       state: "confirmed",
@@ -363,7 +368,7 @@ describe("an open change-email link, once the password changes hands", () => {
       }),
     ).toStrictEqual({ status: "changed" });
 
-    expect(await confirmEmail(db, link)).toStrictEqual({ state: "expired" });
+    expect(await confirmEmail(db, link)).toStrictEqual(RAN_OUT);
     expect(await addressOf(check.userId)).toBe(before);
   });
 
@@ -408,7 +413,7 @@ describe("an open change-email link, once the password changes hands", () => {
     const response = await auth.handler(post("revoke-sessions", {}, cookie));
 
     expect(response.status).toBe(200);
-    expect(await confirmEmail(db, link)).toStrictEqual({ state: "expired" });
+    expect(await confirmEmail(db, link)).toStrictEqual(RAN_OUT);
     expect(await addressOf(userId)).toBe(email);
   });
 });
@@ -866,8 +871,8 @@ describe("email sign-in's tries per typed address", () => {
       .object({ code: z.string(), until: z.number() })
       .parse(await limited.json());
     expect(body.code).toBe(signInLimitedCode());
-    expect(body.until).toBeGreaterThanOrEqual(before + SIGN_IN_WINDOW_S - 5);
-    expect(body.until).toBeLessThanOrEqual(nowSeconds() + SIGN_IN_WINDOW_S);
+    expect(body.until).toBeGreaterThanOrEqual(before + signInWindowS() - 5);
+    expect(body.until).toBeLessThanOrEqual(nowSeconds() + signInWindowS());
     const sessions = await db
       .select({ id: session.id })
       .from(session)

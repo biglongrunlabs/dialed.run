@@ -16,4 +16,9 @@ struct FormsTests {
     #expect(Verdict.allCases.map(\.side) == [.cold, .cold, .dialed, .warm, .warm])
     #expect(VerdictSide.allCases == [.cold, .dialed, .warm])
   }
+
+  @Test func `several on one line have a dot between them, said as a comma`() {
+    let line = Forms(joining: [Forms(shown: "8 mi", said: "8 miles"), Forms("Dialed")])
+    #expect(line == Forms(shown: "8 mi · Dialed", said: "8 miles, Dialed"))
+  }
 }

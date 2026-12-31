@@ -14,9 +14,13 @@
  *   friends screen by a package in the friends cut;
  * - the friends screens are pinned below, because D-251 and D-279 set them;
  * - a shipped screen names a Swift type that exists;
+ * - the app can open the website's page of every screen it does not have yet;
  * - the plan's tables say what the ledger says.
  *
  * In the `node` project because it reads the files from disk.
+ *
+ * Read as text: no Swift parser is installed here, and each row of the plan's
+ * tables is one line. The ledger is parsed.
  */
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -111,6 +115,44 @@ const FRIENDS_SCREENS = [
   "entry-photo",
   "call",
 ];
+
+/**
+A page no other links to: a runner is sent its address, and it opens in the browser.
+*/
+const SHARED_LINK = "a shared link";
+
+/**
+Where a runner gets to a page the app does not open by itself: a page of the website that leads to it, by a link or by the bars around it, and that the app does open. A page the app opens is not listed.
+*/
+const REACHED_FROM: Readonly<Record<string, string>> = {
+  "/join": "/",
+  "/account/request-access": "/auth/signup",
+  "/account/check-email": "/auth/signup",
+  "/account/username": "/onboarding/settings",
+  "/onboarding/calibrate": "/",
+  "/onboarding/taplist": "/",
+  "/onboarding/name": "/",
+  "/onboarding/done": "/",
+  "/runs/manual": "/runs/new",
+  "/runs/$runId": "/runs",
+  "/runs/backlog": "/runs",
+  "/feed/pieces/$entryId": "/runs",
+  "/feed/entry/$entryId": "/runs",
+  "/feed/u/$handle": "/feed/search",
+  "/@{$handle}": SHARED_LINK,
+  "/kit/$entryId": SHARED_LINK,
+  "/closet/$itemId": "/closet/new",
+  "/closet/edit/$itemId": "/closet/new",
+  "/closet/drafts/$draftId": "/closet/new",
+  "/safety/blocked": "/onboarding/settings",
+  "/notifications": "/runs",
+  "/onboarding/settings/units": "/onboarding/settings",
+  "/onboarding/settings/sharing": "/onboarding/settings",
+  "/account/sign-in": "/onboarding/settings",
+  "/account/email": "/onboarding/settings",
+  "/account/password": "/onboarding/settings",
+  "/account/notifications": "/onboarding/settings",
+};
 
 const plan = readFileSync(PLAN, "utf8");
 
@@ -216,6 +258,56 @@ function shippedProblems(
   return isDeclared(screen.swiftType, files)
     ? []
     : [`${screen.id}: no Swift type ${screen.swiftType} under ${IOS}/`];
+}
+
+/**
+The pages `WebPage` names, by their path.
+*/
+function webPagesIn(text: string): readonly string[] {
+  return text
+    .split("\n")
+    .map((line) => /^case \w+ = "(\/[^"]*)"$/u.exec(line.trim())?.[1])
+    .filter((page) => page !== undefined);
+}
+
+function urlsOf(screens: readonly Screen[]): readonly string[] {
+  return screens
+    .flatMap((screen) => screen.routes.map((route) => route.path))
+    .filter((url) => url !== undefined);
+}
+
+/**
+Every page the app opens exists, and each `ios-v1` screen's page is one, or is linked to by one.
+*/
+function webPageProblems(
+  { screens }: Ledger,
+  opened: readonly string[],
+  reachedFrom: Readonly<Record<string, string>>,
+): readonly string[] {
+  const known = new Set(urlsOf(screens));
+  const later = new Set(
+    urlsOf(
+      screens.filter(
+        (screen) => screen.class === "native" && screen.cut === "ios-v1",
+      ),
+    ),
+  );
+  return [
+    ...opened
+      .filter((url) => !known.has(url))
+      .map((url) => `the app opens ${url}, which is no screen's`),
+    ...[...later]
+      .filter(
+        (url) => !opened.includes(url) && !Object.hasOwn(reachedFrom, url),
+      )
+      .map((url) => `the app has no way to ${url}`),
+    ...Object.entries(reachedFrom)
+      .filter(([url]) => !later.has(url) || opened.includes(url))
+      .map(([url]) => `${url} needs no page to be reached from`),
+    ...Object.entries(reachedFrom)
+      .filter(([, from]) => from !== SHARED_LINK && !opened.includes(from))
+      .map(([url, from]) => `${url}: the app does not open ${from}`),
+  ];
 }
 
 function cellsOf(line: string): readonly string[] {
@@ -370,6 +462,33 @@ describe("the rules themselves", () => {
     }
   });
 
+  it("holds the app to a way to each page it has no screen for", () => {
+    const later: Screen = { ...planted, cut: "ios-v1" };
+    const rows = { screens: [later], excluded: [] };
+    expect(webPageProblems(rows, ["/planted"], {})).toStrictEqual([]);
+    expect(webPageProblems(rows, [], {})).toStrictEqual([
+      "the app has no way to /planted",
+    ]);
+    expect(webPageProblems(rows, ["/planted", "/gone"], {})).toStrictEqual([
+      "the app opens /gone, which is no screen's",
+    ]);
+    const home: Screen = {
+      ...planted,
+      routes: [{ file: "index.tsx", path: "/" }],
+    };
+    const both = { screens: [later, home], excluded: [] };
+    expect(webPageProblems(both, ["/"], { "/planted": "/" })).toStrictEqual([]);
+    expect(
+      webPageProblems(both, [], { "/planted": SHARED_LINK }),
+    ).toStrictEqual([]);
+    expect(webPageProblems(both, [], { "/planted": "/" })).toStrictEqual([
+      "/planted: the app does not open /",
+    ]);
+    expect(
+      webPageProblems(both, ["/", "/planted"], { "/planted": "/" }),
+    ).toStrictEqual(["/planted needs no page to be reached from"]);
+  });
+
   it("gives a web row no package, and a shipped row its type", () => {
     const web = {
       id: "terms",
@@ -409,6 +528,15 @@ describe("ios/parity/screens.json", () => {
     expect(
       ledger.screens.flatMap((screen) => pathProblems(screen)),
     ).toStrictEqual([]);
+  });
+
+  it("has a way in the app to every page it has no screen for", () => {
+    const file = swiftFiles(IOS).find(({ path: at }) =>
+      at.endsWith("/WebPage.swift"),
+    );
+    const opened = webPagesIn(file?.text ?? "");
+    expect(opened).toContain("/onboarding/settings");
+    expect(webPageProblems(ledger, opened, REACHED_FROM)).toStrictEqual([]);
   });
 
   it("has each native screen built by a package that can build it", () => {

@@ -1,3 +1,4 @@
+public import DialedDomain
 public import Foundation
 
 /// The API's refusal, as `application/problem+json` carries it. Members this
@@ -15,6 +16,8 @@ public struct Problem: Error, Equatable, Sendable {
   public let title: String
   public let detail: String?
   public let issues: [Issue]
+  /// How long to wait before asking again, where the server says.
+  public internal(set) var retryAfter: Duration?
 }
 
 extension Problem: Decodable {
@@ -33,7 +36,7 @@ extension Problem: Decodable {
 }
 
 /// Why a call gave no answer. Every call through this package throws one.
-public enum APIFailure: Error, Equatable, Sendable {
+public enum APIFailure: SessionEnding, Equatable, Sendable {
   /// The server answered, and refused.
   case refused(Problem)
   /// It answered with something this build cannot read, such as a gateway's
@@ -41,11 +44,15 @@ public enum APIFailure: Error, Equatable, Sendable {
   case unreadable(status: Int)
   /// No answer came: no signal, or it took too long.
   case unreachable
+  /// The phone has not been unlocked since it restarted, so the session cannot
+  /// be read yet. Ask again later, and do not show sign-in.
+  case locked
 
   /// Reads an answer that is not a success.
-  public init(status: Int, contentType: String?, body: Data) {
+  public init(status: Int, contentType: String?, retryAfter: String? = nil, body: Data) {
     let isProblem = contentType?.hasPrefix("application/problem+json") ?? false
-    let problem = isProblem ? try? JSONDecoder().decode(Problem.self, from: body) : nil
+    var problem = isProblem ? try? JSONDecoder().decode(Problem.self, from: body) : nil
+    problem?.retryAfter = retryAfter.flatMap { Int($0) }.map { .seconds($0) }
     self = problem.map(APIFailure.refused) ?? .unreadable(status: status)
   }
 

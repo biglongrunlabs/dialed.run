@@ -1,14 +1,13 @@
 import { drizzle } from "drizzle-orm/d1";
-import { eq } from "drizzle-orm";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { eq, sql } from "drizzle-orm";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { runConditions, userProfiles } from "../../../src/db/schema-core";
 import { env } from "../../../src/env";
 import type { WeatherObservation } from "../../../src/lib/contracts";
 import type { ForecastFetch } from "../../../src/modules/call/request";
 import { callTab } from "../../../src/modules/call/tab";
-import type * as Consensus from "../../../src/modules/feed/consensus";
-import { yourConditionsConsensus } from "../../../src/modules/feed/consensus";
+import * as consensus from "../../../src/modules/feed/consensus";
 import { queriesDuring } from "../../d1-spy";
 import type { CallTabView } from "../../../src/modules/call/screen";
 import type { CallTabDeps } from "../../../src/modules/call/tab/tab";
@@ -44,15 +43,6 @@ const FORECAST: WeatherObservation = {
   condition: "Clear",
 };
 
-// The consensus as it is, watched, so one test can make it fail.
-vi.mock("../../../src/modules/feed/consensus", async (importOriginal) => {
-  const actual = await importOriginal<typeof Consensus>();
-  return {
-    ...actual,
-    yourConditionsConsensus: vi.fn(actual.yourConditionsConsensus),
-  };
-});
-
 /**
 The verdict count `hasAnyVerdict` asks, when no counted run answers it.
 */
@@ -71,6 +61,7 @@ function depsWith(fetch: ForecastFetch) {
     now: NOW,
     forecast: vi.fn(fetch),
     report: vi.fn<CallTabDeps["report"]>(),
+    deviceZone: () => Promise.resolve<string | undefined>(undefined),
   };
   return deps satisfies CallTabDeps;
 }
@@ -212,6 +203,7 @@ describe("above the threshold", () => {
       runners: undefined,
     });
     expect(tab.view.header).toMatchObject({ kind: "call" });
+    expect(tab).toMatchObject({ hasPlace: true });
     expect(tab.coverage).toMatchObject([{ bandFloorC: 20, verdicts: 15 }]);
     expect(deps.forecast).toHaveBeenCalledExactlyOnceWith(
       HOME.lat,
@@ -263,6 +255,39 @@ describe("above the threshold", () => {
     });
   });
 
+  it("reads the device's clock for a runner with no saved zone (#2283)", async () => {
+    const userId = await aRunnerWithRuns(15);
+    await core()
+      .update(userProfiles)
+      .set({ timeZone: sql`NULL` })
+      .where(eq(userProfiles.userId, userId));
+    const deps = {
+      ...forecasting(),
+      deviceZone: () => Promise.resolve("America/Denver"),
+    };
+
+    // 15:33 UTC is 09:33 in Denver (MDT).
+    expect(await callTab(userId, {}, deps)).toMatchObject({
+      state: "call",
+      at: "09:30",
+      isUtc: false,
+    });
+  });
+
+  it("reads the saved zone over the device's", async () => {
+    const userId = await aRunnerWithRuns(15);
+    await core()
+      .update(userProfiles)
+      .set({ timeZone: "America/Chicago" })
+      .where(eq(userProfiles.userId, userId));
+    const deps = {
+      ...forecasting(),
+      deviceZone: () => Promise.resolve("America/Denver"),
+    };
+
+    expect(await callTab(userId, {}, deps)).toMatchObject({ at: "10:30" });
+  });
+
   it("is the Call in UTC, with no forecast, for a runner with no profile row", async () => {
     const userId = await aRunnerWithRuns(15);
     await core().delete(userProfiles).where(eq(userProfiles.userId, userId));
@@ -271,6 +296,7 @@ describe("above the threshold", () => {
     const tab = await callTab(userId, {}, deps);
 
     expect(tab).toMatchObject({ state: "call", at: "15:30", isUtc: true });
+    expect(tab).toMatchObject({ hasPlace: false });
     expect(deps.forecast).not.toHaveBeenCalled();
   });
 
@@ -288,6 +314,30 @@ describe("above the threshold", () => {
     });
   });
 
+  it("reads a saved zone of UTC as UTC, and a saved zone of Chicago as not", async () => {
+    const userId = await aRunnerWithRuns(15);
+    await core()
+      .update(userProfiles)
+      .set({ timeZone: "UTC" })
+      .where(eq(userProfiles.userId, userId));
+
+    expect(await callTab(userId, {}, forecasting())).toMatchObject({
+      state: "call",
+      at: "15:30",
+      isUtc: true,
+    });
+
+    await core()
+      .update(userProfiles)
+      .set({ timeZone: "America/Chicago" })
+      .where(eq(userProfiles.userId, userId));
+
+    expect(await callTab(userId, {}, forecasting())).toMatchObject({
+      state: "call",
+      isUtc: false,
+    });
+  });
+
   it("is the Call with no forecast when the forecast fails, and reports it", async () => {
     const userId = await aRunnerWithRuns(15);
     const failure = new Error("provider down");
@@ -297,6 +347,8 @@ describe("above the threshold", () => {
 
     expect(tab).toMatchObject({ state: "call", runners: undefined });
     expect(tab.state === "call" && tab.reading).toBeUndefined();
+    // A place, and still no forecast: the note says it failed this once.
+    expect(tab).toMatchObject({ hasPlace: true });
     expect(deps.report).toHaveBeenCalledExactlyOnceWith(failure, {
       userId,
       surface: "call-forecast",
@@ -317,7 +369,12 @@ describe("the runners in the hour's conditions", () => {
   it("are none when their read fails, and the failure is reported", async () => {
     const userId = await aRunnerWithRuns(15);
     const failure = new Error("consensus down");
-    vi.mocked(yourConditionsConsensus).mockRejectedValueOnce(failure);
+    const read = vi
+      .spyOn(consensus, "yourConditionsConsensus")
+      .mockRejectedValueOnce(failure);
+    onTestFinished(() => {
+      read.mockRestore();
+    });
     const deps = forecasting();
 
     const tab = await callTab(userId, {}, deps);

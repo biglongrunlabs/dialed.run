@@ -9,23 +9,19 @@ import { returnPathOf } from "../lib/return-path";
 import { EMAIL_MAX_LENGTH, textUpTo } from "../lib/sized";
 
 /**
- * A save refused because the session lapsed, answered (Au7; the Form
- * Contract's `SESSION EXPIRED`: *"The one case that leaves the screen:
- * route to sign-in carrying the payload"*).
+ * A save refused because the session lapsed, answered (Au7): the runner goes
+ * to log-in, carrying the page to return to and the form's noun in the URL.
+ * Their address goes in session storage, never the URL
+ * (`lib/browser/carried-email`), and is the one the root's loader read while
+ * they were signed in, since a lapsed session cannot say whose it was.
  *
- * The answer goes to log-in with what Au7's arrival reads: `redirect`, the
- * page the runner was on, so Log in returns there; `carried`, the form's
- * noun, for the notice; and the runner's address, kept in session storage
- * rather than the URL (`lib/browser/carried-email`). Once the session has
- * lapsed the server cannot say whose it was, so the address is the one the
- * root's loader handed this page while it was signed in.
+ * A context, as `ui/terms-refusal` is, because forms render under tests with
+ * no router. With no provider above it, a form shows the lapse as its band.
  *
- * **A context, as `ui/terms-refusal` is**, for the same reason: dozens of
- * forms render `useFormSubmit` under tests with no router. The root
- * provides the answer inside the router; a form with no provider above it
- * shows the lapse as the band `classifyFailure` names.
+ * Settles once log-in has opened, so the form's button keeps working until
+ * its page has gone (#1254).
  */
-export type AnswerSessionLapse = (carried: CarriedForm) => void;
+export type AnswerSessionLapse = (carried: CarriedForm) => Promise<void>;
 
 const SessionLapse = createContext<AnswerSessionLapse | undefined>(undefined);
 
@@ -44,10 +40,6 @@ function rootEmail(matches: readonly unknown[]): string | undefined {
   return parsed.success ? parsed.data.loaderData.email : undefined;
 }
 
-/**
- * The root's provider: every carrying form under it answers a lapsed
- * session by going to log-in.
- */
 export function SessionLapseAnswer({
   children,
 }: Readonly<{ children: ReactNode }>): JSX.Element {
@@ -55,9 +47,9 @@ export function SessionLapseAnswer({
   const navigate = useNavigate();
   // Not memoised, as `TermsRefusalAnswer`'s is not: nothing under it keeps
   // the answer's identity.
-  const answer: AnswerSessionLapse = (carried) => {
+  const answer: AnswerSessionLapse = async (carried) => {
     writeCarriedEmail(rootEmail(router.state.matches));
-    void navigate({
+    await navigate({
       to: "/auth/login",
       search: { redirect: returnPathOf(router.state.location), carried },
     });
@@ -67,9 +59,6 @@ export function SessionLapseAnswer({
   );
 }
 
-/**
- * The answer to a lapsed session, or `undefined` with no provider above.
- */
 export function useSessionLapse(): AnswerSessionLapse | undefined {
   return useContext(SessionLapse);
 }

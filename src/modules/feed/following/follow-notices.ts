@@ -6,7 +6,7 @@
  * most once in 30 days, so an unfollow and refollow does not ring twice.
  * No email, and no setting (R48·131d).
  */
-import { and, eq, not, sql, type SQL } from "drizzle-orm";
+import { and, eq, ne, not, sql, type SQL } from "drizzle-orm";
 
 import {
   blocks,
@@ -138,9 +138,14 @@ export async function ringFollow(
     ]);
     return;
   }
+  // The others only: a runner following again while their own ring is
+  // unread was counted beside themselves (#2289).
   const joined = await db.$count(
     followNotices,
-    eq(followNotices.notificationId, unread.groupId),
+    and(
+      eq(followNotices.notificationId, unread.groupId),
+      ne(followNotices.followerId, followerId),
+    ),
   );
   const body = followBody(handle, joined);
   const stillUnread = and(
@@ -149,15 +154,20 @@ export async function ringFollow(
   );
   await db.batch([
     ringUpsert(db, { ...ring, groupId: unread.groupId }, unblocked),
-    // A group has no one follower to open (R48·131c), so no link id. Still
-    // unread, or the runner read it in between and the ring joins nothing.
+    // A group has no one follower to open (R48·131c), so no link id; the
+    // same follower alone keeps theirs. Still unread, or the runner read it
+    // in between and the ring joins nothing.
     // batch-unguarded -- by design a group the runner read in between keeps its
     // body: the ring before it still lands, so the same follower stays quiet
     // for the thirty days, and joins nothing. A block in between lands
     // neither write: the ring carries the same rule
     db
       .update(notifications)
-      .set({ body, linkId: sql`NULL`, createdAt: now })
+      .set({
+        body,
+        linkId: joined === 0 ? followerId : sql`NULL`,
+        createdAt: now,
+      })
       .where(and(stillUnread, unblocked)),
   ]);
 }

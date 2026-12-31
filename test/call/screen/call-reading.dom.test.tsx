@@ -37,13 +37,9 @@ function drawWithReading(
   call: CallResult,
   units: Units = FAHRENHEIT,
 ): HTMLElement {
-  const { view, facts } = drawnFrom(call, units.temp);
+  const { view } = drawnFrom(call, units.temp);
   const { container } = render(
-    <CallScreen
-      view={view}
-      facts={facts}
-      reading={callReading(FORECAST, units)}
-    />,
+    <CallScreen view={view} reading={callReading(FORECAST, units)} />,
   );
   return container;
 }
@@ -120,7 +116,7 @@ describe("the Call's reading (R65·378)", () => {
       partOrThrow("reading"),
     );
     expect(drawnText(partOrThrow("heading"))).toBe(
-      "Probably wearPROBABLE · 4 RUNS IN BANDFeels 36° dampAir 41°Visual Crossing",
+      "Probably wearPROBABLE · 4 RUNS LIKE THISFeels 36° dampAir 41°Visual Crossing",
     );
   });
 
@@ -158,8 +154,8 @@ describe("the Call's reading (R65·378)", () => {
   });
 
   it("draws no reading, and no credit, when the route hands none", () => {
-    const { view, facts } = drawnFrom(probableCall());
-    render(<CallScreen view={view} facts={facts} />);
+    const { view } = drawnFrom(probableCall());
+    render(<CallScreen view={view} />);
 
     expect(part("reading")).toBeNull();
     expect(screen.queryByRole("link")).toBeNull();

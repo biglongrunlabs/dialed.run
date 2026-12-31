@@ -28,6 +28,7 @@ struct ProbeDriver {
   }
 
   private func launch(_ first: ProbeStep?) async throws {
+    RunOptions.current.prepare(app)
     switch first {
     case let .stub(scenario):
       app.launchEnvironment["DIALED_STUB_SCENARIO"] = scenario
@@ -52,10 +53,10 @@ struct ProbeDriver {
         throw NotFound(what: "screen \(screen)")
       }
     case let .tap(id):
-      try control(id).tap()
+      try control(id).tapAtRest()
     case let .type(id, text):
       let field = try control(id)
-      field.tap()
+      field.tapAtRest()
       field.typeText(text)
     case let .scroll(direction):
       try scroll(direction)
@@ -90,6 +91,7 @@ struct ProbeDriver {
   }
 
   private func picture(_ state: String) throws {
+    try RunOptions.current.waitForAppearance(of: app)
     let file = output.appending(path: "\(state).png")
     try app.screenshot().pngRepresentation.write(to: file)
     let line = Data("SHOT \(file.path(percentEncoded: false))\n".utf8)

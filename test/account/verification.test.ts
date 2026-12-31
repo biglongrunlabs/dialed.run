@@ -18,6 +18,7 @@ import { newUlid } from "../../src/lib/ids";
 import { nowSeconds } from "../../src/lib/now";
 import { RESENDS_PER_VISITOR_PER_HOUR } from "../../src/modules/ops/limits/rate-limit";
 import {
+  accountDeletions,
   rateLimits,
   emailVerifications,
   idempotencyKeys,
@@ -29,7 +30,6 @@ import { DELETION_LINK_TTL_S } from "../../src/lib/contracts";
 import {
   CONFIRM_PURPOSES,
   EMAIL_LINK_TTL_S,
-  issueEmailLink,
   readEmailLink,
 } from "../../src/modules/account/verification/email-links";
 import {
@@ -52,6 +52,8 @@ import {
 import { Uncounted } from "../../src/modules/ops/limits";
 import { limitsOff, limitsOn } from "../limits-posture";
 import { emailSpy } from "../email-spy";
+import { purge } from "../interleaving/world";
+import { issueEmailLink } from "../issue-email-link";
 
 /**
  * Confirming and changing an address (ACC-3, ACC-8; round 26 #11) on real
@@ -135,7 +137,7 @@ describe("email links", () => {
     // '/' and the padding '=' every 32-byte secret has (32 mod 3 == 2, so
     // there is always exactly one) — the three characters the URL-safe
     // transform must remove or replace. The expected value is computed here
-    // independently of `toBase64Url`, so a broken replacement in production
+    // independently of `base64Url`, so a broken replacement in production
     // shows up as a mismatch rather than being masked by both sides sharing
     // one (possibly buggy) transform.
     const bytes = new Uint8Array(32).fill(0xff);
@@ -168,6 +170,16 @@ describe("email links", () => {
       expect(secret).not.toContain("+");
       expect(secret).not.toContain("/");
       expect(secret).not.toContain("=");
+      // The row keeps the secret's SHA-256, worked out apart from the code
+      // with `printf '%s' "$SECRET" | openssl dgst -sha256 -binary | base64`,
+      // then put in the URL alphabet.
+      const [row] = await db
+        .select({ tokenHash: emailVerifications.tokenHash })
+        .from(emailVerifications)
+        .where(eq(emailVerifications.userId, userId));
+      expect(row?.tokenHash).toBe(
+        "47SSTtYefIXjU2qYK6mR6_EJZuhcZBWUa4StyhSjpEM",
+      );
     } finally {
       getRandomValues.mockRestore();
     }
@@ -429,6 +441,7 @@ describe("confirmEmail", () => {
     );
     expect(await confirmEmail(db, token, undefined, NOW)).toStrictEqual({
       state: "expired",
+      purpose: "change",
     });
     const after = await emailOf(userId);
     expect(after.email).toBe(email);
@@ -552,6 +565,40 @@ describe("readEmailLanding (opening a link changes nothing)", () => {
     });
   });
 
+  it("says which link ran out when it was a change's, whose next one is asked for elsewhere (#2287)", async () => {
+    const { userId } = await seedUser();
+    const token = await issueEmailLink(
+      db,
+      { userId, purpose: "change", email: "next@example.com" },
+      NOW,
+    );
+    expect(
+      await readEmailLanding(db, token, NOW + EMAIL_LINK_TTL_S),
+    ).toStrictEqual({ state: "expired", purpose: "change" });
+  });
+
+  it("says a replaced link was a change's, which its row no longer can (#2287)", async () => {
+    const { userId, email } = await seedUser();
+    const replaced = await issueEmailLink(
+      db,
+      { userId, purpose: "change", email: "first@example.com" },
+      NOW,
+    );
+    await issueEmailLink(
+      db,
+      { userId, purpose: "change", email: "second@example.com" },
+      NOW + 1,
+    );
+    const landing = { state: "expired", purpose: "change" };
+    expect(await readEmailLanding(db, replaced, NOW + 2)).toStrictEqual(
+      landing,
+    );
+    expect(await confirmEmail(db, replaced, undefined, NOW + 2)).toStrictEqual(
+      landing,
+    );
+    expect(await emailOf(userId)).toMatchObject({ email });
+  });
+
   it("says a link has run out once its address is left or taken, or its account is gone", async () => {
     const moved = await seedUser({ isVerified: false });
     const left = await issueEmailLink(
@@ -578,6 +625,7 @@ describe("readEmailLanding (opening a link changes nothing)", () => {
     );
     expect(await readEmailLanding(db, taken, NOW)).toStrictEqual({
       state: "expired",
+      purpose: "change",
     });
 
     const ghost = await issueEmailLink(
@@ -696,6 +744,31 @@ describe("confirmEmail, when two open one link (law 2)", () => {
       state: "confirmed",
     });
   });
+
+  it.each([
+    { purpose: "verify", landing: { state: "expired" } },
+    { purpose: "change", landing: { state: "expired", purpose: "change" } },
+  ] as const)(
+    "says a $purpose link ran out when a newer one replaced it since it was read",
+    async ({ purpose, landing }) => {
+      const { userId, email } = await seedUser({
+        isVerified: purpose === "change",
+      });
+      const link = {
+        userId,
+        purpose,
+        email: purpose === "change" ? "newer@example.com" : email,
+      };
+      const token = await issueEmailLink(db, link, NOW);
+      const before = await emailOf(userId);
+      const between = beforeNextWriteBatch(() => issueEmailLink(db, link, NOW));
+
+      expect(await confirmEmail(db, token, {}, NOW + 1)).toStrictEqual(landing);
+
+      expect(between.fired()).toBe(true);
+      expect(await emailOf(userId)).toStrictEqual(before);
+    },
+  );
 
   it("does none of the work for a link spent since it was read", async () => {
     const { userId } = await seedUser();
@@ -908,6 +981,88 @@ describe("resendConfirmation", () => {
     expect(mail.sent[0]?.html).toContain(
       confirmLinkUrl(ORIGIN, token).replaceAll("&", "&amp;"),
     );
+  });
+
+  it("replaces a live link and sends one email for an account set to be deleted", async () => {
+    const mail = fakeMail();
+    const later = inBackground();
+    const { userId, email } = await seedUser({ isVerified: false });
+    await deletionAskedFor(userId);
+    const old = await issueEmailLink(db, { userId, purpose: "verify", email });
+
+    await resendConfirmation(
+      db,
+      { email, visitor: unlimited() },
+      mail,
+      later.background,
+      NOW,
+    );
+    await later.settled();
+
+    expect(mail.sent.map((message) => message.to)).toStrictEqual([email]);
+    expect(await readEmailLink(db, old, CONFIRM_PURPOSES)).toBeUndefined();
+    expect(
+      await readEmailLink(db, tokenIn(mail.sent[0]), CONFIRM_PURPOSES),
+    ).toMatchObject({ userId, usedAt: undefined });
+  });
+
+  it("writes no link for an address confirmed since it was asked for", async () => {
+    const mail = fakeMail();
+    const later = inBackground();
+    const { userId, email } = await seedUser({ isVerified: false });
+    const first = await issueEmailLink(
+      db,
+      { userId, purpose: "verify", email },
+      NOW,
+    );
+    const between = beforeNextWriteBatch(() =>
+      confirmEmail(db, first, {}, NOW + 1),
+    );
+
+    await resendConfirmation(
+      db,
+      { email, visitor: unlimited() },
+      mail,
+      later.background,
+      NOW,
+    );
+    await later.settled();
+
+    expect(between.fired()).toBe(true);
+    expect(mail.sent).toStrictEqual([]);
+    expect(later.reports).toStrictEqual([]);
+    expect(await emailOf(userId)).toMatchObject({ isVerified: true });
+    expect(await readEmailLink(db, first, CONFIRM_PURPOSES)).toMatchObject({
+      usedAt: NOW + 1,
+    });
+    expect(await readEmailLanding(db, first, NOW + 2)).toStrictEqual({
+      state: "used",
+    });
+  });
+
+  it("writes a link only for an account that still needs one", async () => {
+    const mail = fakeMail();
+    const later = inBackground();
+    const { userId, email } = await seedUser({ isVerified: false });
+    await deletionAskedFor(userId);
+    const between = beforeNextWriteBatch(purge);
+
+    await resendConfirmation(
+      db,
+      { email, visitor: unlimited() },
+      mail,
+      later.background,
+      NOW,
+    );
+    await later.settled();
+
+    expect(between.fired()).toBe(true);
+    expect(
+      await db.select().from(user).where(eq(user.id, userId)),
+    ).toStrictEqual([]);
+    expect(mail.sent).toStrictEqual([]);
+    expect(later.reports).toStrictEqual([]);
+    expect(await db.select().from(emailVerifications)).toStrictEqual([]);
   });
 
   it("answers the same for a confirmed account and for no account, sending the one and nothing to the other", async () => {
@@ -1337,7 +1492,7 @@ describe("authMail", () => {
       },
       NO_TOKENS,
     );
-    const { userId, email } = await seedUser();
+    const { userId, email } = await seedUser({ isVerified: false });
     await expect(
       hooks.newAccount({ id: userId, email }),
     ).resolves.toBeUndefined();
@@ -1863,6 +2018,12 @@ async function seedAsker(): Promise<{ userId: string; email: string }> {
   const seeded = await seedUser();
   await sessionFor(seeded.userId, askingSession(seeded.userId));
   return seeded;
+}
+
+async function deletionAskedFor(userId: string): Promise<void> {
+  await db
+    .insert(accountDeletions)
+    .values({ userId, requestedAt: NOW, purgeAfter: NOW + 1 });
 }
 
 /**

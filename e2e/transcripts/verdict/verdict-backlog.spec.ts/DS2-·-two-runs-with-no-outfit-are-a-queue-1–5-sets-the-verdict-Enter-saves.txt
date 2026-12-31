@@ -20,9 +20,9 @@ end of listitem, level 1, position 4, set size 4
 end of list
 end of navigation, Main
 link, Find a runner
-link, Notifications, # new
-Notifications, # new
-end of link, Notifications, # new
+link, Notifications, # run needs a verdict
+Notifications, # run needs a verdict
+end of link, Notifications, # run needs a verdict
 button, Log a run
 Log a run
 end of button, Log a run
@@ -32,7 +32,7 @@ heading, Verdicts, level 1
 # need one, oldest first
 table
 rowgroup
-row, Date Run Conditions Outfit Did it work?
+row, Date Run Conditions Kit Did it work?
 columnheader, Date
 Date
 end of columnheader, Date
@@ -42,13 +42,13 @@ end of columnheader, Run
 columnheader, Conditions
 Conditions
 end of columnheader, Conditions
-columnheader, Outfit
-Outfit
-end of columnheader, Outfit
+columnheader, Kit
+Kit
+end of columnheader, Kit
 columnheader, Did it work?
 Did it work?
 end of columnheader, Did it work?
-end of row, Date Run Conditions Outfit Did it work?
+end of row, Date Run Conditions Kit Did it work?
 end of rowgroup
 rowgroup
 row, :day :month # # minutes, #.# miles # degrees, clear, wind # miles per hour Same as :day, :month #? Use Pick a kit Way cold A bit cold Dialed A bit warm Way warm, current item
@@ -65,28 +65,28 @@ cell, Same as :day, :month #? Use Pick a kit
 Same as
 :day, :month #
 ?
-button, Use, :day :month # Same as :day, :month #?
-link, Pick a kit, :day :month #
+button, Use, :day :month #, # minutes, #.# miles Same as :day, :month #?
+link, Pick a kit, :day :month #, # minutes, #.# miles
 Pick
 a kit
-end of link, Pick a kit, :day :month #
+end of link, Pick a kit, :day :month #, # minutes, #.# miles
 end of cell, Same as :day, :month #? Use Pick a kit
 cell, Way cold A bit cold Dialed A bit warm Way warm
-button, Way cold, :day :month #, not pressed
+button, Way cold, :day :month #, # minutes, #.# miles, not pressed
 Way cold
-end of button, Way cold, :day :month #, not pressed
-button, A bit cold, :day :month #, not pressed
+end of button, Way cold, :day :month #, # minutes, #.# miles, not pressed
+button, A bit cold, :day :month #, # minutes, #.# miles, not pressed
 A bit cold
-end of button, A bit cold, :day :month #, not pressed
-button, Dialed, :day :month #, not pressed
+end of button, A bit cold, :day :month #, # minutes, #.# miles, not pressed
+button, Dialed, :day :month #, # minutes, #.# miles, not pressed
 Dialed
-end of button, Dialed, :day :month #, not pressed
-button, A bit warm, :day :month #, not pressed
+end of button, Dialed, :day :month #, # minutes, #.# miles, not pressed
+button, A bit warm, :day :month #, # minutes, #.# miles, not pressed
 A bit warm
-end of button, A bit warm, :day :month #, not pressed
-button, Way warm, :day :month #, not pressed
+end of button, A bit warm, :day :month #, # minutes, #.# miles, not pressed
+button, Way warm, :day :month #, # minutes, #.# miles, not pressed
 Way warm
-end of button, Way warm, :day :month #, not pressed
+end of button, Way warm, :day :month #, # minutes, #.# miles, not pressed
 end of cell, Way cold A bit cold Dialed A bit warm Way warm
 end of row, :day :month # # minutes, #.# miles # degrees, clear, wind # miles per hour Same as :day, :month #? Use Pick a kit Way cold A bit cold Dialed A bit warm Way warm, current item
 end of rowgroup
@@ -95,7 +95,7 @@ Keys
 Up and down arrows: move between rows. A run you move past waits for later.
 # to #: way cold to way warm.
 Enter: save and go to the next.
-Tab: to the row's outfit, Use and Pick.
+Tab: to the row's kit, Use and Pick.
 #
 of
 #

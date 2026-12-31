@@ -1,7 +1,8 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, ne, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import {
+  accountDeletions,
   gaveUp,
   imports,
   notifications,
@@ -212,6 +213,53 @@ async function seedImport(
     createdAt: nowSeconds(),
   });
   return importId;
+}
+
+const itsOwn = (importId: string) => eq(imports.id, importId);
+
+/**
+An account's deletion, due now; its purge begun, or not yet.
+*/
+function leaving(userId: string, purgeStartedAt?: number) {
+  const now = nowSeconds();
+  return primaryCoreDb()
+    .insert(accountDeletions)
+    .values({ userId, requestedAt: now, purgeAfter: now, purgeStartedAt });
+}
+
+/**
+ * One import worked while `meanwhile` lands just before its batch: what
+ * it left of the runner's.
+ */
+async function workedWhile(
+  meanwhile: (importId: string, userId: string) => Promise<unknown>,
+) {
+  onTestFinished(() => {
+    vi.restoreAllMocks();
+  });
+  const deps = makeDeps();
+  const userId = newUlid();
+  const importId = await seedImport(deps.db, userId, validTcx, "tcx");
+  const raced = beforeNextWriteBatch(() => meanwhile(importId, userId));
+  const { batch, wrapped } = fakeBatch([
+    { body: { type: "import", importId, claimId: newUlid() } },
+  ]);
+
+  await handleImportsBatch(batch, deps);
+
+  expect(raced.fired()).toBe(true);
+  expect(wrapped[0]?.wasAcked).toBe(true);
+  expect(deps.exceptions).toStrictEqual([]);
+  const saved = await deps.db
+    .select({ id: runs.id })
+    .from(runs)
+    .where(eq(runs.userId, userId));
+  const key = `imports/${userId}/${importId}.tcx`;
+  return {
+    runs: saved.length,
+    notices: await unreadNotificationCount(deps.db, userId),
+    isFileKept: (await env.IMPORTS.head(key)) !== null,
+  };
 }
 
 describe("handleImportsBatch (102 §4, §8)", () => {
@@ -474,50 +522,105 @@ describe("handleImportsBatch (102 §4, §8)", () => {
     expect(importRow).toStrictEqual({ status: "duplicate", runId: health.id });
   });
 
-  it("keeps the file when the run it duplicates is deleted before its batch, and saves it when redelivered", async () => {
+  it.each([
+    [
+      "deleted",
+      (id: string) => primaryCoreDb().delete(runs).where(eq(runs.id, id)),
+    ],
+    [
+      "retimed",
+      (id: string) =>
+        primaryCoreDb()
+          .update(runs)
+          .set({ startedAt: Date.parse("2026-08-15T18:00:00Z") / 1000 })
+          .where(eq(runs.id, id)),
+    ],
+  ])(
+    "keeps the file when the run it duplicates is %s before its batch, and saves it when redelivered",
+    async (_, change) => {
+      onTestFinished(() => {
+        vi.restoreAllMocks();
+      });
+      const deps = makeDeps();
+      const userId = newUlid();
+      const logged = await createManualRun(deps.db, userId, {
+        startedAt: Date.parse("2026-08-15T12:00:00Z") / 1000,
+        durationS: 1800,
+        distanceM: 5000,
+        indoor: false,
+        title: "Typed",
+      });
+      const importId = await seedImport(deps.db, userId, validTcx, "tcx");
+      const key = `imports/${userId}/${importId}.tcx`;
+      const raced = beforeNextWriteBatch(() => change(logged.id));
+      const job = [{ body: { type: "import", importId } }];
+      const first = fakeBatch(job);
+
+      await handleImportsBatch(first.batch, deps);
+
+      expect(raced.fired()).toBe(true);
+      expect(first.wrapped[0]?.wasRetried).toBe(true);
+      expect(deps.exceptions.map(({ error }) => error)).toStrictEqual([
+        new Error("import: the run it duplicates changed meanwhile"),
+      ]);
+      const state = () =>
+        deps.db
+          .select({ status: imports.status, runId: imports.runId })
+          .from(imports)
+          .where(eq(imports.id, importId));
+      expect(await state()).toMatchObject([{ status: "pending" }]);
+      expect(await env.IMPORTS.head(key)).not.toBeNull();
+      expect(await owedDeleteOf(userId, key)).toBeUndefined();
+
+      await handleImportsBatch(fakeBatch(job).batch, deps);
+
+      const [saved] = await deps.db
+        .select({ id: runs.id })
+        .from(runs)
+        .where(and(eq(runs.userId, userId), ne(runs.id, logged.id)));
+      expect(saved).toBeDefined();
+      expect(await state()).toStrictEqual([
+        { status: "done", runId: saved?.id },
+      ]);
+    },
+  );
+
+  it("leaves an import its other delivery finished to that conclusion", async () => {
     onTestFinished(() => {
       vi.restoreAllMocks();
     });
     const deps = makeDeps();
     const userId = newUlid();
-    const logged = await createManualRun(deps.db, userId, {
+    const { id: runId } = await createManualRun(deps.db, userId, {
       startedAt: Date.parse("2026-08-15T12:00:00Z") / 1000,
       durationS: 1800,
       distanceM: 5000,
       indoor: false,
-      title: "Typed",
+      title: "Saved by the other delivery",
     });
     const importId = await seedImport(deps.db, userId, validTcx, "tcx");
-    const key = `imports/${userId}/${importId}.tcx`;
     const raced = beforeNextWriteBatch(() =>
-      deps.db.delete(runs).where(eq(runs.id, logged.id)),
+      deps.db
+        .update(imports)
+        .set({ status: "done", runId })
+        .where(eq(imports.id, importId)),
     );
-    const job = [{ body: { type: "import", importId } }];
-    const first = fakeBatch(job);
+    const { batch, wrapped } = fakeBatch([
+      { body: { type: "import", importId } },
+    ]);
 
-    await handleImportsBatch(first.batch, deps);
+    await handleImportsBatch(batch, deps);
 
     expect(raced.fired()).toBe(true);
-    expect(first.wrapped[0]?.wasRetried).toBe(true);
-    expect(deps.exceptions.map(({ error }) => error)).toStrictEqual([
-      new Error("import: the run it duplicates was deleted meanwhile"),
-    ]);
-    const state = () =>
-      deps.db
-        .select({ status: imports.status, runId: imports.runId })
-        .from(imports)
-        .where(eq(imports.id, importId));
-    expect(await state()).toMatchObject([{ status: "pending" }]);
-    expect(await env.IMPORTS.head(key)).not.toBeNull();
+    expect(wrapped[0]?.wasAcked).toBe(true);
+    expect(deps.exceptions).toStrictEqual([]);
+    const [row] = await deps.db
+      .select({ status: imports.status, runId: imports.runId })
+      .from(imports)
+      .where(eq(imports.id, importId));
+    expect(row).toStrictEqual({ status: "done", runId });
+    const key = `imports/${userId}/${importId}.tcx`;
     expect(await owedDeleteOf(userId, key)).toBeUndefined();
-
-    await handleImportsBatch(fakeBatch(job).batch, deps);
-
-    const [saved] = await deps.db
-      .select({ id: runs.id })
-      .from(runs)
-      .where(eq(runs.userId, userId));
-    expect(await state()).toStrictEqual([{ status: "done", runId: saved?.id }]);
   });
 
   it("ends as the duplicate of a run another import saved just before its batch (#1090)", async () => {
@@ -561,6 +664,56 @@ describe("handleImportsBatch (102 §4, §8)", () => {
       .where(eq(runs.userId, userId));
     expect(theirs).toStrictEqual([{ id: other }]);
     expect(await unreadNotificationCount(deps.db, userId)).toBe(0);
+  });
+
+  describe("a run is saved only while its import is this message's (law 2)", () => {
+    it.each([
+      [
+        "its account's purge began",
+        (_: string, userId: string) => leaving(userId, nowSeconds()),
+      ],
+      [
+        "its row was deleted",
+        (importId: string) =>
+          primaryCoreDb().delete(imports).where(itsOwn(importId)),
+      ],
+      [
+        "its row ended",
+        (importId: string) =>
+          primaryCoreDb()
+            .update(imports)
+            .set({ status: "failed" })
+            .where(itsOwn(importId)),
+      ],
+      [
+        "another message took it over",
+        (importId: string) =>
+          primaryCoreDb()
+            .update(imports)
+            .set({ claimedBy: newUlid() })
+            .where(itsOwn(importId)),
+      ],
+    ])("writes nothing, and stops, when %s", async (_, meanwhile) => {
+      expect(await workedWhile(meanwhile)).toStrictEqual({
+        runs: 0,
+        notices: 0,
+        isFileKept: true,
+      });
+    });
+
+    it.each([
+      [
+        "its account is leaving, its purge not begun",
+        (_: string, userId: string) => leaving(userId),
+      ],
+      ["another account's purge began", () => leaving(newUlid(), nowSeconds())],
+    ])("still saves it when %s", async (_, meanwhile) => {
+      expect(await workedWhile(meanwhile)).toStrictEqual({
+        runs: 1,
+        notices: 1,
+        isFileKept: false,
+      });
+    });
   });
 
   it("degrades when attachObservation throws — the run still saves as pending", async () => {
@@ -786,7 +939,7 @@ describe("handleImportsDlqBatch (102 §8 — DLQ ownership)", () => {
     // The runner reads this one, so it says what to do next rather than
     // what went wrong inside.
     expect(importRow?.failureReason).toBe(
-      "We couldn't process this import after several tries. Try uploading it again.",
+      "We couldn't finish this import after several tries. Upload the file again.",
     );
     expect(await unreadNotificationCount(deps.db, userId)).toBe(1);
     expect((deps.exceptions[0]?.error as Error).message).toBe(
@@ -1438,7 +1591,7 @@ describe("what the consumer tells the runner", () => {
       .where(eq(notifications.userId, userId));
     expect(notification?.kind).toBe("import_failed");
     expect(notification?.body).toMatch(/didn't work/);
-    expect(notification?.body).toMatch(/has no track in it/);
+    expect(notification?.body).toMatch(/couldn't find a run in this file/);
   });
 
   it("tells the runner again when a Desk Retry fails again, and once for a redelivered failure (#1198)", async () => {
@@ -1474,7 +1627,7 @@ describe("what the consumer tells the runner", () => {
 
     expect(await importFailedNotices(userId)).toStrictEqual([
       {
-        body: "Your run import didn't work: We couldn't process this import after several tries. Try uploading it again.",
+        body: "Your run import didn't work. We couldn't finish this import after several tries. Upload the file again.",
         read: false,
       },
     ]);
@@ -1522,12 +1675,74 @@ describe("what the consumer tells the runner", () => {
       .from(notifications)
       .where(eq(notifications.userId, userId));
     expect(notification?.kind).toBe("kit_reminder");
-    expect(notification?.body).toMatch(/kit/i);
+    // The run's day (the fixture starts 2026-08-15T12:00Z), so the row
+    // says which run.
+    expect(notification?.body).toBe("Add your kit for your Sat, Aug 15 run.");
     const [after] = await db
       .select()
       .from(imports)
       .where(eq(imports.id, importId));
     expect(notification?.subjectId).toBe(after?.runId);
+  });
+
+  it("names the run's day in the runner's zone, not UTC's", async () => {
+    const db = coreDb();
+    const userId = newUlid();
+    const importId = await seedImport(db, userId, validTcx, "tcx");
+
+    // Noon UTC on the 15th is the 16th's first minute in Auckland.
+    const { batch } = fakeBatch([{ body: { type: "import", importId } }]);
+    await handleImportsBatch(
+      batch,
+      makeDeps({ runnerTimeZone: () => Promise.resolve("Pacific/Auckland") }),
+    );
+
+    const [notification] = await db
+      .select()
+      .from(notifications)
+      .where(eq(notifications.userId, userId));
+    expect(notification?.body).toBe("Add your kit for your Sun, Aug 16 run.");
+  });
+
+  it("guesses no day for a runner with no zone known, and reports nothing", async () => {
+    const db = coreDb();
+    const userId = newUlid();
+    const importId = await seedImport(db, userId, validTcx, "tcx");
+    const deps = makeDeps({ runnerTimeZone: () => Promise.resolve(undefined) });
+
+    const { batch } = fakeBatch([{ body: { type: "import", importId } }]);
+    await handleImportsBatch(batch, deps);
+
+    const [notification] = await db
+      .select()
+      .from(notifications)
+      .where(eq(notifications.userId, userId));
+    expect(notification?.body).toBe(
+      "Add your kit for the run you just imported.",
+    );
+    expect(deps.exceptions).toStrictEqual([]);
+  });
+
+  it("guesses no day when the runner's zone cannot be read, and still asks", async () => {
+    const db = coreDb();
+    const userId = newUlid();
+    const importId = await seedImport(db, userId, validTcx, "tcx");
+    const failure = new Error("no zone");
+    const deps = makeDeps({ runnerTimeZone: () => Promise.reject(failure) });
+
+    const { batch } = fakeBatch([{ body: { type: "import", importId } }]);
+    await handleImportsBatch(batch, deps);
+
+    const [notification] = await db
+      .select()
+      .from(notifications)
+      .where(eq(notifications.userId, userId));
+    expect(notification?.body).toBe(
+      "Add your kit for the run you just imported.",
+    );
+    expect(deps.exceptions).toStrictEqual([
+      { error: failure, context: { userId, surface: "runnerTimeZone" } },
+    ]);
   });
 });
 
@@ -1646,7 +1861,7 @@ describe("claim, then work", () => {
 
     expect(row?.status).toBe("failed");
     expect(row?.failureReason).toBe(
-      "We couldn't process this import after several tries. Try uploading it again.",
+      "We couldn't finish this import after several tries. Upload the file again.",
     );
     expect(reads).toBe(0);
     expect(acked).toBe(true);
@@ -2115,7 +2330,7 @@ describe("the Strava deauthorize job (STR-3, API Policy §7.4)", () => {
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({
       subjectId: "1516126040",
-      body: "Strava says dialed.run was disconnected, so run reminders have stopped.",
+      body: "dialed.run is no longer connected to Strava, so run reminders have stopped.",
       read: false,
     });
     // The revoke is owed anyway, because the event may be forged: a
@@ -2425,7 +2640,8 @@ async function owedDeleteOf(userId: string, key: string) {
 
 describe("a read file goes once its run is in the log (D-116)", () => {
   it("is deleted straight after the batch that marks the import done, with nothing left owed", async () => {
-    const deps = makeDeps();
+    const oweFileDelete = vi.fn(oweImportFileDeleteInCore);
+    const deps = makeDeps({ oweFileDelete });
     const userId = newUlid();
     const importId = await seedImport(deps.db, userId, validTcx, "tcx");
     const key = `imports/${userId}/${importId}.tcx`;
@@ -2445,6 +2661,7 @@ describe("a read file goes once its run is in the log (D-116)", () => {
     expect(await owedDeleteOf(userId, key)).toBeUndefined();
     expect(await expiryOf(userId, key)).toBeUndefined();
     expect(deps.exceptions).toStrictEqual([]);
+    expect(oweFileDelete.mock.calls).toStrictEqual([[{ userId, key }]]);
     const [run] = await deps.db
       .select({ id: runs.id })
       .from(runs)
@@ -2453,7 +2670,8 @@ describe("a read file goes once its run is in the log (D-116)", () => {
   });
 
   it("deletes a duplicate's file too, since its run is already in the log", async () => {
-    const deps = makeDeps();
+    const oweFileDelete = vi.fn(oweImportFileDeleteInCore);
+    const deps = makeDeps({ oweFileDelete });
     const userId = newUlid();
     const firstId = await seedImport(deps.db, userId, validTcx, "tcx");
     await handleImportsBatch(
@@ -2476,6 +2694,10 @@ describe("a read file goes once its run is in the log (D-116)", () => {
     expect(second?.status).toBe("duplicate");
     expect(await env.IMPORTS.head(key)).toBeNull();
     expect(await owedDeleteOf(userId, key)).toBeUndefined();
+    expect(oweFileDelete.mock.calls).toStrictEqual([
+      [{ userId, key: `imports/${userId}/${firstId}.tcx` }],
+      [{ userId, key }],
+    ]);
   });
 
   it("leaves the deletion owed for the drain when the delete fails, and the import done", async () => {
@@ -2530,7 +2752,7 @@ describe("heldToTheClock", () => {
     expect(tooFar).toThrow(
       expect.objectContaining({
         reason: "import: the run starts more than a day ahead",
-        message: PARSE_FAILURE_MESSAGE,
+        message: "This run starts in the future. Enter it by hand instead.",
       }),
     );
   });
@@ -2559,9 +2781,10 @@ describe("a file whose run starts more than a day ahead", () => {
       .select({ status: imports.status, reason: imports.failureReason })
       .from(imports)
       .where(eq(imports.id, importId));
+    // In its own words, not "We couldn't read this file" (#2293).
     expect(failed).toStrictEqual({
       status: "failed",
-      reason: PARSE_FAILURE_MESSAGE,
+      reason: "This run starts in the future. Enter it by hand instead.",
     });
     expect(await runIdsOf(userId)).toStrictEqual([]);
     expect(deps.exceptions).toStrictEqual([]);

@@ -5,8 +5,9 @@
  * versions the `anthropics/claude-code-action` tag in those workflows
  * names, with each sum taken from one source and checked against a second.
  *
- *   npm run pins:claude-code:check   exits 1 and prints the expected values
- *                                    when a workflow's pins differ
+ *   npm run pins:claude-code:check   exits 2 and prints the expected values
+ *                                    when a workflow's pins differ, and 1
+ *                                    when it could not compare them
  *   npm run pins:claude-code         rewrites the pins in both workflows
  *
  * Where each value comes from:
@@ -361,6 +362,36 @@ export function differences(
   );
 }
 
+/**
+ * The check's exit code when the pins differ. Any other failure, a failed
+ * download among them, exits 1, so `supply-chain.yml` can tell a wrong pin
+ * from a check that could not finish.
+ */
+export const PINS_DIFFER = 2;
+
+/**
+What the check prints, and the code it exits with.
+*/
+export function checkResult(
+  texts: readonly { readonly file: string; readonly text: string }[],
+  expected: Pins,
+  tag: string,
+): { readonly message: string; readonly exitCode: number } {
+  const wrong = texts.flatMap(({ file, text }) =>
+    differences(file, readPins(text), expected),
+  );
+  if (wrong.length === 0) {
+    return { message: `Pins match claude-code-action ${tag}.\n`, exitCode: 0 };
+  }
+  const lines = wrong.map((l) => `  ${l}`).join("\n");
+  return {
+    message:
+      `The pins differ from what claude-code-action ${tag} names:\n${lines}\n` +
+      "Run `npm run pins:claude-code` and push.\n",
+    exitCode: PINS_DIFFER,
+  };
+}
+
 async function main(): Promise<void> {
   const mode = process.argv[2];
   if (mode !== "--check" && mode !== "--write") {
@@ -387,19 +418,9 @@ async function main(): Promise<void> {
     );
     return;
   }
-  const wrong = texts.flatMap(({ file, text }) =>
-    differences(file, readPins(text), expected),
-  );
-  if (wrong.length > 0) {
-    const lines = wrong.map((l) => `  ${l}`).join("\n");
-    process.stdout.write(
-      `The pins differ from what claude-code-action ${tag} names:\n${lines}\n` +
-        "Run `npm run pins:claude-code` and push.\n",
-    );
-    process.exitCode = 1;
-    return;
-  }
-  process.stdout.write(`Pins match claude-code-action ${tag}.\n`);
+  const { message, exitCode } = checkResult(texts, expected, tag);
+  process.stdout.write(message);
+  process.exitCode = exitCode;
 }
 
 if (import.meta.main) await main();

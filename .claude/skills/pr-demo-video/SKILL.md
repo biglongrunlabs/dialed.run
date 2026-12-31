@@ -143,7 +143,7 @@ Pacing, video and the scratch directory are all opt-in, and that script is
 what turns them on (`DEMO_SLOWMO`). Invoked bare, the demo project runs the
 committed journeys at full speed, writes no video and skips `e2e/scratch/`.
 
-**A fresh worktree needs three things first**, which CI's `e2e` job does
+**A fresh worktree needs two things first**, which CI's `e2e` job does
 for itself (`.github/workflows/ci.yml`) and nothing does for you:
 
 1. `npm run db:migrate:local:core && npm run db:migrate:local:weather && npm run db:migrate:local:ops`.
@@ -153,14 +153,12 @@ for itself (`.github/workflows/ci.yml`) and nothing does for you:
    in `turnstileAnswered` on `waitForFunction: Timeout 15000ms` with no
    console error and no network request. That looks like a blocked
    `challenges.cloudflare.com`, and it was misread that way once.
-3. `BETTER_AUTH_URL` on the port the demo actually uses. A `lane/<N>-*`
-   branch, a `dialed-<N>` directory or `DIALED_E2E_PORT` moves it off
-   3000, and Better Auth then refuses the sign-up as `Invalid origin`.
+
+`BETTER_AUTH_URL` is set to the server's own address for you.
 
 If a run fails because the port is in use, that is `reuseExistingServer:
 false` doing its job — another worktree's dev server or push gate is up.
-Set `DIALED_E2E_PORT` (and `BETTER_AUTH_URL` to match) rather than stopping
-it.
+Set `DIALED_E2E_PORT` rather than stopping it.
 
 ## Attach to the PR
 
@@ -175,6 +173,10 @@ each run:
 ```bash
 npm run ship -- --body-file=pr-body.md --attach=test-results/<dir>/demo.mp4
 ```
+
+Attach the `.mp4` as `--attach=<file>` alone, with no `#<alt text>`: alt
+text is for images only, and with it on a video a new PR is not opened
+(skill `pr-ready`, §Pushing).
 
 `ship` uploads through `gh`'s own `--attach`, so it **requires
 `gh >= 2.99.0`** (`--attach` shipped 2026-09-01), and the mux needs `ffmpeg`.

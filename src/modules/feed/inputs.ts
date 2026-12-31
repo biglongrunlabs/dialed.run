@@ -33,7 +33,9 @@ export const MAX_KIT_ITEMS = 40;
  */
 export const attachKitInput = z.object({
   runId: ulidSchema,
-  itemIds: z.array(ulidSchema).max(MAX_KIT_ITEMS),
+  itemIds: z
+    .array(ulidSchema)
+    .max(MAX_KIT_ITEMS, `Pick ${String(MAX_KIT_ITEMS)} pieces or fewer.`),
   // Law 8b's, minted when A2 mounts (design 321, #1404). Its row outlives
   // the entry, so a late duplicate after a Retract makes nothing.
   idempotencyKey: ulidSchema,
@@ -51,15 +53,8 @@ export const changePiecesInput = z.object({
   seenRevision: seenRevisionSchema,
 });
 
-/**
-The entry whose pieces are changing, and nothing else.
-*/
 export const piecesEntryInput = changePiecesInput.pick({ entryId: true });
 
-/**
- * One schema for both surfaces that take a coordinate: the prefill lookup
- * and the conditions consensus ask the same question of the same input.
- */
 export function coordinatesInput() {
   return z.object({
     lat: latitudeSchema(),
@@ -69,43 +64,27 @@ export function coordinatesInput() {
 
 export const itemFlagInput = z.object({
   itemId: ulidSchema,
-  flag: itemFlagSchema.optional(),
+  flag: itemFlagSchema().optional(),
 });
 
 /**
- * The whole A3 submission. `tags` is capped at the number of tags that
- * exist — a request naming more than that is either a repeat or a bug.
- */
-/**
- * **A verdict is per-run; per-item signal is the `flag`.** Asked on review
- * and worth stating where the schema is, because the two are easy to
- * conflate and the app has both:
- *
- * - `verdict` is one integer −2..+2 for the whole outfit (0 = dialed).
- * - `itemFlags` carries an optional `too_much` / `not_enough` per garment,
- *   which is exactly the jacket-too-hot-and-tights-too-cold case — at
- *   lower resolution, because a flag has a direction and no magnitude.
- *
- * So "too cold" on a run whose half-tights were the only problem is
- * already expressible: the run reads −1 and the tights carry
- * `not_enough`. What is *not* expressible is a magnitude per garment, or
- * per-half-of-body aggregation. Whether the Call needs that fidelity is
- * a real open question and is recorded as R-95 rather than guessed at
- * here; `docs/contracts.md` is the place it would change.
+ * The whole A3 submission. A verdict is per-run, one integer −2..+2 (0 =
+ * dialed); the per-item signal is the `flag`, which has a direction and no
+ * magnitude. A magnitude per garment is an open question (R-95).
  */
 export const submitVerdictInput = z.object({
   entryId: ulidSchema,
-  verdict: verdictSchema,
+  verdict: verdictSchema(),
   // The writable subset, so nothing can store `groups` before groups ship
   // (D-109, design 131).
-  audience: writableAudienceSchema,
+  audience: writableAudienceSchema(),
   // No `caption`: the kit caption is cut for v1 (D-167). The column
   // stays, and an input that still sends one has it stripped here.
-  tags: z.array(entryTagSchema).max(entryTagSchema.options.length),
+  tags: z.array(entryTagSchema()).max(entryTagSchema().options.length),
   itemFlags: z.array(itemFlagInput).max(MAX_KIT_ITEMS),
   // Sent only when the runner tapped an effort (G5): the run already holds
   // the watch's prefill, so a tap is the only change there is to save.
-  effort: effortSchema.optional(),
+  effort: effortSchema().optional(),
   // The entry's revision as A3 loaded it (design 321, #1404): the save
   // lands only on that revision, so a late duplicate of an older save
   // cannot re-share a kit made PRIVATE since, or revert its verdict.
@@ -113,12 +92,8 @@ export const submitVerdictInput = z.object({
 });
 
 /**
- * One row of the verdict backlog, saved.
- *
- * The same two facts `attachKitInput` and `submitVerdictInput` already
- * carry, because a row *is* those two screens laid flat — the cap on
- * `itemIds` and the verdict's own scale are read from the same schemas
- * rather than restated, so a change to either reaches the table.
+ * One row of the verdict backlog: A2 and A3 laid flat, so its fields are read
+ * from their schemas and a change to either reaches the table.
  */
 export const saveBacklogRowInput = z.object({
   runId: attachKitInput.shape.runId,

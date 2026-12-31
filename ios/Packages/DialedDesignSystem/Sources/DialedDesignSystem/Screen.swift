@@ -34,7 +34,12 @@ public struct Screen<Content: View>: View {
       .frame(maxWidth: .infinity, alignment: .leading)
       .padding(.vertical, chrome.isUnderBar ? 0 : Space.step5)
     }
+    // A page shorter than the screen can be pulled down for this too.
+    .scrollDismissesKeyboard(.interactively)
     .contentMargins(.horizontal, chrome.isUnderBar ? 0 : Space.step5, for: .scrollContent)
+    // The page fades out behind Log a run and the tab bar. The softer style lets
+    // a photo through, and the glass then hides its own label (#1970).
+    .scrollEdgeEffectStyle(.hard, for: .bottom)
     .ground(.page)
     .modifier(ScreenBar(chrome: chrome))
     .accessibilityElement(children: .contain)

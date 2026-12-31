@@ -1,12 +1,13 @@
 import { Link } from "@tanstack/react-router";
-import type { ReactNode } from "react";
+import { useState } from "react";
 
 import {
   ACTION_HOVER_CLASS,
-  ACTION_PILL,
+  ACTION_PILL_UNTIL_WIDE,
   COLUMN,
   BracketHeadline,
   Bracketed,
+  FormStatus,
   Icon,
   ListSection,
   Mono,
@@ -18,8 +19,10 @@ import {
 import type { VerdictKind } from "../../../../ui";
 import type { Units } from "../../../../lib/contracts";
 import { FlushBand } from "./FlushBand";
+import type { ConfirmBand } from "./FlushBand";
 import {
   formatTemp,
+  precipWord,
   precipClassOf,
 } from "../../../../lib/contracts/temperature";
 import { bandVerdict } from "../../consensus/coverage";
@@ -32,17 +35,9 @@ import { RunRow, Separator } from "./RunRow";
 type Profile = Awaited<ReturnType<typeof ownProfile>>;
 
 /**
- * How a band reads in words — design §AB3's own copy.
- *
- * **Three redundant channels: slot position, hue, and this.** The row this
- * replaces had one — hue, on three identical dot runs, with warm at 30%
- * ink. A three-way distinction carried by colour alone is the failure
- * §Forms & failure rules out for errors, and the 30% made it a contrast
- * failure as well. `text-night/30` is retired outright (§AB rule 04):
- * opacity never encodes meaning.
- *
- * Under- and over-dressed rather than "cold" and "warm": the band already
- * says the temperature, so the useful fact is what the runner did about it.
+ * How a band reads in words (design §AB3), so the verdict is not carried by
+ * colour alone. Under- and over-dressed, not "cold" and "warm": the band
+ * already says the temperature, and this says what the runner did about it.
  */
 const VERDICT_WORD: Readonly<Record<VerdictKind, string>> = {
   cold: "Under-dressed",
@@ -70,10 +65,14 @@ const VERDICT_WORD: Readonly<Record<VerdictKind, string>> = {
 export function OwnProfile({
   profile,
   confirmBand,
-}: Readonly<{ profile: Profile; confirmBand: ReactNode }>) {
+}: Readonly<{ profile: Profile; confirmBand: ConfirmBand | undefined }>) {
+  // The screen's one status region: only the band's Resend has anything
+  // to say on You.
+  const [status, setStatus] = useState("");
   return (
     <div className={`${COLUMN} flex flex-col gap-6 px-5 pt-6 wide:px-0`}>
-      <FlushBand>{confirmBand}</FlushBand>
+      <FlushBand>{confirmBand?.(setStatus)}</FlushBand>
+      <FormStatus>{status}</FormStatus>
       <div data-part="header" className="flex flex-col gap-3">
         <div className="flex items-center gap-4">
           <Avatar name={profile.username ?? "You"} size="large" />
@@ -125,7 +124,10 @@ function ProfileBody({ profile }: Readonly<{ profile: Profile }>) {
   }
   return (
     <>
-      <ListSection title="How you call it, by band" items={profile.coverage}>
+      <ListSection
+        title="Your verdicts by temperature"
+        items={profile.coverage}
+      >
         {(band) => (
           <li
             key={band.bandFloorC}
@@ -169,7 +171,7 @@ function ProfileBody({ profile }: Readonly<{ profile: Profile }>) {
         )}
       </ListSection>
 
-      <ListSection title="Recent entries" items={profile.recentEntries} isRuled>
+      <ListSection title="Recent kits" items={profile.recentEntries} isRuled>
         {(entry) => (
           <RunRow key={entry.entryId} run={entry} units={profile.units} />
         )}
@@ -194,7 +196,7 @@ function NextStep({
   const learning =
     step.conditions === undefined
       ? "what works"
-      : `what works at ${formatTemp(step.conditions.feelsLikeC, units.temp)} and ${precipClassOf(step.conditions.precipMm)}`;
+      : `what works at ${formatTemp(step.conditions.feelsLikeC, units.temp)} and ${precipWord()[precipClassOf(step.conditions.precipMm)]}`;
   return (
     <div
       data-part="next-step"
@@ -210,7 +212,7 @@ function NextStep({
       </h2>
       {/* One string, so a reader hears one sentence, not three pieces. */}
       <p className="m-0 text-lead">
-        {`Your last run has no kit yet. Add what you wore, and your closet starts learning ${learning}.`}
+        {`Your last run has no kit yet. Add what you wore and how it felt to start a record of ${learning}.`}
       </p>
       <Link
         data-part="primary-action"
@@ -225,10 +227,6 @@ function NextStep({
   );
 }
 
-/**
- * Day one: the next step, and the way to settings. *"Your runs land here
- * once you log one. Shared runs are what other people see."*
- */
 function DayOne() {
   return (
     <div
@@ -244,7 +242,7 @@ function DayOne() {
       <Link
         data-part="primary-action"
         to="/runs/new"
-        className={`target ${ACTION_PILL} no-underline`}
+        className={`target ${ACTION_PILL_UNTIL_WIDE} no-underline`}
       >
         Log a run
       </Link>
@@ -254,10 +252,8 @@ function DayOne() {
 }
 
 /**
- * G's way to Settings in every state (round 26 #18): the pack's `settings`
- * glyph, a 44×44 button named "Settings", at the right of the identity
- * line. Settings is the only place to sign out (PR #104), so no state of G
- * may be without it.
+ * In every state of G (round 26 #18): Settings is where a runner signs out,
+ * so no state may be without it.
  */
 function SettingsButton() {
   return (
@@ -273,9 +269,9 @@ function SettingsButton() {
 }
 
 /**
- * Day one's inline link to Settings, inside the next step, where round 22
- * draws it. Round 26 #18 keeps it on day one beside the icon button; the
- * established G has the icon only.
+ * The inline link to Settings under a next step, on day one and while no run
+ * has a kit, beside the header's icon button. The established G has only the
+ * icon (round 26 #18).
  */
 function SettingsLink() {
   return (

@@ -34,7 +34,7 @@ jobs:
     steps:
       # Audit first (design 196): reports the hosts this job reaches and
       # blocks none. It moves to `block` once that list is known and short.
-      - uses: step-security/harden-runner@v2.23.0
+      - uses: step-security/harden-runner@v2.24.1
         with:
           egress-policy: audit
 
@@ -42,7 +42,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/setup-node@v7.1.0
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: 24
           check-latest: true
@@ -72,7 +72,8 @@ jobs:
       # Without a browser here that project fails and the unit job goes
       # red; the e2e job below has installed one all along.
       - name: Install the browser the vitest browser project drives
-        run: npx playwright install --with-deps chromium
+        timeout-minutes: 10
+        run: scripts/install-browser.sh chromium
 
       # `eslint .` sits at Node's default heap (about 4 GB) since #2065 and
       # dies with "heap out of memory" on these runners now and then. A
@@ -96,6 +97,62 @@ jobs:
 
       - name: Wrangler deploy (dry run)
         run: npx wrangler deploy --dry-run
+
+  # A failed test job already blocks the merge, so the Mutation run on the
+  # same commit is stopped (design 485). e2e does not stop it: it often
+  # passes when it is run again, and this job seldom does. The run stays
+  # red until someone re-runs it, which the notice says how to do.
+  #
+  # `actions: write` is this job's alone. It checks nothing out and runs no
+  # code from the pull request. A fork's token cannot have the permission,
+  # so a fork's Mutation run goes on.
+  stop-mutation:
+    name: Stop Mutation when the tests fail
+    needs: test
+    if: >-
+      !cancelled() && needs.test.result == 'failure' &&
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      # Audit first (design 196): reports the hosts this job reaches and
+      # blocks none. It moves to `block` once that list is known and short.
+      - uses: step-security/harden-runner@v2.24.1
+        with:
+          egress-policy: audit
+
+      # Only a run for this head commit that names this pull request and no
+      # other. A run can finish between the list and the cancel, and GitHub
+      # then refuses the cancel, so a refusal fails only if it still runs.
+      - name: Cancel this pull request's Mutation run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          runs=$(gh api "repos/$REPO/actions/workflows/mutation.yml/runs?head_sha=$HEAD_SHA&event=pull_request&per_page=100" \
+            --jq ".workflow_runs[] | select(.status != \"completed\" and .head_sha == \"$HEAD_SHA\" and [.pull_requests[].number] == [$PR_NUMBER]) | .id")
+          if [ -z "$runs" ]; then
+            echo "No Mutation run is still going for $HEAD_SHA."
+            exit 0
+          fi
+          for run in $runs; do
+            if ! gh api --method POST "repos/$REPO/actions/runs/$run/cancel" >/dev/null; then
+              status=$(gh api "repos/$REPO/actions/runs/$run" --jq .status)
+              if [ "$status" = completed ]; then
+                echo "Mutation run $run finished before it could be cancelled."
+                continue
+              fi
+              echo "::error::Mutation run $run could not be cancelled, and is $status."
+              exit 1
+            fi
+            echo "::notice title=Mutation was cancelled::The tests failed on this commit, so its Mutation run was stopped. It found no problem of its own. A new push starts a new one. If the tests pass when they are run again, re-run it safely: gh run rerun $run --failed"
+          done
 
   # Twice: against the dev server, and against the production build, the
   # Worker bundle workerd runs (`E2E_SERVER` in playwright.config.ts). Dev
@@ -144,7 +201,7 @@ jobs:
     steps:
       # Audit first (design 196): reports the hosts this job reaches and
       # blocks none. It moves to `block` once that list is known and short.
-      - uses: step-security/harden-runner@v2.23.0
+      - uses: step-security/harden-runner@v2.24.1
         with:
           egress-policy: audit
 
@@ -197,7 +254,7 @@ jobs:
     steps:
       # Audit first (design 196): reports the hosts this job reaches and
       # blocks none. It moves to `block` once that list is known and short.
-      - uses: step-security/harden-runner@v2.23.0
+      - uses: step-security/harden-runner@v2.24.1
         with:
           egress-policy: audit
 
@@ -206,7 +263,7 @@ jobs:
         with:
           persist-credentials: false
       - if: env.RUN == 'true'
-        uses: actions/setup-node@v7.1.0
+        uses: actions/setup-node@v7.2.0
         with:
           node-version: 24
           check-latest: true
@@ -220,11 +277,13 @@ jobs:
         name: Drop the Microsoft apt source
         run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list
       - if: env.RUN == 'true'
-        run: npx playwright install --with-deps chromium
+        timeout-minutes: 10
+        run: scripts/install-browser.sh chromium
       # The build leg also runs the CSP's WebKit spec (#849, design 366;
       # owner, 2026-12-10): playwright.config.ts's `webkit` project.
       - if: env.RUN == 'true' && matrix.server == 'preview'
-        run: npx playwright install --with-deps webkit
+        timeout-minutes: 10
+        run: scripts/install-browser.sh webkit
       # MediaPipe's WASM is gitignored and staged out of node_modules, and
       # the `browser` vitest project fetches it over HTTP. `npm test` stages
       # it through `pretest`; anything that reaches vitest by another road —
@@ -275,6 +334,20 @@ jobs:
         run: npx playwright test
         env:
           E2E_SERVER: ${{ matrix.server }}
+      # What the page held when a test failed (#2189; owner, 2026-12-22).
+      # Anyone can download this, so it stays safe only while this job is
+      # given no secret: every row is seeded and `.dev.vars` above holds
+      # placeholders. The raw coverage is left out for its size.
+      - if: failure() && env.RUN == 'true'
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          # The attempt, since a re-run cannot reuse a name.
+          name: test-results-${{ matrix.server }}-${{ github.run_attempt }}
+          path: |
+            test-results/
+            !test-results/a11y/coverage/
+          if-no-files-found: ignore
+          retention-days: 3
 
   # The workflows themselves: expressions, permissions, and every `run:`
   # through shellcheck. They hold the deploy keys and the automation App,
@@ -295,7 +368,7 @@ jobs:
     steps:
       # Audit first (design 196): reports the hosts this job reaches and
       # blocks none. It moves to `block` once that list is known and short.
-      - uses: step-security/harden-runner@v2.23.0
+      - uses: step-security/harden-runner@v2.24.1
         with:
           egress-policy: audit
 
@@ -333,7 +406,7 @@ jobs:
     steps:
       # Audit first (design 196): reports the hosts this job reaches and
       # blocks none. It moves to `block` once that list is known and short.
-      - uses: step-security/harden-runner@v2.23.0
+      - uses: step-security/harden-runner@v2.24.1
         with:
           egress-policy: audit
 
@@ -341,7 +414,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/setup-node@v7.1.0
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: 24
           check-latest: true
@@ -395,7 +468,7 @@ jobs:
     outputs:
       cities: ${{ steps.cities.outputs.load }}
     steps:
-      - uses: step-security/harden-runner@v2.23.0
+      - uses: step-security/harden-runner@v2.24.1
         with:
           egress-policy: audit
 
@@ -403,7 +476,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/setup-node@v7.1.0
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: 24
           check-latest: true
@@ -450,7 +523,7 @@ jobs:
     if: needs.data-needs.outputs.cities == 'true'
     runs-on: ubuntu-24.04
     steps:
-      - uses: step-security/harden-runner@v2.23.0
+      - uses: step-security/harden-runner@v2.24.1
         with:
           egress-policy: audit
 
@@ -458,7 +531,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/setup-node@v7.1.0
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: 24
           check-latest: true
@@ -515,7 +588,7 @@ jobs:
     steps:
       # Audit first (design 196): reports the hosts this job reaches and
       # blocks none. It moves to `block` once that list is known and short.
-      - uses: step-security/harden-runner@v2.23.0
+      - uses: step-security/harden-runner@v2.24.1
         with:
           egress-policy: audit
 
@@ -558,7 +631,7 @@ jobs:
           jq -e 'type == "object" and (has("build") | not)' dist/server/wrangler.json >/dev/null ||
             { echo "::error::dist/server/wrangler.json declares a build"; exit 1; }
 
-      - uses: actions/setup-node@v7.1.0
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: 24
           check-latest: true
@@ -692,7 +765,7 @@ jobs:
     # Only for SMOKE_EMAIL and SMOKE_PASSWORD (docs/deployment.md §9).
     environment: production
     steps:
-      - uses: step-security/harden-runner@v2.23.0
+      - uses: step-security/harden-runner@v2.24.1
         with:
           egress-policy: audit
 
@@ -701,7 +774,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/setup-node@v7.1.0
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: 24
           check-latest: true
@@ -716,7 +789,8 @@ jobs:
       - name: Drop the Microsoft apt source
         run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list
       - name: Install Chromium
-        run: npx playwright install --with-deps chromium
+        timeout-minutes: 10
+        run: scripts/install-browser.sh chromium
 
       - name: Smoke-test it through the version override
         # The override can take "up to a couple of seconds" to propagate.
@@ -745,7 +819,7 @@ jobs:
       cancel-in-progress: false
     environment: production
     steps:
-      - uses: step-security/harden-runner@v2.23.0
+      - uses: step-security/harden-runner@v2.24.1
         with:
           egress-policy: audit
 
@@ -780,7 +854,7 @@ jobs:
           jq -e 'type == "object" and (has("build") | not)' dist/server/wrangler.json >/dev/null ||
             { echo "::error::dist/server/wrangler.json declares a build"; exit 1; }
 
-      - uses: actions/setup-node@v7.1.0
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: 24
           check-latest: true
@@ -839,7 +913,7 @@ jobs:
       needed: ${{ steps.uploaded.outputs.cache-hit != 'true' }}
       hash: ${{ steps.hash.outputs.hash }}
     steps:
-      - uses: step-security/harden-runner@v2.23.0
+      - uses: step-security/harden-runner@v2.24.1
         with:
           egress-policy: audit
 
@@ -862,7 +936,7 @@ jobs:
           lookup-only: true
 
       - if: steps.uploaded.outputs.cache-hit != 'true'
-        uses: actions/setup-node@v7.1.0
+        uses: actions/setup-node@v7.2.0
         with:
           node-version: 24
           check-latest: true
@@ -914,7 +988,7 @@ jobs:
       cancel-in-progress: false
     environment: production
     steps:
-      - uses: step-security/harden-runner@v2.23.0
+      - uses: step-security/harden-runner@v2.24.1
         with:
           egress-policy: audit
 

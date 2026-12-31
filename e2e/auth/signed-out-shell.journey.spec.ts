@@ -58,7 +58,7 @@ test("one signed-out frame: the bar at every width, the page's own ask, and neve
   await expect(bar.getByRole("link", { name: "Log in" })).toHaveCount(0);
   await expect(bar.getByRole("link", { name: "Request access" })).toBeVisible();
 
-  await scene(page, "A signed-out 404 · in the frame, the way out is Log in");
+  await scene(page, "A logged-out 404 · in the frame, the way out is Log in");
   await page.goto("/nowhere-at-all");
   await hydrated(page);
   await expect(

@@ -15,6 +15,10 @@
     case fixedFont = "fixed-font"
     case tappableText = "tappable-text"
     case fakeHeading = "fake-heading"
+    case patternedGround = "patterned-ground"
+    case sidewaysRow = "sideways-row"
+    case tallRow = "tall-row"
+    case cutOffRow = "cut-off-row"
 
     init?(scenario: String) {
       let prefix = "a11y-defects."
@@ -79,7 +83,50 @@
         Text(verbatim: "Tap these words").font(.body).frame(minHeight: 60).onTapGesture {}
       case .fakeHeading:
         Text(verbatim: "Looks like a heading").font(.title).bold()
+      case .patternedGround:
+        Text(verbatim: "Words on stripes").font(.body).padding(12).background {
+          HStack(spacing: 3) {
+            ForEach(0 ..< 40) { _ in Color(white: 0.7).frame(width: 3) }
+          }
+        }
+        .clipped()
+      case .sidewaysRow:
+        row(height: 80)
+      case .tallRow:
+        // As tall as a tile with a name of three lines at the largest size, and
+        // far down a page that is not lazy: all of it is known from the start.
+        VStack(alignment: .leading, spacing: 24) {
+          buttons("Before", count: 16)
+          row(height: 480)
+          buttons("After", count: 8)
+        }
+      case .cutOffRow:
+        row(height: 80).scrollDisabled(true)
       }
+    }
+
+    /// Each with a name of its own, in letters: a number is left out of the
+    /// checker's reports.
+    private func buttons(_ name: String, count: Int) -> some View {
+      ForEach(0 ..< count, id: \.self) { place in
+        Button {} label: {
+          Text(verbatim: "\(name) \(String(repeating: "i", count: place + 1))").font(.body).frame(minHeight: 60)
+        }
+      }
+    }
+
+    /// Six tiles, of which about two fit.
+    private func row(height: CGFloat) -> some View {
+      ScrollView(.horizontal) {
+        HStack(spacing: 16) {
+          ForEach(1 ..< 7) { tile in
+            Button {} label: {
+              Text(verbatim: "Tile \(tile)").font(.body).frame(width: 150, height: height)
+            }
+          }
+        }
+      }
+      .scrollIndicators(.hidden)
     }
   }
 #endif

@@ -9,28 +9,31 @@ import {
   RUN_SECONDS_MAX,
   type RunDraft,
 } from "../../../lib/contracts";
-import { NO_TRACK_MESSAGE, PARSE_FAILURE_MESSAGE } from "../upload-limits";
+import {
+  NO_TRACK_MESSAGE,
+  PARSE_FAILURE_MESSAGE,
+  STARTS_AHEAD_MESSAGE,
+} from "../upload-limits";
 
-/**
- * Re-exported from the client-safe sibling that owns the words, so the
- * parsers' callers keep importing it from here.
- */
 export { NO_TRACK_MESSAGE, PARSE_FAILURE_MESSAGE } from "../upload-limits";
 
 /**
  * Which of round 22's two parse sentences a failure earns: a file that
  * read and held no run is **no track** ("Export the run again"); anything
  * the decoder could not read at all is **unreadable** ("Export it again").
+ * A third is the consumer's: a run that read and starts **ahead** of the
+ * clock by more than a manual run may (#2293).
  */
-type ParseProblem = "no-track" | "unreadable";
+type ParseProblem = "no-track" | "unreadable" | "ahead";
 
 const MESSAGES: Readonly<Record<ParseProblem, string>> = {
   "no-track": NO_TRACK_MESSAGE,
   unreadable: PARSE_FAILURE_MESSAGE,
+  ahead: STARTS_AHEAD_MESSAGE,
 };
 
 /**
- * `message` is the user-facing copy, one of two sentences. `reason` is the
+ * `message` is the user-facing copy, one of `MESSAGES`' sentences. `reason` is the
  * diagnostic — which of the ~19 ways a file can fail to parse this was —
  * and `cause` carries the underlying library error where there was one.
  *
@@ -126,38 +129,24 @@ export function present<T>(value: T | undefined): T[] {
 }
 
 /**
- * How far the altitude must turn before the turn counts (D-111, design
- * 132; ten metres is the owner's ruling, 2026-10-04). It runs after the
- * median, which takes out the per-point noise; what is left is GPS
- * altitude's slower wander, several metres over minutes, and a sum of
- * every rise would read that as a climb. Ten is Strava's published
- * threshold for elevation without a barometer (it uses two for barometric
- * data), so a runner comparing the two sees the same kind of number. GPX
- * and TCX altitudes are treated as GPS-derived because neither format says
- * which they are; FIT reads the watch's own `totalAscent` and never comes
- * here. The cost is a climb under ten metres, which goes uncounted.
+ * How far the altitude must turn before the turn counts (D-111). The median
+ * takes out per-point noise first; what is left is GPS altitude's slower
+ * wander, several metres over minutes, which a sum of every rise would read
+ * as a climb. Ten is Strava's published threshold without a barometer; GPX
+ * and TCX do not say which they carry, so they are treated as GPS. The cost
+ * is a climb under ten metres, which goes uncounted.
  */
 export const ELEVATION_HYSTERESIS_M = 10;
 
 /**
- * How many points the altitude median is taken over before the hysteresis
- * reads it (design 132). The hysteresis alone is not enough: GPS altitude
- * is noisy *per point*, and a noisy fix in the tail clears any threshold
- * against its neighbour. At the 5 m hysteresis first built, a flat hour at
- * one point a second with ±3 m of noise read 790 m (review of #152); at
- * 10 m, a flat hour of Gaussian noise reads 170–230 m at σ = 2 m and
- * 1,600–1,750 m at σ = 3 m.
+ * How many points the altitude median is taken over before the hysteresis.
+ * The hysteresis alone is not enough: GPS altitude is noisy per point, and a
+ * bad fix clears any threshold against its neighbour.
  *
- * A median of eleven points drops any burst of up to five consecutive bad
- * fixes — multipath and a lost lock come in bursts of seconds, not single
- * points — and measured, takes the σ = 2 m hour to 0 and the σ = 3 m hour
- * to between 0 and 11 m, depending on the seed. A median rather than a mean because a
- * median keeps a steady climb exactly as it was — the middle of a rising
- * window is its middle point — and throws a wild fix away instead of
- * spreading it over its neighbours. The cost is a crest shorter than about
- * half the window: a bump of under six points (six seconds at 1 Hz, half a
- * minute with smart recording) is shaved, and no hill a runner would call
- * one is that short.
+ * A median of eleven drops a burst of up to five bad fixes. A median, not a
+ * mean, because it keeps a steady climb exactly and throws a wild fix away
+ * instead of spreading it. The cost is that a crest under six points is
+ * shaved.
  */
 export const ELEVATION_MEDIAN_WINDOW = 11;
 

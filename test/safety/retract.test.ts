@@ -20,8 +20,8 @@ import {
   entryPhotoKeyFor,
   entryPhotoPrefix,
 } from "../../src/lib/entry-photo-key";
+import { kitCacheTags, runnerCacheTag } from "../../src/lib/cache-tags";
 import { newUlid } from "../../src/lib/ids";
-import { NotFoundError } from "../../src/lib/errors";
 import { deleteRun, deleteRuns } from "../../src/modules/feed";
 // A deep import on purpose: `photoIdInput` is a trust-boundary schema, and
 // the other three left feed's door because no source file imports them
@@ -37,6 +37,7 @@ import { reconcileUnhiddenReports } from "../../src/modules/safety/reports";
 import { fileReport } from "../../src/modules/safety/reports/reports";
 
 import { seedGaveUp } from "../gave-up-rows";
+import { beforeNextWriteBatch } from "../before-write-batch";
 import { noPurge } from "../purge-spy";
 import { storedByAPress } from "../stored-by-a-press";
 import {
@@ -47,7 +48,7 @@ import {
   NOW,
   resetSafetyTables,
 } from "./helpers";
-import { oweInCore } from "../queue-fakes";
+import { oweInCore, oweInCoreWhere } from "../queue-fakes";
 import { outboxHandlers as registryWith } from "../../src/modules/dispatch/outbox-handlers";
 import { captureException } from "../../src/modules/ops/sentry";
 import { purgePublicPages } from "../operator-purge";
@@ -210,7 +211,32 @@ describe("deleting an entry", () => {
     expect(run?.id).toBe(runId);
   });
 
-  it("refuses another runner's entry as not found, and touches nothing of theirs", async () => {
+  it("answers a delete already done as done, so a retry after a lost answer lands (#2275)", async () => {
+    const userId = await makeUser();
+    const { entryId, runId, photos } = await fullEntry(userId);
+    const [photo] = photos;
+    if (photo === undefined) throw new Error("fixture");
+    const purge = vi.fn();
+    const twice = async (act: () => Promise<void>) => {
+      await act();
+      purge.mockClear();
+      await expect(act()).resolves.toBeUndefined();
+      // Nothing went this time, so no page is purged for it.
+      expect(purge).not.toHaveBeenCalled();
+    };
+
+    await twice(() =>
+      deleteEntryPhoto(core(), userId, photo.id, captureException, purge),
+    );
+    await twice(() =>
+      retractEntry(core(), userId, entryId, captureException, purge),
+    );
+    await twice(() =>
+      deleteRun(core(), userId, runId, captureException, purge),
+    );
+  });
+
+  it("leaves another runner's entry alone, and says nothing of it", async () => {
     const owner = await makeUser();
     const { entryId, photos } = await fullEntry(owner);
     const stranger = await makeUser();
@@ -223,18 +249,7 @@ describe("deleting an entry", () => {
         captureException,
         purgePublicPages,
       ),
-    ).rejects.toThrow(NotFoundError);
-    // The message itself, not just the type — `retractOneOf`'s message is
-    // fixed per entry point, and a blank one would still be a NotFoundError.
-    await expect(
-      retractEntry(
-        core(),
-        stranger,
-        entryId,
-        captureException,
-        purgePublicPages,
-      ),
-    ).rejects.toThrow("entry not found");
+    ).resolves.toBeUndefined();
     const left = await rowsFor(entryId);
     expect(left.entry).toHaveLength(1);
     expect(left.photos).toHaveLength(2);
@@ -298,7 +313,9 @@ describe("deleting an entry", () => {
       .from(reviewQueue)
       .where(eq(reviewQueue.subjectId, entryId));
     expect(queued).toMatchObject({ status: "removed", resolvedBy: userId });
-    expect(await reconcileUnhiddenReports(oweInCore, noPurge)).toStrictEqual({
+    expect(
+      await reconcileUnhiddenReports(oweInCoreWhere, noPurge),
+    ).toStrictEqual({
       found: 0,
       hidden: 0,
     });
@@ -433,7 +450,7 @@ describe("deleting one photo", () => {
     ]);
   });
 
-  it("refuses another runner's photo as not found", async () => {
+  it("leaves another runner's photo alone, and says nothing of it", async () => {
     const owner = await makeUser();
     const { photos } = await fullEntry(owner);
     const [photo] = photos;
@@ -447,7 +464,7 @@ describe("deleting one photo", () => {
         captureException,
         purgePublicPages,
       ),
-    ).rejects.toThrow("photo not found");
+    ).resolves.toBeUndefined();
     expect(await stored(photo.key)).toStrictEqual([photo.key]);
   });
 
@@ -496,6 +513,19 @@ async function importedRun(userId: string) {
     createdAt: NOW,
   });
   return { ...made, key };
+}
+
+/**
+A PUBLIC kit with a photo, logged on `runId` just before the next batch
+that writes: after the delete's own reads.
+*/
+function kitLoggedMeanwhile(userId: string, runId: string) {
+  const kit = { entryId: "" };
+  const { fired } = beforeNextWriteBatch(async () => {
+    kit.entryId = await makeEntry({ userId, runId, audience: "world" });
+    await photoOn(userId, kit.entryId);
+  });
+  return { kit, fired };
 }
 
 describe("deleting a run", () => {
@@ -551,6 +581,75 @@ describe("deleting a run", () => {
     );
 
     expect(await left()).toStrictEqual(every.slice(2));
+  });
+
+  it("purges the page of the kit on it, and the runner's for all of them", async () => {
+    const userId = await makeUser();
+    const { runId, entryId } = await importedRun(userId);
+    await importedRun(userId);
+    const purge = vi.fn();
+
+    await deleteRuns(core(), userId, [runId], captureException, purge);
+    expect(purge.mock.calls).toStrictEqual([[kitCacheTags(userId, entryId)]]);
+
+    purge.mockClear();
+    await deleteRuns(core(), userId, "all", captureException, purge);
+    expect(purge.mock.calls).toStrictEqual([[[runnerCacheTag(userId)]]]);
+  });
+
+  it("takes the photos and the page of a kit logged before the delete lands", async () => {
+    const userId = await makeUser();
+    const runId = await makeRun({ userId });
+    const sibling = await fullEntry(userId);
+    const { kit, fired } = kitLoggedMeanwhile(userId, runId);
+    const purge = vi.fn();
+
+    await deleteRun(core(), userId, runId, captureException, purge);
+
+    expect(fired()).toBe(true);
+    expect(await rowsFor(kit.entryId)).toStrictEqual(NOTHING);
+    expect(await stored(entryPhotoPrefix(userId, kit.entryId))).toStrictEqual(
+      [],
+    );
+    expect(
+      await stored(entryPhotoPrefix(userId, sibling.entryId)),
+    ).toHaveLength(2);
+    expect(purge.mock.calls).toStrictEqual([
+      [kitCacheTags(userId, kit.entryId)],
+    ]);
+    expect(await core().select().from(outbox)).toStrictEqual([]);
+  });
+
+  it("owes that kit's photos when R2 fails, and the drain deletes them", async () => {
+    const userId = await makeUser();
+    const runId = await makeRun({ userId });
+    const { kit } = kitLoggedMeanwhile(userId, runId);
+    const report = vi.fn(quiet);
+    vi.spyOn(env.MEDIA, "delete").mockRejectedValueOnce(new Error("R2 down"));
+
+    await deleteRun(core(), userId, runId, report, purgePublicPages);
+
+    const { entryId } = kit;
+    expect(report).toHaveBeenCalledWith(
+      expect.any(Error),
+      expect.objectContaining({ kind: "entry_media_delete", entryId, userId }),
+    );
+    expect(await stored(entryPhotoPrefix(userId, entryId))).toHaveLength(1);
+    expect(
+      await core()
+        .select({ kind: outbox.kind, dedupeKey: outbox.dedupeKey })
+        .from(outbox),
+    ).toStrictEqual([
+      { kind: "entry_media_delete", dedupeKey: `${userId}:${entryId}` },
+    ]);
+
+    await drainOutbox(core(), [], {
+      handlers: outboxHandlers(),
+      now: NOW * 10,
+    });
+
+    expect(await stored(entryPhotoPrefix(userId, entryId))).toStrictEqual([]);
+    expect(await core().select().from(outbox)).toStrictEqual([]);
   });
 
   it("deletes a run with no entry", async () => {
@@ -616,7 +715,7 @@ describe("deleting a run", () => {
     expect(await core().select().from(outbox)).toStrictEqual([]);
   });
 
-  it("refuses another runner's run as not found", async () => {
+  it("leaves another runner's run alone, and says nothing of it", async () => {
     const owner = await makeUser();
     const { runId, key } = await importedRun(owner);
 
@@ -628,7 +727,7 @@ describe("deleting a run", () => {
         captureException,
         purgePublicPages,
       ),
-    ).rejects.toThrow("run not found");
+    ).resolves.toBeUndefined();
     expect(
       await core().select().from(runs).where(eq(runs.id, runId)),
     ).toHaveLength(1);

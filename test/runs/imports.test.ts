@@ -220,6 +220,20 @@ describe("getImportOutcome: what A1 draws in place", () => {
     });
   });
 
+  it("fails while the weather can't be read, rather than carry a run with none", async () => {
+    const { db, userId, importId } = await landed("done");
+    const failure = new Error("weather down");
+    const weather = vi
+      .spyOn(env.DIALED_WEATHER, "prepare")
+      .mockImplementation(() => {
+        throw failure;
+      });
+    await expect(getImportOutcome(db, userId, importId)).rejects.toThrow(
+      failure,
+    );
+    weather.mockRestore();
+  });
+
   it("carries the run already logged, with its entry, for a duplicate", async () => {
     const { db, userId, runId, importId } = await landed("duplicate", {
       withEntry: true,
@@ -241,13 +255,15 @@ describe("getImportOutcome: what A1 draws in place", () => {
       userId,
       r2Key: `imports/${userId}/${importId}.gpx`,
       status: "failed",
-      failureReason: "This file has no track in it. Export the run again.",
+      failureReason:
+        "We couldn't find a run in this file. Export it again, or enter the run by hand.",
       createdAt: nowSeconds(),
     });
 
     expect(await getImportOutcome(db, userId, importId)).toStrictEqual({
       status: "failed",
-      failureReason: "This file has no track in it. Export the run again.",
+      failureReason:
+        "We couldn't find a run in this file. Export it again, or enter the run by hand.",
       run: undefined,
     });
   });
@@ -281,7 +297,9 @@ describe("startImport: the rules, in the words the user reads", () => {
         },
         noReport,
       ),
-    ).rejects.toThrow("That's not a GPX, TCX or FIT file.");
+    ).rejects.toThrow(
+      "That's not a GPX, TCX or FIT file. Export the run in one of those formats.",
+    );
   });
 
   it("caps uploads at 25 MB, in bytes", () => {
@@ -338,7 +356,9 @@ describe("startImport: the rules, in the words the user reads", () => {
         },
         noReport,
       ),
-    ).rejects.toThrow("That FIT file is larger than 10 MB.");
+    ).rejects.toThrow(
+      "That FIT file is larger than 10 MB. Enter the run by hand instead.",
+    );
 
     expect(queue.sent).toStrictEqual([]);
     const stored = await env.IMPORTS.list({ prefix: `imports/${userId}/` });

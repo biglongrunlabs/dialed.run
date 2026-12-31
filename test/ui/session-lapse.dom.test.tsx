@@ -72,7 +72,9 @@ function NameForm({
       }}
     >
       <FormStatus>{form.status}</FormStatus>
-      <button type="submit">Submit</button>
+      <button type="submit" aria-busy={form.pending}>
+        Submit
+      </button>
       <p data-testid="band">{form.failure?.message ?? ""}</p>
     </form>
   );
@@ -103,7 +105,12 @@ async function app(
   {
     isAnswered = true,
     rootData = { signedIn: true, email: "dana.k@hey.com" },
-  }: Readonly<{ isAnswered?: boolean; rootData?: unknown }> = {},
+    loginLoads = Promise.resolve("loaded"),
+  }: Readonly<{
+    isAnswered?: boolean;
+    rootData?: unknown;
+    loginLoads?: Promise<string>;
+  }> = {},
 ) {
   const rootRoute = createRootRoute({
     // "unloaded" stands for a root whose loader handed nothing down.
@@ -131,6 +138,7 @@ async function app(
   const login = createRoute({
     getParentRoute: () => rootRoute,
     path: "/auth/login",
+    loader: () => loginLoads,
     component: () => <h1>Log in</h1>,
   });
   const router = createRouter({
@@ -176,6 +184,27 @@ describe("a carrying form's lapsed session (Au7)", () => {
     expect(screen.getByTestId("band")).toHaveTextContent("");
   });
 
+  it("keeps the button working until log-in has opened (#1254)", async () => {
+    const { promise: loginLoads, resolve: loginLoaded } =
+      Promise.withResolvers<string>();
+    const { router } = await app(() => <NameForm carry="run" />, {
+      loginLoads,
+    });
+
+    await press("Submit");
+
+    await vi.waitFor(() => {
+      expect(router.state.location.pathname).toBe("/auth/login");
+    });
+    const button = screen.getByRole("button", { name: "Submit" });
+    expect(button).toHaveAttribute("aria-busy", "true");
+    loginLoaded("loaded");
+    await screen.findByRole("heading", { name: "Log in" });
+    await vi.waitFor(() => {
+      expect(button).toHaveAttribute("aria-busy", "false");
+    });
+  });
+
   it.each([
     ["no address", { signedIn: true }],
     ["an address that is not one", { signedIn: true, email: "<script>" }],
@@ -209,7 +238,7 @@ describe("a carrying form's lapsed session (Au7)", () => {
     await press("Submit");
 
     expect(await screen.findByTestId("band")).toHaveTextContent(
-      "You were signed out.",
+      "You were logged out.",
     );
     expect(router.state.location.pathname).toBe("/runs/manual");
     expect(sessionStorage.getItem(CARRIED_EMAIL_KEY)).toBeNull();
@@ -221,7 +250,7 @@ describe("a carrying form's lapsed session (Au7)", () => {
     await press("Submit");
 
     expect(await screen.findByTestId("band")).toHaveTextContent(
-      "Our end failed. Nothing changed.",
+      "We had a problem on our end. Nothing changed.",
     );
     expect(router.state.location.pathname).toBe("/runs/manual");
   });
@@ -234,7 +263,7 @@ describe("a carrying form's lapsed session (Au7)", () => {
     await press("Submit");
 
     expect(await screen.findByTestId("band")).toHaveTextContent(
-      "You were signed out.",
+      "You were logged out.",
     );
     expect(router.state.location.pathname).toBe("/runs/manual");
   });

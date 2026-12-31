@@ -1,21 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 /**
- * Cloudflare Turnstile's widget (OPS-5, audit §3.6), the client half of
- * the bot check on sign-up and request access. The server half is
- * `modules/ops/edge/turnstile.ts`; placing this on the forms is task 126's.
+ * Cloudflare Turnstile's widget, the client half of the bot check on sign-up,
+ * request access and takedown requests. The server half is
+ * `modules/ops/edge/turnstile.ts`.
  *
- * **Explicit rendering, `interaction-only`.** The script is loaded with
- * `render=explicit` so it never scans the page on its own, and the widget
- * is rendered into this component's own element — which is what lets a
- * client-side navigation mount and unmount it cleanly. `interaction-only`
- * keeps it invisible unless Cloudflare actually wants the visitor to do
- * something, so most people never see a surface nobody has drawn.
+ * Explicit rendering, so the script never scans the page on its own and a
+ * client-side navigation can mount and unmount the widget cleanly.
+ * `interaction-only` keeps it invisible unless Cloudflare wants the visitor to
+ * do something.
  *
- * The token reaches the form two ways: `onToken`, for a form that builds
- * its own payload, and the hidden `cf-turnstile-response` input the widget
- * adds to its enclosing `<form>`, for one that reads `FormData`. An expiry
- * or an error hands back `undefined`, so a stale token is never submitted.
+ * The token reaches the form through `onToken`, and through the hidden
+ * `cf-turnstile-response` input the widget adds. An expiry or an error hands
+ * back `undefined`, so a stale token is never submitted.
  */
 
 const SCRIPT_ID = "cf-turnstile-script";
@@ -194,10 +191,8 @@ function TurnstileWidget({
 }
 
 /**
- * What the visitor reads when the check could not run: without it, the
- * form's refusal would look like a bug. Undesigned (placeholder protocol:
- * existing type step, no colour, no glyph); a design delta.
- */
+Without this, the form's refusal would look like a bug.
+*/
 function TurnstileFailed() {
   return (
     <p role="alert" className="text-small">

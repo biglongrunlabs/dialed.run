@@ -20,6 +20,7 @@ import { Today, lastTryOf } from "../../src/modules/ops/desk/components/Today";
 import type { DeskToday } from "../../src/modules/ops/desk/desk";
 import type { GaveUpJob } from "../../src/modules/ops/desk/gave-up";
 import { bracketed } from "../ui/bracketed";
+import { drawnText } from "../modules/spoken-text";
 
 /**
  * Today's Gave up section (Operator Screens D6's rows, round 29 B·2's
@@ -98,7 +99,7 @@ async function renderToday(
     today?: ReturnType<typeof desk>;
   } = {},
 ) {
-  const retry = vi.fn(() => Promise.resolve("retried"));
+  const retry = vi.fn(() => Promise.resolve("retried" as const));
   const drop = vi.fn(() => Promise.resolve());
   const onChanged = vi.fn(() => Promise.resolve());
   await renderWithRouter(
@@ -125,8 +126,8 @@ function rows(): HTMLElement[] {
 /**
 A server that never answers: the press stays in flight.
 */
-function never(): Promise<unknown> {
-  return new Promise<unknown>(() => {
+function never(): Promise<"retried"> {
+  return new Promise<"retried">(() => {
     /*
     Never settles.
     */
@@ -197,8 +198,9 @@ describe("Gave up, on Today", () => {
 
     expect(rows()).toHaveLength(2);
     const more = within(section()).getByRole("button", {
-      name: "+ 2 more · Show all",
+      name: "2 more, Show all",
     });
+    expect(drawnText(more)).toBe("+ 2 more · Show all");
     // The list carries its closing rule, not Show all (N3-14).
     expect(rows()[0]?.parentElement).toHaveClass("border-b", "border-hairline");
     expect(more).not.toHaveClass("border-t");
@@ -235,6 +237,7 @@ describe("Gave up, on Today", () => {
         "Fetch weather for @sam's run, Sep 14 · 6:10 AM",
         "No weather came back.",
         "3 tries · last 09:00",
+        "3 tries, last 09:00",
         "Retry",
         "[Retrying]",
         "Drop",
@@ -343,6 +346,26 @@ describe("Gave up, on Today", () => {
     expect(rerun).toHaveAttribute("aria-disabled", "true");
     expect(rerun).not.toHaveAttribute("disabled");
     expect(rerun).toHaveClass("text-muted");
+  });
+
+  it("describes each job's controls by what it was doing (#1585)", async () => {
+    await renderToday([
+      job(),
+      job({ id: "g2", kind: "enrichment", doing: "Read a product page" }),
+    ]);
+
+    const abouts = [
+      "Fetch weather for @sam's run, Sep 14 · 6:10 AM",
+      "Read a product page",
+    ];
+    const buttons = rows().map((row) => within(row).getAllByRole("button"));
+    expect(buttons.map((row) => row.length)).toStrictEqual([2, 3]);
+    for (const [index, about] of abouts.entries()) {
+      const controls = buttons[index] ?? [];
+      for (const button of controls) {
+        expect(button).toHaveAccessibleDescription(about);
+      }
+    }
   });
 
   it("does nothing when a disabled re-run is pressed", async () => {
@@ -471,9 +494,28 @@ describe("Gave up, on Today", () => {
     expect(drop).not.toHaveClass("rounded-pill");
   });
 
+  it("says the stored page can't be used when a re-run did nothing (#2289)", async () => {
+    const { onChanged } = await renderToday(
+      [job({ id: "a", kind: "enrichment", hasStoredPage: true })],
+      { handlers: { retry: () => Promise.resolve("no-page") } },
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", { name: /^Re-run extraction/u }),
+    );
+
+    expect(await screen.findByText("Still here")).toBeVisible();
+    expect(
+      screen.getByText(
+        "The stored page can't be used for this product. Re-fetch it.",
+      ),
+    ).toBeVisible();
+    expect(onChanged).not.toHaveBeenCalled();
+  });
+
   it("says a failed retry under its own row, and Try again repeats it", async () => {
     const retry = vi
-      .fn<() => Promise<unknown>>()
+      .fn<() => Promise<"retried">>()
       .mockRejectedValueOnce(new TypeError("Failed to fetch"))
       .mockResolvedValue("retried");
     const { onChanged } = await renderToday(
@@ -545,7 +587,7 @@ describe("a press on a job that gave up again since the page loaded", () => {
     "reads the page again when %s is refused, so the next press carries the tries it then shows",
     async (_, name, sent) => {
       const press = vi
-        .fn<() => Promise<unknown>>()
+        .fn<() => Promise<"retried">>()
         .mockRejectedValueOnce(changedSinceLoaded())
         .mockResolvedValue("retried");
       await renderWithRouter(
@@ -566,7 +608,7 @@ describe("a press on a job that gave up again since the page loaded", () => {
       ).toBeInTheDocument();
       expect(press).toHaveBeenLastCalledWith({ data: { ...sent, tries: 3 } });
       expect(
-        await within(row ?? document.body).findByText(/^4 tries/u),
+        await within(row ?? document.body).findByText(/^4 tries · /u),
       ).toBeInTheDocument();
 
       // A refusal offers no Try again: the row is pressed afresh.

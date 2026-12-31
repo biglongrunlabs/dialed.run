@@ -4,10 +4,8 @@ import { SignedOutLayout } from "./Layout";
 import { Mono } from "./Mono";
 
 /**
- * A signed-out receipt (Au5's, and `/takedown`'s): the receipt takes the
- * panel's title (R55·181). A teal (`--dialed-text`) MONO.xs kicker, then
- * the receipt's title as the TYPE.display line in place of the form's,
- * then the words of what happens next. One headline, in one face.
+ * A signed-out receipt: its title takes the panel's heading in place of the
+ * form's (R55·181), so there is one headline.
  */
 export function SignedOutReceipt({
   kicker,
@@ -35,17 +33,9 @@ export function SignedOutReceipt({
 }
 
 /**
- * The signed-out panel: the Auth board's frame (round 22), which the
- * account pages an email link opens wear too — round 26's "LINK LANDINGS
- * · SIGNED-OUT SHELL", Au4 and Au5.
- *
- * *"A 390 column on paper, top-aligned under the bar and never vertically
- * centred — centring jumps when a band appears"* (Au2 1040). The one
- * signed-out frame's bar (R55·176) carries the wordmark at every width, so
- * the panel has none of its own: *"so there is one."*
- *
- * The regions carry the board's `data-part` names — panel and
- * header — so a conformance spec compares region to region.
+ * The signed-out panel, for auth and for the pages an email link opens. It is
+ * top-aligned and never vertically centred: centring jumps when a band
+ * appears. The conformance specs find it by its `data-part`.
  */
 export function SignedOutPanel({
   heading,
@@ -56,7 +46,7 @@ export function SignedOutPanel({
   heading: string;
   /**
   The bar's right side, for a page a logged-in runner sees in this frame:
-  "Signed in" in place of Log in and Request access (R58·267).
+  "Logged in" in place of Log in and Request access (R58·267).
   */
   intoApp?: ReactNode;
   /**
@@ -71,7 +61,7 @@ export function SignedOutPanel({
           starts under the wordmark and over the footer's links (#698
           R2-AUTH-03). */}
       {/* A fill context, as the drawer is (R58·266): its buttons span the
-          342 at every width rather than hugging at 720 (`form.tsx`'s
+          column at every width rather than hugging from 720 (`form.tsx`'s
           width rule reads the slot). */}
       <main
         data-part="panel"

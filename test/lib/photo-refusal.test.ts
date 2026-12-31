@@ -17,7 +17,7 @@ describe("headerRefusal", () => {
       { reason: "too-large" },
     ]);
     expect(headerRefusal(new Uint8Array([1, 2, 3]))).toStrictEqual([
-      unreadablePhotoRefusal,
+      unreadablePhotoRefusal(),
       { reason: "unreadable" },
     ]);
   });

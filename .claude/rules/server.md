@@ -71,6 +71,24 @@ cite "CLAUDE.md law N" or "§D1 discipline" mean the sections below.
   UPDATE in one function and add its `.where()` in another: the rule
   reads the WHERE where the builder is made, and reports a `.where()`
   put on a builder made elsewhere.
+- **A batched write holds to what the read before it decided**
+  (`dialed/batch-guarded`, `undecided`, #1594). A plain insert, an
+  `onConflictDoUpdate` with no `setWhere`, and an update or delete by its
+  key alone land whatever the row holds by then. When the function read
+  that table before the batch, put the state it saw in the write's
+  WHERE, or in a `guarded()` statement of the batch, or say why the
+  write is right either way: `// batch-unguarded -- <reason>`. The rule
+  takes any guard in the batch for the right one, so check that yours
+  asks what the read asked.
+- **Two writes that are not one batch say what mends the gap**
+  (`dialed/batch-guarded`, `separate`, #1596). A write, or a batch, after
+  which the function writes again, in place or in a function it calls,
+  carries on the line before it `// separate-writes -- <reason>`: what a
+  Worker that stops between the two leaves, and what finishes it (a
+  redelivery, a sweep, the same press sent again), in 20 characters or
+  more. When nothing finishes it, put them in one batch. The rule cannot
+  see a first write made inside a function called, nor a loop that writes
+  once a turn.
 - **What a function reads before a batch that writes, it reads from the
   primary** (`dialed/batch-primary-reads`, design 277 §1b). Type the
   function's handle `PrimaryCoreDb` (from `src/env`); only
@@ -123,6 +141,10 @@ cite "CLAUDE.md law N" or "§D1 discipline" mean the sections below.
   another helper) goes on the line before the `inArray`, the list's
   declaration, or the call that hands it over:
   `// in-list-bounded -- <reason>`, in 20 characters or more.
+  **A multi-row insert is held the same way** (#1852): `.values(rows)`
+  binds every column of every row, so the rule counts the columns from
+  the types, takes off what `onConflictDoUpdate` binds, and names the
+  most rows a chunk may hold (`chunked(rows, n)`).
 - **A drizzle builder is lazy.** `db.insert(t).values(v)` assembles SQL and
   sends nothing until it is `await`ed or passed to `batch()`. A bare builder
   statement is now a lint error (`no-floating-promises` with
@@ -169,11 +191,11 @@ construct a garment object outside it.
 ## Server functions
 
 - **One gate per concern.** `requireUserId` (server functions) and
-  `requireSession` (route loaders) in `modules/auth` are the only auth gates;
+  `requireSession` (a route's `beforeLoad`) in `modules/auth` are the only auth gates;
   an eslint rule rejects new ones. A write other runners can see, or one that
   trusts the address, takes `verifiedUserId()` instead (D-113): follow,
   Useful, report, email change, the Desk. Every server function and route
-  handler is classified in `test/architecture/verification-class.test.ts`, so
+  handler is classified in `test/architecture/verification-class.node.test.ts`, so
   a new one needs a row there — and choosing the class is a product call. When
   it is not obvious from "visible to others", ask.
 - **A component never imports a server function** — `functions.ts` pulls
@@ -218,6 +240,11 @@ Laws, not suggestions. Numbering is stable because code comments cite it;
    processing, notification insert) never fails the primary action. Catch,
    record status, let the retry machinery own it. The only errors a user sees
    are about the thing they asked for.
+   A cron's loop over rows holds each row's throw inside the loop, so one
+   bad row costs only its own turn, and every step of a firing goes in a
+   `failuresOf` list. `test/architecture/cron-loops.node.test.ts` holds both
+   (#1337); a loop that is right to stop says why on the line before it:
+   `// loop-aborts -- <reason>`.
 6. **Surface terminal failures.** When retries exhaust, the failure lands
    where a human eventually sees it: the user's own UI or the admin digest.
    Silent permanent failure is a bug.

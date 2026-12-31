@@ -2,8 +2,14 @@ import { and, eq, inArray, sql } from "drizzle-orm";
 import type { drizzle } from "drizzle-orm/d1";
 
 import type { PrimaryCoreDb } from "../../../env";
-import { brands, linkReads, products } from "../../../db/schema-core";
 import {
+  brands,
+  linkReads,
+  productLinks,
+  products,
+} from "../../../db/schema-core";
+import {
+  extractedProductSchema,
   productLinkSchema,
   type ExtractedProduct,
 } from "../../../lib/contracts";
@@ -14,6 +20,7 @@ import { readInChunks } from "../../../lib/chunked";
 import { abandonedBefore } from "../abandon";
 import type { EnrichmentMessage } from "../queue-messages";
 import { claimRunnerRequest } from "../spend-limit";
+import { urlKey } from "../../products/links";
 import {
   fillFromExtracted,
   fillFromProduct,
@@ -35,11 +42,21 @@ export interface StartingValues {
 }
 
 /**
+ * What a draft's read gives it now, and whether it is still owed: its row
+ * is `pending`, however long ago it was claimed (design 480). Past the
+ * deadline F stops waiting, so `state` says the read missed, while the
+ * queue or the hourly sweep still brings its answer.
+ */
+export interface ReadFill extends StartingValues {
+  isOwed: boolean;
+}
+
+/**
  * A pasted link, answered (design 318). `unread` is a link that was not
- * read and will not be: not a link, denied, over the runner's count, or a
- * failure here. F stays hand-entry, and nothing was claimed or written.
- * Over the count, `until` is when the runner's window ends, in epoch
- * seconds: when their reads come back.
+ * read for this paste: not a link, denied, over the runner's count, or a
+ * failure here, which may still have spent one of that count. F stays
+ * hand-entry. Over the count, `until` is when the runner's window ends, in
+ * epoch seconds: when their reads come back.
  */
 export type LinkRead =
   | (StartingValues & { readId: string })
@@ -62,9 +79,8 @@ export interface ReadLinkDeps {
   queue: { send: (message: EnrichmentMessage) => Promise<unknown> };
   captureException: (error: unknown, context: Record<string, string>) => void;
   /**
-   * Safety's `isDeniedLink`, passed in: enrichment importing safety would
-   * close a cycle through ops (`EnrichmentDeps.isLandingDenied`'s reason).
-   */
+  Safety's `isDeniedLink`, handed in so a test can stand one in.
+  */
   isDenied: (url: string) => Promise<boolean>;
 }
 
@@ -89,7 +105,7 @@ export async function readProductLink(
   now = nowSeconds(),
 ): Promise<LinkRead> {
   try {
-    const link = productLinkSchema.safeParse(url);
+    const link = productLinkSchema().safeParse(url);
     if (!link.success) return { state: "unread", reason: "not-a-link" };
     if (await deps.isDenied(link.data)) {
       return { state: "unread", reason: "denied" };
@@ -121,15 +137,10 @@ export async function readProductLink(
 }
 
 /**
- * A read that gave nothing is asked again only once its first day is over:
- * one that failed, or one that finished with no name and names no product
- * (#1896). That one read a page that was not the product's, such as a
- * holding page, and would answer every later paste of the link with it.
- *
- * The day is the wait a failed product is (`requestEnrichment`). It failed on a page that
- * refused or answered nothing readable, or landed somewhere it should not
- * have, so a paste inside the day would only fetch the same page sooner:
- * the queue's retries were its retries, and nothing re-sends it.
+ * A read that gave nothing, failed or nameless (`isNamelessRead`, #1896), is
+ * asked again only once its first day is over, as a failed product is
+ * (`requestEnrichment`). Sooner, a paste would only fetch the same page, and
+ * a nameless one never asked again would answer every later paste.
  */
 function isOwedAgain(row: ReadRow, now: number): boolean {
   return (
@@ -223,8 +234,8 @@ async function answerOf(
   row: ReadRow,
   now: number,
 ): Promise<StartingValues> {
-  const facts = await productFactsOf(db, productIdsOf([row]));
-  return answerFor(row, facts, now);
+  const hits = await productHitsOf(db, productIdsOf([row]));
+  return answerFor(row, { hits, extraction: extractedProductSchema() }, now);
 }
 
 /**
@@ -237,19 +248,21 @@ export async function startingValuesFor(
   now = nowSeconds(),
 ): Promise<StartingValues> {
   const many = await startingValuesForMany(db, [readId], now);
-  return many.get(readId) ?? { state: "missed", values: {} };
+  const fill = many.get(readId);
+  return fill === undefined
+    ? { state: "missed", values: {} }
+    : { state: fill.state, values: fill.values };
 }
 
 /**
- * What many reads fill now, in two reads however many there are: the
- * reads, then the products the hits name. For the bulk paste's draft list
- * (24b, design 319).
+ * What many reads fill now, for the bulk paste's draft list: the reads, then
+ * the products the hits name, each in chunks and never one read at a time.
  */
 export async function startingValuesForMany(
   db: Db,
   readIds: readonly string[],
   now = nowSeconds(),
-): Promise<Map<string, StartingValues>> {
+): Promise<Map<string, ReadFill>> {
   const ids = [...new Set(readIds)];
   const rows = await readInChunks(ids, (chunk) =>
     db.select().from(linkReads).where(inArray(linkReads.id, chunk)),
@@ -261,19 +274,21 @@ async function valuesOfRows(
   db: Db,
   rows: readonly ReadRow[],
   now: number,
-): Promise<Map<string, StartingValues>> {
-  const facts = await productFactsOf(db, productIdsOf(rows));
+): Promise<Map<string, ReadFill>> {
+  const hits = await productHitsOf(db, productIdsOf(rows));
+  // One schema for the page of reads, not one a read (design 373).
+  const extraction = extractedProductSchema();
   return new Map(
-    rows.map((row): [string, StartingValues] => [
+    rows.map((row): [string, ReadFill] => [
       row.id,
-      answerFor(row, facts, now),
+      {
+        ...answerFor(row, { hits, extraction }, now),
+        isOwed: row.status === "pending",
+      },
     ]),
   );
 }
 
-/**
-The products the reads name, for the one read of them.
-*/
 function productIdsOf(rows: readonly ReadRow[]): string[] {
   return rows
     .map((row) => row.productId)
@@ -281,21 +296,64 @@ function productIdsOf(rows: readonly ReadRow[]): string[] {
 }
 
 /**
+ * A product a read names: its facts, the keys of its links whose last
+ * read did not go to it (`read_ok` false), and whether its own last read
+ * ended with a page.
+ */
+interface ProductHit {
+  facts: ProductFacts;
+  notItsOwn: Set<string>;
+  hasPage: boolean;
+}
+
+/**
+What every answer of one batch shares.
+*/
+interface AnswerParts {
+  readonly hits: ReadonlyMap<string, ProductHit>;
+  readonly extraction: ReturnType<typeof extractedProductSchema>;
+}
+
+/**
  * One read's answer, from the products its batch found. A read that names
  * no product looks up `"null"`, which no id is.
+ *
+ * **A product that set the link aside is no catalogue hit** (#2279): the
+ * read names the first product a save gave it, and a runner may save a
+ * link under a name of their own that its page does not agree with. That
+ * product is theirs, not the page's, so the read fills from what it
+ * found, as it does for a hidden product.
+ *
+ * **`read_ok` alone does not say so**: it is false for a page that would
+ * not come too, and a shop that refuses us is where the product's facts
+ * are all there is. A page was set aside only if one was read, by this
+ * read (`done`) or by the product's own, which leaves the product `done`
+ * where a page that would not come leaves it `failed`. A product `done`
+ * from another of its links is taken as having read this one.
  */
 function answerFor(
   row: ReadRow,
-  facts: ReadonlyMap<string, ProductFacts>,
+  { hits, extraction }: AnswerParts,
   now: number,
 ): StartingValues {
-  const product = facts.get(String(row.productId));
-  const extracted = storedExtraction(row.extracted);
+  const hit = hits.get(String(row.productId));
+  const product =
+    hit === undefined || isSetAside(row, hit) ? undefined : hit.facts;
+  const extracted = storedExtraction(row.extracted, extraction);
   const values =
     product === undefined
       ? fillFromExtracted(extracted)
       : fillFromProduct(withReadBeneath(product, extracted));
   return { state: readStateOf(row, values, now), values };
+}
+
+/**
+Whether the product read this link's page and found it to be another's.
+*/
+function isSetAside(row: ReadRow, hit: ProductHit): boolean {
+  return (
+    hit.notItsOwn.has(urlKey(row.url)) && (row.status === "done" || hit.hasPage)
+  );
 }
 
 /**
@@ -329,21 +387,41 @@ function activeAmong(ids: readonly string[]) {
 }
 
 /**
-The products the hits name, with their brand's name, by id.
-*/
-async function productFactsOf(
+ * The products the hits name, by id, each with its brand's name and the
+ * links that did not read as its own: one read, a row for each such link,
+ * or one row for a product with none.
+ */
+async function productHitsOf(
   db: Db,
   productIds: readonly string[],
-): Promise<Map<string, ProductFacts>> {
+): Promise<Map<string, ProductHit>> {
   const ids = [...new Set(productIds)];
+  const itsLinkNotOwn = and(
+    eq(productLinks.productId, products.id),
+    eq(productLinks.readOk, false),
+  );
   const rows = await readInChunks(ids, (chunk) =>
     db
-      .select({ product: products, brand: brands.name })
+      .select({
+        product: products,
+        brand: brands.name,
+        notItsOwn: productLinks.urlKey,
+      })
       .from(products)
       .innerJoin(brands, eq(brands.id, products.brandId))
+      .leftJoin(productLinks, itsLinkNotOwn)
       .where(activeAmong(chunk)),
   );
-  return new Map(
-    rows.map(({ product, brand }) => [product.id, { ...product, brand }]),
-  );
+  const hits = new Map<string, ProductHit>();
+  for (const { product, brand, notItsOwn } of rows) {
+    const hit = hits.get(product.id) ?? {
+      facts: { ...product, brand },
+      notItsOwn: new Set<string>(),
+      hasPage: product.extractionStatus === "done",
+    };
+    // No branch for a product with no such link: `"null"` is no link's key.
+    hit.notItsOwn.add(String(notItsOwn));
+    hits.set(product.id, hit);
+  }
+  return hits;
 }

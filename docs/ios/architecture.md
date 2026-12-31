@@ -33,8 +33,8 @@ ios/
 ### Two kinds of package
 
 - A **logic** package (`DialedDomain`, `DialedPlatform`, `DialedOutbox`,
-  `DialedAPI`, `DialedClosetStore`, `DialedMedia`, `DialedTestSupport`,
-  `DialedDesignCore`, `Features/*`)
+  `DialedAPI`, `DialedClosetStore`, `DialedMedia`, `DialedRunStore`,
+  `DialedTestSupport`, `DialedDesignCore`, `Features/*`)
   imports no UIKit, SwiftUI, HealthKit, Vision or UserNotifications. It is
   tested with `swift test` on macOS and held to the mutation bar (D-258).
 - An **iOS-only** package (`DialedDesignSystem`, `FeatureUI/*`,
@@ -105,10 +105,10 @@ and every package is built again when `DialedDomain` changes.
 
 `DialedDebugHooks` is the only place `#if DEBUG` appears, and it wraps every
 file in it. `CompositionRoot` calls `DialedDebugHooks.configure(_:)` once,
-unconditionally: in a Debug build it reads `API_BASE_URL` and
-`DIALED_STUB_SCENARIO` from the launch environment, and in Release it reads
-nothing. `NSAllowsLocalNetworking` comes from `Config/Debug-Info.plist`,
-merged into Debug builds only.
+unconditionally: in a Debug build it reads its keys from the launch
+environment, and in Release it reads nothing. Local networking and the reason
+for saving runs to Apple Health come from `Config/Debug-Info.plist`, merged
+into Debug builds only.
 
 ## Test plans
 

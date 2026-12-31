@@ -17,7 +17,7 @@
  *
  * Node only, and beside the Worker, never in it: the Worker is reached
  * through the endpoints every client uses, and nothing under `src/`
- * imports this (`test/architecture/seed-server-stays-out.test.ts`).
+ * imports this (`test/architecture/seed-server-stays-out.node.test.ts`).
  */
 import { once } from "node:events";
 import {

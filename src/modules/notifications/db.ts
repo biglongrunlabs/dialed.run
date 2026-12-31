@@ -1,10 +1,6 @@
 /**
- * This module's Drizzle handle for dialed-core.
- *
- * Deliberately not shared with modules/runs: `src/db/` may not import
- * `env` (only `src/env/` touches bindings), so there is nowhere a common
- * handle could live that both modules may reach without one deep-importing
- * the other. It is one call.
+ * This module's Drizzle handle for dialed-core. `src/db/` may not import
+ * `env` (only `src/env/` touches bindings), so the handle is named here.
  */
 
 import { coreDb } from "../../env";

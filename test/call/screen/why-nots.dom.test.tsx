@@ -20,7 +20,7 @@ const QUESTIONS = [
 ];
 
 function rows(count = QUESTIONS.length) {
-  return drawnFrom(probableCall()).facts.whyNots.slice(0, count);
+  return drawnFrom(probableCall()).view.whyNot.slice(0, count);
 }
 
 /**
@@ -78,7 +78,7 @@ describe("the why-nots", () => {
     const answer = answerOf(question(2));
 
     expect(answer.textContent).toBe(
-      "Your runs in this band don't call for the vest.",
+      "Your runs like this don't call for the vest.",
     );
     expect(answer).not.toBeVisible();
     expect(answer.tagName).toBe("P");
@@ -113,7 +113,7 @@ describe("the why-nots", () => {
     ]);
     expect(answerOf(question(0))).toBeVisible();
     expect(answerOf(question(0)).textContent).toBe(
-      "The Merino half-zip: dialed 8 of 9 in this band. No verdicts here yet for the tee.",
+      "The Merino half-zip: dialed 8 of 9 on runs like this. No verdicts here yet for the tee.",
     );
     expect(answerOf(question(2))).not.toBeVisible();
   });

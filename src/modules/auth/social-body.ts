@@ -12,15 +12,12 @@ import { APIError } from "better-auth/api";
 import type { drizzle } from "drizzle-orm/d1";
 import { z } from "zod";
 
-import { GLOBAL_SUBJECT } from "../../lib/contracts/rate-limits";
+import { globalSubject } from "../../lib/contracts/rate-limits";
 import { MAX_RETURN_PATH } from "../../lib/return-path";
 import { textUpTo } from "../../lib/sized";
 import { claimLimit } from "../ops/limits";
 import { GOOGLE_BUSY } from "./auth-copy";
 
-/**
-The path whose body this holds.
-*/
 const SOCIAL_SIGN_IN_PATH = "/sign-in/social";
 
 /**
@@ -42,9 +39,6 @@ const socialBody = z.strictObject({
   requestSignUp: z.boolean().optional(),
 });
 
-/**
-The message a refused body is answered with.
-*/
 export const SOCIAL_BODY_REFUSED = "Unexpected sign-in request";
 
 /**
@@ -83,7 +77,7 @@ export async function countSocialStart(
     providers.every((provider) => provider.id !== press.provider)
   )
     return;
-  const claim = await claimLimit(db, "google-start", GLOBAL_SUBJECT);
+  const claim = await claimLimit(db, "google-start", globalSubject());
   if (claim.isAllowed) return;
   throw new APIError("TOO_MANY_REQUESTS", { code: GOOGLE_BUSY });
 }

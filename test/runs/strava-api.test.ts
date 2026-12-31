@@ -26,6 +26,9 @@ import { Uncounted, countWithin } from "../../src/modules/ops/limits";
 
 const CONFIG = { clientId: "id", clientSecret: "secret" } as const;
 
+const STRAVA = "https://www.strava.com";
+const STUB = "http://127.0.0.1:3900";
+
 /**
 A receipt for an exchange the test makes outside any count.
 Built on each use, never at module scope, where Stryker would count the
@@ -393,6 +396,23 @@ describe("what Strava's answer may hold", () => {
   });
 });
 
+describe("the origin it is handed", () => {
+  it("takes both calls", async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(() => Promise.resolve(jsonResponse(EXCHANGE_BODY)));
+    const api = createStravaApi(CONFIG, STUB);
+
+    await api.exchangeCode(uncounted(), "code");
+    await api.revoke("t");
+
+    expect(fetchSpy.mock.calls.map(([url]) => url)).toEqual([
+      `${STUB}/oauth/token`,
+      `${STUB}/oauth/revoke`,
+    ]);
+  });
+});
+
 describe("revoke (STR-5: POST /oauth/revoke)", () => {
   it("posts the refresh token and its kind, authenticated as the app", async () => {
     const fetchSpy = vi
@@ -467,5 +487,39 @@ describe("stravaApiFromEnv", () => {
     // Law 5: no credentials is a degraded deployment, not a broken one —
     // the connect button is simply not offered.
     expect(stravaApiFromEnv()).toBeUndefined();
+  });
+
+  it.each([
+    ["Strava, on a deployment", "https://app.dialed.run", STRAVA],
+    ["the stand-in, on this machine", "http://localhost:3000", STUB],
+  ])("asks %s", async (_case, ownAddress, asked) => {
+    const settings = {
+      STRAVA_CLIENT_ID: "id",
+      STRAVA_CLIENT_SECRET: "secret",
+      STRAVA_API_ORIGIN: STUB,
+      BETTER_AUTH_URL: ownAddress,
+    };
+    const before = Object.keys(settings).map(
+      (name) => [name, Reflect.get(env, name) as unknown] as const,
+    );
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(() =>
+        Promise.resolve(new Response(undefined, { status: 200 })),
+      );
+    try {
+      for (const [name, value] of Object.entries(settings)) {
+        Reflect.set(env, name, value);
+      }
+      await stravaApiFromEnv()?.revoke("t");
+    } finally {
+      for (const [name, value] of before) {
+        if (value === undefined) Reflect.deleteProperty(env, name);
+        else Reflect.set(env, name, value);
+      }
+    }
+    expect(fetchSpy.mock.calls.map(([url]) => url)).toEqual([
+      `${asked}/oauth/revoke`,
+    ]);
   });
 });

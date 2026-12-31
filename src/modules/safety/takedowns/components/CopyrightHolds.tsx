@@ -4,7 +4,7 @@ import type { JSX, ReactNode } from "react";
 import type { z } from "zod";
 
 import { isoDayOf } from "../../../../lib/contracts/age";
-import { monthDayLabel } from "../../../../lib/dates";
+import { monthDayLabel, utc } from "../../../../lib/dates";
 import { nowSeconds } from "../../../../lib/now";
 import {
   Bracketed,
@@ -36,9 +36,6 @@ import { useSettled } from "../../components/use-settled";
 
 type HoldAct<R, V = { holdId: string }> = (input: { data: V }) => Promise<R>;
 
-/**
-The Desk's four actions on a hold, each a server function the route wires.
-*/
 interface HoldActs {
   readonly counterNotice: HoldAct<
     CounterNoticeOutcome,
@@ -50,14 +47,10 @@ interface HoldActs {
 }
 
 /**
- * Review's copyright holds (D-130, design 149; round 39 #73): what a
- * copyright takedown is keeping hidden, soonest deletion first, with the
- * runner's strikes and the notice it answered. "Counter-notice received"
- * takes RECEIVED ON, the day it arrived, and records the day the material
- * comes back; once it is recorded, "Court action filed" cancels that and
- * holds it until the case ends (D-146), when "Case over: delete" or "Case
- * over: restore" settles it, each confirmed in place since neither can be
- * undone. A settled row leaves the list, and the list says what it did.
+ * Review's copyright holds (D-130, D-146): what a copyright takedown keeps
+ * hidden, soonest deletion first. Each end of a case is confirmed in place,
+ * since neither can be undone. A settled row leaves the list, and the list
+ * says what it did.
  */
 export function CopyrightHolds({
   holds,
@@ -68,10 +61,8 @@ export function CopyrightHolds({
   // What a settled row answered: the row has gone, so the list says it.
   const [said, setSaid] = useState("");
   if (holds.length === 0) return undefined;
-  // Drawn, and heard once (#1123): the region beside it keeps the same
-  // words, so a reader in browse mode does not meet them twice. The whole
-  // paragraph is hidden, not a `Drawn` inside it, which left an empty
-  // "paragraph" to read in browse mode.
+  // Hidden from readers, since the region below says the same words. The
+  // whole paragraph: hiding only its text leaves an empty one to read.
   const saidLine =
     said === "" ? undefined : (
       <p data-part="holds-said" aria-hidden="true" className="m-0 text-body">
@@ -103,11 +94,9 @@ export function CopyrightHolds({
           />
         )}
       </ListSection>
-      {/* The region after the section, not above it: with the last hold
-          settled, what it did is drawn under the kicker, so reading down
-          it is heard there rather than before the heading (#1639 A11,
-          owner 2026-12-08). Last in the block, so it stays mounted as the
-          rows go and says each sentence it is given. */}
+      {/* After the section, so once the last hold settles its sentence is
+          heard under the kicker, not before the heading. Always mounted, so
+          it says each sentence it is given. */}
       <FormStatus>{said}</FormStatus>
     </div>
   );
@@ -118,12 +107,12 @@ Where the hold stands, in a line: what the sweep will do, and when.
 */
 export function holdState(hold: CopyrightHoldSummary): string {
   if (hold.courtActionAt !== null) {
-    return `court action ${monthDayLabel(hold.courtActionAt)}: held until the case is over`;
+    return `court action ${monthDayLabel(hold.courtActionAt, utc())}: held until the case is over`;
   }
   if (hold.restoreAt !== null) {
-    return `counter-notice received: back ${monthDayLabel(hold.restoreAt)}`;
+    return `counter-notice received: back ${monthDayLabel(hold.restoreAt, utc())}`;
   }
-  return `no counter-notice: deleted ${monthDayLabel(hold.purgeAt)}`;
+  return `no counter-notice: deleted ${monthDayLabel(hold.purgeAt, utc())}`;
 }
 
 const COUNTER_NOTICE: Readonly<
@@ -143,9 +132,8 @@ const COURT_ACTION: Readonly<Record<CourtActionOutcome["outcome"], string>> = {
 };
 
 /**
- * Each end of a case: its press, the confirm that replaces the pair
- * (round 39 #73), the confirm's button, and where it leaves the held
- * subject, which the closing sentence names (Design 413).
+ * Each end of a case. `leaves` is where it leaves the held subject, for the
+ * closing sentence.
  */
 const CASE_OVER = {
   delete: {
@@ -166,9 +154,8 @@ const CASE_OVER = {
 >;
 
 /**
- * What either end answers. Once the row has gone "It" names nothing, so
- * the close names the subject the row head drew: "Case over. The photo
- * is back." (Design 413), and an entry hold its own (owner, 2026-12-09).
+ * What either end answers. It names the subject, since the row has gone and
+ * "It" would name nothing.
  */
 function caseOverSentences(
   end: CaseEnd,
@@ -184,10 +171,9 @@ function caseOverSentences(
 type CaseEnd = keyof typeof CASE_OVER;
 
 /**
- * "Case over: delete" while another hold on the kit still keeps it
- * (#1604; owner, 2026-12-10): the case is over, and the sweep deletes it
- * once that hold ends. A kit waits on a photo's own hold, a photo on its
- * kit's. Built on call, so its words are not static mutants (design 363).
+ * "Case over: delete" while another hold on the kit still keeps it: the
+ * sweep deletes it once that hold ends. Built on call, so its words are not
+ * static mutants.
  */
 function deleteWaiting(subject: CopyrightHoldSummary["subjectType"]): string {
   return subject === "entry"
@@ -195,9 +181,6 @@ function deleteWaiting(subject: CopyrightHoldSummary["subjectType"]): string {
     : "Case over. The photo is deleted once its entry's hold ends.";
 }
 
-/**
-What a case's end says once it is recorded.
-*/
 function caseOverSaid(
   sentences: Readonly<Record<CaseOverOutcome["outcome"], string>>,
   result: CaseOverOutcome,
@@ -209,9 +192,8 @@ function caseOverSaid(
 }
 
 /**
- * The two presses, in R55·199's order: Restore, the one that undoes
- * nothing, keeps the chalk; Delete, which cannot be undone, is the
- * outline pill, and asks first. One chalk pill per bar (round 44 #105).
+ * The two presses. Restore takes the one chalk pill a bar has; Delete, which
+ * destroys the material, is the outline pill. Both ask first.
  */
 const CASE_ENDS: readonly CaseEnd[] = ["restore", "delete"];
 
@@ -296,9 +278,6 @@ export function ownerLine(held: CopyrightHoldSummary): string {
     : `Strikes ${strikes}`;
 }
 
-/**
-What is held and why: the subject, its hide, whose it is, the notice, the clock.
-*/
 function HoldFacts({
   held,
 }: Readonly<{ held: CopyrightHoldSummary }>): JSX.Element {
@@ -313,7 +292,7 @@ function HoldFacts({
         }}
         date={{
           part: "hidden-at",
-          label: `Hidden ${monthDayLabel(held.hiddenAt)}`,
+          label: `Hidden ${monthDayLabel(held.hiddenAt, utc())}`,
         }}
       />
       <span className="flex flex-col gap-1">
@@ -331,11 +310,6 @@ function HoldFacts({
   );
 }
 
-/**
- * What a hold still takes: the counter-notice until there is one, then
- * the court action until there is one, then the two ways a case ends
- * (D-146).
- */
 function nextAction(
   held: CopyrightHoldSummary,
   actions: Readonly<{
@@ -350,9 +324,8 @@ function nextAction(
 }
 
 /**
- * "Counter-notice received" with RECEIVED ON (round 39 #73): today by
- * default, by the Desk's UTC clock, and refused before the hide or after
- * today, in the schema's own words.
+ * "Counter-notice received": RECEIVED ON starts as today by the Desk's UTC
+ * clock.
  */
 function CounterNotice({
   held,
@@ -376,9 +349,8 @@ function CounterNotice({
       onRecorded={onRecorded}
       onSaid={onSaid}
       fields={(form) => (
-        // A short field, as wide as the date it holds and not the
-        // column (P3-02). The browser's own date field, so its format is
-        // the browser's (R58·313: the board's "Oct 24, 2026" is withdrawn).
+        // As wide as the date it holds, not the column. The browser's own
+        // date field, so its format is the browser's.
         <div data-part="received-on" className="w-fit">
           <TextField
             name="receivedOn"
@@ -396,9 +368,8 @@ function CounterNotice({
 }
 
 /**
- * The two ends of a case, and the confirm one press puts in their place
- * (round 39 #73). Not yet puts the pair back, with focus on the press
- * that asked; the confirm's button is the form that acts.
+ * The two ends of a case, and the confirm that replaces them. Not yet puts
+ * the pair back, with focus on the press that asked.
  */
 function CaseOver({
   holdId,
@@ -442,8 +413,7 @@ function CaseOver({
       role="alertdialog"
       aria-label={end.confirm}
       data-part="case-over-confirm"
-      // No rule of its own: it asks inside the hold's bar, which already
-      // draws one, so two ran parallel (#1137 DESK-02).
+      // No rule of its own: the hold's bar around it already draws one.
       className="flex flex-col gap-3"
     >
       <p className="m-0 text-body text-ink">{end.confirm}</p>
@@ -475,18 +445,15 @@ function CaseOver({
 }
 
 /**
- * Focus on the press Not yet returned to (round 39 #73), as the pair is
- * drawn again: the ref is attached to that one press only.
+ * Attached only to the press Not yet returned to, so it focuses on mount.
  */
 function focusOn(element: HTMLButtonElement | null): void {
   element?.focus();
 }
 
 /**
- * One Desk action on a hold: a form with the hold and any fields it
- * takes, so it fails, retries and announces as every Desk form does.
- * Whatever it answered is `said` to the row, which keeps the sentence
- * after a recording has moved the row on to its next action.
+ * One Desk action on a hold. Its answer goes to the row (`onSaid`), which
+ * keeps the sentence after a recording moves it on to its next action.
  */
 function HoldAction<
   V extends { holdId: string },

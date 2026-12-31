@@ -808,10 +808,13 @@ describe("ClosetGrid: the tile's photo and record (board C, round 27 #31b)", () 
     expect(saidText(record)).toBe("No verdict yet, 229 kilometres");
   });
 
-  it("leaves the mileage off until there is a first mile", async () => {
+  it.each([
+    ["no distance", 0],
+    ["less than half a unit, which would print 0 (#2245)", 499],
+  ])("leaves the mileage off at %s", async (_, mileageM) => {
     const indoorsOnly = itemView({
       ...harrier,
-      performance: performance({ mileageM: 0 }),
+      performance: performance({ mileageM }),
     });
     await renderWithRouter(
       <ClosetGrid
@@ -1073,9 +1076,22 @@ describe("ClosetGrid: the enrichment nudge", () => {
     );
     const nudge = screen.getByText(/still generic/);
     expect(nudge).toHaveTextContent(
-      /^1 of 2 pieces are still generic\. Name the ones you reach for\.$/,
+      /^1 of 2 pieces is still generic\. Name it if you reach for it\.$/,
     );
     expect(nudge.querySelector(".font-mono")).toHaveTextContent(/^1 of 2$/);
+  });
+
+  it("keeps board C's plural for more than one generic piece", async () => {
+    await renderWithRouter(
+      <ClosetGrid
+        tempUnit="c"
+        distanceUnit="km"
+        listing={listing([harrier, genericTop, genericTights])}
+      />,
+    );
+    expect(screen.getByText(/still generic/)).toHaveTextContent(
+      /^2 of 3 pieces are still generic\. Name the ones you reach for\.$/,
+    );
   });
 
   it("counts what the heading counts: no hidden retired pieces", async () => {
@@ -1533,6 +1549,11 @@ describe("ClosetGrid: the rail (R-94)", () => {
     const none = document.querySelector("[data-part='no-matches']");
     expect(none).toHaveTextContent(
       "Nothing in your closet matches these filters. Clear filters",
+    );
+    // A link in a sentence, so the inline exception (#1587).
+    expect(screen.getByRole("link", { name: "Clear filters" })).toHaveAttribute(
+      "data-target",
+      "inline",
     );
     expect(screen.getByRole("link", { name: "Clear filters" })).toHaveAttribute(
       "href",

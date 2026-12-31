@@ -100,13 +100,13 @@ never to zero.
 `ui/use-form-submit.ts` are the implementation. A form that hand-rolls any of
 `useFormSubmit`, `FormField`, `TextField`, `FormStatus`, `FormErrorSummary`,
 `FormFailureBand` or `SubmitButton` is a review failure.
-`test/architecture/forms-use-primitives.test.ts` checks that a `<form>` is
+`test/architecture/forms-use-primitives.node.test.ts` checks that a `<form>` is
 wired through `useFormSubmit`/`FormShell`; the field markup is still yours to
 get right.
 
 - **Never the `disabled` attribute** — it drops focus and stops announcing.
   `aria-disabled` + `aria-busy`, with the double-submit guard in the handler.
-  `test/architecture/no-disabled-attribute.test.ts` enforces it.
+  `test/architecture/no-disabled-attribute.node.test.ts` enforces it.
 - **Pink is action, never failure.** A field error is marked by border weight
   and a hi-viz band, never by hue alone, and nothing in the failure path
   animates.
@@ -125,9 +125,10 @@ them and says it in words (`temperature.ts` converts). A page takes a pair,
 `dialed/measures-door` (design 339) reports, outside those two files, a
 stored value (`tempC`, `windKph`, `mileageM`, `precipMm`) scaled, rounded or
 printed by hand, a conversion constant, a unit mark typed as text, a unit's
-key printed as its mark, and a drawn-only formatter (`formatDistance`,
+key printed as its mark, a drawn-only formatter (`formatDistance`,
 `formatWind`, `formatPace`, `formatDuration`, `formatTempRange`,
-`formatWorksAt`, `bandLabel`). A unit's key alone (`"km"`) and a table keyed
+`formatWorksAt`, `bandLabel`), and a rain class (`PrecipClass`) printed
+without `PRECIP_WORD`, where "wet" reads "rain" (design 514). A unit's key alone (`"km"`) and a table keyed
 by unit whose values carry their own key's mark pass. Text that is not a
 measure on a page (the export's column notes, Michigan's "MI") says why on
 the line before: `// measures-door -- <reason, 20+ characters>`, or

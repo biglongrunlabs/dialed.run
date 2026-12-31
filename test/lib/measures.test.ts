@@ -24,7 +24,8 @@ import {
   spanInUnit,
   tempUnitMark,
   thermalAnswer,
-  UNIT_NAMES,
+  unitNames,
+  mileageForms,
   wholeDistanceForms,
 } from "../../src/lib/contracts/measures";
 import { thermalScale } from "../../src/lib/contracts/profile";
@@ -40,6 +41,17 @@ describe("distanceNumber", () => {
     expect(distanceNumber(9978, "mi")).toBe("6.2");
     expect(distanceNumber(9978, "km")).toBe("10.0");
     expect(distanceNumber(0, "km")).toBe("0.0");
+  });
+});
+
+describe("mileageForms", () => {
+  it("is the whole distance once it rounds to one, and nothing before (#2245)", () => {
+    expect(mileageForms(499, "km")).toBeUndefined();
+    expect(mileageForms(500, "km")).toStrictEqual({
+      shown: "1 km",
+      said: "1 kilometre",
+    });
+    expect(mileageForms(500, "mi")).toBeUndefined();
   });
 });
 
@@ -96,13 +108,13 @@ describe("distanceUnitSaid", () => {
 
 describe("UNIT_NAMES", () => {
   it("says each unit by the word its measures end in (Round 71 · 425)", () => {
-    expect(UNIT_NAMES).toStrictEqual({
+    expect(unitNames()).toStrictEqual({
       temp: { f: "Fahrenheit", c: "Celsius" },
       distance: { mi: "miles", km: "kilometres" },
     });
     // The same words a said distance ends in, so the two cannot differ.
-    expect(UNIT_NAMES.distance.km).toBe(distanceUnitSaid("2", "km"));
-    expect(UNIT_NAMES.distance.mi).toBe(distanceUnitSaid("2", "mi"));
+    expect(unitNames().distance.km).toBe(distanceUnitSaid("2", "km"));
+    expect(unitNames().distance.mi).toBe(distanceUnitSaid("2", "mi"));
   });
 });
 
@@ -439,7 +451,7 @@ describe("measuredLine", () => {
         miles,
       ),
     ).toStrictEqual({
-      shown: "Feels 33° · 80% hum · 6mph · overcast",
+      shown: "Feels 33° · 80% humidity · 6mph · overcast",
       said: "Feels like 33 degrees, 80 percent humidity, wind 6 miles per hour, overcast",
     });
   });
