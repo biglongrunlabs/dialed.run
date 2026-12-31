@@ -48,11 +48,12 @@ struct TouchRecord {
   /// Each touch has a touchscreen of its own, which comes and goes with it. Its
   /// lines are all there once it has gone. Being set up twice and having events
   /// refused prove a loss only together. A line can reach the file late, so one
-  /// from before `began` is of an earlier touch.
+  /// from before `began` is of an earlier touch. The clock reads a line's time
+  /// down to its thousandth, so one of the same thousandth is this touch's.
   static func fate(in text: String, since began: Date) -> Fate {
     let messages = text.split(separator: "\n")
       .compactMap { try? JSONDecoder().decode(Line.self, from: Data($0.utf8)) }
-      .filter { line in clock.date(from: line.timestamp).map { $0 >= began } ?? false }
+      .filter { line in clock.date(from: line.timestamp).map { $0 >= began - 0.001 } ?? false }
       .map(\.eventMessage)
     let come = messages.compactMap { $0.firstMatch(of: /^digitizer attached \(sender (\w+)\)/)?.1 }
     let gone = messages.compactMap { $0.firstMatch(of: /^digitizer detached \(sender (\w+)\)/)?.1 }

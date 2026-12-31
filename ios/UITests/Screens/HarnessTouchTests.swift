@@ -50,6 +50,7 @@ final class HarnessTouchTests: XCTestCase {
     let late = lines(Self.lostTap, at: began - 1)
     XCTAssertEqual(TouchRecord.fate(in: late, since: began), .unread)
     XCTAssertEqual(TouchRecord.fate(in: late + lines(Self.healthy), since: began), .arrived)
+    XCTAssertEqual(TouchRecord.fate(in: late + lines(Self.healthy, at: began), since: began), .arrived)
     XCTAssertEqual(TouchRecord.fate(in: late + lines(Self.lostSwipe), since: began), .lost(refused: 70))
   }
 
