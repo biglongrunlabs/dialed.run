@@ -190,6 +190,25 @@ seconds on a booted simulator, 33 from shut down and 50 on an erased one
 
 Seeded data only (`.claude/rules/publishing.md`).
 
+## How CI shares out the screen tests
+
+CI runs them on three Macs, each with an hour. `ios/scripts/screen-part` deals
+the suites out by the times in `ios/UITests/suite-seconds.json`. A new suite
+needs no entry: it counts as the longest until the times are next refreshed.
+Refresh them when one part takes ten minutes more than another, from a green
+run whose commit is checked out:
+
+```sh
+run=<run id>; mkdir -p ios/.derived/ci
+for part in 1 2 3; do
+  job=$(gh run view "$run" --json jobs --jq ".jobs[] | select(.name == \"iOS app ($part of 3)\").databaseId")
+  gh api --allow-escape-sequences "repos/{owner}/{repo}/actions/jobs/$job/logs" >"ios/.derived/ci/$part.log"
+done
+ios/scripts/suite-seconds ios/.derived/ci/1.log ios/.derived/ci/2.log ios/.derived/ci/3.log
+```
+
+It writes nothing when a log doesn't match the suites of the commit.
+
 ## Before you ship
 
 `ios/scripts/check` runs `preflight`, `regenerate-client --check` when the
