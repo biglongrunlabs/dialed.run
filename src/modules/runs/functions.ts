@@ -23,7 +23,7 @@ import { coreDb } from "./core-db";
 import { getImportOutcome, startFileUpload } from "./imports";
 import {
   garminImportInput,
-  importIdInput,
+  importOutcomeInput,
   importUploadFrom,
   manualRunInput,
   retimeRunInput,
@@ -138,10 +138,10 @@ export const importGarminActivityFn = createServerFn({ method: "POST" })
   });
 
 export const getImportOutcomeFn = createServerFn({ method: "GET" })
-  .validator(importIdInput)
+  .validator(importOutcomeInput)
   .handler(async ({ data }) => {
     const userId = await requireUserId();
-    return getImportOutcome(coreDb(), userId, data.importId);
+    return getImportOutcome(coreDb(), userId, data, captureException);
   });
 
 export const getRunSummaryFn = createServerFn({ method: "GET" })

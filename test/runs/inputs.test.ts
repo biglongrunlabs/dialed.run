@@ -10,7 +10,7 @@ import {
   conditionsBandInput,
   garminImportInput,
   disconnectStravaInput,
-  importIdInput,
+  importOutcomeInput,
   importUploadFrom,
   MAX_START_AHEAD_SECONDS,
   manualRunInput,
@@ -91,11 +91,13 @@ describe("manualRunInput", () => {
 
 describe("the id inputs", () => {
   it("take a non-empty id and refuse an empty one", () => {
-    expect(importIdInput.parse({ importId: "abc" })).toStrictEqual({
+    expect(importOutcomeInput.parse({ importId: "abc" })).toStrictEqual({
       importId: "abc",
     });
+    const again = { importId: "abc", isUnreadTold: true };
+    expect(importOutcomeInput.parse(again)).toStrictEqual(again);
     expect(runIdInput.parse({ runId: "abc" })).toStrictEqual({ runId: "abc" });
-    expect(() => importIdInput.parse({ importId: "" })).toThrow();
+    expect(() => importOutcomeInput.parse({ importId: "" })).toThrow();
     expect(() => runIdInput.parse({ runId: "" })).toThrow();
     expect(() => runIdInput.parse({})).toThrow();
   });
@@ -424,12 +426,12 @@ describe("the bounds on ids and Strava's callback (SA-M17)", () => {
   it("bounds a run's and an import's id", () => {
     expect(runIdInput.safeParse({ runId: "x".repeat(64) }).success).toBe(true);
     expect(runIdInput.safeParse({ runId: "x".repeat(65) }).success).toBe(false);
-    expect(importIdInput.safeParse({ importId: "x".repeat(64) }).success).toBe(
-      true,
-    );
-    expect(importIdInput.safeParse({ importId: "x".repeat(65) }).success).toBe(
-      false,
-    );
+    expect(
+      importOutcomeInput.safeParse({ importId: "x".repeat(64) }).success,
+    ).toBe(true);
+    expect(
+      importOutcomeInput.safeParse({ importId: "x".repeat(65) }).success,
+    ).toBe(false);
   });
 
   it("bounds each callback value at 1024 characters", () => {

@@ -27,7 +27,25 @@ Sentry as `runs-list-conditions` or `run-page-conditions`.
 
 **Who still fails.** The page and `/v1` share `getRunSummary`. `/v1` hands in a
 report that throws, so it answers as it did: an app must not be sent a run as if
-it had no weather. The upload's own card (A1) is unchanged.
+it had no weather.
+
+**The upload's own card (#2519).** The card is drawn from `getImportOutcome`,
+which failed with the weather: the screen stayed on "Reading", then said
+"Nothing saved" of a saved run. Now the outcome carries the run marked
+`isWeatherUnread`, and the error goes to Sentry as `upload-card-conditions`.
+
+| where                         | shows (wording: the owner, 2026-12-30)                                          |
+| ----------------------------- | ------------------------------------------------------------------------------- |
+| the card's conditions         | "Conditions didn't load", then "Your run is saved. You can go on without them." |
+| the status region             | "Loaded morning.gpx. Conditions didn't load."                                   |
+| the start-time correction     | "Was at 6:04 AM", with no word for the weather                                  |
+| a file that is already logged | as before: no conditions, and "Already logged."                                 |
+
+The card keeps asking within the two minutes it already had, so weather that can
+be read again appears by itself, said as "Weather found." It sits in the slot the
+fetching state uses, so nothing under it moves when that happens. Each
+ask says whether the last one already met unread weather, so one upload is one
+report, not one every two seconds.
 
 `runs` keeps its own catch rather than `conditionsOrNone`: that one answers "none"
 for a failed read, and `runs` may not import `feed`.
@@ -54,7 +72,10 @@ keeps "No weather on this run, so no suggestion."
 - ui: the page's new row, with and without a place, and the list's row.
 - ui, `attach-kit.dom.test.tsx`: the line and the status region, for a run whose
   weather wasn't read, one that has none, and one whose own read worked.
+- worker, `test/runs/imports.test.ts` and the polling policy's test; ui,
+  `upload-form.dom.test.tsx`: the card, the region, the "Was" line, the receipt,
+  and the weather arriving late.
 
 ## Issues
 
-- Closes: #1582, with design 499, and #2498.
+- Closes: #1582, with design 499, #2498 and #2519.

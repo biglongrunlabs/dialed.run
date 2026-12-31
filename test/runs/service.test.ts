@@ -984,6 +984,26 @@ describe("retimeRun: A1's time correction", () => {
     expect([...constraints]).toStrictEqual(["first-primary"]);
   });
 
+  it("fails with the read's own error while the weather can't be read, and leaves the start", async () => {
+    const userId = newUlid();
+    const runId = await aRun(userId, { weatherStatus: "attached" });
+    const weather = fakeWeather();
+    const failure = new Error("weather down");
+    vi.spyOn(env.DIALED_WEATHER, "prepare").mockImplementation(() => {
+      throw failure;
+    });
+
+    // The run's zone decides the write, so an unread one is never guessed.
+    await expect(retime(weather, userId, runId, START - 5400)).rejects.toBe(
+      failure,
+    );
+
+    const run = await getRun(primaryCoreDb(), userId, runId);
+    expect(run?.startedAt).toBe(START);
+    expect(run?.weatherStatus).toBe("attached");
+    expect(weather.attached).toHaveLength(0);
+  });
+
   it("moves the start of a run with no place, and asks for no weather", async () => {
     const userId = newUlid();
     const runId = await aRun(userId, {

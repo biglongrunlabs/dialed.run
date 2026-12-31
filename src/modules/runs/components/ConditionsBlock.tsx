@@ -149,15 +149,22 @@ type RowRun = Pick<
 >;
 
 /**
-The four states a run's weather can be in, in the order the row asks.
+The states a run's weather can be in, in the order the row asks.
 */
-type WeatherShown = "attached" | "fetching" | "indoor" | "unavailable";
+type WeatherShown =
+  "attached" | "fetching" | "indoor" | "unread" | "unavailable";
 
-function weatherShown(run: RowRun): WeatherShown {
+export function weatherShown(run: RowRun): WeatherShown {
   if (run.conditions !== undefined) return "attached";
   if (run.weatherStatus === "pending") return "fetching";
-  return run.indoor ? "indoor" : "unavailable";
+  if (run.indoor) return "indoor";
+  return run.isWeatherUnread ? "unread" : "unavailable";
 }
+
+/**
+What the row says when the weather could not be read.
+*/
+export const UNREAD = "Conditions didn’t load";
 
 /**
  * What a screen reader is told as the weather changes under A1's card: the
@@ -169,6 +176,7 @@ const WEATHER_SAID: Readonly<Record<WeatherShown, string | undefined>> = {
   attached: "Weather found.",
   fetching: "Fetching weather.",
   indoor: undefined,
+  unread: `${UNREAD}.`,
   unavailable: "No conditions.",
 };
 
@@ -191,30 +199,36 @@ const SLOT_CLASS = "min-h-34 rounded-card p-4";
 const SLOT_REST_CLASS = "min-h-26";
 
 /**
- * Round 55 · 233, waiting: a --hairline-2 outline in the block's place,
- * FETCHING WEATHER at its top left and what to expect under it. The runner
- * can go on without it.
+ * Round 55 · 233, a slot the block may still fill: a --hairline-2 outline in
+ * its place, a kicker at the top left and what to expect under it. The
+ * runner can go on without it. FETCHING WEATHER while it is asked for, and
+ * on A1's card CONDITIONS DIDN'T LOAD while it is asked for again (#2519).
  *
  * Where the block will carry a note (A1's), the slot holds an unseen copy
  * of it under the resting height, one gap down as the block draws it, so
  * the slot is the block's height and nothing under it moves when the
  * weather lands (R2-RUNS-08).
  */
-function WaitingForWeather({
+export function WaitingSlot({
+  state,
+  kicker,
+  line,
   note,
-}: Readonly<{ note?: ReactNode }>): JSX.Element {
+}: Readonly<{
+  state: WeatherShown;
+  kicker: string;
+  line: string;
+  note?: ReactNode;
+}>): JSX.Element {
   return (
     <div
       data-slot="conditions"
-      data-state="fetching"
+      data-state={state}
       className="flex flex-col gap-2 rounded-card border border-hairline-2 p-4"
     >
       <div className={`flex flex-col gap-2 ${SLOT_REST_CLASS}`}>
-        <Kicker className="text-ink">Fetching weather</Kicker>
-        <span className="text-small text-label">
-          It can take a couple of hours after a run ends. You can go on without
-          it.
-        </span>
+        <Kicker className="text-ink">{kicker}</Kicker>
+        <span className="text-small text-label">{line}</span>
       </div>
       {note === undefined ? undefined : (
         <div data-part="note-room" aria-hidden="true" className="invisible">
@@ -305,7 +319,7 @@ function UnreadRow(): JSX.Element {
       data-state="unread"
       className="flex flex-col gap-1 rounded-card border border-hairline px-4 py-3"
     >
-      <Kicker className="text-muted">Conditions didn&rsquo;t load</Kicker>
+      <Kicker className="text-muted">{UNREAD}</Kicker>
       <span className="text-small text-label">
         Reload the page to try again.
       </span>
@@ -340,9 +354,18 @@ export function ConditionsRow({
     );
   }
   const shown = weatherShown(run);
-  if (shown === "fetching") return <WaitingForWeather note={note} />;
+  if (shown === "fetching") {
+    return (
+      <WaitingSlot
+        state="fetching"
+        kicker="Fetching weather"
+        line="It can take a couple of hours after a run ends. You can go on without it."
+        note={note}
+      />
+    );
+  }
   if (shown === "indoor") return <IndoorBlock />;
-  if (run.isWeatherUnread) return <UnreadRow />;
+  if (shown === "unread") return <UnreadRow />;
   const canSet = onSet !== undefined && run.canSetConditions;
   if (!run.hasPlace) return <NoPlaceRow onSet={canSet ? onSet : undefined} />;
   return (
