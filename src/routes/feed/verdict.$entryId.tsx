@@ -1,12 +1,12 @@
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 
 import { bandFloorC } from "../../lib/contracts/temperature";
+import { requireSignedIn } from "../../modules/auth/client";
 import { getSession } from "../../modules/auth/functions";
 import { VerdictForm } from "../../modules/feed/entries/components/VerdictForm";
 import {
   bandContextFor,
   orBackToFeed,
-  requireSignedIn,
   shouldReloadOnArrival,
   verdictSearch,
 } from "../../modules/feed/client";

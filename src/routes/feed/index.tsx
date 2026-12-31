@@ -5,6 +5,7 @@ import {
   ownAccountQuery,
   resendConfirmationFn,
 } from "../../modules/account/functions";
+import { requireSignedIn } from "../../modules/auth/client";
 import { getSession } from "../../modules/auth/functions";
 import { Feed } from "../../modules/feed/following/components/Feed";
 import {
@@ -16,11 +17,7 @@ import {
   viewerUnitsQuery,
   yourConditionsQuery,
 } from "../../modules/feed/functions";
-import {
-  feedSearch,
-  lineOrNothing,
-  requireSignedIn,
-} from "../../modules/feed/client";
+import { feedSearch, lineOrNothing } from "../../modules/feed/client";
 import { geolocate } from "../../modules/onboarding/client";
 import { BelledLayout } from "../../modules/notifications/components/BelledLayout";
 import { bellStateFn } from "../../modules/notifications/functions";
