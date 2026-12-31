@@ -301,6 +301,23 @@ describe("a report that could not be read is told from one that is not there (#2
     );
   });
 
+  it("keeps a storage address's signature out of the public log", () => {
+    const run = reportsFor(
+      {
+        ...routes(),
+        "run download 2": {
+          fails: true,
+          says: 'Get "https://store.example.invalid/a.zip?sig=secret&se=1": EOF',
+        },
+        "run download 1": everyShard(1),
+      },
+      path.join(root, "signed"),
+    );
+    expect(run.stderr).toBe(
+      '::warning::main\'s run 2 has a report that could not be downloaded: Get "https://store.example.invalid/a.zip": EOF\n',
+    );
+  });
+
   it("starts a shard cold when GitHub refuses every download, and says why", () => {
     rmSync(path.join(checkout, "reports"), { recursive: true, force: true });
     const refused = { fails: true, says: "API rate limit exceeded" };

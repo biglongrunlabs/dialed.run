@@ -37,6 +37,11 @@ const RUNS_THE_TESTS =
   /^(?:@stryker-mutator\/|vitest$|@vitest\/|@cloudflare\/vitest-pool-workers$|@testing-library\/|happy-dom$|jsdom$)/u;
 
 const LOCKFILE_LIMIT = 64 * 1024 * 1024;
+/**
+In a shard, git fetches the file from GitHub. A connection that stalls must
+not hold the shard until its own cap, six hours away.
+*/
+const GIT_TIMEOUT_MS = 60_000;
 
 const [commit] = process.argv.slice(2);
 
@@ -50,6 +55,8 @@ function parsed(file: string): unknown {
       : execFileSync("/usr/bin/git", ["show", `${commit}:${file}`], {
           encoding: "utf8",
           maxBuffer: LOCKFILE_LIMIT,
+          timeout: GIT_TIMEOUT_MS,
+          killSignal: "SIGKILL",
         });
   return JSON.parse(text);
 }
