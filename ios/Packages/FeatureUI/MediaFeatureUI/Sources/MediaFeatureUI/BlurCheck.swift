@@ -42,7 +42,7 @@ struct BlurCheck: View {
     }
     .library(isOpen: $model.isPicking) { model.replace(with: $0) }
     .task(id: model.step) { await model.prepare() }
-    .holdsDraft(true)
+    .holdsDraft(CloseQuestion(.blur(.discardQuestion)))
     .onChange(of: said, initial: true) {
       if let said {
         announcer.say(said)

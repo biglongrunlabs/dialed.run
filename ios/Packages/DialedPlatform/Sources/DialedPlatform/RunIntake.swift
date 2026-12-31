@@ -21,11 +21,14 @@ public actor RunIntake {
   private let prompts: any NotificationScheduler
   private let known: any KnownRuns
   private let clock: any Clock
+  private let looked: @Sendable () async -> Void
   private var last: Task<Void, Never>?
 
+  /// `looked` is told each time a look has ended, whatever came of it.
   public init(
     source: any WorkoutSource, access: any HealthAccess, store: any RunIntakeStore,
-    prompts: any NotificationScheduler, known: any KnownRuns, clock: any Clock
+    prompts: any NotificationScheduler, known: any KnownRuns, clock: any Clock,
+    looked: @escaping @Sendable () async -> Void
   ) {
     self.source = source
     self.access = access
@@ -33,12 +36,15 @@ public actor RunIntake {
     self.prompts = prompts
     self.known = known
     self.clock = clock
+    self.looked = looked
   }
 
   /// Looks for new runs and asks about each. The app calls `RunWatch.look()`,
   /// which says when, and an alert calls this.
   public func check() async -> Check {
-    await inTurn { await $0.readNew() }
+    let check = await inTurn { await $0.readNew() }
+    await looked()
+    return check
   }
 
   /// The runs ready to log, the latest first.
@@ -82,7 +88,7 @@ public actor RunIntake {
       guard try await access.setup() == .asked else { return .notSetUp }
       var intake = try await store.load()
       let batch = try await source.workouts(after: intake.anchor)
-      let recent = await known.recent()
+      let recent = batch.records.isEmpty ? [] : await known.recent()
       let now = clock.now()
       var generator = SystemRandomNumberGenerator()
       let found = intake.take(batch, now: now, known: recent) {
@@ -102,7 +108,9 @@ public actor RunIntake {
 
   private func reread(_ workout: UUID) async throws -> WaitingRun? {
     var intake = try await store.load()
-    if let record = try? await source.workout(workout) {
+    // Health is asked only about a run it already gave this runner.
+    let isWaiting = intake.ready(at: clock.now()).contains { $0.candidate.id == workout }
+    if isWaiting, let record = try? await source.workout(workout) {
       intake.reread(record, now: clock.now())
       try await store.save(intake)
     }

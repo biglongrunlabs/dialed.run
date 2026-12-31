@@ -33,7 +33,7 @@ struct ProblemTests {
   @Test func `a code and a member from a later server are read`() {
     let body = #"{"title": "No.", "status": 409, "code": "KIT_FULL", "limit": 12}"#
     #expect(failure(body) == .refused(Problem(
-      code: .other("KIT_FULL"), status: 409, title: "No.", detail: nil, issues: []
+      code: .other("KIT_FULL"), status: 409, title: "No.", detail: nil, issues: [], limit: 12
     )))
   }
 
@@ -59,7 +59,7 @@ struct ProblemTests {
     ("EMAIL_UNCONFIRMED", .confirmEmail), ("INVALID_REQUEST", .here), ("CREDENTIALS_REFUSED", .here),
     ("ACCOUNT_UNAVAILABLE", .here), ("FORBIDDEN", .here), ("NOT_FOUND", .here),
     ("METHOD_NOT_ALLOWED", .here), ("PAYLOAD_TOO_LARGE", .here), ("RATE_LIMITED", .here),
-    ("INTERNAL", .here), ("UPSTREAM_UNAVAILABLE", .here), ("NEW_CODE", .here)
+    ("DAILY_LIMIT", .here), ("INTERNAL", .here), ("UPSTREAM_UNAVAILABLE", .here), ("NEW_CODE", .here)
   ])
   func `each refusal is answered in one place`(code: String, route: ProblemRoute) {
     #expect(failure(#"{"title": "No.", "status": 400, "code": "\#(code)"}"#).route == route)

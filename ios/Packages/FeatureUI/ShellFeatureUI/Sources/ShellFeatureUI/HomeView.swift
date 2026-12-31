@@ -27,6 +27,7 @@ public struct HomeView<Page: View, LogRun: View>: View {
     }
     .fullScreenCover(isPresented: $model.isLoggingRun) { logRun(model) }
     .webPage($model.page)
+    .onAppear { model.appeared() }
     .environment(\.webPageClosed) {
       Task { await model.pageClosed() }
     }
