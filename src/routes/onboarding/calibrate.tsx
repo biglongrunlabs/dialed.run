@@ -16,7 +16,6 @@ import { OnboardingProgress, OnboardingShell, Page } from "../../ui";
  * `OnboardingShell` instead: its `<main>`, under a bar with only the
  * wordmark.
  */
-// fallow-ignore-next-line code-duplication -- two steps of one flow are the same route by mandate: createFileRoute + requireSession + one loader call + Page + a component, which is exactly what server-functions-are-glue requires a route to be, and the branching that would make them differ is what it forbids
 export const Route = createFileRoute("/onboarding/calibrate")({
   beforeLoad: ({ location }) => requireSession(location),
   loader: async () => ({ defaults: await localeUnitsQuery() }),

@@ -152,7 +152,7 @@ const RULES: readonly OneOwnerRule[] = [
   },
   {
     rule: "how many of a runner's own entries are read (#1837)",
-    instead: "import HISTORY_LIMIT from feed/conditions",
+    instead: "recentOwnEntries (feed/conditions)",
     words: ["HISTORY_LIMIT"],
     isWritten: declares("HISTORY_LIMIT"),
     allowed: {

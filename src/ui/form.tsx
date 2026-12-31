@@ -1324,7 +1324,6 @@ export function Select(
  * The empty option is always there, so "not answered" can be shown; a required
  * field's schema refuses it.
  */
-// fallow-ignore-next-line code-duplication -- two controls that share ChoosableProps must destructure the same prop names; what is left after extracting the shared type is the declaration itself, and merging the components would merge a select with a radio group
 export function ChoiceField<TOption extends string>({
   name,
   label,

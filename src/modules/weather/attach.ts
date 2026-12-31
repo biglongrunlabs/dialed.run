@@ -658,10 +658,8 @@ export async function retryPendingWeather(
   // reads by that number before the start, so every runner with a run
   // waiting has one tried before any runner has a second.
   const placeInRunnersQueue = sql`row_number() over (partition by ${runs.userId} order by ${runs.startedAt}, ${runs.id})`;
-  // fallow-ignore-next-line code-duplication -- fallow 3.34 matches drizzle's select/from/join/where grammar across tables; retryPendingWeather reads the runs still waiting for weather with when their import arrived
   const candidates = await db
     .select({
-      // fallow-ignore-next-line code-duplication -- fallow 3.34 matches drizzle's select/from/join/where grammar across tables; retryPendingWeather reads the runs still waiting for weather with when their import arrived
       id: runs.id,
       source: runs.source,
       startedAt: runs.startedAt,

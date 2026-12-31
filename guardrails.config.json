@@ -162,88 +162,8 @@
       "count": 1
     },
     {
-      "key": "src/modules/runs/health-run.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- a parameter list: saveHealthRun rhymes with closet's claimSharedRows only in taking a database, a runner's id and three more values",
-      "reason": "Design 379, PR 4 (#1916): semantic mode matches saveHealthRun's parameter list with that of claimSharedRows in closet/service.ts. One saves a Health run and asks for its weather, the other counts new brand and product rows against a daily limit; their bodies share nothing. No reason to change together. Owner's call, 2026-12-21.",
-      "count": 1
-    },
-    {
-      "key": "src/modules/api/kits.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- one helper's tail and kitOptions' head; they rhyme with kitCardOf's tail and oneKit's head only as a read, a miss and a wrapped answer",
-      "reason": "Design 383, PR 3b (#1913): semantic mode matches the end of unlessNotTheirs and the start of kitOptions with the end of kitCardOf and the start of oneKit. The two handlers call different reads (attachContext, entryDetailForViewer), take different ids and answer different wire shapes; they share only the handler's form: await one read, answer nothing for a miss, wrap the rest in data. No reason to change together. Owner's call, 2026-12-21.",
-      "count": 1
-    },
-    {
-      "key": "src/modules/products/service.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- forgetMaker's update and newRowsFor's signature and first read; they rhyme with feed's bandSignals only in shape",
-      "reason": "Design 369 (#1757): newRowsFor gained a gender parameter, and semantic mode then matched forgetMaker's tail and newRowsFor's head with feed/entries/band-signals.ts bandSignals: a drizzle update builder, then an async function of four parameters, the last optional, opening with an awaited read. A shared-row count and a kit's band signals: unrelated purposes, no reason to change together. Owner's call, 2026-12-13.",
-      "count": 1
-    },
-    {
-      "key": "src/modules/auth/api-tokens/components/CreateTokenSheet.tsx|analyzer-ignore|// fallow-ignore-next-line code-duplication -- a component's five props and a hook's five options; they rhyme only in the shape of a destructured Readonly object",
-      "reason": "Read-token link (owner, 2026-12-13): CreateTokenSheet's props (create, viewer, link, onMade, onClose) match useGoogleSignIn's five options in auth/components/google-button.tsx on the shape of a destructured Readonly object alone. One is a form sheet's wiring, the other Google's sign-in options; no shared logic, no reason to change together. Owner's call, 2026-12-13.",
-      "count": 1
-    },
-    {
-      "key": "src/modules/products/matching/agree.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- a drizzle read of a product and its brand's names; it rhymes with feed and safety reads only in query shape",
-      "reason": "Design 364 \u00a73 (#1678): takeBrandName's read of a product with its brand's name matches feed's entries.ts and retract.ts joins, and logIfTaken's read of the product already holding a name matches safety's copyright-holds read, on drizzle's select/from/innerJoin/where/limit shapes alone: unrelated tables and purposes, no reason to change together. Owner's call, 2026-12-10. Moved with the read from rename.ts to agree.ts (owner, 2026-12-11).",
-      "count": 1
-    },
-    {
-      "key": "src/modules/enrichment/request.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- an unread-source EXISTS over product_links; it rhymes with rename.ts's name-taken EXISTS only in query shape, another table",
-      "reason": "Design 364 (#1678): sourceUnread asks whether a product's source link is unread; rename.ts's nameTakenBy asks whether another product of the brand holds a name. Both are drizzle exists(select 1 from <table> where \u2026), an idiom written inline at 21 sites; different tables and meanings. Owner's call, 2026-12-11.",
-      "count": 1
-    },
-    {
       "key": "src/modules/enrichment/link-reads/consume.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- a set-if-unset update of a read's product; it rhymes with runs' pairRunWith only in query shape, another table and module",
       "reason": "Design 364 (#1678): nameMatched names a read's product only if none is named yet; runs' pairRunWith pairs a run with a reminder only if unpaired. The same update-where-id-and-column-is-null shape on unrelated tables in two modules. Owner's call, 2026-12-11.",
-      "count": 1
-    },
-    {
-      "key": "src/modules/auth/api-tokens/holder.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- the token gate's read of api_tokens with its owner's claim and ban and the Desk's fingerprint match over removed_fingerprints are two modules' reads of different tables; fallow 3.34 matches drizzle builders across tables",
-      "reason": "Owner, 2026-12-11 (design 346 PR 4): a rhyme, not a copy. The apiToken gate reads one api_tokens row by its hash with the owner's account_deletions claim and user_profiles ban LEFT JOINed; the Desk's removed-photo match reads removed_fingerprints against a probe with moderation_actions and the subject's handle. Two tables, two modules, each changing with its own feature; fallow 3.34 matches drizzle select/from/join/where builders across tables.",
-      "count": 1
-    },
-    {
-      "key": "src/modules/account/export-build/export.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- the export's read of api_tokens and closet drafts' read of closet_drafts are two tables' oldest-first reads in two modules that change with their own sheets; fallow 3.34 matches drizzle builders across tables",
-      "reason": "Owner, 2026-12-10 (design 346 PR 3, #1747): a rhyme, not a copy. The export reads api_tokens' six exported columns, never the hash (security-audit's review); closet drafts' listDrafts reads closet_drafts for its fill. Two tables, two modules, each changing with its own sheet; fallow 3.34 matches drizzle select/from/where/orderBy builders across tables.",
-      "count": 1
-    },
-    {
-      "key": "eval/match/records.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- an eval record's zod fields; it rhymes with other zod objects only in shape, unrelated data",
-      "reason": "Design 364's eval (#1678): pageFactsSchema (a page's facts) and the read-trace record's fields match each other and closet's closetFiltersInput on a run of short zod fields alone: unrelated data, no reason to change together. Owner's call, 2026-12-10.",
-      "count": 2
-    },
-    {
-      "key": "eval/match/cases.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- a catalogue entry's zod schema; it rhymes with the corpus page schema only in shape, unrelated data",
-      "reason": "Design 364's eval (#1678): the match set's catalogue-entry schema matches eval/corpus.ts's corpus-page schema on a four-field zod object with an inferred type alone: different data, no reason to change together. Owner's call, 2026-12-10.",
-      "count": 1
-    },
-    {
-      "key": "src/modules/products/matching/rename.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- a drizzle read of a product and its brand's names; it rhymes with feed and safety reads only in query shape",
-      "reason": "Design 364 \u00a73 (#1678): takeBrandName's read of a product with its brand's name matches feed's entries.ts and retract.ts joins, and logIfTaken's read of the product already holding a name matches safety's copyright-holds read, on drizzle's select/from/innerJoin/where/limit shapes alone: unrelated tables and purposes, no reason to change together. Owner's call, 2026-12-10.",
-      "count": 1
-    },
-    {
-      "key": "src/modules/products/service.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- a product and the page it last read, batched; it rhymes with linkRolesOf's batch only in query shape",
-      "reason": "Design 364 \u00a73 (#1678): getProductForDetail's batch of a product row and the newest page a rung read matches products/links' linkRolesOf batch of a product's links and its brand's domains on drizzle's batch/select/from/where shape alone: different reads for different screens, no reason to change together. Owner's call, 2026-12-10.",
-      "count": 1
-    },
-    {
-      "key": "src/modules/products/links/store.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- a drizzle read of products' own tables; it rhymes with feed, runs and onboarding reads only in query shape",
-      "reason": "Design 364 (#1678): brandOfDomain (brand_domains joined to brands, for the brand whose list holds a host) and isReadsPick (a product's brand, for its reads pick) match feed's entries.ts and retract.ts joins and runs' retryFailedWeather on drizzle's select/from/innerJoin/where and firstColumnWhere shapes alone: unrelated tables and purposes, no reason to change together. Owner's call, 2026-12-10.",
-      "count": 2
-    },
-    {
-      "key": "src/modules/products/matching/brands.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- a brand by its identity; it rhymes with onboarding's aggregate-prefs read only in query shape",
-      "reason": "Design 364 (#1678): brandNamed (a brand by its normalized name, without creating it) matches onboarding's aggregate-prefs countInTotals read on drizzle's select/from/where/limit shape alone. Owner's call, 2026-12-10.",
-      "count": 1
-    },
-    {
-      "key": "src/modules/products/matching/codes.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- the drizzle join-and-filter idiom; it rhymes with band-signals.ts bandSignalsForEntry only in shape, over unrelated tables",
-      "reason": "Design 364 (#1678): productOfCodes finds the product a brand's code is mapped to (product_codes joined to products). fallow's semantic mode matches it with feed's bandSignalsForEntry (a kit's items scoped to their owner) on drizzle's select/from/innerJoin/where(and(eq…)) shape alone: unrelated tables, modules and purposes, no reason to change together. Owner's call, 2026-12-10.",
-      "count": 1
-    },
-    {
-      "key": "src/modules/products/links/store.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- a one-column select of a brand's domains; it rhymes with invites.ts codeStanding only in token shape, two unrelated tables",
-      "reason": "Design 364 (#1678): domainsOfBrand, the builder linkRolesOf batches with a product's links, is a three-line single-column select that fallow's semantic mode matches with invites.ts codeStanding (an invite code's revokedAt). Unrelated tables and meanings, no reason to change together; a shared helper would hide each WHERE from the batch lint rules, and restructuring was refused as clone-reshaped. Owner's call, 2026-12-10.",
       "count": 1
     },
     {
@@ -252,18 +172,8 @@
       "count": 1
     },
     {
-      "key": "src/routes/onboarding/calibrate.tsx|analyzer-ignore|// fallow-ignore-next-line code-duplication -- two steps of one flow are the same route by mandate: createFileRoute + requireSession + one loader call + Page + a component, which is exactly what server-functions-are-glue requires a route to be, and the branching that would make them differ is what it forbids",
-      "reason": "Two steps of one onboarding flow. server-functions-are-glue REQUIRES a route to be createFileRoute + a session guard + a loader call + a shell, and forbids the branching that would make two of them differ \u2014 so the shape is mandated, not copied. Same class as the five route-shape grants already here (login.tsx, notifications/index.tsx, runs/manual.tsx, feed/attach.$runId.tsx, call/index.tsx).",
-      "count": 1
-    },
-    {
       "key": "src/routes/onboarding/taplist.tsx|analyzer-ignore|// fallow-ignore-next-line code-duplication -- two steps of one flow are the same route by mandate: createFileRoute + requireSession + one loader call + Page + a component, which is exactly what server-functions-are-glue requires a route to be, and the branching that would make them differ is what it forbids",
       "reason": "The other half of the calibrate.tsx pair; fallow reports both sides of a clone group. See that entry.",
-      "count": 1
-    },
-    {
-      "key": "src/modules/onboarding/starter-list.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- the query is the same read as feed/conditions/units.ts's, and the extraction that would merge them does not typecheck (see above); what differs after it is the part that matters, since \"no location\" and \"no unit preference\" are different facts with different right answers",
-      "reason": "Same two-column read of user_profiles as feed/conditions/units.ts's unitsFor, and the extraction into lib/keyed-read provably does not compile: drizzle infers a row type for a literal column map and stops for a generic one, widening select().from().where() to a union that includes the query builder, so the awaited value is neither iterable nor indexable. Four shapes were tried (annotated result, .all(), .execute(), a generic table param) \u2014 the same class of failure CLAUDE.md already records for wrapping createServerFn. What differs after the query is the part that matters: \u201cno location\u201d and \u201cno unit preference\u201d are different facts with different right answers.",
       "count": 1
     },
     {
@@ -497,21 +407,6 @@
       "count": 1
     },
     {
-      "key": "src/routes/auth/login.tsx|analyzer-ignore|// fallow-ignore-next-line code-duplication -- two routes of the same kind are the same shape by mandate: createFileRoute + loader + useLoaderData + shell is exactly what server-functions-are-glue requires, and the branching that would make them differ is what it forbids",
-      "reason": "Semantic clone detection reports skeletons, so it matches two shapes whether or not they are the same idea. Owner-approved 2026-09-10: per-group markers rather than a blanket src/routes ignore. This one: two routes of the same kind are the same shape by mandate: createFileRoute + loader + useLoaderData + shell is exactly what server-functions-are-glue requires, and the branching that would make them differ is what it forbids.",
-      "count": 1
-    },
-    {
-      "key": "src/routes/auth/login.tsx|analyzer-ignore|// fallow-ignore-next-line code-duplication -- the AuthPage call both auth screens make; what differs is the fields, which is the entire content of the two screens",
-      "reason": "Semantic clone detection reports skeletons, so it matches two shapes whether or not they are the same idea. Owner-approved 2026-09-10: per-group markers rather than a blanket src/routes ignore. This one: the AuthPage call both auth screens make; what differs is the fields, which is the entire content of the two screens.",
-      "count": 1
-    },
-    {
-      "key": "src/routes/notifications/index.tsx|analyzer-ignore|// fallow-ignore-next-line code-duplication -- two routes of the same kind are the same shape by mandate: createFileRoute + loader + useLoaderData + shell is exactly what server-functions-are-glue requires, and the branching that would make them differ is what it forbids",
-      "reason": "Semantic clone detection reports skeletons, so it matches two shapes whether or not they are the same idea. Owner-approved 2026-09-10: per-group markers rather than a blanket src/routes ignore. This one: two routes of the same kind are the same shape by mandate: createFileRoute + loader + useLoaderData + shell is exactly what server-functions-are-glue requires, and the branching that would make them differ is what it forbids.",
-      "count": 1
-    },
-    {
       "key": "src/routes/runs/manual.tsx|analyzer-ignore|// fallow-ignore-next-line code-duplication -- two routes of the same kind are the same shape by mandate: createFileRoute + loader + useLoaderData + shell is exactly what server-functions-are-glue requires, and the branching that would make them differ is what it forbids",
       "reason": "Semantic clone detection reports skeletons, so it matches two shapes whether or not they are the same idea. Owner-approved 2026-09-10: per-group markers rather than a blanket src/routes ignore. This one: two routes of the same kind are the same shape by mandate: createFileRoute + loader + useLoaderData + shell is exactly what server-functions-are-glue requires, and the branching that would make them differ is what it forbids.",
       "count": 1
@@ -524,41 +419,6 @@
     {
       "key": "src/modules/feed/following/follows.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- follows and blocks are different facts over different tables; what must change together is takeBackAsShown, and what rhymes is each side's calls",
       "reason": "Owner-approved 2026-12-21 (#1831). The shared logic is extracted (takeBackAsShown in lib/sql/held-delete.ts, followBetween in safety/rules); the remaining match is unfollow and followedSince against unblockRunner and isBlocked, each a signature and one call to shared code. Follows and blocks are different facts over different tables.",
-      "count": 1
-    },
-    {
-      "key": "src/modules/feed/following/components/OtherProfile.tsx|analyzer-ignore|// fallow-ignore-next-line code-duplication -- a profile page and a legal-text frame share no behaviour; what rhymes is the shape of two unrelated prop lists",
-      "reason": "Owner-approved 2026-12-21 (#1831). Semantic clone detection reports skeletons: OtherProfile's prop list began to match ReadingFrame's when isFollowing became an optional time. The two components share no behaviour, and a shared type would tie them together for no reason.",
-      "count": 1
-    },
-    {
-      "key": "src/modules/feed/entries/entries.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- two owner-scoped reads in one function, over runs and over entries; see the note on the second",
-      "reason": "Semantic clone detection reports skeletons, so it matches two shapes whether or not they are the same idea. Owner-approved 2026-09-10: per-group markers rather than a blanket src/routes ignore. This one: two owner-scoped reads in one function, over runs and over entries; see the note on the second.",
-      "count": 1
-    },
-    {
-      "key": "src/modules/feed/entries/entries.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- read-a-row-then-guard over two tables; these read by id and check the owner in code on purpose, so 404 and 403 stay distinct -- selectOwnedRow scopes in SQL and would collapse them",
-      "reason": "Semantic clone detection reports skeletons, so it matches two shapes whether or not they are the same idea. Owner-approved 2026-09-10: per-group markers rather than a blanket src/routes ignore. This one: read-a-row-then-guard over two tables; these read by id and check the owner in code on purpose, so 404 and 403 stay distinct -- selectOwnedRow scopes in SQL and would collapse them.",
-      "count": 1
-    },
-    {
-      "key": "src/modules/feed/entries/entries.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- read-a-row-then-guard; owned.ts records why each call site keeps its own columns and predicate -- one of those choices is a covering index",
-      "reason": "Semantic clone detection reports skeletons, so it matches two shapes whether or not they are the same idea. Owner-approved 2026-09-10: per-group markers rather than a blanket src/routes ignore. This one: read-a-row-then-guard; owned.ts records why each call site keeps its own columns and predicate -- one of those choices is a covering index.",
-      "count": 1
-    },
-    {
-      "key": "src/modules/feed/entries/entries.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- same read shape, different question: one asks whether to prompt for a verdict, the other whether a viewer may react at all",
-      "reason": "Semantic clone detection reports skeletons, so it matches two shapes whether or not they are the same idea. Owner-approved 2026-09-10: per-group markers rather than a blanket src/routes ignore. This one: same read shape, different question: one asks whether to prompt for a verdict, the other whether a viewer may react at all.",
-      "count": 1
-    },
-    {
-      "key": "src/modules/feed/entries/entries.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- the same four-line read of two different entities; merging would couple an entry's detail to a profile's",
-      "reason": "Semantic clone detection reports skeletons, so it matches two shapes whether or not they are the same idea. Owner-approved 2026-09-10: per-group markers rather than a blanket src/routes ignore. This one: the same four-line read of two different entities; merging would couple an entry's detail to a profile's.",
-      "count": 1
-    },
-    {
-      "key": "src/modules/closet/components/GarmentForm.tsx|analyzer-ignore|// fallow-ignore-next-line code-duplication -- three optional attributes rendered explicitly so the form reads as a form; the shared body is already ChoiceField",
-      "reason": "Semantic clone detection reports skeletons, so it matches two shapes whether or not they are the same idea. Owner-approved 2026-09-10: per-group markers rather than a blanket src/routes ignore. This one: three optional attributes rendered explicitly so the form reads as a form; the shared body is already ChoiceField.",
       "count": 1
     },
     {
@@ -577,21 +437,6 @@
       "count": 1
     },
     {
-      "key": "src/modules/feed/entries/entries.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- two different reads of outfit_entries that happen to select three columns each: this one gates ownership of a single entry by id, the other scans the user's last 200 for a band statistic",
-      "reason": "Semantic clone detection reports skeletons, so it matches two shapes whether or not they are the same idea. This one: two different reads of outfit_entries that happen to select three columns each: this one gates ownership of a single entry by id, the other scans the user's last 200 for a band statistic.",
-      "count": 1
-    },
-    {
-      "key": "test/architecture/workflow-jobs.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- two small interfaces, a workflow's jobs and closet's PairWith, that look alike only as lists of fields",
-      "reason": "Semantic clone detection reports skeletons. These two describe different things (a job in a CI workflow file, and a chip on a closet piece's page), share no field but by chance, and will change for different reasons; a shared type would tie a test helper to a feature module.",
-      "count": 1
-    },
-    {
-      "key": "test/feed/helpers.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- the shape of a test factory, twice: params -> newUlid -> insert -> return id. The tables, columns and defaults differ, and merging them would mean one factory generic over its own row",
-      "reason": "Semantic clone detection reports skeletons, so it matches two shapes whether or not they are the same idea. This one: the shape of a test factory, twice: params -> newUlid -> insert -> return id. The tables, columns and defaults differ, and merging them would mean one factory generic over its own row.",
-      "count": 1
-    },
-    {
       "key": "src/modules/feed/judged-conditions.ts|mutation-suppress|// Stryker disable next-line ConditionalExpression",
       "reason": "Equivalent by design: an unrated run and a dialed one have the same answer, so deleting the null guard lets null fall through two comparisons it fails and reach the same return. It stays because \"no verdict yet\" and \"the outfit was right\" are different facts that happen to share a value. The two comparisons below carry no directive and are not equivalent.",
       "count": 1
@@ -599,16 +444,6 @@
     {
       "key": "src/routes/feed/attach.$runId.tsx|analyzer-ignore|// fallow-ignore-next-line code-duplication -- two signed-in feed routes are the same route shape by mandate: createFileRoute + beforeLoad gate + a one-call loader + shell is what server-functions-are-glue requires of a route",
       "reason": "Semantic clone detection reports skeletons, so it matches two shapes whether or not they are the same idea. This one: two signed-in feed routes are the same route shape by mandate: createFileRoute + beforeLoad gate + a one-call loader + shell is what server-functions-are-glue requires of a route.",
-      "count": 1
-    },
-    {
-      "key": "src/routes/call/index.tsx|analyzer-ignore|// fallow-ignore-next-line code-duplication -- two signed-in routes with a two-call loader are the same route shape by mandate: createFileRoute + Promise.all + shell is what server-functions-are-glue requires of a route",
-      "reason": "Semantic clone detection reports skeletons, so it matches two shapes whether or not they are the same idea. This one: two signed-in routes with a two-call loader are the same route shape by mandate: createFileRoute + Promise.all + shell is what server-functions-are-glue requires of a route.",
-      "count": 1
-    },
-    {
-      "key": "src/ui/form.tsx|analyzer-ignore|// fallow-ignore-next-line code-duplication -- two controls that share ChoosableProps must destructure the same prop names; what is left after extracting the shared type is the declaration itself, and merging the components would merge a select with a radio group",
-      "reason": "Semantic clone detection reports skeletons, so it matches two shapes whether or not they are the same idea. This one: two controls that share ChoosableProps must destructure the same prop names; what is left after extracting the shared type is the declaration itself, and merging the components would merge a select with a radio group.",
       "count": 1
     },
     {
@@ -662,41 +497,6 @@
       "count": 1
     },
     {
-      "key": "src/modules/feed/entries/share-default.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- rhymes with onboarding/profile.ts's hasOnboarded: same select-by-userId-with-limit-1-then-??-default shape, but a different column with a different default (public-by-default vs not-yet-onboarded) that will evolve on its own product timeline",
-      "reason": "Pair A, both sides. Two modules reading one column each out of `user_profiles` for two unrelated product facts \u2014 \"entries are public unless you say otherwise\" and \"this runner has finished onboarding\" \u2014 which happen to share a six-line skeleton. Different defaults, different product lifecycles, and nowhere a shared helper could live that both could import: cross-module imports go through a barrel and `modules/onboarding` has none. Merging them would couple sharing policy to onboarding state. Owner's call, 2026-09-21 (task 115).",
-      "count": 1
-    },
-    {
-      "key": "src/modules/feed/entries/band-runs.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- fallow 3.34 matches drizzle's select/from/join/where grammar across tables; shownRunsAndKits reads each shown band run's start and its pieces' names for the A2/A3 desk rails",
-      "reason": "Fallow 3.34 (#3491) reads the object a call receives and no longer drops a method chain, so semantic mode matches drizzle query builders over different tables and columns: 34 new clone groups on main. Each was read on both sides; the real copies were extracted in the same PR (runsWithEntry, ownerHandles, recentOwnEntries for prefill and itemBandWearStat), and what remains is the query grammar. fallow-ignore-next-line only covers a clone that starts on the next line and fallow has no block form, so the comment sits where each clone starts. Owner's call, 2026-10-26: fix where possible, suppress the rhymes inline. Lane 178 (design 178, owner 2026-11-06): band-runs.ts's one read for the A2/A3 desk rails matched safety/removed-fingerprints.ts's.",
-      "count": 1
-    },
-    {
-      "key": "src/modules/onboarding/profile.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- rhymes with feed/entries/share-default.ts's defaultAudienceFor: same select-by-userId-with-limit-1-then-??-default shape, but a different column with a different default (not-yet-onboarded vs public-by-default) that will evolve on its own product timeline",
-      "reason": "Pair A, both sides. See the matching grant on `modules/feed/entries/share-default.ts`: same skeleton, different column, different default, different module, no shared home. Owner's call, 2026-09-21 (task 115).",
-      "count": 1
-    },
-    {
-      "key": "src/modules/closet/components/GarmentForm.tsx|analyzer-ignore|// fallow-ignore-next-line code-duplication -- a ten-prop signature that matches feed/attach/components/KitPicker.tsx KitList only by destructuring one prop per line; one edits a garment, the other picks a kit, and they share nothing to extract",
-      "reason": "Owner's call, 2026-09-25: a destructured-props signature, not a clone. Semantic mode matches any two components that destructure ten-plus props one per line, whatever the names and types, so two unrelated components rhyme. The alternative, reading props through `props.` in one of them to break the skeleton, was put to the owner and declined as code written only to dodge the detector.",
-      "count": 1
-    },
-    {
-      "key": "src/modules/feed/attach/components/KitPicker.tsx|analyzer-ignore|// fallow-ignore-next-line code-duplication -- a ten-prop signature that matches closet/components/GarmentForm.tsx only by destructuring one prop per line; one picks a kit, the other edits a garment, and they share nothing to extract",
-      "reason": "Owner's call, 2026-09-25: a destructured-props signature, not a clone. Semantic mode matches any two components that destructure ten-plus props one per line, whatever the names and types, so two unrelated components rhyme. The alternative, reading props through `props.` in one of them to break the skeleton, was put to the owner and declined as code written only to dodge the detector.",
-      "count": 1
-    },
-    {
-      "key": "src/modules/feed/following/components/Feed.tsx|analyzer-ignore|// fallow-ignore-next-line code-duplication -- a many-prop signature that matches runs/imports/components/ParsedCard.tsx only by destructuring one prop per line; one is the Following tab, the other a parsed run, and they share nothing to extract",
-      "reason": "Owner's call, 2026-09-25: a destructured-props signature, not a clone. Semantic mode matches any two components that destructure ten-plus props one per line, whatever the names and types, so two unrelated components rhyme. The alternative, reading props through `props.` in one of them to break the skeleton, was put to the owner and declined as code written only to dodge the detector.",
-      "count": 1
-    },
-    {
-      "key": "src/modules/runs/imports/components/ParsedCard.tsx|analyzer-ignore|// fallow-ignore-next-line code-duplication -- a many-prop signature that matches feed/following/components/Feed.tsx FollowingTab only by destructuring one prop per line; one is a parsed run, the other the Following tab, and they share nothing to extract",
-      "reason": "Owner's call, 2026-09-25: a destructured-props signature, not a clone. Semantic mode matches any two components that destructure ten-plus props one per line, whatever the names and types, so two unrelated components rhyme. The alternative, reading props through `props.` in one of them to break the skeleton, was put to the owner and declined as code written only to dodge the detector.",
-      "count": 1
-    },
-    {
       "key": "src/lib/sql/d1-session.ts|mutation-suppress|// Stryker disable next-line EqualityOperator",
       "reason": "Equivalent mutant, proof at the site: newerBookmark's `b < a ? a : b` and its `<=` mutant differ only when a === b, and then both operands are the same string. Plain `<` is the comparison D1's docs promise (\"Bookmarks are lexicographically sortable\"), where the earlier localeCompare only agreed by coincidence of width and case. Owner's call, 2026-10-18, PR #195 review.",
       "count": 1
@@ -709,55 +509,10 @@
     {
       "key": "src/lib/contracts/garments.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- each garmentBase.extend is one category's own fields in the discriminated union; categories sharing optional fields is the domain, and garmentSchema is the source every other table derives from",
       "reason": "Fallow 3.34 (#3491) reads the object a call receives and no longer drops a method chain, so semantic mode matches drizzle query builders over different tables and columns: 34 new clone groups on main. Each was read on both sides; the real copies were extracted in the same PR (runsWithEntry, ownerHandles, recentOwnEntries for prefill and itemBandWearStat), and what remains is the query grammar. fallow-ignore-next-line only covers a clone that starts on the next line and fallow has no block form, so the comment sits where each clone starts. Owner's call, 2026-10-26: fix where possible, suppress the rhymes inline.",
-      "count": 2
+      "count": 1
     },
     {
       "key": "src/modules/account/export-build/export.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- fallow 3.34 matches drizzle's select/from/join/where grammar across tables; exportData reads each table a runner owns once, in turn, for their data export; each read is a different sheet",
-      "reason": "Fallow 3.34 (#3491) reads the object a call receives and no longer drops a method chain, so semantic mode matches drizzle query builders over different tables and columns: 34 new clone groups on main. Each was read on both sides; the real copies were extracted in the same PR (runsWithEntry, ownerHandles, recentOwnEntries for prefill and itemBandWearStat), and what remains is the query grammar. fallow-ignore-next-line only covers a clone that starts on the next line and fallow has no block form, so the comment sits where each clone starts. Owner's call, 2026-10-26: fix where possible, suppress the rhymes inline.",
-      "count": 5
-    },
-    {
-      "key": "src/modules/account/access/invites.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- fallow 3.34 matches drizzle's select/from/join/where grammar across tables; accessDesk reads invite codes with their requests and redemptions with their accounts, for the owner's access desk",
-      "reason": "Fallow 3.34 (#3491) reads the object a call receives and no longer drops a method chain, so semantic mode matches drizzle query builders over different tables and columns: 34 new clone groups on main. Each was read on both sides; the real copies were extracted in the same PR (runsWithEntry, ownerHandles, recentOwnEntries for prefill and itemBandWearStat), and what remains is the query grammar. fallow-ignore-next-line only covers a clone that starts on the next line and fallow has no block form, so the comment sits where each clone starts. Owner's call, 2026-10-26: fix where possible, suppress the rhymes inline.",
-      "count": 5
-    },
-    {
-      "key": "src/modules/closet/service.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- fallow 3.34 matches drizzle's select/from/join/where grammar across tables; fetchUserEntryItemRows reads a runner's worn items with each run's verdict and distance and the item's retired flag",
-      "reason": "Fallow 3.34 (#3491) reads the object a call receives and no longer drops a method chain, so semantic mode matches drizzle query builders over different tables and columns: 34 new clone groups on main. Each was read on both sides; the real copies were extracted in the same PR (runsWithEntry, ownerHandles, recentOwnEntries for prefill and itemBandWearStat), and what remains is the query grammar. fallow-ignore-next-line only covers a clone that starts on the next line and fallow has no block form, so the comment sits where each clone starts. Owner's call, 2026-10-26: fix where possible, suppress the rhymes inline.",
-      "count": 3
-    },
-    {
-      "key": "src/modules/feed/attach/backlog.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- fallow 3.34 matches drizzle's select/from/join/where grammar across tables; ownHistory is the same window as own-history.ts's recentOwnEntries plus each run's start (wornAt), which needs the join to runs that recentOwnEntries does not make",
-      "reason": "Fallow 3.34 (#3491) reads the object a call receives and no longer drops a method chain, so semantic mode matches drizzle query builders over different tables and columns: 34 new clone groups on main. Each was read on both sides; the real copies were extracted in the same PR (runsWithEntry, ownerHandles, recentOwnEntries for prefill and itemBandWearStat), and what remains is the query grammar. fallow-ignore-next-line only covers a clone that starts on the next line and fallow has no block form, so the comment sits where each clone starts. Owner's call, 2026-10-26: fix where possible, suppress the rhymes inline.",
-      "count": 1
-    },
-    {
-      "key": "src/modules/feed/consensus/consensus.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- fallow 3.34 matches drizzle's select/from/join/where grammar across tables; groupsByRunner reads which runner wore each item in a chunk of entries for the conditions consensus",
-      "reason": "Fallow 3.34 (#3491) reads the object a call receives and no longer drops a method chain, so semantic mode matches drizzle query builders over different tables and columns: 34 new clone groups on main. Each was read on both sides; the real copies were extracted in the same PR (runsWithEntry, ownerHandles, recentOwnEntries for prefill and itemBandWearStat), and what remains is the query grammar. fallow-ignore-next-line only covers a clone that starts on the next line and fallow has no block form, so the comment sits where each clone starts. Owner's call, 2026-10-26: fix where possible, suppress the rhymes inline.",
-      "count": 1
-    },
-    {
-      "key": "src/modules/feed/consensus/garment-bands.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- fallow 3.34 matches drizzle's select/from/join/where grammar across tables; garmentBandCount reads one garment's verdicted runs for its band counts",
-      "reason": "Fallow 3.34 (#3491) reads the object a call receives and no longer drops a method chain, so semantic mode matches drizzle query builders over different tables and columns: 34 new clone groups on main. Each was read on both sides; the real copies were extracted in the same PR (runsWithEntry, ownerHandles, recentOwnEntries for prefill and itemBandWearStat), and what remains is the query grammar. fallow-ignore-next-line only covers a clone that starts on the next line and fallow has no block form, so the comment sits where each clone starts. Owner's call, 2026-10-26: fix where possible, suppress the rhymes inline.",
-      "count": 1
-    },
-    {
-      "key": "src/modules/feed/conditions/own-history.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- fallow 3.34 matches drizzle's select/from/join/where grammar across tables; recentOwnEntries is the one read of a runner's last HISTORY_LIMIT entries; prefill.ts and entries.ts call it rather than copying it",
-      "reason": "Fallow 3.34 (#3491) reads the object a call receives and no longer drops a method chain, so semantic mode matches drizzle query builders over different tables and columns: 34 new clone groups on main. Each was read on both sides; the real copies were extracted in the same PR (runsWithEntry, ownerHandles, recentOwnEntries for prefill and itemBandWearStat), and what remains is the query grammar. fallow-ignore-next-line only covers a clone that starts on the next line and fallow has no block form, so the comment sits where each clone starts. Owner's call, 2026-10-26: fix where possible, suppress the rhymes inline.",
-      "count": 3
-    },
-    {
-      "key": "src/modules/onboarding/profile.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- fallow 3.34 matches drizzle's select/from/join/where grammar across tables; currentSettings reads one runner's settings row",
-      "reason": "Fallow 3.34 (#3491) reads the object a call receives and no longer drops a method chain, so semantic mode matches drizzle query builders over different tables and columns: 34 new clone groups on main. Each was read on both sides; the real copies were extracted in the same PR (runsWithEntry, ownerHandles, recentOwnEntries for prefill and itemBandWearStat), and what remains is the query grammar. fallow-ignore-next-line only covers a clone that starts on the next line and fallow has no block form, so the comment sits where each clone starts. Owner's call, 2026-10-26: fix where possible, suppress the rhymes inline.",
-      "count": 1
-    },
-    {
-      "key": "src/modules/ops/desk/gave-up.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- fallow 3.34 matches drizzle's select/from/join/where grammar across tables; subjectFacts reads one fact per kind of gave-up subject (product name, stored page, run, import, athlete) from its own table; the two identical handle reads are already ownerHandles",
-      "reason": "Fallow 3.34 (#3491) reads the object a call receives and no longer drops a method chain, so semantic mode matches drizzle query builders over different tables and columns: 34 new clone groups on main. Each was read on both sides; the real copies were extracted in the same PR (runsWithEntry, ownerHandles, recentOwnEntries for prefill and itemBandWearStat), and what remains is the query grammar. fallow-ignore-next-line only covers a clone that starts on the next line and fallow has no block form, so the comment sits where each clone starts. Owner's call, 2026-10-26: fix where possible, suppress the rhymes inline.",
-      "count": 6
-    },
-    {
-      "key": "src/modules/runs/awaiting/awaiting-verdict.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- fallow 3.34 matches drizzle's select/from/join/where grammar across tables; runsWithEntry is the one projection of a run with its entry, shared by the attach screen and the verdict backlog",
       "reason": "Fallow 3.34 (#3491) reads the object a call receives and no longer drops a method chain, so semantic mode matches drizzle query builders over different tables and columns: 34 new clone groups on main. Each was read on both sides; the real copies were extracted in the same PR (runsWithEntry, ownerHandles, recentOwnEntries for prefill and itemBandWearStat), and what remains is the query grammar. fallow-ignore-next-line only covers a clone that starts on the next line and fallow has no block form, so the comment sits where each clone starts. Owner's call, 2026-10-26: fix where possible, suppress the rhymes inline.",
       "count": 1
     },
@@ -767,53 +522,13 @@
       "count": 1
     },
     {
-      "key": "src/modules/safety/reports/blocks.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- fallow 3.34 matches drizzle's select/from/join/where grammar across tables; blockedRunners reads a runner's blocks with each blocked handle, a fact no other query states",
-      "reason": "Fallow 3.34 (#3491) reads the object a call receives and no longer drops a method chain, so semantic mode matches drizzle query builders over different tables and columns: 34 new clone groups on main. Each was read on both sides; the real copies were extracted in the same PR (runsWithEntry, ownerHandles, recentOwnEntries for prefill and itemBandWearStat), and what remains is the query grammar. fallow-ignore-next-line only covers a clone that starts on the next line and fallow has no block form, so the comment sits where each clone starts. Owner's call, 2026-10-26: fix where possible, suppress the rhymes inline.",
-      "count": 2
-    },
-    {
-      "key": "src/modules/safety/takedowns/copyright-holds.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- fallow 3.34 matches drizzle's select/from/join/where grammar across tables; heldCopyrightContent reads the hidden holds with the notice that hid them, a join only copyright holds have",
-      "reason": "Fallow 3.34 (#3491) reads the object a call receives and no longer drops a method chain, so semantic mode matches drizzle query builders over different tables and columns: 34 new clone groups on main. Each was read on both sides; the real copies were extracted in the same PR (runsWithEntry, ownerHandles, recentOwnEntries for prefill and itemBandWearStat), and what remains is the query grammar. fallow-ignore-next-line only covers a clone that starts on the next line and fallow has no block form, so the comment sits where each clone starts. Owner's call, 2026-10-26: fix where possible, suppress the rhymes inline.",
-      "count": 3
-    },
-    {
-      "key": "src/modules/safety/review/duplicates.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- fallow 3.34 matches drizzle's select/from/join/where grammar across tables; duplicateProducts reads every product with its brand to find near-duplicate names, a catalogue-wide read nothing else does",
-      "reason": "Fallow 3.34 (#3491) reads the object a call receives and no longer drops a method chain, so semantic mode matches drizzle query builders over different tables and columns: 34 new clone groups on main. Each was read on both sides; the real copies were extracted in the same PR (runsWithEntry, ownerHandles, recentOwnEntries for prefill and itemBandWearStat), and what remains is the query grammar. fallow-ignore-next-line only covers a clone that starts on the next line and fallow has no block form, so the comment sits where each clone starts. Owner's call, 2026-10-26: fix where possible, suppress the rhymes inline.",
-      "count": 2
-    },
-    {
       "key": "src/modules/safety/takedowns/quarantine.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- fallow 3.34 matches drizzle's select/from/join/where grammar across tables; uploaderContextOf reads one uploader's account, profile and sessions for a quarantine record, each table once",
       "reason": "Fallow 3.34 (#3491) reads the object a call receives and no longer drops a method chain, so semantic mode matches drizzle query builders over different tables and columns: 34 new clone groups on main. Each was read on both sides; the real copies were extracted in the same PR (runsWithEntry, ownerHandles, recentOwnEntries for prefill and itemBandWearStat), and what remains is the query grammar. fallow-ignore-next-line only covers a clone that starts on the next line and fallow has no block form, so the comment sits where each clone starts. Owner's call, 2026-10-26: fix where possible, suppress the rhymes inline.",
-      "count": 5
-    },
-    {
-      "key": "src/modules/safety/review/review.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- fallow 3.34 matches drizzle's select/from/join/where grammar across tables; subjectsFor reads each kind of reported subject from its own table; the entry-owner read matches ops/desk/owner-handles.ts but safety cannot import ops without a cycle (ops/desk/desk.ts imports safety)",
-      "reason": "Fallow 3.34 (#3491) reads the object a call receives and no longer drops a method chain, so semantic mode matches drizzle query builders over different tables and columns: 34 new clone groups on main. Each was read on both sides; the real copies were extracted in the same PR (runsWithEntry, ownerHandles, recentOwnEntries for prefill and itemBandWearStat), and what remains is the query grammar. fallow-ignore-next-line only covers a clone that starts on the next line and fallow has no block form, so the comment sits where each clone starts. Owner's call, 2026-10-26: fix where possible, suppress the rhymes inline.",
-      "count": 8
-    },
-    {
-      "key": "src/modules/weather/attach.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- fallow 3.34 matches drizzle's select/from/join/where grammar across tables; retryPendingWeather reads the runs still waiting for weather with when their import arrived",
-      "reason": "Fallow 3.34 (#3491) reads the object a call receives and no longer drops a method chain, so semantic mode matches drizzle query builders over different tables and columns: 34 new clone groups on main. Each was read on both sides; the real copies were extracted in the same PR (runsWithEntry, ownerHandles, recentOwnEntries for prefill and itemBandWearStat), and what remains is the query grammar. fallow-ignore-next-line only covers a clone that starts on the next line and fallow has no block form, so the comment sits where each clone starts. Owner's call, 2026-10-26: fix where possible, suppress the rhymes inline.",
-      "count": 2
-    },
-    {
-      "key": "src/modules/safety/review/desk-kit.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- fallow 3.34 matches drizzle's select/from/join/where grammar across tables; deskKitFor is the one read of a kit for the Desk, and its pieces already come from kitPiecesSelect, which feed/public-web/public-kit.ts shares",
-      "reason": "Fallow 3.34 (#3491) reads the object a call receives and no longer drops a method chain, so semantic mode matches drizzle query builders over different tables and columns: 34 new clone groups on main. Each was read on both sides; the real copies were extracted in the same PR (runsWithEntry, ownerHandles, recentOwnEntries for prefill and itemBandWearStat), and what remains is the query grammar. fallow-ignore-next-line only covers a clone that starts on the next line and fallow has no block form, so the comment sits where each clone starts. Owner's call, 2026-10-26: fix where possible, suppress the rhymes inline. Owner's call 2026-11-09 (#388): the kit's garment read was extracted (kitPiecesSelect, shared with feed/public-web/public-kit.ts); these three are the query grammar.",
-      "count": 3
+      "count": 1
     },
     {
       "key": "src/modules/api/runs.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- a drizzle column list; runColumns rhymes with safety's takedown list only in the shape of an object of one table's columns",
       "reason": "Design 346's PR 5 (#438): runColumns, the columns a page of runs reads, matches safety/takedowns/takedown-requests.ts listedColumns on the shape of an object of one table's columns. Other tables, other modules, unrelated purposes, no reason to change together. The real copies found in the same PR were extracted (namedByScope and pagesByScope, rowOf, the tests' shared helpers). Owner's call, 2026-12-18.",
-      "count": 1
-    },
-    {
-      "key": "src/modules/api/runs.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- drizzle's from/innerJoin/where grammar; kitSelect reads a page's kit pieces and rhymes with safety's review-queue read only in query shape, other tables",
-      "reason": "Design 346's PR 5 (#438): kitSelect, the read of the pieces on a page's kits, matches safety/review/review.ts pendingRows, the Desk's review-queue read, on drizzle's from/innerJoin(and(eq, eq))/where(and(...)) grammar. Other tables, other modules, unrelated purposes, no reason to change together, and nothing shared to extract; the match appeared when the kit read gained its second WHERE term. Owner's call, 2026-12-18.",
-      "count": 1
-    },
-    {
-      "key": "src/lib/contracts/profanity.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- one line asking whether any spelling of a handle is a listed word; it rhymes with products/links/roles.ts's isBrandDomain only in the shape of an any-piece-in-a-set check",
-      "reason": "Design 373 (#2021): with the word list built on call, a check builds it once and hands it to hasListedPart, which then matches products/links/roles.ts's isBrandDomain: each is one line asking whether any piece of a string is in a set. The pieces are a handle's spellings and a domain with its parents, the sets are listed words and a brand's domains, and neither rule would change with the other, so there is nothing to extract. Owner's call, 2026-12-22.",
       "count": 1
     },
     {
@@ -1336,6 +1051,111 @@
     {
       "key": "ios/Packages/DialedAdapters/Sources/DialedAdapters/Health/HealthKitWorkoutAlerts.swift|unsafe-expression|unsafe finished()",
       "reason": "Owner, 2026-12-22 (#1958, design 404): the one call of the handler above. Strict memory safety refuses the nonisolated(unsafe) constant without this mark."
+    },
+    {
+      "key": "e2e/support/a11y-findings.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- both take out what differs between runs, from different text: this from an element's description, a11y-transcript's normalize from spoken phrases, whose levels and positions stay",
+      "reason": "#2431: the stricter duplicate check (consistent names, and near copies) reports this pair. Both sides were read, and a fix to one would not belong in the other: both take out what differs between runs, from different text: this from an element's description, a11y-transcript's normalize from spoken phrases, whose levels and positions stay. Owner's call, 2026-12-28.",
+      "count": 1
+    },
+    {
+      "key": "eval/match/report.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- two lines of one report, each a different question of the same records; recordsWhere and described are the shared part",
+      "reason": "#2431: the stricter duplicate check (consistent names, and near copies) reports this pair. Both sides were read, and a fix to one would not belong in the other: two lines of one report, each a different question of the same records; recordsWhere and described are the shared part. Owner's call, 2026-12-28.",
+      "count": 1
+    },
+    {
+      "key": "src/modules/account/terms/terms-acceptance.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- a runner's newest terms acceptance; it rhymes with safety's due-quarantine read only in select, where, order and limit",
+      "reason": "#2431: the stricter duplicate check (consistent names, and near copies) reports this pair. Both sides were read, and a fix to one would not belong in the other: a runner's newest terms acceptance; it rhymes with safety's due-quarantine read only in select, where, order and limit. Owner's call, 2026-12-28.",
+      "count": 1
+    },
+    {
+      "key": "src/modules/closet/components/GarmentForm.tsx|analyzer-ignore|// fallow-ignore-next-line code-duplication -- two calls of LinkedChoice, the shared part: weight and fabric each pass their own field, words and options, which their types tie together",
+      "reason": "#2431: the stricter duplicate check (consistent names, and near copies) reports this pair. Both sides were read, and a fix to one would not belong in the other: two calls of LinkedChoice, the shared part: weight and fabric each pass their own field, words and options, which their types tie together. Owner's call, 2026-12-28.",
+      "count": 1
+    },
+    {
+      "key": "src/modules/closet/drafts/service.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- a runner's drafts, oldest first; it rhymes with the export's api_tokens read only in query shape, over another table",
+      "reason": "#2431: the stricter duplicate check (consistent names, and near copies) reports this pair. Both sides were read, and a fix to one would not belong in the other: a runner's drafts, oldest first; it rhymes with the export's api_tokens read only in query shape, over another table. Owner's call, 2026-12-28.",
+      "count": 1
+    },
+    {
+      "key": "src/modules/feed/attach/components/KitPicker.tsx|analyzer-ignore|// fallow-ignore-next-line code-duplication -- an eleven-prop signature that matches onboarding/components/NamePieces.tsx only by destructuring one prop per line; one lists a closet to pick from, the other names one piece, and they share nothing to extract",
+      "reason": "#2431: the stricter duplicate check (consistent names, and near copies) matches this with another function than its old note named, so the note now names that one: an eleven-prop signature that matches onboarding/components/NamePieces.tsx only by destructuring one prop per line; one lists a closet to pick from, the other names one piece, and they share nothing to extract. Owner's call, 2026-12-28.",
+      "count": 1
+    },
+    {
+      "key": "src/modules/feed/conditions/conditions.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- a chunked read of runs by id; it rhymes with products' and weather's chunked reads in query shape, and each selects what its own caller needs",
+      "reason": "#2431: the stricter duplicate check (consistent names, and near copies) reports this pair. Both sides were read, and a fix to one would not belong in the other: a chunked read of runs by id; it rhymes with products' and weather's chunked reads in query shape, and each selects what its own caller needs. Owner's call, 2026-12-28.",
+      "count": 1
+    },
+    {
+      "key": "src/modules/feed/consensus/home.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- a read of the profile row by its key; the call's runnerRowOf reads other columns of it for another screen",
+      "reason": "#2431: the stricter duplicate check (consistent names, and near copies) reports this pair. Both sides were read, and a fix to one would not belong in the other: a read of the profile row by its key; the call's runnerRowOf reads other columns of it for another screen. Owner's call, 2026-12-28.",
+      "count": 1
+    },
+    {
+      "key": "src/modules/feed/entries/photos.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- one call of a keyed-read helper; it rhymes with hasReacted, which asks another helper about another table",
+      "reason": "#2431: the stricter duplicate check (consistent names, and near copies) reports this pair. Both sides were read, and a fix to one would not belong in the other: one call of a keyed-read helper; it rhymes with hasReacted, which asks another helper about another table. Owner's call, 2026-12-28.",
+      "count": 1
+    },
+    {
+      "key": "src/modules/onboarding/starter-list.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- a read of the profile row by its key, as account/handles/username.ts makes for other columns; a shared read that takes the columns does not typecheck (see above)",
+      "reason": "#2431: the stricter duplicate check (consistent names, and near copies) matches this with another function than its old note named, so the note now names that one: a read of the profile row by its key, as account/handles/username.ts makes for other columns; a shared read that takes the columns does not typecheck (see above). Owner's call, 2026-12-28.",
+      "count": 1
+    },
+    {
+      "key": "src/modules/ops/create-keys/create-keys.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- a chunked read of a runner's create keys; it rhymes with runs' entriesByRun only in being chunked and owner-scoped",
+      "reason": "#2431: the stricter duplicate check (consistent names, and near copies) reports this pair. Both sides were read, and a fix to one would not belong in the other: a chunked read of a runner's create keys; it rhymes with runs' entriesByRun only in being chunked and owner-scoped. Owner's call, 2026-12-28.",
+      "count": 1
+    },
+    {
+      "key": "src/modules/ops/desk/desk.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- one column of one row by its key; it rhymes with a feed test helper's revision read over another table",
+      "reason": "#2431: the stricter duplicate check (consistent names, and near copies) reports this pair. Both sides were read, and a fix to one would not belong in the other: one column of one row by its key; it rhymes with a feed test helper's revision read over another table. Owner's call, 2026-12-28.",
+      "count": 1
+    },
+    {
+      "key": "src/modules/ops/limits/rate-limit.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- claimEmailSend and claimRateLimit are two callers of claimOf, the shared part; one counts sends against fixed limits, the other takes its limits",
+      "reason": "#2431: the stricter duplicate check (consistent names, and near copies) reports this pair. Both sides were read, and a fix to one would not belong in the other: claimEmailSend and claimRateLimit are two callers of claimOf, the shared part; one counts sends against fixed limits, the other takes its limits. Owner's call, 2026-12-28.",
+      "count": 1
+    },
+    {
+      "key": "src/modules/products/matching/agree.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- a read of a product and its brand's names; it rhymes with auth's read of an API token's row only in query shape",
+      "reason": "#2431: the stricter duplicate check (consistent names, and near copies) matches this with another function than its old note named, so the note now names that one: a read of a product and its brand's names; it rhymes with auth's read of an API token's row only in query shape. Owner's call, 2026-12-28.",
+      "count": 1
+    },
+    {
+      "key": "src/modules/products/matching/brands.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- a brand by its identity; it rhymes with feed's read of the entry on a run only in query shape",
+      "reason": "#2431: the stricter duplicate check (consistent names, and near copies) matches this with another function than its old note named, so the note now names that one: a brand by its identity; it rhymes with feed's read of the entry on a run only in query shape. Owner's call, 2026-12-28.",
+      "count": 1
+    },
+    {
+      "key": "src/modules/runs/components/VerdictBacklog.tsx|analyzer-ignore|// fallow-ignore-next-line code-duplication -- one call of measuredLine, the shared part; Garmin's row label draws a run's day, distance and time, and this one draws its weather",
+      "reason": "#2431: the stricter duplicate check (consistent names, and near copies) reports this pair. Both sides were read, and a fix to one would not belong in the other: one call of measuredLine, the shared part; Garmin's row label draws a run's day, distance and time, and this one draws its weather. Owner's call, 2026-12-28.",
+      "count": 1
+    },
+    {
+      "key": "src/modules/safety/inputs.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- a union of a handle's two decisions, beside the four a content row takes; the fields they share are decidedRowFields",
+      "reason": "#2431: the stricter duplicate check (consistent names, and near copies) reports this pair. Both sides were read, and a fix to one would not belong in the other: a union of a handle's two decisions, beside the four a content row takes; the fields they share are decidedRowFields. Owner's call, 2026-12-28.",
+      "count": 1
+    },
+    {
+      "key": "src/modules/safety/limits/breakers.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- tripsSince and overCeilings each ask every hold cause one question and keep the ones over; the questions differ, and the causes are one shared list",
+      "reason": "#2431: the stricter duplicate check (consistent names, and near copies) reports this pair. Both sides were read, and a fix to one would not belong in the other: tripsSince and overCeilings each ask every hold cause one question and keep the ones over; the questions differ, and the causes are one shared list. Owner's call, 2026-12-28.",
+      "count": 1
+    },
+    {
+      "key": "src/modules/safety/reports/reports.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- a clause over a row's id and status; it rhymes with lib/sql's ownedBy only as an and() of two columns, and this one is not about ownership",
+      "reason": "#2431: the stricter duplicate check (consistent names, and near copies) reports this pair. Both sides were read, and a fix to one would not belong in the other: a clause over a row's id and status; it rhymes with lib/sql's ownedBy only as an and() of two columns, and this one is not about ownership. Owner's call, 2026-12-28.",
+      "count": 1
+    },
+    {
+      "key": "src/modules/weather/read.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- a chunked read of runs by id; it rhymes with products' chunked read in query shape, over another table",
+      "reason": "#2431: the stricter duplicate check (consistent names, and near copies) reports this pair. Both sides were read, and a fix to one would not belong in the other: a chunked read of runs by id; it rhymes with products' chunked read in query shape, over another table. Owner's call, 2026-12-28.",
+      "count": 1
+    },
+    {
+      "key": "src/modules/weather/store.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- the weather cache's key as a clause; it rhymes with the feed's cursor clause only as an and() of three comparisons",
+      "reason": "#2431: the stricter duplicate check (consistent names, and near copies) reports this pair. Both sides were read, and a fix to one would not belong in the other: the weather cache's key as a clause; it rhymes with the feed's cursor clause only as an and() of three comparisons. Owner's call, 2026-12-28.",
+      "count": 1
     }
   ]
 }

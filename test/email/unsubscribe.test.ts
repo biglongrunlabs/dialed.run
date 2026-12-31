@@ -51,6 +51,14 @@ describe("unsubscribeSignature", () => {
       expected,
     );
   });
+
+  it("is one known text for one runner and kind", async () => {
+    // Worked out apart from the code, by Node's `createHmac` and its own
+    // `toString("base64url")`: links already in inboxes carry this spelling.
+    expect(await unsubscribeSignature(SECRET, "u1", "run_reminder")).toBe(
+      "x_ESe0eFdfTw-sGjzrJjG1sK5VR4DjvWN4niigz55Pw",
+    );
+  });
 });
 
 describe("verifiedUnsubscribe", () => {
