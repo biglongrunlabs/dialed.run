@@ -15,6 +15,8 @@ import { repoPath, withoutComments } from "./source-text";
  * Comments are not copy, so a comment may still name an address (the
  * round-26 quote on `EMAIL_FROM` does); only code is scanned. The test
  * suite and `docs/legal/` are outside `src/` and outside this rule.
+ *
+ * Read as text: an address is a string, whatever sentence or markup holds it.
  */
 const CONTACT_FILE = "src/lib/contracts/contact.ts";
 

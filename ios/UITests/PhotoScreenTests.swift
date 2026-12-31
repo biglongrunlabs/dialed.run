@@ -26,7 +26,9 @@ final class PhotoScreenTests: XCTestCase {
     expect(page.text(containing: "Auto-blur covered 1 area."), "what was found")
     // The face's middle on the test card, which is 240 by 320.
     let photo = page.image("Outfit photo. Tap a spot to blur it.")
-    photo.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 110.0 / 320)).tap()
+    touch("a tap on the face") {
+      photo.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 110.0 / 320)).tap()
+    }
     expect(page.text(containing: "Nothing is covered now."), "nothing is left")
   }
 

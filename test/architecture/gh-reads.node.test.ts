@@ -13,6 +13,10 @@
  * it. A new read is unlisted, and fails this until someone decides.
  *
  * In the `node` project because it reads the tree from disk.
+ *
+ * Read as text: the subject is shell, some of it inside YAML, with no parser
+ * for either a direct dependency here; `shell-commands.ts` splits it into
+ * words.
  */
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";

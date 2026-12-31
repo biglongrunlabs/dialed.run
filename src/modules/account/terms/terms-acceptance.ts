@@ -103,6 +103,7 @@ export function signUpAcceptances(
  * version, so the row is never read). Unsent so the one auth gate can
  * batch it with the leaving check (`auth/terms-gate.ts`).
  */
+// fallow-ignore-next-line code-duplication -- a runner's newest terms acceptance; it rhymes with safety's due-quarantine read only in select, where, order and limit
 export function latestAcceptanceOf(db: Db, userId: string) {
   return db
     .select({ version: termsAcceptances.version })

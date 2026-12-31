@@ -125,8 +125,9 @@ extension XCTestCase {
       try files.write(transcript.text, to: recorded)
       return nil
     }
-    let before = FileManager.default.fileExists(atPath: recorded.path)
+    let file = FileManager.default.fileExists(atPath: recorded.path)
       ? try String(contentsOf: recorded, encoding: .utf8) : ""
+    let before = RunOptions.current.isLargest ? Transcript.atTheLargestText(file) : file
     guard before != transcript.text else { return nil }
     let diff = files.folder.deletingLastPathComponent()
       .appending(path: "transcripts/\(fileName)/\(state).diff")

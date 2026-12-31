@@ -563,6 +563,7 @@ export function photoUploadFrom(
  * holds, or nothing when the kit has no such photo. It says nothing of
  * who may see it: `photoResponse` does.
  */
+// fallow-ignore-next-line code-duplication -- one call of a keyed-read helper; it rhymes with hasReacted, which asks another helper about another table
 export function kitPhotoKey(
   kitId: string,
   photoId: string,

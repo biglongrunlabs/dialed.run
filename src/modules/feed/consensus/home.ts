@@ -25,6 +25,7 @@ export interface ConditionsHome {
  * The read, by the profile's primary key, apart so a test can read its
  * plan.
  */
+// fallow-ignore-next-line code-duplication -- a read of the profile row by its key; the call's runnerRowOf reads other columns of it for another screen
 export function conditionsHomeStatement(db: DrizzleD1Database, userId: string) {
   return db
     .select({

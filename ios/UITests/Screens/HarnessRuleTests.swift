@@ -39,6 +39,12 @@ final class HarnessRuleTests: XCTestCase {
     var transcript = Transcript()
     transcript.add(element(.application, children: [ScreenElement(type: .staticText, label: "New")]))
     XCTAssertEqual(transcript.difference(from: "text, Old\n"), "- 1: text, Old\n+ 1: text, New\n")
+    XCTAssertEqual(
+      Transcript.atTheLargestText(
+        "text field, Link, value: a.com, placeholder: https://\ntext field, Name, placeholder: Wait, id: name\n"
+      ),
+      "text field, Link, value: a.com\ntext field, Name, value: Wait, id: name\n"
+    )
   }
 
   func testAControlUnder44PointsIsTooSmall() {

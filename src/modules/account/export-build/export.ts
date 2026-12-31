@@ -76,20 +76,16 @@ export async function exportData(db: Db, userId: string) {
       .where(eq(runs.userId, userId))
       .orderBy(asc(runs.startedAt)),
     db
-      // fallow-ignore-next-line code-duplication -- fallow 3.34 matches drizzle's select/from/join/where grammar across tables; exportData reads each table a runner owns once, in turn, for their data export; each read is a different sheet
       .select()
       .from(outfitEntries)
       .where(eq(outfitEntries.userId, userId))
       .orderBy(asc(outfitEntries.createdAt)),
     db
       .select({
-        // fallow-ignore-next-line code-duplication -- fallow 3.34 matches drizzle's select/from/join/where grammar across tables; exportData reads each table a runner owns once, in turn, for their data export; each read is a different sheet
         id: imports.id,
         r2Key: imports.r2Key,
-        // fallow-ignore-next-line code-duplication -- fallow 3.34 matches drizzle's select/from/join/where grammar across tables; exportData reads each table a runner owns once, in turn, for their data export; each read is a different sheet
         status: imports.status,
         runId: imports.runId,
-        // fallow-ignore-next-line code-duplication -- fallow 3.34 matches drizzle's select/from/join/where grammar across tables; exportData reads each table a runner owns once, in turn, for their data export; each read is a different sheet
       })
       .from(imports)
       .where(eq(imports.userId, userId))
@@ -129,7 +125,6 @@ export async function exportData(db: Db, userId: string) {
       .select({
         name: apiTokens.name,
         scope: apiTokens.scope,
-        // fallow-ignore-next-line code-duplication -- the export's read of api_tokens and closet drafts' read of closet_drafts are two tables' oldest-first reads in two modules that change with their own sheets; fallow 3.34 matches drizzle builders across tables
         createdAt: apiTokens.createdAt,
         lastUsedAt: apiTokens.lastUsedAt,
         expiresAt: apiTokens.expiresAt,

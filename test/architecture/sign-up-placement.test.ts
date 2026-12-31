@@ -10,6 +10,8 @@ import { withoutComments } from "./source-text";
  * saying where it places a sign-up; the app's says the request's scope;
  * and the value that places one nowhere is written, in `src/`, only in
  * the type that declares it. `test/**` and `acceptance/**` may use it.
+ *
+ * Read as text: the value is a string literal, written out where it is used.
  */
 const SOURCES = import.meta.glob<string>(
   ["../../src/**/*.ts", "../../src/**/*.tsx"],

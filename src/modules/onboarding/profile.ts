@@ -251,7 +251,6 @@ export async function completeOnboarding(
  * Whether this runner has finished onboarding. A missing row reads as not
  * complete: nothing at signup creates one.
  */
-// fallow-ignore-next-line code-duplication -- rhymes with feed/entries/share-default.ts's defaultAudienceFor: same select-by-userId-with-limit-1-then-??-default shape, but a different column with a different default (not-yet-onboarded vs public-by-default) that will evolve on its own product timeline
 export async function hasOnboarded(
   db: DrizzleD1Database,
   userId: string,
@@ -349,7 +348,6 @@ export async function currentSettings(
   db: DrizzleD1Database,
   userId: string,
 ): Promise<CurrentSettings> {
-  // fallow-ignore-next-line code-duplication -- fallow 3.34 matches drizzle's select/from/join/where grammar across tables; currentSettings reads one runner's settings row
   const [row] = await db
     .select()
     .from(userProfiles)

@@ -26,7 +26,9 @@ final class ShellSpecimenTests: XCTestCase {
   @MainActor
   func testLogARunAnswersATapAtItsEnd() {
     let page = launchShell()
-    page.button("Log a run").coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+    touch("a tap at its end") {
+      page.button("Log a run").coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+    }
     XCTAssertTrue(page.barButton("Cancel").waitForExistence(timeout: .change))
   }
 
