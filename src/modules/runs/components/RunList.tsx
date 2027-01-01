@@ -448,9 +448,10 @@ function SetConditionsBadge({
       onClick={onSet}
       className="target-line inline-flex shrink-0 items-center border-none bg-transparent p-0"
     >
-      {/* The › is drawn, not said: it reads as "right angle bracket". */}
+      {/* The › is drawn, not said: it reads as "right angle bracket".
+          A no-break space: a flex item drops an ordinary space at its edge. */}
       <Mono step="xs" className={CONTROL_BADGE}>
-        Set conditions <span aria-hidden="true">&rsaquo;</span>
+        Set conditions<span aria-hidden="true">&nbsp;&rsaquo;</span>
       </Mono>
     </button>
   );
