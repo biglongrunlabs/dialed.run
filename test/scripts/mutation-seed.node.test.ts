@@ -15,6 +15,7 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -22,6 +23,11 @@ import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 
 import { withoutGitEnv } from "./git-env";
+import {
+  DEPENDENCY_FILES,
+  digestsIn,
+  writeDependencies,
+} from "./stub-dependencies";
 import { FAILS, literalEnvOf, runStep, scriptOf } from "./workflow-step";
 
 const GIT = "/usr/bin/git";
@@ -32,7 +38,6 @@ const WORKFLOW = readFileSync(
 const STEP = "Seed from main's report";
 const SHARD = "Mutation score: lib (ts)";
 const SLUG = "lib-ts";
-const DEPS = "digest-1";
 
 function git(cwd: string, ...args: string[]): string {
   return execFileSync(GIT, args, {
@@ -68,6 +73,8 @@ function makeHistory(): History {
   mkdirSync(work);
   git(root, "init", "--quiet", "--bare", origin);
   git(work, "init", "--quiet", "--initial-branch=main");
+  writeDependencies(work);
+  git(work, "add", ...DEPENDENCY_FILES);
   const a = commit(work, "A");
   const b = commit(work, "B");
   git(work, "checkout", "--quiet", "-b", "side", a);
@@ -93,6 +100,7 @@ function makeHistory(): History {
   for (const script of [
     "main-mutation-runs.sh",
     "main-mutation-reports.sh",
+    "dependency-digest.ts",
     "fetch-mutation-seed.sh",
   ])
     copyFileSync(
@@ -104,6 +112,11 @@ function makeHistory(): History {
 }
 
 const { root, checkout, sha } = makeHistory();
+
+/**
+What main's own commits answer for: the whole digest, and the test stack's.
+*/
+const { digest: DEPS, toolchain: TEST_STACK } = digestsIn(checkout);
 
 afterAll(() => {
   rmSync(root, { recursive: true, force: true });
@@ -232,6 +245,129 @@ describe("a PR shard's seed in CI", () => {
   });
 });
 
+describe("a PR with dependencies main has not measured (#2592)", () => {
+  const cold =
+    "::notice::no main run with this dependency digest has a report for this shard; running cold";
+
+  it("runs its shard cold without downloading one report", () => {
+    rmSync(path.join(checkout, "reports"), { recursive: true, force: true });
+    const run = seedStep(routes(), {
+      DIGEST_FILE: "stryker-deps.txt",
+      DEPS: "another-digest",
+    });
+    expect(run.status).toBe(0);
+    expect(run.stdout).toContain(cold);
+    expect(run.calls).toStrictEqual([expect.stringMatching(/^run list /u)]);
+  });
+
+  it("does the same for a Dependabot PR that moves the test stack", () => {
+    rmSync(path.join(checkout, "reports"), { recursive: true, force: true });
+    const run = seedStep(routes(), {
+      DIGEST_FILE: "stryker-toolchain.txt",
+      DEPS,
+    });
+    expect(run.stdout).toContain(cold);
+    expect(run.calls).toStrictEqual([expect.stringMatching(/^run list /u)]);
+  });
+
+  it("chooses its shards without downloading one either", () => {
+    const run = runStep(
+      `sh scripts/main-mutation-reports.sh another-digest ${path.join(root, "unmatched")}\n`,
+      { cwd: checkout, env: {}, routes: routes() },
+    );
+    expect(run.status).toBe(0);
+    expect(run.stdout).toBe("");
+    expect(run.stderr).toBe("");
+    expect(run.calls).toStrictEqual([expect.stringMatching(/^run list /u)]);
+  });
+});
+
+describe("a report that could not be read is told from one that is not there (#2592)", () => {
+  it("names the run GitHub refused, and why", () => {
+    const run = reportsFor(
+      {
+        ...routes(),
+        "run download 2": {
+          fails: true,
+          says: "API rate limit exceeded\nmore",
+        },
+        "run download 1": everyShard(1),
+      },
+      path.join(root, "refused"),
+    );
+    expect(run.stdout).toBe("lib-ts 1\n");
+    expect(run.stderr).toBe(
+      "::warning::main's run 2 has a report that could not be downloaded: API rate limit exceeded\n",
+    );
+  });
+
+  it("keeps a storage address's signature out of the public log", () => {
+    const run = reportsFor(
+      {
+        ...routes(),
+        "run download 2": {
+          fails: true,
+          says: 'Get "https://store.example.invalid/a.zip?sig=secret&se=1": EOF',
+        },
+        "run download 1": everyShard(1),
+      },
+      path.join(root, "signed"),
+    );
+    expect(run.stderr).toBe(
+      '::warning::main\'s run 2 has a report that could not be downloaded: Get "https://store.example.invalid/a.zip": EOF\n',
+    );
+  });
+
+  it("starts a shard cold when GitHub refuses every download, and says why", () => {
+    rmSync(path.join(checkout, "reports"), { recursive: true, force: true });
+    const refused = { fails: true, says: "API rate limit exceeded" };
+    const run = seedStep({
+      ...routes(),
+      "run download 2": refused,
+      "run download 1": refused,
+    });
+    expect(run.status).toBe(0);
+    expect(run.stdout).toContain("running cold");
+    expect(run.stderr).toContain(
+      "::warning::main's run 2 has a report that could not be downloaded: API rate limit exceeded\n::warning::main's run 1 has a report that could not be downloaded: API rate limit exceeded\n",
+    );
+    expect(existsSync(path.join(checkout, "reports"))).toBe(false);
+  });
+
+  it("passes over a run whose commit's dependencies cannot be read, and says so", () => {
+    const script = path.join(checkout, "scripts/dependency-digest.ts");
+    const kept = readFileSync(script, "utf8");
+    writeFileSync(script, "process.exit(1);\n");
+    try {
+      const run = reportsFor(routes(), path.join(root, "unreadable"));
+      expect(run.status).toBe(0);
+      expect(run.stdout).toBe("");
+      expect(run.stderr).toContain(
+        "::warning::main's run 2 is passed over: its commit's dependencies could not be read",
+      );
+      expect(run.calls).toStrictEqual([expect.stringMatching(/^run list /u)]);
+    } finally {
+      writeFileSync(script, kept);
+    }
+  });
+
+  it.each([
+    "no valid artifacts found to download",
+    "no artifact matches any of the names or patterns provided",
+  ])("says nothing when gh says: %s", (says) => {
+    const run = reportsFor(
+      {
+        ...routes(),
+        "run download 2": { fails: true, says },
+        "run download 1": everyShard(1),
+      },
+      path.join(root, "not-there"),
+    );
+    expect(run.stdout).toBe("lib-ts 1\n");
+    expect(run.stderr).toBe("");
+  });
+});
+
 /**
 Run `id`'s artifact as main records it since #1888: beside the whole digest,
 which a Dependabot bump has moved, the test stack's alone.
@@ -248,15 +384,15 @@ function withTestStack(id: number, testStack: string) {
 }
 
 describe("a Dependabot PR shard's seed in CI (#1888)", () => {
-  const dependabot = { DIGEST_FILE: "stryker-toolchain.txt", DEPS: "stack-1" };
+  const dependabot = { DIGEST_FILE: "stryker-toolchain.txt", DEPS: TEST_STACK };
 
   it("matches main's report on the test stack's digest alone, so a runtime bump keeps main's kills", () => {
     rmSync(path.join(checkout, "reports"), { recursive: true, force: true });
     const run = seedStep(
       {
         ...routes(),
-        "run download 2": withTestStack(2, "stack-1"),
-        "run download 1": withTestStack(1, "stack-1"),
+        "run download 2": withTestStack(2, TEST_STACK),
+        "run download 1": withTestStack(1, TEST_STACK),
       },
       dependabot,
     );
@@ -468,9 +604,9 @@ describe.each(["schedule", "workflow_dispatch", "push"])(
       const run = seedStep(
         {
           ...startedBy(event),
-          "run download 2": withTestStack(2, "stack-1"),
+          "run download 2": withTestStack(2, TEST_STACK),
         },
-        { DIGEST_FILE: "stryker-toolchain.txt", DEPS: "stack-1" },
+        { DIGEST_FILE: "stryker-toolchain.txt", DEPS: TEST_STACK },
       );
       expect(run.stdout).toContain("::notice::seeded from main's run 2");
     });
