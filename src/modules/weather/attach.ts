@@ -93,11 +93,11 @@ function isLateTry(age: number): boolean {
 
 /**
  * Resolved means "this run's conditions are settled" — a real observation
- * or a temperature a human typed. Both callers below need the same answer
- * and it was written out twice; the two copies are what would let a third
- * status join one of them and not the other.
+ * or a temperature a human typed. Its callers need the same answer, and
+ * it was once written out twice: copies are what would let a third status
+ * join one of them and not the other.
  */
-function isResolved(status: WeatherStatus): boolean {
+export function isResolved(status: WeatherStatus): boolean {
   return status === "attached" || status === "manual";
 }
 

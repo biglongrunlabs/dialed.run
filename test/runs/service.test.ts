@@ -1176,19 +1176,12 @@ describe("retimeRun: A1's time correction", () => {
     expect(settled.attached).toStrictEqual([runId]);
   });
 
-  it.each([
-    // Settled: owed again, so the hourly cron mends the copy its pass may
-    // have cleared while the run was moved (#2569).
-    ["attached", "pending"],
-    ["manual", "pending"],
-    ["pending", "pending"],
-    ["failed", "failed"],
-  ] as const)(
-    "puts the time back when the new hour has no weather, and a run that was %s is %s",
-    async (before, after) => {
+  it.each(["attached", "manual", "pending", "failed"] as const)(
+    "puts the time back when the new hour has no weather, and a run that was %s is so again",
+    async (weatherStatus) => {
       // Round 26, item 1: a run never carries a time whose weather we lack.
       const userId = newUlid();
-      const runId = await aRun(userId, { weatherStatus: before });
+      const runId = await aRun(userId, { weatherStatus });
       const weather = fakeWeather("pending");
 
       expect(await retime(weather, userId, runId, START + 1800)).toBe(
@@ -1198,7 +1191,7 @@ describe("retimeRun: A1's time correction", () => {
       expect(weather.attached).toStrictEqual([runId]);
       expect(await getRun(primaryCoreDb(), userId, runId)).toMatchObject({
         startedAt: START,
-        weatherStatus: after,
+        weatherStatus,
       });
     },
   );

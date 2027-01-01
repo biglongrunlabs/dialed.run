@@ -24,6 +24,7 @@ import { answeredRow, keyRow, keyedRow, keyedTarget } from "../ops/create-keys";
 import { guarded, runGuarded } from "../../lib/sql/batch-guard";
 import { manualReadingsForRuns, observationsForRuns } from "../weather";
 import type { WeatherReading } from "../weather";
+import { settledAgainStatements } from "../weather/undone-move";
 import { canRetryWeather, canSetConditions } from "./run-conditions";
 import { RUNS_LISTED, monthOf } from "./run-months";
 import type { CutMonth } from "./run-months";
@@ -785,18 +786,6 @@ function isMoveKept(outcome: string): boolean {
 }
 
 /**
- * The status an undone move leaves. A run that was settled is owed again
- * (#2569): while it was `pending` at the new start, the hourly cron may have
- * cleared its copy, or given up on it, and the cron mends both only for a
- * `pending` run. Its old hours are saved, so the next pass settles it.
- */
-function statusPutBack(
-  before: RunRow["weatherStatus"],
-): RunRow["weatherStatus"] {
-  return before === "attached" || before === "manual" ? "pending" : before;
-}
-
-/**
  * A1's one correction (round 20; round 26, item 1): the run started at
  * another time **on the same day** — the date is fixed, and it is checked
  * here, in the zone the card read the time in, not only drawn fixed. The
@@ -808,12 +797,14 @@ function statusPutBack(
  * provider cannot answer for the new hour, the start goes back to what it
  * was — the old hour's observation is still in the cache, so the old
  * conditions come back with it — and the answer says so, for the runner to
- * try again. The status goes back too, a settled one as `pending`
- * (`statusPutBack`). The revert only applies while the run is still at the
- * new start and unsettled, so it never undoes a retry of the same
- * correction that got its weather in the meantime. An hour too recent to
- * fetch is not weather we lack but weather not yet asked for (D-156): the
- * move stands and the run stays `pending` for the cron.
+ * try again. The status goes back too, and with a settled one, in the same
+ * batch, what the hourly cron may have undone while the run was `pending`
+ * at the new start: its copy and its place off Gave up
+ * (`settledAgainStatements`, #2569). The revert only applies while the run
+ * is still at the new start and unsettled, so it never undoes a retry of
+ * the same correction that got its weather in the meantime. An hour too
+ * recent to fetch is not weather we lack but weather not yet asked for
+ * (D-156): the move stands and the run stays `pending` for the cron.
  *
  * The revert is a second write, and the two cannot be one batch: the
  * attach between them is another database (law 8c). If the worker dies in
@@ -879,12 +870,11 @@ export async function retimeRun(
   }
   // Put it back, unless a retry settled it meanwhile. For a call that did
   // not move the run, this writes back what was already there.
-  const putBack = await db
+  // batch-unguarded -- the statements after it ask for the run as this puts
+  // it back, so when a retry or another correction came first, they miss too
+  const undo = db
     .update(runs)
-    .set({
-      startedAt: run.startedAt,
-      weatherStatus: statusPutBack(run.weatherStatus),
-    })
+    .set({ startedAt: run.startedAt, weatherStatus: run.weatherStatus })
     .where(
       and(
         eq(runs.id, runId),
@@ -893,6 +883,10 @@ export async function retimeRun(
       ),
     )
     .returning({ id: runs.id });
+  const [putBack] = await db.batch([
+    undo,
+    ...(await settledAgainStatements(db, run)),
+  ]);
   if (putBack.length > 0) return "no-weather";
   // Nothing to put back: a retry settled it at the new start, so the move
   // stood, unless another correction has moved the run since.
