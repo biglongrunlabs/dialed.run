@@ -1,9 +1,10 @@
 /**
  * What a row's `run` may answer besides a body and `NOT_FOUND` (design
  * 370 §A3): a forwarded sign-in's refusal, a body with the session's
- * bearer beside it, and a response a module made whole (design 374).
- * Apart from `./operations`, which turns them into results, so the
- * forwarder that makes them imports no table.
+ * bearer beside it, a response a module made whole (design 374), and a
+ * failure its module already reported. Apart from `./operations`, which
+ * turns them into results, so the forwarder that makes them imports no
+ * table.
  */
 import type { ApiProblemCode } from "../../lib/contracts/api-v1/problems";
 
@@ -42,6 +43,12 @@ export type PhotoProblem = Extract<
 The header a create's key arrives in, and what a 400 about it names.
 */
 export const KEY_HEADER = "Idempotency-Key";
+
+/**
+ * What a row's `run` answers for a failure its module already reported:
+ * a 500 with no second report from the frame.
+ */
+export const REPORTED_FAILURE = { answer: "reported-failure" } as const;
 
 /**
  * What a row's `run` answers for a refusal it was handed by what it

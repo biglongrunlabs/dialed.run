@@ -60,6 +60,7 @@ import {
   Created,
   KEY_HEADER,
   Refused,
+  REPORTED_FAILURE,
   Served,
   Unreadable,
   WithBearer,
@@ -144,8 +145,9 @@ export const ISSUES_MAX = 10;
  * the holder cannot read, which name nothing the API will show;
  * `too-large`, for a body past the ceiling; `refused`, the refusal of
  * what it called by its code; `created`, a new row's body and its path;
- * or `served`, a response a module made whole (the closet photo, design
- * 374).
+ * `served`, a response a module made whole (the closet photo, design
+ * 374); or `reported-failure`, a failure the module already reported,
+ * answered as a 500 with no second report.
  */
 export type OperationResult =
   | {
@@ -167,7 +169,8 @@ export type OperationResult =
       readonly retryAfterS: number | undefined;
       readonly limit: number | undefined;
     }
-  | { readonly answer: "served"; readonly response: Response };
+  | { readonly answer: "served"; readonly response: Response }
+  | { readonly answer: "reported-failure" };
 
 /**
 What a row's `run` may answer besides a body: nothing here for this holder.
@@ -620,6 +623,7 @@ function resultOf(
   response: z.ZodType,
 ): OperationResult {
   if (body === NOT_FOUND) return namedBy(spec, "NOT_FOUND", NOT_FOUND);
+  if (body === REPORTED_FAILURE) return REPORTED_FAILURE;
   if (body instanceof Refused) {
     const { code, retryAfterS, limit } = body;
     return namedBy(spec, code, { answer: "refused", code, retryAfterS, limit });
