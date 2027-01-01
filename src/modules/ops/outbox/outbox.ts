@@ -58,8 +58,9 @@ type Report = typeof captureException;
 
 /**
  * Attempts after which a row counts as terminal and the digest names it.
- * The drainer keeps trying past it, at the longest backoff: every handler
- * is idempotent, and a debt like a runner's photo is worth finishing late.
+ * The drainer keeps trying past it, with the backoff still doubling until
+ * it reaches a week after the ninth attempt: every handler is idempotent,
+ * and a debt like a runner's photo is worth finishing late.
  */
 export const OUTBOX_TERMINAL_ATTEMPTS = 5;
 
