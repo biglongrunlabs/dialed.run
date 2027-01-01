@@ -73,6 +73,9 @@ final class OpenRunTests {
     #expect(sent?.serverID == id)
     #expect(sent?.distance == Distance(metres: 5000))
     #expect(await server.sent.map(\.id) == [id])
+    // Trying again on the open flow finds it again without sending it twice.
+    #expect(try await store.send(treadmill.id, distance: nil) == sent)
+    #expect(await server.sent.map(\.id) == [id])
     // It is still not offered to a runner who does not have it open.
     #expect(try await store.open(treadmill.id) == nil)
     #expect(try await store.runs().isEmpty)

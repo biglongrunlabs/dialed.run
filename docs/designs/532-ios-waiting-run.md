@@ -28,10 +28,16 @@ keeps its facts, the server's id among them, for as long.
 | opened from a notification               | no      | no                           |
 | asked about at the server                | no      | no                           |
 | a distance sent from an open flow        | dropped | sent                         |
+| Try again in an open flow                | closes  | goes on with the run         |
 | a kit attached from an open flow         | lost    | back in the list, to verdict |
 
 What the runner sees changes only for one who already had the run open. What
 Health said of a run nobody logged stays on the phone for up to 24 hours, not 12. It is in the same file, out of backups, and goes at sign-out as before.
+
+**Try again goes on with a run that opened.** The store's `open` answers
+nothing past the 12 hours, which the flow reads as done. `StoredRun`, which
+lives as long as the flow, remembers that the run opened, and then asks for it
+through `send`. A run already sent is not sent twice.
 
 **Each run counts what the runner did to it here.** `attached` and
 `savedVerdict` add one. An answer asked for before the latest is dropped, and
@@ -55,6 +61,8 @@ Schema, routes, bindings, `/v1`, `ios/project.yml`, the kept files' format:
   just after the 12 hours, and a website verdict after it; a distance typed just
   after them; a run nobody came back to; an answer asked for before a kit, and
   before a verdict.
+- `StoredRunTests`: Try again just after the 12 hours, before a distance is
+  sent, after one is, and after the kits did not load.
 - `HealthIntakeTests`: held for as long again, and no longer.
 
 ## Issues
