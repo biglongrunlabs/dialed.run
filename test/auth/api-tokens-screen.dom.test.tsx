@@ -15,7 +15,7 @@ import {
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactElement } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
 import {
@@ -51,6 +51,8 @@ import { carriedSince } from "../ui/carry-spy";
  * token shown once, and Revoke.
  */
 const DAY = 86_400;
+// Fixed mid-year clock so relative token dates stay in the same year in every month.
+const MID_YEAR = new Date("2026-07-15T12:00:00Z");
 const ADDRESS = "runner@example.test";
 const LINK = "token.01RUNNER.secret";
 const VALUE = `drn_${"A".repeat(43)}.${"B".repeat(43)}`;
@@ -140,6 +142,11 @@ async function fillAndCreate(
   await user.click(within(sheet).getByRole("button", { name: "Create token" }));
 }
 
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(MID_YEAR);
+});
+
 afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
@@ -220,6 +227,14 @@ describe("ApiTokens: the list (Round 30 #6a, #6b)", () => {
     });
     expect(revoke).toHaveClass("font-bold", "text-cold-text");
     expect(screen.getByRole("list")).toHaveAttribute("role", "list");
+  });
+
+  it("draws the year for a token made last year", async () => {
+    const createdAt = Date.parse("2025-12-02T12:00:00Z") / 1000;
+    await page({ tokens: [token({ createdAt })] });
+    expect(screen.getByRole("listitem")).toHaveTextContent(
+      "Created Dec 2, 2025 · Used never",
+    );
   });
 
   it("at ten tokens says it is the most, in place of Create", async () => {
@@ -548,7 +563,7 @@ async function shownOnceWithFakeClock() {
   const view = await shownOnce();
   // userEvent's own clipboard, which `setup()` installs.
   const writeText = vi.spyOn(navigator.clipboard, "writeText");
-  vi.useFakeTimers();
+  vi.useFakeTimers({ now: MID_YEAR });
   return {
     ...view,
     user: view.user.setup({
