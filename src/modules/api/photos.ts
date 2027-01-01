@@ -23,7 +23,7 @@ import { nowSeconds } from "../../lib/now";
 import { removeItemPhoto, uploadPhotoFromForm } from "../closet/ops";
 import { deleteKitPhoto, kitPhotoKey, uploadPhotoAnswer } from "../feed/ops";
 import { captureException } from "../ops/sentry";
-import { Created, Refused } from "./answers";
+import { Created, Refused, REPORTED_FAILURE } from "./answers";
 import { photoPathsOf } from "./closet";
 import { unlessNotTheirs } from "./kits";
 import { refusedPhoto } from "./photo-refusals";
@@ -47,14 +47,16 @@ interface Upload {
  * `POST /v1/closet/pieces/{pieceId}/photo`: the piece's photo, in place of
  * any it had, once per key. A key that stored another piece's photo is
  * `CONFLICT`; a failure the pipeline did not name was reported there, and
- * is a 500 here.
+ * is a 500 here without a second report.
  */
 export async function setPiecePhoto({
   session,
   params: { pieceId },
   body,
   idempotencyKey,
-}: InSession & OfPiece & Upload): Promise<Created | Refused | undefined> {
+}: InSession & OfPiece & Upload): Promise<
+  Created | Refused | typeof REPORTED_FAILURE | undefined
+> {
   const { userId } = session;
   const form = new FormData();
   form.set("photo", body.photo);
@@ -65,7 +67,7 @@ export async function setPiecePhoto({
   });
   if (!saved.ok) {
     const { refused } = saved;
-    if (refused === undefined) throw new Error("a piece's photo failed");
+    if (refused === undefined) return REPORTED_FAILURE;
     return refused.reason === "not-found"
       ? undefined
       : refusedPhoto(refused, nowSeconds());
