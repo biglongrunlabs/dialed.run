@@ -1,0 +1,9 @@
+group, id: screen.finishFirst
+text, dialed.run
+text, Pick a username
+text, It's how other runners see you. Pick one on the website, then come back here.
+button, Pick a username, opens the web
+text, Pick a username
+group
+button, Sign out
+text, Sign out

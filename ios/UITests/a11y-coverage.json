@@ -1,1 +1,10 @@
-{ "unvisited": [] }
+{
+  "unvisited": [
+    { "screen": "placeholder", "reason": "Only the debug specimens draw it" },
+    { "screen": "feed", "reason": "Its checks come next, in a PR of their own (#1954)" },
+    { "screen": "entry", "reason": "Its checks come next, in a PR of their own (#1954)" },
+    { "screen": "call", "reason": "Its checks come next, in a PR of their own (#1954)" },
+    { "screen": "you", "reason": "Its checks come next, in a PR of their own (#1954)" },
+    { "screen": "logRun", "reason": "Only Apple's audit reads it so far (#1954)" }
+  ]
+}

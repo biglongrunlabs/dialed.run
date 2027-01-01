@@ -1,0 +1,23 @@
+group, id: screen.logIn
+text, dialed.run
+text, Log what you wore. Know what to wear next.
+text, Log in
+text, Not signed in, :n fields need a fix.
+text, Not signed in
+text, :n fields need a fix.
+button, Email — Enter your email address.
+button, Password — Enter your password.
+text field, Email
+text, Enter your email address.
+secure text field, Password
+button, Show
+text, Enter your password.
+button, Forgot it?, opens the web
+text, Forgot it?
+button, Log in
+text, Log in
+text, New here?
+button, Create an account, opens the web
+text, Create an account
+button, Privacy policy, opens the web
+text, Privacy policy

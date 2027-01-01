@@ -184,8 +184,14 @@ and `design/iOS Run With No Distance.dc.html`)
   draws a sheet at half height smaller than it is laid out, so a control of 44
   points is about 42 there. That is accepted in a sheet at half height only.
   Apple's own grabber is not ours to size. Everywhere else the least is 44.
+  - **Any sheet below full height** (owner, 2026-12-31). iOS draws a sheet that is
+    as tall as what it holds smaller too, such as the Call's "When". So 42 is
+    accepted in any sheet iOS draws smaller because it isn't full height. The
+    button must still be laid out at 44.
 - **iOS-2 item 4 · A long product link** (owner, 2026-12-28). The field stays on one
   line at every text size.
+  - **Log in's fields** (owner, 2026-12-31). Email and Password stay on one line too,
+    on Log in and on Log in again.
 - **iOS-1 item 3 · When the verdict scale is rows** (owner, 2026-12-30). As soon
   as a word would not fit its box, and not only from AX1 up. Changes round 72,
   item 3, for the verdict scale only.
