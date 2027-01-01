@@ -24,6 +24,11 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
 import { parseNameStatus } from "../../scripts/mutation-shards/select";
 import { withoutGitEnv } from "./git-env";
+import {
+  DEPENDENCY_FILES,
+  digestsIn,
+  writeDependencies,
+} from "./stub-dependencies";
 import { FAILS, runStep, scriptOf } from "./workflow-step";
 
 const GIT = "/usr/bin/git";
@@ -32,7 +37,6 @@ const WORKFLOW = readFileSync(
   "utf8",
 );
 const STEP = "Choose the shards";
-const DEPS = "digest-1";
 const RUN = 5;
 
 function git(cwd: string, ...args: string[]): string {
@@ -68,6 +72,8 @@ const { checkout, measured } = (() => {
   mkdirSync(work);
   git(root, "init", "--quiet", "--bare", "--initial-branch=main", origin);
   git(work, "init", "--quiet", "--initial-branch=main");
+  writeDependencies(work);
+  git(work, "add", ...DEPENDENCY_FILES);
   commitFile(work, "src/a.ts", "A");
   const m = commitFile(work, "src/measured.ts", "M");
   commitFile(work, "src/later.ts", "B");
@@ -80,6 +86,7 @@ const { checkout, measured } = (() => {
   for (const script of [
     "main-mutation-runs.sh",
     "main-mutation-reports.sh",
+    "dependency-digest.ts",
     "main-mutation-due.sh",
   ])
     copyFileSync(
@@ -89,6 +96,7 @@ const { checkout, measured } = (() => {
   commitFile(pr, 'src/café "x".ts', "the PR");
   return { checkout: pr, measured: m };
 })();
+const { digest: DEPS } = digestsIn(checkout);
 
 afterAll(() => {
   rmSync(root, { recursive: true, force: true });
