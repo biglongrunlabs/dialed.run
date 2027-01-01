@@ -2,8 +2,10 @@
 # Prints the ids of Mutation's completed runs of `main`, newest first,
 # keeping only a run whose commit is in the history of the ref given:
 #
-#   sh scripts/main-mutation-runs.sh <ref> <how many runs to look at> \
-#     [<workflow file> [<status>]]
+#   sh scripts/main-mutation-runs.sh [--with-commit] <ref> \
+#     <how many runs to look at> [<workflow file> [<status>]]
+#
+# With `--with-commit` each line is `<run id>:<commit>`.
 #
 # Main's runs are the nightly one, the ones a merge started and the ones
 # started by hand (#2370): `schedule`, `push` and `workflow_dispatch`. A
@@ -23,6 +25,11 @@
 # another workflow, so it names ci.yml and `success`; without them, it is
 # Mutation's completed runs.
 set -eu
+with_commit=false
+if [ "$1" = --with-commit ]; then
+  with_commit=true
+  shift
+fi
 ref=$1
 limit=$2
 workflow=${3:-mutation.yml}
@@ -34,6 +41,6 @@ runs=$(gh run list --workflow "$workflow" --branch main \
     | .[:'"$limit"'][] | "\(.databaseId):\(.headSha)"')
 for run in $runs; do
   if git merge-base --is-ancestor "${run#*:}" "$ref" 2>/dev/null; then
-    echo "${run%%:*}"
+    if [ "$with_commit" = true ]; then echo "$run"; else echo "${run%%:*}"; fi
   fi
 done

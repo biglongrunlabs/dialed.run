@@ -159,7 +159,10 @@ fs.appendFileSync(dir + "/calls.log", (args.join(" ") + body).replace(/\\n/g, " 
 // "run list", "run view 42", "run download 42".
 const key = args.slice(0, args.findIndex((arg) => arg.startsWith("-")) >>> 0).join(" ");
 const route = Object.hasOwn(routes, key) ? routes[key] : undefined;
-if (route !== undefined && route !== null && typeof route === "object" && route.fails === true) process.exitCode = 1;
+if (route !== undefined && route !== null && typeof route === "object" && route.fails === true) {
+  if (route.says !== undefined) process.stderr.write(route.says + "\\n");
+  process.exitCode = 1;
+}
 else if (route !== undefined && typeof route === "object" && Object.hasOwn(route, "files")) {
   const into = flag("--dir");
   fs.mkdirSync(into, { recursive: true });
@@ -177,7 +180,7 @@ else {
 
 /**
 A route whose `gh` call fails, as an API error does: nothing on stdout,
-exit status 1.
+exit status 1. One that also has `says` prints it on stderr, as gh does.
 */
 export const FAILS = { fails: true } as const;
 
