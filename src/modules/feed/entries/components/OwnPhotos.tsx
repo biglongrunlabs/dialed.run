@@ -128,8 +128,7 @@ function useAddedPhoto({
   const router = useRouter();
   const [photo, setPhoto] = useState<BlurredPhoto>();
   const [turnedAway, setTurnedAway] = useState<TurnedAway>();
-  // Where this photo is stored, once it is: the page draws it from there as
-  // soon as its own list has it, and never twice.
+  // Where this photo is stored, once it is.
   const [storedKey, setStoredKey] = useState<string>();
 
   function turnAway(why: TurnedAway): void {
@@ -153,12 +152,12 @@ function useAddedPhoto({
           reason: answer.refusal,
           canPickAnother: isAboutTheFile(answer.refused.reason),
         });
+        setPhoto(undefined);
       } else {
         setStoredKey(answer.key);
         onStatus(PHOTO_ADDED);
         await router.invalidate();
       }
-      setPhoto(undefined);
     },
   });
 
@@ -194,15 +193,21 @@ function useAddedPhoto({
     if (didFail) onStatus(saidOf(PHOTO_DID_NOT_UPLOAD));
   }, [didFail, onStatus]);
 
-  const isOnTheRun =
-    storedKey !== undefined && entry.photoKeys.includes(storedKey);
+  // The preview gives way in the render that first has the stored photo:
+  // never drawn twice, and never missing from the row between the two, which
+  // would turn it back to the first photo.
+  const isStored = storedKey !== undefined;
+  if (isStored && photo !== undefined && entry.photoKeys.includes(storedKey)) {
+    setPhoto(undefined);
+  }
+
   return {
-    sendingSrc: isOnTheRun ? undefined : photo?.url,
+    sendingSrc: photo?.url,
     isSending: sending.pending,
     // Still here and not on its way. Not read from the action's failure,
     // which a terms or unconfirmed refusal leaves empty for the root's
     // sheet to answer, with the photo still to send.
-    hasFailed: photo !== undefined && !sending.pending,
+    hasFailed: photo !== undefined && !sending.pending && !isStored,
     turnedAway,
     step: pick.step(onStatus),
     /**

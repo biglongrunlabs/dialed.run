@@ -324,6 +324,8 @@ test("your own entry: take back one photo, add another, then the whole entry", a
     page.getByRole("status").getByText("Photo added."),
   ).toBeAttached();
   await expect(page.getByLabel("Add photo")).toBeFocused();
+  // The row stays on it as the stored photo takes its preview's place.
+  await expect(page.getByAltText("Photo 2 of 2")).toBeInViewport();
   // There is no classifier here, so nothing has checked it: the tag stays,
   // on this photo alone.
   await expect(page.locator('[data-part="photo-checking"]')).toHaveCount(1);

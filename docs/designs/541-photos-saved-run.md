@@ -21,7 +21,9 @@ any kit of the runner's own. This puts "Add photo" on the runner's own run.
 - **W3 takes a note,** the line saying who will see the photo. It is the
   button's description too, so it is heard with "Use this photo".
 - **The pager draws the photo being sent** last, from the browser's own copy,
-  and turns to it once.
+  and turns to it once. It stays until the page's own list has the stored
+  photo: the page draws what it read a moment after the reload settles, and a
+  row that lost its last photo for that moment would turn back to the first.
 - **Every refusal of a photo is an answer, not a throw.** A wrong type, a file
   too large and one that can't be read used to throw, which the page could only
   show as a failed upload with Try again. They now come back with their reason,

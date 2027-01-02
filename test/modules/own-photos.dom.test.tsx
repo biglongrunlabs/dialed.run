@@ -310,6 +310,31 @@ describe("while the photo is sent", () => {
     expect(photos()).toStrictEqual(["/feed/photo/e/new"]);
   });
 
+  it("keeps the preview in the row until the page's own list has the photo", async () => {
+    await page({ start: { photoKeys: ["e/a"] } });
+    await userEvent.upload(addPhoto(), jpeg());
+    // Stored, and the page has loaded again, but not drawn what it read.
+    await waitFor(() => {
+      expect(region()).toHaveTextContent(/^Photo added\.$/u);
+    });
+    expect(addPhoto()).not.toHaveAttribute("aria-busy");
+    expect(photos()).toStrictEqual(["/feed/photo/e/a", "blob:1"]);
+    expect(band()).toBeNull();
+    expect(revokeObjectURL).not.toHaveBeenCalled();
+
+    act(() => {
+      next.bring({ photoKeys: ["e/a", "e/new"] });
+    });
+    expect(photos()).toStrictEqual(["/feed/photo/e/a", "/feed/photo/e/new"]);
+    expect(revokeObjectURL.mock.calls).toStrictEqual([["blob:1"]]);
+
+    // Deleted later, its preview does not come back.
+    act(() => {
+      next.bring({ photoKeys: ["e/a"] });
+    });
+    expect(photos()).toStrictEqual(["/feed/photo/e/a"]);
+  });
+
   it("draws the next photo while it goes, whatever the last was stored as", async () => {
     const { uploadPhoto, answers } = held();
     const { invalidate } = await page({ uploadPhoto });
