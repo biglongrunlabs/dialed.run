@@ -38,6 +38,10 @@ first friends build.
   bracket, so a `SlowLabel` that hangs puts its brackets beside the words there,
   as one that does not hang always does. The words start a bracket further in,
   slow or not, so nothing moves. The hour line and Try again both change.
+- **A kit line's parts on one row** (found in review). A part that wraps
+  measures as its longest line, so the next part was drawn beside its first:
+  "NOT ENOUGH [2–8°]" over "[TWICE] ·". `WrappingRows` now counts an item at its
+  width on one line, so nothing follows one that wraps.
 - **#2268c.** `RootModel.startLoop()` runs the loop in a task the model holds, once.
   The view only calls it, so a window that goes ends nothing.
 - **#2268d.** `PhotoTurn` (DialedDesignCore) says which photo to show when the

@@ -31,7 +31,13 @@ final class FeedJourneyTests: XCTestCase {
     // Two more runners share a run now, which only a second read can show.
     _ = try await seed.seed("following-feed", for: account)
     app.move("a flick down") { app.swipeDown(velocity: .fast) }
-    app.move("a pull down") { app.swipeDown() }
+    // A swipe is too short: the feed springs back and reads nothing.
+    app.move("a pull down") {
+      app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25)).press(
+        forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8)),
+        withVelocity: .default, thenHoldForDuration: 0.3
+      )
+    }
     XCTAssertTrue(
       becomesTrue(within: .server) { latest.exists && !latest.label.hasPrefix("\(name),") },
       "a run shared since the first read, at the top"

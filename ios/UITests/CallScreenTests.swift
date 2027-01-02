@@ -134,6 +134,9 @@ final class CallScreenTests: XCTestCase {
         XCTAssertTrue(page.app.frame.contains(bracket.frame), "\(side) is whole: \(bracket.frame)")
       }
     }
+    let (opening, closing) = (page.app.staticTexts["["].firstMatch, page.app.staticTexts["]"].firstMatch)
+    XCTAssertGreaterThan(closing.frame.minY, opening.frame.maxY, "it closes on the last line")
+    page.bringToTheMiddle(opening)
     keepScreenshot(of: page.app, "call, asking again, largest text")
   }
 

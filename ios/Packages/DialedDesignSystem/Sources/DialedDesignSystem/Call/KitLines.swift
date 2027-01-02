@@ -56,6 +56,8 @@ private struct PartedLine: View {
     }
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(line.said)
+    // One made here is no text until it is told so.
+    .accessibilityAddTraits(.isStaticText)
   }
 }
 

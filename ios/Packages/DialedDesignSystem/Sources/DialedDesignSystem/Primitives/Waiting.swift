@@ -72,9 +72,12 @@ public struct SlowLabel: View {
           bracket("]").fixedSize().alignmentGuide(.trailing) { $0[.leading] }
         }
     } else {
-      HStack(alignment: .firstTextBaseline, spacing: 0) {
-        bracket("[")
-        words
+      // Each on its own end of the words, which may take several lines.
+      HStack(alignment: .lastTextBaseline, spacing: 0) {
+        HStack(alignment: .firstTextBaseline, spacing: 0) {
+          bracket("[")
+          words
+        }
         bracket("]")
       }
     }
