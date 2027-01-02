@@ -62,6 +62,8 @@ function machine(): Machine {
           DERIVED: path.join(root, worktree),
           DIALED_SHARED_PACKAGES: shared,
         },
+        timeout: 10_000,
+        killSignal: "SIGKILL",
       });
       expect(ran.stderr).toBe("");
       expect(ran.status).toBe(0);
