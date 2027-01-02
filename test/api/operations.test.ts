@@ -5,7 +5,12 @@ import { apiMetaSchema } from "../../src/lib/contracts/api-v1/meta";
 import { apiSchemaNames } from "../../src/lib/contracts/api-v1/reads";
 import { ControlRefusal } from "../../src/lib/control-refusal";
 import { newUlid } from "../../src/lib/ids";
-import { Created, Refused, WithBearer } from "../../src/modules/api/answers";
+import {
+  Created,
+  Refused,
+  REPORTED_FAILURE,
+  WithBearer,
+} from "../../src/modules/api/answers";
 import { matchOperation, rawQueryOf } from "../../src/modules/api/match";
 import { apiMeta } from "../../src/modules/api/meta";
 import { operationRows } from "../../src/modules/api/operation-rows";
@@ -710,6 +715,31 @@ describe("a row's answer", () => {
       body: "in",
       token: "the-bearer",
     });
+  });
+
+  it("passes a reported failure through unparsed, on a creating row too", async () => {
+    const row = openOperation({
+      id: "make",
+      method: "POST",
+      path: "/v1/make",
+      repeats: "header-key",
+      params: z.strictObject({}),
+      query: z.strictObject({}),
+      body: z.strictObject({}),
+      response: z.strictObject({ id: z.string() }),
+      run: () => REPORTED_FAILURE,
+    });
+    const bytes = new TextEncoder().encode("{}");
+    await expect(
+      row.handle({
+        ...BARE,
+        params: {},
+        query: {},
+        bodyType: "application/json",
+        idempotencyKey: newUlid(),
+        readBody: () => Promise.resolve(bytes),
+      }),
+    ).resolves.toStrictEqual({ answer: "reported-failure" });
   });
 });
 
