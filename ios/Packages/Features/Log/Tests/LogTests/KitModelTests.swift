@@ -10,12 +10,17 @@ struct KitModelTests {
   let service = ToldService()
   let gates = Tally()
   let pauses = Tally()
+  /// The kits the run was told of.
+  let kept = Tally()
+  /// The times it went on to the verdict.
   let attached = Tally()
+  let photos = ToldPhotos()
 
   let keys = Tally()
 
   func model(
-    _ options: KitOptions = .test(), sharing: Sharing = Sharing()
+    _ options: KitOptions = .test(), sharing: Sharing = Sharing(),
+    drafts: Drafts = Drafts { true }
   ) -> KitModel {
     KitModel(
       options: options, sharing: sharing, runID: "R1",
@@ -24,14 +29,16 @@ struct KitModelTests {
         return "key-\(keys.count)"
       },
       context: LogContext(
-        service: service, drafts: Drafts { true }, owed: .test(service),
+        service: service, drafts: drafts, owed: .test(service),
         askGate: { [gates] in gates.add() },
         pause: { [pauses] _ in
           pauses.add()
           try Task.checkCancellation()
         }
       ),
-      onAttached: { [attached] _ in attached.add() }
+      photos: photos.asked,
+      onAttached: { [kept] _ in kept.add() },
+      onDone: { [attached] _ in attached.add() }
     )
   }
 

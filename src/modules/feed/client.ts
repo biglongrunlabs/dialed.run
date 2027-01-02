@@ -21,13 +21,7 @@ export {
   profileOrNotFound,
   publicProfileHead,
 } from "./public-web/public-profile-shape";
-export {
-  orBackToFeed,
-  orHandlePage,
-  requireSignedIn,
-  toHandleWhenId,
-  viewerContext,
-} from "./redirect";
+export { orBackToFeed, orHandlePage, toHandleWhenId } from "./redirect";
 export {
   bandContextFor,
   noindexHead,

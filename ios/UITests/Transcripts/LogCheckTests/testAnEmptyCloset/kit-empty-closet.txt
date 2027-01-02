@@ -16,6 +16,11 @@ text, Pick what you wore. After a few runs here, we'll suggest it.
 text, From the closet
 button, Add a piece, opens the web
 text, Add a piece
+text, Photos, :n of :n
+button, Add photo
+button
+text, Add photo
+text, Flat on the floor works best.
 button, Next — did it work?
 text, NEXT — DID IT WORK?
 button, Not now — leave it in the queue.

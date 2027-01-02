@@ -11,7 +11,6 @@ import type {
 import { redirect } from "@tanstack/react-router";
 
 import { ulidSchema } from "../../lib/ids";
-import { returnPathOf } from "../../lib/return-path";
 
 import type { ProfileAtHandle } from "./following";
 
@@ -23,37 +22,6 @@ export function redirectTo<
   const TMaskTo extends string = "",
 >(options: RedirectOptions<TRouter, TFrom, TTo, TMaskFrom, TMaskTo>): never {
   throw redirect(options);
-}
-
-/**
- * The signed-in gate a route's `beforeLoad` calls. Here rather than written
- * in each route, because a test cannot import a route file.
- */
-export function requireSignedIn<T extends { user: { id: string } }>(
-  session: T | null,
-  location: Readonly<{ pathname: string; searchStr: string }>,
-): T {
-  // The guarded page rides along as log-in's way back, so a link to an
-  // entry or a profile opened signed out lands there after signing in.
-  if (session === null) {
-    redirectTo({
-      to: "/auth/login",
-      search: { redirect: returnPathOf(location) },
-    });
-  }
-  return session;
-}
-
-/**
- * The gate as route context: a loader that needs the viewer reads
- * `context.viewerId` rather than asking for the session a second time.
- * `getSession` is passed in so a test can import this file.
- */
-export async function viewerContext(
-  getSession: () => Promise<{ user: { id: string } } | null>,
-  location: Readonly<{ pathname: string; searchStr: string }>,
-): Promise<{ viewerId: string }> {
-  return { viewerId: requireSignedIn(await getSession(), location).user.id };
 }
 
 /**

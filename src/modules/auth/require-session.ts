@@ -21,25 +21,27 @@ import { returnPathOf } from "../../lib/return-path";
  * goes in the URL: path and search, and nothing at all for a page log-in
  * may not return to.
  */
-export function sessionOrRedirect<Session>(
+export function requireSignedIn<Session extends { user: { id: string } }>(
   session: Session | null,
   location: Readonly<{ pathname: string; searchStr: string }>,
 ): Session {
   if (session === null) {
-    // `throw: true` is TanStack's own throwing form. A bare
-    // `throw redirect(...)` trips @typescript-eslint/only-throw-error,
-    // because what it returns is a Redirect, not an Error.
-    redirect({
+    throw redirect({
       to: "/auth/login",
       search: { redirect: returnPathOf(location) },
-      throw: true,
     });
-    // Unreachable: the call above throws. It exists so the compiler can
-    // narrow `session`, since `redirect` is typed as returning a Redirect
-    // rather than `never` — which is also why nothing can read this
-    // message.
-    // Stryker disable next-line StringLiteral,CallExpression
-    throw new Error("unreachable: redirect({ throw: true }) returned");
   }
   return session;
+}
+
+/**
+ * The gate as route context: a loader that needs the viewer reads
+ * `context.viewerId` rather than asking for the session a second time.
+ * `getSession` is passed in so a test can import this file.
+ */
+export async function viewerContext(
+  getSession: () => Promise<{ user: { id: string } } | null>,
+  location: Readonly<{ pathname: string; searchStr: string }>,
+): Promise<{ viewerId: string }> {
+  return { viewerId: requireSignedIn(await getSession(), location).user.id };
 }

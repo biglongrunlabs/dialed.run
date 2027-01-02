@@ -1,12 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 import { useLeaveChanged } from "../../lib/browser/use-leave-changed";
+import { requireSignedIn } from "../../modules/auth/client";
 import { getSession } from "../../modules/auth/functions";
 import { ChangePieces } from "../../modules/feed/attach/components/ChangePieces";
 import {
   attachSearch,
   orBackToFeed,
-  requireSignedIn,
   shouldReloadOnArrival,
 } from "../../modules/feed/client";
 import {

@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
+import { requireSignedIn } from "../../modules/auth/client";
 import { getSession } from "../../modules/auth/functions";
 import { RunnerSearch } from "../../modules/feed/following/components/RunnerSearch";
 import {
@@ -7,7 +8,6 @@ import {
   searchQuery,
   unfollowAction,
 } from "../../modules/feed/functions";
-import { requireSignedIn } from "../../modules/feed/client";
 import { BelledLayout } from "../../modules/notifications/components/BelledLayout";
 import { withBell } from "../../modules/notifications/client";
 import {

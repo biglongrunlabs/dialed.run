@@ -19,6 +19,19 @@ public enum PhotoCopy: String, CaseIterable, Sendable {
   case removing = "Removing"
   case stillOn = "Photo still on"
 
+  // A kit's, held until the kit is on the run (design 529).
+  case countOf = "{count} of {total}"
+  case addPhoto = "Add photo"
+  case pressHint = "Press a photo to see it whole or remove it."
+  case discardAll = "Discard your photos?"
+  case kitWithoutOne = """
+  The photo didn't upload. Your kit is attached — press Next to try again, or remove the photo to go on.
+  """
+  case kitWithoutSome = """
+  {count} photos didn't upload. Your kit is attached — press Next to try again, or remove them to go on.
+  """
+  case kitRefused = "{why} Your kit is attached. To go on, remove any photo still here and press Next."
+
   case cameraOff = "Camera access is off"
   case cameraOffWhy = "Turn it on in Settings, or choose a photo from your library."
 

@@ -1,5 +1,6 @@
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 
+import { requireSignedIn } from "../../modules/auth/client";
 import { getSession } from "../../modules/auth/functions";
 import { BelledLayout } from "../../modules/notifications/components/BelledLayout";
 import {
@@ -12,7 +13,6 @@ import {
   blockedRunnersQuery,
   unblockRunnerAction,
 } from "../../modules/safety/functions";
-import { requireSignedIn } from "../../modules/feed/client";
 
 export const Route = createFileRoute("/safety/blocked")({
   beforeLoad: async ({ location }) => {

@@ -113,7 +113,11 @@
       let isFirst = sends.add() == 1
       switch scenario {
       case .photoSessionEnds where isFirst: throw try await sessionOver()
-      case .photoOffline: throw APIFailure.unreachable
+      case .logPhotoNewTerms, .logPhotoOffline, .photoOffline: throw APIFailure.unreachable
+      case .logPhotoOfflineLate:
+        try await Task.sleep(for: .seconds(8))
+        throw APIFailure.unreachable
+      case .logPhotoTooBig: throw refusal("PAYLOAD_TOO_LARGE")
       case .photoDayLimit: throw refusal("RATE_LIMITED", retryAfter: "7200")
       case .photoSending: try await Task.sleep(for: .seconds(600))
       default: break

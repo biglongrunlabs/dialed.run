@@ -30,18 +30,16 @@ private struct HoldsDraft: ViewModifier {
 
   func body(content: Content) -> some View {
     content
-      .onChange(of: question != nil) { tell() }
-      .onAppear(perform: tell)
+      .environment(\.enclosingDraft, EnclosingDraft(question: question, giveUp: giveUp))
+      // One that is covered stays behind what covers it.
+      .onChange(of: question != nil) { drafts?.update(hold, hasWork: question != nil, giveUp: giveUp) }
+      .onAppear { drafts?.hold(hold, hasWork: question != nil, giveUp: giveUp) }
       .onDisappear { drafts?.leave(hold) }
       .asksToDiscard(question, isPresented: asks) { drafts?.discard() }
       .sheet(isPresented: shows(.logIn)) {
         cover().interactiveDismissDisabled().presentationDragIndicator(.hidden)
       }
       .fullScreenCover(isPresented: shows(.gate), content: cover)
-  }
-
-  private func tell() {
-    drafts?.hold(hold, hasWork: question != nil, giveUp: giveUp)
   }
 
   /// Something outside the form leads away from it (iOS-1 item 7i).
@@ -59,5 +57,35 @@ private struct HoldsDraft: ViewModifier {
   private func shows(_ kind: Drafts.Cover) -> Binding<Bool> {
     let isShown = drafts.map { $0.cover == kind && $0.isInFront(hold) } ?? false
     return .constant(isShown)
+  }
+}
+
+/// What the form holds that a cover was opened from.
+private struct EnclosingDraft {
+  let question: CloseQuestion?
+  let giveUp: () -> Void
+}
+
+private extension EnvironmentValues {
+  @Entry var enclosingDraft: EnclosingDraft?
+}
+
+extension View {
+  /// Goes on a cover that a part of a form opens, where the part does not know
+  /// what the form holds: the cover is then in front, and holds the same.
+  func holdsEnclosingDraft() -> some View {
+    modifier(HoldsEnclosingDraft())
+  }
+}
+
+private struct HoldsEnclosingDraft: ViewModifier {
+  @Environment(\.enclosingDraft) private var draft
+
+  func body(content: Content) -> some View {
+    if let draft {
+      content.holdsDraft(draft.question, giveUp: draft.giveUp)
+    } else {
+      content
+    }
   }
 }

@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
+import { viewerContext } from "../../modules/auth/client";
 import { getSession } from "../../modules/auth/functions";
 import { RunnerAtHandle } from "../../modules/feed/following/components/RunnerAtHandle";
 import {
@@ -13,7 +14,6 @@ import {
   orHandlePage,
   profileReportSubject,
   toHandleWhenId,
-  viewerContext,
 } from "../../modules/feed/client";
 import { BelledLayout } from "../../modules/notifications/components/BelledLayout";
 import { bellStateFn } from "../../modules/notifications/functions";

@@ -199,7 +199,7 @@ struct StoredRunTests {
         service: service, drafts: Drafts { true }, owed: .test(service), askGate: {},
         pause: { _ in try Task.checkCancellation() }
       ),
-      makeKey: { "one-key" }
+      makeKey: { "one-key" }, photos: ToldPhotos().asked
     )
     await flow.open()
     guard case let .distance(step) = flow.step else { Issue.record("not distance"); return }
