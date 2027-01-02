@@ -52,6 +52,11 @@ public actor RunIntake {
     try await store.load().ready(at: clock.now())
   }
 
+  /// Those, and the ones out of sight that a runner may still have open.
+  public func held() async throws -> [WaitingRun] {
+    try await store.load().held(at: clock.now())
+  }
+
   /// The run the runner opened, with what Health has learned of it since; or
   /// nothing when it is no longer waiting. When Health cannot be read, the
   /// run is as it was first read.

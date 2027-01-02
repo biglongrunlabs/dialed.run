@@ -30,7 +30,7 @@ attached: the architecture tests read it from disk.
 
 ## Record
 
-The lane is up (`ios/scripts/lane-up`), and `npm ci` has run, since the Worker
+The lane is up (`ios/scripts/lane-up`), and the npm install is there (`npm run worktrees:install`), since the Worker
 needs it. In the background, because it can wait for a simulator slot:
 
 ```bash

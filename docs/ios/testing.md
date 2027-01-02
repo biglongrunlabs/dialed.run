@@ -263,6 +263,10 @@ some issues, and then this is how to find them. At the largest text size
 screenshots of every state are written instead, and the transcript is compared
 with the default size's.
 
+No pull request runs that size. A nightly run on main does, for every suite
+that calls `checkScreen` (design 528), and a red one opens the issue "The
+largest text is red on main".
+
 At that size the check first goes up to the top of the page, so a control the
 runner can scroll back to counts as reached. At the default size it starts where
 the test left the page, and does not look above that.
@@ -368,8 +372,9 @@ The audit's "Label not human-readable" is ignored for the label "dialed.run",
 the wordmark's name, and for nothing else (owner, 2026-12-23).
 `a11y-audit-baseline.json` is a protected path: a change to it needs the
 owner's label.
-Its four entries are the one-line product link's "Text clipped" (owner,
-2026-12-28, #2463), which `ios-baselines.node.test.ts` allows nowhere else.
+Its entries are the "Text clipped" of fields that stay on one line: the product
+link's (owner, 2026-12-28, #2463), and Log in's email and password (owner,
+2026-12-31). `ios-baselines.node.test.ts` allows it nowhere else.
 
 ## Measured limits
 

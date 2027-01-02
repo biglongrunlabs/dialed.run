@@ -6,7 +6,7 @@ final class SignInScreenTests: XCTestCase {
   func testSigningInOpensTheFeed() {
     let page = launchStubbed("signedOut", on: "logIn")
     keepScreenshot(of: page.app, "log in")
-    signIn(page)
+    page.fillInLogIn()
     expect(page.screen("feed"), "the feed", within: .session)
     XCTAssertTrue(page.screen("logIn").waitForNonExistence(timeout: .session), "log in, gone")
   }
@@ -14,7 +14,7 @@ final class SignInScreenTests: XCTestCase {
   @MainActor
   func testAWrongPasswordSaysSoAndKeepsWhatWasTyped() {
     let page = launchStubbed("wrongPassword", on: "logIn")
-    signIn(page)
+    page.fillInLogIn()
     let reason = page.text(containing: "That password doesn't match this email.")
     expect(reason, "the reason", within: .session)
     // Focus goes back to the password a moment later, and the reason stays.
@@ -89,7 +89,7 @@ final class SignInScreenTests: XCTestCase {
   @MainActor
   func testNoConnectionSaysNothingWasSignedIn() {
     let page = launchStubbed("signInOffline", on: "logIn", .dark)
-    signIn(page)
+    page.fillInLogIn()
     expect(page.text(containing: "Your connection dropped."), "the reason", within: .session)
     keepScreenshot(of: page.app, "sign-in with no connection")
   }
@@ -97,7 +97,7 @@ final class SignInScreenTests: XCTestCase {
   @MainActor
   func testAClosedAccountSaysWhy() {
     let page = launchStubbed("accountClosed", on: "logIn")
-    signIn(page)
+    page.fillInLogIn()
     expect(page.heading("Account closed"), "the notice", within: .session)
     keepScreenshot(of: page.app, "closed account")
   }
@@ -110,13 +110,5 @@ final class SignInScreenTests: XCTestCase {
     page.app.move("a swipe up") { page.app.swipeUp() }
     expect(page.button("Log in"), "the button")
     keepScreenshot(of: page.app, "log in, largest text")
-  }
-
-  @MainActor
-  private func signIn(_ page: AppPage) {
-    page.field("Email").tapAtRest()
-    page.field("Email").typeText("runner@example.com\n")
-    XCTAssertTrue(page.takesKeyboard(page.secureField("Password")), "Return goes on to Password")
-    page.secureField("Password").typeText("a long enough password\n")
   }
 }

@@ -1967,6 +1967,8 @@ describe("VerdictBacklog: all logged (Round 55 · 237)", () => {
     );
     const link = screen.getByRole("link", { name: "Go to your runs" });
     expect(link).toHaveAttribute("href", "/runs");
+    // This page is under /runs, but the link leaves it (#2563).
+    expect(link).not.toHaveAttribute("aria-current");
     expect(link).toHaveClass(
       "target",
       "inline-flex",

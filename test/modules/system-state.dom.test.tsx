@@ -33,11 +33,11 @@ import { TermsRefusalAnswer } from "../../src/ui";
  * the shell stays so the tab bar is the way out. Signed out, Auth's rule:
  * no bars."*
  */
-async function renderAt(element: ReactElement) {
+async function renderAt(element: ReactElement, path = "/somewhere") {
   const rootRoute = createRootRoute({ component: () => element });
   const router = createRouter({
     routeTree: rootRoute,
-    history: createMemoryHistory({ initialEntries: ["/somewhere"] }),
+    history: createMemoryHistory({ initialEntries: [path] }),
   });
   await router.load();
   return render(<RouterProvider router={router} />);
@@ -287,6 +287,57 @@ describe("X1 marks no tab (R62·361.3)", () => {
     expect(
       document.querySelector("[data-slot='tab-indicator']"),
     ).not.toBeNull();
+  });
+});
+
+describe("X1 · heard (#2563)", () => {
+  it("does not call a way out the current page, under the path it leads to", async () => {
+    await renderAt(
+      <NotFoundState
+        signedIn
+        subject={{
+          sentence:
+            "That piece isn't in your closet. It may have been deleted.",
+          to: "/closet",
+          label: "Go to your closet",
+          width: "column",
+        }}
+      />,
+      "/closet/a-piece",
+    );
+    expect(
+      screen.getByRole("link", { name: "Go to your closet" }),
+    ).not.toHaveAttribute("aria-current");
+  });
+
+  it("nor the feed, under a feed path", async () => {
+    await renderAt(<NotFoundState signedIn />, "/feed/a-kit");
+    expect(
+      screen.getByRole("link", { name: "Go to your feed" }),
+    ).not.toHaveAttribute("aria-current");
+  });
+
+  it("says its heading once after a client navigation", async () => {
+    arriveBy("navigation");
+    await renderAt(<NotFoundState signedIn />);
+    await screen.findByText("Nothing here.", { selector: "[role='status']" });
+    expect(
+      screen
+        .getAllByRole("status")
+        .map((region) => region.textContent)
+        .filter((said) => said !== ""),
+    ).toEqual(["Nothing here."]);
+  });
+
+  it("says nothing on a page loaded whole, read from its heading", async () => {
+    arriveBy("load");
+    await renderAt(<NotFoundState signedIn />);
+    await waitFor(() => {
+      expect(document.documentElement.dataset.hydrated).toBe("true");
+    });
+    expect(
+      screen.getAllByRole("status").map((region) => region.textContent),
+    ).toEqual(screen.getAllByRole("status").map(() => ""));
   });
 });
 

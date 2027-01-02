@@ -1290,6 +1290,8 @@ function AllLogged({
       </p>
       <Link
         to="/runs"
+        // Exact, or Link calls it the current page under /runs (#2563).
+        activeOptions={{ exact: true }}
         className="target inline-flex items-center self-start text-body font-bold text-cold-text no-underline"
       >
         Go to your runs

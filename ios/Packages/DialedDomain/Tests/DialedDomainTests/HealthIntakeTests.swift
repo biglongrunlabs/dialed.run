@@ -106,12 +106,26 @@ struct HealthIntakeTests {
     #expect(intake.ready(at: noonish + twelveHours + 1).isEmpty)
   }
 
-  @Test func `a run that has waited too long is forgotten at the next look`() {
+  @Test func `a run is held for twelve hours more, for a runner who has it open`() {
+    var intake = HealthIntake()
+    let open = run()
+    intake.take(batch(open))
+    let later = noonish + twelveHours * 2
+    intake.take(batch(), now: later)
+    #expect(intake.ready(at: later).isEmpty)
+    #expect(intake.held(at: later).map(\.candidate.id) == [open.id])
+    #expect(intake.held(at: later + 1).isEmpty)
+    intake.attachedKit(to: open.id)
+    #expect(intake.ready(at: later).map(\.candidate.id) == [open.id])
+    #expect(intake.held(at: later + 1).map(\.candidate.id) == [open.id])
+  }
+
+  @Test func `a run that is no longer held is forgotten at the next look`() {
     var intake = HealthIntake()
     intake.take(batch(run()))
-    intake.take(batch(), now: noonish + twelveHours + 1)
+    intake.take(batch(), now: noonish + twelveHours * 2 + 1)
     // Asked at the earlier time, so only a run dropped for good is missing.
-    #expect(intake.ready(at: noonish).isEmpty)
+    #expect(intake.held(at: noonish).isEmpty)
   }
 
   @Test func `a logged run stops waiting, and the others go on`() {
