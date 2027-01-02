@@ -10,3 +10,4 @@ text, Sign out
 text, Still signed in
 text, Our end failed. Try again in a moment.
 button, Try again
+text, Try again
