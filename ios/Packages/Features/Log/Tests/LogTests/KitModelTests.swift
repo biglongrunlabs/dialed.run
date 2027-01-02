@@ -19,7 +19,8 @@ struct KitModelTests {
   let keys = Tally()
 
   func model(
-    _ options: KitOptions = .test(), sharing: Sharing = Sharing()
+    _ options: KitOptions = .test(), sharing: Sharing = Sharing(),
+    drafts: Drafts = Drafts { true }
   ) -> KitModel {
     KitModel(
       options: options, sharing: sharing, runID: "R1",
@@ -28,7 +29,7 @@ struct KitModelTests {
         return "key-\(keys.count)"
       },
       context: LogContext(
-        service: service, drafts: Drafts { true }, owed: .test(service),
+        service: service, drafts: drafts, owed: .test(service),
         askGate: { [gates] in gates.add() },
         pause: { [pauses] _ in
           pauses.add()

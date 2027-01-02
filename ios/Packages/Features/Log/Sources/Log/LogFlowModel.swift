@@ -99,6 +99,13 @@ public final class LogFlowModel {
     }
   }
 
+  /// The runner gave up what the kit's screen holds.
+  public func discard() {
+    if case let .kit(model) = step {
+      model.discard()
+    }
+  }
+
   private func distance(of run: RunToLog) -> DistanceModel {
     DistanceModel(run: run, source: source, context: context) { [weak self] id in
       await self?.go { model in

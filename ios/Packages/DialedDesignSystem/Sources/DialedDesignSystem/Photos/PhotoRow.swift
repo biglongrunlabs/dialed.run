@@ -12,20 +12,22 @@ public struct PhotoRow: View {
 
   @State private var opened: Opened?
   private let photos: [PhotoItem]
+  private let sent: Int
   private let limit: Int
   private let sources: [MenuAction]
   private let isLocked: Bool
   private let message: String?
   private let remove: (String) -> Void
 
-  /// `sources` are the ways to a photo, offered until there are `limit`. While
-  /// the row `isLocked`, photos are only shown. `message` is what is wrong with
-  /// them.
+  /// `sent` counts those that went already. `sources` are the ways to a photo,
+  /// offered until there are `limit` with those. While the row `isLocked`, the
+  /// photos are there and do not open. `message` is what is wrong with them.
   public init(
-    _ photos: [PhotoItem], limit: Int, sources: [MenuAction], isLocked: Bool, message: String?,
-    remove: @escaping (String) -> Void
+    _ photos: [PhotoItem], sent: Int, limit: Int, sources: [MenuAction], isLocked: Bool,
+    message: String?, remove: @escaping (String) -> Void
   ) {
     self.photos = photos
+    self.sent = sent
     self.limit = limit
     self.sources = sources
     self.isLocked = isLocked
@@ -39,9 +41,10 @@ public struct PhotoRow: View {
       WrappingRows(gap: Space.step2) {
         ForEach(Array(photos.enumerated()), id: \.element.id) { index, photo in
           Thumbnail(photo, PhotoPlace(index, of: photos.count)) { opened = Opened(id: index) }
+            .disabled(isLocked)
             .hungFromTheTop()
         }
-        if photos.count < limit, !isLocked {
+        if count < limit, !isLocked {
           AddTile(sources: sources, hint: message ?? hint.text).hungFromTheTop()
         }
       }
@@ -51,17 +54,16 @@ public struct PhotoRow: View {
       }
     }
     .fullScreenCover(item: $opened) { opened in
-      PhotoViewer(photos, from: opened.id) { self.opened = nil } foot: { index in
-        if !isLocked {
-          foot(index)
-        }
-      }
+      PhotoViewer(photos, from: opened.id) { self.opened = nil } foot: { foot($0) }
+        .holdsEnclosingDraft()
     }
+    .onChange(of: isLocked) { opened = nil }
   }
 
-  private func foot(_ index: Int) -> some View {
+  private func foot(_ id: String) -> some View {
     TextButton(.photo(.remove)) {
-      let id = photos[index].id
+      // A second tap, while it closes, is not for the next photo.
+      guard opened != nil else { return }
       opened = nil
       remove(id)
     }
@@ -69,11 +71,15 @@ public struct PhotoRow: View {
     .padding(.vertical, Space.step2)
   }
 
+  private var count: Int {
+    sent + photos.count
+  }
+
   /// "Photos · 2 of 4".
   private var title: Forms {
-    let count = CopyKey.photo(.countOf).text
-      .replacing("{count}", with: "\(photos.count)").replacing("{total}", with: "\(limit)")
-    return Forms(joining: [Forms(CopyKey.photo(.all).text), Forms(count)])
+    let countOf = CopyKey.photo(.countOf).text
+      .replacing("{count}", with: "\(count)").replacing("{total}", with: "\(limit)")
+    return Forms(joining: [Forms(CopyKey.photo(.all).text), Forms(countOf)])
   }
 
   private var hint: CopyKey {

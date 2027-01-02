@@ -112,7 +112,12 @@
     case linkNewTerms
     /// The kit is on the run, and none of its photos goes up.
     case logPhotoOffline
+    /// The same, after long enough to see it being sent.
+    case logPhotoOfflineLate
     case logPhotoTooBig
+    /// The same, and the terms have changed by the time the app is back. They are
+    /// agreed to once the website has been open.
+    case logPhotoNewTerms
     /// The piece is added, and its photo does not go up.
     case photoOffline
     case photoDayLimit

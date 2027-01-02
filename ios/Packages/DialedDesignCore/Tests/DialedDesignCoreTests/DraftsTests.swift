@@ -141,6 +141,22 @@ struct DraftsTests {
     #expect(drafts.isInFront(behind))
   }
 
+  @Test func `what a covered form holds changes, and it stays behind`() {
+    let (behind, front) = (DraftHold(), DraftHold())
+    drafts.hold(behind, hasWork: false)
+    drafts.hold(front, hasWork: true)
+    drafts.leave(behind)
+    drafts.update(behind, hasWork: true) {}
+    #expect(drafts.isInFront(front))
+    var gaveUp = 0
+    drafts.update(front, hasWork: false) { gaveUp += 1 }
+    #expect(!drafts.isHeld)
+    drafts.update(front, hasWork: true) { gaveUp += 1 }
+    #expect(drafts.isHeld)
+    drafts.discard()
+    #expect(gaveUp == 1)
+  }
+
   // MARK: Sending
 
   /// Sends once, and is refused as many times as told.

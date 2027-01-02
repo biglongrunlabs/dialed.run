@@ -36,8 +36,12 @@ flowchart LR
 - **`KitPhotosRow`** (in `MediaFeatureUI`) is the website's row: "Photos · 2 of 4",
   the thumbnails, and the add box last, which opens the photo menu and leaves at four.
   A thumbnail opens `PhotoViewer`, whose foot has Remove. Under the row is the
-  website's hint. While anything is being sent, photos are only shown. The row sits after the pieces and before Next, and goes to the kit
-  screen as a view, so `LogFeatureUI` never sees `Media`.
+  website's hint. The count and the limit include the photos that went already. While
+  anything is being sent, the photos stay in view and do not open. The row sits after
+  the pieces and before Next, and goes to the kit screen as a view, so `LogFeatureUI`
+  never sees `Media`.
+- **An open photo is in front of the form**, so it holds what the form does
+  (`holdsEnclosingDraft`): Log in, a gate and the question before leaving come over it.
 - **What did not go up** is said under the row and by VoiceOver, in the website's
   words, with the number still held. A refused photo's sentence says why, then "Your
   kit is attached. To go on, remove any photo still here and press Next."
@@ -45,7 +49,11 @@ flowchart LR
   the reason at its foot, so without this a failure changes nothing in view. It holds
   for a kit that did not send too.
 - **Closing** with photos that have not gone asks first. The kit is never called lost
-  once it is attached.
+  once it is attached. Discard, or closing anyway, sends nothing after what is on its
+  way. Back asks nothing (design 432), and what Next sent goes on.
+- **Another audience on a kit that is on** is a pick like any other: only Next sends
+  it, and closing asks. It is owed (`OwedAudiences`) from when it is sent until it is
+  answered.
 
 ## Contract touches
 

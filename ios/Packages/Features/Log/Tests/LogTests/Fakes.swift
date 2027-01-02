@@ -235,6 +235,7 @@ final class ToldPhotos {
   /// Runs while they are on their way.
   var during: () async -> Void = {}
   private(set) var sent: [String] = []
+  private(set) var isDiscarded = false
 
   nonisolated init() {}
 
@@ -244,7 +245,7 @@ final class ToldPhotos {
       await self.during()
       self.held -= self.going.isEmpty ? self.held : self.going.removeFirst()
       return self.held == 0
-    })
+    }, discard: { self.isDiscarded = true })
   }
 }
 

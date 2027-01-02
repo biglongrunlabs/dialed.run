@@ -242,7 +242,9 @@ extension LogScreenTests {
     XCTAssertTrue(page.button("Add photo").waitForNonExistence(timeout: .change), "there is room for no more")
     keepScreenshot(of: page.app, "kit, four photos")
     page.button("Photo 2 of 4").tapAtRest()
-    page.button("Remove").tapAtRest()
+    expect(page.button("Remove"), "the way to take it off")
+    // The second tap comes while the photo closes, and is for no other photo.
+    page.button("Remove").doubleTap()
     expect(page.button("Photo 3 of 3"), "one fewer")
     expect(page.button("Add photo"), "room for another")
     page.button("Close").tapAtRest()
@@ -275,6 +277,50 @@ extension LogScreenTests {
     expect(page.screen("verdict"), "the verdict, without the photo")
   }
 
+  func testAPhotoOpensAgainOnceItIsNotBeingSent() {
+    let page = kitWithAPhoto(in: "logPhotoOfflineLate")
+    let photo = page.button("Photo 1 of 1")
+    page.button("That's it").tapAtRest()
+    // VoiceOver says that it is dimmed.
+    XCTAssertTrue(photo.wait(for: \.isEnabled, toEqual: false, timeout: .change), "while it is sent")
+    XCTAssertTrue(photo.wait(for: \.isEnabled, toEqual: true, timeout: .serverWork), "once it did not go")
+    photo.tapAtRest()
+    expect(page.button("Remove"), "the photo, whole")
+  }
+
+  func testAnotherAudienceOnAKitThatIsOnIsAskedAboutEachTime() {
+    let page = kitWithAPhoto(in: "logPhotoOffline")
+    page.button("That's it").tapAtRest()
+    expect(page.text(containing: "The photo didn't upload."), "what happened")
+    page.button("Photo 1 of 1").tapAtRest()
+    page.button("Remove").tapAtRest()
+    page.goToTheTop(of: .attachKit)
+    page.button("Private").tapAtRest()
+    for _ in 1 ... 2 {
+      page.button("Close").tapAtRest()
+      expect(page.text(containing: "Discard your picks?"), "the question")
+      page.button("Keep editing").tapAtRest()
+      XCTAssertTrue(
+        page.text(containing: "Discard your picks?").waitForNonExistence(timeout: .change), "answered"
+      )
+    }
+  }
+
+  func testWhatTheAppHasToShowComesOverAnOpenPhoto() {
+    let page = kitWithAPhoto(in: "logPhotoNewTerms", website: "http://localhost:9")
+    page.button("That's it").tapAtRest()
+    expect(page.text(containing: "The photo didn't upload."), "what happened")
+    page.button("Photo 1 of 1").tapAtRest()
+    expect(page.button("Remove"), "the photo, whole")
+    XCUIDevice.shared.press(.home)
+    XCTAssertTrue(page.app.wait(for: .runningBackground, timeout: .homeScreen), "in the background")
+    page.app.activate()
+    expect(page.heading("Our terms changed"), "the terms, over the photo")
+    page.button("Read the terms, opens the web").tapAtRest()
+    page.closeTheWebsite(until: page.heading("Our terms changed"))
+    expect(page.button("Remove"), "the photo is back")
+  }
+
   func testAPhotoTheServerWillNotHaveSaysWhyAndHowToGoOn() {
     let page = kitWithAPhoto(in: "logPhotoTooBig")
     page.button("That's it").tapAtRest()
@@ -288,9 +334,11 @@ extension LogScreenTests {
   }
 
   /// The kit's screen, with one photo from the camera on it.
-  private func kitWithAPhoto(in scenario: String, size: String? = nil) -> AppPage {
+  private func kitWithAPhoto(
+    in scenario: String, size: String? = nil, website: String? = nil
+  ) -> AppPage {
     let page = launchStubbed(
-      scenario, on: "attachKit", size: size,
+      scenario, on: "attachKit", size: size, website: website,
       arguments: ["-FakeCamera", "photo", "-FakeFaces", "none", "-dialed.blurFaces", "on"]
     )
     takeAPhoto(page)

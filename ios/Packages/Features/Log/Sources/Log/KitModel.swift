@@ -17,7 +17,7 @@ public final class KitModel: ChoosesAudience {
     case kit(SuggestedKit, pieces: [KitOption])
   }
 
-  private struct Attached {
+  struct Attached {
     let id: String
     let kit: KitToSend
   }
@@ -50,23 +50,25 @@ public final class KitModel: ChoosesAudience {
   private var isLooking = false
   /// The kit as the server has it from here, once it does. Its photos may still
   /// be here.
-  private var attached: Attached?
+  private(set) var attached: Attached?
   /// What is being sent is the kit, and not its photos.
-  private var isKitOnItsWay = false
+  private(set) var isKitOnItsWay = false
   /// Only the verdict is still to open.
-  private var isDone = false
+  private(set) var isDone = false
+  /// The runner discarded it, perhaps while it was on its way.
+  private var isDiscarded = false
   /// Pressed on this screen, so shown still once unpicked: a tile never goes
   /// from under a finger.
   private var pressed: Set<String> = []
   /// The audience the runner picked here. Until then it is their default.
-  private var chosen: WritableAudience?
+  private(set) var chosen: WritableAudience?
   /// It stays as the screen showed it first, whatever is read later.
   private var usual: WritableAudience
   private var sharing: Sharing
   private let runID: String
   private let sender: KitSender
   private let context: LogContext
-  private let photos: KitPhotos
+  let photos: KitPhotos
   private let onAttached: @MainActor (String) async -> Void
   private let onDone: @MainActor (String) async -> Void
 
@@ -101,37 +103,6 @@ public final class KitModel: ChoosesAudience {
 
   public var units: Units {
     context.units
-  }
-
-  /// Whether the run has its kit. What fails after that never loses it.
-  public var isAttached: Bool {
-    attached != nil
-  }
-
-  /// Whether closing would lose a pick.
-  public var isChanged: Bool {
-    !isDone && Set(picked) != Set(attached?.kit.pieceIDs ?? [])
-  }
-
-  /// What is asked before this screen goes. Nothing where there is nothing to
-  /// lose.
-  public var closeQuestion: CloseQuestion? {
-    if isUnsure {
-      return CloseQuestion(owed: owed)
-    }
-    if isChanged {
-      return CloseQuestion(.log(.discardPicks))
-    }
-    return switch photos.held() {
-    case 0: nil
-    case 1: CloseQuestion(.blur(.discardQuestion))
-    default: CloseQuestion(.photo(.discardAll))
-    }
-  }
-
-  /// Whether what was sent may be saved, as far as this screen knows.
-  var isUnsure: Bool {
-    !isDone && (mayBeSaved || attaching.isSending && (isKitOnItsWay || photos.held() > 0))
   }
 
   public var isClosetEmpty: Bool {
@@ -184,8 +155,13 @@ public final class KitModel: ChoosesAudience {
     context.owed.audience(at: place)
   }
 
+  /// A kit that is on, as this screen knows it, is changed by Next alone.
   private func owe() {
-    context.owed.choose(audience, at: place, tried: sender.tried)
+    if isAttached, !mayBeSaved {
+      context.owed.forget(place)
+    } else {
+      context.owed.choose(audience, at: place, tried: sender.tried)
+    }
   }
 
   // MARK: The suggestion
@@ -333,6 +309,13 @@ public extension KitModel {
     await attach(picked)
   }
 
+  /// The runner gave up what is here. What is on its way may still arrive, and
+  /// nothing is sent after it.
+  func discard() {
+    isDiscarded = true
+    photos.discard()
+  }
+
   private func attach(_ pieceIDs: [String]) async {
     if pieceIDs.isEmpty {
       needsAPiece = true
@@ -346,6 +329,7 @@ public extension KitModel {
     picked = pieceIDs
     isKitOnItsWay = true
     defer { isKitOnItsWay = false }
+    let typist = context.drafts.typist
     do {
       if sharing.email == .unknown {
         // A runner who cannot share is shown so before anything is sent.
@@ -353,8 +337,11 @@ public extension KitModel {
       }
       let kit = KitToSend(pieceIDs: pieceIDs, audience: audience)
       let chosen = canShare ? chosen : nil
-      let kitID = try await attach(kit, chosen: chosen)
-      if await photos.send(kitID) {
+      let kitID = try await attach(kit, chosen: chosen, for: typist)
+      try check(typist)
+      let isAllSent = await photos.send(kitID)
+      try check(typist)
+      if isAllSent {
         isDone = true
         await onDone(kitID)
       } else {
@@ -379,17 +366,32 @@ public extension KitModel {
 
   /// Answers the kit's id. One that is there as it is picked now is not sent
   /// again: only its photos are still to go.
-  private func attach(_ kit: KitToSend, chosen: WritableAudience?) async throws -> String {
+  private func attach(
+    _ kit: KitToSend, chosen: WritableAudience?, for typist: Drafts.Typist
+  ) async throws -> String {
     if let attached, attached.kit == kit, !mayBeSaved {
       isKitOnItsWay = false
       return attached.id
     }
-    let kitID = try await context.drafts.sending { try await sender.send(kit, chosen: chosen) }
+    // Its answer may be lost, also with the app.
+    context.owed.choose(kit.audience, at: place, tried: sender.tried)
+    let kitID = try await context.drafts.sending {
+      try check(typist)
+      return try await sender.send(kit, chosen: chosen)
+    }
     attached = Attached(id: kitID, kit: kit)
     isKitOnItsWay = false
     mayBeSaved = false
     context.owed.forget(place)
     await onAttached(kitID)
     return kitID
+  }
+
+  /// Throws where the runner gave it up, or is gone.
+  private func check(_ typist: Drafts.Typist) throws {
+    if isDiscarded {
+      throw CancellationError()
+    }
+    try context.drafts.check(typist)
   }
 }

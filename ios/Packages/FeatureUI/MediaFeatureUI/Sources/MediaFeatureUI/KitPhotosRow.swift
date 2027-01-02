@@ -21,7 +21,8 @@ public struct KitPhotosRow: View {
   public var body: some View {
     PhotoRow(
       queue.photos.map { queued in PhotoItem(id: queued.id) { queued.jpeg } },
-      limit: PhotoLimits.perKit, sources: step.sources, isLocked: isSending || queue.isSending,
+      sent: queue.sent, limit: PhotoLimits.perKit, sources: step.sources,
+      isLocked: isSending || queue.isSending,
       message: queue.isSending ? nil : queue.kitMessage, remove: queue.remove
     )
     .onChange(of: queue.isSending) {

@@ -27,7 +27,10 @@ extension CompositionRoot {
         pause: { try await Task.sleep(for: $0) }
       ),
       makeKey: { [clock] in Self.attachKey(at: clock.now()) },
-      photos: KitPhotos(held: { photos.photos.count }, send: { await photos.send(to: .kit(id: $0)) })
+      photos: KitPhotos(
+        held: { photos.photos.count }, send: { await photos.send(to: .kit(id: $0)) },
+        discard: { photos.discard() }
+      )
     )
     return LoggingRun(flow: flow, photos: photos, step: photoStep { photos.add($0) })
   }

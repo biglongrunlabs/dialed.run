@@ -318,3 +318,36 @@ extension PhotoQueueTests {
     #expect(queue.kitMessage == CopyKey.photo(.kitWithoutOne).text)
   }
 }
+
+extension PhotoQueueTests {
+  @Test func `photos that are on the kit already count`() async throws {
+    let queue = try await filled(4)
+    answer(nil, nil, nil, APIFailure.unreachable)
+    #expect(await !queue.send(to: .kit(id: "E1")))
+    #expect(queue.sent == 3)
+    // There is room for the one that did not go, or for another in its place.
+    try await queue.add(PhotoLab().blurred())
+    #expect(queue.photos.map(\.id) == ["K5"])
+    #expect(await queue.send(to: .kit(id: "E1")))
+    #expect(queue.sent == 4)
+    try await queue.add(PhotoLab().blurred())
+    #expect(queue.photos.isEmpty)
+  }
+
+  @Test func `a piece's photo is replaced also once it went`() async throws {
+    let queue = try await filled(1, limit: 1)
+    #expect(await queue.send(to: .piece(id: "P1")))
+    #expect(queue.sent == 0)
+    try await queue.add(PhotoLab().blurred())
+    #expect(queue.photos.map(\.id) == ["K2"])
+  }
+
+  @Test func `discarded while one is on its way, the others stay`() async throws {
+    let queue = try await filled(3)
+    uploads.state.withLock { $0.during = { await queue.discard() } }
+    #expect(await !queue.send(to: .kit(id: "E1")))
+    #expect(sent == ["K1:1"])
+    #expect(queue.photos.map(\.id) == ["K2", "K3"])
+    #expect(queue.refusal == nil && !queue.isSending)
+  }
+}
