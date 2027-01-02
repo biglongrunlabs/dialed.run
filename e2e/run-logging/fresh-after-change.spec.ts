@@ -278,7 +278,7 @@ test("a piece just added is in the closet as soon as it shows", async ({
   await page.getByLabel("Category").selectOption("top");
   await page.getByRole("radio", { name: "Tee" }).check();
   await page.getByLabel("Model / name").fill("New tee");
-  await holdReads(page);
+  await holdReads(page, afterwards);
   await page.getByRole("button", { name: "Add to closet" }).click();
   await expect(
     page.getByRole("link", { name: "Edit", exact: true }),
@@ -302,7 +302,7 @@ test("a run entered by hand is on Runs as soon as it shows", async ({
   await page.getByRole("button", { name: "Log a run" }).click();
   await follow(page, "/runs/manual");
   await page.getByLabel("Started").fill("2026-09-06T07:15");
-  await holdReads(page);
+  await holdReads(page, afterwards);
   await page.getByRole("button", { name: "Next, pick your kit" }).click();
   await expect(
     page.getByRole("heading", { name: "What did you wear?" }),
@@ -327,7 +327,7 @@ test("a run just given a kit has it on Runs as soon as it shows", async ({
   await follow(page, `/runs/${runId}`);
   await follow(page, `/feed/attach/${runId}`);
   await page.getByRole("button", { name: "Kept tee" }).click();
-  await holdReads(page);
+  await holdReads(page, afterwards);
   await page.getByRole("button", { name: /^Next/u }).click();
   await expect(
     page.getByRole("heading", { name: "Did it work?" }),
@@ -349,7 +349,7 @@ test("Settings has How you run's new answer as soon as it shows", async ({
   await hydrated(page);
   await follow(page, "/onboarding/settings/calibration");
   await page.getByLabel(/^About average/u).check();
-  await holdReads(page);
+  await holdReads(page, afterwards);
   await page.getByRole("button", { name: "Save", exact: true }).click();
 
   const howYouRun = page.getByRole("link", { name: /^How you run/u });
@@ -373,7 +373,7 @@ test("pieces ticked on a second visit are there to name as soon as they show", a
 
   await page.goBack();
   await page.getByRole("checkbox").nth(1).check();
-  await holdReads(page);
+  await holdReads(page, afterwards);
   await next.click();
   await byHand.click();
   expect(await page.getByText(/of 1 named/u).count()).toBe(0);
